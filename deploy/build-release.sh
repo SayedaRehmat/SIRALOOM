@@ -18,8 +18,8 @@ REGISTRY="${SIRALOOM_REGISTRY:-siraloom}"
 cd "$ROOT"
 rm -rf "$BUNDLE"; mkdir -p "$BUNDLE/images"
 
-docker build -f docker/backend-api.Dockerfile -t "$REGISTRY/siraloom-api:$VERSION" .
-docker build -f docker/backend.Dockerfile \
+docker build -f docker/backend-api.Dockerfile --build-arg SIRALOOM_RELEASE="$VERSION" -t "$REGISTRY/siraloom-api:$VERSION" .
+docker build -f docker/backend.Dockerfile --build-arg SIRALOOM_RELEASE="$VERSION" \
   --build-arg BCFTOOLS_LOCK_FILE=configs/bioinformatics/profiles/bcftools-1.25-samtools-1.25-linux-64.lock \
   --build-arg BCFTOOLS_PLATFORM=linux-64 \
   --build-arg BCFTOOLS_PROFILE_ID=bcftools-1.25-htslib-1.25-linux-64 \
@@ -30,7 +30,7 @@ docker build -f docker/backend.Dockerfile \
 EXTRA_IMAGES=()
 for pair in ${SIRALOOM_EXTRA_VEP:-}; do
   pkg="${pair%%:*}"; reported="${pair##*:}"; release="${pkg%%.*}"
-  docker build -f docker/backend.Dockerfile \
+  docker build -f docker/backend.Dockerfile --build-arg SIRALOOM_RELEASE="$VERSION" \
     --build-arg BCFTOOLS_LOCK_FILE=configs/bioinformatics/profiles/bcftools-1.25-samtools-1.25-linux-64.lock \
     --build-arg BCFTOOLS_PLATFORM=linux-64 --build-arg BCFTOOLS_PROFILE_ID=bcftools-1.25-htslib-1.25-linux-64 \
     --build-arg BCFTOOLS_VERSION=1.25 --build-arg HTSLIB_VERSION=1.25 \

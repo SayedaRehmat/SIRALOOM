@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from importlib.metadata import entry_points
 from typing import Iterable
+from backend.app.platform import PLATFORM_VERSION
 
 ENTRY_POINT_GROUP = "siraloom.modules"
 
@@ -76,7 +77,7 @@ class ModuleManifest:
 GERMLINE_VARIANT_INTERPRETATION = ModuleManifest(
     id="germline-variant-interpretation",
     name="SIRALOOM Germline Variant Interpretation",
-    version="1.0.0-rc1",
+    version=PLATFORM_VERSION,
     summary=(
         "Case-centred interpretation of germline SNVs and small indels from VCF: "
         "validation, reference-aware normalization, annotation, population context, "
