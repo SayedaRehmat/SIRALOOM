@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Builds the germline SNV/indel classification-concordance validation set from public data.
+#
+# Truth: ClinVar germline SNV/small-indel records classified by a ClinGen expert panel
+# (reviewed_by_expert_panel) or practice guideline, in the five ACMG/AMP classes.
+# Outputs (in $OUT):
+#   truth.tsv                 chrom pos ref alt clinvar_id gene expert_class review_status
+#   validation.vcf.gz(.tbi)   single-sample (0/1) VCF of the truth variants, UCSC contig names
+#   gnomad_v4.1_slim.vcf.gz   gnomAD v4.1 exome+genome records at those loci (AC/AN/AF/nhomalt,
+#                             _mid, grpmax, faf95, fafmax) for the local gnomAD resource pack
+# Requires: bcftools, tabix, python3, network access to NCBI and the gnomAD public bucket.
+set -euo pipefail
+OUT="${1:?usage: build_germline_validation_set.sh <out-dir> [per-class-limit]}"
+LIMIT="${2:-250}"
+mkdir -p "$OUT" && cd "$OUT"
+N=https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38
+[[ -s clinvar.vcf.gz ]] || { curl -fsSLO $N/clinvar.vcf.gz; curl -fsSLO $N/clinvar.vcf.gz.tbi; curl -fsSLO $N/clinvar.vcf.gz.md5; }
+(md5sum clinvar.vcf.gz | cut -d' ' -f1; cut -d' ' -f1 clinvar.vcf.gz.md5) | uniq | wc -l | grep -q '^1$' || { echo "ClinVar MD5 mismatch" >&2; exit 1; }
+CLINVAR_DATE=$(bcftools view -h clinvar.vcf.gz | sed -n 's/^##fileDate=//p')
+echo "ClinVar release: $CLINVAR_DATE"
+
+bcftools query -i 'INFO/ORIGIN="1" && (INFO/CLNREVSTAT="reviewed_by_expert_panel" || INFO/CLNREVSTAT="practice_guideline")' \
+  -f '%CHROM\t%POS\t%REF\t%ALT\t%ID\t%INFO/GENEINFO\t%INFO/CLNSIG\t%INFO/CLNREVSTAT\t%INFO/CLNVC\n' clinvar.vcf.gz > expert_raw.tsv
+
+python3 - "$LIMIT" <<'PY'
+import csv, random, sys
+limit = int(sys.argv[1])
+classes = {"Pathogenic": "P", "Likely_pathogenic": "LP", "Uncertain_significance": "VUS",
+           "Likely_benign": "LB", "Benign": "B"}
+kinds = {"single_nucleotide_variant", "Deletion", "Insertion", "Indel", "Duplication"}
+contigs = {str(i) for i in range(1, 23)} | {"X", "Y"}
+rows = {c: [] for c in classes.values()}
+for chrom, pos, ref, alt, vid, gene, sig, rev, kind in csv.reader(open("expert_raw.tsv"), delimiter="\t"):
+    if chrom not in contigs or sig not in classes or kind not in kinds or alt in {".", ""}:
+        continue
+    if max(len(ref), len(alt)) > 51 or "N" in ref + alt:
+        continue
+    rows[classes[sig]].append((f"chr{chrom}", int(pos), ref, alt, vid, gene.split(":")[0], classes[sig], rev))
+random.seed(20261204)
+picked = []
+for cls, items in rows.items():
+    random.shuffle(items)
+    picked += items[:limit]
+    print(f"{cls}: {len(items)} available, {min(limit, len(items))} selected")
+picked.sort(key=lambda r: (r[0].replace("chrX", "chr23").replace("chrY", "chr24"), r[1]))
+with open("truth.tsv", "w") as fh:
+    fh.write("chrom\tpos\tref\talt\tclinvar_id\tgene\texpert_class\treview_status\n")
+    for r in picked:
+        fh.write("\t".join(map(str, r)) + "\n")
+order = [f"chr{i}" for i in range(1, 23)] + ["chrX", "chrY"]
+with open("validation.vcf", "w") as fh:
+    fh.write("##fileformat=VCFv4.2\n##source=SIRALOOM-germline-validation-set\n##reference=GRCh38\n")
+    for c in order:
+        fh.write(f"##contig=<ID={c}>\n")
+    fh.write('##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n')
+    fh.write('##INFO=<ID=CLNID,Number=1,Type=String,Description="ClinVar variation ID (truth label withheld)">\n')
+    fh.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tVALIDATION\n")
+    for chrom, pos, ref, alt, vid, *_ in sorted(picked, key=lambda r: (order.index(r[0]), r[1])):
+        fh.write(f"{chrom}\t{pos}\t.\t{ref}\t{alt}\t50\tPASS\tCLNID={vid}\tGT\t0/1\n")
+print(f"selected {len(picked)} variants")
+PY
+bgzip -f validation.vcf && tabix -f -p vcf validation.vcf.gz
+cut -f1,2 truth.tsv | tail -n +2 | sort -k1,1V -k2,2n -u > loci.tsv
+
+# gnomAD v4.1 slim pack at the validation loci (remote tabix region queries only).
+G=https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/vcf
+KEEP='INFO/AC,INFO/AN,INFO/AF,INFO/nhomalt,INFO/AC_mid,INFO/AN_mid,INFO/AF_mid,INFO/nhomalt_mid,INFO/grpmax,INFO/AC_grpmax,INFO/AN_grpmax,INFO/AF_grpmax,INFO/faf95,INFO/fafmax_faf95_max,INFO/fafmax_faf95_max_gen_anc'
+for kind in exomes genomes; do
+  parts=()
+  for c in $(cut -f1 loci.tsv | sort -uV); do
+    [[ "$kind" == genomes && "$c" == chrY ]] && continue
+    awk -v c="$c" '$1==c' loci.tsv > "loci.$c.tsv"
+    timeout 1800 bcftools view -R "loci.$c.tsv" "$G/$kind/gnomad.$kind.v4.1.sites.$c.vcf.bgz" -Ou \
+      | bcftools annotate -x "^$KEEP" -Oz -o "gnomad.$kind.$c.vcf.gz"
+    parts+=("gnomad.$kind.$c.vcf.gz")
+  done
+  bcftools concat -a -Oz -o "gnomad_v4.1_$kind.slim.vcf.gz" $(for p in "${parts[@]}"; do tabix -f -p vcf "$p"; echo "$p"; done)
+  tabix -f -p vcf "gnomad_v4.1_$kind.slim.vcf.gz"
+  rm -f gnomad.$kind.chr*.vcf.gz* loci.chr*.tsv
+done
+sha256sum validation.vcf.gz truth.tsv gnomad_v4.1_*.slim.vcf.gz clinvar.vcf.gz > SHA256SUMS
+echo "records: validation=$(bcftools view -H validation.vcf.gz | wc -l) gnomad_exomes=$(bcftools view -H gnomad_v4.1_exomes.slim.vcf.gz | wc -l) gnomad_genomes=$(bcftools view -H gnomad_v4.1_genomes.slim.vcf.gz | wc -l)"
