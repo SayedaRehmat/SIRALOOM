@@ -327,3 +327,14 @@ def test_license_enforcement_blocks_only_new_work(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "license_enforcement", "off")
     monkeypatch.setattr(settings, "license_file", None)
     assert platform_license.require_module_license("germline-variant-interpretation").status == "UNLICENSED"
+
+
+def test_unset_provider_keeps_existing_hosted_firebase_deployments(monkeypatch):
+    monkeypatch.setattr(settings, "auth_provider", None)
+    monkeypatch.setattr(settings, "firebase_auth_required", False)
+    monkeypatch.setattr(settings, "firebase_project_id", None)
+    assert settings.normalized_auth_provider == "local"
+    monkeypatch.setattr(settings, "firebase_project_id", "hosted-project")
+    assert settings.normalized_auth_provider == "firebase"
+    monkeypatch.setattr(settings, "auth_provider", "oidc")
+    assert settings.normalized_auth_provider == "oidc"

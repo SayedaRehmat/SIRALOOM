@@ -77,7 +77,9 @@ class Settings(BaseSettings):
     # independent: laboratories choose built-in accounts (``local``), their own
     # enterprise identity provider (``oidc``: Keycloak, Microsoft Entra ID,
     # ADFS, Okta, ...), or the hosted SIRALOOM Firebase project (``firebase``).
-    auth_provider: str = "local"
+    # Unset: existing hosted configurations (Firebase project configured) keep
+    # Firebase; every other installation defaults to built-in accounts.
+    auth_provider: str | None = None
     # Require bearer authentication even in development/test environments.
     auth_required: bool = False
 
@@ -140,7 +142,11 @@ class Settings(BaseSettings):
 
     @property
     def normalized_auth_provider(self) -> str:
-        return self.auth_provider.strip().lower()
+        if self.auth_provider and self.auth_provider.strip():
+            return self.auth_provider.strip().lower()
+        if self.firebase_project_id or self.firebase_auth_required:
+            return "firebase"
+        return "local"
 
     @model_validator(mode="after")
     def validate_production_and_scientific_toolchain(self) -> "Settings":

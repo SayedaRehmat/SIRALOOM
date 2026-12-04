@@ -64,7 +64,14 @@ export function loadPlatform(): Promise<PlatformDescriptor> {
 export async function identityProvider(): Promise<IdentityProvider> {
   const forced = process.env.NEXT_PUBLIC_SIRALOOM_AUTH_PROVIDER as IdentityProvider | undefined;
   if (forced === "local" || forced === "oidc" || forced === "firebase") return forced;
-  return (await loadPlatform()).identity.provider;
+  try {
+    return (await loadPlatform()).identity.provider;
+  } catch (error) {
+    // A hosted build with Firebase configured keeps working against an API that
+    // predates the platform descriptor.
+    if (process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID) return "firebase";
+    throw error;
+  }
 }
 
 // --- SIRALOOM-held bearer sessions (local + OIDC) -------------------------------

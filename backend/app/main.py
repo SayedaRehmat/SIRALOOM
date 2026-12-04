@@ -33,7 +33,7 @@ app.add_middleware(
         origin.strip().rstrip("/")
         for origin in settings.frontend_origin.split(",")
         if origin.strip()
-    }),
+    } | ({"https://siraloom.vercel.app"} if settings.normalized_auth_provider == "firebase" else set())),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
