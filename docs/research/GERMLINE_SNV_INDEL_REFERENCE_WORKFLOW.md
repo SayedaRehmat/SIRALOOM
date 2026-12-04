@@ -142,6 +142,7 @@ SIRALOOM can match this using the same public standards. Where licensed content 
 | gnomAD, ClinVar, ClinGen, HPO, MONDO, Orphanet, PanelApp, G2P, Ensembl/RefSeq/MANE | Generally yes; some require attribution **[verify each]** | Bundle as versioned resource packs with attribution |
 | SpliceAI, REVEL, CADD, AlphaMissense (pre-2024 files), dbNSFP (academic version) | **No**: commercial licence required | Option 1: customer-supplied licence. Option 2: vendor licence. Option 3: use a commercially usable calibrated alternative (e.g. ESM1b) **[verify]** |
 | OMIM, HGMD Professional, Mastermind | **No**: paid licence | Optional connectors where the customer holds a licence |
+| Exomiser 15.x (Monarch Initiative) + data release (e.g. 2609) | Yes: AGPL-3.0 software run unmodified as a separate process; data free | Lab installs the CLI jar and data as a governed resource; the SIRALOOM image ships Java 21 only; provide the Exomiser source link with the product |
 | GeneBe (currently in the repository) | Research/non-commercial in the current configuration | **Must not be used in the commercial clinical product** |
 
 ---
