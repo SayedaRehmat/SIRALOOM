@@ -22,6 +22,7 @@ import uuid
 from pathlib import Path
 
 import boto3
+from botocore.config import Config
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "1.0.0-rc1"
@@ -45,7 +46,7 @@ curl -fsSL https://get.docker.com | sh >/dev/null
 docker version --format '{{{{.Server.Version}}}}' && docker compose version
 
 step "fetch source"
-mkdir -p /opt/src && curl -fsSL '{source_url}' | tar -xz -C /opt/src
+mkdir -p /opt/src && curl -fsSL -o /root/source.tar.gz '{source_url}' && tar -xzf /root/source.tar.gz -C /opt/src || {{ result "FAIL  source download"; exit 1; }}
 cd /opt/src
 
 step "build release bundle"
@@ -123,7 +124,11 @@ def main() -> int:
     args = parser.parse_args()
 
     session = boto3.session.Session(region_name=args.region)
-    s3, ec2, ssm = session.client("s3"), session.client("ec2"), session.client("ssm")
+    # Presign against the regional endpoint: the global endpoint answers new
+    # buckets with a 307 redirect that the instance's curl would not follow.
+    s3 = session.client("s3", endpoint_url=f"https://s3.{args.region}.amazonaws.com",
+                        config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
+    ec2, ssm = session.client("ec2"), session.client("ssm")
     run_id = uuid.uuid4().hex[:10]
     bucket = f"siraloom-release-qualification-{run_id}"
     s3.create_bucket(Bucket=bucket, CreateBucketConfiguration={"LocationConstraint": args.region})
