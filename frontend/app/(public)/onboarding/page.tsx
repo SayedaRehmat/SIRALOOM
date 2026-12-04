@@ -7,11 +7,13 @@ import { firebaseAuth, firebaseConfigured } from "../../../lib/firebase";
 import { apiBase, resolveSessionDestination } from "../../../lib/session";
 import { useLanguage } from "../../../lib/i18n";
 import { attemptSignOut } from "../../../lib/signout.mjs";
+import { currentSessionUser, identityProvider, signOutSession, type SessionUser } from "../../../lib/auth-client";
 
 export default function Onboarding() {
   const { t, language } = useLanguage();
   const [isTrial, setIsTrial] = useState(true);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | SessionUser | null>(null);
+  const [neutral, setNeutral] = useState(false);
   const [checking, setChecking] = useState(true);
   const [verified, setVerified] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -21,6 +23,25 @@ export default function Onboarding() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setIsTrial(params.get("trial") !== "0" && params.get("mode") !== "organization");
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    identityProvider().then(async (provider) => {
+      if (cancelled) return;
+      if (provider !== "firebase") {
+        // Built-in and enterprise identities are verified by the installation itself;
+        // they can only create the first laboratory (trials are a hosted feature).
+        setNeutral(true); setIsTrial(false);
+        const sessionUser = await currentSessionUser();
+        if (!sessionUser) { window.location.assign("/login"); return; }
+        setUser(sessionUser); setVerified(true); setChecking(false);
+        return;
+      }
+      unsubscribe = firebaseOnboarding();
+    }).catch(() => { setChecking(false); setMessage(t("onboarding.createFailed")); });
+    return () => { cancelled = true; unsubscribe?.(); };
+  }, [t]);
+
+  const firebaseOnboarding = () => {
     if (!firebaseAuth) { setChecking(false); setMessage(t("onboarding.firebaseMissing")); return; }
     return onAuthStateChanged(firebaseAuth, async (currentUser) => {
       if (!currentUser) { window.location.assign("/login"); return; }
@@ -28,9 +49,24 @@ export default function Onboarding() {
       try { await reload(currentUser); } catch {}
       setVerified(Boolean(currentUser.emailVerified)); setChecking(false);
     });
-  }, [t]);
+  };
+
+  const startNeutralWorkspace = async () => {
+    const sessionUser = await currentSessionUser();
+    if (!sessionUser) { window.location.assign("/login"); return; }
+    setBusy(true); setMessage("");
+    try {
+      const token = await sessionUser.getIdToken();
+      const response = await fetch(apiBase + "/auth/onboarding/organization", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ organization_name: name }) });
+      if (response.ok) { window.location.assign("/app/dashboard"); return; }
+      const responseBody = await response.json().catch(() => null);
+      setMessage(responseBody?.detail || t("onboarding.createFailed"));
+    } catch { setMessage(t("onboarding.createFailed")); }
+    finally { setBusy(false); }
+  };
 
   const startWorkspace = async () => {
+    if (neutral) { await startNeutralWorkspace(); return; }
     const currentUser = firebaseAuth?.currentUser;
     if (!currentUser) { window.location.assign("/login"); return; }
     setBusy(true); setMessage("");
@@ -92,6 +128,7 @@ export default function Onboarding() {
   };
 
   const leaveOnboarding = async () => {
+    if (neutral) { await signOutSession(); window.location.assign("/login"); return; }
     const auth = firebaseAuth;
     if (!auth) return;
     setBusy(true);
@@ -106,7 +143,7 @@ export default function Onboarding() {
 
   if (checking) return <main className="loading">{t("onboarding.checking")}</main>;
 
-  if (!firebaseConfigured || !user) return (
+  if ((!neutral && !firebaseConfigured) || !user) return (
     <main className="auth-page">
       <Brand />
       <section className="auth-card">
@@ -126,6 +163,7 @@ export default function Onboarding() {
         <h1>{isTrial ? t("onboarding.trialTitle") : t("onboarding.orgTitle")}</h1>
         <p>{isTrial ? t("onboarding.trialBody") : t("onboarding.orgBody")}</p>
         <div className="configuration-notice"><strong>{user.displayName || user.email}</strong><br />{user.email}</div>
+        {!isTrial && <label>{t("setup.organization")}<input value={name} onChange={e => setName(e.target.value)} disabled={busy} /></label>}
         {isTrial && <label>{t("onboarding.labName")} ({t("onboarding.optional")})<input value={name} onChange={e => setName(e.target.value)} disabled={busy} /></label>}
         {!verified ? <><p>{t("onboarding.verifyBody")}</p><button className="button" onClick={refreshVerification} disabled={busy}>{busy ? t("onboarding.checking") : t("onboarding.verified")}</button><button type="button" className="text-button" onClick={() => void resendVerification()} disabled={busy}>{t("onboarding.resend")}</button></> : <button className="button" onClick={startWorkspace} disabled={busy}>{busy ? t("onboarding.creating") : isTrial ? t("onboarding.create") : t("onboarding.createOrg")}</button>}
         {message && <p className="form-message" role="status">{message}</p>}

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { selectCaseInputArtifacts, selectPrimaryAfterUpload, uploadValidationMessage } from "../../../../lib/case-artifacts.mjs";
 
@@ -44,16 +45,12 @@ type Artifact = {
   metadata?: Record<string, unknown>;
 };
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ??
-  "http://localhost:8000/api/v1"
-).replace(/\/$/, "");
+
 
 const stepKeys = ["workflow.case", "workflow.specimen", "workflow.variantFile", "workflow.index", "workflow.review"] as const;
 
 async function apiFetch(path: string, init?: RequestInit) {
-  const user = firebaseAuth?.currentUser;
-  const token = user ? await user.getIdToken() : null;
+  const token = await getAccessToken();
 
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,

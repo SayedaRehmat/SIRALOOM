@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
 
 type Analysis = { analysis_id: string; status: string; analysis_type?: string; reference_build?: string; analysis_version?: number; created_at?: string };
 type CaseRow = { case_id: string; case_identifier: string; status: string; created_at?: string; updated_at?: string; specimens?: Array<{ specimen_id: string }>; analyses?: Analysis[] };
@@ -14,7 +15,7 @@ type CapacityRoot = { label: string; total_bytes?: number | null; used_bytes?: n
 type Capacity = { status?: string; capacity_preflight_enabled?: boolean; max_artifact_upload_bytes?: number; reservation_supported?: boolean; roots?: CapacityRoot[]; issues?: Array<{ code: string; message: string; storage?: string }> };
 
 async function apiFetch(path: string, init?: RequestInit) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { firebaseAuth } from "../../../../../lib/firebase";
+import { getAccessToken } from "../../../../../lib/auth-client";
+import { API_BASE } from "../../../../../lib/api-base";
 import { useLanguage } from "../../../../../lib/i18n";
 import { canManageCaseAccessRole } from "../../../../../lib/case-access.mjs";
 
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
 const LARGE_DOWNLOAD_BYTES = 512 * 1024 * 1024;
 
 type Specimen = { specimen_id: string; specimen_identifier: string; specimen_type?: string | null; status?: string };
@@ -19,7 +20,7 @@ type CaseMember = { user_id: string; email?: string | null; display_name?: strin
 type CaseGrant = { user_id: string; can_read: boolean; can_write: boolean; can_review: boolean };
 
 async function apiFetch(path: string, init?: RequestInit) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -159,7 +160,7 @@ export default function CaseDossierPage() {
     setDownloadingId(artifact.artifact_id);
     setMessage("");
     try {
-      const token = await firebaseAuth?.currentUser?.getIdToken();
+      const token = await getAccessToken();
       const response = await fetch(`${API_BASE}/artifacts/${artifact.artifact_id}/download`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });

@@ -351,6 +351,23 @@ export type TranslationKey =
   | "auth.googleFailed"
   | "auth.signOutFailed"
   | "auth.orgSwitch"
+  | "auth.local.body"
+  | "auth.local.help"
+  | "auth.oidc.body"
+  | "auth.oidc.signIn"
+  | "setup.eyebrow"
+  | "setup.title"
+  | "setup.body"
+  | "setup.organization"
+  | "setup.displayName"
+  | "setup.confirmPassword"
+  | "setup.passwordPolicy"
+  | "setup.passwordMismatch"
+  | "setup.failed"
+  | "setup.create"
+  | "setup.completeTitle"
+  | "setup.completeBody"
+  | "invite.local.body"
   | "onboarding.secure"
   | "onboarding.trialEyebrow"
   | "onboarding.orgEyebrow"
@@ -1527,6 +1544,23 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "public.pricing.enterpriseBody": "For organizations requiring enterprise deployment, governed infrastructure, or an on-premise operating model.",
     "public.pricing.enterpriseCta": "Contact SIRALOOM",
     "public.pricing.note": "Pricing and deployment terms depend on the selected service model, infrastructure requirements, and organizational scope.",
+    "auth.local.body": "Sign in with the account your laboratory administrator created for you on this SIRALOOM installation.",
+    "auth.local.help": "Forgotten your password or locked out? Contact your SIRALOOM administrator.",
+    "auth.oidc.body": "This SIRALOOM installation uses your organization's single sign-on.",
+    "auth.oidc.signIn": "Sign in with your organization",
+    "setup.eyebrow": "INSTALLATION SETUP",
+    "setup.title": "Set up your SIRALOOM installation",
+    "setup.body": "Create your laboratory and its first administrator. This page is available only once, before any laboratory exists.",
+    "setup.organization": "Laboratory or organization name",
+    "setup.displayName": "Your name",
+    "setup.confirmPassword": "Confirm password",
+    "setup.passwordPolicy": "Use at least {n} characters combining three of: lowercase, uppercase, digits and symbols.",
+    "setup.passwordMismatch": "The passwords do not match.",
+    "setup.failed": "Setup could not be completed.",
+    "setup.create": "Create laboratory and administrator",
+    "setup.completeTitle": "Setup is complete",
+    "setup.completeBody": "This installation already has a laboratory. Sign in, or ask your administrator for an invitation.",
+    "invite.local.body": "Enter the invited email address and choose a password to create your account. If you already have an account on this installation, enter its password.",
     "auth.workspaceContext": "Genomic laboratory workspace",
     "auth.secure": "SECURE ACCESS",
     "auth.login.title": "Sign in to your workspace",
@@ -2486,6 +2520,23 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "public.pricing.enterpriseBody": "للمؤسسات التي تتطلب نشراً مؤسسياً أو بنية تحتية محكومة أو نموذج تشغيل محلي.",
     "public.pricing.enterpriseCta": "اتصل بـ SIRALOOM",
     "public.pricing.note": "تعتمد الأسعار وشروط النشر على نموذج الخدمة المختار ومتطلبات البنية التحتية ونطاق المؤسسة.",
+    "auth.local.body": "سجّل الدخول بالحساب الذي أنشأه لك مسؤول المختبر على نظام SIRALOOM هذا.",
+    "auth.local.help": "هل نسيت كلمة المرور أو تم قفل حسابك؟ تواصل مع مسؤول SIRALOOM.",
+    "auth.oidc.body": "يستخدم نظام SIRALOOM هذا تسجيل الدخول الموحّد الخاص بمؤسستك.",
+    "auth.oidc.signIn": "تسجيل الدخول عبر مؤسستك",
+    "setup.eyebrow": "إعداد النظام",
+    "setup.title": "إعداد نظام SIRALOOM",
+    "setup.body": "أنشئ مختبرك وأول مسؤول له. هذه الصفحة متاحة مرة واحدة فقط قبل إنشاء أي مختبر.",
+    "setup.organization": "اسم المختبر أو المؤسسة",
+    "setup.displayName": "اسمك",
+    "setup.confirmPassword": "تأكيد كلمة المرور",
+    "setup.passwordPolicy": "استخدم {n} أحرف على الأقل تجمع ثلاثة مما يلي: أحرف صغيرة وكبيرة وأرقام ورموز.",
+    "setup.passwordMismatch": "كلمتا المرور غير متطابقتين.",
+    "setup.failed": "تعذّر إكمال الإعداد.",
+    "setup.create": "إنشاء المختبر والمسؤول",
+    "setup.completeTitle": "اكتمل الإعداد",
+    "setup.completeBody": "يحتوي هذا النظام على مختبر بالفعل. سجّل الدخول أو اطلب دعوة من المسؤول.",
+    "invite.local.body": "أدخل البريد الإلكتروني المدعو واختر كلمة مرور لإنشاء حسابك. إذا كان لديك حساب على هذا النظام فأدخل كلمة مروره.",
     "auth.workspaceContext": "مساحة عمل المختبر الجينومي",
     "auth.secure": "الوصول الآمن",
     "auth.login.title": "تسجيل الدخول إلى مساحة العمل",

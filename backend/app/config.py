@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     # independent: laboratories choose built-in accounts (``local``), their own
     # enterprise identity provider (``oidc``: Keycloak, Microsoft Entra ID,
     # ADFS, Okta, ...), or the hosted SIRALOOM Firebase project (``firebase``).
-    auth_provider: str = "firebase"
+    auth_provider: str = "local"
     # Require bearer authentication even in development/test environments.
     auth_required: bool = False
 

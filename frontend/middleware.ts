@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const WORKSPACE_FIRST_MODE = "lab";
-const PUBLIC_ALWAYS_ALLOWED = new Set(["/login", "/signup", "/onboarding", "/privacy", "/terms"]);
+const PUBLIC_ALWAYS_ALLOWED = new Set(["/login", "/signup", "/onboarding", "/setup", "/auth/callback", "/privacy", "/terms"]);
 
 export function middleware(request: NextRequest) {
   const mode = process.env.NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE ?? process.env.SIRALOOM_DEPLOYMENT_MODE ?? "platform";

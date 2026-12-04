@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { isWorkspaceAnalysisReady } from "../../../../lib/workspace-context.mjs";
 import { canFinalizeClinicalReports, canGenerateOrEvaluateReports } from "../../../../lib/report-permissions.mjs";
 
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
 
 type Decision = { decision_id: string; variant_id: string; classification_id: string; version: number; status: string; disposition: string; reasons: string[]; review_version: number; reviewed_by?: string | null; approved_at?: string | null };
 type Report = { report_id: string; version: number; status: string; language: string; report_type: string; artifact_id?: string | null; signed_artifact_id?: string | null; signed_sha256?: string | null; signout_reason?: string | null; approved_by?: string | null; approved_at?: string | null; supersedes_report_id?: string | null; created_at?: string | null };
 
 async function apiFetch(path: string, init?: RequestInit) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
   const text = await response.text(); let body: any = null; try { body = text ? JSON.parse(text) : null; } catch { body = text; }
   if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
@@ -139,7 +140,7 @@ export default function ReportsPage() {
 
   const download = async (artifactId?: string | null) => {
     if (!artifactId) return;
-    const token = await firebaseAuth?.currentUser?.getIdToken();
+    const token = await getAccessToken();
     const response = await fetch(`${API_BASE}/artifacts/${artifactId}/download`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!response.ok) { setMessage(`Download failed: HTTP ${response.status}`); return; }
     const blob = await response.blob(); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `siraloom-report-${artifactId}.pdf`; a.click(); URL.revokeObjectURL(url);

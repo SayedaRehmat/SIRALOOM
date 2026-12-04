@@ -8,8 +8,98 @@ import { authErrorMessageKey } from "../lib/auth-errors.mjs";
 import { resolveSessionDestination } from "../lib/session";
 import { safeRedirectPath } from "../lib/safe-redirect.mjs";
 import { useLanguage } from "../lib/i18n";
+import { identityProvider, loadPlatform, localSignIn, oidcSignIn, type IdentityProvider } from "../lib/auth-client";
 
 export function AuthForm({ mode, trial = true }: { mode: "login" | "signup"; trial?: boolean }) {
+  const [provider, setProvider] = useState<IdentityProvider | null>(null);
+  useEffect(() => {
+    identityProvider().then(setProvider).catch(() => setProvider("firebase"));
+    loadPlatform().then((platform) => {
+      if (platform.setup_required && platform.identity.provider === "local") window.location.assign("/setup");
+    }).catch(() => undefined);
+  }, []);
+  if (provider === null) return <div className="auth-card"><p>…</p></div>;
+  if (provider === "local") return <LocalAuthForm />;
+  if (provider === "oidc") return <OidcAuthForm />;
+  return <FirebaseAuthForm mode={mode} trial={trial} />;
+}
+
+function useAccessStateMessage(setMessage: (value: string) => void) {
+  const { t } = useLanguage();
+  useEffect(() => {
+    const accessState = new URLSearchParams(window.location.search).get("access");
+    if (accessState === "restricted") setMessage(t("auth.accessRestricted"));
+    else if (accessState === "unavailable") setMessage(t("auth.sessionUnavailable"));
+  }, [t, setMessage]);
+}
+
+async function continueAfterSignIn(token: string | null) {
+  const redirectPath = safeRedirectPath(new URLSearchParams(window.location.search).get("redirect"));
+  if (!token) { window.location.assign("/login?access=unavailable"); return; }
+  const destination = await resolveSessionDestination(token, "/login?access=restricted", redirectPath ?? "/app/dashboard");
+  window.location.assign(destination);
+}
+
+function LocalAuthForm() {
+  const { t } = useLanguage();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  useAccessStateMessage(setMessage);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true); setMessage("");
+    try {
+      await localSignIn(email.trim(), password);
+      const { getAccessToken } = await import("../lib/auth-client");
+      await continueAfterSignIn(await getAccessToken());
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t("auth.failed"));
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <form className="auth-card" onSubmit={submit}>
+      <p className="eyebrow">{t("auth.secure")}</p>
+      <h1>{t("auth.login.title")}</h1>
+      <p>{t("auth.local.body")}</p>
+      <label>{t("auth.email")}<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
+      <label>{t("auth.password")}<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+      {message && <p className="form-message" role="status">{message}</p>}
+      <button className="button" disabled={busy}>{busy ? t("auth.working") : t("auth.signIn")}</button>
+      <p>{t("auth.local.help")}</p>
+    </form>
+  );
+}
+
+function OidcAuthForm() {
+  const { t } = useLanguage();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  useAccessStateMessage(setMessage);
+  const start = async () => {
+    setBusy(true); setMessage("");
+    try {
+      await oidcSignIn(safeRedirectPath(new URLSearchParams(window.location.search).get("redirect")));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t("auth.failed"));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="auth-card">
+      <p className="eyebrow">{t("auth.secure")}</p>
+      <h1>{t("auth.login.title")}</h1>
+      <p>{t("auth.oidc.body")}</p>
+      {message && <p className="form-message" role="status">{message}</p>}
+      <button className="button" onClick={start} disabled={busy}>{busy ? t("auth.working") : t("auth.oidc.signIn")}</button>
+    </div>
+  );
+}
+
+function FirebaseAuthForm({ mode, trial = true }: { mode: "login" | "signup"; trial?: boolean }) {
   const { t, language } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

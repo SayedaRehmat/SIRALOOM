@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { isWorkspaceAnalysisReady } from "../../../../lib/workspace-context.mjs";
 import { phenotypeContextView } from "../../../../lib/phenotype-context.mjs";
 import { latestQualityAssessment, qualityMetricsFromObservations } from "../../../../lib/quality-review.mjs";
 import { canFinalizeClinicalReports, canGenerateOrEvaluateReports, canReviewClinicalEvidence } from "../../../../lib/report-permissions.mjs";
 
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
 const REVIEW_QUEUE_PAGE_SIZE = 100;
 
 type QueueItem = { variant_id:string; analysis_id:string; chromosome:string; position:number; reference:string; alternate:string; canonical_key:string; classification:string; review_status:string; reportability:string; evidence_count:number; criteria_count:number; population_count:number };
@@ -20,7 +21,7 @@ type CaseSpecimen = {specimen_id:string; specimen_identifier:string; specimen_ty
 type Segregation = {id:string; pedigree_member_id:string; member_identifier?:string|null; genotype?:string|null; zygosity?:string|null; phase?:string|null; phenotype_status?:string|null; notes?:string|null};
 
 async function apiFetch(path:string, init?:RequestInit) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers:{ ...(init?.headers??{}), ...(token?{Authorization:`Bearer ${token}`}:{}) } });
   const text=await response.text(); let body:any=null; try{body=text?JSON.parse(text):null}catch{body=text;}
   if(!response.ok) throw new Error(body?.detail?String(body.detail):`HTTP ${response.status}`); return body;

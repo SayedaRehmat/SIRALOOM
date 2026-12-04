@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { firebaseAuth, firebaseConfigured } from "../lib/firebase";
+import { currentSessionUser, signOutSession, subscribeSession, type SessionUser } from "../lib/auth-client";
 import { useLanguage } from "../lib/i18n";
 import { apiBase } from "../lib/session";
 import { canShowProtectedContent, verifyBackendSession } from "../lib/backend-session.mjs";
@@ -24,47 +23,34 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   useEffect(() => {
-    const auth = firebaseAuth;
-    if (!auth) {
-      setReady(true);
-      setBackendSession("ACTIVE");
-      return;
-    }
-
     let mounted = true;
     let validationInProgress = false;
 
-    const validateSession = async (user: User, maskContent = false) => {
+    const validateSession = async (user: SessionUser, maskContent = false) => {
       if (validationInProgress) return;
       validationInProgress = true;
       if (maskContent) setBackendSession("CHECKING");
       try {
         const token = await user.getIdToken();
         const result = await verifyBackendSession(token, { apiBase });
-        if (!mounted || auth.currentUser?.uid !== user.uid) return;
+        const latest = await currentSessionUser();
+        if (!mounted || latest?.uid !== user.uid) return;
         if (result === "RESTRICTED") {
           setBackendSession("RESTRICTED");
-          await signOut(auth).catch(() => undefined);
+          await signOutSession().catch(() => undefined);
           window.location.assign("/login?access=restricted");
           return;
         }
         setBackendSession(result);
       } catch {
-        if (mounted && auth.currentUser?.uid === user.uid) {
-          setBackendSession("UNAVAILABLE");
-        }
+        if (mounted) setBackendSession("UNAVAILABLE");
       } finally {
         validationInProgress = false;
-        const latestUser = auth.currentUser;
-        if (mounted && latestUser?.emailVerified && latestUser.uid !== user.uid) {
-          void validateSession(latestUser, true);
-        } else if (mounted) {
-          setReady(true);
-        }
+        if (mounted) setReady(true);
       }
     };
 
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = subscribeSession((user) => {
       try {
         syncWorkspaceContext(window.localStorage, user?.uid ?? null);
       } catch {
@@ -77,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (!user) {
         setBackendSession("RESTRICTED");
         setReady(true);
-        window.location.assign("/login");
+        window.location.assign(`/login?redirect=${encodeURIComponent(window.location.pathname)}`);
       } else if (!user.emailVerified) {
         setBackendSession("RESTRICTED");
         setReady(true);
@@ -87,19 +73,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
     });
 
-    const refreshWhenVisible = () => {
-      const user = auth.currentUser;
-      if (document.visibilityState === "visible" && user?.emailVerified) {
-        void validateSession(user, true);
-      }
+    const revalidate = async (mask: boolean) => {
+      const user = await currentSessionUser();
+      if (document.visibilityState === "visible" && user?.emailVerified) void validateSession(user, mask);
     };
+    const refreshWhenVisible = () => { void revalidate(true); };
     document.addEventListener("visibilitychange", refreshWhenVisible);
-    const interval = window.setInterval(() => {
-      const user = auth.currentUser;
-      if (document.visibilityState === "visible" && user?.emailVerified) {
-        void validateSession(user);
-      }
-    }, 60_000);
+    const interval = window.setInterval(() => { void revalidate(false); }, 60_000);
 
     return () => {
       mounted = false;
@@ -110,17 +90,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [sessionRetry]);
 
   async function handleSignOut() {
-    if (!firebaseAuth) return;
     setSignOutError(false);
     try {
-      await signOut(firebaseAuth);
+      await signOutSession();
     } catch {
       setSignOutError(true);
     }
   }
 
   if (!ready) return <main className="loading">{t("session.checking")}</main>;
-  if (firebaseConfigured && backendSession === "UNAVAILABLE") {
+  if (backendSession === "UNAVAILABLE") {
     return (
       <main className="loading" role="alert">
         <p>{t("session.unavailable")}</p>
@@ -132,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  if (!canShowProtectedContent({ firebaseConfigured, signedIn, backendSession })) return null;
+  if (!canShowProtectedContent({ firebaseConfigured: true, signedIn, backendSession })) return null;
 
   return (
     <div className="app-frame siraloom-workspace">
@@ -161,7 +140,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="app-content">
-        {!firebaseConfigured && <div className="configuration-notice">{t("development.notice")}</div>}
         <div key={workspaceIdentityKey(authUid)}>{children}</div>
       </main>
     </div>
