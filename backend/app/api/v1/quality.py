@@ -217,3 +217,78 @@ def assess_quality(analysis_id: UUID, body: QCAssessmentInput, db=Depends(get_db
         after_state={"status":result["status"],"rule_count":result["rule_count"],"profile":row.profile_name,"profile_version":row.profile_version},reason=body.reviewer_note)
     db.commit()
     return {"assessment_id":str(row.id),**result,"gate_status":result["status"],"profile_name":row.profile_name,"profile_version":row.profile_version}
+
+
+# --- Per-gene coverage (laboratory coverage report, e.g. mosdepth / Picard HsMetrics) -----------
+
+GENE_COVERAGE_METRIC = "GENE_PCT_BASES_AT_MIN_DEPTH"
+
+
+class GeneCoverageRow(BaseModel):
+    gene: str = Field(min_length=1, max_length=40)
+    pct_bases_at_min_depth: FiniteFloat = Field(ge=0, le=100)
+    mean_depth: FiniteFloat | None = Field(default=None, ge=0)
+
+
+class GeneCoverageImport(BaseModel):
+    min_depth: int = Field(default=20, ge=1, le=1000)
+    source: str = Field(default="LAB_COVERAGE_REPORT", max_length=100)
+    source_version: str | None = Field(default=None, max_length=100)
+    rows: list[GeneCoverageRow] = Field(min_length=1, max_length=50000)
+
+
+@router.post("/analyses/{analysis_id}/quality/gene-coverage", status_code=201)
+def import_gene_coverage(analysis_id: UUID, payload: GeneCoverageImport, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Record the laboratory's per-gene coverage (from its own validated pipeline) for gap reporting."""
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    _lock_analysis_for_qc_write(db, analysis)
+    for row in payload.rows:
+        db.add(TechnicalQCObservation(
+            id=uuid4(), analysis_id=analysis.id, metric_name=GENE_COVERAGE_METRIC,
+            metric_value=float(row.pct_bases_at_min_depth), metric_unit="percent", status="RECORDED",
+            source=payload.source, source_version=payload.source_version,
+            metadata_json={"gene": row.gene.strip().upper(), "min_depth": payload.min_depth,
+                           "mean_depth": row.mean_depth},
+        ))
+    AuditService(db).record(
+        event_type="GENE_COVERAGE_IMPORTED", case_id=analysis.case_id, analysis_id=analysis.id, actor_type="HUMAN",
+        actor_id=str(principal.user_id), subject_type="ANALYSIS", subject_id=str(analysis.id), operation="CREATE",
+        after_state={"genes": len(payload.rows), "min_depth": payload.min_depth, "source": payload.source},
+    )
+    db.commit()
+    return {"analysis_id": str(analysis.id), "genes_recorded": len(payload.rows)}
+
+
+def coverage_gaps(db, analysis, *, threshold_pct: float = 100.0) -> dict:
+    """Panel genes whose recorded coverage is below the laboratory threshold, or not reported at all."""
+    from backend.app.api.v1.gene_panels import case_panel_genes
+
+    rows = db.scalars(select(TechnicalQCObservation).where(
+        TechnicalQCObservation.analysis_id == analysis.id, TechnicalQCObservation.metric_name == GENE_COVERAGE_METRIC,
+    ).order_by(TechnicalQCObservation.created_at)).all()
+    latest: dict[str, TechnicalQCObservation] = {}
+    for row in rows:
+        latest[str((row.metadata_json or {}).get("gene") or "")] = row
+    panel_genes, panels = case_panel_genes(db, analysis.case_id)
+    scope = panel_genes or set(latest)
+    below = sorted(
+        ({"gene": g, "pct_bases_at_min_depth": latest[g].metric_value,
+          "min_depth": (latest[g].metadata_json or {}).get("min_depth"),
+          "mean_depth": (latest[g].metadata_json or {}).get("mean_depth")}
+         for g in scope if g in latest and (latest[g].metric_value or 0) < threshold_pct),
+        key=lambda r: r["pct_bases_at_min_depth"],
+    )
+    return {
+        "threshold_pct": threshold_pct, "panels": panels, "genes_in_scope": len(scope),
+        "genes_with_coverage": len([g for g in scope if g in latest]),
+        "below_threshold": below, "not_reported": sorted(g for g in scope if g not in latest),
+    }
+
+
+@router.get("/analyses/{analysis_id}/quality/coverage-gaps")
+def get_coverage_gaps(analysis_id: UUID, threshold_pct: float = 100.0, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    if not 0 <= threshold_pct <= 100:
+        raise HTTPException(status_code=422, detail="threshold_pct must be between 0 and 100")
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    return {"analysis_id": str(analysis.id), **coverage_gaps(db, analysis, threshold_pct=threshold_pct)}

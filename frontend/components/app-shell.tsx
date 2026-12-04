@@ -128,10 +128,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/app/workspace" className={isActive("/app/workspace") ? "active" : undefined} aria-current={isActive("/app/workspace") ? "page" : undefined}>{t("nav.variantWorkspace")}</Link>
           <Link href="/app/triage" className={isActive("/app/triage") ? "active" : undefined} aria-current={isActive("/app/triage") ? "page" : undefined}>{t("nav.triage")}</Link>
           <Link href="/app/panels" className={isActive("/app/panels") ? "active" : undefined} aria-current={isActive("/app/panels") ? "page" : undefined}>{t("nav.panels")}</Link>
+          <Link href="/app/quality" className={isActive("/app/quality") ? "active" : undefined} aria-current={isActive("/app/quality") ? "page" : undefined}>{t("nav.quality")}</Link>
+          <Link href="/app/pedigree" className={isActive("/app/pedigree") ? "active" : undefined} aria-current={isActive("/app/pedigree") ? "page" : undefined}>{t("nav.pedigree")}</Link>
           <span className="nav-label">{t("app.governance")}</span>
           <Link href="/app/review" className={isActive("/app/review") ? "active" : undefined} aria-current={isActive("/app/review") ? "page" : undefined}>{t("nav.reviewQueue")}</Link>
           <Link href="/app/resources" className={isActive("/app/resources") ? "active" : undefined} aria-current={isActive("/app/resources") ? "page" : undefined}>{t("nav.resources")}</Link>
           <Link href="/app/reports" className={isActive("/app/reports") ? "active" : undefined} aria-current={isActive("/app/reports") ? "page" : undefined}>{t("nav.reports")}</Link>
+          <Link href="/app/reanalysis" className={isActive("/app/reanalysis") ? "active" : undefined} aria-current={isActive("/app/reanalysis") ? "page" : undefined}>{t("nav.reanalysis")}</Link>
           <Link href="/app/audit" className={isActive("/app/audit") ? "active" : undefined} aria-current={isActive("/app/audit") ? "page" : undefined}>{t("nav.audit")}</Link>
           <Link href="/app/settings" className={isActive("/app/settings") ? "active" : undefined} aria-current={isActive("/app/settings") ? "page" : undefined}>{t("nav.settings")}</Link>
         </nav>

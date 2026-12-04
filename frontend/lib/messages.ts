@@ -351,6 +351,45 @@ export type TranslationKey =
   | "auth.googleFailed"
   | "auth.signOutFailed"
   | "auth.orgSwitch"
+  | "nav.quality"
+  | "nav.reanalysis"
+  | "nav.pedigree"
+  | "quality.kicker"
+  | "quality.title"
+  | "quality.lead"
+  | "quality.gate"
+  | "quality.noAssessment"
+  | "quality.observations"
+  | "quality.coverageImport"
+  | "quality.coverageHelp"
+  | "quality.minDepth"
+  | "quality.coverageFile"
+  | "quality.genesRecorded"
+  | "quality.coverageGaps"
+  | "quality.threshold"
+  | "quality.noPanel"
+  | "quality.genesWithCoverage"
+  | "quality.meanDepth"
+  | "quality.noGaps"
+  | "quality.notReported"
+  | "quality.reportNote"
+  | "reanalysis.kicker"
+  | "reanalysis.title"
+  | "reanalysis.lead"
+  | "reanalysis.trigger"
+  | "reanalysis.reason"
+  | "reanalysis.fromStep"
+  | "reanalysis.status"
+  | "reanalysis.created"
+  | "reanalysis.execute"
+  | "reanalysis.started"
+  | "reanalysis.none"
+  | "pedigree.kicker"
+  | "pedigree.title"
+  | "pedigree.lead"
+  | "pedigree.noCase"
+  | "pedigree.none"
+  | "pedigree.legend"
   | "triage.runPrioritisation"
   | "triage.prioritisationQueued"
   | "triage.prioritisation"
@@ -1691,6 +1730,45 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.phenotype": "Phenotype rank",
     "triage.combined": "combined",
     "triage.phenotypeScore": "phenotype",
+    "nav.quality": "QC & coverage",
+    "nav.reanalysis": "Reanalysis inbox",
+    "nav.pedigree": "Pedigree",
+    "quality.kicker": "TECHNICAL QUALITY",
+    "quality.title": "QC & coverage",
+    "quality.lead": "Technical QC gate for the analysis and per-gene coverage of the case's panel genes, reported as limitations in the final report.",
+    "quality.gate": "QC gate",
+    "quality.noAssessment": "No QC assessment recorded yet.",
+    "quality.observations": "Observations",
+    "quality.coverageImport": "Import per-gene coverage",
+    "quality.coverageHelp": "Tab- or comma-separated: gene, % of bases at or above the minimum depth, mean depth (optional). Produced by the laboratory's own validated pipeline (e.g. mosdepth or Picard HsMetrics).",
+    "quality.minDepth": "Minimum depth",
+    "quality.coverageFile": "Coverage file",
+    "quality.genesRecorded": "genes recorded",
+    "quality.coverageGaps": "Coverage gaps in genes in scope",
+    "quality.threshold": "Threshold",
+    "quality.noPanel": "No panel selected: all reported genes are in scope",
+    "quality.genesWithCoverage": "genes with coverage",
+    "quality.meanDepth": "Mean depth",
+    "quality.noGaps": "No gene below the threshold",
+    "quality.notReported": "No coverage reported",
+    "quality.reportNote": "These gaps are listed in the report limitations.",
+    "reanalysis.kicker": "REANALYSIS",
+    "reanalysis.title": "Reanalysis inbox",
+    "reanalysis.lead": "Cases affected by new resource releases (ClinVar, gnomAD, VEP, rules) or new clinical information. Each reanalysis creates a new, traceable analysis; amended reports follow the normal review and sign-out.",
+    "reanalysis.trigger": "Trigger",
+    "reanalysis.reason": "Reason",
+    "reanalysis.fromStep": "From step",
+    "reanalysis.status": "Status",
+    "reanalysis.created": "Created",
+    "reanalysis.execute": "Start reanalysis",
+    "reanalysis.started": "Reanalysis started.",
+    "reanalysis.none": "No reanalysis candidates.",
+    "pedigree.kicker": "FAMILY",
+    "pedigree.title": "Pedigree",
+    "pedigree.lead": "Family structure for the current case, used for inheritance and segregation evidence.",
+    "pedigree.noCase": "Select a case first.",
+    "pedigree.none": "No pedigree members recorded for this case.",
+    "pedigree.legend": "Square = male, circle = female, diamond = unknown sex; filled = affected, hatched = unknown status; red arrow = proband; ✓ = sampled.",
     "auth.workspaceContext": "Genomic laboratory workspace",
     "auth.secure": "SECURE ACCESS",
     "auth.login.title": "Sign in to your workspace",
@@ -2732,6 +2810,45 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.phenotype": "ترتيب النمط الظاهري",
     "triage.combined": "المجمّع",
     "triage.phenotypeScore": "النمط الظاهري",
+    "nav.quality": "الجودة والتغطية",
+    "nav.reanalysis": "صندوق إعادة التحليل",
+    "nav.pedigree": "شجرة العائلة",
+    "quality.kicker": "الجودة التقنية",
+    "quality.title": "الجودة والتغطية",
+    "quality.lead": "بوابة الجودة التقنية للتحليل وتغطية كل جين من جينات لوحة الحالة، وتُذكر كقيود في التقرير النهائي.",
+    "quality.gate": "بوابة الجودة",
+    "quality.noAssessment": "لا يوجد تقييم جودة مسجل بعد.",
+    "quality.observations": "الملاحظات",
+    "quality.coverageImport": "استيراد التغطية لكل جين",
+    "quality.coverageHelp": "مفصولة بعلامة جدولة أو فاصلة: الجين، نسبة القواعد عند الحد الأدنى للعمق أو أعلى، متوسط العمق (اختياري). تُنتج من خط عمل المختبر المعتمد (مثل mosdepth أو Picard HsMetrics).",
+    "quality.minDepth": "الحد الأدنى للعمق",
+    "quality.coverageFile": "ملف التغطية",
+    "quality.genesRecorded": "جين مسجل",
+    "quality.coverageGaps": "فجوات التغطية في الجينات ضمن النطاق",
+    "quality.threshold": "الحد",
+    "quality.noPanel": "لم تُختر لوحة: كل الجينات المبلغ عنها ضمن النطاق",
+    "quality.genesWithCoverage": "جين بتغطية",
+    "quality.meanDepth": "متوسط العمق",
+    "quality.noGaps": "لا يوجد جين أقل من الحد",
+    "quality.notReported": "لم يُبلغ عن تغطية",
+    "quality.reportNote": "تُدرج هذه الفجوات في قيود التقرير.",
+    "reanalysis.kicker": "إعادة التحليل",
+    "reanalysis.title": "صندوق إعادة التحليل",
+    "reanalysis.lead": "الحالات المتأثرة بإصدارات موارد جديدة (ClinVar وgnomAD وVEP والقواعد) أو معلومات سريرية جديدة. تُنشئ كل إعادة تحليل تحليلاً جديداً قابلاً للتتبع، وتخضع التقارير المعدلة للمراجعة والتوقيع المعتاد.",
+    "reanalysis.trigger": "المحفز",
+    "reanalysis.reason": "السبب",
+    "reanalysis.fromStep": "من الخطوة",
+    "reanalysis.status": "الحالة",
+    "reanalysis.created": "تاريخ الإنشاء",
+    "reanalysis.execute": "بدء إعادة التحليل",
+    "reanalysis.started": "بدأت إعادة التحليل.",
+    "reanalysis.none": "لا توجد حالات مرشحة لإعادة التحليل.",
+    "pedigree.kicker": "العائلة",
+    "pedigree.title": "شجرة العائلة",
+    "pedigree.lead": "بنية العائلة للحالة الحالية، وتُستخدم في أدلة الوراثة والانعزال.",
+    "pedigree.noCase": "اختر حالة أولاً.",
+    "pedigree.none": "لا يوجد أفراد مسجلون في شجرة العائلة لهذه الحالة.",
+    "pedigree.legend": "مربع = ذكر، دائرة = أنثى، معين = جنس غير معروف؛ ممتلئ = مصاب، مخطط = حالة غير معروفة؛ سهم أحمر = الحالة الدالة؛ ✓ = تم أخذ عينة.",
     "auth.workspaceContext": "مساحة عمل المختبر الجينومي",
     "auth.secure": "الوصول الآمن",
     "auth.login.title": "تسجيل الدخول إلى مساحة العمل",

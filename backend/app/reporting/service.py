@@ -904,9 +904,16 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
     )
     versions = analysis.configuration.get("versions", {}) if isinstance(analysis.configuration, dict) else {}
     technical_quality = technical_quality_snapshot(db, analysis.id)
+    from backend.app.api.v1.gene_panels import case_panel_genes
+    from backend.app.api.v1.quality import coverage_gaps
+
+    panel_genes, panels = case_panel_genes(db, analysis.case_id)
+    gaps = coverage_gaps(db, analysis)
 
     return {
         "report_schema_version": "1.4.0",
+        "test_scope": {"gene_panels": panels, "panel_gene_count": len(panel_genes)},
+        "coverage_gaps": gaps,
         "report_version": 1,
         "report_status": "DRAFT",
         "report_type": report_type,
@@ -931,7 +938,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         },
         "reference_build": analysis.reference_build,
         "product_scope": {
-            "product": "SIRALOOM Rare-Disease SNV/INDEL",
+            "product": "SIRALOOM Germline Variant Interpretation",
             "scope_version": "1.0.0",
             "included_variant_classes": ["SNV", "INDEL"],
             "excluded_variant_classes": [
@@ -963,7 +970,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         },
         "findings": findings,
         "methodology": (
-            "SIRALOOM Rare-Disease SNV/INDEL VCF interpretation workflow. "
+            "SIRALOOM Germline Variant Interpretation (SNV/INDEL from VCF). "
             "The product's analytical scope is fixed to SNV and INDEL; the report "
             "records the exact reference, resource, and workflow versions used."
         ),
@@ -1211,8 +1218,11 @@ th,td {{ border:1px solid #bbb; padding:4px; vertical-align:top; }} th {{ backgr
 {quality_html}
 <h2>{'Methodology' if not bilingual else 'Methodology / المنهجية'}</h2>
 <p>{html.escape(content['methodology'])}</p>
+<h2>{'Test Scope' if not bilingual else 'Test Scope / نطاق الفحص'}</h2>
+<p>{html.escape(', '.join(f"{p.get('name')} v{p.get('version')} ({p.get('source')})" for p in (content.get('test_scope') or {}).get('gene_panels', [])) or 'No gene panel selected: all genes in the VCF were analysed.')}</p>
 <h2>{'Limitations' if not bilingual else 'Limitations / القيود'}</h2>
 <p>{html.escape(content['limitations'])}</p>
+<p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
 <h2>{'Recommendations' if not bilingual else 'Recommendations / التوصيات'}</h2>
 <p>{html.escape(str(content.get('recommendations') or '-'))}</p>
 <h2>{'References' if not bilingual else 'References / المراجع'}</h2>
@@ -1243,3 +1253,18 @@ def render_pdf(content: dict[str, Any]) -> bytes:
         if not pdf_path.is_file() or pdf_path.stat().st_size < 500:
             raise RuntimeError("Report renderer produced no usable PDF")
         return pdf_path.read_bytes()
+
+
+def _coverage_gap_statement(gaps: dict) -> str:
+    """Plain-language coverage limitation for the report (from the laboratory's coverage report)."""
+    below = gaps.get("below_threshold") or []
+    missing = gaps.get("not_reported") or []
+    if not gaps or (not below and not missing and not gaps.get("genes_with_coverage")):
+        return "Per-gene coverage was not provided to SIRALOOM; coverage limitations must be assessed from the laboratory's own QC."
+    parts = []
+    if below:
+        listed = ", ".join(f"{g['gene']} ({g['pct_bases_at_min_depth']:.1f}% ≥{g.get('min_depth')}x)" for g in below[:50])
+        parts.append(f"Genes below the coverage threshold ({gaps.get('threshold_pct')}%): {listed}.")
+    if missing:
+        parts.append("No coverage reported for: " + ", ".join(missing[:50]) + ".")
+    return " ".join(parts) or "All genes in scope met the coverage threshold."
