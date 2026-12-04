@@ -1,0 +1,122 @@
+"""Phenotype prioritisation orchestration: run the laboratory's governed Exomiser on a case."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from backend.app.infrastructure.db.models import (
+    Analysis,
+    Artifact,
+    PhenotypeObservation,
+    Resource,
+    Specimen,
+)
+from backend.app.infrastructure.db.phenotype_prioritisation import PhenotypePrioritisationRun
+
+RESOURCE_TYPE = "PHENOTYPE_PRIORITISATION"
+
+
+class PrioritisationError(ValueError):
+    pass
+
+
+def case_hpo_terms(db: Session, case_id: UUID) -> dict:
+    """Proband HPO terms: PRESENT → observed; ABSENT/EXCLUDED → excluded (Exomiser negated features)."""
+    rows = db.scalars(select(PhenotypeObservation).where(
+        PhenotypeObservation.case_id == case_id, PhenotypeObservation.subject_member_id.is_(None),
+    )).all()
+    present, excluded = set(), set()
+    for row in rows:
+        term = row.canonical_hpo_id or row.hpo_id
+        status = str(row.phenotype_status or ("PRESENT" if row.present else "ABSENT")).upper()
+        if status == "PRESENT":
+            present.add(term)
+        elif status in {"ABSENT", "EXCLUDED"}:
+            excluded.add(term)
+    return {"present": sorted(present), "excluded": sorted(excluded - present)}
+
+
+def active_prioritisation_resource(db: Session, organization_id: UUID, genome_build: str) -> Resource | None:
+    return db.scalar(select(Resource).where(
+        Resource.organization_id == organization_id, Resource.resource_type == RESOURCE_TYPE,
+        Resource.status == "ACTIVE", Resource.genome_build == genome_build,
+    ).order_by(Resource.version.desc()))
+
+
+def request_run(db: Session, *, analysis: Analysis, organization_id: UUID, user_id: UUID) -> PhenotypePrioritisationRun:
+    from uuid import uuid4
+
+    build = str(analysis.reference_build)
+    resource = active_prioritisation_resource(db, organization_id, build)
+    if resource is None:
+        raise PrioritisationError(
+            f"No approved phenotype prioritisation resource (e.g. Exomiser) is active for {build}. "
+            "Register, qualify and approve it in Resources first."
+        )
+    terms = case_hpo_terms(db, analysis.case_id)
+    if not terms["present"]:
+        raise PrioritisationError("Record at least one observed HPO term for the proband before prioritisation")
+    run = PhenotypePrioritisationRun(
+        id=uuid4(), analysis_id=analysis.id, case_id=analysis.case_id, resource_id=resource.id,
+        status="QUEUED", hpo_terms=terms, provenance={}, results=[], requested_by=user_id,
+    )
+    db.add(run)
+    db.flush()
+    return run
+
+
+def execute_run(db: Session, run_id: UUID) -> PhenotypePrioritisationRun:
+    """Worker-side execution. Results are Exomiser's own gene scores, stored verbatim."""
+    from backend.app.adapters.phenotype.exomiser import ExomiserError, ExomiserRunner
+    from backend.app.workflows.variant import _materialize_artifact_for_worker
+
+    run = db.get(PhenotypePrioritisationRun, run_id)
+    if run is None or run.status not in {"QUEUED", "FAILED"}:
+        return run
+    run.status = "RUNNING"
+    db.commit()
+    temporary = []
+    try:
+        analysis = db.get(Analysis, run.analysis_id)
+        resource = db.get(Resource, run.resource_id)
+        artifact = db.get(Artifact, analysis.input_artifact_id) if analysis.input_artifact_id else None
+        if artifact is None:
+            raise PrioritisationError("The analysis has no input VCF artifact")
+        specimen = db.get(Specimen, artifact.specimen_id) if artifact.specimen_id else None
+        sample = str(((specimen.metadata_json or {}) if specimen else {}).get("vcf_sample_name") or "")
+        if not sample:
+            raise PrioritisationError("The input VCF specimen has no explicit VCF sample mapping")
+        toolchain = dict(((resource.metadata_json or {}).get("execution") or {}).get("toolchain") or {})
+        runner = ExomiserRunner(toolchain)
+        vcf_path = _materialize_artifact_for_worker(db, artifact, temporary)
+        results, provenance = runner.run(
+            vcf=vcf_path, assembly=str(analysis.reference_build), sample_id=sample,
+            present=list(run.hpo_terms["present"]), excluded=list(run.hpo_terms.get("excluded") or []),
+        )
+        run.results = [r.as_dict() for r in results]
+        run.provenance = {**provenance, "resource_id": str(resource.id), "resource_version": resource.version}
+        run.status = "SUCCEEDED"
+    except (ExomiserError, PrioritisationError, OSError, RuntimeError) as exc:
+        run.status = "FAILED"
+        run.error = str(exc)[:4000]
+    finally:
+        for path in temporary:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+    run.completed_at = datetime.now(timezone.utc)
+    db.commit()
+    return run
+
+
+def latest_scores_by_gene(db: Session, analysis_id: UUID) -> tuple[dict[str, dict], dict | None]:
+    run = db.scalar(select(PhenotypePrioritisationRun).where(
+        PhenotypePrioritisationRun.analysis_id == analysis_id, PhenotypePrioritisationRun.status == "SUCCEEDED",
+    ).order_by(PhenotypePrioritisationRun.created_at.desc()))
+    if run is None:
+        return {}, None
+    return {r["gene_symbol"]: r for r in run.results}, {"run_id": str(run.id), **(run.provenance or {}), "hpo_terms": run.hpo_terms}

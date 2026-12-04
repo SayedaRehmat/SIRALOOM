@@ -57,3 +57,15 @@ def test_known_pathogenic_is_kept_even_if_common_and_tier1():
 def test_invalid_model_rejected():
     with pytest.raises(ValueError):
         TriageRequest(inheritance_model="MITOCHONDRIAL")
+
+
+def test_exomiser_score_orders_within_tier():
+    from uuid import UUID
+    rows = [row("GENEA", "missense_variant"), row("GENEB", "missense_variant")]
+    populations = {UUID(r["variant_id"]): pop(1e-6) for r in rows}
+    calls = {UUID(r["variant_id"]): {"zygosity": "HETEROZYGOUS"} for r in rows}
+    scores = {"GENEB": {"rank": 1, "phenotype_score": 0.9, "combined_score": 0.95}, "GENEA": {"rank": 2, "phenotype_score": 0.1, "combined_score": 0.2}}
+    result = triage_rows(rows, populations, calls, TriageRequest(), scores, {"exomiser_version": "15.1.0"})
+    assert [v["gene"] for v in result["variants"]] == ["GENEB", "GENEA"]
+    assert result["variants"][0]["phenotype_rank"] == 1
+    assert result["phenotype_prioritisation"]["exomiser_version"] == "15.1.0"

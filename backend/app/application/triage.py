@@ -114,7 +114,8 @@ def _frequency(populations: dict[str, object]) -> tuple[float | None, str | None
     return None, None
 
 
-def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request: TriageRequest) -> dict:
+def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request: TriageRequest,
+                phenotype_scores: dict[str, dict] | None = None, phenotype_run: dict | None = None) -> dict:
     """Pure triage over pre-loaded data (kept separate for testing)."""
     model = request.inheritance_model
     threshold = request.frequency_threshold
@@ -172,14 +173,24 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         c.reasons.insert(0, why)
         triaged.append(c)
 
+    scores = phenotype_scores or {}
+    for c in triaged:
+        score = scores.get(str(c.row.get("gene") or "").upper())
+        c.row = {**c.row, "phenotype_rank": score.get("rank") if score else None,
+                 "phenotype_score": score.get("phenotype_score") if score else None,
+                 "exomiser_combined_score": score.get("combined_score") if score else None}
     order = {"TIER_1": 0, "TIER_2": 1, "TIER_3": 2, "UNTIERED": 3}
-    triaged.sort(key=lambda c: (order[c.tier], -IMPACT_ORDER[c.impact], c.frequency if c.frequency is not None else -1))
+    # Within a tier, Exomiser's combined score (when run) orders curation; otherwise impact and rarity.
+    triaged.sort(key=lambda c: (order[c.tier], -(c.row.get("exomiser_combined_score") or 0), -IMPACT_ORDER[c.impact],
+                                c.frequency if c.frequency is not None else -1))
     return {
         "basis": {
             "impact": "Ensembl VEP IMPACT categories",
             "tiering": "Genomics England rare-disease tiering (Tier 1-3)",
             "frequency": "gnomAD FAF95 max → group max → global; threshold is laboratory policy",
+            "phenotype": "Exomiser combined score within tier (when a prioritisation run exists)",
         },
+        "phenotype_prioritisation": phenotype_run,
         "request": {
             "inheritance_model": model, "frequency_threshold": threshold,
             "panel_genes": sorted(panel), "include_low_impact": request.include_low_impact,
@@ -199,4 +210,7 @@ def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> d
     populations: dict[UUID, dict[str, PopulationObservation]] = defaultdict(dict)
     for obs in db.scalars(select(PopulationObservation).where(PopulationObservation.analysis_id == analysis_id)).all():
         populations[obs.variant_id][obs.population_code] = obs
-    return triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id), request)
+    from backend.app.application.phenotype_prioritisation import latest_scores_by_gene
+
+    scores, run = latest_scores_by_gene(db, analysis_id)
+    return triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id), request, scores, run)

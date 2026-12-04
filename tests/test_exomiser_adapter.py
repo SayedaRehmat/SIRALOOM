@@ -1,0 +1,76 @@
+import json
+
+import pytest
+
+from backend.app.adapters.phenotype.exomiser import (
+    ExomiserError,
+    ExomiserRunner,
+    build_phenopacket,
+    parse_gene_results,
+)
+
+
+def test_phenopacket_contains_observed_and_excluded_terms():
+    packet = build_phenopacket(sample_id="P1", present=["HP:0001250", "HP:0001263"], excluded=["HP:0000252"])
+    feats = packet["phenotypicFeatures"]
+    assert [f["type"]["id"] for f in feats] == ["HP:0001250", "HP:0001263", "HP:0000252"]
+    assert feats[-1]["excluded"] is True
+
+
+@pytest.mark.parametrize("terms", [[], ["HP:123"], ["seizure"]])
+def test_phenopacket_rejects_missing_or_invalid_terms(terms):
+    with pytest.raises(ExomiserError):
+        build_phenopacket(sample_id="P1", present=terms)
+
+
+def test_parse_keeps_best_score_per_gene_and_ranks():
+    lines = [
+        json.dumps({"geneSymbol": "SCN1A", "modeOfInheritance": "AUTOSOMAL_DOMINANT", "combinedScore": 0.95, "priorityScore": 0.9, "variantScore": 1.0}),
+        json.dumps({"geneSymbol": "SCN1A", "modeOfInheritance": "AUTOSOMAL_RECESSIVE", "combinedScore": 0.40, "priorityScore": 0.9, "variantScore": 0.5}),
+        json.dumps({"geneSymbol": "TTN", "modeOfInheritance": "AUTOSOMAL_DOMINANT", "combinedScore": 0.10, "priorityScore": 0.2, "variantScore": 0.7}),
+    ]
+    results = parse_gene_results(lines)
+    assert [(r.gene_symbol, r.rank, r.combined_score, r.mode_of_inheritance) for r in results] == [
+        ("SCN1A", 1, 0.95, "AUTOSOMAL_DOMINANT"), ("TTN", 2, 0.10, "AUTOSOMAL_DOMINANT")]
+
+
+def test_runner_requires_pinned_contract(tmp_path):
+    base = {"java_binary": "/usr/bin/java", "jar": "/opt/exomiser/exomiser-cli.jar", "jar_sha256": "a" * 64,
+            "data_directory": "/data/references/exomiser", "exomiser_version": "15.1.0",
+            "genome_data_version": "2609", "phenotype_data_version": "2609"}
+    runner = ExomiserRunner(base)
+    cmd = runner.command(phenopacket=tmp_path / "p.json", vcf=tmp_path / "x.vcf.gz", assembly="GRCh38", output_dir=tmp_path / "o", ped=None)
+    assert "-Dexomiser.hg38.data-version=2609" in cmd and "-Dexomiser.phenotype.data-version=2609" in cmd
+    assert cmd[cmd.index("--assembly") + 1] == "hg38" and "analyse" in cmd
+    for key, value in (("jar_sha256", "short"), ("genome_data_version", "latest"), ("data_directory", "relative/path")):
+        with pytest.raises(ExomiserError):
+            ExomiserRunner({**base, key: value})
+
+
+def test_hpo_terms_split_present_and_excluded():
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from backend.app.application import phenotype_prioritisation as pp
+
+    rows = [
+        SimpleNamespace(hpo_id="HP:0001250", canonical_hpo_id=None, phenotype_status="PRESENT", present=True),
+        SimpleNamespace(hpo_id="HP:0000252", canonical_hpo_id=None, phenotype_status="EXCLUDED", present=False),
+        SimpleNamespace(hpo_id="HP:0001263", canonical_hpo_id="HP:0001263", phenotype_status="UNKNOWN", present=True),
+    ]
+    db = SimpleNamespace(scalars=lambda _q: SimpleNamespace(all=lambda: rows))
+    assert pp.case_hpo_terms(db, uuid4()) == {"present": ["HP:0001250"], "excluded": ["HP:0000252"]}
+
+
+def test_request_run_requires_active_resource_and_hpo(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from backend.app.application import phenotype_prioritisation as pp
+
+    analysis = SimpleNamespace(id=uuid4(), case_id=uuid4(), reference_build="GRCh38")
+    monkeypatch.setattr(pp, "active_prioritisation_resource", lambda *a: None)
+    with pytest.raises(pp.PrioritisationError, match="No approved phenotype prioritisation resource"):
+        pp.request_run(None, analysis=analysis, organization_id=uuid4(), user_id=uuid4())
+    monkeypatch.setattr(pp, "active_prioritisation_resource", lambda *a: SimpleNamespace(id=uuid4()))
+    monkeypatch.setattr(pp, "case_hpo_terms", lambda *a: {"present": [], "excluded": []})
+    with pytest.raises(pp.PrioritisationError, match="at least one observed HPO term"):
+        pp.request_run(None, analysis=analysis, organization_id=uuid4(), user_id=uuid4())

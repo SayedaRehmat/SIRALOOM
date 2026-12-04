@@ -351,6 +351,13 @@ export type TranslationKey =
   | "auth.googleFailed"
   | "auth.signOutFailed"
   | "auth.orgSwitch"
+  | "triage.runPrioritisation"
+  | "triage.prioritisationQueued"
+  | "triage.prioritisation"
+  | "triage.noPrioritisation"
+  | "triage.col.phenotype"
+  | "triage.combined"
+  | "triage.phenotypeScore"
   | "triage.panelOverride"
   | "nav.panels"
   | "panels.kicker"
@@ -1677,6 +1684,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.selected": "Selected for case",
     "panels.useForCase": "Use for current case",
     "triage.panelOverride": "Genes (empty = genes of the panels selected for this case)",
+    "triage.runPrioritisation": "Run phenotype prioritisation (Exomiser)",
+    "triage.prioritisationQueued": "Phenotype prioritisation queued. Run triage again when it completes.",
+    "triage.prioritisation": "Phenotype prioritisation",
+    "triage.noPrioritisation": "No phenotype prioritisation yet: candidates are ordered by tier, impact and rarity.",
+    "triage.col.phenotype": "Phenotype rank",
+    "triage.combined": "combined",
+    "triage.phenotypeScore": "phenotype",
     "auth.workspaceContext": "Genomic laboratory workspace",
     "auth.secure": "SECURE ACCESS",
     "auth.login.title": "Sign in to your workspace",
@@ -2711,6 +2725,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.selected": "مختارة للحالة",
     "panels.useForCase": "استخدام للحالة الحالية",
     "triage.panelOverride": "الجينات (فارغ = جينات اللوحات المختارة لهذه الحالة)",
+    "triage.runPrioritisation": "تشغيل ترتيب الأولويات حسب النمط الظاهري (Exomiser)",
+    "triage.prioritisationQueued": "تمت جدولة ترتيب الأولويات. شغّل الفرز مرة أخرى عند اكتماله.",
+    "triage.prioritisation": "ترتيب الأولويات حسب النمط الظاهري",
+    "triage.noPrioritisation": "لا يوجد ترتيب حسب النمط الظاهري بعد: المرشحون مرتبون حسب المستوى والتأثير والندرة.",
+    "triage.col.phenotype": "ترتيب النمط الظاهري",
+    "triage.combined": "المجمّع",
+    "triage.phenotypeScore": "النمط الظاهري",
     "auth.workspaceContext": "مساحة عمل المختبر الجينومي",
     "auth.secure": "الوصول الآمن",
     "auth.login.title": "تسجيل الدخول إلى مساحة العمل",

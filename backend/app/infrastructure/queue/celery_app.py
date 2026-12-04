@@ -1659,6 +1659,17 @@ if Celery is not None:
                     lock.close()
 
 
+    @celery_app.task(name="siraloom.run_phenotype_prioritisation", autoretry_for=(), acks_late=True)
+    def run_phenotype_prioritisation_task(run_id: str):
+        from uuid import UUID as _UUID
+
+        from backend.app.application.phenotype_prioritisation import execute_run
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        with SessionLocal() as db:
+            run = execute_run(db, _UUID(run_id))
+            return {"run_id": run_id, "status": getattr(run, "status", None)}
+
 else:
     class _UnavailableTask:
         def delay(self, *_args, **_kwargs):
@@ -1670,4 +1681,5 @@ else:
     run_case_export_task = _UnavailableTask()
     run_resource_staging_task = _UnavailableTask()
     run_resource_qualification_task = _UnavailableTask()
+    run_phenotype_prioritisation_task = _UnavailableTask()
     discover_scientific_resources = _UnavailableTask()

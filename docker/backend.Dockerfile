@@ -92,7 +92,7 @@ RUN set -eux \
         sleep "$((attempt * 10))"; \
     done \
     && test "$apt_update_succeeded" = 1 \
-    && apt-get install -y --no-install-recommends ca-certificates libcairo2 libpango-1.0-0 libpangoft2-1.0-0 shared-mime-info fonts-noto-core postgresql-client \
+    && apt-get install -y --no-install-recommends ca-certificates libcairo2 libpango-1.0-0 libpangoft2-1.0-0 shared-mime-info fonts-noto-core postgresql-client openjdk-21-jre-headless \
     && test -s /etc/ssl/certs/ca-certificates.crt \
     && python -c 'import os, ssl; p=ssl.get_default_verify_paths(); expected=os.environ["SSL_CERT_FILE"]; assert p.cafile == expected, f"Python TLS CA file is {p.cafile}, expected {expected}"; assert os.path.isdir(os.environ["SSL_CERT_DIR"])' \
     && rm -rf /var/lib/apt/lists/* \
@@ -122,6 +122,7 @@ RUN lock_sha_before="$(sha256sum uv.lock | cut -d ' ' -f1)" \
     && test "$(bcftools --version | sed -n '2s/.*htslib //p')" = "${HTSLIB_VERSION}" \
     && test "$(samtools --version | head -n1)" = "samtools ${SAMTOOLS_VERSION}" \
     && vep --help | grep -Eq "ensembl-vep +: ${VEP_VERSION}" \
+    && java -version 2>&1 | grep -Eq 'version "21' \
     && rm -f /usr/local/bin/uv
 
 RUN chmod +x scripts/start_api_with_worker.sh
