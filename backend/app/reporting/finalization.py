@@ -578,6 +578,19 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
         raise ReportFinalizationError("Report case not found")
     db.refresh(case_lock, with_for_update=True)
 
+    from backend.app.config import settings as _settings
+
+    prepared_by = str((report.content_json or {}).get("prepared_by") or "")
+    if (
+        report.status != REPORT_STATUS_FINAL
+        and _settings.report_independent_signout_required
+        and prepared_by
+        and prepared_by == str(approver_id)
+    ):
+        raise ReportFinalizationError(
+            "Laboratory policy requires independent sign-out: the person who prepared this report cannot sign it out"
+        )
+
     if report.status == REPORT_STATUS_FINAL:
         if not has_valid_signed_artifact(db, report):
             raise ReportFinalizationError(

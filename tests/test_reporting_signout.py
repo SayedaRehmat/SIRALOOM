@@ -1065,3 +1065,14 @@ def test_signed_report_requires_draft_artifact():
         assert "immutable draft artifact" in str(exc)
     else:
         raise AssertionError("Sign-out must require an immutable draft artifact")
+
+
+def test_independent_signout_policy_blocks_the_report_preparer(monkeypatch):
+    from backend.app.config import settings
+
+    db, reviewer, analysis, report = seed_finalizable_report()
+    report.content_json = {**(report.content_json or {}), "prepared_by": str(reviewer.id)}
+    db.commit()
+    monkeypatch.setattr(settings, "report_independent_signout_required", True)
+    with pytest.raises(ReportFinalizationError, match="independent sign-out"):
+        finalize_report(db, report_id=report.id, approver_id=reviewer.id, reason="Sign out")

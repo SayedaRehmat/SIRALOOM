@@ -117,6 +117,8 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
         report_type=payload.report_type,
         include_full_evidence=payload.include_full_evidence,
     )
+    # Record who prepared the draft (part of the hashed content) for the independent sign-out policy.
+    content = {**content, "prepared_by": str(principal.user_id)}
     last = db.scalar(
         select(func.max(Report.report_version)).where(
             Report.case_id == analysis.case_id,

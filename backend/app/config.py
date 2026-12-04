@@ -107,6 +107,8 @@ class Settings(BaseSettings):
     # off: no checks (development); warn: report status only; enforce: block new
     # analyses without a valid license. Existing records are never license-gated.
     license_enforcement: str = "off"
+    # Laboratory policy: the report signatory must differ from the person who prepared the draft.
+    report_independent_signout_required: bool = False
     # Installation edition presented to users: self_hosted | hosted.
     deployment_mode: str = "self_hosted"
 
