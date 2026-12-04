@@ -1670,6 +1670,19 @@ if Celery is not None:
             run = execute_run(db, _UUID(run_id))
             return {"run_id": run_id, "status": getattr(run, "status", None)}
 
+    @celery_app.task(name="siraloom.run_sample_identity_qc", autoretry_for=(), acks_late=True)
+    def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None):
+        from uuid import UUID as _UUID
+
+        from backend.app.domain.sample_identity_qc import SampleIdentityQCError, run_for_analysis
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        with SessionLocal() as db:
+            try:
+                return run_for_analysis(db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate)
+            except SampleIdentityQCError as exc:
+                return {"analysis_id": analysis_id, "status": "FAILED", "error": str(exc)}
+
 else:
     class _UnavailableTask:
         def delay(self, *_args, **_kwargs):
@@ -1682,4 +1695,5 @@ else:
     run_resource_staging_task = _UnavailableTask()
     run_resource_qualification_task = _UnavailableTask()
     run_phenotype_prioritisation_task = _UnavailableTask()
+    run_sample_identity_qc_task = _UnavailableTask()
     discover_scientific_resources = _UnavailableTask()

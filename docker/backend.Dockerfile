@@ -75,7 +75,7 @@ ARG VEP_VERSION
 RUN printf '#!/bin/sh\nPATH=/opt/vep/bin:/usr/bin:/bin LD_LIBRARY_PATH=/opt/vep/lib PERL5LIB= exec /opt/vep/bin/vep "$@"\n' > /usr/local/bin/vep \
     && chmod 0755 /usr/local/bin/vep
 ENV VEP_VERSION=${VEP_VERSION} VEP_EXECUTABLE=/usr/local/bin/vep
-ENV PATH="/opt/venv/bin:/opt/conda/bin:${PATH}" LD_LIBRARY_PATH="/opt/conda/lib"
+ENV PATH="/opt/venv/bin:/opt/conda/bin:${PATH}" LD_LIBRARY_PATH="/opt/conda/lib" BCFTOOLS_PLUGINS=/opt/conda/libexec/bcftools
 
 # Resolve the application dependency graph only from the committed uv lock.
 # The lock manager itself is pinned and removed from the final runtime image.

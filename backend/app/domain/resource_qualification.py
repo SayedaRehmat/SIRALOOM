@@ -138,6 +138,7 @@ def _qualify_vep_runtime(execution: Any, blockers: list[str], checks: dict[str, 
         provider = VEPProvider.from_execution_contract(execution)
         build = str((execution.toolchain or {}).get("assembly") or "")
         checks["vep_runtime"] = provider.verify_local_runtime(build)
+        checks["vep_plugins"] = provider.verify_plugins()
         from backend.app.domain.compatibility import CompatibilityError, check_vep_pairing
 
         try:

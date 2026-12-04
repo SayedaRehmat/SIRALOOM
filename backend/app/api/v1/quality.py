@@ -292,3 +292,48 @@ def get_coverage_gaps(analysis_id: UUID, threshold_pct: float = 100.0, db=Depend
         raise HTTPException(status_code=422, detail="threshold_pct must be between 0 and 100")
     analysis = get_accessible_analysis(analysis_id, db, principal)
     return {"analysis_id": str(analysis.id), **coverage_gaps(db, analysis, threshold_pct=threshold_pct)}
+
+
+class SampleIdentityRequest(BaseModel):
+    # Laboratory policy: the maximum autosomal Mendelian error rate its validation accepts for a true trio.
+    max_trio_error_rate: FiniteFloat | None = Field(default=None, ge=0, le=1)
+
+
+@router.post("/analyses/{analysis_id}/quality/sample-identity", status_code=202)
+def request_sample_identity_qc(analysis_id: UUID, payload: SampleIdentityRequest, db=Depends(get_db),
+                               principal: Principal = Depends(get_current_principal)):
+    """Queue the genetic sex check (all mapped samples) and trio Mendelian consistency check."""
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    AuditService(db).record(
+        event_type="SAMPLE_IDENTITY_QC_REQUESTED", case_id=analysis.case_id, analysis_id=analysis.id, actor_type="HUMAN",
+        actor_id=str(principal.user_id), subject_type="ANALYSIS", subject_id=str(analysis.id), operation="CREATE",
+        after_state={"max_trio_error_rate": payload.max_trio_error_rate},
+    )
+    db.commit()
+    from backend.app.infrastructure.queue.celery_app import run_sample_identity_qc_task
+
+    try:
+        run_sample_identity_qc_task.delay(str(analysis.id), payload.max_trio_error_rate)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Sample identity QC could not be queued") from exc
+    return {"analysis_id": str(analysis.id), "status": "QUEUED"}
+
+
+@router.get("/analyses/{analysis_id}/quality/sample-identity")
+def get_sample_identity_qc(analysis_id: UUID, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    from backend.app.domain.sample_identity_qc import SEX_METRIC, TRIO_METRIC
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    rows = db.scalars(select(TechnicalQCObservation).where(
+        TechnicalQCObservation.analysis_id == analysis.id,
+        TechnicalQCObservation.metric_name.in_([SEX_METRIC, TRIO_METRIC]),
+    ).order_by(TechnicalQCObservation.created_at)).all()
+    latest_sex: dict[str, dict] = {}
+    trio = None
+    for row in rows:
+        if row.metric_name == SEX_METRIC:
+            latest_sex[str((row.metadata_json or {}).get("sample"))] = {**(row.metadata_json or {}), "tool": row.source_version}
+        else:
+            trio = {**(row.metadata_json or {}), "tool": row.source_version}
+    return {"analysis_id": str(analysis.id), "sex_check": list(latest_sex.values()), "trio_check": trio}

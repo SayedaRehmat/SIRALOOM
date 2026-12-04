@@ -70,6 +70,52 @@ def _is_hom(zygosity: str) -> bool:
     return zygosity in {"HOMOZYGOUS", "HOMOZYGOUS_ALT", "HOM_ALT", "HEMIZYGOUS"}
 
 
+_ALT_RE = __import__("re").compile(r"[/|]")
+
+
+def _carries_alt(genotype: str | None) -> bool | None:
+    """True if a VCF GT carries a non-reference allele, False if hom-ref, None if missing/unknown."""
+    gt = str(genotype or "").strip()
+    if not gt or gt in {".", "./.", ".|."}:
+        return None
+    alleles = [a for a in _ALT_RE.split(gt) if a != "."]
+    if not alleles:
+        return None
+    return any(a != "0" for a in alleles)
+
+
+def parental_origin(mother_genotype: str | None, father_genotype: str | None) -> str:
+    """Origin of a proband's heterozygous allele from the parents' genotypes (Mendelian transmission).
+
+    MATERNAL / PATERNAL when exactly one parent carries the allele; DE_NOVO_CANDIDATE
+    when both parents are tested and homozygous reference (still needs confirmed
+    parentage and orthogonal confirmation before PS2/PM6); AMBIGUOUS when both carry
+    it; UNKNOWN when either parent was not tested.
+    """
+    mother, father = _carries_alt(mother_genotype), _carries_alt(father_genotype)
+    if mother is True and father is False:
+        return "MATERNAL"
+    if father is True and mother is False:
+        return "PATERNAL"
+    if mother is False and father is False:
+        return "DE_NOVO_CANDIDATE"
+    if mother is True and father is True:
+        return "AMBIGUOUS"
+    if mother is True or father is True:
+        # One parent carries it, the other is untested: SVI PM3 allows phasing from one parent
+        # only for the *other* variant's origin, so keep this explicit.
+        return "MATERNAL_ONE_PARENT_TESTED" if mother is True else "PATERNAL_ONE_PARENT_TESTED"
+    return "UNKNOWN"
+
+
+def _origin_side(origin: str | None) -> str | None:
+    if origin in {"MATERNAL", "MATERNAL_ONE_PARENT_TESTED"}:
+        return "M"
+    if origin in {"PATERNAL", "PATERNAL_ONE_PARENT_TESTED"}:
+        return "P"
+    return None
+
+
 @dataclass
 class TriageRequest:
     inheritance_model: str = "ANY"
@@ -115,7 +161,8 @@ def _frequency(populations: dict[str, object]) -> tuple[float | None, str | None
 
 
 def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request: TriageRequest,
-                phenotype_scores: dict[str, dict] | None = None, phenotype_run: dict | None = None) -> dict:
+                phenotype_scores: dict[str, dict] | None = None, phenotype_run: dict | None = None,
+                parental_origins: dict[str, str] | None = None) -> dict:
     """Pure triage over pre-loaded data (kept separate for testing)."""
     model = request.inheritance_model
     threshold = request.frequency_threshold
@@ -141,8 +188,19 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             continue
         candidates.append(TriagedVariant(row, impact, freq, source, zygosity, "", reasons))
 
+    # Parental origin of each candidate when parents' genotypes were recorded (trio analysis).
+    origins = parental_origins or {}
+    for c in candidates:
+        origin = origins.get(str(c.row["variant_id"]))
+        if origin:
+            c.row = {**c.row, "parental_origin": origin}
     # Mode-of-inheritance fit (recessive needs homozygous, or >= 2 heterozygous candidates per gene).
     het_per_gene = Counter(c.row.get("gene") for c in candidates if _is_het(c.zygosity) and c.row.get("gene"))
+    sides_per_gene: dict[str, set[str]] = defaultdict(set)
+    for c in candidates:
+        side = _origin_side(c.row.get("parental_origin"))
+        if side and _is_het(c.zygosity) and c.row.get("gene"):
+            sides_per_gene[str(c.row["gene"])].add(side)
     triaged: list[TriagedVariant] = []
     for c in candidates:
         gene = str(c.row.get("gene") or "")
@@ -150,10 +208,25 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         fits = True
         if model == "AUTOSOMAL_DOMINANT":
             fits = _is_het(c.zygosity) and chrom not in {"X", "Y"}
+            if fits and c.row.get("parental_origin") == "DE_NOVO_CANDIDATE":
+                c.reasons.append("Absent from both tested parents: de novo candidate (confirm parentage and the variant before PS2/PM6)")
         elif model == "AUTOSOMAL_RECESSIVE":
             fits = chrom not in {"X", "Y"} and (_is_hom(c.zygosity) or (_is_het(c.zygosity) and het_per_gene[gene] >= 2))
             if fits and _is_het(c.zygosity):
-                c.reasons.append(f"Possible compound heterozygote: {het_per_gene[gene]} rare candidates in {gene} (phase not established)")
+                sides = sides_per_gene.get(gene, set())
+                side = _origin_side(c.row.get("parental_origin"))
+                if sides == {"M", "P"} and side:
+                    c.reasons.append(f"Compound heterozygote in trans in {gene}: maternal and paternal alleles confirmed from parental genotypes")
+                    c.row = {**c.row, "compound_heterozygous_phase": "IN_TRANS"}
+                elif side and len(sides) == 1 and het_per_gene[gene] >= 2 and all(
+                    _origin_side(o.row.get("parental_origin")) for o in candidates
+                    if str(o.row.get("gene") or "") == gene and _is_het(o.zygosity)
+                ):
+                    # Every rare het allele in the gene came from the same parent: in cis, not a compound het.
+                    fits = False
+                else:
+                    c.reasons.append(f"Possible compound heterozygote: {het_per_gene[gene]} rare candidates in {gene} (phase not established)")
+                    c.row = {**c.row, "compound_heterozygous_phase": "UNKNOWN"}
         elif model == "X_LINKED":
             fits = chrom == "X"
         if not fits:
@@ -189,6 +262,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             "tiering": "Genomics England rare-disease tiering (Tier 1-3)",
             "frequency": "gnomAD FAF95 max → group max → global; threshold is laboratory policy",
             "phenotype": "Exomiser combined score within tier (when a prioritisation run exists)",
+            "phase": "Parental origin from recorded mother/father genotypes (Mendelian transmission)",
         },
         "phenotype_prioritisation": phenotype_run,
         "request": {
@@ -213,4 +287,31 @@ def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> d
     from backend.app.application.phenotype_prioritisation import latest_scores_by_gene
 
     scores, run = latest_scores_by_gene(db, analysis_id)
-    return triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id), request, scores, run)
+    return triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id), request, scores, run,
+                       analysis_parental_origins(db, analysis_id))
+
+
+def analysis_parental_origins(db: Session, analysis_id: UUID) -> dict[str, str]:
+    """Parental origin per variant from recorded segregation genotypes of the proband's mother and father."""
+    from backend.app.infrastructure.db.models import Analysis, PedigreeMember, SegregationObservation
+
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
+        return {}
+    members = db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == analysis.case_id)).all()
+    role = {}
+    for m in members:
+        relation = str(m.relationship_to_proband or "").strip().upper()
+        if relation in {"MOTHER", "BIOLOGICAL_MOTHER"}:
+            role[m.id] = "mother"
+        elif relation in {"FATHER", "BIOLOGICAL_FATHER"}:
+            role[m.id] = "father"
+    if not role:
+        return {}
+    genotypes: dict[UUID, dict[str, str | None]] = defaultdict(dict)
+    for obs in db.scalars(select(SegregationObservation).where(
+        SegregationObservation.analysis_id == analysis_id,
+        SegregationObservation.pedigree_member_id.in_(list(role)),
+    )).all():
+        genotypes[obs.variant_id][role[obs.pedigree_member_id]] = obs.genotype
+    return {str(vid): parental_origin(g.get("mother"), g.get("father")) for vid, g in genotypes.items()}

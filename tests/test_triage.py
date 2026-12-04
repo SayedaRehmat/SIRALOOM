@@ -69,3 +69,47 @@ def test_exomiser_score_orders_within_tier():
     assert [v["gene"] for v in result["variants"]] == ["GENEB", "GENEA"]
     assert result["variants"][0]["phenotype_rank"] == 1
     assert result["phenotype_prioritisation"]["exomiser_version"] == "15.1.0"
+
+
+from backend.app.application.triage import parental_origin
+
+
+@pytest.mark.parametrize("mother,father,expected", [
+    ("0/1", "0/0", "MATERNAL"), ("0|0", "1|0", "PATERNAL"), ("0/0", "0/0", "DE_NOVO_CANDIDATE"),
+    ("0/1", "0/1", "AMBIGUOUS"), ("./.", "0/1", "PATERNAL_ONE_PARENT_TESTED"), (None, None, "UNKNOWN"),
+])
+def test_parental_origin_from_trio_genotypes(mother, father, expected):
+    assert parental_origin(mother, father) == expected
+
+
+def _run_trio(rows, origins, **kw):
+    from uuid import UUID
+    populations = {UUID(r["variant_id"]): pop(1e-5) for r in rows}
+    calls = {UUID(r["variant_id"]): {"zygosity": "HETEROZYGOUS"} for r in rows}
+    return triage_rows(rows, populations, calls, TriageRequest(**kw),
+                       parental_origins={r["variant_id"]: o for r, o in zip(rows, origins)})
+
+
+def test_compound_het_in_trans_confirmed_by_parents():
+    rows = [row("CFTR", "frameshift_variant"), row("CFTR", "missense_variant")]
+    result = _run_trio(rows, ["MATERNAL", "PATERNAL"], inheritance_model="AUTOSOMAL_RECESSIVE")
+    assert len(result["variants"]) == 2
+    assert all(v["compound_heterozygous_phase"] == "IN_TRANS" for v in result["variants"])
+
+
+def test_two_hets_inherited_from_same_parent_are_in_cis_and_excluded():
+    rows = [row("CFTR", "frameshift_variant"), row("CFTR", "missense_variant")]
+    result = _run_trio(rows, ["MATERNAL", "MATERNAL"], inheritance_model="AUTOSOMAL_RECESSIVE")
+    assert result["variants"] == []
+
+
+def test_unphased_pair_stays_flagged_unknown():
+    rows = [row("CFTR", "frameshift_variant"), row("CFTR", "missense_variant")]
+    result = _run_trio(rows, ["UNKNOWN", "MATERNAL"], inheritance_model="AUTOSOMAL_RECESSIVE")
+    assert {v["compound_heterozygous_phase"] for v in result["variants"]} == {"UNKNOWN"}
+
+
+def test_dominant_de_novo_candidate_is_flagged():
+    rows = [row("SCN1A", "stop_gained")]
+    result = _run_trio(rows, ["DE_NOVO_CANDIDATE"], inheritance_model="AUTOSOMAL_DOMINANT")
+    assert any("de novo candidate" in r for r in result["variants"][0]["tier_reasons"])

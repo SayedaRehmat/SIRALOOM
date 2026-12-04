@@ -368,6 +368,19 @@ export type TranslationKey =
   | "quality.coverageGaps"
   | "quality.threshold"
   | "quality.noPanel"
+  | "quality.identity"
+  | "quality.identityHelp"
+  | "quality.maxTrioError"
+  | "quality.runIdentity"
+  | "quality.identityQueued"
+  | "quality.sample"
+  | "quality.recordedSex"
+  | "quality.inferredSex"
+  | "quality.xSites"
+  | "quality.status"
+  | "quality.noIdentity"
+  | "quality.trio"
+  | "quality.mendelianErrors"
   | "quality.genesWithCoverage"
   | "quality.meanDepth"
   | "quality.noGaps"
@@ -1747,6 +1760,19 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageGaps": "Coverage gaps in genes in scope",
     "quality.threshold": "Threshold",
     "quality.noPanel": "No panel selected: all reported genes are in scope",
+    "quality.identity": "Sample identity (sex and trio checks)",
+    "quality.identityHelp": "Genetic sex from chrX genotypes (bcftools +guess-ploidy) compared with the recorded sex; autosomal Mendelian consistency of the proband–father–mother trio (bcftools +mendelian2). The maximum trio error rate is your laboratory's validated threshold.",
+    "quality.maxTrioError": "Max trio error rate",
+    "quality.runIdentity": "Run checks",
+    "quality.identityQueued": "Sample identity checks queued; reload in a moment.",
+    "quality.sample": "Sample",
+    "quality.recordedSex": "Recorded sex",
+    "quality.inferredSex": "Genetic sex",
+    "quality.xSites": "chrX sites",
+    "quality.status": "Status",
+    "quality.noIdentity": "No sample identity checks have been run for this analysis.",
+    "quality.trio": "Trio",
+    "quality.mendelianErrors": "Mendelian errors",
     "quality.genesWithCoverage": "genes with coverage",
     "quality.meanDepth": "Mean depth",
     "quality.noGaps": "No gene below the threshold",
@@ -2827,6 +2853,19 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageGaps": "فجوات التغطية في الجينات ضمن النطاق",
     "quality.threshold": "الحد",
     "quality.noPanel": "لم تُختر لوحة: كل الجينات المبلغ عنها ضمن النطاق",
+    "quality.identity": "هوية العينة (فحص الجنس والثلاثي)",
+    "quality.identityHelp": "الجنس الوراثي من أنماط الكروموسوم X (bcftools +guess-ploidy) مقارنة بالجنس المسجل؛ واتساق مندل الجسمي لثلاثي المريض والأب والأم (bcftools +mendelian2). الحد الأقصى لمعدل خطأ الثلاثي هو الحد المعتمد في مختبرك.",
+    "quality.maxTrioError": "أقصى معدل خطأ للثلاثي",
+    "quality.runIdentity": "تشغيل الفحوص",
+    "quality.identityQueued": "تمت جدولة فحوص هوية العينة؛ أعد التحميل بعد قليل.",
+    "quality.sample": "العينة",
+    "quality.recordedSex": "الجنس المسجل",
+    "quality.inferredSex": "الجنس الوراثي",
+    "quality.xSites": "مواقع X",
+    "quality.status": "الحالة",
+    "quality.noIdentity": "لم تُجرَ فحوص هوية العينة لهذا التحليل.",
+    "quality.trio": "الثلاثي",
+    "quality.mendelianErrors": "أخطاء مندلية",
     "quality.genesWithCoverage": "جين بتغطية",
     "quality.meanDepth": "متوسط العمق",
     "quality.noGaps": "لا يوجد جين أقل من الحد",

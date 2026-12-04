@@ -14,12 +14,15 @@ export default function QualityPage() {
   const [threshold, setThreshold] = useState("100");
   const [minDepth, setMinDepth] = useState("20");
   const [message, setMessage] = useState("");
+  const [identity, setIdentity] = useState<any>(null);
+  const [maxTrioError, setMaxTrioError] = useState("");
 
   const load = async (id = analysisId) => {
     if (!id) return;
     try {
       setQuality(await apiJson(`/analyses/${id}/quality`));
       setGaps(await apiJson(`/analyses/${id}/quality/coverage-gaps?threshold_pct=${encodeURIComponent(threshold || "100")}`));
+      setIdentity(await apiJson(`/analyses/${id}/quality/sample-identity`));
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
   useEffect(() => { const id = window.localStorage.getItem("siraloom.analysis_id") ?? ""; setAnalysisId(id); if (id) void load(id); else setMessage(t("triage.noAnalysis")); }, []);
@@ -34,6 +37,15 @@ export default function QualityPage() {
       setMessage(`${result.genes_recorded} ${t("quality.genesRecorded")}`); await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
+
+  const runIdentity = async () => {
+    if (!analysisId) return;
+    try {
+      await apiJson(`/analyses/${analysisId}/quality/sample-identity`, { method: "POST", body: JSON.stringify({ max_trio_error_rate: maxTrioError ? Number(maxTrioError) : null }) });
+      setMessage(t("quality.identityQueued"));
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
+  const badge = (status: string) => status === "CONSISTENT" ? "success" : status === "DISCORDANT" || status === "INCONSISTENT" ? "danger" : "active";
 
   const current = (quality?.assessments ?? []).find((a: any) => a.is_current);
   return (
@@ -53,6 +65,15 @@ export default function QualityPage() {
           <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt" onChange={e => void upload(e.target.files?.[0])} /></label>
         </section>
       </div>
+      <section className="panel">
+        <div className="panel-head"><h3>{t("quality.identity")}</h3>
+          <span><label className="inline">{t("quality.maxTrioError")} <input style={{ width: 80 }} value={maxTrioError} onChange={e => setMaxTrioError(e.target.value)} placeholder="0.02" /></label>
+          <button className="button" type="button" onClick={() => void runIdentity()}>{t("quality.runIdentity")}</button></span></div>
+        <p><small>{t("quality.identityHelp")}</small></p>
+        {identity?.sex_check?.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("quality.sample")}</th><th>{t("quality.recordedSex")}</th><th>{t("quality.inferredSex")}</th><th>{t("quality.xSites")}</th><th>{t("quality.status")}</th></tr></thead>
+          <tbody>{identity.sex_check.map((r: any) => <tr key={r.sample}><td>{r.sample}</td><td>{prettyLabel(r.recorded_sex ?? "—")}</td><td>{prettyLabel(r.inferred_sex)}</td><td>{r.x_sites}</td><td><span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></div> : <p>{t("quality.noIdentity")}</p>}
+        {identity?.trio_check && <p>{t("quality.trio")}: {identity.trio_check.child} / {identity.trio_check.father} / {identity.trio_check.mother} — {identity.trio_check.mendelian_errors} {t("quality.mendelianErrors")} ({identity.trio_check.error_rate ?? "—"}) <span className={`badge ${badge(identity.trio_check.status)}`}>{prettyLabel(identity.trio_check.status)}</span></p>}
+      </section>
       {gaps && <section className="panel">
         <div className="panel-head"><h3>{t("quality.coverageGaps")}</h3>
           <label className="inline">{t("quality.threshold")} <input style={{ width: 80 }} value={threshold} onChange={e => setThreshold(e.target.value)} onBlur={() => void load()} />%</label></div>

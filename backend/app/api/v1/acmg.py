@@ -367,3 +367,60 @@ def _evaluator_points(evaluator_results) -> dict:
         if getattr(x, "applicable", False) and x.strength and str(x.status).upper() == "PROPOSED"
     ]
     return summarize_points(met).as_dict()
+
+
+class _DeNovoObservationIn(BaseModel):
+    proband_id: str = Field(min_length=1, max_length=200)
+    phenotypic_consistency: Literal[
+        "HIGHLY_SPECIFIC", "CONSISTENT_NOT_SPECIFIC", "CONSISTENT_NOT_SPECIFIC_HIGH_HETEROGENEITY", "NOT_CONSISTENT",
+    ]
+    parental_relationships_confirmed: bool
+    parents_tested: bool = True
+
+
+class DeNovoPointsRequest(BaseModel):
+    criterion: Literal["PS2", "PM6"]
+    observations: list[_DeNovoObservationIn] = Field(min_length=1, max_length=500)
+    autosomal_recessive_without_second_variant: bool = False
+
+
+class _InTransObservationIn(BaseModel):
+    proband_id: str = Field(min_length=1, max_length=200)
+    other_allele: Literal["PATHOGENIC", "LIKELY_PATHOGENIC", "HOMOZYGOUS", "VUS"]
+    phase_confirmed: bool
+    proband_affected: bool = True
+    variants_meet_pm2: bool = True
+
+
+class InTransPointsRequest(BaseModel):
+    observations: list[_InTransObservationIn] = Field(min_length=1, max_length=500)
+
+
+@router.post("/acmg/family-evidence/de-novo")
+def de_novo_points(payload: DeNovoPointsRequest, principal: Principal = Depends(get_current_principal)):
+    """ClinGen SVI PS2/PM6 points calculator. Suggests a strength; the reviewer applies the criterion."""
+    from backend.app.acmg.family_evidence import DeNovoObservation, FamilyEvidenceError, score_de_novo
+    from backend.app.auth.authorization import READ_ROLES, require_role
+
+    require_role(principal, READ_ROLES)
+    try:
+        return score_de_novo(
+            [DeNovoObservation(**o.model_dump()) for o in payload.observations],
+            criterion=payload.criterion,
+            autosomal_recessive_without_second_variant=payload.autosomal_recessive_without_second_variant,
+        ).as_dict()
+    except FamilyEvidenceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/acmg/family-evidence/in-trans")
+def in_trans_points(payload: InTransPointsRequest, principal: Principal = Depends(get_current_principal)):
+    """ClinGen SVI PM3 points calculator. Suggests a strength; the reviewer applies the criterion."""
+    from backend.app.acmg.family_evidence import FamilyEvidenceError, InTransObservation, score_pm3
+    from backend.app.auth.authorization import READ_ROLES, require_role
+
+    require_role(principal, READ_ROLES)
+    try:
+        return score_pm3([InTransObservation(**o.model_dump()) for o in payload.observations]).as_dict()
+    except FamilyEvidenceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
