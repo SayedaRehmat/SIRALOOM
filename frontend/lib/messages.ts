@@ -368,6 +368,21 @@ export type TranslationKey =
   | "quality.coverageGaps"
   | "quality.threshold"
   | "quality.noPanel"
+  | "family.kicker"
+  | "family.title"
+  | "family.denovoHelp"
+  | "family.pm3Help"
+  | "family.proband"
+  | "family.phenotype"
+  | "family.parentageConfirmed"
+  | "family.otherAllele"
+  | "family.phaseConfirmed"
+  | "family.addProband"
+  | "family.recessive"
+  | "family.calculate"
+  | "family.points"
+  | "family.notMet"
+  | "family.use"
   | "quality.identity"
   | "quality.identityHelp"
   | "quality.maxTrioError"
@@ -1760,6 +1775,21 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageGaps": "Coverage gaps in genes in scope",
     "quality.threshold": "Threshold",
     "quality.noPanel": "No panel selected: all reported genes are in scope",
+    "family.kicker": "06b · CLINGEN FAMILY EVIDENCE",
+    "family.title": "De novo and in trans points calculator",
+    "family.denovoHelp": "ClinGen SVI PS2/PM6 v1.1: points per unrelated proband by phenotype specificity and confirmed parentage; 0.5 Supporting, 1 Moderate, 2 Strong, 4 Very strong. A gene-specific VCEP rule takes precedence.",
+    "family.pm3Help": "ClinGen SVI PM3 v1.0: points per affected proband by the other allele and phase; homozygous capped at 1, VUS at 0.5; 0.5 Supporting, 1 Moderate, 2 Strong, 4 Very strong.",
+    "family.proband": "Proband",
+    "family.phenotype": "Phenotypic consistency",
+    "family.parentageConfirmed": "Parentage confirmed",
+    "family.otherAllele": "Other allele",
+    "family.phaseConfirmed": "Confirmed in trans",
+    "family.addProband": "Add proband",
+    "family.recessive": "Recessive gene, no second P/LP variant",
+    "family.calculate": "Calculate",
+    "family.points": "points",
+    "family.notMet": "Threshold not met",
+    "family.use": "Use as suggested strength",
     "quality.identity": "Sample identity (sex and trio checks)",
     "quality.identityHelp": "Genetic sex from chrX genotypes (bcftools +guess-ploidy) compared with the recorded sex; autosomal Mendelian consistency of the proband–father–mother trio (bcftools +mendelian2). The maximum trio error rate is your laboratory's validated threshold.",
     "quality.maxTrioError": "Max trio error rate",
@@ -2853,6 +2883,21 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageGaps": "فجوات التغطية في الجينات ضمن النطاق",
     "quality.threshold": "الحد",
     "quality.noPanel": "لم تُختر لوحة: كل الجينات المبلغ عنها ضمن النطاق",
+    "family.kicker": "06ب · أدلة العائلة وفق ClinGen",
+    "family.title": "حاسبة نقاط الطفرات المستجدة والتموضع المتقابل",
+    "family.denovoHelp": "توصية ClinGen SVI للمعيارين PS2/PM6 الإصدار 1.1: نقاط لكل مريض غير قريب حسب خصوصية النمط الظاهري وتأكيد الأبوة؛ 0.5 داعم، 1 متوسط، 2 قوي، 4 قوي جدًا. تُقدَّم قواعد لجنة الخبراء الخاصة بالجين.",
+    "family.pm3Help": "توصية ClinGen SVI للمعيار PM3 الإصدار 1.0: نقاط لكل مريض مصاب حسب الأليل الآخر والطور؛ الحد الأقصى للحالات متماثلة الزيجوت 1 وللمتغيرات غير المؤكدة 0.5؛ 0.5 داعم، 1 متوسط، 2 قوي، 4 قوي جدًا.",
+    "family.proband": "المريض",
+    "family.phenotype": "اتساق النمط الظاهري",
+    "family.parentageConfirmed": "الأبوة مؤكدة",
+    "family.otherAllele": "الأليل الآخر",
+    "family.phaseConfirmed": "مؤكد التموضع المتقابل",
+    "family.addProband": "إضافة مريض",
+    "family.recessive": "جين متنحٍ دون متغير ممرض ثانٍ",
+    "family.calculate": "احسب",
+    "family.points": "نقاط",
+    "family.notMet": "لم يُبلغ الحد",
+    "family.use": "استخدم كقوة مقترحة",
     "quality.identity": "هوية العينة (فحص الجنس والثلاثي)",
     "quality.identityHelp": "الجنس الوراثي من أنماط الكروموسوم X (bcftools +guess-ploidy) مقارنة بالجنس المسجل؛ واتساق مندل الجسمي لثلاثي المريض والأب والأم (bcftools +mendelian2). الحد الأقصى لمعدل خطأ الثلاثي هو الحد المعتمد في مختبرك.",
     "quality.maxTrioError": "أقصى معدل خطأ للثلاثي",
