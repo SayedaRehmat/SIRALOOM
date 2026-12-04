@@ -351,6 +351,36 @@ export type TranslationKey =
   | "auth.googleFailed"
   | "auth.signOutFailed"
   | "auth.orgSwitch"
+  | "nav.triage"
+  | "triage.kicker"
+  | "triage.title"
+  | "triage.lead"
+  | "triage.noAnalysis"
+  | "triage.failed"
+  | "triage.model"
+  | "triage.model.ANY"
+  | "triage.model.AUTOSOMAL_DOMINANT"
+  | "triage.model.AUTOSOMAL_RECESSIVE"
+  | "triage.model.X_LINKED"
+  | "triage.panel"
+  | "triage.maxAf"
+  | "triage.maxAfDefault"
+  | "triage.lowImpact"
+  | "triage.run"
+  | "triage.candidates"
+  | "triage.analysed"
+  | "triage.basis"
+  | "triage.threshold"
+  | "triage.col.tier"
+  | "triage.col.gene"
+  | "triage.col.variant"
+  | "triage.col.consequence"
+  | "triage.col.zygosity"
+  | "triage.col.frequency"
+  | "triage.col.clinvar"
+  | "triage.col.classification"
+  | "triage.col.reasons"
+  | "triage.curate"
   | "review.pointsTitle"
   | "review.pointsTotal"
   | "review.pointsPathogenic"
@@ -1577,6 +1607,36 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.pointsScale": "Tavtigian et al. 2020 scale: Pathogenic ≥10 · Likely pathogenic 6–9 · VUS 0–5 · Likely benign −1 to −6 · Benign ≤−7",
     "review.ruleSet": "Rule set",
     "review.ruleSetBaseline": "ACMG/AMP 2015 + ClinGen SVI",
+    "nav.triage": "Variant triage",
+    "triage.kicker": "PRIORITISATION",
+    "triage.title": "Variant triage",
+    "triage.lead": "Inheritance-aware filtering and tiers decide what to curate first. Triage never classifies and never removes variants from the case record.",
+    "triage.noAnalysis": "Select an analysis in the variant workspace first.",
+    "triage.failed": "Triage could not be completed.",
+    "triage.model": "Mode of inheritance",
+    "triage.model.ANY": "Any",
+    "triage.model.AUTOSOMAL_DOMINANT": "Autosomal dominant",
+    "triage.model.AUTOSOMAL_RECESSIVE": "Autosomal recessive (incl. possible compound heterozygous)",
+    "triage.model.X_LINKED": "X-linked",
+    "triage.panel": "Gene panel (comma separated; empty = all genes)",
+    "triage.maxAf": "Maximum population frequency",
+    "triage.maxAfDefault": "Laboratory default for the selected model",
+    "triage.lowImpact": "Include low-impact variants (synonymous, splice region)",
+    "triage.run": "Run triage",
+    "triage.candidates": "candidates",
+    "triage.analysed": "variants analysed",
+    "triage.basis": "Basis",
+    "triage.threshold": "threshold",
+    "triage.col.tier": "Tier",
+    "triage.col.gene": "Gene",
+    "triage.col.variant": "Variant",
+    "triage.col.consequence": "Consequence",
+    "triage.col.zygosity": "Zygosity",
+    "triage.col.frequency": "Frequency",
+    "triage.col.clinvar": "ClinVar",
+    "triage.col.classification": "Classification",
+    "triage.col.reasons": "Why",
+    "triage.curate": "Curate",
     "auth.workspaceContext": "Genomic laboratory workspace",
     "auth.secure": "SECURE ACCESS",
     "auth.login.title": "Sign in to your workspace",
@@ -2561,6 +2621,36 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.pointsScale": "مقياس Tavtigian وآخرون 2020: ممرض ≥10 · محتمل الإمراض 6–9 · غير مؤكد 0–5 · محتمل الحميد −1 إلى −6 · حميد ≤−7",
     "review.ruleSet": "مجموعة القواعد",
     "review.ruleSetBaseline": "ACMG/AMP 2015 + توصيات ClinGen SVI",
+    "nav.triage": "فرز المتغيرات",
+    "triage.kicker": "تحديد الأولويات",
+    "triage.title": "فرز المتغيرات",
+    "triage.lead": "التصفية حسب نمط الوراثة والمستويات تحدد ما يُراجع أولاً. الفرز لا يصنف المتغيرات ولا يحذفها من سجل الحالة.",
+    "triage.noAnalysis": "اختر تحليلاً في مساحة عمل المتغيرات أولاً.",
+    "triage.failed": "تعذر إكمال الفرز.",
+    "triage.model": "نمط الوراثة",
+    "triage.model.ANY": "أي نمط",
+    "triage.model.AUTOSOMAL_DOMINANT": "جسمي سائد",
+    "triage.model.AUTOSOMAL_RECESSIVE": "جسمي متنحٍ (بما في ذلك متغاير الزيجوت المركب المحتمل)",
+    "triage.model.X_LINKED": "مرتبط بالكروموسوم X",
+    "triage.panel": "لوحة الجينات (مفصولة بفواصل؛ فارغ = كل الجينات)",
+    "triage.maxAf": "أقصى تكرار في المجتمع",
+    "triage.maxAfDefault": "القيمة الافتراضية للمختبر للنمط المحدد",
+    "triage.lowImpact": "تضمين المتغيرات منخفضة التأثير (المترادفة، منطقة الربط)",
+    "triage.run": "تشغيل الفرز",
+    "triage.candidates": "مرشح",
+    "triage.analysed": "متغير محلل",
+    "triage.basis": "الأساس",
+    "triage.threshold": "الحد",
+    "triage.col.tier": "المستوى",
+    "triage.col.gene": "الجين",
+    "triage.col.variant": "المتغير",
+    "triage.col.consequence": "العاقبة",
+    "triage.col.zygosity": "الزيجوتية",
+    "triage.col.frequency": "التكرار",
+    "triage.col.clinvar": "ClinVar",
+    "triage.col.classification": "التصنيف",
+    "triage.col.reasons": "السبب",
+    "triage.curate": "مراجعة",
     "auth.workspaceContext": "مساحة عمل المختبر الجينومي",
     "auth.secure": "الوصول الآمن",
     "auth.login.title": "تسجيل الدخول إلى مساحة العمل",

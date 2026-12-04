@@ -126,3 +126,10 @@
 .points-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .points-figures { display: flex; flex-wrap: wrap; gap: 16px; }
 .points-contributions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Variant triage */
+.triage-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; }
+.triage-filters label.inline { display: flex; gap: 8px; align-items: center; }
+.table-scroll { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.data-table th, .data-table td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line, #e2e6ee); vertical-align: top; }

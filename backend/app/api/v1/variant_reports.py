@@ -33,3 +33,29 @@ def download_complete_variant_json(analysis_id: UUID, db: Session = Depends(get_
     get_accessible_analysis(analysis_id, db, principal)
     content = render_json(build_variant_rows(db, analysis_id))
     return Response(content=content, media_type="application/json", headers={"Content-Disposition": f'attachment; filename="siraloom_complete_variants_{analysis_id}.json"'})
+
+
+@router.get("/analyses/{analysis_id}/triage")
+def triage(
+    analysis_id: UUID,
+    inheritance_model: str = "ANY",
+    panel_genes: str = "",
+    max_frequency: float | None = None,
+    include_low_impact: bool = False,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Inheritance-aware triage tiers for curation order. Never removes variants from the record."""
+    from backend.app.application.triage import TriageRequest, triage_analysis
+
+    get_accessible_analysis(analysis_id, db, principal)
+    try:
+        request = TriageRequest(
+            inheritance_model=inheritance_model.strip().upper(),
+            panel_genes=frozenset(g.strip().upper() for g in panel_genes.split(",") if g.strip()),
+            max_frequency=max_frequency,
+            include_low_impact=include_low_impact,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"analysis_id": str(analysis_id), **triage_analysis(db, analysis_id, request)}
