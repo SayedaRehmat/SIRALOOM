@@ -47,7 +47,13 @@ CASE=$("${CURL[@]}" "${AUTH[@]}" -X POST "$API/cases" -H 'Content-Type: applicat
   -d '{"case_identifier":"SMOKE-0001","language":"en","clinical_context":{"note":"synthetic smoke test"}}' | json 'd.get("case_id") or d.get("id")')
 [[ -n "$CASE" && "$CASE" != "None" ]] && ok "case created" || bad "case creation"
 
-upload=$("${CURL[@]}" "${AUTH[@]}" -X POST "$API/cases/$CASE/artifacts" -F "file=@$VCF;filename=smoke.vcf" -F genome_build=GRCh38)
+# Accessioning: the specimen carries an explicit VCF sample mapping; SIRALOOM never infers it.
+SAMPLE="$(grep -m1 '^#CHROM' "$VCF" | cut -f10)"
+SPECIMEN=$("${CURL[@]}" "${AUTH[@]}" -X POST "$API/cases/$CASE/specimens" -H 'Content-Type: application/json' \
+  -d "{\"specimen_identifier\":\"SMOKE-SPEC-1\",\"specimen_type\":\"blood\",\"vcf_sample_name\":\"$SAMPLE\"}" | json 'd["specimen_id"]')
+[[ -n "$SPECIMEN" && "$SPECIMEN" != "None" ]] && ok "specimen accessioned with VCF sample mapping ($SAMPLE)" || bad "specimen accession"
+
+upload=$("${CURL[@]}" "${AUTH[@]}" -X POST "$API/cases/$CASE/artifacts" -F "file=@$VCF;filename=smoke.vcf" -F genome_build=GRCh38 -F "specimen_id=$SPECIMEN")
 ARTIFACT=$(echo "$upload" | json 'd["artifact_id"]')
 [[ -n "$ARTIFACT" && "$ARTIFACT" != "None" ]] && ok "VCF uploaded with integrity hash $(echo "$upload" | json 'd["sha256"][:12]')" || bad "VCF upload" "$upload"
 
