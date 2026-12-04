@@ -37,12 +37,12 @@ docker save \
       caddy:2.8-alpine postgres:16-alpine redis:7-alpine | gzip -6 > "$BUNDLE/images/siraloom-images-$VERSION.tar.gz"
   }
 
-cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/siraloomctl "$BUNDLE/"
+cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/siraloomctl deploy/compose/smoke-test.sh "$BUNDLE/"
 cp docs/product/INSTALLATION_GUIDE.md "$BUNDLE/INSTALL.md"
 echo "$VERSION" > "$BUNDLE/VERSION"
 # The vendor license verification key (public). Never place the private key here.
 if [[ -n "${SIRALOOM_LICENSE_PUBLIC_KEY:-}" ]]; then echo "$SIRALOOM_LICENSE_PUBLIC_KEY" > "$BUNDLE/license-public-key"; fi
-chmod +x "$BUNDLE/siraloomctl"
+chmod +x "$BUNDLE/siraloomctl" "$BUNDLE/smoke-test.sh"
 
 (cd "$DIST" && tar -czf "siraloom-$VERSION.tar.gz" "siraloom-$VERSION" && sha256sum "siraloom-$VERSION.tar.gz" > "siraloom-$VERSION.tar.gz.sha256")
 echo "Release bundle: $DIST/siraloom-$VERSION.tar.gz"

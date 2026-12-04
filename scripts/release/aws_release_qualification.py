@@ -86,11 +86,12 @@ sed -i "s|^LICENSE_PUBLIC_KEY=.*|LICENSE_PUBLIC_KEY=$PUB|" .env
 ./siraloomctl license install /root/license.json || true
 docker compose up -d api >/dev/null 2>&1
 for i in $(seq 1 40); do docker compose exec -T api siraloom license status >/root/lic.json 2>/dev/null && break; sleep 3; done
-grep -q '"status": "VALID"' /root/lic.json && result "PASS  signed license installed and verified offline" || result "FAIL  license status: $(cat /root/lic.json)"
+docker compose exec -T api siraloom license status >/root/lic.json 2>&1; grep -q '"status": "VALID"' /root/lic.json && result "PASS  signed license installed and verified offline" || result "FAIL  license status: $(cat /root/lic.json)"
 for i in $(seq 1 60); do curl -skf https://localhost/api/v1/ready >/dev/null && break; sleep 3; done
+[[ -f /tmp/siraloom-smoke.env ]] || {{ result "FAIL  smoke test produced no session; skipping dependent checks"; exit 1; }}
 source /tmp/siraloom-smoke.env
 code=$(curl -sk -o /root/analysis.json -w '%{{http_code}}' -H "Authorization: Bearer $SMOKE_TOKEN" -H 'Content-Type: application/json' -X POST https://localhost/api/v1/cases/$SMOKE_CASE/analyses -d "{{\"input_artifact_id\":\"$SMOKE_ARTIFACT\"}}")
-[[ "$code" != "402" && "$code" -lt 500 ]] && result "PASS  licensed installation accepts analysis request (HTTP $code: $(head -c 200 /root/analysis.json))" || result "FAIL  still unlicensed"
+[[ "$code" =~ ^[0-9]{{3}}$ && "$code" != "402" && "$code" -lt 500 ]] && result "PASS  licensed installation accepts analysis request (HTTP $code: $(head -c 200 /root/analysis.json))" || result "FAIL  still unlicensed"
 ./siraloomctl doctor && result "PASS  doctor fully green after licensing" || result "FAIL  doctor after licensing"
 
 step "restart durability"
