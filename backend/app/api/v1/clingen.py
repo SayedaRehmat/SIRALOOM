@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.auth.authorization import READ_ROLES, require_role
+from backend.app.auth.authorization import READ_ROLES, require_role, scientific_governance_roles
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.adapters.clingen.cspec import CSpecClient, CSpecClientError
 from backend.app.acmg.clingen_registry import (
@@ -41,9 +41,9 @@ def import_specification(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
 ):
-    # Specification rows and their automation approval are global. Only the
-    # platform governance role may import or replace their source snapshots.
-    require_role(principal, frozenset({"platform_admin"}))
+    # Specification rows and their automation approval are installation-wide:
+    # platform governance on the hosted service, the laboratory on self-hosted.
+    require_role(principal, scientific_governance_roles())
     selectors = sum(
         bool(x)
         for x in (
@@ -150,7 +150,7 @@ def validate_specification(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
 ):
-    require_role(principal, frozenset({"platform_admin"}))
+    require_role(principal, scientific_governance_roles())
     row = db.get(ClinGenSpecification, specification_id)
     if not row:
         raise HTTPException(status_code=404, detail="ClinGen specification not found")

@@ -370,3 +370,56 @@ def test_vep_qualification_requires_staged_resource_artifact(tmp_path):
     assert result.passed is False
     assert "VEP_RESOURCE_ARTIFACT_NOT_STAGED" in result.blockers
     assert result.checks["vep_runtime"]["status"] == "NOT_RUN"
+
+
+def _gnomad_resource(tmp_path: Path):
+    artifact = tmp_path / "gnomad.joint.v4.1.vcf.gz"
+    artifact.write_bytes(b"bgzip-vcf-bytes")
+    checksum = sha256(artifact.read_bytes()).hexdigest()
+    return Resource(
+        id=uuid4(), name="gnomAD v4.1 joint", provider="gnomad-local-tabix", resource_type="POPULATION",
+        version="4.1", genome_build="GRCh38", access_method="LOCAL", license_text=None,
+        checksum=checksum, location=str(artifact), population_definition=None, organization_id=None,
+        metadata_json={"source_contract": {
+            "publisher": "Broad Institute gnomAD",
+            "canonical_source_url": "https://gnomad.broadinstitute.org/",
+            "artifact_url": "https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/vcf/joint/",
+            "release_identity": "4.1", "access_mode": "LOCAL_ONLY",
+            "license_status": "NOT_REQUIRED", "checksum_status": "PUBLISHED_AND_VERIFIED",
+            "authority_evidence_url": "https://gnomad.broadinstitute.org/downloads",
+        }, "execution": {
+            "provider_id": "gnomad-local-tabix", "provider_version": "vcf-tabix",
+            "access_method": "LOCAL", "location": str(artifact), "dataset": "gnomAD v4.1 joint",
+            "toolchain": {"field_suffix": "_joint"},
+        }},
+    )
+
+
+def test_local_gnomad_qualification_requires_tabix_index(tmp_path):
+    resource = _gnomad_resource(tmp_path)
+    result = qualify_resource(resource, staging=_staging(resource))
+    assert result.passed is False
+    assert "TABIX_INDEX_MISSING" in result.blockers
+
+
+def test_local_gnomad_qualification_accepts_index_staged_with_artifact(tmp_path):
+    resource = _gnomad_resource(tmp_path)
+    index = Path(str(resource.location) + ".tbi")
+    index.write_bytes(b"tabix-index")
+    staging = _staging(resource)
+    staging.metadata_json = {"index_files": [{"suffix": ".tbi", "path": str(index), "sha256": sha256(b"tabix-index").hexdigest()}]}
+    result = qualify_resource(resource, staging=staging)
+    assert "TABIX_INDEX_MISSING" not in result.blockers
+    assert "TABIX_INDEX_NOT_STAGED_WITH_ARTIFACT" not in result.blockers
+    assert result.checks["tabix_index"][0]["matches_staging_record"] is True
+    assert result.passed is True, result.blockers
+
+
+def test_local_gnomad_qualification_detects_index_replaced_after_staging(tmp_path):
+    resource = _gnomad_resource(tmp_path)
+    index = Path(str(resource.location) + ".tbi")
+    index.write_bytes(b"substituted-index")
+    staging = _staging(resource)
+    staging.metadata_json = {"index_files": [{"suffix": ".tbi", "path": str(index), "sha256": sha256(b"tabix-index").hexdigest()}]}
+    result = qualify_resource(resource, staging=staging)
+    assert "TABIX_INDEX_NOT_STAGED_WITH_ARTIFACT" in result.blockers

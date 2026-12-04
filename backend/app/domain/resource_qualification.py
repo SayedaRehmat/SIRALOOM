@@ -158,6 +158,25 @@ def _qualify_vep_runtime(execution: Any, blockers: list[str], checks: dict[str, 
         }
 
 
+def _qualify_tabix_index(path: Path | None, staging: ResourceStaging | None, blockers: list[str], checks: dict[str, Any]) -> None:
+    """Region-queried resources need the index staged with them, unchanged since staging."""
+    from backend.app.domain.resource_staging import index_sidecars
+
+    if path is None or not path.is_file():
+        return
+    present = index_sidecars(path)
+    recorded = {item.get("path"): item.get("sha256") for item in (staging.metadata_json or {}).get("index_files") or []} if staging else {}
+    evidence = []
+    for index in present:
+        digest = _sha256(index)
+        evidence.append({"path": str(index), "sha256": digest, "matches_staging_record": recorded.get(str(index)) == digest})
+    checks["tabix_index"] = evidence
+    if not present:
+        blockers.append("TABIX_INDEX_MISSING")
+    elif not any(item["matches_staging_record"] for item in evidence):
+        blockers.append("TABIX_INDEX_NOT_STAGED_WITH_ARTIFACT")
+
+
 def qualify_resource(
     resource: Resource,
     *,
@@ -347,6 +366,8 @@ def qualify_resource(
         blockers.append("LICENSE_NOT_VERIFIED")
     if resource.provider == "NCBI ClinVar":
         _qualify_clinvar(resource, path, checks)
+    if resource.provider == "gnomad-local-tabix":
+        _qualify_tabix_index(path, staging, blockers, checks)
     if resource.provider == "VEP":
         if not path or not path.is_file() or not staging or staging.status != "STAGED":
             blockers.append("VEP_RESOURCE_ARTIFACT_NOT_STAGED")

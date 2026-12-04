@@ -381,3 +381,66 @@ def test_worker_staging_destination_must_match_registered_location(tmp_path: Pat
 
     with pytest.raises(ResourceStagingError, match="matches the registered resource location"):
         validate_staging_destination(row, resource, organization_resource_root=tmp_path)
+
+
+def _stage_vcf(tmp_path: Path, *, with_index: bool, metadata=None):
+    engine, db = _db()
+    source_dir = tmp_path / "incoming"
+    source_dir.mkdir()
+    source = source_dir / "gnomad.vcf.gz"
+    source.write_bytes(b"bgzip-vcf-bytes")
+    if with_index:
+        Path(str(source) + ".tbi").write_bytes(b"tabix-index-bytes")
+    destination = tmp_path / "cache" / "gnomad.vcf.gz"
+    destination.parent.mkdir()
+    resource = _resource()
+    db.add(resource)
+    db.flush()
+    row = create_staging_candidate(
+        db, resource=resource, source_uri=str(source), destination_uri=str(destination),
+        expected_sha256=sha256(source.read_bytes()).hexdigest(), metadata=metadata or {},
+    )
+    return engine, db, row, source, destination
+
+
+def test_local_staging_carries_the_tabix_index_with_the_vcf(tmp_path: Path):
+    engine, db, row, source, destination = _stage_vcf(tmp_path, with_index=True)
+    try:
+        staged = stage_local_artifact(db, row, source_path=source)
+        assert staged.status == "STAGED"
+        index = Path(str(destination) + ".tbi")
+        assert index.read_bytes() == b"tabix-index-bytes"
+        assert staged.metadata_json["index_files"] == [{
+            "suffix": ".tbi", "path": str(index),
+            "sha256": sha256(b"tabix-index-bytes").hexdigest(), "size_bytes": len(b"tabix-index-bytes"),
+        }]
+    finally:
+        db.close()
+        engine.dispose()
+
+
+def test_local_staging_rejects_index_that_does_not_match_declared_digest(tmp_path: Path):
+    engine, db, row, source, destination = _stage_vcf(
+        tmp_path, with_index=True, metadata={"expected_index_sha256": {".tbi": "0" * 64}},
+    )
+    try:
+        with pytest.raises(ResourceStagingError, match="index"):
+            stage_local_artifact(db, row, source_path=source)
+        assert row.status == "INTEGRITY_FAILED"
+        assert not destination.exists()
+    finally:
+        db.close()
+        engine.dispose()
+
+
+def test_local_staging_requires_declared_index_to_exist(tmp_path: Path):
+    engine, db, row, source, destination = _stage_vcf(
+        tmp_path, with_index=False, metadata={"expected_index_sha256": {".tbi": "0" * 64}},
+    )
+    try:
+        with pytest.raises(ResourceStagingError, match="missing"):
+            stage_local_artifact(db, row, source_path=source)
+        assert not destination.exists()
+    finally:
+        db.close()
+        engine.dispose()
