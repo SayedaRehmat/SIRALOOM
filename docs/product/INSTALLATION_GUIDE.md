@@ -1,0 +1,109 @@
+# SIRALOOM — Installation Guide (single server)
+
+This guide installs the SIRALOOM platform, with its first product module
+**Germline Variant Interpretation**, on one Linux server inside your
+organization. All patient data, reference genomes and scientific resources stay
+on this server. SIRALOOM does not send data to the vendor or to any third party.
+
+## 1. Server requirements
+
+| | Minimum (evaluation, panels) | Recommended (exomes) |
+|---|---|---|
+| CPU | 4 x86-64 cores | 16 cores |
+| Memory | 16 GiB | 64 GiB |
+| Disk | 200 GB SSD | 1–2 TB SSD (references, resource packs, VCF archive) |
+| OS | Any 64-bit Linux with Docker Engine 24+ and Docker Compose v2 | Ubuntu 24.04 LTS / RHEL 9 |
+| Network | Inbound HTTPS (443) from users' workstations | Internal DNS name and your hospital TLS certificate |
+
+Internet access is **not** required when installing from the offline bundle.
+
+## 2. Install
+
+```bash
+tar -xzf siraloom-<version>.tar.gz
+cd siraloom-<version>
+sudo ./siraloomctl load images/siraloom-images-<version>.tar.gz   # offline sites
+sudo ./siraloomctl install
+```
+
+The installer asks for:
+
+- **Data directory**, for example `/srv/siraloom`. Put it on encrypted, backed-up storage.
+- **Server address**: the DNS name users will open, for example `siraloom.hospital.org`.
+- **TLS mode**:
+  - `internal`: the installation's own certificate authority, for intranets;
+  - an email address: an automatic public certificate, if the server is reachable from the internet;
+  - `/path/cert.pem /path/key.pem`: your hospital's certificate. Mount the files into the proxy.
+- **Identity**:
+  - `local`: built-in SIRALOOM accounts;
+  - `oidc`: your single sign-on provider, such as Keycloak, Microsoft Entra ID, ADFS or Okta.
+
+The installer generates all secrets into `.env` (mode 600). It starts the
+services, applies database migrations and prints your **Installation ID**.
+
+## 3. First laboratory and administrator
+
+- **Built-in accounts:** open `https://<server>/setup` and create the laboratory and its first administrator.
+  This page closes permanently after first use.
+  The command-line alternative is `./siraloomctl create-admin --organization "…" --email …`.
+- **OIDC:**
+  - register a *public* client with PKCE in your identity provider;
+  - set the redirect URI to `https://<server>/auth/callback`;
+  - sign in once, and create the laboratory on the first-login screen.
+
+Invite colleagues from the application. Roles are:
+
+- organization administrator;
+- lab director;
+- clinical geneticist;
+- reviewer;
+- bioinformatician;
+- lab scientist;
+- read-only.
+
+## 4. License
+
+Send the Installation ID (`./siraloomctl installation-id`) to SIRALOOM, then install
+the license file you receive:
+
+```bash
+sudo ./siraloomctl license install license.json
+```
+
+Without a valid license, the application stays fully accessible. Only *starting
+new analyses* is disabled. Your records, reports and audit trail are never locked.
+
+## 5. Scientific resources
+
+Interpretation requires approved resources. The analysis resource preflight
+names any that are missing. Place reference packages under
+`<data>/references`. Then register, qualify and approve each resource in
+**Resources** (approval needs a lab director or organization administrator):
+
+1. reference genome package (GRCh38 or GRCh37 FASTA + index);
+2. annotation engine (Ensembl VEP with an offline cache);
+3. population frequencies (gnomAD release);
+4. ACMG/AMP rule specification (ClinGen SVI-aligned).
+
+## 6. Operations
+
+| Task | Command |
+|---|---|
+| Health check | `./siraloomctl doctor` |
+| Status / logs | `./siraloomctl status`, `./siraloomctl logs api` |
+| Backup (database, data and configuration, checksummed) | `./siraloomctl backup /mnt/backup` |
+| Restore into a new, empty installation | `./siraloomctl restore /mnt/backup/siraloom-backup-…` |
+| Upgrade (backs up first; migrations are automatic) | `./siraloomctl upgrade <version>` |
+| Reset a built-in account password | `docker compose exec api siraloom reset-password --email …` |
+
+Schedule a daily `siraloomctl backup` and copy the backups off the server. Test a
+restore at least once per quarter on a separate machine.
+
+## 7. Clinical-use boundary
+
+SIRALOOM provides decision support for qualified laboratory professionals. It is
+not a regulatory-cleared diagnostic device. Classification, reportability and
+sign-out are human decisions recorded in the audit trail. Before using any module
+for patient care, your laboratory must validate it for its assay, under its
+accreditation framework (for example CAP/CLIA, ISO 15189 or IVDR in-house
+exemption). The validation documentation in `docs/validation` supports that work.

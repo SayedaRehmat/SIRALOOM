@@ -10,3 +10,4 @@ artifacts/
 node_modules/
 *.db
 *.egg-info/
+dist/

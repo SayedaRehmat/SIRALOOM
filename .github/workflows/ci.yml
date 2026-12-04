@@ -241,6 +241,23 @@ jobs:
           path: artifacts/real-caller-vcf-report.json
           if-no-files-found: warn
 
+  packaged-installation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate installer and operations scripts
+        run: |
+          bash -n deploy/compose/siraloomctl
+          bash -n deploy/build-release.sh
+      - name: Validate single-server installation Compose bundle
+        working-directory: deploy/compose
+        run: |
+          printf 'SIRALOOM_DATA_DIR=/srv/siraloom\nPOSTGRES_PASSWORD=ci\nREDIS_PASSWORD=ci\nSIRALOOM_SITE_ADDRESS=lab.example.invalid\nSIRALOOM_VERSION=ci\n' > .env
+          docker compose config --quiet
+          docker compose config --format json | python -c 'import json,sys; c=json.load(sys.stdin); s=c["services"]; assert set(s) >= {"proxy","postgres","redis","api","worker","beat","frontend"}; assert "ports" not in s["api"] and "ports" not in s["postgres"], "only the proxy may publish ports"; print("packaged topology ok")'
+      - name: Build runtime-configured web image (no build-time identity secrets)
+        run: docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE=lab -t siraloom-web:ci .
+
   frontend:
     runs-on: ubuntu-latest
     steps:

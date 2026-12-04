@@ -1,0 +1,119 @@
+# SIRALOOM — single-server installation.
+#
+# Every service runs inside the laboratory's own infrastructure. Patient data,
+# reference genomes and scientific resources stay on the host paths configured
+# in .env; nothing is sent to SIRALOOM or any third party.
+#
+# Managed with ./siraloomctl (install, upgrade, backup, restore, doctor).
+name: siraloom
+
+x-backend-env: &backend-env
+  env_file: .env
+  environment:
+    DATABASE_URL: "postgresql+psycopg://siraloom:${POSTGRES_PASSWORD:?run siraloomctl install}@postgres:5432/siraloom"
+    REDIS_URL: "redis://:${REDIS_PASSWORD:?run siraloomctl install}@redis:6379/0"
+    TMPDIR: /data/siraloom/scratch
+    LICENSE_FILE: /etc/siraloom/license/license.json
+
+x-data-volumes: &data-volumes
+  - ${SIRALOOM_DATA_DIR:?run siraloomctl install}/artifacts:/data/siraloom/artifacts
+  - ${SIRALOOM_DATA_DIR}/references:/data/references:ro
+  - ${SIRALOOM_DATA_DIR}/resource-cache:/data/siraloom/resource-cache
+  - ${SIRALOOM_DATA_DIR}/scratch:/data/siraloom/scratch
+  - ${SIRALOOM_DATA_DIR}/license:/etc/siraloom/license:ro
+
+services:
+  proxy:
+    image: ${SIRALOOM_PROXY_IMAGE:-caddy:2.8-alpine}
+    restart: unless-stopped
+    ports:
+      - "${SIRALOOM_HTTP_PORT:-80}:80"
+      - "${SIRALOOM_HTTPS_PORT:-443}:443"
+    environment:
+      SIRALOOM_SITE_ADDRESS: ${SIRALOOM_SITE_ADDRESS:?run siraloomctl install}
+      SIRALOOM_TLS: ${SIRALOOM_TLS:-internal}
+      SIRALOOM_MAX_UPLOAD: ${SIRALOOM_MAX_UPLOAD:-2GB}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${SIRALOOM_DATA_DIR}/proxy/data:/data
+      - ${SIRALOOM_DATA_DIR}/proxy/config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+
+  postgres:
+    image: ${SIRALOOM_POSTGRES_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: siraloom
+      POSTGRES_USER: siraloom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siraloom -d siraloom"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - ${SIRALOOM_DATA_DIR}/postgres:/var/lib/postgresql/data
+
+  redis:
+    image: ${SIRALOOM_REDIS_IMAGE:-redis:7-alpine}
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - ${SIRALOOM_DATA_DIR}/redis:/data
+
+  api:
+    image: ${SIRALOOM_REGISTRY:-siraloom}/siraloom-api:${SIRALOOM_VERSION:-latest}
+    restart: unless-stopped
+    <<: *backend-env
+    command: ["/app/scripts/start_api.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes: *data-volumes
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+  worker:
+    image: ${SIRALOOM_REGISTRY:-siraloom}/siraloom-worker:${SIRALOOM_VERSION:-latest}
+    restart: unless-stopped
+    <<: *backend-env
+    command: ["/app/scripts/start_worker.sh"]
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes: *data-volumes
+
+  beat:
+    image: ${SIRALOOM_REGISTRY:-siraloom}/siraloom-api:${SIRALOOM_VERSION:-latest}
+    restart: unless-stopped
+    <<: *backend-env
+    command: ["celery", "-A", "backend.app.infrastructure.queue.celery_app.celery_app", "beat", "--loglevel=INFO", "--schedule=/data/siraloom/beat/celerybeat-schedule"]
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - ${SIRALOOM_DATA_DIR}/beat:/data/siraloom/beat
+
+  frontend:
+    image: ${SIRALOOM_REGISTRY:-siraloom}/siraloom-web:${SIRALOOM_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
