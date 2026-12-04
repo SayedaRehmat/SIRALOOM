@@ -4,6 +4,8 @@ ARG BCFTOOLS_PROFILE_ID=bcftools-1.25-htslib-1.25-linux-64
 ARG BCFTOOLS_VERSION=1.25
 ARG HTSLIB_VERSION=1.25
 ARG SAMTOOLS_VERSION=1.25
+ARG VEP_LOCK_FILE=configs/bioinformatics/profiles/ensembl-vep-116.3-linux-64.lock
+ARG VEP_VERSION=116.3
 ARG BCFTOOLS_BASE_IMAGE=python:3.12-slim-trixie@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30
 ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261105T000000Z
 ARG UV_VERSION=0.10.0
@@ -20,6 +22,16 @@ RUN case "$(uname -m):${BCFTOOLS_PLATFORM}" in \
         *) echo "No locked BCFtools profile for build architecture $(uname -m) and platform ${BCFTOOLS_PLATFORM}" >&2; exit 1 ;; \
     esac \
     && micromamba install --yes --name base --file /tmp/bcftools-explicit.lock \
+    && micromamba clean --all --yes
+
+# Ensembl VEP lives in its own locked prefix: its Bio::DB::HTS binding pins an
+# older htslib than the BCFtools profile, and the two must never share libraries.
+FROM mambaorg/micromamba:2.3.1@sha256:6113627f42f39d065f116b8649e3f699ed2bbe076a58b64ae50fafb4acb8aaf3 AS vep
+
+ARG VEP_LOCK_FILE
+ENV MAMBA_ROOT_PREFIX=/opt/conda
+COPY --chown=$MAMBA_USER:$MAMBA_USER ${VEP_LOCK_FILE} /tmp/vep-explicit.lock
+RUN micromamba create --yes --prefix /opt/vep --file /tmp/vep-explicit.lock \
     && micromamba clean --all --yes
 
 FROM ${BCFTOOLS_BASE_IMAGE}
@@ -54,6 +66,12 @@ RUN test "$(uname -m)" = "x86_64" || { echo "This locked BCFtools runtime is qua
 ENV HOME=/home/siraloom SIRALOOM_CONFIG_ROOT=/app
 
 COPY --from=bcftools /opt/conda /opt/conda
+COPY --from=vep /opt/vep /opt/vep
+ARG VEP_VERSION
+# The wrapper gives VEP its own Perl and htslib regardless of the worker's PATH/LD_LIBRARY_PATH.
+RUN printf '#!/bin/sh\nPATH=/opt/vep/bin:/usr/bin:/bin LD_LIBRARY_PATH=/opt/vep/lib PERL5LIB= exec /opt/vep/bin/vep "$@"\n' > /usr/local/bin/vep \
+    && chmod 0755 /usr/local/bin/vep
+ENV VEP_VERSION=${VEP_VERSION} VEP_EXECUTABLE=/usr/local/bin/vep
 ENV PATH="/opt/venv/bin:/opt/conda/bin:${PATH}" LD_LIBRARY_PATH="/opt/conda/lib"
 
 # Resolve the application dependency graph only from the committed uv lock.
@@ -102,6 +120,7 @@ RUN lock_sha_before="$(sha256sum uv.lock | cut -d ' ' -f1)" \
     && test "$(bcftools --version | head -n1)" = "bcftools ${BCFTOOLS_VERSION}" \
     && test "$(bcftools --version | sed -n '2s/.*htslib //p')" = "${HTSLIB_VERSION}" \
     && test "$(samtools --version | head -n1)" = "samtools ${SAMTOOLS_VERSION}" \
+    && vep --help | grep -Eq "ensembl-vep +: ${VEP_VERSION}" \
     && rm -f /usr/local/bin/uv
 
 RUN chmod +x scripts/start_api_with_worker.sh
