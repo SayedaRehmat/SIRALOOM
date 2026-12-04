@@ -1,6 +1,8 @@
 from typing import Literal
 from uuid import UUID
 
+from backend.app.acmg.points import summarize_points
+from backend.app.acmg.engine import CriterionAssessment as _PointInput
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -188,6 +190,8 @@ def assess(analysis_id: UUID, variant_id: UUID, payload: ACMGAssessRequest, db: 
             "state": result.state,
             "classification": result.classification,
             "rationale": list(result.rationale),
+            # Informational Tavtigian 2020 point summary shown alongside the governing rules.
+            "points": summarize_points(result.criteria).as_dict(),
             "criteria": [
                 {
                     "criterion": a.criterion,
@@ -338,6 +342,7 @@ def auto_assess(
             }
             for x in result.evaluator_results
         ],
+        "points": _evaluator_points(result.evaluator_results),
         "classification": (
             {
                 "result": result.classification.classification,
@@ -352,3 +357,13 @@ def auto_assess(
             else None
         ),
     }
+
+
+def _evaluator_points(evaluator_results) -> dict:
+    """Point summary over criteria the evaluators proposed as met (informational)."""
+    met = [
+        _PointInput(criterion=x.criterion, strength=x.strength, direction=x.direction, status="PROPOSED")
+        for x in evaluator_results
+        if getattr(x, "applicable", False) and x.strength and str(x.status).upper() == "PROPOSED"
+    ]
+    return summarize_points(met).as_dict()

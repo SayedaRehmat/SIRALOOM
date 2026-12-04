@@ -351,6 +351,14 @@ export type TranslationKey =
   | "auth.googleFailed"
   | "auth.signOutFailed"
   | "auth.orgSwitch"
+  | "review.pointsTitle"
+  | "review.pointsTotal"
+  | "review.pointsPathogenic"
+  | "review.pointsBenign"
+  | "review.pointsStandalone"
+  | "review.pointsScale"
+  | "review.ruleSet"
+  | "review.ruleSetBaseline"
   | "auth.local.body"
   | "auth.local.help"
   | "auth.oidc.body"
@@ -1561,6 +1569,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "setup.completeTitle": "Setup is complete",
     "setup.completeBody": "This installation already has a laboratory. Sign in, or ask your administrator for an invitation.",
     "invite.local.body": "Enter the invited email address and choose a password to create your account. If you already have an account on this installation, enter its password.",
+    "review.pointsTitle": "ACMG/AMP evidence points",
+    "review.pointsTotal": "Total",
+    "review.pointsPathogenic": "Pathogenic",
+    "review.pointsBenign": "Benign",
+    "review.pointsStandalone": "BA1 stand-alone benign",
+    "review.pointsScale": "Tavtigian et al. 2020 scale: Pathogenic ≥10 · Likely pathogenic 6–9 · VUS 0–5 · Likely benign −1 to −6 · Benign ≤−7",
+    "review.ruleSet": "Rule set",
+    "review.ruleSetBaseline": "ACMG/AMP 2015 + ClinGen SVI",
     "auth.workspaceContext": "Genomic laboratory workspace",
     "auth.secure": "SECURE ACCESS",
     "auth.login.title": "Sign in to your workspace",
@@ -2537,6 +2553,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "setup.completeTitle": "اكتمل الإعداد",
     "setup.completeBody": "يحتوي هذا النظام على مختبر بالفعل. سجّل الدخول أو اطلب دعوة من المسؤول.",
     "invite.local.body": "أدخل البريد الإلكتروني المدعو واختر كلمة مرور لإنشاء حسابك. إذا كان لديك حساب على هذا النظام فأدخل كلمة مروره.",
+    "review.pointsTitle": "نقاط أدلة ACMG/AMP",
+    "review.pointsTotal": "المجموع",
+    "review.pointsPathogenic": "ممرض",
+    "review.pointsBenign": "حميد",
+    "review.pointsStandalone": "BA1 حميد مستقل",
+    "review.pointsScale": "مقياس Tavtigian وآخرون 2020: ممرض ≥10 · محتمل الإمراض 6–9 · غير مؤكد 0–5 · محتمل الحميد −1 إلى −6 · حميد ≤−7",
+    "review.ruleSet": "مجموعة القواعد",
+    "review.ruleSetBaseline": "ACMG/AMP 2015 + توصيات ClinGen SVI",
     "auth.workspaceContext": "مساحة عمل المختبر الجينومي",
     "auth.secure": "الوصول الآمن",
     "auth.login.title": "تسجيل الدخول إلى مساحة العمل",

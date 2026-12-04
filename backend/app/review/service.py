@@ -261,6 +261,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "review_status": classification.review_status if classification else ReviewStatus.NOT_STARTED,
         "classification": _classification_dict(classification),
         "criteria": [_assessment_dict(x) for x in assessments],
+        "points": _review_points(assessments),
         "history": [_review_action_dict(x) for x in actions],
         "clinical_context": clinical_context,
         "clinical_indication": clinical_context.get("clinical_indication") or clinical_context.get("indication") or clinical_context.get("clinical_question"),
@@ -940,6 +941,33 @@ def _next_review_sequence(db: Session, analysis_id: UUID, variant_id: UUID) -> i
         .limit(1)
     )
     return int(latest or 0) + 1
+
+
+def _review_points(rows) -> dict:
+    """Tavtigian 2020 point summary over the criteria currently counted for this variant.
+
+    Rejected criteria are excluded; accepted/modified criteria use the reviewer's final
+    assessment; untouched criteria count only when the automated assessment proposed them as met.
+    """
+    from backend.app.acmg.points import summarize_points
+
+    counted: list[CriterionAssessment] = []
+    for row in rows:
+        if row.state == "REJECTED":
+            continue
+        reviewed = row.state in {"ACCEPTED", "MODIFIED"}
+        source = (row.final_assessment if reviewed else row.automated_assessment) or {}
+        met = reviewed or bool(source.get("applicable")) or str(source.get("status") or "").upper() in {"PROPOSED", "MET"}
+        if not met or not source.get("strength") or not source.get("direction"):
+            continue
+        counted.append(CriterionAssessment(
+            criterion=row.criterion, strength=str(source["strength"]), direction=str(source["direction"]),
+            status="PROPOSED",
+        ))
+    try:
+        return summarize_points(counted).as_dict()
+    except ValueError as exc:
+        return {"method": "TAVTIGIAN_2020_POINTS", "error": str(exc)}
 
 
 def _assessment_dict(row: ACMGAssessment) -> dict:
