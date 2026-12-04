@@ -52,6 +52,7 @@ docker save \
 
 cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/siraloomctl deploy/compose/smoke-test.sh "$BUNDLE/"
 cp docs/product/INSTALLATION_GUIDE.md "$BUNDLE/INSTALL.md"
+cp -r deploy/helm "$BUNDLE/helm"
 echo "$VERSION" > "$BUNDLE/VERSION"
 # The vendor license verification key (public). Never place the private key here.
 if [[ -n "${SIRALOOM_LICENSE_PUBLIC_KEY:-}" ]]; then echo "$SIRALOOM_LICENSE_PUBLIC_KEY" > "$BUNDLE/license-public-key"; fi
