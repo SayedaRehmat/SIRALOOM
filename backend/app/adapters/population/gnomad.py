@@ -431,9 +431,21 @@ class LocalGnomADTabixProvider:
     provider_id = "gnomad-local-tabix"
     provider_version = "vcf-tabix"
 
-    def __init__(self, vcf_path: str):
+    # gnomAD v4.1 joint (exome+genome) release fields use a ``_joint`` suffix
+    # (``AC_joint``, ``AC_joint_mid``, ``AF_grpmax_joint``...). The original
+    # per-dataset releases use no suffix.
+    SUPPORTED_FIELD_SUFFIXES = frozenset({"", "_joint"})
+
+    def __init__(self, vcf_path: str, field_suffix: str = ""):
+        if field_suffix not in self.SUPPORTED_FIELD_SUFFIXES:
+            raise GnomADProviderError(f"Unsupported gnomAD field suffix {field_suffix!r}")
         self.vcf_path = vcf_path
+        self.field_suffix = field_suffix
         self.execution_scope = "UNSPECIFIED"
+
+    def _field(self, base: str, group: str | None = None) -> str:
+        """Return the INFO key for ``base`` (AC/AN/AF/nhomalt) and an optional ancestry group."""
+        return f"{base}{self.field_suffix}{'_' + group if group else ''}"
 
     @classmethod
     def from_execution_contract(cls, contract: ResourceExecutionContract) -> "LocalGnomADTabixProvider":
@@ -451,7 +463,8 @@ class LocalGnomADTabixProvider:
             )
         if not contract.location:
             raise GnomADProviderError("Local gnomAD execution contract does not contain a location.")
-        provider = cls(contract.location)
+        toolchain = dict(getattr(contract, "toolchain", None) or {})
+        provider = cls(contract.location, field_suffix=str(toolchain.get("field_suffix") or ""))
         provider.execution_scope = contract.execution_scope
         return provider
 
@@ -563,17 +576,17 @@ class LocalGnomADTabixProvider:
         observations: list[PopulationObservationData] = []
         info = best["info"]
         for code, label in (("GLOBAL", "Global"), ("MID", "Middle Eastern")):
-            suffix = "" if code == "GLOBAL" else "_mid"
+            group = None if code == "GLOBAL" else "mid"
+            suffix = "" if group is None else "_mid"
             ac = _array_count(
-                info.get(f"AC{suffix}"),
+                info.get(self._field("AC", group)),
                 best["alt_index"],
                 field=f"AC{suffix}",
             )
-            an = _nonnegative_count(info.get(f"AN{suffix}"), field=f"AN{suffix}")
-            af_text = _array_text(info.get(f"AF{suffix}"), best["alt_index"])
-            af = _array_float(info.get(f"AF{suffix}"), best["alt_index"])
+            an = _nonnegative_count(info.get(self._field("AN", group)), field=f"AN{suffix}")
+            af_text = _array_text(info.get(self._field("AF", group)), best["alt_index"])
             hom = _array_count(
-                info.get(f"nhomalt{suffix}"),
+                info.get(self._field("nhomalt", group)),
                 best["alt_index"],
                 field=f"nhomalt{suffix}",
             )
@@ -611,7 +624,54 @@ class LocalGnomADTabixProvider:
                     observed_at=observed_at,
                 )
             )
+        observations.extend(self._summary_observations(
+            info, best, request_fingerprint=request_fingerprint,
+            response_sha256=response_sha256, request_metadata=request_metadata,
+            observed_at=observed_at,
+        ))
         return observations
+
+
+    def _summary_observations(self, info, best, **provenance) -> list[PopulationObservationData]:
+        """gnomAD's own grpmax and filtering-allele-frequency summaries, when published.
+
+        ClinGen SVI frequency criteria (BA1/BS1; Ghosh et al. 2018, Whiffin et al. 2017)
+        are defined on the filtering allele frequency (FAF95, the lower bound of the
+        95% Poisson CI) of the continental group with the highest value. gnomAD
+        publishes that value; SIRALOOM reports it verbatim and never recomputes it.
+        Summaries are emitted only when the source release carries the fields.
+        """
+        out: list[PopulationObservationData] = []
+        index = best["alt_index"]
+        sfx = self.field_suffix
+        grp_key = f"AF_grpmax{sfx}"
+        if grp_key in info:
+            ac = _array_count(info.get(f"AC_grpmax{sfx}"), index, field="AC_grpmax")
+            an = _array_count(info.get(f"AN_grpmax{sfx}"), index, field="AN_grpmax")
+            group = _array_text(info.get(f"grpmax{sfx}"), index)
+            hom = _array_count(info.get(f"nhomalt_grpmax{sfx}"), index, field="nhomalt_grpmax") if f"nhomalt_grpmax{sfx}" in info else None
+            available = _frequency_available(ac, an)
+            out.append(PopulationObservationData(
+                population_level="GROUP_MAXIMUM", population_code="GRPMAX",
+                population_label=f"Group maximum ({group})" if group else "Group maximum",
+                allele_count=ac, allele_number=an, allele_frequency=_af(ac, an) if available else None,
+                homozygote_count=hom, availability="AVAILABLE" if available else "NOT_AVAILABLE",
+                source_record_id=best["variant_id"], **provenance,
+            ))
+        faf_key = f"fafmax_faf95_max{sfx}"
+        if faf_key in info:
+            faf = _array_float(info.get(faf_key), index)
+            group = _array_text(info.get(f"fafmax_faf95_max_gen_anc{sfx}"), index)
+            an = _nonnegative_count(info.get(self._field("AN", group)), field="AN_faf_group") if group else None
+            available = faf is not None and an is not None and an > 0
+            out.append(PopulationObservationData(
+                population_level="FILTERING_AF", population_code="FAF95_MAX",
+                population_label=f"FAF95 maximum ({group})" if group else "FAF95 maximum",
+                allele_count=None, allele_number=an, allele_frequency=faf if available else None,
+                homozygote_count=None, availability="AVAILABLE" if available else "NOT_AVAILABLE",
+                source_record_id=best["variant_id"], **provenance,
+            ))
+        return out
 
 
 def _parse_info(info: str) -> dict[str, str | None]:

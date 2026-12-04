@@ -6,8 +6,7 @@
 # Outputs (in $OUT):
 #   truth.tsv                 chrom pos ref alt clinvar_id gene expert_class review_status
 #   validation.vcf.gz(.tbi)   single-sample (0/1) VCF of the truth variants, UCSC contig names
-#   gnomad_v4.1_slim.vcf.gz   gnomAD v4.1 exome+genome records at those loci (AC/AN/AF/nhomalt,
-#                             _mid, grpmax, faf95, fafmax) for the local gnomAD resource pack
+#   gnomad_v4.1_joint.slim.vcf.gz  gnomAD v4.1 joint (exome+genome) records at those loci
 # Requires: bcftools, tabix, python3, network access to NCBI and the gnomAD public bucket.
 set -euo pipefail
 OUT="${1:?usage: build_germline_validation_set.sh <out-dir> [per-class-limit]}"
@@ -62,21 +61,21 @@ PY
 bgzip -f validation.vcf && tabix -f -p vcf validation.vcf.gz
 cut -f1,2 truth.tsv | tail -n +2 | sort -k1,1V -k2,2n -u > loci.tsv
 
-# gnomAD v4.1 slim pack at the validation loci (remote tabix region queries only).
-G=https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/vcf
-KEEP='INFO/AC,INFO/AN,INFO/AF,INFO/nhomalt,INFO/AC_mid,INFO/AN_mid,INFO/AF_mid,INFO/nhomalt_mid,INFO/grpmax,INFO/AC_grpmax,INFO/AN_grpmax,INFO/AF_grpmax,INFO/faf95,INFO/fafmax_faf95_max,INFO/fafmax_faf95_max_gen_anc'
-for kind in exomes genomes; do
-  parts=()
-  for c in $(cut -f1 loci.tsv | sort -uV); do
-    [[ "$kind" == genomes && "$c" == chrY ]] && continue
-    awk -v c="$c" '$1==c' loci.tsv > "loci.$c.tsv"
-    timeout 1800 bcftools view -R "loci.$c.tsv" "$G/$kind/gnomad.$kind.v4.1.sites.$c.vcf.bgz" -Ou \
-      | bcftools annotate -x "^$KEEP" -Oz -o "gnomad.$kind.$c.vcf.gz"
-    parts+=("gnomad.$kind.$c.vcf.gz")
-  done
-  bcftools concat -a -Oz -o "gnomad_v4.1_$kind.slim.vcf.gz" $(for p in "${parts[@]}"; do tabix -f -p vcf "$p"; echo "$p"; done)
-  tabix -f -p vcf "gnomad_v4.1_$kind.slim.vcf.gz"
-  rm -f gnomad.$kind.chr*.vcf.gz* loci.chr*.tsv
+# gnomAD v4.1 *joint* (exome + genome) slim pack at the validation loci, using remote tabix
+# region queries only. Kept fields: overall and Middle Eastern counts, gnomAD's group-maximum
+# summary, the FAF95 maximum (ClinGen SVI BA1/BS1 statistic) and each FAF group's AN.
+G=https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/vcf/joint
+KEEP='INFO/AC_joint,INFO/AN_joint,INFO/AF_joint,INFO/nhomalt_joint,INFO/AC_joint_mid,INFO/AN_joint_mid,INFO/AF_joint_mid,INFO/nhomalt_joint_mid,INFO/grpmax_joint,INFO/AC_grpmax_joint,INFO/AN_grpmax_joint,INFO/AF_grpmax_joint,INFO/nhomalt_grpmax_joint,INFO/fafmax_faf95_max_joint,INFO/fafmax_faf95_max_gen_anc_joint,INFO/AN_joint_afr,INFO/AN_joint_amr,INFO/AN_joint_eas,INFO/AN_joint_nfe,INFO/AN_joint_sas'
+parts=()
+for c in $(cut -f1 loci.tsv | sort -uV); do
+  awk -v c="$c" '$1==c' loci.tsv > "loci.$c.tsv"
+  timeout 3600 bcftools view -R "loci.$c.tsv" "$G/gnomad.joint.v4.1.sites.$c.vcf.bgz" -Ou \
+    | bcftools annotate -x "^$KEEP" -Oz -o "gnomad.joint.$c.vcf.gz"
+  tabix -f -p vcf "gnomad.joint.$c.vcf.gz"
+  parts+=("gnomad.joint.$c.vcf.gz")
 done
-sha256sum validation.vcf.gz truth.tsv gnomad_v4.1_*.slim.vcf.gz clinvar.vcf.gz > SHA256SUMS
-echo "records: validation=$(bcftools view -H validation.vcf.gz | wc -l) gnomad_exomes=$(bcftools view -H gnomad_v4.1_exomes.slim.vcf.gz | wc -l) gnomad_genomes=$(bcftools view -H gnomad_v4.1_genomes.slim.vcf.gz | wc -l)"
+bcftools concat -a -Oz -o gnomad_v4.1_joint.slim.vcf.gz "${parts[@]}"
+tabix -f -p vcf gnomad_v4.1_joint.slim.vcf.gz
+rm -f gnomad.joint.chr*.vcf.gz* loci.chr*.tsv
+sha256sum validation.vcf.gz truth.tsv gnomad_v4.1_joint.slim.vcf.gz clinvar.vcf.gz > SHA256SUMS
+echo "records: validation=$(bcftools view -H validation.vcf.gz | wc -l) gnomad_joint=$(bcftools view -H gnomad_v4.1_joint.slim.vcf.gz | wc -l)"
