@@ -8,7 +8,7 @@ licensing, restart and backup checks, and uploads logs/results to a private S3
 bucket. The instance terminates itself when finished (and in any case after a
 hard time limit). Only needs EC2 and S3 permissions; no SSH or IAM roles.
 
-    python3 scripts/release/aws_installation_test.py --region ap-southeast-2
+    python3 scripts/release/aws_release_qualification.py --region ap-southeast-2
 """
 from __future__ import annotations
 
