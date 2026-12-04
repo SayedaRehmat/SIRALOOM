@@ -70,6 +70,8 @@ def test_ncbi_builder_verifies_publisher_md5_and_emits_qualified_package_manifes
         samtools="samtools",
         picard_jar=tmp_path / "picard.jar",
         bcftools="bcftools",
+        # This test registers into the vendor-governed global harness below.
+        execution_scope="SIRALOOM_MANAGED",
     )
 
     assert manifest["assembly_accession"] == "GCA_000001405.15"
@@ -180,3 +182,11 @@ def test_publisher_verified_corrupt_gzip_is_a_blocking_qualification_error(tmp_p
         verify_publisher_checksum_evidence(evidence, artifact_path=processed_fasta)
 
     assert exc.value.code == "PUBLISHER_ARTIFACT_TRANSFORM_INVALID"
+
+
+def test_builder_defaults_to_laboratory_ownership_and_rejects_unknown_scope(tmp_path):
+    import inspect
+
+    assert inspect.signature(builder.build_package).parameters["execution_scope"].default == "ORGANIZATION_MANAGED"
+    with pytest.raises(builder.BuildError, match="execution scope"):
+        builder.build_package(tmp_path, samtools="samtools", picard_jar=tmp_path / "p.jar", execution_scope="ANYONE")

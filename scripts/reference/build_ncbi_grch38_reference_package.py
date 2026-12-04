@@ -88,7 +88,19 @@ def _run(command: Sequence[str], *, timeout: int = 3600) -> str:
     return (result.stdout + "\n" + result.stderr).strip()
 
 
-def build_package(output_dir: Path, *, samtools: str, picard_jar: Path, bcftools: str = "bcftools") -> dict:
+def build_package(
+    output_dir: Path,
+    *,
+    samtools: str,
+    picard_jar: Path,
+    bcftools: str = "bcftools",
+    execution_scope: str = "ORGANIZATION_MANAGED",
+) -> dict:
+    """Build the package. ``execution_scope`` must match who will own the registered
+    resource: ORGANIZATION_MANAGED for a laboratory installation (the default),
+    SIRALOOM_MANAGED only for the vendor-governed global catalogue."""
+    if execution_scope not in {"ORGANIZATION_MANAGED", "SIRALOOM_MANAGED"}:
+        raise BuildError(f"unsupported execution scope {execution_scope!r}")
     output_dir.mkdir(parents=True, exist_ok=True)
     source_fasta = output_dir / "source" / FASTA_FILENAME
     checksum_file = output_dir / "source" / CHECKSUM_FILENAME
@@ -206,7 +218,7 @@ def build_package(output_dir: Path, *, samtools: str, picard_jar: Path, bcftools
             "provider_version": "reference-builder-1.2",
             "access_method": "LOCAL",
             "location": str(fasta_path.resolve()),
-            "execution_scope": "SIRALOOM_MANAGED",
+            "execution_scope": execution_scope,
             "toolchain": {
                 "samtools": samtools_version.splitlines()[0] if samtools_version else "EXECUTED",
                 "samtools_faidx": {
@@ -237,12 +249,18 @@ def main() -> int:
     parser.add_argument("--samtools", default="samtools")
     parser.add_argument("--bcftools", default="bcftools")
     parser.add_argument("--picard-jar", type=Path, required=True)
+    parser.add_argument(
+        "--execution-scope", default="ORGANIZATION_MANAGED",
+        choices=("ORGANIZATION_MANAGED", "SIRALOOM_MANAGED"),
+        help="ORGANIZATION_MANAGED for a laboratory's own registry (default).",
+    )
     args = parser.parse_args()
     manifest = build_package(
         args.output_dir,
         samtools=args.samtools,
         picard_jar=args.picard_jar,
         bcftools=args.bcftools,
+        execution_scope=args.execution_scope,
     )
     print(json.dumps({
         "status": "BUILT_NOT_REGISTERED",
