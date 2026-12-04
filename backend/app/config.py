@@ -73,6 +73,41 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"
     frontend_origin: str = "http://localhost:3000"
 
+    # Identity provider for this installation. SIRALOOM is infrastructure
+    # independent: laboratories choose built-in accounts (``local``), their own
+    # enterprise identity provider (``oidc``: Keycloak, Microsoft Entra ID,
+    # ADFS, Okta, ...), or the hosted SIRALOOM Firebase project (``firebase``).
+    auth_provider: str = "firebase"
+    # Require bearer authentication even in development/test environments.
+    auth_required: bool = False
+
+    local_auth_secret: str | None = None
+    local_auth_token_ttl_minutes: int = Field(default=480, ge=5, le=7 * 24 * 60)
+    local_auth_min_password_length: int = Field(default=12, ge=8, le=256)
+    local_auth_max_failed_attempts: int = Field(default=5, ge=1, le=100)
+    local_auth_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
+
+    oidc_issuer: str | None = None
+    oidc_audience: str | None = None
+    oidc_client_id: str | None = None
+    oidc_jwks_url: str | None = None
+    oidc_algorithms: str = "RS256,ES256,PS256"
+    oidc_scopes: str = "openid email profile"
+    oidc_email_claim: str = "email"
+    oidc_name_claim: str = "name"
+    oidc_require_verified_email: bool = True
+    oidc_http_timeout_seconds: float = Field(default=10.0, gt=0)
+
+    # Commercial installation identity and signed license (see `siraloom license`).
+    installation_id: str | None = None
+    license_file: str | None = None
+    license_public_key: str | None = None
+    # off: no checks (development); warn: report status only; enforce: block new
+    # analyses without a valid license. Existing records are never license-gated.
+    license_enforcement: str = "off"
+    # Installation edition presented to users: self_hosted | hosted.
+    deployment_mode: str = "self_hosted"
+
     firebase_project_id: str | None = None
     firebase_credentials_path: str | None = None
     firebase_auth_required: bool = False
@@ -99,8 +134,26 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @property
+    def authentication_required(self) -> bool:
+        return bool(self.auth_required or self.firebase_auth_required)
+
+    @property
+    def normalized_auth_provider(self) -> str:
+        return self.auth_provider.strip().lower()
+
     @model_validator(mode="after")
     def validate_production_and_scientific_toolchain(self) -> "Settings":
+        provider = self.normalized_auth_provider
+        if self.license_enforcement.strip().lower() not in {"off", "warn", "enforce"}:
+            raise ValueError("LICENSE_ENFORCEMENT must be one of: off, warn, enforce")
+        if provider not in {"firebase", "oidc", "local"}:
+            raise ValueError("AUTH_PROVIDER must be one of: firebase, oidc, local")
+        if provider == "local" and self.app_env.strip().lower() == "production":
+            if not self.local_auth_secret or len(self.local_auth_secret) < 32:
+                raise ValueError("Production LOCAL_AUTH_SECRET must contain at least 32 characters")
+        if provider == "oidc" and (not self.oidc_issuer or not self.oidc_audience):
+            raise ValueError("AUTH_PROVIDER=oidc requires OIDC_ISSUER and OIDC_AUDIENCE")
         if self.app_env.strip().lower() == "production":
             try:
                 parsed = urlsplit(self.redis_url)

@@ -1,0 +1,146 @@
+"""SIRALOOM platform kernel: the product-module contract and registry.
+
+SIRALOOM is the unified genomic platform. Scientific products (the first being
+Germline SNV / small-indel Variant Interpretation) are *modules* built on shared
+platform services: tenancy and identity, data and resource governance,
+workflow orchestration, evidence governance, provenance, audit, review,
+reporting and licensing.
+
+A module declares what it is, what it is intended for, which governed resource
+kinds it needs and which capabilities it contributes. Modules are discovered
+from the built-in catalogue and from the ``siraloom.modules`` Python entry-point
+group, so new products can ship as separately installed, separately licensed
+packages without changing the platform core.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from importlib.metadata import entry_points
+from typing import Iterable
+
+ENTRY_POINT_GROUP = "siraloom.modules"
+
+# Platform services every module builds on. Modules must not re-implement these.
+PLATFORM_SERVICES: tuple[str, ...] = (
+    "tenancy_and_identity",
+    "role_based_authorization",
+    "case_and_specimen_management",
+    "artifact_storage_and_integrity",
+    "scientific_resource_registry",
+    "workflow_orchestration",
+    "toolchain_execution_profiles",
+    "evidence_governance",
+    "human_review",
+    "reporting_and_sign_out",
+    "audit_and_provenance",
+    "licensing_and_entitlements",
+)
+
+MATURITY_LEVELS = ("research_preview", "release_candidate", "generally_available")
+
+
+@dataclass(frozen=True)
+class ModuleManifest:
+    id: str
+    name: str
+    version: str
+    summary: str
+    domain: str
+    maturity: str
+    intended_use: str
+    input_types: tuple[str, ...]
+    required_resource_kinds: tuple[str, ...]
+    capabilities: tuple[str, ...]
+    platform_services: tuple[str, ...] = PLATFORM_SERVICES
+    license_feature: str | None = None
+    commercial: bool = True
+    limitations: tuple[str, ...] = field(default_factory=tuple)
+
+    def __post_init__(self) -> None:
+        if not self.id or not self.id.replace("-", "").replace("_", "").isalnum():
+            raise ValueError(f"Invalid module id: {self.id!r}")
+        if self.maturity not in MATURITY_LEVELS:
+            raise ValueError(f"Invalid maturity for module {self.id}: {self.maturity}")
+        unknown = set(self.platform_services) - set(PLATFORM_SERVICES)
+        if unknown:
+            raise ValueError(f"Module {self.id} references unknown platform services: {sorted(unknown)}")
+
+    def as_dict(self) -> dict:
+        data = asdict(self)
+        for key, value in data.items():
+            if isinstance(value, tuple):
+                data[key] = list(value)
+        return data
+
+
+GERMLINE_VARIANT_INTERPRETATION = ModuleManifest(
+    id="germline-variant-interpretation",
+    name="SIRALOOM Germline Variant Interpretation",
+    version="1.0.0-rc1",
+    summary=(
+        "Case-centred interpretation of germline SNVs and small indels from VCF: "
+        "validation, reference-aware normalization, annotation, population context, "
+        "ACMG/AMP and ClinGen-aware evidence assessment, human review and signed reporting."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="release_candidate",
+    intended_use=(
+        "Decision support for qualified laboratory professionals interpreting germline "
+        "SNVs and small indels. Final classification and reporting remain human decisions. "
+        "Each deploying laboratory must validate the module for its assay before clinical use."
+    ),
+    input_types=("VCF 4.0-4.4 (single-sample germline)",),
+    required_resource_kinds=(
+        "REFERENCE_PACKAGE",
+        "ANNOTATION_ENGINE",
+        "POPULATION",
+        "ACMG_RULE_SPECIFICATION",
+    ),
+    capabilities=(
+        "vcf_validation",
+        "reference_aware_normalization",
+        "canonical_variant_identity",
+        "variant_annotation",
+        "population_frequency_context",
+        "phenotype_hpo_context",
+        "pedigree_and_segregation",
+        "literature_evidence",
+        "acmg_amp_clingen_assessment",
+        "technical_quality_review",
+        "clinical_review_and_reportability",
+        "confirmation_and_secondary_findings_governance",
+        "clinical_and_analytical_reports",
+        "change_aware_reanalysis",
+    ),
+    license_feature="module:germline-variant-interpretation",
+    limitations=(
+        "Structural variants, CNVs, repeat expansions, mitochondrial heteroplasmy and somatic "
+        "variants are out of scope for this module.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+BUILTIN_MODULES: tuple[ModuleManifest, ...] = (GERMLINE_VARIANT_INTERPRETATION,)
+
+
+def _entry_point_modules() -> Iterable[ModuleManifest]:
+    for entry_point in entry_points(group=ENTRY_POINT_GROUP):
+        loaded = entry_point.load()
+        manifest = loaded() if callable(loaded) and not isinstance(loaded, ModuleManifest) else loaded
+        if not isinstance(manifest, ModuleManifest):
+            raise TypeError(f"Entry point {entry_point.name} did not provide a ModuleManifest")
+        yield manifest
+
+
+def discover_modules(*, include_entry_points: bool = True) -> list[ModuleManifest]:
+    modules: dict[str, ModuleManifest] = {m.id: m for m in BUILTIN_MODULES}
+    if include_entry_points:
+        for manifest in _entry_point_modules():
+            if manifest.id in modules and modules[manifest.id] != manifest:
+                raise ValueError(f"Duplicate SIRALOOM module id: {manifest.id}")
+            modules[manifest.id] = manifest
+    return sorted(modules.values(), key=lambda m: m.id)
+
+
+def get_module(module_id: str) -> ModuleManifest | None:
+    return next((m for m in discover_modules() if m.id == module_id), None)

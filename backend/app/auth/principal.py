@@ -51,6 +51,33 @@ def _verify_firebase_token(token: str) -> dict:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Firebase authentication is temporarily unavailable") from exc
 
 
+def verify_identity_token(token: str) -> dict:
+    """Validates a bearer token with the installation's configured identity provider.
+
+    Returns normalized identity claims: ``sub``, ``email``, ``email_verified``,
+    ``name`` and ``provider``. Authorization is resolved separately from SIRALOOM's
+    own user/membership records, identically for every provider.
+    """
+    provider = settings.normalized_auth_provider
+    if provider == "local":
+        from backend.app.auth.local_auth import verify_local_token
+
+        return verify_local_token(token)
+    if provider == "oidc":
+        from backend.app.auth.oidc import verify_oidc_token
+
+        return verify_oidc_token(token)
+    claims = dict(_verify_firebase_token(token))
+    claims.setdefault("provider", "firebase")
+    return claims
+
+
+def verified_email_message() -> str:
+    if settings.normalized_auth_provider == "firebase":
+        return "A verified Firebase email is required"
+    return "A verified email is required"
+
+
 def _development_principal(db: Session) -> Principal:
     # This path is deliberately unavailable when Firebase authentication is required.
     from backend.app.application.cases import ensure_dev_identity
@@ -66,7 +93,7 @@ def get_current_principal(request: Request, db: Session = Depends(get_db)) -> Pr
         # Every shared environment (including staging and preview deployments)
         # must authenticate explicitly; "not production" is not a safe boundary.
         environment = settings.app_env.strip().lower()
-        if settings.firebase_auth_required or environment not in {"development", "test"}:
+        if settings.authentication_required or environment not in {"development", "test"}:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Bearer authentication is required",
@@ -74,12 +101,16 @@ def get_current_principal(request: Request, db: Session = Depends(get_db)) -> Pr
         return _development_principal(db)
 
     token = authorization.removeprefix("Bearer ").strip()
-    decoded = _verify_firebase_token(token)
+    decoded = verify_identity_token(token)
     subject = str(decoded.get("uid") or decoded.get("sub") or "")
     if not subject:
-        raise HTTPException(status_code=401, detail="Firebase token has no subject")
+        raise HTTPException(status_code=401, detail="Identity token has no subject")
     if not decoded.get("email_verified"):
-        raise HTTPException(status_code=403, detail="A verified Firebase email is required")
+        raise HTTPException(status_code=403, detail=verified_email_message())
+    if decoded.get("provider") == "local":
+        from backend.app.auth.local_auth import ensure_session_current
+
+        ensure_session_current(db, decoded)
     user = db.scalar(select(User).where(User.external_subject == subject))
     if not user:
         raise HTTPException(

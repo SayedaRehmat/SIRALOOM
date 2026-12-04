@@ -25,7 +25,7 @@ def test_postgres_invitation_acceptance_and_revocation_are_mutually_exclusive(mo
         "email_verified": True,
         "name": "Invitation Race Invitee",
     }
-    monkeypatch.setattr(auth_api, "_verify_firebase_token", lambda _token: claims)
+    monkeypatch.setattr(auth_api, "verify_identity_token", lambda _token: claims)
 
     engine = create_engine(database_url, pool_pre_ping=True)
     organization_id, admin_id, membership_id, invitation_id = (

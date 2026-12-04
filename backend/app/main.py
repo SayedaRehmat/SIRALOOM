@@ -20,15 +20,20 @@ from backend.app.api.v1.clinical_followup import router as clinical_followup_rou
 from backend.app.api.v1.reanalysis import router as reanalysis_router
 from backend.app.api.v1.membership import router as membership_router
 from backend.app.api.v1.case_access import router as case_access_router
+from backend.app.api.v1.local_auth import router as local_auth_router
+from backend.app.api.v1.platform import router as platform_router
+from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
+from backend.app.platform.modules import discover_modules
 
-app = FastAPI(title=f"{settings.app_name} Variant API", version="0.1.0")
+app = FastAPI(title=f"{settings.app_name} Platform API", version=PLATFORM_VERSION)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        settings.frontend_origin.rstrip("/"),
-        "https://siraloom.vercel.app",
-    ],
+    allow_origins=sorted({
+        origin.strip().rstrip("/")
+        for origin in settings.frontend_origin.split(",")
+        if origin.strip()
+    }),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -49,6 +54,8 @@ app.include_router(audit_router, prefix="/api/v1", dependencies=secured)
 app.include_router(evidence_router, prefix="/api/v1", dependencies=secured)
 app.include_router(acmg_router, prefix="/api/v1", dependencies=secured)
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(local_auth_router, prefix="/api/v1")
+app.include_router(platform_router, prefix="/api/v1")
 app.include_router(membership_router, prefix="/api/v1")
 app.include_router(clingen_router, prefix="/api/v1", dependencies=secured)
 
@@ -56,10 +63,10 @@ app.include_router(clingen_router, prefix="/api/v1", dependencies=secured)
 @app.get("/")
 def root():
     return {
-        "platform": "SIRALOOM",
-        "service": "SIRALOOM Variant",
-        "phase": "1",
-        "status": "development",
+        "platform": PLATFORM_NAME,
+        "version": PLATFORM_VERSION,
+        "modules": [m.id for m in discover_modules()],
+        "api": "/api/v1",
     }
 
 

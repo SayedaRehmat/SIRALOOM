@@ -14,7 +14,7 @@ def test_liveness_probe_is_external_service_independent():
     client = TestClient(app)
     response = client.get("/api/v1/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "SIRALOOM Variant API"}
+    assert response.json() == {"status": "ok", "service": "SIRALOOM Platform API"}
 
 
 def test_readiness_reports_dependency_state_without_secrets(monkeypatch, tmp_path):
