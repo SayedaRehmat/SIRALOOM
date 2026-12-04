@@ -107,3 +107,22 @@ sign-out are human decisions recorded in the audit trail. Before using any modul
 for patient care, your laboratory must validate it for its assay, under its
 accreditation framework (for example CAP/CLIA, ISO 15189 or IVDR in-house
 exemption). The validation documentation in `docs/validation` supports that work.
+
+## 8. Kubernetes installation (larger laboratories and hospital clusters)
+
+```bash
+helm install siraloom ./helm/siraloom -n siraloom --create-namespace \
+  --set ingress.host=siraloom.hospital.org --set ingress.tlsSecretName=siraloom-tls \
+  --set storage.data.storageClass=<ReadWriteMany class> --set storage.references.storageClass=<ReadWriteMany class>
+```
+
+| Setting | Meaning |
+|---|---|
+| `identity.provider=oidc` with `identity.oidc.issuer` and `identity.oidc.clientId` | Sign in through the hospital's identity provider. |
+| `database.bundled=false` with `database.externalUrl` | Use the hospital's managed PostgreSQL. |
+| `existingSecret` | Use secrets from your own secret store instead of chart-generated ones. |
+| `image.workerVariant=-vep112` (or `-vep113`, `-vep114`, `-vep115`) | Laboratories on an older Ensembl release. |
+| `worker.replicas` | Scale analysis capacity. |
+| `licensing.existingLicenseSecret` | Mount the activated license. |
+
+Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure Files or EFS.

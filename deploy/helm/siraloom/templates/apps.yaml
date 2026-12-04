@@ -1,0 +1,117 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "siraloom.fullname" . }}-api
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector: { matchLabels: { app: {{ include "siraloom.fullname" . }}-api } }
+  template:
+    metadata: { labels: { app: {{ include "siraloom.fullname" . }}-api } }
+    spec:
+      {{- include "siraloom.securityContext" . | nindent 6 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: migrate
+          image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
+          command: [alembic, upgrade, head]
+          env: {{- include "siraloom.backendEnv" . | nindent 12 }}
+          envFrom: [{ configMapRef: { name: {{ include "siraloom.fullname" . }}-config } }]
+      containers:
+        - name: api
+          image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [uvicorn, backend.app.main:app, --host, 0.0.0.0, --port, "8000"]
+          env: {{- include "siraloom.backendEnv" . | nindent 12 }}
+          envFrom: [{ configMapRef: { name: {{ include "siraloom.fullname" . }}-config } }]
+          ports: [{ containerPort: 8000 }]
+          readinessProbe: { httpGet: { path: /api/v1/ready, port: 8000 }, periodSeconds: 10, timeoutSeconds: 5 }
+          livenessProbe: { httpGet: { path: /api/v1/health, port: 8000 }, periodSeconds: 20 }
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          volumeMounts: {{- include "siraloom.dataMounts" . | nindent 12 }}
+      volumes: {{- include "siraloom.dataVolumes" . | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "siraloom.fullname" . }}-api
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  selector: { app: {{ include "siraloom.fullname" . }}-api }
+  ports: [{ port: 8000, targetPort: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "siraloom.fullname" . }}-worker
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector: { matchLabels: { app: {{ include "siraloom.fullname" . }}-worker } }
+  template:
+    metadata: { labels: { app: {{ include "siraloom.fullname" . }}-worker } }
+    spec:
+      {{- include "siraloom.securityContext" . | nindent 6 }}
+      terminationGracePeriodSeconds: 600
+      containers:
+        - name: worker
+          image: "{{ .Values.image.registry }}/siraloom-worker:{{ .Values.image.tag }}{{ .Values.image.workerVariant }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/app/scripts/start_worker.sh]
+          env: {{- include "siraloom.backendEnv" . | nindent 12 }}
+          envFrom: [{ configMapRef: { name: {{ include "siraloom.fullname" . }}-config } }]
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts: {{- include "siraloom.dataMounts" . | nindent 12 }}
+      volumes: {{- include "siraloom.dataVolumes" . | nindent 8 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "siraloom.fullname" . }}-beat
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: {{ include "siraloom.fullname" . }}-beat } }
+  template:
+    metadata: { labels: { app: {{ include "siraloom.fullname" . }}-beat } }
+    spec:
+      {{- include "siraloom.securityContext" . | nindent 6 }}
+      containers:
+        - name: beat
+          image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
+          command: [celery, -A, backend.app.infrastructure.queue.celery_app.celery_app, beat, --loglevel=INFO, --schedule=/tmp/celerybeat-schedule]
+          env: {{- include "siraloom.backendEnv" . | nindent 12 }}
+          envFrom: [{ configMapRef: { name: {{ include "siraloom.fullname" . }}-config } }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "siraloom.fullname" . }}-web
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector: { matchLabels: { app: {{ include "siraloom.fullname" . }}-web } }
+  template:
+    metadata: { labels: { app: {{ include "siraloom.fullname" . }}-web } }
+    spec:
+      {{- include "siraloom.securityContext" . | nindent 6 }}
+      containers:
+        - name: web
+          image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-web") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{ containerPort: 3000 }]
+          env: [{ name: PORT, value: "3000" }, { name: HOSTNAME, value: 0.0.0.0 }]
+          readinessProbe: { httpGet: { path: /login, port: 3000 }, periodSeconds: 15 }
+          resources: {{- toYaml .Values.web.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "siraloom.fullname" . }}-web
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  selector: { app: {{ include "siraloom.fullname" . }}-web }
+  ports: [{ port: 3000, targetPort: 3000 }]

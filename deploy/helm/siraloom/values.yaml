@@ -1,0 +1,73 @@
+# SIRALOOM Helm values. All patient data, references and scientific resources stay on the
+# laboratory's own storage (PersistentVolumeClaims below). Nothing is sent to the vendor.
+
+image:
+  registry: siraloom            # or your internal registry mirror
+  tag: "1.0.0-rc1"
+  pullPolicy: IfNotPresent
+  workerVariant: ""             # "-vep115" | "-vep114" | "-vep113" | "-vep112" for older Ensembl releases
+imagePullSecrets: []
+
+ingress:
+  enabled: true
+  className: ""                 # e.g. nginx
+  host: siraloom.hospital.example
+  tlsSecretName: siraloom-tls   # certificate issued by the hospital PKI or cert-manager
+  maxUploadSize: 2g
+
+identity:
+  provider: local               # local | oidc
+  oidc:
+    issuer: ""
+    clientId: ""
+    requireVerifiedEmail: true
+
+licensing:
+  enforcement: enforce          # enforce | warn | off
+  publicKey: ""                 # vendor license verification key (public)
+  installationId: ""            # leave empty to generate once
+  existingLicenseSecret: ""     # Secret with key license.json (create after activation)
+
+policy:
+  independentSignout: true
+
+# Secrets: provide an existing Secret (recommended, managed by your secret store) with keys
+# POSTGRES_PASSWORD, REDIS_PASSWORD, LOCAL_AUTH_SECRET; otherwise random values are generated once.
+existingSecret: ""
+
+database:
+  bundled: true                 # false = use the hospital's managed PostgreSQL 15+
+  externalUrl: ""               # postgresql+psycopg://user:pass@host:5432/siraloom (when bundled=false)
+  storageSize: 50Gi
+  storageClass: ""
+
+redis:
+  storageSize: 5Gi
+  storageClass: ""
+
+storage:
+  # Shared by API and workers: must support ReadWriteMany (NFS, CephFS, Azure Files, EFS...).
+  data:
+    size: 1Ti
+    storageClass: ""
+    existingClaim: ""
+  # Reference genomes, VEP caches, gnomAD, ClinVar, Exomiser data: mounted read-only.
+  references:
+    size: 500Gi
+    storageClass: ""
+    existingClaim: ""
+
+api:
+  replicas: 2
+  resources: { requests: { cpu: 500m, memory: 1Gi }, limits: { memory: 2Gi } }
+worker:
+  replicas: 2
+  concurrency: 2
+  resources: { requests: { cpu: "2", memory: 8Gi }, limits: { memory: 16Gi } }
+  partitionCpuCapacity: 4
+  partitionMemoryMb: 8192
+web:
+  replicas: 2
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+
+extraEnv: {}                    # additional SIRALOOM settings (KEY: value)

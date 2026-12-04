@@ -255,6 +255,13 @@ jobs:
           printf 'SIRALOOM_DATA_DIR=/srv/siraloom\nPOSTGRES_PASSWORD=ci\nREDIS_PASSWORD=ci\nSIRALOOM_SITE_ADDRESS=lab.example.invalid\nSIRALOOM_VERSION=ci\n' > .env
           docker compose config --quiet
           docker compose config --format json | python -c 'import json,sys; c=json.load(sys.stdin); s=c["services"]; assert set(s) >= {"proxy","postgres","redis","api","worker","beat","frontend"}; assert "ports" not in s["api"] and "ports" not in s["postgres"], "only the proxy may publish ports"; print("packaged topology ok")'
+      - name: Lint and render the Kubernetes Helm chart
+        run: |
+          helm lint deploy/helm/siraloom
+          helm template demo deploy/helm/siraloom > /tmp/siraloom-helm.yaml
+          helm template demo deploy/helm/siraloom --set identity.provider=oidc --set identity.oidc.issuer=https://sso.example.invalid/realms/lab --set identity.oidc.clientId=siraloom --set database.bundled=false --set database.externalUrl=postgresql+psycopg://u:p@db:5432/siraloom > /tmp/siraloom-helm-oidc.yaml
+          grep -q "kind: Ingress" /tmp/siraloom-helm.yaml
+          ! grep -q "siraloom-postgres" /tmp/siraloom-helm-oidc.yaml
       - name: Build runtime-configured web image (no build-time identity secrets)
         run: docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE=lab -t siraloom-web:ci .
 
