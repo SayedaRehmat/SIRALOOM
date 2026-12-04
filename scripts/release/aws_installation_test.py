@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release qualification: install the packaged SIRALOOM bundle on a clean AWS server.
 
-Builds the release images from a source tarball on a short-lived EC2 Spot
+Builds the release images from a source tarball on a short-lived EC2
 instance, installs the customer bundle exactly as a laboratory would (offline
 image load + unattended ``siraloomctl install``), runs the acceptance smoke test,
 licensing, restart and backup checks, and uploads logs/results to a private S3
@@ -116,8 +116,9 @@ def presign(s3, method, bucket, key, hours=4):
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--region", default="ap-southeast-2")
-    parser.add_argument("--instance-type", default="c7i.2xlarge")
-    parser.add_argument("--max-minutes", type=int, default=120)
+    parser.add_argument("--instance-type", default="m7i-flex.large", help="Free-plan accounts allow only free-tier eligible types")
+    parser.add_argument("--max-minutes", type=int, default=150)
+    parser.add_argument("--spot", action="store_true", help="Use Spot capacity (some accounts deny it)")
     parser.add_argument("--keep-bucket", action="store_true")
     args = parser.parse_args()
 
@@ -146,13 +147,13 @@ def main() -> int:
     instance = ec2.run_instances(
         ImageId=ami, InstanceType=args.instance_type, MinCount=1, MaxCount=1, UserData=user_data,
         SecurityGroupIds=[sg], InstanceInitiatedShutdownBehavior="terminate",
-        InstanceMarketOptions={"MarketType": "spot", "SpotOptions": {"SpotInstanceType": "one-time", "InstanceInterruptionBehavior": "terminate"}},
+        **({"InstanceMarketOptions": {"MarketType": "spot", "SpotOptions": {"SpotInstanceType": "one-time", "InstanceInterruptionBehavior": "terminate"}}} if args.spot else {}),
         BlockDeviceMappings=[{"DeviceName": "/dev/sda1", "Ebs": {"VolumeSize": 80, "VolumeType": "gp3", "DeleteOnTermination": True, "Encrypted": True}}],
         MetadataOptions={"HttpTokens": "required"},
         TagSpecifications=[{"ResourceType": "instance", "Tags": tags + [{"Key": "Name", "Value": f"siraloom-qualification-{run_id}"}]},
                            {"ResourceType": "volume", "Tags": tags}],
     )["Instances"][0]["InstanceId"]
-    print(f"instance {instance} ({args.instance_type} spot) launched; security group {sg}")
+    print(f"instance {instance} ({args.instance_type}, {'spot' if args.spot else 'on-demand'}) launched; security group {sg}")
     print(f"RUN_ID={run_id} BUCKET={bucket} INSTANCE={instance} SG={sg}")
     return 0
 
