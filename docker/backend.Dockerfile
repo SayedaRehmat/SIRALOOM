@@ -30,7 +30,8 @@ FROM mambaorg/micromamba:2.3.1@sha256:6113627f42f39d065f116b8649e3f699ed2bbe076a
 
 ARG VEP_LOCK_FILE
 ENV MAMBA_ROOT_PREFIX=/opt/conda
-COPY --chown=$MAMBA_USER:$MAMBA_USER ${VEP_LOCK_FILE} /tmp/vep-explicit.lock
+USER root
+COPY ${VEP_LOCK_FILE} /tmp/vep-explicit.lock
 RUN micromamba create --yes --prefix /opt/vep --file /tmp/vep-explicit.lock \
     && micromamba clean --all --yes
 
