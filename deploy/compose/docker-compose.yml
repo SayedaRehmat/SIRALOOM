@@ -91,7 +91,9 @@ services:
       start_period: 30s
 
   worker:
-    image: ${SIRALOOM_REGISTRY:-siraloom}/siraloom-worker:${SIRALOOM_VERSION:-latest}
+    # Default worker ships Ensembl VEP 116. Laboratories on an older Ensembl release set
+    # SIRALOOM_WORKER_VARIANT=-vep115 (or -vep114/-vep113/-vep112) to use the matching worker.
+    image: ${SIRALOOM_REGISTRY:-siraloom}/siraloom-worker:${SIRALOOM_VERSION:-latest}${SIRALOOM_WORKER_VARIANT:-}
     restart: unless-stopped
     <<: *backend-env
     command: ["/app/scripts/start_worker.sh"]

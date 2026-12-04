@@ -138,6 +138,18 @@ def _qualify_vep_runtime(execution: Any, blockers: list[str], checks: dict[str, 
         provider = VEPProvider.from_execution_contract(execution)
         build = str((execution.toolchain or {}).get("assembly") or "")
         checks["vep_runtime"] = provider.verify_local_runtime(build)
+        from backend.app.domain.compatibility import CompatibilityError, check_vep_pairing
+
+        try:
+            entry = check_vep_pairing(
+                runtime_version=str(checks["vep_runtime"].get("vep_version") or ""),
+                cache_version=str((execution.toolchain or {}).get("cache_version") or ""),
+                assembly=build,
+            )
+            checks["compatibility"] = {"status": "COMPATIBLE", "catalog_entry": entry["package_version"]}
+        except CompatibilityError as exc:
+            blockers.append("TOOL_DATA_INCOMPATIBLE")
+            checks["compatibility"] = {"status": "INCOMPATIBLE", "error": str(exc)}
     except (VEPProviderError, OSError) as exc:
         blockers.append("VEP_RUNTIME_PREFLIGHT_FAILED")
         checks["vep_runtime"] = {

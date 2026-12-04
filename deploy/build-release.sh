@@ -25,15 +25,28 @@ docker build -f docker/backend.Dockerfile \
   --build-arg BCFTOOLS_PROFILE_ID=bcftools-1.25-htslib-1.25-linux-64 \
   --build-arg BCFTOOLS_VERSION=1.25 --build-arg HTSLIB_VERSION=1.25 \
   -t "$REGISTRY/siraloom-worker:$VERSION" .
+# Optional additional workers for laboratories on older Ensembl releases, e.g.
+#   SIRALOOM_EXTRA_VEP="115.2:115.2 114.2:114.2 113.4:113.0 112.0:112.0"  (package:reported version)
+EXTRA_IMAGES=()
+for pair in ${SIRALOOM_EXTRA_VEP:-}; do
+  pkg="${pair%%:*}"; reported="${pair##*:}"; release="${pkg%%.*}"
+  docker build -f docker/backend.Dockerfile \
+    --build-arg BCFTOOLS_LOCK_FILE=configs/bioinformatics/profiles/bcftools-1.25-samtools-1.25-linux-64.lock \
+    --build-arg BCFTOOLS_PLATFORM=linux-64 --build-arg BCFTOOLS_PROFILE_ID=bcftools-1.25-htslib-1.25-linux-64 \
+    --build-arg BCFTOOLS_VERSION=1.25 --build-arg HTSLIB_VERSION=1.25 \
+    --build-arg VEP_LOCK_FILE="configs/bioinformatics/profiles/ensembl-vep-${pkg}-linux-64.lock" --build-arg VEP_VERSION="$reported" \
+    -t "$REGISTRY/siraloom-worker:$VERSION-vep$release" .
+  EXTRA_IMAGES+=("$REGISTRY/siraloom-worker:$VERSION-vep$release")
+done
 docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE=lab \
   -t "$REGISTRY/siraloom-web:$VERSION" .
 
 docker save \
-  "$REGISTRY/siraloom-api:$VERSION" "$REGISTRY/siraloom-worker:$VERSION" "$REGISTRY/siraloom-web:$VERSION" \
+  "$REGISTRY/siraloom-api:$VERSION" "$REGISTRY/siraloom-worker:$VERSION" "$REGISTRY/siraloom-web:$VERSION" "${EXTRA_IMAGES[@]}" \
   caddy:2.8-alpine postgres:16-alpine redis:7-alpine 2>/dev/null \
   | gzip -6 > "$BUNDLE/images/siraloom-images-$VERSION.tar.gz" || {
     for image in caddy:2.8-alpine postgres:16-alpine redis:7-alpine; do docker pull "$image"; done
-    docker save "$REGISTRY/siraloom-api:$VERSION" "$REGISTRY/siraloom-worker:$VERSION" "$REGISTRY/siraloom-web:$VERSION" \
+    docker save "$REGISTRY/siraloom-api:$VERSION" "$REGISTRY/siraloom-worker:$VERSION" "$REGISTRY/siraloom-web:$VERSION" "${EXTRA_IMAGES[@]}" \
       caddy:2.8-alpine postgres:16-alpine redis:7-alpine | gzip -6 > "$BUNDLE/images/siraloom-images-$VERSION.tar.gz"
   }
 

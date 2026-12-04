@@ -143,6 +143,14 @@ class ExomiserRunner:
                 raise ExomiserError(f"Exomiser contract must pin {name} (e.g. 2609)")
         if not self.exomiser_version:
             raise ExomiserError("Exomiser contract must declare exomiser_version")
+        from backend.app.domain.compatibility import CompatibilityError, check_exomiser_pairing
+
+        for data_release in {self.genome_data_version, self.phenotype_data_version}:
+            try:
+                check_exomiser_pairing(cli_version=self.exomiser_version, data_release=data_release,
+                                       assembly=str(toolchain.get("assembly") or "GRCh38"))
+            except CompatibilityError as exc:
+                raise ExomiserError(str(exc)) from exc
 
     def provenance(self, assembly: str) -> dict:
         return {
