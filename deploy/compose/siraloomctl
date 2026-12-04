@@ -39,27 +39,36 @@ preflight() {
   (( mem_gb >= 15 )) || warn "Detected ${mem_gb} GiB RAM; 16 GiB+ recommended."
 }
 
-ask() { local prompt="$1" default="${2:-}" reply; read -r -p "$prompt${default:+ [$default]}: " reply; echo "${reply:-$default}"; }
+NONINTERACTIVE="${SIRALOOM_NONINTERACTIVE:-0}"
+# ask <prompt> <default> [ENV_VAR]: unattended installs (SIRALOOM_NONINTERACTIVE=1) take ENV_VAR or the default.
+ask() {
+  local prompt="$1" default="${2:-}" var="${3:-}" reply
+  if [[ "$NONINTERACTIVE" == "1" ]]; then
+    if [[ -n "$var" ]]; then echo "${!var:-$default}"; else echo "$default"; fi
+    return
+  fi
+  read -r -p "$prompt${default:+ [$default]}: " reply; echo "${reply:-$default}"
+}
 
 cmd_install() {
   [[ -f "$ENV_FILE" ]] && die ".env already exists; this installation is configured. Use start/upgrade."
   preflight
   log "SIRALOOM installation"
   local data_dir site tls version registry identity
-  data_dir=$(ask "Data directory (patient data, references, database)" "/srv/siraloom")
-  site=$(ask "Server address users will open (DNS name, or :443 for any address)" "$(hostname -f 2>/dev/null || hostname)")
+  data_dir=$(ask "Data directory (patient data, references, database)" "/srv/siraloom" INSTALL_DATA_DIR)
+  site=$(ask "Server address users will open (DNS name, or :443 for any address)" "$(hostname -f 2>/dev/null || hostname)" INSTALL_SITE_ADDRESS)
   echo "TLS: 'internal' = installation CA for intranets; an email = automatic public certificate;"
   echo "     '/etc/siraloom/tls/cert.pem /etc/siraloom/tls/key.pem' = your hospital certificate."
-  tls=$(ask "TLS mode" "internal")
-  identity=$(ask "Identity: 'local' (built-in accounts) or 'oidc' (your SSO: Keycloak, Entra ID, ADFS, Okta)" "local")
-  version=$(ask "SIRALOOM version" "$(cat "$HERE/VERSION" 2>/dev/null || echo latest)")
-  registry=$(ask "Image registry (leave 'siraloom' for images loaded from the offline bundle)" "siraloom")
+  tls=$(ask "TLS mode" "internal" INSTALL_TLS)
+  identity=$(ask "Identity: 'local' (built-in accounts) or 'oidc' (your SSO: Keycloak, Entra ID, ADFS, Okta)" "local" INSTALL_AUTH_PROVIDER)
+  version=$(ask "SIRALOOM version" "$(cat "$HERE/VERSION" 2>/dev/null || echo latest)" INSTALL_VERSION)
+  registry=$(ask "Image registry (leave 'siraloom' for images loaded from the offline bundle)" "siraloom" INSTALL_REGISTRY)
 
   local oidc_lines=""
   if [[ "$identity" == "oidc" ]]; then
     local issuer client
-    issuer=$(ask "OIDC issuer URL (e.g. https://sso.hospital.org/realms/genomics)")
-    client=$(ask "OIDC client ID registered for SIRALOOM (public client, PKCE)" "siraloom")
+    issuer=$(ask "OIDC issuer URL (e.g. https://sso.hospital.org/realms/genomics)" "" INSTALL_OIDC_ISSUER)
+    client=$(ask "OIDC client ID registered for SIRALOOM (public client, PKCE)" "siraloom" INSTALL_OIDC_CLIENT_ID)
     oidc_lines=$'OIDC_ISSUER='"$issuer"$'\nOIDC_AUDIENCE='"$client"$'\nOIDC_CLIENT_ID='"$client"$'\n# Set false if your IdP does not emit email_verified (common for Entra ID / ADFS)\nOIDC_REQUIRE_VERIFIED_EMAIL=true'
   fi
 
