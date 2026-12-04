@@ -11,7 +11,7 @@ type TriageVariant = {
   consequence: string; protein_change: string; impact: string; zygosity: string; triage_frequency: number | null;
   triage_frequency_source: string | null; clinvar_significance: string; classification: string; tier: string; tier_reasons: string[];
 };
-type TriageResult = { analysed_variants: number; tier_counts: Record<string, number>; basis: Record<string, string>; request: { frequency_threshold: number }; variants: TriageVariant[] };
+type TriageResult = { case_panels?: { name: string; version: string }[]; analysed_variants: number; tier_counts: Record<string, number>; basis: Record<string, string>; request: { frequency_threshold: number }; variants: TriageVariant[] };
 
 const MODELS = ["ANY", "AUTOSOMAL_DOMINANT", "AUTOSOMAL_RECESSIVE", "X_LINKED"] as const;
 const pretty = (v: unknown) => v == null || v === "" ? "—" : String(v).toLowerCase().replaceAll("_", " ").replace(/\b\w/g, x => x.toUpperCase());
@@ -51,7 +51,7 @@ export default function TriagePage() {
       <header className="page-header"><div className="section-kicker">{t("triage.kicker")}</div><h1>{t("triage.title")}</h1><p>{t("triage.lead")}</p></header>
       <form className="panel triage-filters" onSubmit={run}>
         <label>{t("triage.model")}<select value={model} onChange={e => setModel(e.target.value)}>{MODELS.map(m => <option key={m} value={m}>{t(`triage.model.${m}` as never)}</option>)}</select></label>
-        <label>{t("triage.panel")}<textarea rows={2} value={panel} onChange={e => setPanel(e.target.value)} placeholder="SCN1A, SCN2A, KCNQ2" /></label>
+        <label>{t("triage.panelOverride")}<textarea rows={2} value={panel} onChange={e => setPanel(e.target.value)} placeholder="SCN1A, SCN2A, KCNQ2" /></label>
         <label>{t("triage.maxAf")}<input inputMode="decimal" value={maxAf} onChange={e => setMaxAf(e.target.value)} placeholder={t("triage.maxAfDefault")} /></label>
         <label className="inline"><input type="checkbox" checked={lowImpact} onChange={e => setLowImpact(e.target.checked)} />{t("triage.lowImpact")}</label>
         <button className="button" disabled={busy}>{busy ? t("auth.working") : t("triage.run")}</button>
@@ -60,7 +60,7 @@ export default function TriagePage() {
       {result && <section className="panel">
         <div className="panel-head"><h3>{result.variants.length} {t("triage.candidates")} · {result.analysed_variants} {t("triage.analysed")}</h3>
           <div className="queue-badges">{["TIER_1", "TIER_2", "TIER_3", "UNTIERED"].map(tier => <span key={tier} className={`badge ${tierClass(tier)}`}>{pretty(tier)}: {result.tier_counts[tier] ?? 0}</span>)}</div></div>
-        <small>{t("triage.basis")}: {result.basis.impact} · {result.basis.tiering} · {result.basis.frequency} ({t("triage.threshold")} {result.request.frequency_threshold})</small>
+        {result.case_panels?.length ? <p><strong>{t("nav.panels")}:</strong> {result.case_panels.map(p => `${p.name} v${p.version}`).join(", ")}</p> : null}<small>{t("triage.basis")}: {result.basis.impact} · {result.basis.tiering} · {result.basis.frequency} ({t("triage.threshold")} {result.request.frequency_threshold})</small>
         <div className="table-scroll"><table className="data-table">
           <thead><tr><th>{t("triage.col.tier")}</th><th>{t("triage.col.gene")}</th><th>{t("triage.col.variant")}</th><th>{t("triage.col.consequence")}</th><th>{t("triage.col.zygosity")}</th><th>{t("triage.col.frequency")}</th><th>{t("triage.col.clinvar")}</th><th>{t("triage.col.classification")}</th><th>{t("triage.col.reasons")}</th><th /></tr></thead>
           <tbody>{result.variants.map(v => <tr key={v.variant_id}>

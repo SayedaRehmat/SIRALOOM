@@ -22,6 +22,7 @@ from backend.app.api.v1.membership import router as membership_router
 from backend.app.api.v1.case_access import router as case_access_router
 from backend.app.api.v1.local_auth import router as local_auth_router
 from backend.app.api.v1.platform import router as platform_router
+from backend.app.api.v1.gene_panels import router as gene_panels_router
 from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
 from backend.app.platform.modules import discover_modules
 
@@ -87,3 +88,4 @@ app.include_router(resources_router, prefix="/api/v1", dependencies=secured)
 app.include_router(storage_router, prefix="/api/v1", dependencies=secured)
 app.include_router(workflow_router, prefix="/api/v1", dependencies=secured)
 app.include_router(ploidy_router, prefix="/api/v1", dependencies=secured)
+app.include_router(gene_panels_router, prefix="/api/v1", dependencies=secured)

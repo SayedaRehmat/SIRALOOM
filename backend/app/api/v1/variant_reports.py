@@ -48,14 +48,21 @@ def triage(
     """Inheritance-aware triage tiers for curation order. Never removes variants from the record."""
     from backend.app.application.triage import TriageRequest, triage_analysis
 
-    get_accessible_analysis(analysis_id, db, principal)
+    from backend.app.api.v1.gene_panels import case_panel_genes
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    genes = {g.strip().upper() for g in panel_genes.split(",") if g.strip()}
+    panels: list[dict] = []
+    if not genes:
+        # Default to the green (diagnostic-grade) genes of the panels selected for the case.
+        genes, panels = case_panel_genes(db, analysis.case_id)
     try:
         request = TriageRequest(
             inheritance_model=inheritance_model.strip().upper(),
-            panel_genes=frozenset(g.strip().upper() for g in panel_genes.split(",") if g.strip()),
+            panel_genes=frozenset(genes),
             max_frequency=max_frequency,
             include_low_impact=include_low_impact,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"analysis_id": str(analysis_id), **triage_analysis(db, analysis_id, request)}
+    return {"analysis_id": str(analysis_id), "case_panels": panels, **triage_analysis(db, analysis_id, request)}

@@ -351,6 +351,26 @@ export type TranslationKey =
   | "auth.googleFailed"
   | "auth.signOutFailed"
   | "auth.orgSwitch"
+  | "triage.panelOverride"
+  | "nav.panels"
+  | "panels.kicker"
+  | "panels.title"
+  | "panels.lead"
+  | "panels.importTitle"
+  | "panels.source"
+  | "panels.panelId"
+  | "panels.version"
+  | "panels.latest"
+  | "panels.offlineFile"
+  | "panels.import"
+  | "panels.labTitle"
+  | "panels.name"
+  | "panels.genes"
+  | "panels.create"
+  | "panels.library"
+  | "panels.greenGenes"
+  | "panels.selected"
+  | "panels.useForCase"
   | "nav.triage"
   | "triage.kicker"
   | "triage.title"
@@ -1637,6 +1657,26 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.classification": "Classification",
     "triage.col.reasons": "Why",
     "triage.curate": "Curate",
+    "nav.panels": "Gene panels",
+    "panels.kicker": "TEST SCOPE",
+    "panels.title": "Gene panels",
+    "panels.lead": "Versioned gene panels define the genes analysed for a case. Import from PanelApp (online, or from an exported file for offline laboratories) or define a laboratory panel. Triage uses the green (diagnostic-grade) genes of the panels selected for the case.",
+    "panels.importTitle": "Import from PanelApp",
+    "panels.source": "Source",
+    "panels.panelId": "PanelApp panel ID",
+    "panels.version": "Version",
+    "panels.latest": "Latest",
+    "panels.offlineFile": "Offline: exported PanelApp JSON (optional)",
+    "panels.import": "Import panel",
+    "panels.labTitle": "Laboratory panel",
+    "panels.name": "Name",
+    "panels.genes": "Genes",
+    "panels.create": "Create panel",
+    "panels.library": "Panel library",
+    "panels.greenGenes": "green genes",
+    "panels.selected": "Selected for case",
+    "panels.useForCase": "Use for current case",
+    "triage.panelOverride": "Genes (empty = genes of the panels selected for this case)",
     "auth.workspaceContext": "Genomic laboratory workspace",
     "auth.secure": "SECURE ACCESS",
     "auth.login.title": "Sign in to your workspace",
@@ -2651,6 +2691,26 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.classification": "التصنيف",
     "triage.col.reasons": "السبب",
     "triage.curate": "مراجعة",
+    "nav.panels": "لوحات الجينات",
+    "panels.kicker": "نطاق الفحص",
+    "panels.title": "لوحات الجينات",
+    "panels.lead": "تحدد لوحات الجينات ذات الإصدارات الجينات التي تُحلل لكل حالة. استوردها من PanelApp (عبر الإنترنت أو من ملف مُصدَّر للمختبرات غير المتصلة) أو أنشئ لوحة خاصة بالمختبر. يستخدم الفرز الجينات الخضراء (بدرجة تشخيصية) من اللوحات المختارة للحالة.",
+    "panels.importTitle": "الاستيراد من PanelApp",
+    "panels.source": "المصدر",
+    "panels.panelId": "معرّف لوحة PanelApp",
+    "panels.version": "الإصدار",
+    "panels.latest": "الأحدث",
+    "panels.offlineFile": "دون اتصال: ملف JSON مُصدَّر من PanelApp (اختياري)",
+    "panels.import": "استيراد اللوحة",
+    "panels.labTitle": "لوحة المختبر",
+    "panels.name": "الاسم",
+    "panels.genes": "الجينات",
+    "panels.create": "إنشاء اللوحة",
+    "panels.library": "مكتبة اللوحات",
+    "panels.greenGenes": "جينات خضراء",
+    "panels.selected": "مختارة للحالة",
+    "panels.useForCase": "استخدام للحالة الحالية",
+    "triage.panelOverride": "الجينات (فارغ = جينات اللوحات المختارة لهذه الحالة)",
     "auth.workspaceContext": "مساحة عمل المختبر الجينومي",
     "auth.secure": "الوصول الآمن",
     "auth.login.title": "تسجيل الدخول إلى مساحة العمل",

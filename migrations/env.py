@@ -15,6 +15,7 @@ from backend.app.infrastructure.db import ploidy_models  # noqa: F401
 from backend.app.infrastructure.db import artifact_upload_intents  # noqa: F401
 from backend.app.infrastructure.db import organization_invitations  # noqa: F401
 from backend.app.infrastructure.db import local_identity  # noqa: F401
+from backend.app.infrastructure.db import gene_panels  # noqa: F401
 
 
 config = context.config
