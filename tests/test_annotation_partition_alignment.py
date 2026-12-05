@@ -46,3 +46,54 @@ def test_partition_within_provider_limit_is_one_request():
 
     assert workflow._annotate_in_provider_batches(Provider(), list(range(120)), "hg38", 250) == list(range(120))
     assert seen == [120]
+
+
+def test_split_partition_gets_one_composite_response_identity():
+    """Regression for the AWS rc11 run: a 500-record partition annotated in two VEP requests
+    failed with 'Annotation response records do not share one provider response fingerprint'."""
+    import hashlib
+
+    class Provider:
+        def __init__(self):
+            self.n = 0
+
+        def annotate(self, batch, context):
+            self.n += 1
+            digest = hashlib.sha256(f"response-{self.n}".encode()).hexdigest()
+            return [{"pos": v, "_siraloom_annotation_provenance": {
+                "provider": "VEP", "provider_version": "116", "response_sha256": digest,
+                "tool_execution_record_id": f"exec-{self.n}"}} for v in batch]
+
+    payloads = workflow._annotate_in_provider_batches(Provider(), list(range(500)), "hg38", 250)
+    provenances = [p["_siraloom_annotation_provenance"] for p in payloads]
+    assert len({p["response_sha256"] for p in provenances}) == 1
+    assert len({p["provider_response_sha256"] for p in provenances}) == 2
+    parts = provenances[0]["response_parts"]
+    assert [(x["offset"], x["variant_count"], x["tool_execution_record_id"]) for x in parts] == [
+        (0, 250, "exec-1"), (250, 250, "exec-2")]
+
+    class Analysis:
+        id = "a"
+        reference_build = "GRCh38"
+
+    class Resource:
+        id = "r"
+        version = "116"
+        checksum = "c"
+
+    # The workflow's own integrity check now accepts the partition.
+    fingerprint = workflow._ensure_annotation_request_fingerprint(
+        payloads, analysis=Analysis(), start=0, end=500, resource=Resource(),
+        provider_id="VEP", provider_version="116")
+    assert all(p["_siraloom_annotation_provenance"]["request_fingerprint"] == fingerprint for p in payloads)
+
+
+def test_split_partition_without_a_response_digest_fails_closed():
+    import pytest
+
+    class Provider:
+        def annotate(self, batch, context):
+            return [{"pos": v, "_siraloom_annotation_provenance": {"provider": "VEP"}} for v in batch]
+
+    with pytest.raises(ValueError, match="sub-request is missing its response fingerprint"):
+        workflow._annotate_in_provider_batches(Provider(), list(range(300)), "hg38", 250)

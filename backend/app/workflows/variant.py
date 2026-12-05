@@ -1060,9 +1060,53 @@ def _annotate_in_provider_batches(provider, batch: list, genome: str, provider_l
     if len(batch) <= limit:
         return list(provider.annotate(batch, {"genome": genome}))
     payloads: list = []
+    parts: list[dict] = []
     for offset in range(0, len(batch), limit):
-        payloads.extend(provider.annotate(batch[offset:offset + limit], {"genome": genome}))
+        chunk = list(provider.annotate(batch[offset:offset + limit], {"genome": genome}))
+        provenance = next(
+            (item.get("_siraloom_annotation_provenance") for item in chunk
+             if isinstance(item, dict) and isinstance(item.get("_siraloom_annotation_provenance"), dict)),
+            None,
+        )
+        if provenance is not None:
+            parts.append({
+                "offset": offset,
+                "variant_count": len(batch[offset:offset + limit]),
+                "response_sha256": provenance.get("response_sha256"),
+                "tool_execution_record_id": provenance.get("tool_execution_record_id"),
+            })
+        payloads.extend(chunk)
+    if parts:
+        _bind_composite_annotation_response(payloads, parts)
     return payloads
+
+
+def _bind_composite_annotation_response(payloads: list, parts: list[dict]) -> str:
+    """Give a partition annotated in several provider requests one response identity.
+
+    The partition is the unit of checkpointing and replay, so all of its records
+    must share one response fingerprint. That fingerprint is a SHA-256 over the
+    ordered digests of the provider responses that make it up; each record keeps
+    its own provider response digest, and the parts are listed for audit.
+    """
+    if any(not part.get("response_sha256") for part in parts):
+        raise ValueError("Annotation provider sub-request is missing its response fingerprint.")
+    composite = hashlib.sha256(json.dumps(
+        {"schema": "siraloom.annotation-composite-response.v1",
+         "parts": [part["response_sha256"] for part in parts]},
+        sort_keys=True, separators=(",", ":"),
+    ).encode("utf-8")).hexdigest()
+    for item in payloads:
+        provenance = item.get("_siraloom_annotation_provenance") if isinstance(item, dict) else None
+        if not isinstance(provenance, dict):
+            raise ValueError("Annotation response record is missing provider provenance.")
+        item["_siraloom_annotation_provenance"] = {
+            **provenance,
+            "provider_response_sha256": provenance.get("response_sha256"),
+            "response_sha256": composite,
+            "response_parts": parts,
+        }
+    return composite
 
 
 def _ensure_execution_partitions(db: Session, analysis_id: UUID, source_step: str, target_step: str) -> None:
