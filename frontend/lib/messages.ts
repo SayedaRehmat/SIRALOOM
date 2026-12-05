@@ -428,6 +428,30 @@ export type TranslationKey =
   | "triage.panelOverride"
   | "nav.panels"
   | "panels.kicker"
+  | "nav.specifications"
+  | "specs.kicker"
+  | "specs.title"
+  | "specs.lead"
+  | "specs.gene"
+  | "specs.filter"
+  | "specs.status"
+  | "specs.configured"
+  | "specs.laboratoryDefined"
+  | "specs.criterionText"
+  | "specs.sourceType"
+  | "specs.fromSpecification"
+  | "specs.fromPolicy"
+  | "specs.quote"
+  | "specs.policyReference"
+  | "specs.reason"
+  | "specs.save"
+  | "specs.saved"
+  | "specs.reapprove"
+  | "specs.reapproveReason"
+  | "specs.reapprovalRequired"
+  | "specs.approved"
+  | "specs.select"
+  | "specs.none"
   | "panels.title"
   | "panels.lead"
   | "panels.importTitle"
@@ -1733,6 +1757,30 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.curate": "Curate",
     "nav.panels": "Gene panels",
     "panels.kicker": "TEST SCOPE",
+    "nav.specifications": "ACMG specifications",
+    "specs.kicker": "CLASSIFICATION RULES",
+    "specs.title": "ClinGen specifications",
+    "specs.lead": "Imported ClinGen VCEP specifications publish their thresholds as text. Enter each numeric parameter the automated criteria use, citing the specification text verbatim (the number must appear in the quote) or your laboratory SOP. Saving withdraws automation approval until a director re-approves the specification.",
+    "specs.gene": "Gene",
+    "specs.filter": "Filter",
+    "specs.status": "Status",
+    "specs.configured": "Configured",
+    "specs.laboratoryDefined": "Laboratory-defined",
+    "specs.criterionText": "Specification text",
+    "specs.sourceType": "Source",
+    "specs.fromSpecification": "Specification text (verbatim)",
+    "specs.fromPolicy": "Laboratory policy (SOP)",
+    "specs.quote": "Quote",
+    "specs.policyReference": "SOP reference",
+    "specs.reason": "Reason",
+    "specs.save": "Save configuration",
+    "specs.saved": "configuration saved; re-approval required",
+    "specs.reapprove": "Approve for automation",
+    "specs.reapproveReason": "Approval reason",
+    "specs.reapprovalRequired": "This specification is not approved for automated assessment. Review the configuration below, then approve it.",
+    "specs.approved": "Approved for automation",
+    "specs.select": "Open",
+    "specs.none": "No ClinGen specifications imported.",
     "panels.title": "Gene panels",
     "panels.lead": "Versioned gene panels define the genes analysed for a case. Import from PanelApp (online, or from an exported file for offline laboratories) or define a laboratory panel. Triage uses the green (diagnostic-grade) genes of the panels selected for the case.",
     "panels.importTitle": "Import from PanelApp",
@@ -2841,6 +2889,30 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.curate": "مراجعة",
     "nav.panels": "لوحات الجينات",
     "panels.kicker": "نطاق الفحص",
+    "nav.specifications": "مواصفات ACMG",
+    "specs.kicker": "قواعد التصنيف",
+    "specs.title": "مواصفات ClinGen",
+    "specs.lead": "تنشر مواصفات ClinGen المستوردة لمجموعات خبراء VCEP عتباتها نصًا. أدخل كل معامل رقمي تستخدمه المعايير الآلية مع اقتباس نص المواصفة حرفيًا (يجب أن يظهر الرقم في الاقتباس) أو الإجراء التشغيلي القياسي للمختبر. يؤدي الحفظ إلى سحب اعتماد الأتمتة حتى يعيد المدير اعتماد المواصفة.",
+    "specs.gene": "الجين",
+    "specs.filter": "تصفية",
+    "specs.status": "الحالة",
+    "specs.configured": "مُهيأ",
+    "specs.laboratoryDefined": "محدد من المختبر",
+    "specs.criterionText": "نص المواصفة",
+    "specs.sourceType": "المصدر",
+    "specs.fromSpecification": "نص المواصفة (حرفيًا)",
+    "specs.fromPolicy": "سياسة المختبر (إجراء تشغيلي قياسي)",
+    "specs.quote": "الاقتباس",
+    "specs.policyReference": "مرجع الإجراء التشغيلي",
+    "specs.reason": "السبب",
+    "specs.save": "حفظ التهيئة",
+    "specs.saved": "تم حفظ التهيئة؛ يلزم إعادة الاعتماد",
+    "specs.reapprove": "اعتماد للأتمتة",
+    "specs.reapproveReason": "سبب الاعتماد",
+    "specs.reapprovalRequired": "هذه المواصفة غير معتمدة للتقييم الآلي. راجع التهيئة أدناه ثم اعتمدها.",
+    "specs.approved": "معتمدة للأتمتة",
+    "specs.select": "فتح",
+    "specs.none": "لا توجد مواصفات ClinGen مستوردة.",
     "panels.title": "لوحات الجينات",
     "panels.lead": "تحدد لوحات الجينات ذات الإصدارات الجينات التي تُحلل لكل حالة. استوردها من PanelApp (عبر الإنترنت أو من ملف مُصدَّر للمختبرات غير المتصلة) أو أنشئ لوحة خاصة بالمختبر. يستخدم الفرز الجينات الخضراء (بدرجة تشخيصية) من اللوحات المختارة للحالة.",
     "panels.importTitle": "الاستيراد من PanelApp",

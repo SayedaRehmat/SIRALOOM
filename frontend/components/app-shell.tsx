@@ -133,6 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="nav-label">{t("app.governance")}</span>
           <Link href="/app/review" className={isActive("/app/review") ? "active" : undefined} aria-current={isActive("/app/review") ? "page" : undefined}>{t("nav.reviewQueue")}</Link>
           <Link href="/app/resources" className={isActive("/app/resources") ? "active" : undefined} aria-current={isActive("/app/resources") ? "page" : undefined}>{t("nav.resources")}</Link>
+          <Link href="/app/specifications" className={isActive("/app/specifications") ? "active" : undefined} aria-current={isActive("/app/specifications") ? "page" : undefined}>{t("nav.specifications")}</Link>
           <Link href="/app/reports" className={isActive("/app/reports") ? "active" : undefined} aria-current={isActive("/app/reports") ? "page" : undefined}>{t("nav.reports")}</Link>
           <Link href="/app/reanalysis" className={isActive("/app/reanalysis") ? "active" : undefined} aria-current={isActive("/app/reanalysis") ? "page" : undefined}>{t("nav.reanalysis")}</Link>
           <Link href="/app/audit" className={isActive("/app/audit") ? "active" : undefined} aria-current={isActive("/app/audit") ? "page" : undefined}>{t("nav.audit")}</Link>
