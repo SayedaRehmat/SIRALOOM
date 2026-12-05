@@ -43,3 +43,36 @@ def test_low_detail_reference_listing_is_resolved_to_the_current_released_versio
     snapshot = fetch_current_sequence_variant_interpretation(client, gene_id="PAH")
     assert (snapshot.specification_id, snapshot.version) == ("GN006", "2.1.0")
     assert "PM2" in snapshot.criteria
+
+
+def test_snapshot_reads_the_live_cspec_shape_with_linked_entities():
+    """Shape observed from the live service for GN006 (PAH) v2.1.0, abbreviated."""
+    from backend.app.adapters.clingen.cspec import CSpecEntity
+    from backend.app.acmg.clingen_registry import current_state, snapshot_sequence_variant_interpretation
+
+    raw = {
+        "entId": "GN006", "entType": "SequenceVariantInterpretation",
+        "entContent": {"version": "2.1", "type": "Richards et.al., 2015 - Combining rules",
+                       "states": [{"current": True, "name": "Released"}, {"current": False, "name": "Approved For Release"}]},
+        "ld": {
+            "RuleSet": [{"entContent": {"genes": [{"gene": "PAH", "diseases": [{"preferredMondoId": "MONDO:0009861", "preferredTitle": "phenylketonuria"}]}]}}],
+            "CriteriaCode": [
+                {"entContent": {"label": "BA1", "applicability": "Applicable", "defaultStrength": "Benign Stand Alone",
+                                "strengthDescriptor": [{"status": "approved", "applicability": "Applicable", "strength": "Stand Alone",
+                                                        "text": "An allele frequency ≥0.015 (1.5%)"}]}},
+                {"entContent": {"label": "BP6", "applicability": "Not Applicable for this VCEP"}},
+                {"entContent": {"label": "PS4", "applicability": "Not Applicable for this VCEP", "strengthDescriptor": []}},
+            ],
+        },
+    }
+    entity = CSpecEntity(ent_id="GN006", ent_type="SequenceVariantInterpretation", ldh_id=None, ent_iri=None,
+                         content=raw["entContent"], modified=None, raw=raw)
+    assert current_state(entity.content) == "Released"
+    snap = snapshot_sequence_variant_interpretation(entity)
+    assert snap.framework == "ACMG/AMP"
+    assert snap.gene_scope == ("PAH",)
+    assert "MONDO:0009861" in snap.disease_scope
+    assert snap.criteria["BA1"]["strengths"] == ["Stand Alone"]
+    assert snap.criteria["BA1"]["specification_text"][0]["text"].startswith("An allele frequency")
+    assert snap.criteria["PS4"]["not_applicable"] is True
+    assert "BP6" not in snap.criteria  # retired by ClinGen SVI; not in the supported code set

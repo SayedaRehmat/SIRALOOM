@@ -113,9 +113,7 @@ def fetch_current_sequence_variant_interpretation(
         disease_id=disease_id,
         detail="low",
     )
-    if entities and not any(
-        _first_text(e.content, "state", "status", "cspecStatus", "specificationStatus") for e in entities
-    ):
+    if entities and not any(current_state(e.content) for e in entities):
         # Low-detail listings carry only version references; read each version's status.
         detailed = []
         for entity in entities[:25]:
@@ -142,13 +140,7 @@ def select_current_released_version(
     for entity in entities:
         if entity.ent_type != "SequenceVariantInterpretation":
             continue
-        state = _first_text(
-            entity.content,
-            "state",
-            "status",
-            "cspecStatus",
-            "specificationStatus",
-        )
+        state = current_state(entity.content)
         if not state or state.casefold() != "released":
             continue
         if _truthy(entity.content.get("legacyReplaced")):
@@ -173,6 +165,80 @@ def select_current_released_version(
             f"Multiple current Released CSpec specifications share version {highest}"
         )
     return tied[0]
+
+
+
+def current_state(content: dict[str, Any]) -> str | None:
+    """CSpec lifecycle state: the entry of ``states`` flagged current, else a plain status field."""
+    states = content.get("states")
+    if isinstance(states, list):
+        for item in states:
+            if isinstance(item, dict) and item.get("current") is True and isinstance(item.get("name"), str):
+                return item["name"].strip()
+    return _first_text(content, "state", "status", "cspecStatus", "specificationStatus")
+
+
+def _linked_items(linked: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    items = linked.get(key)
+    items = items if isinstance(items, list) else [items] if isinstance(items, dict) else []
+    return [i.get("entContent") for i in items if isinstance(i, dict) and isinstance(i.get("entContent"), dict)]
+
+
+def _linked_genes(linked: dict[str, Any]) -> list[str]:
+    genes: list[str] = []
+    for rule_set in _linked_items(linked, "RuleSet"):
+        for gene in rule_set.get("genes") or []:
+            if isinstance(gene, dict) and isinstance(gene.get("gene"), str):
+                genes.append(gene["gene"].strip())
+    for gene in _linked_items(linked, "Gene"):
+        symbol = (gene.get("HGNC") or {}).get("symbol") if isinstance(gene.get("HGNC"), dict) else None
+        if isinstance(symbol, str):
+            genes.append(symbol.strip())
+    return list(dict.fromkeys(g for g in genes if g))
+
+
+def _linked_diseases(linked: dict[str, Any]) -> list[str]:
+    diseases: list[str] = []
+    for rule_set in _linked_items(linked, "RuleSet"):
+        for gene in rule_set.get("genes") or []:
+            for disease in (gene.get("diseases") or []) if isinstance(gene, dict) else []:
+                if isinstance(disease, dict):
+                    for key in ("preferredMondoId", "preferredTitle"):
+                        if isinstance(disease.get(key), str):
+                            diseases.append(disease[key].strip())
+    return list(dict.fromkeys(d for d in diseases if d))
+
+
+def _linked_criteria(linked: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Criterion specifications from linked CSpec CriteriaCode entities, preserved verbatim.
+
+    CSpec expresses thresholds in free text (strengthDescriptor[].text). SIRALOOM keeps
+    that text and the approved strengths; numeric evaluator parameters are never
+    inferred from text and must be configured explicitly by the laboratory.
+    """
+    result: dict[str, dict[str, Any]] = {}
+    for code in _linked_items(linked, "CriteriaCode"):
+        label = code.get("label")
+        if not isinstance(label, str) or label not in _ACMG_CODES:
+            continue
+        applicability = str(code.get("applicability") or "")
+        approved = [
+            d for d in (code.get("strengthDescriptor") or [])
+            if isinstance(d, dict) and str(d.get("status") or "").casefold() == "approved"
+            and not str(d.get("applicability") or "").casefold().startswith("not applicable")
+        ]
+        result[label] = {
+            "criterion": label,
+            "applicability": "NOT_APPLICABLE" if applicability.casefold().startswith("not applicable") else applicability or None,
+            "not_applicable": applicability.casefold().startswith("not applicable"),
+            "defaultStrength": code.get("defaultStrength"),
+            "strengths": [d.get("strength") for d in approved if d.get("strength")],
+            "specification_text": [{"strength": d.get("strength"), "text": d.get("text")} for d in approved if d.get("text")],
+            "instructionsToUse": code.get("instructionsToUse") or None,
+            "evidenceCategory": code.get("evidenceCategory"),
+            "source": "ClinGen CSpec CriteriaCode",
+        }
+    return result
 
 
 def _first_text(data: dict[str, Any], *keys: str) -> str | None:
@@ -211,10 +277,15 @@ def _snapshot_entity(entity: CSpecEntity) -> ClinGenSpecificationSnapshot:
     framework = _first_text(
         content, "framework", "frameworkName", "ruleSetType", "type"
     ) or "ACMG/AMP"
-    genes = tuple(_extract_scope_values(content, ("genes", "gene", "geneScope")))
+    if "richards" in framework.casefold() or framework.casefold().startswith("acmg"):
+        # CSpec labels ACMG/AMP 2015-based specifications "Richards et.al., 2015 - ...".
+        framework = "ACMG/AMP"
+    linked = entity.raw.get("ld") if isinstance(entity.raw, dict) and isinstance(entity.raw.get("ld"), dict) else {}
+    genes = tuple(_extract_scope_values(content, ("genes", "gene", "geneScope")) or _linked_genes(linked))
     diseases = tuple(
-        _extract_scope_values(content, ("diseases", "disease", "diseaseScope"))
+        _extract_scope_values(content, ("diseases", "disease", "diseaseScope")) or _linked_diseases(linked)
     )
+    criteria = _extract_criteria(content) or _linked_criteria(linked)
     return ClinGenSpecificationSnapshot(
         specification_id=entity.ent_id,
         version=version,
@@ -224,7 +295,7 @@ def _snapshot_entity(entity: CSpecEntity) -> ClinGenSpecificationSnapshot:
         modified_at=entity.modified,
         gene_scope=genes,
         disease_scope=diseases,
-        criteria=_extract_criteria(content),
+        criteria=criteria,
         raw_entity=entity.raw,
         retrieved_at=datetime.now(timezone.utc).isoformat(),
         request_fingerprint=entity.request_fingerprint,
