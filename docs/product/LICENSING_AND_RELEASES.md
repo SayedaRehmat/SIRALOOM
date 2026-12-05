@@ -62,3 +62,17 @@ To build locally on a Linux/amd64 machine with Docker:
 ```bash
 SIRALOOM_LICENSE_PUBLIC_KEY=… deploy/build-release.sh 1.0.0
 ```
+
+## Reproducible builds: what a laboratory receives never changes
+
+- Every scientific tool in the worker image (BCFtools/HTSlib/samtools, Ensembl VEP 112–116) is installed
+  from a committed **explicit lock**: the exact package URL and MD5 of every file. A release is never built
+  from a fresh dependency solve.
+- Each release ships as an offline image archive with recorded image digests. A laboratory loads that
+  archive; nothing is downloaded or re-resolved on site, so the same release gives the same binaries
+  on every installation, forever.
+- At runtime SIRALOOM re-checks tool identity before qualification (VEP version and binary SHA-256,
+  BCFtools/HTSlib versions) and blocks analyses if anything differs from the qualified contract.
+- Upstream channels (conda-forge, bioconda) publish rebuilds regularly. CI detects this weekly and proposes
+  a refreshed lock, but the change only reaches laboratories in a new, tested and qualified release that
+  they install deliberately. Their validated installation is unaffected.
