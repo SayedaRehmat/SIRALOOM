@@ -423,3 +423,44 @@ def test_local_gnomad_qualification_detects_index_replaced_after_staging(tmp_pat
     staging.metadata_json = {"index_files": [{"suffix": ".tbi", "path": str(index), "sha256": sha256(b"tabix-index").hexdigest()}]}
     result = qualify_resource(resource, staging=staging)
     assert "TABIX_INDEX_NOT_STAGED_WITH_ARTIFACT" in result.blockers
+
+
+def _derived(resource, digest):
+    contract = resource.metadata_json["source_contract"]
+    contract["checksum_status"] = "LABORATORY_DERIVED"
+    contract["derivation"] = {
+        "parent_release": "gnomAD v4.1 joint",
+        "parent_artifacts": [{"url": "https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/vcf/joint/gnomad.joint.v4.1.sites.chr1.vcf.bgz"}],
+        "method": "bcftools view -R capture.bed | bcftools annotate -x ^INFO/AF_joint,...",
+        "tools": {"bcftools": "1.25"},
+        "derived_sha256": digest,
+        "scope": "laboratory capture regions",
+    }
+    return resource
+
+
+def test_laboratory_derived_subset_qualifies_with_matching_derivation(tmp_path):
+    resource = _gnomad_resource(tmp_path)
+    _derived(resource, resource.checksum)
+    index = Path(str(resource.location) + ".tbi")
+    index.write_bytes(b"tabix-index")
+    staging = _staging(resource)
+    staging.metadata_json = {"index_files": [{"suffix": ".tbi", "path": str(index), "sha256": sha256(b"tabix-index").hexdigest()}]}
+    result = qualify_resource(resource, staging=staging)
+    assert result.passed is True, result.blockers
+    assert result.checks["laboratory_derivation"]["staged_bytes_match_derivation"] is True
+
+
+def test_laboratory_derived_subset_blocks_when_bytes_differ_from_derivation(tmp_path):
+    resource = _gnomad_resource(tmp_path)
+    _derived(resource, "a" * 64)
+    result = qualify_resource(resource, staging=_staging(resource))
+    assert "DERIVED_ARTIFACT_DIGEST_MISMATCH" in result.blockers
+
+
+def test_laboratory_derived_requires_derivation_record(tmp_path):
+    resource = _gnomad_resource(tmp_path)
+    resource.metadata_json["source_contract"]["checksum_status"] = "LABORATORY_DERIVED"
+    result = qualify_resource(resource, staging=_staging(resource))
+    assert result.passed is False
+    assert "SOURCE_CONTRACT_INVALID" in result.blockers

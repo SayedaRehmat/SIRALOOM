@@ -361,6 +361,18 @@ def qualify_resource(
         blockers.append("STAGING_REQUIRED")
     if contract.checksum_status in {"NOT_PUBLISHED", "UNKNOWN", "TRANSPORT_DIGEST_ONLY"}:
         blockers.append("AUTHORITATIVE_CHECKSUM_UNVERIFIED")
+    if contract.checksum_status == "LABORATORY_DERIVED":
+        derived = str((contract.derivation or {}).get("derived_sha256") or "").lower()
+        staged = str(checks.get("staged_sha256") or "").lower()
+        checks["laboratory_derivation"] = {
+            **(contract.derivation or {}),
+            "staged_bytes_match_derivation": bool(staged) and staged == derived,
+            "review": "Laboratory-derived subset: the director approves the derivation record with the qualification.",
+        }
+        if not staged or staged != derived:
+            blockers.append("DERIVED_ARTIFACT_DIGEST_MISMATCH")
+        if derived != str(resource.checksum or "").lower():
+            blockers.append("DERIVED_ARTIFACT_NOT_REGISTERED_CHECKSUM")
     if contract.license_status in {"REVIEW_REQUIRED", "UNKNOWN", "RESTRICTED"}:
         blockers.append("LICENSE_REVIEW_REQUIRED")
     if contract.access_mode == "LICENSE_REQUIRED" and contract.license_status != "VERIFIED":
