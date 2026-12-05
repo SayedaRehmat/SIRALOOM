@@ -148,12 +148,22 @@ class ACMGSpecificationAssessmentService:
                     f"Selected ACMG runtime provider {specification_resource.provider!r} is not ClinGen."
                 )
             metadata = dict(specification_resource.metadata_json or {})
-            specification_id = str(metadata.get("specification_id") or "").strip()
-            specification_version = str(metadata.get("specification_version") or "").strip()
-            if not specification_id or not specification_version:
-                raise SpecificationBindingError(
-                    "Qualified ClinGen resource must declare specification_id and specification_version in metadata."
-                )
+            mode = str(metadata.get("selection_mode") or "PINNED_SPECIFICATION").strip().upper()
+            if mode == "PER_GENE_VALIDATED_SPECIFICATIONS":
+                # The laboratory's governed CSpec registry snapshot: each variant uses the single
+                # validated, automation-approved ClinGen specification whose scope covers its gene
+                # (exome/panel analyses span many VCEPs); genes without one use the baseline rules.
+                specification_id = None
+                specification_version = None
+            elif mode == "PINNED_SPECIFICATION":
+                specification_id = str(metadata.get("specification_id") or "").strip()
+                specification_version = str(metadata.get("specification_version") or "").strip()
+                if not specification_id or not specification_version:
+                    raise SpecificationBindingError(
+                        "Qualified ClinGen resource must declare specification_id and specification_version in metadata."
+                    )
+            else:
+                raise SpecificationBindingError(f"Unsupported ClinGen resource selection_mode {mode!r}")
         selection = self.selector.select(
             db,
             gene=gene,

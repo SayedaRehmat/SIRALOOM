@@ -77,3 +77,17 @@ def test_profile_bound_acmg_resource_rejects_non_clingen_provider():
                 provider="OTHER",
             ),
         )
+
+
+def test_registry_snapshot_resource_selects_the_validated_specification_per_gene():
+    selector = _Selector()
+    service = ACMGSpecificationAssessmentService(selector=selector)
+    service.bind(SimpleNamespace(), gene="PAH", specification_resource=_resource(
+        {"selection_mode": "PER_GENE_VALIDATED_SPECIFICATIONS"}))
+    assert selector.kwargs == {"gene": "PAH", "disease": None, "specification_id": None, "specification_version": None}
+
+
+def test_unknown_selection_mode_is_rejected():
+    service = ACMGSpecificationAssessmentService(selector=_Selector())
+    with pytest.raises(SpecificationBindingError, match="selection_mode"):
+        service.bind(SimpleNamespace(), gene="PAH", specification_resource=_resource({"selection_mode": "ANY"}))
