@@ -23,13 +23,17 @@ from typing import Any
 
 CRITERION_PARAMETERS: dict[str, dict[str, str]] = {
     # parameter -> kind: "threshold" (number that must be cited), "integer_threshold",
-    # "choice", "codes", "strength", "text", "boolean", "consequences"
+    # "choice", "codes", "strength", "text", "boolean", "consequences", and the
+    # inclusive/strict comparison the specification text states ("≥" vs ">", "≤" vs "<";
+    # inclusive when omitted)
     "PM2": {"max_allele_frequency": "threshold", "minimum_allele_number": "integer_threshold",
-            "population_level": "choice", "population_codes": "codes", "strength": "strength"},
+            "population_level": "choice", "population_codes": "codes", "strength": "strength",
+            "comparison": "upper_comparison"},
     "BA1": {"minimum_allele_frequency": "threshold", "minimum_allele_number": "integer_threshold",
-            "population_level": "choice", "population_codes": "codes"},
+            "population_level": "choice", "population_codes": "codes", "comparison": "lower_comparison"},
     "BS1": {"minimum_allele_frequency": "threshold", "minimum_allele_number": "integer_threshold",
-            "population_level": "choice", "population_codes": "codes", "strength": "strength"},
+            "population_level": "choice", "population_codes": "codes", "strength": "strength",
+            "comparison": "lower_comparison"},
     "PP3": {"predictor": "text", "minimum_score": "threshold", "maximum_score": "threshold",
             "strength": "strength", "calibration": "text"},
     "BP4": {"predictor": "text", "minimum_score": "threshold", "maximum_score": "threshold",
@@ -106,6 +110,11 @@ def _check_value(criterion: str, name: str, kind: str, value: Any) -> Any:
     if kind == "integer_threshold":
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise CriterionConfigurationError(f"{criterion} {name} must be a positive integer")
+        return value
+    if kind in {"upper_comparison", "lower_comparison"}:
+        allowed_values = {"LESS_THAN", "LESS_THAN_OR_EQUAL"} if kind == "upper_comparison" else {"GREATER_THAN", "GREATER_THAN_OR_EQUAL"}
+        if value not in allowed_values:
+            raise CriterionConfigurationError(f"{criterion} {name} must be one of {sorted(allowed_values)}")
         return value
     if kind == "choice":
         if value not in POPULATION_LEVELS:

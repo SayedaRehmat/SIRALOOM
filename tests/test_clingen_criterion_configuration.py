@@ -181,3 +181,25 @@ def test_api_configuration_requires_scientific_governance_role(monkeypatch):
             uuid4(), "BA1", clingen.CriterionConfigurationRequest(reason="r"), object(),
             SimpleNamespace(user_id=uuid4(), role="bioinformatician"))
     assert error.value.status_code == 403
+
+
+def test_strict_comparisons_follow_the_specification_text():
+    from backend.app.acmg.evaluators import evaluate_ba1_bs1, evaluate_pm2
+
+    obs = [{"observation_id": "o1", "population_level": "FILTERING_AF", "population_code": "FAF95_MAX",
+            "allele_frequency": 0.00056, "allele_number": 100000, "allele_count": None, "availability": "AVAILABLE"}]
+    inclusive = {"BA1": {"minimum_allele_frequency": 0.00056, "minimum_allele_number": 2000}}
+    strict = {"BA1": {**inclusive["BA1"], "comparison": "GREATER_THAN"}}
+    assert evaluate_ba1_bs1(obs, criterion="BA1", profile=inclusive).status == "PROPOSED"
+    assert evaluate_ba1_bs1(obs, criterion="BA1", profile=strict).status == "NOT_MET"
+    rare = [{**obs[0], "allele_frequency": 0.0002}]
+    pm2 = {"PM2": {"max_allele_frequency": 0.0002, "minimum_allele_number": 2000}}
+    assert evaluate_pm2(rare, profile=pm2).status == "PROPOSED"
+    assert evaluate_pm2(rare, profile={"PM2": {**pm2["PM2"], "comparison": "LESS_THAN"}}).status == "NOT_MET"
+
+
+def test_comparison_values_are_validated():
+    with pytest.raises(CriterionConfigurationError, match="comparison must be one of"):
+        _ba1(parameters={"minimum_allele_frequency": 0.015, "minimum_allele_number": 2000, "comparison": "LESS_THAN"})
+    updated, _ = _ba1(parameters={"minimum_allele_frequency": 0.015, "minimum_allele_number": 2000, "comparison": "GREATER_THAN"})
+    assert updated["BA1"]["comparison"] == "GREATER_THAN"
