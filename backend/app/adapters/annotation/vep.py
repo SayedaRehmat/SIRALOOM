@@ -275,9 +275,14 @@ class VEPProvider(ScientificResourceProvider):
                 "--canonical",
                 "--symbol",
                 "--transcript_version",
+                # VEP's documented pick order (MANE Select, MANE Plus Clinical, canonical, APPRIS,
+                # TSL, biotype, CCDS, consequence rank, length) flags one consequence per variant;
+                # SIRALOOM uses it only to break ties between several MANE Select or canonical
+                # transcripts, e.g. where two genes overlap.
+                "--flag_pick",
             ]
             cmd.extend(["--assembly", build])
-            annotation_options = ["--canonical", "--symbol", "--transcript_version"]
+            annotation_options = ["--canonical", "--symbol", "--transcript_version", "--flag_pick"]
             if build == "GRCh38":
                 # Ensembl documents MANE annotations for human GRCh38 only.
                 cmd.append("--mane")
@@ -580,7 +585,7 @@ class VEPProvider(ScientificResourceProvider):
                 **({"predictors": plugin_predictions(selected, self.plugins)} if self.plugins else {}),
                 "transcript_selection": {
                     "status": selection_status,
-                    "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL",
+                    "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL_TIES_BY_VEP_PICK",
                     "selected_transcript_id": selected.get("transcript_id"),
                 },
                 "_siraloom_annotation_provenance": {
@@ -631,16 +636,23 @@ class VEPProvider(ScientificResourceProvider):
 
     @staticmethod
     def _select_display_transcript(transcripts: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
+        """Unique MANE Select, else unique canonical; ties are broken only by VEP's own pick flag."""
         mane_select = [item for item in transcripts if item.get("mane_select")]
         if len(mane_select) == 1:
             return mane_select[0], "SELECTED_MANE_SELECT"
         if len(mane_select) > 1:
+            picked = [item for item in mane_select if item.get("pick")]
+            if len(picked) == 1:
+                return picked[0], "SELECTED_MANE_SELECT_BY_VEP_PICK"
             return {}, "AMBIGUOUS_MANE_SELECT"
 
         canonical = [item for item in transcripts if item.get("canonical")]
         if len(canonical) == 1:
             return canonical[0], "SELECTED_CANONICAL"
         if len(canonical) > 1:
+            picked = [item for item in canonical if item.get("pick")]
+            if len(picked) == 1:
+                return picked[0], "SELECTED_CANONICAL_BY_VEP_PICK"
             return {}, "AMBIGUOUS_CANONICAL"
         return {}, "NO_PREFERRED_TRANSCRIPT"
 
