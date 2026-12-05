@@ -1054,6 +1054,17 @@ def _apply_scientific_limitation(
     )
 
 
+def _annotate_in_provider_batches(provider, batch: list, genome: str, provider_limit: int) -> list:
+    """Annotate one partition, splitting it into provider-sized requests when needed."""
+    limit = max(1, int(provider_limit))
+    if len(batch) <= limit:
+        return list(provider.annotate(batch, {"genome": genome}))
+    payloads: list = []
+    for offset in range(0, len(batch), limit):
+        payloads.extend(provider.annotate(batch[offset:offset + limit], {"genome": genome}))
+    return payloads
+
+
 def _ensure_execution_partitions(db: Session, analysis_id: UUID, source_step: str, target_step: str) -> None:
     """Clone the normalized manifest into an independently leased execution plan."""
     source = db.scalars(
@@ -2753,10 +2764,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 expected_count = int((normalization_step.metadata_json or {}).get("record_count", 0) or 0)
                 scheduler = PartitionScheduler(db)
                 worker_id = f"workflow:{analysis.id}"
+                # Annotation partitions mirror the normalization manifest exactly (same
+                # record boundaries); a provider with a smaller request limit is called on
+                # sub-batches of the partition.
+                annotation_partition_size = int(
+                    (normalization_step.metadata_json or {}).get("partition_size") or batch_limit
+                )
                 for start, batch in _iter_variant_batches(
                     normalized_path,
                     reference_build,
-                    batch_limit,
+                    annotation_partition_size,
                     sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
                 ):
                     end = start + len(batch)
@@ -2913,7 +2930,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                         return published
 
                                     provider.persistent_artifact_publisher = publish_vep_tool_outputs
-                            payloads = provider.annotate(batch, {"genome": genome})
+                            payloads = _annotate_in_provider_batches(provider, batch, genome, batch_limit)
                             scheduler.heartbeat(partition.id, worker_id, lease_token)
                             _ensure_annotation_request_fingerprint(
                                 payloads,
