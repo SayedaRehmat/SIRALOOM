@@ -54,6 +54,11 @@ def cmd_modules(_args) -> int:
     return 0
 
 
+# Operational floor for the data volume: below this, uploads, staging and analyses fail.
+STORAGE_MIN_FREE_BYTES = 10 * 1024**3
+STORAGE_MIN_FREE_FRACTION = 0.05
+
+
 def cmd_doctor(args) -> int:
     """Checks that this installation is correctly configured and operational."""
     results: list[tuple[str, str, str]] = []
@@ -101,7 +106,21 @@ def cmd_doctor(args) -> int:
                 problems.append(f"{label} not writable: {root}")
         if problems:
             raise RuntimeError("; ".join(problems))
-        return "artifact, resource-cache and scratch roots writable"
+        # A full disk surfaces later as opaque HTTP 500s and failed uploads; report it here.
+        import shutil
+
+        low = []
+        free_report = []
+        for label, root in (("artifacts", settings.artifact_root), ("resource-cache", settings.resource_cache_root),
+                            ("scratch", settings.worker_scratch_root)):
+            usage = shutil.disk_usage(root)
+            free_gib = usage.free / 1024**3
+            free_report.append(f"{label} {free_gib:.1f} GiB free")
+            if usage.free < STORAGE_MIN_FREE_BYTES or usage.free / usage.total < STORAGE_MIN_FREE_FRACTION:
+                low.append(f"{label} has only {free_gib:.1f} GiB ({usage.free / usage.total:.0%}) free: {root}")
+        if low:
+            raise RuntimeError("low disk space - " + "; ".join(low))
+        return "writable; " + ", ".join(free_report)
 
     def identity():
         provider = settings.normalized_auth_provider
