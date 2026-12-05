@@ -24,8 +24,21 @@ def test_vendor_license_roundtrip(tmp_path, capsys, monkeypatch):
     ]) == 0
     capsys.readouterr()
     assert json.loads(out.read_text())["payload"]["installation_id"] == "inst-42"
-    assert cli.main(["license", "verify", "--file", str(out), "--public-key", public, "--installation-id", "inst-42"]) == 0
-    assert cli.main(["license", "verify", "--file", str(out), "--public-key", public, "--installation-id", "other"]) == 1
+    # The key is URL-safe base64 and may begin with '-', so it is passed with '=' or from its file.
+    assert cli.main(["license", "verify", "--file", str(out), f"--public-key={public}", "--installation-id", "inst-42"]) == 0
+    assert cli.main(["license", "verify", "--file", str(out), "--public-key-file", str(key) + ".pub", "--installation-id", "inst-42"]) == 0
+    assert cli.main(["license", "verify", "--file", str(out), f"--public-key={public}", "--installation-id", "other"]) == 1
+
+
+def test_license_verify_accepts_a_public_key_that_starts_with_a_dash(tmp_path, monkeypatch):
+    from backend.app.platform import license as lic
+
+    out = tmp_path / "license.json"
+    out.write_text("{}")
+    seen = {}
+    monkeypatch.setattr(lic, "evaluate_license", lambda document, **kw: seen.update(kw) or type("S", (), {"status": "INVALID", "as_dict": lambda self: {}})())
+    cli.main(["license", "verify", "--file", str(out), "--public-key=-AbC_dash-leading-key", "--installation-id", "x"])
+    assert seen["public_key"] == "-AbC_dash-leading-key"
 
 
 def test_version_and_modules(capsys):

@@ -250,7 +250,11 @@ def cmd_license_keygen(args) -> int:
     private, public = generate_keypair()
     out.write_text(private + "\n", encoding="utf-8")
     out.chmod(0o600)
+    public_file = out.with_name(out.name + ".pub")
+    public_file.write_text(public + "\n", encoding="utf-8")
     print("Private signing key written to", out, "(keep it secret and backed up; never ship it).")
+    print("Public verification key written to", public_file)
+    # URL-safe base64 keys may begin with '-': pass them as --public-key=VALUE or --public-key-file.
     print("LICENSE_PUBLIC_KEY=" + public)
     return 0
 
@@ -286,7 +290,11 @@ def cmd_license_verify(args) -> int:
     document = json.loads(Path(args.file).read_text(encoding="utf-8"))
     state = evaluate_license(
         document,
-        public_key=args.public_key or settings.license_public_key,
+        public_key=(
+            args.public_key
+            or (Path(args.public_key_file).read_text(encoding="utf-8").strip() if args.public_key_file else None)
+            or settings.license_public_key
+        ),
         installation_id=args.installation_id or settings.installation_id,
         enforcement="enforce",
     )
@@ -345,7 +353,8 @@ def build_parser() -> argparse.ArgumentParser:
     issue.set_defaults(func=cmd_license_issue)
     verify = lic.add_parser("verify", help="Verify a license file")
     verify.add_argument("--file", required=True)
-    verify.add_argument("--public-key")
+    verify.add_argument("--public-key", help="Use --public-key=VALUE (keys may start with '-')")
+    verify.add_argument("--public-key-file", help="File containing the public verification key")
     verify.add_argument("--installation-id")
     verify.set_defaults(func=cmd_license_verify)
     lic.add_parser("status", help="Show the installed license state").set_defaults(func=cmd_license_status)
