@@ -109,13 +109,12 @@ class CSpecClient:
         response_sha256 = self._response_sha256(payload)
         metadata = {"provider": "ClinGen CSpec", "endpoint": self.base_url, "path": path, "params": params}
         return [
-            self._parse_entity(
-                item,
-                fallback_type="SequenceVariantInterpretation",
-                request_fingerprint=request_fingerprint,
-                response_sha256=response_sha256,
-                request_metadata=metadata,
-            )
+            CSpecEntity(**{
+                **self._parse_entity(item, fallback_type="SequenceVariantInterpretation").__dict__,
+                "request_fingerprint": request_fingerprint,
+                "response_sha256": response_sha256,
+                "request_metadata": metadata,
+            })
             for item in data if isinstance(item, dict)
         ]
 
