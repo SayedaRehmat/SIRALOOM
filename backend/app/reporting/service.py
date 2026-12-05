@@ -777,11 +777,14 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         normalized = {}
         if annotations:
             normalized = annotations[-1].get("normalized", {}) or {}
-        gene = (normalized.get("gene") or {}).get("symbol")
-        transcript = (normalized.get("transcript") or {}).get("accession")
+        from backend.app.reporting.variant_report import annotation_display_fields
+
+        gene, transcript, consequences, _protein = annotation_display_fields(normalized)
+        if isinstance(normalized.get("transcript"), dict) and normalized["transcript"].get("accession"):
+            transcript = normalized["transcript"]["accession"]
         transcript_selection = normalized.get("transcript_selection") or {}
         hgvs = normalized.get("hgvs") or {}
-        consequences = normalized.get("consequence") or normalized.get("consequences") or {}
+        consequences = consequences or normalized.get("consequences") or {}
 
         contextual_evidence = [e for e in _evidence_summary(db, analysis.id, variant.id) if e.get("type") in {"PHENOTYPE", "GENE_DISEASE", "LITERATURE"}]
         sample_call = sample_calls.get(variant.id)

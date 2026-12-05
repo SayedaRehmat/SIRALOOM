@@ -43,6 +43,22 @@ def _first_value(mapping: dict, *paths: tuple[str, ...]) -> object | None:
     return None
 
 
+def annotation_display_fields(normalized: dict) -> tuple[object | None, object | None, object | None, object | None]:
+    """Gene, selected transcript, SO consequence terms and protein HGVS of a normalized annotation.
+
+    The provider-neutral annotation schema (VEP and GeneBe normalizers) carries the
+    selected transcript as a string, its SO consequence terms as "effect" and HGVS
+    under "hgvs"; older/alternate shapes are kept as fallbacks.
+    """
+    gene = _first_value(normalized, ("gene", "symbol"), ("gene_symbol",))
+    transcript = _first_value(normalized, ("transcript", "id"), ("transcript_id",))
+    if transcript is None and isinstance(normalized.get("transcript"), str):
+        transcript = normalized["transcript"]
+    consequence = _first_value(normalized, ("effect",), ("consequence",), ("most_severe_consequence",))
+    protein_change = _first_value(normalized, ("hgvs", "p"), ("protein_change",), ("hgvsp",))
+    return gene, transcript, consequence, protein_change
+
+
 def _text(value: object | None) -> str:
     if value is None:
         return ""
@@ -110,10 +126,7 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
     for variant in variants:
         ann = ann_by_variant.get(variant.id)
         normalized = ((ann.payload or {}).get("normalized") or {}) if ann else {}
-        gene = _first_value(normalized, ("gene", "symbol"), ("gene_symbol",))
-        transcript = _first_value(normalized, ("transcript", "id"), ("transcript_id",))
-        consequence = _first_value(normalized, ("consequence",), ("most_severe_consequence",))
-        protein_change = _first_value(normalized, ("protein_change",), ("hgvsp",))
+        gene, transcript, consequence, protein_change = annotation_display_fields(normalized)
         clinvar = _first_value(normalized, ("clinvar", "significance"), ("clinvar_significance",))
         functional = normalized.get("functional") if isinstance(normalized, dict) else None
         splice = normalized.get("splice") if isinstance(normalized, dict) else None
