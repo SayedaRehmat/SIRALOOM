@@ -41,6 +41,7 @@ class ClinGenSpecificationSelector:
         disease: str | None = None,
         specification_id: str | None = None,
         specification_version: str | None = None,
+        allowed: frozenset[tuple[str, str]] | None = None,
     ) -> list[SpecificationCandidate]:
         if not gene.strip():
             raise ValueError("gene is required")
@@ -57,6 +58,10 @@ class ClinGenSpecificationSelector:
         ndisease = self._norm(disease) if disease else None
         results: list[SpecificationCandidate] = []
         for row in rows:
+            if allowed is not None and (row.specification_id, row.version) not in allowed:
+                # Only specifications listed in the laboratory's governed registry
+                # snapshot may be used; a later import is not silently adopted.
+                continue
             genes = tuple(str(x) for x in (row.gene_scope or []) if isinstance(x, str))
             diseases = tuple(str(x) for x in (row.disease_scope or []) if isinstance(x, str))
             gene_match = ngene in {self._norm(x) for x in genes}
@@ -81,6 +86,7 @@ class ClinGenSpecificationSelector:
         disease: str | None = None,
         specification_id: str | None = None,
         specification_version: str | None = None,
+        allowed: frozenset[tuple[str, str]] | None = None,
     ) -> SelectionResult:
         candidates = self.candidates(
             db,
@@ -88,6 +94,7 @@ class ClinGenSpecificationSelector:
             disease=disease,
             specification_id=specification_id,
             specification_version=specification_version,
+            allowed=allowed,
         )
         if not candidates:
             return SelectionResult("NOT_FOUND", None, (), "No validated ClinGen specification is applicable to the supplied gene/disease context.")

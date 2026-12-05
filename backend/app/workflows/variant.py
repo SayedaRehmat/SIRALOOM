@@ -5019,14 +5019,13 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             "ACMG_ADAPTER_UNSUPPORTED",
                             f"Governed ACMG specification provider {acmg_runtime_resource.provider!r} is not supported.",
                         )
-                    acmg_metadata = dict(acmg_runtime_resource.metadata_json or {})
-                    if not str(acmg_metadata.get("specification_id") or "").strip() or not str(
-                        acmg_metadata.get("specification_version") or ""
-                    ).strip():
-                        raise ResourceConsumptionError(
-                            "ACMG_SPECIFICATION_IDENTITY_MISSING",
-                            "Qualified ClinGen ACMG resource must declare specification_id and specification_version in resource metadata.",
-                        )
+                    from backend.app.acmg.assessment_service import SpecificationBindingError
+                    try:
+                        # Same validation the per-variant binding applies (pinned identity, or
+                        # the checksum-verified per-gene registry snapshot), checked once up front.
+                        assessment_service.governed_scope(acmg_runtime_resource)
+                    except SpecificationBindingError as exc:
+                        raise ResourceConsumptionError(exc.code, str(exc)) from exc
                 total_annotation_rows = db.scalar(select(func.count(Annotation.id)).where(Annotation.analysis_id == analysis.id)) or 0
                 existing_assessment_variant_ids = set(db.scalars(select(ACMGAssessment.variant_id).where(ACMGAssessment.analysis_id == analysis.id)).all())
                 existing_classifications = db.scalars(select(Classification).where(Classification.analysis_id == analysis.id)).all()
