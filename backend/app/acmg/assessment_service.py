@@ -492,6 +492,31 @@ class ACMGSpecificationAssessmentService:
             evaluator_results=evaluator_results,
             source_results=source_results,
         )
+        standalone = _ba1_standalone(
+            merged, evaluator_results=evaluator_results, source_results=source_results,
+            merge_error=merge_error, engine_available=engine_selection.engine is not None,
+        )
+        if standalone is not None and unresolved_criteria:
+            # ACMG/AMP 2015 (Richards et al., Table 5): BA1 is stand-alone evidence for a
+            # benign classification, so criteria SIRALOOM cannot execute cannot change it.
+            # Any proposed pathogenic criterion makes the case conflicting and is excluded
+            # by _ba1_standalone, which then returns None.
+            classification = engine_selection.engine.classify(standalone)
+            return AutomatedAssessmentResult(
+                "PROPOSED",
+                binding,
+                tuple(evaluator_results),
+                classification,
+                tuple(merged),
+                tuple(source_results),
+                combination_method=combination.method,
+                combination_metadata={
+                    **combination_metadata,
+                    "classification_automation": "PROPOSED",
+                    "classification_basis": "BA1_STAND_ALONE",
+                    "criteria_not_required_by_ba1": list(unresolved_criteria),
+                },
+            )
         if unresolved_criteria:
             return AutomatedAssessmentResult(
                 "REQUIRES_REVIEW",
@@ -901,6 +926,25 @@ class ACMGSpecificationAssessmentService:
         db.flush()
 
 
+def _ba1_standalone(merged, *, evaluator_results, source_results, merge_error, engine_available: bool):
+    """The BA1 assessment alone, when proposed with evidence and no pathogenic evidence is proposed or pending.
+
+    Pathogenic-direction criteria that are proposed, or awaiting review (for example a PVS1
+    loss-of-function candidate or a predictor score without bound evidence), make the evidence
+    conflicting, so the variant goes to a reviewer instead.
+    """
+    if merge_error or not engine_available:
+        return None
+    ba1 = [a for a in merged if str(a.criterion).upper() == "BA1" and a.status == "PROPOSED" and a.evidence_ids]
+    pathogenic = [a for a in merged if a.status == "PROPOSED" and str(a.direction).upper() == "PATHOGENIC"]
+    pending = [r for r in (*evaluator_results, *source_results)
+               if str(getattr(r, "direction", "")).upper() == "PATHOGENIC"
+               and getattr(r, "status", None) in {"PROPOSED", "REQUIRES_REVIEW"}]
+    if len(ba1) != 1 or pathogenic or pending:
+        return None
+    return ba1
+
+
 def _unresolved_specification_criteria(
     *,
     profile: dict[str, Any],
@@ -918,8 +962,10 @@ def _unresolved_specification_criteria(
     """
     configured = {
         str(key).upper()
-        for key in profile
+        for key, value in profile.items()
         if _looks_like_acmg_criterion(key)
+        # A criterion the specification marks not applicable needs no assessment.
+        and not (isinstance(value, dict) and value.get("not_applicable"))
     }
     if not configured:
         return ()
