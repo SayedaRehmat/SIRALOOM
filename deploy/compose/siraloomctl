@@ -189,16 +189,41 @@ cmd_load() {
 
 cmd_backup() {
   require_env
-  local dest="${1:-$SIRALOOM_DATA_DIR/backups}/siraloom-backup-$(date -u +%Y%m%dT%H%M%SZ)"
+  local include_resources=0 base="$SIRALOOM_DATA_DIR/backups"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --include-resources) include_resources=1 ;;
+      *) base="$1" ;;
+    esac
+    shift
+  done
+  local dest="$base/siraloom-backup-$(date -u +%Y%m%dT%H%M%SZ)"
+  # Patient data (database, artifacts) and configuration are always backed up. Staged
+  # scientific resources are large, re-acquirable and checksum-governed: they are listed in
+  # a manifest (their SHA-256 values are also in the database registry) and copied only
+  # with --include-resources.
+  local paths=(artifacts license) need_kb free_kb
+  [[ $include_resources == 1 ]] && paths+=(resource-cache)
+  need_kb=$(du -sk "${paths[@]/#/$SIRALOOM_DATA_DIR/}" 2>/dev/null | awk '{s+=$1} END {print s+0}')
+  need_kb=$(( need_kb + $(du -sk "$SIRALOOM_DATA_DIR/postgres" 2>/dev/null | awk '{print $1+0}') ))
+  mkdir -p "$base"
+  free_kb=$(df -Pk "$base" | awk 'NR==2 {print $4}')
+  (( free_kb > need_kb + 2097152 )) || die "Not enough free space for a backup in $base (need ~$((need_kb/1048576)) GiB + 2 GiB headroom, have $((free_kb/1048576)) GiB)."
   mkdir -p "$dest"; chmod 700 "$dest"
   log "Backing up database"
   "${COMPOSE[@]}" exec -T postgres pg_dump -U siraloom -d siraloom -Fc > "$dest/database.dump"
-  log "Backing up artifacts, resource cache, license and configuration"
-  tar -C "$SIRALOOM_DATA_DIR" -czf "$dest/data.tar.gz" artifacts resource-cache license
+  log "Backing up ${paths[*]} and configuration"
+  tar -C "$SIRALOOM_DATA_DIR" -czf "$dest/data.tar.gz" "${paths[@]}"
+  (cd "$SIRALOOM_DATA_DIR" && find resource-cache -type f -printf '%P\t%s\n' 2>/dev/null | sort) > "$dest/resource-cache-manifest.tsv"
   cp "$ENV_FILE" "$dest/env"; chmod 600 "$dest/env"
-  (cd "$dest" && sha256sum database.dump data.tar.gz env > SHA256SUMS)
+  (cd "$dest" && sha256sum database.dump data.tar.gz env resource-cache-manifest.tsv > SHA256SUMS)
   echo "$SIRALOOM_VERSION" > "$dest/VERSION"
-  log "Backup written to $dest (reference genomes in $SIRALOOM_DATA_DIR/references are not copied; back them up separately once)."
+  [[ $include_resources == 1 ]] && echo full > "$dest/SCOPE" || echo patient-data-and-configuration > "$dest/SCOPE"
+  # Retention for the default location: keep the newest SIRALOOM_BACKUP_RETAIN (default 5).
+  if [[ "$base" == "$SIRALOOM_DATA_DIR/backups" ]]; then
+    ls -1d "$base"/siraloom-backup-* 2>/dev/null | sort | head -n -"${SIRALOOM_BACKUP_RETAIN:-5}" | xargs -r rm -rf
+  fi
+  log "Backup written to $dest ($(cat "$dest/SCOPE")). Reference genomes and staged resources are re-acquired and re-qualified on restore unless --include-resources was used."
 }
 
 cmd_restore() {
@@ -212,6 +237,9 @@ cmd_restore() {
   "${COMPOSE[@]}" stop api worker beat frontend proxy
   "${COMPOSE[@]}" exec -T postgres pg_restore -U siraloom -d siraloom --clean --if-exists --no-owner < "$src/database.dump"
   tar -C "$SIRALOOM_DATA_DIR" -xzf "$src/data.tar.gz"
+  if [[ "$(cat "$src/SCOPE" 2>/dev/null)" == patient-data-and-configuration ]]; then
+    warn "This backup excludes staged scientific resources; re-stage them (see resource-cache-manifest.tsv) and re-qualify before running analyses."
+  fi
   chown -R "$SERVICE_UID:$SERVICE_UID" "$SIRALOOM_DATA_DIR"/{artifacts,resource-cache} 2>/dev/null || true
   cmd_start
   log "Restore complete. Verify with: ./siraloomctl doctor"

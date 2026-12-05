@@ -91,7 +91,7 @@ names any that are missing. Place reference packages under
 |---|---|
 | Health check | `./siraloomctl doctor` |
 | Status / logs | `./siraloomctl status`, `./siraloomctl logs api` |
-| Backup (database, data and configuration, checksummed) | `./siraloomctl backup /mnt/backup` |
+| Backup (database, case artifacts, license and configuration; checksummed; keeps the newest 5 by default) | `./siraloomctl backup /mnt/backup` (add `--include-resources` to also copy staged scientific resources) |
 | Restore into a new, empty installation | `./siraloomctl restore /mnt/backup/siraloom-backup-…` |
 | Upgrade (backs up first; migrations are automatic) | `./siraloomctl upgrade <version>` |
 | Reset a built-in account password | `docker compose exec api siraloom reset-password --email …` |
