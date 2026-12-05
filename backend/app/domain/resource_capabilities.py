@@ -193,6 +193,7 @@ INTERNAL_LAB_EVIDENCE = "INTERNAL_LAB_EVIDENCE"
 DISEASE_ONTOLOGY = "DISEASE_ONTOLOGY"
 GENE_PANEL = "GENE_PANEL"
 DOSAGE_SENSITIVITY = "DOSAGE_SENSITIVITY"
+PHENOTYPE_PRIORITISATION = "PHENOTYPE_PRIORITISATION"
 GENE_DISEASE = ResourceCapability.GENE_DISEASE.value
 CLINGEN_VARIANT_ASSERTION = "CLINGEN_VARIANT_ASSERTION"
 CLINGEN_GENE_DISEASE_VALIDITY = "CLINGEN_GENE_DISEASE_VALIDITY"
@@ -309,6 +310,13 @@ _RESOURCE_PROFILE_CAPABILITIES = {
         ("LOCAL", "API", "HTTPS"), ("LOCAL", "REMOTE_API"), False, True, True,
         (), (GENE_DISEASE,), ("ACMG_CRITERION",), True, True, True,
     ),
+    PHENOTYPE_PRIORITISATION: ScientificResourceCapability(
+        PHENOTYPE_PRIORITISATION,
+        "Phenotype-driven gene/variant prioritisation (e.g. Exomiser) with its matched data release.",
+        ("vcf", "hpo_terms"), ("gene_phenotype_score", "prioritisation_rank"),
+        ("LOCAL",), ("LOCAL",), True, True, True,
+        (REFERENCE_PACKAGE,), (), ("PHENOTYPE_PRIORITISATION",), False, True, False,
+    ),
     INTERNAL_LAB_EVIDENCE: ScientificResourceCapability(
         INTERNAL_LAB_EVIDENCE, "Organization-controlled evidence.",
         ("variant",), ("internal_observation", "internal_classification", "internal_frequency"),
@@ -333,7 +341,8 @@ _SCIENTIFIC_PROVIDERS = {
     "CLINVAR": ScientificProvider("CLINVAR", CLINICAL_DATABASE, ("LOCAL", "API", "HTTPS")),
     "NCBI CLINVAR": ScientificProvider("NCBI CLINVAR", CLINICAL_DATABASE, ("LOCAL", "API", "HTTPS")),
     "GNOMAD": ScientificProvider("GNOMAD", POPULATION, ("LOCAL", "API", "HTTPS")),
-    "GNOMAD-GRAPHL": ScientificProvider("GNOMAD-GRAPHL", POPULATION, ("LOCAL", "API", "HTTPS")),
+    "GNOMAD-GRAPHQL": ScientificProvider("GNOMAD-GRAPHQL", POPULATION, ("API", "HTTPS")),
+    "GNOMAD-LOCAL-TABIX": ScientificProvider("GNOMAD-LOCAL-TABIX", POPULATION, ("LOCAL", "FILE", "LOCAL_ONLY")),
     "CLINGEN": ScientificProvider("CLINGEN", ACMG_RULE_SPECIFICATION, ("LOCAL", "API", "HTTPS")),
     "HPO": ScientificProvider("HPO", PHENOTYPE_ONTOLOGY, ("LOCAL", "FILE", "LOCAL_ONLY")),
     "HPOA": ScientificProvider(
@@ -346,8 +355,23 @@ _SCIENTIFIC_PROVIDERS = {
     "DBNSFP": ScientificProvider("DBNSFP", COMPUTATIONAL_PREDICTOR, ("LOCAL", "FILE")),
     "CADD": ScientificProvider("CADD", COMPUTATIONAL_PREDICTOR, ("LOCAL", "API", "HTTPS")),
     "REVEL": ScientificProvider("REVEL", COMPUTATIONAL_PREDICTOR, ("LOCAL", "FILE")),
+    "EXOMISER": ScientificProvider("EXOMISER", PHENOTYPE_PRIORITISATION, ("LOCAL",)),
     "ALPHAMISSENSE": ScientificProvider("ALPHAMISSENSE", COMPUTATIONAL_PREDICTOR, ("LOCAL", "FILE", "API", "HTTPS")),
 }
+
+
+# Concrete adapter identifiers that deliver the same scientific source. Profiles name the
+# source ("GNOMAD"); laboratories register the adapter they run ("gnomad-local-tabix").
+PROVIDER_FAMILIES = {
+    "GNOMAD-LOCAL-TABIX": "GNOMAD",
+    "GNOMAD-GRAPHQL": "GNOMAD",
+    "NCBI CLINVAR": "CLINVAR",
+}
+
+
+def provider_family(provider_id: str) -> str:
+    key = str(provider_id or "").strip().upper()
+    return PROVIDER_FAMILIES.get(key, key)
 
 
 def get_scientific_provider(provider_id: str) -> ScientificProvider:
@@ -378,4 +402,5 @@ def supported_resource_types() -> tuple[str, ...]:
         COMPUTATIONAL_PREDICTOR, SPLICING_PREDICTOR, FUNCTIONAL_EVIDENCE,
         LITERATURE_PROVIDER, ACMG_RULE_SPECIFICATION, VARIANT_IDENTITY,
         INTERNAL_LAB_EVIDENCE, DISEASE_ONTOLOGY, GENE_PANEL, DOSAGE_SENSITIVITY,
+        PHENOTYPE_PRIORITISATION,
     }))

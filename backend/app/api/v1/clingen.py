@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.auth.authorization import READ_ROLES, require_role
+from backend.app.auth.authorization import READ_ROLES, require_role, scientific_governance_roles
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.adapters.clingen.cspec import CSpecClient, CSpecClientError
 from backend.app.acmg.clingen_registry import (
@@ -31,6 +31,12 @@ class ClinGenImportRequest(BaseModel):
     disease_id: str | None = None
     activate_for_automation: bool = False
 
+class CriterionConfigurationRequest(BaseModel):
+    parameters: dict = Field(default_factory=dict)
+    citations: dict = Field(default_factory=dict)
+    reason: str = Field(min_length=1)
+
+
 class ClinGenValidationRequest(BaseModel):
     reason: str = Field(min_length=1)
     validation_reference: str | None = None
@@ -41,9 +47,9 @@ def import_specification(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
 ):
-    # Specification rows and their automation approval are global. Only the
-    # platform governance role may import or replace their source snapshots.
-    require_role(principal, frozenset({"platform_admin"}))
+    # Specification rows and their automation approval are installation-wide:
+    # platform governance on the hosted service, the laboratory on self-hosted.
+    require_role(principal, scientific_governance_roles())
     selectors = sum(
         bool(x)
         for x in (
@@ -150,7 +156,7 @@ def validate_specification(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
 ):
-    require_role(principal, frozenset({"platform_admin"}))
+    require_role(principal, scientific_governance_roles())
     row = db.get(ClinGenSpecification, specification_id)
     if not row:
         raise HTTPException(status_code=404, detail="ClinGen specification not found")
@@ -174,3 +180,103 @@ def validate_specification(
     AuditService(db).record(event_type="CLINGEN_SPECIFICATION_VALIDATED", case_id=None, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION", subject_id=str(row.id), operation="VALIDATE", before_state=before, after_state={"validation_status": row.validation_status, "validated_for_automation": True, **metadata}, reason=payload.reason)
     db.commit()
     return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version, "validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation, "validated_by": row.validated_by, "validated_at": row.validated_at.isoformat() if row.validated_at else None}
+
+
+@router.put("/clingen/specifications/{specification_id}/criteria/{criterion}/configuration")
+def configure_specification_criterion(
+    specification_id: UUID,
+    criterion: str,
+    payload: CriterionConfigurationRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Enter the numeric evaluator parameters for one criterion, each traced to the published text.
+
+    Saving withdraws the specification's automation approval until a director re-approves it.
+    """
+    from backend.app.acmg.criterion_configuration import CriterionConfigurationError, configure_criterion
+
+    require_role(principal, scientific_governance_roles())
+    row = db.get(ClinGenSpecification, specification_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="ClinGen specification not found")
+    try:
+        updated, record = configure_criterion(
+            dict(row.criteria or {}),
+            criterion=criterion,
+            parameters=payload.parameters,
+            citations=payload.citations,
+            reason=payload.reason,
+            configured_by=str(principal.user_id),
+        )
+    except CriterionConfigurationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    before = {
+        "criterion": record["criterion"],
+        "previous": (row.criteria or {}).get(record["criterion"], {}).get("laboratory_configuration"),
+        "validation_status": row.validation_status,
+        "validated_for_automation": row.validated_for_automation,
+    }
+    row.criteria = updated
+    row.validated_for_automation = False
+    row.validation_status = "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"
+    db.add(row)
+    AuditService(db).record(
+        event_type="CLINGEN_CRITERION_CONFIGURED", case_id=None, analysis_id=None, actor_type="HUMAN",
+        actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION", subject_id=str(row.id),
+        operation="CONFIGURE_CRITERION", before_state=before,
+        after_state={"configuration": record, "validation_status": row.validation_status, "validated_for_automation": False},
+        reason=payload.reason,
+    )
+    db.commit()
+    return {
+        "id": str(row.id), "specification_id": row.specification_id, "version": row.version,
+        "configuration": record, "validation_status": row.validation_status,
+        "validated_for_automation": row.validated_for_automation,
+    }
+
+
+def _specification_summary(row: ClinGenSpecification) -> dict:
+    criteria = row.criteria or {}
+    return {
+        "id": str(row.id), "specification_id": row.specification_id, "version": row.version,
+        "framework": row.framework, "gene_scope": row.gene_scope or [], "disease_scope": row.disease_scope or [],
+        "validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation,
+        "validated_at": row.validated_at.isoformat() if row.validated_at else None,
+        "configured_criteria": sorted(k for k, v in criteria.items() if isinstance(v, dict) and v.get("laboratory_configuration")),
+        "source_iri": row.source_iri,
+    }
+
+
+@router.get("/clingen/specifications")
+def list_specifications(
+    gene: str | None = None,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    require_role(principal, READ_ROLES)
+    rows = db.scalars(select(ClinGenSpecification).order_by(ClinGenSpecification.specification_id, ClinGenSpecification.version)).all()
+    if gene:
+        wanted = gene.strip().casefold()
+        rows = [r for r in rows if wanted in {str(g).casefold() for g in (r.gene_scope or [])}]
+    return [_specification_summary(r) for r in rows]
+
+
+@router.get("/clingen/specifications/{specification_id}")
+def get_specification(
+    specification_id: UUID,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """The imported specification with each criterion's verbatim CSpec text and any laboratory configuration."""
+    from backend.app.acmg.criterion_configuration import CRITERION_PARAMETERS
+
+    require_role(principal, READ_ROLES)
+    row = db.get(ClinGenSpecification, specification_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="ClinGen specification not found")
+    return {
+        **_specification_summary(row),
+        "criteria": row.criteria or {},
+        "configurable_criteria": {k: sorted(v) for k, v in CRITERION_PARAMETERS.items()},
+    }

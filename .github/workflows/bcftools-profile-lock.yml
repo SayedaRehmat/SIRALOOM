@@ -1,10 +1,19 @@
 name: BCFtools profile lock generation
 
+# The committed explicit lock (exact package URLs + MD5) is the reproducible
+# artifact: release images and customer installs are built only from it, never
+# from a fresh solve. Pull requests therefore verify that the lock installs
+# byte-for-byte and satisfies the profile spec. Upstream rebuilds on conda-forge
+# are not a defect in the product, so drift is reported by a scheduled job that
+# publishes a proposed lock for a deliberate, reviewed refresh.
+
 on:
   pull_request:
     paths:
       - "configs/bioinformatics/profiles/**"
       - ".github/workflows/bcftools-profile-lock.yml"
+  schedule:
+    - cron: "17 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -12,6 +21,45 @@ permissions:
 
 jobs:
   resolve-linux-64:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          micromamba-version: latest
+          init-shell: bash
+      - name: Install the committed explicit lock and verify the pinned tools
+        shell: bash -l {0}
+        run: |
+          set -euo pipefail
+          LOCK=configs/bioinformatics/profiles/bcftools-1.25-linux-64.lock
+          SPEC=configs/bioinformatics/profiles/bcftools-1.25-linux-64.yml
+          grep -Fq '@EXPLICIT' "$LOCK"
+          # Every package line must carry an MD5 so the install is content-verified.
+          if grep -E '^https://' "$LOCK" | grep -vqE '#[0-9a-f]{32}$'; then
+            echo "::error::lock entries without an MD5 digest"; exit 1
+          fi
+          micromamba create --yes --name bcftools-lock --file "$LOCK"
+          micromamba run -n bcftools-lock bcftools --version | sed -n '1,2p' > "$RUNNER_TEMP/versions.txt"
+          cat "$RUNNER_TEMP/versions.txt"
+          test "$(sed -n '1p' "$RUNNER_TEMP/versions.txt")" = "bcftools 1.25"
+          test "$(sed -n '2p' "$RUNNER_TEMP/versions.txt")" = "Using htslib 1.25"
+          test "$(micromamba run -n bcftools-lock samtools --version | sed -n '1p')" = "samtools 1.25"
+          # The lock must satisfy every pinned requirement of the spec.
+          python3 - "$SPEC" "$LOCK" <<'PY'
+          import re, sys
+          spec, lock = open(sys.argv[1]).read(), open(sys.argv[2]).read()
+          pins = re.findall(r"^\s*-\s*([A-Za-z0-9_.-]+)=([0-9][^\s=]*)\s*$", spec, re.M)
+          locked = {m.group(1): m.group(2) for m in re.finditer(r"/([A-Za-z0-9_.-]+?)-(\d[^-/]*)-[^-/]+\.(?:conda|tar\.bz2)#", lock)}
+          bad = [f"{n}={v} (lock has {locked.get(n)})" for n, v in pins if locked.get(n) != v]
+          if bad:
+              sys.exit("lock does not satisfy spec: " + ", ".join(bad))
+          print("lock satisfies spec pins:", ", ".join(f"{n}={v}" for n, v in pins))
+          PY
+
+  upstream-drift:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,16 +69,18 @@ jobs:
           environment-name: bcftools-profile
           cache-environment: false
           init-shell: bash
-      - name: Verify the resolved BCFtools/HTSlib pair and emit explicit lock
+      - name: Re-solve the spec and report differences from the committed lock
         shell: bash -l {0}
         run: |
           set -euo pipefail
-          test "$(bcftools --version | sed -n '1p')" = "bcftools 1.25"
-          test "$(bcftools --version | sed -n '2p')" = "Using htslib 1.25"
           micromamba env export --explicit --name bcftools-profile > "$RUNNER_TEMP/bcftools-1.25-linux-64.lock"
-          grep -Fq '@EXPLICIT' "$RUNNER_TEMP/bcftools-1.25-linux-64.lock"
-          test -s "$RUNNER_TEMP/bcftools-1.25-linux-64.lock"
-          diff -u configs/bioinformatics/profiles/bcftools-1.25-linux-64.lock "$RUNNER_TEMP/bcftools-1.25-linux-64.lock"
-          echo "::group::BEGIN_BCFTOOLS_EXPLICIT_LOCK"
-          cat "$RUNNER_TEMP/bcftools-1.25-linux-64.lock"
-          echo "::endgroup::"
+          if diff -u configs/bioinformatics/profiles/bcftools-1.25-linux-64.lock "$RUNNER_TEMP/bcftools-1.25-linux-64.lock" > "$RUNNER_TEMP/drift.diff"; then
+            echo "No upstream drift: a fresh solve equals the committed lock." >> "$GITHUB_STEP_SUMMARY"
+          else
+            { echo "### Upstream conda-forge/bioconda builds changed"; echo; echo "The shipped lock is unaffected. Review and refresh deliberately:"; echo '```diff'; cat "$RUNNER_TEMP/drift.diff"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::Upstream builds differ from the committed lock; proposed lock uploaded as an artifact."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proposed-bcftools-1.25-linux-64-lock
+          path: ${{ runner.temp }}/bcftools-1.25-linux-64.lock

@@ -32,7 +32,7 @@ _CLOUD_PROBE_FAILURE_TTL_SECONDS = 5.0
 @router.get("/health")
 def health():
     """Liveness probe: does not depend on external services."""
-    return {"status": "ok", "service": "SIRALOOM Variant API"}
+    return {"status": "ok", "service": "SIRALOOM Platform API"}
 
 
 def _check_database() -> tuple[str, str | None]:
@@ -157,21 +157,30 @@ def ready(response: Response):
         status, error = checker()
         checks[name] = {"status": status, **({"error": error} if error else {})}
 
-    firebase = {
-        "required": bool(settings.firebase_auth_required or settings.app_env.lower() == "production"),
-        "configured": bool(settings.firebase_project_id),
-    }
-    if firebase["required"] and not firebase["configured"]:
-        checks["firebase"] = {"status": "error", "configured": False, "required": True, "error": "Firebase project is not configured"}
+    provider = settings.normalized_auth_provider
+    identity_required = bool(settings.authentication_required or settings.app_env.lower() == "production")
+    if provider == "firebase":
+        firebase = {"required": identity_required, "configured": bool(settings.firebase_project_id)}
+        if firebase["required"] and not firebase["configured"]:
+            checks["firebase"] = {"status": "error", "configured": False, "required": True, "error": "Firebase project is not configured"}
+        else:
+            checks["firebase"] = {"status": "ok" if firebase["configured"] else "not_required", "configured": firebase["configured"], "required": firebase["required"]}
     else:
-        checks["firebase"] = {"status": "ok" if firebase["configured"] else "not_required", "configured": firebase["configured"], "required": firebase["required"]}
+        configured = (
+            bool(settings.local_auth_secret) if provider == "local"
+            else bool(settings.oidc_issuer and settings.oidc_audience)
+        )
+        if identity_required and not configured:
+            checks["identity"] = {"status": "error", "provider": provider, "configured": False, "required": True, "error": "Identity provider is not configured"}
+        else:
+            checks["identity"] = {"status": "ok" if configured else "not_required", "provider": provider, "configured": configured, "required": identity_required}
 
     overall = "ok" if all(c["status"] in {"ok", "not_required"} for c in checks.values()) else "not_ready"
     if overall != "ok":
         response.status_code = 503
     return {
         "status": overall,
-        "service": "SIRALOOM Variant API",
+        "service": "SIRALOOM Platform API",
         "environment": settings.app_env,
         "checks": checks,
     }

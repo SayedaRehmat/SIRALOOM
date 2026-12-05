@@ -1,0 +1,71 @@
+{
+  "truth_variants": 1250,
+  "automatically_classified": 30,
+  "routed_to_review_or_unassessed": 1220,
+  "exact_agreement_of_classified": 0.9333,
+  "three_tier_agreement_of_classified": 1.0,
+  "critical_discordances": [],
+  "not_processed_clinvar_ids": [],
+  "matrix": {
+    "P": {
+      "P": 0,
+      "LP": 0,
+      "VUS": 0,
+      "LB": 0,
+      "B": 0,
+      "REQUIRES_REVIEW": 0,
+      "NOT_ASSESSED": 250,
+      "NOT_PROCESSED": 0
+    },
+    "LP": {
+      "P": 0,
+      "LP": 0,
+      "VUS": 0,
+      "LB": 0,
+      "B": 0,
+      "REQUIRES_REVIEW": 0,
+      "NOT_ASSESSED": 250,
+      "NOT_PROCESSED": 0
+    },
+    "VUS": {
+      "P": 0,
+      "LP": 0,
+      "VUS": 0,
+      "LB": 0,
+      "B": 0,
+      "REQUIRES_REVIEW": 0,
+      "NOT_ASSESSED": 250,
+      "NOT_PROCESSED": 0
+    },
+    "LB": {
+      "P": 0,
+      "LP": 0,
+      "VUS": 0,
+      "LB": 0,
+      "B": 2,
+      "REQUIRES_REVIEW": 0,
+      "NOT_ASSESSED": 248,
+      "NOT_PROCESSED": 0
+    },
+    "B": {
+      "P": 0,
+      "LP": 0,
+      "VUS": 0,
+      "LB": 0,
+      "B": 28,
+      "REQUIRES_REVIEW": 0,
+      "NOT_ASSESSED": 222,
+      "NOT_PROCESSED": 0
+    }
+  },
+  "columns": [
+    "P",
+    "LP",
+    "VUS",
+    "LB",
+    "B",
+    "REQUIRES_REVIEW",
+    "NOT_ASSESSED",
+    "NOT_PROCESSED"
+  ]
+}

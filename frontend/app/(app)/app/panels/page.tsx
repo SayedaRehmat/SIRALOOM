@@ -1,0 +1,89 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
+import { useLanguage } from "../../../../lib/i18n";
+
+type Panel = { panel_id: string; source: string; source_panel_id: string; name: string; version: string; gene_count: number; green_gene_count: number; content_sha256: string };
+
+async function api(path: string, init?: RequestInit) {
+  const token = await getAccessToken();
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+  return body;
+}
+
+export default function PanelsPage() {
+  const { t } = useLanguage();
+  const [panels, setPanels] = useState<Panel[]>([]);
+  const [caseId, setCaseId] = useState("");
+  const [casePanels, setCasePanels] = useState<string[]>([]);
+  const [source, setSource] = useState("PANELAPP_GE");
+  const [panelId, setPanelId] = useState("");
+  const [version, setVersion] = useState("");
+  const [document, setDocument] = useState<object | null>(null);
+  const [labName, setLabName] = useState("");
+  const [labVersion, setLabVersion] = useState("");
+  const [labGenes, setLabGenes] = useState("");
+  const [message, setMessage] = useState("");
+
+  const reload = async () => {
+    setPanels(await api("/gene-panels"));
+    const storedCase = window.localStorage.getItem("siraloom.case_id") ?? "";
+    setCaseId(storedCase);
+    if (storedCase) setCasePanels(((await api(`/cases/${storedCase}/gene-panels`)).panels ?? []).map((p: { panel_id: string }) => p.panel_id));
+  };
+  useEffect(() => { reload().catch(e => setMessage(e instanceof Error ? e.message : String(e))); }, []);
+
+  const importPanelApp = async (event: FormEvent) => {
+    event.preventDefault(); setMessage("");
+    try {
+      const panel = await api("/gene-panels/panelapp", { method: "POST", body: JSON.stringify({ source, panel_id: Number(panelId), version: version || null, document }) });
+      setMessage(`${panel.name} v${panel.version}: ${panel.green_gene_count} ${t("panels.greenGenes")}`); await reload();
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
+  const createLabPanel = async (event: FormEvent) => {
+    event.preventDefault(); setMessage("");
+    try {
+      const genes = labGenes.split(/[\s,;]+/).filter(Boolean);
+      const panel = await api("/gene-panels/laboratory", { method: "POST", body: JSON.stringify({ name: labName, version: labVersion, genes }) });
+      setMessage(`${panel.name} v${panel.version}: ${panel.gene_count}`); await reload();
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
+  const useForCase = async (id: string) => {
+    try { await api(`/cases/${caseId}/gene-panels`, { method: "POST", body: JSON.stringify({ panel_id: id }) }); await reload(); }
+    catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
+
+  return (
+    <section className="page-stack">
+      <header className="page-header"><div className="section-kicker">{t("panels.kicker")}</div><h1>{t("panels.title")}</h1><p>{t("panels.lead")}</p></header>
+      {message && <p className="form-message" role="status">{message}</p>}
+      <div className="triage-filters">
+        <form className="panel" onSubmit={importPanelApp}>
+          <h3>{t("panels.importTitle")}</h3>
+          <label>{t("panels.source")}<select value={source} onChange={e => setSource(e.target.value)}><option value="PANELAPP_GE">PanelApp (Genomics England)</option><option value="PANELAPP_AU">PanelApp Australia</option></select></label>
+          <label>{t("panels.panelId")}<input inputMode="numeric" value={panelId} onChange={e => setPanelId(e.target.value)} required /></label>
+          <label>{t("panels.version")}<input value={version} onChange={e => setVersion(e.target.value)} placeholder={t("panels.latest")} /></label>
+          <label>{t("panels.offlineFile")}<input type="file" accept="application/json" onChange={async e => { const f = e.target.files?.[0]; setDocument(f ? JSON.parse(await f.text()) : null); }} /></label>
+          <button className="button">{t("panels.import")}</button>
+        </form>
+        <form className="panel" onSubmit={createLabPanel}>
+          <h3>{t("panels.labTitle")}</h3>
+          <label>{t("panels.name")}<input value={labName} onChange={e => setLabName(e.target.value)} required /></label>
+          <label>{t("panels.version")}<input value={labVersion} onChange={e => setLabVersion(e.target.value)} required /></label>
+          <label>{t("panels.genes")}<textarea rows={4} value={labGenes} onChange={e => setLabGenes(e.target.value)} required placeholder="MYH7 MYBPC3 TNNT2" /></label>
+          <button className="button">{t("panels.create")}</button>
+        </form>
+      </div>
+      <section className="panel">
+        <h3>{t("panels.library")}</h3>
+        <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("panels.name")}</th><th>{t("panels.source")}</th><th>{t("panels.version")}</th><th>{t("panels.genes")}</th><th>SHA-256</th><th /></tr></thead>
+          <tbody>{panels.map(p => <tr key={p.panel_id}><td><strong>{p.name}</strong></td><td>{p.source} {p.source_panel_id}</td><td>{p.version}</td><td>{p.green_gene_count} / {p.gene_count}</td><td><small>{p.content_sha256.slice(0, 12)}…</small></td>
+            <td>{caseId ? (casePanels.includes(p.panel_id) ? <span className="badge success">{t("panels.selected")}</span> : <button className="text-button" onClick={() => useForCase(p.panel_id)}>{t("panels.useForCase")}</button>) : null}</td></tr>)}</tbody></table></div>
+      </section>
+    </section>
+  );
+}

@@ -1,0 +1,85 @@
+{{- if .Values.database.bundled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "siraloom.fullname" . }}-postgres
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "siraloom.fullname" . }}-postgres
+  replicas: 1
+  selector: { matchLabels: { app: {{ include "siraloom.fullname" . }}-postgres } }
+  template:
+    metadata: { labels: { app: {{ include "siraloom.fullname" . }}-postgres } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_DB, value: siraloom }
+            - { name: POSTGRES_USER, value: siraloom }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "siraloom.secretName" . }}, key: POSTGRES_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe: { exec: { command: [pg_isready, -U, siraloom, -d, siraloom] }, periodSeconds: 5 }
+          volumeMounts: [{ name: pgdata, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: pgdata }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.database.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.database.storageSize }} } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "siraloom.fullname" . }}-postgres
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  selector: { app: {{ include "siraloom.fullname" . }}-postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "siraloom.fullname" . }}-redis
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "siraloom.fullname" . }}-redis
+  replicas: 1
+  selector: { matchLabels: { app: {{ include "siraloom.fullname" . }}-redis } }
+  template:
+    metadata: { labels: { app: {{ include "siraloom.fullname" . }}-redis } }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: [redis-server, --appendonly, "yes", --requirepass, $(REDIS_PASSWORD)]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "siraloom.secretName" . }}, key: REDIS_PASSWORD } }
+            - name: REDISCLI_AUTH
+              valueFrom: { secretKeyRef: { name: {{ include "siraloom.secretName" . }}, key: REDIS_PASSWORD } }
+          ports: [{ containerPort: 6379 }]
+          readinessProbe: { exec: { command: [sh, -c, "redis-cli ping | grep -q PONG"] }, periodSeconds: 5 }
+          volumeMounts: [{ name: redisdata, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: redisdata }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.redis.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.redis.storageSize }} } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "siraloom.fullname" . }}-redis
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+spec:
+  selector: { app: {{ include "siraloom.fullname" . }}-redis }
+  ports: [{ port: 6379, targetPort: 6379 }]

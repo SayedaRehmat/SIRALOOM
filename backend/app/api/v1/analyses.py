@@ -26,6 +26,8 @@ from backend.app.auth.principal import (
     get_current_principal,
 )
 from backend.app.config import settings
+from backend.app.platform.license import require_module_license
+from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
 from backend.app.domain.schemas import AnalysisCreate
 from backend.app.domain.storage_capacity import (
@@ -124,6 +126,7 @@ def create(
 
     require_case_permission(case, principal, db, "write")
     require_role(principal, CASE_WRITE_ROLES)
+    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
 
     require_analysis_quota(
         db,

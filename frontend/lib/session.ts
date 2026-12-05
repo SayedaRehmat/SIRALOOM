@@ -1,6 +1,8 @@
 import { sessionDestination } from "./session-destination.mjs";
 
-export const apiBase = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+import { apiBase } from "./api-base";
+
+export { apiBase };
 
 /**
  * Asks the backend whether this Firebase identity already has a provisioned SIRALOOM

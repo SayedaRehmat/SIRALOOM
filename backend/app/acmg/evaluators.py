@@ -202,9 +202,12 @@ def evaluate_pm2(
             metadata={"unavailable_population_data": bool(selected)},
         )
 
-    qualifying = [o for o in eligible if o["an"] >= min_an and o["af"] <= max_af]
+    # The specification text decides whether the rarity bound is inclusive ("≤") or strict ("<").
+    strict = cfg.get("comparison") == "LESS_THAN"
+    rare = (lambda af: af < max_af) if strict else (lambda af: af <= max_af)
+    qualifying = [o for o in eligible if o["an"] >= min_an and rare(o["af"])]
     # If an observation is common above the configured threshold, PM2 is not met.
-    disqualifying = [o for o in eligible if o["an"] >= min_an and o["af"] > max_af]
+    disqualifying = [o for o in eligible if o["an"] >= min_an and not rare(o["af"])]
     if disqualifying:
         return EvaluatorResult(
             "PM2", False, None, "PATHOGENIC", "NOT_MET",
@@ -278,7 +281,9 @@ def evaluate_ba1_bs1(
         if values is None:
             continue
         af, an, _ac = values
-        if an >= min_an and af >= threshold:
+        # The specification text decides whether the bound is inclusive ("≥") or strict (">").
+        common = af > threshold if cfg.get("comparison") == "GREATER_THAN" else af >= threshold
+        if an >= min_an and common:
             candidates.append({**obs, "af": af, "an": an})
 
     if not selected:

@@ -1,0 +1,1966 @@
+[
+ {
+  "specification_id": "GN002",
+  "version": "2.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.001,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency is **≥0.001** based on the **filtering allele frequency (FAF)**"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN002 v2.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN002",
+  "version": "2.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0001,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency is **≥0.0001 for** _**MYH7**_ based on the **filtering allele frequency (FAF)**"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN002 v2.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN003",
+  "version": "3.2.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00056,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD Filtering allele frequency >0.00056 (0.056%)"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN003 v3.2.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN003",
+  "version": "3.2.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 4.3e-05,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD Filtering allele frequency from 0.000043 (0.0043%)"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN003 v3.2.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN009",
+  "version": "2.4.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.001,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Filtering allele frequency (FAF) of ≥ 0.001"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN009 v2.4.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN009",
+  "version": "2.4.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0003,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Filtering allele frequency (FAF) of ≥ 0.0003"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN009 v2.4.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN013",
+  "version": "1.2.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Variant has a PopMax FAF ≥0.005 (0.5%) in gnomAD."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN013 v1.2.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN013",
+  "version": "1.2.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.002,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Variant has a PopMax FAF ≥0.002 (0.2%) in gnomAD."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN013 v1.2.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN088",
+  "version": "1.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.004,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00400"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN088 v1.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN088",
+  "version": "1.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00089,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00089"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN088 v1.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN089",
+  "version": "2.1.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.001,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD Popmax Filtering Allele Frequency (AF) **≥ 0.1%** (0.001)"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN089 v2.1.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN089",
+  "version": "2.1.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 1e-05,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD Popmax Filtering Allele Frequency (AF) **≥ 0.001%** (0.00001)"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN089 v2.1.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN095",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.001,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency is **≥0.001** based on the **filtering allele frequency (FAF)**"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN095 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN095",
+  "version": "1.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0002,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency is **≥0.0002 for** _**MYBPC3**_ based on the **filtering allele frequency (FAF)**"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN095 v1.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN098",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.001,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency is **≥0.001** based on the **filtering allele frequency (FAF)**"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN098 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN098",
+  "version": "1.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0001,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency is **≥0.0001 for** _**TNNI3**_ based on the **filtering allele frequency (FAF)**"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN098 v1.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN105",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00017,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Use a Total Grpmax filtering allele frequency (FAF) cutoff of ≥0.017% (0.00017)"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN105 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN105",
+  "version": "1.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 1.7e-05,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Use a Total Grpmax filtering allele frequency (FAF) cutoff of ≥0.0017% (0.000017)"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN105 v1.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN113",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00447,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD Grpmax filtering allele frequency >0.00447"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN113 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN113",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00141,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD Grpmax filtering allele frequency >0.00141"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN113 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN114",
+  "version": "2.2.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00721,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00721"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN114 v2.2.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN114",
+  "version": "2.2.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00161,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00161"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN114 v2.2.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN116",
+  "version": "2.2.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00346,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00346"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN116 v2.2.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN116",
+  "version": "2.2.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00078,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00078"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN116 v2.2.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN119",
+  "version": "2.2.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00566,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00566"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN119 v2.2.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN119",
+  "version": "2.2.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00126,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00126"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN119 v2.2.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN121",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00447,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00447"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN121 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN121",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.001,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00100"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN121 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN123",
+  "version": "2.2.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00872,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00872"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN123 v2.2.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN123",
+  "version": "2.2.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00195,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00195"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN123 v2.2.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN124",
+  "version": "2.2.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00872,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00872"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN124 v2.2.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN124",
+  "version": "2.2.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00195,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00195"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN124 v2.2.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN129",
+  "version": "2.2.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0111,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.01110"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN129 v2.2.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN129",
+  "version": "2.2.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00249,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "gnomAD popmax filtering allele frequency >0.00249"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN129 v2.2.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN135",
+  "version": "1.1.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.01,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency is ≥1% in general population databases (e.g. gnomAD) based on Popmax FAF."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN135 v1.1.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN136",
+  "version": "1.1.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.01,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency is ≥1% in general population databases (e.g. gnomAD) based on Popmax FAF."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN136 v1.1.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN141",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00316,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Applicable to variants with a GrpMax filtering allele frequency greater than or equal to 0.00316 in gnomAD v4.1.0."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN141 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN141",
+  "version": "1.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.000316,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Applicable to variants with a GrpMax filtering allele frequency greater than or equal to 0.000316 in gnomAD v4.1.0."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN141 v1.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN160",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00316,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Applicable to variants with a GrpMax filtering allele frequency greater than or equal to 0.00316 in gnomAD v4.1.0."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN160 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN160",
+  "version": "1.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.000316,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Applicable to variants with a GrpMax filtering allele frequency greater than or equal to 0.000316 in gnomAD v4.1.0."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN160 v1.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN156",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.01,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency above 0.010000 (1.0%), Grpmax Filtering Allele Frequency"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN156 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN156",
+  "version": "1.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.002,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "An allele frequency >0.002000 (0.2%), Grpmax Filtering Allele Frequency"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN156 v1.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN157",
+  "version": "1.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0001,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD (v4.1.0) filtering allele frequency ≥0.01%"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN157 v1.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN157",
+  "version": "1.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 1e-05,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD (v4.1.0) filtering allele frequency ≥0.001%"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN157 v1.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN158",
+  "version": "1.1",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.01,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Use a minor allele frequency cutoff of ≥0.01 (1%) (use PopMax  FAF in gnomAD)"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN158 v1.1 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN158",
+  "version": "1.1",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Use a minor allele frequency cutoff of ≥0.005 (0.5%) (use PopMax  FAF in gnomAD)"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN158 v1.1 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN167",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.016,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Use gnomAD Grpmax FAF if available, cutoff of  >0.016"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN167 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN226",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.016,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Use gnomAD Grpmax FAF if available, cutoff of  >0.016"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN226 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN208",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0057,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Use gnomAD Grpmax FAF if available, cutoff of  ≥0.0057"
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN208 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN010",
+  "version": "2.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.01,
+   "minimum_allele_number": 2000,
+   "population_level": "GROUP_MAXIMUM",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Highest minor allele frequency >0.01 (>1%) in any continental population in gnomAD with >2000 alleles."
+   },
+   "minimum_allele_number": {
+    "source_type": "SPECIFICATION",
+    "quote": "in any continental population in gnomAD with >2000 alleles"
+   }
+  },
+  "reason": "GN010 v2.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN010",
+  "version": "2.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.005,
+   "minimum_allele_number": 2000,
+   "population_level": "GROUP_MAXIMUM",
+   "comparison": "GREATER_THAN",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Highest minor allele frequency >0.005 (>0.5%) in any continental population in gnomAD with >2000 alleles."
+   },
+   "minimum_allele_number": {
+    "source_type": "SPECIFICATION",
+    "quote": "in any continental population in gnomAD with >2000 alleles"
+   }
+  },
+  "reason": "GN010 v2.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN125",
+  "version": "2.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.01,
+   "minimum_allele_number": 1000,
+   "population_level": "GROUP_MAXIMUM",
+   "comparison": "GREATER_THAN"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency is above 1% in gnomAD, including any sub-population with at least 1,000 allele counts."
+   },
+   "minimum_allele_number": {
+    "source_type": "SPECIFICATION",
+    "quote": "including any sub-population with at least 1,000 allele counts"
+   }
+  },
+  "reason": "GN125 v2.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN170",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.005,
+   "minimum_allele_number": 2000,
+   "population_level": "GROUP_MAXIMUM",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency ≥0.005 (0.5%) in a studied general population with ≥2000 alleles"
+   },
+   "minimum_allele_number": {
+    "source_type": "SPECIFICATION",
+    "quote": "in a studied general population with ≥2000 alleles"
+   }
+  },
+  "reason": "GN170 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN170",
+  "version": "1.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.001,
+   "minimum_allele_number": 2000,
+   "population_level": "GROUP_MAXIMUM",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency ≥0.001 (0.1%) in a studied general population with ≥2000 alleles"
+   },
+   "minimum_allele_number": {
+    "source_type": "SPECIFICATION",
+    "quote": "in a studied general population with ≥2000 alleles"
+   }
+  },
+  "reason": "GN170 v1.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN173",
+  "version": "1.0.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.005,
+   "minimum_allele_number": 2000,
+   "population_level": "GROUP_MAXIMUM",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency ≥0.005 (0.5%) in a studied general population with ≥2000 alleles"
+   },
+   "minimum_allele_number": {
+    "source_type": "SPECIFICATION",
+    "quote": "in a studied general population with ≥2000 alleles"
+   }
+  },
+  "reason": "GN173 v1.0.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN173",
+  "version": "1.0.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.001,
+   "minimum_allele_number": 2000,
+   "population_level": "GROUP_MAXIMUM",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "Allele frequency ≥0.001 (0.1%) in a studied general population with ≥2000 alleles"
+   },
+   "minimum_allele_number": {
+    "source_type": "SPECIFICATION",
+    "quote": "in a studied general population with ≥2000 alleles"
+   }
+  },
+  "reason": "GN173 v1.0.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN038",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN038 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN038",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN038 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN039",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN039 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN039",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN039 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN040",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN040 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN040",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN040 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN041",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN041 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN041",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN041 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN042",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN042 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN042",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN042 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN043",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN043 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN043",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN043 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN044",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN044 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN044",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN044 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN045",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN045 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN045",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN045 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN046",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN046 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN046",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN046 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN047",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN047 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN047",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN047 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN048",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN048 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN048",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN048 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN049",
+  "version": "2.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN049 v2.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN049",
+  "version": "2.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN049 v2.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN087",
+  "version": "1.4.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN087 v1.4.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN087",
+  "version": "1.4.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN087 v1.4.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN127",
+  "version": "1.3.0",
+  "criterion": "BA1",
+  "parameters": {
+   "minimum_allele_frequency": 0.0005,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.05%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN127 v1.3.0 BA1 transcribed from the ClinGen CSpec criterion text"
+ },
+ {
+  "specification_id": "GN127",
+  "version": "1.3.0",
+  "criterion": "BS1",
+  "parameters": {
+   "minimum_allele_frequency": 0.00025,
+   "minimum_allele_number": 2000,
+   "population_level": "FILTERING_AF",
+   "comparison": "GREATER_THAN_OR_EQUAL",
+   "strength": "STRONG"
+  },
+  "citations": {
+   "minimum_allele_frequency": {
+    "source_type": "SPECIFICATION",
+    "quote": "GnomAD filtering allele frequency ≥0.025%."
+   },
+   "minimum_allele_number": {
+    "source_type": "LABORATORY_POLICY",
+    "quote": "Population frequency criteria are applied only to a gnomAD group with an allele number of at least 2,000.",
+    "policy_reference": "SIRALOOM-VALIDATION-SOP-POP-01 (validation run policy, not a ClinGen value)"
+   }
+  },
+  "reason": "GN127 v1.3.0 BS1 transcribed from the ClinGen CSpec criterion text"
+ }
+]

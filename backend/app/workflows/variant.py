@@ -1054,6 +1054,61 @@ def _apply_scientific_limitation(
     )
 
 
+def _annotate_in_provider_batches(provider, batch: list, genome: str, provider_limit: int) -> list:
+    """Annotate one partition, splitting it into provider-sized requests when needed."""
+    limit = max(1, int(provider_limit))
+    if len(batch) <= limit:
+        return list(provider.annotate(batch, {"genome": genome}))
+    payloads: list = []
+    parts: list[dict] = []
+    for offset in range(0, len(batch), limit):
+        chunk = list(provider.annotate(batch[offset:offset + limit], {"genome": genome}))
+        provenance = next(
+            (item.get("_siraloom_annotation_provenance") for item in chunk
+             if isinstance(item, dict) and isinstance(item.get("_siraloom_annotation_provenance"), dict)),
+            None,
+        )
+        if provenance is not None:
+            parts.append({
+                "offset": offset,
+                "variant_count": len(batch[offset:offset + limit]),
+                "response_sha256": provenance.get("response_sha256"),
+                "tool_execution_record_id": provenance.get("tool_execution_record_id"),
+            })
+        payloads.extend(chunk)
+    if parts:
+        _bind_composite_annotation_response(payloads, parts)
+    return payloads
+
+
+def _bind_composite_annotation_response(payloads: list, parts: list[dict]) -> str:
+    """Give a partition annotated in several provider requests one response identity.
+
+    The partition is the unit of checkpointing and replay, so all of its records
+    must share one response fingerprint. That fingerprint is a SHA-256 over the
+    ordered digests of the provider responses that make it up; each record keeps
+    its own provider response digest, and the parts are listed for audit.
+    """
+    if any(not part.get("response_sha256") for part in parts):
+        raise ValueError("Annotation provider sub-request is missing its response fingerprint.")
+    composite = hashlib.sha256(json.dumps(
+        {"schema": "siraloom.annotation-composite-response.v1",
+         "parts": [part["response_sha256"] for part in parts]},
+        sort_keys=True, separators=(",", ":"),
+    ).encode("utf-8")).hexdigest()
+    for item in payloads:
+        provenance = item.get("_siraloom_annotation_provenance") if isinstance(item, dict) else None
+        if not isinstance(provenance, dict):
+            raise ValueError("Annotation response record is missing provider provenance.")
+        item["_siraloom_annotation_provenance"] = {
+            **provenance,
+            "provider_response_sha256": provenance.get("response_sha256"),
+            "response_sha256": composite,
+            "response_parts": parts,
+        }
+    return composite
+
+
 def _ensure_execution_partitions(db: Session, analysis_id: UUID, source_step: str, target_step: str) -> None:
     """Clone the normalized manifest into an independently leased execution plan."""
     source = db.scalars(
@@ -2753,10 +2808,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 expected_count = int((normalization_step.metadata_json or {}).get("record_count", 0) or 0)
                 scheduler = PartitionScheduler(db)
                 worker_id = f"workflow:{analysis.id}"
+                # Annotation partitions mirror the normalization manifest exactly (same
+                # record boundaries); a provider with a smaller request limit is called on
+                # sub-batches of the partition.
+                annotation_partition_size = int(
+                    (normalization_step.metadata_json or {}).get("partition_size") or batch_limit
+                )
                 for start, batch in _iter_variant_batches(
                     normalized_path,
                     reference_build,
-                    batch_limit,
+                    annotation_partition_size,
                     sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
                 ):
                     end = start + len(batch)
@@ -2913,7 +2974,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                         return published
 
                                     provider.persistent_artifact_publisher = publish_vep_tool_outputs
-                            payloads = provider.annotate(batch, {"genome": genome})
+                            payloads = _annotate_in_provider_batches(provider, batch, genome, batch_limit)
                             scheduler.heartbeat(partition.id, worker_id, lease_token)
                             _ensure_annotation_request_fingerprint(
                                 payloads,
@@ -4941,6 +5002,12 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 case = db.get(Case, analysis.case_id)
                 case_context = case.clinical_context if case else {}
                 disease = analysis.configuration.get("disease") or case_context.get("disease")
+                # Laboratory policy for cases that name no disease (e.g. exome without a
+                # working diagnosis): apply the gene's single disease-scoped ClinGen
+                # specification, recorded as assumed, or (default) require a case disease.
+                assume_disease_scope = not disease and str(
+                    analysis.configuration.get("clingen_disease_context") or "REQUIRE_CASE_DISEASE"
+                ).upper() == "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"
                 assessment_service = ACMGSpecificationAssessmentService()
                 acmg_runtime_resource = None
                 if profile_bound_analysis:
@@ -4958,14 +5025,13 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             "ACMG_ADAPTER_UNSUPPORTED",
                             f"Governed ACMG specification provider {acmg_runtime_resource.provider!r} is not supported.",
                         )
-                    acmg_metadata = dict(acmg_runtime_resource.metadata_json or {})
-                    if not str(acmg_metadata.get("specification_id") or "").strip() or not str(
-                        acmg_metadata.get("specification_version") or ""
-                    ).strip():
-                        raise ResourceConsumptionError(
-                            "ACMG_SPECIFICATION_IDENTITY_MISSING",
-                            "Qualified ClinGen ACMG resource must declare specification_id and specification_version in resource metadata.",
-                        )
+                    from backend.app.acmg.assessment_service import SpecificationBindingError
+                    try:
+                        # Same validation the per-variant binding applies (pinned identity, or
+                        # the checksum-verified per-gene registry snapshot), checked once up front.
+                        assessment_service.governed_scope(acmg_runtime_resource)
+                    except SpecificationBindingError as exc:
+                        raise ResourceConsumptionError(exc.code, str(exc)) from exc
                 total_annotation_rows = db.scalar(select(func.count(Annotation.id)).where(Annotation.analysis_id == analysis.id)) or 0
                 existing_assessment_variant_ids = set(db.scalars(select(ACMGAssessment.variant_id).where(ACMGAssessment.analysis_id == analysis.id)).all())
                 existing_classifications = db.scalars(select(Classification).where(Classification.analysis_id == analysis.id)).all()
@@ -5020,6 +5086,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             gene=gene,
                             disease=disease,
                             specification_resource=acmg_runtime_resource,
+                            assume_disease_scope=assume_disease_scope,
                         )
                         if result.status in {"PROPOSED", "REQUIRES_REVIEW"} and result.binding.status == "SELECTED":
                             # Evidence and criterion assessments are persisted even

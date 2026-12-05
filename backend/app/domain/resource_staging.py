@@ -334,6 +334,46 @@ def _declared_local_source_path(source_uri: str) -> Path | None:
     return local_path_from_uri(source_uri)
 
 
+INDEX_SIDECAR_SUFFIXES = (".tbi", ".csi")
+_INDEXED_ARTIFACT_SUFFIXES = (".vcf.gz", ".vcf.bgz", ".bgz", ".bed.gz", ".tsv.gz")
+
+
+def index_sidecars(path: Path) -> list[Path]:
+    """Tabix/CSI index files that belong to a bgzip-compressed, position-indexed artifact."""
+    if not str(path).endswith(_INDEXED_ARTIFACT_SUFFIXES):
+        return []
+    return [Path(str(path) + suffix) for suffix in INDEX_SIDECAR_SUFFIXES if Path(str(path) + suffix).is_file()]
+
+
+def _stage_index_sidecars(source: Path, destination: Path, row: ResourceStaging) -> list[dict]:
+    """Copy the publisher's tabix/CSI index next to the staged artifact.
+
+    Region queries (tabix) cannot work without the index, so it travels with
+    the artifact. Its SHA-256 is recorded so qualification can detect any later
+    substitution. If the laboratory declared an expected index digest it must match.
+    """
+    expected = {
+        str(k): str(v).lower()
+        for k, v in dict((row.metadata_json or {}).get("expected_index_sha256") or {}).items()
+    }
+    staged: list[dict] = []
+    for sidecar in index_sidecars(source):
+        suffix = sidecar.name[len(source.name):]
+        target = Path(str(destination) + suffix)
+        temporary = target.with_name(f".{target.name}.staging-{row.id}-{uuid4().hex}")
+        shutil.copyfile(sidecar, temporary)
+        digest = _sha256(temporary)
+        if suffix in expected and expected[suffix] != digest:
+            temporary.unlink(missing_ok=True)
+            raise ResourceStagingError(f"index {sidecar.name} SHA-256 does not match the declared digest")
+        os.replace(temporary, target)
+        staged.append({"suffix": suffix, "path": str(target), "sha256": digest, "size_bytes": target.stat().st_size})
+    missing = sorted(set(expected) - {item["suffix"] for item in staged})
+    if missing:
+        raise ResourceStagingError(f"declared index file(s) missing beside the source artifact: {', '.join(missing)}")
+    return staged
+
+
 def stage_local_artifact(
     db: Session,
     row: ResourceStaging,
@@ -407,10 +447,12 @@ def stage_local_artifact(
                 error_message="staged SHA-256 does not match the declared release checksum",
             )
 
+        index_files = _stage_index_sidecars(source, destination, row)
         os.replace(temporary, destination)
         row.metadata_json = {
             **dict(row.metadata_json or {}),
             "integrity": "SHA256_VERIFIED" if row.expected_sha256 else "SHA256_COMPUTED",
+            **({"index_files": index_files} if index_files else {}),
         }
         return transition_staging(db, row, "STAGED")
     except Exception as exc:

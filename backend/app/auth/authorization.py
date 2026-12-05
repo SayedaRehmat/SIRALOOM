@@ -33,6 +33,20 @@ CASE_WRITE_ROLES = frozenset({"platform_admin", "organization_admin", "lab_direc
 REVIEW_ROLES = frozenset({"platform_admin", "organization_admin", "lab_director", "clinical_geneticist", "reviewer"})
 REPORT_FINALIZE_ROLES = frozenset({"platform_admin", "organization_admin", "lab_director", "clinical_geneticist"})
 CASE_ACCESS_ADMIN_ROLES = frozenset({"platform_admin", "organization_admin", "lab_director"})
+def scientific_governance_roles() -> frozenset[str]:
+    """Roles that govern installation-wide scientific content (e.g. ClinGen CSpec snapshots).
+
+    On the SIRALOOM-hosted multi-tenant service this is the platform governance
+    role only. A self-hosted installation belongs to the laboratory itself, so its
+    organization administrator and laboratory director carry that governance.
+    """
+    from backend.app.config import settings
+
+    if str(settings.deployment_mode or "").strip().lower() == "self_hosted":
+        return frozenset({"platform_admin", "organization_admin", "lab_director"})
+    return frozenset({"platform_admin"})
+
+
 CASE_ACCESS_COLUMNS = {
     "read": CaseAccessGrant.can_read,
     "write": CaseAccessGrant.can_write,

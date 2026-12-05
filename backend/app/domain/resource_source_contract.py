@@ -19,7 +19,13 @@ class ResourceSourceContractError(ValueError):
 
 _ALLOWED_ACCESS = frozenset({"PUBLIC", "AUTHENTICATED", "LICENSE_REQUIRED", "LOCAL_ONLY"})
 _ALLOWED_LICENSE = frozenset({"VERIFIED", "NOT_REQUIRED", "REVIEW_REQUIRED", "RESTRICTED", "UNKNOWN"})
-_ALLOWED_CHECKSUM = frozenset({"PUBLISHED_AND_VERIFIED", "TRANSPORT_DIGEST_ONLY", "NOT_PUBLISHED", "UNKNOWN"})
+_ALLOWED_CHECKSUM = frozenset({
+    "PUBLISHED_AND_VERIFIED", "TRANSPORT_DIGEST_ONLY", "NOT_PUBLISHED", "UNKNOWN",
+    # A laboratory subset of a published release (e.g. gnomAD restricted to its capture
+    # regions). Its bytes cannot carry a publisher checksum, so the contract must record
+    # how it was derived and the laboratory-computed SHA-256 of the derived artifact.
+    "LABORATORY_DERIVED",
+})
 
 
 @dataclass(frozen=True)
@@ -34,6 +40,7 @@ class ResourceSourceContract:
     terms_url: str | None
     checksum_status: str
     authority_evidence_url: str
+    derivation: dict | None = None
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -47,6 +54,7 @@ class ResourceSourceContract:
             "terms_url": self.terms_url,
             "checksum_status": self.checksum_status,
             "authority_evidence_url": self.authority_evidence_url,
+            **({"derivation": self.derivation} if self.derivation else {}),
         }
 
 
@@ -55,6 +63,31 @@ def _require_https_url(value: str, field: str) -> str:
     if parsed.scheme != "https" or not parsed.netloc:
         raise ResourceSourceContractError(f"{field} must be an absolute HTTPS URL")
     return value
+
+
+def validate_derivation(value: object) -> dict:
+    """Provenance of a laboratory-derived subset of a published release."""
+    if not isinstance(value, dict):
+        raise ResourceSourceContractError("LABORATORY_DERIVED resources require a derivation record")
+    parents = value.get("parent_artifacts")
+    if not isinstance(parents, list) or not parents:
+        raise ResourceSourceContractError("derivation.parent_artifacts must list the published source artifacts")
+    for parent in parents:
+        if not isinstance(parent, dict) or not str(parent.get("url") or "").strip():
+            raise ResourceSourceContractError("each derivation parent artifact needs a url")
+        _require_https_url(str(parent["url"]), "derivation.parent_artifacts.url")
+    for field in ("parent_release", "method", "derived_sha256"):
+        if not str(value.get(field) or "").strip():
+            raise ResourceSourceContractError(f"derivation.{field} is required")
+    digest = str(value["derived_sha256"]).lower()
+    if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+        raise ResourceSourceContractError("derivation.derived_sha256 must be a SHA-256 hex digest")
+    tools = value.get("tools") or {}
+    if not isinstance(tools, dict):
+        raise ResourceSourceContractError("derivation.tools must map tool names to versions")
+    return {"parent_release": str(value["parent_release"]).strip(), "parent_artifacts": parents,
+            "method": str(value["method"]).strip(), "tools": tools, "derived_sha256": digest,
+            "scope": str(value.get("scope") or "").strip() or None}
 
 
 def validate_source_contract(value: dict[str, object]) -> ResourceSourceContract:
@@ -96,6 +129,10 @@ def validate_source_contract(value: dict[str, object]) -> ResourceSourceContract
         ),
     )
 
+    if checksum_status == "LABORATORY_DERIVED":
+        contract = ResourceSourceContract(**{**contract.__dict__, "derivation": validate_derivation(value.get("derivation"))})
+    elif value.get("derivation"):
+        raise ResourceSourceContractError("derivation is only valid with checksum_status LABORATORY_DERIVED")
     if contract.license_status == "VERIFIED" and not (contract.license_url or contract.terms_url):
         raise ResourceSourceContractError(
             "verified license status requires a license_url or terms_url"

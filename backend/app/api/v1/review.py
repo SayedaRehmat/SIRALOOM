@@ -83,7 +83,6 @@ def review_queue(
     )
     stmt = (
         select(Variant, Classification)
-        .join(Annotation, Annotation.variant_id == Variant.id)
         .join(latest_version, latest_version.c.variant_id == Variant.id)
         .join(
             Classification,
@@ -91,8 +90,9 @@ def review_queue(
             & (Classification.analysis_id == analysis_id)
             & (Classification.version == latest_version.c.max_version),
         )
-        .where(Annotation.analysis_id == analysis_id)
-        .distinct()
+        # IN-subquery instead of JOIN + DISTINCT: Variant/Classification carry JSON columns and
+        # PostgreSQL cannot apply DISTINCT to json.
+        .where(Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))
     )
     if status:
         stmt = stmt.where(Classification.review_status == status.upper())
@@ -156,8 +156,12 @@ def review_queue(
             .order_by(Annotation.created_at.desc())
         )
         normalized = ((annotation.payload or {}).get("normalized") or {}) if annotation else {}
-        gene = normalized.get("gene") or normalized.get("gene_symbol") or normalized.get("symbol")
-        consequence = normalized.get("consequence") or normalized.get("most_severe_consequence")
+        from backend.app.reporting.variant_report import annotation_display_fields
+
+        gene, _transcript, consequence, _protein = annotation_display_fields(normalized)
+        if gene is None and isinstance(normalized.get("gene"), str):
+            gene = normalized["gene"]
+        gene = gene or normalized.get("symbol")
         clinvar = normalized.get("clinvar") if isinstance(normalized.get("clinvar"), dict) else None
         clinvar_significance = normalized.get("clinvar_significance") or (clinvar or {}).get("significance")
         decision = db.scalar(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == analysis_id, ReportabilityDecision.variant_id == variant.id).order_by(ReportabilityDecision.version.desc()))

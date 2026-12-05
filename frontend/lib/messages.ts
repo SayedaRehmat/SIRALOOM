@@ -351,6 +351,179 @@ export type TranslationKey =
   | "auth.googleFailed"
   | "auth.signOutFailed"
   | "auth.orgSwitch"
+  | "nav.quality"
+  | "nav.reanalysis"
+  | "nav.pedigree"
+  | "quality.kicker"
+  | "quality.title"
+  | "quality.lead"
+  | "quality.gate"
+  | "quality.noAssessment"
+  | "quality.observations"
+  | "quality.coverageImport"
+  | "quality.coverageHelp"
+  | "quality.minDepth"
+  | "quality.coverageFile"
+  | "quality.genesRecorded"
+  | "quality.coverageGaps"
+  | "quality.threshold"
+  | "quality.noPanel"
+  | "family.kicker"
+  | "family.title"
+  | "family.denovoHelp"
+  | "family.pm3Help"
+  | "family.proband"
+  | "family.phenotype"
+  | "family.parentageConfirmed"
+  | "family.otherAllele"
+  | "family.phaseConfirmed"
+  | "family.addProband"
+  | "family.recessive"
+  | "family.calculate"
+  | "family.points"
+  | "family.notMet"
+  | "family.use"
+  | "quality.identity"
+  | "quality.identityHelp"
+  | "quality.maxTrioError"
+  | "quality.runIdentity"
+  | "quality.identityQueued"
+  | "quality.sample"
+  | "quality.recordedSex"
+  | "quality.inferredSex"
+  | "quality.xSites"
+  | "quality.status"
+  | "quality.noIdentity"
+  | "quality.trio"
+  | "quality.mendelianErrors"
+  | "quality.genesWithCoverage"
+  | "quality.meanDepth"
+  | "quality.noGaps"
+  | "quality.notReported"
+  | "quality.reportNote"
+  | "reanalysis.kicker"
+  | "reanalysis.title"
+  | "reanalysis.lead"
+  | "reanalysis.trigger"
+  | "reanalysis.reason"
+  | "reanalysis.fromStep"
+  | "reanalysis.status"
+  | "reanalysis.created"
+  | "reanalysis.execute"
+  | "reanalysis.started"
+  | "reanalysis.none"
+  | "pedigree.kicker"
+  | "pedigree.title"
+  | "pedigree.lead"
+  | "pedigree.noCase"
+  | "pedigree.none"
+  | "pedigree.legend"
+  | "triage.runPrioritisation"
+  | "triage.prioritisationQueued"
+  | "triage.prioritisation"
+  | "triage.noPrioritisation"
+  | "triage.col.phenotype"
+  | "triage.combined"
+  | "triage.phenotypeScore"
+  | "triage.panelOverride"
+  | "nav.panels"
+  | "panels.kicker"
+  | "nav.specifications"
+  | "specs.kicker"
+  | "specs.title"
+  | "specs.lead"
+  | "specs.gene"
+  | "specs.filter"
+  | "specs.status"
+  | "specs.configured"
+  | "specs.laboratoryDefined"
+  | "specs.criterionText"
+  | "specs.sourceType"
+  | "specs.fromSpecification"
+  | "specs.fromPolicy"
+  | "specs.quote"
+  | "specs.policyReference"
+  | "specs.reason"
+  | "specs.save"
+  | "specs.saved"
+  | "specs.reapprove"
+  | "specs.reapproveReason"
+  | "specs.reapprovalRequired"
+  | "specs.approved"
+  | "specs.select"
+  | "specs.none"
+  | "panels.title"
+  | "panels.lead"
+  | "panels.importTitle"
+  | "panels.source"
+  | "panels.panelId"
+  | "panels.version"
+  | "panels.latest"
+  | "panels.offlineFile"
+  | "panels.import"
+  | "panels.labTitle"
+  | "panels.name"
+  | "panels.genes"
+  | "panels.create"
+  | "panels.library"
+  | "panels.greenGenes"
+  | "panels.selected"
+  | "panels.useForCase"
+  | "nav.triage"
+  | "triage.kicker"
+  | "triage.title"
+  | "triage.lead"
+  | "triage.noAnalysis"
+  | "triage.failed"
+  | "triage.model"
+  | "triage.model.ANY"
+  | "triage.model.AUTOSOMAL_DOMINANT"
+  | "triage.model.AUTOSOMAL_RECESSIVE"
+  | "triage.model.X_LINKED"
+  | "triage.panel"
+  | "triage.maxAf"
+  | "triage.maxAfDefault"
+  | "triage.lowImpact"
+  | "triage.run"
+  | "triage.candidates"
+  | "triage.analysed"
+  | "triage.basis"
+  | "triage.threshold"
+  | "triage.col.tier"
+  | "triage.col.gene"
+  | "triage.col.variant"
+  | "triage.col.consequence"
+  | "triage.col.zygosity"
+  | "triage.col.frequency"
+  | "triage.col.clinvar"
+  | "triage.col.classification"
+  | "triage.col.reasons"
+  | "triage.curate"
+  | "review.pointsTitle"
+  | "review.pointsTotal"
+  | "review.pointsPathogenic"
+  | "review.pointsBenign"
+  | "review.pointsStandalone"
+  | "review.pointsScale"
+  | "review.ruleSet"
+  | "review.ruleSetBaseline"
+  | "auth.local.body"
+  | "auth.local.help"
+  | "auth.oidc.body"
+  | "auth.oidc.signIn"
+  | "setup.eyebrow"
+  | "setup.title"
+  | "setup.body"
+  | "setup.organization"
+  | "setup.displayName"
+  | "setup.confirmPassword"
+  | "setup.passwordPolicy"
+  | "setup.passwordMismatch"
+  | "setup.failed"
+  | "setup.create"
+  | "setup.completeTitle"
+  | "setup.completeBody"
+  | "invite.local.body"
   | "onboarding.secure"
   | "onboarding.trialEyebrow"
   | "onboarding.orgEyebrow"
@@ -1527,6 +1700,179 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "public.pricing.enterpriseBody": "For organizations requiring enterprise deployment, governed infrastructure, or an on-premise operating model.",
     "public.pricing.enterpriseCta": "Contact SIRALOOM",
     "public.pricing.note": "Pricing and deployment terms depend on the selected service model, infrastructure requirements, and organizational scope.",
+    "auth.local.body": "Sign in with the account your laboratory administrator created for you on this SIRALOOM installation.",
+    "auth.local.help": "Forgotten your password or locked out? Contact your SIRALOOM administrator.",
+    "auth.oidc.body": "This SIRALOOM installation uses your organization's single sign-on.",
+    "auth.oidc.signIn": "Sign in with your organization",
+    "setup.eyebrow": "INSTALLATION SETUP",
+    "setup.title": "Set up your SIRALOOM installation",
+    "setup.body": "Create your laboratory and its first administrator. This page is available only once, before any laboratory exists.",
+    "setup.organization": "Laboratory or organization name",
+    "setup.displayName": "Your name",
+    "setup.confirmPassword": "Confirm password",
+    "setup.passwordPolicy": "Use at least {n} characters combining three of: lowercase, uppercase, digits and symbols.",
+    "setup.passwordMismatch": "The passwords do not match.",
+    "setup.failed": "Setup could not be completed.",
+    "setup.create": "Create laboratory and administrator",
+    "setup.completeTitle": "Setup is complete",
+    "setup.completeBody": "This installation already has a laboratory. Sign in, or ask your administrator for an invitation.",
+    "invite.local.body": "Enter the invited email address and choose a password to create your account. If you already have an account on this installation, enter its password.",
+    "review.pointsTitle": "ACMG/AMP evidence points",
+    "review.pointsTotal": "Total",
+    "review.pointsPathogenic": "Pathogenic",
+    "review.pointsBenign": "Benign",
+    "review.pointsStandalone": "BA1 stand-alone benign",
+    "review.pointsScale": "Tavtigian et al. 2020 scale: Pathogenic ≥10 · Likely pathogenic 6–9 · VUS 0–5 · Likely benign −1 to −6 · Benign ≤−7",
+    "review.ruleSet": "Rule set",
+    "review.ruleSetBaseline": "ACMG/AMP 2015 + ClinGen SVI",
+    "nav.triage": "Variant triage",
+    "triage.kicker": "PRIORITISATION",
+    "triage.title": "Variant triage",
+    "triage.lead": "Inheritance-aware filtering and tiers decide what to curate first. Triage never classifies and never removes variants from the case record.",
+    "triage.noAnalysis": "Select an analysis in the variant workspace first.",
+    "triage.failed": "Triage could not be completed.",
+    "triage.model": "Mode of inheritance",
+    "triage.model.ANY": "Any",
+    "triage.model.AUTOSOMAL_DOMINANT": "Autosomal dominant",
+    "triage.model.AUTOSOMAL_RECESSIVE": "Autosomal recessive (incl. possible compound heterozygous)",
+    "triage.model.X_LINKED": "X-linked",
+    "triage.panel": "Gene panel (comma separated; empty = all genes)",
+    "triage.maxAf": "Maximum population frequency",
+    "triage.maxAfDefault": "Laboratory default for the selected model",
+    "triage.lowImpact": "Include low-impact variants (synonymous, splice region)",
+    "triage.run": "Run triage",
+    "triage.candidates": "candidates",
+    "triage.analysed": "variants analysed",
+    "triage.basis": "Basis",
+    "triage.threshold": "threshold",
+    "triage.col.tier": "Tier",
+    "triage.col.gene": "Gene",
+    "triage.col.variant": "Variant",
+    "triage.col.consequence": "Consequence",
+    "triage.col.zygosity": "Zygosity",
+    "triage.col.frequency": "Frequency",
+    "triage.col.clinvar": "ClinVar",
+    "triage.col.classification": "Classification",
+    "triage.col.reasons": "Why",
+    "triage.curate": "Curate",
+    "nav.panels": "Gene panels",
+    "panels.kicker": "TEST SCOPE",
+    "nav.specifications": "ACMG specifications",
+    "specs.kicker": "CLASSIFICATION RULES",
+    "specs.title": "ClinGen specifications",
+    "specs.lead": "Imported ClinGen VCEP specifications publish their thresholds as text. Enter each numeric parameter the automated criteria use, citing the specification text verbatim (the number must appear in the quote) or your laboratory SOP. Saving withdraws automation approval until a director re-approves the specification.",
+    "specs.gene": "Gene",
+    "specs.filter": "Filter",
+    "specs.status": "Status",
+    "specs.configured": "Configured",
+    "specs.laboratoryDefined": "Laboratory-defined",
+    "specs.criterionText": "Specification text",
+    "specs.sourceType": "Source",
+    "specs.fromSpecification": "Specification text (verbatim)",
+    "specs.fromPolicy": "Laboratory policy (SOP)",
+    "specs.quote": "Quote",
+    "specs.policyReference": "SOP reference",
+    "specs.reason": "Reason",
+    "specs.save": "Save configuration",
+    "specs.saved": "configuration saved; re-approval required",
+    "specs.reapprove": "Approve for automation",
+    "specs.reapproveReason": "Approval reason",
+    "specs.reapprovalRequired": "This specification is not approved for automated assessment. Review the configuration below, then approve it.",
+    "specs.approved": "Approved for automation",
+    "specs.select": "Open",
+    "specs.none": "No ClinGen specifications imported.",
+    "panels.title": "Gene panels",
+    "panels.lead": "Versioned gene panels define the genes analysed for a case. Import from PanelApp (online, or from an exported file for offline laboratories) or define a laboratory panel. Triage uses the green (diagnostic-grade) genes of the panels selected for the case.",
+    "panels.importTitle": "Import from PanelApp",
+    "panels.source": "Source",
+    "panels.panelId": "PanelApp panel ID",
+    "panels.version": "Version",
+    "panels.latest": "Latest",
+    "panels.offlineFile": "Offline: exported PanelApp JSON (optional)",
+    "panels.import": "Import panel",
+    "panels.labTitle": "Laboratory panel",
+    "panels.name": "Name",
+    "panels.genes": "Genes",
+    "panels.create": "Create panel",
+    "panels.library": "Panel library",
+    "panels.greenGenes": "green genes",
+    "panels.selected": "Selected for case",
+    "panels.useForCase": "Use for current case",
+    "triage.panelOverride": "Genes (empty = genes of the panels selected for this case)",
+    "triage.runPrioritisation": "Run phenotype prioritisation (Exomiser)",
+    "triage.prioritisationQueued": "Phenotype prioritisation queued. Run triage again when it completes.",
+    "triage.prioritisation": "Phenotype prioritisation",
+    "triage.noPrioritisation": "No phenotype prioritisation yet: candidates are ordered by tier, impact and rarity.",
+    "triage.col.phenotype": "Phenotype rank",
+    "triage.combined": "combined",
+    "triage.phenotypeScore": "phenotype",
+    "nav.quality": "QC & coverage",
+    "nav.reanalysis": "Reanalysis inbox",
+    "nav.pedigree": "Pedigree",
+    "quality.kicker": "TECHNICAL QUALITY",
+    "quality.title": "QC & coverage",
+    "quality.lead": "Technical QC gate for the analysis and per-gene coverage of the case's panel genes, reported as limitations in the final report.",
+    "quality.gate": "QC gate",
+    "quality.noAssessment": "No QC assessment recorded yet.",
+    "quality.observations": "Observations",
+    "quality.coverageImport": "Import per-gene coverage",
+    "quality.coverageHelp": "Tab- or comma-separated: gene, % of bases at or above the minimum depth, mean depth (optional). Produced by the laboratory's own validated pipeline (e.g. mosdepth or Picard HsMetrics).",
+    "quality.minDepth": "Minimum depth",
+    "quality.coverageFile": "Coverage file",
+    "quality.genesRecorded": "genes recorded",
+    "quality.coverageGaps": "Coverage gaps in genes in scope",
+    "quality.threshold": "Threshold",
+    "quality.noPanel": "No panel selected: all reported genes are in scope",
+    "family.kicker": "06b · CLINGEN FAMILY EVIDENCE",
+    "family.title": "De novo and in trans points calculator",
+    "family.denovoHelp": "ClinGen SVI PS2/PM6 v1.1: points per unrelated proband by phenotype specificity and confirmed parentage; 0.5 Supporting, 1 Moderate, 2 Strong, 4 Very strong. A gene-specific VCEP rule takes precedence.",
+    "family.pm3Help": "ClinGen SVI PM3 v1.0: points per affected proband by the other allele and phase; homozygous capped at 1, VUS at 0.5; 0.5 Supporting, 1 Moderate, 2 Strong, 4 Very strong.",
+    "family.proband": "Proband",
+    "family.phenotype": "Phenotypic consistency",
+    "family.parentageConfirmed": "Parentage confirmed",
+    "family.otherAllele": "Other allele",
+    "family.phaseConfirmed": "Confirmed in trans",
+    "family.addProband": "Add proband",
+    "family.recessive": "Recessive gene, no second P/LP variant",
+    "family.calculate": "Calculate",
+    "family.points": "points",
+    "family.notMet": "Threshold not met",
+    "family.use": "Use as suggested strength",
+    "quality.identity": "Sample identity (sex and trio checks)",
+    "quality.identityHelp": "Genetic sex from chrX genotypes (bcftools +guess-ploidy) compared with the recorded sex; autosomal Mendelian consistency of the proband–father–mother trio (bcftools +mendelian2). The maximum trio error rate is your laboratory's validated threshold.",
+    "quality.maxTrioError": "Max trio error rate",
+    "quality.runIdentity": "Run checks",
+    "quality.identityQueued": "Sample identity checks queued; reload in a moment.",
+    "quality.sample": "Sample",
+    "quality.recordedSex": "Recorded sex",
+    "quality.inferredSex": "Genetic sex",
+    "quality.xSites": "chrX sites",
+    "quality.status": "Status",
+    "quality.noIdentity": "No sample identity checks have been run for this analysis.",
+    "quality.trio": "Trio",
+    "quality.mendelianErrors": "Mendelian errors",
+    "quality.genesWithCoverage": "genes with coverage",
+    "quality.meanDepth": "Mean depth",
+    "quality.noGaps": "No gene below the threshold",
+    "quality.notReported": "No coverage reported",
+    "quality.reportNote": "These gaps are listed in the report limitations.",
+    "reanalysis.kicker": "REANALYSIS",
+    "reanalysis.title": "Reanalysis inbox",
+    "reanalysis.lead": "Cases affected by new resource releases (ClinVar, gnomAD, VEP, rules) or new clinical information. Each reanalysis creates a new, traceable analysis; amended reports follow the normal review and sign-out.",
+    "reanalysis.trigger": "Trigger",
+    "reanalysis.reason": "Reason",
+    "reanalysis.fromStep": "From step",
+    "reanalysis.status": "Status",
+    "reanalysis.created": "Created",
+    "reanalysis.execute": "Start reanalysis",
+    "reanalysis.started": "Reanalysis started.",
+    "reanalysis.none": "No reanalysis candidates.",
+    "pedigree.kicker": "FAMILY",
+    "pedigree.title": "Pedigree",
+    "pedigree.lead": "Family structure for the current case, used for inheritance and segregation evidence.",
+    "pedigree.noCase": "Select a case first.",
+    "pedigree.none": "No pedigree members recorded for this case.",
+    "pedigree.legend": "Square = male, circle = female, diamond = unknown sex; filled = affected, hatched = unknown status; red arrow = proband; ✓ = sampled.",
     "auth.workspaceContext": "Genomic laboratory workspace",
     "auth.secure": "SECURE ACCESS",
     "auth.login.title": "Sign in to your workspace",
@@ -2486,6 +2832,179 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "public.pricing.enterpriseBody": "للمؤسسات التي تتطلب نشراً مؤسسياً أو بنية تحتية محكومة أو نموذج تشغيل محلي.",
     "public.pricing.enterpriseCta": "اتصل بـ SIRALOOM",
     "public.pricing.note": "تعتمد الأسعار وشروط النشر على نموذج الخدمة المختار ومتطلبات البنية التحتية ونطاق المؤسسة.",
+    "auth.local.body": "سجّل الدخول بالحساب الذي أنشأه لك مسؤول المختبر على نظام SIRALOOM هذا.",
+    "auth.local.help": "هل نسيت كلمة المرور أو تم قفل حسابك؟ تواصل مع مسؤول SIRALOOM.",
+    "auth.oidc.body": "يستخدم نظام SIRALOOM هذا تسجيل الدخول الموحّد الخاص بمؤسستك.",
+    "auth.oidc.signIn": "تسجيل الدخول عبر مؤسستك",
+    "setup.eyebrow": "إعداد النظام",
+    "setup.title": "إعداد نظام SIRALOOM",
+    "setup.body": "أنشئ مختبرك وأول مسؤول له. هذه الصفحة متاحة مرة واحدة فقط قبل إنشاء أي مختبر.",
+    "setup.organization": "اسم المختبر أو المؤسسة",
+    "setup.displayName": "اسمك",
+    "setup.confirmPassword": "تأكيد كلمة المرور",
+    "setup.passwordPolicy": "استخدم {n} أحرف على الأقل تجمع ثلاثة مما يلي: أحرف صغيرة وكبيرة وأرقام ورموز.",
+    "setup.passwordMismatch": "كلمتا المرور غير متطابقتين.",
+    "setup.failed": "تعذّر إكمال الإعداد.",
+    "setup.create": "إنشاء المختبر والمسؤول",
+    "setup.completeTitle": "اكتمل الإعداد",
+    "setup.completeBody": "يحتوي هذا النظام على مختبر بالفعل. سجّل الدخول أو اطلب دعوة من المسؤول.",
+    "invite.local.body": "أدخل البريد الإلكتروني المدعو واختر كلمة مرور لإنشاء حسابك. إذا كان لديك حساب على هذا النظام فأدخل كلمة مروره.",
+    "review.pointsTitle": "نقاط أدلة ACMG/AMP",
+    "review.pointsTotal": "المجموع",
+    "review.pointsPathogenic": "ممرض",
+    "review.pointsBenign": "حميد",
+    "review.pointsStandalone": "BA1 حميد مستقل",
+    "review.pointsScale": "مقياس Tavtigian وآخرون 2020: ممرض ≥10 · محتمل الإمراض 6–9 · غير مؤكد 0–5 · محتمل الحميد −1 إلى −6 · حميد ≤−7",
+    "review.ruleSet": "مجموعة القواعد",
+    "review.ruleSetBaseline": "ACMG/AMP 2015 + توصيات ClinGen SVI",
+    "nav.triage": "فرز المتغيرات",
+    "triage.kicker": "تحديد الأولويات",
+    "triage.title": "فرز المتغيرات",
+    "triage.lead": "التصفية حسب نمط الوراثة والمستويات تحدد ما يُراجع أولاً. الفرز لا يصنف المتغيرات ولا يحذفها من سجل الحالة.",
+    "triage.noAnalysis": "اختر تحليلاً في مساحة عمل المتغيرات أولاً.",
+    "triage.failed": "تعذر إكمال الفرز.",
+    "triage.model": "نمط الوراثة",
+    "triage.model.ANY": "أي نمط",
+    "triage.model.AUTOSOMAL_DOMINANT": "جسمي سائد",
+    "triage.model.AUTOSOMAL_RECESSIVE": "جسمي متنحٍ (بما في ذلك متغاير الزيجوت المركب المحتمل)",
+    "triage.model.X_LINKED": "مرتبط بالكروموسوم X",
+    "triage.panel": "لوحة الجينات (مفصولة بفواصل؛ فارغ = كل الجينات)",
+    "triage.maxAf": "أقصى تكرار في المجتمع",
+    "triage.maxAfDefault": "القيمة الافتراضية للمختبر للنمط المحدد",
+    "triage.lowImpact": "تضمين المتغيرات منخفضة التأثير (المترادفة، منطقة الربط)",
+    "triage.run": "تشغيل الفرز",
+    "triage.candidates": "مرشح",
+    "triage.analysed": "متغير محلل",
+    "triage.basis": "الأساس",
+    "triage.threshold": "الحد",
+    "triage.col.tier": "المستوى",
+    "triage.col.gene": "الجين",
+    "triage.col.variant": "المتغير",
+    "triage.col.consequence": "العاقبة",
+    "triage.col.zygosity": "الزيجوتية",
+    "triage.col.frequency": "التكرار",
+    "triage.col.clinvar": "ClinVar",
+    "triage.col.classification": "التصنيف",
+    "triage.col.reasons": "السبب",
+    "triage.curate": "مراجعة",
+    "nav.panels": "لوحات الجينات",
+    "panels.kicker": "نطاق الفحص",
+    "nav.specifications": "مواصفات ACMG",
+    "specs.kicker": "قواعد التصنيف",
+    "specs.title": "مواصفات ClinGen",
+    "specs.lead": "تنشر مواصفات ClinGen المستوردة لمجموعات خبراء VCEP عتباتها نصًا. أدخل كل معامل رقمي تستخدمه المعايير الآلية مع اقتباس نص المواصفة حرفيًا (يجب أن يظهر الرقم في الاقتباس) أو الإجراء التشغيلي القياسي للمختبر. يؤدي الحفظ إلى سحب اعتماد الأتمتة حتى يعيد المدير اعتماد المواصفة.",
+    "specs.gene": "الجين",
+    "specs.filter": "تصفية",
+    "specs.status": "الحالة",
+    "specs.configured": "مُهيأ",
+    "specs.laboratoryDefined": "محدد من المختبر",
+    "specs.criterionText": "نص المواصفة",
+    "specs.sourceType": "المصدر",
+    "specs.fromSpecification": "نص المواصفة (حرفيًا)",
+    "specs.fromPolicy": "سياسة المختبر (إجراء تشغيلي قياسي)",
+    "specs.quote": "الاقتباس",
+    "specs.policyReference": "مرجع الإجراء التشغيلي",
+    "specs.reason": "السبب",
+    "specs.save": "حفظ التهيئة",
+    "specs.saved": "تم حفظ التهيئة؛ يلزم إعادة الاعتماد",
+    "specs.reapprove": "اعتماد للأتمتة",
+    "specs.reapproveReason": "سبب الاعتماد",
+    "specs.reapprovalRequired": "هذه المواصفة غير معتمدة للتقييم الآلي. راجع التهيئة أدناه ثم اعتمدها.",
+    "specs.approved": "معتمدة للأتمتة",
+    "specs.select": "فتح",
+    "specs.none": "لا توجد مواصفات ClinGen مستوردة.",
+    "panels.title": "لوحات الجينات",
+    "panels.lead": "تحدد لوحات الجينات ذات الإصدارات الجينات التي تُحلل لكل حالة. استوردها من PanelApp (عبر الإنترنت أو من ملف مُصدَّر للمختبرات غير المتصلة) أو أنشئ لوحة خاصة بالمختبر. يستخدم الفرز الجينات الخضراء (بدرجة تشخيصية) من اللوحات المختارة للحالة.",
+    "panels.importTitle": "الاستيراد من PanelApp",
+    "panels.source": "المصدر",
+    "panels.panelId": "معرّف لوحة PanelApp",
+    "panels.version": "الإصدار",
+    "panels.latest": "الأحدث",
+    "panels.offlineFile": "دون اتصال: ملف JSON مُصدَّر من PanelApp (اختياري)",
+    "panels.import": "استيراد اللوحة",
+    "panels.labTitle": "لوحة المختبر",
+    "panels.name": "الاسم",
+    "panels.genes": "الجينات",
+    "panels.create": "إنشاء اللوحة",
+    "panels.library": "مكتبة اللوحات",
+    "panels.greenGenes": "جينات خضراء",
+    "panels.selected": "مختارة للحالة",
+    "panels.useForCase": "استخدام للحالة الحالية",
+    "triage.panelOverride": "الجينات (فارغ = جينات اللوحات المختارة لهذه الحالة)",
+    "triage.runPrioritisation": "تشغيل ترتيب الأولويات حسب النمط الظاهري (Exomiser)",
+    "triage.prioritisationQueued": "تمت جدولة ترتيب الأولويات. شغّل الفرز مرة أخرى عند اكتماله.",
+    "triage.prioritisation": "ترتيب الأولويات حسب النمط الظاهري",
+    "triage.noPrioritisation": "لا يوجد ترتيب حسب النمط الظاهري بعد: المرشحون مرتبون حسب المستوى والتأثير والندرة.",
+    "triage.col.phenotype": "ترتيب النمط الظاهري",
+    "triage.combined": "المجمّع",
+    "triage.phenotypeScore": "النمط الظاهري",
+    "nav.quality": "الجودة والتغطية",
+    "nav.reanalysis": "صندوق إعادة التحليل",
+    "nav.pedigree": "شجرة العائلة",
+    "quality.kicker": "الجودة التقنية",
+    "quality.title": "الجودة والتغطية",
+    "quality.lead": "بوابة الجودة التقنية للتحليل وتغطية كل جين من جينات لوحة الحالة، وتُذكر كقيود في التقرير النهائي.",
+    "quality.gate": "بوابة الجودة",
+    "quality.noAssessment": "لا يوجد تقييم جودة مسجل بعد.",
+    "quality.observations": "الملاحظات",
+    "quality.coverageImport": "استيراد التغطية لكل جين",
+    "quality.coverageHelp": "مفصولة بعلامة جدولة أو فاصلة: الجين، نسبة القواعد عند الحد الأدنى للعمق أو أعلى، متوسط العمق (اختياري). تُنتج من خط عمل المختبر المعتمد (مثل mosdepth أو Picard HsMetrics).",
+    "quality.minDepth": "الحد الأدنى للعمق",
+    "quality.coverageFile": "ملف التغطية",
+    "quality.genesRecorded": "جين مسجل",
+    "quality.coverageGaps": "فجوات التغطية في الجينات ضمن النطاق",
+    "quality.threshold": "الحد",
+    "quality.noPanel": "لم تُختر لوحة: كل الجينات المبلغ عنها ضمن النطاق",
+    "family.kicker": "06ب · أدلة العائلة وفق ClinGen",
+    "family.title": "حاسبة نقاط الطفرات المستجدة والتموضع المتقابل",
+    "family.denovoHelp": "توصية ClinGen SVI للمعيارين PS2/PM6 الإصدار 1.1: نقاط لكل مريض غير قريب حسب خصوصية النمط الظاهري وتأكيد الأبوة؛ 0.5 داعم، 1 متوسط، 2 قوي، 4 قوي جدًا. تُقدَّم قواعد لجنة الخبراء الخاصة بالجين.",
+    "family.pm3Help": "توصية ClinGen SVI للمعيار PM3 الإصدار 1.0: نقاط لكل مريض مصاب حسب الأليل الآخر والطور؛ الحد الأقصى للحالات متماثلة الزيجوت 1 وللمتغيرات غير المؤكدة 0.5؛ 0.5 داعم، 1 متوسط، 2 قوي، 4 قوي جدًا.",
+    "family.proband": "المريض",
+    "family.phenotype": "اتساق النمط الظاهري",
+    "family.parentageConfirmed": "الأبوة مؤكدة",
+    "family.otherAllele": "الأليل الآخر",
+    "family.phaseConfirmed": "مؤكد التموضع المتقابل",
+    "family.addProband": "إضافة مريض",
+    "family.recessive": "جين متنحٍ دون متغير ممرض ثانٍ",
+    "family.calculate": "احسب",
+    "family.points": "نقاط",
+    "family.notMet": "لم يُبلغ الحد",
+    "family.use": "استخدم كقوة مقترحة",
+    "quality.identity": "هوية العينة (فحص الجنس والثلاثي)",
+    "quality.identityHelp": "الجنس الوراثي من أنماط الكروموسوم X (bcftools +guess-ploidy) مقارنة بالجنس المسجل؛ واتساق مندل الجسمي لثلاثي المريض والأب والأم (bcftools +mendelian2). الحد الأقصى لمعدل خطأ الثلاثي هو الحد المعتمد في مختبرك.",
+    "quality.maxTrioError": "أقصى معدل خطأ للثلاثي",
+    "quality.runIdentity": "تشغيل الفحوص",
+    "quality.identityQueued": "تمت جدولة فحوص هوية العينة؛ أعد التحميل بعد قليل.",
+    "quality.sample": "العينة",
+    "quality.recordedSex": "الجنس المسجل",
+    "quality.inferredSex": "الجنس الوراثي",
+    "quality.xSites": "مواقع X",
+    "quality.status": "الحالة",
+    "quality.noIdentity": "لم تُجرَ فحوص هوية العينة لهذا التحليل.",
+    "quality.trio": "الثلاثي",
+    "quality.mendelianErrors": "أخطاء مندلية",
+    "quality.genesWithCoverage": "جين بتغطية",
+    "quality.meanDepth": "متوسط العمق",
+    "quality.noGaps": "لا يوجد جين أقل من الحد",
+    "quality.notReported": "لم يُبلغ عن تغطية",
+    "quality.reportNote": "تُدرج هذه الفجوات في قيود التقرير.",
+    "reanalysis.kicker": "إعادة التحليل",
+    "reanalysis.title": "صندوق إعادة التحليل",
+    "reanalysis.lead": "الحالات المتأثرة بإصدارات موارد جديدة (ClinVar وgnomAD وVEP والقواعد) أو معلومات سريرية جديدة. تُنشئ كل إعادة تحليل تحليلاً جديداً قابلاً للتتبع، وتخضع التقارير المعدلة للمراجعة والتوقيع المعتاد.",
+    "reanalysis.trigger": "المحفز",
+    "reanalysis.reason": "السبب",
+    "reanalysis.fromStep": "من الخطوة",
+    "reanalysis.status": "الحالة",
+    "reanalysis.created": "تاريخ الإنشاء",
+    "reanalysis.execute": "بدء إعادة التحليل",
+    "reanalysis.started": "بدأت إعادة التحليل.",
+    "reanalysis.none": "لا توجد حالات مرشحة لإعادة التحليل.",
+    "pedigree.kicker": "العائلة",
+    "pedigree.title": "شجرة العائلة",
+    "pedigree.lead": "بنية العائلة للحالة الحالية، وتُستخدم في أدلة الوراثة والانعزال.",
+    "pedigree.noCase": "اختر حالة أولاً.",
+    "pedigree.none": "لا يوجد أفراد مسجلون في شجرة العائلة لهذه الحالة.",
+    "pedigree.legend": "مربع = ذكر، دائرة = أنثى، معين = جنس غير معروف؛ ممتلئ = مصاب، مخطط = حالة غير معروفة؛ سهم أحمر = الحالة الدالة؛ ✓ = تم أخذ عينة.",
     "auth.workspaceContext": "مساحة عمل المختبر الجينومي",
     "auth.secure": "الوصول الآمن",
     "auth.login.title": "تسجيل الدخول إلى مساحة العمل",

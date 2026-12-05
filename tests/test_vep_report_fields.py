@@ -1,0 +1,56 @@
+"""VEP annotation must reach the variant report, triage and the ACMG predictor context.
+
+Regression for the AWS truth-set run (rc13): annotation succeeded for all 1,250 variants, yet the
+complete variant report had empty transcript/consequence/protein columns (it read keys the
+provider-neutral schema does not use), so triage saw every variant as MODIFIER impact and tiered
+none; and verified VEP plugin scores (REVEL, SpliceAI, ...) were dropped before evidence/ACMG.
+"""
+from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
+from backend.app.application.triage import consequence_impact
+from backend.app.reporting.variant_report import annotation_display_fields
+
+
+def _vep_raw(**extra):
+    return {
+        "chr": "chr12", "pos": 102852894, "ref": "G", "alt": "A", "genome": "GRCh38",
+        "gene_symbol": "PAH", "gene": "ENSG00000171759", "transcript": "ENST00000553106.6",
+        "effect": "missense_variant", "hgvsc": "ENST00000553106.6:c.1222C>T",
+        "hgvsp": "ENSP00000448059.1:p.Arg408Trp", **extra,
+    }
+
+
+def test_report_columns_come_from_the_normalized_vep_annotation():
+    normalized = normalize_annotation_payload("VEP", _vep_raw())
+    gene, transcript, consequence, protein = annotation_display_fields(normalized)
+    assert (gene, transcript, consequence, protein) == (
+        "PAH", "ENST00000553106.6", "missense_variant", "ENSP00000448059.1:p.Arg408Trp")
+    assert consequence_impact(consequence) == "MODERATE"
+
+
+def test_loss_of_function_reaches_triage_as_high_impact():
+    normalized = normalize_annotation_payload("VEP", _vep_raw(effect="stop_gained,splice_region_variant"))
+    assert consequence_impact(annotation_display_fields(normalized)[2]) == "HIGH"
+
+
+def test_legacy_report_shapes_still_resolve():
+    assert annotation_display_fields({"transcript": {"id": "NM_1"}, "consequence": "synonymous_variant",
+                                      "protein_change": "p.="})[1:] == ("NM_1", "synonymous_variant", "p.=")
+
+
+def test_verified_plugin_scores_reach_the_predictor_context():
+    normalized = normalize_annotation_payload("VEP", _vep_raw(predictors={
+        "REVEL": {"revel": "0.912"},
+        "AlphaMissense": {"am_pathogenicity": 0.98, "am_class": "likely_pathogenic"},
+        "CADD": {"cadd_phred": "29.1"},
+        "SpliceAI": {"spliceai_pred_ds_ag": 0.01, "spliceai_pred_ds_al": 0.0,
+                     "spliceai_pred_ds_dg": 0.62, "spliceai_pred_ds_dl": "0.03", "spliceai_pred_dp_dg": -4},
+    }))
+    assert normalized["computational"] == {"revel": 0.912, "alphamissense": 0.98,
+                                           "alphamissense_prediction": "likely_pathogenic", "cadd_phred": 29.1}
+    assert normalized["splice"]["spliceai"] == 0.62
+    assert normalized["splice"]["spliceai_positions"]["spliceai_pred_dp_dg"] == -4
+
+
+def test_absent_or_unparseable_plugin_scores_are_not_defaulted():
+    normalized = normalize_annotation_payload("VEP", _vep_raw(predictors={"REVEL": None, "CADD": {"cadd_phred": "."}}))
+    assert normalized["computational"] == {} and normalized["splice"] == {}

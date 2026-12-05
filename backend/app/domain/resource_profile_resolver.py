@@ -219,11 +219,19 @@ def _candidate_resources(
 def _provider_rank(provider: str, preferred: tuple[str, ...]) -> int:
     if not preferred:
         return 0
-    normalized = provider.strip().upper()
+    from backend.app.domain.resource_capabilities import provider_family
+
+    normalized = provider_family(provider)
     for index, value in enumerate(preferred):
         if normalized == value.upper():
             return index
     return len(preferred)
+
+
+def _family(provider: str) -> str:
+    from backend.app.domain.resource_capabilities import provider_family
+
+    return provider_family(provider)
 
 
 def _license_is_sufficient(resource: Resource, requirement: ProfileResourceRequirement) -> bool:
@@ -287,7 +295,7 @@ def _select_all_candidates(
         and _license_is_sufficient(pair[0], requirement)
         and (
             not preferred
-            or pair[0].provider.strip().upper() in {value.upper() for value in preferred}
+            or _family(pair[0].provider) in {_family(value) for value in preferred}
         )
     ]
     ranked = sorted(
@@ -319,7 +327,7 @@ def _select_candidate(
         and _license_is_sufficient(pair[0], requirement)
         and (
             not preferred
-            or pair[0].provider.strip().upper() in {value.upper() for value in preferred}
+            or _family(pair[0].provider) in {_family(value) for value in preferred}
         )
     ]
     if not eligible:

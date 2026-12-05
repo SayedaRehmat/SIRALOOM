@@ -138,12 +138,44 @@ def _qualify_vep_runtime(execution: Any, blockers: list[str], checks: dict[str, 
         provider = VEPProvider.from_execution_contract(execution)
         build = str((execution.toolchain or {}).get("assembly") or "")
         checks["vep_runtime"] = provider.verify_local_runtime(build)
+        checks["vep_plugins"] = provider.verify_plugins()
+        from backend.app.domain.compatibility import CompatibilityError, check_vep_pairing
+
+        try:
+            entry = check_vep_pairing(
+                runtime_version=str(checks["vep_runtime"].get("vep_version") or ""),
+                cache_version=str((execution.toolchain or {}).get("cache_version") or ""),
+                assembly=build,
+            )
+            checks["compatibility"] = {"status": "COMPATIBLE", "catalog_entry": entry["package_version"]}
+        except CompatibilityError as exc:
+            blockers.append("TOOL_DATA_INCOMPATIBLE")
+            checks["compatibility"] = {"status": "INCOMPATIBLE", "error": str(exc)}
     except (VEPProviderError, OSError) as exc:
         blockers.append("VEP_RUNTIME_PREFLIGHT_FAILED")
         checks["vep_runtime"] = {
             "status": "BLOCKED",
             "error": str(exc)[:2000],
         }
+
+
+def _qualify_tabix_index(path: Path | None, staging: ResourceStaging | None, blockers: list[str], checks: dict[str, Any]) -> None:
+    """Region-queried resources need the index staged with them, unchanged since staging."""
+    from backend.app.domain.resource_staging import index_sidecars
+
+    if path is None or not path.is_file():
+        return
+    present = index_sidecars(path)
+    recorded = {item.get("path"): item.get("sha256") for item in (staging.metadata_json or {}).get("index_files") or []} if staging else {}
+    evidence = []
+    for index in present:
+        digest = _sha256(index)
+        evidence.append({"path": str(index), "sha256": digest, "matches_staging_record": recorded.get(str(index)) == digest})
+    checks["tabix_index"] = evidence
+    if not present:
+        blockers.append("TABIX_INDEX_MISSING")
+    elif not any(item["matches_staging_record"] for item in evidence):
+        blockers.append("TABIX_INDEX_NOT_STAGED_WITH_ARTIFACT")
 
 
 def qualify_resource(
@@ -329,12 +361,26 @@ def qualify_resource(
         blockers.append("STAGING_REQUIRED")
     if contract.checksum_status in {"NOT_PUBLISHED", "UNKNOWN", "TRANSPORT_DIGEST_ONLY"}:
         blockers.append("AUTHORITATIVE_CHECKSUM_UNVERIFIED")
+    if contract.checksum_status == "LABORATORY_DERIVED":
+        derived = str((contract.derivation or {}).get("derived_sha256") or "").lower()
+        staged = str(checks.get("staged_sha256") or "").lower()
+        checks["laboratory_derivation"] = {
+            **(contract.derivation or {}),
+            "staged_bytes_match_derivation": bool(staged) and staged == derived,
+            "review": "Laboratory-derived subset: the director approves the derivation record with the qualification.",
+        }
+        if not staged or staged != derived:
+            blockers.append("DERIVED_ARTIFACT_DIGEST_MISMATCH")
+        if derived != str(resource.checksum or "").lower():
+            blockers.append("DERIVED_ARTIFACT_NOT_REGISTERED_CHECKSUM")
     if contract.license_status in {"REVIEW_REQUIRED", "UNKNOWN", "RESTRICTED"}:
         blockers.append("LICENSE_REVIEW_REQUIRED")
     if contract.access_mode == "LICENSE_REQUIRED" and contract.license_status != "VERIFIED":
         blockers.append("LICENSE_NOT_VERIFIED")
     if resource.provider == "NCBI ClinVar":
         _qualify_clinvar(resource, path, checks)
+    if resource.provider == "gnomad-local-tabix":
+        _qualify_tabix_index(path, staging, blockers, checks)
     if resource.provider == "VEP":
         if not path or not path.is_file() or not staging or staging.status != "STAGED":
             blockers.append("VEP_RESOURCE_ARTIFACT_NOT_STAGED")

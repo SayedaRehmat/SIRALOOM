@@ -286,3 +286,55 @@ def test_local_gnomad_zero_allele_count_with_missing_number_has_no_frequency(mon
     assert all(item.allele_number is None for item in observations)
     assert all(item.allele_frequency is None for item in observations)
     assert all(item.availability == "NOT_AVAILABLE" for item in observations)
+
+
+def _stub_tabix(monkeypatch, stdout):
+    import backend.app.adapters.population.gnomad as gnomad
+
+    monkeypatch.setattr(
+        gnomad.subprocess,
+        "Popen",
+        lambda *args, **kwargs: SimpleNamespace(pid=1, returncode=0, communicate=lambda timeout: (stdout, "")),
+    )
+
+
+JOINT_RECORD = (
+    "chr7\t117559590\t.\tG\tA\t.\tPASS\t"
+    "AC_joint=30;AN_joint=1500000;AF_joint=2.00000e-05;nhomalt_joint=0;"
+    "AC_joint_mid=3;AN_joint_mid=10000;AF_joint_mid=3.00000e-04;nhomalt_joint_mid=0;"
+    "grpmax_joint=mid;AC_grpmax_joint=3;AN_grpmax_joint=10000;AF_grpmax_joint=3.00000e-04;nhomalt_grpmax_joint=0;"
+    "fafmax_faf95_max_joint=8.17000e-05;fafmax_faf95_max_gen_anc_joint=mid\n"
+)
+
+
+def test_local_gnomad_joint_release_reports_grpmax_and_faf95(monkeypatch):
+    _stub_tabix(monkeypatch, JOINT_RECORD)
+    provider = LocalGnomADTabixProvider("/qualified/gnomad.joint.vcf.gz", field_suffix="_joint")
+    observations = {o.population_code: o for o in provider.query_variant(CanonicalVariant(
+        genome_build="GRCh38", chromosome="chr7", position=117559590, reference="G", alternate="A"
+    ))}
+    assert set(observations) == {"GLOBAL", "MID", "GRPMAX", "FAF95_MAX"}
+    assert observations["GLOBAL"].allele_frequency == 30 / 1500000
+    assert observations["MID"].allele_number == 10000
+    assert observations["GRPMAX"].population_label == "Group maximum (mid)"
+    assert observations["GRPMAX"].allele_frequency == 3 / 10000
+    faf = observations["FAF95_MAX"]
+    # Reported verbatim from gnomAD, never recomputed; denominator is the FAF group's AN.
+    assert faf.allele_frequency == 8.17e-05
+    assert faf.allele_number == 10000
+    assert faf.allele_count is None
+    assert faf.population_level == "FILTERING_AF"
+
+
+def test_local_gnomad_without_summary_fields_emits_only_global_and_mid(monkeypatch):
+    _stub_tabix(monkeypatch, "1\t555\t.\tT\tC\t.\tPASS\tAC=4;AN=100;AF=0.04;AC_mid=0;AN_mid=10;AF_mid=0\n")
+    provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
+    codes = [o.population_code for o in provider.query_variant(CanonicalVariant(
+        genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
+    ))]
+    assert codes == ["GLOBAL", "MID"]
+
+
+def test_local_gnomad_rejects_unknown_field_suffix():
+    with pytest.raises(Exception):
+        LocalGnomADTabixProvider("/x.vcf.gz", field_suffix="_bad")

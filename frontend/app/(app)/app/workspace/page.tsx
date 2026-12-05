@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { isWorkspaceCaseReady } from "../../../../lib/workspace-context.mjs";
 import { validatedArtifactId } from "../../../../lib/validated-upload.mjs";
@@ -129,7 +130,7 @@ type LiteratureSearchResult = {
   interpretation: string;
 };
 
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
 
 const steps = [
   ["validate_input", "workflow.inputValidation"],
@@ -157,7 +158,7 @@ class ApiRequestError extends Error {
 }
 
 async function apiFetch(path: string, init?: RequestInit) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
@@ -842,7 +843,7 @@ export default function Home() {
 
   const downloadAuthenticated = async (path: string, filename: string) => {
     try {
-      const token = await firebaseAuth?.currentUser?.getIdToken();
+      const token = await getAccessToken();
       const response = await fetch(`${API_BASE}${path}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });

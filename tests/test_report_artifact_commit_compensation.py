@@ -137,7 +137,7 @@ def test_report_route_removes_draft_bytes_after_confirmed_commit_rollback(monkey
     assert audit_events[0]["actor_id"] == str(user_id)
     assert store.artifact.metadata_json["report_content_integrity"] == REPORT_CONTENT_INTEGRITY_VERSION
     assert store.artifact.metadata_json["report_content_sha256"] == report_content_sha256(
-        {"report_schema_version": "1", "report_version": 1}
+        {"report_schema_version": "1", "prepared_by": str(user_id), "report_version": 1}
     )
 
 

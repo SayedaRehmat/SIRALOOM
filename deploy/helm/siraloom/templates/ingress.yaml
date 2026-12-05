@@ -1,0 +1,21 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "siraloom.fullname" . }}
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: {{ .Values.ingress.maxUploadSize | quote }}
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "1800"
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  tls: [{ hosts: [{{ .Values.ingress.host | quote }}], secretName: {{ .Values.ingress.tlsSecretName }} }]
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - { path: /api, pathType: Prefix, backend: { service: { name: {{ include "siraloom.fullname" . }}-api, port: { number: 8000 } } } }
+          - { path: /, pathType: Prefix, backend: { service: { name: {{ include "siraloom.fullname" . }}-web, port: { number: 3000 } } } }
+{{- end }}

@@ -77,3 +77,15 @@ def test_manifest_writer_rejects_symlinked_output(tmp_path):
         write_manifest({"schema": "fixture"}, output, overwrite=True)
 
     assert target.read_text(encoding="utf-8") == "preserve"
+
+
+def test_manifest_is_readable_by_the_non_root_worker(tmp_path):
+    import stat
+
+    cache = tmp_path / "cache" / "homo_sapiens" / "116_GRCh38"
+    cache.mkdir(parents=True)
+    (cache / "info.txt").write_text("cache info\n")
+    output = tmp_path / "vep-cache-manifest.json"
+    write_manifest(build_manifest(tmp_path / "cache", cache_version="116", assembly="GRCh38", species="homo_sapiens",
+                                  source_artifact_sha256="a" * 64), output)
+    assert stat.S_IMODE(output.stat().st_mode) == 0o644

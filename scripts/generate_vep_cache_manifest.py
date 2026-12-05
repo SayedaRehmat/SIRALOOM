@@ -101,6 +101,9 @@ def write_manifest(document: dict[str, Any], output: str | Path, *, overwrite: b
             handle.write(rendered)
             handle.flush()
             os.fsync(handle.fileno())
+            # NamedTemporaryFile creates mode 0600. The manifest is a public integrity
+            # record that the non-root scientific worker must read, so publish it 0644.
+            os.fchmod(handle.fileno(), 0o644)
         if overwrite:
             os.replace(temporary_path, destination)
             temporary_path = None

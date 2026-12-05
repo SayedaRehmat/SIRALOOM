@@ -49,6 +49,8 @@ def test_every_registered_application_task_has_an_explicit_scope_classification(
         "siraloom.run_artifact_validation",
         "siraloom.stage_resource_release",
         "siraloom.qualify_resource",
+        "siraloom.run_phenotype_prioritisation",
+        "siraloom.run_sample_identity_qc",
     }
     system_tasks = {
         "siraloom.discover_scientific_resources",

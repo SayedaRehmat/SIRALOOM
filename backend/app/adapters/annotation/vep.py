@@ -38,6 +38,93 @@ class VEPProviderError(RuntimeError):
         self.retryable = retryable
 
 
+
+# Governed VEP plugins (Ensembl VEP_plugins repository). Each laboratory supplies
+# the plugin module and the score files under its own licence (SpliceAI scores are
+# Illumina-licensed; CADD is free for non-commercial use only). SIRALOOM pins every
+# file by SHA-256 and passes the exact documented plugin arguments.
+VEP_PLUGIN_SPECS: dict[str, dict[str, Any]] = {
+    "SpliceAI": {"files": ("snv", "indel"), "output_fields": ("spliceai_pred_ds_ag", "spliceai_pred_ds_al",
+                 "spliceai_pred_ds_dg", "spliceai_pred_ds_dl", "spliceai_pred_dp_ag", "spliceai_pred_dp_al",
+                 "spliceai_pred_dp_dg", "spliceai_pred_dp_dl", "spliceai_pred_symbol")},
+    "REVEL": {"files": ("file",), "output_fields": ("revel",)},
+    "AlphaMissense": {"files": ("file",), "output_fields": ("am_pathogenicity", "am_class")},
+    "CADD": {"files": ("snv", "indels"), "output_fields": ("cadd_phred", "cadd_raw")},
+}
+
+
+def parse_vep_plugins(toolchain: dict) -> tuple[str | None, list[dict[str, Any]]]:
+    """Validate the governed plugin declarations of a VEP execution contract."""
+    declared = toolchain.get("plugins") or []
+    if not declared:
+        return None, []
+    if not isinstance(declared, list):
+        raise VEPProviderError("VEP plugins must be a list of governed plugin declarations.")
+    dir_plugins = str(toolchain.get("dir_plugins") or "").strip()
+    if not dir_plugins or not Path(dir_plugins).is_absolute():
+        raise VEPProviderError("VEP plugins require an absolute dir_plugins path.")
+    plugins: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in declared:
+        name = str((item or {}).get("name") or "")
+        spec = VEP_PLUGIN_SPECS.get(name)
+        if spec is None:
+            raise VEPProviderError(f"Unsupported VEP plugin {name!r}; supported: {', '.join(sorted(VEP_PLUGIN_SPECS))}.")
+        if name in seen:
+            raise VEPProviderError(f"VEP plugin {name} declared twice.")
+        seen.add(name)
+        module_sha256 = str(item.get("module_sha256") or "").lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", module_sha256):
+            raise VEPProviderError(f"VEP plugin {name} must pin module_sha256 ({name}.pm).")
+        files = dict(item.get("files") or {})
+        digests = {k: str(v).lower() for k, v in dict(item.get("files_sha256") or {}).items()}
+        for key in spec["files"]:
+            path = str(files.get(key) or "")
+            if not path or not Path(path).is_absolute():
+                raise VEPProviderError(f"VEP plugin {name} must declare an absolute '{key}' file.")
+            if "," in path or "=" in path:
+                raise VEPProviderError(f"VEP plugin {name} file path may not contain ',' or '='.")
+            if not re.fullmatch(r"[0-9a-f]{64}", digests.get(key, "")):
+                raise VEPProviderError(f"VEP plugin {name} must pin files_sha256['{key}'].")
+        unexpected = set(files) - set(spec["files"])
+        if unexpected:
+            raise VEPProviderError(f"VEP plugin {name} has unsupported file keys: {', '.join(sorted(unexpected))}.")
+        plugins.append({"name": name, "module_sha256": module_sha256,
+                        "files": {k: str(files[k]) for k in spec["files"]},
+                        "files_sha256": {k: digests[k] for k in spec["files"]},
+                        "version": str(item.get("version") or "")})
+    return dir_plugins, plugins
+
+
+def vep_plugin_arguments(dir_plugins: str | None, plugins: list[dict[str, Any]]) -> list[str]:
+    if not plugins:
+        return []
+    args = ["--dir_plugins", str(dir_plugins)]
+    for plugin in plugins:
+        params = ",".join(f"{key}={plugin['files'][key]}" for key in VEP_PLUGIN_SPECS[plugin["name"]]["files"])
+        args += ["--plugin", f"{plugin['name']},{params}"]
+    return args
+
+
+def plugin_predictions(transcript: dict[str, Any], plugins: list[dict[str, Any]]) -> dict[str, Any]:
+    """Plugin scores from the selected transcript, keyed by plugin; VEP JSON keys are matched case-insensitively."""
+    lowered = {str(k).lower(): v for k, v in (transcript or {}).items()}
+    out: dict[str, Any] = {}
+    for plugin in plugins:
+        values = {f: lowered[f] for f in VEP_PLUGIN_SPECS[plugin["name"]]["output_fields"] if f in lowered}
+        out[plugin["name"]] = values or None
+    return out
+
+
+def _sha256_path(path: Path) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 class VEPProvider(ScientificResourceProvider):
     """Laboratory VEP execution provider.
 
@@ -50,7 +137,17 @@ class VEPProvider(ScientificResourceProvider):
     """
 
     provider_id = "VEP"
-    provider_version = "CLI"
+
+    @property
+    def provider_version(self) -> str:
+        """The governed VEP release pinned by the execution contract.
+
+        Annotation rows, replay checkpoints and the response provenance all
+        carry this value, so it must be the contract's version, never a
+        placeholder.
+        """
+        return str(self.contract.provider_version)
+
     capabilities = frozenset({ResourceCapability.ANNOTATION})
     supported_builds = frozenset({"GRCh37", "GRCh38"})
 
@@ -68,6 +165,7 @@ class VEPProvider(ScientificResourceProvider):
         self.cache_artifact_sha256 = str(toolchain.get("cache_artifact_sha256") or "").strip().lower()
         self.expected_binary_sha256 = str(toolchain.get("vep_binary_sha256") or "").strip().lower()
         self.extra_args = [str(x) for x in (toolchain.get("extra_args") or [])]
+        self.dir_plugins, self.plugins = parse_vep_plugins(toolchain)
         self._runtime_checks: dict[str, dict[str, Any]] = {}
         self.persistent_execution_service = None
         self.persistent_artifact_publisher = None
@@ -115,7 +213,7 @@ class VEPProvider(ScientificResourceProvider):
                 "--help", "-h", "--version", "--show_cache_info", "--config", "--plugin", "--custom",
                 "--refseq", "--merged", "--everything", "--canonical", "--mane",
                 "--symbol", "--transcript_version", "--hgvs", "--hgvsg",
-                "--mane_select",
+                "--mane_select", "--dir_plugins",
             }
             if any(arg.split("=", 1)[0] in forbidden for arg in self.extra_args):
                 raise VEPProviderError(
@@ -177,9 +275,14 @@ class VEPProvider(ScientificResourceProvider):
                 "--canonical",
                 "--symbol",
                 "--transcript_version",
+                # VEP's documented pick order (MANE Select, MANE Plus Clinical, canonical, APPRIS,
+                # TSL, biotype, CCDS, consequence rank, length) flags one consequence per variant;
+                # SIRALOOM uses it only to break ties between several MANE Select or canonical
+                # transcripts, e.g. where two genes overlap.
+                "--flag_pick",
             ]
             cmd.extend(["--assembly", build])
-            annotation_options = ["--canonical", "--symbol", "--transcript_version"]
+            annotation_options = ["--canonical", "--symbol", "--transcript_version", "--flag_pick"]
             if build == "GRCh38":
                 # Ensembl documents MANE annotations for human GRCh38 only.
                 cmd.append("--mane")
@@ -187,6 +290,10 @@ class VEPProvider(ScientificResourceProvider):
             if self.fasta:
                 cmd.extend(["--fasta", self.fasta, "--hgvs", "--hgvsg"])
                 annotation_options.extend(["--hgvs", "--hgvsg"])
+            plugin_args = vep_plugin_arguments(self.dir_plugins, self.plugins)
+            if plugin_args:
+                cmd.extend(plugin_args)
+                annotation_options.extend(f"--plugin {p['name']}" for p in self.plugins)
             cmd.extend(self.extra_args)
 
             if self.persistent_execution_service is not None:
@@ -475,9 +582,10 @@ class VEPProvider(ScientificResourceProvider):
                 "hgvsp": selected.get("hgvsp"),
                 "canonical": bool(selected.get("canonical")),
                 "mane_select": selected.get("mane_select"),
+                **({"predictors": plugin_predictions(selected, self.plugins)} if self.plugins else {}),
                 "transcript_selection": {
                     "status": selection_status,
-                    "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL",
+                    "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL_TIES_BY_VEP_PICK",
                     "selected_transcript_id": selected.get("transcript_id"),
                 },
                 "_siraloom_annotation_provenance": {
@@ -487,6 +595,8 @@ class VEPProvider(ScientificResourceProvider):
                     "response_sha256": result.response_sha256,
                     "assembly": inputs.get("genome_build"),
                     "cache_version": self.cache_version,
+                    "plugins": [{"name": p["name"], "version": p["version"], "module_sha256": p["module_sha256"],
+                                 "files_sha256": p["files_sha256"]} for p in self.plugins],
                     "annotation_options": result.metadata.get("annotation_options", []),
                     "runtime_check": result.metadata.get("runtime_check"),
                     "tool_execution_record_id": result.metadata.get("tool_execution_record_id"),
@@ -501,18 +611,48 @@ class VEPProvider(ScientificResourceProvider):
             )
         return ProviderNormalizedResult("annotate", tuple(normalized), result.metadata)
 
+    def verify_plugins(self) -> dict[str, Any]:
+        """Qualification preflight: every plugin module and score file exists and matches its pinned SHA-256."""
+        evidence: list[dict[str, Any]] = []
+        for plugin in self.plugins:
+            module = Path(str(self.dir_plugins)) / f"{plugin['name']}.pm"
+            if not module.is_file():
+                raise VEPProviderError(f"VEP plugin module missing: {module}")
+            if _sha256_path(module) != plugin["module_sha256"]:
+                raise VEPProviderError(f"VEP plugin module {module.name} does not match its pinned SHA-256")
+            files = {}
+            for key, path in plugin["files"].items():
+                target = Path(path)
+                if not target.is_file():
+                    raise VEPProviderError(f"VEP plugin {plugin['name']} file missing: {path}")
+                index = [str(target) + suffix for suffix in (".tbi", ".csi") if Path(str(target) + suffix).is_file()]
+                if not index:
+                    raise VEPProviderError(f"VEP plugin {plugin['name']} file {target.name} has no tabix index")
+                if _sha256_path(target) != plugin["files_sha256"][key]:
+                    raise VEPProviderError(f"VEP plugin {plugin['name']} file {target.name} does not match its pinned SHA-256")
+                files[key] = {"path": path, "sha256": plugin["files_sha256"][key], "index": index[0]}
+            evidence.append({"name": plugin["name"], "module": str(module), "files": files, "status": "VERIFIED"})
+        return {"status": "VERIFIED" if evidence else "NOT_CONFIGURED", "plugins": evidence}
+
     @staticmethod
     def _select_display_transcript(transcripts: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
+        """Unique MANE Select, else unique canonical; ties are broken only by VEP's own pick flag."""
         mane_select = [item for item in transcripts if item.get("mane_select")]
         if len(mane_select) == 1:
             return mane_select[0], "SELECTED_MANE_SELECT"
         if len(mane_select) > 1:
+            picked = [item for item in mane_select if item.get("pick")]
+            if len(picked) == 1:
+                return picked[0], "SELECTED_MANE_SELECT_BY_VEP_PICK"
             return {}, "AMBIGUOUS_MANE_SELECT"
 
         canonical = [item for item in transcripts if item.get("canonical")]
         if len(canonical) == 1:
             return canonical[0], "SELECTED_CANONICAL"
         if len(canonical) > 1:
+            picked = [item for item in canonical if item.get("pick")]
+            if len(picked) == 1:
+                return picked[0], "SELECTED_CANONICAL_BY_VEP_PICK"
             return {}, "AMBIGUOUS_CANONICAL"
         return {}, "NO_PREFERRED_TRANSCRIPT"
 

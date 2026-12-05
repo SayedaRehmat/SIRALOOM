@@ -319,6 +319,23 @@ def register_resource(
             execution["location"] = str(package_fasta)
             manifest["execution"] = execution
             location = str(package_fasta)
+            # Fail at registration, not after a multi-gigabyte staging, when the
+            # package's execution contract does not fit laboratory ownership.
+            from backend.app.domain.resource_source_contract import (
+                ResourceSourceContractError,
+                validate_execution_contract,
+            )
+
+            try:
+                validate_execution_contract(
+                    dict(execution),
+                    resource_provider=provider,
+                    resource_access_method=access_method,
+                    resource_location=location,
+                    resource_organization_id=organization_id,
+                )
+            except ResourceSourceContractError as exc:
+                raise HTTPException(status_code=422, detail=f"Reference package execution contract: {exc}") from exc
             resource_metadata = manifest
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

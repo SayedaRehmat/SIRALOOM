@@ -1,0 +1,21 @@
+{
+  "schema": "siraloom.compatibility-catalog.v1",
+  "updated": "2026-12-04",
+  "notes": "Each entry pins a tool runtime to the data releases it is documented to work with. SIRALOOM refuses to qualify a resource whose tool/data pairing is not listed here. Sources: Ensembl VEP documentation (cache version must equal VEP release), Exomiser data-release announcements (compatible CLI versions), gnomAD release notes.",
+  "vep": [
+    {"runtime": "ensembl-vep", "package_version": "116.3", "reported_version": "116.3", "release": 116, "cache_versions": [116], "assemblies": ["GRCh38", "GRCh37"], "lock": "configs/bioinformatics/profiles/ensembl-vep-116.3-linux-64.lock", "status": "QUALIFIED_DEFAULT"},
+    {"runtime": "ensembl-vep", "package_version": "115.2", "reported_version": "115.2", "release": 115, "cache_versions": [115], "assemblies": ["GRCh38", "GRCh37"], "lock": "configs/bioinformatics/profiles/ensembl-vep-115.2-linux-64.lock", "status": "BUILDABLE"},
+    {"runtime": "ensembl-vep", "package_version": "114.2", "reported_version": "114.2", "release": 114, "cache_versions": [114], "assemblies": ["GRCh38", "GRCh37"], "lock": "configs/bioinformatics/profiles/ensembl-vep-114.2-linux-64.lock", "status": "BUILDABLE"},
+    {"runtime": "ensembl-vep", "package_version": "113.4", "reported_version": "113.0", "release": 113, "cache_versions": [113], "assemblies": ["GRCh38", "GRCh37"], "lock": "configs/bioinformatics/profiles/ensembl-vep-113.4-linux-64.lock", "status": "BUILDABLE"},
+    {"runtime": "ensembl-vep", "package_version": "112.0", "reported_version": "112.0", "release": 112, "cache_versions": [112], "assemblies": ["GRCh38", "GRCh37"], "lock": "configs/bioinformatics/profiles/ensembl-vep-112.0-linux-64.lock", "status": "BUILDABLE"}
+  ],
+  "exomiser": [
+    {"data_release": "2609", "cli_versions": ["15.1.0", "15.0.0", "14.1.0", "14.0.0"], "java_minimum": 21, "assemblies": ["GRCh38", "GRCh37"]},
+    {"data_release": "2602", "cli_versions": ["15.0.0", "14.1.0", "14.0.0"], "java_minimum": 21, "assemblies": ["GRCh38", "GRCh37"]}
+  ],
+  "gnomad": [
+    {"release": "4.1", "dataset": "joint", "field_suffix": "_joint", "assemblies": ["GRCh38"], "required_fields": ["AC_joint", "AN_joint", "AF_joint", "AC_joint_mid", "AN_joint_mid", "fafmax_faf95_max_joint", "fafmax_faf95_max_gen_anc_joint"]},
+    {"release": "4.1", "dataset": "exomes", "field_suffix": "", "assemblies": ["GRCh38"], "required_fields": ["AC", "AN", "AF", "AC_mid", "AN_mid", "fafmax_faf95_max", "fafmax_faf95_max_gen_anc"]},
+    {"release": "4.1", "dataset": "genomes", "field_suffix": "", "assemblies": ["GRCh38"], "required_fields": ["AC", "AN", "AF", "AC_mid", "AN_mid", "fafmax_faf95_max", "fafmax_faf95_max_gen_anc"]}
+  ]
+}

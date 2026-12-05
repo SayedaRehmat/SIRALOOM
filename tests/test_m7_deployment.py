@@ -14,7 +14,7 @@ def test_liveness_probe_is_external_service_independent():
     client = TestClient(app)
     response = client.get("/api/v1/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "SIRALOOM Variant API"}
+    assert response.json() == {"status": "ok", "service": "SIRALOOM Platform API"}
 
 
 def test_readiness_reports_dependency_state_without_secrets(monkeypatch, tmp_path):
@@ -231,11 +231,11 @@ def test_cloud_storage_readiness_failure_is_generic_and_cached(monkeypatch):
 def test_deployment_health_checks_use_readiness_not_liveness():
     repo_root = Path(__file__).resolve().parents[1]
     compose = (repo_root / "docker-compose.production.yml").read_text(encoding="utf-8")
-    render = (repo_root / "render.yaml").read_text(encoding="utf-8")
+    packaged = (repo_root / "deploy" / "compose" / "docker-compose.yml").read_text(encoding="utf-8")
 
-    assert "http://127.0.0.1:8000/api/v1/ready" in compose
-    assert "http://127.0.0.1:8000/api/v1/health" not in compose
-    assert "healthCheckPath: /api/v1/ready" in render
+    for definition in (compose, packaged):
+        assert "http://127.0.0.1:8000/api/v1/ready" in definition
+        assert "http://127.0.0.1:8000/api/v1/health" not in definition
 
 
 def test_production_compose_requires_redis_auth_for_all_celery_clients():
