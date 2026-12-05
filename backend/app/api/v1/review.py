@@ -83,7 +83,6 @@ def review_queue(
     )
     stmt = (
         select(Variant, Classification)
-        .join(Annotation, Annotation.variant_id == Variant.id)
         .join(latest_version, latest_version.c.variant_id == Variant.id)
         .join(
             Classification,
@@ -91,8 +90,9 @@ def review_queue(
             & (Classification.analysis_id == analysis_id)
             & (Classification.version == latest_version.c.max_version),
         )
-        .where(Annotation.analysis_id == analysis_id)
-        .distinct()
+        # IN-subquery instead of JOIN + DISTINCT: Variant/Classification carry JSON columns and
+        # PostgreSQL cannot apply DISTINCT to json.
+        .where(Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))
     )
     if status:
         stmt = stmt.where(Classification.review_status == status.upper())

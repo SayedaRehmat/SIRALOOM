@@ -68,11 +68,11 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
             )
         ).all()
     else:
+        # Select by id subquery, not SELECT DISTINCT over the row: Variant carries a JSON
+        # column, and PostgreSQL has no equality operator for json (DISTINCT fails there).
         variants = db.scalars(
             select(Variant)
-            .join(Annotation, Annotation.variant_id == Variant.id)
-            .where(Annotation.analysis_id == analysis_id)
-            .distinct()
+            .where(Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))
             .order_by(
                 Variant.chromosome,
                 Variant.position,
