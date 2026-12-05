@@ -113,6 +113,16 @@ def fetch_current_sequence_variant_interpretation(
         disease_id=disease_id,
         detail="low",
     )
+    if entities and not any(
+        _first_text(e.content, "state", "status", "cspecStatus", "specificationStatus") for e in entities
+    ):
+        # Low-detail listings carry only version references; read each version's status.
+        detailed = []
+        for entity in entities[:25]:
+            version = _version_from_entity(entity)
+            if version:
+                detailed.append(client.get_sequence_variant_interpretation_version(entity.ent_id, version, detail="high"))
+        entities = detailed
     selected = select_current_released_version(entities)
     if selected is None:
         raise ValueError(

@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import quote
 import hashlib
 import json
+import re
 
 import httpx
 
@@ -198,11 +199,22 @@ class CSpecClient:
     def _parse_entity(data: dict[str, Any], *, fallback_type: str, fallback_id: str | None = None) -> CSpecEntity:
         ent_id = str(data.get("entId") or fallback_id or "")
         ent_type = str(data.get("entType") or fallback_type)
-        if not ent_id:
-            raise CSpecClientError("CSpec entity is missing entId")
         content = data.get("entContent")
         if not isinstance(content, dict):
             content = {}
+        reference = data.get("@id")
+        if not ent_id and isinstance(reference, str):
+            # Low-detail CSpec listings return only a JSON-LD reference, e.g.
+            # .../SequenceVariantInterpretation/id/GN006/version/2.1.0
+            match = re.search(r"/([A-Za-z]+)/id/([^/]+)(?:/version/([^/?#]+))?/?$", reference)
+            if match:
+                ent_type = match.group(1) or ent_type
+                ent_id = match.group(2)
+                if match.group(3) and not content.get("version"):
+                    content = {**content, "version": match.group(3)}
+                data = {**data, "entIri": data.get("entIri") or reference}
+        if not ent_id:
+            raise CSpecClientError("CSpec entity is missing entId")
         return CSpecEntity(
             ent_id=ent_id,
             ent_type=ent_type,
