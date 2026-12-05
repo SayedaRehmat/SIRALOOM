@@ -137,7 +137,17 @@ class VEPProvider(ScientificResourceProvider):
     """
 
     provider_id = "VEP"
-    provider_version = "CLI"
+
+    @property
+    def provider_version(self) -> str:
+        """The governed VEP release pinned by the execution contract.
+
+        Annotation rows, replay checkpoints and the response provenance all
+        carry this value, so it must be the contract's version, never a
+        placeholder.
+        """
+        return str(self.contract.provider_version)
+
     capabilities = frozenset({ResourceCapability.ANNOTATION})
     supported_builds = frozenset({"GRCh37", "GRCh38"})
 

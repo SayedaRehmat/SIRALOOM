@@ -433,6 +433,12 @@ def test_vep_annotation_verifies_pinned_binary_and_offline_cache(monkeypatch, tm
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["status"] == "VERIFIED"
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["vep_version"] == "115.2"
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["vep_binary_sha256"]
+    # The workflow matches every record's provenance against the provider's
+    # identity, and stores that identity on annotation rows: both must be the
+    # contract's pinned release, never a placeholder.
+    assert provider.provider_version == "115"
+    assert output[0]["_siraloom_annotation_provenance"]["provider"] == provider.provider_id
+    assert output[0]["_siraloom_annotation_provenance"]["provider_version"] == provider.provider_version
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["cache_tree_sha256"]
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["cache_manifest_sha256"]
 
