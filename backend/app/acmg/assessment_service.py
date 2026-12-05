@@ -228,6 +228,7 @@ class ACMGSpecificationAssessmentService:
         gene: str,
         disease: str | None = None,
         specification_resource: Resource | None = None,
+        assume_disease_scope: bool = False,
     ) -> tuple[SpecificationBinding, ClinGenSpecification | None]:
         scope = GovernedSpecificationScope("UNBOUND", None, None, None)
         if specification_resource is not None:
@@ -239,6 +240,7 @@ class ACMGSpecificationAssessmentService:
             specification_id=scope.specification_id,
             specification_version=scope.specification_version,
             **({"allowed": scope.allowed} if scope.allowed is not None else {}),
+            **({"assume_disease_scope": True} if assume_disease_scope else {}),
         )
         if selection.status != "SELECTED" or selection.selected is None:
             return (
@@ -279,12 +281,14 @@ class ACMGSpecificationAssessmentService:
         gene: str,
         disease: str | None = None,
         specification_resource: Resource | None = None,
+        assume_disease_scope: bool = False,
     ) -> AutomatedAssessmentResult:
         binding, row = self.bind(
             db,
             gene=gene,
             disease=disease,
             specification_resource=specification_resource,
+            assume_disease_scope=assume_disease_scope,
         )
         if binding.status != "SELECTED" or row is None:
             return AutomatedAssessmentResult(binding.status, binding, (), None)

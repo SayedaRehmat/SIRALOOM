@@ -5002,6 +5002,12 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 case = db.get(Case, analysis.case_id)
                 case_context = case.clinical_context if case else {}
                 disease = analysis.configuration.get("disease") or case_context.get("disease")
+                # Laboratory policy for cases that name no disease (e.g. exome without a
+                # working diagnosis): apply the gene's single disease-scoped ClinGen
+                # specification, recorded as assumed, or (default) require a case disease.
+                assume_disease_scope = not disease and str(
+                    analysis.configuration.get("clingen_disease_context") or "REQUIRE_CASE_DISEASE"
+                ).upper() == "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"
                 assessment_service = ACMGSpecificationAssessmentService()
                 acmg_runtime_resource = None
                 if profile_bound_analysis:
@@ -5080,6 +5086,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             gene=gene,
                             disease=disease,
                             specification_resource=acmg_runtime_resource,
+                            assume_disease_scope=assume_disease_scope,
                         )
                         if result.status in {"PROPOSED", "REQUIRES_REVIEW"} and result.binding.status == "SELECTED":
                             # Evidence and criterion assessments are persisted even

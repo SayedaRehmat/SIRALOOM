@@ -109,7 +109,7 @@ def clingen(api: Api, truth: Path, out: Path) -> None:
     (out / "clingen.json").write_text(json.dumps(spec))
 
 
-def analyse(api: Api, vcf: Path, sample: str, profile: str) -> None:
+def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str = "REQUIRE_CASE_DISEASE") -> None:
     state = api.state.setdefault("truth_run", {})
     if "case_id" not in state:
         case = api.call("POST", "/cases", {"case_identifier": f"TRUTH-{uuid.uuid4().hex[:8].upper()}", "language": "en",
@@ -142,7 +142,9 @@ def analyse(api: Api, vcf: Path, sample: str, profile: str) -> None:
     print("vcf", json.dumps(wait_for(api, validated, timeout=1800, label="VCF validation"))[:300])
     if "analysis_id" not in state:
         created = api.call("POST", f"/cases/{state['case_id']}/analyses", {
-            "input_artifact_id": state["artifact_id"], "resource_profile_id": profile}, as_role="bioinformatician")
+            "input_artifact_id": state["artifact_id"], "resource_profile_id": profile,
+            # The truth set names no disease per variant; this is the laboratory policy the run uses.
+            "configuration": {"clingen_disease_context": disease_context}}, as_role="bioinformatician")
         state["analysis_id"] = created.get("analysis_id") or created.get("id")
         api.save()
         print("analysis", json.dumps(created)[:800])
@@ -181,6 +183,8 @@ def main() -> int:
     c = sub.add_parser("clingen"); c.add_argument("--truth", type=Path, required=True); c.add_argument("--out", type=Path, required=True)
     a = sub.add_parser("analyse"); a.add_argument("--vcf", type=Path, required=True)
     a.add_argument("--sample", default="VALIDATION"); a.add_argument("--profile", default="WES_GRCh38_STANDARD")
+    a.add_argument("--disease-context", default="REQUIRE_CASE_DISEASE",
+                   choices=["REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"])
     e = sub.add_parser("export"); e.add_argument("--out", type=Path, required=True)
     sub.add_parser("register-clingen").add_argument("spec", type=Path)
     args = parser.parse_args()
@@ -192,7 +196,7 @@ def main() -> int:
     elif args.cmd == "register-clingen":
         resource(api, str(args.spec))
     elif args.cmd == "analyse":
-        analyse(api, args.vcf, args.sample, args.profile)
+        analyse(api, args.vcf, args.sample, args.profile, args.disease_context)
     else:
         export(api, args.out)
     return 0
