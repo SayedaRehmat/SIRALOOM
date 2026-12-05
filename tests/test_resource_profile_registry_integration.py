@@ -482,3 +482,31 @@ def test_real_registry_recovery_queues_one_durable_dispatch_and_duplicate_start_
             assert len(published) == 1
     finally:
         engine.dispose()
+
+
+def test_local_gnomad_adapter_satisfies_the_profile_gnomad_requirement():
+    """A lab registers the adapter it runs (gnomad-local-tabix); the profile names the source (GNOMAD)."""
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    try:
+        organization_id = uuid4()
+        with Session(engine) as db:
+            db.add(Organization(id=organization_id, name="Local gnomAD lab", external_identifier="local-gnomad-lab"))
+            db.add(ResourceDeploymentProfile(id=uuid4(), organization_id=organization_id, profile_type="LABORATORY",
+                                             profile_version="1", status="ACTIVE"))
+            db.flush()
+            _resource(db, organization_id=organization_id, name="GRCh38 reference", provider="REFERENCE",
+                      resource_type="REFERENCE_PACKAGE")
+            population = _resource(db, organization_id=organization_id, name="gnomAD v4.1 joint",
+                                   provider="gnomad-local-tabix", resource_type="POPULATION")
+            _resource(db, organization_id=organization_id, name="ClinGen", provider="CLINGEN",
+                      resource_type="ACMG_RULE_SPECIFICATION", version="2024-01")
+            _resource(db, organization_id=organization_id, name="VEP", provider="VEP",
+                      resource_type="ANNOTATION_ENGINE", version="116")
+            db.commit()
+            plan = resolve_analysis_resource_profile(db, organization_id=organization_id,
+                                                     profile_id="WES_GRCh38_STANDARD", analysis_reference_build="GRCh38")
+            assert plan.status == "READY", [(i.capability, i.code) for i in plan.issues]
+            assert {i.capability: i.resource.id for i in plan.selected}["POPULATION"] == population.id
+    finally:
+        engine.dispose()

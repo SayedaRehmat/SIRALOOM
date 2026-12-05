@@ -341,7 +341,8 @@ _SCIENTIFIC_PROVIDERS = {
     "CLINVAR": ScientificProvider("CLINVAR", CLINICAL_DATABASE, ("LOCAL", "API", "HTTPS")),
     "NCBI CLINVAR": ScientificProvider("NCBI CLINVAR", CLINICAL_DATABASE, ("LOCAL", "API", "HTTPS")),
     "GNOMAD": ScientificProvider("GNOMAD", POPULATION, ("LOCAL", "API", "HTTPS")),
-    "GNOMAD-GRAPHL": ScientificProvider("GNOMAD-GRAPHL", POPULATION, ("LOCAL", "API", "HTTPS")),
+    "GNOMAD-GRAPHQL": ScientificProvider("GNOMAD-GRAPHQL", POPULATION, ("API", "HTTPS")),
+    "GNOMAD-LOCAL-TABIX": ScientificProvider("GNOMAD-LOCAL-TABIX", POPULATION, ("LOCAL", "FILE", "LOCAL_ONLY")),
     "CLINGEN": ScientificProvider("CLINGEN", ACMG_RULE_SPECIFICATION, ("LOCAL", "API", "HTTPS")),
     "HPO": ScientificProvider("HPO", PHENOTYPE_ONTOLOGY, ("LOCAL", "FILE", "LOCAL_ONLY")),
     "HPOA": ScientificProvider(
@@ -357,6 +358,20 @@ _SCIENTIFIC_PROVIDERS = {
     "EXOMISER": ScientificProvider("EXOMISER", PHENOTYPE_PRIORITISATION, ("LOCAL",)),
     "ALPHAMISSENSE": ScientificProvider("ALPHAMISSENSE", COMPUTATIONAL_PREDICTOR, ("LOCAL", "FILE", "API", "HTTPS")),
 }
+
+
+# Concrete adapter identifiers that deliver the same scientific source. Profiles name the
+# source ("GNOMAD"); laboratories register the adapter they run ("gnomad-local-tabix").
+PROVIDER_FAMILIES = {
+    "GNOMAD-LOCAL-TABIX": "GNOMAD",
+    "GNOMAD-GRAPHQL": "GNOMAD",
+    "NCBI CLINVAR": "CLINVAR",
+}
+
+
+def provider_family(provider_id: str) -> str:
+    key = str(provider_id or "").strip().upper()
+    return PROVIDER_FAMILIES.get(key, key)
 
 
 def get_scientific_provider(provider_id: str) -> ScientificProvider:
