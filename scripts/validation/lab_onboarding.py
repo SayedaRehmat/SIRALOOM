@@ -114,6 +114,9 @@ def resource(api: Api, spec_path: str) -> None:
         api.save()
         print("registered", json.dumps(registered))
     rid = record["resource_id"]
+    if record.get("active"):
+        print("already active", rid)
+        return
     if "staging_id" not in record and spec.get("staging") is not None:
         staging = api.call("POST", f"/resources/{rid}/staging",
                            json.loads(json.dumps(spec["staging"]).replace("{ORG}", org)),
@@ -148,14 +151,18 @@ def resource(api: Api, spec_path: str) -> None:
     if result.get("qualification_status") != "QUALIFIED":
         detail = api.call("GET", f"/resources/{rid}", as_role="bioinformatician")
         raise SystemExit(f"qualification BLOCKED: {json.dumps(detail)[:6000]}")
-    approval = api.call("POST", f"/resources/{rid}/approval-request", {"qualification_version": version},
-                        as_role="bioinformatician")
-    decided = api.call("POST", f"/resources/approvals/{approval['approval_id']}/decision", {
-        "decision": "APPROVED", "expected_version": approval["version"],
-        "reason": "Laboratory director review of qualification evidence (validation programme)",
-    }, as_role="director")
-    print("approval", json.dumps(decided))
-    activated = api.call("POST", f"/resources/{rid}/activate", {"reason": "Approved for validation"},
+    if not record.get("approved"):
+        approval = api.call("POST", f"/resources/{rid}/approval-request", {"qualification_version": version},
+                            as_role="bioinformatician")
+        decided = api.call("POST", f"/resources/approvals/{approval['approval_id']}/decision", {
+            "decision": "APPROVED", "expected_version": approval["version"],
+            "reason": "Laboratory director review of qualification evidence (validation programme)",
+        }, as_role="director")
+        print("approval", json.dumps(decided))
+        record["approved"] = True
+        api.save()
+    activated = api.call("POST", f"/resources/{rid}/activate",
+                         {"qualification_version": version, "reason": "Approved for validation"},
                          as_role="director", ok=(200, 201, 409))
     print("activate", json.dumps(activated)[:1500])
     record["active"] = True
