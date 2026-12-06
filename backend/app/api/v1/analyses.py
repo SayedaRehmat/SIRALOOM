@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -200,6 +201,45 @@ def create(
         ),
         "created_at": analysis.created_at,
     }
+
+
+class AnalysisCancelRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/analyses/{analysis_id}/cancel")
+def cancel(
+    analysis_id: UUID,
+    body: AnalysisCancelRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Stop an analysis (wrong sample, wrong configuration, superseded upload).
+
+    A queued analysis is cancelled at once; its queued task finds the status and exits. A running analysis is
+    marked CANCEL_REQUESTED and the worker stops at its next safe point (a step or partition
+    boundary), keeping the work already done. A cancelled analysis is final; the lab creates
+    a new analysis to run the case again.
+    """
+    from backend.app.infrastructure.audit.service import AuditService
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    db.refresh(analysis, with_for_update=True)
+    before = str(analysis.status)
+    if before in {"CANCELLED", "CANCEL_REQUESTED"}:
+        return {"analysis_id": str(analysis_id), "status": before}
+    if before not in {"CREATED", "QUEUED", "RUNNING"}:
+        raise HTTPException(status_code=409, detail=f"Analysis cannot be cancelled from status {before}")
+    analysis.status = "CANCEL_REQUESTED" if before == "RUNNING" else "CANCELLED"
+    AuditService(db).record(
+        event_type="ANALYSIS_CANCEL_REQUESTED", case_id=analysis.case_id, analysis_id=analysis.id,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="ANALYSIS",
+        subject_id=str(analysis.id), operation="UPDATE", before_state={"status": before},
+        after_state={"status": str(analysis.status)}, reason=body.reason.strip(),
+    )
+    db.commit()
+    return {"analysis_id": str(analysis_id), "status": str(analysis.status)}
 
 
 @router.post("/analyses/{analysis_id}/start")

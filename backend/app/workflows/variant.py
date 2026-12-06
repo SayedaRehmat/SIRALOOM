@@ -207,6 +207,20 @@ def _persistent_tool_execution_service(
     )
 
 
+class AnalysisCancelled(BaseException):
+    """Raised at a safe point when a user has requested cancellation of a running analysis.
+
+    A BaseException (like asyncio.CancelledError) so that the step-level ``except Exception``
+    handlers do not record a cancellation as a scientific or technical failure.
+    """
+
+
+def _raise_if_cancel_requested(db: Session, analysis_id: UUID) -> None:
+    status = db.scalar(select(Analysis.status).where(Analysis.id == analysis_id))
+    if status in {AnalysisStatus.CANCEL_REQUESTED, AnalysisStatus.CANCELLED}:
+        raise AnalysisCancelled(str(analysis_id))
+
+
 class TransientWorkflowError(RuntimeError):
     """Signals a transient workflow condition that a durable queue may retry."""
 
@@ -990,6 +1004,8 @@ def mark_step(
     error_message: str | None = None,
     metadata: dict | None = None,
 ) -> None:
+    if status == StepStatus.RUNNING:
+        _raise_if_cancel_requested(db, step.analysis_id)
     now = _now()
     previous = step.status
     step.status = status
@@ -1557,6 +1573,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             db, input_artifact, temporary_artifact_paths
         )
 
+        _raise_if_cancel_requested(db, analysis.id)
         if analysis.status not in {AnalysisStatus.SUCCEEDED, AnalysisStatus.REQUIRES_REVIEW}:
             analysis.status = AnalysisStatus.RUNNING
             analysis.started_at = analysis.started_at or _now()
@@ -2824,6 +2841,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     annotation_partition_size,
                     sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
                 ):
+                    _raise_if_cancel_requested(db, analysis.id)
                     end = start + len(batch)
                     partition = db.scalar(select(AnalysisPartition).where(
                         AnalysisPartition.analysis_id == analysis.id,
@@ -3400,6 +3418,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             yield chunk
 
                     for variant_chunk in _population_chunks():
+                        _raise_if_cancel_requested(db, analysis.id)
                         pending = []
                         for variant in variant_chunk:
                             batch_key = (
@@ -4466,6 +4485,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(evidence_step)
                 for start_i, end_i in _chunk_ranges(total_annotation_rows, batch_size):
+                    _raise_if_cancel_requested(db, analysis.id)
                     key = _batch_key(start_i, end_i)
                     if key in completed_batches:
                         continue
@@ -5088,6 +5108,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 batch_size = int(analysis.configuration.get("acmg_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(acmg_step)
                 for start_i, end_i in _chunk_ranges(total_annotation_rows, batch_size):
+                    _raise_if_cancel_requested(db, analysis.id)
                     rows = db.scalars(select(Annotation).where(Annotation.analysis_id == analysis.id).order_by(Annotation.created_at, Annotation.id).offset(start_i).limit(end_i - start_i)).all()
                     key = _batch_key(start_i, end_i)
                     if key in completed_batches:
@@ -5709,6 +5730,28 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="PROVENANCE_EXPORT_RETRY_EXHAUSTED",
                 ) from exc
 
+        return
+    except AnalysisCancelled:
+        db.rollback()
+        analysis = db.get(Analysis, analysis_id)
+        if analysis:
+            for step in db.scalars(select(WorkflowStep).where(
+                WorkflowStep.analysis_id == analysis_id,
+                WorkflowStep.status.in_([StepStatus.RUNNING, StepStatus.RETRYING, StepStatus.PENDING]),
+            )).all():
+                step.status = StepStatus.CANCELLED
+                step.updated_at = _now()
+            analysis.status = AnalysisStatus.CANCELLED
+            analysis.completed_at = _now()
+            AuditService(db).record(
+                event_type="WORKFLOW_CANCELLED",
+                case_id=analysis.case_id,
+                analysis_id=analysis.id,
+                actor_type="SYSTEM",
+                actor_id="workflow",
+                reason="Cancellation requested by a user; stopped at the next safe point.",
+            )
+            db.commit()
         return
     except TransientWorkflowError:
         db.rollback()

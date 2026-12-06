@@ -18,10 +18,17 @@ type Step = {
   status: string;
   attempt: number;
   last_heartbeat?: string | null;
+  duration_seconds?: number | null;
   error_code?: string | null;
   error_message?: string | null;
   metadata?: Record<string, unknown>;
 };
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
+  return `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`;
+}
 
 type Variant = {
   variant_id: string;
@@ -909,6 +916,22 @@ export default function Home() {
     }
   };
 
+  const cancelAnalysis = async () => {
+    if (!analysisId) return;
+    const reason = window.prompt(t("workspace.cancelReasonPrompt"));
+    if (!reason || reason.trim().length < 3) return;
+    setBusy(true);
+    try {
+      const result = await apiFetch(`/analyses/${analysisId}/cancel`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
+      setAnalysis(await apiFetch(`/analyses/${analysisId}`));
+      setMessage(result.status === "CANCEL_REQUESTED" ? t("workspace.cancelRequested") : t("workspace.analysisCancelled"));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t("workspace.analysisCancelFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const startReview = async () => {
     if (!analysisId || !selectedVariantId) return;
     try {
@@ -1360,14 +1383,14 @@ export default function Home() {
         </section>
 
         <section id="analysis-workflow" className="panel workflow-panel">
-          <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div>{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}</div>
+          <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div><div className="panel-actions">{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}{analysisId && ["CREATED", "QUEUED", "RUNNING"].includes(String(analysis?.status)) && <button type="button" className="secondary" disabled={busy} onClick={cancelAnalysis}>{t("workspace.cancelAnalysis")}</button>}</div></div>
           <div className="timeline">
             {steps.map(([id, label], index) => {
               const step = (analysis?.steps as Step[] | undefined)?.find((item) => item.step_id === id);
               const status = step?.status ?? (index <= currentStepIndex ? "SUCCEEDED" : "PENDING");
               return <div key={id} className={`timeline-row ${statusTone(status)} ${index === currentStepIndex ? "current" : ""}`}>
                 <div className="timeline-mark">{status === "SUCCEEDED" ? "✓" : status === "FAILED" || status === "BLOCKED" ? "!" : index === currentStepIndex ? "•" : "○"}</div>
-                <div className="timeline-label"><strong>{t(label)}</strong><span>{prettyStatus(status)}{step?.attempt ? ` · attempt ${step.attempt}` : ""}</span>{step?.error_message && <small>{step.error_message}</small>}
+                <div className="timeline-label"><strong>{t(label)}</strong><span>{prettyStatus(status)}{step?.attempt ? ` · attempt ${step.attempt}` : ""}{typeof step?.duration_seconds === "number" ? ` · ${formatDuration(step.duration_seconds)}` : ""}</span>{step?.error_message && <small>{step.error_message}</small>}
                 {step?.metadata && (id === "validate_input" || id === "normalize") && Object.keys(step.metadata).length > 0 && (
                   <details className="workflow-step-details">
                     <summary>{t("workflow.stageDetails")}</summary>

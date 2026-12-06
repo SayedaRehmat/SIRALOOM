@@ -597,6 +597,11 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "workspace.cancelAnalysis"
+  | "workspace.cancelReasonPrompt"
+  | "workspace.cancelRequested"
+  | "workspace.analysisCancelled"
+  | "workspace.analysisCancelFailed"
   | "workspace.checkpointPersisted"
   | "workspace.analyzedVariants"
   | "workspace.waitingAnalysis"
@@ -1979,6 +1984,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Durable workflow",
+    "workspace.cancelAnalysis": "Cancel analysis",
+    "workspace.cancelReasonPrompt": "Reason for cancelling this analysis (recorded in the audit trail):",
+    "workspace.cancelRequested": "Cancellation requested. The analysis stops at the next safe point.",
+    "workspace.analysisCancelled": "Analysis cancelled.",
+    "workspace.analysisCancelFailed": "Unable to cancel the analysis.",
     "workspace.checkpointPersisted": "Checkpoint state is persisted server-side",
     "workspace.analyzedVariants": "Analyzed variants",
     "workspace.waitingAnalysis": "Waiting for a completed analysis",
@@ -3111,6 +3121,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير عمل مستمر",
+    "workspace.cancelAnalysis": "إلغاء التحليل",
+    "workspace.cancelReasonPrompt": "سبب إلغاء هذا التحليل (يُسجَّل في سجل التدقيق):",
+    "workspace.cancelRequested": "طُلب الإلغاء. سيتوقف التحليل عند أقرب نقطة آمنة.",
+    "workspace.analysisCancelled": "أُلغي التحليل.",
+    "workspace.analysisCancelFailed": "تعذّر إلغاء التحليل.",
     "workspace.checkpointPersisted": "تُحفظ حالة نقاط التحقق على الخادم.",
     "workspace.analyzedVariants": "المتغيرات التي تم تحليلها",
     "workspace.waitingAnalysis": "بانتظار اكتمال التحليل",
