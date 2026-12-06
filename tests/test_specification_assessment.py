@@ -637,7 +637,7 @@ def test_pp3_persists_calibration_provenance_in_result_metadata():
     }
 
 
-def _ba1_case(db, *, af, extra_criteria=None, pathogenic_evidence=False):
+def _ba1_case(db, *, af, extra_criteria=None, pathogenic_evidence=False, specification_resource=None):
     analysis = _analysis(uuid4()); variant = _variant()
     db.add_all([analysis, variant])
     criteria = {"BA1": {"minimum_allele_frequency": 0.005, "minimum_allele_number": 2000,
@@ -673,7 +673,7 @@ def _ba1_case(db, *, af, extra_criteria=None, pathogenic_evidence=False):
     return ACMGSpecificationAssessmentService().assess_variant(
         db, analysis=analysis, variant=variant, annotation=annotation,
         population_rows=db.query(PopulationObservation).all(), resource_rows={resource.id: resource},
-        gene="GENE1", disease="Disease X")
+        gene="GENE1", disease="Disease X", specification_resource=specification_resource)
 
 
 def test_met_ba1_is_stand_alone_benign_despite_criteria_siraloom_cannot_execute():
@@ -700,3 +700,38 @@ def test_ba1_with_a_proposed_pathogenic_criterion_goes_to_review():
             "predictor": "REVEL", "minimum_score": 0.9, "strength": "SUPPORTING",
             "calibration": {"calibration_id": "C", "model_version": "1", "validation_dataset": "d", "calibration_reference": "r"}}})
         assert result.status == "REQUIRES_REVIEW" and result.classification is None
+
+
+def _pinned_resource(exceptions):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(id=uuid4(), checksum="c" * 64, provider="CLINGEN", resource_type="ACMG_RULE_SPECIFICATION",
+                           metadata_json={"specification_id": "SPEC-BA1", "specification_version": "1.0",
+                                          "ba1_exceptions": exceptions})
+
+
+def test_ba1_is_not_applied_to_a_variant_on_the_cited_exception_list():
+    """ClinGen SVI keeps a list of variants that are common yet pathogenic (exceptions to BA1)."""
+    exception = [{"canonical_key": "GRCh38:1:100:A:G", "source": "https://clinicalgenome.org/working-groups/sequence-variant-interpretation/"}]
+    with Session(_db()) as db:
+        result = _ba1_case(db, af=0.02, specification_resource=_pinned_resource(exception))
+        assert result.status == "REQUIRES_REVIEW" and result.classification is None
+        ba1 = next(r for r in result.evaluator_results if r.criterion == "BA1")
+        assert ba1.status == "REQUIRES_REVIEW" and ba1.metadata["ba1_exception"] is True
+
+
+def test_ba1_still_applies_to_variants_not_on_the_list():
+    exception = [{"canonical_key": "GRCh38:7:117559590:ATCT:A", "source": "https://example.org/list"}]
+    with Session(_db()) as db:
+        result = _ba1_case(db, af=0.02, specification_resource=_pinned_resource(exception))
+        assert result.status == "PROPOSED" and result.classification.classification == "BENIGN"
+
+
+def test_uncited_or_malformed_ba1_exceptions_fail_closed():
+    import pytest
+
+    from backend.app.acmg.assessment_service import SpecificationBindingError
+
+    with pytest.raises(SpecificationBindingError) as error:
+        ACMGSpecificationAssessmentService().governed_scope(_pinned_resource([{"canonical_key": "GRCh38:1:100:A:G"}]))
+    assert error.value.code == "ACMG_BA1_EXCEPTIONS_INVALID"

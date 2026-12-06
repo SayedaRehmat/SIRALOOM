@@ -135,6 +135,29 @@ class GovernedSpecificationScope:
     specification_id: str | None
     specification_version: str | None
     allowed: frozenset[tuple[str, str]] | None
+    # Variants to which BA1 must not be applied (e.g. the ClinGen SVI BA1 exception list),
+    # as SIRALOOM canonical keys, declared and cited in the qualified resource's metadata.
+    ba1_exceptions: frozenset[str] = frozenset()
+
+
+def _ba1_exceptions(metadata: dict[str, Any]) -> frozenset[str]:
+    """Cited BA1 exceptions from the qualified resource's metadata; malformed entries fail closed."""
+    import re
+
+    entries = metadata.get("ba1_exceptions") or []
+    if not isinstance(entries, list):
+        raise SpecificationBindingError("ba1_exceptions must be a list", "ACMG_BA1_EXCEPTIONS_INVALID")
+    keys = set()
+    for entry in entries:
+        key = str((entry or {}).get("canonical_key") or "") if isinstance(entry, dict) else ""
+        source = str((entry or {}).get("source") or "") if isinstance(entry, dict) else ""
+        if not re.fullmatch(r"GRCh3[78]:[0-9XYM]{1,2}:[0-9]+:[ACGTN]+:[ACGTN]+", key) or not source.startswith("https://"):
+            raise SpecificationBindingError(
+                "Each BA1 exception needs a SIRALOOM canonical_key and an https source citation",
+                "ACMG_BA1_EXCEPTIONS_INVALID",
+            )
+        keys.add(key)
+    return frozenset(keys)
 
 
 def _load_registry_snapshot(resource: Any) -> frozenset[tuple[str, str]]:
@@ -203,6 +226,7 @@ class ACMGSpecificationAssessmentService:
             )
         metadata = dict(specification_resource.metadata_json or {})
         mode = str(metadata.get("selection_mode") or "PINNED_SPECIFICATION").strip().upper()
+        exceptions = _ba1_exceptions(metadata)
         if mode == "PINNED_SPECIFICATION":
             specification_id = str(metadata.get("specification_id") or "").strip()
             specification_version = str(metadata.get("specification_version") or "").strip()
@@ -211,12 +235,12 @@ class ACMGSpecificationAssessmentService:
                     "Qualified ClinGen resource must declare specification_id and specification_version in metadata.",
                     "ACMG_SPECIFICATION_IDENTITY_MISSING",
                 )
-            return GovernedSpecificationScope(mode, specification_id, specification_version, None)
+            return GovernedSpecificationScope(mode, specification_id, specification_version, None, exceptions)
         if mode == "PER_GENE_VALIDATED_SPECIFICATIONS":
             key = (str(specification_resource.id), str(getattr(specification_resource, "checksum", "") or ""))
             if key not in self._scopes:
                 self._scopes[key] = GovernedSpecificationScope(
-                    mode, None, None, _load_registry_snapshot(specification_resource)
+                    mode, None, None, _load_registry_snapshot(specification_resource), exceptions
                 )
             return self._scopes[key]
         raise SpecificationBindingError(f"Unsupported ClinGen resource selection_mode {mode!r}")
@@ -363,6 +387,17 @@ class ACMGSpecificationAssessmentService:
                 ))
                 continue
             evaluator_results.append(result)
+
+        exceptions = self.governed_scope(specification_resource).ba1_exceptions if specification_resource is not None else frozenset()
+        if variant.canonical_key in exceptions:
+            evaluator_results = [
+                EvaluatorResult(
+                    r.criterion, False, None, r.direction, "REQUIRES_REVIEW",
+                    "The variant is on the laboratory's cited BA1 exception list; BA1 must not be applied automatically.",
+                    metadata={**(r.metadata or {}), "ba1_exception": True},
+                ) if r.criterion == "BA1" and r.status == "PROPOSED" else r
+                for r in evaluator_results
+            ]
 
         # Evaluators may identify upstream observations, but ACMG criteria must
         # reference persisted Evidence records. Never place PopulationObservation
