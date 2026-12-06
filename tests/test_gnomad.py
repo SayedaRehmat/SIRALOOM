@@ -338,3 +338,33 @@ def test_local_gnomad_without_summary_fields_emits_only_global_and_mid(monkeypat
 def test_local_gnomad_rejects_unknown_field_suffix():
     with pytest.raises(Exception):
         LocalGnomADTabixProvider("/x.vcf.gz", field_suffix="_bad")
+
+
+@pytest.mark.parametrize("site_filter", ["AC0", "AS_VQSR", "AC0;AS_VQSR", "InbreedingCoeff"])
+def test_local_gnomad_site_failing_gnomad_qc_cannot_support_frequency_criteria(monkeypatch, site_filter):
+    """gnomAD flags sites that failed its own QC in FILTER; a lab never uses their frequency as BA1/BS1/PM2 evidence."""
+    import backend.app.adapters.population.gnomad as gnomad
+    from backend.app.acmg.evaluators import evaluate_ba1_bs1
+
+    record = (f"chr1\t555\t.\tT\tC\t.\t{site_filter}\tAC=4000;AN=100000;AF=0.04;"
+              "AC_grpmax=900;AN_grpmax=10000;AF_grpmax=0.09;grpmax=afr\n")
+    monkeypatch.setattr(gnomad.subprocess, "Popen", lambda *a, **k: SimpleNamespace(
+        pid=123, returncode=0, communicate=lambda timeout: (record, "")))
+    observations = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz").query_variant(CanonicalVariant(
+        genome_build="GRCh38", chromosome="chr1", position=555, reference="T", alternate="C"))
+    assert {o.availability for o in observations} == {"SOURCE_QC_FAILED"}
+    assert {o.quality_status for o in observations} == {f"SOURCE_FILTERED:{site_filter}"}
+    assert any(o.allele_frequency == 0.04 for o in observations)  # kept for the reviewer
+    result = evaluate_ba1_bs1([{**o.__dict__, "observation_id": "x"} for o in observations], criterion="BA1",
+                              profile={"BA1": {"minimum_allele_frequency": 0.01, "minimum_allele_number": 2000}})
+    assert result.status == "REQUIRES_REVIEW"
+
+
+def test_local_gnomad_pass_site_is_available(monkeypatch):
+    import backend.app.adapters.population.gnomad as gnomad
+
+    monkeypatch.setattr(gnomad.subprocess, "Popen", lambda *a, **k: SimpleNamespace(
+        pid=123, returncode=0, communicate=lambda timeout: ("chr1\t555\t.\tT\tC\t.\tPASS\tAC=4;AN=100000\n", "")))
+    observations = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz").query_variant(CanonicalVariant(
+        genome_build="GRCh38", chromosome="chr1", position=555, reference="T", alternate="C"))
+    assert {o.quality_status for o in observations} == {"PASS"}

@@ -548,7 +548,8 @@ class LocalGnomADTabixProvider:
                 raise GnomADProviderError(
                     "Local gnomAD tabix returned multiple records matching the same normalized allele"
                 )
-            best = {"info": info, "alt_index": alt_index, "variant_id": f"{record_chrom}:{pos_s}:{ref}:{alt}"}
+            best = {"info": info, "alt_index": alt_index, "variant_id": f"{record_chrom}:{pos_s}:{ref}:{alt}",
+                    "filter": (_flt or ".").strip()}
 
         if best is None:
             return [
@@ -629,6 +630,15 @@ class LocalGnomADTabixProvider:
             response_sha256=response_sha256, request_metadata=request_metadata,
             observed_at=observed_at,
         ))
+        if best["filter"] not in {"PASS", "."}:
+            # gnomAD marks sites that failed its own QC (e.g. AC0, AS_VQSR,
+            # InbreedingCoeff) in FILTER. Their frequencies are kept for the
+            # reviewer but must not support or refute a frequency criterion.
+            from dataclasses import replace
+            observations = [
+                replace(obs, availability="SOURCE_QC_FAILED", quality_status=f"SOURCE_FILTERED:{best['filter']}")
+                for obs in observations
+            ]
         return observations
 
 
