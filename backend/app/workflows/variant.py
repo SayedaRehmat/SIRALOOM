@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections import defaultdict
 import json
 import shutil
 import tempfile
@@ -5111,9 +5112,18 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 proposed_variants = sum(1 for c in existing_classifications if c.state == "PROPOSED")
                 batch_size = int(analysis.configuration.get("acmg_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(acmg_step)
+                # One ordered id list instead of OFFSET pagination (which rescans every earlier
+                # row for each batch); batch keys keep the same positional meaning.
+                acmg_annotation_ids = list(db.scalars(
+                    select(Annotation.id).where(Annotation.analysis_id == analysis.id)
+                    .order_by(Annotation.created_at, Annotation.id)
+                ).all())
+                total_annotation_rows = len(acmg_annotation_ids)
                 for start_i, end_i in _chunk_ranges(total_annotation_rows, batch_size):
                     _raise_if_cancel_requested(db, analysis.id)
-                    rows = db.scalars(select(Annotation).where(Annotation.analysis_id == analysis.id).order_by(Annotation.created_at, Annotation.id).offset(start_i).limit(end_i - start_i)).all()
+                    batch_ids = acmg_annotation_ids[start_i:end_i]
+                    rows_by_id = {row.id: row for row in db.scalars(select(Annotation).where(Annotation.id.in_(batch_ids))).all()}
+                    rows = [rows_by_id[item] for item in batch_ids if item in rows_by_id]
                     key = _batch_key(start_i, end_i)
                     if key in completed_batches:
                         # Assessments persist across retries, but local counters do not.
@@ -5131,6 +5141,12 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     batch_proposed = 0
                     batch_review = 0
                     batch_blocked = 0
+                    population_by_variant: dict = defaultdict(list)
+                    for observation in db.scalars(select(PopulationObservation).where(
+                        PopulationObservation.analysis_id == analysis.id,
+                        PopulationObservation.variant_id.in_([ann.variant_id for ann in rows]),
+                    )).all():
+                        population_by_variant[observation.variant_id].append(observation)
                     for ann in rows:
                         normalized = (ann.payload or {}).get("normalized") or {}
                         gene = ((normalized.get("gene") or {}).get("symbol"))
@@ -5139,7 +5155,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         variant_row = db.get(Variant, ann.variant_id)
                         if variant_row is None:
                             blocked_variants += 1; batch_blocked += 1; continue
-                        population_rows_for_variant = db.scalars(select(PopulationObservation).where(PopulationObservation.analysis_id == analysis.id, PopulationObservation.variant_id == ann.variant_id)).all()
+                        population_rows_for_variant = population_by_variant.get(ann.variant_id, [])
                         population_resource_rows = _require_population_resource_rows(
                             db,
                             analysis_id=analysis.id,

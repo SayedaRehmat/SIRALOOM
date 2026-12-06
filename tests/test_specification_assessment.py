@@ -735,3 +735,22 @@ def test_uncited_or_malformed_ba1_exceptions_fail_closed():
     with pytest.raises(SpecificationBindingError) as error:
         ACMGSpecificationAssessmentService().governed_scope(_pinned_resource([{"canonical_key": "GRCh38:1:100:A:G"}]))
     assert error.value.code == "ACMG_BA1_EXCEPTIONS_INVALID"
+
+
+def test_specification_is_selected_once_per_gene_not_per_variant():
+    """AWS trio run: the selector read the whole registry for every one of ~100k variants."""
+    from backend.app.acmg.specification_selection import ClinGenSpecificationSelector
+
+    calls = []
+
+    class CountingSelector(ClinGenSpecificationSelector):
+        def select(self, db, **kwargs):
+            calls.append(kwargs["gene"])
+            return super().select(db, **kwargs)
+
+    engine = _db()
+    with Session(engine) as db:
+        service = ACMGSpecificationAssessmentService(selector=CountingSelector())
+        for gene in ("GENE1", "GENE1", "GENE2", "GENE1"):
+            service.bind(db, gene=gene, disease="Disease X")
+        assert calls == ["GENE1", "GENE2"]

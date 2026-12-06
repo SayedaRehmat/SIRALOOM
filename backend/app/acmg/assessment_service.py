@@ -206,6 +206,11 @@ class ACMGSpecificationAssessmentService:
     def __init__(self, selector: ClinGenSpecificationSelector | None = None):
         self.selector = selector or ClinGenSpecificationSelector()
         self._scopes: dict[tuple[str, str], GovernedSpecificationScope] = {}
+        # Specification selection depends only on gene, disease and the governed scope, so it is
+        # made once per gene for a case instead of once per variant (the selector reads the whole
+        # specification registry; on a 100k-variant case that dominated the ACMG step). It also
+        # keeps every variant of a gene on the same specification within one assessment run.
+        self._selections: dict[tuple, object] = {}
 
     def governed_scope(self, specification_resource: Resource) -> GovernedSpecificationScope:
         """Validate the ACMG runtime resource once and return the specifications it permits.
@@ -257,15 +262,23 @@ class ACMGSpecificationAssessmentService:
         scope = GovernedSpecificationScope("UNBOUND", None, None, None)
         if specification_resource is not None:
             scope = self.governed_scope(specification_resource)
-        selection = self.selector.select(
-            db,
-            gene=gene,
-            disease=disease,
-            specification_id=scope.specification_id,
-            specification_version=scope.specification_version,
-            **({"allowed": scope.allowed} if scope.allowed is not None else {}),
-            **({"assume_disease_scope": True} if assume_disease_scope else {}),
+        selection_key = (
+            (str(specification_resource.id), str(getattr(specification_resource, "checksum", "") or ""))
+            if specification_resource is not None else None,
+            gene, disease, bool(assume_disease_scope),
         )
+        selection = self._selections.get(selection_key)
+        if selection is None:
+            selection = self.selector.select(
+                db,
+                gene=gene,
+                disease=disease,
+                specification_id=scope.specification_id,
+                specification_version=scope.specification_version,
+                **({"allowed": scope.allowed} if scope.allowed is not None else {}),
+                **({"assume_disease_scope": True} if assume_disease_scope else {}),
+            )
+            self._selections[selection_key] = selection
         if selection.status != "SELECTED" or selection.selected is None:
             return (
                 SpecificationBinding(
