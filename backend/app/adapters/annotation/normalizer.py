@@ -42,6 +42,25 @@ def _vep_plugin_scores(predictors: Any) -> dict[str, dict[str, Any]]:
     return {"computational": computational, "splice": splice}
 
 
+def _vep_hgvs(raw: dict[str, Any]) -> dict[str, Any]:
+    """HGVS as VEP reports it, plus the MANE Select RefSeq form laboratories report.
+
+    MANE Select transcripts are, by definition, identical between Ensembl (ENST) and
+    RefSeq (NM_) in the 5' UTR, CDS and 3' UTR, so the c. description VEP computes on
+    the ENST applies unchanged to the NM_ accession VEP reports in ``mane_select``.
+    The RefSeq form is produced only when the selected transcript is the MANE Select.
+    """
+    hgvsc, hgvsp = raw.get("hgvsc"), raw.get("hgvsp")
+    out: dict[str, Any] = {"c": hgvsc, "p": hgvsp}
+    mane = str(raw.get("mane_select") or "").strip()
+    status = str((raw.get("transcript_selection") or {}).get("status") or "")
+    if mane.startswith("NM_") and status.startswith("SELECTED_MANE_SELECT") and isinstance(hgvsc, str) and ":" in hgvsc:
+        out["c_mane_refseq"] = f"{mane}:{hgvsc.split(':', 1)[1]}"
+    if isinstance(hgvsp, str) and ":" in hgvsp:
+        out["p_change"] = hgvsp.split(":", 1)[1]
+    return out
+
+
 def normalize_annotation_payload(provider_id: str, raw: dict[str, Any]) -> dict[str, Any]:
     provider = provider_id.strip()
     if provider == "GeneBe":
@@ -61,7 +80,8 @@ def normalize_annotation_payload(provider_id: str, raw: dict[str, Any]) -> dict[
             "transcript_selection": raw.get("transcript_selection"),
             "effect": raw.get("effect"),
             "hgvs_consequences": raw.get("consequences") or [],
-            "hgvs": {"c": raw.get("hgvsc"), "p": raw.get("hgvsp")},
+            "hgvs": _vep_hgvs(raw),
+            "mane_select": raw.get("mane_select"),
             "clinical": {},
             "population": {},
             **_vep_plugin_scores(raw.get("predictors")),

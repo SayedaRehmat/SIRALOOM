@@ -54,3 +54,37 @@ def test_verified_plugin_scores_reach_the_predictor_context():
 def test_absent_or_unparseable_plugin_scores_are_not_defaulted():
     normalized = normalize_annotation_payload("VEP", _vep_raw(predictors={"REVEL": None, "CADD": {"cadd_phred": "."}}))
     assert normalized["computational"] == {} and normalized["splice"] == {}
+
+
+def test_mane_select_refseq_hgvs_is_reported_like_a_laboratory():
+    raw = _vep_raw(mane_select="NM_000277.3", transcript_selection={"status": "SELECTED_MANE_SELECT"})
+    hgvs = normalize_annotation_payload("VEP", raw)["hgvs"]
+    assert hgvs["c_mane_refseq"] == "NM_000277.3:c.1222C>T"
+    assert hgvs["p_change"] == "p.Arg408Trp"
+    assert hgvs["c"] == "ENST00000553106.6:c.1222C>T"
+
+
+def test_no_refseq_form_unless_the_selected_transcript_is_mane_select():
+    raw = _vep_raw(mane_select="NM_000277.3", transcript_selection={"status": "SELECTED_CANONICAL"})
+    assert "c_mane_refseq" not in normalize_annotation_payload("VEP", raw)["hgvs"]
+
+
+def test_clinical_report_html_shows_hgvs_from_the_normalized_annotation():
+    """Regression: the report read hgvs['coding'/'protein'] while the annotation schema has 'c'/'p',
+    so every reported finding showed '-' for HGVS."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_reporting_contract import seed
+
+    from backend.app.reporting.service import build_report_content, render_html
+
+    d, *_rest = seed(True)
+    analysis = _rest[3]
+    content = build_report_content(d, analysis, "en")
+    content["findings"][0]["hgvs"] = normalize_annotation_payload("VEP", _vep_raw(
+        mane_select="NM_000277.3", transcript_selection={"status": "SELECTED_MANE_SELECT"}))["hgvs"]
+    rendered = render_html(content).decode("utf-8")
+    assert "NM_000277.3:c.1222C&gt;T (ENST00000553106.6:c.1222C&gt;T)" in rendered
+    assert "p.Arg408Trp" in rendered

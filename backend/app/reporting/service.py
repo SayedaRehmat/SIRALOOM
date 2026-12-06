@@ -1031,8 +1031,12 @@ def _html_document(content: dict[str, Any]) -> str:
             str(transcript_selection.get("selected_transcript_id") or "-")
         )
         hgvs = finding.get("hgvs") or {}
-        c_hgvs = html.escape(str(hgvs.get("coding") or "-"))
-        p_hgvs = html.escape(str(hgvs.get("protein") or "-"))
+        # Laboratories report the MANE Select RefSeq form (NM_) when available; the
+        # annotation's own Ensembl description is kept alongside for traceability.
+        c_primary = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c")
+        c_ensembl = hgvs.get("c") if hgvs.get("c_mane_refseq") else None
+        c_hgvs = html.escape(str(c_primary or "-")) + (f" ({html.escape(str(c_ensembl))})" if c_ensembl else "")
+        p_hgvs = html.escape(str(hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p") or "-"))
         cls = html.escape(str(finding["classification"]))
         genomic = finding["genomic"]
         genomic_text = f"{genomic['build']}:{genomic['chromosome']}:{genomic['position']} {genomic['reference']}>{genomic['alternate']}"
