@@ -210,10 +210,26 @@ cmd_backup() {
   free_kb=$(df -Pk "$base" | awk 'NR==2 {print $4}')
   (( free_kb > need_kb + 2097152 )) || die "Not enough free space for a backup in $base (need ~$((need_kb/1048576)) GiB + 2 GiB headroom, have $((free_kb/1048576)) GiB)."
   mkdir -p "$dest"; chmod 700 "$dest"
+  # A consistent backup needs the writers stopped: the database dump and the artifact archive
+  # must describe the same moment, and tar fails ("file changed as we read it") when a worker
+  # writes an artifact during the copy. Stop api/worker/beat for the copy and restart the ones
+  # that were running. Interrupted analyses resume from their last completed partition.
+  local writers=() svc
+  for svc in api worker beat; do
+    [[ -n "$("${COMPOSE[@]}" ps -q --status running "$svc" 2>/dev/null)" ]] && writers+=("$svc")
+  done
+  if (( ${#writers[@]} )); then
+    log "Pausing ${writers[*]} for a consistent backup"
+    "${COMPOSE[@]}" stop "${writers[@]}"
+  fi
+  resume_writers() { (( ${#writers[@]} )) && "${COMPOSE[@]}" start "${writers[@]}" >/dev/null 2>&1 || true; }
   log "Backing up database"
-  "${COMPOSE[@]}" exec -T postgres pg_dump -U siraloom -d siraloom -Fc > "$dest/database.dump"
+  "${COMPOSE[@]}" exec -T postgres pg_dump -U siraloom -d siraloom -Fc > "$dest/database.dump" \
+    || { resume_writers; die "Database backup failed."; }
   log "Backing up ${paths[*]} and configuration"
-  tar -C "$SIRALOOM_DATA_DIR" -czf "$dest/data.tar.gz" "${paths[@]}"
+  tar -C "$SIRALOOM_DATA_DIR" -czf "$dest/data.tar.gz" "${paths[@]}" \
+    || { resume_writers; die "Data backup failed."; }
+  resume_writers
   (cd "$SIRALOOM_DATA_DIR" && find resource-cache -type f -printf '%P\t%s\n' 2>/dev/null | sort) > "$dest/resource-cache-manifest.tsv"
   cp "$ENV_FILE" "$dest/env"; chmod 600 "$dest/env"
   (cd "$dest" && sha256sum database.dump data.tar.gz env resource-cache-manifest.tsv > SHA256SUMS)

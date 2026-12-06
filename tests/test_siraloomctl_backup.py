@@ -54,3 +54,24 @@ def test_full_backup_on_request_and_retention(tmp_path):
     backups = sorted((data / "backups").glob("siraloom-backup-*"))
     assert len(backups) == 2
     assert any(n.startswith("resource-cache") for n in tarfile.open(backups[-1] / "data.tar.gz").getnames())
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
+def test_backup_pauses_running_writers_and_restarts_them(tmp_path):
+    """Found on the AWS lab upgrade: tar failed ("file changed as we read it") while the worker wrote."""
+    app, data = _install(tmp_path)
+    log = tmp_path / "docker.log"
+    (tmp_path / "bin" / "docker").write_text(
+        "#!/bin/sh\n"
+        f'echo "$*" >> {log}\n'
+        'case "$*" in *" ps -q --status running worker"*|*" ps -q --status running api"*) echo cid ;; esac\n'
+        'case "$*" in *pg_dump*) echo fake-pg-dump ;; esac\n'
+    )
+    result = _run(app, tmp_path)
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text().splitlines()
+    stop = next(i for i, c in enumerate(calls) if " stop " in f" {c} ")
+    dump = next(i for i, c in enumerate(calls) if "pg_dump" in c)
+    start = next(i for i, c in enumerate(calls) if c.split()[-3:] == ["start", "api", "worker"])
+    assert stop < dump < start
+    assert calls[stop].split()[-2:] == ["api", "worker"]  # beat was not running: not touched
