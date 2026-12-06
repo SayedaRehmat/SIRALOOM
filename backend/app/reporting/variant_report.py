@@ -27,6 +27,7 @@ CSV_COLUMNS = [
     "global_af", "mid_af", "local_af", "gnomad_exomes_af", "gnomad_genomes_af",
     "gnomad_mid_exomes_af", "gnomad_mid_genomes_af", "functional_summary", "splice_summary", "literature_evidence_count",
     "evidence_count", "acmg_criteria", "classification", "classification_state", "review_status", "reportability",
+    "lab_case_count", "lab_prior_classification", "lab_prior_classification_conflict",
 ]
 
 
@@ -165,6 +166,16 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
             "review_status": classification.review_status if classification else "NOT_REVIEWED",
             "reportability": str(reportability_value),
         })
+    # The laboratory's own history of each variant (prior signed classifications, other cases carrying it).
+    from backend.app.domain.lab_history import lab_history
+
+    history = lab_history(db, analysis_id, [UUID(str(r["variant_id"])) for r in rows])
+    for row in rows:
+        item = history.get(str(row["variant_id"])) or {}
+        row["lab_case_count"] = item.get("lab_case_count", 0)
+        row["lab_prior_classification"] = item.get("lab_prior_classification") or ""
+        row["lab_prior_classification_conflict"] = bool(item.get("lab_prior_classification_conflict"))
+        row["lab_prior_classifications"] = item.get("lab_prior_classifications", [])
     return rows
 
 

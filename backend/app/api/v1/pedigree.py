@@ -385,3 +385,14 @@ def request_family_genotypes(analysis_id: UUID, db: Session = Depends(get_db), p
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Family genotype import could not be queued") from exc
     return {"analysis_id": str(analysis.id), "status": "QUEUED"}
+
+
+@router.get("/analyses/{analysis_id}/variants/{variant_id}/lab-history")
+def variant_lab_history(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """The laboratory's earlier signed classifications of this variant and the number of other cases carrying it."""
+    from backend.app.auth.authorization import get_accessible_analysis
+    from backend.app.domain.lab_history import lab_history
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    return {"analysis_id": str(analysis.id), "variant_id": str(variant_id),
+            **lab_history(db, analysis.id, [variant_id]).get(str(variant_id), {"lab_case_count": 0, "lab_prior_classifications": []})}
