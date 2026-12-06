@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -531,16 +532,9 @@ def list_variants(
     # completed normalization) from legacy analyses that have no manifest.
     manifest_variant_ids = get_analysis_variant_ids(analysis, db)
     if manifest_variant_ids is not None:
-        rows = db.scalars(
-            select(Variant)
-            .where(Variant.id.in_(manifest_variant_ids))
-            .order_by(
-                Variant.chromosome,
-                Variant.position,
-                Variant.reference,
-                Variant.alternate,
-            )
-        ).all()
+        rows = sorted(
+            rows_by_ids(db, Variant, Variant.id, manifest_variant_ids), key=variant_sort_key
+        )
     else:
         # Compatibility fallback for analyses created before the partition
         # manifest carried persisted variant IDs.

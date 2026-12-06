@@ -190,6 +190,19 @@ def _scalar_value(line: str) -> str:
     return value
 
 
+def _dragen_release_from_command_line(line: str) -> str | None:
+    """DRAGEN release from ``##DRAGENCommandLine=<ID=dragen,Version="SW: 07.031.676.4.2.4, HW: ...">``.
+
+    DRAGEN writes no ##DRAGENVersion line in many releases; the software version of the ``dragen``
+    command (not the hash-table build) ends with the product release (here 4.2.4).
+    """
+    attributes = _attributes(line)
+    if str(attributes.get("ID") or "").lower() != "dragen":
+        return None
+    match = re.search(r"SW:\s*(?:[0-9]+\.){3}([0-9]+\.[0-9]+\.[0-9]+)", str(attributes.get("Version") or ""))
+    return match.group(1) if match else None
+
+
 def _attributes(line: str) -> dict[str, str]:
     match = re.search(r"<(.*)>$", line)
     if not match:
@@ -227,6 +240,7 @@ def inspect_caller_provenance(
     deepvariant_models: list[str] = []
     dragen_versions: list[str] = []
     dragen_command_lines: list[str] = []
+    dragen_command_line_versions: list[str] = []
     info_fields: set[str] = set()
     format_fields: set[str] = set()
     info_definitions: dict[str, dict[str, str | None]] = {}
@@ -255,6 +269,9 @@ def inspect_caller_provenance(
             dragen_versions.append(_scalar_value(line))
         elif line.startswith("##DRAGENCommandLine=") or line.startswith("##DRAGENCommandLine<"):
             dragen_command_lines.append(line)
+            release = _dragen_release_from_command_line(line)
+            if release:
+                dragen_command_line_versions.append(release)
         elif line.startswith("##INFO=<"):
             attributes = _attributes(line)
             field_id = attributes.get("ID") or _header_id(line)
@@ -354,9 +371,9 @@ def inspect_caller_provenance(
     elif profile_id == "deepvariant_germline":
         versions = deepvariant_versions
     elif profile_id == "dragen_snv_germline":
-        versions = dragen_versions
+        versions = dragen_versions or dragen_command_line_versions
     elif caller_family == "ILLUMINA_DRAGEN":
-        versions = dragen_versions
+        versions = dragen_versions or dragen_command_line_versions
 
     unique_versions = sorted(set(version.strip() for version in versions if version.strip()))
     if len(unique_versions) == 1:

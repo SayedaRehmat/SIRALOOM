@@ -4,6 +4,7 @@ import csv
 import io
 import json
 from uuid import UUID
+from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -74,16 +75,9 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
         raise ValueError("Analysis not found")
     manifest_variant_ids = get_analysis_variant_ids(analysis, db)
     if manifest_variant_ids is not None:
-        variants = db.scalars(
-            select(Variant)
-            .where(Variant.id.in_(manifest_variant_ids))
-            .order_by(
-                Variant.chromosome,
-                Variant.position,
-                Variant.reference,
-                Variant.alternate,
-            )
-        ).all()
+        variants = sorted(
+            rows_by_ids(db, Variant, Variant.id, manifest_variant_ids), key=variant_sort_key
+        )
     else:
         # Select by id subquery, not SELECT DISTINCT over the row: Variant carries a JSON
         # column, and PostgreSQL has no equality operator for json (DISTINCT fails there).

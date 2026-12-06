@@ -62,7 +62,10 @@ import json, sys
 sys.path.insert(0, "scripts/validation")
 from lab_onboarding import Api
 api = Api("https://localhost", None); api.login("bioinformatician")
-aid = api.state[sys.argv[1]]["analysis_id"]
+aid = api.state.get(sys.argv[1], {}).get("analysis_id")
+if not aid:
+    print("FINAL NO_ANALYSIS (intake rejected the file; see the validation error above)")
+    raise SystemExit(0)
 d = api.call("GET", f"/analyses/{aid}", as_role="bioinformatician")
 print("FINAL", d.get("status"))
 for s in d.get("steps") or []:
@@ -70,6 +73,7 @@ for s in d.get("steps") or []:
     print("STEP", s.get("step_id"), s.get("status"), f"{s.get('duration_seconds')}s", s.get("error_code"), str(s.get("error_message") or "")[:400])
     print("     ", json.dumps(md, default=str)[:600])
 PY
+  [ $? -eq 0 ] || echo "$c: step report failed"
   python3 scripts/validation/run_truth_set.py --run-key "real_$c" export --out "$OUT/$c" 2>&1 | tail -2 || true
   cp "$D/$c.profile" "$OUT/$c/" 2>/dev/null || true
   cd "$D"
