@@ -109,14 +109,15 @@ def clingen(api: Api, truth: Path, out: Path) -> None:
     (out / "clingen.json").write_text(json.dumps(spec))
 
 
-def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str = "REQUIRE_CASE_DISEASE") -> None:
-    state = api.state.setdefault("truth_run", {})
+def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str = "REQUIRE_CASE_DISEASE",
+            run_key: str = "truth_run", configuration: dict | None = None) -> None:
+    state = api.state.setdefault(run_key, {})
     if "case_id" not in state:
-        case = api.call("POST", "/cases", {"case_identifier": f"TRUTH-{uuid.uuid4().hex[:8].upper()}", "language": "en",
+        case = api.call("POST", "/cases", {"case_identifier": f"{run_key.upper()}-{uuid.uuid4().hex[:8].upper()}", "language": "en",
                                             "clinical_context": {"note": "Germline truth-set validation run"}}, as_role="bioinformatician")
         state["case_id"] = case.get("case_id") or case.get("id")
         specimen = api.call("POST", f"/cases/{state['case_id']}/specimens", {
-            "specimen_identifier": "TRUTH-SPEC-1", "specimen_type": "blood", "vcf_sample_name": sample}, as_role="bioinformatician")
+            "specimen_identifier": f"{run_key.upper()}-SPEC-1", "specimen_type": "blood", "vcf_sample_name": sample}, as_role="bioinformatician")
         state["specimen_id"] = specimen["specimen_id"]
         api.save()
     if "artifact_id" not in state:
@@ -144,7 +145,7 @@ def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str
         created = api.call("POST", f"/cases/{state['case_id']}/analyses", {
             "input_artifact_id": state["artifact_id"], "resource_profile_id": profile,
             # The truth set names no disease per variant; this is the laboratory policy the run uses.
-            "configuration": {"clingen_disease_context": disease_context}}, as_role="bioinformatician")
+            "configuration": {"clingen_disease_context": disease_context, **(configuration or {})}}, as_role="bioinformatician")
         state["analysis_id"] = created.get("analysis_id") or created.get("id")
         api.save()
         print("analysis", json.dumps(created)[:800])
@@ -162,9 +163,9 @@ def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str
     print("analysis finished", json.dumps(result)[:3000])
 
 
-def export(api: Api, out: Path) -> None:
+def export(api: Api, out: Path, run_key: str = "truth_run") -> None:
     out.mkdir(parents=True, exist_ok=True)
-    analysis = api.state["truth_run"]["analysis_id"]
+    analysis = api.state[run_key]["analysis_id"]
     report = api.call("GET", f"/analyses/{analysis}/complete-variant-report.json", as_role="bioinformatician")
     (out / "complete-variant-report.json").write_text(json.dumps(report))
     for model in ("ANY", "AUTOSOMAL_DOMINANT", "AUTOSOMAL_RECESSIVE"):
@@ -179,6 +180,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="https://localhost")
     parser.add_argument("--ca")
+    parser.add_argument("--run-key", default="truth_run", help="state key, so several real-data cases can run side by side")
     sub = parser.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("clingen"); c.add_argument("--truth", type=Path, required=True); c.add_argument("--out", type=Path, required=True)
     a = sub.add_parser("analyse"); a.add_argument("--vcf", type=Path, required=True)
@@ -196,9 +198,9 @@ def main() -> int:
     elif args.cmd == "register-clingen":
         resource(api, str(args.spec))
     elif args.cmd == "analyse":
-        analyse(api, args.vcf, args.sample, args.profile, args.disease_context)
+        analyse(api, args.vcf, args.sample, args.profile, args.disease_context, args.run_key)
     else:
-        export(api, args.out)
+        export(api, args.out, args.run_key)
     return 0
 
 
