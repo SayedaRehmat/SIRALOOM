@@ -94,7 +94,17 @@ def people(api: Api) -> None:
 def wait_for(api: Api, fn, *, timeout: int, interval: int = 10, label: str):
     deadline = time.time() + timeout
     while time.time() < deadline:
-        value = fn()
+        try:
+            value = fn()
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
+            # The platform restarts during an upgrade; a lab's monitoring keeps waiting.
+            print(f"waiting for {label}: platform unreachable ({exc}); retrying", flush=True)
+            value = None
+        except SystemExit as exc:
+            if " -> HTTP 50" not in str(exc):
+                raise
+            print(f"waiting for {label}: {str(exc)[:120]}; retrying", flush=True)
+            value = None
         if value is not None:
             return value
         time.sleep(interval)
