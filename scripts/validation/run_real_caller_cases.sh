@@ -54,7 +54,7 @@ for c in "${callers[@]}"; do
   echo "sample: $sample"
   cd "$SRC"
   SECONDS=0
-  python3 scripts/validation/run_truth_set.py --run-key "real_${c}_${V}" analyse --vcf "$D/$c.chr20.vcf.gz" --sample "$sample" 2>&1 \
+  python3 scripts/validation/run_truth_set.py --run-key "real_${c}_${V}" analyse --vcf "$D/$c.chr20.vcf.gz" --sample "$sample" --accept-caller-deviation VALIDATION-SOP-CALLER-PIPELINES 2>&1 \
     | grep -v '^analysis finished' | tail -12 || true
   echo "$c analysis wall time: ${SECONDS}s"
   python3 - "real_${c}_${V}" <<'PY'

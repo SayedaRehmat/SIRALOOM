@@ -16,6 +16,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -634,3 +635,61 @@ def download_artifact(artifact_id: str, db: Session = Depends(get_db), principal
         filename=Path(artifact.filename).name,
         headers={"X-Content-Type-Options": "nosniff"},
     )
+
+
+class CallerSemanticReviewRequest(BaseModel):
+    decision: str = Field(pattern=r"^(ACCEPT|REJECT)$")
+    reason: str = Field(min_length=10, max_length=2000)
+    sop_reference: str | None = Field(default=None, max_length=200)
+
+
+CALLER_SEMANTIC_REVIEW_ROLES = frozenset({"platform_admin", "lab_director"})
+
+
+@router.post("/artifacts/{artifact_id}/caller-semantic-review")
+def review_caller_semantics(
+    artifact_id: UUID,
+    body: CallerSemanticReviewRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Record the laboratory's decision on a caller's documented deviation from VCF semantics.
+
+    Example: DRAGEN writes FORMAT/GP Phred-scaled. A laboratory that has validated its DRAGEN
+    pipeline accepts this under its SOP; the file then becomes eligible for analysis. The
+    decision, its reason and the deviations it covers are kept on the artifact and audited.
+    """
+    from datetime import datetime, timezone
+
+    from backend.app.infrastructure.audit.service import AuditService
+
+    artifact = get_accessible_artifact(artifact_id, db, principal, "write")
+    require_role(principal, CALLER_SEMANTIC_REVIEW_ROLES)
+    metadata = dict(artifact.metadata_json or {})
+    if metadata.get("workflow_eligibility") != "REVIEW_REQUIRED":
+        raise HTTPException(status_code=409, detail="This artifact does not require a caller semantic review")
+    reason = metadata.get("workflow_eligibility_reason") or {}
+    review = {
+        "decision": body.decision,
+        "reason": body.reason.strip(),
+        "sop_reference": (body.sop_reference or "").strip() or None,
+        "reviewed_by": str(principal.user_id),
+        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "covered_deviations": reason.get("field_semantic_deviations", []),
+        "compatibility_status": reason.get("compatibility_status"),
+    }
+    before = metadata.get("workflow_eligibility")
+    metadata["caller_semantic_review"] = review
+    metadata["workflow_eligibility"] = "SAMPLE_LEVEL" if body.decision == "ACCEPT" else "INELIGIBLE"
+    if body.decision == "REJECT":
+        metadata["workflow_eligibility_reason"] = {**reason, "code": "CALLER_SEMANTIC_DEVIATION_REJECTED"}
+    artifact.metadata_json = metadata
+    AuditService(db).record(
+        event_type="CALLER_SEMANTIC_REVIEW_RECORDED", case_id=artifact.case_id, analysis_id=None,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="ARTIFACT", subject_id=str(artifact.id),
+        operation="UPDATE", before_state={"workflow_eligibility": before},
+        after_state={"workflow_eligibility": metadata["workflow_eligibility"]}, reason=review["reason"],
+        payload=review,
+    )
+    db.commit()
+    return {"artifact_id": str(artifact.id), "workflow_eligibility": metadata["workflow_eligibility"], "review": review}

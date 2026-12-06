@@ -110,7 +110,8 @@ def clingen(api: Api, truth: Path, out: Path) -> None:
 
 
 def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str = "REQUIRE_CASE_DISEASE",
-            run_key: str = "truth_run", configuration: dict | None = None, validate_only: bool = False) -> None:
+            run_key: str = "truth_run", configuration: dict | None = None, validate_only: bool = False,
+            accept_caller_deviation_sop: str | None = None) -> None:
     state = api.state.setdefault(run_key, {})
     if "case_id" not in state:
         case = api.call("POST", "/cases", {"case_identifier": f"{run_key.upper()}-{uuid.uuid4().hex[:8].upper()}", "language": "en",
@@ -145,6 +146,17 @@ def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str
     print(f"vcf validation wall time: {int(time.time() - started)}s")
     if validate_only:
         return
+    row = next(a for a in api.call("GET", f"/cases/{state['case_id']}/artifacts", as_role="bioinformatician")
+               if a["artifact_id"] == state["artifact_id"])
+    if row.get("workflow_eligibility") == "REVIEW_REQUIRED":
+        if not accept_caller_deviation_sop:
+            raise SystemExit("caller semantic review required; rerun with --accept-caller-deviation <SOP id>")
+        # The laboratory director records the decision under the laboratory's validated-pipeline SOP.
+        review = api.call("POST", f"/artifacts/{state['artifact_id']}/caller-semantic-review", {
+            "decision": "ACCEPT", "sop_reference": accept_caller_deviation_sop,
+            "reason": "Caller pipeline validated by the laboratory; the documented field deviation is accepted."},
+            as_role="director")
+        print("caller semantic review", json.dumps(review)[:600])
     if "analysis_id" not in state:
         created = api.call("POST", f"/cases/{state['case_id']}/analyses", {
             "input_artifact_id": state["artifact_id"], "resource_profile_id": profile,
@@ -190,6 +202,7 @@ def main() -> int:
     a = sub.add_parser("analyse"); a.add_argument("--vcf", type=Path, required=True)
     a.add_argument("--sample", default="VALIDATION"); a.add_argument("--profile", default="WES_GRCh38_STANDARD")
     a.add_argument("--validate-only", action="store_true", help="upload and validate the VCF without starting an analysis")
+    a.add_argument("--accept-caller-deviation", metavar="SOP", help="as lab director, accept a documented caller deviation")
     a.add_argument("--disease-context", default="REQUIRE_CASE_DISEASE",
                    choices=["REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"])
     e = sub.add_parser("export"); e.add_argument("--out", type=Path, required=True)
@@ -204,7 +217,7 @@ def main() -> int:
         resource(api, str(args.spec))
     elif args.cmd == "analyse":
         analyse(api, args.vcf, args.sample, args.profile, args.disease_context, args.run_key,
-                validate_only=args.validate_only)
+                validate_only=args.validate_only, accept_caller_deviation_sop=args.accept_caller_deviation)
     else:
         export(api, args.out, args.run_key)
     return 0
