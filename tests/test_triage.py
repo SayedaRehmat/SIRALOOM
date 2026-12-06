@@ -113,3 +113,23 @@ def test_dominant_de_novo_candidate_is_flagged():
     rows = [row("SCN1A", "stop_gained")]
     result = _run_trio(rows, ["DE_NOVO_CANDIDATE"], inheritance_model="AUTOSOMAL_DOMINANT")
     assert any("de novo candidate" in r for r in result["variants"][0]["tier_reasons"])
+
+
+@pytest.mark.parametrize("genotype", ["1/1", "1|1", "1/2"])
+def test_recessive_model_keeps_homozygous_calls_as_the_vcf_extractor_names_them(genotype):
+    """Regression: triage recognised 'HOMOZYGOUS' (the test fixtures' word) but the VCF extractor emits
+    'HOMOZYGOUS_ALTERNATE' / 'MULTIPLE_ALTERNATE_ALLELES', so real homozygous variants were dropped
+    from the autosomal recessive model."""
+    from backend.app.domain.vcf import _zygosity
+
+    rows = [row("GJB2", "stop_gained")]
+    result = _run(rows, [pop(1e-4)], [_zygosity(genotype)], inheritance_model="AUTOSOMAL_RECESSIVE")
+    assert [v["gene"] for v in result["variants"]] == ["GJB2"]
+
+
+def test_haploid_male_x_call_is_kept_by_the_x_linked_model():
+    from backend.app.domain.vcf import _zygosity
+
+    rows = [row("DMD", "frameshift_variant", chrom="chrX")]
+    result = _run(rows, [pop(None)], [_zygosity("1")], inheritance_model="X_LINKED")
+    assert [v["gene"] for v in result["variants"]] == ["DMD"]

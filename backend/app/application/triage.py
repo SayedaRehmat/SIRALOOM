@@ -67,7 +67,12 @@ def _is_het(zygosity: str) -> bool:
 
 
 def _is_hom(zygosity: str) -> bool:
-    return zygosity in {"HOMOZYGOUS", "HOMOZYGOUS_ALT", "HOM_ALT", "HEMIZYGOUS"}
+    # Biallelic or single-copy alternate calls. HOMOZYGOUS_ALTERNATE and HAPLOID_ALTERNATE
+    # (e.g. a male's non-PAR chrX call from DRAGEN) are the values the VCF extractor emits
+    # (backend.app.domain.vcf._zygosity); MULTIPLE_ALTERNATE_ALLELES (GT 1/2) carries a
+    # different alternate allele on each chromosome.
+    return zygosity in {"HOMOZYGOUS", "HOMOZYGOUS_ALT", "HOM_ALT", "HEMIZYGOUS", "HOMOZYGOUS_ALTERNATE",
+                        "HAPLOID_ALTERNATE", "MULTIPLE_ALTERNATE_ALLELES"}
 
 
 _ALT_RE = __import__("re").compile(r"[/|]")

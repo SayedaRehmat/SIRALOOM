@@ -52,6 +52,12 @@ _KNOWN_ZYGOSITY = {
     "HEMI",
     "HEMIZYGOUS",
     "COMPOUND_HETEROZYGOUS",
+    # Values emitted by the VCF extractor (backend.app.domain.vcf._zygosity).
+    "HOMOZYGOUS_ALTERNATE",
+    "HOMOZYGOUS_REFERENCE",
+    "HAPLOID_ALTERNATE",
+    "REFERENCE_CALL",
+    "MULTIPLE_ALTERNATE_ALLELES",
 }
 # VCF GT uses allele indexes separated by '/' (unphased) or '|' (phased).
 # This validates syntax only; it does not establish phase, pathogenicity, or
