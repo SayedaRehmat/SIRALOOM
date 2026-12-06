@@ -45,7 +45,7 @@ with open("trio.chr20.bed", "w") as fh:
     for s, e in regions: fh.write(f"chr20\t{s}\t{e}\n")
 print("chr20 trio benchmark intersection:", len(regions), "regions,", sum(e - s for s, e in regions), "bp")
 PY
-docker run --rm -v "$D:/d" -w /d --entrypoint bash "$W" -c '
+docker run --rm --user 0 -v "$D:/d" -w /d --entrypoint bash "$W" -c '
   set -e
   for s in HG002 HG003 HG004; do
     printf "%s\n" "$(bcftools query -l $s.vcf.gz | head -1) $s" > $s.rename

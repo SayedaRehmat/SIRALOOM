@@ -30,7 +30,7 @@ callers=(dragen gatk deepvariant); [ "$WHICH" = all ] || callers=("$WHICH")
 for c in "${callers[@]}"; do
   echo "===== $c"
   fetch "${URL[$c]}" "$c.vcf.gz" "${MD5[$c]}"
-  docker run --rm -v "$D:/d" -w /d --entrypoint bash "$W" -c "
+  docker run --rm --user 0 -v "$D:/d" -w /d --entrypoint bash "$W" -c "
     set -e
     # Real deliveries are not always BGZF/indexed (some are plain gzip). Record what arrived, then
     # stream chr20 out with -t (no index needed), as a lab would before uploading a case.
