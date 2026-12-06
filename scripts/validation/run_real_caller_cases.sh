@@ -54,10 +54,10 @@ for c in "${callers[@]}"; do
   echo "sample: $sample"
   cd "$SRC"
   SECONDS=0
-  python3 scripts/validation/run_truth_set.py --run-key "real_$c" analyse --vcf "$D/$c.chr20.vcf.gz" --sample "$sample" 2>&1 \
+  python3 scripts/validation/run_truth_set.py --run-key "real_${c}_${V}" analyse --vcf "$D/$c.chr20.vcf.gz" --sample "$sample" 2>&1 \
     | grep -v '^analysis finished' | tail -12 || true
   echo "$c analysis wall time: ${SECONDS}s"
-  python3 - "real_$c" <<'PY'
+  python3 - "real_${c}_${V}" <<'PY'
 import json, sys
 sys.path.insert(0, "scripts/validation")
 from lab_onboarding import Api
@@ -74,7 +74,7 @@ for s in d.get("steps") or []:
     print("     ", json.dumps(md, default=str)[:600])
 PY
   [ $? -eq 0 ] || echo "$c: step report failed"
-  python3 scripts/validation/run_truth_set.py --run-key "real_$c" export --out "$OUT/$c" 2>&1 | tail -2 || true
+  python3 scripts/validation/run_truth_set.py --run-key "real_${c}_${V}" export --out "$OUT/$c" 2>&1 | tail -2 || true
   cp "$D/$c.profile" "$OUT/$c/" 2>/dev/null || true
   cd "$D"
 done

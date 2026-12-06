@@ -2456,15 +2456,19 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
             # version-mismatched accessions remain hard failures; no network
             # lookup, assembly conversion, or heuristic contig substitution occurs.
             resolved_contigs: dict[str, str] = {}
+            # Callers copy every contig of their alignment reference into the header (decoys such
+            # as hs38d1, HLA and alt contigs of the GRCh38 analysis set) whether or not any call
+            # lies there. A declared contig the selected reference lacks is disclosed; only a
+            # record on such a contig fails (below). Declared lengths and MD5s of contigs that do
+            # resolve are still checked, which is what detects a wrong genome build.
+            declared_contigs_not_in_reference: list[str] = []
             for contig, declared_length in declared_contig_lengths.items():
                 try:
                     resolved_contig = FastaReference.resolve_contig_name(contig, reference.contigs)
                     reference_length = reference.contig_length(resolved_contig)
-                except ReferenceError as exc:
-                    raise StrictVCFValidationError(
-                        f"Declared VCF contig {contig!r} cannot be resolved in the selected reference",
-                        code="REFERENCE_CONTIG_MISMATCH",
-                    ) from exc
+                except ReferenceError:
+                    declared_contigs_not_in_reference.append(contig)
+                    continue
                 resolved_contigs[contig] = resolved_contig
                 if declared_length != reference_length:
                     raise StrictVCFValidationError(
@@ -2472,6 +2476,8 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
                         code="VCF_CONTIG_LENGTH_MISMATCH",
                     )
             for contig, expected_md5 in declared_contig_md5s.items():
+                if contig in declared_contigs_not_in_reference:
+                    continue
                 try:
                     resolved_contig = resolved_contigs.get(contig)
                     if resolved_contig is None:
@@ -2593,5 +2599,6 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
             for source, resolved in resolved_contigs.items()
             if source != resolved
         },
+        "declared_contigs_not_in_reference": declared_contigs_not_in_reference,
         "result": "PARTIAL" if telomere_records else "PASS",
     }
