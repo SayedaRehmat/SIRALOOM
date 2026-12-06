@@ -103,6 +103,9 @@ It is the working plan for real-data validation. Status words are used strictly:
 - **SIRALOOM today:** VEP 116 offline; MANE/canonical selection; ties broken by VEP pick; NM_ HGVS now reported.
 - **Gaps found:**
   - **fixed:** report showed no HGVS; NM_ form missing;
+  - **fixed (throughput):** VEP was started once per 250 variants (~425 starts for a 106k-variant chr20 trio,
+    which ran for hours). Labs run VEP over the whole case (Ensembl's own buffer is 5,000). Now one VEP run per
+    workflow partition (default 2,000 variants, `vep_max_batch` up to 5,000), timeout scaled to batch size;
   - **open:** HGVS cross-check (VariantValidator/Mutalyzer) — missing;
   - **open:** gene choice at overlapping loci should follow the case's panel/indication.
 - **Real test data:** truth set (1,250).
@@ -138,7 +141,12 @@ It is the working plan for real-data validation. Status words are used strictly:
 - **SIRALOOM today:** local gnomAD tabix with FAF95/grpmax; missing ≠ zero.
 - **Gaps found:**
   - **fixed:** gnomAD-filtered sites (AC0, AS_VQSR, InbreedingCoeff) were used;
-  - **open:** coverage check for absent variants — missing;
+  - **fixed (throughput):** one `tabix` process and two database commits per variant; now one `tabix -R` pass
+    and one commit per chunk (results identical to single-region queries, tested against real tabix);
+  - **fixed:** coverage check for absent variants. gnomAD v4.1 publishes the allele number at every called site
+    (`allele_number_all_sites.tsv.bgz`; `scripts/resources/derive_gnomad_allele_number_sites.sh`). An absent
+    variant at a called site is AC 0 of AN N, so PM2 is evaluated against its minimum AN; an uncalled site is
+    NOT_COVERED and never evidence of rarity. Allowed only with the complete VCF of the same dataset;
   - **open:** regional database pack.
 - **Real test data:** truth set with a gnomAD subset.
 - **Status:** real-data validated on a subset; **full chr20 gnomAD next**.
@@ -228,6 +236,13 @@ It is the working plan for real-data validation. Status words are used strictly:
   - **open:** relatedness (kinship) estimate — missing.
 - **Real test data:** GIAB HG002/HG003/HG004 trio (planned).
 - **Status:** fixture-tested.
+
+### 13b. Running analyses
+
+- **Lab practice:** a run started on the wrong sample or configuration is stopped, with the reason recorded.
+- **Gap found and fixed:** `CANCEL_REQUESTED` existed but nothing set or honoured it. Now
+  `POST /analyses/{id}/cancel` (reason required, audited); the worker stops at the next step/partition/batch
+  boundary, keeps completed steps, and marks the rest CANCELLED. Step start, end and duration are shown.
 
 ### 14. Review, report and sign-out
 
