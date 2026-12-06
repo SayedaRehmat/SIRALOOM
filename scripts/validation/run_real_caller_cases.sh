@@ -32,12 +32,15 @@ for c in "${callers[@]}"; do
   fetch "${URL[$c]}" "$c.vcf.gz" "${MD5[$c]}"
   docker run --rm -v "$D:/d" -w /d --entrypoint bash "$W" -c "
     set -e
-    [ -s $c.vcf.gz.tbi ] || tabix -f -p vcf $c.vcf.gz
-    [ -s $c.chr20.vcf.gz ] || { bcftools view -r chr20 -Oz -o $c.chr20.vcf.gz $c.vcf.gz && tabix -f -p vcf $c.chr20.vcf.gz; }
+    # Real deliveries are not always BGZF/indexed (some are plain gzip). Record what arrived, then
+    # stream chr20 out with -t (no index needed), as a lab would before uploading a case.
+    echo \"compression: \$(htsfile $c.vcf.gz 2>/dev/null | cut -f2-)\" > $c.format
+    [ -s $c.chr20.vcf.gz ] || { bcftools view -t chr20 -Oz -o $c.chr20.vcf.gz $c.vcf.gz && tabix -f -p vcf $c.chr20.vcf.gz; }
     bcftools query -l $c.chr20.vcf.gz > $c.samples
     {
       echo source: \$(bcftools view -h $c.vcf.gz | grep -m2 -E '^##(source|DRAGENVersion|DeepVariant_version|GATKCommandLine)' | cut -c1-100 | tr '\n' ' ')
-      echo whole-genome records: \$(bcftools index -n $c.vcf.gz)
+      cat $c.format
+      echo whole-genome records: \$(bcftools view -H $c.vcf.gz | wc -l)
       echo chr20 records: \$(bcftools view -H $c.chr20.vcf.gz | wc -l)
       echo chr20 multiallelic: \$(bcftools view -H -m3 $c.chr20.vcf.gz | wc -l)
       echo chr20 indels: \$(bcftools view -H -v indels $c.chr20.vcf.gz | wc -l)
@@ -71,5 +74,13 @@ PY
   cp "$D/$c.profile" "$OUT/$c/" 2>/dev/null || true
   cd "$D"
 done
+# Whole-genome intake as delivered (DRAGEN hard-filtered VCF, ~4.8M records, as published):
+# upload and validate only, to measure intake on a genome-scale real file.
+if [ "$WHICH" = all ] || [ "$WHICH" = dragen ]; then
+  cd "$SRC"
+  sample=$(head -1 "$D/dragen.samples")
+  python3 scripts/validation/run_truth_set.py --run-key real_dragen_wgs analyse --validate-only --vcf "$D/dragen.vcf.gz" --sample "$sample" 2>&1 | tail -4 | tee "$OUT/dragen-wgs-intake.txt" || true
+  cd "$D"
+fi
 tar -czf /root/real-results.tgz -C /root real-results
 python3 -c "import boto3; boto3.client('s3', region_name='ap-southeast-2').upload_file('/root/real-results.tgz','siraloom-devbox-58c2c454c2','v3/results/real-results.tgz'); print('results uploaded')"

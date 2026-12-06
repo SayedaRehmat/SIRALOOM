@@ -110,7 +110,7 @@ def clingen(api: Api, truth: Path, out: Path) -> None:
 
 
 def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str = "REQUIRE_CASE_DISEASE",
-            run_key: str = "truth_run", configuration: dict | None = None) -> None:
+            run_key: str = "truth_run", configuration: dict | None = None, validate_only: bool = False) -> None:
     state = api.state.setdefault(run_key, {})
     if "case_id" not in state:
         case = api.call("POST", "/cases", {"case_identifier": f"{run_key.upper()}-{uuid.uuid4().hex[:8].upper()}", "language": "en",
@@ -140,7 +140,11 @@ def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str
         if row.get("validation_status") in {"INVALID", "FAILED"}:
             raise SystemExit(f"VCF validation failed: {json.dumps(row)[:1500]}")
         return row if row.get("validation_status") == "VALID" else None
-    print("vcf", json.dumps(wait_for(api, validated, timeout=1800, label="VCF validation"))[:300])
+    started = time.time()
+    print("vcf", json.dumps(wait_for(api, validated, timeout=4 * 3600, interval=30, label="VCF validation"))[:600])
+    print(f"vcf validation wall time: {int(time.time() - started)}s")
+    if validate_only:
+        return
     if "analysis_id" not in state:
         created = api.call("POST", f"/cases/{state['case_id']}/analyses", {
             "input_artifact_id": state["artifact_id"], "resource_profile_id": profile,
@@ -185,6 +189,7 @@ def main() -> int:
     c = sub.add_parser("clingen"); c.add_argument("--truth", type=Path, required=True); c.add_argument("--out", type=Path, required=True)
     a = sub.add_parser("analyse"); a.add_argument("--vcf", type=Path, required=True)
     a.add_argument("--sample", default="VALIDATION"); a.add_argument("--profile", default="WES_GRCh38_STANDARD")
+    a.add_argument("--validate-only", action="store_true", help="upload and validate the VCF without starting an analysis")
     a.add_argument("--disease-context", default="REQUIRE_CASE_DISEASE",
                    choices=["REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"])
     e = sub.add_parser("export"); e.add_argument("--out", type=Path, required=True)
@@ -198,7 +203,8 @@ def main() -> int:
     elif args.cmd == "register-clingen":
         resource(api, str(args.spec))
     elif args.cmd == "analyse":
-        analyse(api, args.vcf, args.sample, args.profile, args.disease_context, args.run_key)
+        analyse(api, args.vcf, args.sample, args.profile, args.disease_context, args.run_key,
+                validate_only=args.validate_only)
     else:
         export(api, args.out, args.run_key)
     return 0
