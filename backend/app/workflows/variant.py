@@ -3529,6 +3529,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             sample = next(iter(obs_list), None)
                             if not obs_list:
                                 query_outcome = "NO_OBSERVATIONS"
+                            elif any(obs.quality_status == "ABSENT_AT_CALLED_SITE" for obs in obs_list):
+                                query_outcome = "ABSENT_AT_CALLED_SITE"
+                            elif any(obs.quality_status == "SITE_NOT_CALLED_IN_SOURCE" for obs in obs_list):
+                                query_outcome = "SITE_NOT_CALLED_IN_SOURCE"
                             elif all(
                                 obs.quality_status == "NO_MATCH"
                                 or obs.availability == "NOT_FOUND"
