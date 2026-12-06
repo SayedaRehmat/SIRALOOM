@@ -57,7 +57,8 @@ docker run --rm --user 0 -v "$D:/d" -w /d --entrypoint bash "$W" -c '
   echo trio samples: $(bcftools query -l trio.chr20.vcf.gz | tr "\n" " ")
   echo trio records: $(bcftools view -H trio.chr20.vcf.gz | wc -l)
   export BCFTOOLS_PLUGINS=${BCFTOOLS_PLUGINS:-/opt/conda/libexec/bcftools}
-  echo independent mendelian2: $(bcftools +mendelian2 trio.chr20.vcf.gz -p HG002,HG003,HG004 -m c 2>&1 | grep -v "^#" | tr "\n" " " | cut -c1-400)
+  # Mendelian-inconsistent sites, counted independently of SIRALOOM (-m e prints the error sites).
+  echo independent mendelian2 error sites: $(bcftools +mendelian2 trio.chr20.vcf.gz -p HG002,HG003,HG004 -m e -Ou | bcftools view -H | wc -l)
 ' | tee "$OUT/trio-prep.txt"
 cd "$SRC"
 python3 scripts/validation/run_trio_case.py --vcf "$D/trio.chr20.vcf.gz" --out "$OUT" 2>&1 | tail -40 | tee "$OUT/trio-case.txt"

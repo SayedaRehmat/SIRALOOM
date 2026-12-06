@@ -435,6 +435,12 @@ def get(
                 "status": step.status,
                 "attempt": step.attempt,
                 "last_heartbeat": step.last_heartbeat,
+                "started_at": step.started_at,
+                "completed_at": step.completed_at,
+                "duration_seconds": (
+                    round((step.completed_at - step.started_at).total_seconds(), 1)
+                    if step.started_at and step.completed_at else None
+                ),
                 "error_code": step.error_code,
                 "error_message": step.error_message,
                 "metadata": metadata,

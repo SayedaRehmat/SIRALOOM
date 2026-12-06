@@ -102,7 +102,7 @@ def main() -> int:
     analysis = wait_for(api, finished, timeout=8 * 3600, interval=60, label="analysis")
     print("FINAL", analysis.get("status"))
     for s in analysis.get("steps") or []:
-        print("STEP", s.get("step_id"), s.get("status"), s.get("error_code"), str(s.get("error_message") or "")[:300])
+        print("STEP", s.get("step_id"), s.get("status"), f"{s.get('duration_seconds')}s", s.get("error_code"), str(s.get("error_message") or "")[:300])
 
     print("identity QC", json.dumps(api.call("POST", f"/analyses/{aid}/quality/sample-identity", {}, ok=tuple(range(200, 600)), **as_bio)))
     print("family genotypes", json.dumps(api.call("POST", f"/analyses/{aid}/family-genotypes", {}, ok=tuple(range(200, 600)), **as_bio)))

@@ -67,7 +67,7 @@ d = api.call("GET", f"/analyses/{aid}", as_role="bioinformatician")
 print("FINAL", d.get("status"))
 for s in d.get("steps") or []:
     md = {k: v for k, v in (s.get("metadata") or {}).items() if k not in ("batches", "resource_readiness")}
-    print("STEP", s.get("step_id"), s.get("status"), s.get("error_code"), str(s.get("error_message") or "")[:400])
+    print("STEP", s.get("step_id"), s.get("status"), f"{s.get('duration_seconds')}s", s.get("error_code"), str(s.get("error_message") or "")[:400])
     print("     ", json.dumps(md, default=str)[:600])
 PY
   python3 scripts/validation/run_truth_set.py --run-key "real_$c" export --out "$OUT/$c" 2>&1 | tail -2 || true
