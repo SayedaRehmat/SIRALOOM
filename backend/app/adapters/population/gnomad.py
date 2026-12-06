@@ -468,19 +468,17 @@ class LocalGnomADTabixProvider:
         provider.execution_scope = contract.execution_scope
         return provider
 
-    def query_variant(self, variant: CanonicalVariant) -> list[PopulationObservationData]:
-        chrom = variant.chromosome
-        region = f"{chrom}:{variant.position}-{variant.position}"
+    def _tabix(self, args: list[str], timeout: int) -> str:
         try:
             proc = subprocess.Popen(
-                ["tabix", self.vcf_path, region],
+                ["tabix", self.vcf_path, *args],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
                 start_new_session=True,
             )
             try:
-                stdout, stderr = proc.communicate(timeout=30)
+                stdout, stderr = proc.communicate(timeout=timeout)
             except subprocess.TimeoutExpired as exc:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
@@ -492,7 +490,66 @@ class LocalGnomADTabixProvider:
             raise GnomADProviderError("tabix executable is not available") from exc
         if proc.returncode not in (0, 1):
             raise GnomADProviderError((stderr or "").strip() or f"tabix failed with code {proc.returncode}")
+        return stdout
 
+    def query_variant(self, variant: CanonicalVariant) -> list[PopulationObservationData]:
+        region = f"{variant.chromosome}:{variant.position}-{variant.position}"
+        return self._observations(variant, region, self._tabix([region], timeout=30))
+
+    def query_variants(self, variants: list[CanonicalVariant]) -> list[list[PopulationObservationData]]:
+        """Query many variants with one tabix pass (``tabix -R``), as labs annotate a whole VCF.
+
+        Starting one tabix process per variant costs a process start and an index load each
+        time; on an exome-scale case (~100k variants) that dominated the population step.
+        The batched read returns, for each variant, exactly the records that the single-region
+        query ``chrom:pos-pos`` returns (records whose span overlaps the position, in file
+        order), so fingerprints and observations are identical to ``query_variant``.
+        """
+        if not variants:
+            return []
+        import tempfile
+
+        positions = sorted({(v.chromosome, v.position) for v in variants})
+        with tempfile.NamedTemporaryFile("w", suffix=".regions", delete=False) as fh:
+            for chrom, pos in positions:
+                fh.write(f"{chrom}\t{pos}\t{pos}\n")
+            regions_path = fh.name
+        try:
+            stdout = self._tabix(["-R", regions_path], timeout=max(60, 30 + len(positions) // 20))
+        finally:
+            os.unlink(regions_path)
+        # tabix -R does not merge regions: a record overlapping several requested positions is
+        # printed once per region. Keep each record once, at its first (file-order) occurrence.
+        seen: set[str] = set()
+        records: list[tuple[str, int, int, str]] = []
+        for line in stdout.splitlines():
+            if not line or line in seen:
+                continue
+            seen.add(line)
+            fields = line.split("\t")
+            if len(fields) < 8:
+                raise GnomADProviderError(
+                    "Local gnomAD tabix returned a malformed VCF record with fewer than 8 fixed fields"
+                )
+            try:
+                begin = int(fields[1])
+            except ValueError as exc:
+                raise GnomADProviderError(
+                    "Local gnomAD tabix returned a VCF record with a non-integer POS"
+                ) from exc
+            records.append((fields[0], begin, _record_end(begin, fields[3], fields[7]), line))
+        by_chrom: dict[str, list[tuple[int, int, str]]] = {}
+        for chrom, begin, end, line in records:
+            by_chrom.setdefault(chrom, []).append((begin, end, line))
+        results = []
+        for variant in variants:
+            region = f"{variant.chromosome}:{variant.position}-{variant.position}"
+            lines = [line for begin, end, line in by_chrom.get(variant.chromosome, ())
+                     if begin <= variant.position <= end]
+            results.append(self._observations(variant, region, "".join(f"{x}\n" for x in lines)))
+        return results
+
+    def _observations(self, variant: CanonicalVariant, region: str, stdout: str) -> list[PopulationObservationData]:
         from datetime import datetime, timezone
 
         request_metadata = {
@@ -682,6 +739,17 @@ class LocalGnomADTabixProvider:
                 source_record_id=best["variant_id"], **provenance,
             ))
         return out
+
+
+def _record_end(begin: int, ref: str, info: str) -> int:
+    """Last reference position of a VCF record, as htslib's tabix computes it (INFO END, else REF length)."""
+    for item in info.split(";"):
+        if item.startswith("END="):
+            try:
+                return max(begin, int(item[4:]))
+            except ValueError:
+                break
+    return begin + max(len(ref), 1) - 1
 
 
 def _parse_info(info: str) -> dict[str, str | None]:

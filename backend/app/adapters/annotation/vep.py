@@ -32,6 +32,11 @@ from backend.app.domain.tool_execution import (
 )
 
 
+def _run_timeout_seconds(variant_count: int) -> int:
+    """Wall-clock limit for one VEP run: start-up allowance plus a per-variant budget."""
+    return 300 + max(0, int(variant_count)) // 2
+
+
 class VEPProviderError(RuntimeError):
     def __init__(self, message: str, *, retryable: bool = False):
         super().__init__(message)
@@ -394,7 +399,7 @@ class VEPProvider(ScientificResourceProvider):
                     inputs=(InputArtifact(name="vep-input.vcf", path=str(input_vcf), sha256=input_digest),),
                     outputs=(OutputArtifact(name="vep-output.json", path=str(output_json)),),
                     resources=resource_bindings,
-                    timeout_seconds=300,
+                    timeout_seconds=_run_timeout_seconds(len(variants)),
                 )
                 try:
                     persistent_result = self.persistent_execution_service.execute(
@@ -427,7 +432,7 @@ class VEPProvider(ScientificResourceProvider):
                         start_new_session=True,
                     )
                     try:
-                        stdout, stderr = completed.communicate(timeout=300)
+                        stdout, stderr = completed.communicate(timeout=_run_timeout_seconds(len(variants)))
                     except subprocess.TimeoutExpired as exc:
                         try:
                             os.killpg(completed.pid, signal.SIGKILL)

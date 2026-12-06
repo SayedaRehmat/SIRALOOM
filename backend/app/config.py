@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     )
     genebe_timeout_seconds: float = 60.0
     genebe_max_batch: int = 1000
+    # Variants per local VEP run. VEP has a fixed start-up cost (Perl, cache and plugin
+    # initialisation) per invocation; Ensembl advises running it over large inputs (its own
+    # internal buffer is 5,000 variants). One run per workflow partition, at most this many.
+    vep_max_batch: int = 5000
     genebe_retry_attempts: int = 3
     genebe_retry_backoff_seconds: float = 2.0
     genebe_retry_max_backoff_seconds: float = 30.0

@@ -368,3 +368,42 @@ def test_local_gnomad_pass_site_is_available(monkeypatch):
     observations = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz").query_variant(CanonicalVariant(
         genome_build="GRCh38", chromosome="chr1", position=555, reference="T", alternate="C"))
     assert {o.quality_status for o in observations} == {"PASS"}
+
+
+def test_local_gnomad_batched_query_matches_single_region_queries(tmp_path):
+    """One ``tabix -R`` pass must give each variant exactly what its own region query gives."""
+    import shutil
+    import subprocess
+    from dataclasses import replace
+
+    if not (shutil.which("tabix") and shutil.which("bgzip")):
+        pytest.skip("htslib tabix/bgzip not installed")
+    info = "AC={ac};AN=1000;AF={af};AC_mid={z};AN_mid=10;AF_mid={z};nhomalt={z};nhomalt_mid={z}"
+    rows = [
+        ("chr1", 100, "ACGTA", "A", 1), ("chr1", 102, "G", "T", 2), ("chr1", 102, "G", "C,A", 3),
+        ("chr1", 104, "A", "AT", 4), ("chr1", 200, "A", "G", 5), ("chr2", 102, "G", "T", 6),
+    ]
+    lines = ["##fileformat=VCFv4.2", "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO"]
+    for chrom, pos, ref, alt, ac in rows:
+        n_alt = len(alt.split(","))
+        lines.append(f"{chrom}\t{pos}\t.\t{ref}\t{alt}\t.\tPASS\t" + info.format(
+            ac=",".join([str(ac)] * n_alt), af=",".join([str(ac / 1000)] * n_alt), z=",".join(["0"] * n_alt)))
+    plain = tmp_path / "g.vcf"
+    plain.write_text("\n".join(lines) + "\n")
+    subprocess.run(["bgzip", "-f", str(plain)], check=True)
+    subprocess.run(["tabix", "-p", "vcf", f"{plain}.gz"], check=True)
+    provider = LocalGnomADTabixProvider(f"{plain}.gz")
+    variants = [
+        CanonicalVariant(genome_build="GRCh38", chromosome=c, position=p, reference=r, alternate=a)
+        for c, p, r, a in (("chr1", 102, "G", "T"), ("chr1", 101, "C", "G"), ("chr1", 102, "G", "A"),
+                           ("chr1", 104, "A", "AT"), ("chr1", 200, "A", "G"), ("chr1", 300, "C", "T"),
+                           ("chr2", 102, "G", "T"), ("chr1", 100, "ACGTA", "A"))
+    ]
+
+    def comparable(observations):
+        return [replace(o, observed_at=None) for o in observations]
+
+    batched = provider.query_variants(variants)
+    assert [comparable(b) for b in batched] == [comparable(provider.query_variant(v)) for v in variants]
+    found = {(v.chromosome, v.position, v.alternate): b[0].allele_count for v, b in zip(variants, batched)}
+    assert found[("chr1", 102, "A")] == 3 and found[("chr2", 102, "T")] == 6 and found[("chr1", 300, "T")] is None
