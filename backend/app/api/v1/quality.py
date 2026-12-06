@@ -336,4 +336,20 @@ def get_sample_identity_qc(analysis_id: UUID, db=Depends(get_db), principal: Pri
             latest_sex[str((row.metadata_json or {}).get("sample"))] = {**(row.metadata_json or {}), "tool": row.source_version}
         else:
             trio = {**(row.metadata_json or {}), "tool": row.source_version}
-    return {"analysis_id": str(analysis.id), "sex_check": list(latest_sex.values()), "trio_check": trio}
+    from backend.app.infrastructure.db.models import AuditEvent
+
+    failure = db.scalar(select(AuditEvent).where(
+        AuditEvent.analysis_id == analysis.id, AuditEvent.event_type == "SAMPLE_IDENTITY_QC_FAILED",
+    ).order_by(AuditEvent.occurred_at.desc()).limit(1))
+    last_result_at = max((row.created_at for row in rows if row.created_at), default=None)
+    last_error = None
+    if failure is not None and (last_result_at is None or (failure.occurred_at and _aware(failure.occurred_at) > _aware(last_result_at))):
+        last_error = {"message": failure.reason, "occurred_at": failure.occurred_at.isoformat() if failure.occurred_at else None}
+    return {"analysis_id": str(analysis.id), "sex_check": list(latest_sex.values()), "trio_check": trio,
+            "last_error": last_error}
+
+
+def _aware(value):
+    from datetime import timezone
+
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)

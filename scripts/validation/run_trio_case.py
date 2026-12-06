@@ -108,7 +108,7 @@ def main() -> int:
     print("identity QC", json.dumps(api.call("POST", f"/analyses/{aid}/quality/sample-identity", {}, ok=tuple(range(200, 600)), **as_bio)))
     print("family genotypes", json.dumps(api.call("POST", f"/analyses/{aid}/family-genotypes", {}, ok=tuple(range(200, 600)), **as_bio)))
     time.sleep(30)
-    identity = wait_for(api, lambda: (lambda q: q if q.get("trio_check") else None)(
+    identity = wait_for(api, lambda: (lambda q: q if q.get("trio_check") or q.get("last_error") else None)(
         api.call("GET", f"/analyses/{aid}/quality/sample-identity", **as_bio)), timeout=3600, label="identity QC")
 
     args.out.mkdir(parents=True, exist_ok=True)

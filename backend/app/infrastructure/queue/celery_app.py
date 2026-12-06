@@ -1680,7 +1680,20 @@ if Celery is not None:
         with SessionLocal() as db:
             try:
                 return run_for_analysis(db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate)
-            except SampleIdentityQCError as exc:
+            except Exception as exc:
+                # A failed check must be visible to the laboratory, not only in the worker log.
+                db.rollback()
+                from backend.app.infrastructure.audit.service import AuditService
+                from backend.app.infrastructure.db.models import Analysis as _Analysis
+
+                analysis = db.get(_Analysis, _UUID(analysis_id))
+                AuditService(db).record(
+                    event_type="SAMPLE_IDENTITY_QC_FAILED", case_id=analysis.case_id if analysis else None,
+                    analysis_id=_UUID(analysis_id), actor_type="SYSTEM", actor_id="sample-identity-qc",
+                    reason=str(exc)[:2000],
+                    payload={"error_type": type(exc).__name__, "expected": isinstance(exc, SampleIdentityQCError)},
+                )
+                db.commit()
                 return {"analysis_id": analysis_id, "status": "FAILED", "error": str(exc)}
 
     @celery_app.task(name="siraloom.import_family_genotypes", autoretry_for=(), acks_late=True)

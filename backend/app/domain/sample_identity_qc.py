@@ -146,6 +146,27 @@ SEX_METRIC = "SAMPLE_GENETIC_SEX_CHECK"
 TRIO_METRIC = "TRIO_MENDELIAN_ERROR_RATE"
 
 
+def _indexed_vcf(bcftools: str, vcf, temporary: list) -> str:
+    """Return a bgzipped, indexed path for ``vcf`` (region-restricted bcftools plugins need an index).
+
+    Uploaded VCFs are stored as delivered, usually without an index (and sometimes plain or
+    gzip-compressed). The stored artifact is never modified: an indexed working copy is made in
+    a temporary directory when the file has no index beside it.
+    """
+    import tempfile
+    from pathlib import Path
+
+    path = Path(vcf)
+    if any(Path(f"{path}{ext}").is_file() for ext in (".tbi", ".csi")):
+        return str(path)
+    workdir = Path(tempfile.mkdtemp(prefix="siraloom-qc-"))
+    copy = workdir / "input.vcf.gz"
+    _run([bcftools, "view", "-Oz", "-o", str(copy), str(path)])
+    _run([bcftools, "index", "-t", str(copy)])
+    temporary.extend([copy, Path(f"{copy}.tbi"), workdir])
+    return str(copy)
+
+
 def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, actor_id: str | None = None) -> dict:
     """Worker-side: run sex and trio checks on the analysis VCF and record them as technical QC observations."""
     from uuid import uuid4
@@ -159,7 +180,12 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
     from backend.app.workflows.variant import _materialize_artifact_for_worker
 
     analysis = db.get(Analysis, analysis_id)
-    artifact = db.get(Artifact, analysis.input_artifact_id) if analysis and analysis.input_artifact_id else None
+    # The analysis records its input VCF in its configuration (Analysis has no input_artifact_id column).
+    input_artifact_id = (analysis.configuration or {}).get("input_artifact_id") if analysis else None
+    artifact = None
+    if input_artifact_id:
+        from uuid import UUID as _UUID
+        artifact = db.get(Artifact, _UUID(str(input_artifact_id)))
     if artifact is None:
         raise SampleIdentityQCError("The analysis has no input VCF artifact")
     members = db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == analysis.case_id)).all()
@@ -182,8 +208,8 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
             recorded[sample] = None
     temporary: list = []
     try:
-        vcf = str(_materialize_artifact_for_worker(db, artifact, temporary))
         bcftools = settings.bcftools_executable
+        vcf = _indexed_vcf(bcftools, _materialize_artifact_for_worker(db, artifact, temporary), temporary)
         sex = evaluate_sex(run_sex_check(bcftools, vcf, genome_build=str(analysis.reference_build)), recorded)
         sex = [r for r in sex if r["sample"] in recorded] or sex
         trio = None
@@ -195,7 +221,10 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
     finally:
         for path in temporary:
             try:
-                path.unlink(missing_ok=True)
+                if path.is_dir():
+                    path.rmdir()
+                else:
+                    path.unlink(missing_ok=True)
             except OSError:
                 pass
     version = _run([settings.bcftools_executable, "--version"]).splitlines()[0]

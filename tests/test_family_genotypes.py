@@ -122,3 +122,50 @@ def test_import_records_parent_genotypes_and_drives_parental_origin(tmp_path, mo
         # Re-running is idempotent and still keeps the reviewer's entry.
         assert import_family_genotypes(db, analysis.id)["observations"] == 14
         assert db.scalars(select(SegregationObservation).where(SegregationObservation.source == "HUMAN_REVIEW")).one()
+
+
+@needs_bcftools
+def test_sample_identity_qc_runs_on_a_real_analysis_record(tmp_path, monkeypatch):
+    """AWS trio run: the worker failed with "'Analysis' object has no attribute 'input_artifact_id'".
+
+    The input VCF is recorded in Analysis.configuration; the QC must find it there.
+    """
+    from backend.app.config import settings
+    from backend.app.domain.sample_identity_qc import TRIO_METRIC, run_for_analysis
+    from backend.app.infrastructure.db.base import Base
+    from backend.app.infrastructure.db.models import (
+        Analysis, Artifact, Case, Organization, PedigreeMember, Specimen, TechnicalQCObservation, User,
+    )
+    import backend.app.workflows.variant as workflow
+
+    vcf = _trio(tmp_path)
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'q.db'}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(settings, "bcftools_executable", BCFTOOLS)
+    monkeypatch.setattr(workflow, "_materialize_artifact_for_worker", lambda db, artifact, temporary: Path(vcf))
+    with Session(engine) as db:
+        org = Organization(id=uuid4(), name="Lab")
+        user = User(id=uuid4(), organization_id=org.id, display_name="S", role="bioinformatician", status="ACTIVE")
+        case = Case(id=uuid4(), organization_id=org.id, case_identifier="TRIO-2", status="ACTIVE", clinical_context={},
+                    language="en", created_by=user.id)
+        db.add_all([org, user, case]); db.flush()
+        artifact = Artifact(id=uuid4(), case_id=case.id, artifact_type="VCF", filename="trio.vcf.gz",
+                            media_type="application/gzip", size_bytes=1, sha256="b" * 64, storage_uri="file:///x",
+                            genome_build="GRCh38", validation_status="VALID", created_at=datetime.now(UTC))
+        db.add(artifact); db.flush()
+        analysis = Analysis(id=uuid4(), case_id=case.id, analysis_type="VARIANT_INTERPRETATION", workflow_id="variant-v1",
+                            workflow_version="2.1", status="REQUIRES_REVIEW", reference_build="GRCh38",
+                            configuration={"input_artifact_id": str(artifact.id)})
+        db.add(analysis)
+        for sample, relation, proband, sex in (("HG002", None, True, "MALE"), ("HG004", "MOTHER", False, "FEMALE"),
+                                               ("HG003", "FATHER", False, "MALE")):
+            specimen = Specimen(id=uuid4(), case_id=case.id, specimen_identifier=f"S-{sample}", specimen_type="blood",
+                                metadata_json={"vcf_sample_name": sample})
+            db.add(specimen); db.flush()
+            db.add(PedigreeMember(id=uuid4(), case_id=case.id, member_identifier=sample, relationship_to_proband=relation,
+                                  sex=sex, affected_status="AFFECTED" if proband else "UNAFFECTED", is_proband=proband,
+                                  sampled=True, specimen_id=specimen.id))
+        db.commit()
+        result = run_for_analysis(db, analysis.id, max_trio_error_rate=0.5)
+        assert result["trio_check"] is not None
+        assert db.scalars(select(TechnicalQCObservation).where(TechnicalQCObservation.metric_name == TRIO_METRIC)).one()
