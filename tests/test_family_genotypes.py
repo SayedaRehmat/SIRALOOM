@@ -1,0 +1,124 @@
+"""Family genotypes come from the joint-called VCF, as in a laboratory's trio analysis.
+
+Regression for a workflow gap: parental genotypes were only available when a reviewer typed them in
+for each variant, so de novo detection, compound-heterozygote phasing and parental origin did not
+work on a real trio exome.
+"""
+import shutil
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+
+from backend.app.domain.family_genotypes import SOURCE, import_family_genotypes, read_family_genotypes
+from backend.app.domain.variant_identity import canonical_key, stable_variant_uuid
+
+BCFTOOLS = shutil.which("bcftools")
+needs_bcftools = pytest.mark.skipif(BCFTOOLS is None, reason="pinned bcftools not on PATH")
+
+RECORDS = [  # pos, ref, alt, proband, mother, father
+    (1000, "A", "G", "0/1", "0/0", "0/0"),   # de novo candidate
+    (2000, "C", "T", "0/1", "0/1", "0/0"),   # maternal
+    (3000, "G", "A", "0/1", "0/0", "0/1"),   # paternal
+    (4000, "T", "TA", "1/1", "0/1", "0/1"),  # homozygous, both parents carriers
+    (5000, "A", "C", "0|1", "0|0", "1|0"),   # phased
+]
+
+
+def _trio(tmp_path: Path) -> str:
+    lines = ["##fileformat=VCFv4.2", "##contig=<ID=chr2,length=242193529>",
+             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+             '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">',
+             '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">',
+             '##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">',
+             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tHG002\tHG004\tHG003"]
+    for pos, ref, alt, kid, mom, dad in RECORDS:
+        lines.append(f"chr2\t{pos}\t.\t{ref}\t{alt}\t50\tPASS\t.\tGT:DP:GQ:AD\t{kid}:35:99:17,18\t{mom}:30:90:30,0\t{dad}:28:.:.")
+    plain = tmp_path / "trio.vcf"
+    plain.write_text("\n".join(lines) + "\n")
+    out = str(tmp_path / "trio.vcf.gz")
+    subprocess.run([BCFTOOLS, "view", "-Oz", "-o", out, str(plain)], check=True)
+    return out
+
+
+def _vid(pos, ref, alt):
+    return stable_variant_uuid(canonical_key("GRCh38", "chr2", pos, ref, alt))
+
+
+@needs_bcftools
+def test_reads_each_relatives_call_with_depth_and_quality(tmp_path):
+    calls = list(read_family_genotypes(BCFTOOLS, _trio(tmp_path), ["HG004", "HG003"], "GRCh38"))
+    assert len(calls) == 10
+    first_mother = next(c for c in calls if c.sample == "HG004" and c.variant_id == _vid(1000, "A", "G"))
+    assert (first_mother.genotype, first_mother.depth, first_mother.genotype_quality, first_mother.allele_depths) == ("0/0", 30, 90, "30,0")
+    first_father = next(c for c in calls if c.sample == "HG003" and c.variant_id == _vid(1000, "A", "G"))
+    assert first_father.genotype_quality is None and first_father.allele_depths is None  # '.' is missing, not zero
+
+
+@needs_bcftools
+def test_import_records_parent_genotypes_and_drives_parental_origin(tmp_path, monkeypatch):
+    from backend.app.application.triage import analysis_parental_origins
+    from backend.app.config import settings
+    from backend.app.infrastructure.db.base import Base
+    from backend.app.infrastructure.db.models import (
+        Analysis, Annotation, Artifact, Case, Organization, PedigreeMember, SegregationObservation, Specimen, User, Variant,
+    )
+    import backend.app.workflows.variant as workflow
+
+    vcf = _trio(tmp_path)
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'f.db'}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(settings, "bcftools_executable", BCFTOOLS)
+    monkeypatch.setattr(workflow, "_materialize_artifact_for_worker", lambda db, artifact, temporary: Path(vcf))
+    with Session(engine) as db:
+        org = Organization(id=uuid4(), name="Lab")
+        user = User(id=uuid4(), organization_id=org.id, display_name="Scientist", role="bioinformatician", status="ACTIVE")
+        case = Case(id=uuid4(), organization_id=org.id, case_identifier="TRIO-1", status="ACTIVE", clinical_context={}, language="en",
+                    created_by=user.id)
+        analysis = Analysis(id=uuid4(), case_id=case.id, analysis_type="VARIANT_INTERPRETATION", workflow_id="variant-v1",
+                            workflow_version="2.1", status="REQUIRES_REVIEW", reference_build="GRCh38", configuration={})
+        db.add_all([org, user, case, analysis]); db.flush()
+        db.add(Artifact(id=uuid4(), case_id=case.id, analysis_id=analysis.id, artifact_type="NORMALIZED_VCF", filename="n.vcf.gz",
+                        media_type="application/gzip", size_bytes=1, sha256="a" * 64, storage_uri="file:///x", genome_build="GRCh38",
+                        validation_status="VALID", created_at=datetime.now(UTC)))
+        members = {}
+        for sample, relation, proband, sex in (("HG002", None, True, "MALE"), ("HG004", "MOTHER", False, "FEMALE"), ("HG003", "FATHER", False, "MALE")):
+            specimen = Specimen(id=uuid4(), case_id=case.id, specimen_identifier=f"S-{sample}", specimen_type="blood",
+                                metadata_json={"vcf_sample_name": sample})
+            db.add(specimen); db.flush()
+            members[sample] = PedigreeMember(id=uuid4(), case_id=case.id, member_identifier=sample, relationship_to_proband=relation,
+                                             sex=sex, affected_status="AFFECTED" if proband else "UNAFFECTED", is_proband=proband,
+                                             sampled=True, specimen_id=specimen.id)
+            db.add(members[sample])
+        for pos, ref, alt, *_ in RECORDS:
+            vid = _vid(pos, ref, alt)
+            db.add(Variant(id=vid, genome_build="GRCh38", chromosome="2", position=pos, reference=ref, alternate=alt,
+                           normalization_status="NORMALIZED", canonical_key=canonical_key("GRCh38", "chr2", pos, ref, alt), identifiers={}))
+            db.add(Annotation(id=uuid4(), variant_id=vid, analysis_id=analysis.id, provider_name="VEP", provider_version="116",
+                              resource_name="vep", resource_version="116", payload={}))
+        db.flush()
+        # A reviewer's hand-entered genotype for the father at the paternal site must survive.
+        db.add(SegregationObservation(id=uuid4(), analysis_id=analysis.id, variant_id=_vid(3000, "G", "A"),
+                                      pedigree_member_id=members["HG003"].id, genotype="0/1", source="HUMAN_REVIEW"))
+        db.commit()
+
+        result = import_family_genotypes(db, analysis.id, actor_id="user-1")
+        assert result["samples"] == ["HG002", "HG003", "HG004"] and result["missing_samples"] == []
+        assert result["observations"] == 14  # 5 variants x 3 samples, minus the reviewed one
+        rows = db.scalars(select(SegregationObservation).where(SegregationObservation.source == SOURCE)).all()
+        assert {r.zygosity for r in rows if r.variant_id == _vid(4000, "T", "TA") and r.pedigree_member_id == members["HG002"].id} == {"HOMOZYGOUS_ALTERNATE"}
+        assert {r.phase for r in rows if r.variant_id == _vid(5000, "A", "C")} == {"PHASED"}
+
+        origins = analysis_parental_origins(db, analysis.id)
+        assert origins[str(_vid(1000, "A", "G"))] == "DE_NOVO_CANDIDATE"
+        assert origins[str(_vid(2000, "C", "T"))] == "MATERNAL"
+        assert origins[str(_vid(3000, "G", "A"))] == "PATERNAL"
+        assert origins[str(_vid(4000, "T", "TA"))] == "AMBIGUOUS"
+
+        # Re-running is idempotent and still keeps the reviewer's entry.
+        assert import_family_genotypes(db, analysis.id)["observations"] == 14
+        assert db.scalars(select(SegregationObservation).where(SegregationObservation.source == "HUMAN_REVIEW")).one()

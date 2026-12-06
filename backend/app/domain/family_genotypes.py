@@ -1,0 +1,177 @@
+"""Family genotypes from a joint-called (multi-sample) VCF.
+
+A laboratory analysing a trio or family receives one joint-called VCF holding every relative's
+genotype. Interpretation software then shows, for each of the proband's variants, what the mother,
+father and other relatives carry, which drives de novo detection, compound-heterozygote phasing,
+segregation (PP1/BS4) and parental origin. Entering those genotypes by hand, variant by variant, is
+not how laboratories work.
+
+This module reads the analysis's normalized VCF with ``bcftools query`` and records each pedigree
+member's genotype (with DP, GQ and AD as called) as a segregation observation with source
+``VCF_JOINT_CALL``. Observations a reviewer entered by hand are never overwritten.
+"""
+from __future__ import annotations
+
+import subprocess
+from dataclasses import dataclass
+from uuid import UUID, uuid4
+
+from backend.app.domain.variant_identity import canonical_key, stable_variant_uuid
+
+SOURCE = "VCF_JOINT_CALL"
+_BATCH = 5000
+
+
+class FamilyGenotypeError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class SampleGenotype:
+    variant_id: UUID
+    sample: str
+    genotype: str | None
+    depth: int | None
+    genotype_quality: int | None
+    allele_depths: str | None
+
+
+def _value(text: str) -> str | None:
+    text = text.strip()
+    return None if text in {"", "."} else text
+
+
+def _int(text: str) -> int | None:
+    value = _value(text)
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None
+
+
+def vcf_samples(bcftools: str, vcf_path: str) -> list[str]:
+    result = subprocess.run([bcftools, "query", "-l", vcf_path], capture_output=True, text=True, timeout=600)
+    if result.returncode != 0:
+        raise FamilyGenotypeError(f"bcftools could not list VCF samples: {result.stderr.strip()[:300]}")
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+
+
+def read_family_genotypes(bcftools: str, vcf_path: str, samples: list[str], genome_build: str):
+    """Yield every listed sample's call at every record, keyed by SIRALOOM's canonical variant id."""
+    if not samples:
+        return
+    fmt = "%CHROM\t%POS\t%REF\t%ALT[\t%GT\t%DP\t%GQ\t%AD]\n"
+    proc = subprocess.Popen(
+        [bcftools, "query", "-s", ",".join(samples), "-f", fmt, vcf_path],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    assert proc.stdout is not None
+    try:
+        for line in proc.stdout:
+            fields = line.rstrip("\n").split("\t")
+            chrom, pos, ref, alt = fields[:4]
+            if "," in alt or alt in {".", "*"} or alt.startswith("<"):
+                continue  # normalized records are biallelic; spanning/symbolic alleles are not interpreted
+            variant_id = stable_variant_uuid(canonical_key(genome_build, chrom, int(pos), ref, alt))
+            calls = fields[4:]
+            for index, sample in enumerate(samples):
+                gt, dp, gq, ad = (calls[index * 4: index * 4 + 4] + ["."] * 4)[:4]
+                yield SampleGenotype(variant_id, sample, _value(gt), _int(dp), _int(gq), _value(ad))
+    finally:
+        proc.stdout.close()
+        stderr = proc.stderr.read() if proc.stderr else ""
+        if proc.wait() != 0:
+            raise FamilyGenotypeError(f"bcftools query failed: {stderr.strip()[:300]}")
+
+
+def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = None) -> dict:
+    """Record every mapped relative's genotype for the analysis's variants (worker side)."""
+    from sqlalchemy import delete, select
+
+    from backend.app.config import settings
+    from backend.app.domain.vcf import _zygosity
+    from backend.app.infrastructure.db.models import (
+        Analysis, Annotation, Artifact, PedigreeMember, SegregationObservation, Specimen,
+    )
+    from backend.app.workflows.variant import _materialize_artifact_for_worker
+
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
+        raise FamilyGenotypeError("Analysis not found")
+    artifact = db.scalars(select(Artifact).where(
+        Artifact.analysis_id == analysis.id, Artifact.artifact_type == "NORMALIZED_VCF",
+    ).order_by(Artifact.created_at.desc())).first()
+    if artifact is None:
+        raise FamilyGenotypeError("The analysis has no normalized VCF yet; run the analysis first")
+
+    members: dict[str, PedigreeMember] = {}
+    for member in db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == analysis.case_id)).all():
+        specimen = db.get(Specimen, member.specimen_id) if member.specimen_id else None
+        sample = str(((specimen.metadata_json or {}) if specimen else {}).get("vcf_sample_name") or "").strip()
+        if sample:
+            members[sample] = member
+    if not members:
+        raise FamilyGenotypeError("No pedigree member is linked to a specimen with a VCF sample name")
+
+    analysis_variants = set(db.scalars(
+        select(Annotation.variant_id).where(Annotation.analysis_id == analysis.id).distinct()
+    ).all())
+    reviewed = {
+        (row.variant_id, row.pedigree_member_id)
+        for row in db.scalars(select(SegregationObservation).where(
+            SegregationObservation.analysis_id == analysis.id, SegregationObservation.source != SOURCE,
+        )).all()
+    }
+
+    temporary: list = []
+    try:
+        vcf = str(_materialize_artifact_for_worker(db, artifact, temporary))
+        bcftools = settings.bcftools_executable
+        present = set(vcf_samples(bcftools, vcf))
+        missing = sorted(set(members) - present)
+        samples = sorted(s for s in members if s in present)
+        if not samples:
+            raise FamilyGenotypeError(f"None of the pedigree's VCF sample names are in the VCF (missing: {missing})")
+
+        db.execute(delete(SegregationObservation).where(
+            SegregationObservation.analysis_id == analysis.id, SegregationObservation.source == SOURCE,
+        ))
+        recorded, batch = 0, []
+        for call in read_family_genotypes(bcftools, vcf, samples, str(analysis.reference_build)):
+            if analysis_variants and call.variant_id not in analysis_variants:
+                continue
+            member = members[call.sample]
+            if (call.variant_id, member.id) in reviewed:
+                continue
+            batch.append(SegregationObservation(
+                id=uuid4(), analysis_id=analysis.id, variant_id=call.variant_id, pedigree_member_id=member.id,
+                genotype=call.genotype, zygosity=_zygosity(call.genotype),
+                phase="PHASED" if call.genotype and "|" in call.genotype else "UNPHASED",
+                phenotype_status=member.affected_status, source=SOURCE,
+                metadata_json={"vcf_sample_name": call.sample, "DP": call.depth, "GQ": call.genotype_quality,
+                               "AD": call.allele_depths, "artifact_id": str(artifact.id),
+                               "artifact_sha256": artifact.sha256},
+            ))
+            if len(batch) >= _BATCH:
+                db.add_all(batch); db.flush(); recorded += len(batch); batch = []
+        if batch:
+            db.add_all(batch); recorded += len(batch)
+    finally:
+        for path in temporary:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    from backend.app.infrastructure.audit.service import AuditService
+
+    AuditService(db).record(
+        event_type="FAMILY_GENOTYPES_IMPORTED", case_id=analysis.case_id, analysis_id=analysis.id,
+        actor_type="HUMAN" if actor_id else "SYSTEM", actor_id=actor_id or "worker", subject_type="ANALYSIS",
+        subject_id=str(analysis.id), operation="CREATE",
+        after_state={"samples": samples, "missing_samples": missing, "observations": recorded,
+                     "artifact_id": str(artifact.id)},
+    )
+    db.commit()
+    return {"analysis_id": str(analysis.id), "samples": samples, "missing_samples": missing,
+            "observations": recorded, "source": SOURCE}

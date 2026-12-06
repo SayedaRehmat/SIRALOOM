@@ -1683,6 +1683,19 @@ if Celery is not None:
             except SampleIdentityQCError as exc:
                 return {"analysis_id": analysis_id, "status": "FAILED", "error": str(exc)}
 
+    @celery_app.task(name="siraloom.import_family_genotypes", autoretry_for=(), acks_late=True)
+    def import_family_genotypes_task(analysis_id: str, actor_id: str | None = None):
+        from uuid import UUID as _UUID
+
+        from backend.app.domain.family_genotypes import FamilyGenotypeError, import_family_genotypes
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        with SessionLocal() as db:
+            try:
+                return import_family_genotypes(db, _UUID(analysis_id), actor_id=actor_id)
+            except FamilyGenotypeError as exc:
+                return {"analysis_id": analysis_id, "status": "FAILED", "error": str(exc)}
+
 else:
     class _UnavailableTask:
         def delay(self, *_args, **_kwargs):
@@ -1696,4 +1709,5 @@ else:
     run_resource_qualification_task = _UnavailableTask()
     run_phenotype_prioritisation_task = _UnavailableTask()
     run_sample_identity_qc_task = _UnavailableTask()
+    import_family_genotypes_task = _UnavailableTask()
     discover_scientific_resources = _UnavailableTask()
