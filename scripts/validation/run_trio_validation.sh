@@ -15,7 +15,7 @@
 #
 #     bash scripts/validation/run_trio_validation.sh <release-version>
 set -euo pipefail
-V="${1:?release version}"
+V="${1:?release version}"; RUN_KEY="${2:-trio_run}"
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 D=/srv/trio; OUT=/root/trio-results; mkdir -p "$D" "$OUT"; cd "$D"
 W="siraloom/siraloom-worker:$V"
@@ -61,6 +61,6 @@ docker run --rm --user 0 -v "$D:/d" -w /d --entrypoint bash "$W" -c '
   echo independent mendelian2 error sites: $(bcftools +mendelian2 trio.chr20.vcf.gz -p HG002,HG003,HG004 -m e -Ou | bcftools view -H | wc -l)
 ' | tee "$OUT/trio-prep.txt"
 cd "$SRC"
-python3 scripts/validation/run_trio_case.py --vcf "$D/trio.chr20.vcf.gz" --out "$OUT" 2>&1 | tail -40 | tee "$OUT/trio-case.txt"
+python3 scripts/validation/run_trio_case.py --run-key "$RUN_KEY" --vcf "$D/trio.chr20.vcf.gz" --out "$OUT" 2>&1 | tail -40 | tee "$OUT/trio-case.txt"
 tar -czf /root/trio-results.tgz -C /root trio-results
 python3 -c "import boto3; boto3.client('s3', region_name='ap-southeast-2').upload_file('/root/trio-results.tgz','siraloom-devbox-58c2c454c2','v3/results/trio-results.tgz'); print('results uploaded')"

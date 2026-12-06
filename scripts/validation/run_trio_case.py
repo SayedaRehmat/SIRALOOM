@@ -50,12 +50,13 @@ def main() -> int:
     parser.add_argument("--base", default="https://localhost")
     parser.add_argument("--vcf", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--run-key", default="trio_run", help="state key; a new key starts a new case")
     args = parser.parse_args()
     api = Api(args.base, None)
     for role in ("admin", "director", "bioinformatician"):
         api.login(role)
     as_bio = {"as_role": "bioinformatician"}
-    state = api.state.setdefault("trio_run", {})
+    state = api.state.setdefault(args.run_key, {})
 
     if "case_id" not in state:
         case = api.call("POST", "/cases", {"case_identifier": f"TRIO-{uuid.uuid4().hex[:8].upper()}", "language": "en",
