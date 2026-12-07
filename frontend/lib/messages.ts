@@ -597,6 +597,11 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "cases.callerReviewRequired"
+  | "cases.callerReviewExplain"
+  | "cases.callerReviewAccept"
+  | "cases.callerReviewSopPrompt"
+  | "cases.callerReviewRecorded"
   | "workspace.cancelAnalysis"
   | "workspace.cancelReasonPrompt"
   | "workspace.cancelRequested"
@@ -1984,6 +1989,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Durable workflow",
+    "cases.callerReviewRequired": "Caller review required before analysis",
+    "cases.callerReviewExplain": "This VCF uses a documented caller-specific field convention (for example DRAGEN Phred-scaled GP). A laboratory director must accept it under the laboratory's validated-pipeline SOP.",
+    "cases.callerReviewAccept": "Accept as laboratory director",
+    "cases.callerReviewSopPrompt": "SOP reference for the validated caller pipeline:",
+    "cases.callerReviewRecorded": "Caller review recorded. The file can now be analysed.",
     "workspace.cancelAnalysis": "Cancel analysis",
     "workspace.cancelReasonPrompt": "Reason for cancelling this analysis (recorded in the audit trail):",
     "workspace.cancelRequested": "Cancellation requested. The analysis stops at the next safe point.",
@@ -3121,6 +3131,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير عمل مستمر",
+    "cases.callerReviewRequired": "مطلوب مراجعة أداة الاستدعاء قبل التحليل",
+    "cases.callerReviewExplain": "يستخدم ملف VCF هذا اصطلاحاً خاصاً بأداة الاستدعاء (مثل GP بمقياس Phred في DRAGEN). يجب أن يقبله مدير المختبر وفق إجراء التشغيل القياسي للمسار المعتمد.",
+    "cases.callerReviewAccept": "القبول بصفة مدير المختبر",
+    "cases.callerReviewSopPrompt": "مرجع إجراء التشغيل القياسي لمسار أداة الاستدعاء المعتمد:",
+    "cases.callerReviewRecorded": "سُجلت مراجعة أداة الاستدعاء. يمكن الآن تحليل الملف.",
     "workspace.cancelAnalysis": "إلغاء التحليل",
     "workspace.cancelReasonPrompt": "سبب إلغاء هذا التحليل (يُسجَّل في سجل التدقيق):",
     "workspace.cancelRequested": "طُلب الإلغاء. سيتوقف التحليل عند أقرب نقطة آمنة.",

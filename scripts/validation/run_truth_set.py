@@ -148,7 +148,8 @@ def analyse(api: Api, vcf: Path, sample: str, profile: str, disease_context: str
         return
     row = next(a for a in api.call("GET", f"/cases/{state['case_id']}/artifacts", as_role="bioinformatician")
                if a["artifact_id"] == state["artifact_id"])
-    if row.get("workflow_eligibility") == "REVIEW_REQUIRED":
+    eligibility = row.get("workflow_eligibility") or (row.get("metadata") or {}).get("workflow_eligibility")
+    if eligibility == "REVIEW_REQUIRED":
         if not accept_caller_deviation_sop:
             raise SystemExit("caller semantic review required; rerun with --accept-caller-deviation <SOP id>")
         # The laboratory director records the decision under the laboratory's validated-pipeline SOP.

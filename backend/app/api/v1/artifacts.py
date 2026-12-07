@@ -198,6 +198,9 @@ def list_case_artifacts(case_id: UUID, db: Session = Depends(get_db), principal:
                 )
                 else None
             ),
+            # Whether the file can be analysed as is, or needs a laboratory decision first
+            # (REVIEW_REQUIRED: caller semantic review), stated explicitly for the case view.
+            "workflow_eligibility": (a.metadata_json or {}).get("workflow_eligibility"),
             "metadata": a.metadata_json or {},
             "created_at": a.created_at.isoformat(),
         }

@@ -42,6 +42,7 @@ type Artifact = {
   specimen_id?: string | null;
   paired_artifact_id?: string | null;
   validation_status: string;
+  workflow_eligibility?: string | null;
   metadata?: Record<string, unknown>;
 };
 
@@ -191,6 +192,27 @@ export default function Cases() {
       setMessage(`${t("cases.existing")}: ${data.case_identifier}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load case.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const acceptCallerDeviation = async (artifact: Artifact) => {
+    const sop = window.prompt(t("cases.callerReviewSopPrompt"));
+    if (!sop || !sop.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await apiFetch(`/artifacts/${artifact.artifact_id}/caller-semantic-review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision: "ACCEPT", sop_reference: sop.trim(),
+                               reason: "Caller pipeline validated by the laboratory; documented field deviation accepted." }),
+      });
+      setMessage(t("cases.callerReviewRecorded"));
+      await refreshCase();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -801,7 +823,17 @@ export default function Cases() {
               </div>
             </div>
 
-            {validPrimary ? (
+            {validPrimary && primaryArtifact?.workflow_eligibility === "REVIEW_REQUIRED" ? (
+              <div className="ready-callout warning-callout">
+                <strong>{t("cases.callerReviewRequired")}</strong>
+                <p>{t("cases.callerReviewExplain")}</p>
+                <button type="button" disabled={busy} onClick={() => acceptCallerDeviation(primaryArtifact)}>
+                  {t("cases.callerReviewAccept")}
+                </button>
+              </div>
+            ) : null}
+
+            {validPrimary && primaryArtifact?.workflow_eligibility !== "REVIEW_REQUIRED" ? (
               <div className="ready-callout">
                 <strong>{t("cases.readyAnalysis")}</strong>
 
