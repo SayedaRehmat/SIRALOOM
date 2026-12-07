@@ -308,7 +308,12 @@ def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> d
 
     rows = build_variant_rows(db, analysis_id)
     populations: dict[UUID, dict[str, PopulationObservation]] = defaultdict(dict)
-    for obs in db.scalars(select(PopulationObservation).where(PopulationObservation.analysis_id == analysis_id)).all():
+    # Only the columns triage reads: ORM objects for every observation of an exome-scale case
+    # cost hundreds of MB in the API process.
+    for obs in db.execute(select(
+        PopulationObservation.variant_id, PopulationObservation.population_code,
+        PopulationObservation.availability, PopulationObservation.allele_frequency,
+    ).where(PopulationObservation.analysis_id == analysis_id)).all():
         populations[obs.variant_id][obs.population_code] = obs
     from backend.app.application.phenotype_prioritisation import latest_scores_by_gene
 

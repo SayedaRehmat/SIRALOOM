@@ -121,23 +121,44 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
                 Variant.alternate,
             )
         ).all()
-    annotations = db.scalars(select(Annotation).where(Annotation.analysis_id == analysis_id)).all()
-    populations = db.scalars(select(PopulationObservation).where(PopulationObservation.analysis_id == analysis_id)).all()
-    evidence = db.scalars(select(Evidence).where(Evidence.analysis_id == analysis_id)).all()
-    acmg = db.scalars(select(ACMGAssessment).where(ACMGAssessment.analysis_id == analysis_id)).all()
+    # Exome-scale analyses hold ~80k annotations whose VEP payloads list every transcript; loading
+    # them all as ORM objects took the API to 6.7 GB and the kernel killed it (AWS real-data runs).
+    # Annotation payloads are streamed and reduced to the displayed fields; the other tables are
+    # read as the few columns the report uses.
+    summary_by_variant: dict[UUID, dict[str, object]] = {}
+    annotation_stream = db.execute(
+        select(Annotation.variant_id, Annotation.payload)
+        .where(Annotation.analysis_id == analysis_id)
+        .execution_options(yield_per=50)
+    )
+    for variant_id, payload in annotation_stream:
+        if variant_id in summary_by_variant:
+            continue
+        normalized = (payload or {}).get("normalized") or {}
+        gene, transcript, consequence, protein_change = annotation_display_fields(normalized)
+        summary_by_variant[variant_id] = {
+            "gene": gene, "transcript": transcript, "consequence": consequence, "protein_change": protein_change,
+            "clinvar": _first_value(normalized, ("clinvar", "significance"), ("clinvar_significance",)),
+            "functional": normalized.get("functional") if isinstance(normalized, dict) else None,
+            "splice": normalized.get("splice") if isinstance(normalized, dict) else None,
+            "gene_alternatives": _gene_alternatives(normalized, gene),
+        }
+    populations = db.execute(select(
+        PopulationObservation.variant_id, PopulationObservation.population_code,
+        PopulationObservation.allele_frequency, PopulationObservation.allele_number,
+    ).where(PopulationObservation.analysis_id == analysis_id)).all()
+    evidence = db.execute(select(Evidence.variant_id, Evidence.evidence_type).where(Evidence.analysis_id == analysis_id)).all()
+    acmg = db.execute(select(ACMGAssessment.variant_id, ACMGAssessment.criterion).where(ACMGAssessment.analysis_id == analysis_id)).all()
     classifications = db.scalars(select(Classification).where(Classification.analysis_id == analysis_id)).all()
     reportability = db.scalars(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == analysis_id)).all()
 
-    ann_by_variant: dict[UUID, Annotation] = {}
-    for row in annotations:
-        ann_by_variant.setdefault(row.variant_id, row)
-    pop_by_variant: dict[UUID, list[PopulationObservation]] = {}
+    pop_by_variant: dict[UUID, list] = {}
     for row in populations:
         pop_by_variant.setdefault(row.variant_id, []).append(row)
-    ev_by_variant: dict[UUID, list[Evidence]] = {}
+    ev_by_variant: dict[UUID, list] = {}
     for row in evidence:
         ev_by_variant.setdefault(row.variant_id, []).append(row)
-    acmg_by_variant: dict[UUID, list[ACMGAssessment]] = {}
+    acmg_by_variant: dict[UUID, list] = {}
     for row in acmg:
         acmg_by_variant.setdefault(row.variant_id, []).append(row)
     cls_by_variant: dict[UUID, list[Classification]] = {}
@@ -149,12 +170,10 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
 
     rows: list[dict[str, object]] = []
     for variant in variants:
-        ann = ann_by_variant.get(variant.id)
-        normalized = ((ann.payload or {}).get("normalized") or {}) if ann else {}
-        gene, transcript, consequence, protein_change = annotation_display_fields(normalized)
-        clinvar = _first_value(normalized, ("clinvar", "significance"), ("clinvar_significance",))
-        functional = normalized.get("functional") if isinstance(normalized, dict) else None
-        splice = normalized.get("splice") if isinstance(normalized, dict) else None
+        summary = summary_by_variant.get(variant.id) or {}
+        gene, transcript = summary.get("gene"), summary.get("transcript")
+        consequence, protein_change = summary.get("consequence"), summary.get("protein_change")
+        clinvar, functional, splice = summary.get("clinvar"), summary.get("functional"), summary.get("splice")
 
         by_code = {p.population_code: p for p in pop_by_variant.get(variant.id, [])}
         global_pop = by_code.get("GLOBAL")
@@ -189,7 +208,7 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
             "classification_state": classification.state if classification else "NOT_ASSESSED",
             "review_status": classification.review_status if classification else "NOT_REVIEWED",
             "reportability": str(reportability_value),
-            "gene_alternatives": _gene_alternatives(normalized, gene),
+            "gene_alternatives": summary.get("gene_alternatives") or [],
         })
     # The laboratory's own history of each variant (prior signed classifications, other cases carrying it).
     from backend.app.domain.lab_history import lab_history
