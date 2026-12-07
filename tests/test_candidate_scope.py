@@ -1,0 +1,65 @@
+"""Evidence and classification are collected for clinical candidates, as laboratories do."""
+from uuid import uuid4
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from backend.app.domain.candidate_scope import compute_candidate_scope, scope_policy
+from backend.app.infrastructure.db.base import Base
+from backend.app.infrastructure.db.models import Analysis, Annotation, Case, Organization, PopulationObservation, Resource, User
+
+
+def _case(db, configuration=None):
+    org = Organization(id=uuid4(), name="L")
+    user = User(id=uuid4(), organization_id=org.id, display_name="U", role="bioinformatician", status="ACTIVE")
+    case = Case(id=uuid4(), organization_id=org.id, case_identifier="C", status="ACTIVE", clinical_context={},
+                language="en", created_by=user.id)
+    analysis = Analysis(id=uuid4(), case_id=case.id, analysis_type="VARIANT_INTERPRETATION", workflow_id="variant-v1",
+                        workflow_version="2.1", status="RUNNING", reference_build="GRCh38", configuration=configuration or {})
+    resource = Resource(id=uuid4(), organization_id=org.id, name="gnomAD", provider="gnomad-local-tabix",
+                        resource_type="POPULATION", version="4.1", genome_build="GRCh38", access_method="LOCAL", status="ACTIVE")
+    db.add_all([org, user, case, analysis, resource]); db.flush()
+    analysis._resource_id = resource.id
+    return analysis
+
+
+def _variant(db, analysis, effect, af=None):
+    vid = uuid4()
+    db.add(Annotation(id=uuid4(), variant_id=vid, analysis_id=analysis.id, provider_name="VEP", provider_version="116",
+                      resource_name="vep", resource_version="116", payload={"normalized": {"effect": effect}}))
+    if af is not None:
+        db.add(PopulationObservation(id=uuid4(), analysis_id=analysis.id, variant_id=vid, resource_id=analysis._resource_id,
+                                     population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
+                                     allele_count=1, allele_number=100, allele_frequency=af, availability="AVAILABLE"))
+    return vid
+
+
+def test_scope_keeps_rare_coding_and_splice_and_excludes_common_or_intergenic(tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 's.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        rare_missense = _variant(db, a, "missense_variant", 0.0001)
+        splice_region = _variant(db, a, "splice_region_variant,intron_variant")
+        common_missense = _variant(db, a, "missense_variant", 0.20)
+        intergenic = _variant(db, a, "intergenic_variant")
+        unknown = _variant(db, a, "")
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert scope.includes(rare_missense) and scope.includes(splice_region) and scope.includes(unknown)
+    assert not scope.includes(common_missense) and not scope.includes(intergenic)
+    assert scope.metadata()["excluded_common"] == 1 and scope.metadata()["excluded_non_coding_non_splice"] == 1
+
+
+def test_all_variants_mode_and_policy_validation(tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'a.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db, {"candidate_scope": {"mode": "ALL_VARIANTS"}})
+        vid = _variant(db, a, "intergenic_variant")
+        db.commit()
+        assert compute_candidate_scope(db, a).includes(vid)
+    assert scope_policy({"candidate_scope": {"max_population_frequency": 0.01}}) == ("CLINICAL_CANDIDATES", 0.01)
+    import pytest
+    with pytest.raises(ValueError):
+        scope_policy({"candidate_scope": {"mode": "SOMETHING"}})

@@ -4487,6 +4487,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             )
 
                 created = 0
+                from backend.app.domain.candidate_scope import compute_candidate_scope
+
+                candidate_scope = compute_candidate_scope(db, analysis)
                 batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(evidence_step)
                 for start_i, end_i in _chunk_ranges(total_annotation_rows, batch_size):
@@ -4601,6 +4604,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         resource = resource_rows.get(obs.resource_id)
                         population_by_variant.setdefault(str(obs.variant_id), []).append({"observation_id": obs.id, "resource_name": resource.name if resource else None, "resource_version": resource.version if resource else None, "population_code": obs.population_code, "population_label": obs.population_label, "allele_count": obs.allele_count, "allele_number": obs.allele_number, "allele_frequency": obs.allele_frequency, "homozygote_count": obs.homozygote_count, "availability": obs.availability, "quality_status": obs.quality_status})
                     for ann_row in annotations:
+                        if not candidate_scope.includes(ann_row.variant_id):
+                            continue  # annotated and population-checked, not a clinical candidate
                         row = db.get(Variant, ann_row.variant_id)
                         if row is None:
                             continue
@@ -4878,6 +4883,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 persisted_evidence_count = _count_persisted_evidence(db, analysis.id)
                 evidence_step.input_artifacts = [str(normalized_artifact.id)] if normalized_artifact else []
                 evidence_metadata = {
+                    "candidate_scope": candidate_scope.metadata(),
                     "engine": engine.engine_id,
                     "engine_version": engine.engine_version,
                     "created_evidence": created,
@@ -5110,6 +5116,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 review_variants = 0
                 acmg_requires_human_review = False
                 proposed_variants = sum(1 for c in existing_classifications if c.state == "PROPOSED")
+                from backend.app.domain.candidate_scope import compute_candidate_scope
+
+                acmg_candidate_scope = compute_candidate_scope(db, analysis)
                 batch_size = int(analysis.configuration.get("acmg_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(acmg_step)
                 # One ordered id list instead of OFFSET pagination (which rescans every earlier
@@ -5147,6 +5156,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         PopulationObservation.variant_id.in_([ann.variant_id for ann in rows]),
                     )).all():
                         population_by_variant[observation.variant_id].append(observation)
+                    rows = [ann for ann in rows if acmg_candidate_scope.includes(ann.variant_id)]
                     for ann in rows:
                         normalized = (ann.payload or {}).get("normalized") or {}
                         gene = ((normalized.get("gene") or {}).get("symbol"))
