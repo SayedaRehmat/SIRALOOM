@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # initialisation) per invocation; Ensembl advises running it over large inputs (its own
     # internal buffer is 5,000 variants). One run per workflow partition, at most this many.
     vep_max_batch: int = 5000
+    # VEP --fork: parallel processes inside one VEP run (Ensembl's documented way to use several
+    # cores; output order and content are unchanged). 0 = available CPUs divided by the worker's
+    # concurrent analyses (CELERY_CONCURRENCY), capped at 8.
+    vep_fork: int = 0
     genebe_retry_attempts: int = 3
     genebe_retry_backoff_seconds: float = 2.0
     genebe_retry_max_backoff_seconds: float = 30.0

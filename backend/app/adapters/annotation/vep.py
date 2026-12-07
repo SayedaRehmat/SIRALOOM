@@ -32,6 +32,18 @@ from backend.app.domain.tool_execution import (
 )
 
 
+def _vep_fork_count() -> int:
+    import os
+
+    from backend.app.config import settings
+
+    configured = int(getattr(settings, "vep_fork", 0) or 0)
+    available = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    # Share the machine with the other analyses this worker runs at the same time.
+    concurrent = max(1, int(getattr(settings, "celery_concurrency", 1) or 1))
+    return max(1, min(configured or available // concurrent, 8))
+
+
 def _run_timeout_seconds(variant_count: int) -> int:
     """Wall-clock limit for one VEP run: start-up allowance plus a per-variant budget."""
     return 300 + max(0, int(variant_count)) // 2
@@ -287,6 +299,9 @@ class VEPProvider(ScientificResourceProvider):
                 "--flag_pick",
             ]
             cmd.extend(["--assembly", build])
+            forks = _vep_fork_count()
+            if forks > 1 and len(variants) >= 2 * forks:
+                cmd.extend(["--fork", str(forks)])
             annotation_options = ["--canonical", "--symbol", "--transcript_version", "--flag_pick"]
             if build == "GRCh38":
                 # Ensembl documents MANE annotations for human GRCh38 only.

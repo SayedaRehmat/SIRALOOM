@@ -751,3 +751,19 @@ def test_vep_uses_persistent_common_executor_when_environment_is_assigned(monkey
     assert cache_binding.sha256 == cache_check["tree_sha256"]
     assert result.metadata["tool_execution_record_id"]
     assert result.payload[0]["allele_string"] == "A/G"
+
+
+def test_vep_fork_shares_cpus_with_concurrent_analyses(monkeypatch):
+    import os
+
+    from backend.app.adapters.annotation import vep
+    from backend.app.config import settings
+
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: set(range(16)), raising=False)
+    monkeypatch.setattr(settings, "vep_fork", 0)
+    monkeypatch.setattr(settings, "celery_concurrency", 4)
+    assert vep._vep_fork_count() == 4
+    monkeypatch.setattr(settings, "celery_concurrency", 1)
+    assert vep._vep_fork_count() == 8  # capped
+    monkeypatch.setattr(settings, "vep_fork", 2)
+    assert vep._vep_fork_count() == 2
