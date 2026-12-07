@@ -1191,7 +1191,7 @@ export default function Home() {
         <header className="topbar">
           <div>
             <div className="eyebrow">{t("workspace.eyebrow")}</div>
-            <h1>SIRALOOM <span>{t("workflow.variantFile")}</span></h1>
+            <h1>SIRALOOM <span>{t("workspace.productName")}</span></h1>
           </div>
           <div className="connection"><span className={`dot ${connection}`} />{connection === "online" ? t("workspace.backendConnected") : connection === "checking" ? t("workspace.checkingBackend") : t("workspace.reconnecting")}</div>
         </header>
@@ -1208,7 +1208,7 @@ export default function Home() {
       <header className="topbar">
         <div>
           <div className="eyebrow">{t("workspace.eyebrow")}</div>
-          <h1>SIRALOOM <span>{t("workflow.variantFile")}</span></h1>
+          <h1>SIRALOOM <span>{t("workspace.productName")}</span></h1>
           <p className="subtitle">{t("workspace.subtitle")}</p>
         </div>
         <div className="connection"><span className={`dot ${connection}`} />{connection === "online" ? t("workspace.backendConnected") : connection === "checking" ? t("workspace.checkingBackend") : t("workspace.reconnecting")}</div>

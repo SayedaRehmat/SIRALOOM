@@ -597,6 +597,7 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "workspace.productName"
   | "cases.validationInProgress"
   | "workspace.candidatesInScope"
   | "policies.eyebrow"
@@ -2336,6 +2337,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Durable workflow",
+    "workspace.productName": "Variant",
     "cases.validationInProgress": "validation in progress…",
     "workspace.candidatesInScope": "candidates",
     "policies.eyebrow": "LABORATORY POLICY",
@@ -3825,6 +3827,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير عمل مستمر",
+    "workspace.productName": "Variant",
     "cases.validationInProgress": "جارٍ التحقق…",
     "workspace.candidatesInScope": "مرشحة",
     "policies.eyebrow": "سياسة المختبر",
