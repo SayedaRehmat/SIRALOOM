@@ -597,6 +597,8 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "caseAccess.member"
+  | "caseAccess.role"
   | "caseTabs.overview"
   | "caseTabs.clinical"
   | "caseTabs.family"
@@ -2351,7 +2353,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.inputPersisted": "Input is persisted before analysis begins.",
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
-    "workspace.durableWorkflow": "Durable workflow",
+    "workspace.durableWorkflow": "Workflow",
+    "caseAccess.member": "Member",
+    "caseAccess.role": "Role",
     "caseTabs.overview": "Overview",
     "caseTabs.clinical": "Clinical",
     "caseTabs.family": "Family",
@@ -3856,7 +3860,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.inputPersisted": "يتم حفظ الإدخال قبل بدء التحليل.",
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
-    "workspace.durableWorkflow": "سير عمل مستمر",
+    "workspace.durableWorkflow": "سير العمل",
+    "caseAccess.member": "العضو",
+    "caseAccess.role": "الدور",
     "caseTabs.overview": "نظرة عامة",
     "caseTabs.clinical": "السريري",
     "caseTabs.family": "العائلة",

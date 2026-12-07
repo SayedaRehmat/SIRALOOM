@@ -1324,7 +1324,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         </aside>}
 
         <section className="panel input-panel">
-          <div className="panel-head"><div><div className="section-kicker">{t("workspace.inputSection")}</div><h3>{t("workspace.vcfIntake")}</h3></div><span className="badge neutral">{t("workspace.phaseOne")}</span></div>
+          <div className="panel-head"><div><div className="section-kicker">{t("workspace.inputSection")}</div><h3>{t("workspace.vcfIntake")}</h3></div></div>
           <label>{t("workspace.vcfSpecimenOptional")}
             <select value={selectedSpecimenId} onChange={(e) => setSelectedSpecimenId(e.target.value)}>
               <option value="">{t("workspace.selectSpecimen")}</option>
@@ -1372,7 +1372,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </label>
           <div className="dropzone">
             <div className="drop-icon">VCF</div>
-            <div><strong>{file?.name ?? t("workspace.chooseVcf")}</strong><p>{t("workspace.inputPersisted")}</p></div>
+            <div><strong>{file?.name ?? t("workspace.chooseVcf")}</strong></div>
             <label className="secondary file-button">{t("workspace.choose")}<input type="file" accept=".vcf,.vcf.gz,.vcf.bgz" onChange={handleFile} hidden /></label>
           </div>
           <div className="actions-row">
@@ -1423,7 +1423,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             {preflightIssues.length ? <div className="preflight-issues"><strong>{t("workspace.preflightIssues")}</strong>{preflightIssues.map((issue: any, index: number) => <div className="preflight-issue" key={`${issue.capability ?? "resource"}-${issue.code ?? index}`}><b>{issue.capability ?? t("workspace.resource")}{issue.required ? ` · ${t("workspace.required")}` : ""}</b><span>{issue.message ?? issue.code ?? t("workspace.preflightIssues")}</span>{issue.code && <small>{issue.code}</small>}</div>)}</div> : <p className="muted">{t("workspace.preflightNoIssues")}</p>}
             {resourceStageReadiness.length > 0 && <details className="preflight-details"><summary>{t("workspace.preflightDetails")}</summary>{resourceStageReadiness.map(stage => <div className="preflight-stage" key={stage.step_id}><strong>{prettyStatus(stage.step_id)}</strong><span className={`badge ${stage.status === "BLOCKED" ? "danger" : "neutral"}`}>{prettyStatus(stage.status)}</span>{stage.selected.map((resource: any, index: number) => <small key={`${resource.resource_id ?? resource.provider ?? "resource"}-${index}`}>{resource.capability}: {resource.name ?? resource.provider} · {resource.version ?? "unversioned"}</small>)}{stage.issues.map((issue: any, index: number) => <small className="preflight-stage-issue" key={`${issue.code ?? "issue"}-${index}`}>{issue.capability}: {issue.message ?? issue.code}</small>)}</div>)}</details>}
           </div>}
-          {annotationProgress && <div className="run-meta"><span>{t("workspace.annotationCheckpoints")} {annotationProgress.completed}/{annotationProgress.total}</span><span>{t("workspace.checkpointPersisted")}</span></div>}
+          {annotationProgress && <div className="run-meta"><span>{t("workspace.annotationCheckpoints")} {annotationProgress.completed}/{annotationProgress.total}</span></div>}
           {analysis?.started_at && <div className="run-meta"><span>{t("workspace.started")} {formatDate(analysis.started_at)}</span><span>{t("workspace.lastUpdate")} {formatDate(analysis.completed_at ?? analysis.started_at)}</span></div>}
           {analysis?.next_step && ["REQUIRES_REVIEW", "BLOCKED", "FAILED", "RESOURCE_FAILURE"].includes(String(analysis?.status)) && (
             <div className="ready-callout">

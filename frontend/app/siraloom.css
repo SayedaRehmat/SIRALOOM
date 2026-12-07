@@ -44,3 +44,12 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .badge { border-radius: 99px !important; font: 500 11.5px var(--sl-font) !important; letter-spacing: 0 !important; text-transform: none !important; padding: 3px 10px !important; }
 .siraloom-workspace table th { font: 500 11.5px var(--sl-font) !important; letter-spacing: .05em; text-transform: uppercase; color: var(--sl-subtle) !important; }
 .siraloom-workspace .case-tab-grid { grid-template-columns: 1.2fr 1fr !important; }
+.sl-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sl-table th { text-align: start; padding: 10px 12px; border-bottom: 1px solid var(--sl-line); }
+.sl-table td { padding: 12px; border-bottom: 1px solid var(--sl-surface-2); color: var(--sl-text); vertical-align: middle; }
+.sl-table input[type=checkbox] { accent-color: var(--sl-primary); width: 16px; height: 16px; }
+.case-overview-actions { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.siraloom-workspace .case-dossier-summary { background: var(--sl-surface); border: 1px solid var(--sl-line); border-radius: 12px; }
+/* Inside an open case the tab names the page: hide the page's own title block. */
+.case-bar + * > header:first-child, .case-bar + * > .page-header:first-child { display: none !important; }
+.case-bar + main, .case-bar + div { padding-top: 0 !important; }

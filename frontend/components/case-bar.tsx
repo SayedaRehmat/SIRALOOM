@@ -15,8 +15,13 @@ export function CaseBar() {
   const [caseId, setCaseId] = useState("");
   const [identifier, setIdentifier] = useState("");
   useEffect(() => {
-    setCaseId(window.localStorage.getItem("siraloom.case_id") ?? "");
-    setIdentifier(window.localStorage.getItem("siraloom.case_identifier") ?? "");
+    const read = () => {
+      setCaseId(window.localStorage.getItem("siraloom.case_id") ?? "");
+      setIdentifier(window.localStorage.getItem("siraloom.case_identifier") ?? "");
+    };
+    read();
+    window.addEventListener("siraloom-case", read);
+    return () => window.removeEventListener("siraloom-case", read);
   }, [pathname]);
   const onCaseRoute = CASE_ROUTES.some((r) => pathname.startsWith(r)) || (caseId && pathname === `/app/cases/${caseId}`);
   if (!onCaseRoute || !caseId) return null;
