@@ -1,0 +1,52 @@
+/* SIRALOOM design tokens — the single source of colour, type and spacing.
+   Palette: soft lilac (the woven piece) with sage (the thread end) on a warm plum ink. */
+:root {
+  --sl-ink: #2F2540;
+  --sl-text: #3B3348;
+  --sl-muted: #6E6680;
+  --sl-subtle: #9A93A8;
+
+  --sl-canvas: #FAF8FC;
+  --sl-surface: #FFFFFF;
+  --sl-surface-2: #F6F2FA;
+  --sl-line: #E7E1EE;
+  --sl-line-strong: #D5CBE2;
+
+  --sl-lilac-50: #F7F2FB;
+  --sl-lilac-100: #EFE6F7;
+  --sl-lilac-200: #E2D4F0;
+  --sl-lilac-300: #CDB8E6;
+  --sl-lilac-400: #B59BD6;
+  --sl-lilac-600: #7E62AE;
+  --sl-lilac-700: #5E4691;
+  --sl-lilac-800: #46346E;
+
+  --sl-sage-50: #F4F7EA;
+  --sl-sage-100: #E8EFD2;
+  --sl-sage-300: #C9D79A;
+  --sl-sage-500: #A9BE5E;
+  --sl-sage-700: #5B6E26;
+
+  --sl-success: #3E6B2E;
+  --sl-success-bg: #EDF4E4;
+  --sl-warning: #8A5A0B;
+  --sl-warning-bg: #FBF1DC;
+  --sl-danger: #A3364B;
+  --sl-danger-bg: #FBEAEE;
+
+  --sl-primary: var(--sl-lilac-700);
+  --sl-primary-hover: var(--sl-lilac-800);
+  --sl-focus: 0 0 0 3px rgba(126, 98, 174, .28);
+  --sl-shadow-1: 0 1px 2px rgba(47, 37, 64, .06);
+  --sl-shadow-2: 0 8px 24px rgba(47, 37, 64, .07);
+
+  --sl-radius-s: 6px;
+  --sl-radius-m: 10px;
+  --sl-radius-l: 14px;
+
+  --sl-font: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sl-font-ar: "IBM Plex Sans Arabic", "Inter Variable", "Segoe UI", Tahoma, sans-serif;
+  --sl-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+html[lang="ar"] { --sl-font: var(--sl-font-ar); }
+body { font-family: var(--sl-font); color: var(--sl-text); background: var(--sl-canvas); }

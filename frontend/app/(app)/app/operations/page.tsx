@@ -122,7 +122,6 @@ export default function OperationsPage() {
   const copy = Object.fromEntries(Object.keys(englishCopy).map((key) => [
     key,
     language === "ar" ? arabicCopy[key as keyof typeof arabicCopy]
-      : language === "bilingual" ? `${englishCopy[key as keyof typeof englishCopy]} · ${arabicCopy[key as keyof typeof arabicCopy]}`
       : englishCopy[key as keyof typeof englishCopy]
   ])) as Record<keyof typeof englishCopy, string>;
 

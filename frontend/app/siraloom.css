@@ -1,0 +1,15 @@
+/* SIRALOOM component layer: loaded last, built only on tokens.css. */
+.brand { display: inline-flex !important; flex-direction: row !important; align-items: center !important; gap: 10px !important; font-size: inherit !important; text-decoration: none; color: var(--sl-ink); }
+.brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+.brand .brand-name { font-size: 16px; font-weight: 600; letter-spacing: .28em; color: var(--sl-ink); }
+.brand .brand-tagline { font-size: 11px; font-weight: 400; letter-spacing: .02em; color: var(--sl-muted); margin-top: 3px; text-transform: none; }
+.brand-dark .brand-name { color: #F3ECF8; }
+.brand-dark .brand-tagline { color: var(--sl-lilac-300); }
+html[lang="ar"] .brand .brand-name { letter-spacing: .28em; direction: ltr; }
+
+.language-switcher { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--sl-line); border-radius: 999px; background: var(--sl-surface); }
+.language-switcher button { border: 0; background: transparent; color: var(--sl-muted); font: 500 12px/1 var(--sl-font); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.language-switcher button:last-child { font-family: var(--sl-font-ar); }
+.language-switcher button.active { background: var(--sl-lilac-100); color: var(--sl-lilac-800); }
+.brand .brand-text { align-items: flex-start; }
+.app-nav-brand .brand-tagline { max-width: 150px; }

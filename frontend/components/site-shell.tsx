@@ -8,12 +8,12 @@ import { LanguageSwitcher } from "./language-switcher";
 
 export function SiteShell({ children, showLanguageSwitcher = true }: { children: ReactNode; showLanguageSwitcher?: boolean }) {
   const { language } = useLanguage();
-  const bilingual = (en: string, ar: string) => language === "ar" ? ar : language === "bilingual" ? `${en} · ${ar}` : en;
+  const bilingual = (en: string, ar: string) => language === "ar" ? ar : en;
 
   return (
     <div className="public-site">
       <header className="site-header" role="banner">
-        <Link href="/" className="site-brand-link" aria-label="SIRALOOM home"><Brand /></Link>
+        <Brand />
         <nav className="site-nav" aria-label="Primary navigation">
           <Link href="/services">{bilingual("Product", "المنتج")}</Link>
           <Link href="/about">{bilingual("For laboratories", "للمختبرات")}</Link>
@@ -30,7 +30,7 @@ export function SiteShell({ children, showLanguageSwitcher = true }: { children:
       <footer className="site-footer">
         <div className="footer-main">
           <div>
-            <Link href="/" className="site-brand-link" aria-label="SIRALOOM home"><Brand /></Link>
+            <Brand />
             <p>{bilingual("Case-based genomic workflow software for analysis, interpretation, review and reporting.", "منصة لإدارة سير العمل الجينومي القائم على الحالات للتحليل والتفسير والمراجعة وإصدار التقارير.")}</p>
           </div>
           <div className="footer-links">

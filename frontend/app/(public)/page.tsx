@@ -6,7 +6,7 @@ import { useLanguage } from "../../lib/i18n";
 
 export default function Home() {
   const { language } = useLanguage();
-  const label = (en: string, ar: string) => language === "ar" ? ar : language === "bilingual" ? `${en} · ${ar}` : en;
+  const label = (en: string, ar: string) => language === "ar" ? ar : en;
   const lifecycle = [
     ["Case intake", "استقبال الحالة"],
     ["VCF validation", "التحقق من VCF"],

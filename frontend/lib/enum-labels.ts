@@ -86,7 +86,5 @@ export function enumLabel(language: AppLanguage, value: unknown): string {
   if (value == null || value === "") return "—";
   const english = englishLabel(value);
   const arabic = ENUM_AR[String(value).toUpperCase()];
-  if (language === "en" || !arabic) return english;
-  if (language === "ar") return arabic;
-  return `${english} · ${arabic}`;
+  return language === "ar" && arabic ? arabic : english;
 }

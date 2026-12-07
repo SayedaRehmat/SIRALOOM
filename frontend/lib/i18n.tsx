@@ -4,14 +4,14 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { messages, type TranslationKey } from "./messages";
 import { enumLabel } from "./enum-labels";
 
-export type AppLanguage = "en" | "ar" | "bilingual";
+export type AppLanguage = "en" | "ar";
 export type AppDirection = "ltr" | "rtl";
 
 const cookieKey = "siraloom.language";
 const defaultLanguage: AppLanguage = "en";
 
 function isAppLanguage(value: string | null): value is AppLanguage {
-  return value === "en" || value === "ar" || value === "bilingual";
+  return value === "en" || value === "ar";
 }
 
 function directionFor(language: AppLanguage): AppDirection {
@@ -30,8 +30,7 @@ function persistLanguage(language: AppLanguage) {
 export function getMessage(language: AppLanguage, key: TranslationKey): string {
   const english = messages.en[key] ?? key;
   if (language === "en") return english;
-  if (language === "ar") return messages.ar[key] ?? english;
-  return `${english} · ${messages.ar[key] ?? english}`;
+  return messages.ar[key] ?? english;
 }
 
 type LanguageContextValue = {
