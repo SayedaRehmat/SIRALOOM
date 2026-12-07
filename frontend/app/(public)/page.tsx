@@ -2,98 +2,114 @@
 
 import Link from "next/link";
 import { SiteShell } from "../../components/site-shell";
+import { WovenWordmark } from "../../components/brand";
 import { useLanguage } from "../../lib/i18n";
 
 export default function Home() {
   const { language } = useLanguage();
-  const label = (en: string, ar: string) => language === "ar" ? ar : en;
-  const lifecycle = [
-    ["Case intake", "استقبال الحالة"],
-    ["VCF validation", "التحقق من VCF"],
-    ["Normalization", "التطبيع"],
-    ["Annotation", "التعليق"],
-    ["Population", "بيانات السكان"],
-    ["Evidence", "الأدلة"],
-    ["ACMG assessment", "تقييم ACMG"],
-    ["Human review", "المراجعة البشرية"],
-    ["Reportability", "قابلية الإبلاغ"],
-    ["Sign-out", "اعتماد التقرير"],
-    ["Provenance & reanalysis", "سلسلة المصدر وإعادة التحليل"],
+  const L = (en: string, ar: string) => (language === "ar" ? ar : en);
+  const steps: Array<[string, string]> = [
+    ["VCF intake", "استقبال VCF"], ["Annotation", "التوصيف"], ["Population", "التكرار السكاني"], ["Evidence", "الأدلة"],
+    ["ACMG/AMP", "ACMG/AMP"], ["Review", "المراجعة"], ["Report", "التقرير"], ["Reanalysis", "إعادة التحليل"],
   ];
-
+  const rows: Array<[string, string, string, string, string]> = [
+    ["SCN1A", "c.2836C>T p.(Arg946Cys)", "p", L("Pathogenic", "ممرض"), L("de novo", "مستجد")],
+    ["KCNQ2", "c.881C>T p.(Ala294Val)", "lp", L("Likely pathogenic", "مرجح الإمراض"), L("de novo", "مستجد")],
+    ["CDKL5", "c.215T>C p.(Ile72Thr)", "v", L("Uncertain significance", "غير محدد الأهمية"), L("X-linked", "مرتبط بـ X")],
+    ["PCDH19", "c.1019A>G p.(Asn340Ser)", "lb", L("Likely benign", "مرجح الحميدية"), L("maternal", "من الأم")],
+  ];
+  const methods: Array<[string, string, string]> = [
+    ["Ensembl VEP", "Consequences on MANE transcripts", "العواقب على نصوص MANE"],
+    ["gnomAD", "Population frequency, allele number", "التكرار السكاني وعدد الأليلات"],
+    ["ClinVar · ClinGen", "Assertions, dosage, gene–disease", "التأكيدات والجرعة وعلاقة الجين بالمرض"],
+    ["ACMG/AMP 2015", "Criteria with ClinGen SVI points", "المعايير مع نقاط ClinGen SVI"],
+    ["HPO · Exomiser", "Phenotype-driven prioritisation", "الترتيب حسب النمط الظاهري"],
+  ];
   return (
     <SiteShell showLanguageSwitcher>
-      <main className="public-main">
-        <section className="public-hero-v2">
-          <div className="hero-copy-v2">
-            <p className="eyebrow">{label("GENOMIC WORKFLOW SOFTWARE FOR LABORATORIES", "برمجيات سير العمل الجينومي للمختبرات")}</p>
-            <h1>{label("One governed case record from VCF intake to reviewed report.", "سجل حالة محكوم واحد من إدخال VCF إلى التقرير المراجع.")}</h1>
-            <p className="lead">{label(
-              "Manage cases, specimens, files, analysis checkpoints, evidence, human review, reporting and reanalysis in one traceable workspace.",
-              "أدر الحالات والعينات والملفات ونقاط حفظ التحليل والأدلة والمراجعة البشرية والتقارير وإعادة التحليل في مساحة عمل قابلة للتتبع."
+      <main>
+        <section className="hero">
+          <div className="sl-wrap">
+            <p className="kicker">{L("The genomic laboratory platform", "منصة المختبر الجينومي")}</p>
+            <WovenWordmark width={980} height={150} />
+            <h1>{L("Every thread of genomic work, woven into one record.", "كل خيوط العمل الجينومي، منسوجة في سجل واحد.")}</h1>
+            <p className="lede">{L(
+              "SIRALOOM brings sequencing results, reference data, evidence and expert decisions into one platform that your laboratory installs, runs and controls.",
+              "يجمع SIRALOOM نتائج التسلسل والبيانات المرجعية والأدلة وقرارات الخبراء في منصة واحدة يثبّتها مختبرك ويشغّلها ويتحكم بها."
             )}</p>
-            <div className="actions">
-              <Link className="button" href="/signup">{label("Request trial access", "طلب الوصول التجريبي")}</Link>
-              <Link className="text-link" href="/services">{label("Explore the workflow", "استكشف سير العمل")} →</Link>
+            <div className="hero-actions">
+              <Link className="btn btn-primary btn-lg" href="/contact">{L("Request a demo", "اطلب عرضاً")}</Link>
+              <Link className="btn btn-quiet btn-lg" href="/services/variant">{L("SIRALOOM Germline", "SIRALOOM Germline")}</Link>
             </div>
-            <p className="public-qualification-note">{label(
-              "Software capability is not clinical validation. Each laboratory must qualify its deployment, resources and workflow before clinical use.",
-              "قدرات البرمجيات لا تعني التحقق السريري. يجب على كل مختبر تأهيل النشر والموارد وسير العمل قبل الاستخدام السريري."
-            )}</p>
-          </div>
-
-          <div className="workflow-console" aria-label={label("Illustrative workflow, synthetic data only", "سير عمل توضيحي ببيانات اصطناعية فقط")}>
-            <div className="console-header">
-              <span>{label("ILLUSTRATIVE CASE WORKFLOW", "سير عمل حالة توضيحي")}</span>
-              <span className="console-status"><i />{label("Example only", "مثال فقط")}</span>
-            </div>
-            <div className="console-case">
-              <div>
-                <small>DEMO-CASE-001 · {label("Synthetic example", "مثال اصطناعي")}</small>
-                <strong>{label("Germline variant analysis", "تحليل متغيرات وراثية")}</strong>
-                <span>WES · GRCh38 · {label("No patient data", "لا توجد بيانات مرضى")}</span>
-              </div>
-              <b>VCF</b>
-            </div>
-            <div className="console-stage">
-              <div className="stage-complete" /><span>{label("Validated", "تم التحقق")}</span><i>→</i>
-              <div className="stage-active" /><span>{label("Analysis", "التحليل")}</span><i>→</i>
-              <div className="stage-pending" /><span>{label("Review", "المراجعة")}</span>
-            </div>
-            <div className="console-grid">
-              <div><small>{label("Workflow state", "حالة سير العمل")}</small><strong>{label("Checkpointed", "نقاط حفظ")}</strong></div>
-              <div><small>{label("Evidence", "الأدلة")}</small><strong>{label("Source-linked", "مرتبطة بالمصدر")}</strong></div>
-              <div><small>{label("Classification", "التصنيف")}</small><strong>{label("Reviewer required", "تتطلب مراجعاً")}</strong></div>
-              <div><small>{label("Report", "التقرير")}</small><strong>{label("Pending sign-out", "بانتظار الاعتماد")}</strong></div>
-            </div>
-            <div className="console-footer"><span>{label("Resource versions", "إصدارات الموارد")}</span><strong>{label("Recorded per analysis", "مسجلة لكل تحليل")}</strong></div>
-            <p className="console-disclaimer">{label("Illustrative interface, not a live patient case or a clinical result.", "واجهة توضيحية وليست حالة مريض حقيقية أو نتيجة سريرية.")}</p>
           </div>
         </section>
 
-        <section className="public-section-v2 intro-section">
-          <p className="section-kicker">{label("BUILT AROUND THE LABORATORY WORKFLOW", "مصمم حول سير عمل المختبر")}</p>
-          <h2>{label("Make the case, the evidence and the decision traceable together.", "اربط الحالة والأدلة والقرار ضمن سجل قابل للتتبع.")}</h2>
-          <p>{label(
-            "Keep computational output separate from authorized human decisions, and preserve the context needed to review previous work.",
-            "افصل المخرجات الحسابية عن القرارات البشرية المصرح بها، واحتفظ بالسياق اللازم لمراجعة العمل السابق."
-          )}</p>
+        <section className="section">
+          <div className="sl-wrap">
+            <div className="section-head">
+              <div><p className="kicker">{L("One platform", "منصة واحدة")}</p><h2 style={{ marginTop: 14 }}>{L("The case stays whole, from intake to reanalysis.", "تبقى الحالة كاملة، من الاستقبال حتى إعادة التحليل.")}</h2></div>
+              <p className="body">{L(
+                "Genomic laboratories run their work across pipelines, spreadsheets, databases and documents. SIRALOOM joins them around the case, so every result, decision and report can be traced back to its source.",
+                "تُدار أعمال المختبرات الجينومية عبر خطوط معالجة وجداول وقواعد بيانات ومستندات متفرقة. يجمعها SIRALOOM حول الحالة، فيمكن تتبع كل نتيجة وقرار وتقرير إلى مصدره."
+              )}</p>
+            </div>
+            <div className="grid-3">
+              <div><span className="num">01</span><h3>{L("One record per case", "سجل واحد لكل حالة")}</h3><p className="body" style={{ marginTop: 10 }}>{L("Specimens, files, analyses, evidence, decisions and signed reports stay connected.", "تبقى العينات والملفات والتحليلات والأدلة والقرارات والتقارير الموقّعة مترابطة.")}</p></div>
+              <div><span className="num">02</span><h3>{L("Evidence with provenance", "أدلة موثقة المصدر")}</h3><p className="body" style={{ marginTop: 10 }}>{L("Each result records the tool, version and source release that produced it.", "تسجّل كل نتيجة الأداة والإصدار ونسخة المصدر التي أنتجتها.")}</p></div>
+              <div><span className="num">03</span><h3>{L("Under your governance", "تحت حوكمة مختبرك")}</h3><p className="body" style={{ marginTop: 10 }}>{L("Installed on your infrastructure, with roles, SOP-backed policies and a complete audit trail.", "تثبيت على بنيتك التحتية، مع أدوار وسياسات مستندة إلى إجراءات التشغيل وسجل تدقيق كامل.")}</p></div>
+            </div>
+          </div>
         </section>
 
-        <section className="public-feature-grid-v2">
-          <article><span>01</span><h3>{label("Workflow state", "حالة سير العمل")}</h3><p>{label("Persisted steps, artifacts and checkpoints are designed to support controlled retry and recovery. Validate failure handling in the target deployment.", "صُممت الخطوات والملفات ونقاط الحفظ المستمرة لدعم إعادة المحاولة والاستعادة المنضبطة. تحقّق من معالجة الأعطال في بيئة النشر المستهدفة.")}</p></article>
-          <article><span>02</span><h3>{label("Human review", "المراجعة البشرية")}</h3><p>{label("Review evidence, document criterion decisions, retain classification history and keep reportability separate from pathogenicity.", "راجع الأدلة ووثّق قرارات المعايير واحتفظ بتاريخ التصنيف وافصل قابلية الإبلاغ عن إمراضية المتغير.")}</p></article>
-          <article><span>03</span><h3>{label("Governed resources", "الموارد المحكومة")}</h3><p>{label("Record resource identity and versions, and require compatibility and laboratory approval rather than treating registry entries as automatically executable.", "سجّل هوية الموارد وإصداراتها، واشترط التوافق واعتماد المختبر بدلاً من اعتبار كل سجل مورداً قابلاً للتنفيذ تلقائياً.")}</p></article>
+        <section className="section">
+          <div className="sl-wrap">
+            <div className="section-head">
+              <div><p className="kicker">{L("First application", "التطبيق الأول")}</p><h2 style={{ marginTop: 14 }}>SIRALOOM Germline</h2></div>
+              <p className="body">{L(
+                "Interpretation of germline SNVs and indels — from the VCF your pipeline produces to a signed report, and back again when evidence changes.",
+                "تفسير المتغيرات الوراثية الصغيرة (SNV وindel) — من ملف VCF الذي ينتجه خط المعالجة لديك حتى التقرير الموقّع، والعودة إليه عند تغيّر الأدلة."
+              )}</p>
+            </div>
+            <div className="steps">{steps.map(([en, ar]) => <div key={en}>{L(en, ar)}</div>)}</div>
+            <div className="panel-preview" aria-label={L("Interface preview", "معاينة الواجهة")}>
+              <div className="bar"><span>GV-2026-0184 · {L("Proband · trio", "المريض الأساسي · ثلاثي")}</span><span className="tag">{L("In review", "قيد المراجعة")}</span></div>
+              <table>
+                <thead><tr><th>{L("Gene", "الجين")}</th><th>HGVS</th><th>{L("Classification", "التصنيف")}</th><th>{L("Inheritance", "الوراثة")}</th></tr></thead>
+                <tbody>{rows.map(([g, h, c, label, inh]) => <tr key={g}><td><strong>{g}</strong></td><td className="mono" dir="ltr">{h}</td><td><span className={`cls ${c}`}>{label}</span></td><td>{inh}</td></tr>)}</tbody>
+              </table>
+              <div className="foot"><span>ACMG/AMP · ClinGen SVI · VEP 116 · gnomAD v4.1</span><span>{L("Illustrative data", "بيانات توضيحية")}</span></div>
+            </div>
+          </div>
         </section>
 
-        <section className="public-section-v2 product-section">
-          <div><p className="section-kicker">{label("WORKSPACE", "مساحة العمل")}</p><h2>{label("A case-first operational view.", "واجهة تشغيل تتمحور حول الحالة.")}</h2><p>{label("Move from the case list to specimen and input files, then into analysis status, variant evidence, review decisions, reports and audit history.", "انتقل من قائمة الحالات إلى العينات والملفات، ثم إلى حالة التحليل وأدلة المتغيرات وقرارات المراجعة والتقارير وسجل التدقيق.")}</p></div>
-          <div className="product-aside"><p className="section-kicker">{label("LABORATORY DEPLOYMENT", "نشر المختبر")}</p><p>{label("SIRALOOM can be installed with laboratory-controlled persistent storage, references, databases and worker infrastructure. Capacity limits, security, backup/restore and large-file performance must be measured and qualified on the lab's own systems.", "يمكن تثبيت SIRALOOM مع التخزين المستمر والمراجع وقواعد البيانات وبنية العاملين التي يتحكم بها المختبر. يجب قياس حدود السعة والأمان والنسخ الاحتياطي/الاستعادة وأداء الملفات الكبيرة وتأهيلها على أنظمة المختبر نفسه.")}</p><Link className="text-link" href="/services">{label("Deployment details", "تفاصيل النشر")} →</Link></div>
+        <section className="section">
+          <div className="sl-wrap">
+            <div className="section-head">
+              <div><p className="kicker">{L("Established methods", "منهجيات راسخة")}</p><h2 style={{ marginTop: 14 }}>{L("Built on the standards laboratories already use.", "مبني على المعايير التي تستخدمها المختبرات.")}</h2></div>
+              <p className="body">{L("SIRALOOM runs recognised tools and reference releases, records their versions, and applies published interpretation guidelines.", "يشغّل SIRALOOM أدوات ومراجع معتمدة، ويسجّل إصداراتها، ويطبّق إرشادات التفسير المنشورة.")}</p>
+            </div>
+            <div className="methods">{methods.map(([n, en, ar]) => <div key={n}><strong dir="ltr">{n}</strong><span>{L(en, ar)}</span></div>)}</div>
+          </div>
         </section>
 
-        <section className="public-section-v2 lifecycle-section">
-          <p className="section-kicker">{label("CASE LIFECYCLE", "دورة حياة الحالة")}</p>
-          <div className="lifecycle-line">{lifecycle.map(([en, ar], index) => <span key={en}><b>{String(index + 1).padStart(2, "0")}</b>{label(en, ar)}</span>)}</div>
+        <section className="section">
+          <div className="sl-wrap">
+            <div className="facts">
+              <div className="fact"><strong>{L("Runs in your laboratory", "يعمل داخل مختبرك")}</strong><span>{L("Installed on your own servers. Patient data stays on your infrastructure.", "يُثبَّت على خوادمك. تبقى بيانات المرضى على بنيتك التحتية.")}</span></div>
+              <div className="fact"><strong>{L("Caller-aware intake", "استقبال يراعي أداة الاستدعاء")}</strong><span>{L("VCFs from DRAGEN, GATK and DeepVariant, validated against your reference.", "ملفات VCF من DRAGEN وGATK وDeepVariant، يتم التحقق منها مقابل المرجع لديك.")}</span></div>
+              <div className="fact"><strong>{L("Exome, genome and trio", "إكسوم وجينوم وثلاثي")}</strong><span>{L("Singleton and family analyses with inheritance and segregation evidence.", "تحليلات فردية وعائلية مع أدلة الوراثة والانعزال.")}</span></div>
+              <div className="fact"><strong>{L("English and Arabic", "الإنجليزية والعربية")}</strong><span>{L("The full interface in both languages, including right-to-left layout.", "الواجهة كاملة باللغتين، بما في ذلك الاتجاه من اليمين إلى اليسار.")}</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section" style={{ borderTop: 0, paddingTop: 24 }}>
+          <div className="sl-wrap">
+            <div className="band">
+              <h2>{L("See SIRALOOM with your own data.", "شاهد SIRALOOM ببياناتك.")}</h2>
+              <Link className="btn btn-primary btn-lg" href="/contact">{L("Request a demo", "اطلب عرضاً")}</Link>
+            </div>
+          </div>
         </section>
       </main>
     </SiteShell>
