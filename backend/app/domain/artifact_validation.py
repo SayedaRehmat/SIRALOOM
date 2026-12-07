@@ -285,6 +285,9 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
         artifact.metadata_json = metadata
         db.add(artifact)
         db.add(case)
+        # The application session does not autoflush: write this artifact's result before
+        # the aggregate status query below reads the case's artifacts.
+        db.flush()
         if kind == "VCF":
             # Lock only after this artifact's validation result is staged, so
             # independent VCF validation can run concurrently. The lock must

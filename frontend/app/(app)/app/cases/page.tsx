@@ -222,6 +222,17 @@ export default function Cases() {
 
     setCaseData(data);
     setArtifacts(files);
+    const rows: Artifact[] = Array.isArray(files) ? files : [];
+    setPrimaryArtifact((current) => {
+      if (!current) return current;
+      const latest = rows.find((row) => row.artifact_id === current.artifact_id);
+      return latest ? { ...current, ...latest, filename: latest.filename ?? current.filename } : current;
+    });
+    setIndexArtifact((current) => {
+      if (!current) return current;
+      const latest = rows.find((row) => row.artifact_id === current.artifact_id);
+      return latest ? { ...current, ...latest, filename: latest.filename ?? current.filename } : current;
+    });
 
     const specimen = data.specimens?.[0];
 
@@ -233,6 +244,25 @@ export default function Cases() {
   useEffect(() => {
     loadCases();
   }, []);
+
+  const primaryStatus = primaryArtifact?.validation_status;
+  useEffect(() => {
+    if (!caseId || !primaryArtifact || !["PENDING", "VALIDATING", "QUEUED"].includes(String(primaryStatus))) return;
+    const timer = window.setInterval(() => {
+      refreshCase().catch(() => undefined);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [caseId, primaryArtifact?.artifact_id, primaryStatus]);
+
+  useEffect(() => {
+    if (!primaryArtifact || step !== 2) return;
+    if (primaryStatus === "VALID") {
+      setMessage(`${t("cases.upload")} ${t("cases.validatedSuccessfully")}`);
+      loadCases();
+    } else if (primaryStatus === "INVALID") {
+      setMessage(`${t("cases.upload")} ${t("cases.failedValidation")}`);
+    }
+  }, [primaryStatus]);
 
   useEffect(() => {
     if (caseId) {
@@ -316,6 +346,7 @@ export default function Cases() {
       setMessage(t("cases.registered"));
 
       await refreshCase();
+      await loadCases();
 
       setStep(2);
     } catch (e) {
@@ -389,7 +420,7 @@ export default function Cases() {
         }
       }
 
-      setMessage(uploadValidationMessage({
+      setMessage(["PENDING", "VALIDATING", "QUEUED"].includes(String(result.validation_status)) ? `${isIndex ? t("cases.indexLabel") : t("cases.upload")} · ${t("cases.validationInProgress")}` : uploadValidationMessage({
         status: result.validation_status,
         label: isIndex ? t("cases.indexLabel") : t("cases.upload"),
         successText: t("cases.validatedSuccessfully"),

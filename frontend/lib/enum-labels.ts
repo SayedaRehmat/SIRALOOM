@@ -50,7 +50,8 @@ export const ENUM_AR: Record<string, string> = {
   CLINICAL_INPUT: "إدخال سريري", CLINICIAN_EXAMINATION: "فحص الطبيب", MEDICAL_RECORD: "السجل الطبي",
   FAMILY_HISTORY: "التاريخ العائلي", LABORATORY_REPORT: "تقرير مختبر", PATIENT_REPORTED: "أبلغ عنه المريض", OTHER: "أخرى",
   // Roles
-  ADMIN: "مسؤول", PLATFORM_ADMIN: "مسؤول المنصة", LAB_DIRECTOR: "مدير المختبر", LAB_MANAGER: "مدير المختبر",
+  ADMIN: "مسؤول", ORGANIZATION_ADMIN: "مسؤول المؤسسة", CLINICAL_GENETICIST: "أخصائي الوراثة السريرية",
+  BIOINFORMATICIAN: "أخصائي المعلوماتية الحيوية", LAB_SCIENTIST: "عالم مختبر", READ_ONLY: "قراءة فقط", OK: "يعمل", PLATFORM_ADMIN: "مسؤول المنصة", LAB_DIRECTOR: "مدير المختبر", LAB_MANAGER: "مدير المختبر",
   ANALYST: "محلل", REVIEWER: "مراجع", MEDICAL_REVIEWER: "مراجع طبي", AUDITOR: "مدقق", CLINICAL_REVIEWER: "مراجع سريري",
   // Workflow steps
   NORMALIZE: "التطبيع", NORMALIZATION: "التطبيع", ANNOTATE: "التوصيف", ANNOTATION: "التوصيف", POPULATION: "التكرار السكاني",

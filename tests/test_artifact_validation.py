@@ -22,7 +22,7 @@ def validation_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         connect_args={"check_same_thread": False},
     )
     Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine, expire_on_commit=False, class_=Session)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, class_=Session)
     organization_id, case_id, user_id, specimen_id = uuid4(), uuid4(), uuid4(), uuid4()
     with factory() as db:
         organization = Organization(
