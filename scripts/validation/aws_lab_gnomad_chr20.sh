@@ -50,9 +50,10 @@ loc = f"/data/siraloom/resource-cache/{org}/gnomad-local-tabix/4.1-exomes-chr20/
 an_container = an_table.replace("/srv/siraloom/references", "/data/references")
 base = "https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1"
 json.dump({"key": "gnomad_chr20", "register": {
-    # Same identity as the laboratory's gnomAD resource: activation supersedes the subset version.
+    # Same identity (name, provider, build) and release as the laboratory gnomAD resource: activating
+    # this complete-chr20 dataset supersedes the truth-set subset. Version = publisher release (4.1).
     "name": "gnomAD v4.1 joint (laboratory subset)", "provider": "gnomad-local-tabix", "resource_type": "POPULATION",
-    "version": "4.1-exomes-chr20", "genome_build": "GRCh38", "access_method": "LOCAL", "checksum": digest, "location": loc,
+    "version": "4.1", "genome_build": "GRCh38", "access_method": "LOCAL", "checksum": digest, "location": loc,
     "status": "CANDIDATE", "population_definition": "gnomAD v4.1 exomes, complete chr20 (gnomAD genetic ancestry groups)",
     "metadata": {
         "source_contract": {
