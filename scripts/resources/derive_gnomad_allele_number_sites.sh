@@ -17,7 +17,9 @@ URL="https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/tsv/$DATASET/g
 mkdir -p "$OUT"
 TABLE="$OUT/gnomad.$DATASET.v4.1.allele_number_sites${1:+.$(IFS=_; echo "$*")}.tsv.gz"
 CHROMS="${*:-}"
-curl -fsSL --retry 4 "$URL" \
+# SOURCE_FILE: an already-downloaded copy of the published file (otherwise it is streamed).
+if [ -n "${SOURCE_FILE:-}" ]; then fetch() { cat "$SOURCE_FILE"; }; else fetch() { curl -fsSL --retry 4 "$URL"; }; fi
+fetch \
   | tee >(sha256sum | cut -d' ' -f1 > "$OUT/source.sha256") \
   | bgzip -dc \
   | awk -v want="$CHROMS" 'BEGIN { FS = OFS = "\t"; n = split(want, w, " "); for (i = 1; i <= n; i++) keep[w[i]] = 1 }
