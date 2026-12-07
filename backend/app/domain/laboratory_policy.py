@@ -7,6 +7,11 @@ that pipeline is then analysable without a per-file decision. Value:
 
     {"pipelines": [{"caller_profile_id": "dragen_snv_germline", "caller_version": "4.2.4" | "*",
                     "accepted_deviations": [{"field_id": "GP", "status": "HEADER_DECLARED_PHRED_SCALE"}]}]}
+
+CANDIDATE_SCOPE: which variants enter evidence collection and ACMG classification (see
+backend.app.domain.candidate_scope). Value:
+
+    {"mode": "CLINICAL_CANDIDATES" | "ALL_VARIANTS", "max_population_frequency": 0.05}
 """
 from __future__ import annotations
 
@@ -16,7 +21,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 
 CALLER_PIPELINES = "CALLER_PIPELINES"
-KNOWN_POLICIES = frozenset({CALLER_PIPELINES})
+CANDIDATE_SCOPE = "CANDIDATE_SCOPE"
+KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -35,6 +41,14 @@ def active_policy(db, organization_id: UUID, key: str):
 def _validate(key: str, value: dict) -> dict:
     if key not in KNOWN_POLICIES:
         raise LaboratoryPolicyError(f"Unknown laboratory policy {key!r}")
+    if key == CANDIDATE_SCOPE:
+        from backend.app.domain.candidate_scope import scope_policy
+
+        try:
+            mode, threshold = scope_policy({"candidate_scope": value})
+        except (TypeError, ValueError) as exc:
+            raise LaboratoryPolicyError(str(exc)) from exc
+        return {"mode": mode, "max_population_frequency": threshold}
     pipelines = value.get("pipelines")
     if not isinstance(pipelines, list) or not pipelines:
         raise LaboratoryPolicyError("CALLER_PIPELINES requires a non-empty 'pipelines' list")

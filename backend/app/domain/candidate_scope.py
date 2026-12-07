@@ -6,7 +6,8 @@ splicing and are not common in the population. An exome has ~50-100k variants an
 ~5 million; classifying every intergenic or common variant is not what laboratories do (it is
 reported as "not prioritised"), and at genome scale it is not feasible.
 
-The scope is laboratory policy, recorded in the analysis configuration and step metadata:
+The scope is laboratory policy: the analysis configuration if it sets one, otherwise the
+laboratory's active CANDIDATE_SCOPE policy, otherwise the defaults. It is recorded in step metadata:
 
     "candidate_scope": {"mode": "CLINICAL_CANDIDATES" | "ALL_VARIANTS",
                         "max_population_frequency": 0.05}
@@ -60,6 +61,23 @@ def scope_policy(configuration: dict | None) -> tuple[str, float]:
     return mode, threshold
 
 
+def effective_scope_configuration(db, analysis) -> dict:
+    configuration = analysis.configuration or {}
+    if configuration.get("candidate_scope"):
+        return configuration
+    from backend.app.domain.laboratory_policy import CANDIDATE_SCOPE, active_policy
+
+    case = getattr(analysis, "case", None)
+    organization_id = getattr(case, "organization_id", None)
+    if organization_id is None:
+        from backend.app.infrastructure.db.models import Case
+
+        case = db.get(Case, analysis.case_id)
+        organization_id = getattr(case, "organization_id", None)
+    policy = active_policy(db, organization_id, CANDIDATE_SCOPE) if organization_id else None
+    return {"candidate_scope": policy.value} if policy is not None else configuration
+
+
 def _consequence_qualifies(effect: str) -> bool:
     from backend.app.application.triage import IMPACT_ORDER, consequence_impact
 
@@ -77,7 +95,7 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
 
     from backend.app.infrastructure.db.models import Annotation, PopulationObservation
 
-    mode, threshold = scope_policy(analysis.configuration)
+    mode, threshold = scope_policy(effective_scope_configuration(db, analysis))
     frequency: dict[UUID, float] = {}
     order = {"FAF95_MAX": 0, "GRPMAX": 1, "GLOBAL": 2}
     best: dict[UUID, int] = {}

@@ -63,3 +63,26 @@ def test_all_variants_mode_and_policy_validation(tmp_path):
     import pytest
     with pytest.raises(ValueError):
         scope_policy({"candidate_scope": {"mode": "SOMETHING"}})
+
+
+def test_laboratory_candidate_scope_policy_applies_unless_analysis_overrides(tmp_path):
+    from backend.app.domain.laboratory_policy import CANDIDATE_SCOPE, LaboratoryPolicyError, set_policy
+    from backend.app.infrastructure.db.models import Case as CaseModel
+    import pytest
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'p.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        case = db.get(CaseModel, a.case_id)
+        set_policy(db, organization_id=case.organization_id, key=CANDIDATE_SCOPE, value={"mode": "ALL_VARIANTS"},
+                   sop_reference="SOP-SCOPE-1", reason="Research cohort: classify every variant.", actor_id=case.created_by)
+        intergenic = _variant(db, a, "intergenic_variant")
+        db.commit()
+        assert compute_candidate_scope(db, a).includes(intergenic)
+        a.configuration = {"candidate_scope": {"mode": "CLINICAL_CANDIDATES"}}
+        assert not compute_candidate_scope(db, a).includes(intergenic)
+        with pytest.raises(LaboratoryPolicyError):
+            set_policy(db, organization_id=case.organization_id, key=CANDIDATE_SCOPE,
+                       value={"max_population_frequency": 2}, sop_reference="SOP", reason="invalid threshold value",
+                       actor_id=case.created_by)
