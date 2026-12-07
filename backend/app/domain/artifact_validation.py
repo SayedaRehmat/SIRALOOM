@@ -189,7 +189,21 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
                         compatibility_status = caller_provenance.get(
                             "caller_semantic_compatibility_status", "REVIEW_REQUIRED"
                         )
+                        from backend.app.domain.laboratory_policy import (
+                            CALLER_PIPELINES, active_policy, covered_by_caller_policy,
+                        )
+
+                        caller_policy = active_policy(db, case.organization_id, CALLER_PIPELINES)
                         metadata["workflow_eligibility"] = "REVIEW_REQUIRED"
+                        if covered_by_caller_policy(caller_policy, caller_provenance):
+                            # The laboratory validated this caller pipeline under its SOP.
+                            metadata["workflow_eligibility"] = "SAMPLE_LEVEL"
+                            metadata["caller_semantic_review"] = {
+                                "decision": "ACCEPT", "by_policy": CALLER_PIPELINES,
+                                "policy_id": str(caller_policy.id), "policy_version": caller_policy.version,
+                                "sop_reference": caller_policy.sop_reference,
+                                "covered_deviations": caller_provenance.get("field_semantic_deviations", []),
+                            }
                         metadata["workflow_eligibility_reason"] = {
                             "code": "CALLER_SEMANTIC_COMPATIBILITY_REVIEW_REQUIRED",
                             "compatibility_status": compatibility_status,
