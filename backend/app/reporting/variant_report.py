@@ -61,6 +61,36 @@ def annotation_display_fields(normalized: dict) -> tuple[object | None, object |
     return gene, transcript, consequence, protein_change
 
 
+def _gene_alternatives(normalized: dict, selected_gene: object | None) -> list[dict[str, object]]:
+    """Preferred transcripts (MANE Select, else canonical) of other genes at the same locus.
+
+    Where genes overlap, the transcript VEP picks may belong to a gene unrelated to the case;
+    laboratories report the gene of the indication. Kept for triage to choose by case panel.
+    """
+    consequences = normalized.get("consequences") if isinstance(normalized, dict) else None
+    if not isinstance(consequences, list):
+        return []
+    by_gene: dict[str, list[dict]] = {}
+    for item in consequences:
+        if not isinstance(item, dict):
+            continue
+        symbol = str(item.get("gene_symbol") or item.get("symbol") or "").strip()
+        if symbol and symbol != str(selected_gene or ""):
+            by_gene.setdefault(symbol, []).append(item)
+    out = []
+    for symbol, items in sorted(by_gene.items()):
+        preferred = [i for i in items if i.get("mane_select")] or [i for i in items if i.get("canonical")]
+        if len(preferred) != 1:
+            continue  # no single preferred transcript: not chosen automatically
+        item = preferred[0]
+        out.append({
+            "gene": symbol, "transcript": item.get("transcript_id"),
+            "consequence": ",".join(item.get("consequence_terms") or []),
+            "protein_change": item.get("hgvsp"), "mane_select": item.get("mane_select"),
+        })
+    return out
+
+
 def _text(value: object | None) -> str:
     if value is None:
         return ""
@@ -159,6 +189,7 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
             "classification_state": classification.state if classification else "NOT_ASSESSED",
             "review_status": classification.review_status if classification else "NOT_REVIEWED",
             "reportability": str(reportability_value),
+            "gene_alternatives": _gene_alternatives(normalized, gene),
         })
     # The laboratory's own history of each variant (prior signed classifications, other cases carrying it).
     from backend.app.domain.lab_history import lab_history

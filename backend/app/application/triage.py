@@ -165,6 +165,23 @@ def _frequency(populations: dict[str, object]) -> tuple[float | None, str | None
     return None, None
 
 
+def _gene_for_case_panel(row: dict, panel: set[str]) -> dict:
+    """At overlapping loci, show the case-panel gene when VEP's preferred transcript is another gene's."""
+    gene = str(row.get("gene") or "").upper()
+    if not panel or not gene or gene in panel:
+        return row
+    matches = [a for a in row.get("gene_alternatives") or [] if str(a.get("gene") or "").upper() in panel]
+    if len(matches) != 1:
+        return row
+    choice = matches[0]
+    return {
+        **row, "gene": choice["gene"], "transcript": choice.get("transcript") or "",
+        "consequence": choice.get("consequence") or "", "protein_change": choice.get("protein_change") or "",
+        "gene_selection": {"status": "SELECTED_BY_CASE_PANEL", "annotation_gene": row.get("gene"),
+                           "annotation_transcript": row.get("transcript")},
+    }
+
+
 def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request: TriageRequest,
                 phenotype_scores: dict[str, dict] | None = None, phenotype_run: dict | None = None,
                 parental_origins: dict[str, str] | None = None) -> dict:
@@ -175,12 +192,16 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
 
     candidates: list[TriagedVariant] = []
     for row in rows:
+        row = _gene_for_case_panel(row, panel)
         variant_id = UUID(str(row["variant_id"]))
         impact = consequence_impact(str(row.get("consequence") or ""))
         call = sample_calls.get(variant_id) or {}
         zygosity = str(call.get("zygosity") or "UNKNOWN").upper()
         freq, source = _frequency(populations.get(variant_id, {}))
         reasons: list[str] = []
+        if row.get("gene_selection"):
+            reasons.append(f"Overlapping genes: {row['gene']} shown for the case panel "
+                           f"(annotation's preferred transcript is in {row['gene_selection']['annotation_gene']})")
         known = str(row.get("clinvar_significance") or "").upper().replace(" ", "_") in KNOWN_PATHOGENIC or str(row.get("classification") or "").upper() in KNOWN_PATHOGENIC
         rare = freq is None or freq <= threshold
         if freq is None:

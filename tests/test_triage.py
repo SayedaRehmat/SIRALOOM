@@ -133,3 +133,23 @@ def test_haploid_male_x_call_is_kept_by_the_x_linked_model():
     rows = [row("DMD", "frameshift_variant", chrom="chrX")]
     result = _run(rows, [pop(None)], [_zygosity("1")], inheritance_model="X_LINKED")
     assert [v["gene"] for v in result["variants"]] == ["DMD"]
+
+
+def test_overlapping_locus_shows_the_case_panel_gene():
+    """Laboratories report the gene of the indication where genes overlap; VEP's pick may be the other gene."""
+    from uuid import uuid4
+
+    from backend.app.application.triage import TriageRequest, triage_rows
+
+    vid = uuid4()
+    row = {"variant_id": str(vid), "gene": "OTHERGENE", "transcript": "ENST1", "consequence": "intron_variant",
+           "protein_change": "", "gene_alternatives": [
+               {"gene": "PANELGENE", "transcript": "ENST2", "consequence": "missense_variant",
+                "protein_change": "ENSP2:p.Arg10Trp", "mane_select": "NM_1.1"}]}
+    out = triage_rows([row], {}, {vid: {"zygosity": "HETEROZYGOUS"}},
+                      TriageRequest(inheritance_model="ANY", panel_genes=frozenset({"PANELGENE"})))
+    variant = out["variants"][0]
+    assert variant["gene"] == "PANELGENE" and variant["consequence"] == "missense_variant"
+    assert any("case panel" in r for r in variant["tier_reasons"])
+    # Without a panel the annotation's own choice stands (and the intron variant is filtered as low impact).
+    assert triage_rows([row], {}, {vid: {"zygosity": "HETEROZYGOUS"}}, TriageRequest(inheritance_model="ANY"))["variants"] == []
