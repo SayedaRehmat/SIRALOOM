@@ -597,6 +597,21 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "caseTabs.overview"
+  | "caseTabs.clinical"
+  | "caseTabs.family"
+  | "caseTabs.analysis"
+  | "caseTabs.quality"
+  | "caseTabs.triage"
+  | "caseTabs.variants"
+  | "caseTabs.review"
+  | "caseTabs.reportability"
+  | "caseTabs.report"
+  | "caseTabs.audit"
+  | "caseTabs.allCases"
+  | "caseTabs.label"
+  | "navGroups.work"
+  | "navGroups.laboratory"
   | "workspace.productName"
   | "cases.validationInProgress"
   | "workspace.candidatesInScope"
@@ -2233,7 +2248,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.legend": "Square = male, circle = female, diamond = unknown sex; filled = affected, hatched = unknown status; red arrow = proband; ✓ = sampled.",
     "auth.workspaceContext": "Genomic laboratory workspace",
     "auth.secure": "SECURE ACCESS",
-    "auth.login.title": "Sign in to your workspace",
+    "auth.login.title": "Sign in",
     "auth.signup.trialTitle": "Start your SIRALOOM trial",
     "auth.signup.orgTitle": "Create your SIRALOOM account",
     "auth.login.body": "Use your laboratory-approved account.",
@@ -2337,6 +2352,21 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Durable workflow",
+    "caseTabs.overview": "Overview",
+    "caseTabs.clinical": "Clinical",
+    "caseTabs.family": "Family",
+    "caseTabs.analysis": "Analysis",
+    "caseTabs.quality": "Quality",
+    "caseTabs.triage": "Triage",
+    "caseTabs.variants": "Variants",
+    "caseTabs.review": "Review",
+    "caseTabs.reportability": "Reportability",
+    "caseTabs.report": "Report",
+    "caseTabs.audit": "Audit",
+    "caseTabs.allCases": "Cases",
+    "caseTabs.label": "Case",
+    "navGroups.work": "WORK",
+    "navGroups.laboratory": "LABORATORY",
     "workspace.productName": "Variant",
     "cases.validationInProgress": "validation in progress…",
     "workspace.candidatesInScope": "candidates",
@@ -3723,7 +3753,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.legend": "مربع = ذكر، دائرة = أنثى، معين = جنس غير معروف؛ ممتلئ = مصاب، مخطط = حالة غير معروفة؛ سهم أحمر = الحالة الدالة؛ ✓ = تم أخذ عينة.",
     "auth.workspaceContext": "مساحة عمل المختبر الجينومي",
     "auth.secure": "الوصول الآمن",
-    "auth.login.title": "تسجيل الدخول إلى مساحة العمل",
+    "auth.login.title": "تسجيل الدخول",
     "auth.signup.trialTitle": "ابدأ تجربة SIRALOOM",
     "auth.signup.orgTitle": "أنشئ حساب SIRALOOM",
     "auth.login.body": "استخدم حساب المختبر المعتمد لك.",
@@ -3827,6 +3857,21 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير عمل مستمر",
+    "caseTabs.overview": "نظرة عامة",
+    "caseTabs.clinical": "السريري",
+    "caseTabs.family": "العائلة",
+    "caseTabs.analysis": "التحليل",
+    "caseTabs.quality": "الجودة",
+    "caseTabs.triage": "الفرز",
+    "caseTabs.variants": "المتغيرات",
+    "caseTabs.review": "المراجعة",
+    "caseTabs.reportability": "قابلية الإبلاغ",
+    "caseTabs.report": "التقرير",
+    "caseTabs.audit": "التدقيق",
+    "caseTabs.allCases": "الحالات",
+    "caseTabs.label": "الحالة",
+    "navGroups.work": "العمل",
+    "navGroups.laboratory": "المختبر",
     "workspace.productName": "Variant",
     "cases.validationInProgress": "جارٍ التحقق…",
     "workspace.candidatesInScope": "مرشحة",

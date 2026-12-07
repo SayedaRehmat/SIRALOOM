@@ -73,3 +73,19 @@ html[lang="ar"] .site h1, html[lang="ar"] .site h2 { letter-spacing: 0; line-hei
   .band { flex-direction: column; align-items: flex-start; padding: 40px; } .sl-footer .sl-wrap { grid-template-columns: 1fr 1fr; }
   .list-rows > div { grid-template-columns: 1fr; gap: 6px; }
 }
+
+/* Authentication pages */
+main.auth-page { min-height: 100vh; background: var(--sl-canvas) !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 48px 20px; }
+main.auth-page .auth-brand, main.auth-page > .brand { position: static !important; margin: 0 0 4px; }
+main.auth-page .auth-context { display: none !important; }
+main.auth-page .auth-card { width: min(420px, 100%); background: var(--sl-surface) !important; border: 1px solid var(--sl-line) !important; border-radius: 14px !important; padding: 36px !important; box-shadow: 0 24px 60px -40px rgba(62, 42, 32, .35) !important; }
+main.auth-page .auth-card .eyebrow { display: none; }
+main.auth-page .auth-card h1 { font: 500 24px/1.25 var(--sl-font) !important; color: var(--sl-ink) !important; letter-spacing: -.01em; margin: 0 0 8px !important; }
+main.auth-page .auth-card p { color: var(--sl-muted); font-size: 14px; line-height: 1.6; }
+main.auth-page label { display: grid; gap: 6px; font: 500 13px var(--sl-font) !important; color: var(--sl-ink) !important; margin-top: 16px; }
+main.auth-page input { height: 42px; border: 1px solid var(--sl-line-strong) !important; border-radius: 8px !important; padding: 0 12px !important; font: 400 14px var(--sl-font); background: #fff !important; color: var(--sl-ink); }
+main.auth-page input:focus { outline: none; border-color: var(--sl-lilac-600) !important; box-shadow: var(--sl-focus); }
+main.auth-page .button { width: 100%; height: 44px; margin-top: 22px; border-radius: 8px !important; border: 0 !important; background: var(--sl-primary) !important; color: #fff !important; font: 500 14px var(--sl-font) !important; cursor: pointer; }
+main.auth-page .button:hover { background: var(--sl-primary-hover) !important; }
+main.auth-page .button.secondary { background: transparent !important; color: var(--sl-ink) !important; border: 1px solid var(--sl-line-strong) !important; }
+main.auth-page a, main.auth-page .text-button { color: var(--sl-lilac-700) !important; }

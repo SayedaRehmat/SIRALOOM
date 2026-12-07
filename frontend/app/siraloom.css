@@ -8,3 +8,39 @@
 .language-switcher button.active { background: var(--sl-lilac-100); color: var(--sl-lilac-800); }
 .brand .brand-text { align-items: flex-start; }
 .app-nav-brand .brand-tagline { max-width: 150px; }
+
+/* ---------- Application shell ---------- */
+.siraloom-workspace { background: var(--sl-canvas) !important; }
+.siraloom-workspace .app-nav { background: var(--sl-surface) !important; border-inline-end: 1px solid var(--sl-line) !important; padding: 22px 14px !important; }
+.siraloom-workspace .app-nav-brand { padding: 6px 10px 22px !important; border-bottom: 1px solid var(--sl-line); margin-bottom: 14px; }
+.siraloom-workspace .app-nav-links a { display: block; padding: 8px 12px !important; border-radius: 8px !important; font: 450 14px var(--sl-font) !important; color: var(--sl-muted) !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.siraloom-workspace .app-nav-links a:hover { color: var(--sl-ink) !important; background: var(--sl-surface-2) !important; }
+.siraloom-workspace .app-nav-links a.active { color: var(--sl-lilac-800) !important; background: var(--sl-lilac-100) !important; font-weight: 500 !important; }
+.siraloom-workspace .nav-label { display: block; font: 600 11px var(--sl-font) !important; letter-spacing: .12em !important; color: var(--sl-subtle) !important; padding: 18px 12px 6px !important; }
+html[lang="ar"] .siraloom-workspace .nav-label { letter-spacing: 0 !important; }
+.siraloom-workspace .app-content { background: var(--sl-canvas) !important; }
+.case-bar { position: sticky; top: 0; z-index: 15; background: rgba(245, 240, 234, .95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--sl-line); padding: 14px 32px 0; margin: -1px 0 20px; }
+.case-bar-head { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: var(--sl-muted); }
+.case-bar-head strong { font: 500 17px var(--sl-font); color: var(--sl-ink); }
+.case-bar-back { color: var(--sl-muted) !important; text-decoration: none; }
+.case-tabs { display: flex; gap: 2px; margin-top: 10px; overflow-x: auto; }
+.case-tabs a { padding: 10px 14px; font: 450 13.5px var(--sl-font); color: var(--sl-muted) !important; text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+.case-tabs a:hover { color: var(--sl-ink) !important; }
+.case-tabs a.active { color: var(--sl-lilac-800) !important; border-bottom-color: var(--sl-lilac-600); font-weight: 500; }
+
+/* Controls */
+.siraloom-workspace button.primary, .siraloom-workspace .button:not(.secondary), .siraloom-workspace a.primary { background: var(--sl-primary) !important; color: #fff !important; border: 1px solid var(--sl-primary) !important; border-radius: 8px !important; font: 500 13.5px var(--sl-font) !important; box-shadow: none !important; }
+.siraloom-workspace button.primary:hover:not(:disabled) { background: var(--sl-primary-hover) !important; }
+.siraloom-workspace button.secondary, .siraloom-workspace .button.secondary, .siraloom-workspace a.secondary { background: var(--sl-surface) !important; color: var(--sl-ink) !important; border: 1px solid var(--sl-line-strong) !important; border-radius: 8px !important; font: 500 13.5px var(--sl-font) !important; box-shadow: none !important; }
+.siraloom-workspace button:disabled { opacity: .5; cursor: not-allowed; }
+.siraloom-workspace input:not([type=checkbox]):not([type=radio]):not([type=file]), .siraloom-workspace select, .siraloom-workspace textarea { border: 1px solid var(--sl-line-strong) !important; border-radius: 8px !important; background: #fff !important; color: var(--sl-ink) !important; font: 400 14px var(--sl-font) !important; box-shadow: none !important; }
+.siraloom-workspace input:focus, .siraloom-workspace select:focus, .siraloom-workspace textarea:focus { outline: none !important; border-color: var(--sl-lilac-600) !important; box-shadow: var(--sl-focus) !important; }
+.siraloom-workspace .panel, .siraloom-workspace .clinical-card, .siraloom-workspace .card { background: var(--sl-surface) !important; border: 1px solid var(--sl-line) !important; border-radius: 12px !important; box-shadow: none !important; }
+.siraloom-workspace .section-kicker, .siraloom-workspace .eyebrow { color: var(--sl-lilac-700) !important; font: 600 11px var(--sl-font) !important; letter-spacing: .12em !important; }
+html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-workspace .eyebrow { letter-spacing: 0 !important; }
+.siraloom-workspace h1 { font: 500 28px/1.2 var(--sl-font) !important; letter-spacing: -.015em; color: var(--sl-ink) !important; }
+.siraloom-workspace h2 { font: 500 20px/1.3 var(--sl-font) !important; color: var(--sl-ink) !important; }
+.siraloom-workspace h3 { font: 500 16px/1.35 var(--sl-font) !important; color: var(--sl-ink) !important; }
+.siraloom-workspace .badge { border-radius: 99px !important; font: 500 11.5px var(--sl-font) !important; letter-spacing: 0 !important; text-transform: none !important; padding: 3px 10px !important; }
+.siraloom-workspace table th { font: 500 11.5px var(--sl-font) !important; letter-spacing: .05em; text-transform: uppercase; color: var(--sl-subtle) !important; }
+.siraloom-workspace .case-tab-grid { grid-template-columns: 1.2fr 1fr !important; }

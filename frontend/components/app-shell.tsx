@@ -9,6 +9,7 @@ import { apiBase } from "../lib/session";
 import { canShowProtectedContent, verifyBackendSession } from "../lib/backend-session.mjs";
 import { syncWorkspaceContext, workspaceIdentityKey } from "../lib/workspace-context.mjs";
 import { Brand } from "./brand";
+import { CaseBar } from "./case-bar";
 import { LanguageSwitcher } from "./language-switcher";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -117,27 +118,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="app-frame siraloom-workspace">
       <aside className="app-nav">
         <div className="app-nav-brand">
-          <Brand />
-          <span className="app-nav-context">{t("app.workspace")}</span>
+          <Brand href="/app/dashboard" />
         </div>
         <nav className="app-nav-links" aria-label={t("app.workspace")}>
-          <span className="nav-label">{t("app.workspace")}</span>
-          <Link href="/app/dashboard" className={isActive("/app/dashboard") ? "active" : undefined} aria-current={isActive("/app/dashboard") ? "page" : undefined}>{t("nav.dashboard")}</Link>
-          <Link href="/app/operations" className={isActive("/app/operations") ? "active" : undefined} aria-current={isActive("/app/operations") ? "page" : undefined}>{t("nav.operations")}</Link>
-          <Link href="/app/cases" className={isActive("/app/cases") ? "active" : undefined} aria-current={isActive("/app/cases") ? "page" : undefined}>{t("nav.cases")}</Link>
-          <Link href="/app/workspace" className={isActive("/app/workspace") ? "active" : undefined} aria-current={isActive("/app/workspace") ? "page" : undefined}>{t("nav.variantWorkspace")}</Link>
-          <Link href="/app/triage" className={isActive("/app/triage") ? "active" : undefined} aria-current={isActive("/app/triage") ? "page" : undefined}>{t("nav.triage")}</Link>
-          <Link href="/app/panels" className={isActive("/app/panels") ? "active" : undefined} aria-current={isActive("/app/panels") ? "page" : undefined}>{t("nav.panels")}</Link>
-          <Link href="/app/quality" className={isActive("/app/quality") ? "active" : undefined} aria-current={isActive("/app/quality") ? "page" : undefined}>{t("nav.quality")}</Link>
-          <Link href="/app/pedigree" className={isActive("/app/pedigree") ? "active" : undefined} aria-current={isActive("/app/pedigree") ? "page" : undefined}>{t("nav.pedigree")}</Link>
-          <span className="nav-label">{t("app.governance")}</span>
-          <Link href="/app/review" className={isActive("/app/review") ? "active" : undefined} aria-current={isActive("/app/review") ? "page" : undefined}>{t("nav.reviewQueue")}</Link>
-          <Link href="/app/resources" className={isActive("/app/resources") ? "active" : undefined} aria-current={isActive("/app/resources") ? "page" : undefined}>{t("nav.resources")}</Link>
-          <Link href="/app/specifications" className={isActive("/app/specifications") ? "active" : undefined} aria-current={isActive("/app/specifications") ? "page" : undefined}>{t("nav.specifications")}</Link>
-          <Link href="/app/reports" className={isActive("/app/reports") ? "active" : undefined} aria-current={isActive("/app/reports") ? "page" : undefined}>{t("nav.reports")}</Link>
-          <Link href="/app/reanalysis" className={isActive("/app/reanalysis") ? "active" : undefined} aria-current={isActive("/app/reanalysis") ? "page" : undefined}>{t("nav.reanalysis")}</Link>
-          <Link href="/app/audit" className={isActive("/app/audit") ? "active" : undefined} aria-current={isActive("/app/audit") ? "page" : undefined}>{t("nav.audit")}</Link>
-          <Link href="/app/settings" className={isActive("/app/settings") ? "active" : undefined} aria-current={isActive("/app/settings") ? "page" : undefined}>{t("nav.settings")}</Link>
+          <span className="nav-label">{t("navGroups.work")}</span>
+          {([["/app/dashboard","nav.dashboard"],["/app/cases","nav.cases"],["/app/review","nav.reviewQueue"],["/app/reports","nav.reports"],["/app/reanalysis","nav.reanalysis"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
+          <span className="nav-label">{t("navGroups.laboratory")}</span>
+          {([["/app/panels","nav.panels"],["/app/resources","nav.resources"],["/app/specifications","nav.specifications"],["/app/operations","nav.operations"],["/app/audit","nav.audit"],["/app/settings","nav.settings"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
         </nav>
         <div className="app-nav-footer">
           <LanguageSwitcher className="workspace-language-switcher" />
@@ -146,7 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="app-content">
-        <div key={workspaceIdentityKey(authUid)}>{children}</div>
+        <div key={workspaceIdentityKey(authUid)}><CaseBar />{children}</div>
       </main>
     </div>
   );
