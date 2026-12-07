@@ -75,18 +75,11 @@ async function apiFetch(path: string, init?: RequestInit) {
     throw new Error(
       typeof body === "object" && body?.detail
         ? String(body.detail)
-        : `Request failed (${response.status})`,
+        : `HTTP ${response.status}`,
     );
   }
 
   return body;
-}
-
-function pretty(value: string) {
-  return value
-    .toLowerCase()
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function formatBytes(bytes: number) {
@@ -104,6 +97,7 @@ function formatBytes(bytes: number) {
 }
 
 export default function Cases() {
+  const { label: pretty } = useLanguage();
   const { language, t } = useLanguage();
   const [step, setStep] = useState(0);
   const [cases, setCases] = useState<CaseSummary[]>([]);
@@ -191,7 +185,7 @@ export default function Cases() {
 
       setMessage(`${t("cases.existing")}: ${data.case_identifier}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load case.");
+      setError(e instanceof Error ? e.message : t("cases.loadFailed"));
     } finally {
       setBusy(false);
     }
@@ -207,7 +201,7 @@ export default function Cases() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision: "ACCEPT", sop_reference: sop.trim(),
-                               reason: "Caller pipeline validated by the laboratory; documented field deviation accepted." }),
+                               reason: t("cases.callerReviewReason") }),
       });
       setMessage(t("cases.callerReviewRecorded"));
       await refreshCase();
@@ -243,7 +237,7 @@ export default function Cases() {
   useEffect(() => {
     if (caseId) {
       refreshCase().catch((e) =>
-        setError(e instanceof Error ? e.message : "Unable to load case."),
+        setError(e instanceof Error ? e.message : t("cases.loadFailed")),
       );
     }
   }, [caseId]);
@@ -277,15 +271,15 @@ export default function Cases() {
 
       setMessage(
         result.created
-          ? "Case created securely in your organization."
-          : "Existing case loaded.",
+          ? t("cases.created")
+          : t("cases.loaded"),
       );
 
       await loadCases();
       setStep(1);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Case creation failed.",
+        e instanceof Error ? e.message : t("cases.createFailed"),
       );
     } finally {
       setBusy(false);
@@ -294,7 +288,7 @@ export default function Cases() {
 
   const createSpecimen = async () => {
     if (!caseId || !specimenIdentifier.trim() || !vcfSampleName.trim()) {
-      setError("Enter a specimen identifier before continuing.");
+      setError(t("cases.specimenRequired"));
       return;
     }
 
@@ -326,7 +320,7 @@ export default function Cases() {
       setStep(2);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Specimen registration failed.",
+        e instanceof Error ? e.message : t("cases.specimenFailed"),
       );
     } finally {
       setBusy(false);
@@ -350,8 +344,8 @@ export default function Cases() {
 
     setMessage(
       isIndex
-        ? "Uploading index and validating its pairing…"
-        : "Uploading and validating the variant file…",
+        ? t("cases.uploadingIndex")
+        : t("cases.uploadingVcf"),
     );
 
     try {
@@ -416,7 +410,7 @@ export default function Cases() {
       }
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Upload failed.",
+        e instanceof Error ? e.message : t("cases.uploadFailed"),
       );
     } finally {
       setBusy(false);
@@ -535,7 +529,7 @@ export default function Cases() {
 
             <div className="form-grid">
               <label>
-                Case identifier
+                {t("cases.caseIdentifier")}
                 <input
                   value={caseIdentifier}
                   onChange={(e) => setCaseIdentifier(e.target.value)}
@@ -545,7 +539,7 @@ export default function Cases() {
               </label>
 
               <label className="span-2">
-                Clinical indication
+                {t("cases.clinicalIndication")}
                 <textarea
                   value={indication}
                   onChange={(e) => setIndication(e.target.value)}
@@ -569,14 +563,10 @@ export default function Cases() {
 
             <h2>{t("cases.specimen")}</h2>
 
-            <p className="muted">
-              A variant file must be associated with a specimen before it can
-              enter the Phase 1 workflow.
-            </p>
 
             <div className="form-grid">
               <label>
-                Specimen identifier
+                {t("cases.specimenIdentifier")}
                 <input
                   value={specimenIdentifier}
                   onChange={(e) =>
@@ -587,7 +577,7 @@ export default function Cases() {
               </label>
 
               <label>
-                Specimen type
+                {t("cases.specimenType")}
                 <select
                   value={specimenType}
                   onChange={(e) => setSpecimenType(e.target.value)}
@@ -656,16 +646,11 @@ export default function Cases() {
 
             <h2>{t("cases.upload")}</h2>
 
-            <p className="muted">
-              Supported: <strong>.vcf</strong>,{" "}
-              <strong>.vcf.gz</strong>, and{" "}
-              <strong>.vcf.bgz</strong>. The original artifact is preserved
-              and SHA-256 is calculated from the uploaded content.
-            </p>
+            <p className="muted">VCF · VCF.GZ · VCF.BGZ</p>
 
             <div className="form-grid">
               <label>
-                Reference genome
+                {t("cases.referenceGenome")}
                 <select
                   value={build}
                   onChange={(e) => setBuild(e.target.value)}
@@ -676,7 +661,7 @@ export default function Cases() {
               </label>
 
               <label>
-                Specimen
+                {t("cases.specimenSelect")}
                 <select
                   value={specimenId}
                   onChange={(e) => setSpecimenId(e.target.value)}
@@ -701,10 +686,6 @@ export default function Cases() {
                   {variantFile?.name ?? t("cases.chooseVcf")}
                 </strong>
 
-                <p>
-                  Validation runs against the actual uploaded content. No
-                  mock variant data is generated.
-                </p>
               </div>
 
               <input
@@ -728,10 +709,6 @@ export default function Cases() {
 
             <h2>{t("cases.index")}</h2>
 
-            <p className="muted">
-              Indexes are associated with the validated primary VCF. An index
-              file alone is never treated as a variant dataset.
-            </p>
 
             <label className="dropzone file-picker">
               <span className="drop-icon">IDX</span>
@@ -742,8 +719,7 @@ export default function Cases() {
                 </strong>
 
                 <p>
-                  Expected pairing: {primaryArtifact?.filename}.tbi or{" "}
-                  {primaryArtifact?.filename}.csi
+                  {primaryArtifact?.filename}.tbi · {primaryArtifact?.filename}.csi
                 </p>
               </div>
 
@@ -768,10 +744,6 @@ export default function Cases() {
 
             <h2>{t("cases.ready")}</h2>
 
-            <p className="muted">
-              Confirm the case is internally consistent before starting
-              scientific analysis.
-            </p>
 
             <div className="review-grid">
               <div>
@@ -813,7 +785,7 @@ export default function Cases() {
                     ? `${indexArtifact.filename} · ${pretty(
                         indexArtifact.validation_status,
                       )}`
-                    : "Not supplied"}
+                    : t("cases.notSupplied")}
                 </strong>
               </div>
 
@@ -837,11 +809,6 @@ export default function Cases() {
               <div className="ready-callout">
                 <strong>{t("cases.readyAnalysis")}</strong>
 
-                <p>
-                  The primary VCF passed structural validation and has an
-                  explicit genome build. You can proceed to the existing
-                  Variant workflow.
-                </p>
 
                 <Link
                   className="primary link-button"
@@ -862,8 +829,7 @@ export default function Cases() {
               </div>
             ) : (
               <div className="notice error-notice">
-                The primary variant artifact is not valid. Resolve the
-                validation failure before starting analysis.
+                {t("cases.invalidPrimaryShort")}
               </div>
             )}
 
@@ -901,7 +867,7 @@ export default function Cases() {
                   className="primary"
                   onClick={() => setStep(3)}
                 >
-                  {t("cases.continue")} to index
+                  {t("cases.continueToIndex")}
                 </button>
               )}
 
@@ -921,6 +887,7 @@ export default function Cases() {
 }
 
 function ArtifactCard({ artifact, t }: { artifact: Artifact; t: ReturnType<typeof useLanguage>["t"] }) {
+  const { label: pretty } = useLanguage();
   const valid = artifact.validation_status === "VALID";
   const validation = artifact.metadata?.validation;
 

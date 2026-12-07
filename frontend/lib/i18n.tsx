@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { messages, type TranslationKey } from "./messages";
+import { enumLabel } from "./enum-labels";
 
 export type AppLanguage = "en" | "ar" | "bilingual";
 export type AppDirection = "ltr" | "rtl";
@@ -38,6 +39,7 @@ type LanguageContextValue = {
   direction: AppDirection;
   setLanguage: (language: AppLanguage) => void;
   t: (key: TranslationKey) => string;
+  label: (value: unknown) => string;
 };
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
@@ -68,6 +70,7 @@ export function LanguageProvider({
       direction: directionFor(language),
       setLanguage: setLanguageState,
       t: (key) => getMessage(language, key),
+      label: (value) => enumLabel(language, value),
     }),
     [language],
   );

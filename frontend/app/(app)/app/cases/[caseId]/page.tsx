@@ -32,10 +32,6 @@ async function apiFetch(path: string, init?: RequestInit) {
   return body;
 }
 
-function pretty(value?: string | null) {
-  return String(value ?? "—").toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
 function formatBytes(value?: number | null) {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "—";
   if (value < 1024) return `${value} B`;
@@ -53,6 +49,7 @@ function formatDate(value?: string | null) {
 }
 
 export default function CaseDossierPage() {
+  const { label: pretty } = useLanguage();
   const params = useParams<{ caseId: string }>();
   const caseId = String(params.caseId ?? "");
   const { t } = useLanguage();
@@ -88,7 +85,7 @@ export default function CaseDossierPage() {
             error: "",
           };
         } catch (e) {
-          return { items: [], error: e instanceof Error ? e.message : "Report list could not be loaded." };
+          return { items: [], error: e instanceof Error ? e.message : t("caseAccess.reportsLoadFailed") };
         }
       }));
       setRecord(caseData);
@@ -121,7 +118,7 @@ export default function CaseDossierPage() {
       setCaseMembers((roster.members ?? []).filter((member: CaseMember) => member.status === "ACTIVE"));
       setCaseGrants((access.items ?? []).filter((grant: CaseGrant & { membership_status?: string }) => grant.membership_status === "ACTIVE"));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Unable to load case access.");
+      setMessage(e instanceof Error ? e.message : t("caseAccess.loadFailed"));
     }
   }, [caseId]);
 
@@ -141,9 +138,9 @@ export default function CaseDossierPage() {
         await apiFetch(`/cases/${caseId}/access/${userId}`, { method: "DELETE" });
       }
       await loadCaseAccess();
-      setMessage(capabilities ? "Case access updated." : "Case access revoked.");
+      setMessage(capabilities ? t("caseAccess.updated") : t("caseAccess.revoked"));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Unable to update case access.");
+      setMessage(e instanceof Error ? e.message : t("caseAccess.updateFailed"));
     } finally {
       setAccessSaving(false);
     }
@@ -247,23 +244,23 @@ export default function CaseDossierPage() {
       </section>
 
       {canManageCaseAccess && <section className="panel case-dossier-panel">
-        <div className="panel-head"><div><p className="eyebrow">Laboratory access</p><h2>Assigned case access</h2><p className="muted">Organization administrators and lab directors retain administrative access. Case grants cannot exceed each member’s organization role.</p></div></div>
+        <div className="panel-head"><div><p className="eyebrow">{t("caseAccess.kicker")}</p><h2>{t("caseAccess.title")}</h2></div></div>
         <div className="context-list">
           {caseMembers.map((member) => {
             const grant = caseGrants.find((item) => item.user_id === member.user_id);
             const defaults = grant ?? { user_id: member.user_id, can_read: false, can_write: false, can_review: false };
             const label = member.display_name || member.email || member.user_id;
             return <div className="keyline" key={member.user_id}>
-              <span>{label}<small style={{ display: "block" }}>{member.role}</small></span>
+              <span>{label}<small style={{ display: "block" }}>{pretty(member.role)}</small></span>
               <div className="form-stack">
-                <label><input type="checkbox" checked={defaults.can_read} disabled={accessSaving || defaults.can_write || defaults.can_review} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: event.target.checked })} /> Read</label>
-                <label><input type="checkbox" checked={defaults.can_write} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_write: event.target.checked })} /> Write</label>
-                <label><input type="checkbox" checked={defaults.can_review} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_review: event.target.checked })} /> Review</label>
-                {grant && <button className="secondary small" type="button" disabled={accessSaving} onClick={() => void saveCaseAccess(member.user_id, null)}>Revoke case grant</button>}
+                <label><input type="checkbox" checked={defaults.can_read} disabled={accessSaving || defaults.can_write || defaults.can_review} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: event.target.checked })} /> {t("caseAccess.read")}</label>
+                <label><input type="checkbox" checked={defaults.can_write} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_write: event.target.checked })} /> {t("caseAccess.write")}</label>
+                <label><input type="checkbox" checked={defaults.can_review} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_review: event.target.checked })} /> {t("caseAccess.review")}</label>
+                {grant && <button className="secondary small" type="button" disabled={accessSaving} onClick={() => void saveCaseAccess(member.user_id, null)}>{t("caseAccess.revoke")}</button>}
               </div>
             </div>;
           })}
-          {caseMembers.length === 0 && <p className="muted">No active organization members are available.</p>}
+          {caseMembers.length === 0 && <p className="muted">{t("caseAccess.noMembers")}</p>}
         </div>
       </section>}
 

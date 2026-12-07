@@ -198,10 +198,6 @@ async function apiFetch(path: string, init?: RequestInit) {
   return body as any;
 }
 
-function prettyStatus(status: string) {
-  return status.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
 function statusTone(status: string) {
   if (["SUCCEEDED", "FINAL", "APPROVED", "COMPLETED"].includes(status)) return "success";
   if (["FAILED", "BLOCKED", "CANCELLED", "RESOURCE_FAILURE"].includes(status)) return "danger";
@@ -264,6 +260,7 @@ function nextActionHref(nextStep?: string | null) {
 
 
 export default function Home() {
+  const { label: prettyStatus } = useLanguage();
   const { language, t } = useLanguage();
   const [caseId, setCaseId] = useState("");
   const [caseIdentifier, setCaseIdentifier] = useState("");
@@ -702,14 +699,14 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          reason: "Laboratory-requested case-level reanalysis.",
+          reason: t("workspace.reanalysisReason"),
         }),
       });
       setAnalysisId(result.analysis_id);
       window.localStorage.setItem("siraloom.analysis_id", result.analysis_id);
-      setMessage(`Reanalysis v${result.analysis_version} queued from the completed parent analysis.`);
+      setMessage(`${t("workspace.reanalysisQueued")} · v${result.analysis_version}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to start reanalysis.");
+      setMessage(error instanceof Error ? error.message : t("workspace.reanalysisFailed"));
     } finally {
       setBusy(false);
     }
@@ -726,9 +723,9 @@ export default function Home() {
       setAnalysisId(result.analysis_id);
       window.localStorage.setItem("siraloom.analysis_id", result.analysis_id);
       await markNotificationRead(item.notification_id);
-      setMessage(`Reanalysis v${result.analysis_version} queued from the completed parent analysis.`);
+      setMessage(`${t("workspace.reanalysisQueued")} · v${result.analysis_version}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to start change-aware reanalysis.");
+      setMessage(error instanceof Error ? error.message : t("workspace.changeAwareFailed"));
     } finally {
       setBusy(false);
     }
@@ -870,7 +867,7 @@ export default function Home() {
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (error) {
-      setMessage(error instanceof Error ? `Download failed: ${error.message}` : t("workspace.downloadFailed"));
+      setMessage(error instanceof Error ? `${t("workspace.downloadFailed")} ${error.message}` : t("workspace.downloadFailed"));
     }
   };
 
@@ -940,7 +937,7 @@ export default function Home() {
       setReview(next);
       setMessage(t("workspace.reviewStarted"));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to start review.");
+      setMessage(error instanceof Error ? error.message : t("workspace.reviewStartFailed"));
     }
   };
 
@@ -966,11 +963,11 @@ export default function Home() {
       setLiteratureResult(result);
       const detail = await apiFetch(`/variants/${selectedVariantId}?analysis_id=${analysisId}`);
       setVariantDetail(detail);
-      setMessage(result.status === "SUCCESS_NO_MATCH" ? "PubMed search completed with no matches." : "PubMed citation candidates retrieved for human curation.");
+      setMessage(result.status === "SUCCESS_NO_MATCH" ? t("workspace.pubmedNoMatch") : t("workspace.pubmedRetrieved"));
       clearLiteratureSearchAttempt(window.sessionStorage, literatureSearchKeyRef.current);
       literatureSearchKeyRef.current = null;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "PubMed search failed. Check the approved resource configuration and retry.");
+      setMessage(error instanceof Error ? error.message : t("workspace.pubmedFailed"));
     } finally {
       setLiteratureBusy(false);
     }
@@ -1034,9 +1031,9 @@ export default function Home() {
       setReview(next);
       setCriterionReason("");
       if (decision === "ACCEPT") setCriterionStrengths((current) => ({ ...current, [criterion]: "" }));
-      setMessage(`${criterion} review saved.`);
+      setMessage(`${criterion} · ${t("workspace.criterionSaved")}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Criterion review failed.");
+      setMessage(error instanceof Error ? error.message : t("workspace.criterionReviewFailed"));
     }
   };
 
@@ -1057,7 +1054,7 @@ export default function Home() {
       setReviewReason("");
       setMessage(t("workspace.moreEvidenceRequested"));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Request for more evidence failed.");
+      setMessage(error instanceof Error ? error.message : t("workspace.moreEvidenceFailed"));
     }
   };
 
@@ -1078,7 +1075,7 @@ export default function Home() {
       setReviewReason("");
       setMessage(t("workspace.classificationApproved"));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Approval failed.");
+      setMessage(error instanceof Error ? error.message : t("workspace.approvalFailed"));
     }
   };
 
@@ -1095,9 +1092,9 @@ export default function Home() {
       setReportSignoutReason("");
       const next = await apiFetch(`/reports/${result.report_id}`);
       setReport(next);
-      setMessage(`Report draft ${result.version} generated.`);
+      setMessage(`${t("workspace.reportDraftGenerated")} · v${result.version}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Report generation failed.");
+      setMessage(error instanceof Error ? error.message : t("workspace.reportGenerationFailed"));
     } finally {
       setBusy(false);
     }
@@ -1229,8 +1226,8 @@ export default function Home() {
 
       <nav className="workspace-section-nav" aria-label={t("workspace.title")}>
         <a href="#case-intake">{t("workspace.caseSection")}</a>
-        <a href="#clinical-context-intake">Clinical context</a>
-        <a href="#clinical-phenotype-intake">Clinical phenotypes</a>
+        <a href="#clinical-context-intake">{t("workspace.navClinicalContext")}</a>
+        <a href="#clinical-phenotype-intake">{t("workspace.navPhenotypes")}</a>
         <a href="#analysis-workflow">{t("workspace.executionSection")}</a>
         <a href="#artifacts">{t("workspace.files")}</a>
         <a href="#variants">{t("workspace.interpretationSection")}</a>
@@ -1247,7 +1244,7 @@ export default function Home() {
         <section className="panel">
           <div className="panel-head">
             <div><div className="section-kicker">{t("workspace.reanalysisTitle")}</div><h3>{t("workspace.reanalysisNotification")}</h3></div>
-            <span className="badge neutral">{notifications.filter((item) => item.status === "UNREAD").length} unread</span>
+            <span className="badge neutral">{notifications.filter((item) => item.status === "UNREAD").length} {t("workspace.unread")}</span>
           </div>
           <div className="stack">
             {notifications.slice(0, 8).map((item) => {
@@ -1283,7 +1280,7 @@ export default function Home() {
         <section className="panel">
           <div className="panel-head">
             <div><div className="section-kicker">{t("workspace.reanalysisTitle")}</div><h3>{t("workspace.reanalysisTitle")}</h3></div>
-            <span className="badge success">Analysis v{String(analysis?.analysis_version ?? "1")}</span>
+            <span className="badge success">{t("workspace.analysisVersion")} v{String(analysis?.analysis_version ?? "1")}</span>
           </div>
           <p>{t("workspace.reanalysisLead")}</p>
           <button className="primary" onClick={requestReanalysis} disabled={busy}>{t("workspace.reanalysisRequest")}</button>
@@ -1298,13 +1295,13 @@ export default function Home() {
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.caseSection")}</div><h3>{t("workspace.startCase")}</h3></div><span className={`badge ${statusTone(caseId ? "SUCCEEDED" : "READY")}`}>{caseId ? t("workspace.created") : t("workspace.new")}</span></div>
           <form onSubmit={createCase} className="stack">
             <label>{t("workspace.caseIdentifier")}<input value={caseIdentifier} onChange={(e: ChangeEvent<HTMLInputElement>) => setCaseIdentifier(e.target.value)} placeholder="LVP-2026-000184" required /></label>
-            <label>{t("workspace.clinicalIndication")}<input value={indication} onChange={(e: ChangeEvent<HTMLInputElement>) => setIndication(e.target.value)} placeholder="Hereditary cancer evaluation" /></label>
-            <button className="primary" disabled={busy || !caseIdentifier.trim()}>{caseId ? "Load case" : "Create case"}</button>
+            <label>{t("workspace.clinicalIndication")}<input value={indication} onChange={(e: ChangeEvent<HTMLInputElement>) => setIndication(e.target.value)} placeholder={t("workspace.indicationPlaceholder")} /></label>
+            <button className="primary" disabled={busy || !caseIdentifier.trim()}>{caseId ? t("workspace.loadCase") : t("workspace.createCase")}</button>
           </form>
           {caseId && <div className="keyline"><span>{t("workspace.caseId")}</span><code>{caseId}</code></div>}
           {caseId && <div className="case-context">
             <div className="section-kicker">{t("workspace.specimenSection")}</div>
-            <div className="specimen-form"><input value={specimenIdentifier} onChange={(e) => setSpecimenIdentifier(e.target.value)} placeholder="Specimen ID" /><input value={vcfSampleName} onChange={(e) => setVcfSampleName(e.target.value)} placeholder={t("workspace.vcfSampleName")} /><select value={specimenType} onChange={(e) => setSpecimenType(e.target.value)}><option>{t("workspace.blood")}</option><option>{t("workspace.saliva")}</option><option>{t("workspace.buccal")}</option><option>{t("workspace.other")}</option></select><button className="secondary" onClick={registerSpecimen} disabled={busy || !specimenIdentifier.trim() || !vcfSampleName.trim()}>{t("workspace.registerSpecimen")}</button></div>
+            <div className="specimen-form"><input value={specimenIdentifier} onChange={(e) => setSpecimenIdentifier(e.target.value)} placeholder={t("workspace.specimenId")} /><input value={vcfSampleName} onChange={(e) => setVcfSampleName(e.target.value)} placeholder={t("workspace.vcfSampleName")} /><select value={specimenType} onChange={(e) => setSpecimenType(e.target.value)}><option>{t("workspace.blood")}</option><option>{t("workspace.saliva")}</option><option>{t("workspace.buccal")}</option><option>{t("workspace.other")}</option></select><button className="secondary" onClick={registerSpecimen} disabled={busy || !specimenIdentifier.trim() || !vcfSampleName.trim()}>{t("workspace.registerSpecimen")}</button></div>
             {caseWorkspace?.specimens?.map((specimen, index) => {
               const id = String(specimen.specimen_id ?? "");
               const selected = id && id === selectedSpecimenId;
@@ -1316,7 +1313,7 @@ export default function Home() {
                   onClick={() => id && setSelectedSpecimenId(id)}
                 >
                   <span>{String(specimen.specimen_type ?? "Specimen")}</span>
-                  <strong>{String(specimen.specimen_identifier ?? "—")}{selected ? " · selected" : ""}{` · ${t("workspace.vcfSampleName")}: ${String(specimen.metadata?.vcf_sample_name ?? t("workspace.sampleNameUnavailable"))}`}</strong>
+                  <strong>{String(specimen.specimen_identifier ?? "—")}{selected ? ` · ${t("workspace.selected")}` : ""}{` · ${t("workspace.vcfSampleName")}: ${String(specimen.metadata?.vcf_sample_name ?? t("workspace.sampleNameUnavailable"))}`}</strong>
                 </button>
               );
             })}
@@ -1353,7 +1350,7 @@ export default function Home() {
             </select>
             {toolchainProfilesUnavailable && <small>{t("workspace.toolchainUnavailable")}</small>}
           </label>
-          <label>Reference genome
+          <label>{t("workspace.referenceGenome")}
             <select value={genomeBuild} onChange={(e) => { const build = e.target.value; setGenomeBuild(build); setResourceProfileId(build === "GRCh37" ? "WES_GRCh37_STANDARD" : resourceProfileId === "WGS_GRCh38_STANDARD" ? "WGS_GRCh38_STANDARD" : "WES_GRCh38_STANDARD"); }}>
               <option value="GRCh38">GRCh38</option>
               <option value="GRCh37">GRCh37</option>
@@ -1372,7 +1369,7 @@ export default function Home() {
           </label>
           <div className="dropzone">
             <div className="drop-icon">VCF</div>
-            <div><strong>{file?.name ?? "Choose a VCF / .vcf.gz / .vcf.bgz"}</strong><p>{t("workspace.inputPersisted")}</p></div>
+            <div><strong>{file?.name ?? t("workspace.chooseVcf")}</strong><p>{t("workspace.inputPersisted")}</p></div>
             <label className="secondary file-button">{t("workspace.choose")}<input type="file" accept=".vcf,.vcf.gz,.vcf.bgz" onChange={handleFile} hidden /></label>
           </div>
           <div className="actions-row">
@@ -1390,7 +1387,7 @@ export default function Home() {
               const status = step?.status ?? (index <= currentStepIndex ? "SUCCEEDED" : "PENDING");
               return <div key={id} className={`timeline-row ${statusTone(status)} ${index === currentStepIndex ? "current" : ""}`}>
                 <div className="timeline-mark">{status === "SUCCEEDED" ? "✓" : status === "FAILED" || status === "BLOCKED" ? "!" : index === currentStepIndex ? "•" : "○"}</div>
-                <div className="timeline-label"><strong>{t(label)}</strong><span>{prettyStatus(status)}{step?.attempt ? ` · attempt ${step.attempt}` : ""}{typeof step?.duration_seconds === "number" ? ` · ${formatDuration(step.duration_seconds)}` : ""}</span>{step?.error_message && <small>{step.error_message}</small>}
+                <div className="timeline-label"><strong>{t(label)}</strong><span>{prettyStatus(status)}{step?.attempt ? ` · ${t("workspace.attempt")} ${step.attempt}` : ""}{typeof step?.duration_seconds === "number" ? ` · ${formatDuration(step.duration_seconds)}` : ""}</span>{step?.error_message && <small>{step.error_message}</small>}
                 {step?.metadata && (id === "validate_input" || id === "normalize") && Object.keys(step.metadata).length > 0 && (
                   <details className="workflow-step-details">
                     <summary>{t("workflow.stageDetails")}</summary>
@@ -1401,8 +1398,8 @@ export default function Home() {
             })}
           </div>
           {waitingGates.length > 0 && <div className="workflow-gate-panel">
-            <div className="panel-head"><div><div className="section-kicker">{t("workspace.gateRequired")}</div><h4>{waitingGates.length} {t("workspace.gateRequired")}</h4></div><span className="badge active">Human action required</span></div>
-            <div className="workflow-gate-list">{waitingGates.map(gate => <button type="button" key={gate.step_id} className={`workflow-gate-chip ${gateStepId === gate.step_id ? "selected" : ""}`} onClick={() => setGateStepId(gate.step_id)}><strong>{prettyStatus(gate.step_id)}</strong><span>Attempt {gate.attempt}</span></button>)}</div>
+            <div className="panel-head"><div><div className="section-kicker">{t("workspace.gateRequired")}</div><h4>{waitingGates.length} {t("workspace.gateRequired")}</h4></div><span className="badge active">{t("workspace.humanActionRequired")}</span></div>
+            <div className="workflow-gate-list">{waitingGates.map(gate => <button type="button" key={gate.step_id} className={`workflow-gate-chip ${gateStepId === gate.step_id ? "selected" : ""}`} onClick={() => setGateStepId(gate.step_id)}><strong>{prettyStatus(gate.step_id)}</strong><span>{t("workspace.attempt")} {gate.attempt}</span></button>)}</div>
             {gateStepId && waitingGates.some(gate => gate.step_id === gateStepId) && <div className="workflow-gate-form">
               <label>{t("workspace.gateDecision")}<select value={gateDecision} onChange={e => setGateDecision(e.target.value as typeof gateDecision)}><option value="ACCEPT">{t("workspace.gateAccept")}</option><option value="OVERRIDE">{t("workspace.gateOverride")}</option><option value="REQUEST_MORE_EVIDENCE">{t("workspace.gateMoreEvidence")}</option><option value="REJECT_AND_RETRY">{t("workspace.gateRetry")}</option></select></label>
               <label>{t("workspace.gateReason")}<textarea rows={3} value={gateReason} onChange={e => setGateReason(e.target.value)} required /></label>
@@ -1414,24 +1411,24 @@ export default function Home() {
             <div className="panel-head"><div><div className="section-kicker">{t("workspace.preflightTitle")}</div><h4>{preflightResult?.resource_plan_status ?? preflightResult?.status ?? (resourceStageReadiness.some(stage => stage.status === "BLOCKED") ? "BLOCKED" : "READY")}</h4></div><span className={`badge ${preflightResult?.status === "BLOCKED" || resourceStageReadiness.some(stage => stage.status === "BLOCKED") ? "danger" : "neutral"}`}>{preflightResult?.status === "BLOCKED" || resourceStageReadiness.some(stage => stage.status === "BLOCKED") ? t("workspace.preflightBlocked") : t("workspace.preflightReady")}</span></div>
             {capacityPreflight && <div className="capacity-preflight">
               <div className="capacity-preflight-heading"><strong>{t("workspace.capacityPreflight")}</strong><span className={`badge ${capacityPreflight.status === "BLOCKED" ? "danger" : capacityPreflight.status === "READY" ? "success" : "neutral"}`}>{prettyStatus(capacityPreflight.status)}</span></div>
-              <div className="capacity-preflight-summary"><span>Input: <strong>{formatBytes(capacityPreflight.input_size_bytes)}</strong></span><span>{t("workspace.capacityEstimate")}: <strong>{formatBytes(capacityPreflight.estimated_required_bytes)}</strong></span></div>
+              <div className="capacity-preflight-summary"><span>{t("workspace.inputSize")}: <strong>{formatBytes(capacityPreflight.input_size_bytes)}</strong></span><span>{t("workspace.capacityEstimate")}: <strong>{formatBytes(capacityPreflight.estimated_required_bytes)}</strong></span></div>
               {capacityPreflight.status === "NOT_CONFIGURED" && <p className="muted">{t("workspace.capacityNotConfigured")}</p>}
-              {(capacityPreflight.roots ?? []).map((root: any) => <div className="capacity-root-row" key={root.label}><strong>{prettyStatus(root.label)}</strong><span>{t("workspace.availableStorage")}: {formatBytes(root.free_bytes)} / {t("workspace.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>Estimated for this step: {formatBytes(root.estimated_required_bytes)}</small>{root.error_message && <small className="preflight-stage-issue">{root.error_message}</small>}</div>)}
+              {(capacityPreflight.roots ?? []).map((root: any) => <div className="capacity-root-row" key={root.label}><strong>{prettyStatus(root.label)}</strong><span>{t("workspace.availableStorage")}: {formatBytes(root.free_bytes)} / {t("workspace.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>{t("workspace.estimatedForStep")}: {formatBytes(root.estimated_required_bytes)}</small>{root.error_message && <small className="preflight-stage-issue">{root.error_message}</small>}</div>)}
               {(capacityPreflight.issues ?? []).map((issue: any, index: number) => <p className="preflight-stage-issue" key={`${issue.code ?? "capacity"}-${index}`}>{issue.code}: {issue.message}</p>)}
               <p className="capacity-reservation-note">{t("workspace.capacityReservationNotProvided")}</p>
             </div>}
-            {preflightIssues.length ? <div className="preflight-issues"><strong>{t("workspace.preflightIssues")}</strong>{preflightIssues.map((issue: any, index: number) => <div className="preflight-issue" key={`${issue.capability ?? "resource"}-${issue.code ?? index}`}><b>{issue.capability ?? "Resource"}{issue.required ? " · required" : ""}</b><span>{issue.message ?? issue.code ?? "Resource readiness issue"}</span>{issue.code && <small>{issue.code}</small>}</div>)}</div> : <p className="muted">{t("workspace.preflightNoIssues")}</p>}
+            {preflightIssues.length ? <div className="preflight-issues"><strong>{t("workspace.preflightIssues")}</strong>{preflightIssues.map((issue: any, index: number) => <div className="preflight-issue" key={`${issue.capability ?? "resource"}-${issue.code ?? index}`}><b>{issue.capability ?? t("workspace.resource")}{issue.required ? ` · ${t("workspace.required")}` : ""}</b><span>{issue.message ?? issue.code ?? t("workspace.preflightIssues")}</span>{issue.code && <small>{issue.code}</small>}</div>)}</div> : <p className="muted">{t("workspace.preflightNoIssues")}</p>}
             {resourceStageReadiness.length > 0 && <details className="preflight-details"><summary>{t("workspace.preflightDetails")}</summary>{resourceStageReadiness.map(stage => <div className="preflight-stage" key={stage.step_id}><strong>{prettyStatus(stage.step_id)}</strong><span className={`badge ${stage.status === "BLOCKED" ? "danger" : "neutral"}`}>{prettyStatus(stage.status)}</span>{stage.selected.map((resource: any, index: number) => <small key={`${resource.resource_id ?? resource.provider ?? "resource"}-${index}`}>{resource.capability}: {resource.name ?? resource.provider} · {resource.version ?? "unversioned"}</small>)}{stage.issues.map((issue: any, index: number) => <small className="preflight-stage-issue" key={`${issue.code ?? "issue"}-${index}`}>{issue.capability}: {issue.message ?? issue.code}</small>)}</div>)}</details>}
           </div>}
-          {annotationProgress && <div className="run-meta"><span>Annotation checkpoints {annotationProgress.completed}/{annotationProgress.total} completed</span><span>{t("workspace.checkpointPersisted")}</span></div>}
-          {analysis?.started_at && <div className="run-meta"><span>Started {formatDate(analysis.started_at)}</span><span>Last state update {formatDate(analysis.completed_at ?? analysis.started_at)}</span></div>}
+          {annotationProgress && <div className="run-meta"><span>{t("workspace.annotationCheckpoints")} {annotationProgress.completed}/{annotationProgress.total}</span><span>{t("workspace.checkpointPersisted")}</span></div>}
+          {analysis?.started_at && <div className="run-meta"><span>{t("workspace.started")} {formatDate(analysis.started_at)}</span><span>{t("workspace.lastUpdate")} {formatDate(analysis.completed_at ?? analysis.started_at)}</span></div>}
           {analysis?.next_step && ["REQUIRES_REVIEW", "BLOCKED", "FAILED", "RESOURCE_FAILURE"].includes(String(analysis?.status)) && (
             <div className="ready-callout">
-              <strong>Next required action</strong>
-              <p>The backend workflow reports <strong>{prettyStatus(String(analysis.status))}</strong> at <strong>{prettyStatus(String(analysis.next_step))}</strong>. Follow the stated next action; scientific prerequisites are never bypassed automatically.</p>
+              <strong>{t("workspace.nextRequiredAction")}</strong>
+              <p><strong>{prettyStatus(String(analysis.status))}</strong> · <strong>{prettyStatus(String(analysis.next_step))}</strong></p>
               {nextActionHref(String(analysis.next_step)) && (
                 <Link className="secondary link-button" href={nextActionHref(String(analysis.next_step)) as string}>
-                  Open next step
+                  {t("workspace.openNextStep")}
                 </Link>
               )}
             </div>
@@ -1463,25 +1460,24 @@ export default function Home() {
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.evidenceSection")}</div><h3>{t("workspace.variantEvidence")}</h3></div></div>
           {variantDetail && <div className="literature-search">
             <div>
-              <strong>Literature discovery</strong>
-              <p>Search PubMed for an annotated gene. Matches are citation candidates and require human curation.</p>
+              <strong>{t("workspace.literatureDiscovery")}</strong>
             </div>
             {annotatedGeneSymbols.length ? <div className="actions-row">
-              <label htmlFor="literature-gene">Annotated gene</label>
+              <label htmlFor="literature-gene">{t("workspace.annotatedGene")}</label>
               <select id="literature-gene" value={literatureGene} onChange={(event) => { literatureSearchKeyRef.current = null; setLiteratureGene(event.target.value); }} disabled={literatureBusy}>
                 {annotatedGeneSymbols.map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}
               </select>
               <button className="secondary" type="button" onClick={searchLiterature} disabled={literatureBusy || !analysisId || !selectedVariantId}>
-                {literatureBusy ? "Searching PubMed…" : "Search PubMed"}
+                {literatureBusy ? t("workspace.searchingPubmed") : t("workspace.searchPubmed")}
               </button>
-            </div> : <p className="table-note">No gene symbol is available in this variant’s persisted annotation.</p>}
+            </div> : <p className="table-note">{t("workspace.noGeneSymbol")}</p>}
             {literatureResult && <div role="status" aria-live="polite">
               {literatureResult.status === "SUCCESS_NO_MATCH"
-                ? <p>Search completed for {literatureResult.gene_symbol}; no citation candidates were returned.</p>
-                : <div><p>{literatureResult.candidates.length} citation candidate(s) found for {literatureResult.gene_symbol}. These do not establish variant significance.</p>
+                ? <p>{literatureResult.gene_symbol} · {t("workspace.literatureNoMatch")}</p>
+                : <div><p>{literatureResult.gene_symbol} · {literatureResult.candidates.length} {t("workspace.citationCandidates")}</p>
                   {literatureResult.candidates.map((candidate) => <article className="evidence-item" key={candidate.evidence_id}>
                     <div><strong>{candidate.title}</strong><span>{candidate.citation ?? `PMID ${candidate.pmid}`}</span></div>
-                    <a href={candidate.source_url} target="_blank" rel="noreferrer">Open PubMed record</a>
+                    <a href={candidate.source_url} target="_blank" rel="noreferrer">{t("workspace.openPubmed")}</a>
                   </article>)}
                 </div>}
             </div>}
@@ -1489,7 +1485,7 @@ export default function Home() {
           {!variantDetail ? <div className="empty"><strong>{t("workspace.noVariantSelected")}</strong><p>{t("workspace.selectVariantAfterAnalysis")}</p></div> : <div className="evidence-stack">
             <div className="identity-card"><div><span>{t("workspace.canonical")}</span><strong>{String(variantDetail.variant.canonical_key ?? "—")}</strong></div><div><span>{t("workspace.normalization")}</span><strong>{String(variantDetail.variant.normalization_status ?? "—")}</strong></div></div>
             <div className="evidence-list">
-              {variantDetail.population.map((item, index) => <div className="evidence-item" key={`pop-${index}`}><div><strong>Population · {String(item.label ?? item.population ?? t("workspace.unknown"))}</strong><span>{String(item.availability ?? "—")}</span></div><code>{item.af == null ? t("workspace.noData") : String(item.af)}</code></div>)}
+              {variantDetail.population.map((item, index) => <div className="evidence-item" key={`pop-${index}`}><div><strong>{t("workspace.population")} · {String(item.label ?? item.population ?? t("workspace.unknown"))}</strong><span>{String(item.availability ?? "—")}</span></div><code>{item.af == null ? t("workspace.noData") : String(item.af)}</code></div>)}
               {variantDetail.evidence.map((item, index) => { const key = `ev-${index}`; const open = expandedEvidence === key; return <div className="evidence-item evidence-click" key={key} onClick={() => setExpandedEvidence(open ? null : key)}><div><strong>{String(item.type ?? t("workspace.evidence"))}</strong><span>{String(item.source ?? t("workspace.unknownSource"))} · {String(item.source_version ?? t("workspace.unversioned"))}</span></div><span>{open ? "−" : "+"}</span>{open && <pre className="evidence-json">{JSON.stringify(item.payload ?? item.statement ?? {}, null, 2)}</pre>}</div>; })}
               {variantDetail.evidence.length === 0 && variantDetail.population.length === 0 && <div className="empty small"><strong>{t("workspace.noEvidence")}</strong></div>}
             </div>
@@ -1499,11 +1495,11 @@ export default function Home() {
         <section id="review" className="panel review-panel">
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.reviewSection")}</div><h3>{t("workspace.humanDecisionWorkspace")}</h3></div>{review?.review_status && <span className={`badge ${statusTone(review.review_status)}`}>{prettyStatus(review.review_status)}</span>}</div>
           {!review ? <div className="empty"><strong>{t("workspace.reviewPending")}</strong><p>{t("workspace.automatedOutputProposed")}</p></div> : <>
-            <div className="classification-banner"><span>{t("workspace.proposedCurrent")}</span><strong>{String(review.classification?.result ?? t("workspace.noClassification"))}</strong><small>Review revision {String(review.classification?.review_version ?? 0)}</small></div>
+            <div className="classification-banner"><span>{t("workspace.proposedCurrent")}</span><strong>{String(review.classification?.result ?? t("workspace.noClassification"))}</strong><small>{t("workspace.reviewRevision")} {String(review.classification?.review_version ?? 0)}</small></div>
             {(!review.classification || Boolean(review.classification.metadata?.criterion_review_requires_reassessment)) && (analysis?.steps as Step[] | undefined)?.some(step => step.step_id === "acmg_assessment" && step.status === "REQUIRES_REVIEW" && ["NO_AUTOMATABLE_CLINGEN_CONTEXT", "ACMG_VARIANTS_REQUIRE_REVIEW", "CLASSIFICATION_COMBINATION_REQUIRES_REVIEW"].includes(String(step.error_code))) && <div className="manual-classification-form">
               <div className="section-kicker">{t("workspace.manualClassificationTitle")}</div>
               {review.classification?.metadata?.criterion_review_requires_reassessment
-                ? <p className="quiet">{String(review.classification.metadata.criterion_review_reassessment_reason ?? t("workspace.manualClassificationHelp"))} A documented manual reassessment with linked evidence is required before approval.</p>
+                ? <p className="quiet">{String(review.classification.metadata.criterion_review_reassessment_reason ?? t("workspace.manualClassificationHelp"))} {t("workspace.manualReassessmentRequired")}</p>
                 : <p>{t("workspace.manualClassificationHelp")}</p>}
               <label>{t("workspace.manualClassificationResult")}
                 <select value={manualClassificationResult} onChange={event => setManualClassificationResult(event.target.value)}>
@@ -1526,9 +1522,9 @@ export default function Home() {
               <button className="primary" type="button" onClick={() => void proposeManualClassification()} disabled={busy || !manualClassificationEvidence.length}>{t("workspace.manualClassificationSubmit")}</button>
             </div>}
             <div className="actions-row"><button className="secondary" onClick={startReview} disabled={!review.classification || review.review_status === "APPROVED"}>{t("workspace.startReview")}</button></div>
-            <div className="criteria-grid">{review.criteria.map((item) => <div className="criterion-card" key={item.criterion}><div className="criterion-head"><strong>{item.criterion}</strong><span className={`badge ${statusTone(item.state)}`}>{prettyStatus(item.state)}</span></div><p>{String(item.automated_assessment?.reason ?? t("workspace.noAutomatedRationale"))}</p><label>{t("review.selectStrength")}<select value={criterionStrengths[item.criterion] ?? ""} onChange={(e) => setCriterionStrengths((current) => ({ ...current, [item.criterion]: e.target.value }))}><option value="">{t("review.selectStrength")}</option>{item.criterion === "BA1" ? <option>STANDALONE</option> : <><option>SUPPORTING</option><option>MODERATE</option><option>STRONG</option><option>VERY_STRONG</option></>}</select></label><div className="mini-actions"><button onClick={() => reviewCriterion(item.criterion, "ACCEPT")} className="ghost">{t("workspace.accept")}</button><button onClick={() => reviewCriterion(item.criterion, "REJECT")} className="ghost danger-text">{t("workspace.reject")}</button></div></div>)}</div>
-            <label>{t("workspace.criterionReviewReason")}<input value={criterionReason} onChange={(e: ChangeEvent<HTMLInputElement>) => setCriterionReason(e.target.value)} placeholder="Why is this criterion accepted/rejected?" /></label>
-            <label>{t("workspace.finalApprovalReason")}<textarea value={reviewReason} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReviewReason(e.target.value)} placeholder="Explain the basis for the final reviewer decision." rows={3} /></label>
+            <div className="criteria-grid">{review.criteria.map((item) => <div className="criterion-card" key={item.criterion}><div className="criterion-head"><strong>{item.criterion}</strong><span className={`badge ${statusTone(item.state)}`}>{prettyStatus(item.state)}</span></div><p>{String(item.automated_assessment?.reason ?? t("workspace.noAutomatedRationale"))}</p><label>{t("review.selectStrength")}<select value={criterionStrengths[item.criterion] ?? ""} onChange={(e) => setCriterionStrengths((current) => ({ ...current, [item.criterion]: e.target.value }))}><option value="">{t("review.selectStrength")}</option>{item.criterion === "BA1" ? <option value="STANDALONE">{prettyStatus("STANDALONE")}</option> : <><option value="SUPPORTING">{prettyStatus("SUPPORTING")}</option><option value="MODERATE">{prettyStatus("MODERATE")}</option><option value="STRONG">{prettyStatus("STRONG")}</option><option value="VERY_STRONG">{prettyStatus("VERY_STRONG")}</option></>}</select></label><div className="mini-actions"><button onClick={() => reviewCriterion(item.criterion, "ACCEPT")} className="ghost">{t("workspace.accept")}</button><button onClick={() => reviewCriterion(item.criterion, "REJECT")} className="ghost danger-text">{t("workspace.reject")}</button></div></div>)}</div>
+            <label>{t("workspace.criterionReviewReason")}<input value={criterionReason} onChange={(e: ChangeEvent<HTMLInputElement>) => setCriterionReason(e.target.value)} placeholder={t("workspace.criterionReasonPlaceholder")} /></label>
+            <label>{t("workspace.finalApprovalReason")}<textarea value={reviewReason} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReviewReason(e.target.value)} placeholder={t("workspace.approvalReasonPlaceholder")} rows={3} /></label>
             <div className="actions-row"><button className="primary" onClick={approve} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.approveClassification")}</button><button className="secondary" onClick={requestMoreEvidence} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.requestMoreEvidence")}</button><button className="secondary" onClick={generateReport} disabled={!analysisId || review.review_status !== "APPROVED"}>{t("workspace.generateReport")}</button></div>
             <div className="history"><div className="section-kicker">{t("workspace.decisionHistory")}</div>{review.history.length === 0 ? <p>{t("workspace.noReviewActions")}</p> : review.history.map((item, index) => <div className="history-row" key={`${item.action_type}-${index}`}><span>{formatDate(item.created_at)}</span><strong>{item.action_type}</strong><p>{item.reason}</p></div>)}</div>
           </>}
@@ -1536,11 +1532,11 @@ export default function Home() {
       </section>
 
       <section className="bottom-grid">
-        <section id="report" className="panel report-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.reportSection")}</div><h3>{t("workspace.finalReport")}</h3></div>{report?.status && <span className={`badge ${statusTone(report.status)}`}>{prettyStatus(report.status)}</span>}</div>{!report ? <div className="empty"><strong>{t("workspace.noReportGenerated")}</strong><p>{t("workspace.reportPending")}</p></div> : <div className="report-preview"><div className="report-title">SIRALOOM Variant Report v{String(report.version)}</div><div className="report-summary">{String(report.content?.summary?.overall_result ?? t("workspace.reportArtifact"))}</div>{report.status !== "FINAL" && <label>{t("workspace.reportSignoutReason")}<textarea value={reportSignoutReason} onChange={(event) => setReportSignoutReason(event.target.value)} rows={3} disabled={!canFinalizeClinicalReports(sessionRole)} placeholder={t("workspace.reportSignoutReasonRequired")} /></label>}{!sessionRoleResolved ? <p className="quiet">{t("workspace.reportSignoutRoleChecking")}</p> : report.status !== "FINAL" && !canFinalizeClinicalReports(sessionRole) ? <p className="quiet">{t("workspace.reportSignoutRoleHelp")}</p> : null}<div className="actions-row"><button className="primary" onClick={finalize} disabled={busy || !sessionRoleResolved || !canSubmitReportSignout(sessionRole, reportSignoutReason) || report.status === "FINAL"}>{t("workspace.finalizeReport")}</button>{report.artifact_id && <button className="secondary" onClick={() => report.artifact_id && downloadAuthenticated(`/artifacts/${report.artifact_id}/download`, `siraloom-report-${report.artifact_id}.pdf`)}>{t("workspace.downloadPdf")}</button>}</div></div>}</section>
+        <section id="report" className="panel report-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.reportSection")}</div><h3>{t("workspace.finalReport")}</h3></div>{report?.status && <span className={`badge ${statusTone(report.status)}`}>{prettyStatus(report.status)}</span>}</div>{!report ? <div className="empty"><strong>{t("workspace.noReportGenerated")}</strong><p>{t("workspace.reportPending")}</p></div> : <div className="report-preview"><div className="report-title">{t("workspace.reportTitle")} v{String(report.version)}</div><div className="report-summary">{String(report.content?.summary?.overall_result ?? t("workspace.reportArtifact"))}</div>{report.status !== "FINAL" && <label>{t("workspace.reportSignoutReason")}<textarea value={reportSignoutReason} onChange={(event) => setReportSignoutReason(event.target.value)} rows={3} disabled={!canFinalizeClinicalReports(sessionRole)} placeholder={t("workspace.reportSignoutReasonRequired")} /></label>}{!sessionRoleResolved ? <p className="quiet">{t("workspace.reportSignoutRoleChecking")}</p> : report.status !== "FINAL" && !canFinalizeClinicalReports(sessionRole) ? <p className="quiet">{t("workspace.reportSignoutRoleHelp")}</p> : null}<div className="actions-row"><button className="primary" onClick={finalize} disabled={busy || !sessionRoleResolved || !canSubmitReportSignout(sessionRole, reportSignoutReason) || report.status === "FINAL"}>{t("workspace.finalizeReport")}</button>{report.artifact_id && <button className="secondary" onClick={() => report.artifact_id && downloadAuthenticated(`/artifacts/${report.artifact_id}/download`, `siraloom-report-${report.artifact_id}.pdf`)}>{t("workspace.downloadPdf")}</button>}</div></div>}</section>
         <section id="audit" className="panel audit-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.auditSection")}</div><h3>{t("workspace.caseTimeline")}</h3></div><span className="badge neutral">{auditEvents.length} {t("workspace.eventsCount")}</span></div><div className="audit-callout"><strong>{t("workspace.auditReconstructable")}</strong><p>{t("workspace.auditLead")}</p></div><div className="audit-timeline">{auditEvents.length === 0 ? <div className="empty small"><strong>{t("workspace.noAuditEvents")}</strong></div> : auditEvents.slice().reverse().slice(0, 20).map((event) => { const expanded = expandedAuditId === event.event_id; return <div className={`audit-event ${expanded ? "expanded" : ""}`} key={event.event_id} onClick={() => setExpandedAuditId(expanded ? null : event.event_id)}><span>{formatDate(event.occurred_at)}</span><div><strong>{prettyStatus(event.event_type)}</strong><small>{event.actor_type ?? "SYSTEM"} · {event.actor_id ?? "siraloom"}{event.operation ? ` · ${event.operation}` : ""}</small>{event.reason && <p>{event.reason}</p>}{expanded && <pre className="audit-json">{JSON.stringify({ before_state: event.before_state, after_state: event.after_state, input_artifacts: event.input_artifacts, output_artifacts: event.output_artifacts, software: event.software, workflow: event.workflow, resource_versions: event.resource_versions, subject: { type: event.subject_type, id: event.subject_id } }, null, 2)}</pre>}</div><span className="audit-toggle">{expanded ? "−" : "+"}</span></div>; })}</div><button className="secondary full" onClick={exportHistory} disabled={!caseId}>{t("workspace.exportHistory")}</button>{exportId && <><div className="keyline"><span>{t("workspace.export")}</span><code>{exportId}</code></div><div className="keyline"><span>{t("workspace.status")}</span><strong>{exportStatus ? prettyStatus(exportStatus) : t("workspace.queued")}</strong></div>{exportStatus === "SUCCEEDED" && <button className="secondary full" onClick={() => downloadAuthenticated(`/exports/${exportId}/download`, `siraloom-case-history-${exportId}.zip`)}>{t("workspace.downloadHistoryZip")}</button>}</>}</section>
       </section>
 
-      <footer className="footer"><span>SIRALOOM Variant v1</span><span>{t("workspace.footer")}</span></footer>
+      <footer className="footer"><span>SIRALOOM</span><span>{t("workspace.footer")}</span></footer>
     </main>
   );
 }

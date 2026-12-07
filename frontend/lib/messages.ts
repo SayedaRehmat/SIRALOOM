@@ -597,6 +597,323 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "audit.analysesCount"
+  | "dashboard.apiError"
+  | "triage.dataVersion"
+  | "audit.casesCount"
+  | "audit.eventsCount"
+  | "audit.casesLoadFailed"
+  | "audit.historyLoadFailed"
+  | "reports.signedSha"
+  | "reports.finalizeFailed"
+  | "caseAccess.read"
+  | "caseAccess.write"
+  | "caseAccess.review"
+  | "caseAccess.reportsLoadFailed"
+  | "caseAccess.loadFailed"
+  | "caseAccess.updated"
+  | "caseAccess.revoked"
+  | "caseAccess.updateFailed"
+  | "caseAccess.kicker"
+  | "caseAccess.title"
+  | "caseAccess.revoke"
+  | "caseAccess.noMembers"
+  | "resources.retire"
+  | "resources.retired"
+  | "resources.retireReasonPrompt"
+  | "resources.stagingMax"
+  | "resources.notBuildSpecific"
+  | "resources.locationCachePlaceholder"
+  | "resources.resourcesCount"
+  | "resources.allStatuses"
+  | "resources.allTypes"
+  | "resources.noChecksum"
+  | "resources.maxReleaseSize"
+  | "resources.attempt"
+  | "resources.pendingCount"
+  | "resources.qualification"
+  | "resources.supportedProfiles"
+  | "resources.sizeRequired"
+  | "resources.checksumRequired"
+  | "resources.metadataObject"
+  | "resources.resetTemplate"
+  | "resources.working"
+  | "resources.decisionPlaceholder"
+  | "resources.profileId"
+  | "resources.assay"
+  | "settings.day"
+  | "settings.days"
+  | "settings.creating"
+  | "settings.createInvitation"
+  | "settings.invitationLinkNote"
+  | "settings.checking"
+  | "settings.memberRole"
+  | "settings.memberStatus"
+  | "settings.membersLoadFailed"
+  | "settings.emailRequired"
+  | "settings.invitationCreated"
+  | "settings.invitationFailed"
+  | "settings.membershipUpdated"
+  | "settings.membershipFailed"
+  | "settings.membersRefreshFailed"
+  | "settings.orgAccess"
+  | "settings.labMembers"
+  | "settings.noMembers"
+  | "settings.adminProtected"
+  | "settings.inviteStaff"
+  | "settings.expiresIn"
+  | "settings.invitationLink"
+  | "cases.invalidPrimaryShort"
+  | "cases.continueToIndex"
+  | "cases.callerReviewReason"
+  | "cases.loadFailed"
+  | "cases.created"
+  | "cases.loaded"
+  | "cases.createFailed"
+  | "cases.specimenRequired"
+  | "cases.specimenFailed"
+  | "cases.uploadingIndex"
+  | "cases.uploadingVcf"
+  | "cases.uploadFailed"
+  | "cases.specimenSelect"
+  | "cases.notSupplied"
+  | "review.rationaleRequired"
+  | "review.proband"
+  | "review.sampled"
+  | "review.sex"
+  | "review.parent"
+  | "review.parentMember"
+  | "review.childMember"
+  | "review.currentVersion"
+  | "review.noConfirmationRecord"
+  | "review.due"
+  | "review.consent"
+  | "review.caseKicker"
+  | "review.unspecifiedSource"
+  | "review.governanceLoadFailed"
+  | "review.pedigreeLoadFailed"
+  | "review.startFailed"
+  | "review.criterionFailed"
+  | "review.reasonFirst"
+  | "review.approvedVersioned"
+  | "review.moreEvidenceRequested"
+  | "review.actionFailed"
+  | "review.memberFailed"
+  | "review.relationshipFailed"
+  | "review.segregationFailed"
+  | "review.inheritanceFailed"
+  | "review.phenotypeFailed"
+  | "review.confirmationFailed"
+  | "review.followUpFailed"
+  | "review.secondaryFailed"
+  | "review.s01"
+  | "review.s02"
+  | "review.s03"
+  | "review.addMember"
+  | "review.noGenotype"
+  | "review.caseInheritanceContext"
+  | "review.noCaseInheritance"
+  | "review.s04"
+  | "review.noData"
+  | "review.s05"
+  | "review.notAssigned"
+  | "review.s05b"
+  | "review.s06"
+  | "review.noAutomatedRationale"
+  | "review.s07"
+  | "review.reportabilityDecision"
+  | "review.s08"
+  | "workspace.reanalysisQueued"
+  | "workspace.criterionSaved"
+  | "workspace.reportDraftGenerated"
+  | "workspace.unread"
+  | "workspace.analysisVersion"
+  | "workspace.attempt"
+  | "workspace.inputSize"
+  | "workspace.estimatedForStep"
+  | "workspace.resource"
+  | "workspace.required"
+  | "workspace.annotationCheckpoints"
+  | "workspace.started"
+  | "workspace.lastUpdate"
+  | "workspace.searchingPubmed"
+  | "workspace.searchPubmed"
+  | "workspace.literatureNoMatch"
+  | "workspace.citationCandidates"
+  | "workspace.population"
+  | "workspace.manualReassessmentRequired"
+  | "workspace.reportTitle"
+  | "workspace.chooseVcf"
+  | "workspace.loadCase"
+  | "workspace.createCase"
+  | "workspace.reanalysisReason"
+  | "workspace.reanalysisFailed"
+  | "workspace.changeAwareFailed"
+  | "workspace.reviewStartFailed"
+  | "workspace.pubmedNoMatch"
+  | "workspace.pubmedRetrieved"
+  | "workspace.pubmedFailed"
+  | "workspace.criterionReviewFailed"
+  | "workspace.moreEvidenceFailed"
+  | "workspace.approvalFailed"
+  | "workspace.reportGenerationFailed"
+  | "workspace.navClinicalContext"
+  | "workspace.navPhenotypes"
+  | "workspace.indicationPlaceholder"
+  | "workspace.specimenId"
+  | "workspace.referenceGenome"
+  | "workspace.humanActionRequired"
+  | "workspace.nextRequiredAction"
+  | "workspace.openNextStep"
+  | "workspace.literatureDiscovery"
+  | "workspace.annotatedGene"
+  | "workspace.noGeneSymbol"
+  | "workspace.openPubmed"
+  | "workspace.criterionReasonPlaceholder"
+  | "workspace.approvalReasonPlaceholder"
+  | "clinicalIntake.revision"
+  | "clinicalIntake.noRevision"
+  | "clinicalIntake.savedNotice"
+  | "clinicalIntake.saving"
+  | "clinicalIntake.saveDraft"
+  | "clinicalIntake.refreshing"
+  | "clinicalIntake.refresh"
+  | "clinicalIntake.history"
+  | "clinicalIntake.phenotypeReview"
+  | "clinicalIntake.familyReview"
+  | "clinicalIntake.recordedBy"
+  | "clinicalIntake.loadFailed"
+  | "clinicalIntake.saveFailed"
+  | "clinicalIntake.kicker"
+  | "clinicalIntake.title"
+  | "clinicalIntake.referralContext"
+  | "clinicalIntake.indication"
+  | "clinicalIntake.indicationPlaceholder"
+  | "clinicalIntake.question"
+  | "clinicalIntake.questionPlaceholder"
+  | "clinicalIntake.summary"
+  | "clinicalIntake.summaryPlaceholder"
+  | "clinicalIntake.ageSection"
+  | "clinicalIntake.ageValue"
+  | "clinicalIntake.agePlaceholder"
+  | "clinicalIntake.ageUnit"
+  | "clinicalIntake.ageAsOf"
+  | "clinicalIntake.priorTesting"
+  | "clinicalIntake.addPriorTest"
+  | "clinicalIntake.testType"
+  | "clinicalIntake.performedOn"
+  | "clinicalIntake.laboratory"
+  | "clinicalIntake.accession"
+  | "clinicalIntake.resultStatus"
+  | "clinicalIntake.artifactId"
+  | "clinicalIntake.artifactPlaceholder"
+  | "clinicalIntake.sourceReference"
+  | "clinicalIntake.sourceReferencePlaceholder"
+  | "clinicalIntake.resultSummary"
+  | "clinicalIntake.resultSummaryPlaceholder"
+  | "clinicalIntake.testPlaceholder"
+  | "clinicalIntake.removeTest"
+  | "clinicalIntake.noPriorTests"
+  | "clinicalIntake.differentials"
+  | "clinicalIntake.addDifferential"
+  | "clinicalIntake.system"
+  | "clinicalIntake.systemPlaceholder"
+  | "clinicalIntake.code"
+  | "clinicalIntake.display"
+  | "clinicalIntake.certainty"
+  | "clinicalIntake.clinicalStatus"
+  | "clinicalIntake.removeDifferential"
+  | "clinicalIntake.noDifferentials"
+  | "clinicalIntake.attestations"
+  | "clinicalIntake.phenotypeReviewStatus"
+  | "clinicalIntake.familyReviewStatus"
+  | "clinicalIntake.phenotypeNote"
+  | "clinicalIntake.phenotypeNotePlaceholder"
+  | "clinicalIntake.familyNote"
+  | "clinicalIntake.familyNotePlaceholder"
+  | "clinicalIntake.notApplicableReason"
+  | "clinicalIntake.notApplicablePlaceholder"
+  | "clinicalIntake.sourceDocs"
+  | "clinicalIntake.sourceDocsPlaceholder"
+  | "clinicalIntake.complete"
+  | "clinicalIntake.markNotApplicable"
+  | "clinicalIntake.noHistory"
+  | "phenotypeIntake.ontology"
+  | "phenotypeIntake.saved"
+  | "phenotypeIntake.savedUnresolved"
+  | "phenotypeIntake.familyMemberSubject"
+  | "phenotypeIntake.saving"
+  | "phenotypeIntake.save"
+  | "phenotypeIntake.refreshing"
+  | "phenotypeIntake.refresh"
+  | "phenotypeIntake.recorded"
+  | "phenotypeIntake.proband"
+  | "phenotypeIntake.unresolvedTerm"
+  | "phenotypeIntake.observedAtMissing"
+  | "phenotypeIntake.onset"
+  | "phenotypeIntake.severity"
+  | "phenotypeIntake.severityTerm"
+  | "phenotypeIntake.loadFailed"
+  | "phenotypeIntake.saveFailed"
+  | "phenotypeIntake.ageInvalid"
+  | "phenotypeIntake.ageUnitUnsupported"
+  | "phenotypeIntake.kicker"
+  | "phenotypeIntake.title"
+  | "phenotypeIntake.termSection"
+  | "phenotypeIntake.termSearch"
+  | "phenotypeIntake.termSearchPlaceholder"
+  | "phenotypeIntake.hpoId"
+  | "phenotypeIntake.termLabel"
+  | "phenotypeIntake.termLabelPlaceholder"
+  | "phenotypeIntake.subject"
+  | "phenotypeIntake.subjectProband"
+  | "phenotypeIntake.status"
+  | "phenotypeIntake.observedAt"
+  | "phenotypeIntake.searchResults"
+  | "phenotypeIntake.ontologyUnavailable"
+  | "phenotypeIntake.characterization"
+  | "phenotypeIntake.onsetDescription"
+  | "phenotypeIntake.onsetPlaceholder"
+  | "phenotypeIntake.onsetAge"
+  | "phenotypeIntake.onsetAgePlaceholder"
+  | "phenotypeIntake.ageUnit"
+  | "phenotypeIntake.resolutionAge"
+  | "phenotypeIntake.resolutionAgePlaceholder"
+  | "phenotypeIntake.resolutionAgeUnit"
+  | "phenotypeIntake.severityWording"
+  | "phenotypeIntake.severityPlaceholder"
+  | "phenotypeIntake.severityHpo"
+  | "phenotypeIntake.hpoOptional"
+  | "phenotypeIntake.laterality"
+  | "phenotypeIntake.temporal"
+  | "phenotypeIntake.courseHpo"
+  | "phenotypeIntake.courseHpoPlaceholder"
+  | "phenotypeIntake.modifiers"
+  | "phenotypeIntake.modifiersPlaceholder"
+  | "phenotypeIntake.siteSection"
+  | "phenotypeIntake.siteSystem"
+  | "phenotypeIntake.siteSystemPlaceholder"
+  | "phenotypeIntake.siteCode"
+  | "phenotypeIntake.code"
+  | "phenotypeIntake.siteDisplay"
+  | "phenotypeIntake.siteDisplayPlaceholder"
+  | "phenotypeIntake.episodes"
+  | "phenotypeIntake.count"
+  | "phenotypeIntake.periodValue"
+  | "phenotypeIntake.period"
+  | "phenotypeIntake.periodUnit"
+  | "phenotypeIntake.provenance"
+  | "phenotypeIntake.source"
+  | "phenotypeIntake.reference"
+  | "phenotypeIntake.referencePlaceholder"
+  | "phenotypeIntake.note"
+  | "phenotypeIntake.notePlaceholder"
+  | "phenotypeIntake.clear"
+  | "phenotypeIntake.loading"
+  | "phenotypeIntake.none"
+  | "phenotypeIntake.needsReview"
+  | "phenotypeIntake.attributes"
+  | "phenotypeIntake.evidence"
   | "cases.callerReviewRequired"
   | "cases.callerReviewExplain"
   | "cases.callerReviewAccept"
@@ -1989,6 +2306,323 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Durable workflow",
+    "audit.analysesCount": "analyses",
+    "dashboard.apiError": "API error",
+    "triage.dataVersion": "data",
+    "audit.casesCount": "cases",
+    "audit.eventsCount": "events",
+    "audit.casesLoadFailed": "Unable to load cases.",
+    "audit.historyLoadFailed": "Unable to load audit history.",
+    "reports.signedSha": "Signed SHA-256",
+    "reports.finalizeFailed": "Unable to finalize reportability.",
+    "caseAccess.read": "Read",
+    "caseAccess.write": "Write",
+    "caseAccess.review": "Review",
+    "caseAccess.reportsLoadFailed": "Unable to load reports.",
+    "caseAccess.loadFailed": "Unable to load case access.",
+    "caseAccess.updated": "Case access updated.",
+    "caseAccess.revoked": "Case access revoked.",
+    "caseAccess.updateFailed": "Unable to update case access.",
+    "caseAccess.kicker": "LABORATORY ACCESS",
+    "caseAccess.title": "Case access",
+    "caseAccess.revoke": "Revoke",
+    "caseAccess.noMembers": "No active members.",
+    "resources.retire": "Retire",
+    "resources.retired": "Resource retired.",
+    "resources.retireReasonPrompt": "Reason for retirement (minimum 10 characters)",
+    "resources.stagingMax": "Resource staging max",
+    "resources.notBuildSpecific": "Not build-specific",
+    "resources.locationCachePlaceholder": "Blank = lab-managed resource cache",
+    "resources.resourcesCount": "resources",
+    "resources.allStatuses": "All statuses",
+    "resources.allTypes": "All types",
+    "resources.noChecksum": "No checksum",
+    "resources.maxReleaseSize": "Maximum release size",
+    "resources.attempt": "Attempt",
+    "resources.pendingCount": "pending",
+    "resources.qualification": "Qualification",
+    "resources.supportedProfiles": "supported profiles",
+    "resources.sizeRequired": "Release size in bytes required.",
+    "resources.checksumRequired": "Publisher SHA-256 (64 characters) required.",
+    "resources.metadataObject": "Metadata must be a JSON object.",
+    "resources.resetTemplate": "Reset template",
+    "resources.working": "Working…",
+    "resources.decisionPlaceholder": "Decision rationale",
+    "resources.profileId": "Profile ID",
+    "resources.assay": "Assay",
+    "settings.day": "day",
+    "settings.days": "days",
+    "settings.creating": "Creating…",
+    "settings.createInvitation": "Create invitation",
+    "settings.invitationLinkNote": "Single-use credential; not stored by SIRALOOM.",
+    "settings.checking": "Checking…",
+    "settings.memberRole": "Role",
+    "settings.memberStatus": "Status",
+    "settings.membersLoadFailed": "Unable to load members.",
+    "settings.emailRequired": "Email required.",
+    "settings.invitationCreated": "Invitation created.",
+    "settings.invitationFailed": "Unable to create invitation.",
+    "settings.membershipUpdated": "Membership updated.",
+    "settings.membershipFailed": "Unable to update membership.",
+    "settings.membersRefreshFailed": "Unable to refresh members.",
+    "settings.orgAccess": "ORGANIZATION ACCESS",
+    "settings.labMembers": "Laboratory members",
+    "settings.noMembers": "No members.",
+    "settings.adminProtected": "Managed by another organization administrator.",
+    "settings.inviteStaff": "Invite staff",
+    "settings.expiresIn": "Expires in",
+    "settings.invitationLink": "Invitation link",
+    "cases.invalidPrimaryShort": "Primary VCF failed validation.",
+    "cases.continueToIndex": "Continue to index",
+    "cases.callerReviewReason": "Caller pipeline validated by the laboratory; documented field convention accepted.",
+    "cases.loadFailed": "Unable to load case.",
+    "cases.created": "Case created.",
+    "cases.loaded": "Case loaded.",
+    "cases.createFailed": "Case creation failed.",
+    "cases.specimenRequired": "Specimen ID required.",
+    "cases.specimenFailed": "Specimen registration failed.",
+    "cases.uploadingIndex": "Uploading and validating index…",
+    "cases.uploadingVcf": "Uploading and validating VCF…",
+    "cases.uploadFailed": "Upload failed.",
+    "cases.specimenSelect": "Specimen",
+    "cases.notSupplied": "Not supplied",
+    "review.rationaleRequired": "Rationale required",
+    "review.proband": "Proband",
+    "review.sampled": "Sampled",
+    "review.sex": "Sex",
+    "review.parent": "Parent",
+    "review.parentMember": "Parent",
+    "review.childMember": "Child",
+    "review.currentVersion": "Current version",
+    "review.noConfirmationRecord": "No confirmation record",
+    "review.due": "due",
+    "review.consent": "consent",
+    "review.caseKicker": "CASE",
+    "review.unspecifiedSource": "Unspecified source",
+    "review.governanceLoadFailed": "Unable to load clinical governance.",
+    "review.pedigreeLoadFailed": "Unable to load pedigree.",
+    "review.startFailed": "Unable to start review.",
+    "review.criterionFailed": "Criterion review failed.",
+    "review.reasonFirst": "Decision reason required.",
+    "review.approvedVersioned": "Classification approved.",
+    "review.moreEvidenceRequested": "Additional evidence requested.",
+    "review.actionFailed": "Review action failed.",
+    "review.memberFailed": "Unable to add family member.",
+    "review.relationshipFailed": "Unable to add relationship.",
+    "review.segregationFailed": "Unable to save segregation observation.",
+    "review.inheritanceFailed": "Unable to assess inheritance.",
+    "review.phenotypeFailed": "Unable to add phenotype.",
+    "review.confirmationFailed": "Unable to save confirmation.",
+    "review.followUpFailed": "Unable to save follow-up.",
+    "review.secondaryFailed": "Unable to save secondary-finding decision.",
+    "review.s01": "01 · CLINICAL QUESTION",
+    "review.s02": "02 · PHENOTYPE & DISEASE",
+    "review.s03": "03 · INHERITANCE & SEGREGATION",
+    "review.addMember": "Add member",
+    "review.noGenotype": "No genotype",
+    "review.caseInheritanceContext": "Case inheritance context",
+    "review.noCaseInheritance": "None recorded.",
+    "review.s04": "04 · VARIANT & POPULATION",
+    "review.noData": "No data",
+    "review.s05": "05 · ASSAY & QUALITY",
+    "review.notAssigned": "Not assigned",
+    "review.s05b": "06 · CLINVAR / CLINGEN / LITERATURE / FUNCTIONAL",
+    "review.s06": "07 · ACMG / CLINGEN ASSESSMENT",
+    "review.noAutomatedRationale": "No automated rationale.",
+    "review.s07": "08 · REPORTABILITY, CONFIRMATION & FOLLOW-UP",
+    "review.reportabilityDecision": "Reportability",
+    "review.s08": "09 · SIGN-OUT & AUDIT TRAIL",
+    "workspace.reanalysisQueued": "Reanalysis queued",
+    "workspace.criterionSaved": "review saved",
+    "workspace.reportDraftGenerated": "Report draft generated",
+    "workspace.unread": "unread",
+    "workspace.analysisVersion": "Analysis",
+    "workspace.attempt": "Attempt",
+    "workspace.inputSize": "Input",
+    "workspace.estimatedForStep": "Estimated for this step",
+    "workspace.resource": "Resource",
+    "workspace.required": "required",
+    "workspace.annotationCheckpoints": "Annotation checkpoints",
+    "workspace.started": "Started",
+    "workspace.lastUpdate": "Last update",
+    "workspace.searchingPubmed": "Searching PubMed…",
+    "workspace.searchPubmed": "Search PubMed",
+    "workspace.literatureNoMatch": "No citation candidates",
+    "workspace.citationCandidates": "citation candidates",
+    "workspace.population": "Population",
+    "workspace.manualReassessmentRequired": "Documented reassessment with linked evidence required before approval.",
+    "workspace.reportTitle": "SIRALOOM Variant Report",
+    "workspace.chooseVcf": "Select VCF (.vcf, .vcf.gz, .vcf.bgz)",
+    "workspace.loadCase": "Load case",
+    "workspace.createCase": "Create case",
+    "workspace.reanalysisReason": "Laboratory-requested case reanalysis",
+    "workspace.reanalysisFailed": "Unable to start reanalysis.",
+    "workspace.changeAwareFailed": "Unable to start change-aware reanalysis.",
+    "workspace.reviewStartFailed": "Unable to start review.",
+    "workspace.pubmedNoMatch": "PubMed: no matches.",
+    "workspace.pubmedRetrieved": "PubMed citation candidates retrieved for curation.",
+    "workspace.pubmedFailed": "PubMed search failed. Check the PubMed resource configuration.",
+    "workspace.criterionReviewFailed": "Criterion review failed.",
+    "workspace.moreEvidenceFailed": "Request for more evidence failed.",
+    "workspace.approvalFailed": "Approval failed.",
+    "workspace.reportGenerationFailed": "Report generation failed.",
+    "workspace.navClinicalContext": "Clinical context",
+    "workspace.navPhenotypes": "Phenotypes",
+    "workspace.indicationPlaceholder": "Hereditary cancer evaluation",
+    "workspace.specimenId": "Specimen ID",
+    "workspace.referenceGenome": "Reference genome",
+    "workspace.humanActionRequired": "Action required",
+    "workspace.nextRequiredAction": "Next action",
+    "workspace.openNextStep": "Open",
+    "workspace.literatureDiscovery": "Literature",
+    "workspace.annotatedGene": "Gene",
+    "workspace.noGeneSymbol": "No annotated gene.",
+    "workspace.openPubmed": "PubMed",
+    "workspace.criterionReasonPlaceholder": "Rationale",
+    "workspace.approvalReasonPlaceholder": "Basis for decision",
+    "clinicalIntake.revision": "Revision",
+    "clinicalIntake.noRevision": "No revision",
+    "clinicalIntake.savedNotice": "saved",
+    "clinicalIntake.saving": "Saving…",
+    "clinicalIntake.saveDraft": "Save draft",
+    "clinicalIntake.refreshing": "Refreshing…",
+    "clinicalIntake.refresh": "Refresh",
+    "clinicalIntake.history": "Revision history",
+    "clinicalIntake.phenotypeReview": "Phenotype review",
+    "clinicalIntake.familyReview": "Family history review",
+    "clinicalIntake.recordedBy": "Recorded by",
+    "clinicalIntake.loadFailed": "Unable to load clinical context.",
+    "clinicalIntake.saveFailed": "Unable to save clinical context.",
+    "clinicalIntake.kicker": "PRE-ANALYSIS · CLINICAL CONTEXT",
+    "clinicalIntake.title": "Referral and clinical assessment",
+    "clinicalIntake.referralContext": "Referral",
+    "clinicalIntake.indication": "Indication",
+    "clinicalIntake.indicationPlaceholder": "Reason for referral",
+    "clinicalIntake.question": "Clinical question",
+    "clinicalIntake.questionPlaceholder": "Diagnostic question",
+    "clinicalIntake.summary": "Clinical summary",
+    "clinicalIntake.summaryPlaceholder": "History, course and investigations",
+    "clinicalIntake.ageSection": "Age at assessment",
+    "clinicalIntake.ageValue": "Age",
+    "clinicalIntake.agePlaceholder": "Age",
+    "clinicalIntake.ageUnit": "Age unit",
+    "clinicalIntake.ageAsOf": "Age as of",
+    "clinicalIntake.priorTesting": "Prior testing",
+    "clinicalIntake.addPriorTest": "Add test",
+    "clinicalIntake.testType": "Test",
+    "clinicalIntake.performedOn": "Date",
+    "clinicalIntake.laboratory": "Laboratory",
+    "clinicalIntake.accession": "Accession",
+    "clinicalIntake.resultStatus": "Result",
+    "clinicalIntake.artifactId": "Linked artifact ID",
+    "clinicalIntake.artifactPlaceholder": "Artifact UUID",
+    "clinicalIntake.sourceReference": "Source reference",
+    "clinicalIntake.sourceReferencePlaceholder": "Report ID",
+    "clinicalIntake.resultSummary": "Result summary",
+    "clinicalIntake.resultSummaryPlaceholder": "Result summary",
+    "clinicalIntake.testPlaceholder": "Chromosomal microarray",
+    "clinicalIntake.removeTest": "Remove",
+    "clinicalIntake.noPriorTests": "No prior tests recorded.",
+    "clinicalIntake.differentials": "Differential diagnoses",
+    "clinicalIntake.addDifferential": "Add diagnosis",
+    "clinicalIntake.system": "Terminology system",
+    "clinicalIntake.systemPlaceholder": "http://snomed.info/sct",
+    "clinicalIntake.code": "Code",
+    "clinicalIntake.display": "Diagnosis",
+    "clinicalIntake.certainty": "Certainty",
+    "clinicalIntake.clinicalStatus": "Clinical status",
+    "clinicalIntake.removeDifferential": "Remove",
+    "clinicalIntake.noDifferentials": "No differential diagnoses recorded.",
+    "clinicalIntake.attestations": "Review attestation",
+    "clinicalIntake.phenotypeReviewStatus": "Phenotype review",
+    "clinicalIntake.familyReviewStatus": "Family history review",
+    "clinicalIntake.phenotypeNote": "Phenotype review note",
+    "clinicalIntake.phenotypeNotePlaceholder": "Required if not assessed or no findings",
+    "clinicalIntake.familyNote": "Family history note",
+    "clinicalIntake.familyNotePlaceholder": "Required if not assessed or no findings",
+    "clinicalIntake.notApplicableReason": "Not-applicable reason",
+    "clinicalIntake.notApplicablePlaceholder": "Required for not applicable",
+    "clinicalIntake.sourceDocs": "Source documents (one per line)",
+    "clinicalIntake.sourceDocsPlaceholder": "Accession or document IDs",
+    "clinicalIntake.complete": "Complete",
+    "clinicalIntake.markNotApplicable": "Not applicable",
+    "clinicalIntake.noHistory": "No revisions recorded.",
+    "phenotypeIntake.ontology": "HPO ontology",
+    "phenotypeIntake.saved": "Observation saved",
+    "phenotypeIntake.savedUnresolved": "Observation saved; HPO term requires review",
+    "phenotypeIntake.familyMemberSubject": "Family member",
+    "phenotypeIntake.saving": "Saving…",
+    "phenotypeIntake.save": "Save observation",
+    "phenotypeIntake.refreshing": "Refreshing…",
+    "phenotypeIntake.refresh": "Refresh",
+    "phenotypeIntake.recorded": "Recorded observations",
+    "phenotypeIntake.proband": "proband",
+    "phenotypeIntake.unresolvedTerm": "Unresolved term",
+    "phenotypeIntake.observedAtMissing": "Observation time not recorded",
+    "phenotypeIntake.onset": "Onset",
+    "phenotypeIntake.severity": "Severity",
+    "phenotypeIntake.severityTerm": "Severity term",
+    "phenotypeIntake.loadFailed": "Unable to load phenotype observations.",
+    "phenotypeIntake.saveFailed": "Unable to save phenotype observation.",
+    "phenotypeIntake.ageInvalid": "Age values must be finite and non-negative.",
+    "phenotypeIntake.ageUnitUnsupported": "Unsupported age unit.",
+    "phenotypeIntake.kicker": "PRE-ANALYSIS · PHENOTYPE",
+    "phenotypeIntake.title": "Phenotype observations",
+    "phenotypeIntake.termSection": "Term and subject",
+    "phenotypeIntake.termSearch": "HPO search",
+    "phenotypeIntake.termSearchPlaceholder": "Clinical feature or HP:0000000",
+    "phenotypeIntake.hpoId": "HPO ID",
+    "phenotypeIntake.termLabel": "Term label",
+    "phenotypeIntake.termLabelPlaceholder": "HPO label or clinician wording",
+    "phenotypeIntake.subject": "Subject",
+    "phenotypeIntake.subjectProband": "Proband",
+    "phenotypeIntake.status": "Status",
+    "phenotypeIntake.observedAt": "Observed at",
+    "phenotypeIntake.searchResults": "HPO search results",
+    "phenotypeIntake.ontologyUnavailable": "No qualified HPO release is active. Entered identifiers are stored as unresolved and require review.",
+    "phenotypeIntake.characterization": "Characterization",
+    "phenotypeIntake.onsetDescription": "Onset description",
+    "phenotypeIntake.onsetPlaceholder": "Since infancy",
+    "phenotypeIntake.onsetAge": "Onset age",
+    "phenotypeIntake.onsetAgePlaceholder": "Age",
+    "phenotypeIntake.ageUnit": "Age unit",
+    "phenotypeIntake.resolutionAge": "Resolution age",
+    "phenotypeIntake.resolutionAgePlaceholder": "Age",
+    "phenotypeIntake.resolutionAgeUnit": "Resolution age unit",
+    "phenotypeIntake.severityWording": "Severity",
+    "phenotypeIntake.severityPlaceholder": "Severity",
+    "phenotypeIntake.severityHpo": "Severity HPO ID",
+    "phenotypeIntake.hpoOptional": "HP:0012828",
+    "phenotypeIntake.laterality": "Laterality",
+    "phenotypeIntake.temporal": "Temporal pattern",
+    "phenotypeIntake.courseHpo": "Clinical course HPO ID",
+    "phenotypeIntake.courseHpoPlaceholder": "HP:0031797",
+    "phenotypeIntake.modifiers": "HPO modifiers",
+    "phenotypeIntake.modifiersPlaceholder": "HP:0012832, HP:0025303",
+    "phenotypeIntake.siteSection": "Anatomical site and frequency",
+    "phenotypeIntake.siteSystem": "Terminology system",
+    "phenotypeIntake.siteSystemPlaceholder": "http://snomed.info/sct",
+    "phenotypeIntake.siteCode": "Site code",
+    "phenotypeIntake.code": "Code",
+    "phenotypeIntake.siteDisplay": "Site name",
+    "phenotypeIntake.siteDisplayPlaceholder": "Site",
+    "phenotypeIntake.episodes": "Episodes per period",
+    "phenotypeIntake.count": "Count",
+    "phenotypeIntake.periodValue": "Period",
+    "phenotypeIntake.period": "Period",
+    "phenotypeIntake.periodUnit": "Period unit",
+    "phenotypeIntake.provenance": "Source",
+    "phenotypeIntake.source": "Source type",
+    "phenotypeIntake.reference": "Source reference",
+    "phenotypeIntake.referencePlaceholder": "Document or accession ID",
+    "phenotypeIntake.note": "Clinical note",
+    "phenotypeIntake.notePlaceholder": "Clinical note",
+    "phenotypeIntake.clear": "Clear",
+    "phenotypeIntake.loading": "Loading…",
+    "phenotypeIntake.none": "No observations recorded.",
+    "phenotypeIntake.needsReview": "Terminology review required",
+    "phenotypeIntake.attributes": "Clinical attributes",
+    "phenotypeIntake.evidence": "Source evidence",
     "cases.callerReviewRequired": "Caller review required before analysis",
     "cases.callerReviewExplain": "This VCF uses a documented caller-specific field convention (for example DRAGEN Phred-scaled GP). A laboratory director must accept it under the laboratory's validated-pipeline SOP.",
     "cases.callerReviewAccept": "Accept as laboratory director",
@@ -3131,6 +3765,323 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير عمل مستمر",
+    "audit.analysesCount": "تحليلات",
+    "dashboard.apiError": "خطأ في الواجهة البرمجية",
+    "triage.dataVersion": "البيانات",
+    "audit.casesCount": "حالات",
+    "audit.eventsCount": "أحداث",
+    "audit.casesLoadFailed": "تعذر تحميل الحالات.",
+    "audit.historyLoadFailed": "تعذر تحميل سجل التدقيق.",
+    "reports.signedSha": "SHA-256 الموقّع",
+    "reports.finalizeFailed": "تعذر إنهاء قابلية الإبلاغ.",
+    "caseAccess.read": "قراءة",
+    "caseAccess.write": "كتابة",
+    "caseAccess.review": "مراجعة",
+    "caseAccess.reportsLoadFailed": "تعذر تحميل التقارير.",
+    "caseAccess.loadFailed": "تعذر تحميل صلاحيات الحالة.",
+    "caseAccess.updated": "تم تحديث صلاحيات الحالة.",
+    "caseAccess.revoked": "تم إلغاء صلاحيات الحالة.",
+    "caseAccess.updateFailed": "تعذر تحديث صلاحيات الحالة.",
+    "caseAccess.kicker": "صلاحيات المختبر",
+    "caseAccess.title": "صلاحيات الحالة",
+    "caseAccess.revoke": "إلغاء",
+    "caseAccess.noMembers": "لا يوجد أعضاء نشطون.",
+    "resources.retire": "إيقاف",
+    "resources.retired": "تم إيقاف المورد.",
+    "resources.retireReasonPrompt": "سبب الإيقاف (10 أحرف على الأقل)",
+    "resources.stagingMax": "الحد الأقصى لتجهيز الموارد",
+    "resources.notBuildSpecific": "غير مرتبط بإصدار جينوم",
+    "resources.locationCachePlaceholder": "فارغ = ذاكرة الموارد التي يديرها المختبر",
+    "resources.resourcesCount": "موارد",
+    "resources.allStatuses": "جميع الحالات",
+    "resources.allTypes": "جميع الأنواع",
+    "resources.noChecksum": "لا يوجد مجموع تحقق",
+    "resources.maxReleaseSize": "الحجم الأقصى للإصدار",
+    "resources.attempt": "المحاولة",
+    "resources.pendingCount": "معلّقة",
+    "resources.qualification": "التأهيل",
+    "resources.supportedProfiles": "ملفات مدعومة",
+    "resources.sizeRequired": "حجم الإصدار بالبايت مطلوب.",
+    "resources.checksumRequired": "مجموع SHA-256 من الناشر (64 حرفاً) مطلوب.",
+    "resources.metadataObject": "يجب أن تكون البيانات الوصفية كائن JSON.",
+    "resources.resetTemplate": "إعادة تعيين القالب",
+    "resources.working": "جارٍ التنفيذ…",
+    "resources.decisionPlaceholder": "مبرر القرار",
+    "resources.profileId": "معرّف الملف",
+    "resources.assay": "الفحص",
+    "settings.day": "يوم",
+    "settings.days": "أيام",
+    "settings.creating": "جارٍ الإنشاء…",
+    "settings.createInvitation": "إنشاء دعوة",
+    "settings.invitationLinkNote": "بيانات اعتماد لاستخدام واحد؛ لا يخزنها SIRALOOM.",
+    "settings.checking": "جارٍ الفحص…",
+    "settings.memberRole": "الدور",
+    "settings.memberStatus": "الحالة",
+    "settings.membersLoadFailed": "تعذر تحميل الأعضاء.",
+    "settings.emailRequired": "البريد الإلكتروني مطلوب.",
+    "settings.invitationCreated": "تم إنشاء الدعوة.",
+    "settings.invitationFailed": "تعذر إنشاء الدعوة.",
+    "settings.membershipUpdated": "تم تحديث العضوية.",
+    "settings.membershipFailed": "تعذر تحديث العضوية.",
+    "settings.membersRefreshFailed": "تعذر تحديث قائمة الأعضاء.",
+    "settings.orgAccess": "صلاحيات المؤسسة",
+    "settings.labMembers": "أعضاء المختبر",
+    "settings.noMembers": "لا يوجد أعضاء.",
+    "settings.adminProtected": "يديره مسؤول آخر في المؤسسة.",
+    "settings.inviteStaff": "دعوة موظف",
+    "settings.expiresIn": "تنتهي خلال",
+    "settings.invitationLink": "رابط الدعوة",
+    "cases.invalidPrimaryShort": "فشل التحقق من ملف VCF الأساسي.",
+    "cases.continueToIndex": "المتابعة إلى الفهرس",
+    "cases.callerReviewReason": "خط استدعاء المتغيرات معتمد من المختبر؛ تم قبول اصطلاح الحقول الموثق.",
+    "cases.loadFailed": "تعذر تحميل الحالة.",
+    "cases.created": "تم إنشاء الحالة.",
+    "cases.loaded": "تم تحميل الحالة.",
+    "cases.createFailed": "فشل إنشاء الحالة.",
+    "cases.specimenRequired": "معرّف العينة مطلوب.",
+    "cases.specimenFailed": "فشل تسجيل العينة.",
+    "cases.uploadingIndex": "جارٍ رفع الفهرس والتحقق منه…",
+    "cases.uploadingVcf": "جارٍ رفع ملف VCF والتحقق منه…",
+    "cases.uploadFailed": "فشل الرفع.",
+    "cases.specimenSelect": "العينة",
+    "cases.notSupplied": "غير مقدم",
+    "review.rationaleRequired": "المبرر مطلوب",
+    "review.proband": "المريض الأساسي",
+    "review.sampled": "مأخوذ منه عينة",
+    "review.sex": "الجنس",
+    "review.parent": "الوالد",
+    "review.parentMember": "الوالد",
+    "review.childMember": "الابن",
+    "review.currentVersion": "النسخة الحالية",
+    "review.noConfirmationRecord": "لا يوجد سجل تأكيد",
+    "review.due": "الاستحقاق",
+    "review.consent": "الموافقة",
+    "review.caseKicker": "الحالة",
+    "review.unspecifiedSource": "مصدر غير محدد",
+    "review.governanceLoadFailed": "تعذر تحميل الحوكمة السريرية.",
+    "review.pedigreeLoadFailed": "تعذر تحميل شجرة العائلة.",
+    "review.startFailed": "تعذر بدء المراجعة.",
+    "review.criterionFailed": "فشلت مراجعة المعيار.",
+    "review.reasonFirst": "سبب القرار مطلوب.",
+    "review.approvedVersioned": "تم اعتماد التصنيف.",
+    "review.moreEvidenceRequested": "تم طلب أدلة إضافية.",
+    "review.actionFailed": "فشل إجراء المراجعة.",
+    "review.memberFailed": "تعذر إضافة فرد العائلة.",
+    "review.relationshipFailed": "تعذر إضافة العلاقة.",
+    "review.segregationFailed": "تعذر حفظ ملاحظة الانعزال.",
+    "review.inheritanceFailed": "تعذر تقييم نمط الوراثة.",
+    "review.phenotypeFailed": "تعذر إضافة النمط الظاهري.",
+    "review.confirmationFailed": "تعذر حفظ التأكيد.",
+    "review.followUpFailed": "تعذر حفظ المتابعة.",
+    "review.secondaryFailed": "تعذر حفظ قرار النتيجة الثانوية.",
+    "review.s01": "01 · السؤال السريري",
+    "review.s02": "02 · النمط الظاهري والمرض",
+    "review.s03": "03 · الوراثة والانعزال",
+    "review.addMember": "إضافة فرد",
+    "review.noGenotype": "لا يوجد نمط جيني",
+    "review.caseInheritanceContext": "سياق الوراثة في الحالة",
+    "review.noCaseInheritance": "لا يوجد سجل.",
+    "review.s04": "04 · المتغير والتكرار السكاني",
+    "review.noData": "لا توجد بيانات",
+    "review.s05": "05 · الفحص والجودة",
+    "review.notAssigned": "غير معيّن",
+    "review.s05b": "06 · ClinVar / ClinGen / الأدبيات / الوظيفة",
+    "review.s06": "07 · تقييم ACMG / ClinGen",
+    "review.noAutomatedRationale": "لا يوجد مبرر آلي.",
+    "review.s07": "08 · قابلية الإبلاغ والتأكيد والمتابعة",
+    "review.reportabilityDecision": "قابلية الإبلاغ",
+    "review.s08": "09 · الاعتماد وسجل التدقيق",
+    "workspace.reanalysisQueued": "تمت جدولة إعادة التحليل",
+    "workspace.criterionSaved": "تم حفظ المراجعة",
+    "workspace.reportDraftGenerated": "تم إنشاء مسودة التقرير",
+    "workspace.unread": "غير مقروءة",
+    "workspace.analysisVersion": "التحليل",
+    "workspace.attempt": "المحاولة",
+    "workspace.inputSize": "المدخلات",
+    "workspace.estimatedForStep": "التقدير لهذه الخطوة",
+    "workspace.resource": "المورد",
+    "workspace.required": "مطلوب",
+    "workspace.annotationCheckpoints": "نقاط حفظ التوصيف",
+    "workspace.started": "بدأ",
+    "workspace.lastUpdate": "آخر تحديث",
+    "workspace.searchingPubmed": "جارٍ البحث في PubMed…",
+    "workspace.searchPubmed": "بحث في PubMed",
+    "workspace.literatureNoMatch": "لا توجد مراجع مرشحة",
+    "workspace.citationCandidates": "مراجع مرشحة",
+    "workspace.population": "السكان",
+    "workspace.manualReassessmentRequired": "يلزم إعادة تقييم موثقة مع أدلة مرتبطة قبل الاعتماد.",
+    "workspace.reportTitle": "تقرير المتغيرات من SIRALOOM",
+    "workspace.chooseVcf": "اختر ملف VCF (.vcf, .vcf.gz, .vcf.bgz)",
+    "workspace.loadCase": "تحميل الحالة",
+    "workspace.createCase": "إنشاء حالة",
+    "workspace.reanalysisReason": "إعادة تحليل الحالة بطلب من المختبر",
+    "workspace.reanalysisFailed": "تعذر بدء إعادة التحليل.",
+    "workspace.changeAwareFailed": "تعذر بدء إعادة التحليل المبنية على التغييرات.",
+    "workspace.reviewStartFailed": "تعذر بدء المراجعة.",
+    "workspace.pubmedNoMatch": "PubMed: لا توجد نتائج.",
+    "workspace.pubmedRetrieved": "تم جلب مراجع PubMed المرشحة للتنقيح.",
+    "workspace.pubmedFailed": "فشل البحث في PubMed. تحقق من إعدادات مورد PubMed.",
+    "workspace.criterionReviewFailed": "فشلت مراجعة المعيار.",
+    "workspace.moreEvidenceFailed": "فشل طلب أدلة إضافية.",
+    "workspace.approvalFailed": "فشل الاعتماد.",
+    "workspace.reportGenerationFailed": "فشل إنشاء التقرير.",
+    "workspace.navClinicalContext": "السياق السريري",
+    "workspace.navPhenotypes": "النمط الظاهري",
+    "workspace.indicationPlaceholder": "تقييم السرطان الوراثي",
+    "workspace.specimenId": "معرّف العينة",
+    "workspace.referenceGenome": "الجينوم المرجعي",
+    "workspace.humanActionRequired": "إجراء مطلوب",
+    "workspace.nextRequiredAction": "الإجراء التالي",
+    "workspace.openNextStep": "فتح",
+    "workspace.literatureDiscovery": "الأدبيات",
+    "workspace.annotatedGene": "الجين",
+    "workspace.noGeneSymbol": "لا يوجد جين موصّف.",
+    "workspace.openPubmed": "PubMed",
+    "workspace.criterionReasonPlaceholder": "المبرر",
+    "workspace.approvalReasonPlaceholder": "أساس القرار",
+    "clinicalIntake.revision": "المراجعة",
+    "clinicalIntake.noRevision": "لا توجد مراجعة",
+    "clinicalIntake.savedNotice": "تم الحفظ",
+    "clinicalIntake.saving": "جارٍ الحفظ…",
+    "clinicalIntake.saveDraft": "حفظ كمسودة",
+    "clinicalIntake.refreshing": "جارٍ التحديث…",
+    "clinicalIntake.refresh": "تحديث",
+    "clinicalIntake.history": "سجل المراجعات",
+    "clinicalIntake.phenotypeReview": "مراجعة النمط الظاهري",
+    "clinicalIntake.familyReview": "مراجعة التاريخ العائلي",
+    "clinicalIntake.recordedBy": "سجّلها",
+    "clinicalIntake.loadFailed": "تعذر تحميل السياق السريري.",
+    "clinicalIntake.saveFailed": "تعذر حفظ السياق السريري.",
+    "clinicalIntake.kicker": "ما قبل التحليل · السياق السريري",
+    "clinicalIntake.title": "الإحالة والتقييم السريري",
+    "clinicalIntake.referralContext": "الإحالة",
+    "clinicalIntake.indication": "دواعي الإحالة",
+    "clinicalIntake.indicationPlaceholder": "سبب الإحالة",
+    "clinicalIntake.question": "السؤال السريري",
+    "clinicalIntake.questionPlaceholder": "السؤال التشخيصي",
+    "clinicalIntake.summary": "الملخص السريري",
+    "clinicalIntake.summaryPlaceholder": "التاريخ والمسار والفحوصات",
+    "clinicalIntake.ageSection": "العمر عند التقييم",
+    "clinicalIntake.ageValue": "العمر",
+    "clinicalIntake.agePlaceholder": "العمر",
+    "clinicalIntake.ageUnit": "وحدة العمر",
+    "clinicalIntake.ageAsOf": "العمر بتاريخ",
+    "clinicalIntake.priorTesting": "الفحوصات السابقة",
+    "clinicalIntake.addPriorTest": "إضافة فحص",
+    "clinicalIntake.testType": "الفحص",
+    "clinicalIntake.performedOn": "التاريخ",
+    "clinicalIntake.laboratory": "المختبر",
+    "clinicalIntake.accession": "رقم الإدخال",
+    "clinicalIntake.resultStatus": "النتيجة",
+    "clinicalIntake.artifactId": "معرّف الملف المرتبط",
+    "clinicalIntake.artifactPlaceholder": "معرّف UUID للملف",
+    "clinicalIntake.sourceReference": "مرجع المصدر",
+    "clinicalIntake.sourceReferencePlaceholder": "معرّف التقرير",
+    "clinicalIntake.resultSummary": "ملخص النتيجة",
+    "clinicalIntake.resultSummaryPlaceholder": "ملخص النتيجة",
+    "clinicalIntake.testPlaceholder": "المصفوفة الكروموسومية الدقيقة",
+    "clinicalIntake.removeTest": "إزالة",
+    "clinicalIntake.noPriorTests": "لا توجد فحوصات سابقة مسجلة.",
+    "clinicalIntake.differentials": "التشخيصات التفريقية",
+    "clinicalIntake.addDifferential": "إضافة تشخيص",
+    "clinicalIntake.system": "نظام المصطلحات",
+    "clinicalIntake.systemPlaceholder": "http://snomed.info/sct",
+    "clinicalIntake.code": "الرمز",
+    "clinicalIntake.display": "التشخيص",
+    "clinicalIntake.certainty": "درجة اليقين",
+    "clinicalIntake.clinicalStatus": "الحالة السريرية",
+    "clinicalIntake.removeDifferential": "إزالة",
+    "clinicalIntake.noDifferentials": "لا توجد تشخيصات تفريقية مسجلة.",
+    "clinicalIntake.attestations": "إقرار المراجعة",
+    "clinicalIntake.phenotypeReviewStatus": "مراجعة النمط الظاهري",
+    "clinicalIntake.familyReviewStatus": "مراجعة التاريخ العائلي",
+    "clinicalIntake.phenotypeNote": "ملاحظة مراجعة النمط الظاهري",
+    "clinicalIntake.phenotypeNotePlaceholder": "مطلوبة عند عدم التقييم أو غياب النتائج",
+    "clinicalIntake.familyNote": "ملاحظة التاريخ العائلي",
+    "clinicalIntake.familyNotePlaceholder": "مطلوبة عند عدم التقييم أو غياب النتائج",
+    "clinicalIntake.notApplicableReason": "سبب عدم الانطباق",
+    "clinicalIntake.notApplicablePlaceholder": "مطلوب عند عدم الانطباق",
+    "clinicalIntake.sourceDocs": "المستندات المصدرية (سطر لكل مستند)",
+    "clinicalIntake.sourceDocsPlaceholder": "أرقام الإدخال أو معرّفات المستندات",
+    "clinicalIntake.complete": "إكمال",
+    "clinicalIntake.markNotApplicable": "غير منطبق",
+    "clinicalIntake.noHistory": "لا توجد مراجعات مسجلة.",
+    "phenotypeIntake.ontology": "أنطولوجيا HPO",
+    "phenotypeIntake.saved": "تم حفظ الملاحظة",
+    "phenotypeIntake.savedUnresolved": "تم حفظ الملاحظة؛ مصطلح HPO يتطلب مراجعة",
+    "phenotypeIntake.familyMemberSubject": "فرد العائلة",
+    "phenotypeIntake.saving": "جارٍ الحفظ…",
+    "phenotypeIntake.save": "حفظ الملاحظة",
+    "phenotypeIntake.refreshing": "جارٍ التحديث…",
+    "phenotypeIntake.refresh": "تحديث",
+    "phenotypeIntake.recorded": "الملاحظات المسجلة",
+    "phenotypeIntake.proband": "المريض الأساسي",
+    "phenotypeIntake.unresolvedTerm": "مصطلح غير محلول",
+    "phenotypeIntake.observedAtMissing": "وقت الملاحظة غير مسجل",
+    "phenotypeIntake.onset": "البداية",
+    "phenotypeIntake.severity": "الشدة",
+    "phenotypeIntake.severityTerm": "مصطلح الشدة",
+    "phenotypeIntake.loadFailed": "تعذر تحميل ملاحظات النمط الظاهري.",
+    "phenotypeIntake.saveFailed": "تعذر حفظ ملاحظة النمط الظاهري.",
+    "phenotypeIntake.ageInvalid": "يجب أن تكون قيم العمر محدودة وغير سالبة.",
+    "phenotypeIntake.ageUnitUnsupported": "وحدة عمر غير مدعومة.",
+    "phenotypeIntake.kicker": "ما قبل التحليل · النمط الظاهري",
+    "phenotypeIntake.title": "ملاحظات النمط الظاهري",
+    "phenotypeIntake.termSection": "المصطلح والشخص",
+    "phenotypeIntake.termSearch": "بحث HPO",
+    "phenotypeIntake.termSearchPlaceholder": "سمة سريرية أو HP:0000000",
+    "phenotypeIntake.hpoId": "معرّف HPO",
+    "phenotypeIntake.termLabel": "تسمية المصطلح",
+    "phenotypeIntake.termLabelPlaceholder": "تسمية HPO أو صياغة الطبيب",
+    "phenotypeIntake.subject": "الشخص",
+    "phenotypeIntake.subjectProband": "المريض الأساسي",
+    "phenotypeIntake.status": "الحالة",
+    "phenotypeIntake.observedAt": "وقت الملاحظة",
+    "phenotypeIntake.searchResults": "نتائج بحث HPO",
+    "phenotypeIntake.ontologyUnavailable": "لا يوجد إصدار HPO مؤهل نشط. تُحفظ المعرّفات المدخلة كغير محلولة وتتطلب مراجعة.",
+    "phenotypeIntake.characterization": "التوصيف السريري",
+    "phenotypeIntake.onsetDescription": "وصف البداية",
+    "phenotypeIntake.onsetPlaceholder": "منذ الرضاعة",
+    "phenotypeIntake.onsetAge": "عمر البداية",
+    "phenotypeIntake.onsetAgePlaceholder": "العمر",
+    "phenotypeIntake.ageUnit": "وحدة العمر",
+    "phenotypeIntake.resolutionAge": "عمر الزوال",
+    "phenotypeIntake.resolutionAgePlaceholder": "العمر",
+    "phenotypeIntake.resolutionAgeUnit": "وحدة عمر الزوال",
+    "phenotypeIntake.severityWording": "الشدة",
+    "phenotypeIntake.severityPlaceholder": "الشدة",
+    "phenotypeIntake.severityHpo": "معرّف HPO للشدة",
+    "phenotypeIntake.hpoOptional": "HP:0012828",
+    "phenotypeIntake.laterality": "الجانبية",
+    "phenotypeIntake.temporal": "النمط الزمني",
+    "phenotypeIntake.courseHpo": "معرّف HPO للمسار السريري",
+    "phenotypeIntake.courseHpoPlaceholder": "HP:0031797",
+    "phenotypeIntake.modifiers": "معدِّلات HPO",
+    "phenotypeIntake.modifiersPlaceholder": "HP:0012832, HP:0025303",
+    "phenotypeIntake.siteSection": "الموقع التشريحي والتكرار",
+    "phenotypeIntake.siteSystem": "نظام المصطلحات",
+    "phenotypeIntake.siteSystemPlaceholder": "http://snomed.info/sct",
+    "phenotypeIntake.siteCode": "رمز الموقع",
+    "phenotypeIntake.code": "الرمز",
+    "phenotypeIntake.siteDisplay": "اسم الموقع",
+    "phenotypeIntake.siteDisplayPlaceholder": "الموقع",
+    "phenotypeIntake.episodes": "النوبات لكل فترة",
+    "phenotypeIntake.count": "العدد",
+    "phenotypeIntake.periodValue": "الفترة",
+    "phenotypeIntake.period": "الفترة",
+    "phenotypeIntake.periodUnit": "وحدة الفترة",
+    "phenotypeIntake.provenance": "المصدر",
+    "phenotypeIntake.source": "نوع المصدر",
+    "phenotypeIntake.reference": "مرجع المصدر",
+    "phenotypeIntake.referencePlaceholder": "معرّف المستند أو الإدخال",
+    "phenotypeIntake.note": "ملاحظة سريرية",
+    "phenotypeIntake.notePlaceholder": "ملاحظة سريرية",
+    "phenotypeIntake.clear": "مسح",
+    "phenotypeIntake.loading": "جارٍ التحميل…",
+    "phenotypeIntake.none": "لا توجد ملاحظات مسجلة.",
+    "phenotypeIntake.needsReview": "تتطلب مراجعة المصطلحات",
+    "phenotypeIntake.attributes": "السمات السريرية",
+    "phenotypeIntake.evidence": "دليل المصدر",
     "cases.callerReviewRequired": "مطلوب مراجعة أداة الاستدعاء قبل التحليل",
     "cases.callerReviewExplain": "يستخدم ملف VCF هذا اصطلاحاً خاصاً بأداة الاستدعاء (مثل GP بمقياس Phred في DRAGEN). يجب أن يقبله مدير المختبر وفق إجراء التشغيل القياسي للمسار المعتمد.",
     "cases.callerReviewAccept": "القبول بصفة مدير المختبر",

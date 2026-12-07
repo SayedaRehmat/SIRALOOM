@@ -27,10 +27,6 @@ async function apiFetch(path: string, init?: RequestInit) {
   return body;
 }
 
-function pretty(value?: string | null) {
-  return String(value ?? "—").toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
 function formatBytes(value?: number | null) {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "—";
   if (value < 1024) return `${value} B`;
@@ -56,6 +52,7 @@ function statusTone(value?: string | null) {
 }
 
 export default function Dashboard() {
+  const { label: pretty } = useLanguage();
   const { t, language } = useLanguage();
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
@@ -78,9 +75,9 @@ export default function Dashboard() {
     ]);
     const nextErrors: string[] = [];
     if (results[0].status === "fulfilled") { setCases(Array.isArray(results[0].value) ? results[0].value : []); setCasesUnavailable(false); }
-    else { setCasesUnavailable(true); nextErrors.push(`${t("dashboard.caseDataUnavailable")}: ${results[0].reason instanceof Error ? results[0].reason.message : "API error"}`); }
+    else { setCasesUnavailable(true); nextErrors.push(`${t("dashboard.caseDataUnavailable")}: ${results[0].reason instanceof Error ? results[0].reason.message : t("dashboard.apiError")}`); }
     if (results[1].status === "fulfilled") { setNotifications(Array.isArray(results[1].value) ? results[1].value : []); setNotificationsUnavailable(false); }
-    else { setNotificationsUnavailable(true); nextErrors.push(`${t("dashboard.notificationDataUnavailable")}: ${results[1].reason instanceof Error ? results[1].reason.message : "API error"}`); }
+    else { setNotificationsUnavailable(true); nextErrors.push(`${t("dashboard.notificationDataUnavailable")}: ${results[1].reason instanceof Error ? results[1].reason.message : t("dashboard.apiError")}`); }
     if (results[2].status === "fulfilled") setCapacity(results[2].value && typeof results[2].value === "object" ? results[2].value : null);
     else setCapacity(null);
     setErrors(nextErrors);

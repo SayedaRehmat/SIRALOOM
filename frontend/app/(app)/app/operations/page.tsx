@@ -94,33 +94,30 @@ function bytes(value?: number) {
   return `${n.toFixed(n >= 100 ? 0 : n >= 10 ? 1 : 2)} ${units[i]}`;
 }
 
-function pretty(value?: string | null) {
-  return value ? value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) : "—";
-}
-
 export default function OperationsPage() {
+  const { label: pretty } = useLanguage();
   const { language } = useLanguage();
   const englishCopy = {
-    eyebrow: "LABORATORY OPERATIONS", title: "Notifications, reanalysis and capacity", lead: "One operational view for changes that require laboratory attention or action.",
+    eyebrow: "LABORATORY OPERATIONS", title: "Notifications, reanalysis and capacity", lead: "",
     refresh: "Refresh", notifications: "Notifications", reanalysis: "Reanalysis candidates", capacity: "Storage capacity", storage: "Storage profiles",
-    unread: "Unread", markRead: "Mark read", openCase: "Open case", execute: "Execute reanalysis", retry: "Retry reanalysis", queuedState: "Queued", runningState: "Running", analysisComplete: "Analysis complete", unavailable: "Action unavailable", childStatus: "Child analysis", staleCandidates: "Reanalysis status could not be refreshed; the displayed state may be stale.", pending: "Pending", noNotifications: "No notifications.", noCandidates: "No reanalysis candidates are waiting.",
-    capacityNote: "These figures come from the deployment capacity probe. SIRALOOM does not infer laboratory capacity from an upload-size setting.", active: "Active", activate: "Activate", activeProfile: "Active profile", noProfiles: "No storage profiles are registered.",
+    unread: "Unread", markRead: "Mark read", openCase: "Open case", execute: "Execute reanalysis", retry: "Retry reanalysis", queuedState: "Queued", runningState: "Running", analysisComplete: "Analysis complete", unavailable: "Action unavailable", childStatus: "Child analysis", staleCandidates: "Reanalysis status could not be refreshed.", pending: "Pending", noNotifications: "No notifications.", noCandidates: "No reanalysis candidates.",
+    capacityNote: "Measured by the deployment capacity probe.", active: "Active", activate: "Activate", activeProfile: "Active profile", noProfiles: "No storage profiles registered.",
     queued: "Reanalysis dispatched", failed: "Action failed", source: "Source", affected: "Earliest affected stage", reason: "Reason", status: "Status", version: "Version",
     uploadLimit: "Upload limit", stagingLimit: "Resource staging limit", preflight: "Capacity preflight", enabled: "Enabled", disabled: "Disabled",
-    free: "Free", used: "Used", total: "Total", writable: "Writable", notWritable: "Not writable", capacityIssues: "Capacity issues",
+    free: "Free", used: "Used", total: "Total", writable: "Writable", notWritable: "Not writable", capacityIssues: "Capacity issues", loadFailed: "Unable to load laboratory operations.", updateFailed: "Unable to update notification.",
     storageName: "Profile name", storageBackend: "Storage backend", registerStorage: "Register storage profile", localFilesystem: "Lab-managed filesystem",
-    cloudStorage: "Configured Firebase Cloud Storage", deploymentTarget: "Deployment target", chooseDeploymentTarget: "Select approved target", noMatchingTarget: "No deployment target is configured for this storage backend.", storageNote: "This profile selects storage configured by the deployment administrator. It does not create a disk, mount a path or provision a bucket."
+    cloudStorage: "Firebase Cloud Storage", deploymentTarget: "Deployment target", chooseDeploymentTarget: "Select approved target", noMatchingTarget: "No deployment target configured for this backend.", storageNote: "Selects storage provisioned by the deployment administrator."
   };
   const arabicCopy = {
-    eyebrow: "عمليات المختبر", title: "التنبيهات وإعادة التحليل والسعة", lead: "نقطة تشغيل واحدة للإجراءات التي تتطلب انتباهاً من المختبر.",
+    eyebrow: "عمليات المختبر", title: "التنبيهات وإعادة التحليل والسعة", lead: "",
     refresh: "تحديث", notifications: "التنبيهات", reanalysis: "مرشحو إعادة التحليل", capacity: "سعة التخزين", storage: "ملفات التخزين",
-    unread: "غير مقروء", markRead: "تحديد كمقروء", openCase: "فتح الحالة", execute: "تنفيذ إعادة التحليل", retry: "إعادة محاولة التحليل", queuedState: "في قائمة الانتظار", runningState: "قيد التنفيذ", analysisComplete: "اكتمل التحليل", unavailable: "الإجراء غير متاح", childStatus: "التحليل الفرعي", staleCandidates: "تعذر تحديث حالة إعادة التحليل؛ قد تكون الحالة المعروضة قديمة.", pending: "معلّق", noNotifications: "لا توجد تنبيهات.", noCandidates: "لا توجد حالات مرشحة لإعادة التحليل.",
-    capacityNote: "تعرض هذه القيم القياس الفعلي الذي يقدمه نشر المختبر؛ لا يتم استنتاج السعة من حد رفع الملفات.", active: "نشط", activate: "تفعيل", activeProfile: "ملف نشط", noProfiles: "لا توجد ملفات تخزين مسجلة.",
+    unread: "غير مقروء", markRead: "تحديد كمقروء", openCase: "فتح الحالة", execute: "تنفيذ إعادة التحليل", retry: "إعادة محاولة التحليل", queuedState: "في قائمة الانتظار", runningState: "قيد التنفيذ", analysisComplete: "اكتمل التحليل", unavailable: "الإجراء غير متاح", childStatus: "التحليل الفرعي", staleCandidates: "تعذر تحديث حالة إعادة التحليل.", pending: "معلّق", noNotifications: "لا توجد تنبيهات.", noCandidates: "لا توجد حالات مرشحة لإعادة التحليل.",
+    capacityNote: "مقاسة بواسطة فحص سعة النشر.", active: "نشط", activate: "تفعيل", activeProfile: "ملف نشط", noProfiles: "لا توجد ملفات تخزين مسجلة.",
     queued: "تمت جدولة إعادة التحليل", failed: "تعذر تنفيذ الإجراء", source: "المصدر", affected: "أقدم مرحلة متأثرة", reason: "السبب", status: "الحالة", version: "الإصدار",
     uploadLimit: "حد الرفع", stagingLimit: "حد تجهيز الموارد", preflight: "فحص السعة", enabled: "مفعّل", disabled: "معطّل",
-    free: "المتاح", used: "المستخدم", total: "الإجمالي", writable: "قابل للكتابة", notWritable: "غير قابل للكتابة", capacityIssues: "مشكلات السعة",
+    free: "المتاح", used: "المستخدم", total: "الإجمالي", writable: "قابل للكتابة", notWritable: "غير قابل للكتابة", capacityIssues: "مشكلات السعة", loadFailed: "تعذر تحميل عمليات المختبر.", updateFailed: "تعذر تحديث التنبيه.",
     storageName: "اسم الملف", storageBackend: "خلفية التخزين", registerStorage: "تسجيل ملف تخزين", localFilesystem: "نظام ملفات تديره المختبر",
-    cloudStorage: "تخزين Firebase السحابي المُهيّأ", deploymentTarget: "وجهة النشر", chooseDeploymentTarget: "اختر وجهة معتمدة", noMatchingTarget: "لا توجد وجهة نشر مهيأة لخلفية التخزين هذه.", storageNote: "يختار هذا الملف التخزين الذي هيأه مسؤول النشر. لا ينشئ قرصاً أو نقطة تركيب أو حاوية تخزين."
+    cloudStorage: "تخزين Firebase السحابي", deploymentTarget: "وجهة النشر", chooseDeploymentTarget: "اختر وجهة معتمدة", noMatchingTarget: "لا توجد وجهة نشر مهيأة لخلفية التخزين هذه.", storageNote: "يختار التخزين الذي جهّزه مسؤول النشر."
   };
   const copy = Object.fromEntries(Object.keys(englishCopy).map((key) => [
     key,
@@ -161,7 +158,7 @@ export default function OperationsPage() {
         ? current
         : configuredTargets.find((target: DeploymentStorageTarget) => target.backend_type === storageBackend)?.target_id ?? "");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to load laboratory operations.");
+      setMessage(error instanceof Error ? error.message : copy.loadFailed);
     } finally { setBusy(false); }
   }, []);
 
@@ -190,7 +187,7 @@ export default function OperationsPage() {
 
   async function markRead(id: string) {
     try { await apiFetch(`/notifications/${encodeURIComponent(id)}/read`, { method: "POST" }); await load(); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Unable to update notification."); }
+    catch (error) { setMessage(error instanceof Error ? error.message : copy.updateFailed); }
   }
 
   async function execute(candidate: Candidate) {
@@ -235,7 +232,7 @@ export default function OperationsPage() {
   return (
     <div className="lab-page">
       <header className="page-header">
-        <div><p className="eyebrow">{copy.eyebrow}</p><h1>{copy.title}</h1><p className="lead">{copy.lead}</p></div>
+        <div><p className="eyebrow">{copy.eyebrow}</p><h1>{copy.title}</h1>{copy.lead && <p className="lead">{copy.lead}</p>}</div>
         <button className="button secondary" onClick={() => void load()} disabled={busy}>{copy.refresh}</button>
       </header>
       {message && <div className="notice" role="status">{message}</div>}
@@ -251,7 +248,7 @@ export default function OperationsPage() {
       </section>
 
       <section className="panel">
-        <div className="section-heading"><div><h2>{copy.reanalysis}</h2><p className="muted">{copy.lead}</p></div></div>
+        <div className="section-heading"><div><h2>{copy.reanalysis}</h2></div></div>
         {candidateRefreshFailed && <div className="notice" role="status">{copy.staleCandidates}</div>}
         {candidates.length === 0 ? <p className="muted">{copy.noCandidates}</p> : <div className="operation-list">
           {candidates.map(candidate => {
