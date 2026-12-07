@@ -30,8 +30,13 @@ Step times (rc20/rc21): validate 12 s, normalize 192 s, annotate 550 s, populati
 205 s, ACMG ≈15 min for 282 batches after resuming. Before the fixes the same case ran ~3 h without
 finishing annotation.
 
-**GATK (R1)** — REQUIRES_REVIEW in 2,257 s: validate 13 s, normalize 192 s, annotate 713 s,
-population 290 s, evidence 439 s.
+**Real caller output (R1)** — every caller now reaches REQUIRES_REVIEW (no failed step):
+
+| Caller | Wall time | validate | normalize | annotate | population | evidence |
+|---|---|---|---|---|---|---|
+| GATK 4.2.5.0 | 2,257 s | 13 s | 192 s | 713 s | 290 s | 439 s |
+| DeepVariant 1.5.0 | 2,196 s | 10 s | 191 s | 713 s | 278 s | 428 s |
+| DRAGEN 4.2.4 (after lab-director caller review) | 2,136 s | 15 s | 187 s | 705 s | 256 s | 400 s |
 
 **DRAGEN whole-genome intake** — VALID, 5,026,282 records, 930 s.
 
@@ -47,6 +52,8 @@ population 290 s, evidence 439 s.
 | 6 | DRAGEN | every DRAGEN file rejected at intake | FORMAT/GP is Phred-scaled in DRAGEN (declared in its header) | header-declared Phred GP accepted, recorded as a deviation; DRAGEN release read from `##DRAGENCommandLine` |
 | 7 | DRAGEN | analysis refused, no way to proceed | caller-deviation review had no recording mechanism | lab-director caller semantic review (accept/reject, SOP, audited) |
 | 8 | GATK, DeepVariant | blocked at normalization (`hs38d1`) | header-only decoy/alt contigs treated as fatal | disclosed; a record on such a contig still fails; lengths of resolvable contigs still checked |
+| 10 | all | API killed by the kernel (6.7 GB) building report/triage rows; lab saw HTTP 502 | every annotation (full VEP payload) and evidence row loaded as ORM objects | payloads streamed 50 at a time and reduced to displayed fields; column-only reads |
+| 11 | DRAGEN | case view could not tell that a file needed caller review | artifact list omitted `workflow_eligibility` | exposed; case page shows "Caller review required" with director accept |
 | 9 | — | a running analysis could not be stopped | `CANCEL_REQUESTED` never implemented | `POST /analyses/{id}/cancel`, stops at the next safe point |
 
 ## Known limitation of these runs
