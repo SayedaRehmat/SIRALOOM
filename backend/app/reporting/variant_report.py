@@ -4,6 +4,7 @@ import csv
 import io
 import json
 from uuid import UUID
+from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -27,6 +28,7 @@ CSV_COLUMNS = [
     "global_af", "mid_af", "local_af", "gnomad_exomes_af", "gnomad_genomes_af",
     "gnomad_mid_exomes_af", "gnomad_mid_genomes_af", "functional_summary", "splice_summary", "literature_evidence_count",
     "evidence_count", "acmg_criteria", "classification", "classification_state", "review_status", "reportability",
+    "lab_case_count", "lab_prior_classification", "lab_prior_classification_conflict", "interpretation_scope", "population_qc",
 ]
 
 
@@ -43,6 +45,52 @@ def _first_value(mapping: dict, *paths: tuple[str, ...]) -> object | None:
     return None
 
 
+def annotation_display_fields(normalized: dict) -> tuple[object | None, object | None, object | None, object | None]:
+    """Gene, selected transcript, SO consequence terms and protein HGVS of a normalized annotation.
+
+    The provider-neutral annotation schema (VEP and GeneBe normalizers) carries the
+    selected transcript as a string, its SO consequence terms as "effect" and HGVS
+    under "hgvs"; older/alternate shapes are kept as fallbacks.
+    """
+    gene = _first_value(normalized, ("gene", "symbol"), ("gene_symbol",))
+    transcript = _first_value(normalized, ("transcript", "id"), ("transcript_id",))
+    if transcript is None and isinstance(normalized.get("transcript"), str):
+        transcript = normalized["transcript"]
+    consequence = _first_value(normalized, ("effect",), ("consequence",), ("most_severe_consequence",))
+    protein_change = _first_value(normalized, ("hgvs", "p"), ("protein_change",), ("hgvsp",))
+    return gene, transcript, consequence, protein_change
+
+
+def _gene_alternatives(normalized: dict, selected_gene: object | None) -> list[dict[str, object]]:
+    """Preferred transcripts (MANE Select, else canonical) of other genes at the same locus.
+
+    Where genes overlap, the transcript VEP picks may belong to a gene unrelated to the case;
+    laboratories report the gene of the indication. Kept for triage to choose by case panel.
+    """
+    consequences = normalized.get("consequences") if isinstance(normalized, dict) else None
+    if not isinstance(consequences, list):
+        return []
+    by_gene: dict[str, list[dict]] = {}
+    for item in consequences:
+        if not isinstance(item, dict):
+            continue
+        symbol = str(item.get("gene_symbol") or item.get("symbol") or "").strip()
+        if symbol and symbol != str(selected_gene or ""):
+            by_gene.setdefault(symbol, []).append(item)
+    out = []
+    for symbol, items in sorted(by_gene.items()):
+        preferred = [i for i in items if i.get("mane_select")] or [i for i in items if i.get("canonical")]
+        if len(preferred) != 1:
+            continue  # no single preferred transcript: not chosen automatically
+        item = preferred[0]
+        out.append({
+            "gene": symbol, "transcript": item.get("transcript_id"),
+            "consequence": ",".join(item.get("consequence_terms") or []),
+            "protein_change": item.get("hgvsp"), "mane_select": item.get("mane_select"),
+        })
+    return out
+
+
 def _text(value: object | None) -> str:
     if value is None:
         return ""
@@ -57,22 +105,15 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
         raise ValueError("Analysis not found")
     manifest_variant_ids = get_analysis_variant_ids(analysis, db)
     if manifest_variant_ids is not None:
-        variants = db.scalars(
-            select(Variant)
-            .where(Variant.id.in_(manifest_variant_ids))
-            .order_by(
-                Variant.chromosome,
-                Variant.position,
-                Variant.reference,
-                Variant.alternate,
-            )
-        ).all()
+        variants = sorted(
+            rows_by_ids(db, Variant, Variant.id, manifest_variant_ids), key=variant_sort_key
+        )
     else:
+        # Select by id subquery, not SELECT DISTINCT over the row: Variant carries a JSON
+        # column, and PostgreSQL has no equality operator for json (DISTINCT fails there).
         variants = db.scalars(
             select(Variant)
-            .join(Annotation, Annotation.variant_id == Variant.id)
-            .where(Annotation.analysis_id == analysis_id)
-            .distinct()
+            .where(Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))
             .order_by(
                 Variant.chromosome,
                 Variant.position,
@@ -80,23 +121,46 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
                 Variant.alternate,
             )
         ).all()
-    annotations = db.scalars(select(Annotation).where(Annotation.analysis_id == analysis_id)).all()
-    populations = db.scalars(select(PopulationObservation).where(PopulationObservation.analysis_id == analysis_id)).all()
-    evidence = db.scalars(select(Evidence).where(Evidence.analysis_id == analysis_id)).all()
-    acmg = db.scalars(select(ACMGAssessment).where(ACMGAssessment.analysis_id == analysis_id)).all()
+    # Exome-scale analyses hold ~80k annotations whose VEP payloads list every transcript; loading
+    # them all as ORM objects took the API to 6.7 GB and the kernel killed it (AWS real-data runs).
+    # Annotation payloads are streamed and reduced to the displayed fields; the other tables are
+    # read as the few columns the report uses.
+    summary_by_variant: dict[UUID, dict[str, object]] = {}
+    annotation_stream = db.execute(
+        select(Annotation.variant_id, Annotation.payload)
+        .where(Annotation.analysis_id == analysis_id)
+        .execution_options(yield_per=50)
+    )
+    for variant_id, payload in annotation_stream:
+        if variant_id in summary_by_variant:
+            continue
+        normalized = (payload or {}).get("normalized") or {}
+        gene, transcript, consequence, protein_change = annotation_display_fields(normalized)
+        summary_by_variant[variant_id] = {
+            "gene": gene, "transcript": transcript, "consequence": consequence, "protein_change": protein_change,
+            "clinvar": _first_value(normalized, ("clinvar", "significance"), ("clinvar_significance",)),
+            "functional": normalized.get("functional") if isinstance(normalized, dict) else None,
+            "splice": normalized.get("splice") if isinstance(normalized, dict) else None,
+            "gene_alternatives": _gene_alternatives(normalized, gene),
+            "effect": normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or "",
+        }
+    populations = db.execute(select(
+        PopulationObservation.variant_id, PopulationObservation.population_code,
+        PopulationObservation.allele_frequency, PopulationObservation.allele_number,
+        PopulationObservation.availability,
+    ).where(PopulationObservation.analysis_id == analysis_id)).all()
+    evidence = db.execute(select(Evidence.variant_id, Evidence.evidence_type).where(Evidence.analysis_id == analysis_id)).all()
+    acmg = db.execute(select(ACMGAssessment.variant_id, ACMGAssessment.criterion).where(ACMGAssessment.analysis_id == analysis_id)).all()
     classifications = db.scalars(select(Classification).where(Classification.analysis_id == analysis_id)).all()
     reportability = db.scalars(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == analysis_id)).all()
 
-    ann_by_variant: dict[UUID, Annotation] = {}
-    for row in annotations:
-        ann_by_variant.setdefault(row.variant_id, row)
-    pop_by_variant: dict[UUID, list[PopulationObservation]] = {}
+    pop_by_variant: dict[UUID, list] = {}
     for row in populations:
         pop_by_variant.setdefault(row.variant_id, []).append(row)
-    ev_by_variant: dict[UUID, list[Evidence]] = {}
+    ev_by_variant: dict[UUID, list] = {}
     for row in evidence:
         ev_by_variant.setdefault(row.variant_id, []).append(row)
-    acmg_by_variant: dict[UUID, list[ACMGAssessment]] = {}
+    acmg_by_variant: dict[UUID, list] = {}
     for row in acmg:
         acmg_by_variant.setdefault(row.variant_id, []).append(row)
     cls_by_variant: dict[UUID, list[Classification]] = {}
@@ -108,15 +172,10 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
 
     rows: list[dict[str, object]] = []
     for variant in variants:
-        ann = ann_by_variant.get(variant.id)
-        normalized = ((ann.payload or {}).get("normalized") or {}) if ann else {}
-        gene = _first_value(normalized, ("gene", "symbol"), ("gene_symbol",))
-        transcript = _first_value(normalized, ("transcript", "id"), ("transcript_id",))
-        consequence = _first_value(normalized, ("consequence",), ("most_severe_consequence",))
-        protein_change = _first_value(normalized, ("protein_change",), ("hgvsp",))
-        clinvar = _first_value(normalized, ("clinvar", "significance"), ("clinvar_significance",))
-        functional = normalized.get("functional") if isinstance(normalized, dict) else None
-        splice = normalized.get("splice") if isinstance(normalized, dict) else None
+        summary = summary_by_variant.get(variant.id) or {}
+        gene, transcript = summary.get("gene"), summary.get("transcript")
+        consequence, protein_change = summary.get("consequence"), summary.get("protein_change")
+        clinvar, functional, splice = summary.get("clinvar"), summary.get("functional"), summary.get("splice")
 
         by_code = {p.population_code: p for p in pop_by_variant.get(variant.id, [])}
         global_pop = by_code.get("GLOBAL")
@@ -151,7 +210,34 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
             "classification_state": classification.state if classification else "NOT_ASSESSED",
             "review_status": classification.review_status if classification else "NOT_REVIEWED",
             "reportability": str(reportability_value),
+            "gene_alternatives": summary.get("gene_alternatives") or [],
+            # gnomAD sites that fail gnomAD's own QC filters: the frequency is shown but is not
+            # used as population evidence or to exclude the variant from the interpretation scope.
+            "population_qc": "SOURCE_QC_FAILED" if global_pop is not None and getattr(global_pop, "availability", None) == "SOURCE_QC_FAILED" else "",
         })
+    # Whether each variant is a candidate the laboratory's interpretation scope requires to be
+    # classified (same rule as the ACMG step and the report gate; computed from the fields above).
+    from backend.app.domain.candidate_scope import effective_scope_configuration, scope_frequencies, scope_policy, scope_reason
+
+    mode, threshold = scope_policy(effective_scope_configuration(db, analysis))
+    frequency = scope_frequencies(db.execute(select(
+        PopulationObservation.variant_id, PopulationObservation.population_code,
+        PopulationObservation.availability, PopulationObservation.allele_frequency,
+    ).where(PopulationObservation.analysis_id == analysis_id)))
+    for row in rows:
+        vid = UUID(str(row["variant_id"]))
+        reason = scope_reason(mode, threshold, str((summary_by_variant.get(vid) or {}).get("effect") or ""), frequency.get(vid))
+        row["interpretation_scope"] = "IN_SCOPE" if reason is None else f"OUT_OF_SCOPE_{reason}"
+    # The laboratory's own history of each variant (prior signed classifications, other cases carrying it).
+    from backend.app.domain.lab_history import lab_history
+
+    history = lab_history(db, analysis_id, [UUID(str(r["variant_id"])) for r in rows])
+    for row in rows:
+        item = history.get(str(row["variant_id"])) or {}
+        row["lab_case_count"] = item.get("lab_case_count", 0)
+        row["lab_prior_classification"] = item.get("lab_prior_classification") or ""
+        row["lab_prior_classification_conflict"] = bool(item.get("lab_prior_classification_conflict"))
+        row["lab_prior_classifications"] = item.get("lab_prior_classifications", [])
     return rows
 
 

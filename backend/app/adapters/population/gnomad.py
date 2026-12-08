@@ -431,9 +431,26 @@ class LocalGnomADTabixProvider:
     provider_id = "gnomad-local-tabix"
     provider_version = "vcf-tabix"
 
-    def __init__(self, vcf_path: str):
+    # gnomAD v4.1 joint (exome+genome) release fields use a ``_joint`` suffix
+    # (``AC_joint``, ``AC_joint_mid``, ``AF_grpmax_joint``...). The original
+    # per-dataset releases use no suffix.
+    SUPPORTED_FIELD_SUFFIXES = frozenset({"", "_joint"})
+
+    def __init__(self, vcf_path: str, field_suffix: str = "", allele_number_sites_path: str | None = None):
+        if field_suffix not in self.SUPPORTED_FIELD_SUFFIXES:
+            raise GnomADProviderError(f"Unsupported gnomAD field suffix {field_suffix!r}")
         self.vcf_path = vcf_path
+        self.field_suffix = field_suffix
+        # gnomAD v4.1 publishes the allele number at every called site
+        # (allele_number_all_sites.tsv.bgz), so that a variant absent from the release can be
+        # told apart from a site gnomAD did not call. Converted to a tabix-indexed
+        # chrom/pos/AN table for the same dataset as ``vcf_path``.
+        self.allele_number_sites_path = allele_number_sites_path
         self.execution_scope = "UNSPECIFIED"
+
+    def _field(self, base: str, group: str | None = None) -> str:
+        """Return the INFO key for ``base`` (AC/AN/AF/nhomalt) and an optional ancestry group."""
+        return f"{base}{self.field_suffix}{'_' + group if group else ''}"
 
     @classmethod
     def from_execution_contract(cls, contract: ResourceExecutionContract) -> "LocalGnomADTabixProvider":
@@ -451,23 +468,38 @@ class LocalGnomADTabixProvider:
             )
         if not contract.location:
             raise GnomADProviderError("Local gnomAD execution contract does not contain a location.")
-        provider = cls(contract.location)
+        toolchain = dict(getattr(contract, "toolchain", None) or {})
+        if toolchain.get("allele_number_sites"):
+            # Absence is only meaningful against the complete release of the same dataset:
+            # a laboratory subset of the VCF would make every variant outside it look absent.
+            if str(toolchain.get("allele_number_sites_dataset") or "") != str(contract.dataset or ""):
+                raise GnomADProviderError(
+                    "gnomAD allele-number sites table must declare the same dataset as the frequency VCF."
+                )
+            if str(toolchain.get("frequency_vcf_scope") or "") != "COMPLETE_RELEASE":
+                raise GnomADProviderError(
+                    "gnomAD allele-number sites require frequency_vcf_scope=COMPLETE_RELEASE "
+                    "(the frequency VCF must hold every variant of the release in the covered regions)."
+                )
+        provider = cls(
+            contract.location,
+            field_suffix=str(toolchain.get("field_suffix") or ""),
+            allele_number_sites_path=str(toolchain.get("allele_number_sites") or "") or None,
+        )
         provider.execution_scope = contract.execution_scope
         return provider
 
-    def query_variant(self, variant: CanonicalVariant) -> list[PopulationObservationData]:
-        chrom = variant.chromosome
-        region = f"{chrom}:{variant.position}-{variant.position}"
+    def _tabix(self, args: list[str], timeout: int, path: str | None = None) -> str:
         try:
             proc = subprocess.Popen(
-                ["tabix", self.vcf_path, region],
+                ["tabix", path or self.vcf_path, *args],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
                 start_new_session=True,
             )
             try:
-                stdout, stderr = proc.communicate(timeout=30)
+                stdout, stderr = proc.communicate(timeout=timeout)
             except subprocess.TimeoutExpired as exc:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
@@ -479,7 +511,90 @@ class LocalGnomADTabixProvider:
             raise GnomADProviderError("tabix executable is not available") from exc
         if proc.returncode not in (0, 1):
             raise GnomADProviderError((stderr or "").strip() or f"tabix failed with code {proc.returncode}")
+        return stdout
 
+    def query_variant(self, variant: CanonicalVariant) -> list[PopulationObservationData]:
+        region = f"{variant.chromosome}:{variant.position}-{variant.position}"
+        site_an = None
+        if self.allele_number_sites_path:
+            site_an = self._site_allele_numbers(self._tabix([region], timeout=30, path=self.allele_number_sites_path))
+        return self._observations(variant, region, self._tabix([region], timeout=30), site_an)
+
+    @staticmethod
+    def _site_allele_numbers(stdout: str) -> dict[tuple[str, int], str]:
+        rows: dict[tuple[str, int], str] = {}
+        for line in stdout.splitlines():
+            fields = line.split("\t")
+            if len(fields) < 3:
+                raise GnomADProviderError("gnomAD allele-number table returned a malformed row")
+            try:
+                rows[(fields[0], int(fields[1]))] = line
+            except ValueError as exc:
+                raise GnomADProviderError("gnomAD allele-number table returned a non-integer position") from exc
+        return rows
+
+    def query_variants(self, variants: list[CanonicalVariant]) -> list[list[PopulationObservationData]]:
+        """Query many variants with one tabix pass (``tabix -R``), as labs annotate a whole VCF.
+
+        Starting one tabix process per variant costs a process start and an index load each
+        time; on an exome-scale case (~100k variants) that dominated the population step.
+        The batched read returns, for each variant, exactly the records that the single-region
+        query ``chrom:pos-pos`` returns (records whose span overlaps the position, in file
+        order), so fingerprints and observations are identical to ``query_variant``.
+        """
+        if not variants:
+            return []
+        import tempfile
+
+        positions = sorted({(v.chromosome, v.position) for v in variants})
+        with tempfile.NamedTemporaryFile("w", suffix=".regions", delete=False) as fh:
+            for chrom, pos in positions:
+                fh.write(f"{chrom}\t{pos}\t{pos}\n")
+            regions_path = fh.name
+        try:
+            stdout = self._tabix(["-R", regions_path], timeout=max(60, 30 + len(positions) // 20))
+            site_an = None
+            if self.allele_number_sites_path:
+                site_an = self._site_allele_numbers(self._tabix(
+                    ["-R", regions_path], timeout=max(60, 30 + len(positions) // 20),
+                    path=self.allele_number_sites_path))
+        finally:
+            os.unlink(regions_path)
+        # tabix -R does not merge regions: a record overlapping several requested positions is
+        # printed once per region. Keep each record once, at its first (file-order) occurrence.
+        seen: set[str] = set()
+        records: list[tuple[str, int, int, str]] = []
+        for line in stdout.splitlines():
+            if not line or line in seen:
+                continue
+            seen.add(line)
+            fields = line.split("\t")
+            if len(fields) < 8:
+                raise GnomADProviderError(
+                    "Local gnomAD tabix returned a malformed VCF record with fewer than 8 fixed fields"
+                )
+            try:
+                begin = int(fields[1])
+            except ValueError as exc:
+                raise GnomADProviderError(
+                    "Local gnomAD tabix returned a VCF record with a non-integer POS"
+                ) from exc
+            records.append((fields[0], begin, _record_end(begin, fields[3], fields[7]), line))
+        by_chrom: dict[str, list[tuple[int, int, str]]] = {}
+        for chrom, begin, end, line in records:
+            by_chrom.setdefault(chrom, []).append((begin, end, line))
+        results = []
+        for variant in variants:
+            region = f"{variant.chromosome}:{variant.position}-{variant.position}"
+            lines = [line for begin, end, line in by_chrom.get(variant.chromosome, ())
+                     if begin <= variant.position <= end]
+            results.append(self._observations(variant, region, "".join(f"{x}\n" for x in lines), site_an))
+        return results
+
+    def _observations(
+        self, variant: CanonicalVariant, region: str, stdout: str,
+        site_an: dict[tuple[str, int], str] | None = None,
+    ) -> list[PopulationObservationData]:
         from datetime import datetime, timezone
 
         request_metadata = {
@@ -501,7 +616,15 @@ class LocalGnomADTabixProvider:
                 separators=(",", ":"),
             ).encode("utf-8")
         ).hexdigest()
-        response_sha256 = hashlib.sha256(stdout.encode("utf-8")).hexdigest()
+        site_an_line = None
+        if site_an is not None:
+            request_metadata["allele_number_sites_location"] = self.allele_number_sites_path
+            site_an_line = site_an.get((variant.chromosome, variant.position))
+            response_sha256 = hashlib.sha256(
+                (stdout + "#allele_number_site\n" + (site_an_line or "") + "\n").encode("utf-8")
+            ).hexdigest()
+        else:
+            response_sha256 = hashlib.sha256(stdout.encode("utf-8")).hexdigest()
         observed_at = datetime.now(timezone.utc).isoformat()
 
         best: dict[str, Any] | None = None
@@ -535,8 +658,14 @@ class LocalGnomADTabixProvider:
                 raise GnomADProviderError(
                     "Local gnomAD tabix returned multiple records matching the same normalized allele"
                 )
-            best = {"info": info, "alt_index": alt_index, "variant_id": f"{record_chrom}:{pos_s}:{ref}:{alt}"}
+            best = {"info": info, "alt_index": alt_index, "variant_id": f"{record_chrom}:{pos_s}:{ref}:{alt}",
+                    "filter": (_flt or ".").strip()}
 
+        if best is None and site_an is not None:
+            return self._absent_observations(
+                variant, site_an_line, request_fingerprint=request_fingerprint,
+                response_sha256=response_sha256, request_metadata=request_metadata, observed_at=observed_at,
+            )
         if best is None:
             return [
                 PopulationObservationData(
@@ -563,17 +692,17 @@ class LocalGnomADTabixProvider:
         observations: list[PopulationObservationData] = []
         info = best["info"]
         for code, label in (("GLOBAL", "Global"), ("MID", "Middle Eastern")):
-            suffix = "" if code == "GLOBAL" else "_mid"
+            group = None if code == "GLOBAL" else "mid"
+            suffix = "" if group is None else "_mid"
             ac = _array_count(
-                info.get(f"AC{suffix}"),
+                info.get(self._field("AC", group)),
                 best["alt_index"],
                 field=f"AC{suffix}",
             )
-            an = _nonnegative_count(info.get(f"AN{suffix}"), field=f"AN{suffix}")
-            af_text = _array_text(info.get(f"AF{suffix}"), best["alt_index"])
-            af = _array_float(info.get(f"AF{suffix}"), best["alt_index"])
+            an = _nonnegative_count(info.get(self._field("AN", group)), field=f"AN{suffix}")
+            af_text = _array_text(info.get(self._field("AF", group)), best["alt_index"])
             hom = _array_count(
-                info.get(f"nhomalt{suffix}"),
+                info.get(self._field("nhomalt", group)),
                 best["alt_index"],
                 field=f"nhomalt{suffix}",
             )
@@ -611,7 +740,104 @@ class LocalGnomADTabixProvider:
                     observed_at=observed_at,
                 )
             )
+        observations.extend(self._summary_observations(
+            info, best, request_fingerprint=request_fingerprint,
+            response_sha256=response_sha256, request_metadata=request_metadata,
+            observed_at=observed_at,
+        ))
+        if best["filter"] not in {"PASS", "."}:
+            # gnomAD marks sites that failed its own QC (e.g. AC0, AS_VQSR,
+            # InbreedingCoeff) in FILTER. Their frequencies are kept for the
+            # reviewer but must not support or refute a frequency criterion.
+            from dataclasses import replace
+            observations = [
+                replace(obs, availability="SOURCE_QC_FAILED", quality_status=f"SOURCE_FILTERED:{best['filter']}")
+                for obs in observations
+            ]
         return observations
+
+
+    def _absent_observations(self, variant, site_an_line, **provenance) -> list[PopulationObservationData]:
+        """The variant is not in the release: report gnomAD's allele number at the site, if called.
+
+        An allele absent at a site gnomAD called in N alleles is AC=0 of AN=N (AF 0, with a known
+        denominator), which frequency criteria can evaluate against their minimum allele number.
+        A site with no row was not called in gnomAD at all: absence there is not evidence of rarity.
+        """
+        mid = PopulationObservationData(
+            population_level="ANCESTRY", population_code="MID", population_label="Middle Eastern",
+            allele_count=None, allele_number=None, allele_frequency=None, homozygote_count=None,
+            availability="NOT_FOUND", quality_status="NO_MATCH", **provenance,
+        )
+        if site_an_line is None:
+            return [PopulationObservationData(
+                population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
+                allele_count=None, allele_number=None, allele_frequency=None, homozygote_count=None,
+                availability="NOT_COVERED", quality_status="SITE_NOT_CALLED_IN_SOURCE", **provenance,
+            ), mid]
+        an = _nonnegative_count(site_an_line.split("\t")[2].strip() or None, field="AN (all sites)")
+        called = an is not None and an > 0
+        return [PopulationObservationData(
+            population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
+            allele_count=0 if called else None, allele_number=an,
+            allele_frequency=0.0 if called else None, homozygote_count=0 if called else None,
+            availability="AVAILABLE" if called else "NOT_COVERED",
+            quality_status="ABSENT_AT_CALLED_SITE" if called else "SITE_NOT_CALLED_IN_SOURCE",
+            source_record_id=f"allele_number_all_sites:{variant.chromosome}:{variant.position}",
+            **provenance,
+        ), mid]
+
+    def _summary_observations(self, info, best, **provenance) -> list[PopulationObservationData]:
+        """gnomAD's own grpmax and filtering-allele-frequency summaries, when published.
+
+        ClinGen SVI frequency criteria (BA1/BS1; Ghosh et al. 2018, Whiffin et al. 2017)
+        are defined on the filtering allele frequency (FAF95, the lower bound of the
+        95% Poisson CI) of the continental group with the highest value. gnomAD
+        publishes that value; SIRALOOM reports it verbatim and never recomputes it.
+        Summaries are emitted only when the source release carries the fields.
+        """
+        out: list[PopulationObservationData] = []
+        index = best["alt_index"]
+        sfx = self.field_suffix
+        grp_key = f"AF_grpmax{sfx}"
+        if grp_key in info:
+            ac = _array_count(info.get(f"AC_grpmax{sfx}"), index, field="AC_grpmax")
+            an = _array_count(info.get(f"AN_grpmax{sfx}"), index, field="AN_grpmax")
+            group = _array_text(info.get(f"grpmax{sfx}"), index)
+            hom = _array_count(info.get(f"nhomalt_grpmax{sfx}"), index, field="nhomalt_grpmax") if f"nhomalt_grpmax{sfx}" in info else None
+            available = _frequency_available(ac, an)
+            out.append(PopulationObservationData(
+                population_level="GROUP_MAXIMUM", population_code="GRPMAX",
+                population_label=f"Group maximum ({group})" if group else "Group maximum",
+                allele_count=ac, allele_number=an, allele_frequency=_af(ac, an) if available else None,
+                homozygote_count=hom, availability="AVAILABLE" if available else "NOT_AVAILABLE",
+                source_record_id=best["variant_id"], **provenance,
+            ))
+        faf_key = f"fafmax_faf95_max{sfx}"
+        if faf_key in info:
+            faf = _array_float(info.get(faf_key), index)
+            group = _array_text(info.get(f"fafmax_faf95_max_gen_anc{sfx}"), index)
+            an = _nonnegative_count(info.get(self._field("AN", group)), field="AN_faf_group") if group else None
+            available = faf is not None and an is not None and an > 0
+            out.append(PopulationObservationData(
+                population_level="FILTERING_AF", population_code="FAF95_MAX",
+                population_label=f"FAF95 maximum ({group})" if group else "FAF95 maximum",
+                allele_count=None, allele_number=an, allele_frequency=faf if available else None,
+                homozygote_count=None, availability="AVAILABLE" if available else "NOT_AVAILABLE",
+                source_record_id=best["variant_id"], **provenance,
+            ))
+        return out
+
+
+def _record_end(begin: int, ref: str, info: str) -> int:
+    """Last reference position of a VCF record, as htslib's tabix computes it (INFO END, else REF length)."""
+    for item in info.split(";"):
+        if item.startswith("END="):
+            try:
+                return max(begin, int(item[4:]))
+            except ValueError:
+                break
+    return begin + max(len(ref), 1) - 1
 
 
 def _parse_info(info: str) -> dict[str, str | None]:

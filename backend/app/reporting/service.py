@@ -252,6 +252,10 @@ def final_report_eligibility(
             errors.append(f"Completed evidence stage clinical input snapshot is invalid: {exc}")
 
     if report_type == "CLINICAL_INTERPRETATION":
+        if case is not None and _settings_require_patient_identification():
+            errors.extend(patient_identification_errors({
+                "patient": _report_patient(case.clinical_context), "order": _report_order(case.clinical_context),
+            }))
         assay = db.get(Assay, analysis.assay_id) if analysis.assay_id else None
         if assay is None:
             errors.append("Clinical report requires an organization-bound assay QC profile")
@@ -777,11 +781,14 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         normalized = {}
         if annotations:
             normalized = annotations[-1].get("normalized", {}) or {}
-        gene = (normalized.get("gene") or {}).get("symbol")
-        transcript = (normalized.get("transcript") or {}).get("accession")
+        from backend.app.reporting.variant_report import annotation_display_fields
+
+        gene, transcript, consequences, _protein = annotation_display_fields(normalized)
+        if isinstance(normalized.get("transcript"), dict) and normalized["transcript"].get("accession"):
+            transcript = normalized["transcript"]["accession"]
         transcript_selection = normalized.get("transcript_selection") or {}
         hgvs = normalized.get("hgvs") or {}
-        consequences = normalized.get("consequence") or normalized.get("consequences") or {}
+        consequences = consequences or normalized.get("consequences") or {}
 
         contextual_evidence = [e for e in _evidence_summary(db, analysis.id, variant.id) if e.get("type") in {"PHENOTYPE", "GENE_DISEASE", "LITERATURE"}]
         sample_call = sample_calls.get(variant.id)
@@ -902,11 +909,18 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             .order_by(AuditEvent.occurred_at, AuditEvent.id)
         )
     )
-    versions = analysis.configuration.get("versions", {}) if isinstance(analysis.configuration, dict) else {}
+    versions = report_resource_versions(analysis)
     technical_quality = technical_quality_snapshot(db, analysis.id)
+    from backend.app.api.v1.gene_panels import case_panel_genes
+    from backend.app.api.v1.quality import coverage_gaps
+
+    panel_genes, panels = case_panel_genes(db, analysis.case_id)
+    gaps = coverage_gaps(db, analysis)
 
     return {
         "report_schema_version": "1.4.0",
+        "test_scope": {"gene_panels": panels, "panel_gene_count": len(panel_genes)},
+        "coverage_gaps": gaps,
         "report_version": 1,
         "report_status": "DRAFT",
         "report_type": report_type,
@@ -916,6 +930,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         "analysis_id": str(analysis.id),
         "analysis_type": analysis.analysis_type,
         "test": case.clinical_context.get("test"),
+        "patient": _report_patient(case.clinical_context),
+        "order": _report_order(case.clinical_context),
         "indication": case.clinical_context.get("indication"),
         "clinical_question": case.clinical_context.get("clinical_question") or case.clinical_context.get("indication"),
         "phenotype_context": phenotype_context,
@@ -931,7 +947,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         },
         "reference_build": analysis.reference_build,
         "product_scope": {
-            "product": "SIRALOOM Rare-Disease SNV/INDEL",
+            "product": "SIRALOOM Germline Variant Interpretation",
             "scope_version": "1.0.0",
             "included_variant_classes": ["SNV", "INDEL"],
             "excluded_variant_classes": [
@@ -963,7 +979,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         },
         "findings": findings,
         "methodology": (
-            "SIRALOOM Rare-Disease SNV/INDEL VCF interpretation workflow. "
+            "SIRALOOM Germline Variant Interpretation (SNV/INDEL from VCF). "
             "The product's analytical scope is fixed to SNV and INDEL; the report "
             "records the exact reference, resource, and workflow versions used."
         ),
@@ -1021,8 +1037,12 @@ def _html_document(content: dict[str, Any]) -> str:
             str(transcript_selection.get("selected_transcript_id") or "-")
         )
         hgvs = finding.get("hgvs") or {}
-        c_hgvs = html.escape(str(hgvs.get("coding") or "-"))
-        p_hgvs = html.escape(str(hgvs.get("protein") or "-"))
+        # Laboratories report the MANE Select RefSeq form (NM_) when available; the
+        # annotation's own Ensembl description is kept alongside for traceability.
+        c_primary = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c")
+        c_ensembl = hgvs.get("c") if hgvs.get("c_mane_refseq") else None
+        c_hgvs = html.escape(str(c_primary or "-")) + (f" ({html.escape(str(c_ensembl))})" if c_ensembl else "")
+        p_hgvs = html.escape(str(hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p") or "-"))
         cls = html.escape(str(finding["classification"]))
         genomic = finding["genomic"]
         genomic_text = f"{genomic['build']}:{genomic['chromosome']}:{genomic['position']} {genomic['reference']}>{genomic['alternate']}"
@@ -1178,30 +1198,39 @@ def _html_document(content: dict[str, Any]) -> str:
 <meta charset='utf-8'>
 <style>
 @page {{ size:A4; margin:18mm 16mm 18mm 16mm; }}
-body {{ font-family: Arial, 'Noto Sans Arabic', sans-serif; color:#111; font-size:10pt; line-height:1.45; }}
-h1 {{ font-size:20pt; margin-bottom:4mm; }} h2 {{ font-size:14pt; margin:8mm 0 3mm; }} h3 {{ font-size:11pt; margin:5mm 0 2mm; }}
-.meta {{ border:1px solid #bbb; padding:8px; border-radius:5px; }}
-.grid {{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }}
-table {{ width:100%; border-collapse:collapse; margin:3mm 0 5mm; }}
-th,td {{ border:1px solid #bbb; padding:4px; vertical-align:top; }} th {{ background:#eee; }}
-.finding {{ page-break-inside:avoid; border-top:2px solid #333; padding-top:4mm; }}
-.small {{ color:#444; font-size:8.5pt; }}
-.footer {{ margin-top:8mm; padding-top:4mm; border-top:1px solid #bbb; }}
+body {{ font-family: Arial, 'Noto Sans Arabic', sans-serif; color:#3E2A20; font-size:10pt; line-height:1.45; }}
+.brand {{ letter-spacing:.24em; font-size:9pt; color:#94605A; margin-bottom:2mm; }}
+h1 {{ font-size:18pt; font-weight:600; margin:0 0 4mm; }} h2 {{ font-size:12.5pt; font-weight:600; margin:7mm 0 2.5mm; padding-bottom:1mm; border-bottom:1px solid #E9E0D6; }} h3 {{ font-size:10.5pt; margin:5mm 0 2mm; }}
+.meta {{ border:1px solid #D8CABC; padding:8px 10px; border-radius:4px; background:#F9F5F0; }}
+.grid {{ display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; }}
+table {{ width:100%; border-collapse:collapse; margin:3mm 0 5mm; font-size:9pt; }}
+th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-align:left; }} th {{ background:#F2E6DF; font-weight:600; }}
+.result {{ border-left:3px solid #94605A; padding:2mm 4mm; background:#F9F5F0; }}
+.finding {{ page-break-inside:avoid; border-top:2px solid #94605A; padding-top:4mm; }}
+.small {{ color:#80695E; font-size:8.5pt; }}
+.footer {{ margin-top:8mm; padding-top:4mm; border-top:1px solid #D8CABC; }}
 </style>
 </head>
 <body>
+<div class='brand'>SIRALOOM</div>
 <h1>{html.escape(title)}</h1>
 <div class='meta'>
 <div class='grid'>
-<div><strong>Case:</strong> {html.escape(str(case_identifier))}</div>
+<div><strong>Patient:</strong> {html.escape(str((content.get('patient') or {}).get('full_name') or '-'))}</div>
+<div><strong>Date of birth:</strong> {html.escape(str((content.get('patient') or {}).get('date_of_birth') or '-'))} · <strong>Sex:</strong> {html.escape(_humanize((content.get('patient') or {}).get('sex')) or '-')}</div>
+<div><strong>MRN:</strong> {html.escape(str((content.get('patient') or {}).get('medical_record_number') or '-'))}</div>
+<div><strong>Ordering clinician:</strong> {html.escape(str((content.get('order') or {}).get('ordering_clinician') or '-'))}{(' · ' + html.escape(str((content.get('order') or {}).get('ordering_institution')))) if (content.get('order') or {}).get('ordering_institution') else ''}</div>
+<div><strong>Case:</strong> {html.escape(str(case_identifier))}{(' · Requisition ' + html.escape(str((content.get('order') or {}).get('requisition_id')))) if (content.get('order') or {}).get('requisition_id') else ''}</div>
 <div><strong>Analysis:</strong> {html.escape(content['analysis_id'])}</div>
-<div><strong>Test:</strong> {html.escape(str(content.get('test') or '-'))}</div>
+<div><strong>Test:</strong> {html.escape(str(content.get('test') or _humanize(content.get('analysis_type')) or '-'))}</div>
+<div><strong>Specimen:</strong> {html.escape(_specimen_line(content.get('specimen')))}</div>
 <div><strong>Indication:</strong> {html.escape(str(content.get('indication') or '-'))}</div>
 <div><strong>Reference:</strong> {html.escape(str(reference_build))}</div>
 <div><strong>Findings:</strong> {final_result.get('findings_count', 0)}</div>
 </div></div>
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
-<p><strong>{html.escape(str(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
+<div class='result'><p><strong>{html.escape(_humanize(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
+<p>{html.escape(_result_statement(final_result))}</p></div>
 {signout_details}
 <h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
 <p>{product_scope_statement}</p>
@@ -1211,8 +1240,12 @@ th,td {{ border:1px solid #bbb; padding:4px; vertical-align:top; }} th {{ backgr
 {quality_html}
 <h2>{'Methodology' if not bilingual else 'Methodology / المنهجية'}</h2>
 <p>{html.escape(content['methodology'])}</p>
+{_resource_versions_html(content.get('resource_versions') or {})}
+<h2>{'Test Scope' if not bilingual else 'Test Scope / نطاق الفحص'}</h2>
+<p>{html.escape(', '.join(f"{p.get('name')} v{p.get('version')} ({p.get('source')})" for p in (content.get('test_scope') or {}).get('gene_panels', [])) or 'No gene panel selected: all genes in the VCF were analysed.')}</p>
 <h2>{'Limitations' if not bilingual else 'Limitations / القيود'}</h2>
 <p>{html.escape(content['limitations'])}</p>
+<p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
 <h2>{'Recommendations' if not bilingual else 'Recommendations / التوصيات'}</h2>
 <p>{html.escape(str(content.get('recommendations') or '-'))}</p>
 <h2>{'References' if not bilingual else 'References / المراجع'}</h2>
@@ -1225,6 +1258,94 @@ Report schema {html.escape(str(report_schema_version))} · Report version {repor
 
 def render_html(content: dict[str, Any]) -> bytes:
     return _html_document(content).encode("utf-8")
+
+
+PATIENT_FIELDS = ("full_name", "date_of_birth", "sex", "medical_record_number")
+ORDER_FIELDS = ("ordering_clinician", "ordering_institution", "requisition_id")
+
+
+def _report_patient(context: dict | None) -> dict[str, Any]:
+    patient = (context or {}).get("patient") or {}
+    return {k: (str(patient.get(k)).strip() or None) if patient.get(k) is not None else None for k in PATIENT_FIELDS}
+
+
+def _report_order(context: dict | None) -> dict[str, Any]:
+    order = (context or {}).get("order") or {}
+    return {k: (str(order.get(k)).strip() or None) if order.get(k) is not None else None for k in ORDER_FIELDS}
+
+
+def _settings_require_patient_identification() -> bool:
+    from backend.app.config import settings
+
+    return bool(getattr(settings, "report_patient_identification_required", True))
+
+
+def patient_identification_errors(content: dict) -> list[str]:
+    """Two patient identifiers and the ordering clinician (CAP/ISO 15189 report content)."""
+    patient = content.get("patient") or {}
+    order = content.get("order") or {}
+    identifiers = [patient.get("full_name"), patient.get("date_of_birth"), patient.get("medical_record_number")]
+    errors = []
+    if sum(1 for value in identifiers if value) < 2:
+        errors.append("Patient identification requires two identifiers (full name, date of birth or medical record number)")
+    if not order.get("ordering_clinician"):
+        errors.append("Ordering clinician is not recorded")
+    return errors
+
+
+def _humanize(value: Any) -> str:
+    """NOT_FOR_CLINICAL_RELEASE -> Not for clinical release."""
+    text = str(value or "").replace("_", " ").strip().lower()
+    return text[:1].upper() + text[1:] if text else ""
+
+
+def _specimen_line(specimen: Any) -> str:
+    if not isinstance(specimen, dict) or not specimen.get("specimen_identifier"):
+        return "-"
+    return " · ".join(str(x) for x in (specimen.get("specimen_identifier"), specimen.get("specimen_type")) if x)
+
+
+def _result_statement(final_result: dict) -> str:
+    reportable = int(final_result.get("reportable_findings_count") or 0)
+    if reportable == 0:
+        return ("No variant in the laboratory's interpretation scope met the reporting criteria. "
+                "This result does not exclude variants outside the analytical scope or in regions of insufficient coverage.")
+    return f"{reportable} reportable variant(s); see Findings."
+
+
+def _resource_versions_html(versions: dict) -> str:
+    """Resources, toolchain and workflow the analysis ran with."""
+    rows = []
+    for capability, item in sorted(versions.items()):
+        item = item if isinstance(item, dict) else {"version": item}
+        rows.append(
+            f"<tr><td>{html.escape(_humanize(capability))}</td><td>{html.escape(str(item.get('name') or '-'))}</td>"
+            f"<td>{html.escape(str(item.get('version') or '-'))}</td>"
+            f"<td>{html.escape(str(item.get('qualification_version') or '-'))}</td></tr>"
+        )
+    if not rows:
+        return ""
+    return ("<table><tr><th>Component</th><th>Resource</th><th>Version</th><th>Qualification</th></tr>"
+            + "".join(rows) + "</table>")
+
+
+def report_resource_versions(analysis: Analysis) -> dict[str, Any]:
+    """Resources, toolchain and workflow the analysis ran with, from its frozen resource plan."""
+    configuration = analysis.configuration if isinstance(analysis.configuration, dict) else {}
+    versions: dict[str, Any] = dict(configuration.get("versions") or {})
+    for item in (configuration.get("resource_plan") or {}).get("selected") or []:
+        if not isinstance(item, dict) or not item.get("resource_id"):
+            continue
+        execution = item.get("execution") or {}
+        versions[str(item.get("capability"))] = {
+            "name": item.get("name"), "provider": item.get("provider"), "version": item.get("version"),
+            "checksum": item.get("checksum"), "qualification_version": execution.get("qualification_version"),
+        }
+    if analysis.toolchain_profile_id:
+        versions.setdefault("TOOLCHAIN", {"name": "Scientific execution profile", "version": analysis.toolchain_profile_id})
+    if analysis.workflow_id:
+        versions.setdefault("WORKFLOW", {"name": analysis.workflow_id, "version": analysis.workflow_version})
+    return versions
 
 
 def render_pdf(content: dict[str, Any]) -> bytes:
@@ -1243,3 +1364,18 @@ def render_pdf(content: dict[str, Any]) -> bytes:
         if not pdf_path.is_file() or pdf_path.stat().st_size < 500:
             raise RuntimeError("Report renderer produced no usable PDF")
         return pdf_path.read_bytes()
+
+
+def _coverage_gap_statement(gaps: dict) -> str:
+    """Plain-language coverage limitation for the report (from the laboratory's coverage report)."""
+    below = gaps.get("below_threshold") or []
+    missing = gaps.get("not_reported") or []
+    if not gaps or (not below and not missing and not gaps.get("genes_with_coverage")):
+        return "Per-gene coverage was not provided to SIRALOOM; coverage limitations must be assessed from the laboratory's own QC."
+    parts = []
+    if below:
+        listed = ", ".join(f"{g['gene']} ({g['pct_bases_at_min_depth']:.1f}% ≥{g.get('min_depth')}x)" for g in below[:50])
+        parts.append(f"Genes below the coverage threshold ({gaps.get('threshold_pct')}%): {listed}.")
+    if missing:
+        parts.append("No coverage reported for: " + ", ".join(missing[:50]) + ".")
+    return " ".join(parts) or "All genes in scope met the coverage threshold."

@@ -1,0 +1,96 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useEffect, useState } from "react";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
+import { useLanguage } from "../../../../lib/i18n";
+
+type TriageVariant = {
+  variant_id: string; gene: string; chromosome: string; position: number; reference: string; alternate: string;
+  consequence: string; protein_change: string; impact: string; zygosity: string; triage_frequency: number | null;
+  triage_frequency_source: string | null; clinvar_significance: string; classification: string; tier: string; tier_reasons: string[]; phenotype_rank: number | null; phenotype_score: number | null; exomiser_combined_score: number | null;
+};
+type TriageResult = { phenotype_prioritisation?: { exomiser_version?: string; genome_data_version?: string; phenotype_data_version?: string; hpo_terms?: { present: string[] } } | null; case_panels?: { name: string; version: string }[]; analysed_variants: number; tier_counts: Record<string, number>; basis: Record<string, string>; request: { frequency_threshold: number }; variants: TriageVariant[] };
+
+const MODELS = ["ANY", "AUTOSOMAL_DOMINANT", "AUTOSOMAL_RECESSIVE", "X_LINKED"] as const;
+const tierClass = (tier: string) => tier === "TIER_1" ? "danger" : tier === "TIER_2" ? "active" : "neutral";
+
+export default function TriagePage() {
+  const { label: pretty } = useLanguage();
+  const { t } = useLanguage();
+  const [analysisId, setAnalysisId] = useState("");
+  const [model, setModel] = useState<string>("ANY");
+  const [panel, setPanel] = useState("");
+  const [maxAf, setMaxAf] = useState("");
+  const [lowImpact, setLowImpact] = useState(false);
+  const [result, setResult] = useState<TriageResult | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { setAnalysisId(window.localStorage.getItem("siraloom.analysis_id") ?? ""); }, []);
+
+  const run = async (event?: FormEvent) => {
+    event?.preventDefault();
+    if (!analysisId) { setMessage(t("triage.noAnalysis")); return; }
+    setBusy(true); setMessage("");
+    try {
+      const params = new URLSearchParams({ inheritance_model: model, panel_genes: panel.replace(/[\s;]+/g, ","), include_low_impact: String(lowImpact) });
+      if (maxAf.trim()) params.set("max_frequency", maxAf.trim());
+      const token = await getAccessToken();
+      const response = await fetch(`${API_BASE}/analyses/${analysisId}/triage?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      setResult(body);
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }
+    finally { setBusy(false); }
+  };
+
+  const runExomiser = async () => {
+    if (!analysisId) { setMessage(t("triage.noAnalysis")); return; }
+    setMessage("");
+    try {
+      const token = await getAccessToken();
+      const response = await fetch(`${API_BASE}/analyses/${analysisId}/phenotype-prioritisation`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      setMessage(t("triage.prioritisationQueued"));
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }
+  };
+
+  return (
+    <section className="page-stack">
+      <header className="page-header"><div className="section-kicker">{t("triage.kicker")}</div><h1>{t("triage.title")}</h1><p>{t("triage.lead")}</p></header>
+      <form className="panel triage-filters" onSubmit={run}>
+        <label>{t("triage.model")}<select value={model} onChange={e => setModel(e.target.value)}>{MODELS.map(m => <option key={m} value={m}>{t(`triage.model.${m}` as never)}</option>)}</select></label>
+        <label>{t("triage.panelOverride")}<textarea rows={2} value={panel} onChange={e => setPanel(e.target.value)} placeholder="SCN1A, SCN2A, KCNQ2" /></label>
+        <label>{t("triage.maxAf")}<input inputMode="decimal" value={maxAf} onChange={e => setMaxAf(e.target.value)} placeholder={t("triage.maxAfDefault")} /></label>
+        <label className="inline"><input type="checkbox" checked={lowImpact} onChange={e => setLowImpact(e.target.checked)} />{t("triage.lowImpact")}</label>
+        <div className="form-actions"><button className="button" disabled={busy}>{busy ? t("auth.working") : t("triage.run")}</button>
+        <button className="button secondary" type="button" onClick={runExomiser}>{t("triage.runPrioritisation")}</button></div>
+        {message && <p className="form-message" role="status">{message}</p>}
+      </form>
+      {result && <section className="panel">
+        <div className="panel-head"><h3>{result.variants.length} {t("triage.candidates")} · {result.analysed_variants} {t("triage.analysed")}</h3>
+          <div className="queue-badges">{["TIER_1", "TIER_2", "TIER_3", "UNTIERED"].map(tier => <span key={tier} className={`badge ${tierClass(tier)}`}>{pretty(tier)}: {result.tier_counts[tier] ?? 0}</span>)}</div></div>
+        {result.phenotype_prioritisation ? <p><strong>{t("triage.prioritisation")}:</strong> Exomiser {result.phenotype_prioritisation.exomiser_version} · {t("triage.dataVersion")} {result.phenotype_prioritisation.genome_data_version}/{result.phenotype_prioritisation.phenotype_data_version} · HPO {result.phenotype_prioritisation.hpo_terms?.present?.join(", ")}</p> : <p><small>{t("triage.noPrioritisation")}</small></p>}{result.case_panels?.length ? <p><strong>{t("nav.panels")}:</strong> {result.case_panels.map(p => `${p.name} v${p.version}`).join(", ")}</p> : null}<small>{t("triage.basis")}: {result.basis.impact} · {result.basis.tiering} · {result.basis.frequency} ({t("triage.threshold")} {result.request.frequency_threshold})</small>
+        <div className="table-scroll"><table className="data-table">
+          <thead><tr><th>{t("triage.col.tier")}</th><th>{t("triage.col.gene")}</th><th>{t("triage.col.variant")}</th><th>{t("triage.col.consequence")}</th><th>{t("triage.col.zygosity")}</th><th>{t("triage.col.phenotype")}</th><th>{t("triage.col.frequency")}</th><th>{t("triage.col.clinvar")}</th><th>{t("triage.col.classification")}</th><th>{t("triage.col.reasons")}</th><th /></tr></thead>
+          <tbody>{result.variants.map(v => <tr key={v.variant_id}>
+            <td><span className={`badge ${tierClass(v.tier)}`}>{pretty(v.tier)}</span></td>
+            <td><strong>{v.gene || "—"}</strong></td>
+            <td>{v.chromosome}:{v.position} {v.reference}&gt;{v.alternate}<br /><small>{v.protein_change || ""}</small></td>
+            <td>{pretty(v.consequence)}<br /><small>{pretty(v.impact)}</small></td>
+            <td>{pretty(v.zygosity)}</td>
+            <td>{v.phenotype_rank == null ? "—" : `#${v.phenotype_rank}`}<br /><small>{v.exomiser_combined_score == null ? "" : `${t("triage.combined")} ${v.exomiser_combined_score.toFixed(3)} · ${t("triage.phenotypeScore")} ${v.phenotype_score?.toFixed(3) ?? "—"}`}</small></td>
+            <td>{v.triage_frequency == null ? "—" : v.triage_frequency.toExponential(2)}<br /><small>{v.triage_frequency_source ?? ""}</small></td>
+            <td>{pretty(v.clinvar_significance)}</td>
+            <td>{pretty(v.classification)}</td>
+            <td><small>{v.tier_reasons.join(" · ")}</small></td>
+            <td><Link className="text-button" href={`/app/review?variant=${v.variant_id}`}>{t("triage.curate")}</Link></td>
+          </tr>)}</tbody>
+        </table></div>
+      </section>}
+    </section>
+  );
+}

@@ -1,20 +1,28 @@
 "use client";
+
 import { SiteShell } from "../../../components/site-shell";
 import { useLanguage } from "../../../lib/i18n";
+
 export default function Contact() {
-  const { t, language } = useLanguage();
-  const isArabic = language === "ar";
-  return <SiteShell><main className="content-page public-content">
-    <p className="eyebrow">{t("public.contact.eyebrow")}</p><h1>{t("public.contact.title")}</h1><p className="lead">{t("public.contact.lead")}</p>
-    <div className="contact-grid">
-      <article><span>01</span><h2>{t("public.pricing.labTitle")}</h2><p>{t("public.pricing.labBody")}</p></article>
-      <article><span>02</span><h2>{t("public.pricing.enterpriseTitle")}</h2><p>{t("public.pricing.enterpriseBody")}</p></article>
-      <article><span>03</span><h2>{t("public.home.review.title")}</h2><p>{t("public.home.review.body")}</p></article>
-    </div>
-    <section className="legal"><h2>{isArabic ? "دعم العملاء والتواصل" : "Customer support"}</h2>
-      <p>{isArabic ? "للاستفسارات حول المنصة أو الفواتير أو الدعم الفني، تواصل معنا:" : "For platform questions, billing enquiries or technical support, contact:"}</p>
-      <p><strong>{isArabic ? "البريد الإلكتروني:" : "Email:"}</strong> <a href="mailto:siralooms@gmail.com">siralooms@gmail.com</a></p>
-      <p><strong>{isArabic ? "الهاتف:" : "Phone:"}</strong> <a href="tel:+923211906738">+92 321 1906738</a></p>
-    </section>
-  </main></SiteShell>;
+  const { language } = useLanguage();
+  const L = (en: string, ar: string) => (language === "ar" ? ar : en);
+  return (
+    <SiteShell>
+      <main>
+        <section className="page-head"><div className="sl-wrap">
+          <p className="kicker">{L("Contact", "تواصل")}</p>
+          <h1>{L("Talk to the SIRALOOM team.", "تحدث مع فريق SIRALOOM.")}</h1>
+          <p className="lede">{L("Demonstrations, installation planning, evaluation with your own data, and support.", "العروض وتخطيط التثبيت والتقييم ببياناتك والدعم.")}</p>
+        </div></section>
+        <section className="section"><div className="sl-wrap">
+          <div className="list-rows">
+            <div><strong>{L("Email", "البريد الإلكتروني")}</strong><p className="body"><a href="mailto:siralooms@gmail.com">siralooms@gmail.com</a></p></div>
+            <div><strong>{L("Phone", "الهاتف")}</strong><p className="body" dir="ltr" style={{ textAlign: "start" }}><a href="tel:+923211906738">+92 321 1906738</a></p></div>
+            <div><strong>{L("Demonstration", "العرض")}</strong><p className="body">{L("A walkthrough of SIRALOOM Germline on a reference exome or trio, or on your own de-identified data.", "جولة على SIRALOOM Germline باستخدام إكسوم أو ثلاثي مرجعي، أو ببياناتك بعد إزالة الهوية.")}</p></div>
+            <div><strong>{L("Installation", "التثبيت")}</strong><p className="body">{L("Server sizing, resource installation and validation planning with your bioinformatics team.", "تحديد حجم الخادم وتثبيت الموارد وتخطيط التحقق مع فريق المعلوماتية الحيوية لديك.")}</p></div>
+          </div>
+        </div></section>
+      </main>
+    </SiteShell>
+  );
 }

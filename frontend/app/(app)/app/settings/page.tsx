@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { LaboratoryPolicies } from "../../../../components/laboratory-policies";
 
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
 const INVITATION_ROLES = ["lab_director", "clinical_geneticist", "reviewer", "bioinformatician", "lab_scientist", "read_only"] as const;
 const ADMIN_ROLE = "organization_admin";
 
 async function apiFetch(path: string, init: RequestInit = {}) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: { ...(init.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" },
@@ -22,7 +24,7 @@ async function apiFetch(path: string, init: RequestInit = {}) {
 }
 
 export default function SettingsPage() {
-  const { t } = useLanguage();
+  const { t, label } = useLanguage();
   const [session, setSession] = useState<any>(null);
   const [health, setHealth] = useState<any>(null);
   const [members, setMembers] = useState<any[]>([]);
@@ -47,7 +49,7 @@ export default function SettingsPage() {
         try {
           await loadMembers();
         } catch (error) {
-          setMessage(error instanceof Error ? error.message : "Unable to load organization members.");
+          setMessage(error instanceof Error ? error.message : t("settings.membersLoadFailed"));
         }
       })
       .catch((e) => setMessage(e instanceof Error ? e.message : t("settings.unableToLoad")));
@@ -59,16 +61,16 @@ export default function SettingsPage() {
 
   async function inviteMember() {
     setMessage(""); setInvitationLink("");
-    if (!inviteEmail.trim()) { setMessage("Enter the staff member's email address."); return; }
+    if (!inviteEmail.trim()) { setMessage(t("settings.emailRequired")); return; }
     setInviting(true);
     try {
       const result = await apiFetch("/auth/invitations", { method: "POST", body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole, expires_in_days: inviteDays }) });
       const link = `${window.location.origin}/onboarding/invite?token=${encodeURIComponent(result.invitation_token)}`;
       setInvitationLink(link);
-      setMessage("Invitation created. Share the secure invitation link with the intended recipient.");
+      setMessage(t("settings.invitationCreated"));
       setInviteEmail("");
       await loadMembers();
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Unable to create invitation."); }
+    } catch (e) { setMessage(e instanceof Error ? e.message : t("settings.invitationFailed")); }
     finally { setInviting(false); }
   }
 
@@ -80,64 +82,56 @@ export default function SettingsPage() {
         body: JSON.stringify({ role, status }),
       });
       await loadMembers();
-      setMessage("Organization membership updated.");
+      setMessage(t("settings.membershipUpdated"));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Unable to update organization membership.");
-      try { await loadMembers(); } catch (refreshError) { setMessage(refreshError instanceof Error ? refreshError.message : "Unable to refresh organization members."); }
+      setMessage(e instanceof Error ? e.message : t("settings.membershipFailed"));
+      try { await loadMembers(); } catch (refreshError) { setMessage(refreshError instanceof Error ? refreshError.message : t("settings.membersRefreshFailed")); }
     } finally { setUpdatingMembershipId(null); }
   }
 
   return (
     <main className="settings-page">
-      <header className="page-heading"><div><p className="eyebrow">{t("settings.eyebrow")}</p><h1>{t("settings.title")}</h1><p className="lead">{t("settings.lead")}</p></div></header>
+      <header className="page-heading"><div><h1>{t("settings.title")}</h1></div></header>
       {message && <div className="notice error-notice" role="status">{message}</div>}
-      <div className="feature-grid">
+
+      {canManageMembers && <section className="panel settings-section">
+        <div className="panel-head"><h2>{t("settings.labMembers")}</h2></div>
+        {members.length === 0 ? <p className="muted">{t("settings.noMembers")}</p> : <table className="sl-table">
+          <thead><tr><th>{t("settings.email")}</th><th>{t("settings.memberRole")}</th><th>{t("settings.memberStatus")}</th></tr></thead>
+          <tbody>{members.map((member) => {
+            const isSelf = member.user_id === session?.user_id;
+            const isProtectedAdmin = member.role === ADMIN_ROLE && !canAssignAdmin;
+            const updating = updatingMembershipId === member.membership_id;
+            return <tr key={member.membership_id}>
+              <td><strong>{member.email ?? member.display_name ?? "—"}</strong>{isSelf && <span className="muted"> · {t("settings.you")}</span>}</td>
+              <td>{isProtectedAdmin ? label(member.role) : <select className="compact-select" aria-label={t("settings.memberRole")} value={member.role} disabled={updating} onChange={(e) => updateMember(member.membership_id, e.target.value, member.status)}>{memberRoleOptions.map((role) => <option key={role} value={role}>{label(role)}</option>)}</select>}</td>
+              <td>{isProtectedAdmin ? label(member.status) : <select className="compact-select" aria-label={t("settings.memberStatus")} value={member.status} disabled={updating || isSelf} onChange={(e) => updateMember(member.membership_id, member.role, e.target.value)}><option value="ACTIVE">{label("ACTIVE")}</option><option value="SUSPENDED">{label("SUSPENDED")}</option><option value="REVOKED">{label("REVOKED")}</option></select>}</td>
+            </tr>;
+          })}</tbody>
+        </table>}
+        <h3 className="settings-subhead">{t("settings.inviteStaff")}</h3>
+        <div className="settings-invite">
+          <label>{t("settings.email")}<input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} type="email" placeholder="staff@laboratory.org" /></label>
+          <label>{t("settings.memberRole")}<select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as (typeof INVITATION_ROLES)[number])}>{INVITATION_ROLES.map((role) => <option key={role} value={role}>{label(role)}</option>)}</select></label>
+          <label>{t("settings.expiresIn")}<select value={inviteDays} onChange={(e) => setInviteDays(Number(e.target.value))}><option value={1}>1 {t("settings.day")}</option><option value={7}>7 {t("settings.days")}</option><option value={14}>14 {t("settings.days")}</option><option value={30}>30 {t("settings.days")}</option></select></label>
+          <button type="button" className="primary" onClick={inviteMember} disabled={inviting}>{inviting ? t("settings.creating") : t("settings.createInvitation")}</button>
+        </div>
+        {invitationLink && <div className="notice"><strong>{t("settings.invitationLink")}</strong><code style={{ display: "block", marginTop: 8, overflowWrap: "anywhere" }}>{invitationLink}</code><p className="muted">{t("settings.invitationLinkNote")}</p></div>}
+      </section>}
+
+      {session && <LaboratoryPolicies apiFetch={apiFetch} canEdit={session.role === "lab_director" || session.role === "platform_admin"} />}
+
+      <div className="settings-meta">
         <section className="panel">
-          <p className="eyebrow">{t("settings.identity")}</p><h2>{t("settings.currentSession")}</h2>
+          <h2>{t("settings.currentSession")}</h2>
           {session ? <div className="context-list">
             <div className="keyline"><span>{t("settings.email")}</span><strong>{session.email ?? "—"}</strong></div>
-            <div className="keyline"><span>{t("settings.role")}</span><strong>{session.role ?? "—"}</strong></div>
-            <div className="keyline"><span>{t("settings.userId")}</span><code>{session.user_id}</code></div>
+            <div className="keyline"><span>{t("settings.role")}</span><strong>{label(session.role)}</strong></div>
             <div className="keyline"><span>{t("settings.organization")}</span><code>{session.organization_id}</code></div>
-            <div className="keyline"><span>{t("settings.entitlement")}</span><strong>{session.entitlement?.plan ?? "—"} · {session.entitlement?.status ?? "—"}</strong></div>
+            {session.entitlement?.plan && <div className="keyline"><span>{t("settings.entitlement")}</span><strong>{session.entitlement.plan} · {session.entitlement?.status ?? "—"}</strong></div>}
           </div> : <p className="muted">{t("settings.loadingSession")}</p>}
         </section>
-
-        {canManageMembers && <section className="panel">
-          <p className="eyebrow">Organization access</p><h2>Laboratory members</h2>
-          <div className="context-list">
-            {members.length === 0 && <p className="muted">No organization members were returned.</p>}
-            {members.map((member) => {
-              const isSelf = member.user_id === session?.user_id;
-              const isProtectedAdmin = member.role === ADMIN_ROLE && !canAssignAdmin;
-              const updating = updatingMembershipId === member.membership_id;
-              return (
-                <div className="keyline" key={member.membership_id}>
-                  <span>{member.email ?? member.display_name ?? "—"}</span>
-                  <div>
-                    <strong>{member.role} · {member.status}</strong>
-                    {!isProtectedAdmin ? <div className="form-stack" style={{ marginTop: 8 }}>
-                      <label>Role<select value={member.role} disabled={updating} onChange={(e) => updateMember(member.membership_id, e.target.value, member.status)}>{memberRoleOptions.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>
-                      <label>Status<select value={member.status} disabled={updating || isSelf} onChange={(e) => updateMember(member.membership_id, member.role, e.target.value)}><option value="ACTIVE">ACTIVE</option><option value="SUSPENDED">SUSPENDED</option><option value="REVOKED">REVOKED</option></select></label>
-                    </div> : <p className="muted">Organization administrator access can only be managed by another organization administrator.</p>}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <h3 style={{ marginTop: 24 }}>Invite staff</h3>
-          <p className="muted">The recipient must authenticate with the exact invited Firebase email.</p>
-          <div className="form-stack">
-            <label>Email<input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} type="email" placeholder="staff@laboratory.org" /></label>
-            <label>Role<select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as (typeof INVITATION_ROLES)[number])}>{INVITATION_ROLES.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>
-            <label>Expires in<select value={inviteDays} onChange={(e) => setInviteDays(Number(e.target.value))}><option value={1}>1 day</option><option value={7}>7 days</option><option value={14}>14 days</option><option value={30}>30 days</option></select></label>
-            <button type="button" onClick={inviteMember} disabled={inviting}>{inviting ? "Creating…" : "Create invitation"}</button>
-          </div>
-          {invitationLink && <div className="notice"><strong>Invitation link — share this securely:</strong><code style={{ display: "block", marginTop: 8, overflowWrap: "anywhere" }}>{invitationLink}</code><p className="muted">The raw token is not persisted by SIRALOOM. Treat this link as a bearer credential until accepted or expired.</p></div>}
-        </section>}
-
-        <section className="panel"><p className="eyebrow">{t("settings.service")}</p><h2>{t("settings.backendConnection")}</h2><div className="keyline"><span>{t("settings.api")}</span><code>{API_BASE}</code></div><div className="keyline"><span>{t("settings.health")}</span><strong>{health?.status ?? "Checking…"}</strong></div><p className="muted">{t("settings.serverControlled")}</p></section>
-        <section className="panel"><p className="eyebrow">{t("settings.activeContext")}</p><h2>{t("settings.browserContext")}</h2><div className="keyline"><span>{t("settings.caseId")}</span><code>{typeof window !== "undefined" ? window.localStorage.getItem("siraloom.case_id") ?? "—" : "—"}</code></div><div className="keyline"><span>{t("settings.analysisId")}</span><code>{typeof window !== "undefined" ? window.localStorage.getItem("siraloom.analysis_id") ?? "—" : "—"}</code></div><p className="muted">{t("settings.contextNote")}</p></section>
+        <section className="panel"><h2>{t("settings.backendConnection")}</h2><div className="keyline"><span>{t("settings.api")}</span><code>{API_BASE}</code></div><div className="keyline"><span>{t("settings.health")}</span><strong>{health?.status ? label(health.status) : t("settings.checking")}</strong></div></section>
       </div>
     </main>
   );

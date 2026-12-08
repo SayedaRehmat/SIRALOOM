@@ -1,11 +1,11 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { uiLocale } from "../../../../lib/locale";
 
-const API_BASE_RAW = process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1";
-const API_BASE = API_BASE_RAW.endsWith("/") ? API_BASE_RAW.slice(0, -1) : API_BASE_RAW;
 const RESOURCE_TYPES = [
   "REFERENCE_PACKAGE", "ANNOTATION_ENGINE", "ANNOTATION_CACHE", "POPULATION", "EVIDENCE",
   "POPULATION_SECONDARY", "CLINICAL_DATABASE", "PHENOTYPE_ONTOLOGY",
@@ -47,7 +47,7 @@ type StagingRecord = { staging_id: string; status: string; attempt?: number; exp
 type ProviderFailure = { event_id: string; provider_id: string | null; error_type: string | null; occurred_at: string; event_hash: string | null };
 
 async function apiFetch(path: string, init: RequestInit = {}) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
@@ -71,10 +71,6 @@ function formatBytes(value?: number | null) {
   let index = 0;
   while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index += 1; }
   return `${amount.toFixed(amount >= 100 ? 0 : amount >= 10 ? 1 : 2)} ${units[index]}`;
-}
-
-function pretty(value?: string | null) {
-  return String(value ?? "—").replaceAll("_", " ").toLowerCase().split(" ").map(part => part ? part[0].toUpperCase() + part.slice(1) : part).join(" ");
 }
 
 function statusClass(status: string) {
@@ -111,6 +107,7 @@ const METADATA_TEMPLATE = JSON.stringify({
 }, null, 2);
 
 export default function ResourcesPage() {
+  const { label: pretty } = useLanguage();
   const { t } = useLanguage();
   const [resources, setResources] = useState<Resource[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
@@ -211,8 +208,8 @@ export default function ResourcesPage() {
     setBusy(`stage-${resource.resource_id}`); setError(""); setMessage("");
     try {
       const expectedSize = Number(stagingForm.expected_size_bytes);
-      if (!Number.isSafeInteger(expectedSize) || expectedSize <= 0) throw new Error("Enter the exact positive release size in bytes.");
-      if (!/^[a-fA-F0-9]{64}$/.test(stagingForm.expected_sha256.trim())) throw new Error("Enter the publisher-verified 64-character SHA-256.");
+      if (!Number.isSafeInteger(expectedSize) || expectedSize <= 0) throw new Error(t("resources.sizeRequired"));
+      if (!/^[a-fA-F0-9]{64}$/.test(stagingForm.expected_sha256.trim())) throw new Error(t("resources.checksumRequired"));
       const result = await apiFetch(`/resources/${resource.resource_id}/staging`, {
         method: "POST",
         body: JSON.stringify({
@@ -263,7 +260,7 @@ export default function ResourcesPage() {
     let metadata: Record<string, unknown>;
     try {
       metadata = JSON.parse(metadataText);
-      if (!metadata || Array.isArray(metadata) || typeof metadata !== "object") throw new Error("Metadata must be a JSON object.");
+      if (!metadata || Array.isArray(metadata) || typeof metadata !== "object") throw new Error(t("resources.metadataObject"));
       const source = metadata.source_contract && typeof metadata.source_contract === "object" ? metadata.source_contract as Record<string, unknown> : null;
       const execution = metadata.execution && typeof metadata.execution === "object" ? metadata.execution as Record<string, unknown> : null;
       // Keep duplicated immutable identity fields aligned with the registry form.
@@ -362,6 +359,22 @@ export default function ResourcesPage() {
     } finally { setBusy(null); }
   }
 
+  async function retire(resource: Resource) {
+    const reason = window.prompt(t("resources.retireReasonPrompt"));
+    if (!reason || reason.trim().length < 10) return;
+    setBusy(resource.resource_id); setError(""); setMessage("");
+    try {
+      await apiFetch(`/resources/${resource.resource_id}/retire`, {
+        method: "POST",
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      setMessage(t("resources.retired"));
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("resources.operationFailed"));
+    } finally { setBusy(null); }
+  }
+
   return (
     <main className="resources-page">
       <header className="page-heading resources-heading">
@@ -391,12 +404,12 @@ export default function ResourcesPage() {
           <button type="button" className="secondary" onClick={() => void loadProviderFailures()} disabled={providerFailuresLoading}>{providerFailuresLoading ? t("cases.refreshing") : t("resources.refresh")}</button>
         </div>
         <p className="muted">{t("resources.providerFailuresHelp")}</p>
-        {providerFailuresLoading ? <p className="muted" role="status">{t("resources.loadingProviderFailures")}</p> : providerFailures.length === 0 ? <p className="muted">{t("resources.noProviderFailures")}</p> : <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.provider")}</th><th>{t("resources.failureType")}</th><th>{t("resources.failureTime")}</th><th>{t("resources.auditHash")}</th></tr></thead><tbody>{providerFailures.map(failure => <tr key={failure.event_id}><td><strong>{failure.provider_id ?? "—"}</strong></td><td><span className="badge danger">{failure.error_type ?? "—"}</span></td><td>{new Date(failure.occurred_at).toLocaleString()}</td><td><code>{failure.event_hash ?? "—"}</code></td></tr>)}</tbody></table></div>}
+        {providerFailuresLoading ? <p className="muted" role="status">{t("resources.loadingProviderFailures")}</p> : providerFailures.length === 0 ? <p className="muted">{t("resources.noProviderFailures")}</p> : <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.provider")}</th><th>{t("resources.failureType")}</th><th>{t("resources.failureTime")}</th><th>{t("resources.auditHash")}</th></tr></thead><tbody>{providerFailures.map(failure => <tr key={failure.event_id}><td><strong>{failure.provider_id ?? "—"}</strong></td><td><span className="badge danger">{failure.error_type ?? "—"}</span></td><td>{new Date(failure.occurred_at).toLocaleString(uiLocale())}</td><td><code>{failure.event_hash ?? "—"}</code></td></tr>)}</tbody></table></div>}
       </section>}
 
       {capacitySnapshot && <section className="panel resources-capacity-panel">
         <div className="panel-head"><div><p className="eyebrow">{t("resources.storageCapacity")}</p><h2>{capacitySnapshot.capacity_preflight_enabled ? t("resources.capacityPreflightEnabled") : t("resources.capacityPreflightDisabled")}</h2></div><span className={`badge ${capacitySnapshot.status === "READY" ? "success" : "danger"}`}>{pretty(capacitySnapshot.status)}</span></div>
-        <p className="muted">{t("resources.uploadLimit")}: {formatBytes(capacitySnapshot.max_artifact_upload_bytes)} · Resource staging max: {formatBytes(capacitySnapshot.resource_staging_max_bytes)}</p>
+        <p className="muted">{t("resources.uploadLimit")}: {formatBytes(capacitySnapshot.max_artifact_upload_bytes)} · {t("resources.stagingMax")}: {formatBytes(capacitySnapshot.resource_staging_max_bytes)}</p>
         <div className="resources-capacity-grid">{(capacitySnapshot.roots ?? []).map((root: any) => <div className="resources-capacity-cell" key={root.label}><strong>{pretty(root.label)}</strong><span>{t("resources.freeStorage")}: {formatBytes(root.free_bytes)}</span><span>{t("resources.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>{root.writable ? t("resources.storageWritable") : root.error_code ?? t("resources.capacityPreflightDisabled")}</small></div>)}</div>
         {(capacitySnapshot.issues ?? []).map((issue: any, index: number) => <p className="notice error-notice" key={`${issue.code ?? "capacity"}-${index}`}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {issue.message}</p>)}
         {capacitySnapshot.reservation_supported === false && <p className="muted">{t("workspace.capacityReservationNotProvided")}</p>}
@@ -411,26 +424,26 @@ export default function ResourcesPage() {
           <div className="resources-form-grid">
             <label>{t("resources.name")}<input required value={form.name} onChange={e => setForm(s => ({ ...s, name: e.target.value }))} /></label>
             <label>{t("resources.provider")}<input required value={form.provider} onChange={e => setForm(s => ({ ...s, provider: e.target.value }))} /></label>
-            <label>{t("resources.type")}<select required value={form.resource_type} onChange={e => setForm(s => ({ ...s, resource_type: e.target.value }))}>{RESOURCE_TYPES.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
+            <label>{t("resources.type")}<select required value={form.resource_type} onChange={e => setForm(s => ({ ...s, resource_type: e.target.value }))}>{RESOURCE_TYPES.map(type => <option key={type} value={type}>{pretty(type)}</option>)}</select></label>
             <label>{t("resources.version")}<input required value={form.version} onChange={e => setForm(s => ({ ...s, version: e.target.value }))} /></label>
-            <label>{t("resources.build")}<select value={form.genome_build} onChange={e => setForm(s => ({ ...s, genome_build: e.target.value }))}><option value="GRCh38">GRCh38</option><option value="GRCh37">GRCh37</option><option value="">Not build-specific</option></select></label>
+            <label>{t("resources.build")}<select value={form.genome_build} onChange={e => setForm(s => ({ ...s, genome_build: e.target.value }))}><option value="GRCh38">GRCh38</option><option value="GRCh37">GRCh37</option><option value="">{t("resources.notBuildSpecific")}</option></select></label>
             <label>{t("resources.accessMethod")}<select value={form.access_method} onChange={e => setForm(s => ({ ...s, access_method: e.target.value }))}>{["LOCAL","FILE","LOCAL_ONLY","HTTPS","HTTP_API","REST","GRAPHQL","TABIX","VCF","SQL","S3","GCS","AUTHENTICATED"].map(v => <option key={v} value={v}>{v}</option>)}</select></label>
-            <label className="resources-field-wide">{t("resources.location")}<input required={form.access_method !== "HTTPS"} value={form.location} onChange={e => setForm(s => ({ ...s, location: e.target.value }))} placeholder={form.access_method === "HTTPS" ? "Leave blank to use the lab-managed resource cache" : "/data/references/reference.fa or approved endpoint"} /></label>
+            <label className="resources-field-wide">{t("resources.location")}<input required={form.access_method !== "HTTPS"} value={form.location} onChange={e => setForm(s => ({ ...s, location: e.target.value }))} placeholder={form.access_method === "HTTPS" ? t("resources.locationCachePlaceholder") : "/data/references/reference.fa"} /></label>
             <label>{t("resources.checksum")}<input value={form.checksum} onChange={e => setForm(s => ({ ...s, checksum: e.target.value }))} placeholder="64 hexadecimal characters" /></label>
             <label>{t("resources.license")}<input value={form.license_text} onChange={e => setForm(s => ({ ...s, license_text: e.target.value }))} /></label>
             <label className="resources-field-wide">{t("resources.populationDefinition")}<input value={form.population_definition} onChange={e => setForm(s => ({ ...s, population_definition: e.target.value }))} /></label>
           </div>
           <label className="resources-metadata-label">{t("resources.sourceExecutionMetadata")}<span className="muted">{t("resources.sourceExecutionHelp")}</span><textarea rows={16} spellCheck={false} value={metadataText} onChange={e => setMetadataText(e.target.value)} /></label>
-          <div className="actions-row"><button className="primary" type="submit" disabled={busy === "register"}>{busy === "register" ? t("cases.registering") : t("resources.registerCandidate")}</button><button className="secondary" type="button" onClick={() => setMetadataText(METADATA_TEMPLATE)}>Reset metadata template</button></div>
+          <div className="actions-row"><button className="primary" type="submit" disabled={busy === "register"}>{busy === "register" ? t("cases.registering") : t("resources.registerCandidate")}</button><button className="secondary" type="button" onClick={() => setMetadataText(METADATA_TEMPLATE)}>{t("resources.resetTemplate")}</button></div>
         </form>
       </section>}
 
       <section className="panel resources-catalog-panel">
         <div className="panel-head resources-catalog-header">
-          <div><p className="eyebrow">{t("resources.catalog")}</p><h2>{visibleResources.length} / {resources.length} resources</h2></div>
+          <div><p className="eyebrow">{t("resources.catalog")}</p><h2>{visibleResources.length} / {resources.length} {t("resources.resourcesCount")}</h2></div>
           <div className="resources-filters">
-            <label>{t("resources.status")}<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="ALL">All statuses</option>{["CANDIDATE","DISCOVERED","READY_TO_STAGE","STAGING","STAGED","QUALIFIED","ACTIVE","REJECTED","INTEGRITY_FAILED","PREFLIGHT_FAILED","INVALID","REMOVED"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select></label>
-            <label>{t("resources.type")}<select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="ALL">All types</option>{RESOURCE_TYPES.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
+            <label>{t("resources.status")}<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="ALL">{t("resources.allStatuses")}</option>{["CANDIDATE","DISCOVERED","READY_TO_STAGE","STAGING","STAGED","QUALIFIED","ACTIVE","REJECTED","INTEGRITY_FAILED","PREFLIGHT_FAILED","INVALID","REMOVED"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select></label>
+            <label>{t("resources.type")}<select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="ALL">{t("resources.allTypes")}</option>{RESOURCE_TYPES.map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select></label>
           </div>
         </div>
         {loading ? <p className="muted">{t("cases.refreshing")}</p> : !visibleResources.length ? <div className="empty"><strong>{t("resources.noResources")}</strong></div> :
@@ -445,14 +458,15 @@ export default function ResourcesPage() {
               const canStageRelease = resource.access_method === "HTTPS" && ["CANDIDATE", "QUALIFIED"].includes(resource.status) && sourceChecksumReady && sourceLicenseReady && Boolean(resource.checksum);
               return <tr key={resource.resource_id}>
                 <td><strong>{resource.name}</strong><small>{resource.provider} · {resource.access_method}</small><code>{resource.resource_id}</code>{resource.location && <small className="resources-location">{resource.location}</small>}</td>
-                <td>{resource.resource_type}</td><td>{resource.version}<small>{resource.checksum ? `SHA-256 ${resource.checksum.slice(0, 12)}…` : "No checksum recorded"}</small></td><td>{resource.genome_build ?? "—"}</td>
+                <td>{pretty(resource.resource_type)}</td><td>{resource.version}<small>{resource.checksum ? `SHA-256 ${resource.checksum.slice(0, 12)}…` : t("resources.noChecksum")}</small></td><td>{resource.genome_build ?? "—"}</td>
                 <td><span className={`badge ${statusClass(resource.status)}`}>{pretty(resource.status)}</span></td>
                 <td><div className="resources-row-actions">
                   {isGlobalDiscovery ? <span className="badge neutral">{t("resources.globalDiscovery")}</span> : <>
                     {canStageRelease && <button className="secondary small" type="button" disabled={isBusy || busy === `stage-${resource.resource_id}`} onClick={() => void openStaging(resource)}>{t("resources.stageRelease")}</button>}
-                    <button className="secondary small" type="button" disabled={isBusy} onClick={() => void runQualification(resource)}>{isBusy ? "Working…" : t("resources.qualify")}</button>
+                    <button className="secondary small" type="button" disabled={isBusy} onClick={() => void runQualification(resource)}>{isBusy ? t("resources.working") : t("resources.qualify")}</button>
                     {["QUALIFIED","ACTIVE"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy} onClick={() => void requestApproval(resource)}>{t("resources.requestApproval")}</button>}
                     {resource.status !== "ACTIVE" && ["QUALIFIED","APPROVED"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy} onClick={() => void activate(resource)}>{t("resources.activate")}</button>}
+                    {resource.status === "ACTIVE" && <button className="secondary small" type="button" disabled={isBusy} onClick={() => void retire(resource)}>{t("resources.retire")}</button>}
                   </>}
                 </div>
                 {isGlobalDiscovery && <details className="resources-qualification-result"><summary>{t("resources.globalDiscoveryDetails")}</summary><p className="muted">{t("resources.globalDiscoveryNotice")}</p><pre>{JSON.stringify({ source_contract: sourceContract, discovery_provider: resource.metadata?.discovery_provider, release_metadata: resource.metadata }, null, 2)}</pre></details>}
@@ -469,23 +483,23 @@ export default function ResourcesPage() {
           const busyStage = busy === `stage-${resource.resource_id}`;
           return <>
             <div className="panel-head"><div><p className="eyebrow">{t("resources.stagingRecords")}</p><h2>{resource.name} · {resource.version}</h2><p className="muted">{t("resources.stagingPolicy")}</p></div><button className="secondary" type="button" onClick={() => setStageOpenResourceId(null)}>{t("cases.back")}</button></div>
-            <div className="resources-staging-config"><span><strong>{t("resources.resourceCacheRoot")}:</strong> {String(stagingConfig?.organization_resource_root ?? stagingConfig?.resource_cache_root ?? "—")}</span><span><strong>{t("resources.allowedHosts")}:</strong> {(stagingConfig?.allowed_publisher_hosts ?? []).join(", ") || t("resources.remoteStagingDisabled")}</span><span><strong>Maximum release size:</strong> {stagingConfig?.max_remote_bytes ? formatBytes(Number(stagingConfig.max_remote_bytes)) : "—"}</span></div>
+            <div className="resources-staging-config"><span><strong>{t("resources.resourceCacheRoot")}:</strong> {String(stagingConfig?.organization_resource_root ?? stagingConfig?.resource_cache_root ?? "—")}</span><span><strong>{t("resources.allowedHosts")}:</strong> {(stagingConfig?.allowed_publisher_hosts ?? []).join(", ") || t("resources.remoteStagingDisabled")}</span><span><strong>{t("resources.maxReleaseSize")}:</strong> {stagingConfig?.max_remote_bytes ? formatBytes(Number(stagingConfig.max_remote_bytes)) : "—"}</span></div>
             <div className="resources-staging-form">
               <label>{t("resources.sourceUrl")}<input value={stagingForm.source_uri} onChange={e => setStagingForm(s => ({ ...s, source_uri: e.target.value }))} /></label>
               <label>{t("resources.expectedSize")}<input inputMode="numeric" type="number" min="1" required value={stagingForm.expected_size_bytes} onChange={e => setStagingForm(s => ({ ...s, expected_size_bytes: e.target.value }))} /></label>
               <label>{t("resources.expectedSha256")}<input required value={stagingForm.expected_sha256} onChange={e => setStagingForm(s => ({ ...s, expected_sha256: e.target.value }))} /></label>
-              <button className="primary" type="button" disabled={busyStage || !stagingConfig?.remote_staging_enabled} onClick={() => void prepareStaging(resource)}>{busyStage ? "Working…" : t("resources.prepareStaging")}</button>
+              <button className="primary" type="button" disabled={busyStage || !stagingConfig?.remote_staging_enabled} onClick={() => void prepareStaging(resource)}>{busyStage ? t("resources.working") : t("resources.prepareStaging")}</button>
             </div>
             {!stagingConfig?.remote_staging_enabled && <p className="notice">{t("resources.remoteStagingDisabled")}</p>}
             {!rows.length ? <div className="empty"><strong>{t("resources.noStagingRecords")}</strong></div> : <div className="resources-staging-list">{rows.map(record => {
               const dispatchStatus = String(record.dispatch?.status ?? "").toUpperCase();
               const active = ["QUEUING","PUBLISHED","RUNNING"].includes(dispatchStatus);
               return <article className="resources-staging-row" key={record.staging_id}>
-                <div className="resources-staging-row-head"><div><strong>{pretty(record.status)}</strong><small>Attempt {record.attempt ?? 0} · {record.staging_id}</small></div><span className={`badge ${record.status === "STAGED" ? "success" : ["PREFLIGHT_FAILED","INTEGRITY_FAILED","INVALID"].includes(record.status) ? "danger" : "neutral"}`}>{pretty(dispatchStatus || record.status)}</span></div>
+                <div className="resources-staging-row-head"><div><strong>{pretty(record.status)}</strong><small>{t("resources.attempt")} {record.attempt ?? 0} · {record.staging_id}</small></div><span className={`badge ${record.status === "STAGED" ? "success" : ["PREFLIGHT_FAILED","INTEGRITY_FAILED","INVALID"].includes(record.status) ? "danger" : "neutral"}`}>{pretty(dispatchStatus || record.status)}</span></div>
                 <div className="resources-staging-metrics"><span><small>{t("resources.storageRequired")}</small><strong>{formatBytes(record.storage_preflight?.required_bytes ?? record.expected_size_bytes)}</strong></span><span><small>{t("resources.storageAvailable")}</small><strong>{formatBytes(record.storage_preflight?.available_bytes)}</strong></span><span><small>{t("resources.observedSize")}</small><strong>{formatBytes(record.observed_size_bytes)}</strong></span></div>
                 {record.error_message && <p className="notice error-notice">{record.error_code}: {record.error_message}</p>}
                 {record.observed_sha256 && <details><summary>{t("resources.observedSha256")}</summary><code>{record.observed_sha256}</code></details>}
-                {record.status === "READY_TO_STAGE" && !active && <button className="primary small" type="button" disabled={busyStage} onClick={() => void executeStaging(resource, record)}>{busyStage ? "Working…" : t("resources.executeStaging")}</button>}
+                {record.status === "READY_TO_STAGE" && !active && <button className="primary small" type="button" disabled={busyStage} onClick={() => void executeStaging(resource, record)}>{busyStage ? t("resources.working") : t("resources.executeStaging")}</button>}
                 {record.status === "STAGED" && <p className="muted">{t("resources.stagingCompleted")}</p>}
               </article>;
             })}</div>}
@@ -494,13 +508,13 @@ export default function ResourcesPage() {
       </section>}
 
       <section className="panel resources-approvals-panel">
-        <div className="panel-head"><div><p className="eyebrow">{t("resources.pendingApprovals")}</p><h2>{approvals.length} pending</h2></div></div>
-        <label className="resources-reason-field">{t("resources.reason")}<input value={decisionReason} onChange={e => setDecisionReason(e.target.value)} placeholder="Document the lab decision and rationale" /></label>
+        <div className="panel-head"><div><p className="eyebrow">{t("resources.pendingApprovals")}</p><h2>{approvals.length} {t("resources.pendingCount")}</h2></div></div>
+        <label className="resources-reason-field">{t("resources.reason")}<input value={decisionReason} onChange={e => setDecisionReason(e.target.value)} placeholder={t("resources.decisionPlaceholder")} /></label>
         {!approvals.length ? <div className="empty"><strong>{t("resources.noApprovals")}</strong></div> :
           <div className="resources-approval-list">{approvals.map(approval => {
             const resource = resourcesById.get(approval.resource_id);
             return <article className="resources-approval-row" key={approval.approval_id}>
-              <div><strong>{resource?.name ?? approval.resource_id}</strong><p>{resource ? `${resource.provider} · ${resource.version} · ${resource.resource_type}` : approval.qualification_id}</p><small>Qualification {approval.qualification_id} · version {approval.version}</small></div>
+              <div><strong>{resource?.name ?? approval.resource_id}</strong><p>{resource ? `${resource.provider} · ${resource.version} · ${resource.resource_type}` : approval.qualification_id}</p><small>{t("resources.qualification")} {approval.qualification_id} · v{approval.version}</small></div>
               <div className="resources-row-actions">
                 <button className="primary small" disabled={busy === approval.approval_id} onClick={() => void decideApproval(approval, "APPROVED")}>{t("resources.approve")}</button>
                 <button className="secondary small" disabled={busy === approval.approval_id} onClick={() => void decideApproval(approval, "DEFERRED")}>{t("resources.defer")}</button>
@@ -511,9 +525,9 @@ export default function ResourcesPage() {
       </section>
 
       <section className="panel resources-profiles-panel">
-        <div className="panel-head"><div><p className="eyebrow">{t("resources.profiles")}</p><h2>{PROFILE_ROWS.length} supported profiles</h2></div></div>
+        <div className="panel-head"><div><p className="eyebrow">{t("resources.profiles")}</p><h2>{PROFILE_ROWS.length} {t("resources.supportedProfiles")}</h2></div></div>
         <p className="muted">{t("resources.profileHelp")}</p>
-        <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>Profile ID</th><th>Assay</th><th>{t("resources.build")}</th><th>{t("resources.requiredCapabilities")}</th></tr></thead><tbody>{PROFILE_ROWS.map(profile => <tr key={profile.id}><td><strong>{profile.id}</strong></td><td>{profile.scope}</td><td>{profile.build}</td><td>{profile.required.split(" · ").map(capability => <span className="resource-capability" key={capability}>{capability}</span>)}</td></tr>)}</tbody></table></div>
+        <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.profileId")}</th><th>{t("resources.assay")}</th><th>{t("resources.build")}</th><th>{t("resources.requiredCapabilities")}</th></tr></thead><tbody>{PROFILE_ROWS.map(profile => <tr key={profile.id}><td><strong>{profile.id}</strong></td><td>{profile.scope}</td><td>{profile.build}</td><td>{profile.required.split(" · ").map(capability => <span className="resource-capability" key={capability}>{pretty(capability)}</span>)}</td></tr>)}</tbody></table></div>
       </section>
     </main>
   );

@@ -1,6 +1,8 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -26,6 +28,8 @@ from backend.app.auth.principal import (
     get_current_principal,
 )
 from backend.app.config import settings
+from backend.app.platform.license import require_module_license
+from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
 from backend.app.domain.schemas import AnalysisCreate
 from backend.app.domain.storage_capacity import (
@@ -124,6 +128,7 @@ def create(
 
     require_case_permission(case, principal, db, "write")
     require_role(principal, CASE_WRITE_ROLES)
+    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
 
     require_analysis_quota(
         db,
@@ -197,6 +202,45 @@ def create(
         ),
         "created_at": analysis.created_at,
     }
+
+
+class AnalysisCancelRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/analyses/{analysis_id}/cancel")
+def cancel(
+    analysis_id: UUID,
+    body: AnalysisCancelRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Stop an analysis (wrong sample, wrong configuration, superseded upload).
+
+    A queued analysis is cancelled at once; its queued task finds the status and exits. A running analysis is
+    marked CANCEL_REQUESTED and the worker stops at its next safe point (a step or partition
+    boundary), keeping the work already done. A cancelled analysis is final; the lab creates
+    a new analysis to run the case again.
+    """
+    from backend.app.infrastructure.audit.service import AuditService
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    db.refresh(analysis, with_for_update=True)
+    before = str(analysis.status)
+    if before in {"CANCELLED", "CANCEL_REQUESTED"}:
+        return {"analysis_id": str(analysis_id), "status": before}
+    if before not in {"CREATED", "QUEUED", "RUNNING"}:
+        raise HTTPException(status_code=409, detail=f"Analysis cannot be cancelled from status {before}")
+    analysis.status = "CANCEL_REQUESTED" if before == "RUNNING" else "CANCELLED"
+    AuditService(db).record(
+        event_type="ANALYSIS_CANCEL_REQUESTED", case_id=analysis.case_id, analysis_id=analysis.id,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="ANALYSIS",
+        subject_id=str(analysis.id), operation="UPDATE", before_state={"status": before},
+        after_state={"status": str(analysis.status)}, reason=body.reason.strip(),
+    )
+    db.commit()
+    return {"analysis_id": str(analysis_id), "status": str(analysis.status)}
 
 
 @router.post("/analyses/{analysis_id}/start")
@@ -432,6 +476,12 @@ def get(
                 "status": step.status,
                 "attempt": step.attempt,
                 "last_heartbeat": step.last_heartbeat,
+                "started_at": step.started_at,
+                "completed_at": step.completed_at,
+                "duration_seconds": (
+                    round((step.completed_at - step.started_at).total_seconds(), 1)
+                    if step.started_at and step.completed_at else None
+                ),
                 "error_code": step.error_code,
                 "error_message": step.error_message,
                 "metadata": metadata,
@@ -482,16 +532,9 @@ def list_variants(
     # completed normalization) from legacy analyses that have no manifest.
     manifest_variant_ids = get_analysis_variant_ids(analysis, db)
     if manifest_variant_ids is not None:
-        rows = db.scalars(
-            select(Variant)
-            .where(Variant.id.in_(manifest_variant_ids))
-            .order_by(
-                Variant.chromosome,
-                Variant.position,
-                Variant.reference,
-                Variant.alternate,
-            )
-        ).all()
+        rows = sorted(
+            rows_by_ids(db, Variant, Variant.id, manifest_variant_ids), key=variant_sort_key
+        )
     else:
         # Compatibility fallback for analyses created before the partition
         # manifest carried persisted variant IDs.

@@ -1,0 +1,39 @@
+# SIRALOOM reverse proxy: one origin for the web client and the API.
+#
+# SIRALOOM_SITE_ADDRESS  e.g. siraloom.hospital.org, or :443 / an IP for intranets
+# SIRALOOM_TLS           "internal" (self-signed CA, intranet), an email address
+#                        (automatic public certificate), or a "cert key" file pair
+{
+	admin off
+}
+
+{$SIRALOOM_SITE_ADDRESS} {
+	tls {$SIRALOOM_TLS}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	request_body {
+		max_size {$SIRALOOM_MAX_UPLOAD}
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000 {
+			transport http {
+				read_timeout 30m
+				write_timeout 30m
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

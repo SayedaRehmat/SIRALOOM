@@ -843,7 +843,7 @@ def _parse_field_definition(line: str, kind: str, line_no: int, fileformat: str 
             f"Type={reserved_vcf45_definition['Type']} at line {line_no}",
             code="VCF_HEADER_DEFINITION_INVALID",
         )
-    return identifier, {"Number": number, "Type": parsed["Type"]}
+    return identifier, {"Number": number, "Type": parsed["Type"], "Description": parsed["Description"]}
 
 
 def _structured_header_id(line: str, kind: str, line_no: int, *, require_id: bool = True) -> str:
@@ -1701,6 +1701,12 @@ def validate_vcf_strict(
         else None
     )
     dragen_gp_phred_semantics_applicable = caller_semantic_attestation is not None
+    # DRAGEN (and its derivatives) write FORMAT/GP Phred-scaled and say so in the header
+    # ("Phred-scaled posterior probabilities for genotypes..."). A file that declares this scale
+    # for its own GP field is read on that declared scale, recorded as a semantic deviation and
+    # flagged for review; SIRALOOM does not use GP for interpretation. Without the declaration,
+    # GP must be a probability in [0, 1].
+    gp_declared_phred = False
     compression: dict[str, int | str | bool] = {"format": "NONE"}
     if source.name.lower().endswith((".vcf.gz", ".vcf.bgz")):
         compression = _verify_bgzf(source)
@@ -1820,6 +1826,8 @@ def validate_vcf_strict(
                             code="VCF_HEADER_DEFINITION_INVALID",
                         )
                     format_definitions[identifier] = definition
+                    if identifier == "GP" and "phred" in str(definition.get("Description") or "").lower():
+                        gp_declared_phred = True
                     if definition["Number"] == "M":
                         base_modification_format_fields.add(identifier)
                 if line.startswith("##ALT=<ID=NON_REF"):
@@ -2201,7 +2209,7 @@ def validate_vcf_strict(
                             ploidy=genotype_ploidy,
                             local_allele_count=local_allele_count,
                             base_modification_cardinality=base_modification_cardinality,
-                            allow_phred_gp=dragen_gp_phred_semantics_applicable,
+                            allow_phred_gp=dragen_gp_phred_semantics_applicable or gp_declared_phred,
                         )
                 if fileformat == "VCFv4.5":
                     _validate_local_field_equivalence(
@@ -2368,10 +2376,24 @@ def validate_vcf_strict(
                 "clinical_interpretation": "REVIEW_REQUIRED",
             },
         ]
+    if gp_declared_phred and caller_semantic_attestation is None:
+        caller_provenance["caller_semantic_compatibility_status"] = "CALLER_SPEC_SEMANTIC_DEVIATION"
+        caller_provenance["caller_semantic_compatibility_review_required"] = True
+        caller_provenance["field_semantic_deviations"] = [
+            *caller_provenance.get("field_semantic_deviations", []),
+            {
+                "namespace": "FORMAT",
+                "field_id": "GP",
+                "status": "HEADER_DECLARED_PHRED_SCALE",
+                "scale": "PHRED_SCALED_POSTERIOR_GENOTYPE_VALUES",
+                "evidence": "FORMAT/GP header Description declares Phred scale",
+                "clinical_interpretation": "REVIEW_REQUIRED",
+            },
+        ]
     return {
         "fileformat": fileformat,
         "caller_semantic_attestation": caller_semantic_attestation,
-        "caller_semantic_compatibility_review_required": dragen_gp_phred_semantics_applicable,
+        "caller_semantic_compatibility_review_required": dragen_gp_phred_semantics_applicable or gp_declared_phred,
         "caller_provenance": caller_provenance,
         "records": records,
         "alternate_allele_count": alternate_allele_count,
@@ -2434,15 +2456,19 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
             # version-mismatched accessions remain hard failures; no network
             # lookup, assembly conversion, or heuristic contig substitution occurs.
             resolved_contigs: dict[str, str] = {}
+            # Callers copy every contig of their alignment reference into the header (decoys such
+            # as hs38d1, HLA and alt contigs of the GRCh38 analysis set) whether or not any call
+            # lies there. A declared contig the selected reference lacks is disclosed; only a
+            # record on such a contig fails (below). Declared lengths and MD5s of contigs that do
+            # resolve are still checked, which is what detects a wrong genome build.
+            declared_contigs_not_in_reference: list[str] = []
             for contig, declared_length in declared_contig_lengths.items():
                 try:
                     resolved_contig = FastaReference.resolve_contig_name(contig, reference.contigs)
                     reference_length = reference.contig_length(resolved_contig)
-                except ReferenceError as exc:
-                    raise StrictVCFValidationError(
-                        f"Declared VCF contig {contig!r} cannot be resolved in the selected reference",
-                        code="REFERENCE_CONTIG_MISMATCH",
-                    ) from exc
+                except ReferenceError:
+                    declared_contigs_not_in_reference.append(contig)
+                    continue
                 resolved_contigs[contig] = resolved_contig
                 if declared_length != reference_length:
                     raise StrictVCFValidationError(
@@ -2450,6 +2476,8 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
                         code="VCF_CONTIG_LENGTH_MISMATCH",
                     )
             for contig, expected_md5 in declared_contig_md5s.items():
+                if contig in declared_contigs_not_in_reference:
+                    continue
                 try:
                     resolved_contig = resolved_contigs.get(contig)
                     if resolved_contig is None:
@@ -2571,5 +2599,6 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
             for source, resolved in resolved_contigs.items()
             if source != resolved
         },
+        "declared_contigs_not_in_reference": declared_contigs_not_in_reference,
         "result": "PARTIAL" if telomere_records else "PASS",
     }

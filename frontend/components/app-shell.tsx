@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { firebaseAuth, firebaseConfigured } from "../lib/firebase";
+import { currentSessionUser, signOutSession, subscribeSession, type SessionUser } from "../lib/auth-client";
 import { useLanguage } from "../lib/i18n";
 import { apiBase } from "../lib/session";
 import { canShowProtectedContent, verifyBackendSession } from "../lib/backend-session.mjs";
 import { syncWorkspaceContext, workspaceIdentityKey } from "../lib/workspace-context.mjs";
 import { Brand } from "./brand";
+import { CaseBar } from "./case-bar";
 import { LanguageSwitcher } from "./language-switcher";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -24,47 +24,34 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   useEffect(() => {
-    const auth = firebaseAuth;
-    if (!auth) {
-      setReady(true);
-      setBackendSession("ACTIVE");
-      return;
-    }
-
     let mounted = true;
     let validationInProgress = false;
 
-    const validateSession = async (user: User, maskContent = false) => {
+    const validateSession = async (user: SessionUser, maskContent = false) => {
       if (validationInProgress) return;
       validationInProgress = true;
       if (maskContent) setBackendSession("CHECKING");
       try {
         const token = await user.getIdToken();
         const result = await verifyBackendSession(token, { apiBase });
-        if (!mounted || auth.currentUser?.uid !== user.uid) return;
+        const latest = await currentSessionUser();
+        if (!mounted || latest?.uid !== user.uid) return;
         if (result === "RESTRICTED") {
           setBackendSession("RESTRICTED");
-          await signOut(auth).catch(() => undefined);
+          await signOutSession().catch(() => undefined);
           window.location.assign("/login?access=restricted");
           return;
         }
         setBackendSession(result);
       } catch {
-        if (mounted && auth.currentUser?.uid === user.uid) {
-          setBackendSession("UNAVAILABLE");
-        }
+        if (mounted) setBackendSession("UNAVAILABLE");
       } finally {
         validationInProgress = false;
-        const latestUser = auth.currentUser;
-        if (mounted && latestUser?.emailVerified && latestUser.uid !== user.uid) {
-          void validateSession(latestUser, true);
-        } else if (mounted) {
-          setReady(true);
-        }
+        if (mounted) setReady(true);
       }
     };
 
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = subscribeSession((user) => {
       try {
         syncWorkspaceContext(window.localStorage, user?.uid ?? null);
       } catch {
@@ -77,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (!user) {
         setBackendSession("RESTRICTED");
         setReady(true);
-        window.location.assign("/login");
+        window.location.assign(`/login?redirect=${encodeURIComponent(window.location.pathname)}`);
       } else if (!user.emailVerified) {
         setBackendSession("RESTRICTED");
         setReady(true);
@@ -87,19 +74,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
     });
 
-    const refreshWhenVisible = () => {
-      const user = auth.currentUser;
-      if (document.visibilityState === "visible" && user?.emailVerified) {
-        void validateSession(user, true);
-      }
+    const revalidate = async (mask: boolean) => {
+      const user = await currentSessionUser();
+      if (document.visibilityState === "visible" && user?.emailVerified) void validateSession(user, mask);
     };
+    const refreshWhenVisible = () => { void revalidate(true); };
     document.addEventListener("visibilitychange", refreshWhenVisible);
-    const interval = window.setInterval(() => {
-      const user = auth.currentUser;
-      if (document.visibilityState === "visible" && user?.emailVerified) {
-        void validateSession(user);
-      }
-    }, 60_000);
+    const interval = window.setInterval(() => { void revalidate(false); }, 60_000);
 
     return () => {
       mounted = false;
@@ -110,17 +91,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [sessionRetry]);
 
   async function handleSignOut() {
-    if (!firebaseAuth) return;
     setSignOutError(false);
     try {
-      await signOut(firebaseAuth);
+      await signOutSession();
     } catch {
       setSignOutError(true);
     }
   }
 
   if (!ready) return <main className="loading">{t("session.checking")}</main>;
-  if (firebaseConfigured && backendSession === "UNAVAILABLE") {
+  if (backendSession === "UNAVAILABLE") {
     return (
       <main className="loading" role="alert">
         <p>{t("session.unavailable")}</p>
@@ -132,27 +112,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  if (!canShowProtectedContent({ firebaseConfigured, signedIn, backendSession })) return null;
+  if (!canShowProtectedContent({ firebaseConfigured: true, signedIn, backendSession })) return null;
 
   return (
     <div className="app-frame siraloom-workspace">
       <aside className="app-nav">
         <div className="app-nav-brand">
-          <Brand />
-          <span className="app-nav-context">{t("app.workspace")}</span>
+          <Brand href="/app/dashboard" />
         </div>
         <nav className="app-nav-links" aria-label={t("app.workspace")}>
-          <span className="nav-label">{t("app.workspace")}</span>
-          <Link href="/app/dashboard" className={isActive("/app/dashboard") ? "active" : undefined} aria-current={isActive("/app/dashboard") ? "page" : undefined}>{t("nav.dashboard")}</Link>
-          <Link href="/app/operations" className={isActive("/app/operations") ? "active" : undefined} aria-current={isActive("/app/operations") ? "page" : undefined}>{t("nav.operations")}</Link>
-          <Link href="/app/cases" className={isActive("/app/cases") ? "active" : undefined} aria-current={isActive("/app/cases") ? "page" : undefined}>{t("nav.cases")}</Link>
-          <Link href="/app/workspace" className={isActive("/app/workspace") ? "active" : undefined} aria-current={isActive("/app/workspace") ? "page" : undefined}>{t("nav.variantWorkspace")}</Link>
-          <span className="nav-label">{t("app.governance")}</span>
-          <Link href="/app/review" className={isActive("/app/review") ? "active" : undefined} aria-current={isActive("/app/review") ? "page" : undefined}>{t("nav.reviewQueue")}</Link>
-          <Link href="/app/resources" className={isActive("/app/resources") ? "active" : undefined} aria-current={isActive("/app/resources") ? "page" : undefined}>{t("nav.resources")}</Link>
-          <Link href="/app/reports" className={isActive("/app/reports") ? "active" : undefined} aria-current={isActive("/app/reports") ? "page" : undefined}>{t("nav.reports")}</Link>
-          <Link href="/app/audit" className={isActive("/app/audit") ? "active" : undefined} aria-current={isActive("/app/audit") ? "page" : undefined}>{t("nav.audit")}</Link>
-          <Link href="/app/settings" className={isActive("/app/settings") ? "active" : undefined} aria-current={isActive("/app/settings") ? "page" : undefined}>{t("nav.settings")}</Link>
+          <span className="nav-label">{t("navGroups.work")}</span>
+          {([["/app/dashboard","nav.dashboard"],["/app/cases","nav.cases"],["/app/review","nav.reviewQueue"],["/app/reports","nav.reports"],["/app/reanalysis","nav.reanalysis"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
+          <span className="nav-label">{t("navGroups.laboratory")}</span>
+          {([["/app/panels","nav.panels"],["/app/assays","nav.assays"],["/app/resources","nav.resources"],["/app/specifications","nav.specifications"],["/app/operations","nav.operations"],["/app/audit","nav.audit"],["/app/settings","nav.settings"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
         </nav>
         <div className="app-nav-footer">
           <LanguageSwitcher className="workspace-language-switcher" />
@@ -161,8 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="app-content">
-        {!firebaseConfigured && <div className="configuration-notice">{t("development.notice")}</div>}
-        <div key={workspaceIdentityKey(authUid)}>{children}</div>
+        <div key={workspaceIdentityKey(authUid)}><CaseBar />{children}</div>
       </main>
     </div>
   );

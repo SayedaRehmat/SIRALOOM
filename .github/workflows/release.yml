@@ -1,0 +1,48 @@
+name: SIRALOOM release bundle
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.0-rc1)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve version
+        id: version
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}"; else v="${GITHUB_REF_NAME#v}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Build images and installation bundle
+        env:
+          SIRALOOM_LICENSE_PUBLIC_KEY: ${{ vars.SIRALOOM_LICENSE_PUBLIC_KEY }}
+        run: deploy/build-release.sh "${{ steps.version.outputs.version }}"
+      - name: Smoke-test bundle contents
+        run: |
+          v="${{ steps.version.outputs.version }}"
+          tar -tzf "dist/siraloom-$v.tar.gz" | grep -q "siraloom-$v/siraloomctl"
+          tar -tzf "dist/siraloom-$v.tar.gz" | grep -q "siraloom-$v/images/siraloom-images-$v.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: siraloom-${{ steps.version.outputs.version }}
+          path: |
+            dist/siraloom-${{ steps.version.outputs.version }}.tar.gz
+            dist/siraloom-${{ steps.version.outputs.version }}.tar.gz.sha256
+          retention-days: 30
+      - name: Attach to GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/siraloom-${{ steps.version.outputs.version }}.tar.gz
+            dist/siraloom-${{ steps.version.outputs.version }}.tar.gz.sha256

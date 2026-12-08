@@ -1416,3 +1416,22 @@ class ToolExecutionRecord(Base):
         Index("ix_tool_execution_analysis_created", "analysis_id", "created_at"),
         Index("ix_tool_execution_org_status_created", "organization_id", "status", "created_at"),
     )
+
+
+class LaboratoryPolicy(Base):
+    """A versioned laboratory decision (SOP-backed), e.g. the caller pipelines the lab has validated.
+
+    Each change creates a new version; the previous one is retired, never edited, so every
+    analysis can show which laboratory policy applied when it ran.
+    """
+    __tablename__ = "laboratory_policies"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    policy_key: Mapped[str] = mapped_column(Text, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="ACTIVE")
+    value: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    sop_reference: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    approved_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

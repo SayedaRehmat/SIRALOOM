@@ -172,68 +172,58 @@ export default function Pricing() {
 
   return (
     <SiteShell>
-      <main className="content-page public-content pricing-page">
-        <p className="eyebrow">{t("public.pricing.eyebrow")}</p>
-        <h1>{t("public.pricing.title")}</h1>
-        <p className="lead">{t("public.pricing.lead")}</p>
+      <main>
+        <section className="page-head"><div className="sl-wrap">
+          <p className="kicker">{copy.eyebrow}</p>
+          <h1>{copy.title}</h1>
+          <p className="lede">{copy.lead}</p>
+        </div></section>
 
-        <div className="pricing-grid">
-          <article className="pricing-card featured">
-            <span>01</span>
-            <h2>{t("public.pricing.trialTitle")}</h2>
-            <p>{t("public.pricing.trialBody")}</p>
-            <Link className="button" href="/signup">{t("public.pricing.trialCta")}</Link>
-          </article>
-          {plans.map((plan) => (
-            <article className={plan.featured ? "pricing-card featured" : "pricing-card"} key={plan.number}>
-              <span>{plan.number}</span>
-              <h2>{plan.name}</h2>
-              <p>{plan.audience}</p>
-              <p><strong>{plan.monthly} / {copy.monthly}</strong></p>
-              <p>{plan.annual} / {copy.annual}</p>
-              <p className="quiet">{copy.annualNote}</p>
-              <h3>{copy.limits}</h3>
-              <ul>
-                {plan.limits.map((item) => <li key={item}>{item}</li>)}
-              </ul>
-              <ul>
-                {plan.features.map((item) => <li key={item}>{item}</li>)}
-              </ul>
-              <Link className={plan.featured ? "button" : "button secondary"} href="/contact">{copy.contact}</Link>
+        <section className="section" style={{ paddingTop: 56 }}><div className="sl-wrap">
+          <div className="price-grid">
+            <article className="price-card">
+              <span className="num">00</span>
+              <h3>{t("public.pricing.trialTitle")}</h3>
+              <p className="price-aud">{t("public.pricing.trialBody")}</p>
+              <Link className="btn btn-quiet" href="/signup">{t("public.pricing.trialCta")}</Link>
             </article>
-          ))}
-        </div>
+            {plans.map((plan) => (
+              <article className={plan.featured ? "price-card featured" : "price-card"} key={plan.number}>
+                <span className="num">{plan.number}</span>
+                <h3>{plan.name}</h3>
+                <p className="price-aud">{plan.audience}</p>
+                <p className="price-amount"><strong>{plan.monthly}</strong> <span>/ {copy.monthly}</span></p>
+                <p className="price-annual">{plan.annual} / {copy.annual}</p>
+                <ul className="price-limits">{plan.limits.map((item) => <li key={item}>{item}</li>)}</ul>
+                <ul className="price-features">{plan.features.map((item) => <li key={item}>{item}</li>)}</ul>
+                <Link className={plan.featured ? "btn btn-primary" : "btn btn-quiet"} href="/contact">{copy.contact}</Link>
+              </article>
+            ))}
+          </div>
+          <p className="price-note">{copy.annualNote}</p>
+        </div></section>
 
-        <section className="legal">
-          <h2>{copy.enterprise}</h2>
-          <p>{copy.enterpriseBody}</p>
-          <Link className="button secondary" href="/contact">{copy.quote}</Link>
-        </section>
+        <section className="section"><div className="sl-wrap">
+          <div className="section-head"><h2>{copy.deployment}</h2></div>
+          <div className="price-split">
+            <div><h3>{copy.customer}</h3><ul className="price-features">{copy.customerItems.map((item) => <li key={item}>{item}</li>)}</ul></div>
+            <div><h3>{copy.vendor}</h3><ul className="price-features">{copy.vendorItems.map((item) => <li key={item}>{item}</li>)}</ul></div>
+          </div>
+        </div></section>
 
-        <section className="legal">
-          <h2>{copy.deployment}</h2>
-          <h3>{copy.customer}</h3>
-          <ul>{copy.customerItems.map((item) => <li key={item}>{item}</li>)}</ul>
-          <h3>{copy.vendor}</h3>
-          <ul>{copy.vendorItems.map((item) => <li key={item}>{item}</li>)}</ul>
-        </section>
+        <section className="section"><div className="sl-wrap">
+          <div className="list-rows">
+            <div><strong>{copy.usage}</strong><p className="body">{copy.usageBody}</p></div>
+            <div><strong>{copy.addOn}</strong><p className="body">{copy.addOnBody}</p></div>
+            <div><strong>{copy.implementation}</strong><p className="body">{copy.implementationBody}</p></div>
+            <div><strong>{copy.exclusions}</strong><p className="body">{copy.exclusionsBody}</p></div>
+          </div>
+          <p className="price-note" style={{ marginTop: 32 }}>{copy.note}</p>
+        </div></section>
 
-        <section className="legal">
-          <h2>{copy.usage}</h2>
-          <p>{copy.usageBody}</p>
-          <h3>{copy.addOn}</h3>
-          <p>{copy.addOnBody}</p>
-          <h3>{copy.implementation}</h3>
-          <p>{copy.implementationBody}</p>
-        </section>
-
-        <section className="legal">
-          <h2>{copy.exclusions}</h2>
-          <p>{copy.exclusionsBody}</p>
-        </section>
-
-        <p className="quiet">{copy.note}</p>
-        <p>{copy.contactLine}<a href="mailto:siralooms@gmail.com">siralooms@gmail.com</a></p>
+        <section className="section" style={{ borderTop: 0, paddingTop: 24 }}><div className="sl-wrap">
+          <div className="band"><div><h2>{copy.enterprise}</h2><p className="band-body">{copy.enterpriseBody}</p></div><Link className="btn btn-primary btn-lg" href="/contact">{copy.quote}</Link></div>
+        </div></section>
       </main>
     </SiteShell>
   );

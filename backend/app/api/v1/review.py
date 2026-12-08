@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.app.review.gate import classification_gate_complete
 from backend.app.application.analysis import resume_analysis
 from backend.app.auth.authorization import (
     REVIEW_ROLES,
@@ -83,7 +84,6 @@ def review_queue(
     )
     stmt = (
         select(Variant, Classification)
-        .join(Annotation, Annotation.variant_id == Variant.id)
         .join(latest_version, latest_version.c.variant_id == Variant.id)
         .join(
             Classification,
@@ -91,8 +91,9 @@ def review_queue(
             & (Classification.analysis_id == analysis_id)
             & (Classification.version == latest_version.c.max_version),
         )
-        .where(Annotation.analysis_id == analysis_id)
-        .distinct()
+        # IN-subquery instead of JOIN + DISTINCT: Variant/Classification carry JSON columns and
+        # PostgreSQL cannot apply DISTINCT to json.
+        .where(Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))
     )
     if status:
         stmt = stmt.where(Classification.review_status == status.upper())
@@ -156,8 +157,12 @@ def review_queue(
             .order_by(Annotation.created_at.desc())
         )
         normalized = ((annotation.payload or {}).get("normalized") or {}) if annotation else {}
-        gene = normalized.get("gene") or normalized.get("gene_symbol") or normalized.get("symbol")
-        consequence = normalized.get("consequence") or normalized.get("most_severe_consequence")
+        from backend.app.reporting.variant_report import annotation_display_fields
+
+        gene, _transcript, consequence, _protein = annotation_display_fields(normalized)
+        if gene is None and isinstance(normalized.get("gene"), str):
+            gene = normalized["gene"]
+        gene = gene or normalized.get("symbol")
         clinvar = normalized.get("clinvar") if isinstance(normalized.get("clinvar"), dict) else None
         clinvar_significance = normalized.get("clinvar_significance") or (clinvar or {}).get("significance")
         decision = db.scalar(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == analysis_id, ReportabilityDecision.variant_id == variant.id).order_by(ReportabilityDecision.version.desc()))
@@ -329,7 +334,11 @@ def approve(
             reason=payload.reason,
         )
         resume_queued = False
-        if classification.review_status == "APPROVED" and classification.state == "FINAL":
+        if (
+            classification.review_status == "APPROVED"
+            and classification.state == "FINAL"
+            and classification_gate_complete(db, analysis_id)
+        ):
             # Keep the final human-gate mutation and durable dispatch intent in
             # one DB transaction. resume_analysis commits before publication,
             # so a broker outage cannot strand the workflow after sign-off.
@@ -339,6 +348,8 @@ def approve(
                 db.rollback()
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
         else:
+            # Other candidates still await review: the workflow resumes once the last is approved,
+            # so reviewers are not locked out while a premature resume runs.
             db.commit()
         return {
             "classification_id": str(classification.id),

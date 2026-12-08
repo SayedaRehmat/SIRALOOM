@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { selectCaseInputArtifacts, selectPrimaryAfterUpload, uploadValidationMessage } from "../../../../lib/case-artifacts.mjs";
+import { uiLocale } from "../../../../lib/locale";
 
 type CaseSummary = {
   case_id: string;
@@ -41,19 +43,16 @@ type Artifact = {
   specimen_id?: string | null;
   paired_artifact_id?: string | null;
   validation_status: string;
+  workflow_eligibility?: string | null;
   metadata?: Record<string, unknown>;
 };
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ??
-  "http://localhost:8000/api/v1"
-).replace(/\/$/, "");
+
 
 const stepKeys = ["workflow.case", "workflow.specimen", "workflow.variantFile", "workflow.index", "workflow.review"] as const;
 
 async function apiFetch(path: string, init?: RequestInit) {
-  const user = firebaseAuth?.currentUser;
-  const token = user ? await user.getIdToken() : null;
+  const token = await getAccessToken();
 
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -77,18 +76,11 @@ async function apiFetch(path: string, init?: RequestInit) {
     throw new Error(
       typeof body === "object" && body?.detail
         ? String(body.detail)
-        : `Request failed (${response.status})`,
+        : `HTTP ${response.status}`,
     );
   }
 
   return body;
-}
-
-function pretty(value: string) {
-  return value
-    .toLowerCase()
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function formatBytes(bytes: number) {
@@ -106,8 +98,10 @@ function formatBytes(bytes: number) {
 }
 
 export default function Cases() {
+  const { label: pretty } = useLanguage();
   const { language, t } = useLanguage();
   const [step, setStep] = useState(0);
+  const [intakeOpen, setIntakeOpen] = useState(false);
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [loadingCases, setLoadingCases] = useState(false);
   const [caseIdentifier, setCaseIdentifier] = useState("");
@@ -193,7 +187,28 @@ export default function Cases() {
 
       setMessage(`${t("cases.existing")}: ${data.case_identifier}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load case.");
+      setError(e instanceof Error ? e.message : t("cases.loadFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const acceptCallerDeviation = async (artifact: Artifact) => {
+    const sop = window.prompt(t("cases.callerReviewSopPrompt"));
+    if (!sop || !sop.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await apiFetch(`/artifacts/${artifact.artifact_id}/caller-semantic-review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision: "ACCEPT", sop_reference: sop.trim(),
+                               reason: t("cases.callerReviewReason") }),
+      });
+      setMessage(t("cases.callerReviewRecorded"));
+      await refreshCase();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -209,6 +224,17 @@ export default function Cases() {
 
     setCaseData(data);
     setArtifacts(files);
+    const rows: Artifact[] = Array.isArray(files) ? files : [];
+    setPrimaryArtifact((current) => {
+      if (!current) return current;
+      const latest = rows.find((row) => row.artifact_id === current.artifact_id);
+      return latest ? { ...current, ...latest, filename: latest.filename ?? current.filename } : current;
+    });
+    setIndexArtifact((current) => {
+      if (!current) return current;
+      const latest = rows.find((row) => row.artifact_id === current.artifact_id);
+      return latest ? { ...current, ...latest, filename: latest.filename ?? current.filename } : current;
+    });
 
     const specimen = data.specimens?.[0];
 
@@ -221,10 +247,29 @@ export default function Cases() {
     loadCases();
   }, []);
 
+  const primaryStatus = primaryArtifact?.validation_status;
+  useEffect(() => {
+    if (!caseId || !primaryArtifact || !["PENDING", "VALIDATING", "QUEUED"].includes(String(primaryStatus))) return;
+    const timer = window.setInterval(() => {
+      refreshCase().catch(() => undefined);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [caseId, primaryArtifact?.artifact_id, primaryStatus]);
+
+  useEffect(() => {
+    if (!primaryArtifact || step !== 2) return;
+    if (primaryStatus === "VALID") {
+      setMessage(`${t("cases.upload")} ${t("cases.validatedSuccessfully")}`);
+      loadCases();
+    } else if (primaryStatus === "INVALID") {
+      setMessage(`${t("cases.upload")} ${t("cases.failedValidation")}`);
+    }
+  }, [primaryStatus]);
+
   useEffect(() => {
     if (caseId) {
       refreshCase().catch((e) =>
-        setError(e instanceof Error ? e.message : "Unable to load case."),
+        setError(e instanceof Error ? e.message : t("cases.loadFailed")),
       );
     }
   }, [caseId]);
@@ -258,15 +303,15 @@ export default function Cases() {
 
       setMessage(
         result.created
-          ? "Case created securely in your organization."
-          : "Existing case loaded.",
+          ? t("cases.created")
+          : t("cases.loaded"),
       );
 
       await loadCases();
       setStep(1);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Case creation failed.",
+        e instanceof Error ? e.message : t("cases.createFailed"),
       );
     } finally {
       setBusy(false);
@@ -275,7 +320,7 @@ export default function Cases() {
 
   const createSpecimen = async () => {
     if (!caseId || !specimenIdentifier.trim() || !vcfSampleName.trim()) {
-      setError("Enter a specimen identifier before continuing.");
+      setError(t("cases.specimenRequired"));
       return;
     }
 
@@ -303,11 +348,12 @@ export default function Cases() {
       setMessage(t("cases.registered"));
 
       await refreshCase();
+      await loadCases();
 
       setStep(2);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Specimen registration failed.",
+        e instanceof Error ? e.message : t("cases.specimenFailed"),
       );
     } finally {
       setBusy(false);
@@ -331,8 +377,8 @@ export default function Cases() {
 
     setMessage(
       isIndex
-        ? "Uploading index and validating its pairing…"
-        : "Uploading and validating the variant file…",
+        ? t("cases.uploadingIndex")
+        : t("cases.uploadingVcf"),
     );
 
     try {
@@ -376,7 +422,7 @@ export default function Cases() {
         }
       }
 
-      setMessage(uploadValidationMessage({
+      setMessage(["PENDING", "VALIDATING", "QUEUED"].includes(String(result.validation_status)) ? `${isIndex ? t("cases.indexLabel") : t("cases.upload")} · ${t("cases.validationInProgress")}` : uploadValidationMessage({
         status: result.validation_status,
         label: isIndex ? t("cases.indexLabel") : t("cases.upload"),
         successText: t("cases.validatedSuccessfully"),
@@ -397,7 +443,7 @@ export default function Cases() {
       }
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "Upload failed.",
+        e instanceof Error ? e.message : t("cases.uploadFailed"),
       );
     } finally {
       setBusy(false);
@@ -422,62 +468,53 @@ export default function Cases() {
 
   return (
     <div className="case-wizard-page">
-      <div className="page-heading">
+      <header className="page-heading">
         <div>
-          <p className="eyebrow">{t("cases.eyebrow")}</p>
           <h1>{t("cases.title")}</h1>
-          <p className="lead">{t("cases.lead")}</p>
         </div>
-
-        <Link className="link-button" href="/app/dashboard">
-          {t("cases.backDashboard")}
-        </Link>
-      </div>
-
-      <section className="panel existing-cases-panel">
-        <div className="panel-head">
-          <div>
-            <p className="eyebrow">{t("cases.registry")}</p>
-            <h2>{t("cases.existing")}</h2>
-            <p className="muted">{t("cases.registryHelp")}</p>
-          </div>
+        <div className="case-overview-actions">
           <button className="secondary" onClick={loadCases} disabled={loadingCases}>
             {loadingCases ? t("cases.refreshing") : t("cases.refresh")}
           </button>
+          <button className="primary" type="button" onClick={() => { setIntakeOpen(true); setStep(0); setCaseId(""); setCaseData(null); }}>
+            {t("cases.newCase")}
+          </button>
         </div>
+      </header>
+
+      {!intakeOpen && <section className="panel existing-cases-panel">
         {!cases.length ? (
           <div className="empty">
             <strong>{t("cases.none")}</strong>
-            <p>{t("cases.createHelp")}</p>
           </div>
         ) : (
-          <div className="case-registry-list">
+          <table className="sl-table">
+            <thead><tr><th>{t("dashboard.colCase")}</th><th>{t("dashboard.colStatus")}</th><th>{t("dashboard.colSpecimens")}</th><th>{t("dashboard.colAnalysis")}</th><th>{t("dashboard.lastUpdated")}</th><th /></tr></thead>
+            <tbody>
             {cases.map((item) => {
               const latestAnalysis = item.analyses?.[0];
+              const intakeIncomplete = ["DRAFT", "SPECIMEN_REGISTERED", "ARTIFACT_UPLOADED", "VALIDATING", "INVALID"].includes(String(item.status).toUpperCase()) || !(item.specimens?.length);
               return (
-                <div className="case-registry-entry" key={item.case_id}>
-                  <button
-                    type="button"
-                    className={caseId === item.case_id ? "case-registry-item selected" : "case-registry-item"}
-                    onClick={() => loadExistingCase(item.case_id)}
-                    disabled={busy}
-                  >
-                    <span>
-                      <strong>{item.case_identifier}</strong>
-                      <small>{pretty(item.status)} · {item.specimens?.length ?? 0} {t("cases.specimenCount")}</small>
-                    </span>
-                    <span>
-                      <small>{latestAnalysis ? `${t("cases.analysis")} · ${pretty(latestAnalysis.status)}` : t("cases.noAnalysis")}</small>
-                    </span>
-                  </button>
-                  <Link className="case-registry-dossier-link" href={`/app/cases/${item.case_id}`}>{t("cases.openDossier")}</Link>
-                </div>
+                <tr key={item.case_id}>
+                  <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link></td>
+                  <td>{pretty(item.status)}</td>
+                  <td>{item.specimens?.length ?? 0}</td>
+                  <td>{latestAnalysis ? pretty(latestAnalysis.status) : <span className="muted">—</span>}</td>
+                  <td className="muted">{formatCaseDate(item.updated_at ?? item.created_at)}</td>
+                  <td className="row-actions">
+                    {intakeIncomplete && <button type="button" className="text-button" disabled={busy} onClick={() => { setIntakeOpen(true); void loadExistingCase(item.case_id); }}>{t("cases.continueIntake")}</button>}
+                    <Link className="operations-open-link" href={`/app/cases/${item.case_id}`}>{t("dashboard.open")}</Link>
+                  </td>
+                </tr>
               );
             })}
-          </div>
+            </tbody>
+          </table>
         )}
-      </section>
+      </section>}
 
+      {intakeOpen && <>
+      <div className="intake-head"><button type="button" className="text-button" onClick={() => setIntakeOpen(false)}>← {t("cases.allCases")}</button></div>
       <div className="wizard-steps">
         {stepKeys.map((key, i) => (
           <div
@@ -512,11 +549,10 @@ export default function Cases() {
 
             <h2>{t("cases.info")}</h2>
 
-            <p className="muted">{t("cases.orgHelp")}</p>
 
             <div className="form-grid">
               <label>
-                Case identifier
+                {t("cases.caseIdentifier")}
                 <input
                   value={caseIdentifier}
                   onChange={(e) => setCaseIdentifier(e.target.value)}
@@ -526,7 +562,7 @@ export default function Cases() {
               </label>
 
               <label className="span-2">
-                Clinical indication
+                {t("cases.clinicalIndication")}
                 <textarea
                   value={indication}
                   onChange={(e) => setIndication(e.target.value)}
@@ -550,14 +586,10 @@ export default function Cases() {
 
             <h2>{t("cases.specimen")}</h2>
 
-            <p className="muted">
-              A variant file must be associated with a specimen before it can
-              enter the Phase 1 workflow.
-            </p>
 
             <div className="form-grid">
               <label>
-                Specimen identifier
+                {t("cases.specimenIdentifier")}
                 <input
                   value={specimenIdentifier}
                   onChange={(e) =>
@@ -568,7 +600,7 @@ export default function Cases() {
               </label>
 
               <label>
-                Specimen type
+                {t("cases.specimenType")}
                 <select
                   value={specimenType}
                   onChange={(e) => setSpecimenType(e.target.value)}
@@ -637,16 +669,11 @@ export default function Cases() {
 
             <h2>{t("cases.upload")}</h2>
 
-            <p className="muted">
-              Supported: <strong>.vcf</strong>,{" "}
-              <strong>.vcf.gz</strong>, and{" "}
-              <strong>.vcf.bgz</strong>. The original artifact is preserved
-              and SHA-256 is calculated from the uploaded content.
-            </p>
+            <p className="muted">VCF · VCF.GZ · VCF.BGZ</p>
 
             <div className="form-grid">
               <label>
-                Reference genome
+                {t("cases.referenceGenome")}
                 <select
                   value={build}
                   onChange={(e) => setBuild(e.target.value)}
@@ -657,7 +684,7 @@ export default function Cases() {
               </label>
 
               <label>
-                Specimen
+                {t("cases.specimenSelect")}
                 <select
                   value={specimenId}
                   onChange={(e) => setSpecimenId(e.target.value)}
@@ -682,10 +709,6 @@ export default function Cases() {
                   {variantFile?.name ?? t("cases.chooseVcf")}
                 </strong>
 
-                <p>
-                  Validation runs against the actual uploaded content. No
-                  mock variant data is generated.
-                </p>
               </div>
 
               <input
@@ -709,10 +732,6 @@ export default function Cases() {
 
             <h2>{t("cases.index")}</h2>
 
-            <p className="muted">
-              Indexes are associated with the validated primary VCF. An index
-              file alone is never treated as a variant dataset.
-            </p>
 
             <label className="dropzone file-picker">
               <span className="drop-icon">IDX</span>
@@ -723,8 +742,7 @@ export default function Cases() {
                 </strong>
 
                 <p>
-                  Expected pairing: {primaryArtifact?.filename}.tbi or{" "}
-                  {primaryArtifact?.filename}.csi
+                  {primaryArtifact?.filename}.tbi · {primaryArtifact?.filename}.csi
                 </p>
               </div>
 
@@ -749,10 +767,6 @@ export default function Cases() {
 
             <h2>{t("cases.ready")}</h2>
 
-            <p className="muted">
-              Confirm the case is internally consistent before starting
-              scientific analysis.
-            </p>
 
             <div className="review-grid">
               <div>
@@ -794,29 +808,34 @@ export default function Cases() {
                     ? `${indexArtifact.filename} · ${pretty(
                         indexArtifact.validation_status,
                       )}`
-                    : "Not supplied"}
+                    : t("cases.notSupplied")}
                 </strong>
               </div>
 
               <div>
                 <span>{t("cases.caseState")}</span>
-                <strong>{caseData?.status ?? "—"}</strong>
+                <strong>{caseData?.status ? pretty(caseData.status) : "—"}</strong>
               </div>
             </div>
 
-            {validPrimary ? (
+            {validPrimary && primaryArtifact?.workflow_eligibility === "REVIEW_REQUIRED" ? (
+              <div className="ready-callout warning-callout">
+                <strong>{t("cases.callerReviewRequired")}</strong>
+                <p>{t("cases.callerReviewExplain")}</p>
+                <button type="button" disabled={busy} onClick={() => acceptCallerDeviation(primaryArtifact)}>
+                  {t("cases.callerReviewAccept")}
+                </button>
+              </div>
+            ) : null}
+
+            {validPrimary && primaryArtifact?.workflow_eligibility !== "REVIEW_REQUIRED" ? (
               <div className="ready-callout">
                 <strong>{t("cases.readyAnalysis")}</strong>
 
-                <p>
-                  The primary VCF passed structural validation and has an
-                  explicit genome build. You can proceed to the existing
-                  Variant workflow.
-                </p>
 
                 <Link
                   className="primary link-button"
-                  href="/app/workspace"
+                  href="/app/case/analysis"
                   onClick={() => {
                     if (caseId) {
                       window.localStorage.setItem("siraloom.case_id", caseId);
@@ -831,12 +850,11 @@ export default function Cases() {
                   {t("cases.openWorkspace")}
                 </Link>
               </div>
-            ) : (
+            ) : !validPrimary && primaryArtifact && ["INVALID", "REJECTED", "FAILED"].includes(String(primaryArtifact.validation_status).toUpperCase()) ? (
               <div className="notice error-notice">
-                The primary variant artifact is not valid. Resolve the
-                validation failure before starting analysis.
+                {t("cases.invalidPrimaryShort")}
               </div>
-            )}
+            ) : null}
 
             <div className="artifact-list">
               {artifacts.map((a) => (
@@ -872,7 +890,7 @@ export default function Cases() {
                   className="primary"
                   onClick={() => setStep(3)}
                 >
-                  {t("cases.continue")} to index
+                  {t("cases.continueToIndex")}
                 </button>
               )}
 
@@ -887,11 +905,19 @@ export default function Cases() {
           </div>
         )}
       </section>
+      </>}
     </div>
   );
 }
 
+function formatCaseDate(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(uiLocale());
+}
+
 function ArtifactCard({ artifact, t }: { artifact: Artifact; t: ReturnType<typeof useLanguage>["t"] }) {
+  const { label: pretty } = useLanguage();
   const valid = artifact.validation_status === "VALID";
   const validation = artifact.metadata?.validation;
 

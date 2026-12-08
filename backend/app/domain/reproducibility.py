@@ -115,7 +115,9 @@ def _variant_key_map(db: Session, analysis_id: UUID) -> dict[UUID, str]:
     )).all())
     if not variant_ids:
         return {}
-    variants = db.scalars(select(Variant).where(Variant.id.in_(variant_ids))).all()
+    from backend.app.infrastructure.db.bulk import rows_by_ids
+
+    variants = rows_by_ids(db, Variant, Variant.id, variant_ids)
     return {row.id: row.canonical_key for row in variants}
 
 

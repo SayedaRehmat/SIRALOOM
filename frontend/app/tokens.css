@@ -1,0 +1,54 @@
+/* SIRALOOM design tokens — the single source of colour, type and spacing.
+   Palette "Clay and Travertine": rose clay, blush, travertine, taupe and walnut on a warm ink.
+   (Token names keep their original scale names: the "lilac" scale now carries rose clay, "sage" carries taupe/walnut.) */
+:root {
+  --sl-ink: #3E2A20;
+  --sl-text: #4A372D;
+  --sl-muted: #80695E;
+  --sl-subtle: #A8968B;
+
+  --sl-canvas: #F5F0EA;
+  --sl-surface: #FFFFFF;
+  --sl-surface-2: #F9F5F0;
+  --sl-line: #E9E0D6;
+  --sl-line-strong: #D8CABC;
+
+  --sl-lilac-50: #F8F2EE;
+  --sl-lilac-100: #F2E6DF;
+  --sl-lilac-200: #E6C3B7;
+  --sl-lilac-300: #D6AEA3;
+  --sl-lilac-400: #C08B82;
+  --sl-lilac-600: #A9706B;
+  --sl-lilac-700: #94605A;
+  --sl-lilac-800: #7A4C47;
+
+  --sl-sage-50: #F4F0EA;
+  --sl-sage-100: #ECE6DC;
+  --sl-sage-300: #CDBFB3;
+  --sl-sage-500: #B9A89C;
+  --sl-sage-700: #6E4B36;
+
+  --sl-success: #4F6B3A;
+  --sl-success-bg: #EEF2E6;
+  --sl-warning: #8A5A0B;
+  --sl-warning-bg: #FBF1DC;
+  --sl-danger: #9B3B36;
+  --sl-danger-bg: #F9E8E5;
+
+  --sl-primary: var(--sl-lilac-700);
+  --sl-primary-hover: var(--sl-lilac-800);
+  --sl-focus: 0 0 0 3px rgba(169, 112, 107, .30);
+  --sl-shadow-1: 0 1px 2px rgba(62, 42, 32, .06);
+  --sl-shadow-2: 0 8px 24px rgba(62, 42, 32, .07);
+
+  --sl-radius-s: 6px;
+  --sl-radius-m: 10px;
+  --sl-radius-l: 14px;
+
+  --sl-font: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sl-font-ar: "IBM Plex Sans Arabic", "Inter Variable", "Segoe UI", Tahoma, sans-serif;
+  --sl-display: "Archivo Variable", "Archivo", "Inter Variable", sans-serif;
+  --sl-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+html[lang="ar"] { --sl-font: var(--sl-font-ar); }
+body { font-family: var(--sl-font); color: var(--sl-text); background: var(--sl-canvas); }

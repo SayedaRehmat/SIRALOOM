@@ -2479,3 +2479,54 @@ def test_vcf45_empty_gt_value_is_not_treated_as_unknown_ploidy(tmp_path: Path):
         validate_vcf_strict(path)
 
     assert exc.value.code == "VCF_GENOTYPE_INVALID"
+
+
+def _one_contig_reference(tmp_path):
+    fasta = tmp_path / "reference.fa"
+    fasta.write_text(">1\n" + "A" * 30 + "\n", encoding="ascii", newline="\n")
+    (tmp_path / "reference.fa.fai").write_text("1\t30\t3\t30\t31\n", encoding="ascii")
+    return fasta
+
+
+def test_header_only_decoy_contig_absent_from_reference_is_disclosed_not_fatal(tmp_path):
+    """AWS R1 run: a real GATK HaplotypeCaller VCF was blocked ("Declared VCF contig 'hs38d1'
+    cannot be resolved"): callers copy every alignment contig (decoys, HLA, alts) into the header."""
+    fasta = _one_contig_reference(tmp_path)
+    source = tmp_path / "gatk.vcf"
+    source.write_text(
+        "##fileformat=VCFv4.2\n##contig=<ID=1,length=30>\n##contig=<ID=hs38d1,length=38228>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "1\t5\t.\tA\tG\t50\tPASS\t.\n",
+        encoding="ascii",
+    )
+    profile = validate_vcf_reference_alleles(source, fasta)
+    assert profile["result"] == "PASS"
+    assert profile["declared_contigs_not_in_reference"] == ["hs38d1"]
+
+
+def test_record_on_contig_absent_from_reference_still_fails(tmp_path):
+    fasta = _one_contig_reference(tmp_path)
+    source = tmp_path / "decoy-call.vcf"
+    source.write_text(
+        "##fileformat=VCFv4.2\n##contig=<ID=1,length=30>\n##contig=<ID=hs38d1,length=38228>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "hs38d1\t5\t.\tA\tG\t50\tPASS\t.\n",
+        encoding="ascii",
+    )
+    with pytest.raises(StrictVCFValidationError) as exc:
+        validate_vcf_reference_alleles(source, fasta)
+    assert exc.value.code == "REFERENCE_CONTIG_MISMATCH"
+
+
+def test_declared_length_mismatch_on_resolvable_contig_still_fails(tmp_path):
+    fasta = _one_contig_reference(tmp_path)
+    source = tmp_path / "wrong-build.vcf"
+    source.write_text(
+        "##fileformat=VCFv4.2\n##contig=<ID=1,length=31>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "1\t5\t.\tA\tG\t50\tPASS\t.\n",
+        encoding="ascii",
+    )
+    with pytest.raises(StrictVCFValidationError) as exc:
+        validate_vcf_reference_alleles(source, fasta)
+    assert exc.value.code == "VCF_CONTIG_LENGTH_MISMATCH"

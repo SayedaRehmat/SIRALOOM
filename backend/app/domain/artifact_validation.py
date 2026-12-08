@@ -189,7 +189,21 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
                         compatibility_status = caller_provenance.get(
                             "caller_semantic_compatibility_status", "REVIEW_REQUIRED"
                         )
+                        from backend.app.domain.laboratory_policy import (
+                            CALLER_PIPELINES, active_policy, covered_by_caller_policy,
+                        )
+
+                        caller_policy = active_policy(db, case.organization_id, CALLER_PIPELINES)
                         metadata["workflow_eligibility"] = "REVIEW_REQUIRED"
+                        if covered_by_caller_policy(caller_policy, caller_provenance):
+                            # The laboratory validated this caller pipeline under its SOP.
+                            metadata["workflow_eligibility"] = "SAMPLE_LEVEL"
+                            metadata["caller_semantic_review"] = {
+                                "decision": "ACCEPT", "by_policy": CALLER_PIPELINES,
+                                "policy_id": str(caller_policy.id), "policy_version": caller_policy.version,
+                                "sop_reference": caller_policy.sop_reference,
+                                "covered_deviations": caller_provenance.get("field_semantic_deviations", []),
+                            }
                         metadata["workflow_eligibility_reason"] = {
                             "code": "CALLER_SEMANTIC_COMPATIBILITY_REVIEW_REQUIRED",
                             "compatibility_status": compatibility_status,
@@ -237,7 +251,9 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
                 _copy_verified_artifact(db, case, primary, primary_path)
                 suffix = ".tbi" if kind == "TBI" else ".csi"
                 index_path = Path(str(primary_path) + suffix)
-                shutil.copyfile(artifact_path, index_path)
+                # An index uploaded under the conventional name (<vcf>.tbi) is already in place.
+                if index_path != artifact_path:
+                    shutil.copyfile(artifact_path, index_path)
                 result = validate_index(
                     index_path,
                     primary.filename,
@@ -271,6 +287,9 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
         artifact.metadata_json = metadata
         db.add(artifact)
         db.add(case)
+        # The application session does not autoflush: write this artifact's result before
+        # the aggregate status query below reads the case's artifacts.
+        db.flush()
         if kind == "VCF":
             # Lock only after this artifact's validation result is staged, so
             # independent VCF validation can run concurrently. The lock must

@@ -420,3 +420,32 @@ def test_staging_worker_verifies_reference_package_in_org_root_without_copy(monk
     assert row.metadata_json["staging_dispatch"]["status"] == "COMPLETED"
     assert fasta.read_bytes() == b">1\nACGT\n"
     assert db.closed is True
+
+
+def test_lab_reference_package_with_vendor_execution_scope_is_rejected_at_registration(monkeypatch, tmp_path):
+    engine, db = _db()
+    try:
+        organization_id = uuid4()
+        db.add(Organization(id=organization_id, name="Reference Lab", external_identifier="reference-lab"))
+        db.commit()
+        cache_root = tmp_path / "resource-cache"
+        monkeypatch.setattr(settings, "resource_cache_root", str(cache_root))
+        manifest = _reference_manifest(cache_root, organization_id)
+        manifest.setdefault("execution", {})["execution_scope"] = "SIRALOOM_MANAGED"
+        with pytest.raises(HTTPException) as exc:
+            resources_api.register_resource(
+                {
+                    "name": "GRCh38 package", "provider": "SIRALOOM_REFERENCE",
+                    "resource_type": "REFERENCE_PACKAGE", "version": manifest["package_version"],
+                    "genome_build": "GRCh38", "access_method": "LOCAL", "location": manifest["fasta_path"],
+                    "checksum": manifest["package_checksum"], "status": "CANDIDATE", "metadata": manifest,
+                },
+                db,
+                _principal(organization_id),
+            )
+        assert exc.value.status_code == 422
+        assert "execution scope" in exc.value.detail
+        assert db.query(Resource).count() == 0
+    finally:
+        db.close()
+        engine.dispose()

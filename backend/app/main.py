@@ -13,6 +13,7 @@ from backend.app.api.v1.clinical_intake import router as clinical_intake_router
 from backend.app.api.v1.evidence_context import router as evidence_context_router
 from backend.app.api.v1.literature import router as literature_router
 from backend.app.api.v1.clingen import router as clingen_router
+from backend.app.api.v1.laboratory_policies import router as laboratory_policies_router
 from backend.app.api.v1.variant_reports import router as variant_reports_router
 from backend.app.api.v1.pedigree import router as pedigree_router
 from backend.app.api.v1.quality import router as quality_router
@@ -20,15 +21,22 @@ from backend.app.api.v1.clinical_followup import router as clinical_followup_rou
 from backend.app.api.v1.reanalysis import router as reanalysis_router
 from backend.app.api.v1.membership import router as membership_router
 from backend.app.api.v1.case_access import router as case_access_router
+from backend.app.api.v1.local_auth import router as local_auth_router
+from backend.app.api.v1.platform import router as platform_router
+from backend.app.api.v1.gene_panels import router as gene_panels_router
+from backend.app.api.v1.phenotype_prioritisation import router as phenotype_prioritisation_router
+from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
+from backend.app.platform.modules import discover_modules
 
-app = FastAPI(title=f"{settings.app_name} Variant API", version="0.1.0")
+app = FastAPI(title=f"{settings.app_name} Platform API", version=PLATFORM_VERSION)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        settings.frontend_origin.rstrip("/"),
-        "https://siraloom.vercel.app",
-    ],
+    allow_origins=sorted({
+        origin.strip().rstrip("/")
+        for origin in settings.frontend_origin.split(",")
+        if origin.strip()
+    } | ({"https://siraloom.vercel.app"} if settings.normalized_auth_provider == "firebase" else set())),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -49,17 +57,20 @@ app.include_router(audit_router, prefix="/api/v1", dependencies=secured)
 app.include_router(evidence_router, prefix="/api/v1", dependencies=secured)
 app.include_router(acmg_router, prefix="/api/v1", dependencies=secured)
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(local_auth_router, prefix="/api/v1")
+app.include_router(platform_router, prefix="/api/v1")
 app.include_router(membership_router, prefix="/api/v1")
 app.include_router(clingen_router, prefix="/api/v1", dependencies=secured)
+app.include_router(laboratory_policies_router, prefix="/api/v1", dependencies=secured)
 
 
 @app.get("/")
 def root():
     return {
-        "platform": "SIRALOOM",
-        "service": "SIRALOOM Variant",
-        "phase": "1",
-        "status": "development",
+        "platform": PLATFORM_NAME,
+        "version": PLATFORM_VERSION,
+        "modules": [m.id for m in discover_modules()],
+        "api": "/api/v1",
     }
 
 
@@ -80,3 +91,5 @@ app.include_router(resources_router, prefix="/api/v1", dependencies=secured)
 app.include_router(storage_router, prefix="/api/v1", dependencies=secured)
 app.include_router(workflow_router, prefix="/api/v1", dependencies=secured)
 app.include_router(ploidy_router, prefix="/api/v1", dependencies=secured)
+app.include_router(gene_panels_router, prefix="/api/v1", dependencies=secured)
+app.include_router(phenotype_prioritisation_router, prefix="/api/v1", dependencies=secured)

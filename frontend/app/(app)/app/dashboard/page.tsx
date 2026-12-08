@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { uiLocale } from "../../../../lib/locale";
 
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
 
 type Analysis = { analysis_id: string; status: string; analysis_type?: string; reference_build?: string; analysis_version?: number; created_at?: string };
 type CaseRow = { case_id: string; case_identifier: string; status: string; created_at?: string; updated_at?: string; specimens?: Array<{ specimen_id: string }>; analyses?: Analysis[] };
@@ -14,7 +16,7 @@ type CapacityRoot = { label: string; total_bytes?: number | null; used_bytes?: n
 type Capacity = { status?: string; capacity_preflight_enabled?: boolean; max_artifact_upload_bytes?: number; reservation_supported?: boolean; roots?: CapacityRoot[]; issues?: Array<{ code: string; message: string; storage?: string }> };
 
 async function apiFetch(path: string, init?: RequestInit) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -24,10 +26,6 @@ async function apiFetch(path: string, init?: RequestInit) {
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
   if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
   return body;
-}
-
-function pretty(value?: string | null) {
-  return String(value ?? "—").toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function formatBytes(value?: number | null) {
@@ -43,7 +41,13 @@ function formatBytes(value?: number | null) {
 function formatDate(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(uiLocale());
+}
+
+function formatShortDate(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(uiLocale(), { year: "numeric", month: "short", day: "numeric" });
 }
 
 function statusTone(value?: string | null) {
@@ -55,6 +59,7 @@ function statusTone(value?: string | null) {
 }
 
 export default function Dashboard() {
+  const { label: pretty } = useLanguage();
   const { t, language } = useLanguage();
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
@@ -77,9 +82,9 @@ export default function Dashboard() {
     ]);
     const nextErrors: string[] = [];
     if (results[0].status === "fulfilled") { setCases(Array.isArray(results[0].value) ? results[0].value : []); setCasesUnavailable(false); }
-    else { setCasesUnavailable(true); nextErrors.push(`${t("dashboard.caseDataUnavailable")}: ${results[0].reason instanceof Error ? results[0].reason.message : "API error"}`); }
+    else { setCasesUnavailable(true); nextErrors.push(`${t("dashboard.caseDataUnavailable")}: ${results[0].reason instanceof Error ? results[0].reason.message : t("dashboard.apiError")}`); }
     if (results[1].status === "fulfilled") { setNotifications(Array.isArray(results[1].value) ? results[1].value : []); setNotificationsUnavailable(false); }
-    else { setNotificationsUnavailable(true); nextErrors.push(`${t("dashboard.notificationDataUnavailable")}: ${results[1].reason instanceof Error ? results[1].reason.message : "API error"}`); }
+    else { setNotificationsUnavailable(true); nextErrors.push(`${t("dashboard.notificationDataUnavailable")}: ${results[1].reason instanceof Error ? results[1].reason.message : t("dashboard.apiError")}`); }
     if (results[2].status === "fulfilled") setCapacity(results[2].value && typeof results[2].value === "object" ? results[2].value : null);
     else setCapacity(null);
     setErrors(nextErrors);
@@ -123,14 +128,12 @@ export default function Dashboard() {
   const notificationTitle = (notification: NotificationRow) => {
     const arabic = String(notification.metadata?.title_ar ?? "");
     if (language === "ar") return arabic || notification.title;
-    if (language === "bilingual" && arabic) return notification.title + " · " + arabic;
     return notification.title;
   };
 
   const notificationBody = (notification: NotificationRow) => {
     const arabic = String(notification.metadata?.body_ar ?? "");
     if (language === "ar") return arabic || notification.body;
-    if (language === "bilingual" && arabic) return notification.body + " · " + arabic;
     return notification.body;
   };
 
@@ -142,10 +145,8 @@ export default function Dashboard() {
         <div>
           <p className="eyebrow">{t("dashboard.eyebrow")}</p>
           <h1>{t("dashboard.title")}</h1>
-          <p className="lead">{t("dashboard.lead")}</p>
         </div>
         <div className="operations-heading-actions">
-          <span className="operations-updated">{t("dashboard.operationalView")}</span>
           <button className="secondary" type="button" onClick={() => void load(true)} disabled={refreshing}>{refreshing ? t("cases.refreshing") : t("cases.refresh")}</button>
         </div>
       </header>
@@ -154,34 +155,31 @@ export default function Dashboard() {
       {actionMessage && <div className="notice error-notice" role="status">{actionMessage}</div>}
 
       <section className="operations-metrics" aria-label={t("dashboard.operationalView")}>
-        <article><span>{t("dashboard.totalCases")}</span><strong>{casesUnavailable ? "—" : cases.length}</strong><small>{t("dashboard.totalCasesHint")}</small></article>
-        <article><span>{t("dashboard.activeAnalyses")}</span><strong>{casesUnavailable ? "—" : activeAnalysisCount}</strong><small>{t("dashboard.activeAnalysesHint")}</small></article>
-        <article><span>{t("dashboard.needsAttention")}</span><strong>{casesUnavailable ? "—" : attentionCount}</strong><small>{t("dashboard.needsAttentionHint")}</small></article>
-        <article><span>{t("dashboard.unreadNotifications")}</span><strong>{notificationsUnavailable ? "—" : unreadCount}</strong><small>{t("dashboard.unreadNotificationsHint")}</small></article>
+        <article><span>{t("dashboard.totalCases")}</span><strong>{casesUnavailable ? "—" : cases.length}</strong></article>
+        <article><span>{t("dashboard.activeAnalyses")}</span><strong>{casesUnavailable ? "—" : activeAnalysisCount}</strong></article>
+        <article><span>{t("dashboard.needsAttention")}</span><strong>{casesUnavailable ? "—" : attentionCount}</strong></article>
+        <article><span>{t("dashboard.unreadNotifications")}</span><strong>{notificationsUnavailable ? "—" : unreadCount}</strong></article>
       </section>
 
       <div className="operations-main-grid">
         <section className="panel operations-worklist">
           <div className="panel-head">
-            <div><p className="eyebrow">{t("dashboard.worklist")}</p><h2>{t("dashboard.recentCases")}</h2><p className="muted">{t("dashboard.recentCasesHint")}</p></div>
+            <div><p className="eyebrow">{t("dashboard.worklist")}</p><h2>{t("dashboard.recentCases")}</h2></div>
             <Link className="secondary link-button" href="/app/cases">{t("dashboard.viewAllCases")}</Link>
           </div>
-          {casesUnavailable ? <div className="empty small"><strong>{t("dashboard.caseDataUnavailable")}</strong></div> : !recentCases.length ? <div className="empty small"><strong>{t("cases.none")}</strong><p>{t("cases.createHelp")}</p><Link className="primary link-button" href="/app/cases">{t("dashboard.createCase")}</Link></div> : <div className="operations-case-list">
-            {recentCases.map(item => {
+          {casesUnavailable ? <div className="empty small"><strong>{t("dashboard.caseDataUnavailable")}</strong></div> : !recentCases.length ? <div className="empty small"><strong>{t("cases.none")}</strong><Link className="primary link-button" href="/app/cases">{t("dashboard.createCase")}</Link></div> : <table className="sl-table">
+            <thead><tr><th>{t("dashboard.colCase")}</th><th>{t("dashboard.colStatus")}</th><th>{t("dashboard.colAnalysis")}</th><th>{t("dashboard.lastUpdated")}</th><th /></tr></thead>
+            <tbody>{recentCases.map(item => {
               const analysis = latestAnalysis(item);
-              return <article key={item.case_id}>
-                <div className="operations-case-identity">
-                  <strong>{item.case_identifier}</strong>
-                  <small>{pretty(item.status)} · {(item.specimens ?? []).length} {t("cases.specimenCount")}</small>
-                  <small>{t("dashboard.lastUpdated")}: {formatDate(item.updated_at ?? item.created_at)}</small>
-                </div>
-                <div className="operations-case-analysis">
-                  {analysis ? <><span className={`badge ${statusTone(analysis.status)}`}>{pretty(analysis.status)}</span><small>{analysis.reference_build ?? "—"} · v{analysis.analysis_version ?? 1}</small></> : <span className="muted">{t("cases.noAnalysis")}</span>}
-                </div>
-                <Link className="operations-open-link" href={`/app/cases/${item.case_id}`}>{t("cases.openDossier")}</Link>
-              </article>;
-            })}
-          </div>}
+              return <tr key={item.case_id}>
+                <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link></td>
+                <td>{pretty(item.status)}</td>
+                <td>{analysis ? <><span className={`badge ${statusTone(analysis.status)}`}>{pretty(analysis.status)}</span> <small className="muted">{analysis.reference_build ?? "—"} · v{analysis.analysis_version ?? 1}</small></> : <span className="muted">—</span>}</td>
+                <td className="muted">{formatShortDate(item.updated_at ?? item.created_at)}</td>
+                <td><Link className="operations-open-link" href={`/app/cases/${item.case_id}`}>{t("dashboard.open")}</Link></td>
+              </tr>;
+            })}</tbody>
+          </table>}
         </section>
 
         <section className="panel operations-notifications">

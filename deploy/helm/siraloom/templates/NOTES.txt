@@ -1,0 +1,10 @@
+SIRALOOM {{ .Chart.AppVersion }} is being deployed.
+
+1. Open https://{{ .Values.ingress.host }}/setup to create the first laboratory and administrator
+   (identity provider: {{ .Values.identity.provider }}).
+2. Send the installation ID to SIRALOOM for licensing:
+   kubectl -n {{ .Release.Namespace }} get configmap {{ include "siraloom.fullname" . }}-config -o jsonpath='{.data.INSTALLATION_ID}'
+3. Create the license Secret and set licensing.existingLicenseSecret:
+   kubectl -n {{ .Release.Namespace }} create secret generic siraloom-license --from-file=license.json
+4. Place reference packs on the references volume, then register, qualify and approve them in Resources.
+5. Health: kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "siraloom.fullname" . }}-api -- siraloom doctor

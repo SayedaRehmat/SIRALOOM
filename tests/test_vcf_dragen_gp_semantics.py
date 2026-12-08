@@ -91,3 +91,36 @@ def test_dragen_attestation_rejects_missing_source_binding(tmp_path):
     with pytest.raises(validation.StrictVCFValidationError) as error:
         validation._verify_dragen_42_gp_attestation(source, attestation)
     assert error.value.code == "VCF_CALLER_ATTESTATION_INVALID"
+
+
+def _dragen_real_header_vcf(path, gp_value: str) -> None:
+    """Header lines as written by DRAGEN 4.2.4 (PrecisionFDA v2 HG002, Zenodo record 8350256)."""
+    path.write_text(
+        "##fileformat=VCFv4.2\n"
+        "##source=DRAGEN_SNV\n"
+        '##DRAGENCommandLine=<ID=dragen,Version="SW: 07.031.676.4.2.4, HW: 07.031.676",Date="Sun Sep 17 20:09:08 PDT 2023",CommandLineOptions="--enable-variant-caller=true">\n'
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+        '##FORMAT=<ID=GP,Number=G,Type=Float,Description="Phred-scaled posterior probabilities for genotypes as defined in the VCF specification">\n'
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tHG002\n"
+        f"chr20\t100\t.\tA\tC\t50\tPASS\t.\tGT:GP\t0/1:{gp_value}\n",
+        encoding="utf-8",
+    )
+
+
+def test_real_dragen_file_declaring_phred_gp_is_accepted_and_flagged(tmp_path):
+    """AWS R1 run: every real DRAGEN delivery was rejected ("GP value '15.419' does not conform")."""
+    source = tmp_path / "dragen.vcf"
+    _dragen_real_header_vcf(source, "3.1662e+00,1.5337e+01,3.1125e+00")
+    result = validation.validate_vcf_strict(source)
+    assert result["records"] == 1
+    assert result["caller_semantic_compatibility_review_required"] is True
+    deviation = result["caller_provenance"]["field_semantic_deviations"][-1]
+    assert (deviation["field_id"], deviation["status"]) == ("GP", "HEADER_DECLARED_PHRED_SCALE")
+    assert result["caller_provenance"]["caller_version"] == "4.2.4"
+
+
+def test_negative_phred_gp_is_still_invalid(tmp_path):
+    source = tmp_path / "dragen.vcf"
+    _dragen_real_header_vcf(source, "3.1,-1.0,2.0")
+    with pytest.raises(validation.StrictVCFValidationError):
+        validation.validate_vcf_strict(source)

@@ -24,15 +24,18 @@ ENV NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
 ENV NEXT_PUBLIC_FIREBASE_PROJECT_ID=$NEXT_PUBLIC_FIREBASE_PROJECT_ID
 ENV NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=$NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 ENV NEXT_PUBLIC_FIREBASE_APP_ID=$NEXT_PUBLIC_FIREBASE_APP_ID
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM node:22-alpine AS runner
 WORKDIR /app
-ENV NODE_ENV=production
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
-COPY --from=builder /app/frontend/.next/standalone ./
-COPY --from=builder /app/frontend/.next/static ./.next/static
-RUN mkdir -p public
+RUN addgroup -S -g 10001 siraloom && adduser -S -u 10001 -G siraloom siraloom
+COPY --from=builder --chown=10001:10001 /app/frontend/.next/standalone ./
+COPY --from=builder --chown=10001:10001 /app/frontend/.next/static ./.next/static
+RUN mkdir -p public && chown 10001:10001 public
+USER 10001:10001
 EXPOSE 3000
 CMD ["node", "server.js"]

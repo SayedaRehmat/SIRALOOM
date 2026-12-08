@@ -1,28 +1,36 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { firebaseAuth } from "../../../../lib/firebase";
+import { getAccessToken } from "../../../../lib/auth-client";
+import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { isWorkspaceAnalysisReady } from "../../../../lib/workspace-context.mjs";
 import { canFinalizeClinicalReports, canGenerateOrEvaluateReports } from "../../../../lib/report-permissions.mjs";
+import { uiLocale } from "../../../../lib/locale";
 
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
 
-type Decision = { decision_id: string; variant_id: string; classification_id: string; version: number; status: string; disposition: string; reasons: string[]; review_version: number; reviewed_by?: string | null; approved_at?: string | null };
+
+const variantTitle = (d: { variant_id: string; variant?: { gene?: string | null; hgvs_c?: string | null; hgvs_p?: string | null } }) => {
+  const v = d.variant;
+  if (!v?.gene) return d.variant_id;
+  const tail = (x?: string | null) => (x ? String(x).split(":").pop() : "");
+  return [v.gene, tail(v.hgvs_c), tail(v.hgvs_p) ? `(${tail(v.hgvs_p)})` : ""].filter(Boolean).join(" ");
+};
+
+type Decision = { decision_id: string; variant_id: string; classification_id: string; version: number; status: string; disposition: string; reasons: string[]; review_version: number; reviewed_by?: string | null; approved_at?: string | null; variant?: { gene?: string | null; hgvs_c?: string | null; hgvs_p?: string | null; position?: string | null; classification?: string | null } };
 type Report = { report_id: string; version: number; status: string; language: string; report_type: string; artifact_id?: string | null; signed_artifact_id?: string | null; signed_sha256?: string | null; signout_reason?: string | null; approved_by?: string | null; approved_at?: string | null; supersedes_report_id?: string | null; created_at?: string | null };
 
 async function apiFetch(path: string, init?: RequestInit) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
   const text = await response.text(); let body: any = null; try { body = text ? JSON.parse(text) : null; } catch { body = text; }
   if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
   return body;
 }
-
-const pretty = (v: string) => v.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, x => x.toUpperCase());
 const badgeClass = (v: string) => ["FINAL", "APPROVED", "REPORT"].includes(v) ? "success" : ["REVIEW", "PROPOSED", "DRAFT"].includes(v) ? "active" : ["DO_NOT_REPORT", "SUPERSEDED"].includes(v) ? "neutral" : "danger";
 
 export default function ReportsPage() {
+  const { label: pretty } = useLanguage();
   const [analysisId, setAnalysisId] = useState("");
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
@@ -123,7 +131,7 @@ export default function ReportsPage() {
     try {
       await apiFetch(`/reportability/${selected.decision_id}/finalize`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ disposition, expected_version: selected.review_version, reason: reason.trim() }) });
       setReason(""); setMessage(await load() ? t("reports.messageFinalized") : t("reports.messageRefreshFailed"));
-    } catch (e) { setMessage(e instanceof Error ? e.message : "Unable to finalize reportability."); }
+    } catch (e) { setMessage(e instanceof Error ? e.message : t("reports.finalizeFailed")); }
   };
 
   const generate = async () => {
@@ -131,15 +139,16 @@ export default function ReportsPage() {
     catch (e) { setMessage(e instanceof Error ? e.message : t("reports.messageErrorGenerate")); }
   };
 
+  const [signoutReason, setSignoutReason] = useState("");
   const finalize = async (report: Report) => {
-    if (!reason.trim()) { setMessage(t("reports.messageSignoutReason")); return; }
-    try { await apiFetch(`/reports/${report.report_id}/finalize`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected_version: report.version, reason: reason.trim() }) }); setReason(""); setMessage(await load() ? t("reports.messageFinalize") : t("reports.messageRefreshFailed")); }
+    if (!signoutReason.trim()) { setMessage(t("reports.messageSignoutReason")); return; }
+    try { await apiFetch(`/reports/${report.report_id}/finalize`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected_version: report.version, reason: signoutReason.trim() }) }); setSignoutReason(""); setMessage(await load() ? t("reports.messageFinalize") : t("reports.messageRefreshFailed")); }
     catch (e) { setMessage(e instanceof Error ? e.message : t("reports.messageErrorFinalize")); }
   };
 
   const download = async (artifactId?: string | null) => {
     if (!artifactId) return;
-    const token = await firebaseAuth?.currentUser?.getIdToken();
+    const token = await getAccessToken();
     const response = await fetch(`${API_BASE}/artifacts/${artifactId}/download`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!response.ok) { setMessage(`Download failed: HTTP ${response.status}`); return; }
     const blob = await response.blob(); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `siraloom-report-${artifactId}.pdf`; a.click(); URL.revokeObjectURL(url);
@@ -156,17 +165,17 @@ export default function ReportsPage() {
 
   return <main className="reports-page">
     <header className="reports-header"><div><p className="eyebrow">{t("reports.eyebrow")}</p><h1>{t("reports.title")}</h1><p className="lead compact">{t("reports.lead")}</p></div></header>
-    <section className="panel reports-controls"><div className="control-grid reports-control-grid"><label>{t("reports.analysisId")}<input value={analysisId} onChange={e => setAnalysisId(e.target.value.trim())} placeholder={t("reports.analysisId")} /></label><label>{t("reports.type")}<select value={reportType} onChange={e => setReportType(e.target.value)}><option value="CLINICAL_INTERPRETATION">{t("reports.clinical")}</option><option value="ANALYTICAL">{t("reports.analytical")}</option></select></label></div><div className="actions-row"><button className="primary" onClick={load} disabled={loading}>{loading ? t("reports.loading") : t("reports.refresh")}</button><button className="secondary" onClick={evaluate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.evaluate")}</button><button className="secondary" onClick={generate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.generate")}</button></div>{!roleResolved?<p className="quiet">{t("reports.authorizationChecking")}</p>:!sessionRole?<p className="quiet">{t("reports.authorizationUnavailable")}</p>:!canEditReports?<p className="quiet">{t("reports.writeRoleHelp")}</p>:null}{message && <div className="configuration-notice">{message}</div>}</section>
+    <section className="panel reports-controls"><div className="control-grid reports-control-grid"><label data-analysis-field>{t("reports.analysisId")}<input value={analysisId} onChange={e => setAnalysisId(e.target.value.trim())} placeholder={t("reports.analysisId")} /></label><label>{t("reports.type")}<select value={reportType} onChange={e => setReportType(e.target.value)}><option value="CLINICAL_INTERPRETATION">{t("reports.clinical")}</option><option value="ANALYTICAL">{t("reports.analytical")}</option></select></label></div><div className="actions-row"><button className="primary" onClick={load} disabled={loading}>{loading ? t("reports.loading") : t("reports.refresh")}</button><button className="secondary" onClick={evaluate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.evaluate")}</button><button className="secondary" onClick={generate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.generate")}</button></div>{!roleResolved?<p className="quiet">{t("reports.authorizationChecking")}</p>:!sessionRole?<p className="quiet">{t("reports.authorizationUnavailable")}</p>:!canEditReports?<p className="quiet">{t("reports.writeRoleHelp")}</p>:null}{message && <div className="configuration-notice">{message}</div>}</section>
 
     <div className="reports-grid">
       <section className="panel"><div className="panel-head"><div><div className="section-kicker">{t("reports.section")}</div><h3>{currentDecisions.length} {t("reports.decisions")} · {reportableCount} {t("reports.reportable")}</h3></div><span className={`badge ${currentReportabilityReady ? "success" : "active"}`}>{currentReportabilityReady ? t("reports.finalized") : t("reports.reviewRequired")}</span></div>
-        {!currentDecisions.length ? <div className="empty"><strong>{t("reports.none")}</strong><p>{t("reports.help")}</p></div> : <div className="decision-list">{currentDecisions.map(d => <button className={`decision-item ${currentSelection?.decision_id === d.decision_id ? "selected" : ""}`} key={d.decision_id} onClick={() => { setSelected(d); setDisposition(d.disposition); }}><div><strong>{d.variant_id}</strong></div><div><span className={`badge ${badgeClass(d.status)}`}>{pretty(d.status)}</span><span className={`badge ${badgeClass(d.disposition)}`}>{pretty(d.disposition)}</span></div></button>)}</div>}
+        {!currentDecisions.length ? <div className="empty"><strong>{t("reports.none")}</strong><p>{t("reports.help")}</p></div> : <div className="decision-list">{currentDecisions.map(d => <button className={`decision-item ${currentSelection?.decision_id === d.decision_id ? "selected" : ""}`} key={d.decision_id} onClick={() => { setSelected(d); setDisposition(d.disposition); }}><div><strong>{variantTitle(d)}</strong><small className="muted" style={{ display: "block" }}>{d.variant?.position ?? d.variant_id}{d.variant?.classification ? ` · ${pretty(d.variant.classification)}` : ""}</small></div><div><span className={`badge ${badgeClass(d.status)}`}>{pretty(d.status)}</span><span className={`badge ${badgeClass(d.disposition)}`}>{pretty(d.disposition)}</span></div></button>)}</div>}
       </section>
 
-      <section className="panel"><div className="panel-head"><div><div className="section-kicker">{t("reports.human")}</div><h3>{currentSelection ? t("reports.selectedDecision") : t("reports.selectDecision")}</h3></div></div>{!currentSelection ? <div className="empty"><strong>{t("reports.noSelected")}</strong><p>{t("reports.selectHelp")}</p></div> : <><div className="review-summary-grid"><div><span>{t("reports.variant")}</span><strong>{currentSelection.variant_id}</strong></div><div><span>{t("reports.disposition")}</span><strong>{pretty(currentSelection.disposition)}</strong></div><div><span>{t("reports.reviewVersion")}</span><strong>{currentSelection.review_version}</strong></div></div><div className="context-section"><div className="section-kicker">{t("reports.policy")}</div><ul>{currentSelection.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul></div><div className="form-grid"><label>{t("reports.finalDisposition")}<select value={disposition} disabled={currentSelection.status === "FINAL"||!canSignOutReports} onChange={e => setDisposition(e.target.value)}><option>REPORT</option><option>REVIEW</option><option>DO_NOT_REPORT</option></select></label><label className="span-2">{t("reports.rationale")}<textarea value={reason} disabled={currentSelection.status === "FINAL"||!canSignOutReports} onChange={e => setReason(e.target.value)} rows={4} placeholder={t("reports.rationalePlaceholder")} /></label></div>{currentSelection.status !== "FINAL"&&canSignOutReports&&<button className="primary" onClick={finalizeDecision}>{t("reports.finalize")}</button>}{currentSelection.status !== "FINAL"&&roleResolved&&!canSignOutReports&&<p className="quiet">{t(sessionRole?"reports.signoutRoleHelp":"reports.authorizationUnavailable")}</p>}</>}</section>
+      <section className="panel"><div className="panel-head"><div><div className="section-kicker">{t("reports.human")}</div><h3>{currentSelection ? t("reports.selectedDecision") : t("reports.selectDecision")}</h3></div></div>{!currentSelection ? <div className="empty"><strong>{t("reports.noSelected")}</strong><p>{t("reports.selectHelp")}</p></div> : <><div className="review-summary-grid"><div><span>{t("reports.variant")}</span><strong>{variantTitle(currentSelection)}</strong><small className="muted">{currentSelection.variant?.position ?? currentSelection.variant_id}</small></div><div><span>{t("reports.disposition")}</span><strong>{pretty(currentSelection.disposition)}</strong></div><div><span>{t("reports.reviewVersion")}</span><strong>{currentSelection.review_version}</strong></div></div><div className="context-section"><div className="section-kicker">{t("reports.policy")}</div><ul>{currentSelection.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul></div><div className="form-grid"><label>{t("reports.finalDisposition")}<select value={disposition} disabled={currentSelection.status === "FINAL"||!canSignOutReports} onChange={e => setDisposition(e.target.value)}><option value="REPORT">{pretty("REPORT")}</option><option value="REVIEW">{pretty("REVIEW")}</option><option value="DO_NOT_REPORT">{pretty("DO_NOT_REPORT")}</option></select></label><label className="span-2">{t("reports.rationale")}<textarea value={reason} disabled={currentSelection.status === "FINAL"||!canSignOutReports} onChange={e => setReason(e.target.value)} rows={4} placeholder={t("reports.rationalePlaceholder")} /></label></div>{currentSelection.status !== "FINAL"&&canSignOutReports&&<button className="primary" onClick={finalizeDecision}>{t("reports.finalize")}</button>}{currentSelection.status !== "FINAL"&&roleResolved&&!canSignOutReports&&<p className="quiet">{t(sessionRole?"reports.signoutRoleHelp":"reports.authorizationUnavailable")}</p>}</>}</section>
     </div>
 
-    <section className="panel reports-list-panel"><div className="panel-head"><div><div className="section-kicker">{t("reports.versions")}</div><h3>{t("reports.lineage")}</h3></div></div>{!currentReports.length ? <div className="empty"><strong>{t("reports.noReports")}</strong><p>{t("reports.reportHelp")}</p></div> : <div className="report-version-list">{currentReports.map(r => <article className="report-version" key={r.report_id}><div><strong>{t("reports.versionLabel")} {r.version} · {pretty(r.report_type)}</strong><span>{pretty(r.status)} · {r.language} · {r.created_at ? new Date(r.created_at).toLocaleString() : "—"}</span>{r.signed_sha256 && <small>Signed SHA-256: {r.signed_sha256}</small>}{r.supersedes_report_id && <small>{t("reports.supersedes")} {r.supersedes_report_id}</small>}</div><div className="actions-row"><span className={`badge ${badgeClass(r.status)}`}>{pretty(r.status)}</span>{(r.signed_artifact_id || r.artifact_id) && <button className="secondary" onClick={() => download(r.signed_artifact_id || r.artifact_id)}>{t("reports.pdf")}</button>}{r.status === "DRAFT"&&canSignOutReports&&<button className="primary" disabled={!currentReportabilityReady} onClick={() => finalize(r)}>{t("reports.signout")}</button>}{r.status === "DRAFT"&&roleResolved&&!canSignOutReports&&<small className="quiet">{t(sessionRole?"reports.signoutRoleHelp":"reports.authorizationUnavailable")}</small>}</div></article>)}</div>}</section>
+    <section className="panel reports-list-panel"><div className="panel-head"><div><div className="section-kicker">{t("reports.versions")}</div><h3>{t("reports.lineage")}</h3></div></div>{currentReports.some(r => r.status === "DRAFT") && canSignOutReports && <label className="signout-reason">{t("reports.signoutReason")}<textarea rows={3} value={signoutReason} onChange={e => setSignoutReason(e.target.value)} placeholder={t("reports.signoutReasonPlaceholder")} /></label>}{!currentReports.length ? <div className="empty"><strong>{t("reports.noReports")}</strong><p>{t("reports.reportHelp")}</p></div> : <div className="report-version-list">{currentReports.map(r => <article className="report-version" key={r.report_id}><div><strong>{t("reports.versionLabel")} {r.version} · {pretty(r.report_type)}</strong><span>{pretty(r.status)} · {r.language} · {r.created_at ? new Date(r.created_at).toLocaleString(uiLocale()) : "—"}</span>{r.signed_sha256 && <small>{t("reports.signedSha")}: {r.signed_sha256}</small>}{r.supersedes_report_id && <small>{t("reports.supersedes")} {r.supersedes_report_id}</small>}</div><div className="actions-row"><span className={`badge ${badgeClass(r.status)}`}>{pretty(r.status)}</span>{(r.signed_artifact_id || r.artifact_id) && <button className="secondary" onClick={() => download(r.signed_artifact_id || r.artifact_id)}>{t("reports.pdf")}</button>}{r.status === "DRAFT"&&canSignOutReports&&<button className="primary" disabled={!currentReportabilityReady} onClick={() => finalize(r)}>{t("reports.signout")}</button>}{r.status === "DRAFT"&&roleResolved&&!canSignOutReports&&<small className="quiet">{t(sessionRole?"reports.signoutRoleHelp":"reports.authorizationUnavailable")}</small>}</div></article>)}</div>}</section>
 <p className="reports-footnote">{t("reports.validationDisclaimer")}</p>
   </main>;
 }

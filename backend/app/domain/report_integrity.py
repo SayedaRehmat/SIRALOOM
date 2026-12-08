@@ -66,7 +66,11 @@ def has_valid_draft_artifact(db: Session, report: Report) -> bool:
 
     metadata = dict(artifact.metadata_json or {})
     integrity_version = metadata.get("report_content_integrity")
-    content_integrity_valid = integrity_version is None or (
+    # The digest binds the draft PDF to the draft content. Sign-out replaces content_json with the
+    # signed content (sign-out details added), whose integrity the signed artifact carries; a signed
+    # report's draft is then checked for identity, not against the signed content.
+    signed = str(getattr(report, "status", "") or "").upper() in {"FINAL", "SUPERSEDED"}
+    content_integrity_valid = signed or integrity_version is None or (
         integrity_version == REPORT_CONTENT_INTEGRITY_VERSION
         and isinstance(metadata.get("report_content_sha256"), str)
         and metadata["report_content_sha256"] == report_content_sha256(report.content_json or {})

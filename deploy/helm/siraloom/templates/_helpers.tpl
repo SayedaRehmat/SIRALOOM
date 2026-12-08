@@ -1,0 +1,54 @@
+{{- define "siraloom.fullname" -}}{{ .Release.Name }}-siraloom{{- end -}}
+{{- define "siraloom.labels" -}}
+app.kubernetes.io/name: siraloom
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- end -}}
+{{- define "siraloom.secretName" -}}{{ default (printf "%s-secrets" (include "siraloom.fullname" .)) .Values.existingSecret }}{{- end -}}
+{{- define "siraloom.dataClaim" -}}{{ default (printf "%s-data" (include "siraloom.fullname" .)) .Values.storage.data.existingClaim }}{{- end -}}
+{{- define "siraloom.refClaim" -}}{{ default (printf "%s-references" (include "siraloom.fullname" .)) .Values.storage.references.existingClaim }}{{- end -}}
+{{- define "siraloom.image" -}}{{ .root.Values.image.registry }}/{{ .name }}:{{ .root.Values.image.tag }}{{- end -}}
+{{- define "siraloom.backendEnv" -}}
+- name: POSTGRES_PASSWORD
+  valueFrom: { secretKeyRef: { name: {{ include "siraloom.secretName" . }}, key: POSTGRES_PASSWORD } }
+- name: REDIS_PASSWORD
+  valueFrom: { secretKeyRef: { name: {{ include "siraloom.secretName" . }}, key: REDIS_PASSWORD } }
+- name: LOCAL_AUTH_SECRET
+  valueFrom: { secretKeyRef: { name: {{ include "siraloom.secretName" . }}, key: LOCAL_AUTH_SECRET } }
+{{- if .Values.database.bundled }}
+- name: DATABASE_URL
+  value: "postgresql+psycopg://siraloom:$(POSTGRES_PASSWORD)@{{ include "siraloom.fullname" . }}-postgres:5432/siraloom"
+{{- else }}
+- name: DATABASE_URL
+  value: {{ required "database.externalUrl is required when database.bundled=false" .Values.database.externalUrl | quote }}
+{{- end }}
+- name: REDIS_URL
+  value: "redis://:$(REDIS_PASSWORD)@{{ include "siraloom.fullname" . }}-redis:6379/0"
+{{- end -}}
+{{- define "siraloom.dataMounts" -}}
+- { name: data, mountPath: /data/siraloom/artifacts, subPath: artifacts }
+- { name: data, mountPath: /data/siraloom/resource-cache, subPath: resource-cache }
+- { name: data, mountPath: /data/siraloom/scratch, subPath: scratch }
+- { name: references, mountPath: /data/references, readOnly: true }
+{{- if .Values.licensing.existingLicenseSecret }}
+- { name: license, mountPath: /etc/siraloom/license, readOnly: true }
+{{- end }}
+{{- end -}}
+{{- define "siraloom.dataVolumes" -}}
+- name: data
+  persistentVolumeClaim: { claimName: {{ include "siraloom.dataClaim" . }} }
+- name: references
+  persistentVolumeClaim: { claimName: {{ include "siraloom.refClaim" . }}, readOnly: true }
+{{- if .Values.licensing.existingLicenseSecret }}
+- name: license
+  secret: { secretName: {{ .Values.licensing.existingLicenseSecret }} }
+{{- end }}
+{{- end -}}
+{{- define "siraloom.securityContext" -}}
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: { type: RuntimeDefault }
+{{- end -}}

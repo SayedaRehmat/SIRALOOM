@@ -245,3 +245,41 @@ def test_finalization_blocked_until_reportability_final():
         assert False, "Expected finalization gate to reject incomplete reportability"
     except ReportFinalizationError as exc:
         assert "reportability is not FINAL" in str(exc)
+
+
+def _manifest(db, analysis, variant_ids):
+    db.add(AnalysisPartition(
+        id=uuid4(), analysis_id=analysis.id, step_id="normalize",
+        partition_key="0:0", ordinal=0, record_start=0, record_end=len(variant_ids),
+        variant_count=len(variant_ids), status="SUCCEEDED",
+        metadata_json={"variant_ids": [str(v) for v in variant_ids]},
+    ))
+    db.commit()
+
+
+def test_variants_outside_the_interpretation_scope_need_no_classification(monkeypatch):
+    """Local HG002 run: 10,442 normalized variants, one candidate; the report demanded all classified."""
+    from backend.app.domain import candidate_scope
+    from backend.app.domain.candidate_scope import CandidateScope
+
+    db, _, _, analysis, variant, _ = seed("PATHOGENIC")
+    intergenic = uuid4()
+    _manifest(db, analysis, [variant.id, intergenic])
+    monkeypatch.setattr(candidate_scope, "compute_candidate_scope",
+                        lambda _db, _a: CandidateScope("CLINICAL_CANDIDATES", 0.02, frozenset({variant.id}), 2, 1, 1, 0))
+    _, errors = final_reportability_state(db, analysis.id)
+    assert not any("interpretation scope" in e or "do not exactly match" in e for e in errors)
+
+
+def test_unclassified_candidate_in_scope_blocks_the_report(monkeypatch):
+    from backend.app.domain import candidate_scope
+    from backend.app.domain.candidate_scope import CandidateScope
+
+    db, _, _, analysis, variant, _ = seed("PATHOGENIC")
+    candidate = uuid4()
+    _manifest(db, analysis, [variant.id, candidate])
+    monkeypatch.setattr(candidate_scope, "compute_candidate_scope",
+                        lambda _db, _a: CandidateScope("CLINICAL_CANDIDATES", 0.02, frozenset({variant.id, candidate}), 2, 2, 0, 0))
+    ready, errors = final_reportability_state(db, analysis.id)
+    assert not ready
+    assert any("1 variant(s) in the interpretation scope" in e for e in errors)

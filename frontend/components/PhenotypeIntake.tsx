@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLanguage } from "../lib/i18n";
+import type { TranslationKey } from "../lib/messages";
+import { uiLocale } from "../lib/locale";
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<any>;
 type Props = { caseId: string; apiFetch: ApiFetch };
@@ -33,19 +36,20 @@ const AGE_UNITS = ["YEARS", "MONTHS", "WEEKS", "DAYS"];
 const LATERALITY = ["UNKNOWN", "LEFT", "RIGHT", "BILATERAL", "UNILATERAL", "MIDLINE", "NOT_APPLICABLE"];
 const TEMPORAL = ["UNKNOWN", "CONTINUOUS", "EPISODIC", "RECURRENT", "PROGRESSIVE", "REGRESSIVE", "STATIC"];
 
-function toIso8601Duration(value: string, unit: string): string {
+function toIso8601Duration(value: string, unit: string, t: (key: TranslationKey) => string): string {
   const numeric = value.trim();
   if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(numeric) || !Number.isFinite(Number(numeric)) || Number(numeric) < 0) {
-    throw new Error("Age values must be finite and non-negative.");
+    throw new Error(t("phenotypeIntake.ageInvalid"));
   }
   const suffix: Record<string, string> = { YEARS: "Y", MONTHS: "M", WEEKS: "W", DAYS: "D" };
   const component = suffix[unit];
-  if (!component) throw new Error("Unsupported age unit.");
+  if (!component) throw new Error(t("phenotypeIntake.ageUnitUnsupported"));
   return `P${numeric}${component}`;
 }
 
 
 export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
+  const { t, label: enumText } = useLanguage();
   const [rows, setRows] = useState<PhenotypeRow[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [termQuery, setTermQuery] = useState("");
@@ -93,7 +97,7 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
       setRows(phenotypeResult.phenotypes ?? []);
       setMembers(pedigreeResult.members ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load clinical phenotype intake");
+      setError(err instanceof Error ? err.message : t("phenotypeIntake.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -173,8 +177,8 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
         laterality,
         temporal_pattern: temporalPattern,
       };
-      if (ageValue.trim()) clinicalAttributes.onset_age_iso8601 = toIso8601Duration(ageValue, ageUnit);
-      if (resolutionAgeValue.trim()) clinicalAttributes.resolution_age_iso8601 = toIso8601Duration(resolutionAgeValue, resolutionAgeUnit);
+      if (ageValue.trim()) clinicalAttributes.onset_age_iso8601 = toIso8601Duration(ageValue, ageUnit, t);
+      if (resolutionAgeValue.trim()) clinicalAttributes.resolution_age_iso8601 = toIso8601Duration(resolutionAgeValue, resolutionAgeUnit, t);
       if (severityHpoId.trim()) clinicalAttributes.severity_hpo_id = severityHpoId.trim();
       if (courseHpoId.trim()) clinicalAttributes.clinical_course_hpo_id = courseHpoId.trim();
       const modifiers = modifierIds.split(/[;,\s]+/).map(value => value.trim()).filter(Boolean);
@@ -217,12 +221,12 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
       const resolution = saved?.ontology_resolution?.primary_term?.status ?? "UNKNOWN";
       setNotice(
         resolution === "CURRENT" || resolution === "ALTERNATE_ID"
-          ? `Observation saved; HPO term resolution: ${resolution}.`
-          : `Observation saved, but HPO term resolution is ${resolution}. It remains visible for review and is not silently treated as a validated term.`,
+          ? `${t("phenotypeIntake.saved")} · ${resolution}`
+          : `${t("phenotypeIntake.savedUnresolved")} · ${resolution}`,
       );
       resetForm();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to save phenotype observation");
+      setError(err instanceof Error ? err.message : t("phenotypeIntake.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -232,12 +236,11 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
     <section className="panel" id="clinical-phenotype-intake">
       <div className="panel-head">
         <div>
-          <div className="section-kicker">PRE-ANALYSIS · CLINICAL PHENOTYPE INTAKE</div>
-          <h3>Patient and family phenotype observations</h3>
-          <p className="muted">Record observed clinical findings before variant interpretation. Present, absent, excluded, unknown and not-assessed states remain distinct.</p>
+          <div className="section-kicker">{t("phenotypeIntake.kicker")}</div>
+          <h3>{t("phenotypeIntake.title")}</h3>
         </div>
         <span className={`badge ${ontologyAvailability === "AVAILABLE" ? "success" : "neutral"}`}>
-          HPO ontology: {ontologyAvailability}
+          {t("phenotypeIntake.ontology")}: {ontologyAvailability}
         </span>
       </div>
 
@@ -245,34 +248,34 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
       {notice && <p className="notice" role="status">{notice}</p>}
 
       <div className="clinical-card">
-        <h4>Phenotype term and subject</h4>
+        <h4>{t("phenotypeIntake.termSection")}</h4>
         <div className="m10-form-grid">
-          <label>HPO term search or identifier
-            <input value={termQuery} onChange={event => { setTermQuery(event.target.value); setHpoId(""); setLabel(""); }} placeholder="Search a clinical feature or enter HP:0000000" />
+          <label>{t("phenotypeIntake.termSearch")}
+            <input value={termQuery} onChange={event => { setTermQuery(event.target.value); setHpoId(""); setLabel(""); }} placeholder={t("phenotypeIntake.termSearchPlaceholder")} />
           </label>
-          <label>HPO identifier
+          <label>{t("phenotypeIntake.hpoId")}
             <input value={hpoId} onChange={event => setHpoId(event.target.value.toUpperCase())} placeholder="HP:0000000" />
           </label>
-          <label>Term label (clinical display)
-            <input value={label} onChange={event => setLabel(event.target.value)} maxLength={500} placeholder="Resolved HPO label or clinician wording" />
+          <label>{t("phenotypeIntake.termLabel")}
+            <input value={label} onChange={event => setLabel(event.target.value)} maxLength={500} placeholder={t("phenotypeIntake.termLabelPlaceholder")} />
           </label>
-          <label>Observation subject
+          <label>{t("phenotypeIntake.subject")}
             <select value={subjectMemberId} onChange={event => setSubjectMemberId(event.target.value)}>
-              <option value="">Proband / primary patient</option>
-              {members.map(member => <option key={member.id} value={member.id}>{member.member_identifier}{member.relationship_to_proband ? ` · ${member.relationship_to_proband}` : ""}{member.is_proband ? " · proband" : ""}</option>)}
+              <option value="">{t("phenotypeIntake.subjectProband")}</option>
+              {members.map(member => <option key={member.id} value={member.id}>{member.member_identifier}{member.relationship_to_proband ? ` · ${member.relationship_to_proband}` : ""}{member.is_proband ? ` · ${t("phenotypeIntake.proband")}` : ""}</option>)}
             </select>
           </label>
-          <label>Clinical status
+          <label>{t("phenotypeIntake.status")}
             <select value={status} onChange={event => setStatus(event.target.value)}>
-              {STATUSES.map(value => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}
+              {STATUSES.map(value => <option key={value} value={value}>{enumText(value)}</option>)}
             </select>
           </label>
-          <label>Observed at
+          <label>{t("phenotypeIntake.observedAt")}
             <input type="datetime-local" value={observedAt} onChange={event => setObservedAt(event.target.value)} />
           </label>
         </div>
         {terms.length > 0 && (
-          <div className="stack" role="listbox" aria-label="HPO search results">
+          <div className="stack" role="listbox" aria-label={t("phenotypeIntake.searchResults")}>
             {terms.map(term => (
               <button type="button" className="secondary" key={term.hpo_id} onClick={() => selectTerm(term)}>
                 <strong>{term.hpo_id}</strong> · {term.label}
@@ -280,95 +283,95 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
             ))}
           </div>
         )}
-        {ontologyAvailability === "UNAVAILABLE" && <p className="quiet">No single approved, technically qualified HPO ontology is available for this case. You may preserve the entered identifier, but SIRALOOM will mark its resolution unavailable and require review.</p>}
-        {selectedMember && <p className="quiet">This observation belongs to family member {selectedMember.member_identifier}; it will not be merged into the proband's phenotype set.</p>}
+        {ontologyAvailability === "UNAVAILABLE" && <p className="quiet">{t("phenotypeIntake.ontologyUnavailable")}</p>}
+        {selectedMember && <p className="quiet">{t("phenotypeIntake.familyMemberSubject")}: {selectedMember.member_identifier}</p>}
       </div>
 
       <div className="clinical-card">
-        <h4>Clinical characterization</h4>
+        <h4>{t("phenotypeIntake.characterization")}</h4>
         <div className="m10-form-grid">
-          <label>Onset description
-            <input value={onset} onChange={event => setOnset(event.target.value)} maxLength={200} placeholder="e.g. since infancy; first noted at age 4" />
+          <label>{t("phenotypeIntake.onsetDescription")}
+            <input value={onset} onChange={event => setOnset(event.target.value)} maxLength={200} placeholder={t("phenotypeIntake.onsetPlaceholder")} />
           </label>
-          <label>Onset age value
-            <input type="number" min="0" step="any" value={ageValue} onChange={event => setAgeValue(event.target.value)} placeholder="Age at onset" />
+          <label>{t("phenotypeIntake.onsetAge")}
+            <input type="number" min="0" step="any" value={ageValue} onChange={event => setAgeValue(event.target.value)} placeholder={t("phenotypeIntake.onsetAgePlaceholder")} />
           </label>
-          <label>Age unit
-            <select value={ageUnit} onChange={event => setAgeUnit(event.target.value)}>{AGE_UNITS.map(unit => <option key={unit}>{unit}</option>)}</select>
+          <label>{t("phenotypeIntake.ageUnit")}
+            <select value={ageUnit} onChange={event => setAgeUnit(event.target.value)}>{AGE_UNITS.map(unit => <option key={unit} value={unit}>{enumText(unit)}</option>)}</select>
           </label>
-          <label>Resolution age value (if resolved)
-            <input type="number" min="0" step="any" value={resolutionAgeValue} onChange={event => setResolutionAgeValue(event.target.value)} placeholder="Age when feature resolved" />
+          <label>{t("phenotypeIntake.resolutionAge")}
+            <input type="number" min="0" step="any" value={resolutionAgeValue} onChange={event => setResolutionAgeValue(event.target.value)} placeholder={t("phenotypeIntake.resolutionAgePlaceholder")} />
           </label>
-          <label>Resolution age unit
-            <select value={resolutionAgeUnit} onChange={event => setResolutionAgeUnit(event.target.value)}>{AGE_UNITS.map(unit => <option key={unit}>{unit}</option>)}</select>
+          <label>{t("phenotypeIntake.resolutionAgeUnit")}
+            <select value={resolutionAgeUnit} onChange={event => setResolutionAgeUnit(event.target.value)}>{AGE_UNITS.map(unit => <option key={unit} value={unit}>{enumText(unit)}</option>)}</select>
           </label>
-          <label>Severity (clinician wording)
-            <input value={severity} onChange={event => setSeverity(event.target.value)} maxLength={100} placeholder="Clinician-recorded severity" />
+          <label>{t("phenotypeIntake.severityWording")}
+            <input value={severity} onChange={event => setSeverity(event.target.value)} maxLength={100} placeholder={t("phenotypeIntake.severityPlaceholder")} />
           </label>
-          <label>Severity HPO ID
-            <input value={severityHpoId} onChange={event => setSeverityHpoId(event.target.value.toUpperCase())} placeholder="Optional HP:... severity term" />
+          <label>{t("phenotypeIntake.severityHpo")}
+            <input value={severityHpoId} onChange={event => setSeverityHpoId(event.target.value.toUpperCase())} placeholder={t("phenotypeIntake.hpoOptional")} />
           </label>
-          <label>Laterality
-            <select value={laterality} onChange={event => setLaterality(event.target.value)}>{LATERALITY.map(value => <option key={value}>{value}</option>)}</select>
+          <label>{t("phenotypeIntake.laterality")}
+            <select value={laterality} onChange={event => setLaterality(event.target.value)}>{LATERALITY.map(value => <option key={value} value={value}>{enumText(value)}</option>)}</select>
           </label>
-          <label>Temporal pattern
-            <select value={temporalPattern} onChange={event => setTemporalPattern(event.target.value)}>{TEMPORAL.map(value => <option key={value}>{value}</option>)}</select>
+          <label>{t("phenotypeIntake.temporal")}
+            <select value={temporalPattern} onChange={event => setTemporalPattern(event.target.value)}>{TEMPORAL.map(value => <option key={value} value={value}>{enumText(value)}</option>)}</select>
           </label>
-          <label>Clinical course HPO ID
-            <input value={courseHpoId} onChange={event => setCourseHpoId(event.target.value.toUpperCase())} placeholder="Optional HP:..." />
+          <label>{t("phenotypeIntake.courseHpo")}
+            <input value={courseHpoId} onChange={event => setCourseHpoId(event.target.value.toUpperCase())} placeholder={t("phenotypeIntake.courseHpoPlaceholder")} />
           </label>
-          <label>HPO modifier IDs (comma-separated)
-            <input value={modifierIds} onChange={event => setModifierIds(event.target.value.toUpperCase())} placeholder="Optional HP:... modifiers" />
+          <label>{t("phenotypeIntake.modifiers")}
+            <input value={modifierIds} onChange={event => setModifierIds(event.target.value.toUpperCase())} placeholder={t("phenotypeIntake.modifiersPlaceholder")} />
           </label>
         </div>
-        <h4>Anatomical site and episodic frequency (optional)</h4>
+        <h4>{t("phenotypeIntake.siteSection")}</h4>
         <div className="m10-form-grid">
-          <label>Terminology system URI
-            <input value={siteSystem} onChange={event => setSiteSystem(event.target.value)} placeholder="e.g. SNOMED CT system URI" />
+          <label>{t("phenotypeIntake.siteSystem")}
+            <input value={siteSystem} onChange={event => setSiteSystem(event.target.value)} placeholder={t("phenotypeIntake.siteSystemPlaceholder")} />
           </label>
-          <label>Site code
-            <input value={siteCode} onChange={event => setSiteCode(event.target.value)} placeholder="Code" />
+          <label>{t("phenotypeIntake.siteCode")}
+            <input value={siteCode} onChange={event => setSiteCode(event.target.value)} placeholder={t("phenotypeIntake.code")} />
           </label>
-          <label>Site display
-            <input value={siteDisplay} onChange={event => setSiteDisplay(event.target.value)} placeholder="Human-readable site" />
+          <label>{t("phenotypeIntake.siteDisplay")}
+            <input value={siteDisplay} onChange={event => setSiteDisplay(event.target.value)} placeholder={t("phenotypeIntake.siteDisplayPlaceholder")} />
           </label>
-          <label>Episodes per period
-            <input type="number" min="1" step="1" value={episodeCount} onChange={event => setEpisodeCount(event.target.value)} placeholder="Count" />
+          <label>{t("phenotypeIntake.episodes")}
+            <input type="number" min="1" step="1" value={episodeCount} onChange={event => setEpisodeCount(event.target.value)} placeholder={t("phenotypeIntake.count")} />
           </label>
-          <label>Period value
-            <input type="number" min="0.001" step="any" value={episodePeriod} onChange={event => setEpisodePeriod(event.target.value)} placeholder="Period" />
+          <label>{t("phenotypeIntake.periodValue")}
+            <input type="number" min="0.001" step="any" value={episodePeriod} onChange={event => setEpisodePeriod(event.target.value)} placeholder={t("phenotypeIntake.period")} />
           </label>
-          <label>Period unit
-            <select value={episodeUnit} onChange={event => setEpisodeUnit(event.target.value)}>{["HOURS", "DAYS", "WEEKS", "MONTHS", "YEARS"].map(unit => <option key={unit}>{unit}</option>)}</select>
+          <label>{t("phenotypeIntake.periodUnit")}
+            <select value={episodeUnit} onChange={event => setEpisodeUnit(event.target.value)}>{["HOURS", "DAYS", "WEEKS", "MONTHS", "YEARS"].map(unit => <option key={unit} value={unit}>{enumText(unit)}</option>)}</select>
           </label>
         </div>
       </div>
 
       <div className="clinical-card">
-        <h4>Evidence and source provenance</h4>
+        <h4>{t("phenotypeIntake.provenance")}</h4>
         <div className="m10-form-grid">
-          <label>Observation source
+          <label>{t("phenotypeIntake.source")}
             <select value={source} onChange={event => setSource(event.target.value)}>
-              <option>CLINICAL_INPUT</option><option>CLINICIAN_EXAMINATION</option><option>MEDICAL_RECORD</option><option>FAMILY_HISTORY</option><option>LABORATORY_REPORT</option><option>PATIENT_REPORTED</option><option>OTHER</option>
+              <option value="CLINICAL_INPUT">{enumText("CLINICAL_INPUT")}</option><option value="CLINICIAN_EXAMINATION">{enumText("CLINICIAN_EXAMINATION")}</option><option value="MEDICAL_RECORD">{enumText("MEDICAL_RECORD")}</option><option value="FAMILY_HISTORY">{enumText("FAMILY_HISTORY")}</option><option value="LABORATORY_REPORT">{enumText("LABORATORY_REPORT")}</option><option value="PATIENT_REPORTED">{enumText("PATIENT_REPORTED")}</option><option value="OTHER">{enumText("OTHER")}</option>
             </select>
           </label>
-          <label>Source document / accession / reference
-            <input value={evidenceReference} onChange={event => setEvidenceReference(event.target.value)} maxLength={1000} placeholder="Document identifier or source reference" />
+          <label>{t("phenotypeIntake.reference")}
+            <input value={evidenceReference} onChange={event => setEvidenceReference(event.target.value)} maxLength={1000} placeholder={t("phenotypeIntake.referencePlaceholder")} />
           </label>
         </div>
-        <label>Clinical note / evidence context
-          <textarea value={clinicalNote} onChange={event => setClinicalNote(event.target.value)} rows={3} maxLength={5000} placeholder="Record the source and context; avoid unsupported interpretation." />
+        <label>{t("phenotypeIntake.note")}
+          <textarea value={clinicalNote} onChange={event => setClinicalNote(event.target.value)} rows={3} maxLength={5000} placeholder={t("phenotypeIntake.notePlaceholder")} />
         </label>
         <div className="actions-row">
-          <button type="button" className="primary" onClick={save} disabled={saving || !hpoId.trim()}>{saving ? "Saving…" : "Save phenotype observation"}</button>
-          <button type="button" className="secondary" onClick={resetForm} disabled={saving}>Clear form</button>
-          <button type="button" className="secondary" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "Refresh observations"}</button>
+          <button type="button" className="primary" onClick={save} disabled={saving || !hpoId.trim()}>{saving ? t("phenotypeIntake.saving") : t("phenotypeIntake.save")}</button>
+          <button type="button" className="secondary" onClick={resetForm} disabled={saving}>{t("phenotypeIntake.clear")}</button>
+          <button type="button" className="secondary" onClick={() => void refresh()} disabled={loading}>{loading ? t("phenotypeIntake.refreshing") : t("phenotypeIntake.refresh")}</button>
         </div>
       </div>
 
       <div className="clinical-card">
-        <h4>Recorded phenotype observations ({rows.length})</h4>
-        {loading ? <p className="quiet">Loading observations…</p> : rows.length === 0 ? <p className="quiet">No phenotype observations have been recorded. Absence of records is not interpreted as absence of clinical features.</p> : (
+        <h4>{t("phenotypeIntake.recorded")} ({rows.length})</h4>
+        {loading ? <p className="quiet">{t("phenotypeIntake.loading")}</p> : rows.length === 0 ? <p className="quiet">{t("phenotypeIntake.none")}</p> : (
           <div className="stack">
             {rows.map(row => {
               const resolution = row.ontology_resolution?.primary_term?.status ?? "NOT_RECORDED";
@@ -376,12 +379,12 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
               return (
                 <article className="keyline" key={row.phenotype_id}>
                   <div>
-                    <strong>{row.canonical_hpo_id || row.hpo_id} · {row.label || row.ontology_resolution?.primary_term?.label || "Unresolved term"}</strong>
-                    <div>{row.phenotype_status.replaceAll("_", " ")} · {member ? member.member_identifier : "Proband / primary patient"} · HPO {resolution}</div>
-                    <small>{row.observed_at ? new Date(row.observed_at).toLocaleString() : "Observation time not supplied"}{row.onset ? ` · Onset: ${row.onset}` : ""}{row.severity ? ` · Severity: ${row.severity}` : ""}{row.clinical_attributes?.severity_hpo_id ? ` · Severity term: ${row.clinical_attributes.severity_hpo_id}` : ""}</small>
-                    {resolution !== "CURRENT" && resolution !== "ALTERNATE_ID" && <small className="danger-text">Requires terminology review; not treated as a validated HPO term.</small>}
-                    {row.clinical_attributes && Object.keys(row.clinical_attributes).length > 0 && <details><summary>Clinical attributes</summary><pre>{JSON.stringify(row.clinical_attributes, null, 2)}</pre></details>}
-                    {row.evidence && Object.keys(row.evidence).length > 0 && <details><summary>Source evidence</summary><pre>{JSON.stringify(row.evidence, null, 2)}</pre></details>}
+                    <strong>{row.canonical_hpo_id || row.hpo_id} · {row.label || row.ontology_resolution?.primary_term?.label || t("phenotypeIntake.unresolvedTerm")}</strong>
+                    <div>{enumText(row.phenotype_status)} · {member ? member.member_identifier : t("phenotypeIntake.subjectProband")} · HPO {resolution}</div>
+                    <small>{row.observed_at ? new Date(row.observed_at).toLocaleString(uiLocale()) : t("phenotypeIntake.observedAtMissing")}{row.onset ? ` · ${t("phenotypeIntake.onset")}: ${row.onset}` : ""}{row.severity ? ` · ${t("phenotypeIntake.severity")}: ${row.severity}` : ""}{row.clinical_attributes?.severity_hpo_id ? ` · ${t("phenotypeIntake.severityTerm")}: ${row.clinical_attributes.severity_hpo_id}` : ""}</small>
+                    {resolution !== "CURRENT" && resolution !== "ALTERNATE_ID" && <small className="danger-text">{t("phenotypeIntake.needsReview")}</small>}
+                    {row.clinical_attributes && Object.keys(row.clinical_attributes).length > 0 && <details><summary>{t("phenotypeIntake.attributes")}</summary><pre>{JSON.stringify(row.clinical_attributes, null, 2)}</pre></details>}
+                    {row.evidence && Object.keys(row.evidence).length > 0 && <details><summary>{t("phenotypeIntake.evidence")}</summary><pre>{JSON.stringify(row.evidence, null, 2)}</pre></details>}
                   </div>
                 </article>
               );

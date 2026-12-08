@@ -43,3 +43,39 @@ def test_validation_requires_structured_snapshot():
             assert "structured criterion" in str(exc)
         else:
             raise AssertionError("Expected validation to fail")
+
+
+def _spec(db, sid, diseases):
+    db.add(ClinGenSpecification(id=uuid4(), specification_id=sid, version="1", provider="ClinGen", framework="ACMG/AMP",
+                                gene_scope=["MYH7"], disease_scope=diseases, criteria={"BA1": {}}, raw_payload={},
+                                retrieved_at=datetime.now(timezone.utc), validated_for_automation=True,
+                                validation_status="APPROVED_FOR_AUTOMATION"))
+
+
+def test_case_without_disease_uses_the_gene_spec_only_under_the_laboratory_policy():
+    """Regression for the AWS rc15 run: every ClinGen VCEP specification has a disease scope, so a
+    case without a named disease (the truth-set exome) selected none and nothing was assessed."""
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        _spec(db, "GN002", ["hypertrophic cardiomyopathy"])
+        db.commit()
+        selector = ClinGenSpecificationSelector()
+        assert selector.select(db, gene="MYH7").status == "NOT_FOUND"  # default: require a case disease
+        chosen = selector.select(db, gene="MYH7", assume_disease_scope=True)
+        assert chosen.status == "SELECTED" and chosen.selected.disease_assumed
+        assert "hypertrophic cardiomyopathy" in chosen.reason and "reviewer must confirm" in chosen.reason
+        # A case disease that does not match is never overridden by the policy.
+        assert selector.select(db, gene="MYH7", disease="dilated cardiomyopathy", assume_disease_scope=True).status == "NOT_FOUND"
+        matched = selector.select(db, gene="MYH7", disease="Hypertrophic Cardiomyopathy", assume_disease_scope=True)
+        assert matched.status == "SELECTED" and not matched.selected.disease_assumed
+
+
+def test_assumed_disease_scope_never_resolves_a_choice_between_specifications():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        _spec(db, "GN002", ["hypertrophic cardiomyopathy"])
+        _spec(db, "GN999", ["left ventricular noncompaction"])
+        db.commit()
+        assert ClinGenSpecificationSelector().select(db, gene="MYH7", assume_disease_scope=True).status == "AMBIGUOUS"

@@ -319,6 +319,23 @@ def register_resource(
             execution["location"] = str(package_fasta)
             manifest["execution"] = execution
             location = str(package_fasta)
+            # Fail at registration, not after a multi-gigabyte staging, when the
+            # package's execution contract does not fit laboratory ownership.
+            from backend.app.domain.resource_source_contract import (
+                ResourceSourceContractError,
+                validate_execution_contract,
+            )
+
+            try:
+                validate_execution_contract(
+                    dict(execution),
+                    resource_provider=provider,
+                    resource_access_method=access_method,
+                    resource_location=location,
+                    resource_organization_id=organization_id,
+                )
+            except ResourceSourceContractError as exc:
+                raise HTTPException(status_code=422, detail=f"Reference package execution contract: {exc}") from exc
             resource_metadata = manifest
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -908,6 +925,35 @@ def qualify_resource(resource_id: UUID, payload: dict, db: Session = Depends(get
             "qualification_id": str(qualification.id), "qualification_version": version,
             "qualification_status": qualification.status, "passed": None, "outcome": "QUEUED",
             "activation_blockers": [], "checks": qualification.checks_json}
+
+
+@router.post("/{resource_id}/retire")
+def retire_resource(
+    resource_id: UUID,
+    payload: dict,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Withdraw an active resource (faulty release, wrong dataset); new analyses stop using it.
+
+    Analyses that already ran keep their recorded resource identity. The reason is audited.
+    """
+    require_role(principal, frozenset({"platform_admin", "lab_director"}))
+    row = _require_resource_lifecycle_access(db.get(Resource, resource_id), principal)
+    reason = str(payload.get("reason") or "").strip()
+    if len(reason) < 10:
+        raise HTTPException(status_code=422, detail="A reason of at least 10 characters is required")
+    if row.status != "ACTIVE":
+        raise HTTPException(status_code=409, detail=f"Only an active resource can be retired (status {row.status})")
+    before = {"resource_id": str(row.id), "version": row.version, "status": row.status}
+    row.status = "SUPERSEDED"
+    AuditService(db).record(
+        event_type="RESOURCE_VERSION_RETIRED", case_id=None, analysis_id=None, actor_type="HUMAN",
+        actor_id=str(principal.user_id), subject_type="RESOURCE", subject_id=str(row.id), operation="RETIRE",
+        before_state=before, after_state={**before, "status": row.status}, reason=reason,
+    )
+    db.commit()
+    return {"resource_id": str(row.id), "status": row.status, "version": row.version}
 
 
 @router.post("/{resource_id}/activate")

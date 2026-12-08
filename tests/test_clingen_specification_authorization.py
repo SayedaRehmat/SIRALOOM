@@ -5,8 +5,11 @@ import pytest
 from fastapi import HTTPException
 
 
-def test_clingen_global_specification_import_requires_platform_role():
+def test_clingen_global_specification_import_requires_platform_role_on_hosted_service(monkeypatch):
     from backend.app.api.v1.clingen import ClinGenImportRequest, import_specification
+    from backend.app.config import settings
+
+    monkeypatch.setattr(settings, "deployment_mode", "hosted")
 
     with pytest.raises(HTTPException) as exc:
         import_specification(
@@ -17,8 +20,11 @@ def test_clingen_global_specification_import_requires_platform_role():
     assert exc.value.status_code == 403
 
 
-def test_clingen_global_automation_validation_requires_platform_role_before_read():
+def test_clingen_global_automation_validation_requires_platform_role_before_read(monkeypatch):
     from backend.app.api.v1.clingen import ClinGenValidationRequest, validate_specification
+    from backend.app.config import settings
+
+    monkeypatch.setattr(settings, "deployment_mode", "hosted")
 
     class ForbiddenDB:
         def get(self, *_args):
@@ -140,3 +146,17 @@ def test_clingen_import_audit_identity_comes_from_authenticated_principal(monkey
 
     assert observed["actor_id"] == str(user_id)
     assert observed["actor_type"] == "HUMAN"
+
+
+@pytest.mark.parametrize("role,allowed", [
+    ("organization_admin", True), ("lab_director", True),
+    ("clinical_geneticist", False), ("bioinformatician", False), ("reviewer", False),
+])
+def test_self_hosted_laboratory_governs_its_own_clingen_specifications(monkeypatch, role, allowed):
+    from backend.app.auth.authorization import scientific_governance_roles
+    from backend.app.config import settings
+
+    monkeypatch.setattr(settings, "deployment_mode", "self_hosted")
+    assert (role in scientific_governance_roles()) is allowed
+    monkeypatch.setattr(settings, "deployment_mode", "hosted")
+    assert role not in scientific_governance_roles()

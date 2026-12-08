@@ -1,0 +1,137 @@
+"""Versioned, SOP-backed laboratory policies.
+
+CALLER_PIPELINES: the variant-caller pipelines the laboratory has validated, with the documented
+field deviations it accepts for each (for example DRAGEN's Phred-scaled FORMAT/GP). Laboratories
+validate a caller pipeline once under their quality system (CAP/CLIA, ISO 15189); every file from
+that pipeline is then analysable without a per-file decision. Value:
+
+    {"pipelines": [{"caller_profile_id": "dragen_snv_germline", "caller_version": "4.2.4" | "*",
+                    "accepted_deviations": [{"field_id": "GP", "status": "HEADER_DECLARED_PHRED_SCALE"}]}]}
+
+CANDIDATE_SCOPE: which variants enter evidence collection and ACMG classification (see
+backend.app.domain.candidate_scope). Value:
+
+    {"mode": "CLINICAL_CANDIDATES" | "ALL_VARIANTS", "max_population_frequency": 0.05}
+
+REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
+as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:
+
+    {"classification_approval": true | false, "report_signout": true | false}
+"""
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import select
+
+CALLER_PIPELINES = "CALLER_PIPELINES"
+CANDIDATE_SCOPE = "CANDIDATE_SCOPE"
+REVIEW_INDEPENDENCE = "REVIEW_INDEPENDENCE"
+KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE})
+
+
+class LaboratoryPolicyError(ValueError):
+    pass
+
+
+def active_policy(db, organization_id: UUID, key: str):
+    from backend.app.infrastructure.db.models import LaboratoryPolicy
+
+    return db.scalar(select(LaboratoryPolicy).where(
+        LaboratoryPolicy.organization_id == organization_id, LaboratoryPolicy.policy_key == key,
+        LaboratoryPolicy.status == "ACTIVE",
+    ).order_by(LaboratoryPolicy.version.desc()).limit(1))
+
+
+def _validate(key: str, value: dict) -> dict:
+    if key not in KNOWN_POLICIES:
+        raise LaboratoryPolicyError(f"Unknown laboratory policy {key!r}")
+    if key == REVIEW_INDEPENDENCE:
+        clean = {}
+        for field in ("classification_approval", "report_signout"):
+            if not isinstance(value.get(field), bool):
+                raise LaboratoryPolicyError(f"REVIEW_INDEPENDENCE.{field} must be true or false")
+            clean[field] = value[field]
+        return clean
+    if key == CANDIDATE_SCOPE:
+        from backend.app.domain.candidate_scope import scope_policy
+
+        try:
+            mode, threshold = scope_policy({"candidate_scope": value})
+        except (TypeError, ValueError) as exc:
+            raise LaboratoryPolicyError(str(exc)) from exc
+        return {"mode": mode, "max_population_frequency": threshold}
+    pipelines = value.get("pipelines")
+    if not isinstance(pipelines, list) or not pipelines:
+        raise LaboratoryPolicyError("CALLER_PIPELINES requires a non-empty 'pipelines' list")
+    clean = []
+    for item in pipelines:
+        profile = str((item or {}).get("caller_profile_id") or "").strip()
+        version = str((item or {}).get("caller_version") or "").strip()
+        deviations = (item or {}).get("accepted_deviations") or []
+        if not profile or not version:
+            raise LaboratoryPolicyError("Each pipeline needs caller_profile_id and caller_version ('*' for any)")
+        if not isinstance(deviations, list) or any(
+            not isinstance(d, dict) or not d.get("field_id") or not d.get("status") for d in deviations
+        ):
+            raise LaboratoryPolicyError("accepted_deviations entries need field_id and status")
+        clean.append({"caller_profile_id": profile, "caller_version": version,
+                      "accepted_deviations": [{"field_id": str(d["field_id"]), "status": str(d["status"])} for d in deviations]})
+    return {"pipelines": clean}
+
+
+def set_policy(db, *, organization_id: UUID, key: str, value: dict, sop_reference: str, reason: str, actor_id: UUID):
+    from backend.app.infrastructure.db.models import LaboratoryPolicy
+
+    if not sop_reference.strip() or len(reason.strip()) < 10:
+        raise LaboratoryPolicyError("An SOP reference and a reason are required")
+    clean = _validate(key, value)
+    current = active_policy(db, organization_id, key)
+    version = 1
+    if current is not None:
+        current.status = "RETIRED"
+        version = current.version + 1
+    row = LaboratoryPolicy(id=uuid4(), organization_id=organization_id, policy_key=key, version=version,
+                           status="ACTIVE", value=clean, sop_reference=sop_reference.strip(), reason=reason.strip(),
+                           approved_by=actor_id, approved_at=datetime.now(UTC))
+    db.add(row)
+    db.flush()
+    return row
+
+
+def covered_by_caller_policy(policy, caller_provenance: dict) -> bool:
+    """True when the laboratory has validated this caller pipeline for every deviation the file shows."""
+    if policy is None or not isinstance(caller_provenance, dict):
+        return False
+    profile = caller_provenance.get("caller_profile_id")
+    version = caller_provenance.get("caller_version")
+    deviations = caller_provenance.get("field_semantic_deviations") or []
+    if not profile or not deviations:
+        return False
+    for pipeline in (policy.value or {}).get("pipelines", []):
+        if pipeline.get("caller_profile_id") != profile:
+            continue
+        if pipeline.get("caller_version") not in {"*", version}:
+            continue
+        accepted = {(d["field_id"], d["status"]) for d in pipeline.get("accepted_deviations", [])}
+        if all((d.get("field_id"), d.get("status")) in accepted for d in deviations):
+            return True
+    return False
+
+
+def independent_review_required(db, organization_id: UUID | None, step: str) -> bool:
+    """Whether the laboratory requires a different person for this step.
+
+    step: "classification_approval" or "report_signout". Without an active policy, report sign-out
+    follows the deployment setting REPORT_INDEPENDENT_SIGNOUT_REQUIRED and classification approval
+    is not restricted.
+    """
+    policy = active_policy(db, organization_id, REVIEW_INDEPENDENCE) if organization_id else None
+    if policy is not None and isinstance((policy.value or {}).get(step), bool):
+        return bool(policy.value[step])
+    if step == "report_signout":
+        from backend.app.config import settings
+
+        return bool(settings.report_independent_signout_required)
+    return False

@@ -10,7 +10,10 @@ This module is deliberately conservative:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import math
+from pathlib import Path
 from dataclasses import dataclass
 from numbers import Real
 from typing import Any
@@ -119,7 +122,82 @@ class AutomatedAssessmentResult:
 
 
 class SpecificationBindingError(ValueError):
-    pass
+    def __init__(self, message: str, code: str = "ACMG_SPECIFICATION_BINDING_INVALID"):
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class GovernedSpecificationScope:
+    """What the profile's ACMG_RULE_SPECIFICATION resource allows the assessment to use."""
+
+    mode: str
+    specification_id: str | None
+    specification_version: str | None
+    allowed: frozenset[tuple[str, str]] | None
+    # Variants to which BA1 must not be applied (e.g. the ClinGen SVI BA1 exception list),
+    # as SIRALOOM canonical keys, declared and cited in the qualified resource's metadata.
+    ba1_exceptions: frozenset[str] = frozenset()
+
+
+def _ba1_exceptions(metadata: dict[str, Any]) -> frozenset[str]:
+    """Cited BA1 exceptions from the qualified resource's metadata; malformed entries fail closed."""
+    import re
+
+    entries = metadata.get("ba1_exceptions") or []
+    if not isinstance(entries, list):
+        raise SpecificationBindingError("ba1_exceptions must be a list", "ACMG_BA1_EXCEPTIONS_INVALID")
+    keys = set()
+    for entry in entries:
+        key = str((entry or {}).get("canonical_key") or "") if isinstance(entry, dict) else ""
+        source = str((entry or {}).get("source") or "") if isinstance(entry, dict) else ""
+        if not re.fullmatch(r"GRCh3[78]:[0-9XYM]{1,2}:[0-9]+:[ACGTN]+:[ACGTN]+", key) or not source.startswith("https://"):
+            raise SpecificationBindingError(
+                "Each BA1 exception needs a SIRALOOM canonical_key and an https source citation",
+                "ACMG_BA1_EXCEPTIONS_INVALID",
+            )
+        keys.add(key)
+    return frozenset(keys)
+
+
+def _load_registry_snapshot(resource: Any) -> frozenset[tuple[str, str]]:
+    """Read the staged CSpec registry snapshot and verify it against the qualified checksum."""
+    location = str(getattr(resource, "location", "") or "").strip()
+    expected = str(getattr(resource, "checksum", "") or "").strip().lower()
+    if not location or not expected:
+        raise SpecificationBindingError(
+            "Per-gene ClinGen resource must record the staged registry snapshot location and checksum.",
+            "ACMG_SPECIFICATION_SNAPSHOT_INVALID",
+        )
+    try:
+        raw = Path(location).read_bytes()
+    except OSError as exc:
+        raise SpecificationBindingError(
+            f"Governed ClinGen registry snapshot is not readable at {location}: {exc}",
+            "ACMG_SPECIFICATION_SNAPSHOT_INVALID",
+        ) from exc
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise SpecificationBindingError(
+            "Governed ClinGen registry snapshot does not match its qualified SHA-256.",
+            "ACMG_SPECIFICATION_SNAPSHOT_INVALID",
+        )
+    try:
+        document = json.loads(raw)
+        allowed = frozenset(
+            (str(item["specification_id"]), str(item["version"]))
+            for item in document["specifications"]
+        )
+    except (ValueError, KeyError, TypeError) as exc:
+        raise SpecificationBindingError(
+            "Governed ClinGen registry snapshot is not a valid siraloom.clingen-cspec-registry-snapshot document.",
+            "ACMG_SPECIFICATION_SNAPSHOT_INVALID",
+        ) from exc
+    if not allowed:
+        raise SpecificationBindingError(
+            "Governed ClinGen registry snapshot lists no specifications.",
+            "ACMG_SPECIFICATION_SNAPSHOT_INVALID",
+        )
+    return allowed
 
 
 class ACMGSpecificationAssessmentService:
@@ -127,6 +205,50 @@ class ACMGSpecificationAssessmentService:
 
     def __init__(self, selector: ClinGenSpecificationSelector | None = None):
         self.selector = selector or ClinGenSpecificationSelector()
+        self._scopes: dict[tuple[str, str], GovernedSpecificationScope] = {}
+        # Specification selection depends only on gene, disease and the governed scope, so it is
+        # made once per gene for a case instead of once per variant (the selector reads the whole
+        # specification registry; on a 100k-variant case that dominated the ACMG step). It also
+        # keeps every variant of a gene on the same specification within one assessment run.
+        self._selections: dict[tuple, object] = {}
+
+    def governed_scope(self, specification_resource: Resource) -> GovernedSpecificationScope:
+        """Validate the ACMG runtime resource once and return the specifications it permits.
+
+        PINNED_SPECIFICATION binds every variant to one declared specification.
+        PER_GENE_VALIDATED_SPECIFICATIONS (exome/panel analyses spanning many VCEPs)
+        lets each variant use the single automation-approved specification covering
+        its gene, restricted to those listed in the staged, checksum-verified registry
+        snapshot; genes without one use the baseline rules.
+        """
+        if specification_resource.resource_type != "ACMG_RULE_SPECIFICATION":
+            raise SpecificationBindingError(
+                "Selected ACMG runtime resource is not an ACMG_RULE_SPECIFICATION."
+            )
+        if specification_resource.provider.strip().upper() != "CLINGEN":
+            raise SpecificationBindingError(
+                f"Selected ACMG runtime provider {specification_resource.provider!r} is not ClinGen."
+            )
+        metadata = dict(specification_resource.metadata_json or {})
+        mode = str(metadata.get("selection_mode") or "PINNED_SPECIFICATION").strip().upper()
+        exceptions = _ba1_exceptions(metadata)
+        if mode == "PINNED_SPECIFICATION":
+            specification_id = str(metadata.get("specification_id") or "").strip()
+            specification_version = str(metadata.get("specification_version") or "").strip()
+            if not specification_id or not specification_version:
+                raise SpecificationBindingError(
+                    "Qualified ClinGen resource must declare specification_id and specification_version in metadata.",
+                    "ACMG_SPECIFICATION_IDENTITY_MISSING",
+                )
+            return GovernedSpecificationScope(mode, specification_id, specification_version, None, exceptions)
+        if mode == "PER_GENE_VALIDATED_SPECIFICATIONS":
+            key = (str(specification_resource.id), str(getattr(specification_resource, "checksum", "") or ""))
+            if key not in self._scopes:
+                self._scopes[key] = GovernedSpecificationScope(
+                    mode, None, None, _load_registry_snapshot(specification_resource), exceptions
+                )
+            return self._scopes[key]
+        raise SpecificationBindingError(f"Unsupported ClinGen resource selection_mode {mode!r}")
 
     def bind(
         self,
@@ -135,32 +257,28 @@ class ACMGSpecificationAssessmentService:
         gene: str,
         disease: str | None = None,
         specification_resource: Resource | None = None,
+        assume_disease_scope: bool = False,
     ) -> tuple[SpecificationBinding, ClinGenSpecification | None]:
-        specification_id = None
-        specification_version = None
+        scope = GovernedSpecificationScope("UNBOUND", None, None, None)
         if specification_resource is not None:
-            if specification_resource.resource_type != "ACMG_RULE_SPECIFICATION":
-                raise SpecificationBindingError(
-                    "Selected ACMG runtime resource is not an ACMG_RULE_SPECIFICATION."
-                )
-            if specification_resource.provider.strip().upper() != "CLINGEN":
-                raise SpecificationBindingError(
-                    f"Selected ACMG runtime provider {specification_resource.provider!r} is not ClinGen."
-                )
-            metadata = dict(specification_resource.metadata_json or {})
-            specification_id = str(metadata.get("specification_id") or "").strip()
-            specification_version = str(metadata.get("specification_version") or "").strip()
-            if not specification_id or not specification_version:
-                raise SpecificationBindingError(
-                    "Qualified ClinGen resource must declare specification_id and specification_version in metadata."
-                )
-        selection = self.selector.select(
-            db,
-            gene=gene,
-            disease=disease,
-            specification_id=specification_id,
-            specification_version=specification_version,
+            scope = self.governed_scope(specification_resource)
+        selection_key = (
+            (str(specification_resource.id), str(getattr(specification_resource, "checksum", "") or ""))
+            if specification_resource is not None else None,
+            gene, disease, bool(assume_disease_scope),
         )
+        selection = self._selections.get(selection_key)
+        if selection is None:
+            selection = self.selector.select(
+                db,
+                gene=gene,
+                disease=disease,
+                specification_id=scope.specification_id,
+                specification_version=scope.specification_version,
+                **({"allowed": scope.allowed} if scope.allowed is not None else {}),
+                **({"assume_disease_scope": True} if assume_disease_scope else {}),
+            )
+            self._selections[selection_key] = selection
         if selection.status != "SELECTED" or selection.selected is None:
             return (
                 SpecificationBinding(
@@ -200,12 +318,14 @@ class ACMGSpecificationAssessmentService:
         gene: str,
         disease: str | None = None,
         specification_resource: Resource | None = None,
+        assume_disease_scope: bool = False,
     ) -> AutomatedAssessmentResult:
         binding, row = self.bind(
             db,
             gene=gene,
             disease=disease,
             specification_resource=specification_resource,
+            assume_disease_scope=assume_disease_scope,
         )
         if binding.status != "SELECTED" or row is None:
             return AutomatedAssessmentResult(binding.status, binding, (), None)
@@ -280,6 +400,17 @@ class ACMGSpecificationAssessmentService:
                 ))
                 continue
             evaluator_results.append(result)
+
+        exceptions = self.governed_scope(specification_resource).ba1_exceptions if specification_resource is not None else frozenset()
+        if variant.canonical_key in exceptions:
+            evaluator_results = [
+                EvaluatorResult(
+                    r.criterion, False, None, r.direction, "REQUIRES_REVIEW",
+                    "The variant is on the laboratory's cited BA1 exception list; BA1 must not be applied automatically.",
+                    metadata={**(r.metadata or {}), "ba1_exception": True},
+                ) if r.criterion == "BA1" and r.status == "PROPOSED" else r
+                for r in evaluator_results
+            ]
 
         # Evaluators may identify upstream observations, but ACMG criteria must
         # reference persisted Evidence records. Never place PopulationObservation
@@ -409,6 +540,31 @@ class ACMGSpecificationAssessmentService:
             evaluator_results=evaluator_results,
             source_results=source_results,
         )
+        standalone = _ba1_standalone(
+            merged, evaluator_results=evaluator_results, source_results=source_results,
+            merge_error=merge_error, engine_available=engine_selection.engine is not None,
+        )
+        if standalone is not None and unresolved_criteria:
+            # ACMG/AMP 2015 (Richards et al., Table 5): BA1 is stand-alone evidence for a
+            # benign classification, so criteria SIRALOOM cannot execute cannot change it.
+            # Any proposed pathogenic criterion makes the case conflicting and is excluded
+            # by _ba1_standalone, which then returns None.
+            classification = engine_selection.engine.classify(standalone)
+            return AutomatedAssessmentResult(
+                "PROPOSED",
+                binding,
+                tuple(evaluator_results),
+                classification,
+                tuple(merged),
+                tuple(source_results),
+                combination_method=combination.method,
+                combination_metadata={
+                    **combination_metadata,
+                    "classification_automation": "PROPOSED",
+                    "classification_basis": "BA1_STAND_ALONE",
+                    "criteria_not_required_by_ba1": list(unresolved_criteria),
+                },
+            )
         if unresolved_criteria:
             return AutomatedAssessmentResult(
                 "REQUIRES_REVIEW",
@@ -818,6 +974,25 @@ class ACMGSpecificationAssessmentService:
         db.flush()
 
 
+def _ba1_standalone(merged, *, evaluator_results, source_results, merge_error, engine_available: bool):
+    """The BA1 assessment alone, when proposed with evidence and no pathogenic evidence is proposed or pending.
+
+    Pathogenic-direction criteria that are proposed, or awaiting review (for example a PVS1
+    loss-of-function candidate or a predictor score without bound evidence), make the evidence
+    conflicting, so the variant goes to a reviewer instead.
+    """
+    if merge_error or not engine_available:
+        return None
+    ba1 = [a for a in merged if str(a.criterion).upper() == "BA1" and a.status == "PROPOSED" and a.evidence_ids]
+    pathogenic = [a for a in merged if a.status == "PROPOSED" and str(a.direction).upper() == "PATHOGENIC"]
+    pending = [r for r in (*evaluator_results, *source_results)
+               if str(getattr(r, "direction", "")).upper() == "PATHOGENIC"
+               and getattr(r, "status", None) in {"PROPOSED", "REQUIRES_REVIEW"}]
+    if len(ba1) != 1 or pathogenic or pending:
+        return None
+    return ba1
+
+
 def _unresolved_specification_criteria(
     *,
     profile: dict[str, Any],
@@ -835,8 +1010,10 @@ def _unresolved_specification_criteria(
     """
     configured = {
         str(key).upper()
-        for key in profile
+        for key, value in profile.items()
         if _looks_like_acmg_criterion(key)
+        # A criterion the specification marks not applicable needs no assessment.
+        and not (isinstance(value, dict) and value.get("not_applicable"))
     }
     if not configured:
         return ()

@@ -364,3 +364,35 @@ def assess_inheritance(analysis_id: UUID,variant_id: UUID,body: AssessmentInput,
     if audit_changes:
         AuditService(db).record(event_type="INHERITANCE_ASSESSMENT_RECORDED",case_id=analysis.case_id,analysis_id=analysis_id,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="VARIANT_INHERITANCE",subject_id=str(variant_id),operation="UPSERT",after_state={"changes":audit_changes,"observation_fingerprint":fp},reason=body.reviewer_note)
     db.commit(); return {"analysis_id":str(analysis_id),"variant_id":str(variant_id),"observation_fingerprint":fp,"results":results,"important_note":"No automated inheritance compatibility conclusion or ACMG/ClinGen criterion is generated. Review disease-specific mechanism, penetrance, phase, pedigree and required family evidence."}
+
+
+
+@router.post("/analyses/{analysis_id}/family-genotypes", status_code=202)
+def request_family_genotypes(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Record every pedigree member's genotype from the joint-called VCF for all of the proband's variants.
+
+    Relatives are matched through their specimens' VCF sample names. Genotypes a reviewer entered
+    by hand are kept; re-running replaces only previously imported VCF genotypes.
+    """
+    from backend.app.auth.authorization import get_accessible_analysis
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    from backend.app.infrastructure.queue.celery_app import import_family_genotypes_task
+
+    try:
+        import_family_genotypes_task.delay(str(analysis.id), str(principal.user_id))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Family genotype import could not be queued") from exc
+    return {"analysis_id": str(analysis.id), "status": "QUEUED"}
+
+
+@router.get("/analyses/{analysis_id}/variants/{variant_id}/lab-history")
+def variant_lab_history(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """The laboratory's earlier signed classifications of this variant and the number of other cases carrying it."""
+    from backend.app.auth.authorization import get_accessible_analysis
+    from backend.app.domain.lab_history import lab_history
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    return {"analysis_id": str(analysis.id), "variant_id": str(variant_id),
+            **lab_history(db, analysis.id, [variant_id]).get(str(variant_id), {"lab_case_count": 0, "lab_prior_classifications": []})}

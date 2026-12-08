@@ -216,6 +216,11 @@ def test_real_workflow_entrypoint_retries_report_artifact_failure_without_duplic
             assert len(reports) == 1
             assert reports[0].status == "DRAFT"
             assert reports[0].artifact_id is not None
+            # Local walkthrough: workflow drafts were PENDING without report identity, so the
+            # report list refused them ("draft artifact does not match its case and analysis").
+            from backend.app.domain.report_integrity import has_valid_draft_artifact
+
+            assert has_valid_draft_artifact(db, reports[0])
             assert Path(store.local_path(
                 db.get(__import__(
                     "backend.app.infrastructure.db.models", fromlist=["Artifact"]

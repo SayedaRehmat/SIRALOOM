@@ -22,7 +22,7 @@ def validation_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         connect_args={"check_same_thread": False},
     )
     Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine, expire_on_commit=False, class_=Session)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, class_=Session)
     organization_id, case_id, user_id, specimen_id = uuid4(), uuid4(), uuid4(), uuid4()
     with factory() as db:
         organization = Organization(
@@ -261,3 +261,34 @@ def test_worker_persists_caller_review_gate_without_marking_structural_vcf_inval
         assert audit is not None
         assert audit.payload["validation"]["caller_provenance"] == caller_provenance
 
+
+
+def test_worker_validates_index_uploaded_under_conventional_name(validation_runtime, monkeypatch, tmp_path):
+    """An index named <vcf>.tbi must not collide with the copy placed beside the primary VCF."""
+    factory = validation_runtime["factory"]
+    with factory() as db:
+        primary = db.get(Artifact, validation_runtime["artifact_id"])
+        primary.validation_status = "VALID"
+        store = ArtifactStore(tmp_path / "artifacts")
+        index_source = tmp_path / "sample.vcf.tbi"
+        index_source.write_bytes(b"TBI\x01")
+        index = store.put_file(
+            db=db, case_id=validation_runtime["case_id"], analysis_id=None, source_path=index_source,
+            filename="sample.vcf.tbi", artifact_type=ArtifactType.VCF_INDEX_TBI, media_type="application/octet-stream",
+            genome_build="GRCh38", metadata={"ingestion": {"file_kind": "TBI"}}, validation_status="PENDING",
+        )
+        index.paired_artifact_id = primary.id
+        index_id = index.id
+        db.commit()
+    seen = {}
+
+    def fake_validate_index(index_path, primary_filename, primary_path=None, expected_bcftools_version=None):
+        seen["index"] = Path(index_path).read_bytes()
+        seen["beside_primary"] = Path(index_path) == Path(str(primary_path) + ".tbi")
+        return ValidationResult(status="VALID", file_kind="TBI", record_count=None, sample_names=[], detected_build=None,
+                                errors=[], warnings=[], fileformat=None, metadata={})
+
+    monkeypatch.setattr(validation, "validate_index", fake_validate_index)
+    result = validation.validate_persisted_artifact(index_id)
+    assert result["status"] == "VALID"
+    assert seen == {"index": b"TBI\x01", "beside_primary": True}

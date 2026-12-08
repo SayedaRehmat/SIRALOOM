@@ -1,15 +1,98 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, reload, sendEmailVerification, signOut, User } from "firebase/auth";
 import { Brand } from "../../../../components/brand";
 import { firebaseAuth, firebaseConfigured } from "../../../../lib/firebase";
 import { useLanguage } from "../../../../lib/i18n";
 import { attemptSignOut } from "../../../../lib/signout.mjs";
-
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+import { API_BASE } from "../../../../lib/api-base";
+import { getAccessToken, identityProvider, localAcceptInvitation, oidcSignIn, type IdentityProvider } from "../../../../lib/auth-client";
 
 export default function InvitationAcceptancePage() {
+  const [provider, setProvider] = useState<IdentityProvider | null>(null);
+  useEffect(() => { identityProvider().then(setProvider).catch(() => setProvider("firebase")); }, []);
+  const { t } = useLanguage();
+  if (provider === null) return <main className="loading">{t("invite.checking")}</main>;
+  if (provider === "local") return <LocalInvitationAcceptance />;
+  if (provider === "oidc") return <OidcInvitationAcceptance />;
+  return <FirebaseInvitationAcceptance />;
+}
+
+function OidcInvitationAcceptance() {
+  const { t } = useLanguage();
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  useEffect(() => { getAccessToken().then((token) => setSignedIn(Boolean(token))); }, []);
+
+  async function accept() {
+    const token = new URLSearchParams(window.location.search).get("token") ?? "";
+    if (!token) { setMessage(t("invite.tokenMissing")); return; }
+    setBusy(true); setMessage("");
+    try {
+      const bearer = await getAccessToken();
+      if (!bearer) { setSignedIn(false); return; }
+      const response = await fetch(`${API_BASE}/auth/invitations/accept`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` }, body: JSON.stringify({ token }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      window.location.assign("/app/dashboard");
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("invite.acceptFailed")); }
+    finally { setBusy(false); }
+  }
+
+  if (signedIn === null) return <main className="loading">{t("invite.checking")}</main>;
+  return (
+    <main className="auth-page"><Brand /><section className="auth-card">
+      <p className="eyebrow">{t("invite.eyebrow")}</p><h1>{t("invite.title")}</h1>
+      <p>{t("invite.description")}</p>
+      {signedIn
+        ? <button className="button" onClick={accept} disabled={busy}>{busy ? t("invite.accepting") : t("invite.accept")}</button>
+        : <button className="button" onClick={() => void oidcSignIn(window.location.pathname + window.location.search)}>{t("auth.oidc.signIn")}</button>}
+      {message && <p className="form-message" role="status">{message}</p>}
+    </section></main>
+  );
+}
+
+function LocalInvitationAcceptance() {
+  const { t } = useLanguage();
+  const [token, setToken] = useState("");
+  const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  useEffect(() => { setToken(new URLSearchParams(window.location.search).get("token") ?? ""); }, []);
+
+  async function accept(event: FormEvent) {
+    event.preventDefault();
+    if (!token) { setMessage(t("invite.tokenMissing")); return; }
+    setBusy(true); setMessage("");
+    try {
+      await localAcceptInvitation({ token, email: email.trim(), password, display_name: displayName.trim() || undefined });
+      window.localStorage.removeItem("siraloom.case_id");
+      window.localStorage.removeItem("siraloom.analysis_id");
+      window.location.assign("/app/dashboard");
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("invite.acceptFailed")); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <main className="auth-page"><Brand /><form className="auth-card" onSubmit={accept}>
+      <p className="eyebrow">{t("invite.eyebrow")}</p><h1>{t("invite.title")}</h1>
+      <p>{t("invite.local.body")}</p>
+      <label>{t("auth.email")}<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
+      <label>{t("setup.displayName")}<input value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>
+      <label>{t("auth.password")}<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+      <button className="button" disabled={busy || !token}>{busy ? t("invite.accepting") : t("invite.accept")}</button>
+      {message && <p className="form-message" role="status">{message}</p>}
+    </form></main>
+  );
+}
+
+function FirebaseInvitationAcceptance() {
   const { t, language } = useLanguage();
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);

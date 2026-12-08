@@ -8,3 +8,7 @@ __pycache__/
 artifacts/
 .next/
 node_modules/
+*.db
+*.egg-info/
+dist/
+dump.rdb

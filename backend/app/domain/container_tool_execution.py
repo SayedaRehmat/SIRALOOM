@@ -83,11 +83,19 @@ class LinuxContainerToolExecutor:
         *,
         runner: CommandRunner = subprocess.run,
         runtime_path: str | None = None,
+        sleep: Callable[[float], None] | None = None,
+        removal_wait_seconds: float = 10.0,
     ) -> None:
         self.environment = environment
         self.limits = limits
         self.runner = runner
         self.runtime_path = runtime_path
+        # Container removal is asynchronous in the runtime daemon: after a killed
+        # `run --rm` client and `rm --force`, `ps --all` may still list the
+        # container in "removal in progress" for a moment. Verification polls for
+        # a bounded time before declaring a cleanup failure.
+        self.sleep = sleep or __import__("time").sleep
+        self.removal_wait_seconds = removal_wait_seconds
 
     def _runtime(self) -> str:
         env = self.environment
@@ -321,14 +329,26 @@ class LinuxContainerToolExecutor:
                 except (OSError, subprocess.TimeoutExpired) as exc:
                     cleanup_error = cleanup_error or f"runtime force-remove failed: {type(exc).__name__}"
                 try:
-                    remaining = self.runner(
-                        [runtime, "ps", "--all", "--filter", f"name={container_name}", "--format", "{{.Names}}"],
-                        capture_output=True, text=True, timeout=15, check=False,
-                    )
-                    if remaining.returncode != 0:
-                        cleanup_error = cleanup_error or ("runtime could not verify container removal" + (f" ({runtime_kill_error})" if runtime_kill_error else ""))
-                    elif container_name in (remaining.stdout or "").splitlines():
-                        cleanup_error = cleanup_error or ("container remains after force-remove" + (f" ({runtime_kill_error})" if runtime_kill_error else ""))
+                    interval = 0.25
+                    attempts = max(1, int(self.removal_wait_seconds / interval) + 1)
+                    for attempt in range(attempts):
+                        remaining = self.runner(
+                            [runtime, "ps", "--all", "--filter", f"name={container_name}", "--format", "{{.Names}}"],
+                            capture_output=True, text=True, timeout=15, check=False,
+                        )
+                        if remaining.returncode != 0:
+                            cleanup_error = cleanup_error or ("runtime could not verify container removal" + (f" ({runtime_kill_error})" if runtime_kill_error else ""))
+                            break
+                        if container_name not in (remaining.stdout or "").splitlines():
+                            break
+                        if attempt == attempts - 1:
+                            cleanup_error = cleanup_error or ("container remains after force-remove" + (f" ({runtime_kill_error})" if runtime_kill_error else ""))
+                            break
+                        if attempt % 8 == 7:
+                            # Re-issue the removal in case the first request raced the daemon's own --rm.
+                            self.runner([runtime, "rm", "--force", container_name],
+                                        capture_output=True, text=True, timeout=15, check=False)
+                        self.sleep(interval)
                 except (OSError, subprocess.TimeoutExpired) as exc:
                     cleanup_error = cleanup_error or f"container removal could not be verified: {type(exc).__name__}"
 

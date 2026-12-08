@@ -336,7 +336,7 @@ def test_vep_prefers_one_mane_select_transcript_over_canonical():
     assert consequence["transcript"] == "ENST_MANE"
     assert consequence["transcript_selection"] == {
         "status": "SELECTED_MANE_SELECT",
-        "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL",
+        "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL_TIES_BY_VEP_PICK",
         "selected_transcript_id": "ENST_MANE",
     }
     assert normalize_annotation_payload("VEP", consequence)["transcript_selection"] == consequence[
@@ -371,6 +371,25 @@ def test_vep_does_not_select_first_or_ambiguous_transcript(transcripts, expected
     assert consequence["gene_symbol"] is None
     assert consequence["effect"] == ""
     assert consequence["consequences"] == transcripts
+    assert consequence["transcript_selection"]["status"] == expected_status
+
+
+@pytest.mark.parametrize(
+    ("transcripts", "expected_id", "expected_status"),
+    [
+        ([{"transcript_id": "ENST_MANE_1", "mane_select": "NM_1", "gene_symbol": "GENE1", "consequence_terms": ["missense_variant"]},
+          {"transcript_id": "ENST_MANE_2", "mane_select": "NM_2", "gene_symbol": "GENE2", "consequence_terms": ["intron_variant"], "pick": 1}],
+         "ENST_MANE_2", "SELECTED_MANE_SELECT_BY_VEP_PICK"),
+        ([{"transcript_id": "ENST_C1", "canonical": 1, "gene_symbol": "GENE1", "consequence_terms": ["stop_gained"], "pick": 1},
+          {"transcript_id": "ENST_C2", "canonical": 1, "gene_symbol": "GENE1-AS1", "consequence_terms": ["non_coding_transcript_exon_variant"]}],
+         "ENST_C1", "SELECTED_CANONICAL_BY_VEP_PICK"),
+    ],
+)
+def test_overlapping_gene_ties_are_broken_only_by_vep_pick(transcripts, expected_id, expected_status):
+    """Regression for the AWS truth-set run: 138 of 1,250 variants (overlapping genes with several
+    MANE Select/canonical transcripts) got no gene, transcript or consequence, so triage missed them."""
+    consequence = _normalize_consequences(transcripts)
+    assert consequence["transcript"] == expected_id
     assert consequence["transcript_selection"]["status"] == expected_status
 
 
@@ -433,6 +452,12 @@ def test_vep_annotation_verifies_pinned_binary_and_offline_cache(monkeypatch, tm
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["status"] == "VERIFIED"
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["vep_version"] == "115.2"
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["vep_binary_sha256"]
+    # The workflow matches every record's provenance against the provider's
+    # identity, and stores that identity on annotation rows: both must be the
+    # contract's pinned release, never a placeholder.
+    assert provider.provider_version == "115"
+    assert output[0]["_siraloom_annotation_provenance"]["provider"] == provider.provider_id
+    assert output[0]["_siraloom_annotation_provenance"]["provider_version"] == provider.provider_version
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["cache_tree_sha256"]
     assert output[0]["_siraloom_annotation_provenance"]["runtime_check"]["cache_manifest_sha256"]
 
@@ -443,12 +468,12 @@ def test_vep_annotation_verifies_pinned_binary_and_offline_cache(monkeypatch, tm
         (
             "GRCh38",
             True,
-            {"--canonical", "--symbol", "--transcript_version", "--mane", "--hgvs", "--hgvsg"},
+            {"--canonical", "--symbol", "--transcript_version", "--flag_pick", "--mane", "--hgvs", "--hgvsg"},
         ),
         (
             "GRCh37",
             False,
-            {"--canonical", "--symbol", "--transcript_version"},
+            {"--canonical", "--symbol", "--transcript_version", "--flag_pick"},
         ),
     ],
 )
@@ -497,7 +522,7 @@ def test_vep_execution_requests_and_records_versioned_transcript_annotations(
     assert expected_options <= set(command)
     assert result.metadata["annotation_options"] == [
         option for option in (
-            "--canonical", "--symbol", "--transcript_version", "--mane", "--hgvs", "--hgvsg"
+            "--canonical", "--symbol", "--transcript_version", "--flag_pick", "--mane", "--hgvs", "--hgvsg"
         ) if option in expected_options
     ]
     assert result.payload[0]["allele_string"] == "A/G"
@@ -726,3 +751,33 @@ def test_vep_uses_persistent_common_executor_when_environment_is_assigned(monkey
     assert cache_binding.sha256 == cache_check["tree_sha256"]
     assert result.metadata["tool_execution_record_id"]
     assert result.payload[0]["allele_string"] == "A/G"
+
+
+def test_vep_fork_shares_cpus_with_concurrent_analyses(monkeypatch):
+    import os
+
+    from backend.app.adapters.annotation import vep
+    from backend.app.config import settings
+
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: set(range(16)), raising=False)
+    monkeypatch.setattr(settings, "vep_fork", 0)
+    monkeypatch.setattr(settings, "celery_concurrency", 4)
+    assert vep._vep_fork_count() == 4
+    monkeypatch.setattr(settings, "celery_concurrency", 1)
+    assert vep._vep_fork_count() == 8  # capped
+    monkeypatch.setattr(settings, "vep_fork", 2)
+    assert vep._vep_fork_count() == 2
+
+
+def test_vep_records_intergenic_consequence_for_alleles_outside_transcripts():
+    """Local HG002 run: intergenic alleles had an empty effect and entered the candidate scope."""
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variant = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100, reference="A", alternate="G")
+    record = {**_vep_output_record(), "most_severe_consequence": "intergenic_variant",
+              "intergenic_consequences": [{"consequence_terms": ["intergenic_variant"], "impact": "MODIFIER"}]}
+    observation = provider.normalize_result(
+        ProviderRawResult("annotate", [record], "digest", {}),
+        inputs={"variants": [variant], "genome_build": "GRCh38"},
+    ).observations[0]
+    assert observation["effect"] == "intergenic_variant"
+    assert normalize_annotation_payload("VEP", observation)["effect"] == "intergenic_variant"

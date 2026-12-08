@@ -635,3 +635,122 @@ def test_pp3_persists_calibration_provenance_in_result_metadata():
         "validation_dataset": "known-answer-set-v1",
         "calibration_reference": "DOI:10.0000/example",
     }
+
+
+def _ba1_case(db, *, af, extra_criteria=None, pathogenic_evidence=False, specification_resource=None):
+    analysis = _analysis(uuid4()); variant = _variant()
+    db.add_all([analysis, variant])
+    criteria = {"BA1": {"minimum_allele_frequency": 0.005, "minimum_allele_number": 2000,
+                        "population_level": "FILTERING_AF"},
+                "PS3": {"strength": "STRONG"}, "PM1": {}, "BP7": {"not_applicable": True}}
+    criteria.update(extra_criteria or {})
+    db.add(ClinGenSpecification(
+        id=uuid4(), specification_id="SPEC-BA1", version="1.0", provider="ClinGen", framework="ACMG/AMP",
+        gene_scope=["GENE1"], disease_scope=["Disease X"], criteria=criteria, raw_payload={},
+        retrieved_at=datetime.now(UTC), validated_for_automation=True, validation_status="APPROVED_FOR_AUTOMATION"))
+    annotation = Annotation(id=uuid4(), variant_id=variant.id, analysis_id=analysis.id, provider_name="VEP",
+                            provider_version="116", resource_name="vep", resource_version="116",
+                            payload={"normalized": {"gene": {"symbol": "GENE1"}, "computational": {"revel": 0.95}, "splice": {}}})
+    resource = Resource(id=uuid4(), name="gnomAD", provider="gnomad-local-tabix", resource_type="POPULATION",
+                        version="4.1", genome_build="GRCh38", access_method="LOCAL", status="ACTIVE",
+                        population_definition={}, metadata_json={})
+    db.add_all([annotation, resource]); db.flush()
+    observation_id = uuid4()
+    db.add(PopulationObservation(id=observation_id, analysis_id=analysis.id, variant_id=variant.id, resource_id=resource.id,
+                                 population_level="FILTERING_AF", population_code="FAF95_MAX", population_label="FAF95 maximum",
+                                 allele_count=None, allele_number=150000, allele_frequency=af, homozygote_count=None,
+                                 availability="AVAILABLE", quality_status="PASS"))
+    db.add(Evidence(id=uuid4(), analysis_id=analysis.id, variant_id=variant.id, evidence_type="POPULATION_FREQUENCY",
+                    statement="gnomAD FAF95 maximum.", direction="BENIGN", source_name="gnomAD", source_version="4.1",
+                    resource_id=resource.id, source_record_id="faf", observation_ids=[str(observation_id)], payload={},
+                    created_by_type="TEST", created_by_id="test", evidence_fingerprint=str(uuid4())))
+    if pathogenic_evidence:
+        db.add(Evidence(id=uuid4(), analysis_id=analysis.id, variant_id=variant.id, evidence_type="COMPUTATIONAL",
+                        statement="REVEL", direction="NEUTRAL", source_name="test", source_version="1", resource_id=None,
+                        source_record_id="revel", observation_ids=[], payload={"predictors": {"revel": 0.95}},
+                        created_by_type="TEST", created_by_id="test", evidence_fingerprint=str(uuid4())))
+    db.commit()
+    return ACMGSpecificationAssessmentService().assess_variant(
+        db, analysis=analysis, variant=variant, annotation=annotation,
+        population_rows=db.query(PopulationObservation).all(), resource_rows={resource.id: resource},
+        gene="GENE1", disease="Disease X", specification_resource=specification_resource)
+
+
+def test_met_ba1_is_stand_alone_benign_despite_criteria_siraloom_cannot_execute():
+    """ACMG/AMP 2015 Table 5: BA1 alone classifies a variant benign. Unexecutable criteria (PS3, PM1)
+    cannot change that; the proposal still goes to human sign-out."""
+    with Session(_db()) as db:
+        result = _ba1_case(db, af=0.02)
+        assert result.status == "PROPOSED"
+        assert result.classification.classification == "BENIGN"
+        assert result.combination_metadata["classification_basis"] == "BA1_STAND_ALONE"
+        assert result.combination_metadata["criteria_not_required_by_ba1"] == ["PM1", "PS3"]  # BP7 is not applicable
+
+
+def test_unmet_ba1_leaves_unexecutable_criteria_blocking():
+    with Session(_db()) as db:
+        result = _ba1_case(db, af=0.001)
+        assert result.status == "REQUIRES_REVIEW" and result.classification is None
+        assert result.combination_metadata["unresolved_criteria"] == ["PM1", "PS3"]
+
+
+def test_ba1_with_a_proposed_pathogenic_criterion_goes_to_review():
+    with Session(_db()) as db:
+        result = _ba1_case(db, af=0.02, pathogenic_evidence=True, extra_criteria={"PP3": {
+            "predictor": "REVEL", "minimum_score": 0.9, "strength": "SUPPORTING",
+            "calibration": {"calibration_id": "C", "model_version": "1", "validation_dataset": "d", "calibration_reference": "r"}}})
+        assert result.status == "REQUIRES_REVIEW" and result.classification is None
+
+
+def _pinned_resource(exceptions):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(id=uuid4(), checksum="c" * 64, provider="CLINGEN", resource_type="ACMG_RULE_SPECIFICATION",
+                           metadata_json={"specification_id": "SPEC-BA1", "specification_version": "1.0",
+                                          "ba1_exceptions": exceptions})
+
+
+def test_ba1_is_not_applied_to_a_variant_on_the_cited_exception_list():
+    """ClinGen SVI keeps a list of variants that are common yet pathogenic (exceptions to BA1)."""
+    exception = [{"canonical_key": "GRCh38:1:100:A:G", "source": "https://clinicalgenome.org/working-groups/sequence-variant-interpretation/"}]
+    with Session(_db()) as db:
+        result = _ba1_case(db, af=0.02, specification_resource=_pinned_resource(exception))
+        assert result.status == "REQUIRES_REVIEW" and result.classification is None
+        ba1 = next(r for r in result.evaluator_results if r.criterion == "BA1")
+        assert ba1.status == "REQUIRES_REVIEW" and ba1.metadata["ba1_exception"] is True
+
+
+def test_ba1_still_applies_to_variants_not_on_the_list():
+    exception = [{"canonical_key": "GRCh38:7:117559590:ATCT:A", "source": "https://example.org/list"}]
+    with Session(_db()) as db:
+        result = _ba1_case(db, af=0.02, specification_resource=_pinned_resource(exception))
+        assert result.status == "PROPOSED" and result.classification.classification == "BENIGN"
+
+
+def test_uncited_or_malformed_ba1_exceptions_fail_closed():
+    import pytest
+
+    from backend.app.acmg.assessment_service import SpecificationBindingError
+
+    with pytest.raises(SpecificationBindingError) as error:
+        ACMGSpecificationAssessmentService().governed_scope(_pinned_resource([{"canonical_key": "GRCh38:1:100:A:G"}]))
+    assert error.value.code == "ACMG_BA1_EXCEPTIONS_INVALID"
+
+
+def test_specification_is_selected_once_per_gene_not_per_variant():
+    """AWS trio run: the selector read the whole registry for every one of ~100k variants."""
+    from backend.app.acmg.specification_selection import ClinGenSpecificationSelector
+
+    calls = []
+
+    class CountingSelector(ClinGenSpecificationSelector):
+        def select(self, db, **kwargs):
+            calls.append(kwargs["gene"])
+            return super().select(db, **kwargs)
+
+    engine = _db()
+    with Session(engine) as db:
+        service = ACMGSpecificationAssessmentService(selector=CountingSelector())
+        for gene in ("GENE1", "GENE1", "GENE2", "GENE1"):
+            service.bind(db, gene=gene, disease="Disease X")
+        assert calls == ["GENE1", "GENE2"]

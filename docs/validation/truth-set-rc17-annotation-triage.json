@@ -1,0 +1,170 @@
+{
+  "truth_variants": 1250,
+  "in_report": "1250/1250 (100.0%)",
+  "annotation": {
+    "gene_agrees_with_clinvar": "1209/1250 (96.7%)",
+    "transcript_selected": "1250/1250 (100.0%)",
+    "consequence_present": "1250/1250 (100.0%)",
+    "vep_impact_by_expert_class": {
+      "P": {
+        "HIGH": 211,
+        "MODERATE": 29,
+        "MODIFIER": 7,
+        "LOW": 3
+      },
+      "LP": {
+        "MODERATE": 156,
+        "HIGH": 58,
+        "LOW": 19,
+        "MODIFIER": 17
+      },
+      "VUS": {
+        "MODERATE": 200,
+        "MODIFIER": 20,
+        "HIGH": 13,
+        "LOW": 17
+      },
+      "LB": {
+        "MODERATE": 57,
+        "MODIFIER": 22,
+        "LOW": 171
+      },
+      "B": {
+        "MODERATE": 75,
+        "LOW": 46,
+        "MODIFIER": 129
+      }
+    }
+  },
+  "population": {
+    "gnomad_frequency_available_by_class": {
+      "P": "53/250 (21.2%)",
+      "LP": "105/250 (42.0%)",
+      "VUS": "139/250 (55.6%)",
+      "LB": "209/250 (83.6%)",
+      "B": "248/250 (99.2%)"
+    },
+    "expert_pathogenic_with_global_af_at_least_1pct": []
+  },
+  "triage": {
+    "request": {
+      "inheritance_model": "ANY",
+      "frequency_threshold": 0.01,
+      "panel_genes": [],
+      "include_low_impact": false
+    },
+    "expert_pathogenic_kept": "454/500 (90.8%)",
+    "expert_benign_removed": "388/500 (77.6%)",
+    "tier_counts": {
+      "TIER_1": 282,
+      "TIER_2": 497
+    },
+    "missed_pathogenic_examples": [
+      {
+        "clinvar_id": "187275",
+        "gene": "ATM",
+        "class": "P",
+        "consequence": "upstream_gene_variant",
+        "global_af": 6.197530160280525e-06
+      },
+      {
+        "clinvar_id": "871409",
+        "gene": "CEP290",
+        "class": "P",
+        "consequence": "upstream_gene_variant",
+        "global_af": 8.085633073971104e-06
+      },
+      {
+        "clinvar_id": "51041",
+        "gene": "BRCA2",
+        "class": "P",
+        "consequence": "upstream_gene_variant",
+        "global_af": null
+      },
+      {
+        "clinvar_id": "266608",
+        "gene": "BRCA2",
+        "class": "P",
+        "consequence": "upstream_gene_variant",
+        "global_af": null
+      },
+      {
+        "clinvar_id": "51408",
+        "gene": "BRCA2",
+        "class": "P",
+        "consequence": "upstream_gene_variant",
+        "global_af": null
+      },
+      {
+        "clinvar_id": "3252078",
+        "gene": "ACADVL",
+        "class": "P",
+        "consequence": "downstream_gene_variant",
+        "global_af": null
+      },
+      {
+        "clinvar_id": "3249416",
+        "gene": "RPGR",
+        "class": "P",
+        "consequence": "splice_donor_5th_base_variant,intron_variant",
+        "global_af": null
+      },
+      {
+        "clinvar_id": "627180",
+        "gene": "F9",
+        "class": "P",
+        "consequence": "intron_variant",
+        "global_af": null
+      },
+      {
+        "clinvar_id": "90148",
+        "gene": "MLH1",
+        "class": "P",
+        "consequence": "splice_donor_5th_base_variant,intron_variant",
+        "global_af": 2.564918076516636e-06
+      },
+      {
+        "clinvar_id": "53750",
+        "gene": "CFTR",
+        "class": "P",
+        "consequence": "splice_region_variant,synonymous_variant",
+        "global_af": 1.1857746978146796e-05
+      },
+      {
+        "clinvar_id": "633",
+        "gene": "PAH",
+        "class": "LP",
+        "consequence": "splice_donor_region_variant,intron_variant",
+        "global_af": null
+      },
+      {
+        "clinvar_id": "102605",
+        "gene": "PAH",
+        "class": "LP",
+        "consequence": "splice_donor_5th_base_variant,intron_variant",
+        "global_af": 1.8868897641262003e-06
+      },
+      {
+        "clinvar_id": "1687076",
+        "gene": "HNF1A",
+        "class": "LP",
+        "consequence": "splice_donor_5th_base_variant,intron_variant",
+        "global_af": 1.2436991093870677e-06
+      },
+      {
+        "clinvar_id": "52712",
+        "gene": "BRCA2",
+        "class": "LP",
+        "consequence": "splice_region_variant,splice_polypyrimidine_tract_variant,intron_variant",
+        "global_af": null
+      },
+      {
+        "clinvar_id": "203588",
+        "gene": "ACADVL",
+        "class": "LP",
+        "consequence": "downstream_gene_variant",
+        "global_af": null
+      }
+    ]
+  }
+}

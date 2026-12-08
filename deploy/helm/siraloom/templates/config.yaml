@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "siraloom.fullname" . }}-config
+  labels: {{- include "siraloom.labels" . | nindent 4 }}
+data:
+  APP_ENV: production
+  DEPLOYMENT_MODE: self_hosted
+  PUBLIC_BASE_URL: "https://{{ .Values.ingress.host }}"
+  FRONTEND_ORIGIN: "https://{{ .Values.ingress.host }}"
+  AUTH_PROVIDER: {{ .Values.identity.provider | quote }}
+  AUTH_REQUIRED: "true"
+  {{- if eq .Values.identity.provider "oidc" }}
+  OIDC_ISSUER: {{ required "identity.oidc.issuer is required for OIDC" .Values.identity.oidc.issuer | quote }}
+  OIDC_AUDIENCE: {{ required "identity.oidc.clientId is required for OIDC" .Values.identity.oidc.clientId | quote }}
+  OIDC_CLIENT_ID: {{ .Values.identity.oidc.clientId | quote }}
+  OIDC_REQUIRE_VERIFIED_EMAIL: {{ .Values.identity.oidc.requireVerifiedEmail | quote }}
+  {{- end }}
+  ORGANIZATION_SELF_SIGNUP_ENABLED: "false"
+  ORGANIZATION_FIRST_BOOTSTRAP_ENABLED: "true"
+  LICENSE_ENFORCEMENT: {{ .Values.licensing.enforcement | quote }}
+  LICENSE_PUBLIC_KEY: {{ .Values.licensing.publicKey | quote }}
+  LICENSE_FILE: /etc/siraloom/license/license.json
+  INSTALLATION_ID: {{ default (uuidv4) .Values.licensing.installationId | quote }}
+  REPORT_INDEPENDENT_SIGNOUT_REQUIRED: {{ .Values.policy.independentSignout | quote }}
+  ARTIFACT_ROOT: /data/siraloom/artifacts
+  RESOURCE_CACHE_ROOT: /data/siraloom/resource-cache
+  WORKER_SCRATCH_ROOT: /data/siraloom/scratch
+  RESOURCE_STAGING_LOCAL_SOURCE_ROOTS: /data/references
+  STORAGE_CAPACITY_PREFLIGHT_ENABLED: "true"
+  GENEBE_ENABLED: "false"
+  GNOMAD_ENABLED: "false"
+  REFERENCE_REMOTE_ENABLED: "false"
+  CELERY_CONCURRENCY: {{ .Values.worker.concurrency | quote }}
+  PARTITION_SCHEDULER_CPU_CAPACITY: {{ .Values.worker.partitionCpuCapacity | quote }}
+  PARTITION_SCHEDULER_MEMORY_MB: {{ .Values.worker.partitionMemoryMb | quote }}
+  TMPDIR: /data/siraloom/scratch
+  {{- range $k, $v := .Values.extraEnv }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}

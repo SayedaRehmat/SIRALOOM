@@ -133,7 +133,7 @@ def test_container_limits_reject_nan_cpu_value():
 
 
 
-def test_docker_executor_builds_isolated_command_and_returns_common_provenance(tmp_path, monkeypatch):
+def _execute_with_fake_runtime(tmp_path, monkeypatch, ps_outputs=None, sleeps=None):
     environment = _environment()
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -163,6 +163,9 @@ def test_docker_executor_builds_isolated_command_and_returns_common_provenance(t
             stdout = ("b" * 64) + " /usr/bin/bcftools"
         elif command[-1:] == ["--version"]:
             stdout = "bcftools 1.25"
+        elif command[1:3] == ["ps", "--all"] and ps_outputs:
+            name = next(a for a in command if a.startswith("name=")).split("=", 1)[1]
+            stdout = name + "\n" if ps_outputs.pop(0) else ""
         else:
             stdout = ""
         return subprocess.CompletedProcess(command, 0, stdout, "")
@@ -204,9 +207,14 @@ def test_docker_executor_builds_isolated_command_and_returns_common_provenance(t
         ContainerResourceLimits(2, 4 * 1024**3, 256, "1000:1000"),
         runner=runner,
         runtime_path=str(runtime),
+        sleep=(sleeps.append if sleeps is not None else None),
+        removal_wait_seconds=2.0,
     )
+    return executor.execute(_tool(), request), calls, executed_commands, environment
 
-    result = executor.execute(_tool(), request)
+
+def test_docker_executor_builds_isolated_command_and_returns_common_provenance(tmp_path, monkeypatch):
+    result, calls, executed_commands, environment = _execute_with_fake_runtime(tmp_path, monkeypatch)
 
     assert result.provenance.runtime_image_digest == environment.runtime_image_digest
     assert result.provenance.exit_code == 0
@@ -225,6 +233,15 @@ def test_docker_executor_builds_isolated_command_and_returns_common_provenance(t
     assert any("dst=/resources/reference-fasta" in mount and "readonly" in mount for mount in mounts)
     assert any(call[1:3] == ["image", "inspect"] for call in calls)
 
+
+
+def test_cleanup_verification_waits_for_asynchronous_container_removal(tmp_path, monkeypatch):
+    # The daemon still lists the container ("removal in progress") twice, then it is gone.
+    sleeps = []
+    ps = [True, True, False]
+    result, calls, _, _ = _execute_with_fake_runtime(tmp_path, monkeypatch, ps_outputs=ps, sleeps=sleeps)
+    assert result.provenance.exit_code == 0
+    assert len(sleeps) >= 1
 
 
 def test_container_workspace_rejects_symlink_escape(tmp_path):
@@ -259,3 +276,12 @@ def test_container_limits_reject_root_uid_or_gid(container_user):
     )
     with pytest.raises(ToolExecutionContractError, match="non-root"):
         limits.validate(environment)
+
+
+def test_cleanup_failure_is_reported_when_container_never_disappears(tmp_path, monkeypatch):
+    from backend.app.domain.tool_execution import ToolExecutionError
+
+    sleeps = []
+    with pytest.raises(ToolExecutionError, match="container remains after force-remove"):
+        _execute_with_fake_runtime(tmp_path, monkeypatch, ps_outputs=[True] * 50, sleeps=sleeps)
+    assert len(sleeps) >= 4

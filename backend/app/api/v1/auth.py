@@ -13,7 +13,7 @@ from backend.app.application.entitlements import (
     get_entitlement,
     summarize,
 )
-from backend.app.auth.principal import Principal, _verify_firebase_token, get_current_principal
+from backend.app.auth.principal import Principal, get_current_principal, verified_email_message, verify_identity_token
 from backend.app.auth.authorization import CASE_WRITE_ROLES, REVIEW_ROLES
 from backend.app.config import settings
 from backend.app.infrastructure.audit.service import AuditService
@@ -60,17 +60,17 @@ def session(principal: Principal = Depends(get_current_principal), db: Session =
 def _authenticate_bearer(authorization: str | None) -> tuple[str, dict]:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Bearer authentication is required")
-    claims = _verify_firebase_token(authorization.removeprefix("Bearer ").strip())
+    claims = verify_identity_token(authorization.removeprefix("Bearer ").strip())
     subject = str(claims.get("uid") or claims.get("sub") or "")
     if not subject or not claims.get("email_verified"):
-        raise HTTPException(status_code=403, detail="A verified Firebase email is required before onboarding")
+        raise HTTPException(status_code=403, detail=f"{verified_email_message()} before onboarding")
     return subject, claims
 
 
 def _normalize_email(email: str | None) -> str:
     normalized = (email or "").strip().casefold()
     if not normalized or "@" not in normalized:
-        raise HTTPException(status_code=403, detail="A verified Firebase email is required")
+        raise HTTPException(status_code=403, detail=verified_email_message())
     return normalized
 
 
@@ -380,14 +380,19 @@ def accept_organization_invitation(
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ):
-    """Accepts an invitation only when the verified Firebase email exactly matches it."""
+    """Accepts an invitation only when the verified identity email exactly matches it."""
     subject, claims = _authenticate_bearer(authorization)
+    return accept_invitation_for_identity(db, subject=subject, claims=claims, token=payload.token)
+
+
+def accept_invitation_for_identity(db: Session, *, subject: str, claims: dict, token: str) -> dict:
+    """Provider-neutral single-use invitation acceptance for a verified identity."""
     email = _normalize_email(claims.get("email"))
     # Acceptance is a single-use state transition. Lock the invitation row
     # until the membership and ACCEPTED status commit together, so two requests
     # cannot both observe PENDING and provision the same invitation concurrently.
     invitation = db.scalar(select(OrganizationInvitation).where(
-        OrganizationInvitation.token_hash == _hash_invitation_token(payload.token),
+        OrganizationInvitation.token_hash == _hash_invitation_token(token),
     ).with_for_update())
     if not invitation:
         raise HTTPException(status_code=404, detail="Invitation not found")
@@ -399,7 +404,7 @@ def accept_organization_invitation(
         db.commit()
         raise HTTPException(status_code=410, detail="Invitation has expired")
     if email != invitation.email.casefold():
-        raise HTTPException(status_code=403, detail="The authenticated Firebase email does not match this invitation")
+        raise HTTPException(status_code=403, detail="The authenticated email does not match this invitation")
 
     _lock_identity_provisioning(db, subject)
     user = db.scalar(select(User).where(User.external_subject == subject))

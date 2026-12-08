@@ -15,6 +15,9 @@ class SpecificationCandidate:
     genes: tuple[str, ...]
     diseases: tuple[str, ...]
     score: int
+    # True when the case named no disease and the laboratory's policy applied this
+    # specification's own disease scope; reviewers must confirm the phenotype fits.
+    disease_assumed: bool = False
 
 @dataclass(frozen=True)
 class SelectionResult:
@@ -41,6 +44,8 @@ class ClinGenSpecificationSelector:
         disease: str | None = None,
         specification_id: str | None = None,
         specification_version: str | None = None,
+        allowed: frozenset[tuple[str, str]] | None = None,
+        assume_disease_scope: bool = False,
     ) -> list[SpecificationCandidate]:
         if not gene.strip():
             raise ValueError("gene is required")
@@ -57,6 +62,10 @@ class ClinGenSpecificationSelector:
         ndisease = self._norm(disease) if disease else None
         results: list[SpecificationCandidate] = []
         for row in rows:
+            if allowed is not None and (row.specification_id, row.version) not in allowed:
+                # Only specifications listed in the laboratory's governed registry
+                # snapshot may be used; a later import is not silently adopted.
+                continue
             genes = tuple(str(x) for x in (row.gene_scope or []) if isinstance(x, str))
             diseases = tuple(str(x) for x in (row.disease_scope or []) if isinstance(x, str))
             gene_match = ngene in {self._norm(x) for x in genes}
@@ -66,10 +75,16 @@ class ClinGenSpecificationSelector:
             # More specific context outranks gene-only context. A specification
             # with explicit disease scope must not be treated as gene-only when
             # the requested disease does not match.
+            disease_assumed = False
             if diseases and not disease_match:
-                continue
+                # With no case disease, a laboratory may choose to apply the gene's
+                # disease-scoped specification (recorded as assumed). A case disease that
+                # does not match is never overridden.
+                if ndisease or not assume_disease_scope:
+                    continue
+                disease_assumed = True
             score = 2 if disease_match else 1
-            results.append(SpecificationCandidate(str(row.id), row.specification_id, row.version, genes, diseases, score))
+            results.append(SpecificationCandidate(str(row.id), row.specification_id, row.version, genes, diseases, score, disease_assumed))
         results.sort(key=lambda x: (-x.score, x.specification_id, x.version, x.id))
         return results
 
@@ -81,6 +96,8 @@ class ClinGenSpecificationSelector:
         disease: str | None = None,
         specification_id: str | None = None,
         specification_version: str | None = None,
+        allowed: frozenset[tuple[str, str]] | None = None,
+        assume_disease_scope: bool = False,
     ) -> SelectionResult:
         candidates = self.candidates(
             db,
@@ -88,6 +105,8 @@ class ClinGenSpecificationSelector:
             disease=disease,
             specification_id=specification_id,
             specification_version=specification_version,
+            allowed=allowed,
+            assume_disease_scope=assume_disease_scope,
         )
         if not candidates:
             return SelectionResult("NOT_FOUND", None, (), "No validated ClinGen specification is applicable to the supplied gene/disease context.")
@@ -95,6 +114,13 @@ class ClinGenSpecificationSelector:
         tied = tuple(c for c in candidates if c.score == top.score)
         if len(tied) > 1:
             return SelectionResult("AMBIGUOUS", None, tuple(candidates), "Multiple equally specific validated ClinGen specifications apply; human/configuration selection is required.")
+        if top.disease_assumed:
+            return SelectionResult(
+                "SELECTED", top, tuple(candidates),
+                "The case names no disease; by laboratory policy the single validated ClinGen specification "
+                f"for this gene was applied with its own disease scope ({'; '.join(top.diseases)}). "
+                "A reviewer must confirm the patient's phenotype fits that scope.",
+            )
         return SelectionResult("SELECTED", top, tuple(candidates), "A single validated ClinGen specification matched the supplied context.")
 
 

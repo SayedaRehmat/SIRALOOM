@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { firebaseAuth } from "../../../../../lib/firebase";
+import { getAccessToken } from "../../../../../lib/auth-client";
+import { API_BASE } from "../../../../../lib/api-base";
 import { useLanguage } from "../../../../../lib/i18n";
 import { canManageCaseAccessRole } from "../../../../../lib/case-access.mjs";
+import { uiLocale } from "../../../../../lib/locale";
 
-const API_BASE = (process.env.NEXT_PUBLIC_SIRALOOM_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+
 const LARGE_DOWNLOAD_BYTES = 512 * 1024 * 1024;
 
 type Specimen = { specimen_id: string; specimen_identifier: string; specimen_type?: string | null; status?: string };
@@ -19,7 +21,7 @@ type CaseMember = { user_id: string; email?: string | null; display_name?: strin
 type CaseGrant = { user_id: string; can_read: boolean; can_write: boolean; can_review: boolean };
 
 async function apiFetch(path: string, init?: RequestInit) {
-  const token = await firebaseAuth?.currentUser?.getIdToken();
+  const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -29,10 +31,6 @@ async function apiFetch(path: string, init?: RequestInit) {
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
   if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
   return body;
-}
-
-function pretty(value?: string | null) {
-  return String(value ?? "—").toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function formatBytes(value?: number | null) {
@@ -48,10 +46,11 @@ function formatBytes(value?: number | null) {
 function formatDate(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(uiLocale());
 }
 
 export default function CaseDossierPage() {
+  const { label: pretty } = useLanguage();
   const params = useParams<{ caseId: string }>();
   const caseId = String(params.caseId ?? "");
   const { t } = useLanguage();
@@ -79,6 +78,7 @@ export default function CaseDossierPage() {
         apiFetch(`/cases/${caseId}/artifacts`),
       ]);
       const analysisRows: Analysis[] = Array.isArray(caseData.analyses) ? caseData.analyses : [];
+      if (analysisRows[0]?.analysis_id) window.localStorage.setItem("siraloom.analysis_id", analysisRows[0].analysis_id);
       const reportGroups = await Promise.all(analysisRows.map(async (analysis) => {
         try {
           const result = await apiFetch(`/analyses/${analysis.analysis_id}/reports`);
@@ -87,10 +87,11 @@ export default function CaseDossierPage() {
             error: "",
           };
         } catch (e) {
-          return { items: [], error: e instanceof Error ? e.message : "Report list could not be loaded." };
+          return { items: [], error: e instanceof Error ? e.message : t("caseAccess.reportsLoadFailed") };
         }
       }));
       setRecord(caseData);
+      if (caseData?.case_id) { window.localStorage.setItem("siraloom.case_id", caseData.case_id); window.localStorage.setItem("siraloom.case_identifier", caseData.case_identifier ?? ""); window.dispatchEvent(new Event("siraloom-case")); }
       setArtifacts(Array.isArray(fileRows) ? fileRows : []);
       setReports(reportGroups.flatMap(group => group.items));
       setReportError(reportGroups.find(group => group.error)?.error ?? "");
@@ -120,7 +121,7 @@ export default function CaseDossierPage() {
       setCaseMembers((roster.members ?? []).filter((member: CaseMember) => member.status === "ACTIVE"));
       setCaseGrants((access.items ?? []).filter((grant: CaseGrant & { membership_status?: string }) => grant.membership_status === "ACTIVE"));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Unable to load case access.");
+      setMessage(e instanceof Error ? e.message : t("caseAccess.loadFailed"));
     }
   }, [caseId]);
 
@@ -140,9 +141,9 @@ export default function CaseDossierPage() {
         await apiFetch(`/cases/${caseId}/access/${userId}`, { method: "DELETE" });
       }
       await loadCaseAccess();
-      setMessage(capabilities ? "Case access updated." : "Case access revoked.");
+      setMessage(capabilities ? t("caseAccess.updated") : t("caseAccess.revoked"));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Unable to update case access.");
+      setMessage(e instanceof Error ? e.message : t("caseAccess.updateFailed"));
     } finally {
       setAccessSaving(false);
     }
@@ -159,7 +160,7 @@ export default function CaseDossierPage() {
     setDownloadingId(artifact.artifact_id);
     setMessage("");
     try {
-      const token = await firebaseAuth?.currentUser?.getIdToken();
+      const token = await getAccessToken();
       const response = await fetch(`${API_BASE}/artifacts/${artifact.artifact_id}/download`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
@@ -222,17 +223,9 @@ export default function CaseDossierPage() {
 
   return (
     <main className="case-dossier-page">
-      <header className="page-heading case-dossier-heading">
-        <div>
-          <p className="eyebrow">{t("cases.registry")} / {record.case_identifier}</p>
-          <h1>{record.case_identifier}</h1>
-          <p className="lead">{t("cases.dossierTitle")} · {pretty(record.status)}</p>
-        </div>
-        <div className="case-dossier-actions">
-          <Link className="secondary link-button" href="/app/cases">{t("cases.back")}</Link>
-          <button className="secondary" type="button" onClick={() => void load(true)} disabled={refreshing}>{refreshing ? t("cases.refreshing") : t("cases.refresh")}</button>
-        </div>
-      </header>
+      <div className="case-overview-actions">
+        <button className="secondary" type="button" onClick={() => void load(true)} disabled={refreshing}>{refreshing ? t("cases.refreshing") : t("cases.refresh")}</button>
+      </div>
 
       {error && <div className="notice error-notice" role="alert">{error}</div>}
       {message && <div className="notice" role="status">{message}</div>}
@@ -244,27 +237,6 @@ export default function CaseDossierPage() {
         <div><span>{t("workspace.files")}</span><strong>{artifacts.length}</strong></div>
         <div><span>{t("workspace.reportSection")}</span><strong>{reports.length}</strong></div>
       </section>
-
-      {canManageCaseAccess && <section className="panel case-dossier-panel">
-        <div className="panel-head"><div><p className="eyebrow">Laboratory access</p><h2>Assigned case access</h2><p className="muted">Organization administrators and lab directors retain administrative access. Case grants cannot exceed each member’s organization role.</p></div></div>
-        <div className="context-list">
-          {caseMembers.map((member) => {
-            const grant = caseGrants.find((item) => item.user_id === member.user_id);
-            const defaults = grant ?? { user_id: member.user_id, can_read: false, can_write: false, can_review: false };
-            const label = member.display_name || member.email || member.user_id;
-            return <div className="keyline" key={member.user_id}>
-              <span>{label}<small style={{ display: "block" }}>{member.role}</small></span>
-              <div className="form-stack">
-                <label><input type="checkbox" checked={defaults.can_read} disabled={accessSaving || defaults.can_write || defaults.can_review} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: event.target.checked })} /> Read</label>
-                <label><input type="checkbox" checked={defaults.can_write} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_write: event.target.checked })} /> Write</label>
-                <label><input type="checkbox" checked={defaults.can_review} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_review: event.target.checked })} /> Review</label>
-                {grant && <button className="secondary small" type="button" disabled={accessSaving} onClick={() => void saveCaseAccess(member.user_id, null)}>Revoke case grant</button>}
-              </div>
-            </div>;
-          })}
-          {caseMembers.length === 0 && <p className="muted">No active organization members are available.</p>}
-        </div>
-      </section>}
 
       <section className="panel case-dossier-panel">
         <div className="panel-head"><div><p className="eyebrow">{t("workspace.caseSection")}</p><h2>{t("workspace.caseSection")}</h2></div></div>
@@ -362,13 +334,24 @@ export default function CaseDossierPage() {
         </div>}
       </section>
 
-      <section className="case-dossier-footer">
-        <p>{t("cases.dossierProvenanceNote")}</p>
-        <Link className="secondary link-button" href="/app/audit" onClick={() => {
-          window.localStorage.setItem("siraloom.case_id", record.case_id);
-          window.localStorage.setItem("siraloom.case_identifier", record.case_identifier);
-        }}>{t("nav.audit")}</Link>
-      </section>
+      {canManageCaseAccess && <section className="panel case-dossier-panel">
+        <div className="panel-head"><div><p className="eyebrow">{t("caseAccess.kicker")}</p><h2>{t("caseAccess.title")}</h2></div></div>
+        {caseMembers.length === 0 ? <p className="muted">{t("caseAccess.noMembers")}</p> : <table className="sl-table">
+          <thead><tr><th>{t("caseAccess.member")}</th><th>{t("caseAccess.role")}</th><th>{t("caseAccess.read")}</th><th>{t("caseAccess.write")}</th><th>{t("caseAccess.review")}</th><th /></tr></thead>
+          <tbody>{caseMembers.map((member) => {
+            const grant = caseGrants.find((item) => item.user_id === member.user_id);
+            const defaults = grant ?? { user_id: member.user_id, can_read: false, can_write: false, can_review: false };
+            const name = member.display_name || member.email || member.user_id;
+            return <tr key={member.user_id}>
+              <td>{name}</td><td>{pretty(member.role)}</td>
+              <td><input type="checkbox" aria-label={t("caseAccess.read")} checked={defaults.can_read} disabled={accessSaving || defaults.can_write || defaults.can_review} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: event.target.checked })} /></td>
+              <td><input type="checkbox" aria-label={t("caseAccess.write")} checked={defaults.can_write} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_write: event.target.checked })} /></td>
+              <td><input type="checkbox" aria-label={t("caseAccess.review")} checked={defaults.can_review} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_review: event.target.checked })} /></td>
+              <td>{grant && <button className="secondary small" type="button" disabled={accessSaving} onClick={() => void saveCaseAccess(member.user_id, null)}>{t("caseAccess.revoke")}</button>}</td>
+            </tr>;
+          })}</tbody></table>}
+      </section>}
+
     </main>
   );
 }

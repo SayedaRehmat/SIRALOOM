@@ -5,19 +5,19 @@
 */
 
 :root {
-  --sira-lilac-0: #fbf8fc;
-  --sira-lilac-1: #f5edf7;
-  --sira-lilac-2: #eee3f0;
-  --sira-lilac-3: #dfcfe3;
-  --sira-green-0: #f5f8eb;
-  --sira-green-1: #e7edcf;
-  --sira-green-2: #d5dfb7;
-  --sira-ink: #45434a;
-  --sira-muted: #77747c;
-  --sira-line: #e5dfe7;
-  --sira-paper: #fffdfd;
-  --sira-accent: #706278;
-  --sira-shadow: 0 18px 50px rgba(76, 55, 82, .07);
+  --sira-lilac-0: var(--sl-canvas);
+  --sira-lilac-1: var(--sl-lilac-50);
+  --sira-lilac-2: var(--sl-line);
+  --sira-lilac-3: var(--sl-line-strong);
+  --sira-green-0: var(--sl-sage-50);
+  --sira-green-1: var(--sl-sage-100);
+  --sira-green-2: var(--sl-sage-100);
+  --sira-ink: var(--sl-text);
+  --sira-muted: var(--sl-muted);
+  --sira-line: var(--sl-line);
+  --sira-paper: var(--sl-surface);
+  --sira-accent: var(--sl-muted);
+  --sira-shadow: 0 18px 50px rgba(47, 37, 64, .07);
 }
 
 html, body {
@@ -41,7 +41,7 @@ html, body {
 
 .site-header {
   min-height: 88px;
-  border-bottom: 1px solid rgba(229, 223, 231, .72);
+  border-bottom: 1px solid rgba(231, 225, 238, .72);
 }
 
 .site-header a,
@@ -88,8 +88,8 @@ html, body {
 .public-site {
   min-height: 100vh;
   background:
-    radial-gradient(circle at 8% 0%, rgba(238, 227, 240, .75), transparent 30rem),
-    linear-gradient(180deg, #fbf8fc 0%, #f7f1f8 48%, #fbf8fc 100%);
+    radial-gradient(circle at 8% 0%, rgba(231, 225, 238, .75), transparent 30rem),
+    linear-gradient(180deg, var(--sl-canvas) 0%, var(--sl-surface-2) 48%, var(--sl-canvas) 100%);
 }
 
 .public-hero {
@@ -140,8 +140,8 @@ html, body {
 
 .button {
   background: var(--sira-green-2);
-  color: #505844;
-  border: 1px solid #ccd7ad;
+  color: var(--sl-success);
+  border: 1px solid var(--sl-sage-300);
   border-radius: 5px;
   padding: 12px 20px;
   box-shadow: none;
@@ -174,8 +174,8 @@ html, body {
   padding: 22px;
   border: 1px solid var(--sira-lilac-3);
   border-radius: 18px;
-  background: rgba(255, 253, 255, .84);
-  box-shadow: 0 30px 80px rgba(83, 60, 91, .10);
+  background: rgba(255, 255, 255, .84);
+  box-shadow: 0 30px 80px rgba(47, 37, 64, .10);
   backdrop-filter: blur(8px);
 }
 
@@ -201,7 +201,7 @@ html, body {
   border: 1px solid var(--sira-green-2);
   border-radius: 999px;
   background: var(--sira-green-0);
-  color: #697251;
+  color: var(--sl-sage-700);
   font-size: 9px;
   letter-spacing: .06em;
 }
@@ -267,7 +267,7 @@ html, body {
   padding: 14px;
   border: 1px solid var(--sira-line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--sl-surface);
 }
 
 .workflow-node span,
@@ -296,7 +296,7 @@ html, body {
 }
 
 .workflow-reanalysis strong {
-  color: #59604c;
+  color: var(--sl-success);
   font-size: 11px;
   font-weight: 700;
 }
@@ -335,7 +335,7 @@ html, body {
 
 .platform-principles article,
 .feature-grid article {
-  background: rgba(255, 253, 255, .84);
+  background: rgba(255, 255, 255, .84);
   border: 1px solid var(--sira-line);
   border-radius: 12px;
   box-shadow: var(--sira-shadow);
@@ -414,7 +414,7 @@ html, body {
 }
 
 .workflow-strip b {
-  color: #909096;
+  color: var(--sl-subtle);
   font-size: 9px;
 }
 
@@ -433,7 +433,7 @@ html, body {
 
 .feature-grid article:nth-child(1) { border-top: 3px solid var(--sira-green-2); }
 .feature-grid article:nth-child(2) { border-top: 3px solid var(--sira-lilac-3); }
-.feature-grid article:nth-child(3) { border-top: 3px solid #e8e2e9; }
+.feature-grid article:nth-child(3) { border-top: 3px solid var(--sl-line); }
 
 .feature-grid b {
   display: block;
@@ -466,7 +466,7 @@ html, body {
 }
 
 .siraloom-auth .auth-card {
-  background: rgba(255, 253, 255, .94);
+  background: rgba(255, 255, 255, .94);
   border-color: var(--sira-line);
   border-radius: 16px;
   box-shadow: var(--sira-shadow);
@@ -489,12 +489,12 @@ html, body {
 .siraloom-workspace {
   min-height: 100vh;
   background:
-    radial-gradient(circle at 100% 0%, rgba(238, 227, 240, .58), transparent 34rem),
+    radial-gradient(circle at 100% 0%, rgba(231, 225, 238, .58), transparent 34rem),
     var(--sira-lilac-0);
 }
 
 .siraloom-workspace .app-nav {
-  background: rgba(255, 253, 255, .92);
+  background: rgba(255, 255, 255, .92);
   border-right-color: var(--sira-line);
 }
 
@@ -508,7 +508,7 @@ html, body {
 }
 
 .siraloom-workspace .nav-label {
-  color: #97919a;
+  color: var(--sl-subtle);
 }
 
 .siraloom-workspace .app-content {
@@ -531,13 +531,13 @@ html, body {
 }
 
 .siraloom-workspace .panel {
-  background: rgba(255, 253, 255, .9);
+  background: rgba(255, 255, 255, .9);
 }
 
 .siraloom-workspace input,
 .siraloom-workspace select,
 .siraloom-workspace textarea {
-  background: #fffdfd;
+  background: var(--sl-surface);
   border-color: var(--sira-line);
   color: var(--sira-ink);
 }
@@ -546,7 +546,7 @@ html, body {
 .siraloom-workspace select:focus,
 .siraloom-workspace textarea:focus {
   border-color: var(--sira-lilac-3);
-  box-shadow: 0 0 0 3px rgba(223, 207, 227, .35);
+  box-shadow: 0 0 0 3px rgba(213, 203, 226, .35);
 }
 
 .siraloom-workspace .secondary {
@@ -560,7 +560,7 @@ html, body {
 }
 
 .siraloom-workspace .primary:hover {
-  background: #62566a;
+  background: var(--sl-muted);
 }
 
 .siraloom-workspace .dropzone,
@@ -571,7 +571,7 @@ html, body {
 
 .siraloom-workspace .drop-icon {
   background: var(--sira-green-1);
-  color: #66704f;
+  color: var(--sl-sage-700);
 }
 
 .siraloom-workspace .timeline-row.current {
