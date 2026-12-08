@@ -342,6 +342,24 @@ def evaluate_reportability(analysis_id: UUID, db: Session = Depends(get_db), pri
     db.commit()
     return {"analysis_id": str(analysis_id), "created": len(decisions), "decisions": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": d.status, "disposition": d.disposition, "reasons": d.reasons} for d in decisions]}
 
+def _variant_summary(db: Session, analysis_id: UUID, variant_id: UUID, classification_id: UUID | None) -> dict:
+    """Gene, HGVS and classification for display, so reviewers never decide on bare identifiers."""
+    from backend.app.infrastructure.db.models import Annotation, Classification, Variant
+
+    variant = db.get(Variant, variant_id)
+    annotation = db.scalar(select(Annotation).where(Annotation.analysis_id == analysis_id, Annotation.variant_id == variant_id).limit(1))
+    normalized = ((annotation.payload or {}).get("normalized") or {}) if annotation else {}
+    hgvs = normalized.get("hgvs") or {}
+    classification = db.get(Classification, classification_id) if classification_id else None
+    return {
+        "gene": (normalized.get("gene") or {}).get("symbol"),
+        "hgvs_c": hgvs.get("c"), "hgvs_p": hgvs.get("p"),
+        "consequence": normalized.get("effect"),
+        "position": f"{variant.chromosome}:{variant.position} {variant.reference}>{variant.alternate}" if variant else None,
+        "classification": getattr(classification, "result", None),
+    }
+
+
 @router.get("/analyses/{analysis_id}/reportability")
 def list_reportability(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     analysis = get_accessible_analysis(analysis_id, db, principal)
@@ -359,7 +377,7 @@ def list_reportability(analysis_id: UUID, db: Session = Depends(get_db), princip
             status_code=409,
             detail="Reportability decision is not linked to the latest approved classification",
         )
-    return {"analysis_id": str(analysis_id), "items": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": d.status, "disposition": d.disposition, "reasons": d.reasons, "policy_name": d.policy_name, "policy_version": d.policy_version, "review_version": d.review_version, "reviewed_by": str(d.reviewed_by) if d.reviewed_by else None, "approved_at": d.approved_at.isoformat() if d.approved_at else None} for d in latest.values()]}
+    return {"analysis_id": str(analysis_id), "items": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": d.status, "disposition": d.disposition, "reasons": d.reasons, "policy_name": d.policy_name, "policy_version": d.policy_version, "review_version": d.review_version, "reviewed_by": str(d.reviewed_by) if d.reviewed_by else None, "approved_at": d.approved_at.isoformat() if d.approved_at else None, "variant": _variant_summary(db, analysis_id, d.variant_id, d.classification_id)} for d in latest.values()]}
 
 @router.post("/reportability/{decision_id}/finalize")
 def finalize_reportability_decision(decision_id: UUID, payload: ReportabilityDecisionRequest, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
@@ -377,11 +395,16 @@ def finalize_reportability_decision(decision_id: UUID, payload: ReportabilityDec
     try:
         out = finalize_reportability(db, decision_id=decision_id, reviewer_id=principal.user_id, expected_version=payload.expected_version, disposition=payload.disposition, reason=payload.reason)
         resume_queued = False
+        db.flush()
+        from backend.app.workflows.variant import _reportability_gate_ready
+
+        # Resume once the last decision is final; earlier resumes would lock reviewers out of
+        # the remaining decisions while the workflow runs.
         if out.status == "FINAL" and analysis.status in {
             AnalysisStatus.REQUIRES_REVIEW,
             AnalysisStatus.QUEUED,
             AnalysisStatus.RUNNING,
-        }:
+        } and _reportability_gate_ready(db, analysis.id):
             try:
                 # Persist reportability sign-off and durable resume intent in the
                 # same transaction; the outbox closes the post-commit publish gap.

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.app.review.gate import classification_gate_complete
 from backend.app.application.analysis import resume_analysis
 from backend.app.auth.authorization import (
     REVIEW_ROLES,
@@ -333,7 +334,11 @@ def approve(
             reason=payload.reason,
         )
         resume_queued = False
-        if classification.review_status == "APPROVED" and classification.state == "FINAL":
+        if (
+            classification.review_status == "APPROVED"
+            and classification.state == "FINAL"
+            and classification_gate_complete(db, analysis_id)
+        ):
             # Keep the final human-gate mutation and durable dispatch intent in
             # one DB transaction. resume_analysis commits before publication,
             # so a broker outage cannot strand the workflow after sign-off.
@@ -343,6 +348,8 @@ def approve(
                 db.rollback()
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
         else:
+            # Other candidates still await review: the workflow resumes once the last is approved,
+            # so reviewers are not locked out while a premature resume runs.
             db.commit()
         return {
             "classification_id": str(classification.id),

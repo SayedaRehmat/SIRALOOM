@@ -596,7 +596,7 @@ class VEPProvider(ScientificResourceProvider):
                 "gene_symbol": selected.get("gene_symbol") or selected.get("symbol"),
                 "gene": selected.get("gene_id"),
                 "transcript": selected.get("transcript_id"),
-                "effect": ",".join(selected.get("consequence_terms") or []),
+                "effect": ",".join(selected.get("consequence_terms") or []) or _non_transcript_effect(record),
                 "consequences": transcripts,
                 "hgvsc": selected.get("hgvsc"),
                 "hgvsp": selected.get("hgvsp"),
@@ -1074,3 +1074,19 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _non_transcript_effect(record: dict) -> str:
+    """Consequence of an allele that overlaps no transcript (VEP intergenic or regulatory output).
+
+    VEP reports these outside transcript_consequences; without them the variant would look
+    unannotated and be kept as a candidate for classification.
+    """
+    terms: list[str] = []
+    for key in ("intergenic_consequences", "regulatory_feature_consequences", "motif_feature_consequences"):
+        for item in record.get(key) or []:
+            if isinstance(item, dict):
+                terms.extend(str(t) for t in item.get("consequence_terms") or [] if t)
+    if not terms and record.get("most_severe_consequence"):
+        terms.append(str(record["most_severe_consequence"]))
+    return ",".join(dict.fromkeys(terms))

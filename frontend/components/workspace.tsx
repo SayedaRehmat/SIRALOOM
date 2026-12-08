@@ -290,7 +290,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [caseArtifacts, setCaseArtifacts] = useState<CaseArtifact[]>([]);
   const [analysisId, setAnalysisId] = useState("");
   const [analysis, setAnalysis] = useState<any>(null);
-  const [variants, setVariants] = useState<Variant[]>([]);
+  const [reportRefresh, setReportRefresh] = useState(0);
   const [completeVariants, setCompleteVariants] = useState<CompleteVariantRow[]>([]);
   const [completeVariantColumns, setCompleteVariantColumns] = useState<string[]>([]);
   const [selectedVariantId, setSelectedVariantId] = useState("");
@@ -494,7 +494,6 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     setCaseWorkspace(null);
     setAnalysisId("");
     setAnalysis(null);
-    setVariants([]);
     setCompleteVariants([]);
     setCompleteVariantColumns([]);
     setSelectedVariantId("");
@@ -566,7 +565,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       })
       .catch((error) => { if (!cancelled) setMessage(error instanceof Error ? error.message : t("workspace.errorCompleteReport")); });
     return () => { cancelled = true; };
-  }, [analysisId, analysis?.status]);
+  }, [analysisId, analysis?.status, reportRefresh]);
 
   useEffect(() => {
     if (!analysisId) return;
@@ -597,16 +596,6 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         if (terminal && pollingRef.current) {
           clearInterval(pollingRef.current);
           pollingRef.current = null;
-        }
-        if (["SUCCEEDED", "REQUIRES_REVIEW"].includes(next.status)) {
-          try {
-            const vs = await apiFetch(`/analyses/${analysisId}/variants`);
-            if (cancelled) return;
-            setVariants(vs);
-            if (!selectedVariantId && vs.length) setSelectedVariantId(vs[0].variant_id);
-          } catch {
-            // Variant table can be unavailable during an intermediate step; the analysis state remains authoritative.
-          }
         }
       } catch (error) {
         if (cancelled) return;
@@ -938,7 +927,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     if (!analysisId || !selectedVariantId) return;
     try {
       await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review/start`, { method: "POST" });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`);
+      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
       setReview(next);
       setMessage(t("workspace.reviewStarted"));
     } catch (error) {
@@ -995,7 +984,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           evidence_ids: [manualClassificationEvidenceId],
         }),
       });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`);
+      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
       setReview(next);
       setManualClassificationReason("");
       setManualClassificationEvidenceId("");
@@ -1032,7 +1021,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           expected_version: expectedVersion,
         }),
       });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`);
+      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
       setReview(next);
       setCriterionReason("");
       if (decision === "ACCEPT") setCriterionStrengths((current) => ({ ...current, [criterion]: "" }));
@@ -1054,7 +1043,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expected_version: version, reason: reviewReason.trim() }),
       });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`);
+      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
       setReview(next);
       setReviewReason("");
       setMessage(t("workspace.moreEvidenceRequested"));
@@ -1075,7 +1064,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expected_version: version, reason: reviewReason.trim() }),
       });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`);
+      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
       setReview(next);
       setReviewReason("");
       setMessage(t("workspace.classificationApproved"));

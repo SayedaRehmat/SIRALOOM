@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { uiLocale } from "../lib/locale";
 import { useLanguage } from "../lib/i18n";
 import { apiJson } from "../lib/api-client";
 import type { TranslationKey } from "../lib/messages";
@@ -35,7 +36,7 @@ export function CaseBar() {
     let cancelled = false;
     apiJson(`/cases/${caseId}`).then((data: any) => {
       if (cancelled) return;
-      const rows = (Array.isArray(data?.analyses) ? data.analyses : []).slice().sort((a: any, b: any) => (b.analysis_version ?? 0) - (a.analysis_version ?? 0));
+      const rows = (Array.isArray(data?.analyses) ? data.analyses : []).slice().sort((a: any, b: any) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
       setAnalyses(rows);
       const stored = window.localStorage.getItem("siraloom.analysis_id") ?? "";
       if (rows.length && !rows.some((r: any) => r.analysis_id === stored)) {
@@ -67,7 +68,7 @@ export function CaseBar() {
         <span className="case-bar-sep">/</span>
         <strong dir="ltr">{identifier || caseId.slice(0, 8)}</strong>
         {analyses.length > 0 && <select className="case-bar-analysis" aria-label={t("caseTabs.analysisVersion")} value={analysisId} onChange={(e) => { window.localStorage.setItem("siraloom.analysis_id", e.target.value); window.location.reload(); }}>
-          {analyses.map((a) => <option key={a.analysis_id} value={a.analysis_id}>{t("caseTabs.analysisVersion")} v{a.analysis_version ?? 1} · {label(a.status)}</option>)}
+          {analyses.map((a, i) => <option key={a.analysis_id} value={a.analysis_id}>{t("caseTabs.analysisVersion")} {analyses.length - i} · {label(a.status)}{a.created_at ? ` · ${new Date(a.created_at).toLocaleDateString(uiLocale(), { day: "numeric", month: "short" })} ${new Date(a.created_at).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" })}` : ""}</option>)}
         </select>}
       </div>
       <nav className="case-tabs" aria-label={t("caseTabs.label")}>

@@ -517,6 +517,9 @@ def test_reportability_final_retry_is_idempotent_after_analysis_terminal(
         "resume_analysis",
         lambda *_args: resume_calls.append(analysis.id) or "dispatch-id",
     )
+    import backend.app.workflows.variant as variant_workflow
+
+    monkeypatch.setattr(variant_workflow, "_reportability_gate_ready", lambda *_args: True)
 
     class _Db:
         commits = 0
@@ -524,6 +527,9 @@ def test_reportability_final_retry_is_idempotent_after_analysis_terminal(
         def get(self, model, _object_id):
             assert model is ReportabilityDecision
             return decision
+
+        def flush(self):
+            pass
 
         def commit(self):
             self.commits += 1
@@ -1232,3 +1238,40 @@ def test_case_phenotype_list_rejects_analysis_from_another_case(monkeypatch):
 
     assert exc.value.status_code == 409
     assert exc.value.detail == "Phenotype analysis does not match its case"
+
+
+def test_reportability_finalization_does_not_resume_while_other_decisions_are_open(monkeypatch):
+    """Local walkthrough: each decision resumed the workflow and locked the reviewer out of the rest."""
+    from backend.app.infrastructure.db.models import ReportabilityDecision
+    import backend.app.workflows.variant as variant_workflow
+
+    analysis = SimpleNamespace(id=uuid4(), status=AnalysisStatus.REQUIRES_REVIEW)
+    decision = SimpleNamespace(
+        id=uuid4(), analysis_id=analysis.id, variant_id=uuid4(), status="FINAL",
+        version=2, review_version=3, disposition="DO_NOT_REPORT", priority_score=0,
+        priority_band="LOW", reviewed_by=uuid4(), approved_at=None,
+    )
+    resume_calls = []
+    monkeypatch.setattr(reports, "get_accessible_analysis", lambda *_args: analysis)
+    monkeypatch.setattr(reports, "_require_reportability_variant", lambda *_args: None)
+    monkeypatch.setattr(reports, "finalize_reportability", lambda *_args, **_kwargs: decision)
+    monkeypatch.setattr(reports, "resume_analysis", lambda *_args: resume_calls.append(1) or "dispatch-id")
+    monkeypatch.setattr(variant_workflow, "_reportability_gate_ready", lambda *_args: False)
+
+    class _Db:
+        def get(self, model, _object_id):
+            assert model is ReportabilityDecision
+            return decision
+
+        def flush(self):
+            pass
+
+        def commit(self):
+            pass
+
+    result = reports.finalize_reportability_decision(
+        decision.id, SimpleNamespace(expected_version=2, disposition="DO_NOT_REPORT", reason="Reviewed"),
+        _Db(), _principal(uuid4(), role="lab_director"),
+    )
+    assert result["workflow_resume_queued"] is False
+    assert resume_calls == []

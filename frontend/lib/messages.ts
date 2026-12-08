@@ -597,6 +597,7 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "variants.scopeCandidates"
   | "variants.title"
   | "variants.scope"
   | "variants.scopeCoding"
@@ -1675,7 +1676,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.continue": "Continue",
     "cases.continueIndex": "Continue to index",
     "cases.skipIndex": "Skip index & review",
-    "cases.openWorkspace": "Open Variant workspace",
+    "cases.openWorkspace": "Open analysis",
     "cases.openDossier": "Open case dossier",
     "cases.dossierTitle": "Case dossier",
     "cases.dossierNotFound": "This case could not be loaded.",
@@ -2419,6 +2420,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Workflow",
+    "variants.scopeCandidates": "Candidates to classify",
     "variants.title": "Analysed variants",
     "variants.scope": "Scope",
     "variants.scopeCoding": "Coding and splice",
@@ -3247,7 +3249,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.continue": "متابعة",
     "cases.continueIndex": "المتابعة إلى الفهرس",
     "cases.skipIndex": "تخطي الفهرس والمراجعة",
-    "cases.openWorkspace": "فتح مساحة المتغيرات",
+    "cases.openWorkspace": "فتح التحليل",
     "cases.openDossier": "فتح ملف الحالة",
     "cases.dossierTitle": "ملف الحالة",
     "cases.dossierNotFound": "تعذر تحميل هذه الحالة.",
@@ -3991,6 +3993,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير العمل",
+    "variants.scopeCandidates": "مرشحة للتصنيف",
     "variants.title": "المتغيرات المحللة",
     "variants.scope": "النطاق",
     "variants.scopeCoding": "الترميزية ومواقع الربط",

@@ -135,6 +135,8 @@ def build_package(
     samtools_output = _run([samtools, "faidx", str(fasta_path)], timeout=3600)
     samtools_version = _run([samtools, "--version"])
     bcftools_version = _run([bcftools, "--version"])
+    # Picard refuses to overwrite an existing dictionary; a re-run regenerates it from this FASTA.
+    dictionary_path.unlink(missing_ok=True)
     picard_output = _run(
         ["java", "-jar", str(picard_jar), "CreateSequenceDictionary",
          f"R={fasta_path}", f"O={dictionary_path}"],

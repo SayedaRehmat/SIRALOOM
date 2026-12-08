@@ -276,10 +276,26 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
             latest[row.variant_id] = row
     errors: list[str] = pending_specialized_artifact_errors(db, analysis_id)
     manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if manifest_variant_ids is not None and set(latest) != manifest_variant_ids:
-        errors.append(
-            "Classifications do not exactly match the normalized input variant set"
-        )
+    if manifest_variant_ids is not None:
+        # Every classification must belong to the normalized input; every variant in the
+        # laboratory's interpretation (candidate) scope must be classified. Variants outside
+        # that scope (non-coding or above the policy frequency) are annotated and listed in the
+        # complete analytical report but are not clinically classified.
+        if set(latest) - manifest_variant_ids:
+            errors.append(
+                "Classifications do not exactly match the normalized input variant set"
+            )
+        from backend.app.domain.candidate_scope import compute_candidate_scope
+
+        scope = compute_candidate_scope(db, analysis)
+        required = manifest_variant_ids if scope.variant_ids is None else manifest_variant_ids & scope.variant_ids
+        unclassified = required - set(latest)
+        if unclassified:
+            errors.append(
+                f"{len(unclassified)} variant(s) in the interpretation scope "
+                f"({scope.mode}, max population frequency {scope.max_population_frequency}) "
+                "have no classification"
+            )
     sample_calls = get_analysis_sample_calls(db, analysis_id)
     for variant_id in latest:
         call = sample_calls.get(variant_id)

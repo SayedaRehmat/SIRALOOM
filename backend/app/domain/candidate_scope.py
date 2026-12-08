@@ -89,6 +89,35 @@ def _consequence_qualifies(effect: str) -> bool:
     return IMPACT_ORDER[consequence_impact(effect)] >= IMPACT_ORDER["MODERATE"]
 
 
+FREQUENCY_ORDER = {"FAF95_MAX": 0, "GRPMAX": 1, "GLOBAL": 2}
+
+
+def scope_frequencies(rows) -> dict[UUID, float]:
+    """Frequency used for scope per variant: FAF95 maximum, else group maximum, else global.
+
+    rows: (variant_id, population_code, availability, allele_frequency).
+    """
+    frequency: dict[UUID, float] = {}
+    best: dict[UUID, int] = {}
+    for vid, code, availability, af in rows:
+        if code not in FREQUENCY_ORDER or availability != "AVAILABLE" or af is None:
+            continue
+        if vid not in best or FREQUENCY_ORDER[code] < best[vid]:
+            best[vid], frequency[vid] = FREQUENCY_ORDER[code], float(af)
+    return frequency
+
+
+def scope_reason(mode: str, threshold: float, effect: str, af: float | None) -> str | None:
+    """None when the variant is in scope, otherwise why it is not."""
+    if mode == "ALL_VARIANTS":
+        return None
+    if not _consequence_qualifies(str(effect or "")):
+        return "NON_CODING_NON_SPLICE"
+    if af is not None and af > threshold:
+        return "COMMON"
+    return None
+
+
 def compute_candidate_scope(db, analysis) -> CandidateScope:
     """Stream the analysis' annotations and population data; never loads every payload at once."""
     from sqlalchemy import select
@@ -96,17 +125,10 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
     from backend.app.infrastructure.db.models import Annotation, PopulationObservation
 
     mode, threshold = scope_policy(effective_scope_configuration(db, analysis))
-    frequency: dict[UUID, float] = {}
-    order = {"FAF95_MAX": 0, "GRPMAX": 1, "GLOBAL": 2}
-    best: dict[UUID, int] = {}
-    for vid, code, availability, af in db.execute(select(
+    frequency = scope_frequencies(db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.availability, PopulationObservation.allele_frequency,
-    ).where(PopulationObservation.analysis_id == analysis.id)):
-        if code not in order or availability != "AVAILABLE" or af is None:
-            continue
-        if vid not in best or order[code] < best[vid]:
-            best[vid], frequency[vid] = order[code], float(af)
+    ).where(PopulationObservation.analysis_id == analysis.id)))
 
     seen: set[UUID] = set()
     in_scope: set[UUID] = set()
@@ -123,11 +145,11 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
             continue
         normalized = (payload or {}).get("normalized") or {}
         effect = normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or ""
-        if not _consequence_qualifies(str(effect)):
+        reason = scope_reason(mode, threshold, str(effect), frequency.get(vid))
+        if reason == "NON_CODING_NON_SPLICE":
             consequence += 1
             continue
-        af = frequency.get(vid)
-        if af is not None and af > threshold:
+        if reason == "COMMON":
             common += 1
             continue
         in_scope.add(vid)

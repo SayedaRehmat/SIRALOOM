@@ -77,9 +77,28 @@ export const ENUM_AR: Record<string, string> = {
   SAMPLE_LEVEL: "على مستوى العينة", INELIGIBLE: "غير مؤهل", RESTRICTED: "مقيّد", LOCAL: "محلي", PUBLIC: "عام",
 };
 
+const ENUM_EN: Record<string, string> = {
+  VUS: "VUS", PATHOGENIC: "Pathogenic", LIKELY_PATHOGENIC: "Likely pathogenic", LIKELY_BENIGN: "Likely benign",
+  BENIGN: "Benign", NOT_ASSESSED: "Not assessed", DO_NOT_REPORT: "Do not report",
+};
+// Acronyms and product names keep their own spelling inside sentence-case labels.
+const TOKENS: Record<string, string> = {
+  vus: "VUS", acmg: "ACMG", vcf: "VCF", qc: "QC", hpo: "HPO", snv: "SNV", indel: "indel", id: "ID", api: "API",
+  grch37: "GRCh37", grch38: "GRCh38", wes: "WES", wgs: "WGS", dna: "DNA", clinvar: "ClinVar", gnomad: "gnomAD",
+  clingen: "ClinGen", vep: "VEP", tbi: "TBI", csi: "CSI", mondo: "MONDO", omim: "OMIM", hgvs: "HGVS", mane: "MANE",
+};
+
+/** Sentence case for enumerated values ("REQUIRES_REVIEW" → "Requires review"). */
 export function englishLabel(value: unknown): string {
   if (value == null || value === "") return "—";
-  return String(value).toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const raw = String(value);
+  const known = ENUM_EN[raw.toUpperCase()];
+  if (known) return known;
+  const words = raw.toLowerCase().split(/[_\s]+/).filter(Boolean).map((w) => TOKENS[w] ?? w);
+  if (!words.length) return "—";
+  const first = words[0];
+  words[0] = TOKENS[first.toLowerCase()] ? first : first.charAt(0).toUpperCase() + first.slice(1);
+  return words.join(" ");
 }
 
 export function enumLabel(language: AppLanguage, value: unknown): string {

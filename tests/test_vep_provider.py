@@ -767,3 +767,17 @@ def test_vep_fork_shares_cpus_with_concurrent_analyses(monkeypatch):
     assert vep._vep_fork_count() == 8  # capped
     monkeypatch.setattr(settings, "vep_fork", 2)
     assert vep._vep_fork_count() == 2
+
+
+def test_vep_records_intergenic_consequence_for_alleles_outside_transcripts():
+    """Local HG002 run: intergenic alleles had an empty effect and entered the candidate scope."""
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variant = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100, reference="A", alternate="G")
+    record = {**_vep_output_record(), "most_severe_consequence": "intergenic_variant",
+              "intergenic_consequences": [{"consequence_terms": ["intergenic_variant"], "impact": "MODIFIER"}]}
+    observation = provider.normalize_result(
+        ProviderRawResult("annotate", [record], "digest", {}),
+        inputs={"variants": [variant], "genome_build": "GRCh38"},
+    ).observations[0]
+    assert observation["effect"] == "intergenic_variant"
+    assert normalize_annotation_payload("VEP", observation)["effect"] == "intergenic_variant"

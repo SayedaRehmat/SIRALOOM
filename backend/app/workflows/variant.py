@@ -5589,6 +5589,14 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     ) as report_tmp:
                         report_tmp.write(pdf)
                         report_tmp_path = Path(report_tmp.name)
+                    # The draft carries the same identity and content digest as a draft generated
+                    # from the API, so report listing and sign-out accept it.
+                    from backend.app.domain.report_integrity import (
+                        REPORT_CONTENT_INTEGRITY_VERSION,
+                        report_content_sha256,
+                    )
+
+                    report_id = uuid5(analysis.id, f"siraloom:report:draft:v1:{version}")
                     try:
                         artifact = _put_idempotent_stage_artifact(
                             artifacts,
@@ -5607,14 +5615,19 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             metadata={
                                 "rendered_format": "PDF",
                                 "report_schema_version": content["report_schema_version"],
-                                "report_status": "DRAFT",
+                                "report_state": "DRAFT",
+                                "report_id": str(report_id),
+                                "report_version": version,
+                                "report_content_integrity": REPORT_CONTENT_INTEGRITY_VERSION,
+                                "report_content_sha256": report_content_sha256(content),
                             },
+                            validation_status="VALID",
                         )
                     finally:
                         report_tmp_path.unlink(missing_ok=True)
 
                     report = Report(
-                        id=__import__("uuid").uuid4(),
+                        id=report_id,
                         case_id=analysis.case_id,
                         analysis_id=analysis.id,
                         report_version=version,
@@ -5865,29 +5878,25 @@ def _manual_acmg_review_complete(db: Session, analysis_id: UUID) -> bool:
 
 
 def _classification_review_gate_ready(db: Session, analysis_id: UUID) -> bool:
-    """Require a final approved classification for every variant annotated in this analysis."""
+    """Require a final approved classification for every variant in the interpretation scope.
+
+    Every normalized variant is annotated; the laboratory's candidate scope (coding/splice, below
+    the policy population frequency) decides which are clinically classified. The same scope
+    drives the ACMG step and the report gate.
+    """
     annotated_variant_ids = set(db.scalars(
         select(Annotation.variant_id)
         .where(Annotation.analysis_id == analysis_id)
         .distinct()
     ).all())
     manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
-    if manifest_variant_ids is not None:
-        if annotated_variant_ids != manifest_variant_ids:
-            return False
-        annotated_variant_ids = manifest_variant_ids
+    if manifest_variant_ids is not None and annotated_variant_ids != manifest_variant_ids:
+        return False
     if not annotated_variant_ids:
         return False
+    from backend.app.review.gate import classification_gate_complete
 
-    latest = _latest_classifications_by_variant(db, analysis_id)
-    if not annotated_variant_ids.issubset(latest):
-        return False
-
-    return all(
-        latest[variant_id].state == "FINAL"
-        and latest[variant_id].review_status == "APPROVED"
-        for variant_id in annotated_variant_ids
-    )
+    return classification_gate_complete(db, analysis_id)
 
 
 def _reportability_gate_ready(db: Session, analysis_id: UUID) -> bool:
@@ -5904,9 +5913,13 @@ def _reportability_gate_ready(db: Session, analysis_id: UUID) -> bool:
         latest.setdefault(row.variant_id, row)
 
     manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
-    if manifest_variant_ids is not None and set(latest) != manifest_variant_ids:
+    if manifest_variant_ids is not None and not set(latest) <= manifest_variant_ids:
         return False
     if not latest:
+        return False
+    from backend.app.review.gate import classification_gate_complete
+
+    if not classification_gate_complete(db, analysis_id):
         return False
 
     for variant_id in latest:

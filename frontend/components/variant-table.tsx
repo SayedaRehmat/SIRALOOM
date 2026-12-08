@@ -13,7 +13,7 @@ export function VariantTable({ rows, selectedId, onSelect, onDownload }: {
   rows: Row[]; selectedId: string; onSelect: (id: string) => void; onDownload: (format: "csv" | "json") => void;
 }) {
   const { t, label } = useLanguage();
-  const [scope, setScope] = useState<"coding" | "all">("coding");
+  const [scope, setScope] = useState<"candidates" | "coding" | "all">("candidates");
   const [gene, setGene] = useState("");
   const [maxAf, setMaxAf] = useState("");
   const [page, setPage] = useState(0);
@@ -22,6 +22,7 @@ export function VariantTable({ rows, selectedId, onSelect, onDownload }: {
     const g = gene.trim().toUpperCase();
     const af = maxAf.trim() === "" ? null : Number(maxAf);
     return rows.filter((r) => {
+      if (scope === "candidates" && r.interpretation_scope !== "IN_SCOPE") return false;
       if (scope === "coding" && !CODING.test(String(r.consequence ?? ""))) return false;
       if (g && !String(r.gene ?? "").toUpperCase().startsWith(g)) return false;
       if (af !== null && Number.isFinite(af) && typeof r.global_af === "number" && r.global_af > af) return false;
@@ -51,6 +52,7 @@ export function VariantTable({ rows, selectedId, onSelect, onDownload }: {
       </div>
       <div className="variant-filters">
         <div className="segmented" role="group" aria-label={t("variants.scope")}>
+          <button type="button" className={scope === "candidates" ? "active" : ""} onClick={() => { setScope("candidates"); setPage(0); }}>{t("variants.scopeCandidates")} ({rows.filter((r) => r.interpretation_scope === "IN_SCOPE").length})</button>
           <button type="button" className={scope === "coding" ? "active" : ""} onClick={() => { setScope("coding"); setPage(0); }}>{t("variants.scopeCoding")}</button>
           <button type="button" className={scope === "all" ? "active" : ""} onClick={() => { setScope("all"); setPage(0); }}>{t("variants.scopeAll")}</button>
         </div>

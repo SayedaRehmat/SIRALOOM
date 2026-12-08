@@ -28,7 +28,7 @@ CSV_COLUMNS = [
     "global_af", "mid_af", "local_af", "gnomad_exomes_af", "gnomad_genomes_af",
     "gnomad_mid_exomes_af", "gnomad_mid_genomes_af", "functional_summary", "splice_summary", "literature_evidence_count",
     "evidence_count", "acmg_criteria", "classification", "classification_state", "review_status", "reportability",
-    "lab_case_count", "lab_prior_classification", "lab_prior_classification_conflict",
+    "lab_case_count", "lab_prior_classification", "lab_prior_classification_conflict", "interpretation_scope",
 ]
 
 
@@ -142,6 +142,7 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
             "functional": normalized.get("functional") if isinstance(normalized, dict) else None,
             "splice": normalized.get("splice") if isinstance(normalized, dict) else None,
             "gene_alternatives": _gene_alternatives(normalized, gene),
+            "effect": normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or "",
         }
     populations = db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
@@ -210,6 +211,19 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
             "reportability": str(reportability_value),
             "gene_alternatives": summary.get("gene_alternatives") or [],
         })
+    # Whether each variant is a candidate the laboratory's interpretation scope requires to be
+    # classified (same rule as the ACMG step and the report gate; computed from the fields above).
+    from backend.app.domain.candidate_scope import effective_scope_configuration, scope_frequencies, scope_policy, scope_reason
+
+    mode, threshold = scope_policy(effective_scope_configuration(db, analysis))
+    frequency = scope_frequencies(db.execute(select(
+        PopulationObservation.variant_id, PopulationObservation.population_code,
+        PopulationObservation.availability, PopulationObservation.allele_frequency,
+    ).where(PopulationObservation.analysis_id == analysis_id)))
+    for row in rows:
+        vid = UUID(str(row["variant_id"]))
+        reason = scope_reason(mode, threshold, str((summary_by_variant.get(vid) or {}).get("effect") or ""), frequency.get(vid))
+        row["interpretation_scope"] = "IN_SCOPE" if reason is None else f"OUT_OF_SCOPE_{reason}"
     # The laboratory's own history of each variant (prior signed classifications, other cases carrying it).
     from backend.app.domain.lab_history import lab_history
 
