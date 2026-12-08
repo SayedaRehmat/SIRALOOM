@@ -12,6 +12,7 @@ import { clearLiteratureSearchAttempt, getOrCreateLiteratureSearchAttempt } from
 import { canFinalizeClinicalReports, canSubmitReportSignout } from "../lib/report-permissions.mjs";
 import PhenotypeIntake from "./PhenotypeIntake";
 import ClinicalContextIntake from "./ClinicalContextIntake";
+import PatientOrder from "./patient-order";
 import { VariantTable } from "./variant-table";
 import { uiLocale } from "../lib/locale";
 
@@ -1281,6 +1282,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         </section>
       )}
 
+      {show("clinical") && caseId && <PatientOrder caseId={caseId} apiFetch={apiFetch} />}
       {show("clinical") && caseId && <ClinicalContextIntake caseId={caseId} apiFetch={apiFetch} />}
       {show("clinical") && caseId && <PhenotypeIntake caseId={caseId} apiFetch={apiFetch} />}
 

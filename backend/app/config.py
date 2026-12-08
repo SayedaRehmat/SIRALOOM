@@ -118,6 +118,8 @@ class Settings(BaseSettings):
     license_enforcement: str = "off"
     # Laboratory policy: the report signatory must differ from the person who prepared the draft.
     report_independent_signout_required: bool = False
+    # Clinical reports require two patient identifiers and the ordering clinician.
+    report_patient_identification_required: bool = True
     # Installation edition presented to users: self_hosted | hosted.
     deployment_mode: str = "self_hosted"
 

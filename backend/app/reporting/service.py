@@ -252,6 +252,10 @@ def final_report_eligibility(
             errors.append(f"Completed evidence stage clinical input snapshot is invalid: {exc}")
 
     if report_type == "CLINICAL_INTERPRETATION":
+        if case is not None and _settings_require_patient_identification():
+            errors.extend(patient_identification_errors({
+                "patient": _report_patient(case.clinical_context), "order": _report_order(case.clinical_context),
+            }))
         assay = db.get(Assay, analysis.assay_id) if analysis.assay_id else None
         if assay is None:
             errors.append("Clinical report requires an organization-bound assay QC profile")
@@ -926,6 +930,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         "analysis_id": str(analysis.id),
         "analysis_type": analysis.analysis_type,
         "test": case.clinical_context.get("test"),
+        "patient": _report_patient(case.clinical_context),
+        "order": _report_order(case.clinical_context),
         "indication": case.clinical_context.get("indication"),
         "clinical_question": case.clinical_context.get("clinical_question") or case.clinical_context.get("indication"),
         "phenotype_context": phenotype_context,
@@ -1210,7 +1216,11 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <h1>{html.escape(title)}</h1>
 <div class='meta'>
 <div class='grid'>
-<div><strong>Case:</strong> {html.escape(str(case_identifier))}</div>
+<div><strong>Patient:</strong> {html.escape(str((content.get('patient') or {}).get('full_name') or '-'))}</div>
+<div><strong>Date of birth:</strong> {html.escape(str((content.get('patient') or {}).get('date_of_birth') or '-'))} · <strong>Sex:</strong> {html.escape(_humanize((content.get('patient') or {}).get('sex')) or '-')}</div>
+<div><strong>MRN:</strong> {html.escape(str((content.get('patient') or {}).get('medical_record_number') or '-'))}</div>
+<div><strong>Ordering clinician:</strong> {html.escape(str((content.get('order') or {}).get('ordering_clinician') or '-'))}{(' · ' + html.escape(str((content.get('order') or {}).get('ordering_institution')))) if (content.get('order') or {}).get('ordering_institution') else ''}</div>
+<div><strong>Case:</strong> {html.escape(str(case_identifier))}{(' · Requisition ' + html.escape(str((content.get('order') or {}).get('requisition_id')))) if (content.get('order') or {}).get('requisition_id') else ''}</div>
 <div><strong>Analysis:</strong> {html.escape(content['analysis_id'])}</div>
 <div><strong>Test:</strong> {html.escape(str(content.get('test') or _humanize(content.get('analysis_type')) or '-'))}</div>
 <div><strong>Specimen:</strong> {html.escape(_specimen_line(content.get('specimen')))}</div>
@@ -1248,6 +1258,39 @@ Report schema {html.escape(str(report_schema_version))} · Report version {repor
 
 def render_html(content: dict[str, Any]) -> bytes:
     return _html_document(content).encode("utf-8")
+
+
+PATIENT_FIELDS = ("full_name", "date_of_birth", "sex", "medical_record_number")
+ORDER_FIELDS = ("ordering_clinician", "ordering_institution", "requisition_id")
+
+
+def _report_patient(context: dict | None) -> dict[str, Any]:
+    patient = (context or {}).get("patient") or {}
+    return {k: (str(patient.get(k)).strip() or None) if patient.get(k) is not None else None for k in PATIENT_FIELDS}
+
+
+def _report_order(context: dict | None) -> dict[str, Any]:
+    order = (context or {}).get("order") or {}
+    return {k: (str(order.get(k)).strip() or None) if order.get(k) is not None else None for k in ORDER_FIELDS}
+
+
+def _settings_require_patient_identification() -> bool:
+    from backend.app.config import settings
+
+    return bool(getattr(settings, "report_patient_identification_required", True))
+
+
+def patient_identification_errors(content: dict) -> list[str]:
+    """Two patient identifiers and the ordering clinician (CAP/ISO 15189 report content)."""
+    patient = content.get("patient") or {}
+    order = content.get("order") or {}
+    identifiers = [patient.get("full_name"), patient.get("date_of_birth"), patient.get("medical_record_number")]
+    errors = []
+    if sum(1 for value in identifiers if value) < 2:
+        errors.append("Patient identification requires two identifiers (full name, date of birth or medical record number)")
+    if not order.get("ordering_clinician"):
+        errors.append("Ordering clinician is not recorded")
+    return errors
 
 
 def _humanize(value: Any) -> str:

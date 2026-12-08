@@ -597,6 +597,18 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "patient.title"
+  | "patient.complete"
+  | "patient.incomplete"
+  | "patient.full_name"
+  | "patient.date_of_birth"
+  | "patient.sex"
+  | "patient.medical_record_number"
+  | "patient.ordering_clinician"
+  | "patient.ordering_institution"
+  | "patient.requisition_id"
+  | "patient.save"
+  | "patient.saved"
   | "variants.gnomadQcFailed"
   | "variants.gnomadQcFailedHelp"
   | "policies.independence"
@@ -2429,6 +2441,18 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Workflow",
+    "patient.title": "Patient and test order",
+    "patient.complete": "Complete for reporting",
+    "patient.incomplete": "Two identifiers and ordering clinician required",
+    "patient.full_name": "Patient full name",
+    "patient.date_of_birth": "Date of birth",
+    "patient.sex": "Sex",
+    "patient.medical_record_number": "Medical record number",
+    "patient.ordering_clinician": "Ordering clinician",
+    "patient.ordering_institution": "Ordering institution",
+    "patient.requisition_id": "Requisition number",
+    "patient.save": "Save",
+    "patient.saved": "Patient and order saved.",
     "variants.gnomadQcFailed": "gnomAD filter",
     "variants.gnomadQcFailedHelp": "The gnomAD site failed gnomAD quality filters; its frequency is not used as evidence or to exclude the variant.",
     "policies.independence": "Independent review",
@@ -4011,6 +4035,18 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير العمل",
+    "patient.title": "المريض وطلب الفحص",
+    "patient.complete": "مكتمل لإصدار التقرير",
+    "patient.incomplete": "مطلوب معرّفان والطبيب الطالب",
+    "patient.full_name": "الاسم الكامل للمريض",
+    "patient.date_of_birth": "تاريخ الميلاد",
+    "patient.sex": "الجنس",
+    "patient.medical_record_number": "رقم السجل الطبي",
+    "patient.ordering_clinician": "الطبيب الطالب",
+    "patient.ordering_institution": "الجهة الطالبة",
+    "patient.requisition_id": "رقم الطلب",
+    "patient.save": "حفظ",
+    "patient.saved": "تم حفظ بيانات المريض والطلب.",
     "variants.gnomadQcFailed": "مرشح gnomAD",
     "variants.gnomadQcFailedHelp": "فشل الموقع في مرشحات جودة gnomAD؛ لا يُستخدم تكراره دليلاً ولا لاستبعاد المتغير.",
     "policies.independence": "المراجعة المستقلة",

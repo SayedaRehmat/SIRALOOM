@@ -134,6 +134,9 @@ def get_case(case_id: UUID, db: Session = Depends(get_db), principal: Principal 
     return _case_payload(db, case)
 
 
+IDENTITY_CONTEXT_KEYS = frozenset({"patient", "order"})
+
+
 @router.patch("/{case_id}")
 def update_case(case_id: UUID, payload: CaseUpdate, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     # Case metadata and its audit/reanalysis candidates form one serialized
@@ -145,7 +148,11 @@ def update_case(case_id: UUID, payload: CaseUpdate, db: Session = Depends(get_db
     require_role(principal, CASE_WRITE_ROLES)
     before = {"language": case.language, "clinical_context": case.clinical_context or {}}
     before_updated_at = case.updated_at.isoformat() if case.updated_at else None
-    clinical_context_changed = payload.clinical_context is not None and payload.clinical_context != (case.clinical_context or {})
+    # Patient identification and order details are recorded and audited, but they do not change the
+    # clinical question, so editing them does not propose reanalysis of completed analyses.
+    def _interpretive(context):
+        return {k: v for k, v in (context or {}).items() if k not in IDENTITY_CONTEXT_KEYS}
+    clinical_context_changed = payload.clinical_context is not None and _interpretive(payload.clinical_context) != _interpretive(case.clinical_context)
     if payload.language is not None:
         case.language = payload.language
     if payload.clinical_context is not None:
