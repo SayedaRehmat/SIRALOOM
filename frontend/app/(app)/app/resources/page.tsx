@@ -376,7 +376,7 @@ export default function ResourcesPage() {
   }
 
   return (
-    <main className="resources-page">
+    <div className="resources-page">
       <header className="page-heading resources-heading">
         <div>
           <p className="eyebrow">{t("resources.eyebrow")}</p>
@@ -529,6 +529,6 @@ export default function ResourcesPage() {
         <p className="muted">{t("resources.profileHelp")}</p>
         <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.profileId")}</th><th>{t("resources.assay")}</th><th>{t("resources.build")}</th><th>{t("resources.requiredCapabilities")}</th></tr></thead><tbody>{PROFILE_ROWS.map(profile => <tr key={profile.id}><td><strong>{profile.id}</strong></td><td>{profile.scope}</td><td>{profile.build}</td><td>{profile.required.split(" · ").map(capability => <span className="resource-capability" key={capability}>{pretty(capability)}</span>)}</td></tr>)}</tbody></table></div>
       </section>
-    </main>
+    </div>
   );
 }

@@ -90,7 +90,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="settings-page">
+    <div className="settings-page">
       <header className="page-heading"><div><h1>{t("settings.title")}</h1></div></header>
       {message && <div className="notice error-notice" role="status">{message}</div>}
 
@@ -133,6 +133,6 @@ export default function SettingsPage() {
         </section>
         <section className="panel"><h2>{t("settings.backendConnection")}</h2><div className="keyline"><span>{t("settings.api")}</span><code>{API_BASE}</code></div><div className="keyline"><span>{t("settings.health")}</span><strong>{health?.status ? label(health.status) : t("settings.checking")}</strong></div></section>
       </div>
-    </main>
+    </div>
   );
 }

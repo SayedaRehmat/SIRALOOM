@@ -222,7 +222,7 @@ export default function CaseDossierPage() {
   const clinicalContext = record.clinical_context ?? {};
 
   return (
-    <main className="case-dossier-page">
+    <div className="case-dossier-page">
       <div className="case-overview-actions">
         <button className="secondary" type="button" onClick={() => void load(true)} disabled={refreshing}>{refreshing ? t("cases.refreshing") : t("cases.refresh")}</button>
       </div>
@@ -352,6 +352,6 @@ export default function CaseDossierPage() {
           })}</tbody></table>}
       </section>}
 
-    </main>
+    </div>
   );
 }
