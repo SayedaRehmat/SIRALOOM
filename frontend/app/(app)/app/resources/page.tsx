@@ -526,7 +526,7 @@ export default function ResourcesPage() {
       <section className="panel resources-profiles-panel">
         <div className="panel-head"><div><p className="eyebrow">{t("resources.profiles")}</p><h2>{PROFILE_ROWS.length} {t("resources.supportedProfiles")}</h2></div></div>
         <p className="muted">{t("resources.profileHelp")}</p>
-        <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.profileId")}</th><th>{t("resources.assay")}</th><th>{t("resources.build")}</th><th>{t("resources.requiredCapabilities")}</th></tr></thead><tbody>{PROFILE_ROWS.map(profile => <tr key={profile.id}><td><strong>{profile.id}</strong></td><td>{profile.scope}</td><td>{profile.build}</td><td>{profile.required.split(" · ").map(capability => <span className="resource-capability" key={capability}>{capability}</span>)}</td></tr>)}</tbody></table></div>
+        <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.profileId")}</th><th>{t("resources.assay")}</th><th>{t("resources.build")}</th><th>{t("resources.requiredCapabilities")}</th></tr></thead><tbody>{PROFILE_ROWS.map(profile => <tr key={profile.id}><td><strong>{profile.id}</strong></td><td>{profile.scope}</td><td>{profile.build}</td><td>{profile.required.split(" · ").map(capability => <span className="resource-capability" key={capability}>{pretty(capability)}</span>)}</td></tr>)}</tbody></table></div>
       </section>
     </main>
   );

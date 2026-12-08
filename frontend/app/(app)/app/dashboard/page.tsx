@@ -43,6 +43,12 @@ function formatDate(value?: string | null) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
+function formatShortDate(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
 function statusTone(value?: string | null) {
   const status = String(value ?? "").toUpperCase();
   if (["SUCCEEDED", "FINAL", "APPROVED", "READ", "ACTIVE"].includes(status)) return "success";
@@ -138,10 +144,8 @@ export default function Dashboard() {
         <div>
           <p className="eyebrow">{t("dashboard.eyebrow")}</p>
           <h1>{t("dashboard.title")}</h1>
-          <p className="lead">{t("dashboard.lead")}</p>
         </div>
         <div className="operations-heading-actions">
-          <span className="operations-updated">{t("dashboard.operationalView")}</span>
           <button className="secondary" type="button" onClick={() => void load(true)} disabled={refreshing}>{refreshing ? t("cases.refreshing") : t("cases.refresh")}</button>
         </div>
       </header>
@@ -150,34 +154,31 @@ export default function Dashboard() {
       {actionMessage && <div className="notice error-notice" role="status">{actionMessage}</div>}
 
       <section className="operations-metrics" aria-label={t("dashboard.operationalView")}>
-        <article><span>{t("dashboard.totalCases")}</span><strong>{casesUnavailable ? "—" : cases.length}</strong><small>{t("dashboard.totalCasesHint")}</small></article>
-        <article><span>{t("dashboard.activeAnalyses")}</span><strong>{casesUnavailable ? "—" : activeAnalysisCount}</strong><small>{t("dashboard.activeAnalysesHint")}</small></article>
-        <article><span>{t("dashboard.needsAttention")}</span><strong>{casesUnavailable ? "—" : attentionCount}</strong><small>{t("dashboard.needsAttentionHint")}</small></article>
-        <article><span>{t("dashboard.unreadNotifications")}</span><strong>{notificationsUnavailable ? "—" : unreadCount}</strong><small>{t("dashboard.unreadNotificationsHint")}</small></article>
+        <article><span>{t("dashboard.totalCases")}</span><strong>{casesUnavailable ? "—" : cases.length}</strong></article>
+        <article><span>{t("dashboard.activeAnalyses")}</span><strong>{casesUnavailable ? "—" : activeAnalysisCount}</strong></article>
+        <article><span>{t("dashboard.needsAttention")}</span><strong>{casesUnavailable ? "—" : attentionCount}</strong></article>
+        <article><span>{t("dashboard.unreadNotifications")}</span><strong>{notificationsUnavailable ? "—" : unreadCount}</strong></article>
       </section>
 
       <div className="operations-main-grid">
         <section className="panel operations-worklist">
           <div className="panel-head">
-            <div><p className="eyebrow">{t("dashboard.worklist")}</p><h2>{t("dashboard.recentCases")}</h2><p className="muted">{t("dashboard.recentCasesHint")}</p></div>
+            <div><p className="eyebrow">{t("dashboard.worklist")}</p><h2>{t("dashboard.recentCases")}</h2></div>
             <Link className="secondary link-button" href="/app/cases">{t("dashboard.viewAllCases")}</Link>
           </div>
-          {casesUnavailable ? <div className="empty small"><strong>{t("dashboard.caseDataUnavailable")}</strong></div> : !recentCases.length ? <div className="empty small"><strong>{t("cases.none")}</strong><p>{t("cases.createHelp")}</p><Link className="primary link-button" href="/app/cases">{t("dashboard.createCase")}</Link></div> : <div className="operations-case-list">
-            {recentCases.map(item => {
+          {casesUnavailable ? <div className="empty small"><strong>{t("dashboard.caseDataUnavailable")}</strong></div> : !recentCases.length ? <div className="empty small"><strong>{t("cases.none")}</strong><Link className="primary link-button" href="/app/cases">{t("dashboard.createCase")}</Link></div> : <table className="sl-table">
+            <thead><tr><th>{t("dashboard.colCase")}</th><th>{t("dashboard.colStatus")}</th><th>{t("dashboard.colAnalysis")}</th><th>{t("dashboard.lastUpdated")}</th><th /></tr></thead>
+            <tbody>{recentCases.map(item => {
               const analysis = latestAnalysis(item);
-              return <article key={item.case_id}>
-                <div className="operations-case-identity">
-                  <strong>{item.case_identifier}</strong>
-                  <small>{pretty(item.status)} · {(item.specimens ?? []).length} {t("cases.specimenCount")}</small>
-                  <small>{t("dashboard.lastUpdated")}: {formatDate(item.updated_at ?? item.created_at)}</small>
-                </div>
-                <div className="operations-case-analysis">
-                  {analysis ? <><span className={`badge ${statusTone(analysis.status)}`}>{pretty(analysis.status)}</span><small>{analysis.reference_build ?? "—"} · v{analysis.analysis_version ?? 1}</small></> : <span className="muted">{t("cases.noAnalysis")}</span>}
-                </div>
-                <Link className="operations-open-link" href={`/app/cases/${item.case_id}`}>{t("cases.openDossier")}</Link>
-              </article>;
-            })}
-          </div>}
+              return <tr key={item.case_id}>
+                <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link></td>
+                <td>{pretty(item.status)}</td>
+                <td>{analysis ? <><span className={`badge ${statusTone(analysis.status)}`}>{pretty(analysis.status)}</span> <small className="muted">{analysis.reference_build ?? "—"} · v{analysis.analysis_version ?? 1}</small></> : <span className="muted">—</span>}</td>
+                <td className="muted">{formatShortDate(item.updated_at ?? item.created_at)}</td>
+                <td><Link className="operations-open-link" href={`/app/cases/${item.case_id}`}>{t("dashboard.open")}</Link></td>
+              </tr>;
+            })}</tbody>
+          </table>}
         </section>
 
         <section className="panel operations-notifications">

@@ -53,3 +53,35 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 /* Inside an open case the tab names the page: hide the page's own title block. */
 .case-bar + * > header:first-child, .case-bar + * > .page-header:first-child { display: none !important; }
 .case-bar + main, .case-bar + div { padding-top: 0 !important; }
+.case-bar + * label[data-analysis-field] { display: none !important; }
+.case-bar-analysis { margin-inline-start: auto; height: 32px !important; padding: 0 10px !important; font-size: 13px !important; max-width: 260px; }
+.case-bar-head { align-items: center; }
+.siraloom-workspace .app-nav { position: sticky !important; top: 0; height: 100vh !important; overflow-y: auto; }
+
+/* Triage filter form */
+.siraloom-workspace .triage-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; align-items: end; }
+.siraloom-workspace .triage-filters textarea { min-height: 38px; height: 38px; resize: vertical; }
+.siraloom-workspace .triage-filters label.inline { grid-column: 1 / -1; display: flex; flex-direction: row; gap: 8px; align-items: center; font-weight: 400; }
+.siraloom-workspace .triage-filters .form-actions { grid-column: 1 / -1; display: flex; gap: 10px; }
+.siraloom-workspace .triage-filters .form-message { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 900px) { .siraloom-workspace .triage-filters { grid-template-columns: 1fr; } }
+
+/* Dashboard and shared fixes */
+.siraloom-workspace .operations-main-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); }
+.siraloom-workspace .operations-worklist { overflow-x: auto; }
+.siraloom-workspace .sl-table { width: 100%; }
+.siraloom-workspace .sl-table a { color: var(--sl-ink); text-decoration: none; }
+.siraloom-workspace .sl-table a:hover { color: var(--sl-lilac-700); text-decoration: underline; }
+.siraloom-workspace .sl-table a.operations-open-link { color: var(--sl-lilac-700); font-weight: 600; }
+.siraloom-workspace .sl-table td { white-space: nowrap; }
+.siraloom-workspace input[type=checkbox], .siraloom-workspace input[type=radio] { width: auto !important; height: auto; flex: none; margin: 0; accent-color: var(--sl-lilac-700); }
+.siraloom-workspace .workspace-language-switcher, .siraloom-workspace .app-nav .language-switcher { display: inline-flex !important; width: fit-content; }
+.siraloom-workspace .sl-table td.row-actions { text-align: end; }
+.siraloom-workspace .sl-table td.row-actions > * + * { margin-inline-start: 16px; }
+.siraloom-workspace .intake-head { margin: -4px 0 4px; }
+.siraloom-workspace .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.siraloom-workspace .resources-governance-note { display: grid; grid-template-columns: 1fr 320px; gap: 4px 24px; align-items: end; padding: 16px 20px; }
+.siraloom-workspace .resources-governance-note > strong { grid-column: 1; font-size: 14px; }
+.siraloom-workspace .resources-governance-note > p { grid-column: 1; margin: 0; font-size: 12.5px; color: var(--sl-muted); }
+.siraloom-workspace .resources-governance-note > label { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.siraloom-workspace .resource-capability { text-transform: none; letter-spacing: 0; }

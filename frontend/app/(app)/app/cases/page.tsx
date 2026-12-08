@@ -100,6 +100,7 @@ export default function Cases() {
   const { label: pretty } = useLanguage();
   const { language, t } = useLanguage();
   const [step, setStep] = useState(0);
+  const [intakeOpen, setIntakeOpen] = useState(false);
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [loadingCases, setLoadingCases] = useState(false);
   const [caseIdentifier, setCaseIdentifier] = useState("");
@@ -466,62 +467,53 @@ export default function Cases() {
 
   return (
     <div className="case-wizard-page">
-      <div className="page-heading">
+      <header className="page-heading">
         <div>
-          <p className="eyebrow">{t("cases.eyebrow")}</p>
           <h1>{t("cases.title")}</h1>
-          <p className="lead">{t("cases.lead")}</p>
         </div>
-
-        <Link className="link-button" href="/app/dashboard">
-          {t("cases.backDashboard")}
-        </Link>
-      </div>
-
-      <section className="panel existing-cases-panel">
-        <div className="panel-head">
-          <div>
-            <p className="eyebrow">{t("cases.registry")}</p>
-            <h2>{t("cases.existing")}</h2>
-            <p className="muted">{t("cases.registryHelp")}</p>
-          </div>
+        <div className="case-overview-actions">
           <button className="secondary" onClick={loadCases} disabled={loadingCases}>
             {loadingCases ? t("cases.refreshing") : t("cases.refresh")}
           </button>
+          <button className="primary" type="button" onClick={() => { setIntakeOpen(true); setStep(0); setCaseId(""); setCaseData(null); }}>
+            {t("cases.newCase")}
+          </button>
         </div>
+      </header>
+
+      {!intakeOpen && <section className="panel existing-cases-panel">
         {!cases.length ? (
           <div className="empty">
             <strong>{t("cases.none")}</strong>
-            <p>{t("cases.createHelp")}</p>
           </div>
         ) : (
-          <div className="case-registry-list">
+          <table className="sl-table">
+            <thead><tr><th>{t("dashboard.colCase")}</th><th>{t("dashboard.colStatus")}</th><th>{t("dashboard.colSpecimens")}</th><th>{t("dashboard.colAnalysis")}</th><th>{t("dashboard.lastUpdated")}</th><th /></tr></thead>
+            <tbody>
             {cases.map((item) => {
               const latestAnalysis = item.analyses?.[0];
+              const intakeIncomplete = ["DRAFT", "VALIDATING", "INTAKE"].includes(String(item.status).toUpperCase()) || !(item.specimens?.length);
               return (
-                <div className="case-registry-entry" key={item.case_id}>
-                  <button
-                    type="button"
-                    className={caseId === item.case_id ? "case-registry-item selected" : "case-registry-item"}
-                    onClick={() => loadExistingCase(item.case_id)}
-                    disabled={busy}
-                  >
-                    <span>
-                      <strong>{item.case_identifier}</strong>
-                      <small>{pretty(item.status)} · {item.specimens?.length ?? 0} {t("cases.specimenCount")}</small>
-                    </span>
-                    <span>
-                      <small>{latestAnalysis ? `${t("cases.analysis")} · ${pretty(latestAnalysis.status)}` : t("cases.noAnalysis")}</small>
-                    </span>
-                  </button>
-                  <Link className="case-registry-dossier-link" href={`/app/cases/${item.case_id}`}>{t("cases.openDossier")}</Link>
-                </div>
+                <tr key={item.case_id}>
+                  <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link></td>
+                  <td>{pretty(item.status)}</td>
+                  <td>{item.specimens?.length ?? 0}</td>
+                  <td>{latestAnalysis ? pretty(latestAnalysis.status) : <span className="muted">—</span>}</td>
+                  <td className="muted">{formatCaseDate(item.updated_at ?? item.created_at)}</td>
+                  <td className="row-actions">
+                    {intakeIncomplete && <button type="button" className="text-button" disabled={busy} onClick={() => { setIntakeOpen(true); void loadExistingCase(item.case_id); }}>{t("cases.continueIntake")}</button>}
+                    <Link className="operations-open-link" href={`/app/cases/${item.case_id}`}>{t("dashboard.open")}</Link>
+                  </td>
+                </tr>
               );
             })}
-          </div>
+            </tbody>
+          </table>
         )}
-      </section>
+      </section>}
 
+      {intakeOpen && <>
+      <div className="intake-head"><button type="button" className="text-button" onClick={() => setIntakeOpen(false)}>← {t("cases.allCases")}</button></div>
       <div className="wizard-steps">
         {stepKeys.map((key, i) => (
           <div
@@ -556,7 +548,6 @@ export default function Cases() {
 
             <h2>{t("cases.info")}</h2>
 
-            <p className="muted">{t("cases.orgHelp")}</p>
 
             <div className="form-grid">
               <label>
@@ -913,8 +904,15 @@ export default function Cases() {
           </div>
         )}
       </section>
+      </>}
     </div>
   );
+}
+
+function formatCaseDate(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
 function ArtifactCard({ artifact, t }: { artifact: Artifact; t: ReturnType<typeof useLanguage>["t"] }) {

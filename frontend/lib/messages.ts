@@ -597,6 +597,15 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "cases.newCase"
+  | "cases.continueIntake"
+  | "cases.allCases"
+  | "dashboard.colCase"
+  | "dashboard.colStatus"
+  | "dashboard.colAnalysis"
+  | "dashboard.colSpecimens"
+  | "dashboard.open"
+  | "caseTabs.analysisVersion"
   | "caseAccess.member"
   | "caseAccess.role"
   | "caseTabs.overview"
@@ -1636,7 +1645,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.expectedPairing": "Expected pairing: ",
     "cases.validationPassed": "Primary VCF validated; genome build confirmed.",
     "cases.eyebrow": "SIRALOOM VARIANT · CASE INTAKE",
-    "cases.title": "New genomic case",
+    "cases.title": "Cases",
     "cases.lead": "Case, specimen and VCF intake.",
     "cases.back": "Back to dashboard",
     "cases.registry": "CASE REGISTRY",
@@ -2113,8 +2122,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.model.X_LINKED": "X-linked",
     "triage.panel": "Gene panel (comma separated; empty = all genes)",
     "triage.maxAf": "Maximum population frequency",
-    "triage.maxAfDefault": "Laboratory default for the selected model",
-    "triage.lowImpact": "Include low-impact variants (synonymous, splice region)",
+    "triage.maxAfDefault": "Laboratory default",
+    "triage.lowImpact": "Include low-impact consequences",
     "triage.run": "Run triage",
     "triage.candidates": "candidates",
     "triage.analysed": "variants analysed",
@@ -2173,8 +2182,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.greenGenes": "green genes",
     "panels.selected": "Selected for case",
     "panels.useForCase": "Use for current case",
-    "triage.panelOverride": "Genes (empty = genes of the panels selected for this case)",
-    "triage.runPrioritisation": "Run phenotype prioritisation (Exomiser)",
+    "triage.panelOverride": "Gene list override",
+    "triage.runPrioritisation": "Run Exomiser",
     "triage.prioritisationQueued": "Phenotype prioritisation queued. Run triage again when it completes.",
     "triage.prioritisation": "Phenotype prioritisation",
     "triage.noPrioritisation": "No phenotype prioritisation; ordered by tier, impact and rarity.",
@@ -2354,6 +2363,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Workflow",
+    "cases.newCase": "New case",
+    "cases.continueIntake": "Continue intake",
+    "cases.allCases": "All cases",
+    "dashboard.colCase": "Case",
+    "dashboard.colStatus": "Status",
+    "dashboard.colAnalysis": "Latest analysis",
+    "dashboard.colSpecimens": "Specimens",
+    "dashboard.open": "Open",
+    "caseTabs.analysisVersion": "Analysis",
     "caseAccess.member": "Member",
     "caseAccess.role": "Role",
     "caseTabs.overview": "Overview",
@@ -3143,7 +3161,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.expectedPairing": "الاقتران المتوقع: ",
     "cases.validationPassed": "تم التحقق من ملف VCF الأساسي وتأكيد إصدار الجينوم.",
     "cases.eyebrow": "SIRALOOM VARIANT · إدخال الحالة",
-    "cases.title": "حالة جينومية جديدة",
+    "cases.title": "الحالات",
     "cases.lead": "استقبال الحالة والعينة وملف VCF.",
     "cases.back": "العودة إلى لوحة المعلومات",
     "cases.registry": "سجل الحالات",
@@ -3620,8 +3638,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.model.X_LINKED": "مرتبط بالكروموسوم X",
     "triage.panel": "لوحة الجينات (مفصولة بفواصل؛ فارغ = كل الجينات)",
     "triage.maxAf": "أقصى تكرار في المجتمع",
-    "triage.maxAfDefault": "القيمة الافتراضية للمختبر للنمط المحدد",
-    "triage.lowImpact": "تضمين المتغيرات منخفضة التأثير (المترادفة، منطقة الربط)",
+    "triage.maxAfDefault": "القيمة الافتراضية للمختبر",
+    "triage.lowImpact": "تضمين العواقب منخفضة التأثير",
     "triage.run": "تشغيل الفرز",
     "triage.candidates": "مرشح",
     "triage.analysed": "متغير محلل",
@@ -3680,8 +3698,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.greenGenes": "جينات خضراء",
     "panels.selected": "مختارة للحالة",
     "panels.useForCase": "استخدام للحالة الحالية",
-    "triage.panelOverride": "الجينات (فارغ = جينات اللوحات المختارة لهذه الحالة)",
-    "triage.runPrioritisation": "تشغيل ترتيب الأولويات حسب النمط الظاهري (Exomiser)",
+    "triage.panelOverride": "قائمة جينات بديلة",
+    "triage.runPrioritisation": "تشغيل Exomiser",
     "triage.prioritisationQueued": "تمت جدولة ترتيب الأولويات. شغّل الفرز مرة أخرى عند اكتماله.",
     "triage.prioritisation": "ترتيب الأولويات حسب النمط الظاهري",
     "triage.noPrioritisation": "لا توجد أولوية حسب النمط الظاهري؛ الترتيب حسب المستوى والتأثير والندرة.",
@@ -3861,6 +3879,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير العمل",
+    "cases.newCase": "حالة جديدة",
+    "cases.continueIntake": "متابعة الاستقبال",
+    "cases.allCases": "كل الحالات",
+    "dashboard.colCase": "الحالة السريرية",
+    "dashboard.colStatus": "الوضع",
+    "dashboard.colAnalysis": "آخر تحليل",
+    "dashboard.colSpecimens": "العينات",
+    "dashboard.open": "فتح",
+    "caseTabs.analysisVersion": "التحليل",
     "caseAccess.member": "العضو",
     "caseAccess.role": "الدور",
     "caseTabs.overview": "نظرة عامة",

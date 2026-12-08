@@ -66,8 +66,8 @@ export default function TriagePage() {
         <label>{t("triage.panelOverride")}<textarea rows={2} value={panel} onChange={e => setPanel(e.target.value)} placeholder="SCN1A, SCN2A, KCNQ2" /></label>
         <label>{t("triage.maxAf")}<input inputMode="decimal" value={maxAf} onChange={e => setMaxAf(e.target.value)} placeholder={t("triage.maxAfDefault")} /></label>
         <label className="inline"><input type="checkbox" checked={lowImpact} onChange={e => setLowImpact(e.target.checked)} />{t("triage.lowImpact")}</label>
-        <button className="button" disabled={busy}>{busy ? t("auth.working") : t("triage.run")}</button>
-        <button className="button secondary" type="button" onClick={runExomiser}>{t("triage.runPrioritisation")}</button>
+        <div className="form-actions"><button className="button" disabled={busy}>{busy ? t("auth.working") : t("triage.run")}</button>
+        <button className="button secondary" type="button" onClick={runExomiser}>{t("triage.runPrioritisation")}</button></div>
         {message && <p className="form-message" role="status">{message}</p>}
       </form>
       {result && <section className="panel">

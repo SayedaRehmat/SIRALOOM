@@ -4,25 +4,44 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
+import { apiJson } from "../lib/api-client";
 import type { TranslationKey } from "../lib/messages";
 
 export const CASE_ROUTES = ["/app/case/", "/app/pedigree", "/app/quality", "/app/triage", "/app/review", "/app/reports", "/app/audit"];
 
 /** The open case and its tabs, in the order a laboratory works a case. */
 export function CaseBar() {
-  const { t } = useLanguage();
+  const { t, label } = useLanguage();
   const pathname = usePathname();
   const [caseId, setCaseId] = useState("");
   const [identifier, setIdentifier] = useState("");
+  const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string }>>([]);
+  const [analysisId, setAnalysisId] = useState("");
   useEffect(() => {
     const read = () => {
       setCaseId(window.localStorage.getItem("siraloom.case_id") ?? "");
       setIdentifier(window.localStorage.getItem("siraloom.case_identifier") ?? "");
     };
     read();
+    setAnalysisId(window.localStorage.getItem("siraloom.analysis_id") ?? "");
     window.addEventListener("siraloom-case", read);
     return () => window.removeEventListener("siraloom-case", read);
   }, [pathname]);
+  useEffect(() => {
+    if (!caseId) return;
+    let cancelled = false;
+    apiJson(`/cases/${caseId}`).then((data: any) => {
+      if (cancelled) return;
+      const rows = (Array.isArray(data?.analyses) ? data.analyses : []).slice().sort((a: any, b: any) => (b.analysis_version ?? 0) - (a.analysis_version ?? 0));
+      setAnalyses(rows);
+      const stored = window.localStorage.getItem("siraloom.analysis_id") ?? "";
+      if (rows.length && !rows.some((r: any) => r.analysis_id === stored)) {
+        window.localStorage.setItem("siraloom.analysis_id", rows[0].analysis_id);
+        setAnalysisId(rows[0].analysis_id);
+      }
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [caseId]);
   const onCaseRoute = CASE_ROUTES.some((r) => pathname.startsWith(r)) || (caseId && pathname === `/app/cases/${caseId}`);
   if (!onCaseRoute || !caseId) return null;
   const tabs: Array<[string, TranslationKey]> = [
@@ -44,6 +63,9 @@ export function CaseBar() {
         <Link href="/app/cases" className="case-bar-back">{t("caseTabs.allCases")}</Link>
         <span className="case-bar-sep">/</span>
         <strong dir="ltr">{identifier || caseId.slice(0, 8)}</strong>
+        {analyses.length > 0 && <select className="case-bar-analysis" aria-label={t("caseTabs.analysisVersion")} value={analysisId} onChange={(e) => { window.localStorage.setItem("siraloom.analysis_id", e.target.value); window.location.reload(); }}>
+          {analyses.map((a) => <option key={a.analysis_id} value={a.analysis_id}>{t("caseTabs.analysisVersion")} v{a.analysis_version ?? 1} · {label(a.status)}</option>)}
+        </select>}
       </div>
       <nav className="case-tabs" aria-label={t("caseTabs.label")}>
         {tabs.map(([href, key]) => {
