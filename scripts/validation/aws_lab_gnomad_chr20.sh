@@ -49,7 +49,7 @@ bcf = subprocess.check_output(["bcftools", "--version"], text=True).splitlines()
 loc = f"/data/siraloom/resource-cache/{org}/gnomad-local-tabix/4.1-exomes-chr20/gnomad.exomes.v4.1.chr20.slim.vcf.gz"
 an_container = an_table.replace("/srv/siraloom/references", "/data/references")
 base = "https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1"
-json.dump({"key": "gnomad_chr20", "register": {
+json.dump({"key": "gnomad_chr20", "qualification_version": "siraloom-lab-validation-2026-12-r3", "register": {
     # Same identity (name, provider, build) and release as the laboratory gnomAD resource: activating
     # this complete-chr20 dataset supersedes the truth-set subset. Version = publisher release (4.1).
     "name": "gnomAD v4.1 joint (laboratory subset)", "provider": "gnomad-local-tabix", "resource_type": "POPULATION",
@@ -77,6 +77,7 @@ json.dump({"key": "gnomad_chr20", "register": {
   open("/root/specs/gnomad_chr20.json", "w"), indent=1)
 print("spec written; slim sha256", digest)
 PY
-python3 scripts/validation/lab_onboarding.py --base https://localhost resource /root/specs/gnomad_chr20.json 2>&1 | tail -6
+python3 scripts/validation/lab_onboarding.py --base https://localhost resource /root/specs/gnomad_chr20.json > /root/gnomad_chr20.log 2>&1 || true
+grep -o '^activate .\{0,160\}\|"activation_blockers": \[[^]]*\]\|HTTP [0-9]*.\{0,300\}' /root/gnomad_chr20.log | head -5
 python3 scripts/validation/lab_onboarding.py --base https://localhost call GET /resources 2>/dev/null \
   | python3 -c 'import json,sys; [print("resource", r["resource_type"], r["name"], r["version"], r["status"]) for r in json.load(sys.stdin) if r["resource_type"]=="POPULATION"]'

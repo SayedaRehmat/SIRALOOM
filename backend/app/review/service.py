@@ -806,6 +806,18 @@ def approve_classification(
         raise ReviewConflictError(
             f"Classification review version conflict: expected {expected_version}, current {current.review_version}"
         )
+    from backend.app.domain.laboratory_policy import independent_review_required
+
+    proposed_by = str((current.metadata_json or {}).get("proposed_by") or "")
+    case_row = db.get(Case, analysis.case_id)
+    if (
+        proposed_by
+        and proposed_by == str(reviewer.id)
+        and independent_review_required(db, getattr(case_row, "organization_id", None), "classification_approval")
+    ):
+        raise ReviewError(
+            "Laboratory policy requires independent review: the person who proposed this classification cannot approve it"
+        )
 
     before = _classification_dict(current)
     approved_at = datetime.now(timezone.utc)

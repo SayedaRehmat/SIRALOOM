@@ -30,6 +30,10 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const [scopeAf, setScopeAf] = useState("0.05");
   const [scopeSop, setScopeSop] = useState("");
   const [scopeReason, setScopeReason] = useState("");
+  const [independentApproval, setIndependentApproval] = useState(false);
+  const [independentSignout, setIndependentSignout] = useState(false);
+  const [indepSop, setIndepSop] = useState("");
+  const [indepReason, setIndepReason] = useState("");
 
   const load = useCallback(async () => {
     try { setPolicies(await apiFetch("/laboratory-policies") ?? []); }
@@ -40,6 +44,12 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const active = (key: string) => policies.find((p) => p.policy_key === key && p.status === "ACTIVE");
   const callerPolicy = active("CALLER_PIPELINES");
   const scopePolicy = active("CANDIDATE_SCOPE");
+  const independencePolicy = active("REVIEW_INDEPENDENCE");
+  useEffect(() => {
+    if (!independencePolicy) return;
+    setIndependentApproval(Boolean(independencePolicy.value?.classification_approval));
+    setIndependentSignout(Boolean(independencePolicy.value?.report_signout));
+  }, [independencePolicy]);
   const pipelines: Pipeline[] = useMemo(() => callerPolicy?.value?.pipelines ?? [], [callerPolicy]);
 
   useEffect(() => {
@@ -115,6 +125,20 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
           <label>{t("policies.reason")}<input value={scopeReason} onChange={(e) => setScopeReason(e.target.value)} maxLength={2000} /></label>
           <button type="button" className="primary" disabled={saving || !sopValid(scopeSop, scopeReason) || !(Number(scopeAf) > 0 && Number(scopeAf) <= 1)}
             onClick={() => void save("CANDIDATE_SCOPE", { mode: scopeMode, max_population_frequency: Number(scopeAf) }, scopeSop, scopeReason).then((ok) => { if (ok) setScopeReason(""); })}>{t("policies.approveScope")}</button>
+        </>}
+      </div>
+
+      <h3 className="settings-subhead">{t("policies.independence")}</h3>
+      <p className="muted">{independencePolicy ? `v${independencePolicy.version} · ${independencePolicy.sop_reference}` : t("policies.independenceDefault")}</p>
+      <div className="m10-form-grid">
+        <label className="inline"><input type="checkbox" checked={independentApproval} disabled={!canEdit} onChange={(e) => setIndependentApproval(e.target.checked)} />{t("policies.independentApproval")}</label>
+        <label className="inline"><input type="checkbox" checked={independentSignout} disabled={!canEdit} onChange={(e) => setIndependentSignout(e.target.checked)} />{t("policies.independentSignout")}</label>
+        <span />
+        {canEdit && <>
+          <label>{t("policies.sop")}<input value={indepSop} onChange={(e) => setIndepSop(e.target.value)} maxLength={200} placeholder="SOP-QA-002" /></label>
+          <label>{t("policies.reason")}<input value={indepReason} onChange={(e) => setIndepReason(e.target.value)} maxLength={2000} /></label>
+          <button type="button" className="primary" disabled={saving || !sopValid(indepSop, indepReason)}
+            onClick={() => void save("REVIEW_INDEPENDENCE", { classification_approval: independentApproval, report_signout: independentSignout }, indepSop, indepReason).then((ok) => { if (ok) setIndepReason(""); })}>{t("policies.approveIndependence")}</button>
         </>}
       </div>
 

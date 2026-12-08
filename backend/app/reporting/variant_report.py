@@ -28,7 +28,7 @@ CSV_COLUMNS = [
     "global_af", "mid_af", "local_af", "gnomad_exomes_af", "gnomad_genomes_af",
     "gnomad_mid_exomes_af", "gnomad_mid_genomes_af", "functional_summary", "splice_summary", "literature_evidence_count",
     "evidence_count", "acmg_criteria", "classification", "classification_state", "review_status", "reportability",
-    "lab_case_count", "lab_prior_classification", "lab_prior_classification_conflict", "interpretation_scope",
+    "lab_case_count", "lab_prior_classification", "lab_prior_classification_conflict", "interpretation_scope", "population_qc",
 ]
 
 
@@ -147,6 +147,7 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
     populations = db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.allele_frequency, PopulationObservation.allele_number,
+        PopulationObservation.availability,
     ).where(PopulationObservation.analysis_id == analysis_id)).all()
     evidence = db.execute(select(Evidence.variant_id, Evidence.evidence_type).where(Evidence.analysis_id == analysis_id)).all()
     acmg = db.execute(select(ACMGAssessment.variant_id, ACMGAssessment.criterion).where(ACMGAssessment.analysis_id == analysis_id)).all()
@@ -210,6 +211,9 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
             "review_status": classification.review_status if classification else "NOT_REVIEWED",
             "reportability": str(reportability_value),
             "gene_alternatives": summary.get("gene_alternatives") or [],
+            # gnomAD sites that fail gnomAD's own QC filters: the frequency is shown but is not
+            # used as population evidence or to exclude the variant from the interpretation scope.
+            "population_qc": "SOURCE_QC_FAILED" if global_pop is not None and getattr(global_pop, "availability", None) == "SOURCE_QC_FAILED" else "",
         })
     # Whether each variant is a candidate the laboratory's interpretation scope requires to be
     # classified (same rule as the ACMG step and the report gate; computed from the fields above).

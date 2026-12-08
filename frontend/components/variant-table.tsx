@@ -76,7 +76,7 @@ export function VariantTable({ rows, selectedId, onSelect, onDownload }: {
                     <td><code title={`${r.reference}>${r.alternate}`}>{String(r.chromosome)}:{Number(r.position).toLocaleString("en-US")} {short(r.reference)}&gt;{short(r.alternate)}</code></td>
                     <td>{consequence(r.consequence)}</td>
                     <td><code>{protein(r.protein_change)}</code></td>
-                    <td>{af(r.global_af)}</td>
+                    <td>{af(r.global_af)}{r.population_qc === "SOURCE_QC_FAILED" && <span className="badge danger qc-flag" title={t("variants.gnomadQcFailedHelp")}>{t("variants.gnomadQcFailed")}</span>}</td>
                     <td>{r.clinvar_significance ? label(String(r.clinvar_significance)) : "—"}</td>
                     <td>{label(String(r.classification ?? "NOT_ASSESSED"))}</td>
                     <td><span className={`badge ${r.review_status === "APPROVED" || r.review_status === "SIGNED_OFF" ? "success" : "neutral"}`}>{label(String(r.review_status ?? "NOT_REVIEWED"))}</span></td>

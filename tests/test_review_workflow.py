@@ -908,3 +908,19 @@ def test_manual_classification_rejects_variant_not_in_analysis():
             reviewer=reviewer, result="VUS", reason="Reviewed outside analysis",
             evidence_ids=(uuid4(),),
         )
+
+
+def test_independent_review_policy_refuses_approval_by_the_proposer(monkeypatch):
+    import backend.app.domain.laboratory_policy as policy
+
+    db, reviewer, _, analysis, variant, _, classification = seed()
+    classification.metadata_json = {**(classification.metadata_json or {}), "proposed_by": str(reviewer.id)}
+    db.commit()
+    monkeypatch.setattr(policy, "independent_review_required", lambda *_a: True)
+    with pytest.raises(ReviewError, match="requires independent review"):
+        approve_classification(db, analysis_id=analysis.id, variant_id=variant.id, reviewer=reviewer,
+                               expected_version=0, reason="Same person approving")
+    monkeypatch.setattr(policy, "independent_review_required", lambda *_a: False)
+    approved = approve_classification(db, analysis_id=analysis.id, variant_id=variant.id, reviewer=reviewer,
+                                      expected_version=0, reason="Policy allows the same person")
+    assert approved.review_status == ReviewStatus.APPROVED

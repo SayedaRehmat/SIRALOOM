@@ -22,7 +22,8 @@ class Settings(BaseSettings):
     resource_cache_root: str = "/data/siraloom/resource-cache"
     resource_staging_allowed_hosts: str = ""
     resource_staging_local_source_roots: str = "/data/references"
-    resource_staging_max_bytes: int = Field(default=5 * 1024 * 1024 * 1024, gt=0)
+    # Standard resources exceed 5 GB (ClinVar VCV XML ~6 GB, Ensembl VEP cache ~28 GB).
+    resource_staging_max_bytes: int = Field(default=64 * 1024 * 1024 * 1024, gt=0)
     resource_staging_timeout_seconds: float = Field(default=30.0, gt=0)
     worker_scratch_root: str = "/data/siraloom/scratch"
     storage_capacity_preflight_enabled: bool = False

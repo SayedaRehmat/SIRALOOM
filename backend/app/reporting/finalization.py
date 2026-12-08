@@ -585,12 +585,12 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
         raise ReportFinalizationError("Report case not found")
     db.refresh(case_lock, with_for_update=True)
 
-    from backend.app.config import settings as _settings
+    from backend.app.domain.laboratory_policy import independent_review_required
 
     prepared_by = str((report.content_json or {}).get("prepared_by") or "")
     if (
         report.status != REPORT_STATUS_FINAL
-        and _settings.report_independent_signout_required
+        and independent_review_required(db, case_lock.organization_id, "report_signout")
         and prepared_by
         and prepared_by == str(approver_id)
     ):

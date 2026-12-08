@@ -597,6 +597,13 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "variants.gnomadQcFailed"
+  | "variants.gnomadQcFailedHelp"
+  | "policies.independence"
+  | "policies.independenceDefault"
+  | "policies.independentApproval"
+  | "policies.independentSignout"
+  | "policies.approveIndependence"
   | "reports.signoutReason"
   | "reports.signoutReasonPlaceholder"
   | "variants.scopeCandidates"
@@ -2422,6 +2429,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Workflow",
+    "variants.gnomadQcFailed": "gnomAD filter",
+    "variants.gnomadQcFailedHelp": "The gnomAD site failed gnomAD quality filters; its frequency is not used as evidence or to exclude the variant.",
+    "policies.independence": "Independent review",
+    "policies.independenceDefault": "Default: the same person may approve and sign out",
+    "policies.independentApproval": "Classification approval by a person other than the proposer",
+    "policies.independentSignout": "Report sign-out by a person other than the preparer",
+    "policies.approveIndependence": "Approve review policy",
     "reports.signoutReason": "Sign-out statement",
     "reports.signoutReasonPlaceholder": "Basis for releasing this report",
     "variants.scopeCandidates": "Candidates to classify",
@@ -3997,6 +4011,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير العمل",
+    "variants.gnomadQcFailed": "مرشح gnomAD",
+    "variants.gnomadQcFailedHelp": "فشل الموقع في مرشحات جودة gnomAD؛ لا يُستخدم تكراره دليلاً ولا لاستبعاد المتغير.",
+    "policies.independence": "المراجعة المستقلة",
+    "policies.independenceDefault": "الافتراضي: يجوز للشخص نفسه الاعتماد والتوقيع",
+    "policies.independentApproval": "اعتماد التصنيف من شخص غير مقترحه",
+    "policies.independentSignout": "اعتماد التقرير من شخص غير معدّه",
+    "policies.approveIndependence": "اعتماد سياسة المراجعة",
     "reports.signoutReason": "بيان الاعتماد",
     "reports.signoutReasonPlaceholder": "أساس إصدار هذا التقرير",
     "variants.scopeCandidates": "مرشحة للتصنيف",

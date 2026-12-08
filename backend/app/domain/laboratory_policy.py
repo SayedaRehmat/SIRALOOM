@@ -12,6 +12,11 @@ CANDIDATE_SCOPE: which variants enter evidence collection and ACMG classificatio
 backend.app.domain.candidate_scope). Value:
 
     {"mode": "CLINICAL_CANDIDATES" | "ALL_VARIANTS", "max_population_frequency": 0.05}
+
+REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
+as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:
+
+    {"classification_approval": true | false, "report_signout": true | false}
 """
 from __future__ import annotations
 
@@ -22,7 +27,8 @@ from sqlalchemy import select
 
 CALLER_PIPELINES = "CALLER_PIPELINES"
 CANDIDATE_SCOPE = "CANDIDATE_SCOPE"
-KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE})
+REVIEW_INDEPENDENCE = "REVIEW_INDEPENDENCE"
+KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -41,6 +47,13 @@ def active_policy(db, organization_id: UUID, key: str):
 def _validate(key: str, value: dict) -> dict:
     if key not in KNOWN_POLICIES:
         raise LaboratoryPolicyError(f"Unknown laboratory policy {key!r}")
+    if key == REVIEW_INDEPENDENCE:
+        clean = {}
+        for field in ("classification_approval", "report_signout"):
+            if not isinstance(value.get(field), bool):
+                raise LaboratoryPolicyError(f"REVIEW_INDEPENDENCE.{field} must be true or false")
+            clean[field] = value[field]
+        return clean
     if key == CANDIDATE_SCOPE:
         from backend.app.domain.candidate_scope import scope_policy
 
@@ -104,4 +117,21 @@ def covered_by_caller_policy(policy, caller_provenance: dict) -> bool:
         accepted = {(d["field_id"], d["status"]) for d in pipeline.get("accepted_deviations", [])}
         if all((d.get("field_id"), d.get("status")) in accepted for d in deviations):
             return True
+    return False
+
+
+def independent_review_required(db, organization_id: UUID | None, step: str) -> bool:
+    """Whether the laboratory requires a different person for this step.
+
+    step: "classification_approval" or "report_signout". Without an active policy, report sign-out
+    follows the deployment setting REPORT_INDEPENDENT_SIGNOUT_REQUIRED and classification approval
+    is not restricted.
+    """
+    policy = active_policy(db, organization_id, REVIEW_INDEPENDENCE) if organization_id else None
+    if policy is not None and isinstance((policy.value or {}).get(step), bool):
+        return bool(policy.value[step])
+    if step == "report_signout":
+        from backend.app.config import settings
+
+        return bool(settings.report_independent_signout_required)
     return False

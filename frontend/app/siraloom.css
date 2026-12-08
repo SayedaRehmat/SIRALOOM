@@ -143,3 +143,4 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .variant-table th, .siraloom-workspace .variant-table td { padding-inline: 10px; }
 .siraloom-workspace .variant-table th { white-space: normal; }
 .siraloom-workspace .signout-reason { display: grid; gap: 6px; margin-bottom: 14px; }
+.siraloom-workspace .qc-flag { margin-inline-start: 6px; font-size: 10.5px; }
