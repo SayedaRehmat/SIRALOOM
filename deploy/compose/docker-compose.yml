@@ -32,6 +32,7 @@ services:
     environment:
       SIRALOOM_SITE_ADDRESS: ${SIRALOOM_SITE_ADDRESS:?run siraloomctl install}
       SIRALOOM_TLS: ${SIRALOOM_TLS:-internal}
+      SIRALOOM_TLS_MODE: ${SIRALOOM_TLS_MODE:-directive}
       SIRALOOM_MAX_UPLOAD: ${SIRALOOM_MAX_UPLOAD:-2GB}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

@@ -3,12 +3,21 @@
 # SIRALOOM_SITE_ADDRESS  e.g. siraloom.hospital.org, or :443 / an IP for intranets
 # SIRALOOM_TLS           "internal" (self-signed CA, intranet), an email address
 #                        (automatic public certificate), or a "cert key" file pair
+# SIRALOOM_TLS_MODE      "directive" (default: use SIRALOOM_TLS) or "automatic" (public
+#                        certificate from Let's Encrypt/ZeroSSL with no contact address)
 {
 	admin off
 }
 
-{$SIRALOOM_SITE_ADDRESS} {
+(tls_directive) {
 	tls {$SIRALOOM_TLS}
+}
+
+(tls_automatic) {
+}
+
+{$SIRALOOM_SITE_ADDRESS} {
+	import tls_{$SIRALOOM_TLS_MODE:directive}
 	encode zstd gzip
 
 	header {
