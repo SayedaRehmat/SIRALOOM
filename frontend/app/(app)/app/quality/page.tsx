@@ -52,7 +52,7 @@ export default function QualityPage() {
     <section className="page-stack">
       <header className="page-header"><div className="section-kicker">{t("quality.kicker")}</div><h1>{t("quality.title")}</h1><p>{t("quality.lead")}</p></header>
       {message && <p className="form-message" role="status">{message}</p>}
-      <div className="triage-filters">
+      <div className="panels-forms">
         <section className="panel"><h3>{t("quality.gate")}</h3>
           {current ? <><p><span className={`badge ${current.clinical_gate_status === "PASS" ? "success" : current.clinical_gate_status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(current.clinical_gate_status)}</span> {current.profile_name} {current.profile_version}</p>
             <ul>{(current.evaluated_rules ?? []).map((r: any, i: number) => <li key={i}>{r.metric}: {String(r.value ?? "—")} {r.direction} {String(r.threshold)} → {prettyLabel(r.status)}</li>)}</ul></> : <p>{t("quality.noAssessment")}</p>}

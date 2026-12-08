@@ -85,3 +85,35 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .resources-governance-note > p { grid-column: 1; margin: 0; font-size: 12.5px; color: var(--sl-muted); }
 .siraloom-workspace .resources-governance-note > label { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
 .siraloom-workspace .resource-capability { text-transform: none; letter-spacing: 0; }
+
+/* Settings */
+.siraloom-workspace .settings-page { display: grid; gap: 16px; }
+.siraloom-workspace .settings-section { display: block; }
+.siraloom-workspace .settings-subhead { font-size: 14px; font-weight: 600; margin: 22px 0 10px; color: var(--sl-ink); }
+.siraloom-workspace .settings-invite { display: grid; grid-template-columns: minmax(220px, 2fr) 1fr 1fr auto; gap: 12px; align-items: end; }
+.siraloom-workspace .policies-panel .m10-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; align-items: end; margin-top: 12px; }
+.siraloom-workspace .policies-panel .m10-form-grid > button { justify-self: start; }
+.siraloom-workspace .settings-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.siraloom-workspace .compact-select { height: 32px !important; padding: 0 8px !important; font-size: 13px !important; min-width: 150px; }
+@media (max-width: 900px) { .siraloom-workspace .settings-invite, .siraloom-workspace .settings-meta, .siraloom-workspace .policies-panel .m10-form-grid { grid-template-columns: 1fr; } }
+
+/* Pedigree */
+.siraloom-workspace .pedigree-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.siraloom-workspace .pedigree-drawing { overflow-x: auto; }
+.siraloom-workspace .pedigree-legend { font-size: 12px; color: var(--sl-muted); margin: 12px 0 0; }
+.siraloom-workspace .panel.empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 40px; text-align: center; }
+@media (max-width: 1100px) { .siraloom-workspace .pedigree-layout { grid-template-columns: 1fr; } }
+
+/* Consistent page headers: title only */
+.siraloom-workspace :is(.page-header, .page-heading, .operations-heading) :is(.eyebrow, .section-kicker, .lead),
+.siraloom-workspace .page-header > p { display: none; }
+.siraloom-workspace :is(.page-header, .page-heading, .operations-heading) h1 { font-size: 26px; margin: 0; }
+.siraloom-workspace :is(.page-header, .page-heading, .operations-heading) { margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.siraloom-workspace .spec-filter { display: flex; gap: 12px; align-items: end; margin-bottom: 14px; max-width: 520px; }
+.siraloom-workspace .spec-filter label { flex: 1; }
+.siraloom-workspace .panels-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+.siraloom-workspace .panels-forms > form { display: grid; gap: 10px; align-content: start; }
+.siraloom-workspace .panels-forms > form > button { justify-self: start; }
+@media (max-width: 900px) { .siraloom-workspace .panels-forms { grid-template-columns: 1fr; } }
+.siraloom-workspace .page-stack { display: grid; gap: 16px; }
+.siraloom-workspace .compact-select { max-width: 240px; }

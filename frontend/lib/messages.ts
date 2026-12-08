@@ -597,6 +597,15 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "panels.none"
+  | "pedigree.colMember"
+  | "pedigree.colRelationship"
+  | "pedigree.colSex"
+  | "pedigree.colStatus"
+  | "pedigree.colSampled"
+  | "pedigree.proband"
+  | "pedigree.recordFamily"
+  | "settings.you"
   | "cases.newCase"
   | "cases.continueIntake"
   | "cases.allCases"
@@ -2113,7 +2122,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.kicker": "PRIORITISATION",
     "triage.title": "Variant triage",
     "triage.lead": "Inheritance-aware filters and tiers. Triage does not classify or remove variants.",
-    "triage.noAnalysis": "Select an analysis in the variant workspace first.",
+    "triage.noAnalysis": "No analysis has been run for this case.",
     "triage.failed": "Triage could not be completed.",
     "triage.model": "Mode of inheritance",
     "triage.model.ANY": "Any",
@@ -2255,8 +2264,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.title": "Pedigree",
     "pedigree.lead": "Family structure for inheritance and segregation.",
     "pedigree.noCase": "Select a case first.",
-    "pedigree.none": "No pedigree members recorded for this case.",
-    "pedigree.legend": "Square = male, circle = female, diamond = unknown sex; filled = affected, hatched = unknown status; red arrow = proband; ✓ = sampled.",
+    "pedigree.none": "No family members recorded.",
+    "pedigree.legend": "Square male · circle female · diamond sex unknown · filled affected · hatched status unknown · arrow proband · ✓ sampled",
     "auth.workspaceContext": "Genomic laboratory workspace",
     "auth.secure": "SECURE ACCESS",
     "auth.login.title": "Sign in",
@@ -2363,6 +2372,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Workflow",
+    "panels.none": "No panels in the library.",
+    "pedigree.colMember": "Member",
+    "pedigree.colRelationship": "Relationship",
+    "pedigree.colSex": "Sex",
+    "pedigree.colStatus": "Affected status",
+    "pedigree.colSampled": "Sampled",
+    "pedigree.proband": "Proband",
+    "pedigree.recordFamily": "Record family members",
+    "settings.you": "you",
     "cases.newCase": "New case",
     "cases.continueIntake": "Continue intake",
     "cases.allCases": "All cases",
@@ -3629,7 +3647,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.kicker": "تحديد الأولويات",
     "triage.title": "فرز المتغيرات",
     "triage.lead": "مرشحات ومستويات حسب نمط الوراثة. لا يصنف الفرز المتغيرات ولا يحذفها.",
-    "triage.noAnalysis": "اختر تحليلاً في مساحة عمل المتغيرات أولاً.",
+    "triage.noAnalysis": "لم يُجرَ أي تحليل لهذه الحالة.",
     "triage.failed": "تعذر إكمال الفرز.",
     "triage.model": "نمط الوراثة",
     "triage.model.ANY": "أي نمط",
@@ -3771,8 +3789,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.title": "شجرة العائلة",
     "pedigree.lead": "البنية العائلية للوراثة والانعزال.",
     "pedigree.noCase": "اختر حالة أولاً.",
-    "pedigree.none": "لا يوجد أفراد مسجلون في شجرة العائلة لهذه الحالة.",
-    "pedigree.legend": "مربع = ذكر، دائرة = أنثى، معين = جنس غير معروف؛ ممتلئ = مصاب، مخطط = حالة غير معروفة؛ سهم أحمر = الحالة الدالة؛ ✓ = تم أخذ عينة.",
+    "pedigree.none": "لا يوجد أفراد عائلة مسجلون.",
+    "pedigree.legend": "مربع ذكر · دائرة أنثى · معين جنس غير معروف · ممتلئ مصاب · مخطط حالة غير معروفة · سهم الحالة الدالة · ✓ أُخذت عينة",
     "auth.workspaceContext": "مساحة عمل المختبر الجينومي",
     "auth.secure": "الوصول الآمن",
     "auth.login.title": "تسجيل الدخول",
@@ -3879,6 +3897,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير العمل",
+    "panels.none": "لا توجد لوحات في المكتبة.",
+    "pedigree.colMember": "الفرد",
+    "pedigree.colRelationship": "صلة القرابة",
+    "pedigree.colSex": "الجنس",
+    "pedigree.colStatus": "حالة الإصابة",
+    "pedigree.colSampled": "مأخوذ منه عينة",
+    "pedigree.proband": "الحالة الدالة",
+    "pedigree.recordFamily": "تسجيل أفراد العائلة",
+    "settings.you": "أنت",
     "cases.newCase": "حالة جديدة",
     "cases.continueIntake": "متابعة الاستقبال",
     "cases.allCases": "كل الحالات",

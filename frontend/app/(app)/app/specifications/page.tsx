@@ -96,11 +96,12 @@ export default function SpecificationsPage() {
     <section className="page-stack">
       <header className="page-header"><div className="section-kicker">{t("specs.kicker")}</div><h1>{t("specs.title")}</h1><p>{t("specs.lead")}</p></header>
       {message && <p className="form-message" role="status">{message}</p>}
-      <form className="triage-filters" onSubmit={e => { e.preventDefault(); load().catch(err => setMessage(String(err))); }}>
+      <section className="panel">
+      <form className="spec-filter" onSubmit={e => { e.preventDefault(); load().catch(err => setMessage(String(err))); }}>
         <label>{t("specs.gene")}<input value={gene} onChange={e => setGene(e.target.value)} placeholder="PAH" /></label>
         <button className="button">{t("specs.filter")}</button>
       </form>
-      <table className="data-table">
+      <table className="sl-table">
         <thead><tr><th>{t("specs.title")}</th><th>{t("specs.gene")}</th><th>{t("specs.status")}</th><th>{t("specs.configured")}</th><th /></tr></thead>
         <tbody>
           {specs.length === 0 && <tr><td colSpan={5}>{t("specs.none")}</td></tr>}
@@ -115,6 +116,7 @@ export default function SpecificationsPage() {
           ))}
         </tbody>
       </table>
+      </section>
       {selected && (
         <>
           <h2>{selected.specification_id} v{selected.version} · {selected.gene_scope.join(", ")}</h2>
@@ -125,7 +127,7 @@ export default function SpecificationsPage() {
               <button className="button">{t("specs.reapprove")}</button>
             </form>
           )}
-          <div className="triage-filters">
+          <div className="panels-forms">
             {Object.keys(selected.configurable_criteria).filter(code => selected.criteria[code] && !selected.criteria[code].not_applicable).map(code => (
               <CriterionForm key={`${selected.id}-${code}-${selected.criteria[code].laboratory_configuration?.configured_at ?? ""}`} spec={selected} code={code} onSaved={saved} />
             ))}

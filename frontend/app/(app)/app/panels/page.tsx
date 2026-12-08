@@ -61,7 +61,13 @@ export default function PanelsPage() {
     <section className="page-stack">
       <header className="page-header"><div className="section-kicker">{t("panels.kicker")}</div><h1>{t("panels.title")}</h1><p>{t("panels.lead")}</p></header>
       {message && <p className="form-message" role="status">{message}</p>}
-      <div className="triage-filters">
+      <section className="panel">
+        <h3>{t("panels.library")}</h3>
+        <div className="table-scroll"><table className="sl-table"><thead><tr><th>{t("panels.name")}</th><th>{t("panels.source")}</th><th>{t("panels.version")}</th><th>{t("panels.genes")}</th><th>SHA-256</th><th /></tr></thead>
+          <tbody>{panels.length === 0 && <tr><td colSpan={6} className="muted">{t("panels.none")}</td></tr>}{panels.map(p => <tr key={p.panel_id}><td><strong>{p.name}</strong></td><td>{p.source} {p.source_panel_id}</td><td>{p.version}</td><td>{p.green_gene_count} / {p.gene_count}</td><td><small>{p.content_sha256.slice(0, 12)}…</small></td>
+            <td>{caseId ? (casePanels.includes(p.panel_id) ? <span className="badge success">{t("panels.selected")}</span> : <button className="text-button" onClick={() => useForCase(p.panel_id)}>{t("panels.useForCase")}</button>) : null}</td></tr>)}</tbody></table></div>
+      </section>
+      <div className="panels-forms">
         <form className="panel" onSubmit={importPanelApp}>
           <h3>{t("panels.importTitle")}</h3>
           <label>{t("panels.source")}<select value={source} onChange={e => setSource(e.target.value)}><option value="PANELAPP_GE">PanelApp (Genomics England)</option><option value="PANELAPP_AU">PanelApp Australia</option></select></label>
@@ -78,12 +84,6 @@ export default function PanelsPage() {
           <button className="button">{t("panels.create")}</button>
         </form>
       </div>
-      <section className="panel">
-        <h3>{t("panels.library")}</h3>
-        <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("panels.name")}</th><th>{t("panels.source")}</th><th>{t("panels.version")}</th><th>{t("panels.genes")}</th><th>SHA-256</th><th /></tr></thead>
-          <tbody>{panels.map(p => <tr key={p.panel_id}><td><strong>{p.name}</strong></td><td>{p.source} {p.source_panel_id}</td><td>{p.version}</td><td>{p.green_gene_count} / {p.gene_count}</td><td><small>{p.content_sha256.slice(0, 12)}…</small></td>
-            <td>{caseId ? (casePanels.includes(p.panel_id) ? <span className="badge success">{t("panels.selected")}</span> : <button className="text-button" onClick={() => useForCase(p.panel_id)}>{t("panels.useForCase")}</button>) : null}</td></tr>)}</tbody></table></div>
-      </section>
     </section>
   );
 }

@@ -79,13 +79,13 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const sopValid = (sop: string, reason: string) => sop.trim().length > 0 && reason.trim().length >= 10;
 
   return (
-    <section className="panel">
-      <p className="eyebrow">{t("policies.eyebrow")}</p><h2>{t("policies.title")}</h2>
+    <section className="panel settings-section policies-panel">
+      <div className="panel-head"><h2>{t("policies.title")}</h2></div>
       {message && <p className="notice" role="status">{message}</p>}
 
-      <h3>{t("policies.callerPipelines")}</h3>
+      <h3 className="settings-subhead">{t("policies.callerPipelines")}</h3>
       {callerPolicy && <p className="muted">v{callerPolicy.version} · {callerPolicy.sop_reference} · {callerPolicy.approved_at ? new Date(callerPolicy.approved_at).toLocaleString() : "—"}</p>}
-      {pipelines.length ? <table className="resources-table"><thead><tr><th>{t("policies.callerProfile")}</th><th>{t("policies.callerVersion")}</th><th>{t("policies.acceptedDeviations")}</th>{canEdit && <th />}</tr></thead>
+      {pipelines.length ? <table className="sl-table"><thead><tr><th>{t("policies.callerProfile")}</th><th>{t("policies.callerVersion")}</th><th>{t("policies.acceptedDeviations")}</th>{canEdit && <th />}</tr></thead>
         <tbody>{pipelines.map((p) => <tr key={`${p.caller_profile_id}-${p.caller_version}`}>
           <td>{p.caller_profile_id}</td><td>{p.caller_version === "*" ? t("policies.anyVersion") : p.caller_version}</td>
           <td>{p.accepted_deviations.map((d) => `${d.field_id} · ${label(d.status)}`).join(", ") || "—"}</td>
@@ -101,7 +101,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
         <button type="button" className="primary" disabled={saving || !sopValid(pipelineSop, pipelineReason)} onClick={() => void addPipeline()}>{t("policies.approvePipeline")}</button>
       </div>}
 
-      <h3 style={{ marginTop: 24 }}>{t("policies.candidateScope")}</h3>
+      <h3 className="settings-subhead">{t("policies.candidateScope")}</h3>
       <p className="muted">{scopePolicy ? `v${scopePolicy.version} · ${scopePolicy.sop_reference}` : t("policies.defaultScope")}</p>
       <div className="m10-form-grid">
         <label>{t("policies.scopeMode")}<select value={scopeMode} disabled={!canEdit} onChange={(e) => setScopeMode(e.target.value)}>

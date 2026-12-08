@@ -98,7 +98,7 @@ export default function OperationsPage() {
   const { label: pretty } = useLanguage();
   const { language } = useLanguage();
   const englishCopy = {
-    eyebrow: "LABORATORY OPERATIONS", title: "Notifications, reanalysis and capacity", lead: "",
+    eyebrow: "", title: "Storage and capacity", lead: "",
     refresh: "Refresh", notifications: "Notifications", reanalysis: "Reanalysis candidates", capacity: "Storage capacity", storage: "Storage profiles",
     unread: "Unread", markRead: "Mark read", openCase: "Open case", execute: "Execute reanalysis", retry: "Retry reanalysis", queuedState: "Queued", runningState: "Running", analysisComplete: "Analysis complete", unavailable: "Action unavailable", childStatus: "Child analysis", staleCandidates: "Reanalysis status could not be refreshed.", pending: "Pending", noNotifications: "No notifications.", noCandidates: "No reanalysis candidates.",
     capacityNote: "Measured by the deployment capacity probe.", active: "Active", activate: "Activate", activeProfile: "Active profile", noProfiles: "No storage profiles registered.",
@@ -109,7 +109,7 @@ export default function OperationsPage() {
     cloudStorage: "Firebase Cloud Storage", deploymentTarget: "Deployment target", chooseDeploymentTarget: "Select approved target", noMatchingTarget: "No deployment target configured for this backend.", storageNote: "Selects storage provisioned by the deployment administrator."
   };
   const arabicCopy = {
-    eyebrow: "عمليات المختبر", title: "التنبيهات وإعادة التحليل والسعة", lead: "",
+    eyebrow: "", title: "التخزين والسعة", lead: "",
     refresh: "تحديث", notifications: "التنبيهات", reanalysis: "مرشحو إعادة التحليل", capacity: "سعة التخزين", storage: "ملفات التخزين",
     unread: "غير مقروء", markRead: "تحديد كمقروء", openCase: "فتح الحالة", execute: "تنفيذ إعادة التحليل", retry: "إعادة محاولة التحليل", queuedState: "في قائمة الانتظار", runningState: "قيد التنفيذ", analysisComplete: "اكتمل التحليل", unavailable: "الإجراء غير متاح", childStatus: "التحليل الفرعي", staleCandidates: "تعذر تحديث حالة إعادة التحليل.", pending: "معلّق", noNotifications: "لا توجد تنبيهات.", noCandidates: "لا توجد حالات مرشحة لإعادة التحليل.",
     capacityNote: "مقاسة بواسطة فحص سعة النشر.", active: "نشط", activate: "تفعيل", activeProfile: "ملف نشط", noProfiles: "لا توجد ملفات تخزين مسجلة.",
@@ -231,39 +231,10 @@ export default function OperationsPage() {
   return (
     <div className="lab-page">
       <header className="page-header">
-        <div><p className="eyebrow">{copy.eyebrow}</p><h1>{copy.title}</h1>{copy.lead && <p className="lead">{copy.lead}</p>}</div>
+        <div>{copy.eyebrow && <p className="eyebrow">{copy.eyebrow}</p>}<h1>{copy.title}</h1>{copy.lead && <p className="lead">{copy.lead}</p>}</div>
         <button className="button secondary" onClick={() => void load()} disabled={busy}>{copy.refresh}</button>
       </header>
       {message && <div className="notice" role="status">{message}</div>}
-
-      <section className="panel">
-        <div className="section-heading"><div><h2>{copy.notifications}</h2><p className="muted">{unreadCount} {copy.unread}</p></div></div>
-        {notifications.length === 0 ? <p className="muted">{copy.noNotifications}</p> : <div className="operation-list">
-          {notifications.map(item => <article className={`operation-row ${item.status !== "READ" ? "is-unread" : ""}`} key={item.notification_id}>
-            <div className="operation-main"><div className="operation-title"><strong>{item.title}</strong><span className="badge neutral">{pretty(item.notification_type)}</span></div><p>{item.body}</p><small>{item.created_at ? new Date(item.created_at).toLocaleString() : ""}</small></div>
-            <div className="operation-actions">{item.case_id && <Link className="text-link" href={`/app/workspace?case=${encodeURIComponent(item.case_id)}`}>{copy.openCase}</Link>}{item.status !== "READ" && <button className="text-button" onClick={() => void markRead(item.notification_id)}>{copy.markRead}</button>}</div>
-          </article>)}
-        </div>}
-      </section>
-
-      <section className="panel">
-        <div className="section-heading"><div><h2>{copy.reanalysis}</h2></div></div>
-        {candidateRefreshFailed && <div className="notice" role="status">{copy.staleCandidates}</div>}
-        {candidates.length === 0 ? <p className="muted">{copy.noCandidates}</p> : <div className="operation-list">
-          {candidates.map(candidate => {
-            const actionState = reanalysisActionState(candidate.status, candidate.child_analysis_status);
-            return <article className="operation-row" key={candidate.candidate_id}>
-            <div className="operation-main"><div className="operation-title"><strong>{candidate.case_id}</strong><span className="badge neutral">{pretty(candidate.trigger_type)}</span><span className={`badge ${candidate.status === "COMPLETED" ? "success" : candidate.status === "STARTED" ? "active" : candidate.status === "PENDING" ? "neutral" : "danger"}`}>{pretty(candidate.status)}</span></div><p>{candidate.reason}</p><div className="metadata-line"><span>{copy.affected}: <b>{pretty(candidate.earliest_affected_step)}</b></span><span>{copy.source}: <b>{candidate.parent_analysis_id}</b></span></div></div>
-            <div className="operation-actions">
-              {candidate.child_analysis_status && <span className={`badge ${actionState === "COMPLETED" ? "success" : actionState === "BLOCKED" ? "danger" : "active"}`} title={copy.childStatus}>{pretty(candidate.child_analysis_status)}</span>}
-              {actionState === "EXECUTE" || actionState === "RETRY"
-                ? <button className="button" disabled={busy} onClick={() => void execute(candidate)}>{actionState === "RETRY" ? copy.retry : copy.execute}</button>
-                : <span className="muted">{actionState === "QUEUED" ? copy.queuedState : actionState === "RUNNING" ? copy.runningState : actionState === "COMPLETED" ? copy.analysisComplete : actionState === "BLOCKED" ? copy.unavailable : pretty(candidate.status)}</span>}
-            </div>
-          </article>;
-          })}
-        </div>}
-      </section>
 
       <div className="operations-grid">
         <section className="panel">
