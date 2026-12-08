@@ -142,3 +142,4 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .actions-row { display: flex; gap: 8px; align-items: center; }
 .siraloom-workspace .variant-table th, .siraloom-workspace .variant-table td { padding-inline: 10px; }
 .siraloom-workspace .variant-table th { white-space: normal; }
+.siraloom-workspace .signout-reason { display: grid; gap: 6px; margin-bottom: 14px; }

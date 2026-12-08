@@ -68,6 +68,8 @@ def _verify_report_source_snapshot(db: Session, report: Report, content: dict) -
         # These change as a normal consequence of generating/signing a report.
         projection.pop("generated_at", None)
         projection.pop("audit_summary", None)
+        # Who generated the draft is recorded at generation; rebuilding has no actor.
+        projection.pop("prepared_by", None)
         projection["report_version"] = report.report_version
         # The report is rendered before its own draft PDF is stored. Seeded and
         # migrated drafts can include it, so omit only this report's own artifact.
@@ -77,7 +79,12 @@ def _verify_report_source_snapshot(db: Session, report: Report, content: dict) -
                 artifact
                 for artifact in artifact_manifest
                 if not isinstance(artifact, dict)
-                or artifact.get("artifact_id") != str(report.artifact_id)
+                or (
+                    artifact.get("artifact_id") != str(report.artifact_id)
+                    # Other report renderings (earlier or later drafts, signed copies) are
+                    # outputs, not source data: a new draft must not invalidate this one.
+                    and not str(artifact.get("type") or "").startswith("REPORT_")
+                )
             ]
         return projection
 

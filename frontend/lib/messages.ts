@@ -597,6 +597,8 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "reports.signoutReason"
+  | "reports.signoutReasonPlaceholder"
   | "variants.scopeCandidates"
   | "variants.title"
   | "variants.scope"
@@ -2420,6 +2422,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Workflow",
+    "reports.signoutReason": "Sign-out statement",
+    "reports.signoutReasonPlaceholder": "Basis for releasing this report",
     "variants.scopeCandidates": "Candidates to classify",
     "variants.title": "Analysed variants",
     "variants.scope": "Scope",
@@ -3993,6 +3997,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير العمل",
+    "reports.signoutReason": "بيان الاعتماد",
+    "reports.signoutReasonPlaceholder": "أساس إصدار هذا التقرير",
     "variants.scopeCandidates": "مرشحة للتصنيف",
     "variants.title": "المتغيرات المحللة",
     "variants.scope": "النطاق",

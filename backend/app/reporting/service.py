@@ -905,7 +905,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             .order_by(AuditEvent.occurred_at, AuditEvent.id)
         )
     )
-    versions = analysis.configuration.get("versions", {}) if isinstance(analysis.configuration, dict) else {}
+    versions = report_resource_versions(analysis)
     technical_quality = technical_quality_snapshot(db, analysis.id)
     from backend.app.api.v1.gene_panels import case_panel_genes
     from backend.app.api.v1.quality import coverage_gaps
@@ -1192,30 +1192,35 @@ def _html_document(content: dict[str, Any]) -> str:
 <meta charset='utf-8'>
 <style>
 @page {{ size:A4; margin:18mm 16mm 18mm 16mm; }}
-body {{ font-family: Arial, 'Noto Sans Arabic', sans-serif; color:#111; font-size:10pt; line-height:1.45; }}
-h1 {{ font-size:20pt; margin-bottom:4mm; }} h2 {{ font-size:14pt; margin:8mm 0 3mm; }} h3 {{ font-size:11pt; margin:5mm 0 2mm; }}
-.meta {{ border:1px solid #bbb; padding:8px; border-radius:5px; }}
-.grid {{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }}
-table {{ width:100%; border-collapse:collapse; margin:3mm 0 5mm; }}
-th,td {{ border:1px solid #bbb; padding:4px; vertical-align:top; }} th {{ background:#eee; }}
-.finding {{ page-break-inside:avoid; border-top:2px solid #333; padding-top:4mm; }}
-.small {{ color:#444; font-size:8.5pt; }}
-.footer {{ margin-top:8mm; padding-top:4mm; border-top:1px solid #bbb; }}
+body {{ font-family: Arial, 'Noto Sans Arabic', sans-serif; color:#3E2A20; font-size:10pt; line-height:1.45; }}
+.brand {{ letter-spacing:.24em; font-size:9pt; color:#94605A; margin-bottom:2mm; }}
+h1 {{ font-size:18pt; font-weight:600; margin:0 0 4mm; }} h2 {{ font-size:12.5pt; font-weight:600; margin:7mm 0 2.5mm; padding-bottom:1mm; border-bottom:1px solid #E9E0D6; }} h3 {{ font-size:10.5pt; margin:5mm 0 2mm; }}
+.meta {{ border:1px solid #D8CABC; padding:8px 10px; border-radius:4px; background:#F9F5F0; }}
+.grid {{ display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; }}
+table {{ width:100%; border-collapse:collapse; margin:3mm 0 5mm; font-size:9pt; }}
+th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-align:left; }} th {{ background:#F2E6DF; font-weight:600; }}
+.result {{ border-left:3px solid #94605A; padding:2mm 4mm; background:#F9F5F0; }}
+.finding {{ page-break-inside:avoid; border-top:2px solid #94605A; padding-top:4mm; }}
+.small {{ color:#80695E; font-size:8.5pt; }}
+.footer {{ margin-top:8mm; padding-top:4mm; border-top:1px solid #D8CABC; }}
 </style>
 </head>
 <body>
+<div class='brand'>SIRALOOM</div>
 <h1>{html.escape(title)}</h1>
 <div class='meta'>
 <div class='grid'>
 <div><strong>Case:</strong> {html.escape(str(case_identifier))}</div>
 <div><strong>Analysis:</strong> {html.escape(content['analysis_id'])}</div>
-<div><strong>Test:</strong> {html.escape(str(content.get('test') or '-'))}</div>
+<div><strong>Test:</strong> {html.escape(str(content.get('test') or _humanize(content.get('analysis_type')) or '-'))}</div>
+<div><strong>Specimen:</strong> {html.escape(_specimen_line(content.get('specimen')))}</div>
 <div><strong>Indication:</strong> {html.escape(str(content.get('indication') or '-'))}</div>
 <div><strong>Reference:</strong> {html.escape(str(reference_build))}</div>
 <div><strong>Findings:</strong> {final_result.get('findings_count', 0)}</div>
 </div></div>
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
-<p><strong>{html.escape(str(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
+<div class='result'><p><strong>{html.escape(_humanize(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
+<p>{html.escape(_result_statement(final_result))}</p></div>
 {signout_details}
 <h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
 <p>{product_scope_statement}</p>
@@ -1225,6 +1230,7 @@ th,td {{ border:1px solid #bbb; padding:4px; vertical-align:top; }} th {{ backgr
 {quality_html}
 <h2>{'Methodology' if not bilingual else 'Methodology / المنهجية'}</h2>
 <p>{html.escape(content['methodology'])}</p>
+{_resource_versions_html(content.get('resource_versions') or {})}
 <h2>{'Test Scope' if not bilingual else 'Test Scope / نطاق الفحص'}</h2>
 <p>{html.escape(', '.join(f"{p.get('name')} v{p.get('version')} ({p.get('source')})" for p in (content.get('test_scope') or {}).get('gene_panels', [])) or 'No gene panel selected: all genes in the VCF were analysed.')}</p>
 <h2>{'Limitations' if not bilingual else 'Limitations / القيود'}</h2>
@@ -1242,6 +1248,61 @@ Report schema {html.escape(str(report_schema_version))} · Report version {repor
 
 def render_html(content: dict[str, Any]) -> bytes:
     return _html_document(content).encode("utf-8")
+
+
+def _humanize(value: Any) -> str:
+    """NOT_FOR_CLINICAL_RELEASE -> Not for clinical release."""
+    text = str(value or "").replace("_", " ").strip().lower()
+    return text[:1].upper() + text[1:] if text else ""
+
+
+def _specimen_line(specimen: Any) -> str:
+    if not isinstance(specimen, dict) or not specimen.get("specimen_identifier"):
+        return "-"
+    return " · ".join(str(x) for x in (specimen.get("specimen_identifier"), specimen.get("specimen_type")) if x)
+
+
+def _result_statement(final_result: dict) -> str:
+    reportable = int(final_result.get("reportable_findings_count") or 0)
+    if reportable == 0:
+        return ("No variant in the laboratory's interpretation scope met the reporting criteria. "
+                "This result does not exclude variants outside the analytical scope or in regions of insufficient coverage.")
+    return f"{reportable} reportable variant(s); see Findings."
+
+
+def _resource_versions_html(versions: dict) -> str:
+    """Resources, toolchain and workflow the analysis ran with."""
+    rows = []
+    for capability, item in sorted(versions.items()):
+        item = item if isinstance(item, dict) else {"version": item}
+        rows.append(
+            f"<tr><td>{html.escape(_humanize(capability))}</td><td>{html.escape(str(item.get('name') or '-'))}</td>"
+            f"<td>{html.escape(str(item.get('version') or '-'))}</td>"
+            f"<td>{html.escape(str(item.get('qualification_version') or '-'))}</td></tr>"
+        )
+    if not rows:
+        return ""
+    return ("<table><tr><th>Component</th><th>Resource</th><th>Version</th><th>Qualification</th></tr>"
+            + "".join(rows) + "</table>")
+
+
+def report_resource_versions(analysis: Analysis) -> dict[str, Any]:
+    """Resources, toolchain and workflow the analysis ran with, from its frozen resource plan."""
+    configuration = analysis.configuration if isinstance(analysis.configuration, dict) else {}
+    versions: dict[str, Any] = dict(configuration.get("versions") or {})
+    for item in (configuration.get("resource_plan") or {}).get("selected") or []:
+        if not isinstance(item, dict) or not item.get("resource_id"):
+            continue
+        execution = item.get("execution") or {}
+        versions[str(item.get("capability"))] = {
+            "name": item.get("name"), "provider": item.get("provider"), "version": item.get("version"),
+            "checksum": item.get("checksum"), "qualification_version": execution.get("qualification_version"),
+        }
+    if analysis.toolchain_profile_id:
+        versions.setdefault("TOOLCHAIN", {"name": "Scientific execution profile", "version": analysis.toolchain_profile_id})
+    if analysis.workflow_id:
+        versions.setdefault("WORKFLOW", {"name": analysis.workflow_id, "version": analysis.workflow_version})
+    return versions
 
 
 def render_pdf(content: dict[str, Any]) -> bytes:

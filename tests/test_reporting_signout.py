@@ -1076,3 +1076,18 @@ def test_independent_signout_policy_blocks_the_report_preparer(monkeypatch):
     monkeypatch.setattr(settings, "report_independent_signout_required", True)
     with pytest.raises(ReportFinalizationError, match="independent sign-out"):
         finalize_report(db, report_id=report.id, approver_id=reviewer.id, reason="Sign out")
+
+
+def test_a_later_draft_or_preparer_does_not_invalidate_an_earlier_draft():
+    """Local walkthrough: generating draft v2 made draft v1 (and v2 itself) unsignable."""
+    from backend.app.reporting.finalization import _verify_report_source_snapshot
+
+    db, reviewer, analysis, report = seed_finalizable_report()
+    report.content_json = {**report.content_json, "prepared_by": str(reviewer.id)}
+    db.add(Artifact(
+        id=uuid4(), case_id=report.case_id, analysis_id=report.analysis_id, artifact_type="REPORT_PDF",
+        filename="report_v2_draft.pdf", media_type="application/pdf", size_bytes=10, sha256="d" * 64,
+        storage_uri="file:///later-draft.pdf", genome_build="GRCh38", validation_status="VALID", metadata_json={},
+    ))
+    db.commit()
+    _verify_report_source_snapshot(db, report, report.content_json)
