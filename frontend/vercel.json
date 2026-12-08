@@ -1,5 +1,8 @@
 {
   "framework": "nextjs",
   "installCommand": "npm ci",
-  "buildCommand": "npm run build"
+  "buildCommand": "npm run build",
+  "rewrites": [
+    { "source": "/api/v1/:path*", "destination": "https://13-55-191-57.sslip.io/api/v1/:path*" }
+  ]
 }
