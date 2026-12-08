@@ -194,6 +194,13 @@ def main() -> int:
     c.add_argument("--as", dest="as_role", default="bioinformatician")
     args = parser.parse_args()
     api = Api(args.base, args.ca)
+    if args.cmd != "people":
+        # Stored tokens expire between runs; sign in again (as a laboratory user would).
+        for role in PEOPLE:
+            try:
+                api.login(role)
+            except SystemExit:
+                pass
     if args.cmd == "people":
         people(api)
     elif args.cmd == "resource":
