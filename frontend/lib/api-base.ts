@@ -6,7 +6,7 @@
  * frontend image works for every laboratory. Development and split-origin hosted
  * deployments set NEXT_PUBLIC_SIRALOOM_API_BASE at build time.
  *
- * NEXT_PUBLIC_SIRALOOM_API_BASE_OVERRIDE (committed in .env.production for the hosted web client)
+ * NEXT_PUBLIC_SIRALOOM_API_BASE_OVERRIDE (set by next.config.ts only for Vercel builds)
  * takes precedence: the hosted client reaches the laboratory API through the same-origin
  * /api/v1 path that vercel.json forwards, whatever API URL an older project setting holds.
  */
