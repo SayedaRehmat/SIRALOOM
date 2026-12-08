@@ -6,6 +6,7 @@ import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { isWorkspaceCaseReady } from "../../../../lib/workspace-context.mjs";
+import { uiLocale } from "../../../../lib/locale";
 
 
 
@@ -70,11 +71,11 @@ export default function AuditPage() {
     <section className="panel">
       <div className="panel-head"><div><p className="eyebrow">{t("audit.history")}</p><h2>{cases.length} {t("audit.casesCount")}</h2></div><button className="secondary" onClick={loadCases}>{t("audit.refresh")}</button></div>
       {!cases.length ? <div className="empty"><strong>{t("audit.none")}</strong><p>{t("audit.help")}</p><Link className="primary link-button" href="/app/cases">{t("audit.openCases")}</Link></div> :
-      <div className="audit-case-grid">{cases.map(c => <button key={c.case_id} className={selectedCase === c.case_id ? "case-registry-item selected" : "case-registry-item"} onClick={() => { setSelectedCase(c.case_id); window.localStorage.setItem("siraloom.case_id", c.case_id); window.localStorage.setItem("siraloom.case_identifier", c.case_identifier); }}><span><strong>{c.case_identifier}</strong><small>{pretty(c.status)} · {c.analyses?.length ?? 0} {t("audit.analysesCount")}</small></span><span><small>{c.updated_at ? new Date(c.updated_at).toLocaleString() : ""}</small></span></button>)}</div>}
+      <div className="audit-case-grid">{cases.map(c => <button key={c.case_id} className={selectedCase === c.case_id ? "case-registry-item selected" : "case-registry-item"} onClick={() => { setSelectedCase(c.case_id); window.localStorage.setItem("siraloom.case_id", c.case_id); window.localStorage.setItem("siraloom.case_identifier", c.case_identifier); }}><span><strong>{c.case_identifier}</strong><small>{pretty(c.status)} · {c.analyses?.length ?? 0} {t("audit.analysesCount")}</small></span><span><small>{c.updated_at ? new Date(c.updated_at).toLocaleString(uiLocale()) : ""}</small></span></button>)}</div>}
     </section>
     <section className="panel"><div className="panel-head"><div><p className="eyebrow">{t("audit.timeline")}</p><h2>{visibleEvents.length} {t("audit.eventsCount")}</h2></div></div>
       {!visibleEvents.length ? <div className="empty"><strong>{t("audit.eventsNone")}</strong><p>{t("audit.selectHelp")}</p></div> :
-      <div className="audit-timeline">{visibleEvents.slice().reverse().map((e: any) => <details className="audit-event" key={e.event_id}><summary><span>{e.occurred_at ? new Date(e.occurred_at).toLocaleString() : "—"}</span><strong>{pretty(e.event_type)}</strong><small>{e.actor_type ?? "SYSTEM"} · {e.actor_id ?? "siraloom"}{e.operation ? ` · ${e.operation}` : ""}</small></summary><pre className="audit-json">{JSON.stringify({ before_state:e.before_state, after_state:e.after_state, input_artifacts:e.input_artifacts, output_artifacts:e.output_artifacts, software:e.software, workflow:e.workflow, resource_versions:e.resource_versions, subject:{type:e.subject_type,id:e.subject_id}, reason:e.reason }, null, 2)}</pre></details>)}</div>}
+      <div className="audit-timeline">{visibleEvents.slice().reverse().map((e: any) => <details className="audit-event" key={e.event_id}><summary><span>{e.occurred_at ? new Date(e.occurred_at).toLocaleString(uiLocale()) : "—"}</span><strong>{pretty(e.event_type)}</strong><small>{e.actor_type ?? "SYSTEM"} · {e.actor_id ?? "siraloom"}{e.operation ? ` · ${e.operation}` : ""}</small></summary><pre className="audit-json">{JSON.stringify({ before_state:e.before_state, after_state:e.after_state, input_artifacts:e.input_artifacts, output_artifacts:e.output_artifacts, software:e.software, workflow:e.workflow, resource_versions:e.resource_versions, subject:{type:e.subject_type,id:e.subject_id}, reason:e.reason }, null, 2)}</pre></details>)}</div>}
     </section>
   </main>;
 }

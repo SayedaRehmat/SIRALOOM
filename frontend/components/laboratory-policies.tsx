@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../lib/i18n";
+import { uiLocale } from "../lib/locale";
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<any>;
 type Deviation = { field_id: string; status: string };
@@ -84,7 +85,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
       {message && <p className="notice" role="status">{message}</p>}
 
       <h3 className="settings-subhead">{t("policies.callerPipelines")}</h3>
-      {callerPolicy && <p className="muted">v{callerPolicy.version} · {callerPolicy.sop_reference} · {callerPolicy.approved_at ? new Date(callerPolicy.approved_at).toLocaleString() : "—"}</p>}
+      {callerPolicy && <p className="muted">v{callerPolicy.version} · {callerPolicy.sop_reference} · {callerPolicy.approved_at ? new Date(callerPolicy.approved_at).toLocaleString(uiLocale()) : "—"}</p>}
       {pipelines.length ? <table className="sl-table"><thead><tr><th>{t("policies.callerProfile")}</th><th>{t("policies.callerVersion")}</th><th>{t("policies.acceptedDeviations")}</th>{canEdit && <th />}</tr></thead>
         <tbody>{pipelines.map((p) => <tr key={`${p.caller_profile_id}-${p.caller_version}`}>
           <td>{p.caller_profile_id}</td><td>{p.caller_version === "*" ? t("policies.anyVersion") : p.caller_version}</td>
@@ -119,7 +120,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
 
       {policies.length > 0 && <details style={{ marginTop: 16 }}><summary>{t("policies.history")} ({policies.length})</summary>
         <div className="history-list">{policies.map((p) => <div className="history-row" key={p.policy_id}>
-          <span>{p.approved_at ? new Date(p.approved_at).toLocaleString() : "—"}</span>
+          <span>{p.approved_at ? new Date(p.approved_at).toLocaleString(uiLocale()) : "—"}</span>
           <strong>{p.policy_key} v{p.version} · {label(p.status)}</strong>
           <p>{p.sop_reference} · {p.reason}</p>
         </div>)}</div>

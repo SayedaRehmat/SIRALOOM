@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 import type { TranslationKey } from "../lib/messages";
+import { uiLocale } from "../lib/locale";
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<any>;
 type Props = { caseId: string; apiFetch: ApiFetch };
@@ -380,7 +381,7 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
                   <div>
                     <strong>{row.canonical_hpo_id || row.hpo_id} · {row.label || row.ontology_resolution?.primary_term?.label || t("phenotypeIntake.unresolvedTerm")}</strong>
                     <div>{enumText(row.phenotype_status)} · {member ? member.member_identifier : t("phenotypeIntake.subjectProband")} · HPO {resolution}</div>
-                    <small>{row.observed_at ? new Date(row.observed_at).toLocaleString() : t("phenotypeIntake.observedAtMissing")}{row.onset ? ` · ${t("phenotypeIntake.onset")}: ${row.onset}` : ""}{row.severity ? ` · ${t("phenotypeIntake.severity")}: ${row.severity}` : ""}{row.clinical_attributes?.severity_hpo_id ? ` · ${t("phenotypeIntake.severityTerm")}: ${row.clinical_attributes.severity_hpo_id}` : ""}</small>
+                    <small>{row.observed_at ? new Date(row.observed_at).toLocaleString(uiLocale()) : t("phenotypeIntake.observedAtMissing")}{row.onset ? ` · ${t("phenotypeIntake.onset")}: ${row.onset}` : ""}{row.severity ? ` · ${t("phenotypeIntake.severity")}: ${row.severity}` : ""}{row.clinical_attributes?.severity_hpo_id ? ` · ${t("phenotypeIntake.severityTerm")}: ${row.clinical_attributes.severity_hpo_id}` : ""}</small>
                     {resolution !== "CURRENT" && resolution !== "ALTERNATE_ID" && <small className="danger-text">{t("phenotypeIntake.needsReview")}</small>}
                     {row.clinical_attributes && Object.keys(row.clinical_attributes).length > 0 && <details><summary>{t("phenotypeIntake.attributes")}</summary><pre>{JSON.stringify(row.clinical_attributes, null, 2)}</pre></details>}
                     {row.evidence && Object.keys(row.evidence).length > 0 && <details><summary>{t("phenotypeIntake.evidence")}</summary><pre>{JSON.stringify(row.evidence, null, 2)}</pre></details>}

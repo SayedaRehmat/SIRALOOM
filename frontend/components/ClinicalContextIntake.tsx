@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
+import { uiLocale } from "../lib/locale";
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<any>;
 type Props = { caseId: string; apiFetch: ApiFetch };
@@ -346,7 +347,7 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
                 <div>
                   <strong>{t("clinicalIntake.revision")} v{revision.version} · {revision.intake_status}</strong>
                   <div>{t("clinicalIntake.phenotypeReview")}: {revision.phenotype_review_status} · {t("clinicalIntake.familyReview")}: {revision.family_history_review_status}</div>
-                  <small>{new Date(revision.recorded_at).toLocaleString()} · {t("clinicalIntake.recordedBy")} {revision.recorded_by}</small>
+                  <small>{new Date(revision.recorded_at).toLocaleString(uiLocale())} · {t("clinicalIntake.recordedBy")} {revision.recorded_by}</small>
                   {revision.context?.referral_indication && <p>{revision.context.referral_indication}</p>}
                 </div>
               </article>

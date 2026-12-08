@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
+import { uiLocale } from "../../../../lib/locale";
 
 type Summary = { id: string; specification_id: string; version: string; gene_scope: string[]; validation_status: string; validated_for_automation: boolean; configured_criteria: string[] };
 type Citation = { source_type: "SPECIFICATION" | "LABORATORY_POLICY"; quote: string; policy_reference?: string };
@@ -47,7 +48,7 @@ function CriterionForm({ spec, code, onSaved }: { spec: Detail; code: string; on
         {(entry.specification_text ?? []).map((item, i) => <blockquote key={i}>{item.strength ? `${item.strength}: ` : ""}{item.text}</blockquote>)}
         {entry.instructionsToUse && <blockquote>{entry.instructionsToUse}</blockquote>}
       </div>
-      {existing && <p className="form-hint">{t("specs.configured")}: {new Date(existing.configured_at).toLocaleString()}{existing.laboratory_defined_parameters.length ? ` · ${t("specs.laboratoryDefined")}: ${existing.laboratory_defined_parameters.join(", ")}` : ""}</p>}
+      {existing && <p className="form-hint">{t("specs.configured")}: {new Date(existing.configured_at).toLocaleString(uiLocale())}{existing.laboratory_defined_parameters.length ? ` · ${t("specs.laboratoryDefined")}: ${existing.laboratory_defined_parameters.join(", ")}` : ""}</p>}
       {params.map(p => (
         <fieldset key={p}>
           <label>{prettyLabel(p)}<input value={values[p] ?? ""} onChange={e => setValues({ ...values, [p]: e.target.value })} /></label>

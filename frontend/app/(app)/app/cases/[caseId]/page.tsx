@@ -7,6 +7,7 @@ import { getAccessToken } from "../../../../../lib/auth-client";
 import { API_BASE } from "../../../../../lib/api-base";
 import { useLanguage } from "../../../../../lib/i18n";
 import { canManageCaseAccessRole } from "../../../../../lib/case-access.mjs";
+import { uiLocale } from "../../../../../lib/locale";
 
 
 const LARGE_DOWNLOAD_BYTES = 512 * 1024 * 1024;
@@ -45,7 +46,7 @@ function formatBytes(value?: number | null) {
 function formatDate(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(uiLocale());
 }
 
 export default function CaseDossierPage() {
