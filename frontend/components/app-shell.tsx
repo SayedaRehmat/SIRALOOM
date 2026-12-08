@@ -124,7 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="nav-label">{t("navGroups.work")}</span>
           {([["/app/dashboard","nav.dashboard"],["/app/cases","nav.cases"],["/app/review","nav.reviewQueue"],["/app/reports","nav.reports"],["/app/reanalysis","nav.reanalysis"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
           <span className="nav-label">{t("navGroups.laboratory")}</span>
-          {([["/app/panels","nav.panels"],["/app/resources","nav.resources"],["/app/specifications","nav.specifications"],["/app/operations","nav.operations"],["/app/audit","nav.audit"],["/app/settings","nav.settings"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
+          {([["/app/panels","nav.panels"],["/app/assays","nav.assays"],["/app/resources","nav.resources"],["/app/specifications","nav.specifications"],["/app/operations","nav.operations"],["/app/audit","nav.audit"],["/app/settings","nav.settings"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
         </nav>
         <div className="app-nav-footer">
           <LanguageSwitcher className="workspace-language-switcher" />

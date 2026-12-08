@@ -68,6 +68,10 @@ def create_assay(body: AssayInput, db=Depends(get_db), principal: Principal=Depe
         raise HTTPException(400, f"Invalid assay QC configuration: {exc}") from exc
     if body.status == "ACTIVE" and not rules:
         raise HTTPException(400, "An active assay QC profile requires at least one valid QC rule")
+    existing = db.scalar(select(Assay).where(Assay.organization_id == principal.organization_id,
+        Assay.name == body.name.strip(), Assay.version == body.version.strip()))
+    if existing is not None:
+        raise HTTPException(409, "An assay profile with this name and version already exists; create a new version")
     row = Assay(id=uuid4(), organization_id=principal.organization_id, name=body.name.strip(), version=body.version.strip(),
                 assay_type=body.assay_type.strip(), configuration=body.configuration, status=body.status)
     db.add(row)

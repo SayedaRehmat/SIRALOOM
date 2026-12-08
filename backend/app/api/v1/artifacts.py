@@ -57,6 +57,7 @@ from backend.app.infrastructure.artifacts.upload_intents import (
 )
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import Artifact, ArtifactValidationDispatch, Case, Specimen
+from backend.app.domain.artifact_validation import _refresh_case_intake
 from backend.app.infrastructure.db.session import SessionLocal, get_db
 
 router = APIRouter(tags=["artifacts"])
@@ -694,5 +695,13 @@ def review_caller_semantics(
         after_state={"workflow_eligibility": metadata["workflow_eligibility"]}, reason=review["reason"],
         payload=review,
     )
+    # The review changes workflow eligibility, so the case intake state follows it
+    # (an accepted file makes the case ready for analysis; a rejected one blocks it).
+    db.add(artifact)
+    db.flush()
+    case = db.get(Case, artifact.case_id)
+    if case is not None:
+        _refresh_case_intake(db, case)
+        db.add(case)
     db.commit()
     return {"artifact_id": str(artifact.id), "workflow_eligibility": metadata["workflow_eligibility"], "review": review}

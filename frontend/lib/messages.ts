@@ -597,6 +597,53 @@ export type TranslationKey =
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
+  | "variants.title"
+  | "variants.scope"
+  | "variants.scopeCoding"
+  | "variants.scopeAll"
+  | "variants.gene"
+  | "variants.maxAf"
+  | "variants.variant"
+  | "variants.consequence"
+  | "variants.protein"
+  | "variants.gnomad"
+  | "variants.clinvar"
+  | "variants.classification"
+  | "variants.review"
+  | "variants.noneMatch"
+  | "variants.previous"
+  | "variants.next"
+  | "quality.metricRecorded"
+  | "quality.assessed"
+  | "quality.noAssay"
+  | "quality.value"
+  | "quality.source"
+  | "quality.recordMetric"
+  | "quality.reviewNote"
+  | "quality.assess"
+  | "assays.title"
+  | "assays.name"
+  | "assays.version"
+  | "assays.type"
+  | "assays.rules"
+  | "assays.status"
+  | "assays.none"
+  | "assays.new"
+  | "assays.metric"
+  | "assays.direction"
+  | "assays.threshold"
+  | "assays.minimum"
+  | "assays.maximum"
+  | "assays.severity"
+  | "assays.removeRule"
+  | "assays.addRule"
+  | "assays.create"
+  | "assays.created"
+  | "assays.dir.MIN"
+  | "assays.dir.MAX"
+  | "assays.dir.RANGE"
+  | "assays.dir.EXACT"
+  | "nav.assays"
   | "panels.none"
   | "pedigree.colMember"
   | "pedigree.colRelationship"
@@ -2372,6 +2419,53 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Workflow",
+    "variants.title": "Analysed variants",
+    "variants.scope": "Scope",
+    "variants.scopeCoding": "Coding and splice",
+    "variants.scopeAll": "All",
+    "variants.gene": "Gene",
+    "variants.maxAf": "Max gnomAD AF",
+    "variants.variant": "Variant",
+    "variants.consequence": "Consequence",
+    "variants.protein": "Protein",
+    "variants.gnomad": "gnomAD AF",
+    "variants.clinvar": "ClinVar",
+    "variants.classification": "Classification",
+    "variants.review": "Review",
+    "variants.noneMatch": "No variants match the filters.",
+    "variants.previous": "Previous",
+    "variants.next": "Next",
+    "quality.metricRecorded": "QC metric recorded.",
+    "quality.assessed": "QC assessment recorded",
+    "quality.noAssay": "No assay QC profile is attached to this analysis.",
+    "quality.value": "Value",
+    "quality.source": "Source",
+    "quality.recordMetric": "Record metric",
+    "quality.reviewNote": "Reviewer note",
+    "quality.assess": "Assess against profile",
+    "assays.title": "Assay QC profiles",
+    "assays.name": "Assay",
+    "assays.version": "Version",
+    "assays.type": "Type",
+    "assays.rules": "Acceptance criteria",
+    "assays.status": "Status",
+    "assays.none": "No assay profiles defined.",
+    "assays.new": "New assay profile",
+    "assays.metric": "Metric",
+    "assays.direction": "Rule",
+    "assays.threshold": "Threshold",
+    "assays.minimum": "Minimum",
+    "assays.maximum": "Maximum",
+    "assays.severity": "Outcome if not met",
+    "assays.removeRule": "Remove",
+    "assays.addRule": "Add criterion",
+    "assays.create": "Create profile",
+    "assays.created": "Assay profile created.",
+    "assays.dir.MIN": "At least",
+    "assays.dir.MAX": "At most",
+    "assays.dir.RANGE": "Within range",
+    "assays.dir.EXACT": "Equal to",
+    "nav.assays": "Assay QC profiles",
     "panels.none": "No panels in the library.",
     "pedigree.colMember": "Member",
     "pedigree.colRelationship": "Relationship",
@@ -3897,6 +3991,53 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير العمل",
+    "variants.title": "المتغيرات المحللة",
+    "variants.scope": "النطاق",
+    "variants.scopeCoding": "الترميزية ومواقع الربط",
+    "variants.scopeAll": "الكل",
+    "variants.gene": "الجين",
+    "variants.maxAf": "أقصى تكرار في gnomAD",
+    "variants.variant": "المتغير",
+    "variants.consequence": "العاقبة",
+    "variants.protein": "البروتين",
+    "variants.gnomad": "تكرار gnomAD",
+    "variants.clinvar": "ClinVar",
+    "variants.classification": "التصنيف",
+    "variants.review": "المراجعة",
+    "variants.noneMatch": "لا توجد متغيرات مطابقة للمرشحات.",
+    "variants.previous": "السابق",
+    "variants.next": "التالي",
+    "quality.metricRecorded": "تم تسجيل مقياس الجودة.",
+    "quality.assessed": "تم تسجيل تقييم الجودة",
+    "quality.noAssay": "لا يوجد ملف جودة فحص مرتبط بهذا التحليل.",
+    "quality.value": "القيمة",
+    "quality.source": "المصدر",
+    "quality.recordMetric": "تسجيل المقياس",
+    "quality.reviewNote": "ملاحظة المراجع",
+    "quality.assess": "التقييم وفق الملف",
+    "assays.title": "ملفات ضبط الجودة للفحوص",
+    "assays.name": "الفحص",
+    "assays.version": "الإصدار",
+    "assays.type": "النوع",
+    "assays.rules": "معايير القبول",
+    "assays.status": "الوضع",
+    "assays.none": "لا توجد ملفات فحوص معرّفة.",
+    "assays.new": "ملف فحص جديد",
+    "assays.metric": "المقياس",
+    "assays.direction": "القاعدة",
+    "assays.threshold": "الحد",
+    "assays.minimum": "الحد الأدنى",
+    "assays.maximum": "الحد الأقصى",
+    "assays.severity": "النتيجة عند عدم الاستيفاء",
+    "assays.removeRule": "إزالة",
+    "assays.addRule": "إضافة معيار",
+    "assays.create": "إنشاء الملف",
+    "assays.created": "تم إنشاء ملف الفحص.",
+    "assays.dir.MIN": "لا يقل عن",
+    "assays.dir.MAX": "لا يزيد عن",
+    "assays.dir.RANGE": "ضمن نطاق",
+    "assays.dir.EXACT": "يساوي",
+    "nav.assays": "ملفات جودة الفحوص",
     "panels.none": "لا توجد لوحات في المكتبة.",
     "pedigree.colMember": "الفرد",
     "pedigree.colRelationship": "صلة القرابة",

@@ -493,7 +493,7 @@ export default function Cases() {
             <tbody>
             {cases.map((item) => {
               const latestAnalysis = item.analyses?.[0];
-              const intakeIncomplete = ["DRAFT", "VALIDATING", "INTAKE"].includes(String(item.status).toUpperCase()) || !(item.specimens?.length);
+              const intakeIncomplete = ["DRAFT", "SPECIMEN_REGISTERED", "ARTIFACT_UPLOADED", "VALIDATING", "INVALID"].includes(String(item.status).toUpperCase()) || !(item.specimens?.length);
               return (
                 <tr key={item.case_id}>
                   <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link></td>
@@ -814,7 +814,7 @@ export default function Cases() {
 
               <div>
                 <span>{t("cases.caseState")}</span>
-                <strong>{caseData?.status ?? "—"}</strong>
+                <strong>{caseData?.status ? pretty(caseData.status) : "—"}</strong>
               </div>
             </div>
 
@@ -835,7 +835,7 @@ export default function Cases() {
 
                 <Link
                   className="primary link-button"
-                  href="/app/workspace"
+                  href="/app/case/analysis"
                   onClick={() => {
                     if (caseId) {
                       window.localStorage.setItem("siraloom.case_id", caseId);
@@ -850,11 +850,11 @@ export default function Cases() {
                   {t("cases.openWorkspace")}
                 </Link>
               </div>
-            ) : (
+            ) : !validPrimary && primaryArtifact && ["INVALID", "REJECTED", "FAILED"].includes(String(primaryArtifact.validation_status).toUpperCase()) ? (
               <div className="notice error-notice">
                 {t("cases.invalidPrimaryShort")}
               </div>
-            )}
+            ) : null}
 
             <div className="artifact-list">
               {artifacts.map((a) => (

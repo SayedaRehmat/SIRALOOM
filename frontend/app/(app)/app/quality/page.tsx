@@ -16,6 +16,29 @@ export default function QualityPage() {
   const [message, setMessage] = useState("");
   const [identity, setIdentity] = useState<any>(null);
   const [maxTrioError, setMaxTrioError] = useState("");
+  const [metricName, setMetricName] = useState("");
+  const [metricValue, setMetricValue] = useState("");
+  const [metricSource, setMetricSource] = useState("");
+  const [reviewNote, setReviewNote] = useState("");
+
+  const recordMetric = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!analysisId || !metricName.trim() || metricValue.trim() === "" || !Number.isFinite(Number(metricValue))) return;
+    try {
+      await apiJson(`/analyses/${analysisId}/quality/observations`, { method: "POST", body: JSON.stringify({ metric_name: metricName.trim(), metric_value: Number(metricValue), source: metricSource.trim() || "LAB_QC" }) });
+      setMetricValue(""); setMessage(t("quality.metricRecorded")); await load();
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
+
+  const assess = async () => {
+    if (!analysisId) return;
+    const metrics: Record<string, number | null> = {};
+    for (const o of quality?.observations ?? []) metrics[o.metric_name] = o.metric_value;
+    try {
+      const result = await apiJson(`/analyses/${analysisId}/quality/assess`, { method: "POST", body: JSON.stringify({ metrics, reviewer_note: reviewNote.trim() || null }) });
+      setMessage(`${t("quality.assessed")}: ${prettyLabel(result.status)}`); setReviewNote(""); await load();
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
 
   const load = async (id = analysisId) => {
     if (!id) return;
@@ -54,10 +77,23 @@ export default function QualityPage() {
       {message && <p className="form-message" role="status">{message}</p>}
       <div className="panels-forms">
         <section className="panel"><h3>{t("quality.gate")}</h3>
-          {current ? <><p><span className={`badge ${current.clinical_gate_status === "PASS" ? "success" : current.clinical_gate_status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(current.clinical_gate_status)}</span> {current.profile_name} {current.profile_version}</p>
-            <ul>{(current.evaluated_rules ?? []).map((r: any, i: number) => <li key={i}>{r.metric}: {String(r.value ?? "—")} {r.direction} {String(r.threshold)} → {prettyLabel(r.status)}</li>)}</ul></> : <p>{t("quality.noAssessment")}</p>}
-          <h4>{t("quality.observations")}</h4>
-          <ul>{(quality?.observations ?? []).filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH").map((o: any) => <li key={o.id}>{o.metric_name}: {String(o.metric_value ?? "—")} {o.metric_unit ?? ""} <small>({o.source})</small></li>)}</ul>
+          {quality?.assay ? <p className="muted">{quality.assay.name} {quality.assay.version}</p> : <p className="muted">{t("quality.noAssay")}</p>}
+          {current ? <><p><span className={`badge ${current.clinical_gate_status === "PASS" ? "success" : current.clinical_gate_status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(current.clinical_gate_status)}</span></p>
+            <table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("quality.value")}</th><th>{t("assays.rules")}</th><th>{t("quality.status")}</th></tr></thead>
+              <tbody>{(current.evaluated_rules ?? []).map((r: any, i: number) => <tr key={i}><td><code>{r.metric}</code></td><td>{String(r.value ?? "—")}</td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td><td><span className={`badge ${r.status === "PASS" ? "success" : r.status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></> : <p>{t("quality.noAssessment")}</p>}
+          <h4 className="settings-subhead">{t("quality.observations")}</h4>
+          {(quality?.observations ?? []).filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH").length ? <table className="sl-table"><tbody>{(quality?.observations ?? []).filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH").map((o: any) => <tr key={o.id}><td><code>{o.metric_name}</code></td><td>{String(o.metric_value ?? "—")} {o.metric_unit ?? ""}</td><td className="muted">{o.source}</td></tr>)}</tbody></table> : <p className="muted">—</p>}
+          <form className="qc-record" onSubmit={recordMetric}>
+            <label>{t("assays.metric")}<input list="qc-metrics" value={metricName} onChange={e => setMetricName(e.target.value)} placeholder="mean_target_coverage" /></label>
+            <datalist id="qc-metrics">{(quality?.assay?.configuration?.rules ?? []).map((r: any) => <option key={r.metric} value={r.metric} />)}</datalist>
+            <label>{t("quality.value")}<input inputMode="decimal" value={metricValue} onChange={e => setMetricValue(e.target.value)} /></label>
+            <label>{t("quality.source")}<input value={metricSource} onChange={e => setMetricSource(e.target.value)} placeholder="Picard HsMetrics 3.3" /></label>
+            <button type="submit" className="secondary">{t("quality.recordMetric")}</button>
+          </form>
+          {quality?.assay && <div className="qc-assess">
+            <label>{t("quality.reviewNote")}<input value={reviewNote} onChange={e => setReviewNote(e.target.value)} /></label>
+            <button type="button" className="primary" onClick={() => void assess()} disabled={!(quality?.observations ?? []).length}>{t("quality.assess")}</button>
+          </div>}
         </section>
         <section className="panel"><h3>{t("quality.coverageImport")}</h3>
           <p><small>{t("quality.coverageHelp")}</small></p>

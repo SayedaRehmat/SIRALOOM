@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 import { apiJson } from "../lib/api-client";
@@ -13,6 +13,7 @@ export const CASE_ROUTES = ["/app/case/", "/app/pedigree", "/app/quality", "/app
 export function CaseBar() {
   const { t, label } = useLanguage();
   const pathname = usePathname();
+  const router = useRouter();
   const [caseId, setCaseId] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string }>>([]);
@@ -23,6 +24,8 @@ export function CaseBar() {
       setIdentifier(window.localStorage.getItem("siraloom.case_identifier") ?? "");
     };
     read();
+    // A case tab opened without a selected case goes to the case list.
+    if (!window.localStorage.getItem("siraloom.case_id") && ["/app/case/", "/app/pedigree", "/app/quality", "/app/triage"].some((r) => pathname.startsWith(r))) router.replace("/app/cases");
     setAnalysisId(window.localStorage.getItem("siraloom.analysis_id") ?? "");
     window.addEventListener("siraloom-case", read);
     return () => window.removeEventListener("siraloom-case", read);

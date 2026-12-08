@@ -117,3 +117,28 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 @media (max-width: 900px) { .siraloom-workspace .panels-forms { grid-template-columns: 1fr; } }
 .siraloom-workspace .page-stack { display: grid; gap: 16px; }
 .siraloom-workspace .compact-select { max-width: 240px; }
+
+/* Assay profiles */
+.siraloom-workspace .assay-form { display: grid; gap: 14px; }
+.siraloom-workspace .assay-head { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+.siraloom-workspace .assay-form .sl-table input, .siraloom-workspace .assay-form .sl-table select { height: 34px; font-size: 13px; }
+.siraloom-workspace .range-inputs { display: flex; gap: 8px; }
+.siraloom-workspace .sl-table td.wrap { white-space: normal; }
+.siraloom-workspace .form-actions { display: flex; gap: 10px; }
+.siraloom-workspace .qc-record { display: grid; grid-template-columns: 1.4fr .8fr 1.2fr auto; gap: 10px; align-items: end; margin-top: 16px; }
+.siraloom-workspace .qc-assess { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sl-line); }
+
+/* Variant table */
+.siraloom-workspace .variant-filters { display: flex; gap: 10px; align-items: center; margin: 4px 0 14px; flex-wrap: wrap; }
+.siraloom-workspace .variant-filters input { width: 180px; height: 34px; }
+.siraloom-workspace .segmented { display: inline-flex; border: 1px solid var(--sl-line-strong); border-radius: 8px; overflow: hidden; }
+.siraloom-workspace .segmented button { border: 0; background: var(--sl-surface); padding: 0 14px; height: 34px; font-size: 13px; color: var(--sl-muted); cursor: pointer; }
+.siraloom-workspace .segmented button.active { background: var(--sl-lilac-100); color: var(--sl-lilac-800); font-weight: 600; }
+.siraloom-workspace .variant-table tbody tr { cursor: pointer; }
+.siraloom-workspace .variant-table tbody tr:hover td { background: var(--sl-surface-2); }
+.siraloom-workspace .variant-table tbody tr.selected td { background: var(--sl-lilac-50); box-shadow: inset 0 -1px 0 var(--sl-lilac-200); }
+.siraloom-workspace .variant-table code { font-size: 12px; }
+.siraloom-workspace .pager { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 12px; font-size: 13px; color: var(--sl-muted); }
+.siraloom-workspace .actions-row { display: flex; gap: 8px; align-items: center; }
+.siraloom-workspace .variant-table th, .siraloom-workspace .variant-table td { padding-inline: 10px; }
+.siraloom-workspace .variant-table th { white-space: normal; }

@@ -69,3 +69,14 @@ def test_rejecting_makes_the_file_ineligible_and_a_second_review_is_refused(tmp_
     with pytest.raises(HTTPException) as exc:
         _call(monkeypatch, db, artifact, principal)
     assert exc.value.status_code == 409
+
+
+def test_accepting_the_deviation_makes_the_intake_case_ready_for_analysis(tmp_path, monkeypatch):
+    """Local walkthrough: the case stayed ARTIFACT_UPLOADED after acceptance, so it never showed as ready."""
+    db, artifact, principal = _setup(tmp_path)
+    case = db.get(Case, artifact.case_id)
+    case.status = "ARTIFACT_UPLOADED"
+    db.commit()
+    _call(monkeypatch, db, artifact, principal)
+    db.refresh(case)
+    assert case.status == "READY_FOR_ANALYSIS"

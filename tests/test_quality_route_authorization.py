@@ -82,6 +82,9 @@ class _DB:
     def scalars(self, _query):
         return _Scalars(self.observations)
 
+    def scalar(self, _query):
+        return getattr(self, "existing", None)
+
     def get(self, model, identifier):
         if model is Artifact:
             return self.artifacts.get(identifier)
@@ -315,3 +318,19 @@ def test_assay_creation_persists_only_valid_active_qc_profile(monkeypatch):
     assert result["configuration"]["rules"][0]["metric"] == "mean_depth"
     assert len(db.added) == 1
 
+
+
+def test_assay_creation_refuses_a_duplicate_name_and_version(monkeypatch):
+    from backend.app.api.v1 import quality
+
+    db = _DB([])
+    db.existing = SimpleNamespace(name="Assay", version="1")
+    principal = Principal(user_id=uuid4(), organization_id=uuid4(), role="lab_director", subject="test")
+    monkeypatch.setattr(quality, "require_role", lambda *_args: None)
+    with pytest.raises(HTTPException, match="already exists"):
+        quality.create_assay(
+            quality.AssayInput(name="Assay", version="1", assay_type="WGS",
+                               configuration={"rules": [{"metric": "mean_depth", "direction": "MIN", "threshold": 20}]}),
+            db, principal,
+        )
+    assert not db.added

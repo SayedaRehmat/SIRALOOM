@@ -251,7 +251,9 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
                 _copy_verified_artifact(db, case, primary, primary_path)
                 suffix = ".tbi" if kind == "TBI" else ".csi"
                 index_path = Path(str(primary_path) + suffix)
-                shutil.copyfile(artifact_path, index_path)
+                # An index uploaded under the conventional name (<vcf>.tbi) is already in place.
+                if index_path != artifact_path:
+                    shutil.copyfile(artifact_path, index_path)
                 result = validate_index(
                     index_path,
                     primary.filename,
