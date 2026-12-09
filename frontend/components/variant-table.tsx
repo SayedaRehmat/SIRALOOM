@@ -43,9 +43,14 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   const total = result?.total ?? 0;
   // Every filter (view, gene, maximum AF) is applied on the server before paging.
   const visible = rows;
+  // Auto-select only when the analysis or the filters change, not when the user pages.
+  const queryKey = `${refreshKey}|${scope}|${gene}|${maxAf}`;
+  const [autoSelectedFor, setAutoSelectedFor] = useState("");
   useEffect(() => {
-    if (visible.length && !visible.some((r) => String(r.variant_id) === selectedId)) onSelect(String(visible[0].variant_id));
-  }, [visible, selectedId, onSelect]);
+    if (!visible.length || autoSelectedFor === queryKey) return;
+    setAutoSelectedFor(queryKey);
+    if (!visible.some((r) => String(r.variant_id) === selectedId)) onSelect(String(visible[0].variant_id));
+  }, [visible, selectedId, onSelect, queryKey, autoSelectedFor]);
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const current = Math.min(page, pages - 1);
   const af = (value: unknown) => (typeof value === "number" ? (value === 0 ? "0" : value < 0.001 ? value.toExponential(1) : value.toFixed(4)) : "—");

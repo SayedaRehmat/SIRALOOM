@@ -433,8 +433,15 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
 
     order = _manifest_order(db, analysis_id)
     if order is not None:
-        matching = [vid for vid in order if passes(vid)]
-        total, page_ids = len(matching), matching[offset:offset + limit]
+        if selected is None and max_af is None:
+            total, page_ids = len(order), order[offset:offset + limit]   # unfiltered: slice directly
+        else:
+            total, page_ids = 0, []
+            for vid in order:   # count matches, keep only the requested slice
+                if passes(vid):
+                    if offset <= total < offset + limit:
+                        page_ids.append(vid)
+                    total += 1
     elif selected is None and max_af is None:
         # Legacy analysis without a manifest: order and page in the database.
         from sqlalchemy import func
