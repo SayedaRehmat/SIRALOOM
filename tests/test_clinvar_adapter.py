@@ -203,3 +203,27 @@ def test_clinvar_rejects_location_mismatch(tmp_path):
         assert "location" in str(exc).lower()
     else:
         raise AssertionError("location mismatch must be rejected")
+
+
+def test_clinvar_release_is_hashed_once_for_many_queries(tmp_path, monkeypatch):
+    """Live lab: every variant query re-hashed the 6.1 GB release, so one exome's evidence step
+    ran for hours at 230 MB/s of disk reads. The digest is re-read only if the file changes."""
+    import backend.app.adapters.evidence.clinvar as clinvar_module
+
+    path = _write_fixture(tmp_path)
+    provider = ClinVarVCVProvider.from_execution_contract(
+        resolved=_resolved(path), resource_location=str(path), genome_build="GRCh38",
+        index_root=str(path.parent / "cache"),
+    )
+    calls = {"n": 0}
+    real = clinvar_module._sha256_file
+
+    def counting(target):
+        if Path(target) == path:
+            calls["n"] += 1
+        return real(target)
+
+    monkeypatch.setattr(clinvar_module, "_sha256_file", counting)
+    for _ in range(50):
+        provider.query_variant(chromosome="1", position=100, reference="A", alternate="G")
+    assert calls["n"] == 0

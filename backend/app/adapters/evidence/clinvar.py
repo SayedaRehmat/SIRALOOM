@@ -75,6 +75,8 @@ class ClinVarVCVProvider:
         self.index_path = clinvar_index_path(index_root, resource_id, resource_version, genome_build)
         self._validate_inputs()
         self.source_sha256 = _sha256_file(self.xml_path)
+        self._source_identity = _file_identity(self.xml_path)
+        self._index_verified_for: tuple[int, int, int] | None = None
 
     @classmethod
     def from_execution_contract(
@@ -171,12 +173,20 @@ class ClinVarVCVProvider:
             raise ClinVarProviderError(f"Unsupported ClinVar genome build: {self.genome_build}")
 
     def _ensure_index(self) -> None:
-        # Re-read the authoritative artifact digest at execution time. A long-lived
-        # provider instance must not trust the checksum captured at construction,
-        # otherwise a replaced release could leave the derived index stale.
-        source_sha256 = _sha256_file(self.xml_path)
-        self.source_sha256 = source_sha256
+        # A long-lived provider must not trust a checksum captured earlier if the release file
+        # was replaced. Re-hash the authoritative artifact only when its file identity (inode,
+        # size, modification time) has changed: hashing the 6 GB release on every variant query
+        # made a single exome's evidence step take hours (live lab finding).
+        identity = _file_identity(self.xml_path)
+        if identity != self._source_identity:
+            self.source_sha256 = _sha256_file(self.xml_path)
+            self._source_identity = identity
+            self._index_verified_for = None
+        if self._index_verified_for == identity:
+            return
+        source_sha256 = self.source_sha256
         if _index_is_current(self.index_path, source_sha256, self.resource_version, self.genome_build):
+            self._index_verified_for = identity
             return
         _build_index(
             xml_path=self.xml_path,
@@ -185,6 +195,12 @@ class ClinVarVCVProvider:
             resource_version=self.resource_version,
             genome_build=self.genome_build,
         )
+        self._index_verified_for = identity
+
+
+def _file_identity(path: Path) -> tuple[int, int, int]:
+    status = path.stat()
+    return (status.st_ino, status.st_size, status.st_mtime_ns)
 
 
 def clinvar_index_path(index_root: str, resource_id: UUID, resource_version: str, genome_build: str) -> Path:
