@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.session import get_db
 from backend.app.infrastructure.db.models import Analysis
-from backend.app.reporting.variant_report import build_variant_rows, render_csv, render_json
+from backend.app.reporting.variant_report import build_variant_rows, render_csv, render_json, variant_table_page
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.auth.authorization import get_accessible_analysis
 
@@ -19,6 +19,17 @@ def complete_variant_report(analysis_id: UUID, db: Session = Depends(get_db), pr
     get_accessible_analysis(analysis_id, db, principal)
     rows = build_variant_rows(db, analysis_id)
     return {"analysis_id": str(analysis_id), "count": len(rows), "columns": list(rows[0].keys()) if rows else [], "variants": rows}
+
+
+@router.get("/analyses/{analysis_id}/variant-table")
+def variant_table(analysis_id: UUID, view: str = "candidates", gene: str = "", offset: int = 0, limit: int = 50,
+                  db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """A page of the analysed variants, filtered on the server (candidates, coding/splice or all; gene prefix)."""
+    get_accessible_analysis(analysis_id, db, principal)
+    try:
+        return variant_table_page(db, analysis_id, view=view, gene=gene, offset=offset, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/analyses/{analysis_id}/complete-variant-report.csv")

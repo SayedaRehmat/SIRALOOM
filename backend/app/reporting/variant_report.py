@@ -32,6 +32,11 @@ CSV_COLUMNS = [
 ]
 
 
+def _only(column, variant_ids: set[UUID] | None) -> tuple:
+    """Extra WHERE clause restricting a query to a page of variants (none for the full report)."""
+    return () if variant_ids is None else (column.in_(list(variant_ids)),)
+
+
 def _variant_genes(normalized: dict) -> set[str]:
     from backend.app.domain.candidate_scope import variant_genes
 
@@ -105,11 +110,15 @@ def _text(value: object | None) -> str:
     return str(value)
 
 
-def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]]:
+def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | None = None) -> list[dict[str, object]]:
+    """Rows of the complete variant report; with variant_ids, only those variants (a table page)."""
     analysis = db.get(Analysis, analysis_id)
     if analysis is None:
         raise ValueError("Analysis not found")
     manifest_variant_ids = get_analysis_variant_ids(analysis, db)
+    if variant_ids is not None:
+        allowed = set(variant_ids) if manifest_variant_ids is None else set(variant_ids) & set(manifest_variant_ids)
+        manifest_variant_ids = allowed
     if manifest_variant_ids is not None:
         variants = sorted(
             rows_by_ids(db, Variant, Variant.id, manifest_variant_ids), key=variant_sort_key
@@ -134,7 +143,7 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
     summary_by_variant: dict[UUID, dict[str, object]] = {}
     annotation_stream = db.execute(
         select(Annotation.variant_id, Annotation.payload)
-        .where(Annotation.analysis_id == analysis_id)
+        .where(Annotation.analysis_id == analysis_id, *_only(Annotation.variant_id, variant_ids))
         .execution_options(yield_per=50)
     )
     for variant_id, payload in annotation_stream:
@@ -155,11 +164,11 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.allele_frequency, PopulationObservation.allele_number,
         PopulationObservation.availability,
-    ).where(PopulationObservation.analysis_id == analysis_id)).all()
-    evidence = db.execute(select(Evidence.variant_id, Evidence.evidence_type).where(Evidence.analysis_id == analysis_id)).all()
-    acmg = db.execute(select(ACMGAssessment.variant_id, ACMGAssessment.criterion).where(ACMGAssessment.analysis_id == analysis_id)).all()
-    classifications = db.scalars(select(Classification).where(Classification.analysis_id == analysis_id)).all()
-    reportability = db.scalars(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == analysis_id)).all()
+    ).where(PopulationObservation.analysis_id == analysis_id, *_only(PopulationObservation.variant_id, variant_ids))).all()
+    evidence = db.execute(select(Evidence.variant_id, Evidence.evidence_type).where(Evidence.analysis_id == analysis_id, *_only(Evidence.variant_id, variant_ids))).all()
+    acmg = db.execute(select(ACMGAssessment.variant_id, ACMGAssessment.criterion).where(ACMGAssessment.analysis_id == analysis_id, *_only(ACMGAssessment.variant_id, variant_ids))).all()
+    classifications = db.scalars(select(Classification).where(Classification.analysis_id == analysis_id, *_only(Classification.variant_id, variant_ids))).all()
+    reportability = db.scalars(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == analysis_id, *_only(ReportabilityDecision.variant_id, variant_ids))).all()
 
     pop_by_variant: dict[UUID, list] = {}
     for row in populations:
@@ -230,7 +239,7 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
     frequency = scope_frequencies(db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.availability, PopulationObservation.allele_frequency,
-    ).where(PopulationObservation.analysis_id == analysis_id)))
+    ).where(PopulationObservation.analysis_id == analysis_id, *_only(PopulationObservation.variant_id, variant_ids))))
     panel = case_scope_panel_genes(db, analysis)
     for row in rows:
         vid = UUID(str(row["variant_id"]))
@@ -261,3 +270,69 @@ def render_csv(rows: list[dict[str, object]]) -> bytes:
 
 def render_json(rows: list[dict[str, object]]) -> bytes:
     return json.dumps({"schema_version": "1.1.0", "variant_count": len(rows), "variants": rows}, ensure_ascii=False, indent=2).encode("utf-8")
+
+
+TABLE_VIEWS = ("candidates", "coding", "all")
+CODING_TERMS = ("missense", "stop_gained", "stop_lost", "start_lost", "frameshift", "inframe", "splice_acceptor",
+                "splice_donor", "splice_region", "protein_altering", "coding_sequence", "incomplete_terminal")
+
+
+def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidates", gene: str = "",
+                       offset: int = 0, limit: int = 50) -> dict[str, object]:
+    """One page of the analysed-variant table, filtered on the server.
+
+    An exome holds ~60k variants and a genome ~5 million; the complete report (all rows) took
+    over four minutes and 60 MB for an exome, beyond what a browser page can load.
+    """
+    from backend.app.domain.candidate_scope import compute_candidate_scope
+
+    if view not in TABLE_VIEWS:
+        raise ValueError(f"view must be one of {', '.join(TABLE_VIEWS)}")
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
+        raise ValueError("Analysis not found")
+    gene_filter = gene.strip().upper()
+    candidates: set[UUID] | None = None
+    if view == "candidates":
+        scope = compute_candidate_scope(db, analysis)
+        candidates = set(scope.variant_ids) if scope.variant_ids is not None else None
+    selected: set[UUID] | None = candidates
+    if view == "coding" or gene_filter:
+        # One pass over the annotations (selected gene and consequence only).
+        chosen: set[UUID] = set()
+        for vid, payload in db.execute(
+            select(Annotation.variant_id, Annotation.payload).where(Annotation.analysis_id == analysis_id)
+            .execution_options(yield_per=200)
+        ):
+            if candidates is not None and vid not in candidates:
+                continue
+            normalized = (payload or {}).get("normalized") or {}
+            symbol, _, consequence, _ = annotation_display_fields(normalized)
+            effect = str(normalized.get("effect") or consequence or "")
+            if view == "coding" and not any(term in effect for term in CODING_TERMS):
+                continue
+            if gene_filter and not str(symbol or "").upper().startswith(gene_filter):
+                continue
+            chosen.add(vid)
+        selected = chosen
+    manifest = get_analysis_variant_ids(analysis, db)
+    query = select(Variant.id).order_by(Variant.chromosome, Variant.position, Variant.reference, Variant.alternate)
+    if selected is not None:
+        ids = list(selected if manifest is None else selected & set(manifest))
+    elif manifest is not None:
+        ids = list(manifest)
+    else:
+        ids = None
+    if ids is not None:
+        ordered = [row for row in rows_by_ids(db, Variant, Variant.id, ids)]
+        ordered.sort(key=variant_sort_key)
+        ordered_ids = [v.id for v in ordered]
+    else:
+        ordered_ids = list(db.scalars(query.where(
+            Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))))
+    page_ids = ordered_ids[max(0, offset): max(0, offset) + max(1, min(limit, 200))]
+    rows = build_variant_rows(db, analysis_id, set(page_ids)) if page_ids else []
+    order = {vid: index for index, vid in enumerate(page_ids)}
+    rows.sort(key=lambda r: order.get(UUID(str(r["variant_id"])), 0))
+    return {"analysis_id": str(analysis_id), "view": view, "gene": gene_filter, "total": len(ordered_ids),
+            "offset": offset, "limit": limit, "columns": list(rows[0].keys()) if rows else [], "variants": rows}

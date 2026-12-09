@@ -111,7 +111,6 @@ type AuditEvent = {
   occurred_at?: string;
 };
 
-type CompleteVariantRow = Record<string, string | number | null>;
 
 type VariantDetail = {
   variant: Record<string, unknown>;
@@ -301,8 +300,6 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [analysisId, setAnalysisId] = useState("");
   const [analysis, setAnalysis] = useState<any>(null);
   const [reportRefresh, setReportRefresh] = useState(0);
-  const [completeVariants, setCompleteVariants] = useState<CompleteVariantRow[]>([]);
-  const [completeVariantColumns, setCompleteVariantColumns] = useState<string[]>([]);
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [variantDetail, setVariantDetail] = useState<VariantDetail | null>(null);
   const [literatureGene, setLiteratureGene] = useState("");
@@ -504,8 +501,6 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     setCaseWorkspace(null);
     setAnalysisId("");
     setAnalysis(null);
-    setCompleteVariants([]);
-    setCompleteVariantColumns([]);
     setSelectedVariantId("");
     setVariantDetail(null);
     setReview(null);
@@ -560,22 +555,12 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     return () => { cancelled = true; };
   }, [caseId, caseLoadAttempt, t]);
 
-  useEffect(() => {
-    if (!analysisId || !["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "")) {
-      setCompleteVariants([]);
-      setCompleteVariantColumns([]);
-      return;
-    }
-    let cancelled = false;
-    apiFetch(`/analyses/${analysisId}/complete-variant-report`)
-      .then((data) => {
-        if (cancelled) return;
-        setCompleteVariants(data.variants ?? []);
-        setCompleteVariantColumns(data.columns ?? []);
-      })
-      .catch((error) => { if (!cancelled) setMessage(error instanceof Error ? error.message : t("workspace.errorCompleteReport")); });
-    return () => { cancelled = true; };
-  }, [analysisId, analysis?.status, reportRefresh]);
+  // One server-filtered page at a time (the complete report of an exome is ~60 MB).
+  const fetchVariantPage = useCallback(async ({ view, gene, offset, limit }: { view: string; gene: string; offset: number; limit: number }) => {
+    const query = new URLSearchParams({ view, gene, offset: String(offset), limit: String(limit) });
+    const data = await apiFetch(`/analyses/${analysisId}/variant-table?${query.toString()}`);
+    return { total: Number(data.total ?? 0), variants: data.variants ?? [] };
+  }, [analysisId]);
 
   useEffect(() => {
     if (!analysisId) return;
@@ -1449,7 +1434,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         </article>)}</div>}
       </section>}
 
-      {show("variants") && <VariantTable rows={completeVariants} selectedId={selectedVariantId} onSelect={setSelectedVariantId}
+      {show("variants") && <VariantTable fetchPage={fetchVariantPage}
+        refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
+        selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         onDownload={(format) => analysisId && downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`)} />}
 
       {show("variants") && <section className="detail-grid">

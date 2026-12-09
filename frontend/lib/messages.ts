@@ -636,6 +636,7 @@ export type TranslationKey =
   | "variants.classification"
   | "variants.review"
   | "variants.noneMatch"
+  | "variants.loading"
   | "variants.previous"
   | "variants.next"
   | "quality.metricRecorded"
@@ -2490,6 +2491,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "variants.clinvar": "ClinVar",
     "variants.classification": "Classification",
     "variants.review": "Review",
+    "variants.loading": "Loading variants…",
     "variants.noneMatch": "No variants match the filters.",
     "variants.previous": "Previous",
     "variants.next": "Next",
@@ -4097,6 +4099,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "variants.clinvar": "ClinVar",
     "variants.classification": "التصنيف",
     "variants.review": "المراجعة",
+    "variants.loading": "جارٍ تحميل المتغيرات…",
     "variants.noneMatch": "لا توجد متغيرات مطابقة للمرشحات.",
     "variants.previous": "السابق",
     "variants.next": "التالي",

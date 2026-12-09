@@ -112,3 +112,33 @@ def test_variant_report_hides_stored_frequency_without_denominator():
     db.commit()
     row = build_variant_rows(db, analysis.id)[0]
     assert row["gnomad_exomes_af"] is None
+
+
+def test_variant_table_page_filters_and_pages_on_the_server():
+    """Exome scale: the browser loads one filtered page, never the complete report."""
+    from backend.app.infrastructure.db.models import Variant
+    from backend.app.reporting.variant_report import variant_table_page
+
+    db, _principal, analysis, first = seed()
+    extra = []
+    for position, gene, effect in [(1000, "TP53", "missense_variant"), (2000, "OR4F5", "intergenic_variant"),
+                                   (3000, "BRCA2", "synonymous_variant")]:
+        v = Variant(id=uuid4(), genome_build="GRCh38", chromosome="1", position=position, reference="A", alternate="G",
+                    normalization_status="NORMALIZED", canonical_key=f"GRCh38:1:{position}:A:G", identifiers={})
+        db.add(v); db.add(Annotation(id=uuid4(), variant_id=v.id, analysis_id=analysis.id, provider_name="test",
+                                     provider_version="1", resource_name="test", resource_version="1",
+                                     payload={"normalized": {"gene": {"symbol": gene}, "effect": effect}}))
+        extra.append(v)
+    db.commit()
+
+    everything = variant_table_page(db, analysis.id, view="all", limit=2)
+    assert everything["total"] == 4 and len(everything["variants"]) == 2
+    assert [r["position"] for r in everything["variants"]] == [1000, 2000]          # genome order, first page
+    second = variant_table_page(db, analysis.id, view="all", offset=2, limit=2)
+    assert [r["position"] for r in second["variants"]] == [3000, first.position]
+    coding = variant_table_page(db, analysis.id, view="coding")
+    assert coding["total"] == 2                                                      # the two missense variants
+    tp53 = variant_table_page(db, analysis.id, view="all", gene="tp5")
+    assert tp53["total"] == 1 and tp53["variants"][0]["gene"] == "TP53"
+    candidates = variant_table_page(db, analysis.id, view="candidates")
+    assert {r["interpretation_scope"] for r in candidates["variants"]} == {"IN_SCOPE"}

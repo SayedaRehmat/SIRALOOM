@@ -5,36 +5,48 @@ import { useLanguage } from "../lib/i18n";
 
 type Row = Record<string, string | number | null | unknown>;
 
-const CODING = /missense|stop_gained|stop_lost|start_lost|frameshift|inframe|splice_acceptor|splice_donor|splice_region|protein_altering|coding_sequence|incomplete_terminal/;
 const PAGE = 50;
 
-/** Analysed variants of one analysis: filter, page and open a variant for evidence and review. */
-export function VariantTable({ rows, selectedId, onSelect, onDownload }: {
-  rows: Row[]; selectedId: string; onSelect: (id: string) => void; onDownload: (format: "csv" | "json") => void;
+/** Analysed variants of one analysis, filtered and paged on the server (an exome holds ~60k
+ *  variants and a genome ~5 million; the browser never loads the complete report). */
+export type VariantPage = { total: number; variants: Row[] };
+export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDownload }: {
+  fetchPage: (params: { view: string; gene: string; offset: number; limit: number }) => Promise<VariantPage>;
+  refreshKey: string; selectedId: string; onSelect: (id: string) => void; onDownload: (format: "csv" | "json") => void;
 }) {
   const { t, label } = useLanguage();
   const [scope, setScope] = useState<"candidates" | "coding" | "all">("candidates");
   const [gene, setGene] = useState("");
   const [maxAf, setMaxAf] = useState("");
   const [page, setPage] = useState(0);
+  const [result, setResult] = useState<VariantPage | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const filtered = useMemo(() => {
-    const g = gene.trim().toUpperCase();
-    const af = maxAf.trim() === "" ? null : Number(maxAf);
-    return rows.filter((r) => {
-      if (scope === "candidates" && r.interpretation_scope !== "IN_SCOPE") return false;
-      if (scope === "coding" && !CODING.test(String(r.consequence ?? ""))) return false;
-      if (g && !String(r.gene ?? "").toUpperCase().startsWith(g)) return false;
-      if (af !== null && Number.isFinite(af) && typeof r.global_af === "number" && r.global_af > af) return false;
-      return true;
-    });
-  }, [rows, scope, gene, maxAf]);
   useEffect(() => {
-    if (filtered.length && !filtered.some((r) => String(r.variant_id) === selectedId)) onSelect(String(filtered[0].variant_id));
-  }, [filtered, selectedId, onSelect]);
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+    if (!refreshKey) { setResult(null); return; }
+    let cancelled = false;
+    setLoading(true); setError("");
+    const timer = window.setTimeout(() => {
+      fetchPage({ view: scope, gene: gene.trim(), offset: page * PAGE, limit: PAGE })
+        .then((data) => { if (!cancelled) setResult(data); })
+        .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); })
+        .finally(() => { if (!cancelled) setLoading(false); });
+    }, gene ? 350 : 0);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [fetchPage, refreshKey, scope, gene, page]);
+
+  const rows = result?.variants ?? [];
+  const total = result?.total ?? 0;
+  const visible = useMemo(() => {
+    const af = maxAf.trim() === "" ? null : Number(maxAf);
+    return rows.filter((r) => !(af !== null && Number.isFinite(af) && typeof r.global_af === "number" && r.global_af > af));
+  }, [rows, maxAf]);
+  useEffect(() => {
+    if (visible.length && !visible.some((r) => String(r.variant_id) === selectedId)) onSelect(String(visible[0].variant_id));
+  }, [visible, selectedId, onSelect]);
+  const pages = Math.max(1, Math.ceil(total / PAGE));
   const current = Math.min(page, pages - 1);
-  const visible = filtered.slice(current * PAGE, current * PAGE + PAGE);
   const af = (value: unknown) => (typeof value === "number" ? (value === 0 ? "0" : value < 0.001 ? value.toExponential(1) : value.toFixed(4)) : "—");
   const protein = (value: unknown) => String(value ?? "").split(":").pop() || "—";
   const short = (value: unknown) => { const v = String(value ?? ""); return v.length > 8 ? `${v.slice(0, 6)}…(${v.length})` : v; };
@@ -45,21 +57,22 @@ export function VariantTable({ rows, selectedId, onSelect, onDownload }: {
       <div className="panel-head">
         <h3>{t("variants.title")}</h3>
         <div className="actions-row">
-          <span className="badge neutral">{filtered.length.toLocaleString()} / {rows.length.toLocaleString()}</span>
+          <span className="badge neutral">{loading ? "…" : total.toLocaleString()}</span>
           <button className="secondary" type="button" onClick={() => onDownload("csv")}>CSV</button>
           <button className="secondary" type="button" onClick={() => onDownload("json")}>JSON</button>
         </div>
       </div>
       <div className="variant-filters">
         <div className="segmented" role="group" aria-label={t("variants.scope")}>
-          <button type="button" className={scope === "candidates" ? "active" : ""} onClick={() => { setScope("candidates"); setPage(0); }}>{t("variants.scopeCandidates")} ({rows.filter((r) => r.interpretation_scope === "IN_SCOPE").length})</button>
+          <button type="button" className={scope === "candidates" ? "active" : ""} onClick={() => { setScope("candidates"); setPage(0); }}>{t("variants.scopeCandidates")}</button>
           <button type="button" className={scope === "coding" ? "active" : ""} onClick={() => { setScope("coding"); setPage(0); }}>{t("variants.scopeCoding")}</button>
           <button type="button" className={scope === "all" ? "active" : ""} onClick={() => { setScope("all"); setPage(0); }}>{t("variants.scopeAll")}</button>
         </div>
         <input aria-label={t("variants.gene")} placeholder={t("variants.gene")} value={gene} onChange={(e) => { setGene(e.target.value); setPage(0); }} />
         <input aria-label={t("variants.maxAf")} placeholder={t("variants.maxAf")} inputMode="decimal" value={maxAf} onChange={(e) => { setMaxAf(e.target.value); setPage(0); }} />
       </div>
-      {rows.length === 0 ? <div className="empty"><strong>{t("workspace.waitingAnalysis")}</strong></div> : (
+      {error && <div className="notice error-notice">{error}</div>}
+      {!refreshKey ? <div className="empty"><strong>{t("workspace.waitingAnalysis")}</strong></div> : loading && !result ? <div className="empty"><strong>{t("variants.loading")}</strong></div> : (
         <div className="table-wrap">
           <table className="sl-table variant-table">
             <thead><tr>
