@@ -82,7 +82,8 @@ cmd_install() {
 SIRALOOM_VERSION=$version
 SIRALOOM_REGISTRY=$registry
 SIRALOOM_DATA_DIR=$data_dir
-SIRALOOM_SITE_ADDRESS=$site
+# Quoted: Caddy accepts several addresses separated by ", ", and siraloomctl sources this file.
+SIRALOOM_SITE_ADDRESS="$site"
 SIRALOOM_TLS=$tls
 SIRALOOM_MAX_UPLOAD=2GB
 
