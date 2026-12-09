@@ -168,3 +168,21 @@ def test_variant_table_applies_af_before_paging_and_follows_the_manifest_order()
     assert page["total"] == 2 and page["variants"][0]["variant_id"] == str(later.id)
     rare = variant_table_page(db, analysis.id, view="all", max_af=0.01, limit=1)
     assert rare["total"] == 1 and rare["variants"][0]["variant_id"] == str(first.id)
+
+
+def test_candidate_scope_is_reused_across_pages(monkeypatch):
+    import backend.app.domain.candidate_scope as scope_module
+    from backend.app.reporting.variant_report import variant_table_page
+
+    db, _principal, analysis, _first = seed()
+    calls = {"n": 0}
+    real = scope_module.compute_candidate_scope
+
+    def counting(*args, **kwargs):
+        calls["n"] += 1
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(scope_module, "compute_candidate_scope", counting)
+    for offset in (0, 50, 100):
+        variant_table_page(db, analysis.id, view="candidates", offset=offset)
+    assert calls["n"] == 1

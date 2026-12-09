@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+from collections import OrderedDict
 from uuid import UUID
 from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
 from sqlalchemy import select
@@ -280,6 +281,38 @@ CODING_TERMS = ("missense", "stop_gained", "stop_lost", "start_lost", "frameshif
                 "splice_donor", "splice_region", "protein_altering", "coding_sequence", "incomplete_terminal")
 
 
+_SCOPE_CACHE: "OrderedDict[tuple, frozenset[UUID] | None]" = OrderedDict()
+
+
+def _cached_candidate_ids(db: Session, analysis: Analysis) -> frozenset[UUID] | None:
+    """Candidate scope reused across page requests while its inputs are unchanged.
+
+    The key holds what the scope depends on: analysis status, annotation and population row
+    counts, the effective scope policy and the panel snapshot.
+    """
+    from sqlalchemy import func
+
+    from backend.app.domain.candidate_scope import compute_candidate_scope, effective_scope_configuration
+
+    configuration = effective_scope_configuration(db, analysis)
+    key = (
+        str(analysis.id), analysis.status,
+        int(db.scalar(select(func.count()).select_from(Annotation).where(Annotation.analysis_id == analysis.id)) or 0),
+        int(db.scalar(select(func.count()).select_from(PopulationObservation).where(PopulationObservation.analysis_id == analysis.id)) or 0),
+        json.dumps((configuration or {}).get("candidate_scope"), sort_keys=True, default=str),
+        json.dumps((analysis.configuration or {}).get("interpretation_panel"), sort_keys=True, default=str),
+    )
+    if key in _SCOPE_CACHE:
+        _SCOPE_CACHE.move_to_end(key)
+        return _SCOPE_CACHE[key]
+    scope = compute_candidate_scope(db, analysis)
+    value = frozenset(scope.variant_ids) if scope.variant_ids is not None else None
+    _SCOPE_CACHE[key] = value
+    while len(_SCOPE_CACHE) > 16:
+        _SCOPE_CACHE.popitem(last=False)
+    return value
+
+
 def _manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
     """Variant ids in normalized-record order (partition ordinal, then position in the partition)."""
     from backend.app.infrastructure.db.models import AnalysisPartition
@@ -312,8 +345,6 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
     over four minutes and 60 MB for an exome, beyond what a browser page can load. Filters are
     applied to the whole result before paging; rows are built only for the page.
     """
-    from backend.app.domain.candidate_scope import compute_candidate_scope
-
     if view not in TABLE_VIEWS:
         raise ValueError(f"view must be one of {', '.join(TABLE_VIEWS)}")
     if max_af is not None and not 0 <= max_af <= 1:
@@ -325,8 +356,8 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
     gene_filter = gene.strip().upper()
     selected: set[UUID] | None = None
     if view == "candidates":
-        scope = compute_candidate_scope(db, analysis)
-        selected = set(scope.variant_ids) if scope.variant_ids is not None else None
+        cached = _cached_candidate_ids(db, analysis)
+        selected = set(cached) if cached is not None else None
     if view == "coding" or gene_filter:
         # One pass over the annotations, judged on the same first annotation the row displays.
         chosen: set[UUID] = set()

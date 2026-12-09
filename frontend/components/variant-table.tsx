@@ -23,6 +23,8 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // A different analysis (or a refresh after review) starts again at the first page.
+  useEffect(() => { setPage(0); }, [refreshKey]);
   useEffect(() => {
     if (!refreshKey) { setResult(null); return; }
     let cancelled = false;
