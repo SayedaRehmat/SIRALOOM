@@ -1242,6 +1242,7 @@ export type TranslationKey =
   | "cases.specimenType"
   | "cases.vcfSampleName"
   | "cases.registered"
+  | "cases.addSpecimen"
   | "cases.typeUnspecified"
   | "cases.upload"
   | "cases.reference"
@@ -1753,6 +1754,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.specimenType": "Specimen type",
     "cases.vcfSampleName": "VCF sample name",
     "cases.registered": "Registered specimens",
+    "cases.addSpecimen": "Register another specimen (for example a parent in a trio)",
     "cases.typeUnspecified": "Type not specified",
     "cases.upload": "Upload variant dataset",
     "cases.reference": "Reference genome",
@@ -3359,6 +3361,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.specimenType": "نوع العينة",
     "cases.vcfSampleName": "اسم العينة في ملف VCF",
     "cases.registered": "العينات المسجلة",
+    "cases.addSpecimen": "تسجيل عيّنة أخرى (مثل أحد الوالدين في الثلاثي)",
     "cases.typeUnspecified": "النوع غير محدد",
     "cases.upload": "رفع مجموعة بيانات المتغيرات",
     "cases.reference": "الجينوم المرجعي",
