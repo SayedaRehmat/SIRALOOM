@@ -172,6 +172,9 @@ async function apiFetch(path: string, init?: RequestInit) {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
+      // JSON bodies need their content type, or the API cannot parse them (the analysis
+      // cancel request failed with "Input should be a valid dictionary").
+      ...(typeof init?.body === "string" ? { "Content-Type": "application/json" } : {}),
       ...(init?.headers ?? {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },

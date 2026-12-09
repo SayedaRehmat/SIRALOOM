@@ -160,6 +160,44 @@ def build_workflow_stage_resource_plan(plan: AnalysisResourcePlan) -> list[dict[
     return stage_plan
 
 
+def runtime_adapter_accepts(capability: str, execution: ResolvedResourceExecution, resource: Resource | None = None) -> bool:
+    """True when the workflow's adapter accepts this exact execution contract.
+
+    Uses the adapters' own contract checks (no file access). Only capabilities whose workflow
+    step dispatches through such an adapter are checked; reference packages, annotation engines
+    and rule specifications are bound and verified by their own steps.
+    """
+    contract = execution.contract
+    if capability == "POPULATION":
+        from backend.app.domain.provider_registry import register_builtin_providers
+
+        return register_builtin_providers().resolve(
+            provider_id=contract.provider_id, provider_version=contract.provider_version
+        ) is not None
+    if capability == "POPULATION_SECONDARY":
+        from backend.app.adapters.population.secondary import (
+            LocalTabixSecondaryPopulationProvider,
+            SecondaryPopulationProviderError,
+        )
+
+        try:
+            LocalTabixSecondaryPopulationProvider.from_execution_contract(contract)
+        except SecondaryPopulationProviderError:
+            return False
+        return True
+    if capability == "CLINICAL_DATABASE":
+        from backend.app.adapters.evidence.clinvar import ClinVarProviderError, ClinVarVCVProvider
+
+        try:
+            ClinVarVCVProvider.validate_contract(
+                contract, resource_location=resource.location if resource is not None else contract.location
+            )
+        except ClinVarProviderError:
+            return False
+        return True
+    return True
+
+
 def _identity_key(resource: Resource) -> str:
     return "|".join(
         [
@@ -190,7 +228,8 @@ def _candidate_resources(
     require_binding: bool,
 ) -> list[Resource]:
     resource_types = {capability}
-    if capability in {CLINGEN_VARIANT_ASSERTION, CLINGEN_GENE_DISEASE_VALIDITY}:
+    # ClinVar and ClinGen evidence resources are registered with resource type EVIDENCE.
+    if capability in {CLINGEN_VARIANT_ASSERTION, CLINGEN_GENE_DISEASE_VALIDITY, "CLINICAL_DATABASE"}:
         resource_types.add("EVIDENCE")
     conditions = [
         Resource.resource_type.in_(resource_types),
@@ -392,10 +431,16 @@ def resolve_analysis_resource_profile(
             require_binding=policy.require_organization_binding_for_lab_resources,
         )
         qualified_candidates: list[tuple[Resource, ResolvedResourceExecution]] = []
+        unexecutable: list[tuple[Resource, ResolvedResourceExecution]] = []
         for candidate in candidates:
             try:
                 execution = resolve_resource_execution(db, resource=candidate)
             except ResourceExecutionError:
+                continue
+            # Preflight must not select a resource that the workflow cannot run: the step
+            # would then continue without its data (for example no population frequencies).
+            if not runtime_adapter_accepts(requirement.capability, execution, candidate):
+                unexecutable.append((candidate, execution))
                 continue
             qualified_candidates.append((candidate, execution))
 
@@ -417,9 +462,14 @@ def resolve_analysis_resource_profile(
                 if requirement.required or candidates:
                     issues.append(ResourceResolutionIssue(
                         requirement.capability, requirement.required,
-                        "RESOURCE_UNAVAILABLE",
-                        f"No active secondary population resource satisfies {requirement.capability} "
-                        f"for profile {profile.profile_id}.",
+                        "PROVIDER_IMPLEMENTATION_MISSING" if unexecutable else "RESOURCE_UNAVAILABLE",
+                        (
+                            f"Secondary population resource(s) cannot be executed: the adapter rejects the "
+                            f"execution contract of {', '.join(sorted(item[0].name for item in unexecutable))}."
+                            if unexecutable else
+                            f"No active secondary population resource satisfies {requirement.capability} "
+                            f"for profile {profile.profile_id}."
+                        ),
                         len(candidates),
                     ))
                 continue
@@ -450,7 +500,18 @@ def resolve_analysis_resource_profile(
             if not requirement.required and not candidates:
                 continue
             code = selection_error or "RESOURCE_UNAVAILABLE"
-            if code == "RESOURCE_AMBIGUOUS":
+            if code == "RESOURCE_UNAVAILABLE" and unexecutable:
+                code = "PROVIDER_IMPLEMENTATION_MISSING"
+            if code == "PROVIDER_IMPLEMENTATION_MISSING":
+                contracts = ", ".join(sorted({
+                    f"{item[1].contract.provider_id}@{item[1].contract.provider_version}" for item in unexecutable
+                }))
+                message = (
+                    f"Active {requirement.capability} resource(s) cannot be executed: no runtime adapter "
+                    f"accepts the execution contract {contracts}. Register the resource with the adapter's "
+                    f"provider_version."
+                )
+            elif code == "RESOURCE_AMBIGUOUS":
                 message = (
                     f"Multiple equally preferred qualified candidates exist for "
                     f"{requirement.capability}; activate/bind one deterministic resource."

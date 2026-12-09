@@ -93,6 +93,21 @@ class ClinVarVCVProvider:
         index_root: str,
     ) -> "ClinVarVCVProvider":
         contract = resolved.contract
+        cls.validate_contract(contract, resource_location=resource_location)
+        return cls(
+            xml_path=contract.location,
+            resource_id=resolved.resource_id,
+            resource_version=resolved.resource_version,
+            qualification_id=resolved.qualification_id,
+            qualification_version=resolved.qualification_version,
+            contract_hash=resolved.contract_hash,
+            genome_build=genome_build,
+            index_root=index_root,
+        )
+
+    @classmethod
+    def validate_contract(cls, contract, *, resource_location: str | None) -> None:
+        """Contract checks only (no file access): shared by the adapter and analysis preflight."""
         if contract.provider_id != cls.provider_id:
             raise ClinVarProviderError(
                 f"ClinVar provider mismatch: {contract.provider_id!r}"
@@ -111,16 +126,6 @@ class ClinVarVCVProvider:
             raise ClinVarProviderError(
                 "ClinVar execution location does not match the registered resource location."
             )
-        return cls(
-            xml_path=contract.location,
-            resource_id=resolved.resource_id,
-            resource_version=resolved.resource_version,
-            qualification_id=resolved.qualification_id,
-            qualification_version=resolved.qualification_version,
-            contract_hash=resolved.contract_hash,
-            genome_build=genome_build,
-            index_root=index_root,
-        )
 
     def query_variant(
         self,

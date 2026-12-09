@@ -284,7 +284,11 @@ export default function ResourcesPage() {
       if (source) source.release_identity = form.version.trim();
       if (execution) {
         execution.provider_id = form.provider.trim();
-        execution.provider_version = form.version.trim();
+        // provider_version names the runtime adapter (for example "vcf-tabix" for local gnomAD,
+        // "release-xml-v1" for ClinVar), which is not the dataset release. Default it to the
+        // release only when the metadata does not state it.
+        const declaredAdapterVersion = String(execution.provider_version ?? "").trim();
+        if (!declaredAdapterVersion || declaredAdapterVersion === "REPLACE_WITH_EXACT_VERSION") execution.provider_version = form.version.trim();
         execution.access_method = form.access_method;
         execution.location = form.location.trim();
       }
