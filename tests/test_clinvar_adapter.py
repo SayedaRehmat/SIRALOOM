@@ -227,3 +227,54 @@ def test_clinvar_release_is_hashed_once_for_many_queries(tmp_path, monkeypatch):
     for _ in range(50):
         provider.query_variant(chromosome="1", position=100, reference="A", alternate="G")
     assert calls["n"] == 0
+
+
+def test_clinvar_indexes_duplications_that_carry_only_vcf_location_attributes(tmp_path):
+    """Real ClinVar XML gives insertions/duplications no referenceAllele/alternateAllele.
+
+    Shape taken from VCV000089418 (MSH6 c.3557-4dup, expert panel Benign) in the
+    2026-12 release: the gene-level location has no alleles, the variant location
+    has only positionVCF/referenceAlleleVCF/alternateAlleleVCF.
+    """
+    path = tmp_path / "ClinVarVCVRelease_2026-12.xml.gz"
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<ClinVarVariationRelease ReleaseDate="2026-12-01">
+  <VariationArchive VariationID="89418" VariationName="NM_000179.3(MSH6):c.3557-4dup" Accession="VCV000089418" Version="29">
+    <ClassifiedRecord>
+      <SimpleAllele AlleleID="95124" VariationID="89418">
+        <GeneList><Gene Symbol="MSH6">
+          <Location><SequenceLocation Assembly="GRCh38" Chr="2" start="47783145" stop="47810101" Strand="+"/></Location>
+        </Gene></GeneList>
+        <Location>
+          <SequenceLocation Assembly="GRCh38" Chr="2" Accession="NC_000002.12" start="47805601" stop="47805602"
+              variantLength="1" positionVCF="47805601" referenceAlleleVCF="A" alternateAlleleVCF="AT"/>
+        </Location>
+      </SimpleAllele>
+      <RCVList><RCVAccession Accession="RCV000075311" Version="9"/></RCVList>
+      <Classifications>
+        <GermlineClassification>
+          <ReviewStatus>reviewed by expert panel</ReviewStatus>
+          <Description>Benign</Description>
+        </GermlineClassification>
+      </Classifications>
+    </ClassifiedRecord>
+  </VariationArchive>
+</ClinVarVariationRelease>
+"""
+    with gzip.open(path, "wb") as handle:
+        handle.write(xml.encode())
+    provider = ClinVarVCVProvider.from_execution_contract(
+        resolved=_resolved(path),
+        resource_location=str(path),
+        genome_build="GRCh38",
+        index_root=str(tmp_path / "cache"),
+    )
+
+    records = provider.query_variant(chromosome="chr2", position=47805601, reference="A", alternate="AT")
+
+    vcv = [record for record in records if record.record_type == "VCV"]
+    assert [(r.accession, r.version) for r in vcv] == [("VCV000089418", "29")]
+    assert vcv[0].classification == "Benign"
+    assert vcv[0].review_status == "reviewed by expert panel"
+    # The gene-level location (no alleles) must not create a record.
+    assert provider.query_variant(chromosome="2", position=47783145, reference="A", alternate="AT") == []

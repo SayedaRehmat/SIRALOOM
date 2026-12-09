@@ -154,7 +154,7 @@ class ClinVarVCVProvider:
             "authoritative_artifact_sha256": self.source_sha256,
             "derived_index": str(self.index_path),
             "derived_index_sha256": index_sha256,
-            "index_schema_version": "1",
+            "index_schema_version": CLINVAR_INDEX_SCHEMA_VERSION,
             "resource_id": str(self.resource_id),
             "resource_version": self.resource_version,
             "qualification_id": str(self.qualification_id),
@@ -203,6 +203,10 @@ def _file_identity(path: Path) -> tuple[int, int, int]:
     return (status.st_ino, status.st_size, status.st_mtime_ns)
 
 
+# Version 2: insertions and duplications indexed from their VCF-style location attributes.
+CLINVAR_INDEX_SCHEMA_VERSION = "2"
+
+
 def clinvar_index_path(index_root: str, resource_id: UUID, resource_version: str, genome_build: str) -> Path:
     return Path(index_root) / "clinvar" / str(resource_id) / resource_version / genome_build / "index.sqlite3"
 
@@ -236,7 +240,7 @@ def build_release_index(
         variants = int(connection.execute("SELECT COUNT(DISTINCT variant_key) FROM clinvar_records").fetchone()[0])
     return {
         "index_path": str(index_path),
-        "index_schema_version": "1",
+        "index_schema_version": CLINVAR_INDEX_SCHEMA_VERSION,
         "source_sha256": source_sha256,
         "index_sha256": _sha256_file(index_path),
         "genome_build": genome_build,
@@ -284,7 +288,7 @@ def _index_is_current(
         with closing(sqlite3.connect(index_path)) as connection:
             rows = dict(connection.execute("SELECT key, value FROM metadata").fetchall())
         return (
-            rows.get("schema_version") == "1"
+            rows.get("schema_version") == CLINVAR_INDEX_SCHEMA_VERSION
             and rows.get("source_sha256") == source_sha256
             and rows.get("resource_version") == resource_version
             and rows.get("genome_build") == genome_build
@@ -353,7 +357,7 @@ def _build_index(
             connection.executemany(
                 "INSERT INTO metadata(key, value) VALUES (?, ?)",
                 (
-                    ("schema_version", "1"),
+                    ("schema_version", CLINVAR_INDEX_SCHEMA_VERSION),
                     ("source_sha256", source_sha256),
                     ("resource_version", resource_version),
                     ("genome_build", genome_build),
@@ -401,9 +405,14 @@ def _rows_from_variation_archive(
         for node in element.iter()
         if _local_name(node.tag) == "SequenceLocation"
         and node.attrib.get("Assembly") == genome_build
-        and all(
-            node.attrib.get(key)
-            for key in ("Chr", "start", "referenceAllele", "alternateAllele")
+        and node.attrib.get("Chr")
+        and (
+            # Insertions and duplications carry only the VCF-style attributes
+            # (positionVCF, referenceAlleleVCF, alternateAlleleVCF); requiring
+            # referenceAllele/alternateAllele dropped every such record from the
+            # index, e.g. the expert-panel MSH6 c.3557-4dup (VCV000089418).
+            all(node.attrib.get(key) for key in ("positionVCF", "referenceAlleleVCF", "alternateAlleleVCF"))
+            or all(node.attrib.get(key) for key in ("start", "referenceAllele", "alternateAllele"))
         )
     ]
     if not locations:
