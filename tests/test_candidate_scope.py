@@ -99,10 +99,12 @@ def test_case_gene_panel_restricts_the_interpretation_scope(tmp_path):
         case = db.get(Case, a.case_id)
         def annotated(gene, alt_gene=None):
             vid = uuid4()
+            # The normalizer's shape: selected gene as {"symbol": ...}, transcript genes in hgvs_consequences.
             consequences = [{"gene_symbol": gene}] + ([{"gene_symbol": alt_gene}] if alt_gene else [])
             db.add(Annotation(id=uuid4(), variant_id=vid, analysis_id=a.id, provider_name="VEP", provider_version="116",
                               resource_name="vep", resource_version="116",
-                              payload={"normalized": {"effect": "missense_variant", "gene": gene, "consequences": consequences}}))
+                              payload={"normalized": {"effect": "missense_variant", "gene": {"symbol": gene},
+                                                      "hgvs_consequences": consequences}}))
             return vid
         in_panel = annotated("BRCA2")
         overlapping = annotated("ZAR1L", alt_gene="BRCA2")   # VEP picked another gene at the locus
@@ -116,3 +118,23 @@ def test_case_gene_panel_restricts_the_interpretation_scope(tmp_path):
         scope = compute_candidate_scope(db, a)
     assert scope.includes(in_panel) and scope.includes(overlapping) and not scope.includes(outside)
     assert scope.metadata()["excluded_outside_panel"] == 1 and scope.metadata()["panel_gene_count"] == 2
+
+
+
+def test_selected_panel_without_green_genes_excludes_everything(tmp_path):
+    from backend.app.infrastructure.db.gene_panels import CaseGenePanel, GenePanel
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'g.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        case = db.get(Case, a.case_id)
+        vid = _variant(db, a, "missense_variant", 0.0001)
+        panel = GenePanel(id=uuid4(), organization_id=case.organization_id, source="PANELAPP_GE", source_panel_id="1",
+                          name="Amber only", version="1.0", content_sha256="0" * 64, created_by=case.created_by,
+                          genes=[{"symbol": "TP53", "confidence_level": 2}])
+        db.add(panel); db.flush()
+        db.add(CaseGenePanel(id=uuid4(), case_id=case.id, gene_panel_id=panel.id, selected_by=case.created_by))
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert not scope.includes(vid) and scope.metadata()["excluded_outside_panel"] == 1

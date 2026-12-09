@@ -124,24 +124,44 @@ def scope_reason(mode: str, threshold: float, effect: str, af: float | None,
         return "NON_CODING_NON_SPLICE"
     if af is not None and af > threshold:
         return "COMMON"
-    if panel_genes and not ({g.upper() for g in (genes or set())} & panel_genes):
+    if panel_genes is not None and not ({g.upper() for g in (genes or set())} & panel_genes):
         return "OUTSIDE_PANEL"
     return None
 
 
 def variant_genes(normalized: dict) -> set[str]:
-    """Every gene symbol the annotation reports for the variant (overlapping genes included)."""
-    genes = {str(normalized.get(key) or "").strip().upper() for key in ("gene", "symbol", "gene_symbol")}
-    for item in normalized.get("consequences") or []:
-        if isinstance(item, dict):
-            genes.add(str(item.get("gene_symbol") or item.get("symbol") or "").strip().upper())
-    return {g for g in genes if g}
+    """Every gene symbol the annotation reports for the variant (overlapping genes included).
+
+    Normalized annotations carry the selected gene as {"symbol": ...} (VEP/GeneBe normalizers)
+    or a string, and transcript consequences under "consequences" or "hgvs_consequences".
+    """
+    genes: set[str] = set()
+    gene = normalized.get("gene")
+    if isinstance(gene, dict):
+        genes.add(str(gene.get("symbol") or ""))
+    elif gene:
+        genes.add(str(gene))
+    for key in ("symbol", "gene_symbol"):
+        if normalized.get(key):
+            genes.add(str(normalized[key]))
+    for list_key in ("consequences", "hgvs_consequences"):
+        for item in normalized.get(list_key) or []:
+            if isinstance(item, dict):
+                genes.add(str(item.get("gene_symbol") or item.get("symbol") or ""))
+    return {g.strip().upper() for g in genes if g and g.strip()}
 
 
-def case_scope_panel_genes(db, analysis) -> set[str]:
+def case_scope_panel_genes(db, analysis) -> set[str] | None:
+    """Green genes of the case's selected panels; None when no panel is selected.
+
+    A selected panel without green genes yields an empty set, which excludes every variant
+    (the test scope then contains no gene), rather than silently meaning "no panel".
+    """
     from backend.app.api.v1.gene_panels import case_panel_genes
 
-    genes, _ = case_panel_genes(db, analysis.case_id)
+    genes, panels = case_panel_genes(db, analysis.case_id)
+    if not panels:
+        return None
     return {g.upper() for g in genes}
 
 
@@ -187,4 +207,4 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
     if mode == "ALL_VARIANTS":
         return CandidateScope(mode, threshold, None, len(seen), len(seen), 0, 0)
     return CandidateScope(mode, threshold, frozenset(in_scope), len(seen), len(in_scope), common, consequence,
-                          outside_panel, len(panel))
+                          outside_panel, len(panel or ()))
