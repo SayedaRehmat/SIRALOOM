@@ -1,12 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { apiJson } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 
 type Member = { id: string; member_identifier: string; relationship_to_proband: string; sex: string | null; affected_status: string; is_proband: boolean; sampled: boolean };
 type Relationship = { parent_member_id: string; child_member_id: string };
+type Specimen = { specimen_id: string; specimen_identifier: string; metadata?: Record<string, unknown> };
+const RELATIONS = ["PROBAND", "MOTHER", "FATHER", "SIBLING", "BROTHER", "SISTER", "SON", "DAUGHTER", "MATERNAL_GRANDMOTHER", "MATERNAL_GRANDFATHER", "PATERNAL_GRANDMOTHER", "PATERNAL_GRANDFATHER", "AUNT", "UNCLE", "COUSIN", "OTHER"];
+const EMPTY_MEMBER = { member_identifier: "", relationship_to_proband: "PROBAND", sex: "UNKNOWN", affected_status: "UNKNOWN", specimen_id: "" };
 
 /** Standard pedigree symbols (Bennett et al., NSGC): square = male, circle = female, diamond = unknown; filled = affected; arrow = proband. */
 export default function PedigreePage() {
@@ -14,12 +16,43 @@ export default function PedigreePage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [message, setMessage] = useState("");
+  const [caseId, setCaseId] = useState("");
+  const [specimens, setSpecimens] = useState<Specimen[]>([]);
+  const [draft, setDraft] = useState(EMPTY_MEMBER);
+  const [parentId, setParentId] = useState("");
+  const [childId, setChildId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async (id: string) => {
+    const [body, record] = await Promise.all([apiJson(`/cases/${id}/pedigree`), apiJson(`/cases/${id}`)]);
+    setMembers(body.members ?? []); setRelationships(body.relationships ?? []); setSpecimens(record.specimens ?? []);
+  }, []);
   useEffect(() => {
-    const caseId = window.localStorage.getItem("siraloom.case_id") ?? "";
-    if (!caseId) { setMessage(t("pedigree.noCase")); return; }
-    apiJson(`/cases/${caseId}/pedigree`).then(body => { setMembers(body.members ?? []); setRelationships(body.relationships ?? []); })
-      .catch(e => setMessage(e instanceof Error ? e.message : String(e)));
-  }, [t]);
+    const id = window.localStorage.getItem("siraloom.case_id") ?? "";
+    if (!id) { setMessage(t("pedigree.noCase")); return; }
+    setCaseId(id);
+    load(id).catch(e => setMessage(e instanceof Error ? e.message : String(e)));
+  }, [t, load]);
+
+  // Pre-analysis family entry: members (linked to their specimens) and parent-child links.
+  const addMember = async (event: FormEvent) => {
+    event.preventDefault(); if (!caseId || !draft.member_identifier.trim()) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiJson(`/cases/${caseId}/pedigree/members`, { method: "POST", body: JSON.stringify({
+        member_identifier: draft.member_identifier.trim(), relationship_to_proband: draft.relationship_to_proband,
+        sex: draft.sex, affected_status: draft.affected_status, is_proband: draft.relationship_to_proband === "PROBAND",
+        sampled: Boolean(draft.specimen_id), specimen_id: draft.specimen_id || null }) });
+      setDraft(EMPTY_MEMBER); setMessage(t("pedigree.memberSaved")); await load(caseId);
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  const addRelationship = async (event: FormEvent) => {
+    event.preventDefault(); if (!caseId || !parentId || !childId || parentId === childId) return;
+    setBusy(true); setMessage("");
+    try {
+      await apiJson(`/cases/${caseId}/pedigree/relationships`, { method: "POST", body: JSON.stringify({ parent_member_id: parentId, child_member_id: childId }) });
+      setParentId(""); setChildId(""); setMessage(t("pedigree.relationshipSaved")); await load(caseId);
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
 
   const layout = useMemo(() => {
     const parents = new Map<string, string[]>();
@@ -108,7 +141,23 @@ export default function PedigreePage() {
         </section>
       </div> : <section className="panel empty">
         <strong>{t("pedigree.none")}</strong>
-        <Link className="button secondary" href="/app/case/clinical">{t("pedigree.recordFamily")}</Link>
+        <p className="muted">{t("pedigree.recordHelp")}</p>
+      </section>}
+      {caseId && <section className="panel pedigree-entry">
+        <h2>{t("pedigree.recordFamily")}</h2>
+        <form className="pedigree-form" onSubmit={addMember}>
+          <label>{t("pedigree.colMember")}<input required value={draft.member_identifier} onChange={e => setDraft(d => ({ ...d, member_identifier: e.target.value }))} placeholder="FATHER-01" /></label>
+          <label>{t("pedigree.colRelationship")}<select value={draft.relationship_to_proband} onChange={e => setDraft(d => ({ ...d, relationship_to_proband: e.target.value }))}>{RELATIONS.map(r => <option key={r} value={r}>{label(r)}</option>)}</select></label>
+          <label>{t("pedigree.colSex")}<select value={draft.sex} onChange={e => setDraft(d => ({ ...d, sex: e.target.value }))}>{["FEMALE", "MALE", "UNKNOWN"].map(v => <option key={v} value={v}>{label(v)}</option>)}</select></label>
+          <label>{t("pedigree.colStatus")}<select value={draft.affected_status} onChange={e => setDraft(d => ({ ...d, affected_status: e.target.value }))}>{["AFFECTED", "UNAFFECTED", "UNKNOWN"].map(v => <option key={v} value={v}>{label(v)}</option>)}</select></label>
+          <label>{t("pedigree.specimen")}<select value={draft.specimen_id} onChange={e => setDraft(d => ({ ...d, specimen_id: e.target.value }))}><option value="">{t("pedigree.notSampled")}</option>{specimens.map(sp => <option key={sp.specimen_id} value={sp.specimen_id}>{sp.specimen_identifier}{sp.metadata?.vcf_sample_name ? ` · ${String(sp.metadata.vcf_sample_name)}` : ""}</option>)}</select></label>
+          <button className="primary" type="submit" disabled={busy || !draft.member_identifier.trim()}>{t("pedigree.addMember")}</button>
+        </form>
+        {members.length > 1 && <form className="pedigree-form" onSubmit={addRelationship}>
+          <label>{t("pedigree.parent")}<select value={parentId} onChange={e => setParentId(e.target.value)}><option value="">—</option>{members.map(m => <option key={m.id} value={m.id}>{m.member_identifier}</option>)}</select></label>
+          <label>{t("pedigree.child")}<select value={childId} onChange={e => setChildId(e.target.value)}><option value="">—</option>{members.map(m => <option key={m.id} value={m.id}>{m.member_identifier}</option>)}</select></label>
+          <button className="secondary" type="submit" disabled={busy || !parentId || !childId || parentId === childId}>{t("pedigree.addRelationship")}</button>
+        </form>}
       </section>}
     </section>
   );

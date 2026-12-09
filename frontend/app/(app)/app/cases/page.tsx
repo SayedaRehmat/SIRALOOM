@@ -698,6 +698,9 @@ export default function Cases() {
                     </option>
                   ))}
                 </select>
+                <button type="button" className="text-button" onClick={() => setStep(1)}>
+                  {t("cases.addSpecimen")}
+                </button>
               </label>
             </div>
 

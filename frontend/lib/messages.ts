@@ -130,6 +130,7 @@ export type TranslationKey =
   | "resources.registered"
   | "resources.qualificationResult"
   | "resources.qualificationBlocked"
+  | "resources.qualificationRunning"
   | "resources.approvalRequested"
   | "resources.approvalDecided"
   | "resources.activated"
@@ -676,6 +677,15 @@ export type TranslationKey =
   | "pedigree.colSampled"
   | "pedigree.proband"
   | "pedigree.recordFamily"
+  | "pedigree.recordHelp"
+  | "pedigree.specimen"
+  | "pedigree.notSampled"
+  | "pedigree.addMember"
+  | "pedigree.parent"
+  | "pedigree.child"
+  | "pedigree.addRelationship"
+  | "pedigree.memberSaved"
+  | "pedigree.relationshipSaved"
   | "settings.you"
   | "cases.newCase"
   | "cases.continueIntake"
@@ -1232,6 +1242,7 @@ export type TranslationKey =
   | "cases.specimenType"
   | "cases.vcfSampleName"
   | "cases.registered"
+  | "cases.addSpecimen"
   | "cases.typeUnspecified"
   | "cases.upload"
   | "cases.reference"
@@ -1743,6 +1754,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.specimenType": "Specimen type",
     "cases.vcfSampleName": "VCF sample name",
     "cases.registered": "Registered specimens",
+    "cases.addSpecimen": "Register another specimen (for example a parent in a trio)",
     "cases.typeUnspecified": "Type not specified",
     "cases.upload": "Upload variant dataset",
     "cases.reference": "Reference genome",
@@ -2520,6 +2532,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.colSampled": "Sampled",
     "pedigree.proband": "Proband",
     "pedigree.recordFamily": "Record family members",
+    "pedigree.recordHelp": "Record the proband and each relative below, linking sampled members to their specimen.",
+    "pedigree.specimen": "Specimen",
+    "pedigree.notSampled": "Not sampled",
+    "pedigree.addMember": "Add member",
+    "pedigree.parent": "Parent",
+    "pedigree.child": "Child",
+    "pedigree.addRelationship": "Link parent and child",
+    "pedigree.memberSaved": "Family member recorded.",
+    "pedigree.relationshipSaved": "Parent-child link recorded.",
     "settings.you": "you",
     "cases.newCase": "New case",
     "cases.continueIntake": "Continue intake",
@@ -3096,6 +3117,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.registered": "Resource candidate registered.",
     "resources.qualificationResult": "Qualification result",
     "resources.qualificationBlocked": "Qualification failed. Resolve the listed blockers.",
+    "resources.qualificationRunning": "Qualification is running on the analysis worker. This page checks it every 15 seconds.",
     "resources.approvalRequested": "Approval request created.",
     "resources.approvalDecided": "Approval decision recorded.",
     "resources.activated": "Resource activation requested.",
@@ -3339,6 +3361,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.specimenType": "نوع العينة",
     "cases.vcfSampleName": "اسم العينة في ملف VCF",
     "cases.registered": "العينات المسجلة",
+    "cases.addSpecimen": "تسجيل عيّنة أخرى (مثل أحد الوالدين في الثلاثي)",
     "cases.typeUnspecified": "النوع غير محدد",
     "cases.upload": "رفع مجموعة بيانات المتغيرات",
     "cases.reference": "الجينوم المرجعي",
@@ -4116,6 +4139,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.colSampled": "مأخوذ منه عينة",
     "pedigree.proband": "الحالة الدالة",
     "pedigree.recordFamily": "تسجيل أفراد العائلة",
+    "pedigree.recordHelp": "سجّل المريض الأساسي وكل قريب أدناه، واربط الأفراد الذين أُخذت منهم عينات بعيّناتهم.",
+    "pedigree.specimen": "العيّنة",
+    "pedigree.notSampled": "لم تؤخذ عيّنة",
+    "pedigree.addMember": "إضافة فرد",
+    "pedigree.parent": "الوالد",
+    "pedigree.child": "الابن أو الابنة",
+    "pedigree.addRelationship": "ربط الوالد بالابن",
+    "pedigree.memberSaved": "سُجّل فرد العائلة.",
+    "pedigree.relationshipSaved": "سُجّلت العلاقة بين الوالد والابن.",
     "settings.you": "أنت",
     "cases.newCase": "حالة جديدة",
     "cases.continueIntake": "متابعة الاستقبال",
@@ -4692,6 +4724,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.registered": "تم تسجيل المورد المرشّح.",
     "resources.qualificationResult": "نتيجة التأهيل",
     "resources.qualificationBlocked": "فشل التأهيل. عالج العوائق المذكورة.",
+    "resources.qualificationRunning": "يجري التأهيل على عامل التحليل. تتحقق هذه الصفحة منه كل 15 ثانية.",
     "resources.approvalRequested": "تم إنشاء طلب الموافقة.",
     "resources.approvalDecided": "تم تسجيل قرار الموافقة.",
     "resources.activated": "تم طلب تفعيل المورد.",
