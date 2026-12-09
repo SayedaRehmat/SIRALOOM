@@ -556,8 +556,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   }, [caseId, caseLoadAttempt, t]);
 
   // One server-filtered page at a time (the complete report of an exome is ~60 MB).
-  const fetchVariantPage = useCallback(async ({ view, gene, offset, limit }: { view: string; gene: string; offset: number; limit: number }) => {
+  const fetchVariantPage = useCallback(async ({ view, gene, maxAf, offset, limit }: { view: string; gene: string; maxAf: string; offset: number; limit: number }) => {
     const query = new URLSearchParams({ view, gene, offset: String(offset), limit: String(limit) });
+    const af = Number(maxAf);
+    if (maxAf !== "" && Number.isFinite(af) && af >= 0 && af <= 1) query.set("max_af", String(af));
     const data = await apiFetch(`/analyses/${analysisId}/variant-table?${query.toString()}`);
     return { total: Number(data.total ?? 0), variants: data.variants ?? [] };
   }, [analysisId]);

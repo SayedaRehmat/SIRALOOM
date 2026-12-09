@@ -142,3 +142,29 @@ def test_variant_table_page_filters_and_pages_on_the_server():
     assert tp53["total"] == 1 and tp53["variants"][0]["gene"] == "TP53"
     candidates = variant_table_page(db, analysis.id, view="candidates")
     assert {r["interpretation_scope"] for r in candidates["variants"]} == {"IN_SCOPE"}
+
+
+def test_variant_table_applies_af_before_paging_and_follows_the_manifest_order():
+    from backend.app.infrastructure.db.models import Variant
+    from backend.app.reporting.variant_report import variant_table_page
+
+    db, _principal, analysis, first = seed()   # first variant: global AF 0.0001
+    later = Variant(id=uuid4(), genome_build="GRCh38", chromosome="2", position=5, reference="A", alternate="T",
+                    normalization_status="NORMALIZED", canonical_key="GRCh38:2:5:A:T", identifiers={})
+    db.add(later)
+    db.add(Annotation(id=uuid4(), variant_id=later.id, analysis_id=analysis.id, provider_name="test", provider_version="1",
+                      resource_name="test", resource_version="1",
+                      payload={"normalized": {"gene": {"symbol": "TTN"}, "effect": "missense_variant"}}))
+    resource_id = db.query(PopulationObservation).first().resource_id
+    db.add(PopulationObservation(id=uuid4(), analysis_id=analysis.id, variant_id=later.id, resource_id=resource_id,
+                                 population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
+                                 allele_frequency=0.2, availability="AVAILABLE"))
+    # Manifest order puts the chromosome 2 variant first.
+    db.add(AnalysisPartition(id=uuid4(), analysis_id=analysis.id, step_id="normalize", partition_key="0:2", ordinal=0,
+                             record_start=0, record_end=2, variant_count=2, status="SUCCEEDED",
+                             metadata_json={"variant_ids": [str(later.id), str(first.id)]}))
+    db.commit()
+    page = variant_table_page(db, analysis.id, view="all", limit=1)
+    assert page["total"] == 2 and page["variants"][0]["variant_id"] == str(later.id)
+    rare = variant_table_page(db, analysis.id, view="all", max_af=0.01, limit=1)
+    assert rare["total"] == 1 and rare["variants"][0]["variant_id"] == str(first.id)

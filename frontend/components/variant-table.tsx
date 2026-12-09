@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 
 type Row = Record<string, string | number | null | unknown>;
@@ -11,7 +11,7 @@ const PAGE = 50;
  *  variants and a genome ~5 million; the browser never loads the complete report). */
 export type VariantPage = { total: number; variants: Row[] };
 export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDownload }: {
-  fetchPage: (params: { view: string; gene: string; offset: number; limit: number }) => Promise<VariantPage>;
+  fetchPage: (params: { view: string; gene: string; maxAf: string; offset: number; limit: number }) => Promise<VariantPage>;
   refreshKey: string; selectedId: string; onSelect: (id: string) => void; onDownload: (format: "csv" | "json") => void;
 }) {
   const { t, label } = useLanguage();
@@ -28,20 +28,18 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
     let cancelled = false;
     setLoading(true); setError("");
     const timer = window.setTimeout(() => {
-      fetchPage({ view: scope, gene: gene.trim(), offset: page * PAGE, limit: PAGE })
+      fetchPage({ view: scope, gene: gene.trim(), maxAf: maxAf.trim(), offset: page * PAGE, limit: PAGE })
         .then((data) => { if (!cancelled) setResult(data); })
         .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); })
         .finally(() => { if (!cancelled) setLoading(false); });
-    }, gene ? 350 : 0);
+    }, gene || maxAf ? 350 : 0);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [fetchPage, refreshKey, scope, gene, page]);
+  }, [fetchPage, refreshKey, scope, gene, maxAf, page]);
 
   const rows = result?.variants ?? [];
   const total = result?.total ?? 0;
-  const visible = useMemo(() => {
-    const af = maxAf.trim() === "" ? null : Number(maxAf);
-    return rows.filter((r) => !(af !== null && Number.isFinite(af) && typeof r.global_af === "number" && r.global_af > af));
-  }, [rows, maxAf]);
+  // Every filter (view, gene, maximum AF) is applied on the server before paging.
+  const visible = rows;
   useEffect(() => {
     if (visible.length && !visible.some((r) => String(r.variant_id) === selectedId)) onSelect(String(visible[0].variant_id));
   }, [visible, selectedId, onSelect]);

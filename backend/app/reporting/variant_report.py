@@ -144,6 +144,8 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     annotation_stream = db.execute(
         select(Annotation.variant_id, Annotation.payload)
         .where(Annotation.analysis_id == analysis_id, *_only(Annotation.variant_id, variant_ids))
+        # Deterministic "first annotation" per variant, shared with the table filters.
+        .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
         .execution_options(yield_per=50)
     )
     for variant_id, payload in annotation_stream:
@@ -277,34 +279,66 @@ CODING_TERMS = ("missense", "stop_gained", "stop_lost", "start_lost", "frameshif
                 "splice_donor", "splice_region", "protein_altering", "coding_sequence", "incomplete_terminal")
 
 
+def _manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
+    """Variant ids in normalized-record order (partition ordinal, then position in the partition)."""
+    from backend.app.infrastructure.db.models import AnalysisPartition
+
+    partitions = db.execute(
+        select(AnalysisPartition.metadata_json).where(
+            AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.step_id == "normalize",
+        ).order_by(AnalysisPartition.ordinal)
+    ).scalars().all()
+    if not partitions:
+        return None
+    order: list[UUID] = []
+    seen: set[UUID] = set()
+    for metadata in partitions:
+        for raw in (metadata or {}).get("variant_ids") or []:
+            try:
+                vid = UUID(str(raw))
+            except ValueError:
+                continue
+            if vid not in seen:
+                seen.add(vid); order.append(vid)
+    return order
+
+
 def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidates", gene: str = "",
-                       offset: int = 0, limit: int = 50) -> dict[str, object]:
+                       max_af: float | None = None, offset: int = 0, limit: int = 50) -> dict[str, object]:
     """One page of the analysed-variant table, filtered on the server.
 
     An exome holds ~60k variants and a genome ~5 million; the complete report (all rows) took
-    over four minutes and 60 MB for an exome, beyond what a browser page can load.
+    over four minutes and 60 MB for an exome, beyond what a browser page can load. Filters are
+    applied to the whole result before paging; rows are built only for the page.
     """
     from backend.app.domain.candidate_scope import compute_candidate_scope
 
     if view not in TABLE_VIEWS:
         raise ValueError(f"view must be one of {', '.join(TABLE_VIEWS)}")
+    if max_af is not None and not 0 <= max_af <= 1:
+        raise ValueError("max_af must be between 0 and 1")
     analysis = db.get(Analysis, analysis_id)
     if analysis is None:
         raise ValueError("Analysis not found")
+    offset, limit = max(0, offset), max(1, min(limit, 200))
     gene_filter = gene.strip().upper()
-    candidates: set[UUID] | None = None
+    selected: set[UUID] | None = None
     if view == "candidates":
         scope = compute_candidate_scope(db, analysis)
-        candidates = set(scope.variant_ids) if scope.variant_ids is not None else None
-    selected: set[UUID] | None = candidates
+        selected = set(scope.variant_ids) if scope.variant_ids is not None else None
     if view == "coding" or gene_filter:
-        # One pass over the annotations (selected gene and consequence only).
+        # One pass over the annotations, judged on the same first annotation the row displays.
         chosen: set[UUID] = set()
+        seen: set[UUID] = set()
         for vid, payload in db.execute(
             select(Annotation.variant_id, Annotation.payload).where(Annotation.analysis_id == analysis_id)
+            .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
             .execution_options(yield_per=200)
         ):
-            if candidates is not None and vid not in candidates:
+            if vid in seen:
+                continue
+            seen.add(vid)
+            if selected is not None and vid not in selected:
                 continue
             normalized = (payload or {}).get("normalized") or {}
             symbol, _, consequence, _ = annotation_display_fields(normalized)
@@ -315,24 +349,38 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
                 continue
             chosen.add(vid)
         selected = chosen
-    manifest = get_analysis_variant_ids(analysis, db)
-    query = select(Variant.id).order_by(Variant.chromosome, Variant.position, Variant.reference, Variant.alternate)
-    if selected is not None:
-        ids = list(selected if manifest is None else selected & set(manifest))
-    elif manifest is not None:
-        ids = list(manifest)
+    frequencies: dict[UUID, float] = {}
+    if max_af is not None:
+        for vid, af in db.execute(select(PopulationObservation.variant_id, PopulationObservation.allele_frequency).where(
+            PopulationObservation.analysis_id == analysis_id, PopulationObservation.population_code == "GLOBAL",
+            PopulationObservation.availability == "AVAILABLE",
+        )):
+            if af is not None:
+                frequencies[vid] = float(af)
+
+    def passes(vid: UUID) -> bool:
+        if selected is not None and vid not in selected:
+            return False
+        return max_af is None or frequencies.get(vid) is None or frequencies[vid] <= max_af
+
+    order = _manifest_order(db, analysis_id)
+    if order is not None:
+        matching = [vid for vid in order if passes(vid)]
+        total, page_ids = len(matching), matching[offset:offset + limit]
+    elif selected is None and max_af is None:
+        # Legacy analysis without a manifest: order and page in the database.
+        base = select(Variant.id).where(Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))
+        total = len(db.scalars(base).all())
+        page_ids = list(db.scalars(base.order_by(Variant.chromosome, Variant.position, Variant.reference, Variant.alternate)
+                                   .offset(offset).limit(limit)))
     else:
-        ids = None
-    if ids is not None:
-        ordered = [row for row in rows_by_ids(db, Variant, Variant.id, ids)]
-        ordered.sort(key=variant_sort_key)
-        ordered_ids = [v.id for v in ordered]
-    else:
-        ordered_ids = list(db.scalars(query.where(
-            Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))))
-    page_ids = ordered_ids[max(0, offset): max(0, offset) + max(1, min(limit, 200))]
+        legacy = list(db.scalars(select(Variant.id).where(
+            Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))
+            .order_by(Variant.chromosome, Variant.position, Variant.reference, Variant.alternate)))
+        matching = [vid for vid in legacy if passes(vid)]
+        total, page_ids = len(matching), matching[offset:offset + limit]
     rows = build_variant_rows(db, analysis_id, set(page_ids)) if page_ids else []
-    order = {vid: index for index, vid in enumerate(page_ids)}
-    rows.sort(key=lambda r: order.get(UUID(str(r["variant_id"])), 0))
-    return {"analysis_id": str(analysis_id), "view": view, "gene": gene_filter, "total": len(ordered_ids),
+    position = {vid: index for index, vid in enumerate(page_ids)}
+    rows.sort(key=lambda r: position.get(UUID(str(r["variant_id"])), 0))
+    return {"analysis_id": str(analysis_id), "view": view, "gene": gene_filter, "max_af": max_af, "total": total,
             "offset": offset, "limit": limit, "columns": list(rows[0].keys()) if rows else [], "variants": rows}
