@@ -6,6 +6,9 @@ from pathlib import Path
 import pytest
 
 from backend.app.domain.sample_identity_qc import (
+    SexCall,
+    apply_caller_ploidy,
+    count_x_genotype_ploidy,
     evaluate_sex,
     evaluate_trio,
     parse_guess_ploidy,
@@ -72,3 +75,39 @@ def test_parsers_read_bcftools_plugin_output():
     assert calls[0].sample == "KID" and calls[0].predicted_sex == "M" and calls[0].sites == 300
     trio = parse_mendelian2("ngood\t433\nnmerr\t3\n", "KID", "DAD", "MOM")
     assert trio.error_rate == round(3 / 436, 6)
+
+
+def _haploid_male_vcf(tmp_path: Path) -> str:
+    """DRAGEN writes male chrX genotypes as haploid; HG002's exome had 746 haploid and 17 diploid calls."""
+    lines = ["##fileformat=VCFv4.2", "##contig=<ID=chrX,length=156040895>",
+             '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+             "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tHG002"]
+    lines += [f"chrX\t{1000000 + i * 100}\t.\tA\tG\t50\tPASS\t.\tGT\t0/1" for i in range(10)]  # PAR1: ignored
+    lines += [f"chrX\t{3000000 + i * 400000}\t.\tA\tG\t50\tPASS\t.\tGT\t1" for i in range(300)]
+    lines += [f"chrX\t{3000200 + i * 400000}\t.\tC\tT\t50\tPASS\t.\tGT\t0/1" for i in range(7)]
+    header, records = lines[:4], sorted(lines[4:], key=lambda line: int(line.split("\t")[1]))
+    plain = tmp_path / "male.vcf"
+    plain.write_text("\n".join(header + records) + "\n")
+    out = str(tmp_path / "male.vcf.gz")
+    subprocess.run([BCFTOOLS, "view", "-Oz", "-o", out, str(plain)], check=True)
+    subprocess.run([BCFTOOLS, "index", "-t", out], check=True)
+    return out
+
+
+@needs_bcftools
+def test_haploid_chrx_calls_from_the_caller_give_a_male_sex_call(tmp_path):
+    vcf = _haploid_male_vcf(tmp_path)
+    ploidy = count_x_genotype_ploidy(BCFTOOLS, vcf, genome_build="GRCh38")
+    assert ploidy == {"HG002": (300, 7)}
+    calls = apply_caller_ploidy(run_sex_check(BCFTOOLS, vcf, genome_build="GRCh38"), ploidy)
+    result = evaluate_sex(calls, {"HG002": "MALE"})[0]
+    assert result["inferred_sex"] == "MALE" and result["status"] == "CONSISTENT"
+    assert result["method"] == "CALLER_HAPLOID_X" and result["haploid_x_genotypes"] == 300
+
+
+def test_diploid_chrx_calls_keep_the_guess_ploidy_result():
+    calls = [SexCall("MOM", "F", -0.4, 300)]
+    out = apply_caller_ploidy(calls, {"MOM": (0, 300)})
+    assert out[0].predicted_sex == "F" and out[0].method == "GUESS_PLOIDY"
+    # Too few calls to rely on the caller's ploidy.
+    assert apply_caller_ploidy([SexCall("X", "F", -0.1, 5)], {"X": (5, 0)})[0].method == "GUESS_PLOIDY"
