@@ -677,6 +677,15 @@ export type TranslationKey =
   | "pedigree.colSampled"
   | "pedigree.proband"
   | "pedigree.recordFamily"
+  | "pedigree.recordHelp"
+  | "pedigree.specimen"
+  | "pedigree.notSampled"
+  | "pedigree.addMember"
+  | "pedigree.parent"
+  | "pedigree.child"
+  | "pedigree.addRelationship"
+  | "pedigree.memberSaved"
+  | "pedigree.relationshipSaved"
   | "settings.you"
   | "cases.newCase"
   | "cases.continueIntake"
@@ -2521,6 +2530,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.colSampled": "Sampled",
     "pedigree.proband": "Proband",
     "pedigree.recordFamily": "Record family members",
+    "pedigree.recordHelp": "Record the proband and each relative below, linking sampled members to their specimen.",
+    "pedigree.specimen": "Specimen",
+    "pedigree.notSampled": "Not sampled",
+    "pedigree.addMember": "Add member",
+    "pedigree.parent": "Parent",
+    "pedigree.child": "Child",
+    "pedigree.addRelationship": "Link parent and child",
+    "pedigree.memberSaved": "Family member recorded.",
+    "pedigree.relationshipSaved": "Parent-child link recorded.",
     "settings.you": "you",
     "cases.newCase": "New case",
     "cases.continueIntake": "Continue intake",
@@ -4118,6 +4136,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.colSampled": "مأخوذ منه عينة",
     "pedigree.proband": "الحالة الدالة",
     "pedigree.recordFamily": "تسجيل أفراد العائلة",
+    "pedigree.recordHelp": "سجّل المريض الأساسي وكل قريب أدناه، واربط الأفراد الذين أُخذت منهم عينات بعيّناتهم.",
+    "pedigree.specimen": "العيّنة",
+    "pedigree.notSampled": "لم تؤخذ عيّنة",
+    "pedigree.addMember": "إضافة فرد",
+    "pedigree.parent": "الوالد",
+    "pedigree.child": "الابن أو الابنة",
+    "pedigree.addRelationship": "ربط الوالد بالابن",
+    "pedigree.memberSaved": "سُجّل فرد العائلة.",
+    "pedigree.relationshipSaved": "سُجّلت العلاقة بين الوالد والابن.",
     "settings.you": "أنت",
     "cases.newCase": "حالة جديدة",
     "cases.continueIntake": "متابعة الاستقبال",
