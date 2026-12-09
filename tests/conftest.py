@@ -14,6 +14,8 @@ os.environ.setdefault("AUTH_PROVIDER", "firebase")
 # Report-gate fixtures predate patient identification; tests/test_report_patient_identification.py
 # exercises the requirement (enabled by default in deployments) explicitly.
 os.environ.setdefault("REPORT_PATIENT_IDENTIFICATION_REQUIRED", "false")
+# Qualification tests opt in explicitly (tests/test_resource_qualification.py), with a temporary cache.
+os.environ.setdefault("CLINVAR_INDEX_AT_QUALIFICATION", "false")
 
 from backend.app.main import app  # noqa: E402, I001
 

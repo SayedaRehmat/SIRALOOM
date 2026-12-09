@@ -474,6 +474,7 @@ def test_clinvar_qualification_builds_the_derived_index_used_by_analyses(tmp_pat
     from tests.test_clinvar_adapter import _write_fixture
 
     monkeypatch.setattr(settings, "resource_cache_root", str(tmp_path / "cache"))
+    monkeypatch.setattr(settings, "clinvar_index_at_qualification", True)
     resource = _resource(tmp_path, checksum=None, checksum_status="NOT_PUBLISHED")
     (tmp_path / "release").mkdir()
     xml = _write_fixture(tmp_path / "release")
@@ -482,11 +483,27 @@ def test_clinvar_qualification_builds_the_derived_index_used_by_analyses(tmp_pat
     resource.location = str(xml)
     result = qualify_resource(resource, staging=_staging(resource))
     assert result.checks["artifact_validation"] == "GZIP_XML_WELL_FORMED"
-    index = result.checks["derived_index"]
+    index = result.checks["derived_indexes"]["GRCh38"]
     assert index["records"] > 0 and index["reused_existing_index"] is False
     path = clinvar_index_path(settings.resource_cache_root, resource.id, resource.version, "GRCh38")
     assert Path(index["index_path"]) == path and path.is_file()
 
     again = qualify_resource(resource, staging=_staging(resource))
-    assert again.checks["derived_index"]["reused_existing_index"] is True
-    assert again.checks["derived_index"]["index_sha256"] == index["index_sha256"]
+    assert again.checks["derived_indexes"]["GRCh38"]["reused_existing_index"] is True
+    assert again.checks["derived_indexes"]["GRCh38"]["index_sha256"] == index["index_sha256"]
+
+
+def test_build_agnostic_clinvar_release_is_indexed_for_both_builds(tmp_path, monkeypatch):
+    from backend.app.config import settings
+    from tests.test_clinvar_adapter import _write_fixture
+
+    monkeypatch.setattr(settings, "resource_cache_root", str(tmp_path / "cache"))
+    monkeypatch.setattr(settings, "clinvar_index_at_qualification", True)
+    resource = _resource(tmp_path, checksum=None, checksum_status="NOT_PUBLISHED")
+    (tmp_path / "release").mkdir()
+    resource.id = uuid4()
+    resource.location = str(_write_fixture(tmp_path / "release"))
+    assert resource.genome_build is None
+    result = qualify_resource(resource, staging=_staging(resource))
+    assert set(result.checks["derived_indexes"]) == {"GRCh38", "GRCh37"}
+    assert result.checks["derived_indexes"]["GRCh38"]["records"] > 0
