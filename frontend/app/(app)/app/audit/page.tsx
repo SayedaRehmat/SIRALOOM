@@ -65,7 +65,7 @@ export default function AuditPage() {
 
   const visibleEvents = selectedCase && isWorkspaceCaseReady(selectedCase, eventsCaseId) ? events : [];
 
-  return <main className="audit-page">
+  return <div className="audit-page">
     <header className="page-heading"><div><p className="eyebrow">{t("audit.eyebrow")}</p><h1>{t("audit.title")}</h1><p className="lead">{t("audit.lead")}</p></div><Link className="secondary link-button" href="/app/workspace">{t("audit.open")}</Link></header>
     {message && <div className="notice error-notice">{message}</div>}
     <section className="panel">
@@ -77,5 +77,5 @@ export default function AuditPage() {
       {!visibleEvents.length ? <div className="empty"><strong>{t("audit.eventsNone")}</strong><p>{t("audit.selectHelp")}</p></div> :
       <div className="audit-timeline">{visibleEvents.slice().reverse().map((e: any) => <details className="audit-event" key={e.event_id}><summary><span>{e.occurred_at ? new Date(e.occurred_at).toLocaleString(uiLocale()) : "—"}</span><strong>{pretty(e.event_type)}</strong><small>{e.actor_type ?? "SYSTEM"} · {e.actor_id ?? "siraloom"}{e.operation ? ` · ${e.operation}` : ""}</small></summary><pre className="audit-json">{JSON.stringify({ before_state:e.before_state, after_state:e.after_state, input_artifacts:e.input_artifacts, output_artifacts:e.output_artifacts, software:e.software, workflow:e.workflow, resource_versions:e.resource_versions, subject:{type:e.subject_type,id:e.subject_id}, reason:e.reason }, null, 2)}</pre></details>)}</div>}
     </section>
-  </main>;
+  </div>;
 }

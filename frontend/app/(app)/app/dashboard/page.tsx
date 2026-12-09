@@ -140,7 +140,7 @@ export default function Dashboard() {
   if (loading) return <div className="operations-dashboard"><div className="empty"><strong>{t("session.checking")}</strong></div></div>;
 
   return (
-    <main className="operations-dashboard">
+    <div className="operations-dashboard">
       <header className="operations-heading">
         <div>
           <p className="eyebrow">{t("dashboard.eyebrow")}</p>
@@ -230,6 +230,6 @@ export default function Dashboard() {
           {(capacity.issues ?? []).map((issue, index) => <div className="notice error-notice" key={index}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {issue.message}</div>)}
         </>}
       </section>
-    </main>
+    </div>
   );
 }

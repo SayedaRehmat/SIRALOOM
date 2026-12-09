@@ -1182,7 +1182,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const caseContextReady = isWorkspaceCaseReady(caseId, caseWorkspace?.case_id);
   if (caseId && !caseContextReady) {
     return (
-      <main className="shell">
+      <div className="shell">
         <header className="topbar">
           <div>
             <div className="eyebrow">{t("workspace.eyebrow")}</div>
@@ -1194,12 +1194,12 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           <p>{caseLoadError || t("workspace.loading")}</p>
           {caseLoadError && <button type="button" className="secondary" onClick={() => { setCaseLoadError(""); setCaseLoadAttempt(attempt => attempt + 1); }}>{t("cases.refresh")}</button>}
         </section>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="shell">
+    <div className="shell">
       {view === "all" && <><header className="topbar">
         <div>
           <div className="eyebrow">{t("workspace.eyebrow")}</div>
@@ -1525,6 +1525,6 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       </section>}
 
       <footer className="footer"><span>SIRALOOM</span><span>{t("workspace.footer")}</span></footer>
-    </main>
+    </div>
   );
 }

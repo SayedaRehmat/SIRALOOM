@@ -248,6 +248,9 @@ export default function ResourcesPage() {
     return () => window.clearInterval(timer);
   }, [stageOpenResourceId, stagingRows, loadStaging]);
 
+  const LOCAL_STAGING_METHODS = new Set(["LOCAL", "FILE", "LOCAL_ONLY"]);
+  const localStagingEnabled = (stagingConfig?.local_source_roots ?? []).length > 0;
+  const stagingEnabledFor = (resource: Resource) => resource.access_method === "HTTPS" ? Boolean(stagingConfig?.remote_staging_enabled) : localStagingEnabled;
   const resourcesById = useMemo(() => new Map(resources.map(r => [r.resource_id, r])), [resources]);
   const visibleResources = useMemo(() => resources.filter(r =>
     (statusFilter === "ALL" || r.status === statusFilter) &&
@@ -376,7 +379,7 @@ export default function ResourcesPage() {
   }
 
   return (
-    <main className="resources-page">
+    <div className="resources-page">
       <header className="page-heading resources-heading">
         <div>
           <p className="eyebrow">{t("resources.eyebrow")}</p>
@@ -455,7 +458,13 @@ export default function ResourcesPage() {
               const isGlobalDiscovery = !resource.organization_id && Boolean(resource.metadata?.discovery_provider);
               const sourceChecksumReady = String(sourceContract.checksum_status ?? "").toUpperCase() === "PUBLISHED_AND_VERIFIED";
               const sourceLicenseReady = ["VERIFIED", "NOT_REQUIRED"].includes(String(sourceContract.license_status ?? "").toUpperCase());
-              const canStageRelease = resource.access_method === "HTTPS" && ["CANDIDATE", "QUALIFIED"].includes(resource.status) && sourceChecksumReady && sourceLicenseReady && Boolean(resource.checksum);
+              const stageable = ["CANDIDATE", "QUALIFIED"].includes(resource.status) && Boolean(resource.checksum);
+              // HTTPS releases are downloaded from an allowed publisher host; locally accessed releases are copied
+              // from a lab-mounted source root (RESOURCE_STAGING_LOCAL_SOURCE_ROOTS) into the organization cache.
+              // Reference packages are staged through their package flow (FASTA + manifest), not this generic form.
+              const canStageRelease = stageable && (resource.access_method === "HTTPS"
+                ? sourceChecksumReady && sourceLicenseReady
+                : LOCAL_STAGING_METHODS.has(String(resource.access_method).toUpperCase()) && resource.resource_type !== "REFERENCE_PACKAGE" && localStagingEnabled);
               return <tr key={resource.resource_id}>
                 <td><strong>{resource.name}</strong><small>{resource.provider} · {resource.access_method}</small><code>{resource.resource_id}</code>{resource.location && <small className="resources-location">{resource.location}</small>}</td>
                 <td>{pretty(resource.resource_type)}</td><td>{resource.version}<small>{resource.checksum ? `SHA-256 ${resource.checksum.slice(0, 12)}…` : t("resources.noChecksum")}</small></td><td>{resource.genome_build ?? "—"}</td>
@@ -483,14 +492,14 @@ export default function ResourcesPage() {
           const busyStage = busy === `stage-${resource.resource_id}`;
           return <>
             <div className="panel-head"><div><p className="eyebrow">{t("resources.stagingRecords")}</p><h2>{resource.name} · {resource.version}</h2><p className="muted">{t("resources.stagingPolicy")}</p></div><button className="secondary" type="button" onClick={() => setStageOpenResourceId(null)}>{t("cases.back")}</button></div>
-            <div className="resources-staging-config"><span><strong>{t("resources.resourceCacheRoot")}:</strong> {String(stagingConfig?.organization_resource_root ?? stagingConfig?.resource_cache_root ?? "—")}</span><span><strong>{t("resources.allowedHosts")}:</strong> {(stagingConfig?.allowed_publisher_hosts ?? []).join(", ") || t("resources.remoteStagingDisabled")}</span><span><strong>{t("resources.maxReleaseSize")}:</strong> {stagingConfig?.max_remote_bytes ? formatBytes(Number(stagingConfig.max_remote_bytes)) : "—"}</span></div>
+            <div className="resources-staging-config"><span><strong>{t("resources.resourceCacheRoot")}:</strong> {String(stagingConfig?.organization_resource_root ?? stagingConfig?.resource_cache_root ?? "—")}</span><span><strong>{t("resources.allowedHosts")}:</strong> {(stagingConfig?.allowed_publisher_hosts ?? []).join(", ") || t("resources.remoteStagingDisabled")}</span><span><strong>{t("resources.localSourceRoots")}:</strong> {(stagingConfig?.local_source_roots ?? []).join(", ") || t("resources.localStagingDisabled")}</span><span><strong>{t("resources.maxReleaseSize")}:</strong> {stagingConfig?.max_remote_bytes ? formatBytes(Number(stagingConfig.max_remote_bytes)) : "—"}</span></div>
             <div className="resources-staging-form">
               <label>{t("resources.sourceUrl")}<input value={stagingForm.source_uri} onChange={e => setStagingForm(s => ({ ...s, source_uri: e.target.value }))} /></label>
               <label>{t("resources.expectedSize")}<input inputMode="numeric" type="number" min="1" required value={stagingForm.expected_size_bytes} onChange={e => setStagingForm(s => ({ ...s, expected_size_bytes: e.target.value }))} /></label>
               <label>{t("resources.expectedSha256")}<input required value={stagingForm.expected_sha256} onChange={e => setStagingForm(s => ({ ...s, expected_sha256: e.target.value }))} /></label>
-              <button className="primary" type="button" disabled={busyStage || !stagingConfig?.remote_staging_enabled} onClick={() => void prepareStaging(resource)}>{busyStage ? t("resources.working") : t("resources.prepareStaging")}</button>
+              <button className="primary" type="button" disabled={busyStage || !stagingEnabledFor(resource)} onClick={() => void prepareStaging(resource)}>{busyStage ? t("resources.working") : t("resources.prepareStaging")}</button>
             </div>
-            {!stagingConfig?.remote_staging_enabled && <p className="notice">{t("resources.remoteStagingDisabled")}</p>}
+            {!stagingEnabledFor(resource) && <p className="notice">{t(resource.access_method === "HTTPS" ? "resources.remoteStagingDisabled" : "resources.localStagingDisabled")}</p>}
             {!rows.length ? <div className="empty"><strong>{t("resources.noStagingRecords")}</strong></div> : <div className="resources-staging-list">{rows.map(record => {
               const dispatchStatus = String(record.dispatch?.status ?? "").toUpperCase();
               const active = ["QUEUING","PUBLISHED","RUNNING"].includes(dispatchStatus);
@@ -529,6 +538,6 @@ export default function ResourcesPage() {
         <p className="muted">{t("resources.profileHelp")}</p>
         <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.profileId")}</th><th>{t("resources.assay")}</th><th>{t("resources.build")}</th><th>{t("resources.requiredCapabilities")}</th></tr></thead><tbody>{PROFILE_ROWS.map(profile => <tr key={profile.id}><td><strong>{profile.id}</strong></td><td>{profile.scope}</td><td>{profile.build}</td><td>{profile.required.split(" · ").map(capability => <span className="resource-capability" key={capability}>{pretty(capability)}</span>)}</td></tr>)}</tbody></table></div>
       </section>
-    </main>
+    </div>
   );
 }

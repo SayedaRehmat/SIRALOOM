@@ -206,6 +206,8 @@ export type TranslationKey =
   | "resources.storageAvailable"
   | "resources.storageRequired"
   | "resources.allowedHosts"
+  | "resources.localSourceRoots"
+  | "resources.localStagingDisabled"
   | "resources.remoteStagingDisabled"
   | "resources.noStagingRecords"
   | "resources.stagingQueued"
@@ -3170,6 +3172,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.storageAvailable": "Free storage",
     "resources.storageRequired": "Required storage",
     "resources.allowedHosts": "Approved publisher hosts",
+    "resources.localSourceRoots": "Lab-mounted source folders",
+    "resources.localStagingDisabled": "Local staging disabled: no lab-mounted source folders are configured.",
     "resources.remoteStagingDisabled": "Remote staging disabled: no approved publisher hosts.",
     "resources.noStagingRecords": "No staging attempts for this resource version.",
     "resources.stagingQueued": "Staging queued.",
@@ -4764,6 +4768,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.storageAvailable": "مساحة التخزين المتاحة",
     "resources.storageRequired": "مساحة التخزين المطلوبة",
     "resources.allowedHosts": "نطاقات الناشرين المعتمدة",
+    "resources.localSourceRoots": "مجلدات المصدر المثبتة في المختبر",
+    "resources.localStagingDisabled": "التجهيز المحلي معطل: لم تُضبط مجلدات مصدر مثبتة في المختبر.",
     "resources.remoteStagingDisabled": "التجهيز عن بُعد معطل: لا يوجد ناشرون معتمدون.",
     "resources.noStagingRecords": "لا توجد محاولات تجهيز لهذا الإصدار.",
     "resources.stagingQueued": "تمت جدولة التجهيز.",
