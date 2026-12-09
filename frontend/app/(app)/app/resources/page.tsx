@@ -248,6 +248,7 @@ export default function ResourcesPage() {
     return () => window.clearInterval(timer);
   }, [stageOpenResourceId, stagingRows, loadStaging]);
 
+  const LOCAL_STAGING_METHODS = new Set(["LOCAL", "FILE", "LOCAL_ONLY"]);
   const localStagingEnabled = (stagingConfig?.local_source_roots ?? []).length > 0;
   const stagingEnabledFor = (resource: Resource) => resource.access_method === "HTTPS" ? Boolean(stagingConfig?.remote_staging_enabled) : localStagingEnabled;
   const resourcesById = useMemo(() => new Map(resources.map(r => [r.resource_id, r])), [resources]);
@@ -460,9 +461,10 @@ export default function ResourcesPage() {
               const stageable = ["CANDIDATE", "QUALIFIED"].includes(resource.status) && Boolean(resource.checksum);
               // HTTPS releases are downloaded from an allowed publisher host; locally accessed releases are copied
               // from a lab-mounted source root (RESOURCE_STAGING_LOCAL_SOURCE_ROOTS) into the organization cache.
+              // Reference packages are staged through their package flow (FASTA + manifest), not this generic form.
               const canStageRelease = stageable && (resource.access_method === "HTTPS"
                 ? sourceChecksumReady && sourceLicenseReady
-                : localStagingEnabled);
+                : LOCAL_STAGING_METHODS.has(String(resource.access_method).toUpperCase()) && resource.resource_type !== "REFERENCE_PACKAGE" && localStagingEnabled);
               return <tr key={resource.resource_id}>
                 <td><strong>{resource.name}</strong><small>{resource.provider} · {resource.access_method}</small><code>{resource.resource_id}</code>{resource.location && <small className="resources-location">{resource.location}</small>}</td>
                 <td>{pretty(resource.resource_type)}</td><td>{resource.version}<small>{resource.checksum ? `SHA-256 ${resource.checksum.slice(0, 12)}…` : t("resources.noChecksum")}</small></td><td>{resource.genome_build ?? "—"}</td>
