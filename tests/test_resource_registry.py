@@ -520,3 +520,43 @@ def test_registry_accepts_canonical_workflow_capability_resource_types():
             )
             assert created is True
             assert resource.resource_type == resource_type
+
+
+def test_activating_new_version_supersedes_active_one_whatever_the_row_order():
+    """The partial unique index on active identity must hold at every statement.
+
+    SQLAlchemy batches UPDATEs of one table in primary-key order, not assignment order,
+    so the new version (smaller id) could become ACTIVE before the old one was
+    SUPERSEDED: PostgreSQL then raised uq_resources_active_identity (HTTP 500 on activate).
+    """
+    from uuid import UUID
+    from sqlalchemy import text
+
+    engine = _engine()
+    with engine.begin() as connection:
+        connection.execute(text(
+            "CREATE UNIQUE INDEX uq_resources_active_identity ON resources "
+            "(organization_id, name, provider, resource_type, genome_build) WHERE status = 'ACTIVE'"
+        ))
+    with Session(engine) as db:
+        lab = Organization(id=uuid4(), name="Lab", external_identifier=None)
+        db.add(lab); db.flush()
+        old = _candidate(db, name="gnomAD", version="4.1-subset", checksum="a" * 64, org=lab.id)
+        activate_resource_version(db, resource_id=old.id, qualification_version="qualification-v1")
+        db.commit()
+        new = _candidate(db, name="gnomAD", version="4.1-complete", checksum="b" * 64, org=lab.id)
+        db.commit()
+        # Force the new version's primary key to sort before the active one.
+        old_id, new_id = old.id, new.id
+        low = UUID(int=1)
+        db.execute(text("UPDATE resource_qualifications SET resource_id = :low WHERE resource_id = :new"),
+                   {"low": low.hex, "new": new_id.hex})
+        db.execute(text("UPDATE resources SET id = :low WHERE id = :new"), {"low": low.hex, "new": new_id.hex})
+        db.commit()
+        db.expire_all()
+
+        activated = activate_resource_version(db, resource_id=low, qualification_version="qualification-v1")
+        db.commit()
+
+        assert activated.status == "ACTIVE"
+        assert db.get(Resource, old_id).status == "SUPERSEDED"
