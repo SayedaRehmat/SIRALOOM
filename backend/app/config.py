@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     # cores; output order and content are unchanged). 0 = available CPUs divided by the worker's
     # concurrent analyses (CELERY_CONCURRENCY), capped at 8.
     vep_fork: int = 0
+    # Build the ClinVar derived query index during resource qualification (one-time cost at
+    # onboarding) instead of inside the first analysis that uses the release.
+    clinvar_index_at_qualification: bool = True
     genebe_retry_attempts: int = 3
     genebe_retry_backoff_seconds: float = 2.0
     genebe_retry_max_backoff_seconds: float = 30.0

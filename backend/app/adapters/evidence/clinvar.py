@@ -72,16 +72,11 @@ class ClinVarVCVProvider:
         self.qualification_version = qualification_version
         self.contract_hash = contract_hash
         self.genome_build = genome_build
-        self.index_path = (
-            Path(index_root)
-            / "clinvar"
-            / str(resource_id)
-            / resource_version
-            / genome_build
-            / "index.sqlite3"
-        )
+        self.index_path = clinvar_index_path(index_root, resource_id, resource_version, genome_build)
         self._validate_inputs()
         self.source_sha256 = _sha256_file(self.xml_path)
+        self._source_identity = _file_identity(self.xml_path)
+        self._index_verified_for: tuple[int, int, int] | None = None
 
     @classmethod
     def from_execution_contract(
@@ -178,12 +173,20 @@ class ClinVarVCVProvider:
             raise ClinVarProviderError(f"Unsupported ClinVar genome build: {self.genome_build}")
 
     def _ensure_index(self) -> None:
-        # Re-read the authoritative artifact digest at execution time. A long-lived
-        # provider instance must not trust the checksum captured at construction,
-        # otherwise a replaced release could leave the derived index stale.
-        source_sha256 = _sha256_file(self.xml_path)
-        self.source_sha256 = source_sha256
+        # A long-lived provider must not trust a checksum captured earlier if the release file
+        # was replaced. Re-hash the authoritative artifact only when its file identity (inode,
+        # size, modification time) has changed: hashing the 6 GB release on every variant query
+        # made a single exome's evidence step take hours (live lab finding).
+        identity = _file_identity(self.xml_path)
+        if identity != self._source_identity:
+            self.source_sha256 = _sha256_file(self.xml_path)
+            self._source_identity = identity
+            self._index_verified_for = None
+        if self._index_verified_for == identity:
+            return
+        source_sha256 = self.source_sha256
         if _index_is_current(self.index_path, source_sha256, self.resource_version, self.genome_build):
+            self._index_verified_for = identity
             return
         _build_index(
             xml_path=self.xml_path,
@@ -192,6 +195,55 @@ class ClinVarVCVProvider:
             resource_version=self.resource_version,
             genome_build=self.genome_build,
         )
+        self._index_verified_for = identity
+
+
+def _file_identity(path: Path) -> tuple[int, int, int]:
+    status = path.stat()
+    return (status.st_ino, status.st_size, status.st_mtime_ns)
+
+
+def clinvar_index_path(index_root: str, resource_id: UUID, resource_version: str, genome_build: str) -> Path:
+    return Path(index_root) / "clinvar" / str(resource_id) / resource_version / genome_build / "index.sqlite3"
+
+
+def build_release_index(
+    *,
+    xml_path: Path,
+    resource_id: UUID,
+    resource_version: str,
+    genome_build: str,
+    index_root: str,
+) -> dict[str, Any]:
+    """Build (or confirm) the derived query index for a ClinVar release.
+
+    Called at resource qualification so the one-time parse of the release (hours for a full
+    monthly XML on a small server) is part of onboarding, not of the first patient analysis.
+    """
+    index_path = clinvar_index_path(index_root, resource_id, resource_version, genome_build)
+    source_sha256 = _sha256_file(xml_path)
+    reused = _index_is_current(index_path, source_sha256, resource_version, genome_build)
+    if not reused:
+        _build_index(
+            xml_path=xml_path,
+            index_path=index_path,
+            source_sha256=source_sha256,
+            resource_version=resource_version,
+            genome_build=genome_build,
+        )
+    with closing(sqlite3.connect(index_path)) as connection:
+        records = int(connection.execute("SELECT COUNT(*) FROM clinvar_records").fetchone()[0])
+        variants = int(connection.execute("SELECT COUNT(DISTINCT variant_key) FROM clinvar_records").fetchone()[0])
+    return {
+        "index_path": str(index_path),
+        "index_schema_version": "1",
+        "source_sha256": source_sha256,
+        "index_sha256": _sha256_file(index_path),
+        "genome_build": genome_build,
+        "records": records,
+        "distinct_variants": variants,
+        "reused_existing_index": reused,
+    }
 
 
 def _variant_key(

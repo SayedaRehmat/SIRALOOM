@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import sqlite3
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
@@ -86,6 +87,28 @@ def _qualify_clinvar(resource: Resource, path: Path | None, checks: dict[str, An
         checks["xml_element_count"] = element_count
     except (OSError, EOFError, ET.ParseError, ValueError) as exc:
         checks["artifact_validation"] = f"INVALID: {exc}"
+        return
+    if not settings.clinvar_index_at_qualification:
+        return
+    # Build the derived query index now, so the first analysis using this release does not
+    # spend its evidence step parsing it. A release registered without a build (the VCV XML
+    # carries GRCh37 and GRCh38 locations) is indexed for every build analyses can use.
+    from backend.app.adapters.evidence.clinvar import ClinVarProviderError, build_release_index
+
+    builds = [resource.genome_build] if resource.genome_build else ["GRCh38", "GRCh37"]
+    indexes: dict[str, Any] = {}
+    try:
+        for build in builds:
+            indexes[build] = build_release_index(
+                xml_path=path,
+                resource_id=resource.id,
+                resource_version=resource.version,
+                genome_build=build,
+                index_root=settings.resource_cache_root,
+            )
+    except (ClinVarProviderError, OSError, sqlite3.Error) as exc:
+        checks["artifact_validation"] = f"INDEX_BUILD_FAILED: {exc}"
+    checks["derived_indexes"] = indexes
 
 
 def _qualify_reference_toolchain(resource: Resource, execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:
