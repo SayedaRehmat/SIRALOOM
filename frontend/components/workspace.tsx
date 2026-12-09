@@ -73,6 +73,8 @@ type ReviewBundle = {
     literature?: Array<Record<string, unknown>>;
     functional_computational?: Array<Record<string, unknown>>;
     segregation?: Array<Record<string, unknown>>;
+    population_evidence?: Array<Record<string, unknown>>;
+    clinical_database?: Array<Record<string, unknown>>;
   };
 };
 
@@ -307,6 +309,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [literatureBusy, setLiteratureBusy] = useState(false);
   const literatureSearchKeyRef = useRef<{ key: string; storageKey: string; fingerprint: string } | null>(null);
   const [review, setReview] = useState<ReviewBundle | null>(null);
+  // Set when the review bundle is refused (no reviewer role or no review grant on the case),
+  // so the workspace says why instead of implying interpretation is still running.
+  const [reviewDenied, setReviewDenied] = useState(false);
   const [reportId, setReportId] = useState("");
   const [report, setReport] = useState<any>(null);
   const [reportSignoutReason, setReportSignoutReason] = useState("");
@@ -373,6 +378,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       ...(context?.literature ?? []),
       ...(context?.functional_computational ?? []),
       ...(context?.segregation ?? []),
+      ...(context?.population_evidence ?? []),
+      ...(context?.clinical_database ?? []),
     ];
     const unique = new Map<string, Record<string, unknown>>();
     for (const item of groups) {
@@ -504,6 +511,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     setSelectedVariantId("");
     setVariantDetail(null);
     setReview(null);
+    setReviewDenied(false);
     setReportId("");
     setReport(null);
     setExportId("");
@@ -639,11 +647,15 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       try {
         const [detail, reviewBundle] = await Promise.all([
           apiFetch(`/variants/${selectedVariantId}?analysis_id=${analysisId}`),
-          apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`).catch(() => null),
+          apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`).then(
+            (bundle) => ({ bundle, denied: false }),
+            (error) => ({ bundle: null, denied: error instanceof ApiRequestError && [403, 404].includes(error.status) }),
+          ),
         ]);
         if (cancelled) return;
         setVariantDetail(detail);
-        setReview(reviewBundle);
+        setReview(reviewBundle.bundle);
+        setReviewDenied(reviewBundle.denied);
       } catch (error) {
         if (cancelled) return;
         setMessage(error instanceof Error ? error.message : t("workspace.errorVariantDetails"));
@@ -1480,7 +1492,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
 
         <section id="review" className="panel review-panel">
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.reviewSection")}</div><h3>{t("workspace.humanDecisionWorkspace")}</h3></div>{review?.review_status && <span className={`badge ${statusTone(review.review_status)}`}>{prettyStatus(review.review_status)}</span>}</div>
-          {!review ? <div className="empty"><strong>{t("workspace.reviewPending")}</strong><p>{t("workspace.automatedOutputProposed")}</p></div> : <>
+          {!review ? (reviewDenied
+            ? <div className="empty"><strong>{t("workspace.reviewNoAccess")}</strong><p>{t("workspace.reviewNoAccessHint")}</p></div>
+            : <div className="empty"><strong>{t("workspace.reviewPending")}</strong><p>{t("workspace.automatedOutputProposed")}</p></div>) : <>
             <div className="classification-banner"><span>{t("workspace.proposedCurrent")}</span><strong>{String(review.classification?.result ?? t("workspace.noClassification"))}</strong><small>{t("workspace.reviewRevision")} {String(review.classification?.review_version ?? 0)}</small></div>
             {(!review.classification || Boolean(review.classification.metadata?.criterion_review_requires_reassessment)) && (analysis?.steps as Step[] | undefined)?.some(step => step.step_id === "acmg_assessment" && step.status === "REQUIRES_REVIEW" && ["NO_AUTOMATABLE_CLINGEN_CONTEXT", "ACMG_VARIANTS_REQUIRE_REVIEW", "CLASSIFICATION_COMBINATION_REQUIRES_REVIEW"].includes(String(step.error_code))) && <div className="manual-classification-form">
               <div className="section-kicker">{t("workspace.manualClassificationTitle")}</div>

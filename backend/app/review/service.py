@@ -192,6 +192,11 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
     phenotype_evidence = [e for e in evidence if e.evidence_type == "PHENOTYPE"]
     functional = [e for e in evidence if e.evidence_type in {"SPLICING", "COMPUTATIONAL", "CONSEQUENCE"}]
     segregation = [e for e in evidence if "SEGREG" in (e.evidence_type or "").upper()]
+    # Population frequency and clinical-database assertions (e.g. ClinVar) are the usual
+    # citations for a manual BA1/BS1 or expert-panel decision, so reviewers must be able
+    # to select them as supporting evidence for a manual proposal.
+    population_evidence = [e for e in evidence if e.evidence_type == "POPULATION"]
+    clinical_database = [e for e in evidence if e.evidence_type in {"CLINICAL_DATABASE", "PROVIDER_ASSERTION"}]
     inheritance = {}
     clinical_context = (case.clinical_context or {}) if case else {}
     if isinstance(clinical_context.get("inheritance"), dict): inheritance = clinical_context.get("inheritance") or {}
@@ -293,6 +298,8 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
             "literature": [_evidence_context_dict(e) for e in literature],
             "functional_computational": [_evidence_context_dict(e) for e in functional],
             "segregation": [_evidence_context_dict(e) for e in segregation],
+            "population_evidence": [_evidence_context_dict(e) for e in population_evidence],
+            "clinical_database": [_evidence_context_dict(e) for e in clinical_database],
             "segregation_observations": [{"id": str(o.id), "pedigree_member_id": str(o.pedigree_member_id), "member_identifier": member_by_id[o.pedigree_member_id].member_identifier if o.pedigree_member_id in member_by_id else None, "genotype": o.genotype, "zygosity": o.zygosity, "phase": o.phase, "allele_observed": o.allele_observed, "phenotype_status": o.phenotype_status, "source": o.source, "notes": o.notes, "metadata": o.metadata_json or {}} for o in segregation_rows],
             "technical_qc": normalized.get("qc") or normalized.get("quality") or {},
         },
