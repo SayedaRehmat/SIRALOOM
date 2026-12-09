@@ -916,7 +916,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
     # The test scope is the one fixed for this analysis when it was created (the interpretation
     # scope), not the case's current panel selection.
     snapshot = (analysis.configuration or {}).get("interpretation_panel")
-    if isinstance(snapshot, dict):
+    if isinstance(snapshot, dict) and snapshot.get("restricted", True):
         panels, panel_gene_count = list(snapshot.get("panels") or []), len(snapshot.get("genes") or [])
     else:
         panels, panel_gene_count = [], 0

@@ -155,7 +155,7 @@ def case_scope_panel_genes(db, analysis) -> set[str] | None:
     A panel without green genes yields an empty set, which excludes every variant.
     """
     snapshot = (analysis.configuration or {}).get("interpretation_panel")
-    if not isinstance(snapshot, dict):
+    if not isinstance(snapshot, dict) or not snapshot.get("restricted", True):
         return None
     return {str(g).upper() for g in snapshot.get("genes") or []}
 

@@ -276,11 +276,13 @@ def coverage_gaps(db, analysis, *, threshold_pct: float = 100.0) -> dict:
         latest[str((row.metadata_json or {}).get("gene") or "")] = row
     snapshot = (getattr(analysis, "configuration", None) or {}).get("interpretation_panel")
     if isinstance(snapshot, dict):
-        # The genes of the analysis' own test scope, fixed when it was created.
-        panel_genes, panels = {str(g).upper() for g in snapshot.get("genes") or []}, list(snapshot.get("panels") or [])
+        # The analysis' own test scope, fixed when it was created (an empty green set stays empty).
+        panels = list(snapshot.get("panels") or [])
+        restricted = bool(snapshot.get("restricted", True))
+        scope = {str(g).upper() for g in snapshot.get("genes") or []} if restricted else set(latest)
     else:
         panel_genes, panels = case_panel_genes(db, analysis.case_id)
-    scope = panel_genes or set(latest)
+        scope = panel_genes or set(latest)
     below = sorted(
         ({"gene": g, "pct_bases_at_min_depth": latest[g].metric_value,
           "min_depth": (latest[g].metadata_json or {}).get("min_depth"),

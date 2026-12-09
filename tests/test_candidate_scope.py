@@ -136,3 +136,15 @@ def test_selected_panel_without_green_genes_excludes_everything(tmp_path):
         db.commit()
         scope = compute_candidate_scope(db, a)
     assert not scope.includes(vid) and scope.metadata()["excluded_outside_panel"] == 1
+
+
+
+def test_unrestricted_snapshot_keeps_the_full_scope(tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'u.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db, {"interpretation_panel": {"restricted": False, "panels": [], "genes": []}})
+        vid = _variant(db, a, "missense_variant", 0.0001)
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert scope.includes(vid) and scope.metadata()["excluded_outside_panel"] == 0

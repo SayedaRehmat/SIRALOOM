@@ -160,8 +160,10 @@ def create(
     # Never taken from the client: the scope must be the panels actually selected for the case.
     configuration.pop("interpretation_panel", None)
     panel_genes, panels = case_panel_genes(db, cid)
-    if panels:
-        configuration["interpretation_panel"] = {"panels": panels, "genes": sorted(g.upper() for g in panel_genes)}
+    # Recorded even without a panel, so a panel selected later does not change this analysis.
+    configuration["interpretation_panel"] = {
+        "restricted": bool(panels), "panels": panels, "genes": sorted(g.upper() for g in panel_genes),
+    }
     try:
         analysis = create_analysis(
             db,
