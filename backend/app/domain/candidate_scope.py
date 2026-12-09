@@ -118,13 +118,15 @@ def scope_reason(mode: str, threshold: float, effect: str, af: float | None,
     With a gene panel selected for the case (a virtual panel on exome or genome data), only
     variants in the panel's genes are interpreted; the report states the panel as the test scope.
     """
+    outside_panel = panel_genes is not None and not ({g.upper() for g in (genes or set())} & panel_genes)
     if mode == "ALL_VARIANTS":
-        return None
+        # A panel restricts the scope whatever the consequence/frequency mode.
+        return "OUTSIDE_PANEL" if outside_panel else None
     if not _consequence_qualifies(str(effect or "")):
         return "NON_CODING_NON_SPLICE"
     if af is not None and af > threshold:
         return "COMMON"
-    if panel_genes is not None and not ({g.upper() for g in (genes or set())} & panel_genes):
+    if outside_panel:
         return "OUTSIDE_PANEL"
     return None
 
@@ -184,7 +186,7 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
         if vid in seen:
             continue
         seen.add(vid)
-        if mode == "ALL_VARIANTS":
+        if mode == "ALL_VARIANTS" and panel is None:
             continue
         normalized = (payload or {}).get("normalized") or {}
         effect = normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or ""
@@ -199,7 +201,7 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
             outside_panel += 1
             continue
         in_scope.add(vid)
-    if mode == "ALL_VARIANTS":
+    if mode == "ALL_VARIANTS" and panel is None:
         return CandidateScope(mode, threshold, None, len(seen), len(seen), 0, 0)
     return CandidateScope(mode, threshold, frozenset(in_scope), len(seen), len(in_scope), common, consequence,
                           outside_panel, len(panel or ()))

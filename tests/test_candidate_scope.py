@@ -148,3 +148,23 @@ def test_unrestricted_snapshot_keeps_the_full_scope(tmp_path):
         db.commit()
         scope = compute_candidate_scope(db, a)
     assert scope.includes(vid) and scope.metadata()["excluded_outside_panel"] == 0
+
+
+
+def test_panel_restricts_scope_in_all_variants_mode(tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'av.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db, {"candidate_scope": {"mode": "ALL_VARIANTS"},
+                       "interpretation_panel": {"restricted": True, "panels": [{"name": "P"}], "genes": ["BRCA2"]}})
+        def annotated(gene, effect):
+            vid = uuid4()
+            db.add(Annotation(id=uuid4(), variant_id=vid, analysis_id=a.id, provider_name="VEP", provider_version="116",
+                              resource_name="vep", resource_version="116",
+                              payload={"normalized": {"effect": effect, "gene": {"symbol": gene}}}))
+            return vid
+        intronic_in_panel = annotated("BRCA2", "intron_variant")
+        coding_outside = annotated("TP53", "missense_variant")
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert scope.includes(intronic_in_panel) and not scope.includes(coding_outside)
