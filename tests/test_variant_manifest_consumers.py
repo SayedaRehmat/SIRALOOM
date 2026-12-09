@@ -158,7 +158,7 @@ def test_variant_table_applies_af_before_paging_and_follows_the_manifest_order()
     resource_id = db.query(PopulationObservation).first().resource_id
     db.add(PopulationObservation(id=uuid4(), analysis_id=analysis.id, variant_id=later.id, resource_id=resource_id,
                                  population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
-                                 allele_frequency=0.2, availability="AVAILABLE"))
+                                 allele_count=20, allele_number=100, allele_frequency=0.2, availability="AVAILABLE"))
     # Manifest order puts the chromosome 2 variant first.
     db.add(AnalysisPartition(id=uuid4(), analysis_id=analysis.id, step_id="normalize", partition_key="0:2", ordinal=0,
                              record_start=0, record_end=2, variant_count=2, status="SUCCEEDED",

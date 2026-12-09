@@ -383,13 +383,16 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
         selected = chosen
     frequencies: dict[UUID, float] = {}
     if max_af is not None:
-        for vid, af in db.execute(select(PopulationObservation.variant_id, PopulationObservation.allele_frequency).where(
-            # The primary gnomAD global observation (the AF the table shows), not a secondary cohort.
+        # The same qualified gnomAD AF the table shows (AF with its allele number), primary rows only.
+        for vid, af, an in db.execute(select(
+            PopulationObservation.variant_id, PopulationObservation.allele_frequency, PopulationObservation.allele_number,
+        ).where(
             PopulationObservation.analysis_id == analysis_id, PopulationObservation.population_code == "GLOBAL",
             PopulationObservation.population_level != "SECONDARY", PopulationObservation.availability == "AVAILABLE",
         )):
-            if af is not None:
-                frequencies[vid] = float(af)
+            qualified = qualified_allele_frequency(af, an)
+            if qualified is not None:
+                frequencies[vid] = float(qualified)
 
     def passes(vid: UUID) -> bool:
         if selected is not None and vid not in selected:
