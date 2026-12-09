@@ -545,3 +545,62 @@ def test_profile_does_not_select_a_population_resource_no_adapter_can_run():
             assert "POPULATION" not in {i.capability for i in plan.selected}
     finally:
         engine.dispose()
+
+
+def test_profile_does_not_select_clinvar_the_adapter_would_reject():
+    """ClinVar must be LOCAL_ONLY with the adapter's provider_version; otherwise preflight must say so."""
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    try:
+        organization_id = uuid4()
+        with Session(engine) as db:
+            db.add(Organization(id=organization_id, name="ClinVar lab", external_identifier="clinvar-lab"))
+            db.add(ResourceDeploymentProfile(id=uuid4(), organization_id=organization_id, profile_type="LABORATORY",
+                                             profile_version="1", status="ACTIVE"))
+            db.flush()
+            _seed_required_resources(db, organization_id)
+            _resource(db, organization_id=organization_id, name="VEP", provider="VEP",
+                      resource_type="ANNOTATION_ENGINE", version="116")
+            clinvar = _resource(db, organization_id=organization_id, name="NCBI ClinVar", provider="NCBI ClinVar",
+                                resource_type="EVIDENCE", version="2026-12")
+            db.commit()
+            plan = resolve_analysis_resource_profile(db, organization_id=organization_id,
+                                                     profile_id="WES_GRCh38_STANDARD", analysis_reference_build="GRCh38")
+            # Registered with provider_version=<release> and access LOCAL: the adapter rejects both.
+            assert clinvar.id not in {i.resource.id for i in plan.selected}
+            issue = next(i for i in plan.issues if i.capability == "CLINICAL_DATABASE")
+            assert issue.code == "PROVIDER_IMPLEMENTATION_MISSING"
+            assert issue.required is False
+    finally:
+        engine.dispose()
+
+
+def test_profile_selects_clinvar_registered_as_evidence_for_the_adapter():
+    """An EVIDENCE resource from NCBI ClinVar, LOCAL_ONLY with provider_version release-xml-v1, is used."""
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    try:
+        organization_id = uuid4()
+        with Session(engine) as db:
+            db.add(Organization(id=organization_id, name="ClinVar lab 2", external_identifier="clinvar-lab-2"))
+            db.add(ResourceDeploymentProfile(id=uuid4(), organization_id=organization_id, profile_type="LABORATORY",
+                                             profile_version="1", status="ACTIVE"))
+            db.flush()
+            _seed_required_resources(db, organization_id)
+            _resource(db, organization_id=organization_id, name="VEP", provider="VEP",
+                      resource_type="ANNOTATION_ENGINE", version="116")
+            clinvar = _resource(db, organization_id=organization_id, name="NCBI ClinVar", provider="NCBI ClinVar",
+                                resource_type="EVIDENCE", version="2026-12")
+            clinvar.access_method = "LOCAL_ONLY"
+            clinvar.metadata_json = {"execution": {"provider_version": "release-xml-v1", "toolchain": None}}
+            for qualification in db.query(ResourceQualification).filter_by(resource_id=clinvar.id):
+                checks = dict(qualification.checks_json); contract = dict(checks["execution_contract"])
+                contract.update(provider_version="release-xml-v1", access_method="LOCAL_ONLY")
+                checks["execution_contract"] = contract; qualification.checks_json = checks
+            db.commit()
+            plan = resolve_analysis_resource_profile(db, organization_id=organization_id,
+                                                     profile_id="WES_GRCh38_STANDARD", analysis_reference_build="GRCh38")
+            selected = {i.capability: i.resource.id for i in plan.selected}
+            assert selected.get("CLINICAL_DATABASE") == clinvar.id, [(i.capability, i.code, i.message) for i in plan.issues]
+    finally:
+        engine.dispose()
