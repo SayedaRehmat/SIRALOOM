@@ -171,9 +171,17 @@ def runtime_adapter_accepts(capability: str, execution: ResolvedResourceExecutio
     if capability == "POPULATION":
         from backend.app.domain.provider_registry import register_builtin_providers
 
-        return register_builtin_providers().resolve(
+        implementation = register_builtin_providers().resolve(
             provider_id=contract.provider_id, provider_version=contract.provider_version
-        ) is not None
+        )
+        if implementation is None:
+            return False
+        # The adapter factories validate the contract without touching files or the network.
+        try:
+            implementation.factory(contract)
+        except Exception:
+            return False
+        return True
     if capability == "POPULATION_SECONDARY":
         from backend.app.adapters.population.secondary import (
             LocalTabixSecondaryPopulationProvider,
@@ -243,6 +251,14 @@ def _candidate_resources(
 
     candidates: list[Resource] = []
     for resource in rows:
+        if capability == "CLINICAL_DATABASE" and resource.resource_type == "EVIDENCE":
+            # Only clinical-database providers (ClinVar); other EVIDENCE resources such as
+            # ClinGen assertions serve their own capabilities.
+            try:
+                if get_scientific_provider(resource.provider).resource_type != "CLINICAL_DATABASE":
+                    continue
+            except Exception:
+                continue
         if resource.organization_id is None:
             if allow_global:
                 candidates.append(resource)

@@ -604,3 +604,40 @@ def test_profile_selects_clinvar_registered_as_evidence_for_the_adapter():
             assert selected.get("CLINICAL_DATABASE") == clinvar.id, [(i.capability, i.code, i.message) for i in plan.issues]
     finally:
         engine.dispose()
+
+
+def test_clingen_evidence_is_not_a_clinvar_candidate_and_population_contract_is_checked():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    try:
+        organization_id = uuid4()
+        with Session(engine) as db:
+            db.add(Organization(id=organization_id, name="Evidence lab", external_identifier="evidence-lab"))
+            db.add(ResourceDeploymentProfile(id=uuid4(), organization_id=organization_id, profile_type="LABORATORY",
+                                             profile_version="1", status="ACTIVE"))
+            db.flush()
+            resources = _seed_required_resources(db, organization_id)
+            _resource(db, organization_id=organization_id, name="VEP", provider="VEP",
+                      resource_type="ANNOTATION_ENGINE", version="116")
+            _resource(db, organization_id=organization_id, name="ClinGen pathogenicity",
+                      provider="ClinGen Variant Pathogenicity", resource_type="EVIDENCE", version="2026-12")
+            db.commit()
+            plan = resolve_analysis_resource_profile(db, organization_id=organization_id,
+                                                     profile_id="WES_GRCh38_STANDARD", analysis_reference_build="GRCh38")
+            # No ClinVar registered: no ClinVar limitation from an unrelated EVIDENCE resource.
+            assert "CLINICAL_DATABASE" not in {i.capability for i in plan.issues}
+
+            # A local gnomAD contract the adapter rejects (allele-number table without COMPLETE_RELEASE).
+            population = resources["population"]
+            bad = {"allele_number_sites": "/x.tsv.gz", "allele_number_sites_dataset": "", "frequency_vcf_scope": "SUBSET"}
+            population.metadata_json = {"execution": {"provider_version": "vcf-tabix", "toolchain": bad}}
+            for qualification in db.query(ResourceQualification).filter_by(resource_id=population.id):
+                checks = dict(qualification.checks_json); contract = dict(checks["execution_contract"])
+                contract["toolchain"] = bad; checks["execution_contract"] = contract; qualification.checks_json = checks
+            db.commit()
+            plan = resolve_analysis_resource_profile(db, organization_id=organization_id,
+                                                     profile_id="WES_GRCh38_STANDARD", analysis_reference_build="GRCh38")
+            issue = next(i for i in plan.issues if i.capability == "POPULATION")
+            assert issue.code == "PROVIDER_IMPLEMENTATION_MISSING"
+    finally:
+        engine.dispose()
