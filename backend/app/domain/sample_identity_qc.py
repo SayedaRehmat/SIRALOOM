@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 _SEX_GENOMES = {"GRCh38": "hg38", "GRCh37": "hg19"}
+# chrX outside the pseudoautosomal regions (1-based, inclusive), as used by guess-ploidy.
+_X_NON_PAR = {"GRCh38": (2781480, 155701382), "GRCh37": (2699521, 154931043)}
 
 
 class SampleIdentityQCError(RuntimeError):
@@ -54,6 +56,9 @@ class SexCall:
     predicted_sex: str  # "M" or "F" as reported by guess-ploidy
     score: float | None  # log P(haploid) - log P(diploid) per site: F < 0 < M
     sites: int
+    method: str = "GUESS_PLOIDY"
+    haploid_x: int | None = None
+    diploid_x: int | None = None
 
 
 def parse_guess_ploidy(text: str) -> list[SexCall]:
@@ -78,19 +83,54 @@ def run_sex_check(bcftools: str, vcf: str, *, genome_build: str, tag: str = "GT"
     return parse_guess_ploidy(_run([bcftools, "+guess-ploidy", vcf, "-g", genome, "-t", tag, "-v"]))
 
 
+def count_x_genotype_ploidy(bcftools: str, vcf: str, *, genome_build: str) -> dict[str, tuple[int, int]]:
+    """Per sample, (haploid, diploid) called genotypes on chrX outside the PARs.
+
+    Callers such as DRAGEN write male chrX genotypes as haploid (``GT=1``).
+    guess-ploidy's GT model cannot use those calls and, on a variant-only VCF,
+    reports such a male as female (HG002: 746 haploid and 17 diploid calls in an
+    exome, inferred "F"). The caller's own ploidy is the stronger evidence.
+    """
+    start, end = _X_NON_PAR[genome_build]
+    samples = [line for line in _run([bcftools, "query", "-l", vcf]).splitlines() if line]
+    counts = {sample: [0, 0] for sample in samples}
+    text = _run([bcftools, "query", "-t", f"chrX:{start}-{end},X:{start}-{end}", "-f", "[%GT\t]\n", vcf])
+    for line in text.splitlines():
+        for sample, gt in zip(samples, line.split("\t")):
+            alleles = [a for a in gt.replace("|", "/").split("/") if a not in ("", ".")]
+            if not alleles:
+                continue
+            counts[sample][0 if len(alleles) == 1 else 1] += 1
+    return {sample: (haploid, diploid) for sample, (haploid, diploid) in counts.items()}
+
+
+def apply_caller_ploidy(calls: list[SexCall], ploidy: dict[str, tuple[int, int]], *, min_calls: int = 20) -> list[SexCall]:
+    """Use the caller's haploid chrX calls as the sex call when they dominate non-PAR chrX."""
+    out = []
+    for call in calls:
+        haploid, diploid = ploidy.get(call.sample, (0, 0))
+        total = haploid + diploid
+        if total >= min_calls and haploid / total >= 0.5:
+            out.append(SexCall(call.sample, "M", call.score, call.sites, method="CALLER_HAPLOID_X", haploid_x=haploid, diploid_x=diploid))
+        else:
+            out.append(SexCall(call.sample, call.predicted_sex, call.score, call.sites, method=call.method, haploid_x=haploid, diploid_x=diploid))
+    return out
+
+
 def evaluate_sex(calls: list[SexCall], recorded: dict[str, str | None], *, min_sites: int = 1) -> list[dict]:
     """Compare inferred sex with the sex recorded for each sample (MALE/FEMALE/UNKNOWN)."""
     out = []
     for call in calls:
         expected = {"MALE": "M", "FEMALE": "F"}.get(str(recorded.get(call.sample) or "").upper())
-        if call.sites < min_sites and call.score is not None:
+        if call.method == "GUESS_PLOIDY" and call.sites < min_sites and call.score is not None:
             status = "INSUFFICIENT_DATA"
         elif expected is None:
             status = "NO_RECORDED_SEX"
         else:
             status = "CONSISTENT" if call.predicted_sex == expected else "DISCORDANT"
         out.append({"sample": call.sample, "inferred_sex": {"M": "MALE", "F": "FEMALE"}.get(call.predicted_sex, call.predicted_sex),
-                    "recorded_sex": recorded.get(call.sample), "score": call.score, "x_sites": call.sites, "status": status})
+                    "recorded_sex": recorded.get(call.sample), "score": call.score, "x_sites": call.sites, "status": status,
+                    "method": call.method, "haploid_x_genotypes": call.haploid_x, "diploid_x_genotypes": call.diploid_x})
     return out
 
 
@@ -205,12 +245,20 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         specimen = db.get(Specimen, artifact.specimen_id) if artifact.specimen_id else None
         sample = str(((specimen.metadata_json or {}) if specimen else {}).get("vcf_sample_name") or "")
         if sample:
-            recorded[sample] = None
+            # A single-sample case without a pedigree: compare against the patient's recorded sex.
+            from backend.app.infrastructure.db.models import Case
+            case = db.get(Case, analysis.case_id)
+            patient = ((case.clinical_context or {}).get("patient") or {}) if case else {}
+            patient_sex = str(patient.get("sex") or "").strip().upper()
+            recorded[sample] = patient_sex if patient_sex in {"MALE", "FEMALE"} else None
     temporary: list = []
     try:
         bcftools = settings.bcftools_executable
         vcf = _indexed_vcf(bcftools, _materialize_artifact_for_worker(db, artifact, temporary), temporary)
-        sex = evaluate_sex(run_sex_check(bcftools, vcf, genome_build=str(analysis.reference_build)), recorded)
+        genome_build = str(analysis.reference_build)
+        calls = run_sex_check(bcftools, vcf, genome_build=genome_build)
+        calls = apply_caller_ploidy(calls, count_x_genotype_ploidy(bcftools, vcf, genome_build=genome_build))
+        sex = evaluate_sex(calls, recorded)
         sex = [r for r in sex if r["sample"] in recorded] or sex
         trio = None
         if {"proband", "father", "mother"} <= set(roles):
@@ -232,7 +280,8 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         db.add(TechnicalQCObservation(
             id=uuid4(), analysis_id=analysis.id, artifact_id=artifact.id, metric_name=SEX_METRIC,
             metric_value=row["score"], metric_unit="log-likelihood ratio per site", status=row["status"],
-            source="bcftools +guess-ploidy", source_version=version, metadata_json=row,
+            source="bcftools query (caller haploid chrX genotypes)" if row.get("method") == "CALLER_HAPLOID_X" else "bcftools +guess-ploidy",
+            source_version=version, metadata_json=row,
         ))
     if trio is not None:
         db.add(TechnicalQCObservation(
