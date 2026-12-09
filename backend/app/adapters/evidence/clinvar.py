@@ -72,14 +72,7 @@ class ClinVarVCVProvider:
         self.qualification_version = qualification_version
         self.contract_hash = contract_hash
         self.genome_build = genome_build
-        self.index_path = (
-            Path(index_root)
-            / "clinvar"
-            / str(resource_id)
-            / resource_version
-            / genome_build
-            / "index.sqlite3"
-        )
+        self.index_path = clinvar_index_path(index_root, resource_id, resource_version, genome_build)
         self._validate_inputs()
         self.source_sha256 = _sha256_file(self.xml_path)
 
@@ -192,6 +185,49 @@ class ClinVarVCVProvider:
             resource_version=self.resource_version,
             genome_build=self.genome_build,
         )
+
+
+def clinvar_index_path(index_root: str, resource_id: UUID, resource_version: str, genome_build: str) -> Path:
+    return Path(index_root) / "clinvar" / str(resource_id) / resource_version / genome_build / "index.sqlite3"
+
+
+def build_release_index(
+    *,
+    xml_path: Path,
+    resource_id: UUID,
+    resource_version: str,
+    genome_build: str,
+    index_root: str,
+) -> dict[str, Any]:
+    """Build (or confirm) the derived query index for a ClinVar release.
+
+    Called at resource qualification so the one-time parse of the release (hours for a full
+    monthly XML on a small server) is part of onboarding, not of the first patient analysis.
+    """
+    index_path = clinvar_index_path(index_root, resource_id, resource_version, genome_build)
+    source_sha256 = _sha256_file(xml_path)
+    reused = _index_is_current(index_path, source_sha256, resource_version, genome_build)
+    if not reused:
+        _build_index(
+            xml_path=xml_path,
+            index_path=index_path,
+            source_sha256=source_sha256,
+            resource_version=resource_version,
+            genome_build=genome_build,
+        )
+    with closing(sqlite3.connect(index_path)) as connection:
+        records = int(connection.execute("SELECT COUNT(*) FROM clinvar_records").fetchone()[0])
+        variants = int(connection.execute("SELECT COUNT(DISTINCT variant_key) FROM clinvar_records").fetchone()[0])
+    return {
+        "index_path": str(index_path),
+        "index_schema_version": "1",
+        "source_sha256": source_sha256,
+        "index_sha256": _sha256_file(index_path),
+        "genome_build": genome_build,
+        "records": records,
+        "distinct_variants": variants,
+        "reused_existing_index": reused,
+    }
 
 
 def _variant_key(

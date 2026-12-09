@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import sqlite3
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
@@ -86,6 +87,23 @@ def _qualify_clinvar(resource: Resource, path: Path | None, checks: dict[str, An
         checks["xml_element_count"] = element_count
     except (OSError, EOFError, ET.ParseError, ValueError) as exc:
         checks["artifact_validation"] = f"INVALID: {exc}"
+        return
+    if not settings.clinvar_index_at_qualification or not resource.genome_build:
+        return
+    # Build the derived query index now, so the first analysis using this release does not
+    # spend hours parsing it inside its evidence step.
+    from backend.app.adapters.evidence.clinvar import ClinVarProviderError, build_release_index
+
+    try:
+        checks["derived_index"] = build_release_index(
+            xml_path=path,
+            resource_id=resource.id,
+            resource_version=resource.version,
+            genome_build=resource.genome_build,
+            index_root=settings.resource_cache_root,
+        )
+    except (ClinVarProviderError, OSError, sqlite3.Error) as exc:
+        checks["artifact_validation"] = f"INDEX_BUILD_FAILED: {exc}"
 
 
 def _qualify_reference_toolchain(resource: Resource, execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:

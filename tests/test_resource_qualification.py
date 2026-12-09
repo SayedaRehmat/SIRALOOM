@@ -464,3 +464,29 @@ def test_laboratory_derived_requires_derivation_record(tmp_path):
     result = qualify_resource(resource, staging=_staging(resource))
     assert result.passed is False
     assert "SOURCE_CONTRACT_INVALID" in result.blockers
+
+
+def test_clinvar_qualification_builds_the_derived_index_used_by_analyses(tmp_path, monkeypatch):
+    """Live lab: the first exome analysis spent hours building the ClinVar index in its evidence
+    step. Qualification now builds it, and the analysis-time provider reuses it."""
+    from backend.app.config import settings
+    from backend.app.adapters.evidence.clinvar import clinvar_index_path
+    from tests.test_clinvar_adapter import _write_fixture
+
+    monkeypatch.setattr(settings, "resource_cache_root", str(tmp_path / "cache"))
+    resource = _resource(tmp_path, checksum=None, checksum_status="NOT_PUBLISHED")
+    (tmp_path / "release").mkdir()
+    xml = _write_fixture(tmp_path / "release")
+    resource.id = uuid4()
+    resource.genome_build = "GRCh38"
+    resource.location = str(xml)
+    result = qualify_resource(resource, staging=_staging(resource))
+    assert result.checks["artifact_validation"] == "GZIP_XML_WELL_FORMED"
+    index = result.checks["derived_index"]
+    assert index["records"] > 0 and index["reused_existing_index"] is False
+    path = clinvar_index_path(settings.resource_cache_root, resource.id, resource.version, "GRCh38")
+    assert Path(index["index_path"]) == path and path.is_file()
+
+    again = qualify_resource(resource, staging=_staging(resource))
+    assert again.checks["derived_index"]["reused_existing_index"] is True
+    assert again.checks["derived_index"]["index_sha256"] == index["index_sha256"]

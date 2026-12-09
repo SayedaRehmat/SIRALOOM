@@ -134,8 +134,13 @@ CODING = ("missense", "stop_gained", "stop_lost", "start_lost", "frameshift", "i
           "splice_donor", "splice_region", "synonymous", "protein_altering")
 
 
-def check_vep(rows) -> dict:
+def check_vep(rows, sample: int | None = None) -> dict:
     targets = [r for r in rows if r.get("consequence") and any(t in r["consequence"] for t in CODING)]
+    if sample and len(targets) > sample:
+        # Deterministic spread over the genome: every k-th coding/splice variant in position order.
+        targets = sorted(targets, key=lambda r: (r["chromosome"], r["position"]))
+        step = len(targets) / sample
+        targets = [targets[int(i * step)] for i in range(sample)]
     results, agree_gene, agree_cons, agree_p, compared = [], 0, 0, 0, 0
     selection_flags = {"MANE_SELECT": 0, "CANONICAL": 0, "OTHER": 0}
     for i in range(0, len(targets), 100):
@@ -185,15 +190,15 @@ def check_vep(rows) -> dict:
             "differences": results[:60]}
 
 
-def check_gnomad(rows, limit: int) -> dict:
+def check_gnomad(rows, limit: int, dataset_field: str = "joint") -> dict:
     sample = [r for r in rows if isinstance(r.get("global_af"), (int, float))]
     step = max(1, len(sample) // limit)
     sample = sample[::step][:limit]
     compared, agree, diffs = 0, 0, []
     for r in sample:
         vid = f"{r['chromosome'].removeprefix('chr')}-{r['position']}-{r['reference']}-{r['alternate']}"
-        data = http_json("https://gnomad.broadinstitute.org/api", data={"query": f'{{ variant(variantId: "{vid}", dataset: gnomad_r4) {{ joint {{ ac an }} }} }}'})
-        joint = (((data or {}).get("data") or {}).get("variant") or {}).get("joint")
+        data = http_json("https://gnomad.broadinstitute.org/api", data={"query": f'{{ variant(variantId: "{vid}", dataset: gnomad_r4) {{ {dataset_field} {{ ac an }} }} }}'})
+        joint = (((data or {}).get("data") or {}).get("variant") or {}).get(dataset_field)
         if not joint or not joint.get("an"):
             diffs.append({"variant": vid, "siraloom_af": r["global_af"], "gnomad_api": None})
             continue
@@ -204,7 +209,7 @@ def check_gnomad(rows, limit: int) -> dict:
         if not ok:
             diffs.append({"variant": vid, "siraloom_af": r["global_af"], "gnomad_api_af": api_af})
         time.sleep(0.4)
-    return {"source": "gnomAD browser API, dataset gnomad_r4, joint AC/AN", "variants_compared": compared,
+    return {"source": f"gnomAD browser API, dataset gnomad_r4, {dataset_field} AC/AN", "variants_compared": compared,
             "exact_agree": agree, "differences": diffs[:40]}
 
 
@@ -214,6 +219,9 @@ def main() -> int:
     ap.add_argument("--analysis", required=True); ap.add_argument("--input-vcf", required=True); ap.add_argument("--reference", required=True)
     ap.add_argument("--truth-vcf"); ap.add_argument("--truth-bed"); ap.add_argument("--region")
     ap.add_argument("--gnomad-sample", type=int, default=60); ap.add_argument("--out", required=True)
+    ap.add_argument("--gnomad-dataset", choices=("joint", "exome", "genome"), default="joint",
+                    help="gnomAD v4 dataset the laboratory resource holds (AC/AN compared field by field)")
+    ap.add_argument("--vep-sample", type=int, default=0, help="compare at most this many coding/splice variants with Ensembl REST")
     args = ap.parse_args()
     rows = siraloom_rows(args.base, args.email, args.password, args.analysis)
     input_alleles = vcf_alleles(args.input_vcf, args.reference, args.region)
@@ -223,9 +231,9 @@ def main() -> int:
     if args.truth_vcf and args.truth_bed:
         truth = vcf_alleles(args.truth_vcf, args.reference, args.region, with_gt=True)
         out["giab_truth"] = check_truth(input_alleles, truth, args.truth_bed, stored)
-    out["annotation_vs_ensembl_rest"] = check_vep(rows)
+    out["annotation_vs_ensembl_rest"] = check_vep(rows, args.vep_sample or None)
     if args.gnomad_sample:
-        out["population_vs_gnomad_api"] = check_gnomad(rows, args.gnomad_sample)
+        out["population_vs_gnomad_api"] = check_gnomad(rows, args.gnomad_sample, args.gnomad_dataset)
     Path(args.out).write_text(json.dumps(out, indent=2))
     summary = {k: {kk: vv for kk, vv in v.items() if not isinstance(vv, list)} for k, v in out.items() if isinstance(v, dict)}
     print(json.dumps(summary, indent=2))
