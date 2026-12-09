@@ -174,6 +174,10 @@ def _supersede_active_identity(
     ).all()
     for row in active_rows:
         row.status = "SUPERSEDED"
+    # Write the supersessions before the caller marks the new version ACTIVE: the unit of
+    # work orders UPDATEs by primary key, and the partial unique index on active identity is
+    # checked per statement.
+    db.flush()
 
 
 def qualify_resource_version(
