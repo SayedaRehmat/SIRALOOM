@@ -35,6 +35,10 @@ if Celery is not None:
                 "task": "siraloom.dispatch_pending_analysis_outbox",
                 "schedule": 30.0,
             },
+            "recover-abandoned-analysis-executions": {
+                "task": "siraloom.recover_abandoned_analysis_executions",
+                "schedule": 300.0,
+            },
             "recover-orphaned-analysis-dispatches": {
                 "task": "siraloom.recover_orphaned_analysis_dispatches",
                 "schedule": 300.0,
@@ -115,6 +119,13 @@ if Celery is not None:
         db.commit()
         return True
 
+    def _analysis_execution_lock_key(analysis_id) -> int:
+        return int.from_bytes(
+            hashlib.sha256(str(analysis_id).encode("utf-8")).digest()[:8],
+            byteorder="big",
+            signed=True,
+        )
+
     def _claim_analysis_execution(
         db,
         analysis_id,
@@ -151,11 +162,7 @@ if Celery is not None:
         get_bind = getattr(db, "get_bind", None)
         bind = get_bind() if callable(get_bind) else None
         if bind is not None and bind.dialect.name == "postgresql":
-            lock_key = int.from_bytes(
-                hashlib.sha256(str(analysis_id).encode("utf-8")).digest()[:8],
-                byteorder="big",
-                signed=True,
-            )
+            lock_key = _analysis_execution_lock_key(analysis_id)
             lock_statement = text("SELECT pg_try_advisory_lock(:lock_key)")
             lock_parameters = {"lock_key": lock_key}
             if lock_connection is not None:
@@ -1133,6 +1140,69 @@ if Celery is not None:
                 dispatched += 1
         return {"inspected": len(pending_ids), "dispatched": dispatched}
 
+
+    @celery_app.task(name="siraloom.recover_abandoned_analysis_executions", autoretry_for=(), acks_late=True)
+    def recover_abandoned_analysis_executions():
+        """Resume RUNNING analyses, and finalize cancellations, that no worker executes.
+
+        Broker redelivery cannot recover a task whose message was lost in a worker
+        restart. The execution advisory lock is held by a worker for the whole
+        execution, so acquiring it here proves no worker owns the analysis; the
+        lock is kept while the recovery commits, which fences a late redelivery.
+        """
+        from datetime import datetime, timedelta, timezone
+        from sqlalchemy import select, text
+        from backend.app.domain.enums import AnalysisStatus
+        from backend.app.infrastructure.db.models import Analysis
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+        from backend.app.workflows.execution_recovery import recover_abandoned_execution
+
+        if engine.dialect.name != "postgresql":
+            # Liveness is proven only by the PostgreSQL execution lock.
+            return {"inspected": 0, "recovered": []}
+        stale_after = timedelta(minutes=max(1, settings.analysis_execution_stale_minutes))
+        db = SessionLocal()
+        recovered = []
+        inspected = 0
+        try:
+            candidate_ids = list(db.scalars(
+                select(Analysis.id).where(
+                    Analysis.status.in_([AnalysisStatus.RUNNING, AnalysisStatus.CANCEL_REQUESTED])
+                )
+            ))
+            db.rollback()
+            for analysis_id in candidate_ids:
+                inspected += 1
+                lock_key = _analysis_execution_lock_key(analysis_id)
+                with engine.connect() as lock_connection:
+                    acquired = bool(lock_connection.execute(
+                        text("SELECT pg_try_advisory_lock(:lock_key)"), {"lock_key": lock_key}
+                    ).scalar_one())
+                    lock_connection.commit()
+                    if not acquired:
+                        continue
+                    try:
+                        outcome = recover_abandoned_execution(
+                            db, analysis_id, now=datetime.now(timezone.utc), stale_after=stale_after
+                        )
+                    finally:
+                        lock_connection.execute(
+                            text("SELECT pg_advisory_unlock(:lock_key)"), {"lock_key": lock_key}
+                        )
+                        lock_connection.commit()
+                if outcome is None:
+                    continue
+                recovered.append(outcome)
+                if outcome["action"] == "REQUEUED":
+                    try:
+                        publish_analysis_dispatch(outcome["dispatch_id"])
+                    except Exception:
+                        # The PENDING dispatch stays in the durable outbox; the
+                        # outbox relay publishes it on its next pass.
+                        pass
+            return {"inspected": inspected, "recovered": recovered}
+        finally:
+            db.close()
 
     @celery_app.task(name="siraloom.recover_orphaned_analysis_dispatches", autoretry_for=(), acks_late=True)
     def recover_orphaned_analysis_dispatches():

@@ -924,3 +924,55 @@ def test_independent_review_policy_refuses_approval_by_the_proposer(monkeypatch)
     approved = approve_classification(db, analysis_id=analysis.id, variant_id=variant.id, reviewer=reviewer,
                                       expected_version=0, reason="Policy allows the same person")
     assert approved.review_status == ReviewStatus.APPROVED
+
+
+def test_population_and_clinical_database_evidence_can_support_a_manual_proposal():
+    """A manual BA1/BS1 or expert-panel decision cites gnomAD or ClinVar evidence."""
+    db, reviewer, _, analysis, variant, _, classification = seed()
+    db.delete(classification)
+
+    def _evidence(kind, source, record):
+        return Evidence(
+            id=uuid4(), variant_id=variant.id, analysis_id=analysis.id,
+            evidence_type=kind, statement=f"{source} record {record}.",
+            direction="NEUTRAL", source_name=source, source_version="2026",
+            resource_id=None, source_record_id=record,
+            request_fingerprint=f"{kind}-request", response_sha256=f"{kind}-response",
+            request_metadata={}, observed_at=datetime.now(timezone.utc), observation_ids=[],
+            payload={}, created_by_type="SYSTEM", created_by_id="pipeline",
+            evidence_fingerprint=f"{kind}-fingerprint",
+        )
+
+    population = _evidence("POPULATION", "gnomAD v4.1 exomes", "2-21015541-C-G")
+    clinvar = _evidence("CLINICAL_DATABASE", "NCBI ClinVar VCV XML", "VCV000041809")
+    annotation = Annotation(
+        id=uuid4(), variant_id=variant.id, analysis_id=analysis.id,
+        provider_name="Ensembl VEP", provider_version="116",
+        resource_id=None, resource_name="Ensembl VEP", resource_version="116",
+        request_fingerprint="population-review-request", response_sha256="population-review-response",
+        request_metadata={}, observed_at=datetime.now(timezone.utc), retry_count=0,
+        payload={"normalized": {"gene": "APOB"}},
+    )
+    db.add_all([
+        annotation,
+        population,
+        clinvar,
+        WorkflowStep(
+            id=uuid4(), analysis_id=analysis.id, step_id="acmg_assessment", step_order=6,
+            status="REQUIRES_REVIEW", attempt=1, error_code="NO_AUTOMATABLE_CLINGEN_CONTEXT",
+            error_message="No validated applicable specification.", metadata_json={"next_step": "review"},
+        ),
+    ])
+    db.commit()
+
+    context = get_review_bundle(db, analysis_id=analysis.id, variant_id=variant.id)["variant_context"]
+    assert [item["id"] for item in context["population_evidence"]] == [str(population.id)]
+    assert [item["id"] for item in context["clinical_database"]] == [str(clinvar.id)]
+
+    proposal = propose_manual_classification(
+        db, analysis_id=analysis.id, variant_id=variant.id, reviewer=reviewer,
+        result="BENIGN", reason="BA1: filtering allele frequency above the stand-alone threshold.",
+        evidence_ids=(population.id, clinvar.id),
+    )
+    db.commit()
+    assert proposal.metadata_json["evidence_ids"] == [str(population.id), str(clinvar.id)]

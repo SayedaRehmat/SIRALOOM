@@ -1092,6 +1092,8 @@ export type TranslationKey =
   | "workspace.noEvidence"
   | "workspace.humanDecisionWorkspace"
   | "workspace.reviewPending"
+  | "workspace.reviewNoAccess"
+  | "workspace.reviewNoAccessHint"
   | "workspace.automatedOutputProposed"
   | "workspace.proposedCurrent"
   | "workspace.startReview"
@@ -2948,6 +2950,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noEvidence": "No evidence records yet",
     "workspace.humanDecisionWorkspace": "Clinical review workspace",
     "workspace.reviewPending": "Review becomes available after interpretation",
+    "workspace.reviewNoAccess": "You do not have variant review access on this case",
+    "workspace.reviewNoAccessHint": "Classification proposals and approvals need a reviewer role and a review grant on the case team. Ask the lab director.",
     "workspace.automatedOutputProposed": "Computational output is proposed until reviewed.",
     "workspace.proposedCurrent": "Proposed / current",
     "workspace.startReview": "Start review",
@@ -4556,6 +4560,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noEvidence": "لا توجد سجلات أدلة بعد",
     "workspace.humanDecisionWorkspace": "مساحة المراجعة السريرية",
     "workspace.reviewPending": "تتوفر المراجعة بعد اكتمال التفسير",
+    "workspace.reviewNoAccess": "ليست لديك صلاحية مراجعة المتغيرات في هذه الحالة",
+    "workspace.reviewNoAccessHint": "تتطلب مقترحات التصنيف واعتماده دور مراجع وصلاحية مراجعة ضمن فريق الحالة. تواصل مع مدير المختبر.",
     "workspace.automatedOutputProposed": "المخرجات الحسابية مقترحة حتى تتم مراجعتها.",
     "workspace.proposedCurrent": "المقترح / الحالي",
     "workspace.startReview": "بدء المراجعة",
