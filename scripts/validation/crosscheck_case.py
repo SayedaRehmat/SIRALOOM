@@ -259,7 +259,9 @@ def main() -> int:
            "fidelity": check_fidelity(rows, input_alleles)}
     stored = {key(r["chromosome"], r["position"], r["reference"], r["alternate"]) for r in rows}
     if args.truth_vcf and args.truth_bed:
-        truth = vcf_alleles(args.truth_vcf, args.reference, args.region, with_gt=True, bed=args.target_bed)
+        # Target membership is checked on the normalized position (check_truth): filtering the raw
+        # truth records first would drop indels that left-align into a target.
+        truth = vcf_alleles(args.truth_vcf, args.reference, args.region, with_gt=True)
         out["giab_truth"] = check_truth(input_alleles, truth, args.truth_bed, stored, args.target_bed)
     out["annotation_vs_ensembl_rest"] = check_vep(rows, args.vep_sample or None)
     if args.gnomad_sample:
