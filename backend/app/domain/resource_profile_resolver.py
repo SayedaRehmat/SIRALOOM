@@ -160,6 +160,26 @@ def build_workflow_stage_resource_plan(plan: AnalysisResourcePlan) -> list[dict[
     return stage_plan
 
 
+def runtime_adapter_accepts(capability: str, execution: ResolvedResourceExecution) -> bool:
+    """True when the workflow has an adapter for this exact execution contract.
+
+    Only capabilities whose workflow step dispatches through a provider adapter are checked;
+    reference packages, annotation engines and rule specifications are bound by their own steps.
+    """
+    contract = execution.contract
+    if capability == "POPULATION":
+        from backend.app.domain.provider_registry import register_builtin_providers
+
+        return register_builtin_providers().resolve(
+            provider_id=contract.provider_id, provider_version=contract.provider_version
+        ) is not None
+    if capability == "CLINICAL_DATABASE" and contract.provider_id == "NCBI ClinVar":
+        from backend.app.adapters.evidence.clinvar import ClinVarVCVProvider
+
+        return contract.provider_version == ClinVarVCVProvider.provider_version
+    return True
+
+
 def _identity_key(resource: Resource) -> str:
     return "|".join(
         [
@@ -392,10 +412,16 @@ def resolve_analysis_resource_profile(
             require_binding=policy.require_organization_binding_for_lab_resources,
         )
         qualified_candidates: list[tuple[Resource, ResolvedResourceExecution]] = []
+        unexecutable: list[tuple[Resource, ResolvedResourceExecution]] = []
         for candidate in candidates:
             try:
                 execution = resolve_resource_execution(db, resource=candidate)
             except ResourceExecutionError:
+                continue
+            # Preflight must not select a resource that the workflow cannot run: the step
+            # would then continue without its data (for example no population frequencies).
+            if not runtime_adapter_accepts(requirement.capability, execution):
+                unexecutable.append((candidate, execution))
                 continue
             qualified_candidates.append((candidate, execution))
 
@@ -450,7 +476,18 @@ def resolve_analysis_resource_profile(
             if not requirement.required and not candidates:
                 continue
             code = selection_error or "RESOURCE_UNAVAILABLE"
-            if code == "RESOURCE_AMBIGUOUS":
+            if code == "RESOURCE_UNAVAILABLE" and unexecutable:
+                code = "PROVIDER_IMPLEMENTATION_MISSING"
+            if code == "PROVIDER_IMPLEMENTATION_MISSING":
+                contracts = ", ".join(sorted({
+                    f"{item[1].contract.provider_id}@{item[1].contract.provider_version}" for item in unexecutable
+                }))
+                message = (
+                    f"Active {requirement.capability} resource(s) cannot be executed: no runtime adapter "
+                    f"accepts the execution contract {contracts}. Register the resource with the adapter's "
+                    f"provider_version."
+                )
+            elif code == "RESOURCE_AMBIGUOUS":
                 message = (
                     f"Multiple equally preferred qualified candidates exist for "
                     f"{requirement.capability}; activate/bind one deterministic resource."

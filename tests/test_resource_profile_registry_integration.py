@@ -37,6 +37,8 @@ def _resource(
 ) -> Resource:
     resource_id = uuid4()
     location = f"/lab-resources/{name}/{version}"
+    # provider_version names the runtime adapter, not the dataset release.
+    provider_version = "vcf-tabix" if provider == "gnomad-local-tabix" else version
     toolchain = (
         {
             "vep_binary": "/opt/vep/vep",
@@ -64,7 +66,7 @@ def _resource(
         population_definition=None,
         metadata_json={
             "execution": {
-                "provider_version": version,
+                "provider_version": provider_version,
                 "toolchain": toolchain,
             }
         },
@@ -82,7 +84,7 @@ def _resource(
                 "passed": True,
                 "execution_contract": {
                     "provider_id": provider,
-                    "provider_version": version,
+                    "provider_version": provider_version,
                     "access_method": "LOCAL",
                     "endpoint": None,
                     "location": location,
@@ -138,7 +140,7 @@ def _seed_required_resources(db: Session, organization_id):
             db,
             organization_id=organization_id,
             name="gnomAD GRCh38",
-            provider="GNOMAD",
+            provider="gnomad-local-tabix",
             resource_type="POPULATION",
         ),
         "acmg": _resource(
@@ -508,5 +510,38 @@ def test_local_gnomad_adapter_satisfies_the_profile_gnomad_requirement():
                                                      profile_id="WES_GRCh38_STANDARD", analysis_reference_build="GRCh38")
             assert plan.status == "READY", [(i.capability, i.code) for i in plan.issues]
             assert {i.capability: i.resource.id for i in plan.selected}["POPULATION"] == population.id
+    finally:
+        engine.dispose()
+
+
+def test_profile_does_not_select_a_population_resource_no_adapter_can_run():
+    """Live lab finding: a gnomAD resource registered with provider_version=<release> ('4.1')
+    was selected by preflight, and the population step then continued without frequencies."""
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    try:
+        organization_id = uuid4()
+        with Session(engine) as db:
+            db.add(Organization(id=organization_id, name="Adapter lab", external_identifier="adapter-lab"))
+            db.add(ResourceDeploymentProfile(id=uuid4(), organization_id=organization_id, profile_type="LABORATORY",
+                                             profile_version="1", status="ACTIVE"))
+            db.flush()
+            resources = _seed_required_resources(db, organization_id)
+            _resource(db, organization_id=organization_id, name="VEP", provider="VEP",
+                      resource_type="ANNOTATION_ENGINE", version="116")
+            population = resources["population"]
+            population.metadata_json = {"execution": {"provider_version": "4.1", "toolchain": None}}
+            for qualification in db.query(ResourceQualification).filter_by(resource_id=population.id):
+                checks = dict(qualification.checks_json); contract = dict(checks["execution_contract"])
+                contract["provider_version"] = "4.1"; checks["execution_contract"] = contract
+                qualification.checks_json = checks
+            db.commit()
+            plan = resolve_analysis_resource_profile(db, organization_id=organization_id,
+                                                     profile_id="WES_GRCh38_STANDARD", analysis_reference_build="GRCh38")
+            assert plan.status == "BLOCKED"
+            issue = next(i for i in plan.issues if i.capability == "POPULATION")
+            assert issue.code == "PROVIDER_IMPLEMENTATION_MISSING"
+            assert "gnomad-local-tabix@4.1" in issue.message
+            assert "POPULATION" not in {i.capability for i in plan.selected}
     finally:
         engine.dispose()
