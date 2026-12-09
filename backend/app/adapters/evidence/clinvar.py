@@ -434,6 +434,7 @@ def _rows_from_variation_archive(
     )
 
     rows: list[tuple[Any, ...]] = []
+    seen_keys: set[str] = set()
     for location in locations:
         chromosome = str(location.attrib["Chr"])
         position = int(location.attrib.get("positionVCF") or location.attrib["start"])
@@ -445,6 +446,12 @@ def _rows_from_variation_archive(
             location.attrib.get("alternateAlleleVCF")
             or location.attrib["alternateAllele"]
         )
+        # The same allele can be described by more than one location (for example the
+        # record's own location and a submitter's); index each allele once per record.
+        location_key = _variant_key(genome_build, chromosome, position, reference, alternate)
+        if location_key in seen_keys:
+            continue
+        seen_keys.add(location_key)
         aggregate_payload = {
             "vcv": {
                 "accession": vcv_accession,

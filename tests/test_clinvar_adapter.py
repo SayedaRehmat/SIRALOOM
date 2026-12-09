@@ -248,6 +248,8 @@ def test_clinvar_indexes_duplications_that_carry_only_vcf_location_attributes(tm
         <Location>
           <SequenceLocation Assembly="GRCh38" Chr="2" Accession="NC_000002.12" start="47805601" stop="47805602"
               variantLength="1" positionVCF="47805601" referenceAlleleVCF="A" alternateAlleleVCF="AT"/>
+          <SequenceLocation Assembly="GRCh38" Chr="2" start="47805601" stop="47805602"
+              positionVCF="47805601" referenceAlleleVCF="A" alternateAlleleVCF="AT"/>
         </Location>
       </SimpleAllele>
       <RCVList><RCVAccession Accession="RCV000075311" Version="9"/></RCVList>
