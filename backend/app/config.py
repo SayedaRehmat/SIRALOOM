@@ -139,6 +139,9 @@ class Settings(BaseSettings):
 
     celery_concurrency: int = 2
     celery_worker_max_tasks_per_child: int = 20
+    # A RUNNING or CANCEL_REQUESTED analysis that no worker holds and that shows no
+    # progress for this long is resumed (or its cancellation finalized).
+    analysis_execution_stale_minutes: int = 15
     celery_worker_prefetch_multiplier: int = 1
 
     partition_default_resource_class: str = "LIGHT"
