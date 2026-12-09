@@ -322,6 +322,7 @@ def _cached_candidate_ids(db: Session, analysis: Analysis) -> frozenset[UUID] | 
 
 
 _ORDER_CACHE: "OrderedDict[tuple, list[UUID] | None]" = OrderedDict()
+_ORDER_CACHE_MAX_IDS = 1_000_000
 
 
 def _manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
@@ -337,9 +338,11 @@ def _manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
         _ORDER_CACHE.move_to_end(key)
         return _ORDER_CACHE[key]
     order = _expand_manifest_order(db, analysis_id)
-    _ORDER_CACHE[key] = order
-    while len(_ORDER_CACHE) > 8:
-        _ORDER_CACHE.popitem(last=False)
+    # Bounded memory: keep two manifests, and never a genome-scale one (millions of ids).
+    if order is None or len(order) <= _ORDER_CACHE_MAX_IDS:
+        _ORDER_CACHE[key] = order
+        while len(_ORDER_CACHE) > 2:
+            _ORDER_CACHE.popitem(last=False)
     return order
 
 

@@ -9,7 +9,7 @@ const PAGE = 50;
 
 /** Analysed variants of one analysis, filtered and paged on the server (an exome holds ~60k
  *  variants and a genome ~5 million; the browser never loads the complete report). */
-export type VariantPage = { total: number; variants: Row[] };
+export type VariantPage = { total: number; variants: Row[]; queryKey?: string };
 export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDownload }: {
   fetchPage: (params: { view: string; gene: string; maxAf: string; offset: number; limit: number }) => Promise<VariantPage>;
   refreshKey: string; selectedId: string; onSelect: (id: string) => void; onDownload: (format: "csv" | "json") => void;
@@ -31,8 +31,9 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
     // Rows of the previous query must not stay selectable under the new filters.
     setResult(null); setLoading(true); setError("");
     const timer = window.setTimeout(() => {
+      const fetchedFor = `${refreshKey}|${scope}|${gene}|${maxAf}`;
       fetchPage({ view: scope, gene: gene.trim(), maxAf: maxAf.trim(), offset: page * PAGE, limit: PAGE })
-        .then((data) => { if (!cancelled) setResult(data); })
+        .then((data) => { if (!cancelled) setResult({ ...data, queryKey: fetchedFor }); })
         .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); })
         .finally(() => { if (!cancelled) setLoading(false); });
     }, gene || maxAf ? 350 : 0);
@@ -47,10 +48,11 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   const queryKey = `${refreshKey}|${scope}|${gene}|${maxAf}`;
   const [autoSelectedFor, setAutoSelectedFor] = useState("");
   useEffect(() => {
-    if (!visible.length || autoSelectedFor === queryKey) return;
+    // Only rows fetched for the current query count; rows of the previous query are ignored.
+    if (!visible.length || result?.queryKey !== queryKey || autoSelectedFor === queryKey) return;
     setAutoSelectedFor(queryKey);
     if (!visible.some((r) => String(r.variant_id) === selectedId)) onSelect(String(visible[0].variant_id));
-  }, [visible, selectedId, onSelect, queryKey, autoSelectedFor]);
+  }, [visible, selectedId, onSelect, queryKey, autoSelectedFor, result?.queryKey]);
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const current = Math.min(page, pages - 1);
   const af = (value: unknown) => (typeof value === "number" ? (value === 0 ? "0" : value < 0.001 ? value.toExponential(1) : value.toFixed(4)) : "—");
