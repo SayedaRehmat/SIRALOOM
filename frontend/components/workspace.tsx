@@ -190,11 +190,17 @@ async function apiFetch(path: string, init?: RequestInit) {
     const detailObject = detail && typeof detail === "object"
       ? detail as Record<string, unknown>
       : null;
+    // FastAPI validation errors arrive as a list of {loc, msg}; show the messages, not a bare status.
+    const validationMessages = Array.isArray(detail)
+      ? detail.map(item => String((item as { msg?: unknown })?.msg ?? "").replace(/^Value error, /, "")).filter(Boolean)
+      : [];
     const message = typeof detailObject?.message === "string"
       ? detailObject.message
       : typeof detail === "string"
         ? detail
-        : `HTTP ${response.status}`;
+        : validationMessages.length
+          ? validationMessages.join("; ")
+          : `HTTP ${response.status}`;
     const code = typeof detailObject?.code === "string" ? detailObject.code : undefined;
     throw new ApiRequestError(response.status, message, code);
   }

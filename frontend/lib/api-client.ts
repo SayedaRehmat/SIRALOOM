@@ -11,7 +11,13 @@ export async function apiJson<T = any>(path: string, init?: RequestInit): Promis
   const text = await response.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) throw new Error(body?.detail ? (typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail)) : `HTTP ${response.status}`);
+  if (!response.ok) {
+    const detail = body?.detail;
+    const message = typeof detail === "string" ? detail
+      : Array.isArray(detail) ? detail.map((item: any) => String(item?.msg ?? "").replace(/^Value error, /, "")).filter(Boolean).join("; ")
+      : detail?.message ?? (detail ? JSON.stringify(detail) : "");
+    throw new Error(message || `HTTP ${response.status}`);
+  }
   return body as T;
 }
 

@@ -130,6 +130,7 @@ export type TranslationKey =
   | "resources.registered"
   | "resources.qualificationResult"
   | "resources.qualificationBlocked"
+  | "resources.qualificationRunning"
   | "resources.approvalRequested"
   | "resources.approvalDecided"
   | "resources.activated"
@@ -3096,6 +3097,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.registered": "Resource candidate registered.",
     "resources.qualificationResult": "Qualification result",
     "resources.qualificationBlocked": "Qualification failed. Resolve the listed blockers.",
+    "resources.qualificationRunning": "Qualification is running on the analysis worker. This page checks it every 15 seconds.",
     "resources.approvalRequested": "Approval request created.",
     "resources.approvalDecided": "Approval decision recorded.",
     "resources.activated": "Resource activation requested.",
@@ -4692,6 +4694,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.registered": "تم تسجيل المورد المرشّح.",
     "resources.qualificationResult": "نتيجة التأهيل",
     "resources.qualificationBlocked": "فشل التأهيل. عالج العوائق المذكورة.",
+    "resources.qualificationRunning": "يجري التأهيل على عامل التحليل. تتحقق هذه الصفحة منه كل 15 ثانية.",
     "resources.approvalRequested": "تم إنشاء طلب الموافقة.",
     "resources.approvalDecided": "تم تسجيل قرار الموافقة.",
     "resources.activated": "تم طلب تفعيل المورد.",

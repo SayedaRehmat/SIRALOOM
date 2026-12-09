@@ -118,6 +118,7 @@ export default function ResourcesPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [showRegister, setShowRegister] = useState(false);
+  const [pendingQualification, setPendingQualification] = useState<Record<string, boolean>>({});
   const [qualificationVersion, setQualificationVersion] = useState("siraloom-resource-qualification-v1");
   const [decisionReason, setDecisionReason] = useState("");
   const [metadataText, setMetadataText] = useState(METADATA_TEMPLATE);
@@ -251,6 +252,19 @@ export default function ResourcesPage() {
   const LOCAL_STAGING_METHODS = new Set(["LOCAL", "FILE", "LOCAL_ONLY"]);
   const localStagingEnabled = (stagingConfig?.local_source_roots ?? []).length > 0;
   const stagingEnabledFor = (resource: Resource) => resource.access_method === "HTTPS" ? Boolean(stagingConfig?.remote_staging_enabled) : localStagingEnabled;
+  useEffect(() => {
+    const ids = Object.keys(pendingQualification);
+    if (!ids.length) return;
+    const timer = window.setInterval(() => {
+      for (const id of ids) {
+        const resource = resources.find(r => r.resource_id === id);
+        if (resource) void runQualification(resource);
+      }
+    }, 15000);
+    return () => window.clearInterval(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingQualification, resources]);
+
   const resourcesById = useMemo(() => new Map(resources.map(r => [r.resource_id, r])), [resources]);
   const visibleResources = useMemo(() => resources.filter(r =>
     (statusFilter === "ALL" || r.status === statusFilter) &&
@@ -309,7 +323,10 @@ export default function ResourcesPage() {
         body: JSON.stringify({ qualification_version: qualificationVersion.trim() }),
       });
       setQualificationResults(current => ({ ...current, [resource.resource_id]: result }));
-      setMessage(result.passed ? t("resources.qualificationResult") : t("resources.qualificationBlocked"));
+      const running = result.passed == null && ["QUEUED", "IN_PROGRESS"].includes(String(result.outcome ?? ""));
+      setMessage(running ? t("resources.qualificationRunning") : result.passed ? t("resources.qualificationResult") : t("resources.qualificationBlocked"));
+      if (running) setPendingQualification(current => ({ ...current, [resource.resource_id]: true }));
+      else setPendingQualification(current => { const next = { ...current }; delete next[resource.resource_id]; return next; });
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("resources.operationFailed"));
