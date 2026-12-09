@@ -86,3 +86,85 @@ def test_laboratory_candidate_scope_policy_applies_unless_analysis_overrides(tmp
             set_policy(db, organization_id=case.organization_id, key=CANDIDATE_SCOPE,
                        value={"max_population_frequency": 2}, sop_reference="SOP", reason="invalid threshold value",
                        actor_id=case.created_by)
+
+
+def test_case_gene_panel_restricts_the_interpretation_scope(tmp_path):
+    """A virtual panel on exome data: only variants in the panel's (green) genes are interpreted."""
+    from backend.app.infrastructure.db.gene_panels import CaseGenePanel, GenePanel
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'p.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        case = db.get(Case, a.case_id)
+        def annotated(gene, alt_gene=None):
+            vid = uuid4()
+            # The normalizer's shape: selected gene as {"symbol": ...}, transcript genes in hgvs_consequences.
+            consequences = [{"gene_symbol": gene}] + ([{"gene_symbol": alt_gene}] if alt_gene else [])
+            db.add(Annotation(id=uuid4(), variant_id=vid, analysis_id=a.id, provider_name="VEP", provider_version="116",
+                              resource_name="vep", resource_version="116",
+                              payload={"normalized": {"effect": "missense_variant", "gene": {"symbol": gene},
+                                                      "hgvs_consequences": consequences}}))
+            return vid
+        in_panel = annotated("BRCA2")
+        overlapping = annotated("ZAR1L", alt_gene="BRCA2")   # VEP selected another gene: classified under ZAR1L
+        outside = annotated("OR4F5")
+        a.configuration = {"interpretation_panel": {"panels": [{"name": "Additional findings"}], "genes": ["BRCA2", "TP53"]}}
+        # A panel selected for the case later does not change this analysis' scope.
+        panel = GenePanel(id=uuid4(), organization_id=case.organization_id, source="LABORATORY", source_panel_id="X",
+                          name="Later", version="1", content_sha256="0" * 64, created_by=case.created_by,
+                          genes=[{"symbol": "OR4F5", "confidence_level": 3}])
+        db.add(panel); db.flush()
+        db.add(CaseGenePanel(id=uuid4(), case_id=case.id, gene_panel_id=panel.id, selected_by=case.created_by))
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert scope.includes(in_panel) and not scope.includes(overlapping) and not scope.includes(outside)
+    assert scope.metadata()["excluded_outside_panel"] == 2 and scope.metadata()["panel_gene_count"] == 2
+
+
+
+def test_selected_panel_without_green_genes_excludes_everything(tmp_path):
+    from backend.app.infrastructure.db.gene_panels import CaseGenePanel, GenePanel
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'g.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        case = db.get(Case, a.case_id)
+        vid = _variant(db, a, "missense_variant", 0.0001)
+        a.configuration = {"interpretation_panel": {"panels": [{"name": "Amber only"}], "genes": []}}
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert not scope.includes(vid) and scope.metadata()["excluded_outside_panel"] == 1
+
+
+
+def test_unrestricted_snapshot_keeps_the_full_scope(tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'u.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db, {"interpretation_panel": {"restricted": False, "panels": [], "genes": []}})
+        vid = _variant(db, a, "missense_variant", 0.0001)
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert scope.includes(vid) and scope.metadata()["excluded_outside_panel"] == 0
+
+
+
+def test_panel_restricts_scope_in_all_variants_mode(tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'av.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db, {"candidate_scope": {"mode": "ALL_VARIANTS"},
+                       "interpretation_panel": {"restricted": True, "panels": [{"name": "P"}], "genes": ["BRCA2"]}})
+        def annotated(gene, effect):
+            vid = uuid4()
+            db.add(Annotation(id=uuid4(), variant_id=vid, analysis_id=a.id, provider_name="VEP", provider_version="116",
+                              resource_name="vep", resource_version="116",
+                              payload={"normalized": {"effect": effect, "gene": {"symbol": gene}}}))
+            return vid
+        intronic_in_panel = annotated("BRCA2", "intron_variant")
+        coding_outside = annotated("TP53", "missense_variant")
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert scope.includes(intronic_in_panel) and not scope.includes(coding_outside)

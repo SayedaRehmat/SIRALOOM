@@ -152,6 +152,18 @@ def create(
                 detail="assay_id must identify an active, same-organization assay with QC rules",
             )
 
+    # The test scope ordered for the case is fixed when the analysis is created: the green genes
+    # of the case's selected panels at that time decide which variants are interpreted.
+    from backend.app.api.v1.gene_panels import case_panel_genes
+
+    configuration = dict(payload.configuration or {})
+    # Never taken from the client: the scope must be the panels actually selected for the case.
+    configuration.pop("interpretation_panel", None)
+    panel_genes, panels = case_panel_genes(db, cid)
+    # Recorded even without a panel, so a panel selected later does not change this analysis.
+    configuration["interpretation_panel"] = {
+        "restricted": bool(panels), "panels": panels, "genes": sorted(g.upper() for g in panel_genes),
+    }
     try:
         analysis = create_analysis(
             db,
@@ -162,7 +174,7 @@ def create(
             workflow_id=payload.workflow_id,
             workflow_version=payload.workflow_version,
             reference_build=payload.reference_build,
-            configuration=payload.configuration,
+            configuration=configuration,
             created_by=principal.user_id,
             resource_profile_id=payload.resource_profile_id,
             toolchain_profile_id=payload.toolchain_profile_id,
