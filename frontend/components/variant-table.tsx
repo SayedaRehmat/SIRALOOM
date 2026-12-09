@@ -28,7 +28,8 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   useEffect(() => {
     if (!refreshKey) { setResult(null); return; }
     let cancelled = false;
-    setLoading(true); setError("");
+    // Rows of the previous query must not stay selectable under the new filters.
+    setResult(null); setLoading(true); setError("");
     const timer = window.setTimeout(() => {
       fetchPage({ view: scope, gene: gene.trim(), maxAf: maxAf.trim(), offset: page * PAGE, limit: PAGE })
         .then((data) => { if (!cancelled) setResult(data); })

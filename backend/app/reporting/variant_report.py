@@ -111,15 +111,23 @@ def _text(value: object | None) -> str:
     return str(value)
 
 
-def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | None = None) -> list[dict[str, object]]:
-    """Rows of the complete variant report; with variant_ids, only those variants (a table page)."""
+def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | None = None,
+                       *, ids_from_manifest: bool = False) -> list[dict[str, object]]:
+    """Rows of the complete variant report; with variant_ids, only those variants (a table page).
+
+    ids_from_manifest: the ids were already taken from this analysis' manifest (table pages), so
+    the full manifest is not read again for each page.
+    """
     analysis = db.get(Analysis, analysis_id)
     if analysis is None:
         raise ValueError("Analysis not found")
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if variant_ids is not None:
-        allowed = set(variant_ids) if manifest_variant_ids is None else set(variant_ids) & set(manifest_variant_ids)
-        manifest_variant_ids = allowed
+    if variant_ids is not None and ids_from_manifest:
+        manifest_variant_ids = set(variant_ids)
+    else:
+        manifest_variant_ids = get_analysis_variant_ids(analysis, db)
+        if variant_ids is not None:
+            allowed = set(variant_ids) if manifest_variant_ids is None else set(variant_ids) & set(manifest_variant_ids)
+            manifest_variant_ids = allowed
     if manifest_variant_ids is not None:
         variants = sorted(
             rows_by_ids(db, Variant, Variant.id, manifest_variant_ids), key=variant_sort_key
@@ -313,8 +321,29 @@ def _cached_candidate_ids(db: Session, analysis: Analysis) -> frozenset[UUID] | 
     return value
 
 
+_ORDER_CACHE: "OrderedDict[tuple, list[UUID] | None]" = OrderedDict()
+
+
 def _manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
-    """Variant ids in normalized-record order (partition ordinal, then position in the partition)."""
+    """Variant ids in normalized-record order, expanded once per analysis manifest (cached)."""
+    from sqlalchemy import func
+
+    from backend.app.infrastructure.db.models import AnalysisPartition
+
+    count = int(db.scalar(select(func.count()).select_from(AnalysisPartition).where(
+        AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.step_id == "normalize")) or 0)
+    key = (str(analysis_id), count)
+    if key in _ORDER_CACHE:
+        _ORDER_CACHE.move_to_end(key)
+        return _ORDER_CACHE[key]
+    order = _expand_manifest_order(db, analysis_id)
+    _ORDER_CACHE[key] = order
+    while len(_ORDER_CACHE) > 8:
+        _ORDER_CACHE.popitem(last=False)
+    return order
+
+
+def _expand_manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
     from backend.app.infrastructure.db.models import AnalysisPartition
 
     partitions = db.execute(
@@ -323,7 +352,10 @@ def _manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
         ).order_by(AnalysisPartition.ordinal)
     ).scalars().all()
     if not partitions:
-        return None
+        # A normalization that succeeded with no records is an authoritative empty manifest.
+        analysis = db.get(Analysis, analysis_id)
+        manifest = get_analysis_variant_ids(analysis, db) if analysis is not None else None
+        return [] if manifest is not None else None
     order: list[UUID] = []
     seen: set[UUID] = set()
     for metadata in partitions:
@@ -417,7 +449,7 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
             .order_by(Variant.chromosome, Variant.position, Variant.reference, Variant.alternate)))
         matching = [vid for vid in legacy if passes(vid)]
         total, page_ids = len(matching), matching[offset:offset + limit]
-    rows = build_variant_rows(db, analysis_id, set(page_ids)) if page_ids else []
+    rows = build_variant_rows(db, analysis_id, set(page_ids), ids_from_manifest=order is not None) if page_ids else []
     position = {vid: index for index, vid in enumerate(page_ids)}
     rows.sort(key=lambda r: position.get(UUID(str(r["variant_id"])), 0))
     return {"analysis_id": str(analysis_id), "view": view, "gene": gene_filter, "max_af": max_af, "total": total,

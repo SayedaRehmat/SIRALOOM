@@ -186,3 +186,14 @@ def test_candidate_scope_is_reused_across_pages(monkeypatch):
     for offset in (0, 50, 100):
         variant_table_page(db, analysis.id, view="candidates", offset=offset)
     assert calls["n"] == 1
+
+
+def test_variant_table_honours_a_successful_empty_manifest():
+    from backend.app.reporting.variant_report import variant_table_page
+
+    db, _principal, analysis, _variant = seed()
+    db.add(WorkflowStep(id=uuid4(), analysis_id=analysis.id, step_id="normalize", step_order=2, status="SUCCEEDED",
+                        metadata_json={"partition_count": 0, "streaming": True}))
+    db.commit()
+    page = variant_table_page(db, analysis.id, view="all")
+    assert page["total"] == 0 and page["variants"] == []
