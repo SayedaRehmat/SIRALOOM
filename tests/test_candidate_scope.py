@@ -86,3 +86,33 @@ def test_laboratory_candidate_scope_policy_applies_unless_analysis_overrides(tmp
             set_policy(db, organization_id=case.organization_id, key=CANDIDATE_SCOPE,
                        value={"max_population_frequency": 2}, sop_reference="SOP", reason="invalid threshold value",
                        actor_id=case.created_by)
+
+
+def test_case_gene_panel_restricts_the_interpretation_scope(tmp_path):
+    """A virtual panel on exome data: only variants in the panel's (green) genes are interpreted."""
+    from backend.app.infrastructure.db.gene_panels import CaseGenePanel, GenePanel
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'p.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        case = db.get(Case, a.case_id)
+        def annotated(gene, alt_gene=None):
+            vid = uuid4()
+            consequences = [{"gene_symbol": gene}] + ([{"gene_symbol": alt_gene}] if alt_gene else [])
+            db.add(Annotation(id=uuid4(), variant_id=vid, analysis_id=a.id, provider_name="VEP", provider_version="116",
+                              resource_name="vep", resource_version="116",
+                              payload={"normalized": {"effect": "missense_variant", "gene": gene, "consequences": consequences}}))
+            return vid
+        in_panel = annotated("BRCA2")
+        overlapping = annotated("ZAR1L", alt_gene="BRCA2")   # VEP picked another gene at the locus
+        outside = annotated("OR4F5")
+        panel = GenePanel(id=uuid4(), organization_id=case.organization_id, source="LABORATORY", source_panel_id="SF",
+                          name="ACMG SF v3.2", version="3.2", content_sha256="0" * 64, created_by=case.created_by,
+                          genes=[{"symbol": "BRCA2", "confidence_level": 3}, {"symbol": "TP53", "confidence_level": 3}])
+        db.add(panel); db.flush()
+        db.add(CaseGenePanel(id=uuid4(), case_id=case.id, gene_panel_id=panel.id, selected_by=case.created_by))
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert scope.includes(in_panel) and scope.includes(overlapping) and not scope.includes(outside)
+    assert scope.metadata()["excluded_outside_panel"] == 1 and scope.metadata()["panel_gene_count"] == 2

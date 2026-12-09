@@ -217,16 +217,19 @@ def build_variant_rows(db: Session, analysis_id: UUID) -> list[dict[str, object]
         })
     # Whether each variant is a candidate the laboratory's interpretation scope requires to be
     # classified (same rule as the ACMG step and the report gate; computed from the fields above).
-    from backend.app.domain.candidate_scope import effective_scope_configuration, scope_frequencies, scope_policy, scope_reason
+    from backend.app.domain.candidate_scope import case_scope_panel_genes, effective_scope_configuration, scope_frequencies, scope_policy, scope_reason
 
     mode, threshold = scope_policy(effective_scope_configuration(db, analysis))
     frequency = scope_frequencies(db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.availability, PopulationObservation.allele_frequency,
     ).where(PopulationObservation.analysis_id == analysis_id)))
+    panel = case_scope_panel_genes(db, analysis)
     for row in rows:
         vid = UUID(str(row["variant_id"]))
-        reason = scope_reason(mode, threshold, str((summary_by_variant.get(vid) or {}).get("effect") or ""), frequency.get(vid))
+        genes = {str(row.get("gene") or "")} | {str(a.get("gene") or "") for a in row.get("gene_alternatives") or []}
+        reason = scope_reason(mode, threshold, str((summary_by_variant.get(vid) or {}).get("effect") or ""), frequency.get(vid),
+                              {g for g in genes if g}, panel)
         row["interpretation_scope"] = "IN_SCOPE" if reason is None else f"OUT_OF_SCOPE_{reason}"
     # The laboratory's own history of each variant (prior signed classifications, other cases carrying it).
     from backend.app.domain.lab_history import lab_history

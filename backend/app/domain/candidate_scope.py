@@ -39,6 +39,8 @@ class CandidateScope:
     in_scope: int
     excluded_common: int
     excluded_consequence: int
+    excluded_outside_panel: int = 0
+    panel_gene_count: int = 0
 
     def includes(self, variant_id: UUID) -> bool:
         return self.variant_ids is None or variant_id in self.variant_ids
@@ -47,7 +49,9 @@ class CandidateScope:
         return {"mode": self.mode, "max_population_frequency": self.max_population_frequency,
                 "total_variants": self.total, "in_scope": self.in_scope,
                 "excluded_common": self.excluded_common,
-                "excluded_non_coding_non_splice": self.excluded_consequence}
+                "excluded_non_coding_non_splice": self.excluded_consequence,
+                "excluded_outside_panel": self.excluded_outside_panel,
+                "panel_gene_count": self.panel_gene_count}
 
 
 def scope_policy(configuration: dict | None) -> tuple[str, float]:
@@ -107,15 +111,38 @@ def scope_frequencies(rows) -> dict[UUID, float]:
     return frequency
 
 
-def scope_reason(mode: str, threshold: float, effect: str, af: float | None) -> str | None:
-    """None when the variant is in scope, otherwise why it is not."""
+def scope_reason(mode: str, threshold: float, effect: str, af: float | None,
+                 genes: set[str] | None = None, panel_genes: set[str] | None = None) -> str | None:
+    """None when the variant is in scope, otherwise why it is not.
+
+    With a gene panel selected for the case (a virtual panel on exome or genome data), only
+    variants in the panel's genes are interpreted; the report states the panel as the test scope.
+    """
     if mode == "ALL_VARIANTS":
         return None
     if not _consequence_qualifies(str(effect or "")):
         return "NON_CODING_NON_SPLICE"
     if af is not None and af > threshold:
         return "COMMON"
+    if panel_genes and not ({g.upper() for g in (genes or set())} & panel_genes):
+        return "OUTSIDE_PANEL"
     return None
+
+
+def variant_genes(normalized: dict) -> set[str]:
+    """Every gene symbol the annotation reports for the variant (overlapping genes included)."""
+    genes = {str(normalized.get(key) or "").strip().upper() for key in ("gene", "symbol", "gene_symbol")}
+    for item in normalized.get("consequences") or []:
+        if isinstance(item, dict):
+            genes.add(str(item.get("gene_symbol") or item.get("symbol") or "").strip().upper())
+    return {g for g in genes if g}
+
+
+def case_scope_panel_genes(db, analysis) -> set[str]:
+    from backend.app.api.v1.gene_panels import case_panel_genes
+
+    genes, _ = case_panel_genes(db, analysis.case_id)
+    return {g.upper() for g in genes}
 
 
 def compute_candidate_scope(db, analysis) -> CandidateScope:
@@ -130,9 +157,10 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
         PopulationObservation.availability, PopulationObservation.allele_frequency,
     ).where(PopulationObservation.analysis_id == analysis.id)))
 
+    panel = case_scope_panel_genes(db, analysis)
     seen: set[UUID] = set()
     in_scope: set[UUID] = set()
-    common = consequence = 0
+    common = consequence = outside_panel = 0
     stream = db.execute(
         select(Annotation.variant_id, Annotation.payload).where(Annotation.analysis_id == analysis.id)
         .execution_options(yield_per=200)
@@ -145,14 +173,18 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
             continue
         normalized = (payload or {}).get("normalized") or {}
         effect = normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or ""
-        reason = scope_reason(mode, threshold, str(effect), frequency.get(vid))
+        reason = scope_reason(mode, threshold, str(effect), frequency.get(vid), variant_genes(normalized), panel)
         if reason == "NON_CODING_NON_SPLICE":
             consequence += 1
             continue
         if reason == "COMMON":
             common += 1
             continue
+        if reason == "OUTSIDE_PANEL":
+            outside_panel += 1
+            continue
         in_scope.add(vid)
     if mode == "ALL_VARIANTS":
         return CandidateScope(mode, threshold, None, len(seen), len(seen), 0, 0)
-    return CandidateScope(mode, threshold, frozenset(in_scope), len(seen), len(in_scope), common, consequence)
+    return CandidateScope(mode, threshold, frozenset(in_scope), len(seen), len(in_scope), common, consequence,
+                          outside_panel, len(panel))
