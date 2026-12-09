@@ -262,3 +262,15 @@ def test_report_finalization_creates_approval_lineage(monkeypatch):
     content = build_report_content(d, a, "en", report_type="CLINICAL_INTERPRETATION")
     r=Report(id=uuid4(),case_id=c.id,analysis_id=a.id,report_version=1,language='en',report_type='CLINICAL_INTERPRETATION',status='DRAFT',artifact_id=d.query(Artifact).first().id,content_json=content); d.add(r); d.commit()
     out=finalize_report(d,report_id=r.id,approver_id=u.id,reason='Approved after review'); d.commit(); assert out.status=='FINAL' and out.approved_by==u.id
+
+
+def test_report_test_scope_is_the_analysis_panel_snapshot():
+    """The report states the panels the analysis was interpreted against, not the case's current ones."""
+    d, _, _, _, a, _ = seed(True)
+    assert build_report_content(d, a, "en")["test_scope"] == {"gene_panels": [], "panel_gene_count": 0}
+    a.configuration = {**(a.configuration or {}), "interpretation_panel": {
+        "panels": [{"name": "Additional findings health related - adults", "version": "2.4", "source": "PANELAPP_GE"}],
+        "genes": ["APC", "BRCA1", "BRCA2"]}}
+    d.commit()
+    scope = build_report_content(d, a, "en")["test_scope"]
+    assert scope["panel_gene_count"] == 3 and scope["gene_panels"][0]["version"] == "2.4"

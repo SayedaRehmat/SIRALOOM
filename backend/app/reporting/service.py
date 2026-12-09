@@ -911,15 +911,20 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
     )
     versions = report_resource_versions(analysis)
     technical_quality = technical_quality_snapshot(db, analysis.id)
-    from backend.app.api.v1.gene_panels import case_panel_genes
     from backend.app.api.v1.quality import coverage_gaps
 
-    panel_genes, panels = case_panel_genes(db, analysis.case_id)
+    # The test scope is the one fixed for this analysis when it was created (the interpretation
+    # scope), not the case's current panel selection.
+    snapshot = (analysis.configuration or {}).get("interpretation_panel")
+    if isinstance(snapshot, dict):
+        panels, panel_gene_count = list(snapshot.get("panels") or []), len(snapshot.get("genes") or [])
+    else:
+        panels, panel_gene_count = [], 0
     gaps = coverage_gaps(db, analysis)
 
     return {
         "report_schema_version": "1.4.0",
-        "test_scope": {"gene_panels": panels, "panel_gene_count": len(panel_genes)},
+        "test_scope": {"gene_panels": panels, "panel_gene_count": panel_gene_count},
         "coverage_gaps": gaps,
         "report_version": 1,
         "report_status": "DRAFT",
