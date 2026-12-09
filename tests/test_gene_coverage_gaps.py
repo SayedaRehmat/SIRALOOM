@@ -18,3 +18,18 @@ def test_coverage_gaps_use_case_panel_scope(monkeypatch):
     assert [g["gene"] for g in gaps["below_threshold"]] == ["KCNQ2"]
     assert gaps["not_reported"] == ["STXBP1"]
     assert gaps["genes_in_scope"] == 3 and gaps["genes_with_coverage"] == 2
+
+
+def test_coverage_gaps_use_the_analysis_panel_snapshot_when_present():
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from backend.app.api.v1.quality import coverage_gaps
+
+    db = MagicMock()
+    db.scalars.return_value.all.return_value = []
+    analysis = SimpleNamespace(id=uuid4(), case_id=uuid4(), configuration={
+        "interpretation_panel": {"panels": [{"name": "Snapshot"}], "genes": ["BRCA1", "BRCA2"]}})
+    gaps = coverage_gaps(db, analysis)
+    assert gaps["panels"] == [{"name": "Snapshot"}] and gaps["genes_in_scope"] == 2
+    assert gaps["not_reported"] == ["BRCA1", "BRCA2"]

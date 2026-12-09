@@ -157,8 +157,10 @@ def create(
     from backend.app.api.v1.gene_panels import case_panel_genes
 
     configuration = dict(payload.configuration or {})
+    # Never taken from the client: the scope must be the panels actually selected for the case.
+    configuration.pop("interpretation_panel", None)
     panel_genes, panels = case_panel_genes(db, cid)
-    if panels and "interpretation_panel" not in configuration:
+    if panels:
         configuration["interpretation_panel"] = {"panels": panels, "genes": sorted(g.upper() for g in panel_genes)}
     try:
         analysis = create_analysis(
