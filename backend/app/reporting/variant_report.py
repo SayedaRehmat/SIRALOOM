@@ -165,7 +165,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     populations = db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.allele_frequency, PopulationObservation.allele_number,
-        PopulationObservation.availability,
+        PopulationObservation.availability, PopulationObservation.population_level,
     ).where(PopulationObservation.analysis_id == analysis_id, *_only(PopulationObservation.variant_id, variant_ids))).all()
     evidence = db.execute(select(Evidence.variant_id, Evidence.evidence_type).where(Evidence.analysis_id == analysis_id, *_only(Evidence.variant_id, variant_ids))).all()
     acmg = db.execute(select(ACMGAssessment.variant_id, ACMGAssessment.criterion).where(ACMGAssessment.analysis_id == analysis_id, *_only(ACMGAssessment.variant_id, variant_ids))).all()
@@ -195,7 +195,8 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
         consequence, protein_change = summary.get("consequence"), summary.get("protein_change")
         clinvar, functional, splice = summary.get("clinvar"), summary.get("functional"), summary.get("splice")
 
-        by_code = {p.population_code: p for p in pop_by_variant.get(variant.id, [])}
+        # gnomAD columns: primary population rows only (secondary cohorts default to code GLOBAL).
+        by_code = {p.population_code: p for p in pop_by_variant.get(variant.id, []) if p.population_level != "SECONDARY"}
         global_pop = by_code.get("GLOBAL")
         mid_pop = by_code.get("MID")
         local_pop = by_code.get("LOCAL")
@@ -352,8 +353,9 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
     frequencies: dict[UUID, float] = {}
     if max_af is not None:
         for vid, af in db.execute(select(PopulationObservation.variant_id, PopulationObservation.allele_frequency).where(
+            # The primary gnomAD global observation (the AF the table shows), not a secondary cohort.
             PopulationObservation.analysis_id == analysis_id, PopulationObservation.population_code == "GLOBAL",
-            PopulationObservation.availability == "AVAILABLE",
+            PopulationObservation.population_level != "SECONDARY", PopulationObservation.availability == "AVAILABLE",
         )):
             if af is not None:
                 frequencies[vid] = float(af)
@@ -369,8 +371,10 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
         total, page_ids = len(matching), matching[offset:offset + limit]
     elif selected is None and max_af is None:
         # Legacy analysis without a manifest: order and page in the database.
+        from sqlalchemy import func
+
         base = select(Variant.id).where(Variant.id.in_(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))
-        total = len(db.scalars(base).all())
+        total = int(db.scalar(select(func.count()).select_from(base.subquery())) or 0)
         page_ids = list(db.scalars(base.order_by(Variant.chromosome, Variant.position, Variant.reference, Variant.alternate)
                                    .offset(offset).limit(limit)))
     else:
