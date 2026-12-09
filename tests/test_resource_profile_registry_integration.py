@@ -641,3 +641,29 @@ def test_clingen_evidence_is_not_a_clinvar_candidate_and_population_contract_is_
             assert issue.code == "PROVIDER_IMPLEMENTATION_MISSING"
     finally:
         engine.dispose()
+
+
+def test_clinvar_evidence_does_not_raise_clingen_limitations():
+    """Live lab: with only ClinVar registered as EVIDENCE, the plan reported ClinGen limitations."""
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    try:
+        organization_id = uuid4()
+        with Session(engine) as db:
+            db.add(Organization(id=organization_id, name="ClinVar only lab", external_identifier="clinvar-only-lab"))
+            db.add(ResourceDeploymentProfile(id=uuid4(), organization_id=organization_id, profile_type="LABORATORY",
+                                             profile_version="1", status="ACTIVE"))
+            db.flush()
+            _seed_required_resources(db, organization_id)
+            _resource(db, organization_id=organization_id, name="VEP", provider="VEP",
+                      resource_type="ANNOTATION_ENGINE", version="116")
+            _resource(db, organization_id=organization_id, name="NCBI ClinVar", provider="NCBI ClinVar",
+                      resource_type="EVIDENCE", version="2026-12")
+            db.commit()
+            plan = resolve_analysis_resource_profile(db, organization_id=organization_id,
+                                                     profile_id="WES_GRCh38_STANDARD", analysis_reference_build="GRCh38")
+            capabilities = {i.capability for i in plan.issues}
+            assert "CLINGEN_VARIANT_ASSERTION" not in capabilities
+            assert "CLINGEN_GENE_DISEASE_VALIDITY" not in capabilities
+    finally:
+        engine.dispose()

@@ -251,6 +251,10 @@ def _candidate_resources(
 
     candidates: list[Resource] = []
     for resource in rows:
+        if capability in {CLINGEN_VARIANT_ASSERTION, CLINGEN_GENE_DISEASE_VALIDITY} and resource.resource_type == "EVIDENCE":
+            # A ClinVar (or other) EVIDENCE resource is not a ClinGen assertion source.
+            if not _matches_known_provider(resource, capability):
+                continue
         if capability == "CLINICAL_DATABASE" and resource.resource_type == "EVIDENCE":
             # Only clinical-database providers (ClinVar); other EVIDENCE resources such as
             # ClinGen assertions serve their own capabilities.
