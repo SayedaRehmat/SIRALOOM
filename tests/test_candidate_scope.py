@@ -107,17 +107,19 @@ def test_case_gene_panel_restricts_the_interpretation_scope(tmp_path):
                                                       "hgvs_consequences": consequences}}))
             return vid
         in_panel = annotated("BRCA2")
-        overlapping = annotated("ZAR1L", alt_gene="BRCA2")   # VEP picked another gene at the locus
+        overlapping = annotated("ZAR1L", alt_gene="BRCA2")   # VEP selected another gene: classified under ZAR1L
         outside = annotated("OR4F5")
-        panel = GenePanel(id=uuid4(), organization_id=case.organization_id, source="LABORATORY", source_panel_id="SF",
-                          name="ACMG SF v3.2", version="3.2", content_sha256="0" * 64, created_by=case.created_by,
-                          genes=[{"symbol": "BRCA2", "confidence_level": 3}, {"symbol": "TP53", "confidence_level": 3}])
+        a.configuration = {"interpretation_panel": {"panels": [{"name": "Additional findings"}], "genes": ["BRCA2", "TP53"]}}
+        # A panel selected for the case later does not change this analysis' scope.
+        panel = GenePanel(id=uuid4(), organization_id=case.organization_id, source="LABORATORY", source_panel_id="X",
+                          name="Later", version="1", content_sha256="0" * 64, created_by=case.created_by,
+                          genes=[{"symbol": "OR4F5", "confidence_level": 3}])
         db.add(panel); db.flush()
         db.add(CaseGenePanel(id=uuid4(), case_id=case.id, gene_panel_id=panel.id, selected_by=case.created_by))
         db.commit()
         scope = compute_candidate_scope(db, a)
-    assert scope.includes(in_panel) and scope.includes(overlapping) and not scope.includes(outside)
-    assert scope.metadata()["excluded_outside_panel"] == 1 and scope.metadata()["panel_gene_count"] == 2
+    assert scope.includes(in_panel) and not scope.includes(overlapping) and not scope.includes(outside)
+    assert scope.metadata()["excluded_outside_panel"] == 2 and scope.metadata()["panel_gene_count"] == 2
 
 
 
@@ -130,11 +132,7 @@ def test_selected_panel_without_green_genes_excludes_everything(tmp_path):
         a = _case(db)
         case = db.get(Case, a.case_id)
         vid = _variant(db, a, "missense_variant", 0.0001)
-        panel = GenePanel(id=uuid4(), organization_id=case.organization_id, source="PANELAPP_GE", source_panel_id="1",
-                          name="Amber only", version="1.0", content_sha256="0" * 64, created_by=case.created_by,
-                          genes=[{"symbol": "TP53", "confidence_level": 2}])
-        db.add(panel); db.flush()
-        db.add(CaseGenePanel(id=uuid4(), case_id=case.id, gene_panel_id=panel.id, selected_by=case.created_by))
+        a.configuration = {"interpretation_panel": {"panels": [{"name": "Amber only"}], "genes": []}}
         db.commit()
         scope = compute_candidate_scope(db, a)
     assert not scope.includes(vid) and scope.metadata()["excluded_outside_panel"] == 1
