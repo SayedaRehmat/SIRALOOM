@@ -180,6 +180,8 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
     common = consequence = outside_panel = 0
     stream = db.execute(
         select(Annotation.variant_id, Annotation.payload).where(Annotation.analysis_id == analysis.id)
+        # Deterministic first annotation per variant (the one the variant table displays).
+        .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
         .execution_options(yield_per=200)
     )
     for vid, payload in stream:

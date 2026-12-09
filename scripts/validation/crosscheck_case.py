@@ -95,8 +95,35 @@ def zygosity(gt: str) -> str:
     return "HET" if nonref else "REF"
 
 
-def in_bed(bed: list[tuple[str, int, int]], chrom: str, pos: int) -> bool:
-    return any(c == chrom and s < pos <= e for c, s, e in bed)
+def bed_index(path: str) -> dict[str, tuple[list[int], list[int]]]:
+    """Merged, sorted intervals per chromosome (BED half-open) for O(log n) lookups."""
+    import bisect  # noqa: F401  (used by in_bed)
+    raw: dict[str, list[tuple[int, int]]] = {}
+    for line in Path(path).read_text().splitlines():
+        if not line or line.startswith(("#", "track", "browser")):
+            continue
+        c, start, end, *_ = line.split("\t")
+        raw.setdefault(c.removeprefix("chr"), []).append((int(start), int(end)))
+    index: dict[str, tuple[list[int], list[int]]] = {}
+    for c, intervals in raw.items():
+        intervals.sort()
+        starts: list[int] = []
+        ends: list[int] = []
+        for start, end in intervals:
+            if starts and start <= ends[-1]:
+                ends[-1] = max(ends[-1], end)
+            else:
+                starts.append(start); ends.append(end)
+        index[c] = (starts, ends)
+    return index
+
+
+def in_bed(index: dict[str, tuple[list[int], list[int]]], chrom: str, pos: int) -> bool:
+    import bisect
+
+    starts, ends = index.get(chrom.removeprefix("chr"), ([], []))
+    i = bisect.bisect_left(starts, pos) - 1   # last interval with start < pos (BED start is 0-based)
+    return i >= 0 and pos <= ends[i]
 
 
 def check_fidelity(rows, input_alleles) -> dict:
@@ -107,11 +134,13 @@ def check_fidelity(rows, input_alleles) -> dict:
             "not_in_input": sorted(stored - expected)[:50], "extra_count": len(stored - expected)}
 
 
-def check_truth(input_alleles: dict[str, str], truth: dict[str, str], bed_path: str, stored: set[str]) -> dict:
-    bed = [(c.removeprefix("chr"), int(s), int(e)) for c, s, e, *_ in (l.split("\t") for l in Path(bed_path).read_text().splitlines() if l)]
+def check_truth(input_alleles: dict[str, str], truth: dict[str, str], bed_path: str, stored: set[str],
+                target_bed: str | None = None) -> dict:
+    bed = bed_index(bed_path)
+    target = bed_index(target_bed) if target_bed else None
     def confident(k):
         chrom, pos, *_ = k.split(":")
-        return in_bed(bed, chrom, int(pos))
+        return in_bed(bed, chrom, int(pos)) and (target is None or in_bed(target, chrom, int(pos)))
     query = {k: g for k, g in input_alleles.items() if confident(k) and k in stored and zygosity(g) != "REF"}
     truth_c = {k: g for k, g in truth.items() if confident(k)}
     tp = set(query) & set(truth_c)
@@ -119,7 +148,7 @@ def check_truth(input_alleles: dict[str, str], truth: dict[str, str], bed_path: 
     fp = set(query) - set(truth_c)
     fn = set(truth_c) - set(query)
     return {
-        "scope": "GIAB v4.2.1 confident regions in the analysed interval; allele-level match after bcftools norm",
+        "scope": "GIAB v4.2.1 confident regions" + (" within the target regions" if target_bed else " in the analysed interval") + "; allele-level match after bcftools norm",
         "truth_variants": len(truth_c), "siraloom_variants": len(query), "true_positives": len(tp),
         "false_positives": len(fp), "false_negatives": len(fn),
         "recall": round(len(tp) / len(truth_c), 4) if truth_c else None,
@@ -218,6 +247,7 @@ def main() -> int:
     ap.add_argument("--base", required=True); ap.add_argument("--email", required=True); ap.add_argument("--password", required=True)
     ap.add_argument("--analysis", required=True); ap.add_argument("--input-vcf", required=True); ap.add_argument("--reference", required=True)
     ap.add_argument("--truth-vcf"); ap.add_argument("--truth-bed"); ap.add_argument("--region")
+    ap.add_argument("--target-bed", help="restrict the truth comparison to these regions (for example exome targets)")
     ap.add_argument("--gnomad-sample", type=int, default=60); ap.add_argument("--out", required=True)
     ap.add_argument("--gnomad-dataset", choices=("joint", "exome", "genome"), default="joint",
                     help="gnomAD v4 dataset the laboratory resource holds (AC/AN compared field by field)")
@@ -229,8 +259,10 @@ def main() -> int:
            "fidelity": check_fidelity(rows, input_alleles)}
     stored = {key(r["chromosome"], r["position"], r["reference"], r["alternate"]) for r in rows}
     if args.truth_vcf and args.truth_bed:
+        # Target membership is checked on the normalized position (check_truth): filtering the raw
+        # truth records first would drop indels that left-align into a target.
         truth = vcf_alleles(args.truth_vcf, args.reference, args.region, with_gt=True)
-        out["giab_truth"] = check_truth(input_alleles, truth, args.truth_bed, stored)
+        out["giab_truth"] = check_truth(input_alleles, truth, args.truth_bed, stored, args.target_bed)
     out["annotation_vs_ensembl_rest"] = check_vep(rows, args.vep_sample or None)
     if args.gnomad_sample:
         out["population_vs_gnomad_api"] = check_gnomad(rows, args.gnomad_sample, args.gnomad_dataset)

@@ -112,3 +112,88 @@ def test_variant_report_hides_stored_frequency_without_denominator():
     db.commit()
     row = build_variant_rows(db, analysis.id)[0]
     assert row["gnomad_exomes_af"] is None
+
+
+def test_variant_table_page_filters_and_pages_on_the_server():
+    """Exome scale: the browser loads one filtered page, never the complete report."""
+    from backend.app.infrastructure.db.models import Variant
+    from backend.app.reporting.variant_report import variant_table_page
+
+    db, _principal, analysis, first = seed()
+    extra = []
+    for position, gene, effect in [(1000, "TP53", "missense_variant"), (2000, "OR4F5", "intergenic_variant"),
+                                   (3000, "BRCA2", "synonymous_variant")]:
+        v = Variant(id=uuid4(), genome_build="GRCh38", chromosome="1", position=position, reference="A", alternate="G",
+                    normalization_status="NORMALIZED", canonical_key=f"GRCh38:1:{position}:A:G", identifiers={})
+        db.add(v); db.add(Annotation(id=uuid4(), variant_id=v.id, analysis_id=analysis.id, provider_name="test",
+                                     provider_version="1", resource_name="test", resource_version="1",
+                                     payload={"normalized": {"gene": {"symbol": gene}, "effect": effect}}))
+        extra.append(v)
+    db.commit()
+
+    everything = variant_table_page(db, analysis.id, view="all", limit=2)
+    assert everything["total"] == 4 and len(everything["variants"]) == 2
+    assert [r["position"] for r in everything["variants"]] == [1000, 2000]          # genome order, first page
+    second = variant_table_page(db, analysis.id, view="all", offset=2, limit=2)
+    assert [r["position"] for r in second["variants"]] == [3000, first.position]
+    coding = variant_table_page(db, analysis.id, view="coding")
+    assert coding["total"] == 2                                                      # the two missense variants
+    tp53 = variant_table_page(db, analysis.id, view="all", gene="tp5")
+    assert tp53["total"] == 1 and tp53["variants"][0]["gene"] == "TP53"
+    candidates = variant_table_page(db, analysis.id, view="candidates")
+    assert {r["interpretation_scope"] for r in candidates["variants"]} == {"IN_SCOPE"}
+
+
+def test_variant_table_applies_af_before_paging_and_follows_the_manifest_order():
+    from backend.app.infrastructure.db.models import Variant
+    from backend.app.reporting.variant_report import variant_table_page
+
+    db, _principal, analysis, first = seed()   # first variant: global AF 0.0001
+    later = Variant(id=uuid4(), genome_build="GRCh38", chromosome="2", position=5, reference="A", alternate="T",
+                    normalization_status="NORMALIZED", canonical_key="GRCh38:2:5:A:T", identifiers={})
+    db.add(later)
+    db.add(Annotation(id=uuid4(), variant_id=later.id, analysis_id=analysis.id, provider_name="test", provider_version="1",
+                      resource_name="test", resource_version="1",
+                      payload={"normalized": {"gene": {"symbol": "TTN"}, "effect": "missense_variant"}}))
+    resource_id = db.query(PopulationObservation).first().resource_id
+    db.add(PopulationObservation(id=uuid4(), analysis_id=analysis.id, variant_id=later.id, resource_id=resource_id,
+                                 population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
+                                 allele_count=20, allele_number=100, allele_frequency=0.2, availability="AVAILABLE"))
+    # Manifest order puts the chromosome 2 variant first.
+    db.add(AnalysisPartition(id=uuid4(), analysis_id=analysis.id, step_id="normalize", partition_key="0:2", ordinal=0,
+                             record_start=0, record_end=2, variant_count=2, status="SUCCEEDED",
+                             metadata_json={"variant_ids": [str(later.id), str(first.id)]}))
+    db.commit()
+    page = variant_table_page(db, analysis.id, view="all", limit=1)
+    assert page["total"] == 2 and page["variants"][0]["variant_id"] == str(later.id)
+    rare = variant_table_page(db, analysis.id, view="all", max_af=0.01, limit=1)
+    assert rare["total"] == 1 and rare["variants"][0]["variant_id"] == str(first.id)
+
+
+def test_candidate_scope_is_reused_across_pages(monkeypatch):
+    import backend.app.domain.candidate_scope as scope_module
+    from backend.app.reporting.variant_report import variant_table_page
+
+    db, _principal, analysis, _first = seed()
+    calls = {"n": 0}
+    real = scope_module.compute_candidate_scope
+
+    def counting(*args, **kwargs):
+        calls["n"] += 1
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(scope_module, "compute_candidate_scope", counting)
+    for offset in (0, 50, 100):
+        variant_table_page(db, analysis.id, view="candidates", offset=offset)
+    assert calls["n"] == 1
+
+
+def test_variant_table_honours_a_successful_empty_manifest():
+    from backend.app.reporting.variant_report import variant_table_page
+
+    db, _principal, analysis, _variant = seed()
+    db.add(WorkflowStep(id=uuid4(), analysis_id=analysis.id, step_id="normalize", step_order=2, status="SUCCEEDED",
+                        metadata_json={"partition_count": 0, "streaming": True}))
+    db.commit()
+    page = variant_table_page(db, analysis.id, view="all")
+    assert page["total"] == 0 and page["variants"] == []
