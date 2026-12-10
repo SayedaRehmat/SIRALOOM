@@ -441,6 +441,14 @@ def evaluate_pp3_bp4(
     )
 
 
+def _other_transcript_scores(observations: dict[str, Any], predictor: str) -> dict[str, float]:
+    key = f"{predictor.strip().casefold()}_other_transcripts"
+    for name, value in observations.items():
+        if str(name).strip().casefold() == key and isinstance(value, dict):
+            return {str(k): v for k, v in value.items() if _finite_float(v) is not None}
+    return {}
+
+
 def _evaluate_predictor_intervals(
     predictor_observations: dict[str, Any],
     *,
@@ -459,14 +467,20 @@ def _evaluate_predictor_intervals(
     raw_score = matching_values[0] if len(matching_values) == 1 else None
     score = _finite_float(raw_score)
     if score is None:
+        others = _other_transcript_scores(predictor_observations, predictor)
+        reason = (f"Required calibrated predictor '{predictor}' is unavailable."
+                  if raw_score in (None, "") else f"Calibrated predictor '{predictor}' returned an invalid score.")
+        if others and raw_score in (None, ""):
+            listed = ", ".join(f"{tid} {value}" for tid, value in others.items())
+            reason = (f"{predictor} has no score on the selected transcript; scores on other transcripts: {listed}. "
+                      "The reviewer decides whether a transcript with a score is relevant.")
         return EvaluatorResult(
-            criterion, False, None, direction, "REQUIRES_REVIEW",
-            f"Required calibrated predictor '{predictor}' is unavailable."
-            if raw_score in (None, "") else f"Calibrated predictor '{predictor}' returned an invalid score.",
+            criterion, False, None, direction, "REQUIRES_REVIEW", reason,
             metadata={
                 "predictor": predictor,
                 "input_status": "AMBIGUOUS" if len(matching_values) > 1 else
                 "MISSING" if raw_score in (None, "") else "INVALID",
+                **({"other_transcript_scores": others} if others else {}),
             },
         )
     for interval in intervals:

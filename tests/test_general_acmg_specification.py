@@ -150,3 +150,32 @@ def test_disease_context_policy_accepts_only_the_two_modes():
         "mode": "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"}
     with pytest.raises(LaboratoryPolicyError):
         _validate(CLINGEN_DISEASE_CONTEXT, {"mode": "ANYTHING"})
+
+
+def test_missing_score_on_selected_transcript_lists_other_transcripts_for_review():
+    from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
+
+    raw = {
+        "chr": "20", "pos": 36916979, "ref": "A", "alt": "C", "transcript": "ENST00000646673.2",
+        "predictors": {"REVEL": None},
+        "consequences": [
+            {"transcript_id": "ENST00000262878.5", "revel": 0.965},
+            {"transcript_id": "ENST00000646673.2"},
+        ],
+    }
+    computational = normalize_annotation_payload("VEP", raw)["computational"]
+    assert computational == {"revel_other_transcripts": {"ENST00000262878.5": 0.965}}
+    result = evaluate_pp3_bp4(computational, criterion="PP3", profile={"PP3": {
+        "predictor": "REVEL", "calibration": CALIBRATION, "intervals": PP3_INTERVALS}})
+    # Never borrowed as the selected transcript's score: left for the reviewer, with the scores shown.
+    assert result.status == "REQUIRES_REVIEW" and result.strength is None
+    assert "ENST00000262878.5 0.965" in result.reason
+    assert result.metadata["other_transcript_scores"] == {"ENST00000262878.5": 0.965}
+
+
+def test_score_on_selected_transcript_is_used_without_other_transcripts():
+    from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
+
+    raw = {"predictors": {"REVEL": {"revel": 0.066}},
+           "consequences": [{"transcript_id": "A", "revel": 0.093}, {"transcript_id": "B", "revel": 0.066}]}
+    assert normalize_annotation_payload("VEP", raw)["computational"] == {"revel": 0.066}
