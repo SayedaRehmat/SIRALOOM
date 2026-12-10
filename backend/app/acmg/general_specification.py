@@ -1,0 +1,175 @@
+"""General ACMG/AMP specification for genes without a ClinGen expert-panel specification.
+
+Most genes have no ClinGen Variant Curation Expert Panel (VCEP) specification. Clinical
+laboratories classify variants in those genes with the ACMG/AMP 2015 criteria (Richards
+et al., 2015) as refined by the ClinGen Sequence Variant Interpretation (SVI) Working
+Group. This module provides that general specification as an installable snapshot so the
+same governed path used for VCEP specifications applies:
+
+* the criterion texts below are verbatim quotations of the published recommendations;
+* the laboratory director configures every numeric evaluator parameter with a citation
+  to that text (or to a laboratory SOP), exactly as for an imported CSpec specification;
+* the director approves the specification for automation (audited);
+* the selector uses it only for a gene that has no gene-specific validated
+  specification, and the binding records that the general specification was applied.
+
+Criteria without an automated evaluator are listed so that the classification is never
+combined from a subset of the evidence: they are left for the reviewer, who completes
+and approves the classification.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+GENERAL_SPECIFICATION_ID = "CLINGEN-SVI-GENERAL-ACMG-AMP"
+GENERAL_SPECIFICATION_VERSION = "1.0.0"
+GENERAL_GENE_SCOPE = "*"
+
+SOURCES: dict[str, dict[str, str]] = {
+    "RICHARDS_2015": {
+        "citation": "Richards S, et al. Standards and guidelines for the interpretation of sequence variants. "
+                    "Genet Med. 2015;17:405-424.",
+        "doi": "10.1038/gim.2015.30",
+    },
+    "GHOSH_2018": {
+        "citation": "Ghosh R, et al. Updated recommendation for the benign stand-alone ACMG/AMP criterion. "
+                    "Hum Mutat. 2018;39:1525-1530.",
+        "doi": "10.1002/humu.23642",
+    },
+    "SVI_PM2_2020": {
+        "citation": "ClinGen Sequence Variant Interpretation Recommendation for PM2 - Version 1.0 "
+                    "(approved September 4, 2020).",
+        "url": "https://clinicalgenome.org/site/assets/files/5182/pm2_-_svi_recommendation_-_approved_sept2020.pdf",
+    },
+    "PEJAVER_2022": {
+        "citation": "Pejaver V, et al. Calibration of computational tools for missense variant pathogenicity "
+                    "classification and ClinGen recommendations for PP3 and BP4 criteria. "
+                    "Am J Hum Genet. 2022;109:2163-2177.",
+        "doi": "10.1016/j.ajhg.2022.10.013",
+    },
+}
+
+# Pejaver et al. 2022, Table 2, REVEL row (benign intervals Very Strong, Strong, Moderate,
+# Supporting; pathogenic intervals Supporting, Moderate, Strong; no Very Strong pathogenic).
+_REVEL_TABLE_2 = (
+    "REVEL | Benign (BP4) Very Strong ≤0.003 | Strong (0.003, 0.016] | Moderate (0.016, 0.183] | "
+    "Supporting (0.183, 0.290] | Pathogenic (PP3) Supporting [0.644, 0.773) | Moderate [0.773, 0.932) | "
+    "Strong ≥0.932"
+)
+_PEJAVER_RECOMMENDATION = (
+    "For missense variants, to determine evidence for codes PP3 and BP4, we recommend that, for most "
+    "situations, clinical laboratories use a single tool, genome-wide, that can reach the strong level of "
+    "evidence for pathogenicity and moderate for benignity (BayesDel, MutPred2, REVEL, or VEST4 among the "
+    "tools evaluated here)."
+)
+_PEJAVER_PM1 = (
+    "we recommend that laboratories limit the sum of the evidence strength of PP3 and PM1 to strong."
+)
+
+_AUTOMATED: dict[str, dict[str, Any]] = {
+    "BA1": {
+        "strengths": ["Stand Alone"],
+        "specification_text": [{
+            "strength": "Stand Alone",
+            "text": "Allele frequency is >0.05 in any general continental population dataset of at least "
+                    "2,000 observed alleles and found in a gene without a gene- or variant-specific BA1 "
+                    "modification.",
+        }],
+        "sources": ["GHOSH_2018"],
+    },
+    "PM2": {
+        "strengths": ["Supporting"],
+        "specification_text": [{
+            "strength": "Supporting",
+            "text": "The ClinGen Sequence Variant Interpretation (SVI) Working Group proposes decreasing the "
+                    "weight of criterion PM2 (“Absent from controls, or at extremely low frequency if "
+                    "recessive, in Exome Sequencing Project, 1000Genomes Project, or Exome Aggregation "
+                    "Consortium”) from a Moderate strength level to a Supporting strength level "
+                    "(PM2_Supporting).",
+        }],
+        "sources": ["SVI_PM2_2020"],
+        "configuration_note": "The recommendation states no numeric frequency; the laboratory sets the "
+                              "frequency and allele-number limits by SOP (laboratory policy citation).",
+    },
+    "PP3": {
+        "strengths": ["Supporting", "Moderate", "Strong"],
+        "specification_text": [
+            {"strength": "Supporting", "text": _REVEL_TABLE_2},
+            {"strength": "Moderate", "text": _REVEL_TABLE_2},
+            {"strength": "Strong", "text": _REVEL_TABLE_2},
+            {"strength": None, "text": _PEJAVER_RECOMMENDATION},
+            {"strength": None, "text": _PEJAVER_PM1},
+        ],
+        "sources": ["PEJAVER_2022"],
+    },
+    "BP4": {
+        "strengths": ["Supporting", "Moderate", "Strong", "Very Strong"],
+        "specification_text": [
+            {"strength": "Supporting", "text": _REVEL_TABLE_2},
+            {"strength": "Moderate", "text": _REVEL_TABLE_2},
+            {"strength": "Strong", "text": _REVEL_TABLE_2},
+            {"strength": "Very Strong", "text": _REVEL_TABLE_2},
+            {"strength": None, "text": _PEJAVER_RECOMMENDATION},
+        ],
+        "sources": ["PEJAVER_2022"],
+    },
+    "BS1": {
+        "strengths": ["Strong"],
+        "specification_text": [],
+        "sources": ["RICHARDS_2015"],
+        "configuration_note": "BS1 depends on the prevalence, penetrance and genetic heterogeneity of the "
+                              "disorder; there is no general threshold. Configure per laboratory SOP or "
+                              "leave for the reviewer.",
+    },
+    "PVS1": {
+        "strengths": ["Very Strong"],
+        "specification_text": [],
+        "sources": ["RICHARDS_2015"],
+        "configuration_note": "SIRALOOM flags loss-of-function candidates for review; it does not apply the "
+                              "PVS1 decision tree automatically.",
+    },
+}
+
+# Criteria of Richards et al. 2015 without an automated evaluator. They remain in the
+# specification so the reviewer completes them before a classification is final.
+_REVIEWER_ASSESSED = (
+    "PS1", "PS2", "PS3", "PS4", "PM1", "PM3", "PM4", "PM5", "PM6",
+    "PP1", "PP2", "PP4", "PP5", "BS2", "BS3", "BS4", "BP1", "BP2", "BP3", "BP5", "BP6", "BP7",
+)
+
+
+def general_specification_criteria() -> dict[str, dict[str, Any]]:
+    criteria = {code: dict(entry) for code, entry in _AUTOMATED.items()}
+    for code in _REVIEWER_ASSESSED:
+        criteria[code] = {
+            "strengths": [],
+            "specification_text": [],
+            "sources": ["RICHARDS_2015"],
+            "assessment": "REVIEWER",
+        }
+    return criteria
+
+
+def general_specification_payload() -> dict[str, Any]:
+    """The immutable snapshot content, with a SHA-256 over its canonical JSON."""
+    body = {
+        "specification_id": GENERAL_SPECIFICATION_ID,
+        "version": GENERAL_SPECIFICATION_VERSION,
+        "framework": "ACMG/AMP",
+        "title": "ACMG/AMP 2015 criteria with ClinGen SVI general recommendations",
+        "applies_to": "Genes without a gene-specific validated ClinGen specification",
+        "gene_scope": [GENERAL_GENE_SCOPE],
+        "disease_scope": [],
+        "criteria": general_specification_criteria(),
+        "sources": SOURCES,
+        "compiled_by": "SIRALOOM from the published recommendations cited per criterion; "
+                       "not a ClinGen Criteria Specification Registry record.",
+    }
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return {**body, "sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest()}
+
+
+def is_general_specification(gene_scope: Any) -> bool:
+    return isinstance(gene_scope, (list, tuple)) and list(gene_scope) == [GENERAL_GENE_SCOPE]

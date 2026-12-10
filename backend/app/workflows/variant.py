@@ -5081,8 +5081,14 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 # Laboratory policy for cases that name no disease (e.g. exome without a
                 # working diagnosis): apply the gene's single disease-scoped ClinGen
                 # specification, recorded as assumed, or (default) require a case disease.
+                disease_context_mode = analysis.configuration.get("clingen_disease_context")
+                if not disease_context_mode and case is not None:
+                    from backend.app.domain.laboratory_policy import CLINGEN_DISEASE_CONTEXT, active_policy
+
+                    disease_policy = active_policy(db, case.organization_id, CLINGEN_DISEASE_CONTEXT)
+                    disease_context_mode = (disease_policy.value or {}).get("mode") if disease_policy else None
                 assume_disease_scope = not disease and str(
-                    analysis.configuration.get("clingen_disease_context") or "REQUIRE_CASE_DISEASE"
+                    disease_context_mode or "REQUIRE_CASE_DISEASE"
                 ).upper() == "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"
                 assessment_service = ACMGSpecificationAssessmentService()
                 acmg_runtime_resource = None

@@ -358,6 +358,20 @@ def evaluate_pp3_bp4(
             f"{criterion} requires calibration provenance: calibration_id, model_version, "
             "validation_dataset, and calibration_reference"
         )
+    intervals = cfg.get("intervals")
+    if intervals is not None:
+        if not predictor or not isinstance(intervals, list) or not intervals:
+            raise EvaluatorConfigurationError(
+                f"{criterion} requires an explicitly calibrated predictor and score intervals"
+            )
+        return _evaluate_predictor_intervals(
+            predictor_observations,
+            criterion=criterion,
+            predictor=str(predictor),
+            intervals=intervals,
+            calibration={field: calibration[field].strip() for field in required_calibration_fields},
+            evidence_ids=evidence_ids,
+        )
     if not predictor or (minimum is None and maximum is None):
         raise EvaluatorConfigurationError(
             f"{criterion} requires an explicitly calibrated predictor and score interval"
@@ -424,6 +438,59 @@ def evaluate_pp3_bp4(
             "maximum_score": maximum,
             "calibration": {field: calibration[field].strip() for field in required_calibration_fields},
         },
+    )
+
+
+def _evaluate_predictor_intervals(
+    predictor_observations: dict[str, Any],
+    *,
+    criterion: str,
+    predictor: str,
+    intervals: list[dict[str, Any]],
+    calibration: dict[str, str],
+    evidence_ids: tuple[str, ...],
+) -> EvaluatorResult:
+    """Graded PP3/BP4: the configured interval containing the score gives the strength."""
+    direction = "PATHOGENIC" if criterion == "PP3" else "BENIGN"
+    matching_values = [
+        value for key, value in predictor_observations.items()
+        if str(key).strip().casefold() == predictor.strip().casefold()
+    ]
+    raw_score = matching_values[0] if len(matching_values) == 1 else None
+    score = _finite_float(raw_score)
+    if score is None:
+        return EvaluatorResult(
+            criterion, False, None, direction, "REQUIRES_REVIEW",
+            f"Required calibrated predictor '{predictor}' is unavailable."
+            if raw_score in (None, "") else f"Calibrated predictor '{predictor}' returned an invalid score.",
+            metadata={
+                "predictor": predictor,
+                "input_status": "AMBIGUOUS" if len(matching_values) > 1 else
+                "MISSING" if raw_score in (None, "") else "INVALID",
+            },
+        )
+    for interval in intervals:
+        if not isinstance(interval, dict) or interval.get("strength") not in {"SUPPORTING", "MODERATE", "STRONG", "VERY_STRONG"}:
+            raise EvaluatorConfigurationError(f"{criterion} score interval is malformed")
+        low = _finite_float(interval.get("minimum_score"))
+        high = _finite_float(interval.get("maximum_score"))
+        if low is not None:
+            if score < low or (score == low and interval.get("minimum_inclusive") is False):
+                continue
+        if high is not None:
+            if score > high or (score == high and interval.get("maximum_inclusive") is False):
+                continue
+        return EvaluatorResult(
+            criterion, True, interval["strength"], direction, "PROPOSED",
+            f"{criterion}_{interval['strength'].title()}: calibrated predictor {predictor} score {score} "
+            f"lies in the configured interval.",
+            evidence_ids=tuple(evidence_ids),
+            metadata={"predictor": predictor, "score": score, "interval": dict(interval), "calibration": calibration},
+        )
+    return EvaluatorResult(
+        criterion, False, None, direction, "NOT_MET",
+        f"{criterion} not met: calibrated predictor {predictor} score {score} is outside every configured interval.",
+        metadata={"predictor": predictor, "score": score, "intervals": [dict(i) for i in intervals], "calibration": calibration},
     )
 
 

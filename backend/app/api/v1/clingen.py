@@ -133,6 +133,52 @@ def import_specification(
     db.commit()
     return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version, "validated_for_automation": row.validated_for_automation, "validation_status": row.validation_status, "criteria": sorted(row.criteria), "gene_scope": row.gene_scope, "disease_scope": row.disease_scope}
 
+@router.post("/clingen/specifications/general")
+def install_general_specification(
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Install the general ACMG/AMP + ClinGen SVI specification (unapproved until the director approves it)."""
+    from backend.app.acmg.general_specification import (
+        GENERAL_SPECIFICATION_ID,
+        GENERAL_SPECIFICATION_VERSION,
+        general_specification_payload,
+    )
+
+    require_role(principal, scientific_governance_roles())
+    payload = general_specification_payload()
+    existing = db.scalar(select(ClinGenSpecification).where(
+        ClinGenSpecification.specification_id == GENERAL_SPECIFICATION_ID,
+        ClinGenSpecification.version == GENERAL_SPECIFICATION_VERSION,
+    ))
+    if existing is not None:
+        # Never reset a configured or approved specification by re-installing it.
+        return {"id": str(existing.id), "specification_id": existing.specification_id, "version": existing.version,
+                "validated_for_automation": existing.validated_for_automation,
+                "validation_status": existing.validation_status, "created": False}
+    row = ClinGenSpecification(
+        id=uuid4(), specification_id=GENERAL_SPECIFICATION_ID, version=GENERAL_SPECIFICATION_VERSION,
+        provider="ClinGen", framework="ACMG/AMP", source_iri=None, modified_at=None,
+        gene_scope=list(payload["gene_scope"]), disease_scope=[], criteria=payload["criteria"],
+        raw_payload=payload, retrieved_at=datetime.now(timezone.utc),
+        request_fingerprint=None, response_sha256=payload["sha256"],
+        request_metadata={"origin": "SIRALOOM_COMPILED_GENERAL_SPECIFICATION"},
+        validated_for_automation=False, validation_status="UNVALIDATED",
+    )
+    db.add(row)
+    AuditService(db).record(
+        event_type="CLINGEN_SPECIFICATION_IMPORTED", case_id=None, analysis_id=None,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION",
+        subject_id=str(row.id), operation="IMPORT",
+        after_state={"specification_id": row.specification_id, "version": row.version,
+                     "validated_for_automation": False, "sha256": payload["sha256"]},
+        reason="Installed the general ACMG/AMP specification with ClinGen SVI recommendations",
+    )
+    db.commit()
+    return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version,
+            "validated_for_automation": False, "validation_status": row.validation_status, "created": True}
+
+
 @router.get("/clingen/specifications/select")
 def select_specification(
     gene: str,

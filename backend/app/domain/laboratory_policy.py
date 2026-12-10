@@ -17,6 +17,15 @@ REVIEW_INDEPENDENCE: whether a second person must approve what another prepared 
 as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:
 
     {"classification_approval": true | false, "report_signout": true | false}
+
+CLINGEN_DISEASE_CONTEXT: how a gene's disease-scoped ClinGen expert-panel specification is used when
+the case names no disease (for example screening or secondary-findings panels, where the disease is
+the one the gene is reported for). Value:
+
+    {"mode": "REQUIRE_CASE_DISEASE" | "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"}
+
+With ASSUME_..., a gene with a single validated specification is assessed under that specification's
+disease scope, recorded as assumed; the reviewer confirms the phenotype fits.
 """
 from __future__ import annotations
 
@@ -28,7 +37,9 @@ from sqlalchemy import select
 CALLER_PIPELINES = "CALLER_PIPELINES"
 CANDIDATE_SCOPE = "CANDIDATE_SCOPE"
 REVIEW_INDEPENDENCE = "REVIEW_INDEPENDENCE"
-KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE})
+CLINGEN_DISEASE_CONTEXT = "CLINGEN_DISEASE_CONTEXT"
+CLINGEN_DISEASE_CONTEXT_MODES = frozenset({"REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"})
+KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -54,6 +65,13 @@ def _validate(key: str, value: dict) -> dict:
                 raise LaboratoryPolicyError(f"REVIEW_INDEPENDENCE.{field} must be true or false")
             clean[field] = value[field]
         return clean
+    if key == CLINGEN_DISEASE_CONTEXT:
+        mode = str(value.get("mode") or "").strip().upper()
+        if mode not in CLINGEN_DISEASE_CONTEXT_MODES:
+            raise LaboratoryPolicyError(
+                f"CLINGEN_DISEASE_CONTEXT.mode must be one of {sorted(CLINGEN_DISEASE_CONTEXT_MODES)}"
+            )
+        return {"mode": mode}
     if key == CANDIDATE_SCOPE:
         from backend.app.domain.candidate_scope import scope_policy
 

@@ -450,6 +450,12 @@ export type TranslationKey =
   | "specs.save"
   | "specs.saved"
   | "specs.reapprove"
+  | "specs.invalidJson"
+  | "specs.generalInstalled"
+  | "specs.generalExists"
+  | "specs.generalHelp"
+  | "specs.installGeneral"
+  | "specs.allOtherGenes"
   | "specs.reapproveReason"
   | "specs.reapprovalRequired"
   | "specs.approved"
@@ -619,6 +625,12 @@ export type TranslationKey =
   | "policies.independentApproval"
   | "policies.independentSignout"
   | "policies.approveIndependence"
+  | "policies.diseaseContext"
+  | "policies.diseaseContextDefault"
+  | "policies.diseaseContextMode"
+  | "policies.diseaseRequire"
+  | "policies.diseaseAssume"
+  | "policies.approveDiseaseContext"
   | "reports.signoutReason"
   | "reports.signoutReasonPlaceholder"
   | "variants.scopeCandidates"
@@ -2255,6 +2267,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "specs.save": "Save configuration",
     "specs.saved": "configuration saved; re-approval required",
     "specs.reapprove": "Approve for automation",
+    "specs.invalidJson": "Intervals and calibration must be valid JSON.",
+    "specs.generalInstalled": "General ACMG/AMP specification installed. Configure its criteria with citations, then approve it for automation.",
+    "specs.generalExists": "The general ACMG/AMP specification is already installed.",
+    "specs.generalHelp": "Genes without a ClinGen expert-panel specification can be assessed with the general ACMG/AMP criteria as refined by the ClinGen SVI Working Group (BA1, PM2_Supporting, calibrated REVEL intervals for PP3/BP4). It is used only after the director configures and approves it.",
+    "specs.installGeneral": "Install general ACMG/AMP + ClinGen SVI specification",
+    "specs.allOtherGenes": "All genes without a specific specification",
     "specs.reapproveReason": "Approval reason",
     "specs.reapprovalRequired": "Not approved for automated assessment.",
     "specs.approved": "Approved for automation",
@@ -2477,6 +2495,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.independentApproval": "Classification approval by a person other than the proposer",
     "policies.independentSignout": "Report sign-out by a person other than the preparer",
     "policies.approveIndependence": "Approve review policy",
+    "policies.diseaseContext": "ClinGen specification when the case names no disease",
+    "policies.diseaseContextDefault": "Default: a disease-scoped expert-panel specification is used only when the case names that disease.",
+    "policies.diseaseContextMode": "Policy",
+    "policies.diseaseRequire": "Require the case to name the disease",
+    "policies.diseaseAssume": "Use the gene's single expert-panel specification and its disease scope (recorded as assumed; reviewer confirms)",
+    "policies.approveDiseaseContext": "Approve disease-context policy",
     "reports.signoutReason": "Sign-out statement",
     "reports.signoutReasonPlaceholder": "Basis for releasing this report",
     "variants.scopeCandidates": "Candidates to classify",
@@ -3865,6 +3889,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "specs.save": "حفظ التهيئة",
     "specs.saved": "تم حفظ التهيئة؛ يلزم إعادة الاعتماد",
     "specs.reapprove": "اعتماد للأتمتة",
+    "specs.invalidJson": "يجب أن تكون الفترات وبيانات المعايرة بصيغة JSON صحيحة.",
+    "specs.generalInstalled": "تم تثبيت مواصفة ACMG/AMP العامة. اضبط معاييرها مع الاستشهادات ثم اعتمدها للأتمتة.",
+    "specs.generalExists": "مواصفة ACMG/AMP العامة مثبتة بالفعل.",
+    "specs.generalHelp": "يمكن تقييم الجينات التي لا توجد لها مواصفة من لجنة خبراء ClinGen بمعايير ACMG/AMP العامة كما حدّثها فريق ClinGen SVI (BA1 وPM2_Supporting وفترات REVEL المعايرة لـ PP3/BP4). لا تُستخدم إلا بعد أن يضبطها مدير المختبر ويعتمدها.",
+    "specs.installGeneral": "تثبيت مواصفة ACMG/AMP العامة مع توصيات ClinGen SVI",
+    "specs.allOtherGenes": "جميع الجينات التي لا توجد لها مواصفة خاصة",
     "specs.reapproveReason": "سبب الاعتماد",
     "specs.reapprovalRequired": "غير معتمدة للتقييم الآلي.",
     "specs.approved": "معتمدة للأتمتة",
@@ -4087,6 +4117,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.independentApproval": "اعتماد التصنيف من شخص غير مقترحه",
     "policies.independentSignout": "اعتماد التقرير من شخص غير معدّه",
     "policies.approveIndependence": "اعتماد سياسة المراجعة",
+    "policies.diseaseContext": "مواصفة ClinGen عندما لا تحدد الحالة مرضًا",
+    "policies.diseaseContextDefault": "الافتراضي: لا تُستخدم مواصفة لجنة الخبراء المحددة بمرض إلا عندما تحدد الحالة ذلك المرض.",
+    "policies.diseaseContextMode": "السياسة",
+    "policies.diseaseRequire": "يجب أن تحدد الحالة المرض",
+    "policies.diseaseAssume": "استخدام مواصفة لجنة الخبراء الوحيدة للجين ونطاقها المرضي (تُسجَّل كافتراض ويؤكدها المراجع)",
+    "policies.approveDiseaseContext": "اعتماد سياسة سياق المرض",
     "reports.signoutReason": "بيان الاعتماد",
     "reports.signoutReasonPlaceholder": "أساس إصدار هذا التقرير",
     "variants.scopeCandidates": "مرشحة للتصنيف",

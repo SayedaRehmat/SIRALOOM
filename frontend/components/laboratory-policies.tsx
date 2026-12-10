@@ -34,6 +34,9 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const [independentSignout, setIndependentSignout] = useState(false);
   const [indepSop, setIndepSop] = useState("");
   const [indepReason, setIndepReason] = useState("");
+  const [diseaseMode, setDiseaseMode] = useState("REQUIRE_CASE_DISEASE");
+  const [diseaseSop, setDiseaseSop] = useState("");
+  const [diseaseReason, setDiseaseReason] = useState("");
 
   const load = useCallback(async () => {
     try { setPolicies(await apiFetch("/laboratory-policies") ?? []); }
@@ -45,6 +48,10 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const callerPolicy = active("CALLER_PIPELINES");
   const scopePolicy = active("CANDIDATE_SCOPE");
   const independencePolicy = active("REVIEW_INDEPENDENCE");
+  const diseasePolicy = active("CLINGEN_DISEASE_CONTEXT");
+  useEffect(() => {
+    if (diseasePolicy) setDiseaseMode(String(diseasePolicy.value?.mode ?? "REQUIRE_CASE_DISEASE"));
+  }, [diseasePolicy]);
   useEffect(() => {
     if (!independencePolicy) return;
     setIndependentApproval(Boolean(independencePolicy.value?.classification_approval));
@@ -139,6 +146,23 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
           <label>{t("policies.reason")}<input value={indepReason} onChange={(e) => setIndepReason(e.target.value)} maxLength={2000} /></label>
           <button type="button" className="primary" disabled={saving || !sopValid(indepSop, indepReason)}
             onClick={() => void save("REVIEW_INDEPENDENCE", { classification_approval: independentApproval, report_signout: independentSignout }, indepSop, indepReason).then((ok) => { if (ok) setIndepReason(""); })}>{t("policies.approveIndependence")}</button>
+        </>}
+      </div>
+
+      <h3 className="settings-subhead">{t("policies.diseaseContext")}</h3>
+      <p className="muted">{diseasePolicy ? `v${diseasePolicy.version} · ${diseasePolicy.sop_reference}` : t("policies.diseaseContextDefault")}</p>
+      <div className="m10-form-grid">
+        <label>{t("policies.diseaseContextMode")}<select value={diseaseMode} disabled={!canEdit} onChange={(e) => setDiseaseMode(e.target.value)}>
+          <option value="REQUIRE_CASE_DISEASE">{t("policies.diseaseRequire")}</option>
+          <option value="ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE">{t("policies.diseaseAssume")}</option>
+        </select></label>
+        <span />
+        <span />
+        {canEdit && <>
+          <label>{t("policies.sop")}<input value={diseaseSop} onChange={(e) => setDiseaseSop(e.target.value)} maxLength={200} placeholder="SOP-INT-006" /></label>
+          <label>{t("policies.reason")}<input value={diseaseReason} onChange={(e) => setDiseaseReason(e.target.value)} maxLength={2000} /></label>
+          <button type="button" className="primary" disabled={saving || !sopValid(diseaseSop, diseaseReason)}
+            onClick={() => void save("CLINGEN_DISEASE_CONTEXT", { mode: diseaseMode }, diseaseSop, diseaseReason).then((ok) => { if (ok) setDiseaseReason(""); })}>{t("policies.approveDiseaseContext")}</button>
         </>}
       </div>
 
