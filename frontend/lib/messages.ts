@@ -1092,6 +1092,9 @@ export type TranslationKey =
   | "cases.callerReviewSopPrompt"
   | "cases.callerReviewRecorded"
   | "workspace.cancelAnalysis"
+  | "workspace.resumeAnalysis"
+  | "workspace.resumeAnalysisHelp"
+  | "workspace.analysisResumed"
   | "workspace.cancelReasonPrompt"
   | "workspace.cancelRequested"
   | "workspace.analysisCancelled"
@@ -2984,6 +2987,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.callerReviewSopPrompt": "SOP reference for the validated caller pipeline:",
     "cases.callerReviewRecorded": "Caller review recorded. The file can now be analysed.",
     "workspace.cancelAnalysis": "Cancel analysis",
+    "workspace.resumeAnalysis": "Resume analysis",
+    "workspace.resumeAnalysisHelp": "Runs the analysis again from the step that stopped; completed steps are kept.",
+    "workspace.analysisResumed": "Analysis queued to resume from the step that stopped.",
     "workspace.cancelReasonPrompt": "Reason for cancelling this analysis (recorded in the audit trail):",
     "workspace.cancelRequested": "Cancellation requested. The analysis stops at the next safe point.",
     "workspace.analysisCancelled": "Analysis cancelled.",
@@ -4628,6 +4634,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.callerReviewSopPrompt": "مرجع إجراء التشغيل القياسي لمسار أداة الاستدعاء المعتمد:",
     "cases.callerReviewRecorded": "سُجلت مراجعة أداة الاستدعاء. يمكن الآن تحليل الملف.",
     "workspace.cancelAnalysis": "إلغاء التحليل",
+    "workspace.resumeAnalysis": "استئناف التحليل",
+    "workspace.resumeAnalysisHelp": "يعيد تشغيل التحليل من الخطوة التي توقف عندها مع الاحتفاظ بالخطوات المكتملة.",
+    "workspace.analysisResumed": "أُدرج التحليل في قائمة الانتظار للاستئناف من الخطوة التي توقف عندها.",
     "workspace.cancelReasonPrompt": "سبب إلغاء هذا التحليل (يُسجَّل في سجل التدقيق):",
     "workspace.cancelRequested": "طُلب الإلغاء. سيتوقف التحليل عند أقرب نقطة آمنة.",
     "workspace.analysisCancelled": "أُلغي التحليل.",

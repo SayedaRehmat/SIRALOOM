@@ -920,6 +920,27 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     }
   };
 
+  const resumeAnalysis = async () => {
+    if (!analysisId) return;
+    setBusy(true);
+    try {
+      const started = await apiFetch(`/analyses/${analysisId}/start`, { method: "POST" });
+      setPreflightResult(started);
+      setAnalysis(await apiFetch(`/analyses/${analysisId}`));
+      setPollingEpoch(epoch => epoch + 1);
+      if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
+        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${issue.message}`).join(" · ");
+        setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
+      } else {
+        setMessage(t("workspace.analysisResumed"));
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t("workspace.analysisStartFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const cancelAnalysis = async () => {
     if (!analysisId) return;
     const reason = window.prompt(t("workspace.cancelReasonPrompt"));
@@ -1400,7 +1421,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         </section>
 
         <section id="analysis-workflow" className="panel workflow-panel">
-          <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div><div className="panel-actions">{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}{analysisId && ["CREATED", "QUEUED", "RUNNING"].includes(String(analysis?.status)) && <button type="button" className="secondary" disabled={busy} onClick={cancelAnalysis}>{t("workspace.cancelAnalysis")}</button>}</div></div>
+          <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div><div className="panel-actions">{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}{analysisId && ["CREATED", "QUEUED", "RUNNING"].includes(String(analysis?.status)) && <button type="button" className="secondary" disabled={busy} onClick={cancelAnalysis}>{t("workspace.cancelAnalysis")}</button>}{analysisId && ["FAILED", "RESOURCE_FAILURE", "BLOCKED"].includes(String(analysis?.status)) && <button type="button" className="primary" disabled={busy} onClick={resumeAnalysis} title={t("workspace.resumeAnalysisHelp")}>{t("workspace.resumeAnalysis")}</button>}</div></div>
           <div className="timeline">
             {steps.map(([id, label], index) => {
               const step = (analysis?.steps as Step[] | undefined)?.find((item) => item.step_id === id);
