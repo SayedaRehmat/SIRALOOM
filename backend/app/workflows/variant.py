@@ -1162,6 +1162,55 @@ def _ensure_execution_partitions(db: Session, analysis_id: UUID, source_step: st
     db.commit()
 
 
+def _persist_canonical_variants(db: Session, batch: list, reference_build: str) -> list[UUID]:
+    """Canonical Variant ids for one partition, in batch order, creating missing rows in bulk.
+
+    One lookup and (on PostgreSQL) one INSERT ... ON CONFLICT DO NOTHING per partition instead of a
+    query and flush per variant: a whole genome has millions of records. Concurrent analyses that
+    insert the same variant are safe because the canonical key is unique and existing ids are kept.
+    """
+    import hashlib
+
+    keys = [canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate) for v in batch]
+    unique_keys = list(dict.fromkeys(keys))
+    ids: dict[str, UUID] = {}
+    for chunk_start in range(0, len(unique_keys), 1000):
+        chunk = unique_keys[chunk_start:chunk_start + 1000]
+        ids.update(db.execute(select(Variant.canonical_key, Variant.id).where(Variant.canonical_key.in_(chunk))).all())
+    by_key = {}
+    for v, key in zip(batch, keys):
+        if key not in ids and key not in by_key:
+            by_key[key] = {
+                "id": stable_variant_uuid(key), "genome_build": reference_build, "chromosome": v.chromosome,
+                "position": v.position, "reference": v.reference, "alternate": v.alternate,
+                "normalization_status": "NORMALIZED", "canonical_key": key,
+                "identifiers": {"canonical_key_sha256": hashlib.sha256(key.encode()).hexdigest()},
+            }
+    if by_key:
+        if db.get_bind().dialect.name == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+            now = _now()
+            db.execute(pg_insert(Variant).values([{**row, "created_at": now} for row in by_key.values()])
+                       .on_conflict_do_nothing())
+            missing = list(by_key)
+            for chunk_start in range(0, len(missing), 1000):
+                chunk = missing[chunk_start:chunk_start + 1000]
+                ids.update(db.execute(select(Variant.canonical_key, Variant.id).where(Variant.canonical_key.in_(chunk))).all())
+        else:
+            for key, row in by_key.items():
+                db.add(Variant(**row))
+                ids[key] = row["id"]
+            db.flush()
+    unresolved = [key for key in unique_keys if key not in ids]
+    if unresolved:
+        raise RuntimeError(
+            f"{len(unresolved)} variant(s) conflict with an existing variant of a different canonical key "
+            f"(first: {unresolved[0]})"
+        )
+    return [ids[key] for key in keys]
+
+
 def recover_interrupted_execution(db: Session, analysis_id: UUID) -> bool:
     """Recover durable execution state after Celery redelivery of a lost worker task.
 
@@ -2606,15 +2655,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     part.status = "READY"
                 part.variant_count = len(batch)
                 part.input_artifact_id = normalized_artifact.id
-            rows = []
-            for v in batch:
-                key = canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate)
-                row = db.scalar(select(Variant).where(Variant.canonical_key == key))
-                if row is None:
-                    row = Variant(id=stable_variant_uuid(key), genome_build=reference_build, chromosome=v.chromosome, position=v.position, reference=v.reference, alternate=v.alternate, normalization_status="NORMALIZED", canonical_key=key, identifiers={"canonical_key_sha256": __import__("hashlib").sha256(key.encode()).hexdigest()})
-                    db.add(row)
-                    db.flush()
-                rows.append(row.id)
+            rows = _persist_canonical_variants(db, batch, reference_build)
             part.metadata_json = _normalized_partition_metadata(rows, batch)
             total_variants += len(batch)
             ordinal += 1
