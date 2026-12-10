@@ -221,6 +221,31 @@ async def upload_artifact(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
 ):
+    return await ingest_artifact(
+        case_id=case_id, response=response, file=file, specimen_id=specimen_id,
+        genome_build=genome_build, paired_artifact_id=paired_artifact_id,
+        idempotency_key=idempotency_key, db=db, principal=principal, default_max_bytes=MAX_BYTES,
+    )
+
+
+async def ingest_artifact(
+    *,
+    case_id: UUID,
+    response: Response,
+    file: UploadFile,
+    specimen_id: UUID | None,
+    genome_build: str | None,
+    paired_artifact_id: UUID | None,
+    idempotency_key: str | None,
+    db: Session,
+    principal: Principal,
+    default_max_bytes: int,
+):
+    """Store and queue validation for one VCF or index, whatever route delivered its bytes.
+
+    Browser uploads, resumable upload sessions and imports from laboratory storage all
+    end here, so every path gets the same checks, idempotency, storage and audit.
+    """
     case = db.get(Case, case_id)
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -233,7 +258,7 @@ async def upload_artifact(
             status_code=400,
             detail={"code": "INVALID_IDEMPOTENCY_KEY", "message": str(exc)},
         ) from exc
-    max_bytes = effective_max_upload_bytes(db, principal.organization_id, MAX_BYTES)
+    max_bytes = effective_max_upload_bytes(db, principal.organization_id, default_max_bytes)
 
     filename = _safe_filename(file.filename or "")
     kind = classify_filename(filename)

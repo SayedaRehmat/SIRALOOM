@@ -1104,6 +1104,16 @@ export type TranslationKey =
   | "workspace.noEvidence"
   | "workspace.humanDecisionWorkspace"
   | "workspace.reviewPending"
+  | "workspace.uploading"
+  | "labImport.open"
+  | "labImport.title"
+  | "labImport.help"
+  | "labImport.notConfigured"
+  | "labImport.importing"
+  | "labImport.close"
+  | "labImport.up"
+  | "labImport.empty"
+  | "labImport.import"
   | "workspace.reviewNoAccess"
   | "workspace.reviewNoAccessHint"
   | "workspace.automatedOutputProposed"
@@ -2974,6 +2984,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noEvidence": "No evidence records yet",
     "workspace.humanDecisionWorkspace": "Clinical review workspace",
     "workspace.reviewPending": "Review becomes available after interpretation",
+    "workspace.uploading": "Uploading",
+    "labImport.open": "Import from laboratory storage",
+    "labImport.title": "Laboratory storage",
+    "labImport.help": "VCFs written by your sequencing pipeline to the laboratory share. The file is read in place and never moved or changed.",
+    "labImport.notConfigured": "No laboratory storage is configured for this installation (LAB_IMPORT_ROOTS).",
+    "labImport.importing": "Importing… large files take a few minutes.",
+    "labImport.close": "Close",
+    "labImport.up": "Up",
+    "labImport.empty": "No folders or VCF files here.",
+    "labImport.import": "Import",
     "workspace.reviewNoAccess": "You do not have variant review access on this case",
     "workspace.reviewNoAccessHint": "Classification proposals and approvals need a reviewer role and a review grant on the case team. Ask the lab director.",
     "workspace.automatedOutputProposed": "Computational output is proposed until reviewed.",
@@ -4596,6 +4616,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noEvidence": "لا توجد سجلات أدلة بعد",
     "workspace.humanDecisionWorkspace": "مساحة المراجعة السريرية",
     "workspace.reviewPending": "تتوفر المراجعة بعد اكتمال التفسير",
+    "workspace.uploading": "جارٍ الرفع",
+    "labImport.open": "استيراد من تخزين المختبر",
+    "labImport.title": "تخزين المختبر",
+    "labImport.help": "ملفات VCF التي كتبها خط التسلسل لديكم في مساحة المختبر المشتركة. يُقرأ الملف في مكانه ولا يُنقل أو يُعدَّل.",
+    "labImport.notConfigured": "لم يُضبط تخزين المختبر لهذا التثبيت (LAB_IMPORT_ROOTS).",
+    "labImport.importing": "جارٍ الاستيراد… تستغرق الملفات الكبيرة بضع دقائق.",
+    "labImport.close": "إغلاق",
+    "labImport.up": "للأعلى",
+    "labImport.empty": "لا توجد مجلدات أو ملفات VCF هنا.",
+    "labImport.import": "استيراد",
     "workspace.reviewNoAccess": "ليست لديك صلاحية مراجعة المتغيرات في هذه الحالة",
     "workspace.reviewNoAccessHint": "تتطلب مقترحات التصنيف واعتماده دور مراجع وصلاحية مراجعة ضمن فريق الحالة. تواصل مع مدير المختبر.",
     "workspace.automatedOutputProposed": "المخرجات الحسابية مقترحة حتى تتم مراجعتها.",

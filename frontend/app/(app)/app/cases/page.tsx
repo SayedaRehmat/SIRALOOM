@@ -7,6 +7,8 @@ import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { selectCaseInputArtifacts, selectPrimaryAfterUpload, uploadValidationMessage } from "../../../../lib/case-artifacts.mjs";
 import { uiLocale } from "../../../../lib/locale";
+import { CHUNKED_UPLOAD_THRESHOLD, uploadCaseFile } from "../../../../lib/chunked-upload";
+import { LabStorageImport } from "../../../../components/lab-storage-import";
 
 type CaseSummary = {
   case_id: string;
@@ -382,23 +384,12 @@ export default function Cases() {
     );
 
     try {
-      const form = new FormData();
+      const fields: Record<string, string> = isIndex
+        ? { paired_artifact_id: primaryArtifact!.artifact_id }
+        : { specimen_id: selectedSpecimenId, genome_build: build };
 
-      form.append("file", selected, selected.name);
-
-      if (isIndex) {
-        form.append(
-          "paired_artifact_id",
-          primaryArtifact!.artifact_id,
-        );
-      } else {
-        form.append("specimen_id", selectedSpecimenId);
-        form.append("genome_build", build);
-      }
-
-      const result = await apiFetch(`/cases/${caseId}/artifacts`, {
-        method: "POST",
-        body: form,
+      const result = await uploadCaseFile(apiFetch, caseId, selected, fields, {}, (sent, total) => {
+        if (total > CHUNKED_UPLOAD_THRESHOLD) setMessage(`${isIndex ? t("cases.uploadingIndex") : t("cases.uploadingVcf")} ${Math.floor((sent / total) * 100)}%`);
       });
 
       const artifact: Artifact = {
@@ -722,6 +713,21 @@ export default function Cases() {
                 }
               />
             </label>
+
+            <LabStorageImport
+              apiFetch={apiFetch}
+              caseId={caseId}
+              fields={{ specimen_id: specimenId, genome_build: build }}
+              disabled={busy || !specimenId}
+              onImported={async (result, filename) => {
+                const artifact: Artifact = { ...result, filename, artifact_type: result.artifact_type, metadata: { validation: result.validation } };
+                const nextPrimary = selectPrimaryAfterUpload(primaryArtifact, artifact);
+                setPrimaryArtifact(nextPrimary);
+                if (nextPrimary?.artifact_id === artifact.artifact_id) { setIndexArtifact(null); setIndexFile(null); }
+                setMessage(`${t("cases.upload")} · ${t("cases.validationInProgress")}`);
+                await refreshCase();
+              }}
+            />
 
             {primaryArtifact && (
               <ArtifactCard artifact={primaryArtifact} t={t} />

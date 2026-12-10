@@ -14,6 +14,7 @@ from backend.app.api.v1.evidence_context import router as evidence_context_route
 from backend.app.api.v1.literature import router as literature_router
 from backend.app.api.v1.clingen import router as clingen_router
 from backend.app.api.v1.laboratory_policies import router as laboratory_policies_router
+from backend.app.api.v1.large_intake import router as large_intake_router
 from backend.app.api.v1.variant_reports import router as variant_reports_router
 from backend.app.api.v1.pedigree import router as pedigree_router
 from backend.app.api.v1.quality import router as quality_router
@@ -48,6 +49,7 @@ secured = [Depends(get_current_principal)]
 app.include_router(cases_router, prefix="/api/v1", dependencies=secured)
 app.include_router(case_access_router, prefix="/api/v1", dependencies=secured)
 app.include_router(artifacts_router, prefix="/api/v1", dependencies=secured)
+app.include_router(large_intake_router, prefix="/api/v1", dependencies=secured)
 app.include_router(analyses_router, prefix="/api/v1", dependencies=secured)
 app.include_router(variants_router, prefix="/api/v1", dependencies=secured)
 app.include_router(populations_router, prefix="/api/v1", dependencies=secured)

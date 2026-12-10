@@ -8,6 +8,8 @@ import { useLanguage } from "../lib/i18n";
 import { isWorkspaceCaseReady } from "../lib/workspace-context.mjs";
 import { validatedArtifactId } from "../lib/validated-upload.mjs";
 import { clearUploadIdempotencyAttempt, getOrCreateUploadIdempotencyAttempt } from "../lib/upload-idempotency.mjs";
+import { CHUNKED_UPLOAD_THRESHOLD, uploadCaseFile } from "../lib/chunked-upload";
+import { LabStorageImport } from "./lab-storage-import";
 import { clearLiteratureSearchAttempt, getOrCreateLiteratureSearchAttempt } from "../lib/literature-search-idempotency.mjs";
 import { canFinalizeClinicalReports, canSubmitReportSignout } from "../lib/report-permissions.mjs";
 import PhenotypeIntake from "./PhenotypeIntake";
@@ -802,20 +804,21 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     setMessage("");
     let uploadAttempt: Awaited<ReturnType<typeof getOrCreateUploadIdempotencyAttempt>> | null = null;
     try {
-      const form = new FormData();
-      form.append("file", file, file.name);
-      if (selectedSpecimenId) form.append("specimen_id", selectedSpecimenId);
-      form.append("genome_build", genomeBuild);
       uploadAttempt = await getOrCreateUploadIdempotencyAttempt(
         window.sessionStorage,
         { file, caseId, specimenId: selectedSpecimenId, genomeBuild },
         () => crypto.randomUUID(),
       );
-      const result = await apiFetch(`/cases/${caseId}/artifacts`, {
-        method: "POST",
-        headers: { "Idempotency-Key": uploadAttempt.key },
-        body: form,
-      });
+      const result = await uploadCaseFile(
+        apiFetch,
+        caseId,
+        file,
+        { specimen_id: selectedSpecimenId, genome_build: genomeBuild },
+        { "Idempotency-Key": uploadAttempt.key },
+        (sent, total) => {
+          if (total > CHUNKED_UPLOAD_THRESHOLD) setMessage(`${t("workspace.uploading")} ${Math.floor((sent / total) * 100)}%`);
+        },
+      );
       const validatedId = validatedArtifactId(result);
       const siteLevelOnly = result?.workflow_eligibility === "SITE_LEVEL_ONLY";
       setArtifactId(siteLevelOnly ? "" : validatedId);
@@ -1380,6 +1383,17 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             <button className="secondary" onClick={uploadFile} disabled={busy || !caseId || !file}>{t("workspace.registerInput")}</button>
             <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId}>{t("workspace.startAnalysis")}</button>
           </div>
+          {caseId && <LabStorageImport
+            apiFetch={apiFetch}
+            caseId={caseId}
+            fields={{ specimen_id: selectedSpecimenId, genome_build: genomeBuild }}
+            disabled={busy}
+            onImported={async (result) => {
+              setArtifactId(result?.workflow_eligibility === "SITE_LEVEL_ONLY" ? "" : validatedArtifactId(result));
+              await refreshCaseArtifacts();
+              setMessage(`${t("workspace.inputRegisteredPrefix")}${result.sha256} · ${t("workspace.validationStatus")}: ${t("workspace.queued")}`);
+            }}
+          />}
           {artifactId && <div className="keyline"><span>{t("workspace.artifactId")}</span><code>{artifactId}</code></div>}
         </section>
 
