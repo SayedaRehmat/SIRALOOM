@@ -37,6 +37,9 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const [diseaseMode, setDiseaseMode] = useState("REQUIRE_CASE_DISEASE");
   const [diseaseSop, setDiseaseSop] = useState("");
   const [diseaseReason, setDiseaseReason] = useState("");
+  const [labIdentity, setLabIdentity] = useState<Record<string, string>>({});
+  const [labSop, setLabSop] = useState("");
+  const [labReason, setLabReason] = useState("");
 
   const load = useCallback(async () => {
     try { setPolicies(await apiFetch("/laboratory-policies") ?? []); }
@@ -49,6 +52,21 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const scopePolicy = active("CANDIDATE_SCOPE");
   const independencePolicy = active("REVIEW_INDEPENDENCE");
   const diseasePolicy = active("CLINGEN_DISEASE_CONTEXT");
+  const identityPolicy = active("REPORT_LABORATORY_IDENTITY");
+  useEffect(() => {
+    if (!identityPolicy) return;
+    const value = identityPolicy.value ?? {};
+    setLabIdentity({
+      laboratory_name: value.laboratory_name ?? "", address: value.address ?? "", contact: value.contact ?? "",
+      director: value.director ?? "", accreditations: (value.accreditations ?? []).join("\n"),
+      methodology_statement: value.methodology_statement ?? "", negative_result_statement: value.negative_result_statement ?? "",
+    });
+  }, [identityPolicy]);
+  const identityField = (key: string) => (e: { target: { value: string } }) => setLabIdentity((cur) => ({ ...cur, [key]: e.target.value }));
+  function identityValue() {
+    const { accreditations = "", ...rest } = labIdentity;
+    return { ...rest, accreditations: accreditations.split("\n").map((a) => a.trim()).filter(Boolean) };
+  }
   useEffect(() => {
     if (diseasePolicy) setDiseaseMode(String(diseasePolicy.value?.mode ?? "REQUIRE_CASE_DISEASE"));
   }, [diseasePolicy]);
@@ -163,6 +181,26 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
           <label>{t("policies.reason")}<input value={diseaseReason} onChange={(e) => setDiseaseReason(e.target.value)} maxLength={2000} /></label>
           <button type="button" className="primary" disabled={saving || !sopValid(diseaseSop, diseaseReason)}
             onClick={() => void save("CLINGEN_DISEASE_CONTEXT", { mode: diseaseMode }, diseaseSop, diseaseReason).then((ok) => { if (ok) setDiseaseReason(""); })}>{t("policies.approveDiseaseContext")}</button>
+        </>}
+      </div>
+
+      <h3 className="settings-subhead">{t("policies.labIdentity")}</h3>
+      <p className="muted">{identityPolicy ? `v${identityPolicy.version} · ${identityPolicy.sop_reference}` : t("policies.labIdentityDefault")}</p>
+      <div className="m10-form-grid">
+        <label>{t("policies.labName")}<input value={labIdentity.laboratory_name ?? ""} disabled={!canEdit} onChange={identityField("laboratory_name")} maxLength={300} /></label>
+        <label>{t("policies.labAddress")}<input value={labIdentity.address ?? ""} disabled={!canEdit} onChange={identityField("address")} maxLength={1000} /></label>
+        <label>{t("policies.labContact")}<input value={labIdentity.contact ?? ""} disabled={!canEdit} onChange={identityField("contact")} maxLength={500} /></label>
+        <label>{t("policies.labDirector")}<input value={labIdentity.director ?? ""} disabled={!canEdit} onChange={identityField("director")} maxLength={300} /></label>
+        <label>{t("policies.labAccreditations")}<textarea rows={3} value={labIdentity.accreditations ?? ""} disabled={!canEdit} onChange={identityField("accreditations")} /></label>
+        <span />
+        <label>{t("policies.labMethodology")}<textarea rows={4} value={labIdentity.methodology_statement ?? ""} disabled={!canEdit} onChange={identityField("methodology_statement")} maxLength={4000} /></label>
+        <label>{t("policies.labNegative")}<textarea rows={4} value={labIdentity.negative_result_statement ?? ""} disabled={!canEdit} onChange={identityField("negative_result_statement")} maxLength={4000} /></label>
+        <span />
+        {canEdit && <>
+          <label>{t("policies.sop")}<input value={labSop} onChange={(e) => setLabSop(e.target.value)} maxLength={200} placeholder="SOP-REP-001" /></label>
+          <label>{t("policies.reason")}<input value={labReason} onChange={(e) => setLabReason(e.target.value)} maxLength={2000} /></label>
+          <button type="button" className="primary" disabled={saving || !(labIdentity.laboratory_name ?? "").trim() || !sopValid(labSop, labReason)}
+            onClick={() => void save("REPORT_LABORATORY_IDENTITY", identityValue(), labSop, labReason).then((ok) => { if (ok) setLabReason(""); })}>{t("policies.approveLabIdentity")}</button>
         </>}
       </div>
 

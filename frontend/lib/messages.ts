@@ -631,6 +631,18 @@ export type TranslationKey =
   | "policies.diseaseRequire"
   | "policies.diseaseAssume"
   | "policies.approveDiseaseContext"
+  | "workspace.interpretationSummary"
+  | "workspace.interpretationPlaceholder"
+  | "policies.labIdentity"
+  | "policies.labIdentityDefault"
+  | "policies.labName"
+  | "policies.labAddress"
+  | "policies.labContact"
+  | "policies.labDirector"
+  | "policies.labAccreditations"
+  | "policies.labMethodology"
+  | "policies.labNegative"
+  | "policies.approveLabIdentity"
   | "reports.signoutReason"
   | "reports.signoutReasonPlaceholder"
   | "variants.scopeCandidates"
@@ -2511,6 +2523,18 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.diseaseRequire": "Require the case to name the disease",
     "policies.diseaseAssume": "Use the gene's single expert-panel specification and its disease scope (recorded as assumed; reviewer confirms)",
     "policies.approveDiseaseContext": "Approve disease-context policy",
+    "workspace.interpretationSummary": "Variant interpretation for the report (optional)",
+    "workspace.interpretationPlaceholder": "Summary of the evidence and conclusion, as it should appear on the report. If left empty, the approval reason is printed.",
+    "policies.labIdentity": "Report laboratory identity and statements",
+    "policies.labIdentityDefault": "Not configured: reports show the organization name only, with the standard residual-risk statement.",
+    "policies.labName": "Laboratory name",
+    "policies.labAddress": "Address",
+    "policies.labContact": "Contact (telephone, email)",
+    "policies.labDirector": "Laboratory director",
+    "policies.labAccreditations": "Accreditations (one per line, e.g. CAP number, ISO 15189)",
+    "policies.labMethodology": "Assay methodology statement (laboratory-validated wording)",
+    "policies.labNegative": "Negative-result and residual-risk statement",
+    "policies.approveLabIdentity": "Approve report identity",
     "reports.signoutReason": "Sign-out statement",
     "reports.signoutReasonPlaceholder": "Basis for releasing this report",
     "variants.scopeCandidates": "Candidates to classify",
@@ -4143,6 +4167,18 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.diseaseRequire": "يجب أن تحدد الحالة المرض",
     "policies.diseaseAssume": "استخدام مواصفة لجنة الخبراء الوحيدة للجين ونطاقها المرضي (تُسجَّل كافتراض ويؤكدها المراجع)",
     "policies.approveDiseaseContext": "اعتماد سياسة سياق المرض",
+    "workspace.interpretationSummary": "تفسير المتغير للتقرير (اختياري)",
+    "workspace.interpretationPlaceholder": "ملخص الأدلة والاستنتاج كما يجب أن يظهر في التقرير. إذا تُرك فارغًا، يُطبع سبب الاعتماد.",
+    "policies.labIdentity": "هوية المختبر وعبارات التقرير",
+    "policies.labIdentityDefault": "غير مُعدّة: تُظهر التقارير اسم المؤسسة فقط مع عبارة المخاطر المتبقية القياسية.",
+    "policies.labName": "اسم المختبر",
+    "policies.labAddress": "العنوان",
+    "policies.labContact": "التواصل (الهاتف، البريد الإلكتروني)",
+    "policies.labDirector": "مدير المختبر",
+    "policies.labAccreditations": "الاعتمادات (واحد في كل سطر، مثل رقم CAP أو ISO 15189)",
+    "policies.labMethodology": "عبارة منهجية الفحص (بصياغة المختبر المعتمدة)",
+    "policies.labNegative": "عبارة النتيجة السلبية والمخاطر المتبقية",
+    "policies.approveLabIdentity": "اعتماد هوية التقرير",
     "reports.signoutReason": "بيان الاعتماد",
     "reports.signoutReasonPlaceholder": "أساس إصدار هذا التقرير",
     "variants.scopeCandidates": "مرشحة للتصنيف",

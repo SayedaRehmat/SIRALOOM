@@ -26,6 +26,16 @@ the one the gene is reported for). Value:
 
 With ASSUME_..., a gene with a single validated specification is assessed under that specification's
 disease scope, recorded as assumed; the reviewer confirms the phenotype fits.
+
+REPORT_LABORATORY_IDENTITY: the laboratory identity and laboratory-validated statements printed on
+every report (CAP MOL / ISO 15189 report content: laboratory name and address, accreditation, the
+laboratory director, the assay methodology and the residual risk of a negative result). Value:
+
+    {"laboratory_name": "...", "address": "...", "accreditations": ["CAP #...", "ISO 15189 ..."],
+     "director": "...", "contact": "...",
+     "methodology_statement": "...", "negative_result_statement": "..."}
+
+Only laboratory_name is required; the statements are the laboratory's own validated wording.
 """
 from __future__ import annotations
 
@@ -39,7 +49,11 @@ CANDIDATE_SCOPE = "CANDIDATE_SCOPE"
 REVIEW_INDEPENDENCE = "REVIEW_INDEPENDENCE"
 CLINGEN_DISEASE_CONTEXT = "CLINGEN_DISEASE_CONTEXT"
 CLINGEN_DISEASE_CONTEXT_MODES = frozenset({"REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"})
-KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT})
+REPORT_LABORATORY_IDENTITY = "REPORT_LABORATORY_IDENTITY"
+REPORT_IDENTITY_TEXT_FIELDS = ("laboratory_name", "address", "director", "contact",
+                               "methodology_statement", "negative_result_statement")
+KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
+                            REPORT_LABORATORY_IDENTITY})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -64,6 +78,26 @@ def _validate(key: str, value: dict) -> dict:
             if not isinstance(value.get(field), bool):
                 raise LaboratoryPolicyError(f"REVIEW_INDEPENDENCE.{field} must be true or false")
             clean[field] = value[field]
+        return clean
+    if key == REPORT_LABORATORY_IDENTITY:
+        clean: dict = {}
+        for field in REPORT_IDENTITY_TEXT_FIELDS:
+            raw = value.get(field)
+            if raw is None:
+                continue
+            if not isinstance(raw, str):
+                raise LaboratoryPolicyError(f"REPORT_LABORATORY_IDENTITY.{field} must be text")
+            text = raw.strip()
+            if len(text) > 4000:
+                raise LaboratoryPolicyError(f"REPORT_LABORATORY_IDENTITY.{field} is too long")
+            if text:
+                clean[field] = text
+        if not clean.get("laboratory_name"):
+            raise LaboratoryPolicyError("REPORT_LABORATORY_IDENTITY.laboratory_name is required")
+        accreditations = value.get("accreditations") or []
+        if not isinstance(accreditations, list) or any(not isinstance(a, str) for a in accreditations):
+            raise LaboratoryPolicyError("REPORT_LABORATORY_IDENTITY.accreditations must be a list of text")
+        clean["accreditations"] = [a.strip() for a in accreditations if a.strip()][:10]
         return clean
     if key == CLINGEN_DISEASE_CONTEXT:
         mode = str(value.get("mode") or "").strip().upper()
@@ -153,3 +187,11 @@ def independent_review_required(db, organization_id: UUID | None, step: str) -> 
 
         return bool(settings.report_independent_signout_required)
     return False
+
+
+def report_laboratory_identity(db, organization_id: UUID | None, fallback_name: str | None) -> dict:
+    """The laboratory identity block for a report: the active policy, else the organization name."""
+    policy = active_policy(db, organization_id, REPORT_LABORATORY_IDENTITY) if organization_id else None
+    if policy is not None:
+        return {**(policy.value or {}), "policy_version": policy.version, "sop_reference": policy.sop_reference}
+    return {"laboratory_name": fallback_name, "accreditations": [], "policy_version": None}

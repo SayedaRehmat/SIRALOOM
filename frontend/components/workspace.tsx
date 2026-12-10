@@ -328,6 +328,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [connection, setConnection] = useState<"checking" | "online" | "offline">("checking");
   const [message, setMessage] = useState("");
   const [reviewReason, setReviewReason] = useState("");
+  const [interpretationText, setInterpretationText] = useState("");
   const [gateStepId, setGateStepId] = useState("");
   const [gateDecision, setGateDecision] = useState<"ACCEPT" | "OVERRIDE" | "REQUEST_MORE_EVIDENCE" | "REJECT_AND_RETRY">("ACCEPT");
   const [gateReason, setGateReason] = useState("");
@@ -1074,11 +1075,12 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expected_version: version, reason: reviewReason.trim() }),
+        body: JSON.stringify({ expected_version: version, reason: reviewReason.trim(), interpretation: interpretationText.trim() || null }),
       });
       const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
       setReview(next);
       setReviewReason("");
+      setInterpretationText("");
       setMessage(t("workspace.classificationApproved"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("workspace.approvalFailed"));
@@ -1539,6 +1541,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             <div className="criteria-grid">{review.criteria.map((item) => <div className="criterion-card" key={item.criterion}><div className="criterion-head"><strong>{item.criterion}</strong><span className={`badge ${statusTone(item.state)}`}>{prettyStatus(item.state)}</span></div><p>{String(item.automated_assessment?.reason ?? t("workspace.noAutomatedRationale"))}</p><label>{t("review.selectStrength")}<select value={criterionStrengths[item.criterion] ?? ""} onChange={(e) => setCriterionStrengths((current) => ({ ...current, [item.criterion]: e.target.value }))}><option value="">{t("review.selectStrength")}</option>{item.criterion === "BA1" ? <option value="STANDALONE">{prettyStatus("STANDALONE")}</option> : <><option value="SUPPORTING">{prettyStatus("SUPPORTING")}</option><option value="MODERATE">{prettyStatus("MODERATE")}</option><option value="STRONG">{prettyStatus("STRONG")}</option><option value="VERY_STRONG">{prettyStatus("VERY_STRONG")}</option></>}</select></label><div className="mini-actions"><button onClick={() => reviewCriterion(item.criterion, "ACCEPT")} className="ghost">{t("workspace.accept")}</button><button onClick={() => reviewCriterion(item.criterion, "REJECT")} className="ghost danger-text">{t("workspace.reject")}</button></div></div>)}</div>
             <label>{t("workspace.criterionReviewReason")}<input value={criterionReason} onChange={(e: ChangeEvent<HTMLInputElement>) => setCriterionReason(e.target.value)} placeholder={t("workspace.criterionReasonPlaceholder")} /></label>
             <label>{t("workspace.finalApprovalReason")}<textarea value={reviewReason} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReviewReason(e.target.value)} placeholder={t("workspace.approvalReasonPlaceholder")} rows={3} /></label>
+            <label>{t("workspace.interpretationSummary")}<textarea value={interpretationText} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setInterpretationText(e.target.value)} placeholder={t("workspace.interpretationPlaceholder")} rows={4} maxLength={10000} /></label>
             <div className="actions-row"><button className="primary" onClick={approve} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.approveClassification")}</button><button className="secondary" onClick={requestMoreEvidence} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.requestMoreEvidence")}</button><button className="secondary" onClick={generateReport} disabled={!analysisId || review.review_status !== "APPROVED"}>{t("workspace.generateReport")}</button></div>
             <div className="history"><div className="section-kicker">{t("workspace.decisionHistory")}</div>{review.history.length === 0 ? <p>{t("workspace.noReviewActions")}</p> : review.history.map((item, index) => <div className="history-row" key={`${item.action_type}-${index}`}><span>{formatDate(item.created_at)}</span><strong>{item.action_type}</strong><p>{item.reason}</p></div>)}</div>
           </>}
