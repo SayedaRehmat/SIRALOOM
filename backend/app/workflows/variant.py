@@ -5846,13 +5846,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
     except TransientWorkflowError:
         db.rollback()
         raise
-    except Exception:
+    except Exception as exc:
         db.rollback()
-        analysis = db.get(Analysis, analysis_id)
-        if analysis:
-            analysis.status = AnalysisStatus.FAILED
-            analysis.completed_at = _now()
-            db.commit()
+        _record_unexpected_failure(db, analysis_id, exc)
         raise
     finally:
         db.close()
@@ -5865,6 +5861,49 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             except OSError:
                 # Cleanup failure must not mask the scientific workflow outcome.
                 pass
+
+
+def _record_unexpected_failure(db: Session, analysis_id: UUID, exc: BaseException) -> None:
+    """Fail the analysis with the step that was running and the error, so the laboratory sees why.
+
+    Without this an unexpected error left the analysis FAILED while its step still read RUNNING,
+    with no recorded cause.
+    """
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
+        return
+    now = _now()
+    message = f"{type(exc).__name__}: {exc}"[:2000]
+    failed_steps = []
+    for step in db.scalars(select(WorkflowStep).where(
+        WorkflowStep.analysis_id == analysis_id,
+        WorkflowStep.status.in_([StepStatus.RUNNING, StepStatus.RETRYING]),
+    )).all():
+        step.status = StepStatus.FAILED
+        step.error_code = step.error_code if step.error_code and step.error_code != "WORKER_INTERRUPTED" else "UNEXPECTED_ERROR"
+        step.error_message = message
+        step.updated_at = now
+        failed_steps.append(step.step_id)
+    for partition in db.scalars(select(AnalysisPartition).where(
+        AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.status == "RUNNING",
+    )).all():
+        partition.status = "READY"
+        partition.lease_owner = None
+        partition.lease_token = None
+        partition.lease_expires_at = None
+        partition.updated_at = now
+    analysis.status = AnalysisStatus.FAILED
+    analysis.completed_at = now
+    AuditService(db).record(
+        event_type="WORKFLOW_FAILED",
+        case_id=analysis.case_id,
+        analysis_id=analysis.id,
+        actor_type="SYSTEM",
+        actor_id="workflow",
+        reason=message,
+        payload={"failed_steps": failed_steps, "error_type": type(exc).__name__},
+    )
+    db.commit()
 
 
 def _latest_classifications_by_variant(db: Session, analysis_id: UUID) -> dict[UUID, Classification]:

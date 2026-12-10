@@ -2321,3 +2321,48 @@ def test_worker_loss_after_execution_claim_resumes_on_redelivery(monkeypatch):
         "status": AnalysisStatus.SUCCEEDED,
     }
     assert events == ["run", "recovery", "run"]
+
+
+def test_unexpected_error_fails_running_step_with_cause_and_audit():
+    from uuid import uuid4
+
+    from sqlalchemy import create_engine, select
+    from sqlalchemy.orm import Session
+
+    from backend.app.infrastructure.db.base import Base
+    from backend.app.infrastructure.db.models import (
+        Analysis, AnalysisPartition, AuditEvent, Case, Organization, User, WorkflowStep,
+    )
+    from backend.app.workflows.variant import _record_unexpected_failure
+
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine, tables=[t.__table__ for t in (
+        Organization, User, Case, Analysis, WorkflowStep, AnalysisPartition, AuditEvent)])
+    org, user, case, analysis = uuid4(), uuid4(), uuid4(), uuid4()
+    with Session(engine) as db:
+        db.add(Organization(id=org, name="Lab", external_identifier=None))
+        db.add(User(id=user, organization_id=org, external_subject=None, email="a@b.c", display_name="A",
+                    role="ANALYST", status="ACTIVE"))
+        db.add(Case(id=case, organization_id=org, case_identifier="C-1", status="ACTIVE", clinical_context={},
+                    language="en", created_by=user))
+        db.add(Analysis(id=analysis, case_id=case, parent_analysis_id=None, assay_id=None,
+                        analysis_type="VARIANT_INTERPRETATION", workflow_id="siraloom.variant", workflow_version="1.0",
+                        status=AnalysisStatus.RUNNING, queue_task_id="t", reference_build="GRCh38",
+                        configuration={}, created_by=user))
+        for order, (name, status) in enumerate((("ingest", StepStatus.SUCCEEDED), ("normalize", StepStatus.RUNNING))):
+            db.add(WorkflowStep(id=uuid4(), analysis_id=analysis, step_id=name, step_order=order, status=status,
+                                attempt=1, input_artifacts=[], output_artifacts=[], metadata_json={}))
+        db.add(AnalysisPartition(id=uuid4(), analysis_id=analysis, step_id="normalize", partition_key="0-10",
+                                 ordinal=0, record_start=0, record_end=10, variant_count=10, status="RUNNING",
+                                 lease_owner="w", metadata_json={}))
+        db.commit()
+        _record_unexpected_failure(db, analysis, RuntimeError("disk full"))
+        steps = {s.step_id: s for s in db.scalars(select(WorkflowStep)).all()}
+        assert db.get(Analysis, analysis).status == AnalysisStatus.FAILED
+        assert steps["normalize"].status == StepStatus.FAILED
+        assert steps["normalize"].error_code == "UNEXPECTED_ERROR"
+        assert steps["normalize"].error_message == "RuntimeError: disk full"
+        assert steps["ingest"].status == StepStatus.SUCCEEDED
+        assert db.scalars(select(AnalysisPartition)).one().status == "READY"
+        event = db.scalars(select(AuditEvent).where(AuditEvent.event_type == "WORKFLOW_FAILED")).one()
+        assert event.payload["failed_steps"] == ["normalize"]
