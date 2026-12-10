@@ -513,13 +513,16 @@ def evaluate_pvs1(
     *,
     profile: dict[str, Any],
 ) -> EvaluatorResult:
-    """Conservative PVS1 gate based on explicit gene/transcript evidence.
+    """PVS1 by the ClinGen SVI decision tree (Abou Tayoun et al. 2018, Figure 1), nonsense/frameshift branch.
 
-    This is not a full PVS1 decision tree. The current implementation can
-    validate only the broad LoF mechanism and consequence prerequisites; it
-    cannot evaluate transcript/exon relevance, NMD, variant location, or all
-    gene/disease-specific refinements. Therefore it must never emit an ACMG
-    strength for automated classification.
+    Automated only where every fact on the branch is established: the specification asserts LoF as
+    the gene's disease mechanism (Table 1 is a gene-level curation, never assumed), the consequence on
+    the MANE Select transcript is stop_gained or frameshift_variant, and NMD is predicted (the VEP NMD
+    plugin ran and did not flag the variant as NMD-escaping, so the premature stop is not in the
+    3'-most exon or the 3'-most 50 nt of the penultimate exon). The tree then gives PVS1 when the exon
+    is present in biologically relevant transcripts; that, and a high population LoF frequency in the
+    exon, remain for the reviewer to confirm. Splice, initiation codon, NMD-escaping and every other
+    case is left REQUIRES_REVIEW with the facts found.
     """
     cfg = profile.get("PVS1") or {}
     lof_mechanism = cfg.get("lof_mechanism_established") is True
@@ -529,16 +532,44 @@ def evaluate_pvs1(
         raise EvaluatorConfigurationError("PVS1 requires explicit assertion that LoF is an established disease mechanism")
     if not allowed:
         raise EvaluatorConfigurationError("PVS1 requires an explicit allowed_consequences list")
-    candidate_consequence = consequence in allowed
+    terms = {t.strip() for t in str(consequence or "").replace("&", ",").split(",") if t.strip()}
+    null_terms = sorted(terms & {"stop_gained", "frameshift_variant"} & allowed)
+    nmd = variant.get("nmd") if isinstance(variant.get("nmd"), dict) else {}
+    nmd_predicted = nmd.get("predicted")
+    mane_select = str(variant.get("transcript_selection_status") or "").startswith("SELECTED_MANE_SELECT")
+    facts = {
+        "consequence": consequence,
+        "candidate_consequence_configured": bool(terms & allowed),
+        "lof_mechanism_established": True,
+        "allowed_consequences": sorted(allowed),
+        "nmd_predicted": nmd_predicted,
+        "nmd_method": nmd.get("method"),
+        "transcript": variant.get("transcript"),
+        "mane_select": mane_select,
+        "decision_tree": "ClinGen SVI PVS1 decision tree (Abou Tayoun et al. 2018, doi:10.1002/humu.23626, Figure 1)",
+    }
+    if null_terms and nmd_predicted is True and mane_select:
+        return EvaluatorResult(
+            "PVS1", True, "VERY_STRONG", "PATHOGENIC", "PROPOSED",
+            f"PVS1: {', '.join(null_terms)} on the MANE Select transcript {variant.get('transcript') or ''}".rstrip()
+            + "; NMD is predicted (the premature termination codon is not in the 3'-most exon or the 3'-most 50 bp "
+            "of the penultimate exon; VEP NMD plugin), and the specification establishes LoF as the disease "
+            "mechanism. ClinGen SVI decision tree, nonsense/frameshift branch. The reviewer confirms the exon is "
+            "present in all biologically relevant transcripts and is not enriched for frequent LoF variants in the "
+            "general population.",
+            metadata={**facts, "automated_strength": "VERY_STRONG", "tree_branch": "NONSENSE_FRAMESHIFT_NMD_PREDICTED"},
+        )
+    if not null_terms:
+        why = "the consequence is not nonsense or frameshift (splice, initiation codon and deletion branches need review)"
+    elif nmd_predicted is None:
+        why = "NMD prediction is unavailable (the laboratory's VEP contract does not include the NMD plugin)"
+    elif nmd_predicted is False:
+        why = ("NMD is not predicted (premature stop in the 3'-most exon or the 3'-most 50 bp of the penultimate exon); "
+               "the tree then depends on whether the truncated region is critical to protein function")
+    else:
+        why = "the selected transcript is not the MANE Select transcript"
     return EvaluatorResult(
         "PVS1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
-        "PVS1 requires the ClinGen SVI decision tree and applicable gene/transcript-specific checks; SIRALOOM does not currently implement those checks, so no strength is proposed.",
-        metadata={
-            "consequence": consequence,
-            "candidate_consequence_configured": candidate_consequence,
-            "lof_mechanism_established": True,
-            "allowed_consequences": sorted(allowed),
-            "automated_strength": "NOT_PRODUCED",
-            "review_reason": "PVS1_DECISION_TREE_NOT_IMPLEMENTED",
-        },
+        f"PVS1 requires review by the ClinGen SVI decision tree: {why}. No strength is proposed automatically.",
+        metadata={**facts, "automated_strength": "NOT_PRODUCED", "review_reason": "PVS1_DECISION_TREE_BRANCH_NOT_AUTOMATED"},
     )

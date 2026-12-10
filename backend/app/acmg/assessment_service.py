@@ -1155,7 +1155,13 @@ def _variant_context(normalized: dict[str, Any]) -> dict[str, Any]:
     # Only the provider's explicit, policy-selected effect is eligible as a
     # single-variant context. Choosing the first transcript consequence here
     # would silently turn provider ordering into a clinical transcript policy.
-    return {"consequence": normalized.get("effect")}
+    selection = normalized.get("transcript_selection") if isinstance(normalized.get("transcript_selection"), dict) else {}
+    return {
+        "consequence": normalized.get("effect"),
+        "transcript": normalized.get("transcript"),
+        "transcript_selection_status": selection.get("status"),
+        "nmd": normalized.get("nmd"),
+    }
 
 
 def _population_dict(obs: PopulationObservation, resource: Resource | None) -> dict[str, Any]:

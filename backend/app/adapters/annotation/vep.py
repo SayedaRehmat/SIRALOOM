@@ -67,6 +67,9 @@ VEP_PLUGIN_SPECS: dict[str, dict[str, Any]] = {
     "REVEL": {"files": ("file",), "output_fields": ("revel",)},
     "AlphaMissense": {"files": ("file",), "output_fields": ("am_pathogenicity", "am_class")},
     "CADD": {"files": ("snv", "indels"), "output_fields": ("cadd_phred", "cadd_raw")},
+    # NMD (Ensembl, Apache-2.0, no data file): flags stop_gained/frameshift/splice variants that escape
+    # nonsense-mediated decay; an absent flag on such a variant means NMD is predicted.
+    "NMD": {"files": (), "output_fields": ("nmd",)},
 }
 
 
@@ -119,7 +122,7 @@ def vep_plugin_arguments(dir_plugins: str | None, plugins: list[dict[str, Any]])
     args = ["--dir_plugins", str(dir_plugins)]
     for plugin in plugins:
         params = ",".join(f"{key}={plugin['files'][key]}" for key in VEP_PLUGIN_SPECS[plugin["name"]]["files"])
-        args += ["--plugin", f"{plugin['name']},{params}"]
+        args += ["--plugin", f"{plugin['name']},{params}" if params else plugin["name"]]
     return args
 
 

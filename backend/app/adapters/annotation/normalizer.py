@@ -68,6 +68,27 @@ def _scores_on_other_transcripts(raw: dict[str, Any], computational: dict[str, A
     return out
 
 
+NMD_PLUGIN_TERMS = {"stop_gained", "frameshift_variant", "splice_donor_variant", "splice_acceptor_variant"}
+
+
+def _vep_nmd(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """NMD prediction for the selected transcript from the VEP NMD plugin, when the plugin ran.
+
+    The plugin evaluates only stop_gained, frameshift and canonical splice variants and adds
+    NMD_escaping_variant when a rule matches; on those consequences an absent flag means NMD is
+    predicted. Without the plugin no prediction is made.
+    """
+    predictors = raw.get("predictors") if isinstance(raw.get("predictors"), dict) else {}
+    if "NMD" not in predictors:
+        return None
+    terms = {t.strip() for t in str(raw.get("effect") or "").split(",") if t.strip()}
+    if not terms & NMD_PLUGIN_TERMS:
+        return {"predicted": None, "method": "VEP NMD plugin", "reason": "consequence not evaluated by the plugin"}
+    flag = str((predictors.get("NMD") or {}).get("nmd") or "")
+    escaping = "NMD_escaping_variant" in flag
+    return {"predicted": not escaping, "escaping": escaping, "method": "VEP NMD plugin"}
+
+
 def _vep_hgvs(raw: dict[str, Any]) -> dict[str, Any]:
     """HGVS as VEP reports it, plus the MANE Select RefSeq form laboratories report.
 
@@ -95,6 +116,7 @@ def normalize_annotation_payload(provider_id: str, raw: dict[str, Any]) -> dict[
     if provider == "VEP":
         scores = _vep_plugin_scores(raw.get("predictors"))
         scores["computational"].update(_scores_on_other_transcripts(raw, scores["computational"]))
+        nmd = _vep_nmd(raw)
         return {
             "genomic": {
                 "genome": raw.get("genome"),
@@ -113,6 +135,7 @@ def normalize_annotation_payload(provider_id: str, raw: dict[str, Any]) -> dict[
             "clinical": {},
             "population": {},
             **scores,
+            **({"nmd": nmd} if nmd else {}),
             "provenance": {
                 "provider": "VEP",
                 "provider_field_schema": "vep-json-transcript-consequence-v1",
