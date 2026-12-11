@@ -106,5 +106,5 @@ def test_conditions_from_gene_disease_evidence_are_deduplicated():
         {"type": "GENE_DISEASE", "payload": {"disease": "Lynch syndrome", "moi": "AD"}, "source": {"name": "ClinGen GDV"}},
         {"type": "PHENOTYPE", "payload": {"disease": "ignored"}},
     ]
-    assert _finding_conditions(evidence) == [{"disease": "Lynch syndrome", "mondo_id": None, "inheritance": "AD",
+    assert _finding_conditions(evidence) == [{"disease": "Lynch syndrome", "mondo_id": None, "omim_id": None, "relationship": None, "inheritance": "AD",
                                               "validity": "Definitive", "source": "ClinGen GDV"}]

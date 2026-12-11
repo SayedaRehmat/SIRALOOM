@@ -1,0 +1,8 @@
+# Copyright (c) 1966-2026 Johns Hopkins University. Use of this file adheres to the terms specified at https://omim.org/help/agreement.
+# Generated: 2026-12-01
+# SIRALOOM test fixture in the published genemap2.txt layout; rows abridged from public omim.org entries.
+# Chromosome	Genomic Position Start	Genomic Position End	Cyto Location	Computed Cyto Location	MIM Number	Gene/Locus And Other Related Symbols	Gene Name	Approved Gene Symbol	Entrez Gene ID	Ensembl Gene ID	Comments	Phenotypes	Mouse Gene Symbol/ID
+chr13	32315507	32400267	13q13.1	13q13.1	600185	BRCA2, FANCD1, BRCC2	BRCA2 DNA repair associated	BRCA2	675	ENSG00000139618		Breast-ovarian cancer, familial, 2, 612555 (3), Autosomal dominant; Fanconi anemia, complementation group D1, 605724 (3), Autosomal recessive; {Pancreatic cancer 2}, 613347 (3); Wilms tumor, 194070 (3), Autosomal recessive	Brca2 (MGI:109337)
+chr2	47783081	47806954	2p21-p16.3	2p16.3	600678	MSH6, GTBP, HNPCC5	mutS homolog 6	MSH6	2956	ENSG00000116062		Colorectal cancer, hereditary nonpolyposis, type 5, 614350 (3), Autosomal dominant; ?Endometrial cancer, familial, 608089 (3), Autosomal dominant; Mismatch repair cancer syndrome 3, 619097 (3), Autosomal recessive	Msh6 (MGI:1343961)
+chr1	1000	2000	1p36	1p36	999990	GENEX	Fixture gene	GENEX	1	ENSG0		[Fixture trait], 999991 (1); Odd entry without key	
+chr20	10637684	10674046	20p12.2	20p12.2	601920	JAG1, AGS, AHD, AWS, HJ1, CD339	Jagged canonical Notch ligand 1	JAG1	182	ENSG00000101384		Alagille syndrome 1, 118450 (3), Autosomal dominant; Tetralogy of Fallot, 187500 (3), Autosomal dominant; Deafness, congenital heart defects, and posterior embryotoxon, 617992 (3), Autosomal dominant	Jag1 (MGI:1095416)

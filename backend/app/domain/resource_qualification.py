@@ -201,6 +201,45 @@ def _qualify_tabix_index(path: Path | None, staging: ResourceStaging | None, blo
         blockers.append("TABIX_INDEX_NOT_STAGED_WITH_ARTIFACT")
 
 
+LICENSED_PROVIDERS = frozenset({"OMIM", "HGMD"})
+
+
+def _qualify_omim(execution: Any, path: Path | None, blockers: list[str], checks: dict[str, Any]) -> None:
+    """Parse the staged genemap2.txt in full: the layout must be OMIM's and phenotypes must parse."""
+    from backend.app.adapters.evidence.omim import OMIMGeneMap2Provider, OMIMProviderError
+
+    if path is None or not path.is_file():
+        checks["omim_structure"] = {"status": "NOT_RUN", "reason": "artifact not staged"}
+        return
+    try:
+        provider = OMIMGeneMap2Provider.from_execution_contract(execution)
+        provider.path = path
+        summary = provider.structure_summary()
+    except (OMIMProviderError, OSError, UnicodeDecodeError) as exc:
+        blockers.append("OMIM_STRUCTURE_INVALID")
+        checks["omim_structure"] = {"status": "BLOCKED", "error": str(exc)[:2000]}
+        return
+    checks["omim_structure"] = {"status": "VERIFIED", **summary}
+    if not summary["phenotype_relationships"]:
+        blockers.append("OMIM_NO_PHENOTYPE_RELATIONSHIPS")
+
+
+def _qualify_hgmd(execution: Any, path: Path | None, blockers: list[str], checks: dict[str, Any]) -> None:
+    """The VCF header must declare the INFO fields the execution contract maps."""
+    from backend.app.adapters.evidence.hgmd import HGMDProfessionalVCFProvider, HGMDProviderError
+
+    if path is None or not path.is_file():
+        checks["hgmd_structure"] = {"status": "NOT_RUN", "reason": "artifact not staged"}
+        return
+    try:
+        provider = HGMDProfessionalVCFProvider.from_execution_contract(execution)
+        provider.vcf_path = str(path)
+        checks["hgmd_structure"] = {"status": "VERIFIED", **provider.verify_header()}
+    except (HGMDProviderError, OSError, UnicodeDecodeError) as exc:
+        blockers.append("HGMD_STRUCTURE_INVALID")
+        checks["hgmd_structure"] = {"status": "BLOCKED", "error": str(exc)[:2000]}
+
+
 def qualify_resource(
     resource: Resource,
     *,
@@ -400,6 +439,14 @@ def qualify_resource(
         blockers.append("LICENSE_REVIEW_REQUIRED")
     if contract.access_mode == "LICENSE_REQUIRED" and contract.license_status != "VERIFIED":
         blockers.append("LICENSE_NOT_VERIFIED")
+    if resource.provider in LICENSED_PROVIDERS and contract.license_status != "VERIFIED":
+        # Licensed sources (OMIM, HGMD) need the laboratory's own verified licence on record.
+        blockers.append("LICENSE_NOT_VERIFIED")
+    if resource.provider == "OMIM":
+        _qualify_omim(execution, path, blockers, checks)
+    if resource.provider == "HGMD":
+        _qualify_tabix_index(path, staging, blockers, checks)
+        _qualify_hgmd(execution, path, blockers, checks)
     if resource.provider == "NCBI ClinVar":
         _qualify_clinvar(resource, path, checks)
     if resource.provider == "gnomad-local-tabix":

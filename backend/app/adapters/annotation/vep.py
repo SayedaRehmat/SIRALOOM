@@ -73,6 +73,12 @@ VEP_PLUGIN_SPECS: dict[str, dict[str, Any]] = {
 }
 
 
+# Plugins whose score files are licensed for commercial/clinical use: SpliceAI (Illumina, CC BY-NC 4.0
+# without a commercial licence) and CADD (free for non-commercial use; commercial licence via UW
+# CoMotion). The laboratory records its own licence before SIRALOOM will run them.
+LICENSED_PLUGINS = frozenset({"SpliceAI", "CADD"})
+
+
 def parse_vep_plugins(toolchain: dict) -> tuple[str | None, list[dict[str, Any]]]:
     """Validate the governed plugin declarations of a VEP execution contract."""
     declared = toolchain.get("plugins") or []
@@ -109,7 +115,17 @@ def parse_vep_plugins(toolchain: dict) -> tuple[str | None, list[dict[str, Any]]
         unexpected = set(files) - set(spec["files"])
         if unexpected:
             raise VEPProviderError(f"VEP plugin {name} has unsupported file keys: {', '.join(sorted(unexpected))}.")
+        licence = dict(item.get("licence") or {})
+        if name in LICENSED_PLUGINS and (
+            str(licence.get("status") or "").upper() != "VERIFIED" or not str(licence.get("reference") or "").strip()
+        ):
+            raise VEPProviderError(
+                f"VEP plugin {name} uses licensed score files: record the laboratory's licence "
+                "(licence.status VERIFIED and licence.reference) before it can run."
+            )
         plugins.append({"name": name, "module_sha256": module_sha256,
+                        **({"licence": {"status": "VERIFIED", "reference": str(licence["reference"]).strip()}}
+                           if name in LICENSED_PLUGINS else {}),
                         "files": {k: str(files[k]) for k in spec["files"]},
                         "files_sha256": {k: digests[k] for k in spec["files"]},
                         "version": str(item.get("version") or "")})

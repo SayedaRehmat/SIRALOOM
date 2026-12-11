@@ -599,6 +599,8 @@ def _finding_conditions(contextual_evidence: list[dict[str, Any]]) -> list[dict[
         out.append({
             "disease": disease,
             "mondo_id": payload.get("mondo_id"),
+            "omim_id": f"OMIM:{payload['omim_phenotype_mim']}" if payload.get("omim_phenotype_mim") else None,
+            "relationship": payload.get("relationship"),
             "inheritance": payload.get("moi") or payload.get("mode_of_inheritance"),
             "validity": payload.get("classification"),
             "source": (item.get("source") or {}).get("name"),
@@ -1398,7 +1400,11 @@ def _conditions_text(conditions: list[dict]) -> str:
     parts = []
     for item in conditions:
         text = str(item.get("disease"))
-        extras = [str(x) for x in (item.get("mondo_id"), item.get("inheritance")) if x]
+        if item.get("relationship") == "SUSCEPTIBILITY":
+            text = f"Susceptibility to {text}"
+        elif item.get("relationship") == "PROVISIONAL":
+            text = f"{text} (provisional)"
+        extras = [str(x) for x in (item.get("mondo_id"), item.get("omim_id"), item.get("inheritance")) if x]
         if item.get("validity"):
             extras.append(f"ClinGen validity: {item['validity']}")
         parts.append(text + (f" ({'; '.join(extras)})" if extras else ""))

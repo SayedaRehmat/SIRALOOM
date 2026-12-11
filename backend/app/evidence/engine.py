@@ -332,6 +332,76 @@ class EvidenceEngine:
             ))
         return out
 
+    def build_from_omim_phenotypes(
+        self, *, variant_id: UUID, phenotypes: Iterable[Any], resource_id: UUID, resource_name: str,
+        resource_version: str, request_fingerprint: str, execution_metadata: dict[str, Any],
+    ) -> list[EvidenceRecord]:
+        """OMIM gene-phenotype relationships: gene-level context, never variant pathogenicity."""
+        out: list[EvidenceRecord] = []
+        for item in phenotypes:
+            if item.relationship in {"NON_DISEASE", "UNPARSED"}:
+                continue
+            payload = {
+                "gene": item.gene,
+                "disease": item.phenotype,
+                "omim_phenotype_mim": item.phenotype_mim,
+                "omim_gene_mim": item.gene_mim,
+                "moi": "; ".join(item.inheritance) or None,
+                "mapping_key": item.mapping_key,
+                "relationship": item.relationship,
+                "classification": None,
+                "interpretive_use": "GENE_PHENOTYPE_CONTEXT_NOT_VARIANT_PATHOGENICITY",
+                "release_provenance": execution_metadata,
+            }
+            record = self._record(
+                variant_id=variant_id,
+                evidence_type="GENE_DISEASE",
+                statement=(
+                    "OMIM lists this gene-phenotype relationship (mapping key "
+                    f"{item.mapping_key}); it is gene-level context and does not classify the variant."
+                ),
+                direction="NEUTRAL",
+                source_name=resource_name,
+                source_version=resource_version,
+                payload=payload,
+            )
+            out.append(EvidenceRecord(**{**record.__dict__, "resource_id": resource_id,
+                                         "source_record_id": item.source_record_id,
+                                         "request_fingerprint": request_fingerprint,
+                                         "response_sha256": item.record_sha256,
+                                         "request_metadata": execution_metadata}))
+        return out
+
+    def build_from_hgmd_variants(
+        self, *, variant_id: UUID, variants: Iterable[Any], resource_id: UUID, resource_name: str,
+        resource_version: str, request_fingerprint: str, execution_metadata: dict[str, Any],
+    ) -> list[EvidenceRecord]:
+        """HGMD Professional entries: literature-reported variants for the reviewer; no criterion."""
+        out: list[EvidenceRecord] = []
+        for item in variants:
+            payload = {**item.payload, "interpretive_use": "LITERATURE_REPORTED_VARIANT_REVIEW_ONLY",
+                       "release_provenance": execution_metadata}
+            record = self._record(
+                variant_id=variant_id,
+                evidence_type="CLINICAL_DATABASE",
+                statement=(
+                    f"HGMD Professional lists this variant as {item.variant_class}"
+                    f"{' (' + item.class_meaning + ')' if item.class_meaning else ''}"
+                    f"{' for ' + item.phenotype if item.phenotype else ''}. The reviewer assesses the cited "
+                    "publications; an HGMD class is not ACMG evidence by itself."
+                ),
+                direction="NEUTRAL",
+                source_name=resource_name,
+                source_version=resource_version,
+                payload=payload,
+            )
+            out.append(EvidenceRecord(**{**record.__dict__, "resource_id": resource_id,
+                                         "source_record_id": item.source_record_id,
+                                         "request_fingerprint": request_fingerprint,
+                                         "response_sha256": item.record_sha256,
+                                         "request_metadata": execution_metadata}))
+        return out
+
     def build_case_context_evidence(
         self, *, variant_id: UUID, case_hpo_terms: list[dict[str, Any]], gene: str | None,
         gene_disease_records: list[dict[str, Any]] = (), literature_records: list[dict[str, Any]] = (),

@@ -28,7 +28,8 @@ def _toolchain(tmp_path: Path) -> dict:
     return {"dir_plugins": str(plugins), "plugins": [
         {"name": "SpliceAI", "module_sha256": sha256(b"package SpliceAI;").hexdigest(),
          "files": {"snv": str(tmp_path / "spliceai.snv.vcf.gz"), "indel": str(tmp_path / "spliceai.indel.vcf.gz")},
-         "files_sha256": {"snv": snv, "indel": indel}},
+         "files_sha256": {"snv": snv, "indel": indel},
+         "licence": {"status": "VERIFIED", "reference": "Illumina commercial licence LAB-2026-01"}},
         {"name": "REVEL", "module_sha256": sha256(b"package REVEL;").hexdigest(),
          "files": {"file": str(tmp_path / "revel.tsv.gz")}, "files_sha256": {"file": revel}},
     ]}
@@ -75,3 +76,20 @@ def test_plugin_preflight_detects_substituted_score_file(tmp_path, monkeypatch):
     (tmp_path / "revel.tsv.gz").write_bytes(b"different scores")
     with pytest.raises(VEPProviderError, match="pinned SHA-256"):
         provider.verify_plugins()
+
+
+def test_licensed_plugin_without_recorded_licence_is_refused(tmp_path):
+    toolchain = _toolchain(tmp_path)
+    del toolchain["plugins"][0]["licence"]
+    with pytest.raises(VEPProviderError, match="licensed score files"):
+        parse_vep_plugins(toolchain)
+    toolchain["plugins"][0]["licence"] = {"status": "REVIEW_REQUIRED", "reference": "x"}
+    with pytest.raises(VEPProviderError, match="licensed score files"):
+        parse_vep_plugins(toolchain)
+
+
+def test_freely_licensed_plugins_need_no_licence_record(tmp_path):
+    toolchain = _toolchain(tmp_path)
+    toolchain["plugins"] = toolchain["plugins"][1:]
+    _, plugins = parse_vep_plugins(toolchain)
+    assert plugins[0]["name"] == "REVEL" and "licence" not in plugins[0]
