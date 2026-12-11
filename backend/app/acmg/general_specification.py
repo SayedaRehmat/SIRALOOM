@@ -127,8 +127,10 @@ _AUTOMATED: dict[str, dict[str, Any]] = {
         "strengths": ["Very Strong"],
         "specification_text": [],
         "sources": ["RICHARDS_2015"],
-        "configuration_note": "SIRALOOM flags loss-of-function candidates for review; it does not apply the "
-                              "PVS1 decision tree automatically.",
+        "configuration_note": "Loss of function as the disease mechanism is a gene-level curation (Abou Tayoun "
+                              "et al. 2018, Table 1); this specification covers all genes and asserts none, so "
+                              "the reviewer applies the PVS1 decision tree. The nonsense/frameshift NMD branch "
+                              "is automated in gene-specific specifications that establish the mechanism.",
     },
 }
 

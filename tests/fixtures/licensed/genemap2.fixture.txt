@@ -1,8 +1,11 @@
 # Copyright (c) 1966-2026 Johns Hopkins University. Use of this file adheres to the terms specified at https://omim.org/help/agreement.
 # Generated: 2026-12-01
-# SIRALOOM test fixture in the published genemap2.txt layout; rows abridged from public omim.org entries.
+# SIRALOOM synthetic test fixture in the published genemap2.txt layout. Phenotype text is illustrative only; never use for clinical interpretation.
 # Chromosome	Genomic Position Start	Genomic Position End	Cyto Location	Computed Cyto Location	MIM Number	Gene/Locus And Other Related Symbols	Gene Name	Approved Gene Symbol	Entrez Gene ID	Ensembl Gene ID	Comments	Phenotypes	Mouse Gene Symbol/ID
 chr13	32315507	32400267	13q13.1	13q13.1	600185	BRCA2, FANCD1, BRCC2	BRCA2 DNA repair associated	BRCA2	675	ENSG00000139618		Breast-ovarian cancer, familial, 2, 612555 (3), Autosomal dominant; Fanconi anemia, complementation group D1, 605724 (3), Autosomal recessive; {Pancreatic cancer 2}, 613347 (3); Wilms tumor, 194070 (3), Autosomal recessive	Brca2 (MGI:109337)
 chr2	47783081	47806954	2p21-p16.3	2p16.3	600678	MSH6, GTBP, HNPCC5	mutS homolog 6	MSH6	2956	ENSG00000116062		Colorectal cancer, hereditary nonpolyposis, type 5, 614350 (3), Autosomal dominant; ?Endometrial cancer, familial, 608089 (3), Autosomal dominant; Mismatch repair cancer syndrome 3, 619097 (3), Autosomal recessive	Msh6 (MGI:1343961)
 chr1	1000	2000	1p36	1p36	999990	GENEX	Fixture gene	GENEX	1	ENSG0		[Fixture trait], 999991 (1); Odd entry without key	
 chr20	10637684	10674046	20p12.2	20p12.2	601920	JAG1, AGS, AHD, AWS, HJ1, CD339	Jagged canonical Notch ligand 1	JAG1	182	ENSG00000101384		Alagille syndrome 1, 118450 (3), Autosomal dominant; Tetralogy of Fallot, 187500 (3), Autosomal dominant; Deafness, congenital heart defects, and posterior embryotoxon, 617992 (3), Autosomal dominant	Jag1 (MGI:1095416)
+chr20	32358330	32439319	20q11.21	20q11.21	612990	ASXL1, KIAA0978, BOPS	ASXL transcriptional regulator 1	ASXL1	171023	ENSG00000171456		Bohring-Opitz syndrome, 605039 (3), Autosomal dominant	Asxl1 (MGI:2684063)
+chr20	32762385	32809356	20q11.21	20q11.21	602900	DNMT3B, ICF1	DNA methyltransferase 3 beta	DNMT3B	1789	ENSG00000088305		Immunodeficiency-centromeric instability-facial anomalies syndrome 1, 242860 (3), Autosomal recessive	Dnmt3b (MGI:1261819)
+chr20	35433347	35454746	20q11.22	20q11.22	601146	GDF5, CDMP1, SYNS2	growth differentiation factor 5	GDF5	8200	ENSG00000125965		Brachydactyly, type C, 113100 (3), Autosomal dominant; Acromesomelic dysplasia, Hunter-Thompson type, 201250 (3), Autosomal recessive	Gdf5 (MGI:95688)

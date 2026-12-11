@@ -44,7 +44,7 @@ def test_omim_genemap2_query_and_structure():
     assert all(p.gene_mim == "600185" and p.source_record_id.startswith("OMIM:") for p in brca2)
     assert provider.query_gene(gene="NOTAGENE") == []
     summary = provider.structure_summary()
-    assert summary["genes_with_phenotypes"] == 4 and summary["unparsed_phenotype_entries"] == 1
+    assert summary["genes_with_phenotypes"] == 7 and summary["unparsed_phenotype_entries"] == 1
 
 
 def test_omim_contract_and_layout_are_enforced(tmp_path):
