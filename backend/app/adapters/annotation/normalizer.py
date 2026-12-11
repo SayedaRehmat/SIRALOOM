@@ -60,7 +60,10 @@ def _scores_on_other_transcripts(raw: dict[str, Any], computational: dict[str, A
         for consequence in raw.get("consequences") or []:
             if not isinstance(consequence, dict):
                 continue
-            score = _number({str(k).lower(): v for k, v in consequence.items()}.get(field))
+            flat = {str(k).lower(): v for k, v in consequence.items()}
+            if isinstance(flat.get(name), dict):  # VEP --json nests some plugins under their name
+                flat.update({str(k).lower(): v for k, v in flat[name].items()})
+            score = _number(flat.get(field))
             if score is not None and consequence.get("transcript_id"):
                 others[str(consequence["transcript_id"])] = score
         if others:

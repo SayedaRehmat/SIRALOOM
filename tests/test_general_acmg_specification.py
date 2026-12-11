@@ -179,3 +179,11 @@ def test_score_on_selected_transcript_is_used_without_other_transcripts():
     raw = {"predictors": {"REVEL": {"revel": 0.066}},
            "consequences": [{"transcript_id": "A", "revel": 0.093}, {"transcript_id": "B", "revel": 0.066}]}
     assert normalize_annotation_payload("VEP", raw)["computational"] == {"revel": 0.066}
+
+
+def test_nested_alphamissense_on_other_transcripts_is_listed():
+    from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
+
+    raw = {"predictors": {"AlphaMissense": None},
+           "consequences": [{"transcript_id": "T1", "alphamissense": {"am_pathogenicity": 0.93, "am_class": "likely_pathogenic"}}]}
+    assert normalize_annotation_payload("VEP", raw)["computational"]["alphamissense_other_transcripts"] == {"T1": 0.93}
