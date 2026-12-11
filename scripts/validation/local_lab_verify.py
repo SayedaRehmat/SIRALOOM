@@ -23,7 +23,7 @@ def main() -> int:
         for row in q("select step_id, status, error_code from workflow_steps where analysis_id=:a order by step_order"):
             print("  ", *row)
         print("== resources in the frozen analysis plan")
-        plan = q("select configuration->'resource_plan' from analyses where id=:a")[0][0] or {}
+        plan = q("select configuration::jsonb->'resource_plan' from analyses where id=:a")[0][0] or {}
         for item in plan.get("selected", []):
             ex = item.get("execution") or {}
             print("  ", item.get("capability"), "->", ex.get("provider_id") or ex.get("contract", {}).get("provider_id"),
@@ -31,16 +31,16 @@ def main() -> int:
         for issue in plan.get("issues", []):
             print("   issue:", issue)
         print("== resource executions (step, kind, status, count)")
-        for row in q("""select step_id, coalesce(metadata->>'execution_kind', r.provider), e.status, count(*)
+        for row in q("""select step_id, coalesce(e.metadata::jsonb->>'execution_kind', r.provider), e.status, count(*)
                         from resource_execution_records e left join resources r on r.id=e.resource_id
                         where e.analysis_id=:a group by 1,2,3 order by 1,2,3"""):
             print("  ", *row)
         print("== annotations with plugin output (selected transcript)")
         for row in q("""select count(*),
-                 count(*) filter (where payload->'normalized'->'computational' ? 'revel'),
-                 count(*) filter (where payload->'normalized'->'computational' ? 'revel_other_transcripts'),
-                 count(*) filter (where payload->'normalized'->'computational' ? 'alphamissense'),
-                 count(*) filter (where payload->'normalized' ? 'nmd')
+                 count(*) filter (where payload::jsonb->'normalized'->'computational' ? 'revel'),
+                 count(*) filter (where payload::jsonb->'normalized'->'computational' ? 'revel_other_transcripts'),
+                 count(*) filter (where payload::jsonb->'normalized'->'computational' ? 'alphamissense'),
+                 count(*) filter (where payload::jsonb->'normalized' ? 'nmd')
                  from annotations where analysis_id=:a"""):
             print("   annotated:", row[0], " REVEL:", row[1], " REVEL other transcripts only:", row[2],
                   " AlphaMissense:", row[3], " NMD prediction:", row[4])
@@ -65,8 +65,8 @@ def main() -> int:
             for row in conn.execute(text("""select evidence_type, source_name, statement from evidence
                     where analysis_id=:a and variant_id=:v order by evidence_type"""), {"a": analysis_id, "v": vid}):
                 print("   evidence:", row[0], "|", row[1], "|", (row[2] or "")[:150])
-            for row in conn.execute(text("""select criterion, state, automated_assessment->>'strength',
-                    left(automated_assessment->>'reason', 170) from acmg_assessments
+            for row in conn.execute(text("""select criterion, state, automated_assessment::jsonb->>'strength',
+                    left(automated_assessment::jsonb->>'reason', 170) from acmg_assessments
                     where analysis_id=:a and variant_id=:v order by criterion"""), {"a": analysis_id, "v": vid}):
                 print("   criterion:", *row)
             for row in conn.execute(text("""select result, state from classifications where analysis_id=:a

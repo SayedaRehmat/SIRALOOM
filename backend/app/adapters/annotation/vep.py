@@ -79,6 +79,9 @@ VEP_PLUGIN_SPECS: dict[str, dict[str, Any]] = {
 LICENSED_PLUGINS = frozenset({"SpliceAI", "CADD"})
 
 
+NESTED_PLUGIN_OUTPUT = {"alphamissense": "", "spliceai": "spliceai_pred_", "cadd": "cadd_"}
+
+
 def parse_vep_plugins(toolchain: dict) -> tuple[str | None, list[dict[str, Any]]]:
     """Validate the governed plugin declarations of a VEP execution contract."""
     declared = toolchain.get("plugins") or []
@@ -145,6 +148,15 @@ def vep_plugin_arguments(dir_plugins: str | None, plugins: list[dict[str, Any]])
 def plugin_predictions(transcript: dict[str, Any], plugins: list[dict[str, Any]]) -> dict[str, Any]:
     """Plugin scores from the selected transcript, keyed by plugin; VEP JSON keys are matched case-insensitively."""
     lowered = {str(k).lower(): v for k, v in (transcript or {}).items()}
+    # VEP's JSON output nests some plugin results under the plugin's name, e.g.
+    # "alphamissense": {"am_class": ..., "am_pathogenicity": ...} and
+    # "spliceai": {"DS_AG": ..., "DP_AG": ..., "SYMBOL": ...}; tab/VCF output uses flat names
+    # ("am_pathogenicity", "SpliceAI_pred_DS_AG"). Both forms are read.
+    for name, prefix in NESTED_PLUGIN_OUTPUT.items():
+        nested = lowered.get(name)
+        if isinstance(nested, dict):
+            for key, value in nested.items():
+                lowered.setdefault(f"{prefix}{str(key).lower()}", value)
     out: dict[str, Any] = {}
     for plugin in plugins:
         values = {f: lowered[f] for f in VEP_PLUGIN_SPECS[plugin["name"]]["output_fields"] if f in lowered}

@@ -93,3 +93,26 @@ def test_freely_licensed_plugins_need_no_licence_record(tmp_path):
     toolchain["plugins"] = toolchain["plugins"][1:]
     _, plugins = parse_vep_plugins(toolchain)
     assert plugins[0]["name"] == "REVEL" and "licence" not in plugins[0]
+
+
+def test_nested_plugin_output_of_vep_json_is_read():
+    """VEP 116 --json nests AlphaMissense and SpliceAI results (captured from a real run)."""
+    transcript = {
+        "transcript_id": "ENST00000306058",
+        "spliceai": {"DS_DL": 0, "DS_AG": 0.01, "SYMBOL": "ASXL1", "DS_DG": 0.12, "DS_AL": 0,
+                     "DP_AL": 10, "DP_DG": 2, "DP_AG": -3, "DP_DL": -7},
+        "alphamissense": {"am_class": "likely_pathogenic", "am_pathogenicity": 0.9991},
+        "revel": 0.718,
+    }
+    plugins = [{"name": "SpliceAI"}, {"name": "AlphaMissense"}, {"name": "REVEL"}]
+    predictions = plugin_predictions(transcript, plugins)
+    assert predictions["AlphaMissense"] == {"am_pathogenicity": 0.9991, "am_class": "likely_pathogenic"}
+    assert predictions["SpliceAI"]["spliceai_pred_ds_dg"] == 0.12
+    assert predictions["SpliceAI"]["spliceai_pred_dp_al"] == 10
+    assert predictions["REVEL"] == {"revel": 0.718}
+
+    from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
+
+    normalized = normalize_annotation_payload("VEP", {"predictors": predictions})
+    assert normalized["computational"]["alphamissense"] == 0.9991
+    assert normalized["splice"]["spliceai"] == 0.12

@@ -269,7 +269,8 @@ def main() -> int:
         clingen(api)
     elif args.cmd == "analyse":
         analyse(api, args.vcf, args.sample, "WES_GRCh38_STANDARD",
-                "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE", args.run_key)
+                "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE", args.run_key,
+                accept_caller_deviation_sop="SOP-BI-003 v1 (validated DRAGEN pipeline)")
     return 0
 
 

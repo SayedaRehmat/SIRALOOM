@@ -192,11 +192,9 @@ def _load_registry_snapshot(resource: Any) -> frozenset[tuple[str, str]]:
             "Governed ClinGen registry snapshot is not a valid siraloom.clingen-cspec-registry-snapshot document.",
             "ACMG_SPECIFICATION_SNAPSHOT_INVALID",
         ) from exc
-    if not allowed:
-        raise SpecificationBindingError(
-            "Governed ClinGen registry snapshot lists no specifications.",
-            "ACMG_SPECIFICATION_SNAPSHOT_INVALID",
-        )
+    # An empty list is valid: no gene of this laboratory's scope has a released VCEP
+    # specification, so every gene uses the approved general ACMG/AMP + SVI specification
+    # (or, without one, is left for the reviewer). It never widens the allowed set.
     return allowed
 
 

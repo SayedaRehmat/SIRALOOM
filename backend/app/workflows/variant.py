@@ -5948,10 +5948,16 @@ def _query_licensed_evidence_source(
                                      batch_key=batch_key, request_fingerprint=fingerprint,
                                      execution_kind=execution_kind):
         return []
-    row = start_resource_execution(db, analysis_id=analysis.id, step_id="build_evidence", attempt=attempt,
-                                   batch_key=batch_key, resolved=execution, requested_resource_id=source["resource"].id,
-                                   fallback_resource_id=None,
-                                   metadata={"execution_kind": execution_kind, "query": query_material})
+    try:
+        row = start_resource_execution(db, analysis_id=analysis.id, step_id="build_evidence", attempt=attempt,
+                                       batch_key=batch_key, resolved=execution,
+                                       requested_resource_id=source["resource"].id, fallback_resource_id=None,
+                                       metadata={"execution_kind": execution_kind, "query": query_material})
+    except (ResourceExecutionError, ResourceConsumptionError) as exc:
+        # One unusable licensed source must not discard the evidence of every other source.
+        provider_limitations.append({"code": f"{execution_kind}_NOT_EXECUTABLE", "message": str(exc),
+                                     "resource_capability": source["capability"], "variant_id": str(variant.id)})
+        return []
     try:
         items = run()
     except source["error_cls"] as exc:
