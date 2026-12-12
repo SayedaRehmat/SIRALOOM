@@ -1098,6 +1098,7 @@ export type TranslationKey =
   | "cases.callerReviewSopPrompt"
   | "cases.callerReviewRecorded"
   | "workspace.cancelAnalysis"
+  | "workspace.downloadFhir"
   | "workspace.resumeAnalysis"
   | "workspace.resumeAnalysisHelp"
   | "workspace.analysisResumed"
@@ -2999,6 +3000,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.callerReviewSopPrompt": "SOP reference for the validated caller pipeline:",
     "cases.callerReviewRecorded": "Caller review recorded. The file can now be analysed.",
     "workspace.cancelAnalysis": "Cancel analysis",
+    "workspace.downloadFhir": "Download FHIR (EHR/LIS)",
     "workspace.resumeAnalysis": "Resume analysis",
     "workspace.resumeAnalysisHelp": "Runs the analysis again from the step that stopped; completed steps are kept.",
     "workspace.analysisResumed": "Analysis queued to resume from the step that stopped.",
@@ -4652,6 +4654,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.callerReviewSopPrompt": "مرجع إجراء التشغيل القياسي لمسار أداة الاستدعاء المعتمد:",
     "cases.callerReviewRecorded": "سُجلت مراجعة أداة الاستدعاء. يمكن الآن تحليل الملف.",
     "workspace.cancelAnalysis": "إلغاء التحليل",
+    "workspace.downloadFhir": "تنزيل FHIR (السجل الصحي/نظام المختبر)",
     "workspace.resumeAnalysis": "استئناف التحليل",
     "workspace.resumeAnalysisHelp": "يعيد تشغيل التحليل من الخطوة التي توقف عندها مع الاحتفاظ بالخطوات المكتملة.",
     "workspace.analysisResumed": "أُدرج التحليل في قائمة الانتظار للاستئناف من الخطوة التي توقف عندها.",
