@@ -240,6 +240,34 @@ def _qualify_hgmd(execution: Any, path: Path | None, blockers: list[str], checks
         checks["hgmd_structure"] = {"status": "BLOCKED", "error": str(exc)[:2000]}
 
 
+def _qualify_gnomad_allele_number_sites(resource: Resource, execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:
+    """The all-sites allele-number table must be the one recorded in the derivation, indexed and readable."""
+    toolchain = dict(execution.toolchain or {})
+    table = str(toolchain.get("allele_number_sites") or "")
+    if not table:
+        checks["allele_number_sites"] = {"status": "NOT_CONFIGURED",
+                                         "effect": "absent variants are reported as not found, without an allele number"}
+        return
+    path = Path(table)
+    expected = str(((resource.metadata_json or {}).get("source_contract") or {}).get("derivation", {})
+                   .get("allele_number_sites_sha256") or "").lower()
+    evidence: dict[str, Any] = {"path": table, "expected_sha256": expected or None}
+    if not path.is_file():
+        blockers.append("ALLELE_NUMBER_SITES_MISSING")
+        checks["allele_number_sites"] = {**evidence, "status": "BLOCKED"}
+        return
+    actual = _sha256(path)
+    evidence["sha256"] = actual
+    if not expected:
+        blockers.append("ALLELE_NUMBER_SITES_CHECKSUM_NOT_RECORDED")
+    elif actual != expected:
+        blockers.append("ALLELE_NUMBER_SITES_CHECKSUM_MISMATCH")
+    if not Path(f"{table}.tbi").is_file() and not Path(f"{table}.csi").is_file():
+        blockers.append("ALLELE_NUMBER_SITES_INDEX_MISSING")
+    checks["allele_number_sites"] = {**evidence, "status": "VERIFIED" if not any(
+        b.startswith("ALLELE_NUMBER_SITES") for b in blockers) else "BLOCKED"}
+
+
 def qualify_resource(
     resource: Resource,
     *,
@@ -451,6 +479,7 @@ def qualify_resource(
         _qualify_clinvar(resource, path, checks)
     if resource.provider == "gnomad-local-tabix":
         _qualify_tabix_index(path, staging, blockers, checks)
+        _qualify_gnomad_allele_number_sites(resource, execution, blockers, checks)
     if resource.provider == "VEP":
         if not path or not path.is_file() or not staging or staging.status != "STAGED":
             blockers.append("VEP_RESOURCE_ARTIFACT_NOT_STAGED")

@@ -39,6 +39,9 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const [diseaseReason, setDiseaseReason] = useState("");
   const [labIdentity, setLabIdentity] = useState<Record<string, string>>({});
   const [labSop, setLabSop] = useState("");
+  const [lofGenes, setLofGenes] = useState<Array<{ gene: string; basis: string; reference: string }>>([]);
+  const [lofSop, setLofSop] = useState("");
+  const [lofReason, setLofReason] = useState("");
   const [labReason, setLabReason] = useState("");
 
   const load = useCallback(async () => {
@@ -53,6 +56,16 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const independencePolicy = active("REVIEW_INDEPENDENCE");
   const diseasePolicy = active("CLINGEN_DISEASE_CONTEXT");
   const identityPolicy = active("REPORT_LABORATORY_IDENTITY");
+  const lofPolicy = active("LOF_DISEASE_MECHANISM");
+  async function loadLofFile(file: File | undefined) {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const genes = Array.isArray(parsed?.genes) ? parsed.genes : [];
+      setLofGenes(genes);
+      setMessage(t("policies.lofLoaded").replace("{count}", String(genes.length)));
+    } catch { setMessage(t("specs.invalidJson")); }
+  }
   useEffect(() => {
     if (!identityPolicy) return;
     const value = identityPolicy.value ?? {};
@@ -203,6 +216,16 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
             onClick={() => void save("REPORT_LABORATORY_IDENTITY", identityValue(), labSop, labReason).then((ok) => { if (ok) setLabReason(""); })}>{t("policies.approveLabIdentity")}</button>
         </>}
       </div>
+
+      <h3 className="settings-subhead">{t("policies.lofTitle")}</h3>
+      <p className="muted">{lofPolicy ? `v${lofPolicy.version} · ${lofPolicy.sop_reference} · ${(lofPolicy.value?.genes ?? []).length} ${t("policies.lofGenes")}` : t("policies.lofDefault")}</p>
+      {canEdit && <div className="m10-form-grid">
+        <label>{t("policies.lofFile")}<input type="file" accept="application/json" onChange={(e) => void loadLofFile(e.target.files?.[0])} /></label>
+        <label>{t("policies.sop")}<input value={lofSop} onChange={(e) => setLofSop(e.target.value)} maxLength={200} placeholder="SOP-INT-003" /></label>
+        <label>{t("policies.reason")}<input value={lofReason} onChange={(e) => setLofReason(e.target.value)} maxLength={2000} /></label>
+        <button type="button" className="primary" disabled={saving || !lofGenes.length || !sopValid(lofSop, lofReason)}
+          onClick={() => void save("LOF_DISEASE_MECHANISM", { genes: lofGenes }, lofSop, lofReason).then((ok) => { if (ok) { setLofReason(""); setLofGenes([]); } })}>{t("policies.approveLof")}</button>
+      </div>}
 
       {policies.length > 0 && <details style={{ marginTop: 16 }}><summary>{t("policies.history")} ({policies.length})</summary>
         <div className="history-list">{policies.map((p) => <div className="history-row" key={p.policy_id}>

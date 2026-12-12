@@ -86,25 +86,34 @@ def specs(org: str) -> list[dict]:
                      "files": {"file": str(am)}, "files_sha256": {"file": sha(am)}}]}}}},
         "staging": {"source_uri": str(tar_src), "expected_sha256": tar_sha}})
 
-    gnomad_src = REF / "validation/gnomad_v4.1_joint.chr20_30-36Mb.slim.vcf.gz"
+    gdir = Path("/tmp/claude-0/s/870667787306/scratchpad/gnomad")
+    gnomad_src = gdir / "exomes.chr20_30-36Mb.slim.vcf.gz"
+    an_table = gdir / "an/gnomad.exomes.v4.1.allele_number_sites.chr20_30-36Mb.tsv.gz"
     gnomad_sha = sha(gnomad_src)
-    gnomad_loc = str(cache / "gnomad-local-tabix/4.1/gnomad_v4.1_joint.chr20_30-36Mb.slim.vcf.gz")
-    base = "https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1/vcf/joint"
-    out.append({"key": "gnomad", "qualification_version": QV, "register": {
+    gnomad_loc = str(cache / "gnomad-local-tabix/4.1-exomes/exomes.chr20_30-36Mb.slim.vcf.gz")
+    base = "https://gnomad-public-us-east-1.s3.amazonaws.com/release/4.1"
+    out.append({"key": "gnomad_exomes", "qualification_version": QV, "register": {
+        # Same identity as the earlier subset: activating it supersedes that version.
         "name": "gnomAD v4.1 joint (chr20 30-36 Mb subset)", "provider": "gnomad-local-tabix", "resource_type": "POPULATION",
         "version": "4.1", "genome_build": "GRCh38", "access_method": "LOCAL", "checksum": gnomad_sha, "location": gnomad_loc,
-        "status": "CANDIDATE", "population_definition": "gnomAD v4.1 joint exome+genome (gnomAD genetic ancestry groups)",
+        "status": "CANDIDATE", "population_definition": "gnomAD v4.1 exomes, every record in chr20:30-36 Mb, with all-sites allele numbers",
         "metadata": {"source_contract": {
             "publisher": "Broad Institute gnomAD", "canonical_source_url": "https://gnomad.broadinstitute.org/",
-            "artifact_url": base + "/", "release_identity": "4.1", "access_mode": "LOCAL_ONLY",
+            "artifact_url": f"{base}/vcf/exomes/", "release_identity": "4.1", "access_mode": "LOCAL_ONLY",
             "license_status": "NOT_REQUIRED", "checksum_status": "LABORATORY_DERIVED",
             "authority_evidence_url": "https://gnomad.broadinstitute.org/downloads",
-            "derivation": {"parent_release": "gnomAD v4.1 joint sites VCF",
-                           "parent_artifacts": [{"url": f"{base}/gnomad.joint.v4.1.sites.chr20.vcf.bgz"}],
-                           "method": "bcftools view -r chr20:30000000-36000000 | bcftools annotate (kept joint INFO fields)",
-                           "tools": {"bcftools": "1.21"}, "derived_sha256": gnomad_sha, "scope": "chr20:30-36 Mb"}},
+            "derivation": {"parent_release": "gnomAD v4.1 exomes sites VCF chr20 and all-sites allele numbers",
+                           "parent_artifacts": [{"url": f"{base}/vcf/exomes/gnomad.exomes.v4.1.sites.chr20.vcf.bgz"},
+                                                {"url": f"{base}/tsv/exomes/gnomad.exomes.v4.1.allele_number_all_sites.tsv.bgz"}],
+                           "method": "tabix chr20:30000000-36000000 (all records); bcftools annotate -x ^<kept INFO>; "
+                                     "allele numbers by scripts/resources/derive_gnomad_allele_number_sites.sh, same region",
+                           "tools": {"bcftools": "1.21"}, "derived_sha256": gnomad_sha,
+                           "allele_number_sites_sha256": sha(an_table), "scope": "chr20:30-36 Mb"}},
             "execution": {"provider_id": "gnomad-local-tabix", "provider_version": "vcf-tabix", "access_method": "LOCAL",
-                          "location": gnomad_loc, "dataset": "gnomAD v4.1 joint", "toolchain": {"field_suffix": "_joint"}}}},
+                          "location": gnomad_loc, "dataset": "gnomAD v4.1 exomes",
+                          "toolchain": {"field_suffix": "", "allele_number_sites": str(an_table),
+                                        "allele_number_sites_dataset": "gnomAD v4.1 exomes",
+                                        "frequency_vcf_scope": "COMPLETE_WITHIN_ALLELE_NUMBER_REGIONS"}}}},
         "staging": {"source_uri": str(gnomad_src), "expected_sha256": gnomad_sha}})
 
     clinvar_src = REF / "clinvar/ClinVarVCVRelease_2026-12.xml.gz"

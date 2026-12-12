@@ -491,3 +491,24 @@ def test_allele_number_sites_require_the_complete_vcf_of_the_same_dataset(extra,
     else:
         with pytest.raises(GnomADProviderError):
             LocalGnomADTabixProvider.from_execution_contract(contract)
+
+
+def test_allele_number_table_is_pinned_at_qualification(tmp_path):
+    from types import SimpleNamespace
+
+    from backend.app.domain.resource_qualification import _qualify_gnomad_allele_number_sites
+
+    table = tmp_path / "an.tsv.gz"
+    table.write_bytes(b"table")
+    (tmp_path / "an.tsv.gz.tbi").write_bytes(b"index")
+    import hashlib
+    digest = hashlib.sha256(b"table").hexdigest()
+    execution = SimpleNamespace(toolchain={"allele_number_sites": str(table)})
+    resource = SimpleNamespace(metadata_json={"source_contract": {"derivation": {"allele_number_sites_sha256": digest}}})
+    blockers, checks = [], {}
+    _qualify_gnomad_allele_number_sites(resource, execution, blockers, checks)
+    assert blockers == [] and checks["allele_number_sites"]["status"] == "VERIFIED"
+    resource.metadata_json["source_contract"]["derivation"]["allele_number_sites_sha256"] = "0" * 64
+    blockers, checks = [], {}
+    _qualify_gnomad_allele_number_sites(resource, execution, blockers, checks)
+    assert blockers == ["ALLELE_NUMBER_SITES_CHECKSUM_MISMATCH"]

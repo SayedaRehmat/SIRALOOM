@@ -329,6 +329,7 @@ class ACMGSpecificationAssessmentService:
             return AutomatedAssessmentResult(binding.status, binding, (), None)
 
         profile = dict(row.criteria or {})
+        profile = _with_laboratory_lof_mechanism(db, analysis, row, gene, profile)
         # Combination-method detection governs only the final combination stage.
         # Evidence evaluators and source assertions must still run when the
         # selected specification uses a method that SIRALOOM cannot execute yet.
@@ -1147,6 +1148,26 @@ def _resolve_evidence_ids(
             resolved.append(row.id)
             unresolved -= observation_ids & normalized
     return tuple(dict.fromkeys(resolved)), tuple(sorted(unresolved))
+
+
+def _with_laboratory_lof_mechanism(db: Session, analysis: Analysis, row: Any, gene: str, profile: dict) -> dict:
+    """Under the general specification, PVS1 uses the laboratory's gene-level LoF-mechanism curation."""
+    from backend.app.acmg.general_specification import is_general_specification
+    from backend.app.domain.laboratory_policy import lof_mechanism_entry
+    from backend.app.infrastructure.db.models import Case
+
+    if not is_general_specification(row.gene_scope):
+        return profile
+    case = db.get(Case, analysis.case_id) if getattr(analysis, "case_id", None) else None
+    entry = lof_mechanism_entry(db, getattr(case, "organization_id", None), gene)
+    if entry is None:
+        return profile
+    return {**profile, "PVS1": {
+        **dict(profile.get("PVS1") or {}),
+        "lof_mechanism_established": True,
+        "allowed_consequences": ["stop_gained", "frameshift_variant"],
+        "lof_mechanism_basis": entry,
+    }}
 
 
 def _variant_context(normalized: dict[str, Any]) -> dict[str, Any]:

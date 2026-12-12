@@ -547,14 +547,20 @@ def evaluate_pvs1(
         "transcript": variant.get("transcript"),
         "mane_select": mane_select,
         "decision_tree": "ClinGen SVI PVS1 decision tree (Abou Tayoun et al. 2018, doi:10.1002/humu.23626, Figure 1)",
+        "lof_mechanism_basis": cfg.get("lof_mechanism_basis"),
     }
+    basis = cfg.get("lof_mechanism_basis") if isinstance(cfg.get("lof_mechanism_basis"), dict) else None
+    mechanism_source = (
+        f"the laboratory has established LoF as the disease mechanism ({basis.get('basis')})"
+        if basis else "the specification establishes LoF as the disease mechanism"
+    )
     if null_terms and nmd_predicted is True and mane_select:
         return EvaluatorResult(
             "PVS1", True, "VERY_STRONG", "PATHOGENIC", "PROPOSED",
             f"PVS1: {', '.join(null_terms)} on the MANE Select transcript {variant.get('transcript') or ''}".rstrip()
             + "; NMD is predicted (the premature termination codon is not in the 3'-most exon or the 3'-most 50 bp "
-            "of the penultimate exon; VEP NMD plugin), and the specification establishes LoF as the disease "
-            "mechanism. ClinGen SVI decision tree, nonsense/frameshift branch. The reviewer confirms the exon is "
+            f"of the penultimate exon; VEP NMD plugin), and {mechanism_source}. "
+            "ClinGen SVI decision tree, nonsense/frameshift branch. The reviewer confirms the exon is "
             "present in all biologically relevant transcripts and is not enriched for frequent LoF variants in the "
             "general population.",
             metadata={**facts, "automated_strength": "VERY_STRONG", "tree_branch": "NONSENSE_FRAMESHIFT_NMD_PREDICTED"},

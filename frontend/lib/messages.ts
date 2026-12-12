@@ -631,6 +631,12 @@ export type TranslationKey =
   | "policies.diseaseRequire"
   | "policies.diseaseAssume"
   | "policies.approveDiseaseContext"
+  | "policies.lofTitle"
+  | "policies.lofDefault"
+  | "policies.lofGenes"
+  | "policies.lofFile"
+  | "policies.lofLoaded"
+  | "policies.approveLof"
   | "workspace.interpretationSummary"
   | "workspace.interpretationPlaceholder"
   | "policies.labIdentity"
@@ -2526,6 +2532,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.diseaseRequire": "Require the case to name the disease",
     "policies.diseaseAssume": "Use the gene's single expert-panel specification and its disease scope (recorded as assumed; reviewer confirms)",
     "policies.approveDiseaseContext": "Approve disease-context policy",
+    "policies.lofTitle": "Loss of function as disease mechanism (PVS1)",
+    "policies.lofDefault": "No genes established: under the general specification PVS1 stays with the reviewer.",
+    "policies.lofGenes": "genes",
+    "policies.lofFile": "Gene list (JSON, e.g. from scripts/resources/clingen_dosage_lof_candidates.py)",
+    "policies.lofLoaded": "{count} genes loaded for review.",
+    "policies.approveLof": "Approve LoF gene list",
     "workspace.interpretationSummary": "Variant interpretation for the report (optional)",
     "workspace.interpretationPlaceholder": "Summary of the evidence and conclusion, as it should appear on the report. If left empty, the approval reason is printed.",
     "policies.labIdentity": "Report laboratory identity and statements",
@@ -4173,6 +4185,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.diseaseRequire": "يجب أن تحدد الحالة المرض",
     "policies.diseaseAssume": "استخدام مواصفة لجنة الخبراء الوحيدة للجين ونطاقها المرضي (تُسجَّل كافتراض ويؤكدها المراجع)",
     "policies.approveDiseaseContext": "اعتماد سياسة سياق المرض",
+    "policies.lofTitle": "فقدان الوظيفة كآلية للمرض (PVS1)",
+    "policies.lofDefault": "لا توجد جينات معتمدة: وفق المواصفة العامة يبقى PVS1 للمراجع.",
+    "policies.lofGenes": "جينات",
+    "policies.lofFile": "قائمة الجينات (JSON، مثلًا من scripts/resources/clingen_dosage_lof_candidates.py)",
+    "policies.lofLoaded": "حُمّلت {count} جينات للمراجعة.",
+    "policies.approveLof": "اعتماد قائمة جينات فقدان الوظيفة",
     "workspace.interpretationSummary": "تفسير المتغير للتقرير (اختياري)",
     "workspace.interpretationPlaceholder": "ملخص الأدلة والاستنتاج كما يجب أن يظهر في التقرير. إذا تُرك فارغًا، يُطبع سبب الاعتماد.",
     "policies.labIdentity": "هوية المختبر وعبارات التقرير",

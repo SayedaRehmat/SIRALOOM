@@ -36,6 +36,14 @@ laboratory director, the assay methodology and the residual risk of a negative r
      "methodology_statement": "...", "negative_result_statement": "..."}
 
 Only laboratory_name is required; the statements are the laboratory's own validated wording.
+
+LOF_DISEASE_MECHANISM: genes for which the laboratory has established loss of function as the disease
+mechanism (ClinGen SVI PVS1 recommendations, Abou Tayoun et al. 2018, Table 1: a gene-level curation).
+Under the general ACMG/AMP specification, PVS1's nonsense/frameshift NMD branch is automated only for
+these genes. Each entry records its basis and a reference. Value:
+
+    {"genes": [{"gene": "ASXL1", "basis": "ClinGen Dosage Sensitivity haploinsufficiency score 3",
+                "reference": "https://search.clinicalgenome.org/kb/gene-dosage/HGNC:18318"}]}
 """
 from __future__ import annotations
 
@@ -52,8 +60,9 @@ CLINGEN_DISEASE_CONTEXT_MODES = frozenset({"REQUIRE_CASE_DISEASE", "ASSUME_SPECI
 REPORT_LABORATORY_IDENTITY = "REPORT_LABORATORY_IDENTITY"
 REPORT_IDENTITY_TEXT_FIELDS = ("laboratory_name", "address", "director", "contact",
                                "methodology_statement", "negative_result_statement")
+LOF_DISEASE_MECHANISM = "LOF_DISEASE_MECHANISM"
 KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
-                            REPORT_LABORATORY_IDENTITY})
+                            REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -79,6 +88,22 @@ def _validate(key: str, value: dict) -> dict:
                 raise LaboratoryPolicyError(f"REVIEW_INDEPENDENCE.{field} must be true or false")
             clean[field] = value[field]
         return clean
+    if key == LOF_DISEASE_MECHANISM:
+        genes = value.get("genes")
+        if not isinstance(genes, list) or not genes:
+            raise LaboratoryPolicyError("LOF_DISEASE_MECHANISM requires a non-empty 'genes' list")
+        clean_genes, seen = [], set()
+        for item in genes:
+            gene = str((item or {}).get("gene") or "").strip().upper()
+            basis = str((item or {}).get("basis") or "").strip()
+            reference = str((item or {}).get("reference") or "").strip()
+            if not gene or not basis or not reference.startswith("https://"):
+                raise LaboratoryPolicyError("Each LoF gene needs gene, basis and an https reference")
+            if gene in seen:
+                raise LaboratoryPolicyError(f"LoF gene {gene} is listed twice")
+            seen.add(gene)
+            clean_genes.append({"gene": gene, "basis": basis[:500], "reference": reference[:500]})
+        return {"genes": clean_genes}
     if key == REPORT_LABORATORY_IDENTITY:
         clean: dict = {}
         for field in REPORT_IDENTITY_TEXT_FIELDS:
@@ -195,3 +220,17 @@ def report_laboratory_identity(db, organization_id: UUID | None, fallback_name: 
     if policy is not None:
         return {**(policy.value or {}), "policy_version": policy.version, "sop_reference": policy.sop_reference}
     return {"laboratory_name": fallback_name, "accreditations": [], "policy_version": None}
+
+
+def lof_mechanism_entry(db, organization_id: UUID | None, gene: str | None) -> dict | None:
+    """The laboratory's LoF-mechanism record for a gene, if it has established one."""
+    if not organization_id or not gene:
+        return None
+    policy = active_policy(db, organization_id, LOF_DISEASE_MECHANISM)
+    if policy is None:
+        return None
+    wanted = str(gene).strip().upper()
+    for item in (policy.value or {}).get("genes", []):
+        if item.get("gene") == wanted:
+            return {**item, "policy_version": policy.version, "sop_reference": policy.sop_reference}
+    return None
