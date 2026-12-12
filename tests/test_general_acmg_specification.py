@@ -187,3 +187,14 @@ def test_nested_alphamissense_on_other_transcripts_is_listed():
     raw = {"predictors": {"AlphaMissense": None},
            "consequences": [{"transcript_id": "T1", "alphamissense": {"am_pathogenicity": 0.93, "am_class": "likely_pathogenic"}}]}
     assert normalize_annotation_payload("VEP", raw)["computational"]["alphamissense_other_transcripts"] == {"T1": 0.93}
+
+
+def test_new_general_version_keeps_configuration_where_text_is_unchanged():
+    from backend.app.api.v1.clingen import carry_over_configuration
+
+    new = general_specification_criteria()
+    old = _configure_pp3()[0]
+    old["PS1"] = {"specification_text": [{"text": "different"}], "laboratory_configuration": {"x": 1}}
+    merged = carry_over_configuration(new, old)
+    assert merged["PP3"]["intervals"] == old["PP3"]["intervals"] and merged["PP3"]["laboratory_configuration"]
+    assert "laboratory_configuration" not in merged["PS1"]
