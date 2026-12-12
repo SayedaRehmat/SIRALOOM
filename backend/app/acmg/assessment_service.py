@@ -31,6 +31,8 @@ from backend.app.acmg.evaluators import (
     evaluate_ba1_bs1,
     evaluate_pm2,
     evaluate_pp3_bp4,
+    evaluate_pm4,
+    evaluate_ps1_pm5,
     evaluate_pvs1,
 )
 from backend.app.acmg.source_assessment import (
@@ -99,7 +101,9 @@ def _predictor_evidence_ids(
     return tuple(sorted(set(matches)))
 
 
-SUPPORTED_AUTOMATED_CRITERIA = {"PM2", "BA1", "BS1", "PP3", "BP4", "PVS1"}
+SUPPORTED_AUTOMATED_CRITERIA = {"PM2", "BA1", "BS1", "PP3", "BP4", "PVS1", "PS1", "PM5", "PM4"}
+# Criteria automated only under the general specification (VCEP specifications modify them).
+GENERAL_ONLY_CRITERIA = frozenset({"PS1", "PM5", "PM4"})
 @dataclass(frozen=True)
 class SpecificationBinding:
     status: str
@@ -346,10 +350,17 @@ class ACMGSpecificationAssessmentService:
             for obs in population_rows
         ]
 
+        from backend.app.acmg.general_specification import is_general_specification
+
+        general = is_general_specification(row.gene_scope)
+        variant_context["variant_key"] = _clinvar_variant_key(variant)
+        residue_matches = _clinvar_residue_matches(db, analysis.id, variant.id) if general else None
         evaluator_results: list[EvaluatorResult] = []
-        for criterion in sorted(set(profile) & SUPPORTED_AUTOMATED_CRITERIA):
+        for criterion in sorted(set(profile) & SUPPORTED_AUTOMATED_CRITERIA, key=lambda c: (c == "PM4", c)):
             cfg = profile.get(criterion)
             if not isinstance(cfg, dict):
+                continue
+            if criterion in GENERAL_ONLY_CRITERIA and not general:
                 continue
             try:
                 if criterion == "PM2":
@@ -383,6 +394,11 @@ class ACMGSpecificationAssessmentService:
                     )
                 elif criterion == "PVS1":
                     result = evaluate_pvs1(variant_context, profile=profile)
+                elif criterion in {"PS1", "PM5"}:
+                    result = evaluate_ps1_pm5(variant_context, residue_matches, criterion=criterion)
+                elif criterion == "PM4":
+                    result = evaluate_pm4(variant_context, pvs1_proposed=any(
+                        r.criterion == "PVS1" and r.status == "PROPOSED" for r in evaluator_results))
                 else:  # pragma: no cover - guarded by registry
                     continue
             except EvaluatorConfigurationError as exc:
@@ -1150,6 +1166,24 @@ def _resolve_evidence_ids(
     return tuple(dict.fromkeys(resolved)), tuple(sorted(unresolved))
 
 
+def _clinvar_variant_key(variant: Any) -> str:
+    return "|".join((str(variant.genome_build), str(variant.chromosome).removeprefix("chr"), str(variant.position),
+                     str(variant.reference).upper(), str(variant.alternate).upper()))
+
+
+def _clinvar_residue_matches(db: Session, analysis_id: Any, variant_id: Any) -> list[dict[str, Any]] | None:
+    """ClinVar variants at the same residue, recorded as evidence when the evidence step queried ClinVar."""
+    from backend.app.infrastructure.db.models import Evidence
+
+    rows = db.scalars(select(Evidence).where(Evidence.analysis_id == analysis_id, Evidence.variant_id == variant_id,
+                                             Evidence.evidence_type == "CLINICAL_DATABASE")).all()
+    for row in rows:
+        payload = row.payload or {}
+        if payload.get("interpretive_use") == "CLINVAR_SAME_RESIDUE":
+            return list(payload.get("matches") or [])
+    return None
+
+
 def _with_laboratory_lof_mechanism(db: Session, analysis: Analysis, row: Any, gene: str, profile: dict) -> dict:
     """Under the general specification, PVS1 uses the laboratory's gene-level LoF-mechanism curation."""
     from backend.app.acmg.general_specification import is_general_specification
@@ -1170,6 +1204,41 @@ def _with_laboratory_lof_mechanism(db: Session, analysis: Analysis, row: Any, ge
     }}
 
 
+THREE_LETTER = {"A": "Ala", "R": "Arg", "N": "Asn", "D": "Asp", "C": "Cys", "E": "Glu", "Q": "Gln", "G": "Gly",
+                "H": "His", "I": "Ile", "L": "Leu", "K": "Lys", "M": "Met", "F": "Phe", "P": "Pro", "S": "Ser",
+                "T": "Thr", "W": "Trp", "Y": "Tyr", "V": "Val"}
+
+
+def protein_change(normalized: dict[str, Any]) -> dict[str, Any] | None:
+    """Missense change on the MANE Select transcript, keyed by its RefSeq accession (NM_, unversioned).
+
+    Read from VEP's own consequence fields (amino_acids, protein_start) of the selected transcript, so
+    no FASTA or HGVS option is needed. MANE Select RefSeq and Ensembl transcripts encode the same protein.
+    """
+    selection = normalized.get("transcript_selection") if isinstance(normalized.get("transcript_selection"), dict) else {}
+    mane = str(normalized.get("mane_select") or "")
+    if not str(selection.get("status") or "").startswith("SELECTED_MANE_SELECT") or not mane.startswith("NM_"):
+        return None
+    transcript = str(normalized.get("transcript") or "")
+    for consequence in normalized.get("hgvs_consequences") or []:
+        if not isinstance(consequence, dict) or consequence.get("transcript_id") != transcript:
+            continue
+        if "missense_variant" not in (consequence.get("consequence_terms") or []):
+            return None
+        amino = str(consequence.get("amino_acids") or "")
+        ref, _, alt = amino.partition("/")
+        try:
+            position = int(consequence.get("protein_start"))
+        except (TypeError, ValueError):
+            return None
+        if ref not in THREE_LETTER or alt not in THREE_LETTER:
+            return None
+        return {"transcript": mane.split(".", 1)[0], "position": position,
+                "reference_aa": THREE_LETTER[ref], "alternate_aa": THREE_LETTER[alt],
+                "protein_change": f"p.{THREE_LETTER[ref]}{position}{THREE_LETTER[alt]}"}
+    return None
+
+
 def _variant_context(normalized: dict[str, Any]) -> dict[str, Any]:
     # Only the provider's explicit, policy-selected effect is eligible as a
     # single-variant context. Choosing the first transcript consequence here
@@ -1180,6 +1249,7 @@ def _variant_context(normalized: dict[str, Any]) -> dict[str, Any]:
         "transcript": normalized.get("transcript"),
         "transcript_selection_status": selection.get("status"),
         "nmd": normalized.get("nmd"),
+        "protein": protein_change(normalized),
     }
 
 

@@ -53,6 +53,7 @@ from backend.app.domain.normalization import (
     iter_normalized_vcf,
 )
 from backend.app.domain.persistent_tool_executor import PersistentToolExecutionService
+from backend.app.acmg.assessment_service import protein_change
 from backend.app.adapters.evidence.hgmd import HGMDProfessionalVCFProvider, HGMDProviderError
 from backend.app.adapters.evidence.omim import OMIMGeneMap2Provider, OMIMProviderError
 from backend.app.domain.profile_runtime_resources import (
@@ -4872,6 +4873,19 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                             },
                                         )
                                     )
+                                    protein = protein_change(normalized)
+                                    if protein is not None and hasattr(clinvar_provider, "query_residue"):
+                                        residue = clinvar_provider.query_residue(
+                                            transcript=protein["transcript"], protein_position=protein["position"])
+                                        records.extend(engine.build_clinvar_residue_evidence(
+                                            variant_id=row.id, protein=protein, matches=residue,
+                                            resource_id=clinvar_execution.resource_id,
+                                            resource_name=clinvar_resource.name,
+                                            resource_version=clinvar_execution.resource_version,
+                                            request_fingerprint=request_fingerprint,
+                                            execution_metadata={**clinvar_execution_metadata, "query": {
+                                                **query_material, "residue": protein}},
+                                        ))
                                 except ClinVarProviderError as exc:
                                     complete_resource_execution(
                                         db,

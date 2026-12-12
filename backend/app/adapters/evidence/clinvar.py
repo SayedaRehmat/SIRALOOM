@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import tempfile
 import xml.etree.ElementTree as ET
@@ -146,6 +147,24 @@ class ClinVarVCVProvider:
                 (key,),
             ).fetchall()
         return [_row_to_assertion(row) for row in rows]
+
+    def query_residue(self, *, transcript: str, protein_position: int) -> list[dict[str, Any]]:
+        """ClinVar missense variants at one amino acid of a RefSeq transcript (NM_, unversioned)."""
+        self._ensure_index()
+        accession = str(transcript or "").split(".", 1)[0]
+        with closing(sqlite3.connect(self.index_path)) as connection:
+            rows = connection.execute(
+                """
+                SELECT transcript, protein_position, reference_aa, alternate_aa, protein_change, variant_key,
+                       accession, version, classification, review_status
+                FROM clinvar_missense WHERE transcript = ? AND protein_position = ?
+                ORDER BY variant_key, accession
+                """,
+                (accession, int(protein_position)),
+            ).fetchall()
+        keys = ("transcript", "protein_position", "reference_aa", "alternate_aa", "protein_change", "variant_key",
+                "accession", "version", "classification", "review_status")
+        return [dict(zip(keys, row)) for row in rows]
 
     def execution_metadata(self) -> dict[str, Any]:
         index_sha256 = _sha256_file(self.index_path) if self.index_path.exists() else None
@@ -356,6 +375,19 @@ def _build_index(
                     payload_json TEXT NOT NULL
                 );
 
+                CREATE TABLE clinvar_missense (
+                    transcript TEXT NOT NULL,
+                    protein_position INTEGER NOT NULL,
+                    reference_aa TEXT NOT NULL,
+                    alternate_aa TEXT NOT NULL,
+                    protein_change TEXT NOT NULL,
+                    variant_key TEXT NOT NULL,
+                    accession TEXT NOT NULL,
+                    version TEXT,
+                    classification TEXT,
+                    review_status TEXT
+                );
+
                 """
             )
             connection.executemany(
@@ -378,18 +410,28 @@ def _build_index(
                     payload_json
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
+            insert_missense = "INSERT INTO clinvar_missense VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             batch: list[tuple[Any, ...]] = []
+            missense: list[tuple[Any, ...]] = []
             with gzip.open(xml_path, "rb") as handle:
                 for _event, element in ET.iterparse(handle, events=("end",)):
                     if _local_name(element.tag) != "VariationArchive":
                         continue
-                    batch.extend(_rows_from_variation_archive(element, genome_build))
+                    rows = _rows_from_variation_archive(element, genome_build)
+                    batch.extend(rows)
+                    if rows:
+                        missense.extend(_missense_rows(element, rows[0]))
                     element.clear()
                     if len(batch) >= 5000:
                         connection.executemany(insert, batch)
+                        connection.executemany(insert_missense, missense)
                         batch.clear()
+                        missense.clear()
             if batch:
                 connection.executemany(insert, batch)
+            if missense:
+                connection.executemany(insert_missense, missense)
+            connection.execute("CREATE INDEX idx_clinvar_missense ON clinvar_missense(transcript, protein_position)")
             connection.execute("CREATE INDEX idx_clinvar_variant_key ON clinvar_records(variant_key)")
             connection.execute("CREATE INDEX idx_clinvar_accession ON clinvar_records(record_type, accession, version)")
             connection.commit()
@@ -585,6 +627,45 @@ def _rows_from_variation_archive(
                 )
             )
     return rows
+
+
+_PROTEIN_MISSENSE = re.compile(r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2})$")
+
+
+def _missense_rows(element: ET.Element, aggregate_row: tuple[Any, ...]) -> list[tuple[Any, ...]]:
+    """Missense protein changes of a ClinVar variant, keyed by RefSeq transcript (NM_, unversioned).
+
+    ClinVar lists each HGVS expression as a nucleotide (NM_) and protein (NP_) pair; the residue
+    table lets PS1/PM5 find other variants at the same amino acid on the same transcript. The
+    aggregate (VCV) classification and review status are recorded with each row.
+    """
+    variant_key, record_type, accession, version = aggregate_row[0], aggregate_row[1], aggregate_row[2], aggregate_row[3]
+    classification, review_status = aggregate_row[11], aggregate_row[12]
+    if record_type != "VCV":
+        return []
+    out, seen = [], set()
+    for hgvs in element.iter():
+        if _local_name(hgvs.tag) != "HGVS":
+            continue
+        nucleotide = protein = None
+        for child in hgvs:
+            name = _local_name(child.tag)
+            if name == "NucleotideExpression":
+                nucleotide = child.attrib.get("sequenceAccession") or ""
+            elif name == "ProteinExpression":
+                protein = child.attrib.get("change") or ""
+        if not nucleotide or not nucleotide.startswith("NM_") or not protein:
+            continue
+        match = _PROTEIN_MISSENSE.match(protein)
+        if not match or match.group(3) == "Ter" or match.group(1) == match.group(3):
+            continue
+        key = (nucleotide, protein)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append((nucleotide, int(match.group(2)), match.group(1), match.group(3), protein, variant_key,
+                    accession, version, classification, review_status))
+    return out
 
 
 def _rcv_accessions(element: ET.Element) -> tuple[str, ...]:

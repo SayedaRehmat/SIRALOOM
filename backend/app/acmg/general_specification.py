@@ -24,7 +24,7 @@ import json
 from typing import Any
 
 GENERAL_SPECIFICATION_ID = "CLINGEN-SVI-GENERAL-ACMG-AMP"
-GENERAL_SPECIFICATION_VERSION = "1.0.0"
+GENERAL_SPECIFICATION_VERSION = "1.1.0"
 GENERAL_GENE_SCOPE = "*"
 
 SOURCES: dict[str, dict[str, str]] = {
@@ -115,6 +115,30 @@ _AUTOMATED: dict[str, dict[str, Any]] = {
         ],
         "sources": ["PEJAVER_2022"],
     },
+    # Richards et al. 2015, Table 3. Automated from the laboratory's ClinVar release (same amino acid
+    # on the MANE Select RefSeq transcript, ClinVar aggregate classification pathogenic or likely
+    # pathogenic with at least two-star review status); the reviewer confirms the established
+    # variant's effect is not through splicing.
+    "PS1": {
+        "strengths": ["Strong"],
+        "specification_text": [{"strength": "Strong", "text": "Same amino acid change as a previously established "
+                                "pathogenic variant regardless of nucleotide change"}],
+        "sources": ["RICHARDS_2015"],
+    },
+    "PM5": {
+        "strengths": ["Moderate"],
+        "specification_text": [{"strength": "Moderate", "text": "Novel missense change at an amino acid residue where "
+                                "a different missense change determined to be pathogenic has been seen before"}],
+        "sources": ["RICHARDS_2015"],
+    },
+    "PM4": {
+        "strengths": ["Moderate"],
+        "specification_text": [{"strength": "Moderate", "text": "Protein length changes as a result of in-frame "
+                                "deletions/insertions in a nonrepeat region or stop-loss variants"}],
+        "sources": ["RICHARDS_2015"],
+        "configuration_note": "Not applied together with PVS1 (Abou Tayoun et al. 2018); the reviewer confirms "
+                              "the region is not a repeat.",
+    },
     "BS1": {
         "strengths": ["Strong"],
         "specification_text": [],
@@ -137,7 +161,7 @@ _AUTOMATED: dict[str, dict[str, Any]] = {
 # Criteria of Richards et al. 2015 without an automated evaluator. They remain in the
 # specification so the reviewer completes them before a classification is final.
 _REVIEWER_ASSESSED = (
-    "PS1", "PS2", "PS3", "PS4", "PM1", "PM3", "PM4", "PM5", "PM6",
+    "PS2", "PS3", "PS4", "PM1", "PM3", "PM6",
     "PP1", "PP2", "PP4", "PP5", "BS2", "BS3", "BS4", "BP1", "BP2", "BP3", "BP5", "BP6", "BP7",
 )
 

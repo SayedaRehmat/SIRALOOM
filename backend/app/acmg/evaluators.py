@@ -579,3 +579,95 @@ def evaluate_pvs1(
         f"PVS1 requires review by the ClinGen SVI decision tree: {why}. No strength is proposed automatically.",
         metadata={**facts, "automated_strength": "NOT_PRODUCED", "review_reason": "PVS1_DECISION_TREE_BRANCH_NOT_AUTOMATED"},
     )
+
+
+# ClinVar review statuses of two stars or more (ClinVar "review status" documentation).
+CLINVAR_TWO_STARS_OR_MORE = frozenset({
+    "criteria provided, multiple submitters, no conflicts",
+    "reviewed by expert panel",
+    "practice guideline",
+})
+CLINVAR_PATHOGENIC = frozenset({"pathogenic", "likely pathogenic", "pathogenic/likely pathogenic"})
+
+
+def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, Any]] | None, *,
+                     criterion: str) -> EvaluatorResult:
+    """PS1 / PM5 from ClinVar variants at the same amino acid of the MANE Select RefSeq transcript.
+
+    PS1: another nucleotide change gives the same amino acid change as an established pathogenic
+    variant. PM5: a different missense change at the same residue is established pathogenic. Only
+    ClinVar aggregate classifications pathogenic / likely pathogenic with two or more review stars
+    count; the reviewer confirms the established variant does not act through splicing.
+    """
+    if criterion not in {"PS1", "PM5"}:
+        raise ValueError("criterion must be PS1 or PM5")
+    protein = variant.get("protein") if isinstance(variant.get("protein"), dict) else None
+    if not protein or residue_matches is None:
+        return EvaluatorResult(
+            criterion, False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+            f"{criterion} needs a missense change on the MANE Select transcript and the laboratory's ClinVar "
+            "release; one of them is unavailable for this variant.",
+            metadata={"protein": protein},
+        )
+    own_key = variant.get("variant_key")
+    established = [
+        m for m in residue_matches
+        if m.get("variant_key") != own_key
+        and str(m.get("classification") or "").strip().lower() in CLINVAR_PATHOGENIC
+        and str(m.get("review_status") or "").strip().lower() in CLINVAR_TWO_STARS_OR_MORE
+        and m.get("reference_aa") == protein.get("reference_aa")
+    ]
+    same = [m for m in established if m.get("alternate_aa") == protein.get("alternate_aa")]
+    different = [m for m in established if m.get("alternate_aa") != protein.get("alternate_aa")]
+    chosen = same if criterion == "PS1" else ([] if same else different)
+    cited = ", ".join(f"{m['accession']} {m['protein_change']} ({m['classification']}; {m['review_status']})"
+                      for m in chosen[:5])
+    metadata = {"protein": protein, "matches": chosen[:20], "residue_records_seen": len(residue_matches)}
+    if chosen:
+        strength = "STRONG" if criterion == "PS1" else "MODERATE"
+        what = ("the same amino acid change" if criterion == "PS1"
+                else "a different missense change at the same residue")
+        return EvaluatorResult(
+            criterion, True, strength, "PATHOGENIC", "PROPOSED",
+            f"{criterion}: ClinVar lists {what} on {protein.get('transcript')} as established pathogenic: {cited}. "
+            "Richards et al. 2015; the reviewer confirms the established variant does not act through splicing.",
+            metadata=metadata,
+        )
+    if criterion == "PM5" and same:
+        return EvaluatorResult("PM5", False, None, "PATHOGENIC", "NOT_MET",
+                               "PM5 not applied: the same amino acid change is established pathogenic (PS1 applies instead).",
+                               metadata=metadata)
+    return EvaluatorResult(
+        criterion, False, None, "PATHOGENIC", "NOT_MET",
+        f"{criterion} not met: no ClinVar pathogenic or likely pathogenic variant with two or more review stars "
+        f"at {protein.get('transcript')} residue {protein.get('reference_aa')}{protein.get('position')}.",
+        metadata=metadata,
+    )
+
+
+INFRAME_LENGTH_CHANGE = frozenset({"inframe_insertion", "inframe_deletion", "stop_lost"})
+
+
+def evaluate_pm4(variant: dict[str, Any], *, pvs1_proposed: bool) -> EvaluatorResult:
+    """PM4 for in-frame insertions/deletions and stop-loss on the MANE Select transcript (Richards et al. 2015)."""
+    terms = {t.strip() for t in str(variant.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
+    hits = sorted(terms & INFRAME_LENGTH_CHANGE)
+    mane = str(variant.get("transcript_selection_status") or "").startswith("SELECTED_MANE_SELECT")
+    if not hits:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "NOT_MET",
+                               "PM4 not met: the consequence is not an in-frame insertion/deletion or stop-loss.",
+                               metadata={"consequence": variant.get("consequence")})
+    if pvs1_proposed:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "NOT_MET",
+                               "PM4 is not applied together with PVS1 (Abou Tayoun et al. 2018).",
+                               metadata={"consequence": variant.get("consequence")})
+    if not mane:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM4 requires review: the selected transcript is not the MANE Select transcript.",
+                               metadata={"consequence": variant.get("consequence")})
+    return EvaluatorResult(
+        "PM4", True, "MODERATE", "PATHOGENIC", "PROPOSED",
+        f"PM4: {', '.join(hits)} on the MANE Select transcript changes the protein length (Richards et al. 2015). "
+        "The reviewer confirms the region is not a repeat.",
+        metadata={"consequence": variant.get("consequence")},
+    )

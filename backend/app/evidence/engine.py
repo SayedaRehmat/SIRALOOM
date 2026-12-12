@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import hashlib
+import json
+
 import re
 from dataclasses import dataclass
 from numbers import Integral
@@ -401,6 +404,26 @@ class EvidenceEngine:
                                          "response_sha256": item.record_sha256,
                                          "request_metadata": execution_metadata}))
         return out
+
+    def build_clinvar_residue_evidence(
+        self, *, variant_id: UUID, protein: dict[str, Any], matches: list[dict[str, Any]], resource_id: UUID,
+        resource_name: str, resource_version: str, request_fingerprint: str, execution_metadata: dict[str, Any],
+    ) -> list[EvidenceRecord]:
+        """ClinVar variants at the same amino acid (for PS1/PM5); recorded even when there are none."""
+        payload = {"interpretive_use": "CLINVAR_SAME_RESIDUE", "transcript": protein.get("transcript"),
+                   "protein_change": protein.get("protein_change"), "matches": matches,
+                   "release_provenance": execution_metadata}
+        record = self._record(
+            variant_id=variant_id, evidence_type="CLINICAL_DATABASE",
+            statement=(f"ClinVar lists {len(matches)} variant record(s) at {protein.get('transcript')} residue "
+                       f"{protein.get('reference_aa')}{protein.get('position')}; used for PS1/PM5 review."),
+            direction="NEUTRAL", source_name=resource_name, source_version=resource_version, payload=payload,
+        )
+        digest = hashlib.sha256(json.dumps(matches, sort_keys=True, default=str).encode()).hexdigest()
+        return [EvidenceRecord(**{**record.__dict__, "resource_id": resource_id,
+                                  "source_record_id": f"ClinVar-residue:{protein.get('transcript')}:{protein.get('position')}",
+                                  "request_fingerprint": request_fingerprint, "response_sha256": digest,
+                                  "request_metadata": execution_metadata})]
 
     def build_case_context_evidence(
         self, *, variant_id: UUID, case_hpo_terms: list[dict[str, Any]], gene: str | None,
