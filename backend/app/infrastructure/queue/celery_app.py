@@ -23,6 +23,10 @@ if Celery is not None:
                 "task": "siraloom.discover_scientific_resources",
                 "schedule": 86400.0,
             },
+            "check-resource-currency-daily": {
+                "task": "siraloom.check_resource_currency",
+                "schedule": 86400.0,
+            },
             "scan-reanalysis-resources-daily": {
                 "task": "siraloom.scan_reanalysis_resources",
                 "schedule": 86400.0,
@@ -1140,6 +1144,18 @@ if Celery is not None:
                 dispatched += 1
         return {"inspected": len(pending_ids), "dispatched": dispatched}
 
+
+    @celery_app.task(name="siraloom.check_resource_currency", autoretry_for=(), acks_late=True)
+    def check_resource_currency():
+        """Notify resource stewards when an active resource is older than its publisher's release cycle."""
+        from backend.app.domain.resource_currency import notify_stale_resources
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            return {"notifications": notify_stale_resources(db)}
+        finally:
+            db.close()
 
     @celery_app.task(name="siraloom.recover_abandoned_analysis_executions", autoretry_for=(), acks_late=True)
     def recover_abandoned_analysis_executions():
