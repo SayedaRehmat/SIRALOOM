@@ -244,7 +244,7 @@ def validate_specification(
     before = {"validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation}
     from backend.app.acmg.general_specification import is_general_specification
 
-    if is_general_specification(row.gene_scope):
+    if is_general_specification(getattr(row, "gene_scope", None) or []):
         # One approved general specification at a time: approving a version retires the others.
         for other in db.scalars(select(ClinGenSpecification).where(
             ClinGenSpecification.specification_id == row.specification_id,
