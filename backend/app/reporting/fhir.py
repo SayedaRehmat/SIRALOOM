@@ -1,0 +1,103 @@
+"""Signed report as an HL7 FHIR R4 Bundle, following the HL7 Genomics Reporting Implementation Guide.
+
+Laboratories send results to the hospital record (EHR/LIS) as FHIR. The bundle holds the Patient,
+the DiagnosticReport (LOINC 51969-4 Genetic analysis report) and one Observation per reportable
+variant (LOINC 69548-6 Genetic variant assessment) with the standard components: gene studied
+(48018-6), DNA change c.HGVS (48004-6), amino acid change p.HGVS (48005-3), allelic state (53034-5)
+and clinical significance (53037-8). The signed PDF is attached as presentedForm by reference.
+Only FINAL (signed-out) reports are exported.
+"""
+from __future__ import annotations
+
+from typing import Any
+from uuid import NAMESPACE_URL, uuid5
+
+LOINC = "http://loinc.org"
+SIRALOOM = "https://siraloom.example/fhir"
+
+
+def _loinc(code: str, display: str) -> dict[str, Any]:
+    return {"coding": [{"system": LOINC, "code": code, "display": display}]}
+
+
+def _component(code: str, display: str, value: dict[str, Any]) -> dict[str, Any]:
+    return {"code": _loinc(code, display), **value}
+
+
+def _text(value: Any) -> dict[str, Any]:
+    return {"valueCodeableConcept": {"text": str(value)}}
+
+
+def report_bundle(report: Any, content: dict[str, Any]) -> dict[str, Any]:
+    if str(report.status) != "FINAL":
+        raise ValueError("Only signed-out (FINAL) reports are exported to FHIR")
+    rid = str(report.id)
+    patient_id = str(uuid5(NAMESPACE_URL, f"{SIRALOOM}/patient/{content.get('case_id')}"))
+    patient = content.get("patient") or {}
+    entries: list[dict[str, Any]] = []
+    patient_resource: dict[str, Any] = {"resourceType": "Patient", "id": patient_id}
+    if patient.get("full_name"):
+        patient_resource["name"] = [{"text": patient["full_name"]}]
+    if patient.get("date_of_birth"):
+        patient_resource["birthDate"] = patient["date_of_birth"]
+    if patient.get("sex"):
+        patient_resource["gender"] = {"MALE": "male", "FEMALE": "female"}.get(str(patient["sex"]).upper(), "unknown")
+    if patient.get("medical_record_number"):
+        patient_resource["identifier"] = [{"type": {"text": "MRN"}, "value": patient["medical_record_number"]}]
+    entries.append(patient_resource)
+    observation_refs = []
+    for finding in content.get("findings") or []:
+        if (finding.get("reportability") or {}).get("disposition") != "REPORT":
+            continue
+        oid = str(uuid5(NAMESPACE_URL, f"{SIRALOOM}/report/{rid}/variant/{finding.get('variant_id')}"))
+        hgvs = finding.get("hgvs") or {}
+        genotype = finding.get("genotype") or {}
+        components = []
+        if finding.get("gene"):
+            components.append(_component("48018-6", "Gene studied [ID]", _text(finding["gene"])))
+        coding = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c")
+        if coding:
+            components.append(_component("48004-6", "DNA change (c.HGVS)", _text(coding)))
+        protein = hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p")
+        if protein:
+            components.append(_component("48005-3", "Amino acid change (pHGVS)", _text(protein)))
+        zygosity = genotype.get("zygosity") or finding.get("zygosity")
+        if zygosity:
+            components.append(_component("53034-5", "Allelic state", _text(str(zygosity).lower())))
+        genomic = finding.get("genomic") or {}
+        components.append(_component("81252-9", "Discrete genetic variant", _text(
+            f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
+            f"{genomic.get('reference')}>{genomic.get('alternate')}")))
+        entries.append({
+            "resourceType": "Observation", "id": oid, "status": "final",
+            "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                                      "code": "laboratory"}]}],
+            "code": _loinc("69548-6", "Genetic variant assessment"),
+            "subject": {"reference": f"Patient/{patient_id}"},
+            "valueCodeableConcept": {"text": "Present"},
+            "interpretation": [{"text": str(finding.get("classification"))}],
+            "component": components + [_component("53037-8", "Genetic variation clinical significance",
+                                                   _text(finding.get("classification")))],
+            "note": ([{"text": (finding.get("interpretation") or {}).get("text")}]
+                     if (finding.get("interpretation") or {}).get("text") else []),
+        })
+        observation_refs.append({"reference": f"Observation/{oid}"})
+    final = content.get("final_result") or {}
+    diagnostic = {
+        "resourceType": "DiagnosticReport", "id": rid, "status": "final",
+        "code": _loinc("51969-4", "Genetic analysis report"),
+        "subject": {"reference": f"Patient/{patient_id}"},
+        "issued": final.get("signed_out_at"),
+        "result": observation_refs,
+        "conclusion": ("No reportable variant." if not observation_refs
+                       else f"{len(observation_refs)} reportable variant(s)."),
+        "identifier": [{"system": f"{SIRALOOM}/report", "value": f"{rid}/v{report.report_version}"}],
+        "presentedForm": [{"contentType": "application/pdf", "url": f"/api/v1/reports/{rid}/signed.pdf",
+                           "hash": report.signed_sha256, "title": "Signed report"}] if report.signed_sha256 else [],
+    }
+    laboratory = (content.get("laboratory") or {}).get("laboratory_name")
+    if laboratory:
+        diagnostic["performer"] = [{"display": laboratory}]
+    entries.append(diagnostic)
+    return {"resourceType": "Bundle", "type": "collection",
+            "entry": [{"fullUrl": f"urn:uuid:{e['id']}", "resource": e} for e in entries]}

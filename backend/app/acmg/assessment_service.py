@@ -14,7 +14,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from numbers import Real
 from typing import Any
 from uuid import UUID, uuid4
@@ -31,6 +31,8 @@ from backend.app.acmg.evaluators import (
     evaluate_ba1_bs1,
     evaluate_pm2,
     evaluate_pp3_bp4,
+    evaluate_pm4,
+    evaluate_ps1_pm5,
     evaluate_pvs1,
 )
 from backend.app.acmg.source_assessment import (
@@ -50,6 +52,29 @@ from backend.app.infrastructure.db.models import (
     Resource,
     Variant,
 )
+
+
+# Criteria that rest on the annotation itself (consequence, ClinVar same-residue
+# lookups) bind to the persisted Evidence those annotations produced.
+ANNOTATION_BOUND_CRITERIA = frozenset({"PVS1", "PM4", "PS1", "PM5"})
+
+
+def _annotation_evidence_ids(db: Session, *, analysis_id: UUID, variant_id: UUID, criterion: str,
+                             effect: Any) -> tuple[str, ...]:
+    rows = db.scalars(select(Evidence).where(
+        Evidence.analysis_id == analysis_id, Evidence.variant_id == variant_id,
+        Evidence.evidence_type.in_({"CONSEQUENCE", "CLINICAL_DATABASE"}),
+    )).all()
+    ids: list[str] = []
+    for row in rows:
+        payload = row.payload or {}
+        if (criterion in {"PVS1", "PM4"} and row.evidence_type == "CONSEQUENCE"
+                and effect and payload.get("effect") == effect):
+            ids.append(str(row.id))
+        elif (criterion in {"PS1", "PM5"} and row.evidence_type == "CLINICAL_DATABASE"
+              and payload.get("interpretive_use") == "CLINVAR_SAME_RESIDUE"):
+            ids.append(str(row.id))
+    return tuple(ids)
 
 
 def _predictor_evidence_ids(
@@ -99,7 +124,9 @@ def _predictor_evidence_ids(
     return tuple(sorted(set(matches)))
 
 
-SUPPORTED_AUTOMATED_CRITERIA = {"PM2", "BA1", "BS1", "PP3", "BP4", "PVS1"}
+SUPPORTED_AUTOMATED_CRITERIA = {"PM2", "BA1", "BS1", "PP3", "BP4", "PVS1", "PS1", "PM5", "PM4"}
+# Criteria automated only under the general specification (VCEP specifications modify them).
+GENERAL_ONLY_CRITERIA = frozenset({"PS1", "PM5", "PM4"})
 @dataclass(frozen=True)
 class SpecificationBinding:
     status: str
@@ -192,11 +219,9 @@ def _load_registry_snapshot(resource: Any) -> frozenset[tuple[str, str]]:
             "Governed ClinGen registry snapshot is not a valid siraloom.clingen-cspec-registry-snapshot document.",
             "ACMG_SPECIFICATION_SNAPSHOT_INVALID",
         ) from exc
-    if not allowed:
-        raise SpecificationBindingError(
-            "Governed ClinGen registry snapshot lists no specifications.",
-            "ACMG_SPECIFICATION_SNAPSHOT_INVALID",
-        )
+    # An empty list is valid: no gene of this laboratory's scope has a released VCEP
+    # specification, so every gene uses the approved general ACMG/AMP + SVI specification
+    # (or, without one, is left for the reviewer). It never widens the allowed set.
     return allowed
 
 
@@ -331,6 +356,7 @@ class ACMGSpecificationAssessmentService:
             return AutomatedAssessmentResult(binding.status, binding, (), None)
 
         profile = dict(row.criteria or {})
+        profile = _with_laboratory_lof_mechanism(db, analysis, row, gene, profile)
         # Combination-method detection governs only the final combination stage.
         # Evidence evaluators and source assertions must still run when the
         # selected specification uses a method that SIRALOOM cannot execute yet.
@@ -347,10 +373,17 @@ class ACMGSpecificationAssessmentService:
             for obs in population_rows
         ]
 
+        from backend.app.acmg.general_specification import is_general_specification
+
+        general = is_general_specification(row.gene_scope)
+        variant_context["variant_key"] = _clinvar_variant_key(variant)
+        residue_matches = _clinvar_residue_matches(db, analysis.id, variant.id) if general else None
         evaluator_results: list[EvaluatorResult] = []
-        for criterion in sorted(set(profile) & SUPPORTED_AUTOMATED_CRITERIA):
+        for criterion in sorted(set(profile) & SUPPORTED_AUTOMATED_CRITERIA, key=lambda c: (c == "PM4", c)):
             cfg = profile.get(criterion)
             if not isinstance(cfg, dict):
+                continue
+            if criterion in GENERAL_ONLY_CRITERIA and not general:
                 continue
             try:
                 if criterion == "PM2":
@@ -384,6 +417,11 @@ class ACMGSpecificationAssessmentService:
                     )
                 elif criterion == "PVS1":
                     result = evaluate_pvs1(variant_context, profile=profile)
+                elif criterion in {"PS1", "PM5"}:
+                    result = evaluate_ps1_pm5(variant_context, residue_matches, criterion=criterion)
+                elif criterion == "PM4":
+                    result = evaluate_pm4(variant_context, pvs1_proposed=any(
+                        r.criterion == "PVS1" and r.status == "PROPOSED" for r in evaluator_results))
                 else:  # pragma: no cover - guarded by registry
                     continue
             except EvaluatorConfigurationError as exc:
@@ -399,6 +437,10 @@ class ACMGSpecificationAssessmentService:
                     metadata={"configuration_state": "REQUIRES_REVIEW"},
                 ))
                 continue
+            if result.status == "PROPOSED" and not result.evidence_ids and criterion in ANNOTATION_BOUND_CRITERIA:
+                result = replace(result, evidence_ids=_annotation_evidence_ids(
+                    db, analysis_id=analysis.id, variant_id=variant.id, criterion=criterion,
+                    effect=variant_context.get("consequence")))
             evaluator_results.append(result)
 
         exceptions = self.governed_scope(specification_resource).ba1_exceptions if specification_resource is not None else frozenset()
@@ -1151,11 +1193,91 @@ def _resolve_evidence_ids(
     return tuple(dict.fromkeys(resolved)), tuple(sorted(unresolved))
 
 
+def _clinvar_variant_key(variant: Any) -> str:
+    return "|".join((str(variant.genome_build), str(variant.chromosome).removeprefix("chr"), str(variant.position),
+                     str(variant.reference).upper(), str(variant.alternate).upper()))
+
+
+def _clinvar_residue_matches(db: Session, analysis_id: Any, variant_id: Any) -> list[dict[str, Any]] | None:
+    """ClinVar variants at the same residue, recorded as evidence when the evidence step queried ClinVar."""
+    from backend.app.infrastructure.db.models import Evidence
+
+    rows = db.scalars(select(Evidence).where(Evidence.analysis_id == analysis_id, Evidence.variant_id == variant_id,
+                                             Evidence.evidence_type == "CLINICAL_DATABASE")).all()
+    for row in rows:
+        payload = row.payload or {}
+        if payload.get("interpretive_use") == "CLINVAR_SAME_RESIDUE":
+            return list(payload.get("matches") or [])
+    return None
+
+
+def _with_laboratory_lof_mechanism(db: Session, analysis: Analysis, row: Any, gene: str, profile: dict) -> dict:
+    """Under the general specification, PVS1 uses the laboratory's gene-level LoF-mechanism curation."""
+    from backend.app.acmg.general_specification import is_general_specification
+    from backend.app.domain.laboratory_policy import lof_mechanism_entry
+    from backend.app.infrastructure.db.models import Case
+
+    if not is_general_specification(row.gene_scope):
+        return profile
+    case = db.get(Case, analysis.case_id) if getattr(analysis, "case_id", None) else None
+    entry = lof_mechanism_entry(db, getattr(case, "organization_id", None), gene)
+    if entry is None:
+        return profile
+    return {**profile, "PVS1": {
+        **dict(profile.get("PVS1") or {}),
+        "lof_mechanism_established": True,
+        "allowed_consequences": ["stop_gained", "frameshift_variant"],
+        "lof_mechanism_basis": entry,
+    }}
+
+
+THREE_LETTER = {"A": "Ala", "R": "Arg", "N": "Asn", "D": "Asp", "C": "Cys", "E": "Glu", "Q": "Gln", "G": "Gly",
+                "H": "His", "I": "Ile", "L": "Leu", "K": "Lys", "M": "Met", "F": "Phe", "P": "Pro", "S": "Ser",
+                "T": "Thr", "W": "Trp", "Y": "Tyr", "V": "Val"}
+
+
+def protein_change(normalized: dict[str, Any]) -> dict[str, Any] | None:
+    """Missense change on the MANE Select transcript, keyed by its RefSeq accession (NM_, unversioned).
+
+    Read from VEP's own consequence fields (amino_acids, protein_start) of the selected transcript, so
+    no FASTA or HGVS option is needed. MANE Select RefSeq and Ensembl transcripts encode the same protein.
+    """
+    selection = normalized.get("transcript_selection") if isinstance(normalized.get("transcript_selection"), dict) else {}
+    mane = str(normalized.get("mane_select") or "")
+    if not str(selection.get("status") or "").startswith("SELECTED_MANE_SELECT") or not mane.startswith("NM_"):
+        return None
+    transcript = str(normalized.get("transcript") or "")
+    for consequence in normalized.get("hgvs_consequences") or []:
+        if not isinstance(consequence, dict) or consequence.get("transcript_id") != transcript:
+            continue
+        if "missense_variant" not in (consequence.get("consequence_terms") or []):
+            return None
+        amino = str(consequence.get("amino_acids") or "")
+        ref, _, alt = amino.partition("/")
+        try:
+            position = int(consequence.get("protein_start"))
+        except (TypeError, ValueError):
+            return None
+        if ref not in THREE_LETTER or alt not in THREE_LETTER:
+            return None
+        return {"transcript": mane.split(".", 1)[0], "position": position,
+                "reference_aa": THREE_LETTER[ref], "alternate_aa": THREE_LETTER[alt],
+                "protein_change": f"p.{THREE_LETTER[ref]}{position}{THREE_LETTER[alt]}"}
+    return None
+
+
 def _variant_context(normalized: dict[str, Any]) -> dict[str, Any]:
     # Only the provider's explicit, policy-selected effect is eligible as a
     # single-variant context. Choosing the first transcript consequence here
     # would silently turn provider ordering into a clinical transcript policy.
-    return {"consequence": normalized.get("effect")}
+    selection = normalized.get("transcript_selection") if isinstance(normalized.get("transcript_selection"), dict) else {}
+    return {
+        "consequence": normalized.get("effect"),
+        "transcript": normalized.get("transcript"),
+        "transcript_selection_status": selection.get("status"),
+        "nmd": normalized.get("nmd"),
+        "protein": protein_change(normalized),
+    }
 
 
 def _population_dict(obs: PopulationObservation, resource: Resource | None) -> dict[str, Any]:

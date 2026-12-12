@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import tempfile
 import xml.etree.ElementTree as ET
@@ -147,6 +148,24 @@ class ClinVarVCVProvider:
             ).fetchall()
         return [_row_to_assertion(row) for row in rows]
 
+    def query_residue(self, *, transcript: str, protein_position: int) -> list[dict[str, Any]]:
+        """ClinVar missense variants at one amino acid of a RefSeq transcript (NM_, unversioned)."""
+        self._ensure_index()
+        accession = str(transcript or "").split(".", 1)[0]
+        with closing(sqlite3.connect(self.index_path)) as connection:
+            rows = connection.execute(
+                """
+                SELECT transcript, protein_position, reference_aa, alternate_aa, protein_change, variant_key,
+                       accession, version, classification, review_status
+                FROM clinvar_missense WHERE transcript = ? AND protein_position = ?
+                ORDER BY variant_key, accession
+                """,
+                (accession, int(protein_position)),
+            ).fetchall()
+        keys = ("transcript", "protein_position", "reference_aa", "alternate_aa", "protein_change", "variant_key",
+                "accession", "version", "classification", "review_status")
+        return [dict(zip(keys, row)) for row in rows]
+
     def execution_metadata(self) -> dict[str, Any]:
         index_sha256 = _sha256_file(self.index_path) if self.index_path.exists() else None
         return {
@@ -204,7 +223,11 @@ def _file_identity(path: Path) -> tuple[int, int, int]:
 
 
 # Version 2: insertions and duplications indexed from their VCF-style location attributes.
-CLINVAR_INDEX_SCHEMA_VERSION = "2"
+# 3: record digests are SHA-256 of the indexed record content (previously of the re-serialised
+#    XML, which dominated build time); indexes are built after the bulk load.
+CLINVAR_INDEX_SCHEMA_VERSION = "3"
+LOCATION_KEYS = ("Assembly", "Chr", "start", "stop", "referenceAllele", "alternateAllele",
+                 "positionVCF", "referenceAlleleVCF", "alternateAlleleVCF")
 
 
 def clinvar_index_path(index_root: str, resource_id: UUID, resource_version: str, genome_build: str) -> Path:
@@ -316,8 +339,13 @@ def _build_index(
 
     try:
         with closing(sqlite3.connect(temporary_path)) as connection:
-            connection.execute("PRAGMA journal_mode=DELETE")
-            connection.execute("PRAGMA synchronous=FULL")
+            # The index is written to a temporary file and atomically replaced only after a
+            # complete build, so the build itself needs no journal; the finished file is
+            # flushed to disk before the replace.
+            connection.execute("PRAGMA journal_mode=OFF")
+            connection.execute("PRAGMA synchronous=OFF")
+            connection.execute("PRAGMA temp_store=MEMORY")
+            connection.execute("PRAGMA cache_size=-262144")
             connection.executescript(
                 """
                 CREATE TABLE metadata (
@@ -347,11 +375,19 @@ def _build_index(
                     payload_json TEXT NOT NULL
                 );
 
-                CREATE INDEX idx_clinvar_variant_key
-                    ON clinvar_records(variant_key);
+                CREATE TABLE clinvar_missense (
+                    transcript TEXT NOT NULL,
+                    protein_position INTEGER NOT NULL,
+                    reference_aa TEXT NOT NULL,
+                    alternate_aa TEXT NOT NULL,
+                    protein_change TEXT NOT NULL,
+                    variant_key TEXT NOT NULL,
+                    accession TEXT NOT NULL,
+                    version TEXT,
+                    classification TEXT,
+                    review_status TEXT
+                );
 
-                CREATE INDEX idx_clinvar_accession
-                    ON clinvar_records(record_type, accession, version);
                 """
             )
             connection.executemany(
@@ -364,26 +400,43 @@ def _build_index(
                 ),
             )
 
+            insert = """
+                INSERT INTO clinvar_records (
+                    variant_key, record_type, accession, version,
+                    variation_id, rcv_accessions, genome_build,
+                    chromosome, position, reference, alternate,
+                    classification, review_status, condition,
+                    submitter, assertion_method, record_sha256,
+                    payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """
+            insert_missense = "INSERT INTO clinvar_missense VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            batch: list[tuple[Any, ...]] = []
+            missense: list[tuple[Any, ...]] = []
             with gzip.open(xml_path, "rb") as handle:
-                for event, element in ET.iterparse(handle, events=("end",)):
+                for _event, element in ET.iterparse(handle, events=("end",)):
                     if _local_name(element.tag) != "VariationArchive":
                         continue
-                    for row in _rows_from_variation_archive(element, genome_build):
-                        connection.execute(
-                            """
-                            INSERT INTO clinvar_records (
-                                variant_key, record_type, accession, version,
-                                variation_id, rcv_accessions, genome_build,
-                                chromosome, position, reference, alternate,
-                                classification, review_status, condition,
-                                submitter, assertion_method, record_sha256,
-                                payload_json
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                            """,
-                            row,
-                        )
+                    rows = _rows_from_variation_archive(element, genome_build)
+                    batch.extend(rows)
+                    if rows:
+                        missense.extend(_missense_rows(element, rows[0]))
                     element.clear()
+                    if len(batch) >= 5000:
+                        connection.executemany(insert, batch)
+                        connection.executemany(insert_missense, missense)
+                        batch.clear()
+                        missense.clear()
+            if batch:
+                connection.executemany(insert, batch)
+            if missense:
+                connection.executemany(insert_missense, missense)
+            connection.execute("CREATE INDEX idx_clinvar_missense ON clinvar_missense(transcript, protein_position)")
+            connection.execute("CREATE INDEX idx_clinvar_variant_key ON clinvar_records(variant_key)")
+            connection.execute("CREATE INDEX idx_clinvar_accession ON clinvar_records(record_type, accession, version)")
             connection.commit()
+        with open(temporary_path, "rb+") as built:
+            os.fsync(built.fileno())
         os.replace(temporary_path, index_path)
     except Exception as exc:
         temporary_path.unlink(missing_ok=True)
@@ -400,29 +453,33 @@ def _rows_from_variation_archive(
     if not vcv_accession:
         return []
 
-    locations = [
-        node
-        for node in element.iter()
-        if _local_name(node.tag) == "SequenceLocation"
-        and node.attrib.get("Assembly") == genome_build
-        and node.attrib.get("Chr")
-        and (
-            # Insertions and duplications carry only the VCF-style attributes
-            # (positionVCF, referenceAlleleVCF, alternateAlleleVCF); requiring
-            # referenceAllele/alternateAllele dropped every such record from the
-            # index, e.g. the expert-panel MSH6 c.3557-4dup (VCV000089418).
-            all(node.attrib.get(key) for key in ("positionVCF", "referenceAlleleVCF", "alternateAlleleVCF"))
-            or all(node.attrib.get(key) for key in ("start", "referenceAllele", "alternateAllele"))
-        )
-    ]
+    # One pass over the archive collects locations, assertions and RCV accessions.
+    locations, assertions, rcv_nodes = [], [], []
+    for node in element.iter():
+        name = _local_name(node.tag)
+        if name == "SequenceLocation":
+            attrib = node.attrib
+            if (
+                attrib.get("Assembly") == genome_build
+                and attrib.get("Chr")
+                and (
+                    # Insertions and duplications carry only the VCF-style attributes
+                    # (positionVCF, referenceAlleleVCF, alternateAlleleVCF); requiring
+                    # referenceAllele/alternateAllele dropped every such record from the
+                    # index, e.g. the expert-panel MSH6 c.3557-4dup (VCV000089418).
+                    all(attrib.get(key) for key in ("positionVCF", "referenceAlleleVCF", "alternateAlleleVCF"))
+                    or all(attrib.get(key) for key in ("start", "referenceAllele", "alternateAllele"))
+                )
+            ):
+                locations.append(node)
+        elif name == "ClinicalAssertion":
+            assertions.append(node)
+        elif name in {"RCVAccession", "ClinVarAccession"}:
+            rcv_nodes.append(node)
     if not locations:
         return []
 
-    rcv_accessions = _rcv_accessions(element)
-    assertions = [
-        node for node in element.iter()
-        if _local_name(node.tag) == "ClinicalAssertion"
-    ]
+    rcv_accessions = _rcv_accessions_from(rcv_nodes)
 
     aggregate_classification = _text_at(
         element,
@@ -460,12 +517,12 @@ def _rows_from_variation_archive(
             },
             "rcv_accessions": list(rcv_accessions),
             "genome_build": genome_build,
-            "location": dict(location.attrib),
+            "location": {key: location.attrib[key] for key in LOCATION_KEYS if key in location.attrib},
             "classification": aggregate_classification,
             "review_status": aggregate_review_status,
             "interpretive_use": "VCV_AGGREGATE_EVIDENCE_REQUIRES_REVIEW",
         }
-        aggregate_xml = ET.tostring(element, encoding="utf-8")
+        aggregate_json = json.dumps(aggregate_payload, sort_keys=True, separators=(",", ":"))
         rows.append(
             (
                 _variant_key(genome_build, chromosome, position, reference, alternate),
@@ -484,8 +541,8 @@ def _rows_from_variation_archive(
                 None,
                 None,
                 None,
-                hashlib.sha256(aggregate_xml).hexdigest(),
-                json.dumps(aggregate_payload, sort_keys=True, separators=(",", ":")),
+                hashlib.sha256(aggregate_json.encode("utf-8")).hexdigest(),
+                aggregate_json,
             )
         )
 
@@ -536,7 +593,7 @@ def _rows_from_variation_archive(
                 ),
                 "rcv_accessions": list(rcv_accessions),
                 "genome_build": genome_build,
-                "location": dict(location.attrib),
+                "location": {key: location.attrib[key] for key in LOCATION_KEYS if key in location.attrib},
                 "classification": classification,
                 "review_status": review_status,
                 "condition": condition,
@@ -546,10 +603,7 @@ def _rows_from_variation_archive(
             record_type = "SCV" if scv_accession else "VCV"
             accession = scv_accession or vcv_accession
             version = scv_version or vcv_version
-            record_xml = ET.tostring(
-                assertion if assertion is not None else element,
-                encoding="utf-8",
-            )
+            record_json = json.dumps(payload, sort_keys=True, separators=(",", ":"))
             rows.append(
                 (
                     _variant_key(genome_build, chromosome, position, reference, alternate),
@@ -568,18 +622,61 @@ def _rows_from_variation_archive(
                     condition,
                     submitter,
                     assertion_method,
-                    hashlib.sha256(record_xml).hexdigest(),
-                    json.dumps(payload, sort_keys=True, separators=(",", ":")),
+                    hashlib.sha256(record_json.encode("utf-8")).hexdigest(),
+                    record_json,
                 )
             )
     return rows
 
 
-def _rcv_accessions(element: ET.Element) -> tuple[str, ...]:
-    values: list[str] = []
-    for node in element.iter():
-        if _local_name(node.tag) not in {"RCVAccession", "ClinVarAccession"}:
+_PROTEIN_MISSENSE = re.compile(r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2})$")
+
+
+def _missense_rows(element: ET.Element, aggregate_row: tuple[Any, ...]) -> list[tuple[Any, ...]]:
+    """Missense protein changes of a ClinVar variant, keyed by RefSeq transcript (NM_, unversioned).
+
+    ClinVar lists each HGVS expression as a nucleotide (NM_) and protein (NP_) pair; the residue
+    table lets PS1/PM5 find other variants at the same amino acid on the same transcript. The
+    aggregate (VCV) classification and review status are recorded with each row.
+    """
+    variant_key, record_type, accession, version = aggregate_row[0], aggregate_row[1], aggregate_row[2], aggregate_row[3]
+    classification, review_status = aggregate_row[11], aggregate_row[12]
+    if record_type != "VCV":
+        return []
+    out, seen = [], set()
+    for hgvs in element.iter():
+        if _local_name(hgvs.tag) != "HGVS":
             continue
+        nucleotide = protein = None
+        for child in hgvs:
+            name = _local_name(child.tag)
+            if name == "NucleotideExpression":
+                nucleotide = child.attrib.get("sequenceAccession") or ""
+            elif name == "ProteinExpression":
+                protein = child.attrib.get("change") or ""
+        if not nucleotide or not nucleotide.startswith("NM_") or not protein:
+            continue
+        match = _PROTEIN_MISSENSE.match(protein)
+        if not match or match.group(3) == "Ter" or match.group(1) == match.group(3):
+            continue
+        key = (nucleotide, protein)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append((nucleotide, int(match.group(2)), match.group(1), match.group(3), protein, variant_key,
+                    accession, version, classification, review_status))
+    return out
+
+
+def _rcv_accessions(element: ET.Element) -> tuple[str, ...]:
+    return _rcv_accessions_from(
+        node for node in element.iter() if _local_name(node.tag) in {"RCVAccession", "ClinVarAccession"}
+    )
+
+
+def _rcv_accessions_from(nodes) -> tuple[str, ...]:
+    values: list[str] = []
+    for node in nodes:
         accession = node.attrib.get("Accession") or node.attrib.get("Acc")
         if accession and accession.startswith("RCV"):
             version = node.attrib.get("Version")
@@ -644,7 +741,7 @@ def _attribute_value(
 
 
 def _local_name(tag: str) -> str:
-    return tag.rsplit("}", 1)[-1]
+    return tag if "}" not in tag else tag.rsplit("}", 1)[-1]
 
 
 def _normalize_text(value: str | None) -> str | None:

@@ -32,7 +32,7 @@ def test_variant_context_does_not_choose_first_unselected_transcript_consequence
         ],
     })
 
-    assert context == {"consequence": None}
+    assert context["consequence"] is None and context["nmd"] is None
 
 
 def test_pm2_requires_explicit_configuration():
@@ -359,8 +359,8 @@ def test_pvs1_requires_lof_mechanism():
 
 @pytest.mark.parametrize(
     "consequence",
-    ["frameshift_variant", "missense_variant", None],
-    ids=["configured-lof", "unconfigured-consequence", "missing-consequence"],
+    ["frameshift_variant", "splice_donor_variant", None],
+    ids=["configured-lof", "unconfigured-null-consequence", "missing-consequence"],
 )
 def test_pvs1_requires_review_until_decision_tree_is_implemented(consequence):
     result = evaluate_pvs1(
@@ -371,4 +371,50 @@ def test_pvs1_requires_review_until_decision_tree_is_implemented(consequence):
     assert result.status == "REQUIRES_REVIEW"
     assert result.strength is None
     assert result.metadata["automated_strength"] == "NOT_PRODUCED"
-    assert result.metadata["review_reason"] == "PVS1_DECISION_TREE_NOT_IMPLEMENTED"
+    assert result.metadata["review_reason"] == "PVS1_DECISION_TREE_BRANCH_NOT_AUTOMATED"
+
+
+PVS1_PROFILE = {"PVS1": {"lof_mechanism_established": True, "allowed_consequences": ["stop_gained", "frameshift_variant"]}}
+
+
+def _lof(consequence="stop_gained", predicted=True, selection="SELECTED_MANE_SELECT"):
+    return {"consequence": consequence, "transcript": "ENST00000380152.8", "transcript_selection_status": selection,
+            "nmd": {"predicted": predicted, "method": "VEP NMD plugin"}}
+
+
+def test_pvs1_nmd_branch_is_proposed_very_strong_on_mane_select():
+    result = evaluate_pvs1(_lof(), profile=PVS1_PROFILE)
+    assert (result.applicable, result.strength, result.status) == (True, "VERY_STRONG", "PROPOSED")
+    assert "NMD is predicted" in result.reason and "biologically relevant transcripts" in result.reason
+    assert result.metadata["tree_branch"] == "NONSENSE_FRAMESHIFT_NMD_PREDICTED"
+
+
+@pytest.mark.parametrize("variant,why", [
+    (_lof(predicted=False), "NMD is not predicted"),
+    (_lof(predicted=None), "NMD prediction is unavailable"),
+    (_lof(selection="SELECTED_CANONICAL"), "not the MANE Select"),
+    (_lof(consequence="splice_donor_variant"), "not nonsense or frameshift"),
+])
+def test_pvs1_other_branches_stay_for_review(variant, why):
+    result = evaluate_pvs1(variant, profile=PVS1_PROFILE)
+    assert result.status == "REQUIRES_REVIEW" and result.strength is None
+    assert why in result.reason
+
+
+def test_vep_nmd_plugin_normalization():
+    from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
+    from backend.app.adapters.annotation.vep import vep_plugin_arguments
+
+    assert normalize_annotation_payload("VEP", {"effect": "stop_gained", "predictors": {"NMD": None}})["nmd"]["predicted"] is True
+    escaping = normalize_annotation_payload("VEP", {"effect": "frameshift_variant", "predictors": {"NMD": {"nmd": "NMD_escaping_variant"}}})
+    assert escaping["nmd"] == {"predicted": False, "escaping": True, "method": "VEP NMD plugin"}
+    assert normalize_annotation_payload("VEP", {"effect": "missense_variant", "predictors": {"NMD": None}})["nmd"]["predicted"] is None
+    assert "nmd" not in normalize_annotation_payload("VEP", {"effect": "stop_gained", "predictors": {}})
+    assert vep_plugin_arguments("/plugins", [{"name": "NMD", "files": {}}]) == ["--dir_plugins", "/plugins", "--plugin", "NMD"]
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_pvs1_not_met_for_non_null_consequence_regardless_of_mechanism(configured):
+    profile = {"PVS1": {"lof_mechanism_established": True, "allowed_consequences": ["frameshift_variant"]}} if configured else {}
+    result = evaluate_pvs1({"consequence": "missense_variant"}, profile=profile)
+    assert result.status == "NOT_MET" and result.applicable is False

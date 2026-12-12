@@ -445,7 +445,7 @@ def test_pvs1_candidate_requires_review_and_never_enters_automated_classificatio
         assert assessment.automated_assessment["status"] == "REQUIRES_REVIEW"
         assert "decision tree" in assessment.automated_assessment["reason"]
         assert assessment.automated_assessment["metadata"]["review_reason"] == (
-            "PVS1_DECISION_TREE_NOT_IMPLEMENTED"
+            "PVS1_DECISION_TREE_BRANCH_NOT_AUTOMATED"
         )
 
 

@@ -133,6 +133,78 @@ def import_specification(
     db.commit()
     return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version, "validated_for_automation": row.validated_for_automation, "validation_status": row.validation_status, "criteria": sorted(row.criteria), "gene_scope": row.gene_scope, "disease_scope": row.disease_scope}
 
+def carry_over_configuration(new: dict, old: dict | None) -> dict:
+    """Copy configured parameters for criteria whose specification text did not change."""
+    if not old:
+        return new
+    from backend.app.acmg.criterion_configuration import CRITERION_PARAMETERS
+
+    merged = {code: dict(entry) for code, entry in new.items()}
+    for code, entry in merged.items():
+        before = old.get(code) if isinstance(old.get(code), dict) else None
+        if not before or not before.get("laboratory_configuration"):
+            continue
+        if before.get("specification_text") != entry.get("specification_text"):
+            continue
+        for key in CRITERION_PARAMETERS.get(code, {}):
+            if key in before:
+                entry[key] = before[key]
+        entry["laboratory_configuration"] = before["laboratory_configuration"]
+    return merged
+
+
+@router.post("/clingen/specifications/general")
+def install_general_specification(
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Install the general ACMG/AMP + ClinGen SVI specification (unapproved until the director approves it)."""
+    from backend.app.acmg.general_specification import (
+        GENERAL_SPECIFICATION_ID,
+        GENERAL_SPECIFICATION_VERSION,
+        general_specification_payload,
+    )
+
+    require_role(principal, scientific_governance_roles())
+    payload = general_specification_payload()
+    existing = db.scalar(select(ClinGenSpecification).where(
+        ClinGenSpecification.specification_id == GENERAL_SPECIFICATION_ID,
+        ClinGenSpecification.version == GENERAL_SPECIFICATION_VERSION,
+    ))
+    if existing is not None:
+        # Never reset a configured or approved specification by re-installing it.
+        return {"id": str(existing.id), "specification_id": existing.specification_id, "version": existing.version,
+                "validated_for_automation": existing.validated_for_automation,
+                "validation_status": existing.validation_status, "created": False}
+    # A new version keeps the laboratory's criterion configuration from the latest earlier version
+    # wherever the criterion's published text is unchanged; the director approves the new version.
+    previous = db.scalars(select(ClinGenSpecification).where(
+        ClinGenSpecification.specification_id == GENERAL_SPECIFICATION_ID,
+    ).order_by(ClinGenSpecification.retrieved_at.desc())).first()
+    criteria = carry_over_configuration(payload["criteria"], previous.criteria if previous is not None else None)
+    row = ClinGenSpecification(
+        id=uuid4(), specification_id=GENERAL_SPECIFICATION_ID, version=GENERAL_SPECIFICATION_VERSION,
+        provider="ClinGen", framework="ACMG/AMP", source_iri=None, modified_at=None,
+        gene_scope=list(payload["gene_scope"]), disease_scope=[], criteria=criteria,
+        raw_payload=payload, retrieved_at=datetime.now(timezone.utc),
+        request_fingerprint=None, response_sha256=payload["sha256"],
+        request_metadata={"origin": "SIRALOOM_COMPILED_GENERAL_SPECIFICATION"},
+        validated_for_automation=False, validation_status="UNVALIDATED",
+    )
+    db.add(row)
+    AuditService(db).record(
+        event_type="CLINGEN_SPECIFICATION_IMPORTED", case_id=None, analysis_id=None,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION",
+        subject_id=str(row.id), operation="IMPORT",
+        after_state={"specification_id": row.specification_id, "version": row.version,
+                     "validated_for_automation": False, "sha256": payload["sha256"]},
+        reason="Installed the general ACMG/AMP specification with ClinGen SVI recommendations",
+    )
+    db.commit()
+    return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version,
+            "validated_for_automation": False, "validation_status": row.validation_status, "created": True}
+
+
 @router.get("/clingen/specifications/select")
 def select_specification(
     gene: str,
@@ -170,6 +242,22 @@ def validate_specification(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     before = {"validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation}
+    from backend.app.acmg.general_specification import is_general_specification
+
+    if is_general_specification(getattr(row, "gene_scope", None) or []):
+        # One approved general specification at a time: approving a version retires the others.
+        for other in db.scalars(select(ClinGenSpecification).where(
+            ClinGenSpecification.specification_id == row.specification_id,
+            ClinGenSpecification.id != row.id,
+            ClinGenSpecification.validated_for_automation.is_(True),
+        )).all():
+            other.validated_for_automation = False
+            other.validation_status = "SUPERSEDED"
+            AuditService(db).record(event_type="CLINGEN_SPECIFICATION_SUPERSEDED", case_id=None, analysis_id=None,
+                                    actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION",
+                                    subject_id=str(other.id), operation="SUPERSEDE",
+                                    before_state={"version": other.version}, after_state={"superseded_by": row.version},
+                                    reason=payload.reason)
     row.validated_for_automation = True
     row.validation_status = "APPROVED_FOR_AUTOMATION"
     row.validated_by = str(principal.user_id)

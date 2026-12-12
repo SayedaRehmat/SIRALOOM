@@ -34,6 +34,15 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const [independentSignout, setIndependentSignout] = useState(false);
   const [indepSop, setIndepSop] = useState("");
   const [indepReason, setIndepReason] = useState("");
+  const [diseaseMode, setDiseaseMode] = useState("REQUIRE_CASE_DISEASE");
+  const [diseaseSop, setDiseaseSop] = useState("");
+  const [diseaseReason, setDiseaseReason] = useState("");
+  const [labIdentity, setLabIdentity] = useState<Record<string, string>>({});
+  const [labSop, setLabSop] = useState("");
+  const [lofGenes, setLofGenes] = useState<Array<{ gene: string; basis: string; reference: string }>>([]);
+  const [lofSop, setLofSop] = useState("");
+  const [lofReason, setLofReason] = useState("");
+  const [labReason, setLabReason] = useState("");
 
   const load = useCallback(async () => {
     try { setPolicies(await apiFetch("/laboratory-policies") ?? []); }
@@ -45,6 +54,35 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const callerPolicy = active("CALLER_PIPELINES");
   const scopePolicy = active("CANDIDATE_SCOPE");
   const independencePolicy = active("REVIEW_INDEPENDENCE");
+  const diseasePolicy = active("CLINGEN_DISEASE_CONTEXT");
+  const identityPolicy = active("REPORT_LABORATORY_IDENTITY");
+  const lofPolicy = active("LOF_DISEASE_MECHANISM");
+  async function loadLofFile(file: File | undefined) {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const genes = Array.isArray(parsed?.genes) ? parsed.genes : [];
+      setLofGenes(genes);
+      setMessage(t("policies.lofLoaded").replace("{count}", String(genes.length)));
+    } catch { setMessage(t("specs.invalidJson")); }
+  }
+  useEffect(() => {
+    if (!identityPolicy) return;
+    const value = identityPolicy.value ?? {};
+    setLabIdentity({
+      laboratory_name: value.laboratory_name ?? "", address: value.address ?? "", contact: value.contact ?? "",
+      director: value.director ?? "", accreditations: (value.accreditations ?? []).join("\n"),
+      methodology_statement: value.methodology_statement ?? "", negative_result_statement: value.negative_result_statement ?? "",
+    });
+  }, [identityPolicy]);
+  const identityField = (key: string) => (e: { target: { value: string } }) => setLabIdentity((cur) => ({ ...cur, [key]: e.target.value }));
+  function identityValue() {
+    const { accreditations = "", ...rest } = labIdentity;
+    return { ...rest, accreditations: accreditations.split("\n").map((a) => a.trim()).filter(Boolean) };
+  }
+  useEffect(() => {
+    if (diseasePolicy) setDiseaseMode(String(diseasePolicy.value?.mode ?? "REQUIRE_CASE_DISEASE"));
+  }, [diseasePolicy]);
   useEffect(() => {
     if (!independencePolicy) return;
     setIndependentApproval(Boolean(independencePolicy.value?.classification_approval));
@@ -141,6 +179,53 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
             onClick={() => void save("REVIEW_INDEPENDENCE", { classification_approval: independentApproval, report_signout: independentSignout }, indepSop, indepReason).then((ok) => { if (ok) setIndepReason(""); })}>{t("policies.approveIndependence")}</button>
         </>}
       </div>
+
+      <h3 className="settings-subhead">{t("policies.diseaseContext")}</h3>
+      <p className="muted">{diseasePolicy ? `v${diseasePolicy.version} · ${diseasePolicy.sop_reference}` : t("policies.diseaseContextDefault")}</p>
+      <div className="m10-form-grid">
+        <label>{t("policies.diseaseContextMode")}<select value={diseaseMode} disabled={!canEdit} onChange={(e) => setDiseaseMode(e.target.value)}>
+          <option value="REQUIRE_CASE_DISEASE">{t("policies.diseaseRequire")}</option>
+          <option value="ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE">{t("policies.diseaseAssume")}</option>
+        </select></label>
+        <span />
+        <span />
+        {canEdit && <>
+          <label>{t("policies.sop")}<input value={diseaseSop} onChange={(e) => setDiseaseSop(e.target.value)} maxLength={200} placeholder="SOP-INT-006" /></label>
+          <label>{t("policies.reason")}<input value={diseaseReason} onChange={(e) => setDiseaseReason(e.target.value)} maxLength={2000} /></label>
+          <button type="button" className="primary" disabled={saving || !sopValid(diseaseSop, diseaseReason)}
+            onClick={() => void save("CLINGEN_DISEASE_CONTEXT", { mode: diseaseMode }, diseaseSop, diseaseReason).then((ok) => { if (ok) setDiseaseReason(""); })}>{t("policies.approveDiseaseContext")}</button>
+        </>}
+      </div>
+
+      <h3 className="settings-subhead">{t("policies.labIdentity")}</h3>
+      <p className="muted">{identityPolicy ? `v${identityPolicy.version} · ${identityPolicy.sop_reference}` : t("policies.labIdentityDefault")}</p>
+      <div className="m10-form-grid">
+        <label>{t("policies.labName")}<input value={labIdentity.laboratory_name ?? ""} disabled={!canEdit} onChange={identityField("laboratory_name")} maxLength={300} /></label>
+        <label>{t("policies.labAddress")}<input value={labIdentity.address ?? ""} disabled={!canEdit} onChange={identityField("address")} maxLength={1000} /></label>
+        <label>{t("policies.labContact")}<input value={labIdentity.contact ?? ""} disabled={!canEdit} onChange={identityField("contact")} maxLength={500} /></label>
+        <label>{t("policies.labDirector")}<input value={labIdentity.director ?? ""} disabled={!canEdit} onChange={identityField("director")} maxLength={300} /></label>
+        <label>{t("policies.labAccreditations")}<textarea rows={3} value={labIdentity.accreditations ?? ""} disabled={!canEdit} onChange={identityField("accreditations")} /></label>
+        <span />
+        <label>{t("policies.labMethodology")}<textarea rows={4} value={labIdentity.methodology_statement ?? ""} disabled={!canEdit} onChange={identityField("methodology_statement")} maxLength={4000} /></label>
+        <label>{t("policies.labNegative")}<textarea rows={4} value={labIdentity.negative_result_statement ?? ""} disabled={!canEdit} onChange={identityField("negative_result_statement")} maxLength={4000} /></label>
+        <span />
+        {canEdit && <>
+          <label>{t("policies.sop")}<input value={labSop} onChange={(e) => setLabSop(e.target.value)} maxLength={200} placeholder="SOP-REP-001" /></label>
+          <label>{t("policies.reason")}<input value={labReason} onChange={(e) => setLabReason(e.target.value)} maxLength={2000} /></label>
+          <button type="button" className="primary" disabled={saving || !(labIdentity.laboratory_name ?? "").trim() || !sopValid(labSop, labReason)}
+            onClick={() => void save("REPORT_LABORATORY_IDENTITY", identityValue(), labSop, labReason).then((ok) => { if (ok) setLabReason(""); })}>{t("policies.approveLabIdentity")}</button>
+        </>}
+      </div>
+
+      <h3 className="settings-subhead">{t("policies.lofTitle")}</h3>
+      <p className="muted">{lofPolicy ? `v${lofPolicy.version} · ${lofPolicy.sop_reference} · ${(lofPolicy.value?.genes ?? []).length} ${t("policies.lofGenes")}` : t("policies.lofDefault")}</p>
+      {canEdit && <div className="m10-form-grid">
+        <label>{t("policies.lofFile")}<input type="file" accept="application/json" onChange={(e) => void loadLofFile(e.target.files?.[0])} /></label>
+        <label>{t("policies.sop")}<input value={lofSop} onChange={(e) => setLofSop(e.target.value)} maxLength={200} placeholder="SOP-INT-003" /></label>
+        <label>{t("policies.reason")}<input value={lofReason} onChange={(e) => setLofReason(e.target.value)} maxLength={2000} /></label>
+        <button type="button" className="primary" disabled={saving || !lofGenes.length || !sopValid(lofSop, lofReason)}
+          onClick={() => void save("LOF_DISEASE_MECHANISM", { genes: lofGenes }, lofSop, lofReason).then((ok) => { if (ok) { setLofReason(""); setLofGenes([]); } })}>{t("policies.approveLof")}</button>
+      </div>}
 
       {policies.length > 0 && <details style={{ marginTop: 16 }}><summary>{t("policies.history")} ({policies.length})</summary>
         <div className="history-list">{policies.map((p) => <div className="history-row" key={p.policy_id}>

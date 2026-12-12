@@ -450,6 +450,12 @@ export type TranslationKey =
   | "specs.save"
   | "specs.saved"
   | "specs.reapprove"
+  | "specs.invalidJson"
+  | "specs.generalInstalled"
+  | "specs.generalExists"
+  | "specs.generalHelp"
+  | "specs.installGeneral"
+  | "specs.allOtherGenes"
   | "specs.reapproveReason"
   | "specs.reapprovalRequired"
   | "specs.approved"
@@ -619,6 +625,30 @@ export type TranslationKey =
   | "policies.independentApproval"
   | "policies.independentSignout"
   | "policies.approveIndependence"
+  | "policies.diseaseContext"
+  | "policies.diseaseContextDefault"
+  | "policies.diseaseContextMode"
+  | "policies.diseaseRequire"
+  | "policies.diseaseAssume"
+  | "policies.approveDiseaseContext"
+  | "policies.lofTitle"
+  | "policies.lofDefault"
+  | "policies.lofGenes"
+  | "policies.lofFile"
+  | "policies.lofLoaded"
+  | "policies.approveLof"
+  | "workspace.interpretationSummary"
+  | "workspace.interpretationPlaceholder"
+  | "policies.labIdentity"
+  | "policies.labIdentityDefault"
+  | "policies.labName"
+  | "policies.labAddress"
+  | "policies.labContact"
+  | "policies.labDirector"
+  | "policies.labAccreditations"
+  | "policies.labMethodology"
+  | "policies.labNegative"
+  | "policies.approveLabIdentity"
   | "reports.signoutReason"
   | "reports.signoutReasonPlaceholder"
   | "variants.scopeCandidates"
@@ -1068,6 +1098,10 @@ export type TranslationKey =
   | "cases.callerReviewSopPrompt"
   | "cases.callerReviewRecorded"
   | "workspace.cancelAnalysis"
+  | "workspace.downloadFhir"
+  | "workspace.resumeAnalysis"
+  | "workspace.resumeAnalysisHelp"
+  | "workspace.analysisResumed"
   | "workspace.cancelReasonPrompt"
   | "workspace.cancelRequested"
   | "workspace.analysisCancelled"
@@ -1092,6 +1126,16 @@ export type TranslationKey =
   | "workspace.noEvidence"
   | "workspace.humanDecisionWorkspace"
   | "workspace.reviewPending"
+  | "workspace.uploading"
+  | "labImport.open"
+  | "labImport.title"
+  | "labImport.help"
+  | "labImport.notConfigured"
+  | "labImport.importing"
+  | "labImport.close"
+  | "labImport.up"
+  | "labImport.empty"
+  | "labImport.import"
   | "workspace.reviewNoAccess"
   | "workspace.reviewNoAccessHint"
   | "workspace.automatedOutputProposed"
@@ -2255,6 +2299,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "specs.save": "Save configuration",
     "specs.saved": "configuration saved; re-approval required",
     "specs.reapprove": "Approve for automation",
+    "specs.invalidJson": "Intervals and calibration must be valid JSON.",
+    "specs.generalInstalled": "General ACMG/AMP specification installed. Configure its criteria with citations, then approve it for automation.",
+    "specs.generalExists": "The general ACMG/AMP specification is already installed.",
+    "specs.generalHelp": "Genes without a ClinGen expert-panel specification can be assessed with the general ACMG/AMP criteria as refined by the ClinGen SVI Working Group (BA1, PM2_Supporting, calibrated REVEL intervals for PP3/BP4). It is used only after the director configures and approves it.",
+    "specs.installGeneral": "Install general ACMG/AMP + ClinGen SVI specification",
+    "specs.allOtherGenes": "All genes without a specific specification",
     "specs.reapproveReason": "Approval reason",
     "specs.reapprovalRequired": "Not approved for automated assessment.",
     "specs.approved": "Approved for automation",
@@ -2477,6 +2527,30 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.independentApproval": "Classification approval by a person other than the proposer",
     "policies.independentSignout": "Report sign-out by a person other than the preparer",
     "policies.approveIndependence": "Approve review policy",
+    "policies.diseaseContext": "ClinGen specification when the case names no disease",
+    "policies.diseaseContextDefault": "Default: a disease-scoped expert-panel specification is used only when the case names that disease.",
+    "policies.diseaseContextMode": "Policy",
+    "policies.diseaseRequire": "Require the case to name the disease",
+    "policies.diseaseAssume": "Use the gene's single expert-panel specification and its disease scope (recorded as assumed; reviewer confirms)",
+    "policies.approveDiseaseContext": "Approve disease-context policy",
+    "policies.lofTitle": "Loss of function as disease mechanism (PVS1)",
+    "policies.lofDefault": "No genes established: under the general specification PVS1 stays with the reviewer.",
+    "policies.lofGenes": "genes",
+    "policies.lofFile": "Gene list (JSON, e.g. from scripts/resources/clingen_dosage_lof_candidates.py)",
+    "policies.lofLoaded": "{count} genes loaded for review.",
+    "policies.approveLof": "Approve LoF gene list",
+    "workspace.interpretationSummary": "Variant interpretation for the report (optional)",
+    "workspace.interpretationPlaceholder": "Summary of the evidence and conclusion, as it should appear on the report. If left empty, the approval reason is printed.",
+    "policies.labIdentity": "Report laboratory identity and statements",
+    "policies.labIdentityDefault": "Not configured: reports show the organization name only, with the standard residual-risk statement.",
+    "policies.labName": "Laboratory name",
+    "policies.labAddress": "Address",
+    "policies.labContact": "Contact (telephone, email)",
+    "policies.labDirector": "Laboratory director",
+    "policies.labAccreditations": "Accreditations (one per line, e.g. CAP number, ISO 15189)",
+    "policies.labMethodology": "Assay methodology statement (laboratory-validated wording)",
+    "policies.labNegative": "Negative-result and residual-risk statement",
+    "policies.approveLabIdentity": "Approve report identity",
     "reports.signoutReason": "Sign-out statement",
     "reports.signoutReasonPlaceholder": "Basis for releasing this report",
     "variants.scopeCandidates": "Candidates to classify",
@@ -2926,6 +3000,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.callerReviewSopPrompt": "SOP reference for the validated caller pipeline:",
     "cases.callerReviewRecorded": "Caller review recorded. The file can now be analysed.",
     "workspace.cancelAnalysis": "Cancel analysis",
+    "workspace.downloadFhir": "Download FHIR (EHR/LIS)",
+    "workspace.resumeAnalysis": "Resume analysis",
+    "workspace.resumeAnalysisHelp": "Runs the analysis again from the step that stopped; completed steps are kept.",
+    "workspace.analysisResumed": "Analysis queued to resume from the step that stopped.",
     "workspace.cancelReasonPrompt": "Reason for cancelling this analysis (recorded in the audit trail):",
     "workspace.cancelRequested": "Cancellation requested. The analysis stops at the next safe point.",
     "workspace.analysisCancelled": "Analysis cancelled.",
@@ -2950,6 +3028,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noEvidence": "No evidence records yet",
     "workspace.humanDecisionWorkspace": "Clinical review workspace",
     "workspace.reviewPending": "Review becomes available after interpretation",
+    "workspace.uploading": "Uploading",
+    "labImport.open": "Import from laboratory storage",
+    "labImport.title": "Laboratory storage",
+    "labImport.help": "VCFs written by your sequencing pipeline to the laboratory share. The file is read in place and never moved or changed.",
+    "labImport.notConfigured": "No laboratory storage is configured for this installation (LAB_IMPORT_ROOTS).",
+    "labImport.importing": "Importing… large files take a few minutes.",
+    "labImport.close": "Close",
+    "labImport.up": "Up",
+    "labImport.empty": "No folders or VCF files here.",
+    "labImport.import": "Import",
     "workspace.reviewNoAccess": "You do not have variant review access on this case",
     "workspace.reviewNoAccessHint": "Classification proposals and approvals need a reviewer role and a review grant on the case team. Ask the lab director.",
     "workspace.automatedOutputProposed": "Computational output is proposed until reviewed.",
@@ -3865,6 +3953,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "specs.save": "حفظ التهيئة",
     "specs.saved": "تم حفظ التهيئة؛ يلزم إعادة الاعتماد",
     "specs.reapprove": "اعتماد للأتمتة",
+    "specs.invalidJson": "يجب أن تكون الفترات وبيانات المعايرة بصيغة JSON صحيحة.",
+    "specs.generalInstalled": "تم تثبيت مواصفة ACMG/AMP العامة. اضبط معاييرها مع الاستشهادات ثم اعتمدها للأتمتة.",
+    "specs.generalExists": "مواصفة ACMG/AMP العامة مثبتة بالفعل.",
+    "specs.generalHelp": "يمكن تقييم الجينات التي لا توجد لها مواصفة من لجنة خبراء ClinGen بمعايير ACMG/AMP العامة كما حدّثها فريق ClinGen SVI (BA1 وPM2_Supporting وفترات REVEL المعايرة لـ PP3/BP4). لا تُستخدم إلا بعد أن يضبطها مدير المختبر ويعتمدها.",
+    "specs.installGeneral": "تثبيت مواصفة ACMG/AMP العامة مع توصيات ClinGen SVI",
+    "specs.allOtherGenes": "جميع الجينات التي لا توجد لها مواصفة خاصة",
     "specs.reapproveReason": "سبب الاعتماد",
     "specs.reapprovalRequired": "غير معتمدة للتقييم الآلي.",
     "specs.approved": "معتمدة للأتمتة",
@@ -4087,6 +4181,30 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.independentApproval": "اعتماد التصنيف من شخص غير مقترحه",
     "policies.independentSignout": "اعتماد التقرير من شخص غير معدّه",
     "policies.approveIndependence": "اعتماد سياسة المراجعة",
+    "policies.diseaseContext": "مواصفة ClinGen عندما لا تحدد الحالة مرضًا",
+    "policies.diseaseContextDefault": "الافتراضي: لا تُستخدم مواصفة لجنة الخبراء المحددة بمرض إلا عندما تحدد الحالة ذلك المرض.",
+    "policies.diseaseContextMode": "السياسة",
+    "policies.diseaseRequire": "يجب أن تحدد الحالة المرض",
+    "policies.diseaseAssume": "استخدام مواصفة لجنة الخبراء الوحيدة للجين ونطاقها المرضي (تُسجَّل كافتراض ويؤكدها المراجع)",
+    "policies.approveDiseaseContext": "اعتماد سياسة سياق المرض",
+    "policies.lofTitle": "فقدان الوظيفة كآلية للمرض (PVS1)",
+    "policies.lofDefault": "لا توجد جينات معتمدة: وفق المواصفة العامة يبقى PVS1 للمراجع.",
+    "policies.lofGenes": "جينات",
+    "policies.lofFile": "قائمة الجينات (JSON، مثلًا من scripts/resources/clingen_dosage_lof_candidates.py)",
+    "policies.lofLoaded": "حُمّلت {count} جينات للمراجعة.",
+    "policies.approveLof": "اعتماد قائمة جينات فقدان الوظيفة",
+    "workspace.interpretationSummary": "تفسير المتغير للتقرير (اختياري)",
+    "workspace.interpretationPlaceholder": "ملخص الأدلة والاستنتاج كما يجب أن يظهر في التقرير. إذا تُرك فارغًا، يُطبع سبب الاعتماد.",
+    "policies.labIdentity": "هوية المختبر وعبارات التقرير",
+    "policies.labIdentityDefault": "غير مُعدّة: تُظهر التقارير اسم المؤسسة فقط مع عبارة المخاطر المتبقية القياسية.",
+    "policies.labName": "اسم المختبر",
+    "policies.labAddress": "العنوان",
+    "policies.labContact": "التواصل (الهاتف، البريد الإلكتروني)",
+    "policies.labDirector": "مدير المختبر",
+    "policies.labAccreditations": "الاعتمادات (واحد في كل سطر، مثل رقم CAP أو ISO 15189)",
+    "policies.labMethodology": "عبارة منهجية الفحص (بصياغة المختبر المعتمدة)",
+    "policies.labNegative": "عبارة النتيجة السلبية والمخاطر المتبقية",
+    "policies.approveLabIdentity": "اعتماد هوية التقرير",
     "reports.signoutReason": "بيان الاعتماد",
     "reports.signoutReasonPlaceholder": "أساس إصدار هذا التقرير",
     "variants.scopeCandidates": "مرشحة للتصنيف",
@@ -4536,6 +4654,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.callerReviewSopPrompt": "مرجع إجراء التشغيل القياسي لمسار أداة الاستدعاء المعتمد:",
     "cases.callerReviewRecorded": "سُجلت مراجعة أداة الاستدعاء. يمكن الآن تحليل الملف.",
     "workspace.cancelAnalysis": "إلغاء التحليل",
+    "workspace.downloadFhir": "تنزيل FHIR (السجل الصحي/نظام المختبر)",
+    "workspace.resumeAnalysis": "استئناف التحليل",
+    "workspace.resumeAnalysisHelp": "يعيد تشغيل التحليل من الخطوة التي توقف عندها مع الاحتفاظ بالخطوات المكتملة.",
+    "workspace.analysisResumed": "أُدرج التحليل في قائمة الانتظار للاستئناف من الخطوة التي توقف عندها.",
     "workspace.cancelReasonPrompt": "سبب إلغاء هذا التحليل (يُسجَّل في سجل التدقيق):",
     "workspace.cancelRequested": "طُلب الإلغاء. سيتوقف التحليل عند أقرب نقطة آمنة.",
     "workspace.analysisCancelled": "أُلغي التحليل.",
@@ -4560,6 +4682,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noEvidence": "لا توجد سجلات أدلة بعد",
     "workspace.humanDecisionWorkspace": "مساحة المراجعة السريرية",
     "workspace.reviewPending": "تتوفر المراجعة بعد اكتمال التفسير",
+    "workspace.uploading": "جارٍ الرفع",
+    "labImport.open": "استيراد من تخزين المختبر",
+    "labImport.title": "تخزين المختبر",
+    "labImport.help": "ملفات VCF التي كتبها خط التسلسل لديكم في مساحة المختبر المشتركة. يُقرأ الملف في مكانه ولا يُنقل أو يُعدَّل.",
+    "labImport.notConfigured": "لم يُضبط تخزين المختبر لهذا التثبيت (LAB_IMPORT_ROOTS).",
+    "labImport.importing": "جارٍ الاستيراد… تستغرق الملفات الكبيرة بضع دقائق.",
+    "labImport.close": "إغلاق",
+    "labImport.up": "للأعلى",
+    "labImport.empty": "لا توجد مجلدات أو ملفات VCF هنا.",
+    "labImport.import": "استيراد",
     "workspace.reviewNoAccess": "ليست لديك صلاحية مراجعة المتغيرات في هذه الحالة",
     "workspace.reviewNoAccessHint": "تتطلب مقترحات التصنيف واعتماده دور مراجع وصلاحية مراجعة ضمن فريق الحالة. تواصل مع مدير المختبر.",
     "workspace.automatedOutputProposed": "المخرجات الحسابية مقترحة حتى تتم مراجعتها.",

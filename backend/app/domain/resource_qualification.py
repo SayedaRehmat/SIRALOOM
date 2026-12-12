@@ -201,6 +201,73 @@ def _qualify_tabix_index(path: Path | None, staging: ResourceStaging | None, blo
         blockers.append("TABIX_INDEX_NOT_STAGED_WITH_ARTIFACT")
 
 
+LICENSED_PROVIDERS = frozenset({"OMIM", "HGMD"})
+
+
+def _qualify_omim(execution: Any, path: Path | None, blockers: list[str], checks: dict[str, Any]) -> None:
+    """Parse the staged genemap2.txt in full: the layout must be OMIM's and phenotypes must parse."""
+    from backend.app.adapters.evidence.omim import OMIMGeneMap2Provider, OMIMProviderError
+
+    if path is None or not path.is_file():
+        checks["omim_structure"] = {"status": "NOT_RUN", "reason": "artifact not staged"}
+        return
+    try:
+        provider = OMIMGeneMap2Provider.from_execution_contract(execution)
+        provider.path = path
+        summary = provider.structure_summary()
+    except (OMIMProviderError, OSError, UnicodeDecodeError) as exc:
+        blockers.append("OMIM_STRUCTURE_INVALID")
+        checks["omim_structure"] = {"status": "BLOCKED", "error": str(exc)[:2000]}
+        return
+    checks["omim_structure"] = {"status": "VERIFIED", **summary}
+    if not summary["phenotype_relationships"]:
+        blockers.append("OMIM_NO_PHENOTYPE_RELATIONSHIPS")
+
+
+def _qualify_hgmd(execution: Any, path: Path | None, blockers: list[str], checks: dict[str, Any]) -> None:
+    """The VCF header must declare the INFO fields the execution contract maps."""
+    from backend.app.adapters.evidence.hgmd import HGMDProfessionalVCFProvider, HGMDProviderError
+
+    if path is None or not path.is_file():
+        checks["hgmd_structure"] = {"status": "NOT_RUN", "reason": "artifact not staged"}
+        return
+    try:
+        provider = HGMDProfessionalVCFProvider.from_execution_contract(execution)
+        provider.vcf_path = str(path)
+        checks["hgmd_structure"] = {"status": "VERIFIED", **provider.verify_header()}
+    except (HGMDProviderError, OSError, UnicodeDecodeError) as exc:
+        blockers.append("HGMD_STRUCTURE_INVALID")
+        checks["hgmd_structure"] = {"status": "BLOCKED", "error": str(exc)[:2000]}
+
+
+def _qualify_gnomad_allele_number_sites(resource: Resource, execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:
+    """The all-sites allele-number table must be the one recorded in the derivation, indexed and readable."""
+    toolchain = dict(execution.toolchain or {})
+    table = str(toolchain.get("allele_number_sites") or "")
+    if not table:
+        checks["allele_number_sites"] = {"status": "NOT_CONFIGURED",
+                                         "effect": "absent variants are reported as not found, without an allele number"}
+        return
+    path = Path(table)
+    expected = str(((resource.metadata_json or {}).get("source_contract") or {}).get("derivation", {})
+                   .get("allele_number_sites_sha256") or "").lower()
+    evidence: dict[str, Any] = {"path": table, "expected_sha256": expected or None}
+    if not path.is_file():
+        blockers.append("ALLELE_NUMBER_SITES_MISSING")
+        checks["allele_number_sites"] = {**evidence, "status": "BLOCKED"}
+        return
+    actual = _sha256(path)
+    evidence["sha256"] = actual
+    if not expected:
+        blockers.append("ALLELE_NUMBER_SITES_CHECKSUM_NOT_RECORDED")
+    elif actual != expected:
+        blockers.append("ALLELE_NUMBER_SITES_CHECKSUM_MISMATCH")
+    if not Path(f"{table}.tbi").is_file() and not Path(f"{table}.csi").is_file():
+        blockers.append("ALLELE_NUMBER_SITES_INDEX_MISSING")
+    checks["allele_number_sites"] = {**evidence, "status": "VERIFIED" if not any(
+        b.startswith("ALLELE_NUMBER_SITES") for b in blockers) else "BLOCKED"}
+
+
 def qualify_resource(
     resource: Resource,
     *,
@@ -400,10 +467,19 @@ def qualify_resource(
         blockers.append("LICENSE_REVIEW_REQUIRED")
     if contract.access_mode == "LICENSE_REQUIRED" and contract.license_status != "VERIFIED":
         blockers.append("LICENSE_NOT_VERIFIED")
+    if resource.provider in LICENSED_PROVIDERS and contract.license_status != "VERIFIED":
+        # Licensed sources (OMIM, HGMD) need the laboratory's own verified licence on record.
+        blockers.append("LICENSE_NOT_VERIFIED")
+    if resource.provider == "OMIM":
+        _qualify_omim(execution, path, blockers, checks)
+    if resource.provider == "HGMD":
+        _qualify_tabix_index(path, staging, blockers, checks)
+        _qualify_hgmd(execution, path, blockers, checks)
     if resource.provider == "NCBI ClinVar":
         _qualify_clinvar(resource, path, checks)
     if resource.provider == "gnomad-local-tabix":
         _qualify_tabix_index(path, staging, blockers, checks)
+        _qualify_gnomad_allele_number_sites(resource, execution, blockers, checks)
     if resource.provider == "VEP":
         if not path or not path.is_file() or not staging or staging.status != "STAGED":
             blockers.append("VEP_RESOURCE_ARTIFACT_NOT_STAGED")

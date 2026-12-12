@@ -1,0 +1,79 @@
+"""PS1/PM5 from ClinVar same-residue records and PM4 from in-frame length changes."""
+import xml.etree.ElementTree as ET
+
+from backend.app.acmg.assessment_service import protein_change
+from backend.app.acmg.evaluators import evaluate_pm4, evaluate_ps1_pm5
+from backend.app.adapters.evidence.clinvar import _missense_rows
+
+PROTEIN = {"transcript": "NM_000277", "position": 408, "reference_aa": "Arg", "alternate_aa": "Trp",
+           "protein_change": "p.Arg408Trp"}
+OWN = "GRCh38|12|102840507|G|A"
+
+
+def match(alt, key="GRCh38|12|102840508|C|T", classification="Pathogenic",
+          review="criteria provided, multiple submitters, no conflicts"):
+    return {"variant_key": key, "reference_aa": "Arg", "alternate_aa": alt, "accession": "VCV000000586",
+            "protein_change": f"p.Arg408{alt}", "classification": classification, "review_status": review}
+
+
+def ctx():
+    return {"protein": PROTEIN, "variant_key": OWN}
+
+
+def test_ps1_needs_same_amino_acid_change_from_another_nucleotide_change():
+    result = evaluate_ps1_pm5(ctx(), [match("Trp")], criterion="PS1")
+    assert (result.status, result.strength) == ("PROPOSED", "STRONG") and "VCV000000586" in result.reason
+    assert evaluate_ps1_pm5(ctx(), [match("Trp", key=OWN)], criterion="PS1").status == "NOT_MET"  # itself
+
+
+def test_pm5_needs_a_different_pathogenic_missense_and_yields_to_ps1():
+    assert evaluate_ps1_pm5(ctx(), [match("Gln")], criterion="PM5").strength == "MODERATE"
+    assert evaluate_ps1_pm5(ctx(), [match("Gln"), match("Trp")], criterion="PM5").status == "NOT_MET"
+
+
+def test_one_star_or_vus_records_do_not_count_and_missing_inputs_go_to_review():
+    weak = [match("Trp", review="criteria provided, single submitter"), match("Gln", classification="Uncertain significance")]
+    assert evaluate_ps1_pm5(ctx(), weak, criterion="PS1").status == "NOT_MET"
+    assert evaluate_ps1_pm5(ctx(), weak, criterion="PM5").status == "NOT_MET"
+    assert evaluate_ps1_pm5({"protein": None}, [], criterion="PS1").status == "REQUIRES_REVIEW"
+    assert evaluate_ps1_pm5(ctx(), None, criterion="PM5").status == "REQUIRES_REVIEW"
+
+
+def test_pm4_inframe_and_stop_loss_but_not_with_pvs1():
+    base = {"transcript_selection_status": "SELECTED_MANE_SELECT"}
+    assert evaluate_pm4({**base, "consequence": "inframe_deletion"}, pvs1_proposed=False).strength == "MODERATE"
+    assert evaluate_pm4({**base, "consequence": "stop_lost"}, pvs1_proposed=True).status == "NOT_MET"
+    assert evaluate_pm4({**base, "consequence": "missense_variant"}, pvs1_proposed=False).status == "NOT_MET"
+
+
+def test_protein_change_from_vep_fields_of_the_mane_transcript():
+    normalized = {"transcript": "ENST00000553106.6", "mane_select": "NM_000277.3",
+                  "transcript_selection": {"status": "SELECTED_MANE_SELECT"},
+                  "hgvs_consequences": [{"transcript_id": "ENST00000553106.6", "consequence_terms": ["missense_variant"],
+                                         "amino_acids": "R/W", "protein_start": 408}]}
+    assert protein_change(normalized) == PROTEIN
+
+
+def test_clinvar_missense_rows_from_hgvs_pairs():
+    archive = ET.fromstring(
+        '<VariationArchive Accession="VCV000000586" Version="7"><HGVSlist><HGVS Type="coding">'
+        '<NucleotideExpression sequenceAccession="NM_000277" change="c.1222C&gt;T"/>'
+        '<ProteinExpression sequenceAccession="NP_000268" change="p.Arg408Trp"/></HGVS>'
+        '<HGVS Type="coding"><NucleotideExpression sequenceAccession="NM_000277" change="c.1223G&gt;A"/>'
+        '<ProteinExpression sequenceAccession="NP_000268" change="p.Arg408="/></HGVS></HGVSlist></VariationArchive>')
+    row = ("GRCh38|12|102840507|G|A", "VCV", "VCV000000586", "7") + (None,) * 7 + ("Pathogenic", "reviewed by expert panel")
+    assert _missense_rows(archive, row) == [("NM_000277", 408, "Arg", "Trp", "p.Arg408Trp", "GRCh38|12|102840507|G|A",
+                                             "VCV000000586", "7", "Pathogenic", "reviewed by expert panel")]
+
+
+def test_ps1_pm5_not_met_for_nonsense():
+    from backend.app.acmg.evaluators import evaluate_ps1_pm5
+    for criterion in ("PS1", "PM5"):
+        result = evaluate_ps1_pm5({"consequence": "stop_gained", "protein": None}, [], criterion=criterion)
+        assert result.status == "NOT_MET"
+
+
+def test_ps1_stays_reviewable_for_splice_but_pm5_does_not():
+    from backend.app.acmg.evaluators import evaluate_ps1_pm5
+    assert evaluate_ps1_pm5({"consequence": "splice_donor_variant"}, [], criterion="PS1").status == "REQUIRES_REVIEW"
+    assert evaluate_ps1_pm5({"consequence": "splice_donor_variant"}, [], criterion="PM5").status == "NOT_MET"

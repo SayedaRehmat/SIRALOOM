@@ -23,6 +23,14 @@ if Celery is not None:
                 "task": "siraloom.discover_scientific_resources",
                 "schedule": 86400.0,
             },
+            "prepare-derived-resource-indexes": {
+                "task": "siraloom.prepare_derived_resource_indexes",
+                "schedule": 21600.0,
+            },
+            "check-resource-currency-daily": {
+                "task": "siraloom.check_resource_currency",
+                "schedule": 86400.0,
+            },
             "scan-reanalysis-resources-daily": {
                 "task": "siraloom.scan_reanalysis_resources",
                 "schedule": 86400.0,
@@ -1140,6 +1148,63 @@ if Celery is not None:
                 dispatched += 1
         return {"inspected": len(pending_ids), "dispatched": dispatched}
 
+
+    @celery_app.task(name="siraloom.prepare_derived_resource_indexes", autoretry_for=(), acks_late=True)
+    def prepare_derived_resource_indexes():
+        """Rebuild derived query indexes of active resources whose index is missing or from an older schema.
+
+        After an upgrade that changes a derived index format (for example the ClinVar index), active
+        resources are re-indexed here, outside patient analyses, instead of during the first
+        analysis's evidence step. Already-current indexes are confirmed without rebuilding.
+        """
+        from pathlib import Path
+
+        from sqlalchemy import select
+
+        from backend.app.adapters.evidence.clinvar import ClinVarProviderError, build_release_index
+        from backend.app.infrastructure.audit.service import AuditService
+        from backend.app.infrastructure.db.models import Resource
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        db = SessionLocal()
+        prepared = []
+        try:
+            for resource in db.scalars(select(Resource).where(
+                Resource.status == "ACTIVE", Resource.provider == "NCBI ClinVar")).all():
+                path = Path(str(resource.location or ""))
+                if not path.is_file():
+                    continue
+                for build in ([resource.genome_build] if resource.genome_build else ["GRCh38", "GRCh37"]):
+                    try:
+                        result = build_release_index(xml_path=path, resource_id=resource.id,
+                                                     resource_version=resource.version, genome_build=build,
+                                                     index_root=settings.resource_cache_root)
+                    except (ClinVarProviderError, OSError) as exc:
+                        result = {"error": str(exc)[:500]}
+                    prepared.append({"resource_id": str(resource.id), "build": build,
+                                     **{k: result.get(k) for k in ("reused_existing_index", "distinct_variants", "error")}})
+                    if not result.get("reused_existing_index"):
+                        AuditService(db).record(
+                            event_type="RESOURCE_DERIVED_INDEX_PREPARED", case_id=None, analysis_id=None,
+                            actor_type="SYSTEM", actor_id="resource-maintenance", subject_type="RESOURCE",
+                            subject_id=str(resource.id), operation="INDEX", reason="Derived index missing or outdated",
+                            payload=prepared[-1])
+                        db.commit()
+            return {"prepared": prepared}
+        finally:
+            db.close()
+
+    @celery_app.task(name="siraloom.check_resource_currency", autoretry_for=(), acks_late=True)
+    def check_resource_currency():
+        """Notify resource stewards when an active resource is older than its publisher's release cycle."""
+        from backend.app.domain.resource_currency import notify_stale_resources
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            return {"notifications": notify_stale_resources(db)}
+        finally:
+            db.close()
 
     @celery_app.task(name="siraloom.recover_abandoned_analysis_executions", autoretry_for=(), acks_late=True)
     def recover_abandoned_analysis_executions():

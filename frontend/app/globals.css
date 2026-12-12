@@ -866,3 +866,9 @@ tbody tr.selected { background: var(--sl-surface); }
   .siraloom-workspace .app-content h1 { font-size: 1.7rem; }
   .siraloom-workspace .app-content .panel { padding: 14px; }
 }
+
+/* Laboratory storage import (case intake and Analysis tab). */
+.lab-storage-import { margin-top: 12px; }
+.lab-storage-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.lab-storage-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lab-storage-list button.link { background: none; border: 0; padding: 0; color: var(--accent, #1d4ed8); cursor: pointer; text-decoration: underline; }

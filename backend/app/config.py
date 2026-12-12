@@ -19,6 +19,15 @@ class Settings(BaseSettings):
     artifact_storage_targets_json: str = "{}"
     # Hard application-level upper bound; labs can raise it per deployment via MAX_ARTIFACT_UPLOAD_BYTES.
     max_artifact_upload_bytes: int = Field(default=512 * 1024 * 1024, gt=0)
+    # Laboratory storage the instrument/secondary-analysis pipeline writes VCFs to (NAS mount,
+    # sequencer output share). Comma-separated absolute paths; VCFs under them can be imported
+    # into a case without a browser upload. Empty disables import.
+    lab_import_roots: str = ""
+    # Limit for files imported from laboratory storage or uploaded in resumable chunks (gVCFs
+    # and multi-sample genome VCFs reach tens of GB). Bounded by the capacity preflight.
+    max_large_artifact_bytes: int = Field(default=200 * 1024 * 1024 * 1024, gt=0)
+    # Bytes per chunk of a resumable browser upload (each request stays under proxy limits).
+    upload_chunk_bytes: int = Field(default=32 * 1024 * 1024, gt=0)
     resource_cache_root: str = "/data/siraloom/resource-cache"
     resource_staging_allowed_hosts: str = ""
     resource_staging_local_source_roots: str = "/data/references"

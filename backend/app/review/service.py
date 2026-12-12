@@ -768,6 +768,14 @@ def _refresh_classification_after_criterion_review(
     )
 
 
+def _approved_metadata(metadata: dict | None, interpretation: str | None) -> dict:
+    clean = dict(metadata or {})
+    text = (interpretation or "").strip()
+    if text:
+        clean["interpretation_summary"] = text
+    return clean
+
+
 def approve_classification(
     db: Session,
     *,
@@ -776,6 +784,7 @@ def approve_classification(
     reviewer: User,
     expected_version: int,
     reason: str,
+    interpretation: str | None = None,
 ) -> Classification:
     require_reviewer(reviewer)
     if not reason.strip():
@@ -841,7 +850,7 @@ def approve_classification(
         specification_version=current.specification_version,
         result=current.result,
         criterion_ids=list(current.criterion_ids or []),
-        metadata_json=dict(current.metadata_json or {}),
+        metadata_json=_approved_metadata(current.metadata_json, interpretation),
         state="FINAL",
         review_status=ReviewStatus.APPROVED,
         review_version=current.review_version + 1,

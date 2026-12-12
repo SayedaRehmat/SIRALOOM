@@ -145,6 +145,26 @@ def _population_code_allowed(code: str | None, configured_codes: set[str]) -> bo
     return not (code or "").endswith(("_EXOMES", "_GENOMES"))
 
 
+def _absent_at_called_site(observations: list[dict[str, Any]], *, minimum_allele_number: int) -> list[dict[str, Any]]:
+    """Whole-dataset absence at a site the source called with adequate allele number.
+
+    An allele with AC=0 in the whole dataset has AC=0 in every genetic ancestry
+    group, so group-maximum and FAF limits are met by construction. Only the
+    dataset-wide allele number is published for such sites (gnomAD all-sites AN
+    table), so the configured minimum AN is checked against it.
+    """
+    absent = []
+    for obs in observations:
+        if obs.get("population_level") != "GLOBAL" or obs.get("availability") != "AVAILABLE":
+            continue
+        if obs.get("quality_status") != "ABSENT_AT_CALLED_SITE":
+            continue
+        an = _int(obs.get("allele_number"))
+        if _int(obs.get("allele_count")) == 0 and an is not None and an >= minimum_allele_number:
+            absent.append(obs)
+    return absent
+
+
 def evaluate_pm2(
     observations: list[dict[str, Any]],
     *,
@@ -196,6 +216,17 @@ def evaluate_pm2(
         eligible.append({**obs, "af": af, "an": an, "ac": ac})
 
     if not eligible:
+        absent = _absent_at_called_site(observations, minimum_allele_number=min_an)
+        if absent:
+            return EvaluatorResult(
+                "PM2", True, strength, "PATHOGENIC", "PROPOSED",
+                "Absent from the population dataset at a site it called with an allele number of "
+                f"{max(_int(o.get('allele_number')) or 0 for o in absent)} (configured minimum {min_an}); "
+                "absence from the whole dataset satisfies the configured PM2 rarity threshold for every group.",
+                evidence_ids=tuple(str(o["observation_id"]) for o in absent if o.get("observation_id")),
+                metadata={"threshold_af": max_af, "minimum_an": min_an, "basis": "ABSENT_AT_CALLED_SITE",
+                          "observations": absent},
+            )
         return EvaluatorResult(
             "PM2", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
             "No eligible population observation with AF and AN was available under the configured PM2 specification.",
@@ -286,6 +317,13 @@ def evaluate_ba1_bs1(
         if an >= min_an and common:
             candidates.append({**obs, "af": af, "an": an})
 
+    if not candidates and _absent_at_called_site(observations, minimum_allele_number=min_an):
+        return EvaluatorResult(
+            criterion, False, None, "BENIGN", "NOT_MET",
+            f"{criterion} not met: the allele is absent from the population dataset at a site it called "
+            "with adequate allele number.",
+            metadata={"minimum_allele_number": min_an, "basis": "ABSENT_AT_CALLED_SITE"},
+        )
     if not selected:
         return EvaluatorResult(
             criterion, False, None, "BENIGN", "REQUIRES_REVIEW",
@@ -358,6 +396,20 @@ def evaluate_pp3_bp4(
             f"{criterion} requires calibration provenance: calibration_id, model_version, "
             "validation_dataset, and calibration_reference"
         )
+    intervals = cfg.get("intervals")
+    if intervals is not None:
+        if not predictor or not isinstance(intervals, list) or not intervals:
+            raise EvaluatorConfigurationError(
+                f"{criterion} requires an explicitly calibrated predictor and score intervals"
+            )
+        return _evaluate_predictor_intervals(
+            predictor_observations,
+            criterion=criterion,
+            predictor=str(predictor),
+            intervals=intervals,
+            calibration={field: calibration[field].strip() for field in required_calibration_fields},
+            evidence_ids=evidence_ids,
+        )
     if not predictor or (minimum is None and maximum is None):
         raise EvaluatorConfigurationError(
             f"{criterion} requires an explicitly calibrated predictor and score interval"
@@ -427,37 +479,265 @@ def evaluate_pp3_bp4(
     )
 
 
+def _other_transcript_scores(observations: dict[str, Any], predictor: str) -> dict[str, float]:
+    key = f"{predictor.strip().casefold()}_other_transcripts"
+    for name, value in observations.items():
+        if str(name).strip().casefold() == key and isinstance(value, dict):
+            return {str(k): v for k, v in value.items() if _finite_float(v) is not None}
+    return {}
+
+
+def _evaluate_predictor_intervals(
+    predictor_observations: dict[str, Any],
+    *,
+    criterion: str,
+    predictor: str,
+    intervals: list[dict[str, Any]],
+    calibration: dict[str, str],
+    evidence_ids: tuple[str, ...],
+) -> EvaluatorResult:
+    """Graded PP3/BP4: the configured interval containing the score gives the strength."""
+    direction = "PATHOGENIC" if criterion == "PP3" else "BENIGN"
+    matching_values = [
+        value for key, value in predictor_observations.items()
+        if str(key).strip().casefold() == predictor.strip().casefold()
+    ]
+    raw_score = matching_values[0] if len(matching_values) == 1 else None
+    score = _finite_float(raw_score)
+    if score is None:
+        others = _other_transcript_scores(predictor_observations, predictor)
+        reason = (f"Required calibrated predictor '{predictor}' is unavailable."
+                  if raw_score in (None, "") else f"Calibrated predictor '{predictor}' returned an invalid score.")
+        if others and raw_score in (None, ""):
+            listed = ", ".join(f"{tid} {value}" for tid, value in others.items())
+            reason = (f"{predictor} has no score on the selected transcript; scores on other transcripts: {listed}. "
+                      "The reviewer decides whether a transcript with a score is relevant.")
+        return EvaluatorResult(
+            criterion, False, None, direction, "REQUIRES_REVIEW", reason,
+            metadata={
+                "predictor": predictor,
+                "input_status": "AMBIGUOUS" if len(matching_values) > 1 else
+                "MISSING" if raw_score in (None, "") else "INVALID",
+                **({"other_transcript_scores": others} if others else {}),
+            },
+        )
+    for interval in intervals:
+        if not isinstance(interval, dict) or interval.get("strength") not in {"SUPPORTING", "MODERATE", "STRONG", "VERY_STRONG"}:
+            raise EvaluatorConfigurationError(f"{criterion} score interval is malformed")
+        low = _finite_float(interval.get("minimum_score"))
+        high = _finite_float(interval.get("maximum_score"))
+        if low is not None:
+            if score < low or (score == low and interval.get("minimum_inclusive") is False):
+                continue
+        if high is not None:
+            if score > high or (score == high and interval.get("maximum_inclusive") is False):
+                continue
+        return EvaluatorResult(
+            criterion, True, interval["strength"], direction, "PROPOSED",
+            f"{criterion}_{interval['strength'].title()}: calibrated predictor {predictor} score {score} "
+            f"lies in the configured interval.",
+            evidence_ids=tuple(evidence_ids),
+            metadata={"predictor": predictor, "score": score, "interval": dict(interval), "calibration": calibration},
+        )
+    return EvaluatorResult(
+        criterion, False, None, direction, "NOT_MET",
+        f"{criterion} not met: calibrated predictor {predictor} score {score} is outside every configured interval.",
+        metadata={"predictor": predictor, "score": score, "intervals": [dict(i) for i in intervals], "calibration": calibration},
+    )
+
+
+# Consequences that enter the ClinGen SVI PVS1 decision tree (Abou Tayoun et al. 2018, Figure 1).
+PVS1_NULL_CANDIDATES = frozenset({
+    "stop_gained", "frameshift_variant", "splice_donor_variant", "splice_acceptor_variant", "start_lost",
+    "transcript_ablation", "feature_truncation", "exon_loss_variant",
+})
+
+
+def _consequence_terms(consequence: Any) -> set[str]:
+    return {t.strip() for t in str(consequence or "").replace("&", ",").split(",") if t.strip()}
+
+
 def evaluate_pvs1(
     variant: dict[str, Any],
     *,
     profile: dict[str, Any],
 ) -> EvaluatorResult:
-    """Conservative PVS1 gate based on explicit gene/transcript evidence.
+    """PVS1 by the ClinGen SVI decision tree (Abou Tayoun et al. 2018, Figure 1), nonsense/frameshift branch.
 
-    This is not a full PVS1 decision tree. The current implementation can
-    validate only the broad LoF mechanism and consequence prerequisites; it
-    cannot evaluate transcript/exon relevance, NMD, variant location, or all
-    gene/disease-specific refinements. Therefore it must never emit an ACMG
-    strength for automated classification.
+    Automated only where every fact on the branch is established: the specification asserts LoF as
+    the gene's disease mechanism (Table 1 is a gene-level curation, never assumed), the consequence on
+    the MANE Select transcript is stop_gained or frameshift_variant, and NMD is predicted (the VEP NMD
+    plugin ran and did not flag the variant as NMD-escaping, so the premature stop is not in the
+    3'-most exon or the 3'-most 50 nt of the penultimate exon). The tree then gives PVS1 when the exon
+    is present in biologically relevant transcripts; that, and a high population LoF frequency in the
+    exon, remain for the reviewer to confirm. Splice, initiation codon, NMD-escaping and every other
+    case is left REQUIRES_REVIEW with the facts found.
     """
     cfg = profile.get("PVS1") or {}
     lof_mechanism = cfg.get("lof_mechanism_established") is True
     allowed = set(cfg.get("allowed_consequences") or [])
     consequence = variant.get("consequence")
+    consequence_terms = _consequence_terms(consequence)
+    if consequence_terms and not consequence_terms & PVS1_NULL_CANDIDATES:
+        # The decision tree starts from a predicted null variant; any other consequence is outside it,
+        # whatever the gene's disease mechanism.
+        return EvaluatorResult(
+            "PVS1", False, None, "PATHOGENIC", "NOT_MET",
+            f"PVS1 not met: {consequence} is not a predicted null variant (nonsense, frameshift, canonical "
+            "splice site, initiation codon or deletion), so the ClinGen SVI PVS1 decision tree does not apply.",
+            metadata={"consequence": consequence},
+        )
     if not lof_mechanism:
         raise EvaluatorConfigurationError("PVS1 requires explicit assertion that LoF is an established disease mechanism")
     if not allowed:
         raise EvaluatorConfigurationError("PVS1 requires an explicit allowed_consequences list")
-    candidate_consequence = consequence in allowed
+    terms = {t.strip() for t in str(consequence or "").replace("&", ",").split(",") if t.strip()}
+    null_terms = sorted(terms & {"stop_gained", "frameshift_variant"} & allowed)
+    nmd = variant.get("nmd") if isinstance(variant.get("nmd"), dict) else {}
+    nmd_predicted = nmd.get("predicted")
+    mane_select = str(variant.get("transcript_selection_status") or "").startswith("SELECTED_MANE_SELECT")
+    facts = {
+        "consequence": consequence,
+        "candidate_consequence_configured": bool(terms & allowed),
+        "lof_mechanism_established": True,
+        "allowed_consequences": sorted(allowed),
+        "nmd_predicted": nmd_predicted,
+        "nmd_method": nmd.get("method"),
+        "transcript": variant.get("transcript"),
+        "mane_select": mane_select,
+        "decision_tree": "ClinGen SVI PVS1 decision tree (Abou Tayoun et al. 2018, doi:10.1002/humu.23626, Figure 1)",
+        "lof_mechanism_basis": cfg.get("lof_mechanism_basis"),
+    }
+    basis = cfg.get("lof_mechanism_basis") if isinstance(cfg.get("lof_mechanism_basis"), dict) else None
+    mechanism_source = (
+        f"the laboratory has established LoF as the disease mechanism ({basis.get('basis')})"
+        if basis else "the specification establishes LoF as the disease mechanism"
+    )
+    if null_terms and nmd_predicted is True and mane_select:
+        return EvaluatorResult(
+            "PVS1", True, "VERY_STRONG", "PATHOGENIC", "PROPOSED",
+            f"PVS1: {', '.join(null_terms)} on the MANE Select transcript {variant.get('transcript') or ''}".rstrip()
+            + "; NMD is predicted (the premature termination codon is not in the 3'-most exon or the 3'-most 50 bp "
+            f"of the penultimate exon; VEP NMD plugin), and {mechanism_source}. "
+            "ClinGen SVI decision tree, nonsense/frameshift branch. The reviewer confirms the exon is "
+            "present in all biologically relevant transcripts and is not enriched for frequent LoF variants in the "
+            "general population.",
+            metadata={**facts, "automated_strength": "VERY_STRONG", "tree_branch": "NONSENSE_FRAMESHIFT_NMD_PREDICTED"},
+        )
+    if not null_terms:
+        why = "the consequence is not nonsense or frameshift (splice, initiation codon and deletion branches need review)"
+    elif nmd_predicted is None:
+        why = "NMD prediction is unavailable (the laboratory's VEP contract does not include the NMD plugin)"
+    elif nmd_predicted is False:
+        why = ("NMD is not predicted (premature stop in the 3'-most exon or the 3'-most 50 bp of the penultimate exon); "
+               "the tree then depends on whether the truncated region is critical to protein function")
+    else:
+        why = "the selected transcript is not the MANE Select transcript"
     return EvaluatorResult(
         "PVS1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
-        "PVS1 requires the ClinGen SVI decision tree and applicable gene/transcript-specific checks; SIRALOOM does not currently implement those checks, so no strength is proposed.",
-        metadata={
-            "consequence": consequence,
-            "candidate_consequence_configured": candidate_consequence,
-            "lof_mechanism_established": True,
-            "allowed_consequences": sorted(allowed),
-            "automated_strength": "NOT_PRODUCED",
-            "review_reason": "PVS1_DECISION_TREE_NOT_IMPLEMENTED",
-        },
+        f"PVS1 requires review by the ClinGen SVI decision tree: {why}. No strength is proposed automatically.",
+        metadata={**facts, "automated_strength": "NOT_PRODUCED", "review_reason": "PVS1_DECISION_TREE_BRANCH_NOT_AUTOMATED"},
+    )
+
+
+# ClinVar review statuses of two stars or more (ClinVar "review status" documentation).
+CLINVAR_TWO_STARS_OR_MORE = frozenset({
+    "criteria provided, multiple submitters, no conflicts",
+    "reviewed by expert panel",
+    "practice guideline",
+})
+CLINVAR_PATHOGENIC = frozenset({"pathogenic", "likely pathogenic", "pathogenic/likely pathogenic"})
+
+
+def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, Any]] | None, *,
+                     criterion: str) -> EvaluatorResult:
+    """PS1 / PM5 from ClinVar variants at the same amino acid of the MANE Select RefSeq transcript.
+
+    PS1: another nucleotide change gives the same amino acid change as an established pathogenic
+    variant. PM5: a different missense change at the same residue is established pathogenic. Only
+    ClinVar aggregate classifications pathogenic / likely pathogenic with two or more review stars
+    count; the reviewer confirms the established variant does not act through splicing.
+    """
+    if criterion not in {"PS1", "PM5"}:
+        raise ValueError("criterion must be PS1 or PM5")
+    protein = variant.get("protein") if isinstance(variant.get("protein"), dict) else None
+    terms = _consequence_terms(variant.get("consequence"))
+    reviewable = {"missense_variant"} | ({"splice_donor_variant", "splice_acceptor_variant", "splice_region_variant"}
+                                          if criterion == "PS1" else set())
+    if terms and not terms & reviewable:
+        return EvaluatorResult(
+            criterion, False, None, "PATHOGENIC", "NOT_MET",
+            f"{criterion} not met: it applies to "
+            + ("missense (or same-splice-effect) changes" if criterion == "PS1" else "missense changes")
+            + f" and this variant is {variant.get('consequence')}.",
+            metadata={"consequence": variant.get("consequence")},
+        )
+    if not protein or residue_matches is None:
+        return EvaluatorResult(
+            criterion, False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+            f"{criterion} needs a missense change on the MANE Select transcript and the laboratory's ClinVar "
+            "release; one of them is unavailable for this variant.",
+            metadata={"protein": protein},
+        )
+    own_key = variant.get("variant_key")
+    established = [
+        m for m in residue_matches
+        if m.get("variant_key") != own_key
+        and str(m.get("classification") or "").strip().lower() in CLINVAR_PATHOGENIC
+        and str(m.get("review_status") or "").strip().lower() in CLINVAR_TWO_STARS_OR_MORE
+        and m.get("reference_aa") == protein.get("reference_aa")
+    ]
+    same = [m for m in established if m.get("alternate_aa") == protein.get("alternate_aa")]
+    different = [m for m in established if m.get("alternate_aa") != protein.get("alternate_aa")]
+    chosen = same if criterion == "PS1" else ([] if same else different)
+    cited = ", ".join(f"{m['accession']} {m['protein_change']} ({m['classification']}; {m['review_status']})"
+                      for m in chosen[:5])
+    metadata = {"protein": protein, "matches": chosen[:20], "residue_records_seen": len(residue_matches)}
+    if chosen:
+        strength = "STRONG" if criterion == "PS1" else "MODERATE"
+        what = ("the same amino acid change" if criterion == "PS1"
+                else "a different missense change at the same residue")
+        return EvaluatorResult(
+            criterion, True, strength, "PATHOGENIC", "PROPOSED",
+            f"{criterion}: ClinVar lists {what} on {protein.get('transcript')} as established pathogenic: {cited}. "
+            "Richards et al. 2015; the reviewer confirms the established variant does not act through splicing.",
+            metadata=metadata,
+        )
+    if criterion == "PM5" and same:
+        return EvaluatorResult("PM5", False, None, "PATHOGENIC", "NOT_MET",
+                               "PM5 not applied: the same amino acid change is established pathogenic (PS1 applies instead).",
+                               metadata=metadata)
+    return EvaluatorResult(
+        criterion, False, None, "PATHOGENIC", "NOT_MET",
+        f"{criterion} not met: no ClinVar pathogenic or likely pathogenic variant with two or more review stars "
+        f"at {protein.get('transcript')} residue {protein.get('reference_aa')}{protein.get('position')}.",
+        metadata=metadata,
+    )
+
+
+INFRAME_LENGTH_CHANGE = frozenset({"inframe_insertion", "inframe_deletion", "stop_lost"})
+
+
+def evaluate_pm4(variant: dict[str, Any], *, pvs1_proposed: bool) -> EvaluatorResult:
+    """PM4 for in-frame insertions/deletions and stop-loss on the MANE Select transcript (Richards et al. 2015)."""
+    terms = {t.strip() for t in str(variant.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
+    hits = sorted(terms & INFRAME_LENGTH_CHANGE)
+    mane = str(variant.get("transcript_selection_status") or "").startswith("SELECTED_MANE_SELECT")
+    if not hits:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "NOT_MET",
+                               "PM4 not met: the consequence is not an in-frame insertion/deletion or stop-loss.",
+                               metadata={"consequence": variant.get("consequence")})
+    if pvs1_proposed:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "NOT_MET",
+                               "PM4 is not applied together with PVS1 (Abou Tayoun et al. 2018).",
+                               metadata={"consequence": variant.get("consequence")})
+    if not mane:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM4 requires review: the selected transcript is not the MANE Select transcript.",
+                               metadata={"consequence": variant.get("consequence")})
+    return EvaluatorResult(
+        "PM4", True, "MODERATE", "PATHOGENIC", "PROPOSED",
+        f"PM4: {', '.join(hits)} on the MANE Select transcript changes the protein length (Richards et al. 2015). "
+        "The reviewer confirms the region is not a repeat.",
+        metadata={"consequence": variant.get("consequence")},
     )

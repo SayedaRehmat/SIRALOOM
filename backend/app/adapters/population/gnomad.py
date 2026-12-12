@@ -476,7 +476,12 @@ class LocalGnomADTabixProvider:
                 raise GnomADProviderError(
                     "gnomAD allele-number sites table must declare the same dataset as the frequency VCF."
                 )
-            if str(toolchain.get("frequency_vcf_scope") or "") != "COMPLETE_RELEASE":
+            # COMPLETE_WITHIN_ALLELE_NUMBER_REGIONS: a regional extract that keeps every record of
+            # the release inside the regions the allele-number table covers (the table is cut to the
+            # same regions, so a position outside them has no row and is reported as not called).
+            if str(toolchain.get("frequency_vcf_scope") or "") not in {
+                "COMPLETE_RELEASE", "COMPLETE_WITHIN_ALLELE_NUMBER_REGIONS",
+            }:
                 raise GnomADProviderError(
                     "gnomAD allele-number sites require frequency_vcf_scope=COMPLETE_RELEASE "
                     "(the frequency VCF must hold every variant of the release in the covered regions)."

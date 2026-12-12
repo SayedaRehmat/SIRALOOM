@@ -67,7 +67,19 @@ VEP_PLUGIN_SPECS: dict[str, dict[str, Any]] = {
     "REVEL": {"files": ("file",), "output_fields": ("revel",)},
     "AlphaMissense": {"files": ("file",), "output_fields": ("am_pathogenicity", "am_class")},
     "CADD": {"files": ("snv", "indels"), "output_fields": ("cadd_phred", "cadd_raw")},
+    # NMD (Ensembl, Apache-2.0, no data file): flags stop_gained/frameshift/splice variants that escape
+    # nonsense-mediated decay; an absent flag on such a variant means NMD is predicted.
+    "NMD": {"files": (), "output_fields": ("nmd",)},
 }
+
+
+# Plugins whose score files are licensed for commercial/clinical use: SpliceAI (Illumina, CC BY-NC 4.0
+# without a commercial licence) and CADD (free for non-commercial use; commercial licence via UW
+# CoMotion). The laboratory records its own licence before SIRALOOM will run them.
+LICENSED_PLUGINS = frozenset({"SpliceAI", "CADD"})
+
+
+NESTED_PLUGIN_OUTPUT = {"alphamissense": "", "spliceai": "spliceai_pred_", "cadd": "cadd_"}
 
 
 def parse_vep_plugins(toolchain: dict) -> tuple[str | None, list[dict[str, Any]]]:
@@ -106,7 +118,17 @@ def parse_vep_plugins(toolchain: dict) -> tuple[str | None, list[dict[str, Any]]
         unexpected = set(files) - set(spec["files"])
         if unexpected:
             raise VEPProviderError(f"VEP plugin {name} has unsupported file keys: {', '.join(sorted(unexpected))}.")
+        licence = dict(item.get("licence") or {})
+        if name in LICENSED_PLUGINS and (
+            str(licence.get("status") or "").upper() != "VERIFIED" or not str(licence.get("reference") or "").strip()
+        ):
+            raise VEPProviderError(
+                f"VEP plugin {name} uses licensed score files: record the laboratory's licence "
+                "(licence.status VERIFIED and licence.reference) before it can run."
+            )
         plugins.append({"name": name, "module_sha256": module_sha256,
+                        **({"licence": {"status": "VERIFIED", "reference": str(licence["reference"]).strip()}}
+                           if name in LICENSED_PLUGINS else {}),
                         "files": {k: str(files[k]) for k in spec["files"]},
                         "files_sha256": {k: digests[k] for k in spec["files"]},
                         "version": str(item.get("version") or "")})
@@ -119,13 +141,22 @@ def vep_plugin_arguments(dir_plugins: str | None, plugins: list[dict[str, Any]])
     args = ["--dir_plugins", str(dir_plugins)]
     for plugin in plugins:
         params = ",".join(f"{key}={plugin['files'][key]}" for key in VEP_PLUGIN_SPECS[plugin["name"]]["files"])
-        args += ["--plugin", f"{plugin['name']},{params}"]
+        args += ["--plugin", f"{plugin['name']},{params}" if params else plugin["name"]]
     return args
 
 
 def plugin_predictions(transcript: dict[str, Any], plugins: list[dict[str, Any]]) -> dict[str, Any]:
     """Plugin scores from the selected transcript, keyed by plugin; VEP JSON keys are matched case-insensitively."""
     lowered = {str(k).lower(): v for k, v in (transcript or {}).items()}
+    # VEP's JSON output nests some plugin results under the plugin's name, e.g.
+    # "alphamissense": {"am_class": ..., "am_pathogenicity": ...} and
+    # "spliceai": {"DS_AG": ..., "DP_AG": ..., "SYMBOL": ...}; tab/VCF output uses flat names
+    # ("am_pathogenicity", "SpliceAI_pred_DS_AG"). Both forms are read.
+    for name, prefix in NESTED_PLUGIN_OUTPUT.items():
+        nested = lowered.get(name)
+        if isinstance(nested, dict):
+            for key, value in nested.items():
+                lowered.setdefault(f"{prefix}{str(key).lower()}", value)
     out: dict[str, Any] = {}
     for plugin in plugins:
         values = {f: lowered[f] for f in VEP_PLUGIN_SPECS[plugin["name"]]["output_fields"] if f in lowered}

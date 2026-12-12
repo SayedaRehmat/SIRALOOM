@@ -11,10 +11,17 @@ type CriterionEntry = { not_applicable?: boolean; strengths?: string[]; specific
 type Detail = Summary & { criteria: Record<string, CriterionEntry>; configurable_criteria: Record<string, string[]> };
 
 // Parameters whose value must be traced to the specification text or a laboratory SOP.
-const CITED = new Set(["max_allele_frequency", "minimum_allele_frequency", "minimum_allele_number", "minimum_score", "maximum_score", "lof_mechanism_established"]);
+const CITED = new Set(["max_allele_frequency", "minimum_allele_frequency", "minimum_allele_number", "minimum_score", "maximum_score", "lof_mechanism_established", "intervals"]);
 const LIST = new Set(["population_codes", "allowed_consequences"]);
+// Structured parameters entered as JSON (graded predictor intervals, calibration provenance).
+const JSON_PARAMS = new Set(["intervals", "calibration"]);
+const JSON_EXAMPLES: Record<string, string> = {
+  intervals: '[{"strength": "SUPPORTING", "minimum_score": 0.644, "maximum_score": 0.773, "maximum_inclusive": false}]',
+  calibration: '{"calibration_id": "", "model_version": "", "validation_dataset": "", "calibration_reference": ""}',
+};
 
 function parseValue(name: string, raw: string): unknown {
+  if (JSON_PARAMS.has(name)) return JSON.parse(raw);
   if (LIST.has(name)) return raw.split(/[\s,;]+/).filter(Boolean);
   if (name === "lof_mechanism_established") return raw === "true";
   if (CITED.has(name)) return name === "minimum_allele_number" ? Number.parseInt(raw, 10) : Number(raw);
@@ -26,14 +33,17 @@ function CriterionForm({ spec, code, onSaved }: { spec: Detail; code: string; on
   const entry = spec.criteria[code];
   const existing = entry.laboratory_configuration;
   const params = spec.configurable_criteria[code] ?? [];
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(params.map(p => [p, existing?.parameters?.[p] == null ? "" : Array.isArray(existing.parameters[p]) ? (existing.parameters[p] as string[]).join(", ") : String(existing.parameters[p])])));
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(params.map(p => [p, existing?.parameters?.[p] == null ? "" : JSON_PARAMS.has(p) ? JSON.stringify(existing.parameters[p]) : Array.isArray(existing.parameters[p]) ? (existing.parameters[p] as string[]).join(", ") : String(existing.parameters[p])])));
   const [citations, setCitations] = useState<Record<string, Citation>>(() => Object.fromEntries(params.filter(p => CITED.has(p)).map(p => [p, existing?.citations?.[p] ?? { source_type: "SPECIFICATION", quote: "", policy_reference: "" }])));
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
 
   const save = async (event: FormEvent) => {
     event.preventDefault(); setError("");
-    const parameters = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, parseValue(k, v.trim())]));
+    let parameters: Record<string, unknown>;
+    try {
+      parameters = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, parseValue(k, v.trim())]));
+    } catch { setError(t("specs.invalidJson")); return; }
     const cited = Object.fromEntries(Object.entries(citations).filter(([k]) => k in parameters));
     try {
       await apiJson(`/clingen/specifications/${spec.id}/criteria/${code}/configuration`, { method: "PUT", body: JSON.stringify({ parameters, citations: cited, reason }) });
@@ -51,7 +61,9 @@ function CriterionForm({ spec, code, onSaved }: { spec: Detail; code: string; on
       {existing && <p className="form-hint">{t("specs.configured")}: {new Date(existing.configured_at).toLocaleString(uiLocale())}{existing.laboratory_defined_parameters.length ? ` · ${t("specs.laboratoryDefined")}: ${existing.laboratory_defined_parameters.join(", ")}` : ""}</p>}
       {params.map(p => (
         <fieldset key={p}>
-          <label>{prettyLabel(p)}<input value={values[p] ?? ""} onChange={e => setValues({ ...values, [p]: e.target.value })} /></label>
+          <label>{prettyLabel(p)}{JSON_PARAMS.has(p)
+            ? <textarea rows={3} value={values[p] ?? ""} placeholder={JSON_EXAMPLES[p]} onChange={e => setValues({ ...values, [p]: e.target.value })} />
+            : <input value={values[p] ?? ""} onChange={e => setValues({ ...values, [p]: e.target.value })} />}</label>
           {CITED.has(p) && values[p]?.trim() && (
             <>
               <label>{t("specs.sourceType")}<select value={citations[p]?.source_type} onChange={e => setCitations({ ...citations, [p]: { ...citations[p], source_type: e.target.value as Citation["source_type"] } })}>
@@ -83,6 +95,13 @@ export default function SpecificationsPage() {
   const open = async (id: string) => setSelected(await apiJson(`/clingen/specifications/${id}`));
   useEffect(() => { load("").catch(e => setMessage(e instanceof Error ? e.message : String(e))); }, []);
 
+  const installGeneral = async () => {
+    try {
+      const result = await apiJson("/clingen/specifications/general", { method: "POST" });
+      setMessage(result.created ? t("specs.generalInstalled") : t("specs.generalExists"));
+      await load(""); await open(result.id);
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
   const saved = async (text: string) => { setMessage(text); if (selected) await open(selected.id); await load(); };
   const reapprove = async (event: FormEvent) => {
     event.preventDefault();
@@ -102,6 +121,8 @@ export default function SpecificationsPage() {
         <label>{t("specs.gene")}<input value={gene} onChange={e => setGene(e.target.value)} placeholder="PAH" /></label>
         <button className="button">{t("specs.filter")}</button>
       </form>
+      <p className="form-hint">{t("specs.generalHelp")}</p>
+      <button className="button secondary" type="button" onClick={() => void installGeneral()}>{t("specs.installGeneral")}</button>
       <table className="sl-table">
         <thead><tr><th>{t("specs.title")}</th><th>{t("specs.gene")}</th><th>{t("specs.status")}</th><th>{t("specs.configured")}</th><th /></tr></thead>
         <tbody>
@@ -109,7 +130,7 @@ export default function SpecificationsPage() {
           {specs.map(s => (
             <tr key={s.id}>
               <td>{s.specification_id} v{s.version}</td>
-              <td>{s.gene_scope.join(", ")}</td>
+              <td>{s.gene_scope.join(", ") === "*" ? t("specs.allOtherGenes") : s.gene_scope.join(", ")}</td>
               <td>{s.validated_for_automation ? t("specs.approved") : prettyLabel(s.validation_status)}</td>
               <td>{s.configured_criteria.join(", ") || "—"}</td>
               <td><button className="button secondary" type="button" onClick={() => open(s.id).catch(e => setMessage(String(e)))}>{t("specs.select")}</button></td>

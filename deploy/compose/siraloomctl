@@ -116,6 +116,11 @@ RESOURCE_CACHE_ROOT=/data/siraloom/resource-cache
 WORKER_SCRATCH_ROOT=/data/siraloom/scratch
 RESOURCE_STAGING_LOCAL_SOURCE_ROOTS=/data/references
 MAX_ARTIFACT_UPLOAD_BYTES=2147483648
+# VCFs on laboratory storage (sequencer/secondary-analysis output) are imported in place from
+# here; mount your share at SIRALOOM_LAB_STORAGE_DIR (read-only). Large browser uploads are sent
+# in resumable chunks up to MAX_LARGE_ARTIFACT_BYTES.
+LAB_IMPORT_ROOTS=/data/lab-storage
+MAX_LARGE_ARTIFACT_BYTES=214748364800
 STORAGE_CAPACITY_PREFLIGHT_ENABLED=true
 
 # External network resources are disabled: interpretation uses locally installed,
@@ -134,7 +139,7 @@ ENV
   umask 022
 
   log "Creating data directories under $data_dir"
-  mkdir -p "$data_dir"/{postgres,redis,artifacts,references,resource-cache,scratch,beat,license,proxy/data,proxy/config,backups}
+  mkdir -p "$data_dir"/{postgres,redis,artifacts,references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,backups}
   chown -R "$SERVICE_UID:$SERVICE_UID" "$data_dir"/{artifacts,resource-cache,scratch,beat} 2>/dev/null || warn "Could not chown data directories to UID $SERVICE_UID; run as root or fix permissions."
   chmod 700 "$data_dir"
 

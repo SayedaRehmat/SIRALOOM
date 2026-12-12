@@ -8,6 +8,8 @@ import { useLanguage } from "../lib/i18n";
 import { isWorkspaceCaseReady } from "../lib/workspace-context.mjs";
 import { validatedArtifactId } from "../lib/validated-upload.mjs";
 import { clearUploadIdempotencyAttempt, getOrCreateUploadIdempotencyAttempt } from "../lib/upload-idempotency.mjs";
+import { CHUNKED_UPLOAD_THRESHOLD, uploadCaseFile } from "../lib/chunked-upload";
+import { LabStorageImport } from "./lab-storage-import";
 import { clearLiteratureSearchAttempt, getOrCreateLiteratureSearchAttempt } from "../lib/literature-search-idempotency.mjs";
 import { canFinalizeClinicalReports, canSubmitReportSignout } from "../lib/report-permissions.mjs";
 import PhenotypeIntake from "./PhenotypeIntake";
@@ -326,6 +328,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [connection, setConnection] = useState<"checking" | "online" | "offline">("checking");
   const [message, setMessage] = useState("");
   const [reviewReason, setReviewReason] = useState("");
+  const [interpretationText, setInterpretationText] = useState("");
   const [gateStepId, setGateStepId] = useState("");
   const [gateDecision, setGateDecision] = useState<"ACCEPT" | "OVERRIDE" | "REQUEST_MORE_EVIDENCE" | "REJECT_AND_RETRY">("ACCEPT");
   const [gateReason, setGateReason] = useState("");
@@ -802,20 +805,21 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     setMessage("");
     let uploadAttempt: Awaited<ReturnType<typeof getOrCreateUploadIdempotencyAttempt>> | null = null;
     try {
-      const form = new FormData();
-      form.append("file", file, file.name);
-      if (selectedSpecimenId) form.append("specimen_id", selectedSpecimenId);
-      form.append("genome_build", genomeBuild);
       uploadAttempt = await getOrCreateUploadIdempotencyAttempt(
         window.sessionStorage,
         { file, caseId, specimenId: selectedSpecimenId, genomeBuild },
         () => crypto.randomUUID(),
       );
-      const result = await apiFetch(`/cases/${caseId}/artifacts`, {
-        method: "POST",
-        headers: { "Idempotency-Key": uploadAttempt.key },
-        body: form,
-      });
+      const result = await uploadCaseFile(
+        apiFetch,
+        caseId,
+        file,
+        { specimen_id: selectedSpecimenId, genome_build: genomeBuild },
+        { "Idempotency-Key": uploadAttempt.key },
+        (sent, total) => {
+          if (total > CHUNKED_UPLOAD_THRESHOLD) setMessage(`${t("workspace.uploading")} ${Math.floor((sent / total) * 100)}%`);
+        },
+      );
       const validatedId = validatedArtifactId(result);
       const siteLevelOnly = result?.workflow_eligibility === "SITE_LEVEL_ONLY";
       setArtifactId(siteLevelOnly ? "" : validatedId);
@@ -908,6 +912,27 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
       } else {
         setMessage(t("workspace.analysisQueued"));
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t("workspace.analysisStartFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resumeAnalysis = async () => {
+    if (!analysisId) return;
+    setBusy(true);
+    try {
+      const started = await apiFetch(`/analyses/${analysisId}/start`, { method: "POST" });
+      setPreflightResult(started);
+      setAnalysis(await apiFetch(`/analyses/${analysisId}`));
+      setPollingEpoch(epoch => epoch + 1);
+      if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
+        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${issue.message}`).join(" · ");
+        setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
+      } else {
+        setMessage(t("workspace.analysisResumed"));
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("workspace.analysisStartFailed"));
@@ -1071,11 +1096,12 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expected_version: version, reason: reviewReason.trim() }),
+        body: JSON.stringify({ expected_version: version, reason: reviewReason.trim(), interpretation: interpretationText.trim() || null }),
       });
       const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
       setReview(next);
       setReviewReason("");
+      setInterpretationText("");
       setMessage(t("workspace.classificationApproved"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("workspace.approvalFailed"));
@@ -1380,11 +1406,22 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             <button className="secondary" onClick={uploadFile} disabled={busy || !caseId || !file}>{t("workspace.registerInput")}</button>
             <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId}>{t("workspace.startAnalysis")}</button>
           </div>
+          {caseId && <LabStorageImport
+            apiFetch={apiFetch}
+            caseId={caseId}
+            fields={{ specimen_id: selectedSpecimenId, genome_build: genomeBuild }}
+            disabled={busy}
+            onImported={async (result) => {
+              setArtifactId(result?.workflow_eligibility === "SITE_LEVEL_ONLY" ? "" : validatedArtifactId(result));
+              await refreshCaseArtifacts();
+              setMessage(`${t("workspace.inputRegisteredPrefix")}${result.sha256} · ${t("workspace.validationStatus")}: ${t("workspace.queued")}`);
+            }}
+          />}
           {artifactId && <div className="keyline"><span>{t("workspace.artifactId")}</span><code>{artifactId}</code></div>}
         </section>
 
         <section id="analysis-workflow" className="panel workflow-panel">
-          <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div><div className="panel-actions">{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}{analysisId && ["CREATED", "QUEUED", "RUNNING"].includes(String(analysis?.status)) && <button type="button" className="secondary" disabled={busy} onClick={cancelAnalysis}>{t("workspace.cancelAnalysis")}</button>}</div></div>
+          <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div><div className="panel-actions">{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}{analysisId && ["CREATED", "QUEUED", "RUNNING"].includes(String(analysis?.status)) && <button type="button" className="secondary" disabled={busy} onClick={cancelAnalysis}>{t("workspace.cancelAnalysis")}</button>}{analysisId && ["FAILED", "RESOURCE_FAILURE", "BLOCKED"].includes(String(analysis?.status)) && <button type="button" className="primary" disabled={busy} onClick={resumeAnalysis} title={t("workspace.resumeAnalysisHelp")}>{t("workspace.resumeAnalysis")}</button>}</div></div>
           <div className="timeline">
             {steps.map(([id, label], index) => {
               const step = (analysis?.steps as Step[] | undefined)?.find((item) => item.step_id === id);
@@ -1525,6 +1562,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             <div className="criteria-grid">{review.criteria.map((item) => <div className="criterion-card" key={item.criterion}><div className="criterion-head"><strong>{item.criterion}</strong><span className={`badge ${statusTone(item.state)}`}>{prettyStatus(item.state)}</span></div><p>{String(item.automated_assessment?.reason ?? t("workspace.noAutomatedRationale"))}</p><label>{t("review.selectStrength")}<select value={criterionStrengths[item.criterion] ?? ""} onChange={(e) => setCriterionStrengths((current) => ({ ...current, [item.criterion]: e.target.value }))}><option value="">{t("review.selectStrength")}</option>{item.criterion === "BA1" ? <option value="STANDALONE">{prettyStatus("STANDALONE")}</option> : <><option value="SUPPORTING">{prettyStatus("SUPPORTING")}</option><option value="MODERATE">{prettyStatus("MODERATE")}</option><option value="STRONG">{prettyStatus("STRONG")}</option><option value="VERY_STRONG">{prettyStatus("VERY_STRONG")}</option></>}</select></label><div className="mini-actions"><button onClick={() => reviewCriterion(item.criterion, "ACCEPT")} className="ghost">{t("workspace.accept")}</button><button onClick={() => reviewCriterion(item.criterion, "REJECT")} className="ghost danger-text">{t("workspace.reject")}</button></div></div>)}</div>
             <label>{t("workspace.criterionReviewReason")}<input value={criterionReason} onChange={(e: ChangeEvent<HTMLInputElement>) => setCriterionReason(e.target.value)} placeholder={t("workspace.criterionReasonPlaceholder")} /></label>
             <label>{t("workspace.finalApprovalReason")}<textarea value={reviewReason} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReviewReason(e.target.value)} placeholder={t("workspace.approvalReasonPlaceholder")} rows={3} /></label>
+            <label>{t("workspace.interpretationSummary")}<textarea value={interpretationText} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setInterpretationText(e.target.value)} placeholder={t("workspace.interpretationPlaceholder")} rows={4} maxLength={10000} /></label>
             <div className="actions-row"><button className="primary" onClick={approve} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.approveClassification")}</button><button className="secondary" onClick={requestMoreEvidence} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.requestMoreEvidence")}</button><button className="secondary" onClick={generateReport} disabled={!analysisId || review.review_status !== "APPROVED"}>{t("workspace.generateReport")}</button></div>
             <div className="history"><div className="section-kicker">{t("workspace.decisionHistory")}</div>{review.history.length === 0 ? <p>{t("workspace.noReviewActions")}</p> : review.history.map((item, index) => <div className="history-row" key={`${item.action_type}-${index}`}><span>{formatDate(item.created_at)}</span><strong>{item.action_type}</strong><p>{item.reason}</p></div>)}</div>
           </>}
@@ -1532,7 +1570,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       </section>}
 
       {show("report") && <section className="bottom-grid">
-        <section id="report" className="panel report-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.reportSection")}</div><h3>{t("workspace.finalReport")}</h3></div>{report?.status && <span className={`badge ${statusTone(report.status)}`}>{prettyStatus(report.status)}</span>}</div>{!report ? <div className="empty"><strong>{t("workspace.noReportGenerated")}</strong><p>{t("workspace.reportPending")}</p></div> : <div className="report-preview"><div className="report-title">{t("workspace.reportTitle")} v{String(report.version)}</div><div className="report-summary">{String(report.content?.summary?.overall_result ?? t("workspace.reportArtifact"))}</div>{report.status !== "FINAL" && <label>{t("workspace.reportSignoutReason")}<textarea value={reportSignoutReason} onChange={(event) => setReportSignoutReason(event.target.value)} rows={3} disabled={!canFinalizeClinicalReports(sessionRole)} placeholder={t("workspace.reportSignoutReasonRequired")} /></label>}{!sessionRoleResolved ? <p className="quiet">{t("workspace.reportSignoutRoleChecking")}</p> : report.status !== "FINAL" && !canFinalizeClinicalReports(sessionRole) ? <p className="quiet">{t("workspace.reportSignoutRoleHelp")}</p> : null}<div className="actions-row"><button className="primary" onClick={finalize} disabled={busy || !sessionRoleResolved || !canSubmitReportSignout(sessionRole, reportSignoutReason) || report.status === "FINAL"}>{t("workspace.finalizeReport")}</button>{report.artifact_id && <button className="secondary" onClick={() => report.artifact_id && downloadAuthenticated(`/artifacts/${report.artifact_id}/download`, `siraloom-report-${report.artifact_id}.pdf`)}>{t("workspace.downloadPdf")}</button>}</div></div>}</section>
+        <section id="report" className="panel report-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.reportSection")}</div><h3>{t("workspace.finalReport")}</h3></div>{report?.status && <span className={`badge ${statusTone(report.status)}`}>{prettyStatus(report.status)}</span>}</div>{!report ? <div className="empty"><strong>{t("workspace.noReportGenerated")}</strong><p>{t("workspace.reportPending")}</p></div> : <div className="report-preview"><div className="report-title">{t("workspace.reportTitle")} v{String(report.version)}</div><div className="report-summary">{String(report.content?.summary?.overall_result ?? t("workspace.reportArtifact"))}</div>{report.status !== "FINAL" && <label>{t("workspace.reportSignoutReason")}<textarea value={reportSignoutReason} onChange={(event) => setReportSignoutReason(event.target.value)} rows={3} disabled={!canFinalizeClinicalReports(sessionRole)} placeholder={t("workspace.reportSignoutReasonRequired")} /></label>}{!sessionRoleResolved ? <p className="quiet">{t("workspace.reportSignoutRoleChecking")}</p> : report.status !== "FINAL" && !canFinalizeClinicalReports(sessionRole) ? <p className="quiet">{t("workspace.reportSignoutRoleHelp")}</p> : null}<div className="actions-row"><button className="primary" onClick={finalize} disabled={busy || !sessionRoleResolved || !canSubmitReportSignout(sessionRole, reportSignoutReason) || report.status === "FINAL"}>{t("workspace.finalizeReport")}</button>{report.artifact_id && <button className="secondary" onClick={() => report.artifact_id && downloadAuthenticated(`/artifacts/${report.artifact_id}/download`, `siraloom-report-${report.artifact_id}.pdf`)}>{t("workspace.downloadPdf")}</button>}{report.status === "FINAL" && reportId && <button className="secondary" onClick={() => downloadAuthenticated(`/reports/${reportId}/fhir`, `siraloom-report-${reportId}.fhir.json`)}>{t("workspace.downloadFhir")}</button>}</div></div>}</section>
         <section id="audit" className="panel audit-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.auditSection")}</div><h3>{t("workspace.caseTimeline")}</h3></div><span className="badge neutral">{auditEvents.length} {t("workspace.eventsCount")}</span></div><div className="audit-callout"><strong>{t("workspace.auditReconstructable")}</strong><p>{t("workspace.auditLead")}</p></div><div className="audit-timeline">{auditEvents.length === 0 ? <div className="empty small"><strong>{t("workspace.noAuditEvents")}</strong></div> : auditEvents.slice().reverse().slice(0, 20).map((event) => { const expanded = expandedAuditId === event.event_id; return <div className={`audit-event ${expanded ? "expanded" : ""}`} key={event.event_id} onClick={() => setExpandedAuditId(expanded ? null : event.event_id)}><span>{formatDate(event.occurred_at)}</span><div><strong>{prettyStatus(event.event_type)}</strong><small>{event.actor_type ?? "SYSTEM"} · {event.actor_id ?? "siraloom"}{event.operation ? ` · ${event.operation}` : ""}</small>{event.reason && <p>{event.reason}</p>}{expanded && <pre className="audit-json">{JSON.stringify({ before_state: event.before_state, after_state: event.after_state, input_artifacts: event.input_artifacts, output_artifacts: event.output_artifacts, software: event.software, workflow: event.workflow, resource_versions: event.resource_versions, subject: { type: event.subject_type, id: event.subject_id } }, null, 2)}</pre>}</div><span className="audit-toggle">{expanded ? "−" : "+"}</span></div>; })}</div><button className="secondary full" onClick={exportHistory} disabled={!caseId}>{t("workspace.exportHistory")}</button>{exportId && <><div className="keyline"><span>{t("workspace.export")}</span><code>{exportId}</code></div><div className="keyline"><span>{t("workspace.status")}</span><strong>{exportStatus ? prettyStatus(exportStatus) : t("workspace.queued")}</strong></div>{exportStatus === "SUCCEEDED" && <button className="secondary full" onClick={() => downloadAuthenticated(`/exports/${exportId}/download`, `siraloom-case-history-${exportId}.zip`)}>{t("workspace.downloadHistoryZip")}</button>}</>}</section>
       </section>}
 

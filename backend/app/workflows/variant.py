@@ -53,6 +53,9 @@ from backend.app.domain.normalization import (
     iter_normalized_vcf,
 )
 from backend.app.domain.persistent_tool_executor import PersistentToolExecutionService
+from backend.app.acmg.assessment_service import protein_change
+from backend.app.adapters.evidence.hgmd import HGMDProfessionalVCFProvider, HGMDProviderError
+from backend.app.adapters.evidence.omim import OMIMGeneMap2Provider, OMIMProviderError
 from backend.app.domain.profile_runtime_resources import (
     ProfileRuntimeResourceError,
     resolve_profile_runtime_resource,
@@ -1160,6 +1163,55 @@ def _ensure_execution_partitions(db: Session, analysis_id: UUID, source_step: st
         configure_partition(part, settings.partition_default_resource_class)
         db.add(part)
     db.commit()
+
+
+def _persist_canonical_variants(db: Session, batch: list, reference_build: str) -> list[UUID]:
+    """Canonical Variant ids for one partition, in batch order, creating missing rows in bulk.
+
+    One lookup and (on PostgreSQL) one INSERT ... ON CONFLICT DO NOTHING per partition instead of a
+    query and flush per variant: a whole genome has millions of records. Concurrent analyses that
+    insert the same variant are safe because the canonical key is unique and existing ids are kept.
+    """
+    import hashlib
+
+    keys = [canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate) for v in batch]
+    unique_keys = list(dict.fromkeys(keys))
+    ids: dict[str, UUID] = {}
+    for chunk_start in range(0, len(unique_keys), 1000):
+        chunk = unique_keys[chunk_start:chunk_start + 1000]
+        ids.update(db.execute(select(Variant.canonical_key, Variant.id).where(Variant.canonical_key.in_(chunk))).all())
+    by_key = {}
+    for v, key in zip(batch, keys):
+        if key not in ids and key not in by_key:
+            by_key[key] = {
+                "id": stable_variant_uuid(key), "genome_build": reference_build, "chromosome": v.chromosome,
+                "position": v.position, "reference": v.reference, "alternate": v.alternate,
+                "normalization_status": "NORMALIZED", "canonical_key": key,
+                "identifiers": {"canonical_key_sha256": hashlib.sha256(key.encode()).hexdigest()},
+            }
+    if by_key:
+        if db.get_bind().dialect.name == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+            now = _now()
+            db.execute(pg_insert(Variant).values([{**row, "created_at": now} for row in by_key.values()])
+                       .on_conflict_do_nothing())
+            missing = list(by_key)
+            for chunk_start in range(0, len(missing), 1000):
+                chunk = missing[chunk_start:chunk_start + 1000]
+                ids.update(db.execute(select(Variant.canonical_key, Variant.id).where(Variant.canonical_key.in_(chunk))).all())
+        else:
+            for key, row in by_key.items():
+                db.add(Variant(**row))
+                ids[key] = row["id"]
+            db.flush()
+    unresolved = [key for key in unique_keys if key not in ids]
+    if unresolved:
+        raise RuntimeError(
+            f"{len(unresolved)} variant(s) conflict with an existing variant of a different canonical key "
+            f"(first: {unresolved[0]})"
+        )
+    return [ids[key] for key in keys]
 
 
 def recover_interrupted_execution(db: Session, analysis_id: UUID) -> bool:
@@ -2606,15 +2658,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     part.status = "READY"
                 part.variant_count = len(batch)
                 part.input_artifact_id = normalized_artifact.id
-            rows = []
-            for v in batch:
-                key = canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate)
-                row = db.scalar(select(Variant).where(Variant.canonical_key == key))
-                if row is None:
-                    row = Variant(id=stable_variant_uuid(key), genome_build=reference_build, chromosome=v.chromosome, position=v.position, reference=v.reference, alternate=v.alternate, normalization_status="NORMALIZED", canonical_key=key, identifiers={"canonical_key_sha256": __import__("hashlib").sha256(key.encode()).hexdigest()})
-                    db.add(row)
-                    db.flush()
-                rows.append(row.id)
+            rows = _persist_canonical_variants(db, batch, reference_build)
             part.metadata_json = _normalized_partition_metadata(rows, batch)
             total_variants += len(batch)
             ordinal += 1
@@ -4076,6 +4120,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 hpoa_execution = None
                 hpoa_provider = None
                 hpoa_resource_metadata = None
+                omim_source = None
+                hgmd_source = None
                 case_for_clingen = db.get(Case, analysis.case_id)
                 if case_for_clingen is not None:
                     if profile_bound_analysis:
@@ -4145,6 +4191,18 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         clingen_gdv_resource, clingen_gdv_execution = gdv_candidates[0]
                         clingen_gdv_provider = ClinGenGeneDiseaseValidityProvider.from_execution_contract(resolved=clingen_gdv_execution)
                         clingen_gdv_metadata = {**clingen_gdv_execution.snapshot, "resource_name": clingen_gdv_resource.name, "resource_checksum": clingen_gdv_resource.checksum}
+                    omim_source = _resolve_licensed_evidence_source(
+                        db, analysis_id=analysis.id, organization_id=case_for_clingen.organization_id,
+                        profile_bound=profile_bound_analysis, profile_capability="GENE_DISEASE",
+                        plan_capability=ResourceCapability.GENE_DISEASE, provider_cls=OMIMGeneMap2Provider,
+                        error_cls=OMIMProviderError, provider_limitations=provider_limitations,
+                    )
+                    hgmd_source = _resolve_licensed_evidence_source(
+                        db, analysis_id=analysis.id, organization_id=case_for_clingen.organization_id,
+                        profile_bound=profile_bound_analysis, profile_capability="LITERATURE_VARIANT_DATABASE",
+                        plan_capability=ResourceCapability.CLINICAL_VARIANT, provider_cls=HGMDProfessionalVCFProvider,
+                        error_cls=HGMDProviderError, provider_limitations=provider_limitations,
+                    )
                     try:
                         if profile_bound_analysis:
                             hpo_runtime = resolve_profile_runtime_resources(
@@ -4711,6 +4769,31 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                         "resource_capability": "CLINGEN_GENE_DISEASE_VALIDITY",
                                         "variant_id": str(row.id),
                                     })
+                        if omim_source is not None and gene:
+                            records.extend(_query_licensed_evidence_source(
+                                db, source=omim_source, analysis=analysis, variant=row, batch_key=key, attempt=attempt,
+                                execution_kind="OMIM_GENE_PHENOTYPE_QUERY", query={"gene": gene},
+                                run=lambda src=omim_source, g=gene: src["provider"].query_gene(gene=g),
+                                build=lambda items, fp, meta, src=omim_source, v=row: engine.build_from_omim_phenotypes(
+                                    variant_id=v.id, phenotypes=items, resource_id=src["execution"].resource_id,
+                                    resource_name=src["resource"].name, resource_version=src["execution"].resource_version,
+                                    request_fingerprint=fp, execution_metadata=meta),
+                                provider_limitations=provider_limitations,
+                            ))
+                        if hgmd_source is not None:
+                            records.extend(_query_licensed_evidence_source(
+                                db, source=hgmd_source, analysis=analysis, variant=row, batch_key=key, attempt=attempt,
+                                execution_kind="HGMD_VARIANT_QUERY",
+                                query={"chromosome": row.chromosome, "position": row.position,
+                                       "reference": row.reference, "alternate": row.alternate},
+                                run=lambda src=hgmd_source, v=row: src["provider"].query_variant(
+                                    chromosome=v.chromosome, position=v.position, reference=v.reference, alternate=v.alternate),
+                                build=lambda items, fp, meta, src=hgmd_source, v=row: engine.build_from_hgmd_variants(
+                                    variant_id=v.id, variants=items, resource_id=src["execution"].resource_id,
+                                    resource_name=src["resource"].name, resource_version=src["execution"].resource_version,
+                                    request_fingerprint=fp, execution_metadata=meta),
+                                provider_limitations=provider_limitations,
+                            ))
                         if clinvar_provider is not None and clinvar_resource is not None and clinvar_execution is not None:
                             query_material = {
                                 "analysis_id": str(analysis.id),
@@ -4790,6 +4873,19 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                             },
                                         )
                                     )
+                                    protein = protein_change(normalized)
+                                    if protein is not None and hasattr(clinvar_provider, "query_residue"):
+                                        residue = clinvar_provider.query_residue(
+                                            transcript=protein["transcript"], protein_position=protein["position"])
+                                        records.extend(engine.build_clinvar_residue_evidence(
+                                            variant_id=row.id, protein=protein, matches=residue,
+                                            resource_id=clinvar_execution.resource_id,
+                                            resource_name=clinvar_resource.name,
+                                            resource_version=clinvar_execution.resource_version,
+                                            request_fingerprint=request_fingerprint,
+                                            execution_metadata={**clinvar_execution_metadata, "query": {
+                                                **query_material, "residue": protein}},
+                                        ))
                                 except ClinVarProviderError as exc:
                                     complete_resource_execution(
                                         db,
@@ -5081,8 +5177,14 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 # Laboratory policy for cases that name no disease (e.g. exome without a
                 # working diagnosis): apply the gene's single disease-scoped ClinGen
                 # specification, recorded as assumed, or (default) require a case disease.
+                disease_context_mode = analysis.configuration.get("clingen_disease_context")
+                if not disease_context_mode and case is not None:
+                    from backend.app.domain.laboratory_policy import CLINGEN_DISEASE_CONTEXT, active_policy
+
+                    disease_policy = active_policy(db, case.organization_id, CLINGEN_DISEASE_CONTEXT)
+                    disease_context_mode = (disease_policy.value or {}).get("mode") if disease_policy else None
                 assume_disease_scope = not disease and str(
-                    analysis.configuration.get("clingen_disease_context") or "REQUIRE_CASE_DISEASE"
+                    disease_context_mode or "REQUIRE_CASE_DISEASE"
                 ).upper() == "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"
                 assessment_service = ACMGSpecificationAssessmentService()
                 acmg_runtime_resource = None
@@ -5799,13 +5901,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
     except TransientWorkflowError:
         db.rollback()
         raise
-    except Exception:
+    except Exception as exc:
         db.rollback()
-        analysis = db.get(Analysis, analysis_id)
-        if analysis:
-            analysis.status = AnalysisStatus.FAILED
-            analysis.completed_at = _now()
-            db.commit()
+        _record_unexpected_failure(db, analysis_id, exc)
         raise
     finally:
         db.close()
@@ -5818,6 +5916,118 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             except OSError:
                 # Cleanup failure must not mask the scientific workflow outcome.
                 pass
+
+
+def _resolve_licensed_evidence_source(
+    db: Session, *, analysis_id: UUID, organization_id: UUID, profile_bound: bool, profile_capability: str,
+    plan_capability: Any, provider_cls: Any, error_cls: type[Exception], provider_limitations: list[dict],
+) -> dict[str, Any] | None:
+    """The laboratory's licensed local source (OMIM, HGMD) selected for this analysis, if any."""
+    try:
+        if profile_bound:
+            candidates = [(item.resource, item.execution) for item in resolve_profile_runtime_resources(
+                db, analysis_id=analysis_id, capability=profile_capability, provider_id=provider_cls.provider_id)]
+        else:
+            plan = build_resource_execution_plan(db, organization_id=organization_id,
+                                                 requirements=(CapabilityRequirement(plan_capability),))
+            candidates = [(item.resource, resolve_resource_execution(db, resource=item.resource))
+                          for item in plan.for_capability(plan_capability)
+                          if str(item.resource.provider).upper() == provider_cls.provider_id.upper()]
+        if not candidates:
+            return None
+        if len(candidates) != 1:
+            raise ResourceExecutionError(f"The analysis plan selected multiple {provider_cls.provider_id} resources.")
+        resource, execution = candidates[0]
+        provider = provider_cls.from_execution_contract(execution)
+    except (ProfileRuntimeResourceError, ResourceExecutionError, error_cls) as exc:
+        provider_limitations.append({"code": f"{provider_cls.provider_id.upper()}_RESOURCE_UNAVAILABLE",
+                                     "message": str(exc), "resource_capability": profile_capability})
+        return None
+    return {"resource": resource, "execution": execution, "provider": provider, "error_cls": error_cls,
+            "metadata": {**execution.snapshot, "resource_name": resource.name, "resource_checksum": resource.checksum},
+            "capability": profile_capability}
+
+
+def _query_licensed_evidence_source(
+    db: Session, *, source: dict[str, Any], analysis: Analysis, variant: Variant, batch_key: str, attempt: int,
+    execution_kind: str, query: dict[str, Any], run: Any, build: Any, provider_limitations: list[dict],
+) -> list:
+    """One recorded query against a licensed source; the result becomes evidence for the variant."""
+    execution = source["execution"]
+    query_material = {"analysis_id": str(analysis.id), "variant_id": str(variant.id), **query,
+                      "resource_id": str(execution.resource_id), "resource_version": execution.resource_version,
+                      "contract_hash": execution.contract_hash}
+    fingerprint = hashlib.sha256(json.dumps(query_material, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    if _succeeded_evidence_execution(db, analysis_id=analysis.id, resource_id=execution.resource_id,
+                                     batch_key=batch_key, request_fingerprint=fingerprint,
+                                     execution_kind=execution_kind):
+        return []
+    try:
+        row = start_resource_execution(db, analysis_id=analysis.id, step_id="build_evidence", attempt=attempt,
+                                       batch_key=batch_key, resolved=execution,
+                                       requested_resource_id=source["resource"].id, fallback_resource_id=None,
+                                       metadata={"execution_kind": execution_kind, "query": query_material})
+    except (ResourceExecutionError, ResourceConsumptionError) as exc:
+        # One unusable licensed source must not discard the evidence of every other source.
+        provider_limitations.append({"code": f"{execution_kind}_NOT_EXECUTABLE", "message": str(exc),
+                                     "resource_capability": source["capability"], "variant_id": str(variant.id)})
+        return []
+    try:
+        items = run()
+    except source["error_cls"] as exc:
+        complete_resource_execution(db, row, status="FAILED", request_fingerprint=fingerprint,
+                                    error_code=f"{execution_kind}_FAILED", error_message=str(exc))
+        provider_limitations.append({"code": f"{execution_kind}_FAILED", "message": str(exc),
+                                     "resource_capability": source["capability"], "variant_id": str(variant.id)})
+        return []
+    response = [{"source_record_id": x.source_record_id, "record_sha256": x.record_sha256} for x in items]
+    response_sha256 = hashlib.sha256(json.dumps(response, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    complete_resource_execution(db, row, status="SUCCESS" if items else "NO_DATA",
+                                request_fingerprint=fingerprint, response_sha256=response_sha256)
+    return build(items, fingerprint, {**source["metadata"], "query": query_material, "response_sha256": response_sha256})
+
+
+def _record_unexpected_failure(db: Session, analysis_id: UUID, exc: BaseException) -> None:
+    """Fail the analysis with the step that was running and the error, so the laboratory sees why.
+
+    Without this an unexpected error left the analysis FAILED while its step still read RUNNING,
+    with no recorded cause.
+    """
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
+        return
+    now = _now()
+    message = f"{type(exc).__name__}: {exc}"[:2000]
+    failed_steps = []
+    for step in db.scalars(select(WorkflowStep).where(
+        WorkflowStep.analysis_id == analysis_id,
+        WorkflowStep.status.in_([StepStatus.RUNNING, StepStatus.RETRYING]),
+    )).all():
+        step.status = StepStatus.FAILED
+        step.error_code = step.error_code if step.error_code and step.error_code != "WORKER_INTERRUPTED" else "UNEXPECTED_ERROR"
+        step.error_message = message
+        step.updated_at = now
+        failed_steps.append(step.step_id)
+    for partition in db.scalars(select(AnalysisPartition).where(
+        AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.status == "RUNNING",
+    )).all():
+        partition.status = "READY"
+        partition.lease_owner = None
+        partition.lease_token = None
+        partition.lease_expires_at = None
+        partition.updated_at = now
+    analysis.status = AnalysisStatus.FAILED
+    analysis.completed_at = now
+    AuditService(db).record(
+        event_type="WORKFLOW_FAILED",
+        case_id=analysis.case_id,
+        analysis_id=analysis.id,
+        actor_type="SYSTEM",
+        actor_id="workflow",
+        reason=message,
+        payload={"failed_steps": failed_steps, "error_type": type(exc).__name__},
+    )
+    db.commit()
 
 
 def _latest_classifications_by_variant(db: Session, analysis_id: UUID) -> dict[UUID, Classification]:

@@ -21,6 +21,7 @@ from backend.app.domain.population import qualified_allele_frequency
 from backend.app.domain.quality_provenance import qc_observation_snapshot
 from backend.app.domain.sample_call import get_analysis_sample_calls
 from backend.app.infrastructure.db.models import (
+    Organization,
     ACMGAssessment,
     Analysis,
     Annotation,
@@ -570,6 +571,43 @@ def _annotation_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> lis
     ]
 
 
+def _finding_interpretation(classification, review_history: list[dict[str, Any]]) -> dict[str, Any]:
+    """The written interpretation for the report: the reviewer's summary, else the approval reason."""
+    summary = ((classification.metadata_json or {}).get("interpretation_summary") or "").strip()
+    if summary:
+        return {"text": summary, "source": "REVIEWER_INTERPRETATION"}
+    for action in reversed(review_history):
+        if action.get("action") == "CLASSIFICATION_APPROVED" and (action.get("reason") or "").strip():
+            return {"text": action["reason"].strip(), "source": "APPROVAL_REASON"}
+    return {"text": None, "source": None}
+
+
+def _finding_conditions(contextual_evidence: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Gene-disease associations (ClinGen Gene-Disease Validity or curated) recorded for the finding."""
+    seen, out = set(), []
+    for item in contextual_evidence:
+        if item.get("type") != "GENE_DISEASE":
+            continue
+        payload = item.get("payload") or {}
+        disease = payload.get("disease") or payload.get("disease_label") or payload.get("condition")
+        if not disease:
+            continue
+        key = (str(disease), str(payload.get("moi") or ""))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({
+            "disease": disease,
+            "mondo_id": payload.get("mondo_id"),
+            "omim_id": f"OMIM:{payload['omim_phenotype_mim']}" if payload.get("omim_phenotype_mim") else None,
+            "relationship": payload.get("relationship"),
+            "inheritance": payload.get("moi") or payload.get("mode_of_inheritance"),
+            "validity": payload.get("classification"),
+            "source": (item.get("source") or {}).get("name"),
+        })
+    return out
+
+
 def _review_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> list[dict[str, Any]]:
     rows = list(
         db.scalars(
@@ -876,6 +914,9 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "follow_up": [{"action_type": x.action_type, "status": x.status, "due_date": x.due_date.isoformat() if x.due_date else None, "responsible_role": x.responsible_role, "outcome": x.outcome, "notes": x.notes} for x in followups],
         }
         finding["annotations"] = annotations
+        finding["acmg_applied_criteria"] = [a.get("criterion") for a in finding["acmg_assessment_snapshot"] if a.get("criterion")]
+        finding["interpretation"] = _finding_interpretation(cls, finding["review_history"])
+        finding["conditions"] = _finding_conditions(contextual_evidence)
         if include_full_evidence:
             finding["evidence"] = _evidence_summary(db, analysis.id, variant.id)
         findings.append(finding)
@@ -922,8 +963,15 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         panels, panel_gene_count = [], 0
     gaps = coverage_gaps(db, analysis)
 
+    from backend.app.domain.laboratory_policy import report_laboratory_identity
+    organization = db.get(Organization, case.organization_id) if getattr(case, "organization_id", None) else None
+    laboratory = report_laboratory_identity(
+        db, getattr(case, "organization_id", None), organization.name if organization else None
+    )
+
     return {
-        "report_schema_version": "1.4.0",
+        "report_schema_version": "1.5.0",
+        "laboratory": laboratory,
         "test_scope": {"gene_panels": panels, "panel_gene_count": panel_gene_count},
         "coverage_gaps": gaps,
         "report_version": 1,
@@ -1052,9 +1100,13 @@ def _html_document(content: dict[str, Any]) -> str:
         genomic = finding["genomic"]
         genomic_text = f"{genomic['build']}:{genomic['chromosome']}:{genomic['position']} {genomic['reference']}>{genomic['alternate']}"
         criteria = finding.get("acmg_criteria", [])
-        criterion_rows = "".join(
-            f"<tr><td>{html.escape(str(c['criterion']))}</td><td>{html.escape(json.dumps(c.get('assessment'), ensure_ascii=False))}</td></tr>"
-            for c in criteria
+        applied_ids = {str(x).upper() for x in (finding.get("acmg_applied_criteria") or [])}
+        criterion_rows = "".join(_criterion_row(c, applied_ids) for c in criteria)
+        zygosity_text = html.escape(_zygosity_text(finding))
+        conditions_text = html.escape(_conditions_text(finding.get("conditions") or []))
+        interpretation_text = (finding.get("interpretation") or {}).get("text")
+        interpretation_html = (
+            f"<h3>Interpretation</h3><p>{html.escape(interpretation_text)}</p>" if interpretation_text else ""
         )
         pop_rows = "".join(
             f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(str(p['allele_frequency']))}</td><td>{html.escape(str(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
@@ -1097,6 +1149,8 @@ def _html_document(content: dict[str, Any]) -> str:
             f"""
             <section class='finding'>
               <h2>{g} — {cls}</h2>
+              <p><strong>Zygosity:</strong> {zygosity_text}<br><strong>Associated condition:</strong> {conditions_text}</p>
+              {interpretation_html}
               <p><strong>Genomic:</strong> {html.escape(genomic_text)}</p>
               <p><strong>Transcript:</strong> {tx}</p>
               <p><strong>Transcript selection:</strong> {transcript_selection_status} ({selected_transcript_id})</p>
@@ -1104,15 +1158,15 @@ def _html_document(content: dict[str, Any]) -> str:
               <h3>Annotation provenance</h3><ul>{annotation_rows or '<li>No annotation provenance recorded</li>'}</ul>
               <p><strong>Reportability:</strong> {html.escape(str((finding.get("reportability") or {}).get("disposition", "NOT_DETERMINED")))}</p>
               <h3>ACMG Evidence</h3>
-              <table><thead><tr><th>Criterion</th><th>Assessment</th></tr></thead><tbody>{criterion_rows or '<tr><td colspan="2">No criterion records</td></tr>'}</tbody></table>
+              <table><thead><tr><th>Criterion</th><th>Status</th><th>Strength</th><th>Basis</th></tr></thead><tbody>{criterion_rows or '<tr><td colspan="4">No criterion records</td></tr>'}</tbody></table>
               <h3>Population Context</h3>
               <table><thead><tr><th>Population</th><th>AF</th><th>Availability</th><th>Source</th></tr></thead><tbody>{pop_rows or '<tr><td colspan="4">No population observations</td></tr>'}</tbody></table>
               {segregation_html}
             </section>
             """
         )
-    title_en = "SIRALOOM Variant Interpretation Report"
-    title_ar = "تقرير تفسير المتغيرات الجينية - SIRALOOM"
+    title_en = "Germline Variant Interpretation Report"
+    title_ar = "تقرير تفسير المتغيرات الجينية الوراثية"
     title = f"{title_ar} / {title_en}" if bilingual else (title_ar if lang == "ar" else title_en)
     case_identifier = content.get("case_identifier", content.get("case_id", "-"))
     reference_build = content.get("reference_build", "-")
@@ -1205,6 +1259,7 @@ def _html_document(content: dict[str, Any]) -> str:
 @page {{ size:A4; margin:18mm 16mm 18mm 16mm; }}
 body {{ font-family: Arial, 'Noto Sans Arabic', sans-serif; color:#3E2A20; font-size:10pt; line-height:1.45; }}
 .brand {{ letter-spacing:.24em; font-size:9pt; color:#94605A; margin-bottom:2mm; }}
+.lab {{ border-bottom:2px solid #94605A; padding-bottom:3mm; margin-bottom:4mm; }} .lab-name {{ font-size:13pt; font-weight:600; }}
 h1 {{ font-size:18pt; font-weight:600; margin:0 0 4mm; }} h2 {{ font-size:12.5pt; font-weight:600; margin:7mm 0 2.5mm; padding-bottom:1mm; border-bottom:1px solid #E9E0D6; }} h3 {{ font-size:10.5pt; margin:5mm 0 2mm; }}
 .meta {{ border:1px solid #D8CABC; padding:8px 10px; border-radius:4px; background:#F9F5F0; }}
 .grid {{ display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; }}
@@ -1217,7 +1272,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 </style>
 </head>
 <body>
-<div class='brand'>SIRALOOM</div>
+{_laboratory_header_html(content.get('laboratory') or {})}
 <h1>{html.escape(title)}</h1>
 <div class='meta'>
 <div class='grid'>
@@ -1236,6 +1291,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
 <div class='result'><p><strong>{html.escape(_humanize(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
 <p>{html.escape(_result_statement(final_result))}</p></div>
+{_result_summary_html(content.get('findings') or [])}
 {signout_details}
 <h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
 <p>{product_scope_statement}</p>
@@ -1244,6 +1300,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <h2>{'Technical Quality Assessment' if not bilingual else 'Technical Quality Assessment / تقييم الجودة التقنية'}</h2>
 {quality_html}
 <h2>{'Methodology' if not bilingual else 'Methodology / المنهجية'}</h2>
+{_laboratory_statement_html((content.get('laboratory') or {}).get('methodology_statement'))}
 <p>{html.escape(content['methodology'])}</p>
 {_resource_versions_html(content.get('resource_versions') or {})}
 <h2>{'Test Scope' if not bilingual else 'Test Scope / نطاق الفحص'}</h2>
@@ -1251,12 +1308,13 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <h2>{'Limitations' if not bilingual else 'Limitations / القيود'}</h2>
 <p>{html.escape(content['limitations'])}</p>
 <p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
+{_residual_risk_html(content)}
 <h2>{'Recommendations' if not bilingual else 'Recommendations / التوصيات'}</h2>
 <p>{html.escape(str(content.get('recommendations') or '-'))}</p>
 <h2>{'References' if not bilingual else 'References / المراجع'}</h2>
 <ul>{''.join(f"<li>{html.escape(str(r))}</li>" for r in content.get('references', [])) or '<li>No case-specific references recorded.</li>'}</ul>
 <div class='footer small'>
-Report schema {html.escape(str(report_schema_version))} · Report version {report_version} · Generated {html.escape(str(generated_at))}
+{html.escape(_laboratory_footer_text(content.get('laboratory') or {}))}Interpretation software: SIRALOOM · Report schema {html.escape(str(report_schema_version))} · Report version {report_version} · Generated {html.escape(str(generated_at))}
 </div>
 </body></html>"""
 
@@ -1302,6 +1360,111 @@ def _humanize(value: Any) -> str:
     """NOT_FOR_CLINICAL_RELEASE -> Not for clinical release."""
     text = str(value or "").replace("_", " ").strip().lower()
     return text[:1].upper() + text[1:] if text else ""
+
+
+STRENGTH_LABELS = {"VERY_STRONG": "Very strong", "STRONG": "Strong", "MODERATE": "Moderate", "SUPPORTING": "Supporting",
+                   "STAND_ALONE": "Stand-alone"}
+STATUS_LABELS = {"MET": "Met", "NOT_MET": "Not met", "PROPOSED": "Met", "ACCEPTED": "Met (reviewed)",
+                 "MODIFIED": "Met (modified on review)", "REJECTED": "Not met (rejected on review)",
+                 "REQUIRES_REVIEW": "Not evaluated", "NOT_APPLICABLE": "Not applicable",
+                 "INSUFFICIENT_EVIDENCE": "Insufficient evidence"}
+
+
+def _criterion_row(criterion: dict, applied_ids: set[str]) -> str:
+    assessment = criterion.get("assessment") if isinstance(criterion.get("assessment"), dict) else {}
+    code = str(criterion.get("criterion") or "-")
+    state = str(criterion.get("state") or assessment.get("status") or "").upper()
+    if applied_ids and code.upper() in applied_ids:
+        status = "Applied"
+    else:
+        status = STATUS_LABELS.get(state, _humanize(state) or "-")
+    strength = STRENGTH_LABELS.get(str(assessment.get("strength") or "").upper(), _humanize(assessment.get("strength")) or "-")
+    basis = str(assessment.get("reason") or assessment.get("rationale") or "-")
+    return (f"<tr><td>{html.escape(code)}</td><td>{html.escape(status)}</td>"
+            f"<td>{html.escape(strength)}</td><td>{html.escape(basis)}</td></tr>")
+
+
+ZYGOSITY_LABELS = {"HETEROZYGOUS": "Heterozygous", "HOMOZYGOUS": "Homozygous", "HOMOZYGOUS_ALT": "Homozygous",
+                   "HEMIZYGOUS": "Hemizygous", "HET": "Heterozygous", "HOM": "Homozygous", "HEMI": "Hemizygous"}
+
+
+def _zygosity_text(finding: dict) -> str:
+    genotype = finding.get("genotype") or {}
+    raw = str(genotype.get("zygosity") or finding.get("zygosity") or "").upper()
+    label = ZYGOSITY_LABELS.get(raw, _humanize(raw) or "Not recorded")
+    gt = genotype.get("gt")
+    return f"{label} ({gt})" if gt else label
+
+
+def _conditions_text(conditions: list[dict]) -> str:
+    parts = []
+    for item in conditions:
+        text = str(item.get("disease"))
+        if item.get("relationship") == "SUSCEPTIBILITY":
+            text = f"Susceptibility to {text}"
+        elif item.get("relationship") == "PROVISIONAL":
+            text = f"{text} (provisional)"
+        extras = [str(x) for x in (item.get("mondo_id"), item.get("omim_id"), item.get("inheritance")) if x]
+        if item.get("validity"):
+            extras.append(f"ClinGen validity: {item['validity']}")
+        parts.append(text + (f" ({'; '.join(extras)})" if extras else ""))
+    return "; ".join(parts) or "No gene-disease association recorded for this analysis"
+
+
+def _result_summary_html(findings: list[dict]) -> str:
+    reportable = [f for f in findings if (f.get("reportability") or {}).get("disposition") == "REPORT"]
+    if not reportable:
+        return ""
+    rows = []
+    for finding in reportable:
+        hgvs = finding.get("hgvs") or {}
+        c_text = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c") or "-"
+        p_text = hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p") or ""
+        rows.append(
+            f"<tr><td>{html.escape(str(finding.get('gene') or '-'))}</td>"
+            f"<td>{html.escape(str(c_text))}{('<br>' + html.escape(str(p_text))) if p_text else ''}</td>"
+            f"<td>{html.escape(_zygosity_text(finding))}</td>"
+            f"<td>{html.escape(_conditions_text(finding.get('conditions') or []))}</td>"
+            f"<td><strong>{html.escape(str(finding.get('classification') or '-'))}</strong></td></tr>"
+        )
+    return ("<table><thead><tr><th>Gene</th><th>Variant</th><th>Zygosity</th><th>Associated condition</th>"
+            "<th>Classification</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>")
+
+
+def _laboratory_header_html(laboratory: dict) -> str:
+    name = laboratory.get("laboratory_name")
+    if not name:
+        return "<div class='brand'>LABORATORY NOT CONFIGURED</div>"
+    lines = [f"<div class='lab-name'>{html.escape(str(name))}</div>"]
+    for field in ("address", "contact"):
+        if laboratory.get(field):
+            lines.append(f"<div class='small'>{html.escape(str(laboratory[field]))}</div>")
+    accreditations = laboratory.get("accreditations") or []
+    if accreditations:
+        lines.append(f"<div class='small'>{html.escape(' · '.join(str(a) for a in accreditations))}</div>")
+    if laboratory.get("director"):
+        lines.append(f"<div class='small'>Laboratory director: {html.escape(str(laboratory['director']))}</div>")
+    return "<div class='lab'>" + "".join(lines) + "</div>"
+
+
+def _laboratory_statement_html(statement: Any) -> str:
+    return f"<p>{html.escape(str(statement))}</p>" if statement else ""
+
+
+def _laboratory_footer_text(laboratory: dict) -> str:
+    return f"{laboratory['laboratory_name']} · " if laboratory.get("laboratory_name") else ""
+
+
+def _residual_risk_html(content: dict) -> str:
+    final_result = content.get("final_result") or {}
+    if int(final_result.get("reportable_findings_count") or 0) > 0:
+        return ""
+    statement = (content.get("laboratory") or {}).get("negative_result_statement")
+    if not statement:
+        statement = ("A negative result does not exclude a genetic cause for the indication. Variants may be "
+                     "missed in regions of low coverage, in genes or variant classes outside the test scope, or "
+                     "when evidence available at the time of analysis is insufficient to classify them.")
+    return f"<p><strong>Residual risk:</strong> {html.escape(str(statement))}</p>"
 
 
 def _specimen_line(specimen: Any) -> str:
