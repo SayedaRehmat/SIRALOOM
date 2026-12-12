@@ -359,8 +359,8 @@ def test_pvs1_requires_lof_mechanism():
 
 @pytest.mark.parametrize(
     "consequence",
-    ["frameshift_variant", "missense_variant", None],
-    ids=["configured-lof", "unconfigured-consequence", "missing-consequence"],
+    ["frameshift_variant", "splice_donor_variant", None],
+    ids=["configured-lof", "unconfigured-null-consequence", "missing-consequence"],
 )
 def test_pvs1_requires_review_until_decision_tree_is_implemented(consequence):
     result = evaluate_pvs1(
@@ -411,3 +411,10 @@ def test_vep_nmd_plugin_normalization():
     assert normalize_annotation_payload("VEP", {"effect": "missense_variant", "predictors": {"NMD": None}})["nmd"]["predicted"] is None
     assert "nmd" not in normalize_annotation_payload("VEP", {"effect": "stop_gained", "predictors": {}})
     assert vep_plugin_arguments("/plugins", [{"name": "NMD", "files": {}}]) == ["--dir_plugins", "/plugins", "--plugin", "NMD"]
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_pvs1_not_met_for_non_null_consequence_regardless_of_mechanism(configured):
+    profile = {"PVS1": {"lof_mechanism_established": True, "allowed_consequences": ["frameshift_variant"]}} if configured else {}
+    result = evaluate_pvs1({"consequence": "missense_variant"}, profile=profile)
+    assert result.status == "NOT_MET" and result.applicable is False

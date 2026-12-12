@@ -64,3 +64,16 @@ def test_clinvar_missense_rows_from_hgvs_pairs():
     row = ("GRCh38|12|102840507|G|A", "VCV", "VCV000000586", "7") + (None,) * 7 + ("Pathogenic", "reviewed by expert panel")
     assert _missense_rows(archive, row) == [("NM_000277", 408, "Arg", "Trp", "p.Arg408Trp", "GRCh38|12|102840507|G|A",
                                              "VCV000000586", "7", "Pathogenic", "reviewed by expert panel")]
+
+
+def test_ps1_pm5_not_met_for_nonsense():
+    from backend.app.acmg.evaluators import evaluate_ps1_pm5
+    for criterion in ("PS1", "PM5"):
+        result = evaluate_ps1_pm5({"consequence": "stop_gained", "protein": None}, [], criterion=criterion)
+        assert result.status == "NOT_MET"
+
+
+def test_ps1_stays_reviewable_for_splice_but_pm5_does_not():
+    from backend.app.acmg.evaluators import evaluate_ps1_pm5
+    assert evaluate_ps1_pm5({"consequence": "splice_donor_variant"}, [], criterion="PS1").status == "REQUIRES_REVIEW"
+    assert evaluate_ps1_pm5({"consequence": "splice_donor_variant"}, [], criterion="PM5").status == "NOT_MET"

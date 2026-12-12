@@ -14,7 +14,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from numbers import Real
 from typing import Any
 from uuid import UUID, uuid4
@@ -52,6 +52,29 @@ from backend.app.infrastructure.db.models import (
     Resource,
     Variant,
 )
+
+
+# Criteria that rest on the annotation itself (consequence, ClinVar same-residue
+# lookups) bind to the persisted Evidence those annotations produced.
+ANNOTATION_BOUND_CRITERIA = frozenset({"PVS1", "PM4", "PS1", "PM5"})
+
+
+def _annotation_evidence_ids(db: Session, *, analysis_id: UUID, variant_id: UUID, criterion: str,
+                             effect: Any) -> tuple[str, ...]:
+    rows = db.scalars(select(Evidence).where(
+        Evidence.analysis_id == analysis_id, Evidence.variant_id == variant_id,
+        Evidence.evidence_type.in_({"CONSEQUENCE", "CLINICAL_DATABASE"}),
+    )).all()
+    ids: list[str] = []
+    for row in rows:
+        payload = row.payload or {}
+        if (criterion in {"PVS1", "PM4"} and row.evidence_type == "CONSEQUENCE"
+                and effect and payload.get("effect") == effect):
+            ids.append(str(row.id))
+        elif (criterion in {"PS1", "PM5"} and row.evidence_type == "CLINICAL_DATABASE"
+              and payload.get("interpretive_use") == "CLINVAR_SAME_RESIDUE"):
+            ids.append(str(row.id))
+    return tuple(ids)
 
 
 def _predictor_evidence_ids(
@@ -414,6 +437,10 @@ class ACMGSpecificationAssessmentService:
                     metadata={"configuration_state": "REQUIRES_REVIEW"},
                 ))
                 continue
+            if result.status == "PROPOSED" and not result.evidence_ids and criterion in ANNOTATION_BOUND_CRITERIA:
+                result = replace(result, evidence_ids=_annotation_evidence_ids(
+                    db, analysis_id=analysis.id, variant_id=variant.id, criterion=criterion,
+                    effect=variant_context.get("consequence")))
             evaluator_results.append(result)
 
         exceptions = self.governed_scope(specification_resource).ba1_exceptions if specification_resource is not None else frozenset()

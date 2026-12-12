@@ -145,6 +145,26 @@ def _population_code_allowed(code: str | None, configured_codes: set[str]) -> bo
     return not (code or "").endswith(("_EXOMES", "_GENOMES"))
 
 
+def _absent_at_called_site(observations: list[dict[str, Any]], *, minimum_allele_number: int) -> list[dict[str, Any]]:
+    """Whole-dataset absence at a site the source called with adequate allele number.
+
+    An allele with AC=0 in the whole dataset has AC=0 in every genetic ancestry
+    group, so group-maximum and FAF limits are met by construction. Only the
+    dataset-wide allele number is published for such sites (gnomAD all-sites AN
+    table), so the configured minimum AN is checked against it.
+    """
+    absent = []
+    for obs in observations:
+        if obs.get("population_level") != "GLOBAL" or obs.get("availability") != "AVAILABLE":
+            continue
+        if obs.get("quality_status") != "ABSENT_AT_CALLED_SITE":
+            continue
+        an = _int(obs.get("allele_number"))
+        if _int(obs.get("allele_count")) == 0 and an is not None and an >= minimum_allele_number:
+            absent.append(obs)
+    return absent
+
+
 def evaluate_pm2(
     observations: list[dict[str, Any]],
     *,
@@ -196,6 +216,17 @@ def evaluate_pm2(
         eligible.append({**obs, "af": af, "an": an, "ac": ac})
 
     if not eligible:
+        absent = _absent_at_called_site(observations, minimum_allele_number=min_an)
+        if absent:
+            return EvaluatorResult(
+                "PM2", True, strength, "PATHOGENIC", "PROPOSED",
+                "Absent from the population dataset at a site it called with an allele number of "
+                f"{max(_int(o.get('allele_number')) or 0 for o in absent)} (configured minimum {min_an}); "
+                "absence from the whole dataset satisfies the configured PM2 rarity threshold for every group.",
+                evidence_ids=tuple(str(o["observation_id"]) for o in absent if o.get("observation_id")),
+                metadata={"threshold_af": max_af, "minimum_an": min_an, "basis": "ABSENT_AT_CALLED_SITE",
+                          "observations": absent},
+            )
         return EvaluatorResult(
             "PM2", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
             "No eligible population observation with AF and AN was available under the configured PM2 specification.",
@@ -286,6 +317,13 @@ def evaluate_ba1_bs1(
         if an >= min_an and common:
             candidates.append({**obs, "af": af, "an": an})
 
+    if not candidates and _absent_at_called_site(observations, minimum_allele_number=min_an):
+        return EvaluatorResult(
+            criterion, False, None, "BENIGN", "NOT_MET",
+            f"{criterion} not met: the allele is absent from the population dataset at a site it called "
+            "with adequate allele number.",
+            metadata={"minimum_allele_number": min_an, "basis": "ABSENT_AT_CALLED_SITE"},
+        )
     if not selected:
         return EvaluatorResult(
             criterion, False, None, "BENIGN", "REQUIRES_REVIEW",
@@ -508,6 +546,17 @@ def _evaluate_predictor_intervals(
     )
 
 
+# Consequences that enter the ClinGen SVI PVS1 decision tree (Abou Tayoun et al. 2018, Figure 1).
+PVS1_NULL_CANDIDATES = frozenset({
+    "stop_gained", "frameshift_variant", "splice_donor_variant", "splice_acceptor_variant", "start_lost",
+    "transcript_ablation", "feature_truncation", "exon_loss_variant",
+})
+
+
+def _consequence_terms(consequence: Any) -> set[str]:
+    return {t.strip() for t in str(consequence or "").replace("&", ",").split(",") if t.strip()}
+
+
 def evaluate_pvs1(
     variant: dict[str, Any],
     *,
@@ -528,6 +577,16 @@ def evaluate_pvs1(
     lof_mechanism = cfg.get("lof_mechanism_established") is True
     allowed = set(cfg.get("allowed_consequences") or [])
     consequence = variant.get("consequence")
+    consequence_terms = _consequence_terms(consequence)
+    if consequence_terms and not consequence_terms & PVS1_NULL_CANDIDATES:
+        # The decision tree starts from a predicted null variant; any other consequence is outside it,
+        # whatever the gene's disease mechanism.
+        return EvaluatorResult(
+            "PVS1", False, None, "PATHOGENIC", "NOT_MET",
+            f"PVS1 not met: {consequence} is not a predicted null variant (nonsense, frameshift, canonical "
+            "splice site, initiation codon or deletion), so the ClinGen SVI PVS1 decision tree does not apply.",
+            metadata={"consequence": consequence},
+        )
     if not lof_mechanism:
         raise EvaluatorConfigurationError("PVS1 requires explicit assertion that LoF is an established disease mechanism")
     if not allowed:
@@ -602,6 +661,17 @@ def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, An
     if criterion not in {"PS1", "PM5"}:
         raise ValueError("criterion must be PS1 or PM5")
     protein = variant.get("protein") if isinstance(variant.get("protein"), dict) else None
+    terms = _consequence_terms(variant.get("consequence"))
+    reviewable = {"missense_variant"} | ({"splice_donor_variant", "splice_acceptor_variant", "splice_region_variant"}
+                                          if criterion == "PS1" else set())
+    if terms and not terms & reviewable:
+        return EvaluatorResult(
+            criterion, False, None, "PATHOGENIC", "NOT_MET",
+            f"{criterion} not met: it applies to "
+            + ("missense (or same-splice-effect) changes" if criterion == "PS1" else "missense changes")
+            + f" and this variant is {variant.get('consequence')}.",
+            metadata={"consequence": variant.get("consequence")},
+        )
     if not protein or residue_matches is None:
         return EvaluatorResult(
             criterion, False, None, "PATHOGENIC", "REQUIRES_REVIEW",
