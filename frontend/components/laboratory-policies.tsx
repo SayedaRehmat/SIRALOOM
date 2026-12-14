@@ -42,6 +42,9 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const [lofGenes, setLofGenes] = useState<Array<{ gene: string; basis: string; reference: string }>>([]);
   const [lofSop, setLofSop] = useState("");
   const [lofReason, setLofReason] = useState("");
+  const [geneCriteria, setGeneCriteria] = useState<Array<Record<string, unknown>>>([]);
+  const [geneSop, setGeneSop] = useState("");
+  const [geneReason, setGeneReason] = useState("");
   const [labReason, setLabReason] = useState("");
 
   const load = useCallback(async () => {
@@ -57,6 +60,16 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const diseasePolicy = active("CLINGEN_DISEASE_CONTEXT");
   const identityPolicy = active("REPORT_LABORATORY_IDENTITY");
   const lofPolicy = active("LOF_DISEASE_MECHANISM");
+  const geneCriteriaPolicy = active("GENE_LEVEL_CRITERIA");
+  async function loadGeneCriteriaFile(file: File | undefined) {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const genes = Array.isArray(parsed?.genes) ? parsed.genes : [];
+      setGeneCriteria(genes);
+      setMessage(t("policies.lofLoaded").replace("{count}", String(genes.length)));
+    } catch { setMessage(t("specs.invalidJson")); }
+  }
   async function loadLofFile(file: File | undefined) {
     if (!file) return;
     try {
@@ -225,6 +238,16 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
         <label>{t("policies.reason")}<input value={lofReason} onChange={(e) => setLofReason(e.target.value)} maxLength={2000} /></label>
         <button type="button" className="primary" disabled={saving || !lofGenes.length || !sopValid(lofSop, lofReason)}
           onClick={() => void save("LOF_DISEASE_MECHANISM", { genes: lofGenes }, lofSop, lofReason).then((ok) => { if (ok) { setLofReason(""); setLofGenes([]); } })}>{t("policies.approveLof")}</button>
+      </div>}
+
+      <h3 className="settings-subhead">{t("policies.geneCriteriaTitle")}</h3>
+      <p className="muted">{geneCriteriaPolicy ? `v${geneCriteriaPolicy.version} · ${geneCriteriaPolicy.sop_reference} · ${(geneCriteriaPolicy.value?.genes ?? []).length} ${t("policies.lofGenes")}` : t("policies.geneCriteriaDefault")}</p>
+      {canEdit && <div className="m10-form-grid">
+        <label>{t("policies.geneCriteriaFile")}<input type="file" accept="application/json" onChange={(e) => void loadGeneCriteriaFile(e.target.files?.[0])} /></label>
+        <label>{t("policies.sop")}<input value={geneSop} onChange={(e) => setGeneSop(e.target.value)} maxLength={200} placeholder="SOP-INT-004" /></label>
+        <label>{t("policies.reason")}<input value={geneReason} onChange={(e) => setGeneReason(e.target.value)} maxLength={2000} /></label>
+        <button type="button" className="primary" disabled={saving || !geneCriteria.length || !sopValid(geneSop, geneReason)}
+          onClick={() => void save("GENE_LEVEL_CRITERIA", { genes: geneCriteria }, geneSop, geneReason).then((ok) => { if (ok) { setGeneReason(""); setGeneCriteria([]); } })}>{t("policies.approveGeneCriteria")}</button>
       </div>}
 
       {policies.length > 0 && <details style={{ marginTop: 16 }}><summary>{t("policies.history")} ({policies.length})</summary>

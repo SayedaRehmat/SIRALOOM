@@ -637,6 +637,10 @@ export type TranslationKey =
   | "policies.lofFile"
   | "policies.lofLoaded"
   | "policies.approveLof"
+  | "policies.geneCriteriaTitle"
+  | "policies.geneCriteriaDefault"
+  | "policies.geneCriteriaFile"
+  | "policies.approveGeneCriteria"
   | "workspace.interpretationSummary"
   | "workspace.interpretationPlaceholder"
   | "policies.labIdentity"
@@ -2539,6 +2543,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofFile": "Gene list (JSON, e.g. from scripts/resources/clingen_dosage_lof_candidates.py)",
     "policies.lofLoaded": "{count} genes loaded for review.",
     "policies.approveLof": "Approve LoF gene list",
+    "policies.geneCriteriaTitle": "Gene-level criteria (PP2, BP1, BS2, PM1)",
+    "policies.geneCriteriaDefault": "No genes curated: under the general specification PP2, BP1, BS2 and PM1 stay with the reviewer.",
+    "policies.geneCriteriaFile": "Gene curation (JSON: gene, criteria, basis, reference; BS2 also inheritance AR/AD and minimum_observations; PM1 also pm1_regions)",
+    "policies.approveGeneCriteria": "Approve gene-level criteria",
     "workspace.interpretationSummary": "Variant interpretation for the report (optional)",
     "workspace.interpretationPlaceholder": "Summary of the evidence and conclusion, as it should appear on the report. If left empty, the approval reason is printed.",
     "policies.labIdentity": "Report laboratory identity and statements",
@@ -4193,6 +4201,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofFile": "قائمة الجينات (JSON، مثلًا من scripts/resources/clingen_dosage_lof_candidates.py)",
     "policies.lofLoaded": "حُمّلت {count} جينات للمراجعة.",
     "policies.approveLof": "اعتماد قائمة جينات فقدان الوظيفة",
+    "policies.geneCriteriaTitle": "معايير على مستوى الجين (PP2 وBP1 وBS2 وPM1)",
+    "policies.geneCriteriaDefault": "لا توجد جينات منسّقة: وفق المواصفة العامة تبقى PP2 وBP1 وBS2 وPM1 للمراجع.",
+    "policies.geneCriteriaFile": "تنسيق الجينات (JSON: الجين والمعايير والأساس والمرجع؛ ولـ BS2 نمط الوراثة AR/AD والحد الأدنى للمشاهدات؛ ولـ PM1 مناطق البروتين pm1_regions)",
+    "policies.approveGeneCriteria": "اعتماد المعايير على مستوى الجين",
     "workspace.interpretationSummary": "تفسير المتغير للتقرير (اختياري)",
     "workspace.interpretationPlaceholder": "ملخص الأدلة والاستنتاج كما يجب أن يظهر في التقرير. إذا تُرك فارغًا، يُطبع سبب الاعتماد.",
     "policies.labIdentity": "هوية المختبر وعبارات التقرير",

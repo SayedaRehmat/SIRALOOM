@@ -741,3 +741,117 @@ def evaluate_pm4(variant: dict[str, Any], *, pvs1_proposed: bool) -> EvaluatorRe
         "The reviewer confirms the region is not a repeat.",
         metadata={"consequence": variant.get("consequence")},
     )
+
+
+def evaluate_pp2_bp1(variant: dict[str, Any], gene_entry: dict[str, Any] | None, *, criterion: str) -> EvaluatorResult:
+    """PP2 / BP1 for missense variants from the laboratory's gene-level curation (Richards et al. 2015, Table 3).
+
+    Whether missense variation is a common disease mechanism with little benign missense variation (PP2), or
+    disease is caused primarily by truncating variants (BP1), is a gene-level judgement. SIRALOOM proposes the
+    criterion only for genes the laboratory has curated with a basis and a reference (GENE_LEVEL_CRITERIA).
+    """
+    if criterion not in {"PP2", "BP1"}:
+        raise ValueError("criterion must be PP2 or BP1")
+    direction = "PATHOGENIC" if criterion == "PP2" else "BENIGN"
+    terms = _consequence_terms(variant.get("consequence"))
+    if terms and "missense_variant" not in terms:
+        return EvaluatorResult(criterion, False, None, direction, "NOT_MET",
+                               f"{criterion} not met: it applies to missense variants and this variant is "
+                               f"{variant.get('consequence')}.", metadata={"consequence": variant.get("consequence")})
+    if not terms:
+        return EvaluatorResult(criterion, False, None, direction, "REQUIRES_REVIEW",
+                               f"{criterion} needs the variant consequence, which is unavailable.")
+    if gene_entry is None or criterion not in (gene_entry.get("criteria") or []):
+        return EvaluatorResult(
+            criterion, False, None, direction, "REQUIRES_REVIEW",
+            f"{criterion} is a gene-level judgement; the laboratory has not curated this gene for {criterion} "
+            "(laboratory policy GENE_LEVEL_CRITERIA), so the reviewer decides.",
+            metadata={"gene_curation": gene_entry})
+    text = ("missense variants are a common mechanism of disease in this gene and benign missense variation is "
+            "rare" if criterion == "PP2" else "primarily truncating variants are known to cause disease in this gene")
+    return EvaluatorResult(
+        criterion, True, "SUPPORTING", direction, "PROPOSED",
+        f"{criterion}: missense variant; the laboratory's gene curation states that {text} "
+        f"({gene_entry.get('basis')}; {gene_entry.get('reference')}).",
+        metadata={"gene_curation": gene_entry, "consequence": variant.get("consequence")})
+
+
+def evaluate_bs2(observations: list[dict[str, Any]], gene_entry: dict[str, Any] | None) -> EvaluatorResult:
+    """BS2 from population genotype counts for a gene the laboratory curated as fully penetrant at an early age.
+
+    Richards et al. 2015: observed in a healthy adult individual for a recessive (homozygous) or dominant
+    (heterozygous) disorder with full penetrance expected at an early age. The population dataset stands in
+    for healthy adults only where the laboratory's curation says so; the threshold is the laboratory's.
+    """
+    if gene_entry is None or "BS2" not in (gene_entry.get("criteria") or []):
+        return EvaluatorResult(
+            "BS2", False, None, "BENIGN", "REQUIRES_REVIEW",
+            "BS2 needs the laboratory's curation that the disorder is fully penetrant at an early age "
+            "(laboratory policy GENE_LEVEL_CRITERIA); the reviewer decides.",
+            metadata={"gene_curation": gene_entry})
+    inheritance = gene_entry.get("inheritance")
+    minimum = int(gene_entry.get("minimum_observations") or 0)
+    usable = []
+    for obs in observations:
+        if obs.get("population_level") != "GLOBAL" or obs.get("availability") != "AVAILABLE":
+            continue
+        ac = _int(obs.get("allele_count"))
+        hom = _int(obs.get("homozygote_count"))
+        if ac is None or (hom is None and ac > 0):
+            continue
+        usable.append((obs, ac, hom or 0))
+    if not usable:
+        return EvaluatorResult("BS2", False, None, "BENIGN", "REQUIRES_REVIEW",
+                               "BS2 needs a population allele count and homozygote count, which are unavailable.",
+                               metadata={"gene_curation": gene_entry})
+    obs, ac, hom = max(usable, key=lambda item: item[1])
+    observed = hom if inheritance == "AR" else ac - 2 * hom
+    label = "homozygotes" if inheritance == "AR" else "heterozygotes"
+    if observed >= minimum:
+        return EvaluatorResult(
+            "BS2", True, "STRONG", "BENIGN", "PROPOSED",
+            f"BS2: {observed} {label} in the population dataset for a disorder the laboratory curated as "
+            f"{inheritance} with full penetrance at an early age (threshold {minimum}; "
+            f"{gene_entry.get('basis')}). The reviewer confirms the dataset's individuals are informative.",
+            evidence_ids=(str(obs["observation_id"]),) if obs.get("observation_id") else (),
+            metadata={"gene_curation": gene_entry, "observed": observed, "genotype": label})
+    return EvaluatorResult(
+        "BS2", False, None, "BENIGN", "NOT_MET",
+        f"BS2 not met: {observed} {label} in the population dataset, below the laboratory threshold of {minimum}.",
+        metadata={"gene_curation": gene_entry, "observed": observed, "genotype": label})
+
+
+def evaluate_pm1(variant: dict[str, Any], gene_entry: dict[str, Any] | None) -> EvaluatorResult:
+    """PM1 for missense changes inside a hot spot or functional domain the laboratory curated (Richards et al. 2015).
+
+    Positions are MANE Select protein positions; the laboratory's curation asserts the region has no benign
+    variation. Other genes, and regions the laboratory has not curated, stay with the reviewer.
+    """
+    terms = _consequence_terms(variant.get("consequence"))
+    if terms and "missense_variant" not in terms:
+        return EvaluatorResult("PM1", False, None, "PATHOGENIC", "NOT_MET",
+                               f"PM1 not met: it is applied to missense changes and this variant is "
+                               f"{variant.get('consequence')}.", metadata={"consequence": variant.get("consequence")})
+    regions = (gene_entry or {}).get("pm1_regions") if "PM1" in ((gene_entry or {}).get("criteria") or []) else None
+    if not regions:
+        return EvaluatorResult("PM1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM1 needs the laboratory's hot-spot or functional-domain curation for this gene "
+                               "(laboratory policy GENE_LEVEL_CRITERIA); the reviewer decides.",
+                               metadata={"gene_curation": gene_entry})
+    protein = variant.get("protein") if isinstance(variant.get("protein"), dict) else None
+    position = _int((protein or {}).get("position"))
+    if position is None:
+        return EvaluatorResult("PM1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM1 needs the protein position on the MANE Select transcript, which is unavailable.",
+                               metadata={"gene_curation": gene_entry})
+    hits = [r for r in regions if r["start"] <= position <= r["end"]]
+    if hits:
+        names = "; ".join(f"{r['label']} ({r['start']}-{r['end']})" for r in hits)
+        return EvaluatorResult(
+            "PM1", True, "MODERATE", "PATHOGENIC", "PROPOSED",
+            f"PM1: {protein.get('protein_change')} lies in {names}, curated by the laboratory as a hot spot or "
+            f"critical functional domain without benign variation ({gene_entry.get('basis')}).",
+            metadata={"gene_curation": gene_entry, "regions": hits, "protein_position": position})
+    return EvaluatorResult("PM1", False, None, "PATHOGENIC", "NOT_MET",
+                           f"PM1 not met: protein position {position} is outside the laboratory's curated regions.",
+                           metadata={"gene_curation": gene_entry, "protein_position": position})

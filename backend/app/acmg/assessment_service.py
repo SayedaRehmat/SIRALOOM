@@ -29,6 +29,9 @@ from backend.app.acmg.evaluators import (
     EvaluatorConfigurationError,
     EvaluatorResult,
     evaluate_ba1_bs1,
+    evaluate_bs2,
+    evaluate_pm1,
+    evaluate_pp2_bp1,
     evaluate_pm2,
     evaluate_pp3_bp4,
     evaluate_pm4,
@@ -56,7 +59,7 @@ from backend.app.infrastructure.db.models import (
 
 # Criteria that rest on the annotation itself (consequence, ClinVar same-residue
 # lookups) bind to the persisted Evidence those annotations produced.
-ANNOTATION_BOUND_CRITERIA = frozenset({"PVS1", "PM4", "PS1", "PM5"})
+ANNOTATION_BOUND_CRITERIA = frozenset({"PVS1", "PM4", "PS1", "PM5", "PP2", "BP1", "PM1"})
 
 
 def _annotation_evidence_ids(db: Session, *, analysis_id: UUID, variant_id: UUID, criterion: str,
@@ -68,7 +71,7 @@ def _annotation_evidence_ids(db: Session, *, analysis_id: UUID, variant_id: UUID
     ids: list[str] = []
     for row in rows:
         payload = row.payload or {}
-        if (criterion in {"PVS1", "PM4"} and row.evidence_type == "CONSEQUENCE"
+        if (criterion in {"PVS1", "PM4", "PP2", "BP1", "PM1"} and row.evidence_type == "CONSEQUENCE"
                 and effect and payload.get("effect") == effect):
             ids.append(str(row.id))
         elif (criterion in {"PS1", "PM5"} and row.evidence_type == "CLINICAL_DATABASE"
@@ -124,9 +127,9 @@ def _predictor_evidence_ids(
     return tuple(sorted(set(matches)))
 
 
-SUPPORTED_AUTOMATED_CRITERIA = {"PM2", "BA1", "BS1", "PP3", "BP4", "PVS1", "PS1", "PM5", "PM4"}
+SUPPORTED_AUTOMATED_CRITERIA = {"PM2", "BA1", "BS1", "PP3", "BP4", "PVS1", "PS1", "PM5", "PM4", "PP2", "BP1", "BS2", "PM1"}
 # Criteria automated only under the general specification (VCEP specifications modify them).
-GENERAL_ONLY_CRITERIA = frozenset({"PS1", "PM5", "PM4"})
+GENERAL_ONLY_CRITERIA = frozenset({"PS1", "PM5", "PM4", "PP2", "BP1", "BS2", "PM1"})
 @dataclass(frozen=True)
 class SpecificationBinding:
     status: str
@@ -378,6 +381,7 @@ class ACMGSpecificationAssessmentService:
         general = is_general_specification(row.gene_scope)
         variant_context["variant_key"] = _clinvar_variant_key(variant)
         residue_matches = _clinvar_residue_matches(db, analysis.id, variant.id) if general else None
+        gene_curation = _laboratory_gene_curation(db, analysis, gene) if general else None
         evaluator_results: list[EvaluatorResult] = []
         for criterion in sorted(set(profile) & SUPPORTED_AUTOMATED_CRITERIA, key=lambda c: (c == "PM4", c)):
             cfg = profile.get(criterion)
@@ -419,6 +423,12 @@ class ACMGSpecificationAssessmentService:
                     result = evaluate_pvs1(variant_context, profile=profile)
                 elif criterion in {"PS1", "PM5"}:
                     result = evaluate_ps1_pm5(variant_context, residue_matches, criterion=criterion)
+                elif criterion in {"PP2", "BP1"}:
+                    result = evaluate_pp2_bp1(variant_context, gene_curation, criterion=criterion)
+                elif criterion == "PM1":
+                    result = evaluate_pm1(variant_context, gene_curation)
+                elif criterion == "BS2":
+                    result = evaluate_bs2(observations, gene_curation)
                 elif criterion == "PM4":
                     result = evaluate_pm4(variant_context, pvs1_proposed=any(
                         r.criterion == "PVS1" and r.status == "PROPOSED" for r in evaluator_results))
@@ -1209,6 +1219,15 @@ def _clinvar_residue_matches(db: Session, analysis_id: Any, variant_id: Any) -> 
         if payload.get("interpretive_use") == "CLINVAR_SAME_RESIDUE":
             return list(payload.get("matches") or [])
     return None
+
+
+def _laboratory_gene_curation(db: Session, analysis: Analysis, gene: str) -> dict | None:
+    """The laboratory's PP2/BP1/BS2 gene curation (GENE_LEVEL_CRITERIA policy) for the general specification."""
+    from backend.app.domain.laboratory_policy import gene_level_criteria_entry
+    from backend.app.infrastructure.db.models import Case
+
+    case = db.get(Case, analysis.case_id) if getattr(analysis, "case_id", None) else None
+    return gene_level_criteria_entry(db, getattr(case, "organization_id", None), gene)
 
 
 def _with_laboratory_lof_mechanism(db: Session, analysis: Analysis, row: Any, gene: str, profile: dict) -> dict:

@@ -44,6 +44,23 @@ these genes. Each entry records its basis and a reference. Value:
 
     {"genes": [{"gene": "ASXL1", "basis": "ClinGen Dosage Sensitivity haploinsufficiency score 3",
                 "reference": "https://search.clinicalgenome.org/kb/gene-dosage/HGNC:18318"}]}
+
+GENE_LEVEL_CRITERIA: the laboratory's gene-level curations behind PP2, BP1 and BS2 (Richards et al. 2015,
+Table 3). Under the general ACMG/AMP specification these criteria are proposed only for listed genes:
+
+* PP2 - missense variants are a common disease mechanism and benign missense variation is rare;
+* BP1 - primarily truncating variants cause disease (so a missense change is supporting benign);
+* PM1 - the listed protein regions of the MANE Select transcript are mutational hot spots or critical,
+  well-established functional domains without benign variation (``pm1_regions``: start, end, label);
+* BS2 - the disorder is fully penetrant at an early age, so healthy adults in the population dataset
+  with the genotype count against pathogenicity: ``inheritance`` AR counts homozygotes, AD counts
+  heterozygotes, and ``minimum_observations`` is the laboratory's threshold.
+
+Value:
+
+    {"genes": [{"gene": "MYH7", "criteria": ["PP2"], "basis": "...", "reference": "https://..."},
+               {"gene": "CFTR", "criteria": ["BS2"], "inheritance": "AR", "minimum_observations": 2,
+                "basis": "...", "reference": "https://..."}]}
 """
 from __future__ import annotations
 
@@ -61,8 +78,11 @@ REPORT_LABORATORY_IDENTITY = "REPORT_LABORATORY_IDENTITY"
 REPORT_IDENTITY_TEXT_FIELDS = ("laboratory_name", "address", "director", "contact",
                                "methodology_statement", "negative_result_statement")
 LOF_DISEASE_MECHANISM = "LOF_DISEASE_MECHANISM"
+GENE_LEVEL_CRITERIA = "GENE_LEVEL_CRITERIA"
+GENE_LEVEL_CRITERIA_CODES = frozenset({"PP2", "BP1", "BS2", "PM1"})
+BS2_INHERITANCE = frozenset({"AR", "AD"})
 KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
-                            REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM})
+                            REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -104,6 +124,8 @@ def _validate(key: str, value: dict) -> dict:
             seen.add(gene)
             clean_genes.append({"gene": gene, "basis": basis[:500], "reference": reference[:500]})
         return {"genes": clean_genes}
+    if key == GENE_LEVEL_CRITERIA:
+        return _validate_gene_level_criteria(value)
     if key == REPORT_LABORATORY_IDENTITY:
         clean: dict = {}
         for field in REPORT_IDENTITY_TEXT_FIELDS:
@@ -227,6 +249,70 @@ def lof_mechanism_entry(db, organization_id: UUID | None, gene: str | None) -> d
     if not organization_id or not gene:
         return None
     policy = active_policy(db, organization_id, LOF_DISEASE_MECHANISM)
+    if policy is None:
+        return None
+    wanted = str(gene).strip().upper()
+    for item in (policy.value or {}).get("genes", []):
+        if item.get("gene") == wanted:
+            return {**item, "policy_version": policy.version, "sop_reference": policy.sop_reference}
+    return None
+
+
+def _validate_gene_level_criteria(value: dict) -> dict:
+    genes = value.get("genes")
+    if not isinstance(genes, list) or not genes:
+        raise LaboratoryPolicyError("GENE_LEVEL_CRITERIA requires a non-empty 'genes' list")
+    clean_genes, seen = [], set()
+    for item in genes:
+        item = item or {}
+        gene = str(item.get("gene") or "").strip().upper()
+        basis = str(item.get("basis") or "").strip()
+        reference = str(item.get("reference") or "").strip()
+        criteria = item.get("criteria")
+        if not gene or not basis or not reference.startswith("https://"):
+            raise LaboratoryPolicyError("Each gene needs gene, basis and an https reference")
+        if gene in seen:
+            raise LaboratoryPolicyError(f"Gene {gene} is listed twice")
+        if not isinstance(criteria, list) or not criteria:
+            raise LaboratoryPolicyError(f"{gene}: 'criteria' must list PP2, BP1, BS2 and/or PM1")
+        codes = sorted({str(c).strip().upper() for c in criteria})
+        if not set(codes) <= GENE_LEVEL_CRITERIA_CODES:
+            raise LaboratoryPolicyError(f"{gene}: criteria must be among PP2, BP1, BS2, PM1")
+        if {"PP2", "BP1"} <= set(codes):
+            raise LaboratoryPolicyError(f"{gene}: PP2 and BP1 contradict each other")
+        entry = {"gene": gene, "criteria": codes, "basis": basis[:500], "reference": reference[:500]}
+        if "BS2" in codes:
+            inheritance = str(item.get("inheritance") or "").strip().upper()
+            minimum = item.get("minimum_observations")
+            if inheritance not in BS2_INHERITANCE:
+                raise LaboratoryPolicyError(f"{gene}: BS2 needs inheritance AR or AD")
+            if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1:
+                raise LaboratoryPolicyError(f"{gene}: BS2 needs minimum_observations of at least 1")
+            entry.update({"inheritance": inheritance, "minimum_observations": minimum})
+        if "PM1" in codes:
+            regions = item.get("pm1_regions")
+            if not isinstance(regions, list) or not regions:
+                raise LaboratoryPolicyError(f"{gene}: PM1 needs pm1_regions (MANE Select protein positions)")
+            clean_regions = []
+            for region in regions:
+                region = region or {}
+                start, end = region.get("start"), region.get("end")
+                label = str(region.get("label") or "").strip()
+                if (isinstance(start, bool) or isinstance(end, bool) or not isinstance(start, int)
+                        or not isinstance(end, int) or start < 1 or end < start or not label):
+                    raise LaboratoryPolicyError(f"{gene}: each PM1 region needs start <= end (protein positions) and a label")
+                clean_regions.append({"start": start, "end": end, "label": label[:200]})
+            entry["pm1_regions"] = clean_regions
+        seen.add(gene)
+        clean_genes.append(entry)
+    return {"genes": clean_genes}
+
+
+def gene_level_criteria_entry(db, organization_id: UUID | None, gene: str | None) -> dict | None:
+    """The laboratory's PP2/BP1/BS2 curation for a gene, if any."""
+    if not organization_id or not gene:
+        return None
+    policy = active_policy(db, organization_id, GENE_LEVEL_CRITERIA)
     if policy is None:
         return None
     wanted = str(gene).strip().upper()

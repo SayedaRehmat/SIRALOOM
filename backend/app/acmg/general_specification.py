@@ -24,7 +24,7 @@ import json
 from typing import Any
 
 GENERAL_SPECIFICATION_ID = "CLINGEN-SVI-GENERAL-ACMG-AMP"
-GENERAL_SPECIFICATION_VERSION = "1.1.0"
+GENERAL_SPECIFICATION_VERSION = "1.2.0"
 GENERAL_GENE_SCOPE = "*"
 
 SOURCES: dict[str, dict[str, str]] = {
@@ -139,6 +139,42 @@ _AUTOMATED: dict[str, dict[str, Any]] = {
         "configuration_note": "Not applied together with PVS1 (Abou Tayoun et al. 2018); the reviewer confirms "
                               "the region is not a repeat.",
     },
+    # Richards et al. 2015, Table 3. Gene-level judgements: automated only for genes the laboratory has
+    # curated with a basis and a reference (laboratory policy GENE_LEVEL_CRITERIA); otherwise reviewer-assessed.
+    "PP2": {
+        "strengths": ["Supporting"],
+        "specification_text": [{"strength": "Supporting", "text": "Missense variant in a gene that has a low rate "
+                                "of benign missense variation and in which missense variants are a common "
+                                "mechanism of disease"}],
+        "sources": ["RICHARDS_2015"],
+        "configuration_note": "Proposed only for genes in the laboratory's GENE_LEVEL_CRITERIA curation (PP2).",
+    },
+    "PM1": {
+        "strengths": ["Moderate"],
+        "specification_text": [{"strength": "Moderate", "text": "Located in a mutational hot spot and/or critical "
+                                "and well-established functional domain (e.g., active site of an enzyme) without "
+                                "benign variation"}],
+        "sources": ["RICHARDS_2015"],
+        "configuration_note": "Proposed only for missense changes inside protein regions the laboratory curated "
+                              "(GENE_LEVEL_CRITERIA pm1_regions, MANE Select positions).",
+    },
+    "BP1": {
+        "strengths": ["Supporting"],
+        "specification_text": [{"strength": "Supporting", "text": "Missense variant in a gene for which primarily "
+                                "truncating variants are known to cause disease"}],
+        "sources": ["RICHARDS_2015"],
+        "configuration_note": "Proposed only for genes in the laboratory's GENE_LEVEL_CRITERIA curation (BP1).",
+    },
+    "BS2": {
+        "strengths": ["Strong"],
+        "specification_text": [{"strength": "Strong", "text": "Observed in a healthy adult individual for a "
+                                "recessive (homozygous), dominant (heterozygous), or X-linked (hemizygous) "
+                                "disorder, with full penetrance expected at an early age"}],
+        "sources": ["RICHARDS_2015"],
+        "configuration_note": "Proposed only for genes the laboratory curated as fully penetrant at an early age "
+                              "(GENE_LEVEL_CRITERIA, with inheritance and a genotype-count threshold); "
+                              "X-linked disorders stay with the reviewer.",
+    },
     "BS1": {
         "strengths": ["Strong"],
         "specification_text": [],
@@ -161,8 +197,8 @@ _AUTOMATED: dict[str, dict[str, Any]] = {
 # Criteria of Richards et al. 2015 without an automated evaluator. They remain in the
 # specification so the reviewer completes them before a classification is final.
 _REVIEWER_ASSESSED = (
-    "PS2", "PS3", "PS4", "PM1", "PM3", "PM6",
-    "PP1", "PP2", "PP4", "PP5", "BS2", "BS3", "BS4", "BP1", "BP2", "BP3", "BP5", "BP6", "BP7",
+    "PS2", "PS3", "PS4", "PM3", "PM6",
+    "PP1", "PP4", "PP5", "BS3", "BS4", "BP2", "BP3", "BP5", "BP6", "BP7",
 )
 
 
