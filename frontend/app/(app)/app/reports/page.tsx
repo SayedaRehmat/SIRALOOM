@@ -142,6 +142,7 @@ export default function ReportsPage() {
   const [signoutReason, setSignoutReason] = useState("");
   const finalize = async (report: Report) => {
     if (!signoutReason.trim()) { setMessage(t("reports.messageSignoutReason")); return; }
+    setMessage(t("reports.signingOut"));
     try { await apiFetch(`/reports/${report.report_id}/finalize`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected_version: report.version, reason: signoutReason.trim() }) }); setSignoutReason(""); setMessage(await load() ? t("reports.messageFinalize") : t("reports.messageRefreshFailed")); }
     catch (e) { setMessage(e instanceof Error ? e.message : t("reports.messageErrorFinalize")); }
   };

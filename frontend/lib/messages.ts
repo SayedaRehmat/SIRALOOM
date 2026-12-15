@@ -709,6 +709,7 @@ export type TranslationKey =
   | "work.stage"
   | "work.age"
   | "work.days"
+  | "reports.signingOut"
   | "integration.title"
   | "integration.intro"
   | "integration.loadFailed"
@@ -2725,6 +2726,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "work.stage": "Stage",
     "work.age": "Waiting",
     "work.days": "days",
+    "reports.signingOut": "Signing out: the signed PDF is being produced and recorded. This can take a minute while analyses are running.",
     "integration.title": "LIMS and hospital integration",
     "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
     "integration.loadFailed": "Integration settings could not be loaded.",
@@ -4496,6 +4498,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "work.stage": "المرحلة",
     "work.age": "مدة الانتظار",
     "work.days": "أيام",
+    "reports.signingOut": "جارٍ التوقيع: يتم إنشاء ملف PDF الموقّع وتسجيله. قد يستغرق ذلك دقيقة أثناء تشغيل التحليلات.",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
     "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
     "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",
