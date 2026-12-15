@@ -128,3 +128,23 @@ def test_daily_notifications_are_sent_once_per_day(db, tmp_path, monkeypatch):
     assert sr.notify_readiness_failures(db) == 0
     titles = {n.title for n in db.query(Notification).all()}
     assert "Not ready: Analysis workers" in titles
+
+
+def test_clinvar_index_from_older_release_is_reported(tmp_path, monkeypatch):
+    import sqlite3
+
+    from backend.app.adapters.evidence.clinvar import clinvar_index_path
+    from backend.app.config import settings
+
+    monkeypatch.setattr(settings, "resource_cache_root", str(tmp_path))
+    resource = _resource(None, provider="NCBI ClinVar")
+    assert "not built" in sr._derived_index_note(resource)
+    path = clinvar_index_path(str(tmp_path), resource.id, resource.version, resource.genome_build)
+    path.parent.mkdir(parents=True)
+    with sqlite3.connect(path) as connection:
+        connection.execute("CREATE TABLE metadata (key TEXT, value TEXT)")
+        connection.execute("INSERT INTO metadata VALUES ('schema_version', '3')")
+    assert "older release" in sr._derived_index_note(resource)
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE metadata SET value = '4'")
+    assert sr._derived_index_note(resource) is None

@@ -87,6 +87,29 @@ def resource_file_issues(resource) -> list[str]:
     return problems
 
 
+def _derived_index_note(resource) -> str | None:
+    """A derived query index (ClinVar) built by an older SIRALOOM release is rebuilt before it can be used."""
+    if str(resource.provider or "").upper() not in {"NCBI CLINVAR", "CLINVAR"} or not resource.genome_build:
+        return None
+    import sqlite3
+    from contextlib import closing
+
+    from backend.app.adapters.evidence.clinvar import CLINVAR_INDEX_SCHEMA_VERSION, clinvar_index_path
+    from backend.app.config import settings
+
+    path = clinvar_index_path(settings.resource_cache_root, resource.id, resource.version, resource.genome_build)
+    if not path.is_file():
+        return f"ClinVar query index not built yet ({path})"
+    try:
+        with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as connection:
+            version = dict(connection.execute("SELECT key, value FROM metadata").fetchall()).get("schema_version")
+    except sqlite3.Error as exc:
+        return f"ClinVar query index unreadable: {exc}"
+    if version != CLINVAR_INDEX_SCHEMA_VERSION:
+        return f"ClinVar query index is from an older release (format {version}, this release uses {CLINVAR_INDEX_SCHEMA_VERSION})"
+    return None
+
+
 def _workers_alive(timeout: float = 2.0) -> tuple[bool, str]:
     try:
         from backend.app.infrastructure.queue.celery_app import celery_app
@@ -251,7 +274,14 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
     stale = {r.id: (age, cycle) for r, age, cycle in stale_resources(db)}
     for resource in active:
         problems = resource_file_issues(resource)
+        index_note = _derived_index_note(resource)
         used = resource.id in selected_resources
+        if index_note and not problems:
+            checks.append(_check(f"resource:{resource.id}", "Data and tools", f"{resource.name} {resource.version}",
+                                 WARN, index_note,
+                                 "Leave the server running: the scheduled index task rebuilds it (a full ClinVar "
+                                 "release takes about an hour). Analyses started before it finishes wait for it."))
+            continue
         if problems:
             checks.append(_check(f"resource:{resource.id}", "Data and tools", f"{resource.name} {resource.version}",
                                  FAIL if used else WARN, "; ".join(problems)[:1200],

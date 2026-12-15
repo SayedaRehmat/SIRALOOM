@@ -280,3 +280,59 @@ def test_clinvar_indexes_duplications_that_carry_only_vcf_location_attributes(tm
     assert vcv[0].review_status == "reviewed by expert panel"
     # The gene-level location (no alleles) must not create a record.
     assert provider.query_variant(chromosome="2", position=47783145, reference="A", alternate="AT") == []
+
+
+def test_submitted_records_use_the_real_release_layout(tmp_path):
+    """Layout copied from ClinVarVCVRelease_2026-12 (SCV000020633): class and review status sit directly under
+    <Classification>, the submitter is an attribute of <ClinVarAccession>, the condition is an ElementValue.
+    The earlier fixture used the aggregate record's layout for submissions, so every SCV class read as empty."""
+    path = tmp_path / "ClinVarVCVRelease_2026-12.xml.gz"
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<ClinVarVariationRelease ReleaseDate="2026-12-01">
+  <VariationArchive Accession="VCV000000025" Version="5" VariationID="25">
+    <ClassifiedRecord>
+      <SimpleAllele VariationID="25">
+        <Location>
+          <SequenceLocation Assembly="GRCh38" Chr="3" start="98593745" stop="98593745" positionVCF="98593745"
+              referenceAlleleVCF="C" alternateAlleleVCF="T" referenceAllele="C" alternateAllele="T"/>
+        </Location>
+      </SimpleAllele>
+      <RCVList><RCVAccession Accession="RCV000000025" Version="3"/></RCVList>
+      <Classifications>
+        <GermlineClassification>
+          <ReviewStatus>reviewed by expert panel</ReviewStatus>
+          <Description>Pathogenic</Description>
+        </GermlineClassification>
+      </Classifications>
+      <ClinicalAssertionList>
+        <ClinicalAssertion ID="20633" ContributesToAggregateClassification="true">
+          <ClinVarAccession Accession="SCV000020633" Type="SCV" Version="4" SubmitterName="Example Expert Panel" OrgID="3"/>
+          <RecordStatus>current</RecordStatus>
+          <Classification DateLastEvaluated="1997-01-01">
+            <ReviewStatus>reviewed by expert panel</ReviewStatus>
+            <GermlineClassification>Pathogenic</GermlineClassification>
+          </Classification>
+          <Assertion>variation to disease</Assertion>
+          <TraitSet Type="Disease">
+            <Trait Type="Disease">
+              <Name><ElementValue Type="Preferred">COPROPORPHYRIA</ElementValue></Name>
+            </Trait>
+          </TraitSet>
+        </ClinicalAssertion>
+      </ClinicalAssertionList>
+    </ClassifiedRecord>
+  </VariationArchive>
+</ClinVarVariationRelease>
+"""
+    with gzip.open(path, "wb") as handle:
+        handle.write(xml.encode())
+    provider = ClinVarVCVProvider.from_execution_contract(
+        resolved=_resolved(path), resource_location=str(path), genome_build="GRCh38",
+        index_root=str(tmp_path / "cache"))
+    records = {r.record_type: r for r in provider.query_variant(chromosome="3", position=98593745, reference="C", alternate="T")}
+    scv = records["SCV"]
+    assert scv.payload["classification"] == "Pathogenic"
+    assert scv.payload["review_status"] == "reviewed by expert panel"
+    assert scv.payload["submitter"] == "Example Expert Panel"
+    assert scv.payload["condition"] == "COPROPORPHYRIA"
+    assert records["VCV"].payload["classification"] == "Pathogenic"

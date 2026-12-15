@@ -465,6 +465,9 @@ class ACMGSpecificationAssessmentService:
                 for r in evaluator_results
             ]
 
+        evaluator_results = _expert_panel_conflict_guard(
+            evaluator_results, _expert_assertion(db, analysis.id, variant.id))
+
         # Evaluators may identify upstream observations, but ACMG criteria must
         # reference persisted Evidence records. Never place PopulationObservation
         # identifiers directly into CriterionAssessment.evidence_ids.
@@ -1254,6 +1257,54 @@ def _splice_guard_bp4(result: EvaluatorResult, variant_context: dict, predictor_
         "(ClinGen SVI splicing recommendations, Walker et al. 2023).",
         evidence_ids=(), metadata={**(result.metadata or {}), "splice_guard": splice_terms},
     )
+
+
+EXPERT_REVIEW_STATUSES = frozenset({"reviewed by expert panel", "practice guideline"})
+PATHOGENIC_CLASSES = frozenset({"pathogenic", "likely pathogenic", "pathogenic/likely pathogenic"})
+BENIGN_CLASSES = frozenset({"benign", "likely benign", "benign/likely benign"})
+
+
+def _expert_assertion(db: Session, analysis_id: Any, variant_id: Any) -> dict[str, Any] | None:
+    """ClinVar's expert-panel (3-star) or practice-guideline (4-star) classification of this exact variant."""
+    from backend.app.infrastructure.db.models import Evidence
+
+    rows = db.scalars(select(Evidence).where(Evidence.analysis_id == analysis_id, Evidence.variant_id == variant_id,
+                                             Evidence.evidence_type == "CLINICAL_DATABASE")).all()
+    for row in rows:
+        payload = row.payload or {}
+        review = str(payload.get("review_status") or "").strip().lower()
+        classification = str(payload.get("classification") or "").strip().lower()
+        if review in EXPERT_REVIEW_STATUSES and classification:
+            accession = payload.get("accession") or (payload.get("vcv") or {}).get("accession")
+            return {"classification": payload.get("classification"), "review_status": payload.get("review_status"),
+                    "accession": accession, "evidence_id": str(row.id),
+                    "direction": "PATHOGENIC" if classification in PATHOGENIC_CLASSES
+                    else "BENIGN" if classification in BENIGN_CLASSES else None}
+    return None
+
+
+def _expert_panel_conflict_guard(results: list[EvaluatorResult], expert: dict[str, Any] | None) -> list[EvaluatorResult]:
+    """Do not propose criteria pointing against an expert-panel classification of the same variant.
+
+    Found by the ClinGen expert-panel benchmark: BS1 was proposed from allele frequency for recessive pathogenic
+    variants (GAA c.-32-13T>G, HBB c.92+5G>C) that expert panels classify Pathogenic. Frequency thresholds alone
+    cannot overrule a curated expert classification; the reviewer must reconcile the two.
+    """
+    if not expert or expert.get("direction") not in {"PATHOGENIC", "BENIGN"}:
+        return results
+    against = "BENIGN" if expert["direction"] == "PATHOGENIC" else "PATHOGENIC"
+    guarded = []
+    for result in results:
+        if result.status == "PROPOSED" and result.direction == against:
+            guarded.append(EvaluatorResult(
+                result.criterion, False, None, result.direction, "REQUIRES_REVIEW",
+                f"{result.criterion} not proposed: ClinVar {expert.get('accession') or ''} is classified "
+                f"{expert['classification']} ({expert['review_status']}). The automated evidence points the other "
+                f"way; the reviewer reconciles it with the expert classification. Automated reason: {result.reason}",
+                evidence_ids=(), metadata={**(result.metadata or {}), "expert_panel_conflict": expert}))
+        else:
+            guarded.append(result)
+    return guarded
 
 
 def _laboratory_gene_curation(db: Session, analysis: Analysis, gene: str) -> dict | None:

@@ -225,7 +225,7 @@ def _file_identity(path: Path) -> tuple[int, int, int]:
 # Version 2: insertions and duplications indexed from their VCF-style location attributes.
 # 3: record digests are SHA-256 of the indexed record content (previously of the re-serialised
 #    XML, which dominated build time); indexes are built after the bulk load.
-CLINVAR_INDEX_SCHEMA_VERSION = "3"
+CLINVAR_INDEX_SCHEMA_VERSION = "4"
 LOCATION_KEYS = ("Assembly", "Chr", "start", "stop", "referenceAllele", "alternateAllele",
                  "positionVCF", "referenceAlleleVCF", "alternateAlleleVCF")
 
@@ -547,16 +547,19 @@ def _rows_from_variation_archive(
         )
 
         for assertion in assertions:
-            classification = _text_at(assertion, "Classification/GermlineClassification/Description")
-            review_status = _text_at(assertion, "Classification/GermlineClassification/ReviewStatus") if assertion is not None else None
-            condition = _first_descendant_text(
-                assertion,
-                {"Trait", "Condition"},
+            # Submitted records (SCV) put the class and review status directly under <Classification>
+            # (<GermlineClassification>Pathogenic</GermlineClassification>); only the aggregate record wraps them
+            # in <Description>. Reading the aggregate's layout here left every submission's class empty.
+            classification = (
+                _text_at(assertion, "Classification/GermlineClassification")
+                or _text_at(assertion, "Classification/GermlineClassification/Description")
             ) if assertion is not None else None
-            submitter = _first_descendant_text(
-                assertion,
-                {"SubmitterName", "Submitter", "Organization"},
+            review_status = (
+                _text_at(assertion, "Classification/ReviewStatus")
+                or _text_at(assertion, "Classification/GermlineClassification/ReviewStatus")
             ) if assertion is not None else None
+            condition = _scv_condition(assertion)
+            submitter = _scv_submitter(assertion)
             assertion_method = _attribute_value(
                 assertion,
                 element_name="Attribute",
@@ -701,6 +704,29 @@ def _text_at(element: ET.Element | None, path: str) -> str | None:
         if current is None:
             return None
     return _normalize_text(current.text if current is not None else None)
+
+
+def _scv_submitter(assertion: ET.Element | None) -> str | None:
+    if assertion is None:
+        return None
+    for node in assertion.iter():
+        if _local_name(node.tag) == "ClinVarAccession" and node.attrib.get("SubmitterName"):
+            return _normalize_text(node.attrib["SubmitterName"])
+    return _first_descendant_text(assertion, {"SubmitterName", "Submitter", "Organization"})
+
+
+def _scv_condition(assertion: ET.Element | None) -> str | None:
+    """The submitted condition's preferred name (TraitSet/Trait/Name/ElementValue[@Type=Preferred])."""
+    if assertion is None:
+        return None
+    for trait_set in (n for n in assertion if _local_name(n.tag) == "TraitSet"):
+        values = [n for n in trait_set.iter() if _local_name(n.tag) == "ElementValue"]
+        preferred = [n for n in values if n.attrib.get("Type") == "Preferred"]
+        for node in preferred or values:
+            text = _normalize_text(node.text)
+            if text:
+                return text
+    return None
 
 
 def _first_descendant_text(
