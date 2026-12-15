@@ -420,6 +420,11 @@ class ACMGSpecificationAssessmentService:
                         evidence_ids=predictor_evidence_ids,
                     )
                     result = _splice_guard_bp4(result, variant_context, predictor_context)
+                    result = _with_splicing_prediction(result, variant_context, normalized.get("splice") or {})
+                    if (result.metadata or {}).get("splice_evidence") and not result.evidence_ids:
+                        result = replace(result, evidence_ids=_predictor_evidence_ids(
+                            db, analysis_id=analysis.id, variant_id=variant.id, annotation=annotation,
+                            predictor="spliceai", score=(normalized.get("splice") or {}).get("spliceai")))
                 elif criterion == "PVS1":
                     result = evaluate_pvs1(variant_context, profile=profile)
                 elif criterion in {"PS1", "PM5"}:
@@ -1231,6 +1236,34 @@ SPLICE_SENSITIVE_TERMS = frozenset({
     "splice_polypyrimidine_tract_variant", "splice_donor_variant", "splice_acceptor_variant",
 })
 SPLICING_PREDICTORS = ("spliceai", "spliceai_ds_max", "spliceai_pred_ds_ag", "spliceai_pred_ds_dg")
+
+
+def _with_splicing_prediction(result: EvaluatorResult, variant_context: dict, splice: dict) -> EvaluatorResult:
+    """Combine the missense predictor's PP3/BP4 with SpliceAI (ClinGen SVI, Walker et al. 2023).
+
+    * PP3: met by either a missense or a splicing prediction (counted once).
+    * BP4 for a missense: the missense predictor must be benign *and* SpliceAI must not predict splicing impact.
+    * BP4 for other variants (synonymous, intronic, UTR): from SpliceAI alone.
+    """
+    from backend.app.acmg.evaluators import SPLICEAI_BP4_MAX, evaluate_splicing_pp3_bp4
+
+    splice_result = evaluate_splicing_pp3_bp4(variant_context, splice, criterion=result.criterion)
+    score = splice.get("spliceai")
+    if result.criterion == "PP3":
+        if result.status == "PROPOSED" or splice_result is None:
+            return result
+        return splice_result if splice_result.status == "PROPOSED" else result
+    # BP4
+    if splice_result is not None:  # not a missense: SpliceAI decides
+        if result.status == "PROPOSED" and splice_result.status != "PROPOSED":
+            return splice_result
+        return splice_result if splice_result.status == "PROPOSED" or result.status != "PROPOSED" else result
+    if result.status == "PROPOSED" and score is not None and float(score) > SPLICEAI_BP4_MAX:
+        return EvaluatorResult("BP4", False, None, "BENIGN", "NOT_MET",
+                               f"BP4 not met: the missense predictor is benign but SpliceAI maximum delta {float(score):.2f} > "
+                               f"{SPLICEAI_BP4_MAX} predicts a splicing impact (ClinGen SVI splicing, Walker et al. 2023).",
+                               metadata={**(result.metadata or {}), "spliceai": float(score)})
+    return result
 
 
 def _splice_guard_bp4(result: EvaluatorResult, variant_context: dict, predictor_context: dict) -> EvaluatorResult:

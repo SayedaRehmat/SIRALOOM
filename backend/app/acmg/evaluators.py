@@ -855,3 +855,42 @@ def evaluate_pm1(variant: dict[str, Any], gene_entry: dict[str, Any] | None) -> 
     return EvaluatorResult("PM1", False, None, "PATHOGENIC", "NOT_MET",
                            f"PM1 not met: protein position {position} is outside the laboratory's curated regions.",
                            metadata={"gene_curation": gene_entry, "protein_position": position})
+
+
+# ClinGen SVI splicing recommendations (Walker et al., Am J Hum Genet 2023;110:1046-1067): SpliceAI maximum delta
+# score >= 0.2 supports a splicing impact (PP3); <= 0.1 supports no impact (BP4). Scores between are not used.
+SPLICEAI_PP3_MIN = 0.2
+SPLICEAI_BP4_MAX = 0.1
+MISSENSE_TERMS = frozenset({"missense_variant", "protein_altering_variant"})
+
+
+def evaluate_splicing_pp3_bp4(variant_context: dict[str, Any], splice: dict[str, Any], *, criterion: str) -> EvaluatorResult | None:
+    """PP3/BP4 from SpliceAI for variants a missense predictor does not cover (or does not settle).
+
+    Returns None when SpliceAI was not run for the variant (the laboratory has no licensed SpliceAI resource),
+    so the caller keeps its own result.
+    """
+    score = _finite_float(splice.get("spliceai"))
+    if score is None:
+        return None
+    terms = {t.strip() for t in str(variant_context.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
+    reference = "ClinGen SVI splicing (Walker et al. 2023): SpliceAI"
+    if criterion == "PP3":
+        if score >= SPLICEAI_PP3_MIN:
+            return EvaluatorResult("PP3", True, "SUPPORTING", "PATHOGENIC", "PROPOSED",
+                                   f"{reference} maximum delta {score:.2f} ≥ {SPLICEAI_PP3_MIN}: predicted splicing impact.",
+                                   metadata={"predictor": "SpliceAI", "score": score, "splice_evidence": True})
+        return EvaluatorResult("PP3", False, None, "PATHOGENIC", "NOT_MET",
+                               f"{reference} maximum delta {score:.2f} < {SPLICEAI_PP3_MIN}.",
+                               metadata={"predictor": "SpliceAI", "score": score})
+    if criterion == "BP4":
+        if terms & MISSENSE_TERMS:
+            return None  # a missense needs both the missense and the splice predictor benign; the caller combines
+        if score <= SPLICEAI_BP4_MAX:
+            return EvaluatorResult("BP4", True, "SUPPORTING", "BENIGN", "PROPOSED",
+                                   f"{reference} maximum delta {score:.2f} ≤ {SPLICEAI_BP4_MAX}: no predicted splicing impact.",
+                                   metadata={"predictor": "SpliceAI", "score": score, "splice_evidence": True})
+        return EvaluatorResult("BP4", False, None, "BENIGN", "NOT_MET",
+                               f"{reference} maximum delta {score:.2f} > {SPLICEAI_BP4_MAX}.",
+                               metadata={"predictor": "SpliceAI", "score": score})
+    raise ValueError("criterion must be PP3 or BP4")
