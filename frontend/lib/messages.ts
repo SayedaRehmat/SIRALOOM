@@ -682,6 +682,12 @@ export type TranslationKey =
   | "candidates.part.phenotype"
   | "candidates.part.inheritance"
   | "candidates.part.family"
+  | "phenotypeIntake.noteSection"
+  | "phenotypeIntake.noteHelp"
+  | "phenotypeIntake.noteFind"
+  | "phenotypeIntake.noteAccept"
+  | "phenotypeIntake.noteAdded"
+  | "phenotypeIntake.noteUnavailable"
   | "integration.title"
   | "integration.intro"
   | "integration.loadFailed"
@@ -2671,6 +2677,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "candidates.part.phenotype": "phenotype",
     "candidates.part.inheritance": "inheritance",
     "candidates.part.family": "family",
+    "phenotypeIntake.noteSection": "From the clinical note",
+    "phenotypeIntake.noteHelp": "Paste the referral or clinic note. SIRALOOM finds HPO terms written in it (negations and relatives' findings are recognised). Nothing is recorded until you accept a term, and the note is not stored.",
+    "phenotypeIntake.noteFind": "Find HPO terms",
+    "phenotypeIntake.noteAccept": "Accept",
+    "phenotypeIntake.noteAdded": "Added",
+    "phenotypeIntake.noteUnavailable": "No approved HPO release is available for this laboratory.",
     "integration.title": "LIMS and hospital integration",
     "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
     "integration.loadFailed": "Integration settings could not be loaded.",
@@ -4415,6 +4427,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "candidates.part.phenotype": "النمط الظاهري",
     "candidates.part.inheritance": "الوراثة",
     "candidates.part.family": "العائلة",
+    "phenotypeIntake.noteSection": "من الملاحظة السريرية",
+    "phenotypeIntake.noteHelp": "الصق ملاحظة الإحالة أو العيادة. يجد SIRALOOM مصطلحات HPO المكتوبة فيها (مع تمييز النفي ونتائج الأقارب). لا يُسجل شيء حتى تقبل المصطلح، ولا تُحفظ الملاحظة.",
+    "phenotypeIntake.noteFind": "البحث عن مصطلحات HPO",
+    "phenotypeIntake.noteAccept": "قبول",
+    "phenotypeIntake.noteAdded": "أُضيف",
+    "phenotypeIntake.noteUnavailable": "لا يتوفر إصدار HPO معتمد لهذا المختبر.",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
     "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
     "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",

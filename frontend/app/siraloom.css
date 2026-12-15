@@ -177,3 +177,4 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .candidate-list > li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
 .candidate-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .candidate-list ul { margin: 6px 0; padding-inline-start: 18px; font-size: 13px; }
+.note-suggestions { list-style: none; padding: 0; display: grid; gap: 6px; margin-top: 8px; }

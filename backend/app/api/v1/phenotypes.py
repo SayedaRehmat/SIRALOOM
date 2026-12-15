@@ -330,6 +330,45 @@ def search_case_phenotype_terms(
     }
 
 
+class NoteSuggestionRequest(BaseModel):
+    note: str = Field(min_length=3, max_length=20000)
+
+
+@router.post("/cases/{case_id}/phenotype-suggestions")
+def suggest_phenotypes_from_note(
+    case_id: UUID,
+    body: NoteSuggestionRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """HPO terms found in a clinical note (exact HPO wording, negation-aware) for a person to accept or reject.
+
+    Nothing is recorded: accepted terms are added through the normal phenotype entry, so each keeps its own
+    audit record. The note itself is not stored.
+    """
+    from backend.app.domain.note_phenotypes import build_phrase_index, suggest_terms
+
+    case = db.get(Case, case_id)
+    if not case:
+        raise HTTPException(404, "Case not found")
+    require_case_permission(case, principal, db, "read")
+    try:
+        resource, _execution, ontology = _hpo_runtime(db, case)
+    except (ResourceExecutionError, ProviderRegistryError, HPOOntologyError, ValueError):
+        ontology = None
+    if ontology is None:
+        return {"availability": "UNAVAILABLE", "reason": "NO_SINGLE_APPROVED_AND_QUALIFIED_HPO_RESOURCE", "suggestions": []}
+    index = getattr(ontology, "_note_phrase_index", None)
+    if index is None:
+        index = build_phrase_index(ontology.terms)
+        try:
+            ontology._note_phrase_index = index
+        except AttributeError:
+            pass
+    return {"availability": "AVAILABLE", "ontology_release": ontology.release,
+            "suggestions": suggest_terms(body.note, index)}
+
+
 @router.get("/cases/{case_id}/phenotypes")
 def list_case_phenotypes(
     case_id: UUID,
