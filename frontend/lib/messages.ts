@@ -172,6 +172,9 @@ export type TranslationKey =
   | "workspace.toolchainProfile"
   | "workspace.toolchainUnavailable"
   | "workspace.toolchainDefault"
+  | "workspace.pipelineName"
+  | "workspace.pipelineValidated"
+  | "workspace.technicalDetails"
   | "workspace.assayProfile"
   | "workspace.noClinicalAssay"
   | "workspace.assayQcGateNotice"
@@ -638,6 +641,22 @@ export type TranslationKey =
   | "policies.lofLoaded"
   | "policies.approveLof"
   | "resources.supersedeConfirm"
+  | "readiness.title"
+  | "readiness.intro"
+  | "readiness.run"
+  | "readiness.running"
+  | "readiness.loadFailed"
+  | "readiness.status.READY"
+  | "readiness.status.READY_WITH_WARNINGS"
+  | "readiness.status.NOT_READY"
+  | "readiness.counts"
+  | "readiness.checkedAt"
+  | "readiness.showPassing"
+  | "readiness.allPass"
+  | "readiness.check.PASS"
+  | "readiness.check.WARN"
+  | "readiness.check.FAIL"
+  | "readiness.fix"
   | "integration.title"
   | "integration.intro"
   | "integration.loadFailed"
@@ -2586,6 +2605,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofLoaded": "{count} genes loaded for review.",
     "policies.approveLof": "Approve LoF gene list",
     "resources.supersedeConfirm": "Activate this resource and supersede the one currently active? Analyses already run keep the resource they used.",
+    "readiness.title": "System readiness",
+    "readiness.intro": "Everything an analysis depends on, checked daily and before every analysis and reanalysis. An analysis is not queued while a required item fails.",
+    "readiness.run": "Run check now",
+    "readiness.running": "Checking…",
+    "readiness.loadFailed": "Readiness check could not run",
+    "readiness.status.READY": "Ready",
+    "readiness.status.READY_WITH_WARNINGS": "Ready, with warnings",
+    "readiness.status.NOT_READY": "Not ready",
+    "readiness.counts": "{pass} passed · {warn} warnings · {fail} failed",
+    "readiness.checkedAt": "Checked",
+    "readiness.showPassing": "Show passing checks",
+    "readiness.allPass": "Every check passed.",
+    "readiness.check.PASS": "Pass",
+    "readiness.check.WARN": "Warning",
+    "readiness.check.FAIL": "Fail",
+    "readiness.fix": "How to fix",
     "integration.title": "LIMS and hospital integration",
     "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
     "integration.loadFailed": "Integration settings could not be loaded.",
@@ -3345,6 +3380,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.toolchainProfile": "Scientific execution profile",
     "workspace.toolchainUnavailable": "Unable to load deployment profiles · the configured default will be used",
     "workspace.toolchainDefault": "Deployment default",
+    "workspace.pipelineName": "SIRALOOM Germline SNV/Indel Pipeline",
+    "workspace.pipelineValidated": "Validated by your laboratory · the same pipeline is used for every case",
+    "workspace.technicalDetails": "Technical details",
     "workspace.assayProfile": "Laboratory assay QC profile",
     "workspace.noClinicalAssay": "No assay selected · analytical evaluation only",
     "workspace.assayQcGateNotice": "Report sign-out requires an active assay profile and a PASS QC assessment.",
@@ -4286,6 +4324,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofLoaded": "حُمّلت {count} جينات للمراجعة.",
     "policies.approveLof": "اعتماد قائمة جينات فقدان الوظيفة",
     "resources.supersedeConfirm": "تفعيل هذا المورد واستبدال المورد المفعّل حاليًا؟ تحتفظ التحليلات المنجزة بالمورد الذي استخدمته.",
+    "readiness.title": "جاهزية النظام",
+    "readiness.intro": "كل ما يعتمد عليه التحليل، يُفحص يومياً وقبل كل تحليل وإعادة تحليل. لا يُدرج أي تحليل في قائمة الانتظار ما دام عنصر مطلوب غير جاهز.",
+    "readiness.run": "تشغيل الفحص الآن",
+    "readiness.running": "جارٍ الفحص…",
+    "readiness.loadFailed": "تعذر تشغيل فحص الجاهزية",
+    "readiness.status.READY": "جاهز",
+    "readiness.status.READY_WITH_WARNINGS": "جاهز مع تنبيهات",
+    "readiness.status.NOT_READY": "غير جاهز",
+    "readiness.counts": "{pass} ناجح · {warn} تنبيهات · {fail} فاشل",
+    "readiness.checkedAt": "آخر فحص",
+    "readiness.showPassing": "إظهار الفحوص الناجحة",
+    "readiness.allPass": "نجحت جميع الفحوص.",
+    "readiness.check.PASS": "ناجح",
+    "readiness.check.WARN": "تنبيه",
+    "readiness.check.FAIL": "فاشل",
+    "readiness.fix": "طريقة الإصلاح",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
     "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
     "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",
@@ -5045,6 +5099,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.toolchainProfile": "ملف تنفيذ الأدوات العلمية",
     "workspace.toolchainUnavailable": "تعذر تحميل ملفات النشر · سيتم استخدام الملف الافتراضي المهيأ",
     "workspace.toolchainDefault": "الافتراضي للنشر",
+    "workspace.pipelineName": "مسار SIRALOOM للمتغيرات الجرثومية SNV/Indel",
+    "workspace.pipelineValidated": "معتمد من مختبرك · يُستخدم المسار نفسه لكل حالة",
+    "workspace.technicalDetails": "التفاصيل التقنية",
     "workspace.assayProfile": "ملف ضبط جودة الفحص المخبري",
     "workspace.noClinicalAssay": "لم يتم اختيار فحص · للتقييم التحليلي فقط",
     "workspace.assayQcGateNotice": "يتطلب اعتماد التقرير ملف فحص نشطاً وتقييم جودة ناجحاً.",

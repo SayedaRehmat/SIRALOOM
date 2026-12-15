@@ -1,0 +1,89 @@
+# SIRALOOM failure-mode catalogue (SNV/indel workflow)
+
+Each row is one thing that can go wrong in a laboratory, what SIRALOOM does about it, what the user sees,
+and the test that proves it. A row without a test is not finished. Tests are in `tests/` unless marked
+**chaos** (fault injection against the running services: `scripts/validation/chaos_workflow.py`, report in
+the validation package) or **lab** (run on the AWS laboratory installation).
+
+The design rule: **a known problem must be found before a patient is queued, not part-way through.** That is
+the job of the readiness check (System readiness page, daily task, and the gate in front of every analysis and
+reanalysis start). Failures that cannot be known in advance (crash, power loss) must be survived: the analysis
+resumes where it stopped and gives the same result as an undisturbed run.
+
+## 1. Known before the analysis starts (readiness check)
+
+| # | Failure | Detection | What SIRALOOM does | User sees | Test |
+|---|---|---|---|---|---|
+| R1 | No analysis worker running | worker ping | Start refused (409 `SYSTEM_NOT_READY`); daily notification | "No analysis worker is running … start the worker service" | `test_system_readiness.py::test_runtime_gate_blocks_missing_files_and_no_worker` |
+| R2 | A required resource file was deleted or the volume not mounted | file existence of the plan's selected resources | Start and reanalysis refused; nothing changed | resource name, missing path, "restore the files…" | `test_system_readiness.py::test_missing_file_and_missing_index_are_reported`, `…::test_runtime_gate_blocks_missing_files_and_no_worker` |
+| R3 | Index (.tbi/.csi) missing next to a region-queried file | sidecar check | as R2 | "index (.tbi/.csi) missing for …" | `test_system_readiness.py::test_missing_file_and_missing_index_are_reported` |
+| R4 | VEP plugin data (REVEL, AlphaMissense) missing | every absolute path in the execution toolchain | as R2 | plugin file path | `test_system_readiness.py::test_toolchain_paths_are_checked_including_nested_plugins` |
+| R5 | Exomiser data release folder missing | `<release>_hg38`, `<release>_phenotype` | as R2 (when Exomiser is required) / warning when optional | missing folder | `test_system_readiness.py::test_exomiser_data_release_folders` |
+| R6 | Two active copies of one resource (resolver cannot choose) | profile resolution; activation guard | Activation refused unless the director supersedes the old copy | "could not choose …" with supersede confirmation | `test_resource_activation_conflict.py` |
+| R7 | Required capability has no active resource | profile resolution | Analysis BLOCKED with named capability; System page FAIL | capability and fix | `test_analysis_resource_profiles.py`, `test_system_readiness.py::test_laboratory_readiness_report` |
+| R8 | Database schema older than the release | `alembic_version` vs release head | System page FAIL | "Run the database upgrade" | `test_system_readiness.py` (schema check runs in every report) — found a real out-of-date local database during development |
+| R9 | Storage missing, read-only or nearly full | `inspect_storage_root` | Upload and start refused when capacity is insufficient; warning under 20 GB | free space and path | `test_storage_capacity.py`, `test_upload_capacity_policy.py`, `test_system_readiness.py::test_laboratory_readiness_report` |
+| R10 | Wrong bcftools/htslib build on the worker | version check; worker refuses a different profile | Task refused by the worker; System page FAIL | installed vs validated version | `test_toolchain_profiles.py`, `test_worker_dispatch_generation_fence.py` |
+| R11 | Resource older than the publisher's release cycle | `stale_resources` | Warning; notification to stewards | "Register the newer release" | `test_resource_currency.py` |
+| R12 | Resource file changed after qualification | SHA-256 at qualification and staging | Activation blocked; qualification fails | blocker code | `test_resource_qualification.py`, `test_resource_staging.py` |
+| R13 | Tool and data versions that do not belong together (VEP cache vs VEP, Exomiser CLI vs data) | compatibility catalogue | Qualification blocked | "TOOL_DATA_INCOMPATIBLE" | `test_compatibility_catalog.py` |
+| R14 | Licensed source without licence (OMIM, HGMD) | licence check at registration | Not activatable; evidence marked unavailable | licence requirement | `test_licensed_evidence_sources.py`, `test_license.py` |
+| R15 | Failed LIMS result deliveries | outbound message status | Retries with back-off (8 attempts); System page warning | count and Retry button | `test_integration_service.py` |
+
+## 2. Input problems (found at upload, before analysis)
+
+| # | Failure | What SIRALOOM does | Test |
+|---|---|---|---|
+| I1 | Not a VCF / truncated / corrupt gzip | artifact INVALID with reason | `test_vcf_validation.py`, `test_artifact_validation.py` |
+| I2 | Wrong genome build (GRCh37 file for a GRCh38 analysis) | rejected by contig/length check | `test_reference_build_known_answers.py`, `test_analysis_input_validation.py` |
+| I3 | Sample name in VCF does not match the specimen | rejected | `test_analysis_input_validation.py`, `test_specimen_identity_conflict.py` |
+| I4 | Same specimen registered twice | 409, no duplicate | `test_specimen_duplicate.py` |
+| I5 | Same file uploaded twice / retry after a dropped connection | idempotent upload, resumable large upload | `test_artifact_upload_idempotency*.py`, `test_large_intake.py` |
+| I6 | Caller fields that differ from the VCF standard (DRAGEN, GATK, DeepVariant) | laboratory caller policy or director's documented acceptance | `test_caller_semantic_review.py`, `test_vcf_caller_profiles.py`, `test_vcf_dragen_gp_semantics.py` |
+| I7 | Unsupported record types (SV, CNV, repeat, mitochondrial) | routed out and listed, not silently dropped | `test_unsupported_vcf_worker_routing.py`, `test_normalization_artifact_idempotency.py` |
+| I8 | Sex or family relationship does not match the genotypes | identity QC, review required | `test_sample_identity_qc.py`, `test_m10_pedigree_inheritance.py` |
+| I9 | File larger than the configured limit | refused before transfer | `test_upload_capacity_policy.py` |
+
+## 3. Crashes during an analysis (survived and resumed)
+
+The chaos harness starts a real analysis, waits for the named step to be running, injects the fault, and
+lets the platform's own recovery finish the run. Pass criterion: final state and the result fingerprint
+(step outcomes, annotation count, population observations, evidence counts, ACMG hash) identical to an
+undisturbed run of the same file.
+
+| # | Fault | Steps covered | Mechanism | Test |
+|---|---|---|---|---|
+| C1 | Worker killed (`kill -9`) | validate_input, normalize, annotate, population, build_evidence, acmg_assessment | execution lease expires → recovery task requeues → step resumes from its last committed checkpoint | **chaos** `worker_kill` × 6; `test_worker_loss_recovery_matrix.py`, `test_execution_recovery.py` |
+| C2 | Worker restarted (graceful) | same 6 | acks-late redelivery; idempotent stage artifacts | **chaos** `worker_restart` × 6; `test_actual_annotation_stage_redelivery.py`, `test_actual_population_stage_redelivery.py` |
+| C3 | Database restarted | same 6 | step retried on connection loss; nothing half-written (transactions) | **chaos** `db_restart` × 6; `test_stage_infrastructure_retry_contract.py` |
+| C4 | Queue broker restarted (Redis, no persistence) | same 6 | durable dispatch outbox republishes lost messages | **chaos** `broker_restart` × 6; `test_analysis_dispatch_outbox.py`, `test_queue_dispatch_recovery.py` |
+| C5 | Power loss (everything killed at once) | same 6 | all of the above together | **chaos** `power_loss` × 6 |
+| C6 | Disk filled by a large genome's intermediate files | normalize/annotate | per-analysis scratch, removed on resume | `test_analysis_scratch.py`; **lab** genome resume |
+| C7 | Resumed run writes an artifact already written by the first attempt | any | idempotent artifacts bound to workflow provenance | `test_normalization_artifact_idempotency.py`, `test_vcf_normalization_post_commit_replay.py` |
+| C8 | Two workers pick the same analysis | any | execution lock and generation fence | `test_worker_dispatch_generation_fence.py`, `test_celery_dispatch_fence_audit.py` |
+| C9 | External evidence service down (GeneBe, ClinGen API) | population, evidence | bounded retry, then the gap is shown for review (never treated as "absent") | `test_genebe_retry.py`, `test_population_provider_retry.py`, `test_workflow_population_gap_review.py` |
+| C10 | User cancels | any | cancel requested, worker stops at the next checkpoint | `test_analysis_cancel.py` |
+
+## 4. Review, sign-out and reanalysis
+
+| # | Failure | What SIRALOOM does | Test |
+|---|---|---|---|
+| S1 | Two people sign the same report | analysis lock; second is refused | `test_report_signout_analysis_lock.py` |
+| S2 | Crash between sign-out and PDF/FHIR write | compensation and replay give the same report | `test_report_artifact_commit_compensation.py`, `test_report_artifact_replay_idempotency.py` |
+| S3 | Reviewer is the same person as the analyst when the laboratory requires independence | refused | `test_review_independence_policy.py` |
+| S4 | Report would omit a reportable variant | fail-closed reportability | `test_workflow_reportability_fail_closed.py` |
+| S5 | Reanalysis while the system is not ready | refused before the child analysis is queued (same gate as R1–R5) | `test_system_readiness.py` (gate), `test_reanalysis_api_contract.py` |
+| S6 | Reanalysis uses different resource versions silently | resource snapshot pinned and compared; report states what changed | `test_reanalysis_resource_snapshot_pins.py`, `test_reanalysis_reproducibility_manifest.py` |
+| S7 | Reanalysis report replaces the original | new versioned report; original kept and linked | `test_reanalysis_completion.py`, `test_report_version_identity.py` |
+
+## How to run
+
+```bash
+.venv/bin/python -m pytest -q tests
+```
+
+```bash
+.venv/bin/python scripts/validation/chaos_workflow.py --vcf CASE.vcf.gz --sample SAMPLE --out chaos-report.json
+```
+
+The chaos report and the pytest output are part of the validation package.

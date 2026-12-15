@@ -1510,7 +1510,7 @@ def report_resource_versions(analysis: Analysis) -> dict[str, Any]:
             "checksum": item.get("checksum"), "qualification_version": execution.get("qualification_version"),
         }
     if analysis.toolchain_profile_id:
-        versions.setdefault("TOOLCHAIN", {"name": "Scientific execution profile", "version": analysis.toolchain_profile_id})
+        versions.setdefault("TOOLCHAIN", {"name": "Variant-processing toolchain (BCFtools/HTSlib build)", "version": analysis.toolchain_profile_id})
     if analysis.workflow_id:
         versions.setdefault("WORKFLOW", {"name": analysis.workflow_id, "version": analysis.workflow_version})
     return versions

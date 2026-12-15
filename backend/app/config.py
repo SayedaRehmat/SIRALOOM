@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     # Additional immutable scientific worker profiles enabled by the operator.
     bcftools_enabled_profile_ids: str = ""
     bcftools_executable: str = "bcftools"
+    # Before an analysis or reanalysis is queued, confirm the worker answers and the selected resources' files exist.
+    analysis_runtime_gate: bool = True
     bcftools_version: str = "1.25"
     htslib_version: str = "1.25"
 

@@ -26,6 +26,7 @@ from backend.app.api.v1.membership import router as membership_router
 from backend.app.api.v1.case_access import router as case_access_router
 from backend.app.api.v1.local_auth import router as local_auth_router
 from backend.app.api.v1.platform import router as platform_router
+from backend.app.api.v1.system import router as system_router
 from backend.app.api.v1.gene_panels import router as gene_panels_router
 from backend.app.api.v1.phenotype_prioritisation import router as phenotype_prioritisation_router
 from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
@@ -63,6 +64,7 @@ app.include_router(acmg_router, prefix="/api/v1", dependencies=secured)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(local_auth_router, prefix="/api/v1")
 app.include_router(platform_router, prefix="/api/v1")
+app.include_router(system_router, prefix="/api/v1", dependencies=secured)
 app.include_router(membership_router, prefix="/api/v1")
 app.include_router(clingen_router, prefix="/api/v1", dependencies=secured)
 app.include_router(laboratory_policies_router, prefix="/api/v1", dependencies=secured)

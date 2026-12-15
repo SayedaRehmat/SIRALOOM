@@ -15,7 +15,9 @@ export async function apiJson<T = any>(path: string, init?: RequestInit): Promis
     const detail = body?.detail;
     const message = typeof detail === "string" ? detail
       : Array.isArray(detail) ? detail.map((item: any) => String(item?.msg ?? "").replace(/^Value error, /, "")).filter(Boolean).join("; ")
-      : detail?.message ?? (detail ? JSON.stringify(detail) : "");
+      : detail?.message
+        ? [detail.message, ...(Array.isArray(detail.issues) ? detail.issues.map((item: any) => String(item?.message ?? "")).filter(Boolean) : [])].join(" · ")
+        : (detail ? JSON.stringify(detail) : "");
     throw new Error(message || `HTTP ${response.status}`);
   }
   return body as T;

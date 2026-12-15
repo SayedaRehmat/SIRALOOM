@@ -200,8 +200,12 @@ async function apiFetch(path: string, init?: RequestInit) {
     const validationMessages = Array.isArray(detail)
       ? detail.map(item => String((item as { msg?: unknown })?.msg ?? "").replace(/^Value error, /, "")).filter(Boolean)
       : [];
+    // A not-ready system names each blocking item (missing resource file, no worker) so the user sees the fix.
+    const issueMessages = Array.isArray(detailObject?.issues)
+      ? (detailObject.issues as Array<{ message?: unknown }>).map(item => String(item?.message ?? "")).filter(Boolean)
+      : [];
     const message = typeof detailObject?.message === "string"
-      ? detailObject.message
+      ? [detailObject.message, ...issueMessages].join(" · ")
       : typeof detail === "string"
         ? detail
         : validationMessages.length
@@ -295,6 +299,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [toolchainProfileId, setToolchainProfileId] = useState("");
   const [toolchainProfiles, setToolchainProfiles] = useState<ToolchainProfile[]>([]);
   const [toolchainProfilesUnavailable, setToolchainProfilesUnavailable] = useState(false);
+  const selectedToolchain = toolchainProfiles.find((profile) => profile.id === toolchainProfileId) ?? toolchainProfiles.find((profile) => profile.is_default);
   const [assayId, setAssayId] = useState("");
   const [preflightResult, setPreflightResult] = useState<any>(null);
   const [indication, setIndication] = useState("");
@@ -1369,17 +1374,30 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <option value="WES_GRCh37_STANDARD">{t("workspace.profileWes37")}</option>
             </select>
           </label>
-          <label>{t("workspace.toolchainProfile")}
-            <select value={toolchainProfileId} disabled={!toolchainProfiles.length} onChange={(event) => setToolchainProfileId(event.target.value)}>
-              {!toolchainProfiles.length && <option value="">{t("workspace.toolchainDefault")}</option>}
-              {toolchainProfiles.map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.id} · BCFtools {profile.bcftools_version} / HTSlib {profile.htslib_version}{profile.is_default ? ` · ${t("workspace.toolchainDefault")}` : ""}
-                </option>
-              ))}
-            </select>
-            {toolchainProfilesUnavailable && <small>{t("workspace.toolchainUnavailable")}</small>}
-          </label>
+          <div className="pipeline-summary">
+            <span className="field-label">{t("workspace.pipeline")}</span>
+            <strong>{t("workspace.pipelineName")}{selectedToolchain ? ` · BCFtools ${selectedToolchain.bcftools_version}` : ""}</strong>
+            <small>{t("workspace.pipelineValidated")}</small>
+            <details>
+              <summary>{t("workspace.technicalDetails")}</summary>
+              {toolchainProfiles.length > 1 ? (
+                <label>{t("workspace.toolchainProfile")}
+                  <select value={toolchainProfileId} onChange={(event) => setToolchainProfileId(event.target.value)}>
+                    {toolchainProfiles.map((profile) => (
+                      <option key={profile.id} value={profile.id}>
+                        {profile.id} · BCFtools {profile.bcftools_version} / HTSlib {profile.htslib_version}{profile.is_default ? ` · ${t("workspace.toolchainDefault")}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <small>{t("workspace.toolchainProfile")}: {selectedToolchain
+                  ? `${selectedToolchain.id} · BCFtools ${selectedToolchain.bcftools_version} / HTSlib ${selectedToolchain.htslib_version} · ${selectedToolchain.platform}`
+                  : t("workspace.toolchainDefault")}</small>
+              )}
+              {toolchainProfilesUnavailable && <small>{t("workspace.toolchainUnavailable")}</small>}
+            </details>
+          </div>
           <label>{t("workspace.referenceGenome")}
             <select value={genomeBuild} onChange={(e) => { const build = e.target.value; setGenomeBuild(build); setResourceProfileId(build === "GRCh37" ? "WES_GRCh37_STANDARD" : resourceProfileId === "WGS_GRCh38_STANDARD" ? "WGS_GRCh38_STANDARD" : "WES_GRCh38_STANDARD"); }}>
               <option value="GRCh38">GRCh38</option>

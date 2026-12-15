@@ -64,18 +64,29 @@ def venv(tool: str) -> str:
     return str(REPO / ".venv/bin" / tool)
 
 
+def spawn(args: list[str], log: Path) -> None:
+    """Start a long-running service detached from this harness (own session, no shared pipes).
+
+    A shell ``cmd &`` launched through a captured pipe keeps the pipe open for the service's lifetime, and the
+    harness would wait on it forever.
+    """
+    with open(log, "ab") as out:
+        subprocess.Popen(args, cwd=REPO, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                         start_new_session=True)
+
+
 def start_worker():
-    sh(f"cd {REPO} && nohup {venv('celery')} -A backend.app.infrastructure.queue.celery_app.celery_app worker "
-       f"-Q celery,bioinformatics.bcftools.1_25 -c 2 --loglevel=INFO >> {E2E}/worker-chaos.log 2>&1 &")
+    spawn([venv("celery"), "-A", "backend.app.infrastructure.queue.celery_app.celery_app", "worker",
+           "-Q", "celery,bioinformatics.bcftools.1_25", "-c", "2", "--loglevel=INFO"], E2E / "worker-chaos.log")
 
 
 def start_beat():
-    sh(f"cd {REPO} && nohup {venv('celery')} -A backend.app.infrastructure.queue.celery_app.celery_app beat "
-       f"--schedule {E2E}/beat-schedule >> {E2E}/beat-chaos.log 2>&1 &")
+    spawn([venv("celery"), "-A", "backend.app.infrastructure.queue.celery_app.celery_app", "beat",
+           "--schedule", str(E2E / "beat-schedule")], E2E / "beat-chaos.log")
 
 
 def start_api():
-    sh(f"cd {REPO} && nohup {venv('uvicorn')} backend.app.main:app --port 8000 >> {E2E}/api-chaos.log 2>&1 &")
+    spawn([venv("uvicorn"), "backend.app.main:app", "--port", "8000"], E2E / "api-chaos.log")
     for _ in range(60):
         if sh("curl -sf localhost:8000/api/v1/health"):
             return

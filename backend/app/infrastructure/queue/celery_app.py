@@ -31,6 +31,10 @@ if Celery is not None:
                 "task": "siraloom.deliver_integration_messages",
                 "schedule": 60.0,
             },
+            "check-system-readiness-daily": {
+                "task": "siraloom.check_system_readiness",
+                "schedule": 86400.0,
+            },
             "check-resource-currency-daily": {
                 "task": "siraloom.check_resource_currency",
                 "schedule": 86400.0,
@@ -1195,6 +1199,18 @@ if Celery is not None:
                             payload=prepared[-1])
                         db.commit()
             return {"prepared": prepared}
+        finally:
+            db.close()
+
+    @celery_app.task(name="siraloom.check_system_readiness", autoretry_for=(), acks_late=True)
+    def check_system_readiness():
+        """Run the laboratory readiness check and notify stewards of anything that would stop an analysis."""
+        from backend.app.domain.system_readiness import notify_readiness_failures
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            return {"notifications": notify_readiness_failures(db)}
         finally:
             db.close()
 

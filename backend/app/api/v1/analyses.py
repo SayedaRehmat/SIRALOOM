@@ -439,6 +439,13 @@ def start(
             "capacity_preflight": capacity,
         }
 
+    from backend.app.domain.system_readiness import runtime_gate_detail
+
+    gate = runtime_gate_detail(db, plan)
+    if gate is not None:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=gate)
+
     # Persist preflight recovery inside this transaction before enqueue_analysis
     # refreshes the locked row to fence concurrent starts.
     db.flush()
