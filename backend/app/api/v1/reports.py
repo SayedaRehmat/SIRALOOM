@@ -561,3 +561,28 @@ def download_case_export(export_id: UUID, db: Session = Depends(get_db), princip
         filename=Path(artifact.filename).name,
         headers={"X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.get("/clinvar-submission")
+def clinvar_submission_export(
+    since: str | None = None,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """The laboratory's signed classifications as a ClinVar Submission API file (reviewed and sent by the lab)."""
+    from datetime import datetime as _dt
+
+    from backend.app.reporting.clinvar_submission import build_submission
+
+    require_role(principal, REPORT_FINALIZE_ROLES)
+    query = (select(Report).join(Case, Case.id == Report.case_id)
+             .where(Case.organization_id == principal.organization_id, Report.status == "FINAL")
+             .order_by(Report.approved_at.desc()))
+    if since:
+        try:
+            query = query.where(Report.approved_at >= _dt.fromisoformat(since))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="since must be an ISO date") from exc
+    rows = db.scalars(query).all()
+    return build_submission([{"report_id": str(r.id), "approved_at": r.approved_at.isoformat() if r.approved_at else None,
+                              "content": r.content_json or {}} for r in rows])

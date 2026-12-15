@@ -689,6 +689,10 @@ export type TranslationKey =
   | "phenotypeIntake.noteAdded"
   | "phenotypeIntake.noteUnavailable"
   | "triage.col.inHouse"
+  | "reports.clinvarExport"
+  | "reports.clinvarExportHelp"
+  | "reports.clinvarExported"
+  | "reports.clinvarSkipped"
   | "integration.title"
   | "integration.intro"
   | "integration.loadFailed"
@@ -2685,6 +2689,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.noteAdded": "Added",
     "phenotypeIntake.noteUnavailable": "No approved HPO release is available for this laboratory.",
     "triage.col.inHouse": "Other cases in this lab",
+    "reports.clinvarExport": "ClinVar submission file",
+    "reports.clinvarExportHelp": "Your laboratory's signed classifications in the ClinVar Submission API format; review it and submit with your ClinVar organisation account. No patient data is included.",
+    "reports.clinvarExported": "{n} variants written to the ClinVar submission file",
+    "reports.clinvarSkipped": "skipped (no final class or no HGVS)",
     "integration.title": "LIMS and hospital integration",
     "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
     "integration.loadFailed": "Integration settings could not be loaded.",
@@ -4436,6 +4444,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.noteAdded": "أُضيف",
     "phenotypeIntake.noteUnavailable": "لا يتوفر إصدار HPO معتمد لهذا المختبر.",
     "triage.col.inHouse": "حالات أخرى في هذا المختبر",
+    "reports.clinvarExport": "ملف إرسال ClinVar",
+    "reports.clinvarExportHelp": "تصنيفات مختبرك الموقعة بصيغة واجهة إرسال ClinVar؛ راجعها وأرسلها بحساب مؤسستك في ClinVar. لا تتضمن بيانات المرضى.",
+    "reports.clinvarExported": "تمت كتابة {n} متغيرات في ملف إرسال ClinVar",
+    "reports.clinvarSkipped": "مُستبعدة (دون تصنيف نهائي أو دون HGVS)",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
     "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
     "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",
