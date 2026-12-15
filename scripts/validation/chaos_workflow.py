@@ -44,6 +44,10 @@ TERMINAL = {"COMPLETED", "SUCCEEDED", "FAILED", "BLOCKED", "CANCELLED", "REQUIRE
 SOP = "SOP-BI-003 v1 (validated DRAGEN pipeline)"
 E2E = Path(os.environ.get("SIRALOOM_E2E_DIR", "/tmp/claude-0/s/870667787306/scratchpad/e2e"))
 REPO = Path(__file__).resolve().parents[2]
+# "compose": an installed laboratory (docker compose in COMPOSE_DIR); faults are container kills/restarts.
+MODE = os.environ.get("CHAOS_MODE", "local")
+COMPOSE = f"docker compose --project-directory {os.environ.get('COMPOSE_DIR', '/opt/customer/siraloom')}"
+API_BASE = os.environ.get("CHAOS_API", "http://localhost:8000")
 
 
 def sh(cmd: str, check: bool = False) -> str:
@@ -51,9 +55,13 @@ def sh(cmd: str, check: bool = False) -> str:
 
 
 def psql(sql: str) -> str:
-    url = os.environ["DATABASE_URL"].replace("+psycopg", "")
     for _ in range(30):
-        proc = subprocess.run(["psql", url, "-Atqc", sql], capture_output=True, text=True)
+        if MODE == "compose":
+            proc = subprocess.run(["bash", "-c", f"{COMPOSE} exec -T postgres sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -Atq'"],
+                                  input=sql, capture_output=True, text=True)
+        else:
+            url = os.environ["DATABASE_URL"].replace("+psycopg", "")
+            proc = subprocess.run(["psql", url, "-Atqc", sql], capture_output=True, text=True)
         if proc.returncode == 0:
             return proc.stdout.strip()
         time.sleep(2)
@@ -98,7 +106,28 @@ def services_up():
     sh("redis-cli ping >/dev/null 2>&1 || redis-server --daemonize yes >/dev/null")
 
 
+def inject_compose(fault: str) -> None:
+    if fault == "worker_kill":
+        sh(f"{COMPOSE} kill -s KILL worker; sleep 3; {COMPOSE} up -d worker")
+    elif fault == "worker_restart":
+        sh(f"{COMPOSE} restart worker")
+    elif fault == "db_restart":
+        sh(f"{COMPOSE} restart postgres")
+    elif fault == "broker_restart":
+        sh(f"{COMPOSE} restart redis")
+    elif fault == "power_loss":
+        sh(f"{COMPOSE} kill -s KILL; sleep 5; {COMPOSE} up -d")
+        for _ in range(120):
+            if sh(f"curl -skf {API_BASE}/api/v1/health"):
+                break
+            time.sleep(2)
+    else:
+        raise ValueError(fault)
+
+
 def inject(fault: str) -> None:
+    if MODE == "compose":
+        return inject_compose(fault)
     if fault == "worker_kill":
         sh("pkill -9 -f 'celery_app.celery_app worker'; pkill -9 -x bcftools; pkill -9 -f '/vep '")
         time.sleep(3)
@@ -129,6 +158,10 @@ def inject(fault: str) -> None:
 
 def trigger_recovery() -> None:
     """Run the platform's own scheduled recovery task now instead of waiting for its 5-minute schedule."""
+    if MODE == "compose":
+        sh(f"{COMPOSE} exec -T worker celery -A backend.app.infrastructure.queue.celery_app.celery_app call "
+           "siraloom.recover_abandoned_analysis_executions")
+        return
     sh(f"cd {REPO} && {venv('celery')} -A backend.app.infrastructure.queue.celery_app.celery_app call "
        "siraloom.recover_abandoned_analysis_executions")
 
@@ -136,7 +169,7 @@ def trigger_recovery() -> None:
 class Harness:
     def __init__(self, vcf: Path, sample: str):
         self.vcf, self.sample = vcf, sample
-        self.api = Api("http://localhost:8000", None)
+        self.api = Api(API_BASE, None)
         self.relogin()
 
     def relogin(self):
@@ -178,7 +211,7 @@ class Harness:
         request = urllib.request.Request(f"{self.api.base}/cases/{case['case_id']}/artifacts", data=body, method="POST",
                                          headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
                                                   "Authorization": f"Bearer {self.api.state['tokens']['bioinformatician']}"})
-        with urllib.request.urlopen(request, timeout=600) as response:
+        with urllib.request.urlopen(request, context=self.api.ctx, timeout=600) as response:
             artifact = json.loads(response.read())["artifact_id"]
         for _ in range(600):
             rows = self.call("GET", f"/cases/{case['case_id']}/artifacts")
