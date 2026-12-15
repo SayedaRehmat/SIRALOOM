@@ -6436,6 +6436,22 @@ def _check_routed_artifact_validation_replay(
     return status in {"PENDING", "NOT_RUN"}
 
 
+# Every artifact type the VCF router writes. Normalization adds reference-validation provenance to these
+# rows after they are stored, so a replay after worker loss compares them without those fields. CNV,
+# repeat-expansion and mitochondrial records were missing here: every genome has chrM calls, so a
+# resumed genome analysis failed with "already bound to different workflow provenance".
+ROUTED_RECORD_ARTIFACT_TYPES = frozenset({
+    "GVCF_REFERENCE_BLOCKS",
+    "UNRESOLVED_GVCF_VARIANTS",
+    "STRUCTURAL_VARIANT_RECORDS",
+    "CNV_VARIANT_RECORDS",
+    "REPEAT_EXPANSION_RECORDS",
+    "MITOCHONDRIAL_VARIANT_RECORDS",
+    "SPANNING_DELETION_RECORDS",
+    "TELOMERE_COORDINATE_RECORDS",
+    "TELOMERE_AFTER_CONTIG_RECORDS",
+})
+
 def _put_idempotent_stage_artifact(
     store,
     *,
@@ -6480,14 +6496,7 @@ def _put_idempotent_stage_artifact(
             "reference_fasta_sha256",
             "source_reference_allele_profile",
         }
-        if expected_type in {
-            "GVCF_REFERENCE_BLOCKS",
-            "UNRESOLVED_GVCF_VARIANTS",
-            "STRUCTURAL_VARIANT_RECORDS",
-            "SPANNING_DELETION_RECORDS",
-            "TELOMERE_COORDINATE_RECORDS",
-            "TELOMERE_AFTER_CONTIG_RECORDS",
-        }:
+        if expected_type in ROUTED_RECORD_ARTIFACT_TYPES:
             existing_validation = {
                 key: existing_metadata.pop(key)
                 for key in routed_validation_keys
