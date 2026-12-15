@@ -27,6 +27,10 @@ if Celery is not None:
                 "task": "siraloom.prepare_derived_resource_indexes",
                 "schedule": 21600.0,
             },
+            "deliver-integration-messages": {
+                "task": "siraloom.deliver_integration_messages",
+                "schedule": 60.0,
+            },
             "check-resource-currency-daily": {
                 "task": "siraloom.check_resource_currency",
                 "schedule": 86400.0,
@@ -1203,6 +1207,18 @@ if Celery is not None:
         db = SessionLocal()
         try:
             return {"notifications": notify_stale_resources(db)}
+        finally:
+            db.close()
+
+    @celery_app.task(name="siraloom.deliver_integration_messages", autoretry_for=(), acks_late=True)
+    def deliver_integration_messages():
+        """Send signed results to the laboratory's LIMS / interface engine, with retries."""
+        from backend.app.infrastructure.db.session import SessionLocal
+        from backend.app.integration.service import deliver_pending
+
+        db = SessionLocal()
+        try:
+            return deliver_pending(db)
         finally:
             db.close()
 

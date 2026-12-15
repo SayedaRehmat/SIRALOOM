@@ -747,5 +747,20 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
             "signed_sha256": signed_artifact.sha256,
         },
     )
+    _queue_lims_result(db, report, approver_id)
     db.flush()
     return report
+
+
+def _queue_lims_result(db: Session, report: Report, approver_id: UUID) -> None:
+    """Queue the result for the ordering LIMS in the sign-out transaction (outbox); never blocks sign-out."""
+    from backend.app.integration.service import queue_result
+
+    try:
+        queue_result(db, report)
+    except Exception as exc:  # the report stays signed; the message log shows the problem
+        AuditService(db).record(
+            event_type="LIMS_RESULT_QUEUE_FAILED", case_id=report.case_id, analysis_id=report.analysis_id,
+            actor_type="SYSTEM", actor_id="integration-delivery", subject_type="REPORT", subject_id=str(report.id),
+            operation="EXPORT", reason=str(exc)[:500],
+        )

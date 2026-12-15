@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     resource_staging_max_bytes: int = Field(default=64 * 1024 * 1024 * 1024, gt=0)
     resource_staging_timeout_seconds: float = Field(default=30.0, gt=0)
     worker_scratch_root: str = "/data/siraloom/scratch"
+    # Hosts the laboratory's result-delivery policy may send signed reports to (LIMS / interface engine).
+    integration_result_allowed_hosts: str = ""
     storage_capacity_preflight_enabled: bool = False
     analysis_artifact_output_multiplier: float = Field(default=1.0, gt=0)
     analysis_scratch_multiplier: float = Field(default=2.0, gt=0)

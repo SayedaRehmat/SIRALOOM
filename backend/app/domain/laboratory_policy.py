@@ -61,6 +61,21 @@ Value:
     {"genes": [{"gene": "MYH7", "criteria": ["PP2"], "basis": "...", "reference": "https://..."},
                {"gene": "CFTR", "criteria": ["BS2"], "inheritance": "AR", "minimum_observations": 2,
                 "basis": "...", "reference": "https://..."}]}
+
+ORDER_TEST_CODES: how test codes in orders from the laboratory's LIMS (HL7 OBR-4 / FHIR ServiceRequest.code)
+map to SIRALOOM. An order with an unmapped code is rejected with an application-error acknowledgement. Value:
+
+    {"codes": [{"code": "WES-TRIO", "system": "L", "description": "Exome trio",
+                "resource_profile_id": "WES_GRCh38_STANDARD", "gene_panel_id": null}]}
+
+RESULT_DELIVERY: where signed reports for LIMS orders are sent. Value:
+
+    {"format": "HL7V2_ORU" | "FHIR_BUNDLE", "transport": "HTTPS" | "MLLP",
+     "url": "https://engine.example.org/siraloom/results"   (HTTPS)
+     "host": "engine.example.org", "port": 6661, "tls": true (MLLP),
+     "include_pdf": true, "receiving_application": "LIMS", "receiving_facility": "GENLAB"}
+
+The host must also be on the installation's INTEGRATION_RESULT_ALLOWED_HOSTS list.
 """
 from __future__ import annotations
 
@@ -79,10 +94,15 @@ REPORT_IDENTITY_TEXT_FIELDS = ("laboratory_name", "address", "director", "contac
                                "methodology_statement", "negative_result_statement")
 LOF_DISEASE_MECHANISM = "LOF_DISEASE_MECHANISM"
 GENE_LEVEL_CRITERIA = "GENE_LEVEL_CRITERIA"
+ORDER_TEST_CODES = "ORDER_TEST_CODES"
+RESULT_DELIVERY = "RESULT_DELIVERY"
+RESULT_DELIVERY_FORMATS = frozenset({"HL7V2_ORU", "FHIR_BUNDLE"})
+RESULT_DELIVERY_TRANSPORTS = frozenset({"HTTPS", "MLLP"})
 GENE_LEVEL_CRITERIA_CODES = frozenset({"PP2", "BP1", "BS2", "PM1"})
 BS2_INHERITANCE = frozenset({"AR", "AD"})
 KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
-                            REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA})
+                            REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
+                            ORDER_TEST_CODES, RESULT_DELIVERY})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -126,6 +146,10 @@ def _validate(key: str, value: dict) -> dict:
         return {"genes": clean_genes}
     if key == GENE_LEVEL_CRITERIA:
         return _validate_gene_level_criteria(value)
+    if key == ORDER_TEST_CODES:
+        return _validate_order_test_codes(value)
+    if key == RESULT_DELIVERY:
+        return _validate_result_delivery(value)
     if key == REPORT_LABORATORY_IDENTITY:
         clean: dict = {}
         for field in REPORT_IDENTITY_TEXT_FIELDS:
@@ -319,4 +343,74 @@ def gene_level_criteria_entry(db, organization_id: UUID | None, gene: str | None
     for item in (policy.value or {}).get("genes", []):
         if item.get("gene") == wanted:
             return {**item, "policy_version": policy.version, "sop_reference": policy.sop_reference}
+    return None
+
+
+def _validate_order_test_codes(value: dict) -> dict:
+    codes = value.get("codes")
+    if not isinstance(codes, list) or not codes:
+        raise LaboratoryPolicyError("ORDER_TEST_CODES requires a non-empty 'codes' list")
+    clean, seen = [], set()
+    for item in codes:
+        item = item or {}
+        code = str(item.get("code") or "").strip()
+        system = str(item.get("system") or "").strip()
+        profile = str(item.get("resource_profile_id") or "").strip()
+        if not code or not profile:
+            raise LaboratoryPolicyError("Each test code needs code and resource_profile_id")
+        if (code, system) in seen:
+            raise LaboratoryPolicyError(f"Test code {code} is listed twice")
+        seen.add((code, system))
+        entry = {"code": code[:100], "system": system[:100], "resource_profile_id": profile[:100],
+                 "description": str(item.get("description") or "").strip()[:300]}
+        if item.get("gene_panel_id"):
+            entry["gene_panel_id"] = str(item["gene_panel_id"]).strip()[:100]
+        clean.append(entry)
+    return {"codes": clean}
+
+
+def _validate_result_delivery(value: dict) -> dict:
+    fmt = str(value.get("format") or "").strip().upper()
+    transport = str(value.get("transport") or "").strip().upper()
+    if fmt not in RESULT_DELIVERY_FORMATS:
+        raise LaboratoryPolicyError(f"RESULT_DELIVERY.format must be one of {sorted(RESULT_DELIVERY_FORMATS)}")
+    if transport not in RESULT_DELIVERY_TRANSPORTS:
+        raise LaboratoryPolicyError(f"RESULT_DELIVERY.transport must be one of {sorted(RESULT_DELIVERY_TRANSPORTS)}")
+    if fmt == "FHIR_BUNDLE" and transport != "HTTPS":
+        raise LaboratoryPolicyError("FHIR results are delivered over HTTPS")
+    clean: dict = {"format": fmt, "transport": transport, "include_pdf": bool(value.get("include_pdf", True))}
+    for key in ("receiving_application", "receiving_facility"):
+        if value.get(key):
+            clean[key] = str(value[key]).strip()[:100]
+    if transport == "HTTPS":
+        from urllib.parse import urlparse
+
+        url = str(value.get("url") or "").strip()
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or not parsed.hostname:
+            raise LaboratoryPolicyError("RESULT_DELIVERY.url must be an https URL")
+        clean["url"] = url[:500]
+        clean["host"] = parsed.hostname.lower()
+    else:
+        host = str(value.get("host") or "").strip().lower()
+        port = value.get("port")
+        if not host or isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+            raise LaboratoryPolicyError("MLLP delivery needs host and port")
+        clean.update({"host": host[:253], "port": port, "tls": bool(value.get("tls", True))})
+    from backend.app.config import settings
+
+    allowed = {h.strip().lower() for h in str(settings.integration_result_allowed_hosts or "").split(",") if h.strip()}
+    if clean["host"] not in allowed:
+        raise LaboratoryPolicyError(
+            f"Result host {clean['host']} is not on this installation's INTEGRATION_RESULT_ALLOWED_HOSTS list")
+    return clean
+
+
+def order_test_code_entry(db, organization_id: UUID, code: str, system: str = "") -> dict | None:
+    policy = active_policy(db, organization_id, ORDER_TEST_CODES)
+    if policy is None:
+        return None
+    for item in (policy.value or {}).get("codes", []):
+        if item.get("code") == code and (not item.get("system") or item.get("system") == system):
+            return item
     return None

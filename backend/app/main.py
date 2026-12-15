@@ -14,6 +14,8 @@ from backend.app.api.v1.evidence_context import router as evidence_context_route
 from backend.app.api.v1.literature import router as literature_router
 from backend.app.api.v1.clingen import router as clingen_router
 from backend.app.api.v1.laboratory_policies import router as laboratory_policies_router
+from backend.app.api.v1.integration import admin_router as integration_admin_router
+from backend.app.api.v1.integration import machine_router as integration_machine_router
 from backend.app.api.v1.large_intake import router as large_intake_router
 from backend.app.api.v1.variant_reports import router as variant_reports_router
 from backend.app.api.v1.pedigree import router as pedigree_router
@@ -64,6 +66,9 @@ app.include_router(platform_router, prefix="/api/v1")
 app.include_router(membership_router, prefix="/api/v1")
 app.include_router(clingen_router, prefix="/api/v1", dependencies=secured)
 app.include_router(laboratory_policies_router, prefix="/api/v1", dependencies=secured)
+app.include_router(integration_admin_router, prefix="/api/v1", dependencies=secured)
+# Machine endpoints authenticate with the laboratory's integration key, not a user session.
+app.include_router(integration_machine_router, prefix="/api/v1")
 
 
 @app.get("/")
