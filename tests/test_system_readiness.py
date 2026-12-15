@@ -17,6 +17,15 @@ def _resource(org, provider="GNOMAD-LOCAL-TABIX", location=None, toolchain=None,
                     location=location, status=status, metadata_json={"execution": {"toolchain": toolchain or {}}})
 
 
+def _local_worker(ids, timeout=30.0):
+    """Stand-in for the worker: the same checks, run here, without a database round-trip."""
+    return {"toolchain": {"status": "PASS", "detail": "bcftools 1.25"},
+            "resources": {i: sr.resource_file_issues(_REGISTRY[i]) for i in ids if i in _REGISTRY}}
+
+
+_REGISTRY: dict = {}
+
+
 def test_missing_file_and_missing_index_are_reported(tmp_path):
     vcf = tmp_path / "g.vcf.gz"
     vcf.write_bytes(b"x")
@@ -47,6 +56,8 @@ def test_exomiser_data_release_folders(tmp_path):
 
 
 def _plan(*resources, required=True):
+    for r in resources:
+        _REGISTRY[str(r.id)] = r
     return SimpleNamespace(selected=[SimpleNamespace(capability="POPULATION_FREQUENCY", required=required, resource=r)
                                      for r in resources])
 
@@ -55,17 +66,23 @@ def test_runtime_gate_blocks_missing_files_and_no_worker(tmp_path, monkeypatch):
     from backend.app.config import settings
 
     monkeypatch.setattr(settings, "analysis_runtime_gate", True)
-    monkeypatch.setattr(sr, "_workers_alive", lambda timeout=2.0: (False, "no worker answered"))
+    monkeypatch.setattr(sr, "_worker_checks", lambda ids, timeout=30.0: None)
     detail = sr.runtime_gate_detail(None, _plan(_resource(None, location=str(tmp_path / "x.vcf.gz"))))
-    codes = {i["code"] for i in detail["issues"]}
-    assert detail["code"] == "SYSTEM_NOT_READY" and codes == {"RESOURCE_FILES_MISSING", "NO_WORKER"}
+    assert detail["code"] == "SYSTEM_NOT_READY" and {i["code"] for i in detail["issues"]} == {"NO_WORKER"}
+    monkeypatch.setattr(sr, "_worker_checks", _local_worker)
+    detail = sr.runtime_gate_detail(None, _plan(_resource(None, location=str(tmp_path / "x.vcf.gz"))))
+    assert {i["code"] for i in detail["issues"]} == {"RESOURCE_FILES_MISSING"}
+    monkeypatch.setattr(sr, "_worker_checks", lambda ids, timeout=30.0: {
+        "toolchain": {"status": "FAIL", "detail": "bcftools not found on this server"}, "resources": {}})
+    detail = sr.runtime_gate_detail(None, _plan())
+    assert {i["code"] for i in detail["issues"]} == {"TOOLCHAIN_NOT_VALIDATED"}
 
 
 def test_runtime_gate_ignores_optional_resources_and_passes_when_ready(tmp_path, monkeypatch):
     from backend.app.config import settings
 
     monkeypatch.setattr(settings, "analysis_runtime_gate", True)
-    monkeypatch.setattr(sr, "_workers_alive", lambda timeout=2.0: (True, "1 worker(s) answered"))
+    monkeypatch.setattr(sr, "_worker_checks", _local_worker)
     assert sr.runtime_gate_detail(None, _plan(_resource(None, location=str(tmp_path / "x.vcf.gz")), required=False)) is None
 
 
@@ -91,9 +108,11 @@ def test_laboratory_readiness_report(db, tmp_path, monkeypatch):
 
     org = uuid4()
     db.add(Organization(id=org, name="Lab", external_identifier=str(org)))
-    db.add(_resource(org, location=str(tmp_path / "missing.vcf.gz")))
+    missing = _resource(org, location=str(tmp_path / "missing.vcf.gz"))
+    _REGISTRY[str(missing.id)] = missing
+    db.add(missing)
     db.commit()
-    monkeypatch.setattr(sr, "_workers_alive", lambda timeout=2.0: (True, "1 worker(s) answered"))
+    monkeypatch.setattr(sr, "_worker_checks", _local_worker)
     monkeypatch.setattr(settings, "artifact_root", str(tmp_path))
     monkeypatch.setattr(settings, "worker_scratch_root", str(tmp_path / "no-such-scratch"))
     report = sr.laboratory_readiness(db, org)
@@ -120,7 +139,7 @@ def test_daily_notifications_are_sent_once_per_day(db, tmp_path, monkeypatch):
     db.flush()
     db.add(OrganizationMembership(id=uuid4(), organization_id=org, user_id=user, role="lab_director", status="ACTIVE"))
     db.commit()
-    monkeypatch.setattr(sr, "_workers_alive", lambda timeout=2.0: (False, "no worker answered"))
+    monkeypatch.setattr(sr, "_worker_checks", lambda ids, timeout=30.0: None)
     monkeypatch.setattr(settings, "artifact_root", str(tmp_path))
     monkeypatch.setattr(settings, "worker_scratch_root", str(tmp_path))
     first = sr.notify_readiness_failures(db)

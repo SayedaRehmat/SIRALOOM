@@ -1202,6 +1202,13 @@ if Celery is not None:
         finally:
             db.close()
 
+    @celery_app.task(name="siraloom.worker_readiness", autoretry_for=(), acks_late=False)
+    def worker_readiness(resource_ids):
+        """Readiness checks that must run where analyses run (tools in the worker image, mounted data)."""
+        from backend.app.domain.system_readiness import worker_side_checks
+
+        return worker_side_checks(list(resource_ids or []))
+
     @celery_app.task(name="siraloom.check_system_readiness", autoretry_for=(), acks_late=True)
     def check_system_readiness():
         """Run the laboratory readiness check and notify stewards of anything that would stop an analysis."""

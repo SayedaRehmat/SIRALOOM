@@ -110,14 +110,42 @@ def _derived_index_note(resource) -> str | None:
     return None
 
 
-def _workers_alive(timeout: float = 2.0) -> tuple[bool, str]:
+def worker_side_checks(resource_ids: list[str]) -> dict[str, Any]:
+    """Run on the analysis worker: tools and files exist where the analysis will actually run.
+
+    Tools such as bcftools and VEP are installed in the worker image only, so checking them from the API
+    container reported false failures (found on the validation laboratory).
+    """
+    from uuid import UUID as _UUID
+
+    from backend.app.infrastructure.db.models import Resource
+    from backend.app.infrastructure.db.session import SessionLocal
+
+    status, detail = _bcftools()
+    out: dict[str, Any] = {"toolchain": {"status": status, "detail": detail}, "resources": {}}
+    db = SessionLocal()
     try:
+        for raw in resource_ids:
+            resource = db.get(Resource, _UUID(str(raw)))
+            if resource is not None:
+                out["resources"][str(resource.id)] = resource_file_issues(resource)
+    finally:
+        db.close()
+    return out
+
+
+def _worker_checks(resource_ids: list[str], timeout: float = 30.0) -> dict[str, Any] | None:
+    """Ask a worker of the validated toolchain queue to run ``worker_side_checks``; None when none answers."""
+    try:
+        from backend.app.infrastructure.db.models import _default_toolchain_queue
         from backend.app.infrastructure.queue.celery_app import celery_app
 
-        replies = celery_app.control.ping(timeout=timeout, limit=1) or []
-    except Exception as exc:  # broker unreachable
-        return False, f"queue broker unreachable: {exc}"
-    return (bool(replies), f"{len(replies)} worker(s) answered" if replies else "no worker answered")
+        result = celery_app.send_task("siraloom.worker_readiness", args=[list(resource_ids)],
+                                      queue=_default_toolchain_queue())
+        # The daily readiness task itself runs on a worker: waiting for a sibling task is intended here.
+        return result.get(timeout=timeout, disable_sync_subtasks=False)
+    except Exception:  # no worker, broker down, or timeout
+        return None
 
 
 def _bcftools() -> tuple[str, str]:
@@ -138,22 +166,25 @@ def _bcftools() -> tuple[str, str]:
 
 
 def analysis_runtime_issues(db, plan) -> list[dict[str, Any]]:
-    """Problems that would stop an analysis part-way; checked before an analysis or reanalysis is queued."""
+    """Problems that would stop an analysis part-way; checked on the worker before an analysis is queued."""
     from backend.app.config import settings
 
     if not settings.analysis_runtime_gate:
         return []
+    required = [item for item in getattr(plan, "selected", ()) or () if item.required]
+    remote = _worker_checks([str(item.resource.id) for item in required])
+    if remote is None:
+        return [{"capability": "WORKER", "required": True, "code": "NO_WORKER",
+                 "message": "No analysis worker answered. Start the worker service, then start again."}]
     issues: list[dict[str, Any]] = []
-    for item in getattr(plan, "selected", ()) or ():
-        if not item.required:
-            continue
-        for problem in resource_file_issues(item.resource):
+    toolchain = remote.get("toolchain") or {}
+    if toolchain.get("status") == FAIL:
+        issues.append({"capability": "TOOLCHAIN", "required": True, "code": "TOOLCHAIN_NOT_VALIDATED",
+                       "message": f"Analysis worker: {toolchain.get('detail')}"})
+    for item in required:
+        for problem in (remote.get("resources") or {}).get(str(item.resource.id), []):
             issues.append({"capability": item.capability, "required": True, "code": "RESOURCE_FILES_MISSING",
                            "message": f"{item.resource.name} {item.resource.version}: {problem}"})
-    alive, detail = _workers_alive()
-    if not alive:
-        issues.append({"capability": "WORKER", "required": True, "code": "NO_WORKER",
-                       "message": f"No analysis worker is running ({detail}). Start the worker service, then start again."})
     return issues
 
 
@@ -215,12 +246,20 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
         db.rollback()
         checks.append(_check("database", "Platform", "Database", FAIL, str(exc)[:300], "Start the database service."))
     checks.append(_schema_check(db))
-    alive, detail = _workers_alive()
-    checks.append(_check("workers", "Platform", "Analysis workers", PASS if alive else FAIL, detail,
-                         "" if alive else "Start the worker service (siraloomctl start worker)."))
-    status, detail = _bcftools()
-    checks.append(_check("toolchain", "Platform", "Validated toolchain (bcftools/htslib)", status, detail,
-                         "" if status == PASS else "Reinstall the SIRALOOM worker image of this release."))
+    active_for_worker = db.scalars(select(Resource).where(
+        or_(Resource.organization_id == organization_id, Resource.organization_id.is_(None)),
+        Resource.status == "ACTIVE")).all()
+    remote = _worker_checks([str(r.id) for r in active_for_worker])
+    if remote is None:
+        checks.append(_check("workers", "Platform", "Analysis workers", FAIL, "no worker answered",
+                             "Start the worker service (siraloomctl start worker)."))
+    else:
+        checks.append(_check("workers", "Platform", "Analysis workers", PASS, "a worker answered and ran the checks"))
+        toolchain = remote.get("toolchain") or {}
+        checks.append(_check("toolchain", "Platform", "Validated toolchain on the worker (bcftools/htslib)",
+                             toolchain.get("status", WARN), str(toolchain.get("detail")),
+                             "" if toolchain.get("status") == PASS else "Reinstall the SIRALOOM worker image of this release."))
+    remote_files = (remote or {}).get("resources") or {}
     for label, root in (("artifact store", settings.artifact_root), ("worker scratch", settings.worker_scratch_root)):
         if not root:
             continue
@@ -273,7 +312,8 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
     # Every active resource: files, indexes, currency
     stale = {r.id: (age, cycle) for r, age, cycle in stale_resources(db)}
     for resource in active:
-        problems = resource_file_issues(resource)
+        # Files are checked on the worker, where the analysis runs; without a worker, from here.
+        problems = remote_files.get(str(resource.id)) if str(resource.id) in remote_files else resource_file_issues(resource)
         index_note = _derived_index_note(resource)
         used = resource.id in selected_resources
         if index_note and not problems:
@@ -304,7 +344,8 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
             ClinGenSpecification.validation_status == "APPROVED_FOR_AUTOMATION")).all()
         general = [s for s in approved if is_general_specification(s.gene_scope)]
         vcep = [s for s in approved if not is_general_specification(s.gene_scope)]
-        unconfigured = [s for s in vcep if not ((s.criteria or {}).get("PM2") or {}).get("max_allele_frequency")]
+        unconfigured = [s for s in vcep if not any(((s.criteria or {}).get(c) or {}).get("laboratory_configuration")
+                                                   for c in ("PM2", "BA1", "BS1"))]
         checks.append(_check("rules:general", "Interpretation rules", "General ACMG/AMP + ClinGen SVI specification",
                              PASS if general else WARN,
                              "approved" if general else "not approved: genes without an expert panel get no automated criteria",
@@ -312,9 +353,9 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
         if vcep:
             checks.append(_check("rules:vcep", "Interpretation rules", "ClinGen expert-panel specifications",
                                  WARN if unconfigured else PASS,
-                                 f"{len(vcep)} approved; {len(unconfigured)} without frequency thresholds"
+                                 f"{len(vcep)} approved; {len(unconfigured)} with no frequency cut-off configured (PM2, BA1, BS1)"
                                  if unconfigured else f"{len(vcep)} approved and configured",
-                                 "Approve the panels' thresholds so their criteria are proposed." if unconfigured else ""))
+                                 "Review and approve the drafted cut-offs in Specifications > Expert-panel frequency cut-offs." if unconfigured else ""))
     except Exception as exc:  # pragma: no cover - reported, never raised
         checks.append(_check("rules", "Interpretation rules", "ClinGen specifications", WARN, str(exc)[:300]))
 
