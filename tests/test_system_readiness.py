@@ -167,3 +167,16 @@ def test_clinvar_index_from_older_release_is_reported(tmp_path, monkeypatch):
     with sqlite3.connect(path) as connection:
         connection.execute("UPDATE metadata SET value = '4'")
     assert sr._derived_index_note(resource) is None
+
+
+def test_busy_workers_do_not_block_and_data_files_are_still_checked(tmp_path, monkeypatch):
+    """Found during the 100-case benchmark: every worker slot was busy, the check task waited, and the gate
+    would have refused every new analysis as 'no worker'."""
+    from backend.app.config import settings
+
+    monkeypatch.setattr(settings, "analysis_runtime_gate", True)
+    monkeypatch.setattr(sr, "_worker_checks", lambda ids, timeout=30.0: {"busy": True})
+    assert sr.runtime_gate_detail(None, _plan(_resource(None, provider="VEP", location=None,
+                                                        toolchain={"vep_binary": "/only/in/worker/vep"}))) is None
+    detail = sr.runtime_gate_detail(None, _plan(_resource(None, location=str(tmp_path / "gone.vcf.gz"))))
+    assert [i["code"] for i in detail["issues"]] == ["RESOURCE_FILES_MISSING"]

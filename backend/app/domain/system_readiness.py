@@ -110,6 +110,18 @@ def _derived_index_note(resource) -> str | None:
     return None
 
 
+def resource_data_issues(resource) -> list[str]:
+    """Data files only (the API and the workers share the data volumes; tools live only in the worker image)."""
+    location = str(resource.location or "")
+    if not location.startswith("/"):
+        return []
+    if not Path(location).exists():
+        return [f"location missing: {location}"]
+    if _needs_index(location) and not any(Path(location + s).exists() for s in (".tbi", ".csi")):
+        return [f"index (.tbi/.csi) missing for {location}"]
+    return []
+
+
 def worker_side_checks(resource_ids: list[str]) -> dict[str, Any]:
     """Run on the analysis worker: tools and files exist where the analysis will actually run.
 
@@ -143,12 +155,17 @@ def _worker_checks(resource_ids: list[str], timeout: float = 30.0) -> dict[str, 
         # A quick ping first: with no worker the answer comes in two seconds, not after the full timeout.
         if not celery_app.control.ping(timeout=2.0, limit=1):
             return None
+    except Exception:  # broker down
+        return None
+    try:
         result = celery_app.send_task("siraloom.worker_readiness", args=[list(resource_ids)],
                                       queue=_default_toolchain_queue(), expires=int(timeout) + 5)
         # The daily readiness task itself runs on a worker: waiting for a sibling task is intended here.
         return result.get(timeout=timeout, disable_sync_subtasks=False)
-    except Exception:  # no worker, broker down, or timeout
-        return None
+    except Exception:
+        # A worker answered the ping but every slot is running analyses (found on the validation laboratory
+        # during a 100-case benchmark): the check waits in the queue. Not a failure — new analyses queue too.
+        return {"busy": True}
 
 
 def _bcftools() -> tuple[str, str]:
@@ -180,6 +197,10 @@ def analysis_runtime_issues(db, plan) -> list[dict[str, Any]]:
         return [{"capability": "WORKER", "required": True, "code": "NO_WORKER",
                  "message": "No analysis worker answered. Start the worker service, then start again."}]
     issues: list[dict[str, Any]] = []
+    if remote.get("busy"):
+        # Workers are alive but busy; data files are checked here (shared volumes), tools on the next free check.
+        remote = {"toolchain": {"status": PASS}, "resources": {
+            str(item.resource.id): resource_data_issues(item.resource) for item in required}}
     toolchain = remote.get("toolchain") or {}
     if toolchain.get("status") == FAIL:
         issues.append({"capability": "TOOLCHAIN", "required": True, "code": "TOOLCHAIN_NOT_VALIDATED",
@@ -256,6 +277,13 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
     if remote is None:
         checks.append(_check("workers", "Platform", "Analysis workers", FAIL, "no worker answered",
                              "Start the worker service (siraloomctl start worker)."))
+    elif remote.get("busy"):
+        checks.append(_check("workers", "Platform", "Analysis workers", PASS,
+                             "workers answered; every slot is running analyses"))
+        checks.append(_check("toolchain", "Platform", "Validated toolchain on the worker (bcftools/htslib)", WARN,
+                             "not re-checked now: all worker slots are busy (checked again when a slot is free)",
+                             "Run the check again later, or add worker capacity if analyses wait long."))
+        remote = {"resources": {str(r.id): resource_data_issues(r) for r in active_for_worker}}
     else:
         checks.append(_check("workers", "Platform", "Analysis workers", PASS, "a worker answered and ran the checks"))
         toolchain = remote.get("toolchain") or {}
