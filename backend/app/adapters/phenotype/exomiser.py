@@ -5,10 +5,11 @@ governed Exomiser installation (CLI jar + matching data release) on the case VCF
 with the case's HPO terms, and records Exomiser's own gene-level scores verbatim
 with the exact software and data versions.
 
-Exomiser 15.x CLI (``analyse`` command): ``--sample`` (phenopacket with HPO terms),
-``--vcf``, ``--assembly`` (hg19|hg38), optional ``--ped``, ``--output-directory``,
-``--output-format``; data versions via ``-Dexomiser.<assembly>.data-version`` and
-``-Dexomiser.phenotype.data-version``. Requires Java 21+.
+Exomiser 15.x CLI (``analyse`` command, checked against ``exomiser-cli-15.1.0 analyse --help``):
+``--sample`` (phenopacket with HPO terms), ``--vcf``, ``--assembly`` (GRCh37|GRCh38), optional ``--ped``,
+``--output-directory``, ``--output-format`` (HTML, JSON, PARQUET, TSV_GENE, TSV_VARIANT, VCF); data versions
+via ``-Dexomiser.<hg19|hg38>.data-version`` and ``-Dexomiser.phenotype.data-version``. Requires Java 21+.
+Gene results are read from the TSV_GENE output by column name.
 """
 from __future__ import annotations
 
@@ -121,6 +122,45 @@ def parse_gene_results(lines: Iterable[str]) -> list[ExomiserGeneResult]:
     return [ExomiserGeneResult(**{**r.__dict__, "rank": i + 1}) for i, r in enumerate(ranked)]
 
 
+def parse_gene_tsv(lines: Iterable[str]) -> list[ExomiserGeneResult]:
+    """Parse Exomiser's TSV_GENE output by header name, keeping the best-scoring row per gene.
+
+    Exomiser writes one row per gene and mode of inheritance with ``GENE_SYMBOL``, ``MOI`` and the
+    ``EXOMISER_GENE_COMBINED_SCORE`` / ``EXOMISER_GENE_PHENO_SCORE`` / ``EXOMISER_GENE_VARIANT_SCORE`` columns.
+    """
+    header: list[str] | None = None
+    best: dict[str, ExomiserGeneResult] = {}
+    for line in lines:
+        if not line.strip():
+            continue
+        fields = line.rstrip("\n").split("\t")
+        if header is None:
+            header = [f.lstrip("#").strip().upper() for f in fields]
+            missing = {"GENE_SYMBOL", "EXOMISER_GENE_COMBINED_SCORE"} - set(header)
+            if missing:
+                raise ExomiserError(f"Exomiser TSV_GENE output lacks {sorted(missing)}")
+            continue
+        row = dict(zip(header, fields))
+        symbol = (row.get("GENE_SYMBOL") or "").strip().upper()
+        if not symbol or symbol == ".":
+            continue
+        result = ExomiserGeneResult(
+            gene_symbol=symbol, rank=0, combined_score=_number(row.get("EXOMISER_GENE_COMBINED_SCORE")),
+            phenotype_score=_number(row.get("EXOMISER_GENE_PHENO_SCORE")),
+            variant_score=_number(row.get("EXOMISER_GENE_VARIANT_SCORE")),
+            mode_of_inheritance=row.get("MOI") or None,
+            raw={k: row.get(k) for k in ("RANK", "GENE_SYMBOL", "MOI", "P-VALUE", "EXOMISER_GENE_COMBINED_SCORE",
+                                         "EXOMISER_GENE_PHENO_SCORE", "EXOMISER_GENE_VARIANT_SCORE")},
+        )
+        current = best.get(symbol)
+        if current is None or (result.combined_score or 0) > (current.combined_score or 0):
+            best[symbol] = result
+    if header is None:
+        raise ExomiserError("Exomiser TSV_GENE output is empty")
+    ranked = sorted(best.values(), key=lambda r: -(r.combined_score or 0))
+    return [ExomiserGeneResult(**{**r.__dict__, "rank": i + 1}) for i, r in enumerate(ranked)]
+
+
 class ExomiserRunner:
     """Executes the governed Exomiser CLI. All paths and versions come from the resource contract."""
 
@@ -169,8 +209,8 @@ class ExomiserRunner:
             f"-Dexomiser.{exo_assembly}.data-version={self.genome_data_version}",
             f"-Dexomiser.phenotype.data-version={self.phenotype_data_version}",
             "-jar", self.jar, "analyse",
-            "--sample", str(phenopacket), "--vcf", str(vcf), "--assembly", exo_assembly,
-            "--output-directory", str(output_dir), "--output-format", "JSONL",
+            "--sample", str(phenopacket), "--vcf", str(vcf), "--assembly", assembly,
+            "--output-directory", str(output_dir), "--output-filename", "siraloom", "--output-format", "TSV_GENE",
         ]
         if ped is not None:
             cmd += ["--ped", str(ped)]
@@ -194,11 +234,11 @@ class ExomiserRunner:
                 raise ExomiserError("Exomiser timed out", retryable=True) from exc
             if proc.returncode != 0:
                 raise ExomiserError(f"Exomiser failed (exit {proc.returncode}): {(stderr or stdout)[-2000:]}")
-            files = sorted(out.glob("*genes*.json*")) or sorted(out.glob("*.jsonl")) or sorted(out.glob("*.json"))
+            files = sorted(out.glob("*genes*.tsv"))
             if not files:
-                raise ExomiserError("Exomiser produced no JSON results")
+                raise ExomiserError("Exomiser produced no TSV_GENE results")
             text = files[0].read_text(encoding="utf-8")
-            results = parse_gene_results(text.splitlines())
+            results = parse_gene_tsv(text.splitlines())
             provenance = {**self.provenance(assembly), "results_sha256": hashlib.sha256(text.encode()).hexdigest(),
                           "command": [c if c != str(vcf) else "$VCF" for c in cmd[1:]]}
             return results, provenance

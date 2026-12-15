@@ -41,7 +41,8 @@ def test_runner_requires_pinned_contract(tmp_path):
     runner = ExomiserRunner(base)
     cmd = runner.command(phenopacket=tmp_path / "p.json", vcf=tmp_path / "x.vcf.gz", assembly="GRCh38", output_dir=tmp_path / "o", ped=None)
     assert "-Dexomiser.hg38.data-version=2512" in cmd and "-Dexomiser.phenotype.data-version=2512" in cmd
-    assert cmd[cmd.index("--assembly") + 1] == "hg38" and "analyse" in cmd
+    assert cmd[cmd.index("--assembly") + 1] == "GRCh38" and "analyse" in cmd
+    assert cmd[cmd.index("--output-format") + 1] == "TSV_GENE"
     for key, value in (("jar_sha256", "short"), ("genome_data_version", "latest"), ("data_directory", "relative/path")):
         with pytest.raises(ExomiserError):
             ExomiserRunner({**base, key: value})
@@ -104,3 +105,26 @@ def test_exomiser_qualification_checks_jar_java_data_and_pairing(tmp_path):
     blockers, checks = [], {}
     _qualify_exomiser(resource, SimpleNamespace(toolchain=toolchain), jar, blockers, checks)
     assert "EXOMISER_JAVA_21_REQUIRED" in blockers
+
+
+
+def test_parse_gene_tsv_keeps_best_row_per_gene_by_header_name():
+    from backend.app.adapters.phenotype.exomiser import parse_gene_tsv
+
+    lines = [
+        "#RANK\tID\tGENE_SYMBOL\tENTREZ_GENE_ID\tMOI\tP-VALUE\tEXOMISER_GENE_COMBINED_SCORE\tEXOMISER_GENE_PHENO_SCORE\tEXOMISER_GENE_VARIANT_SCORE",
+        "1\tKCNT1_AD\tKCNT1\t57582\tAD\t0.0001\t0.98\t0.95\t1.0",
+        "2\tFBN1_AD\tFBN1\t2200\tAD\t0.01\t0.70\t0.6\t0.9",
+        "3\tKCNT1_AR\tKCNT1\t57582\tAR\t0.2\t0.40\t0.95\t0.2",
+    ]
+    results = parse_gene_tsv(lines)
+    assert [(r.gene_symbol, r.rank, r.mode_of_inheritance) for r in results] == [("KCNT1", 1, "AD"), ("FBN1", 2, "AD")]
+
+
+def test_parse_gene_tsv_rejects_unknown_layout():
+    import pytest
+
+    from backend.app.adapters.phenotype.exomiser import ExomiserError, parse_gene_tsv
+
+    with pytest.raises(ExomiserError):
+        parse_gene_tsv(["#RANK\tSYMBOL\tSCORE", "1\tX\t0.5"])
