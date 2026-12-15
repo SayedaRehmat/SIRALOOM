@@ -201,17 +201,23 @@ def create_specimen(case_id: UUID, payload: SpecimenCreate, db: Session = Depend
         if existing_sample is not None and existing_sample != declared_sample:
             raise HTTPException(status_code=422, detail="vcf_sample_name conflicts with specimen metadata")
         specimen_metadata["vcf_sample_name"] = declared_sample
+    duplicate_detail = "A specimen with this identifier already exists in the case"
+    if payload.specimen_identifier and db.scalar(select(Specimen.id).where(
+        Specimen.case_id == case.id, Specimen.specimen_identifier == payload.specimen_identifier,
+    )) is not None:
+        raise HTTPException(status_code=409, detail=duplicate_detail)
     specimen = Specimen(
         id=uuid4(), case_id=case.id, specimen_identifier=payload.specimen_identifier, specimen_type=payload.specimen_type,
         collection_datetime=payload.collection_datetime, received_datetime=payload.received_datetime, metadata_json=specimen_metadata,
     )
-    db.add(specimen)
-    AuditService(db).record(
-        event_type="SPECIMEN_REGISTERED", case_id=case.id, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
-        subject_type="SPECIMEN", subject_id=str(specimen.id), operation="CREATE",
-        after_state={"specimen_identifier": specimen.specimen_identifier, "specimen_type": specimen.specimen_type, "vcf_sample_name": specimen_metadata.get("vcf_sample_name")},
-    )
     try:
+        # The audit record flushes the session, so a concurrent duplicate surfaces here as well as at commit.
+        db.add(specimen)
+        AuditService(db).record(
+            event_type="SPECIMEN_REGISTERED", case_id=case.id, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
+            subject_type="SPECIMEN", subject_id=str(specimen.id), operation="CREATE",
+            after_state={"specimen_identifier": specimen.specimen_identifier, "specimen_type": specimen.specimen_type, "vcf_sample_name": specimen_metadata.get("vcf_sample_name")},
+        )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -220,10 +226,7 @@ def create_specimen(case_id: UUID, payload: SpecimenCreate, db: Session = Depend
             Specimen.specimen_identifier == payload.specimen_identifier,
         ))
         if existing is not None:
-            raise HTTPException(
-                status_code=409,
-                detail="A specimen with this identifier already exists in the case",
-            ) from exc
+            raise HTTPException(status_code=409, detail=duplicate_detail) from exc
         raise
     return {"specimen_id": str(specimen.id), "case_id": str(case.id), "specimen_identifier": specimen.specimen_identifier, "specimen_type": specimen.specimen_type, "vcf_sample_name": specimen_metadata.get("vcf_sample_name")}
 

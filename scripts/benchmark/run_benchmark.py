@@ -93,7 +93,7 @@ class Run:
         st = self.state.setdefault(key, {})
         t0 = time.time()
         if "case_id" not in st:
-            case = self.call("POST", "/cases", {"case_identifier": f"BENCH-{key[:60]}", "language": "en",
+            case = self.call("POST", "/cases", {"case_identifier": f"BENCH-{key[:52]}-{uuid.uuid4().hex[:6]}", "language": "en",
                                                 "clinical_context": {"note": "Public benchmark case (SIRALOOM)"}})
             st["case_id"] = case["case_id"]
             specimen = self.call("POST", f"/cases/{st['case_id']}/specimens", {
