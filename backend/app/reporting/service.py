@@ -728,6 +728,18 @@ def _evidence_snapshot(db: Session, analysis_id: UUID, variant_id: UUID, automat
     return snapshots
 
 
+def _hgvs_check(finding: dict[str, Any], normalized: dict[str, Any]) -> dict[str, Any]:
+    from backend.app.reporting.hgvs_check import check_finding
+
+    selected = str((normalized.get("transcript_selection") or {}).get("selected_transcript_id") or normalized.get("transcript") or "")
+    strand = None
+    for item in normalized.get("hgvs_consequences") or []:
+        if isinstance(item, dict) and str(item.get("transcript_id") or "") == selected and item.get("strand") in (1, -1):
+            strand = int(item["strand"])
+            break
+    return check_finding(finding, strand=strand, effect=normalized.get("effect") or finding.get("consequence"))
+
+
 def build_report_content(db: Session, analysis: Analysis, language: str, *, report_type: str = "CLINICAL_INTERPRETATION", include_full_evidence: bool = False) -> dict[str, Any]:
     if language not in {"en", "ar", "bilingual"}:
         raise ValueError("Unsupported report language")
@@ -919,6 +931,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         finding["conditions"] = _finding_conditions(contextual_evidence)
         if include_full_evidence:
             finding["evidence"] = _evidence_summary(db, analysis.id, variant.id)
+        finding["hgvs_check"] = _hgvs_check(finding, normalized)
         findings.append(finding)
 
     secondary_rows = list(db.scalars(select(SecondaryFindingDecision).where(SecondaryFindingDecision.analysis_id == analysis.id).order_by(SecondaryFindingDecision.variant_id, SecondaryFindingDecision.version)))

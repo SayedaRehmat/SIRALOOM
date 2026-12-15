@@ -117,6 +117,12 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
         report_type=payload.report_type,
         include_full_evidence=payload.include_full_evidence,
     )
+    from backend.app.reporting.hgvs_check import blocking_problems
+
+    hgvs_problems = blocking_problems(content.get("findings") or [])
+    if hgvs_problems:
+        raise HTTPException(status_code=409, detail="Report generation is blocked: the variant nomenclature (HGVS) "
+                            "does not agree with the called variant. " + "; ".join(hgvs_problems))
     # Record who prepared the draft (part of the hashed content) for the independent sign-out policy.
     content = {**content, "prepared_by": str(principal.user_id)}
     last = db.scalar(
@@ -290,6 +296,12 @@ def finalize(report_id: UUID, payload: ClassificationReviewRequest, db: Session 
         }
     if report.status != "DRAFT":
         raise HTTPException(status_code=409, detail=f"Report cannot be finalized from status {report.status}")
+    from backend.app.reporting.hgvs_check import blocking_problems
+
+    signed_problems = blocking_problems((getattr(report, "content_json", None) or {}).get("findings") or [])
+    if signed_problems:
+        raise HTTPException(status_code=409, detail="Sign-out is blocked: the variant nomenclature (HGVS) does not "
+                            "agree with the called variant. " + "; ".join(signed_problems))
     if payload.expected_version != report.report_version:
         raise HTTPException(
             status_code=409,

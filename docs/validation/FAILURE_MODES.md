@@ -87,3 +87,11 @@ undisturbed run of the same file.
 ```
 
 The chaos report and the pytest output are part of the validation package.
+
+## 5. Nomenclature (found during this work)
+
+| # | Failure | What SIRALOOM does | Test |
+|---|---|---|---|
+| N1 | VEP registered without a reference FASTA wrote no HGVS at all (reports showed positions only) | the analysis's pinned reference package FASTA is passed to VEP | `test_hgvs_check.py::test_vep_without_its_own_fasta_uses_the_pinned_reference_package` |
+| N2 | c. description contradicts the call (wrong strand, wrong alleles), unversioned transcript, transcript differs from the one reported, missense written as synonymous | report generation and sign-out refused with the named problem | `test_hgvs_check.py` |
+| N3 | ClinVar submissions parsed with the aggregate record's layout (every submission's class empty) | parser follows the release layout; index rebuilt | `test_clinvar_adapter.py::test_submitted_records_use_the_real_release_layout` |

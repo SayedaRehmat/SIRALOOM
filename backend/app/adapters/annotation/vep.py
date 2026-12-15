@@ -205,6 +205,8 @@ class VEPProvider(ScientificResourceProvider):
         self.binary = str(toolchain.get("vep_binary") or contract.location or "vep")
         self.cache_dir = str(toolchain.get("cache_dir") or "").strip()
         self.fasta = str(toolchain.get("fasta") or "").strip()
+        # Set when the FASTA comes from the analysis's pinned reference package (its digest is already verified).
+        self.fasta_sha256: str | None = None
         self.species = str(toolchain.get("species") or "homo_sapiens")
         self.cache_version = str(toolchain.get("cache_version") or "").strip()
         self.assembly = str(toolchain.get("assembly") or "").strip()
@@ -413,7 +415,7 @@ class VEPProvider(ScientificResourceProvider):
                         ScientificResourceBinding(
                             resource_id=f"reference-fasta:{build}",
                             version=build,
-                            sha256=tool_sha256_file(Path(self.fasta)),
+                            sha256=self.fasta_sha256 or tool_sha256_file(Path(self.fasta)),
                             assembly=build,
                             path=self.fasta,
                         ),

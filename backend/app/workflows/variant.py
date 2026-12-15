@@ -1606,6 +1606,28 @@ def release_analysis_scratch(analysis_id: UUID) -> None:
         shutil.rmtree(root / "analyses" / str(analysis_id), ignore_errors=True)
 
 
+def _bind_reference_fasta_for_hgvs(db, analysis, provider) -> None:
+    """VEP writes HGVS (c./p./g.) offline only with a reference FASTA.
+
+    A VEP resource registered without one produced no HGVS at all: reports showed genomic positions only (found
+    on the validation laboratory). The analysis's pinned reference package is the same build and already
+    verified, so it is used when the VEP toolchain names no FASTA of its own.
+    """
+    if getattr(provider, "provider_id", None) != "VEP" or getattr(provider, "fasta", None):
+        return
+    plan = (analysis.configuration or {}).get("resource_plan") or {}
+    reference = next((item for item in plan.get("selected") or []
+                      if isinstance(item, dict) and item.get("capability") == "REFERENCE_PACKAGE"), None)
+    if not reference or not reference.get("resource_id"):
+        return
+    resource = db.get(Resource, UUID(str(reference["resource_id"])))
+    metadata = dict(getattr(resource, "metadata_json", None) or {})
+    fasta = str(metadata.get("fasta_path") or "")
+    if fasta and Path(fasta).is_file() and (Path(fasta + ".fai").is_file()):
+        provider.fasta = fasta
+        provider.fasta_sha256 = metadata.get("fasta_sha256") or None
+
+
 def run_variant_analysis(analysis_id: UUID) -> None:
     from backend.app.infrastructure.db.session import SessionLocal
 
@@ -2800,6 +2822,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     provider_version=annotation_execution.contract.provider_version,
                 )
                 provider = implementation.factory(annotation_execution.contract)
+                _bind_reference_fasta_for_hgvs(db, analysis, provider)
 
                 if not hasattr(provider, "annotate"):
                     raise ResourceConsumptionError(
@@ -2878,6 +2901,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         provider_version=annotation_execution.contract.provider_version,
                     )
                     provider = implementation.factory(annotation_execution.contract)
+                    _bind_reference_fasta_for_hgvs(db, analysis, provider)
                 if resolution.used_fallback:
                     annotation_step.metadata_json = {
                         **(annotation_step.metadata_json or {}),
