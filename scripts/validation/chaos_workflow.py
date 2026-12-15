@@ -239,7 +239,7 @@ class Harness:
 def fingerprint(analysis: str) -> dict:
     a = f"'{analysis}'"
     parts = {
-        "steps": psql(f"select string_agg(step_id||'='||status, ',' order by created_at) from workflow_steps where analysis_id={a}"),
+        "steps": psql(f"select string_agg(step_id||'='||status, ',' order by step_id) from workflow_steps where analysis_id={a}"),
         "annotations": psql(f"select count(*)||'/'||count(distinct variant_id) from annotations where analysis_id={a}"),
         "population": psql(f"select count(*)||'/'||count(distinct (variant_id, resource_id, population_code)) "
                            f"from population_observations where analysis_id={a}"),
