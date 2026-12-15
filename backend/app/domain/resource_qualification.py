@@ -224,6 +224,62 @@ def _qualify_omim(execution: Any, path: Path | None, blockers: list[str], checks
         blockers.append("OMIM_NO_PHENOTYPE_RELATIONSHIPS")
 
 
+def _qualify_exomiser(resource: Any, execution: Any, path: Path | None, blockers: list[str],
+                      checks: dict[str, Any]) -> None:
+    """Exomiser: the staged jar is the pinned one, Java 21+ runs it, and the data release is installed and paired.
+
+    The data directory must hold ``<release>_<assembly>`` and ``<release>_phenotype`` and the CLI/data pairing
+    must be in SIRALOOM's compatibility catalog (Exomiser data releases are tied to CLI versions).
+    """
+    import subprocess
+
+    from backend.app.adapters.phenotype.exomiser import ASSEMBLY, ExomiserError, ExomiserRunner
+    from backend.app.domain.compatibility import CompatibilityError, check_exomiser_pairing
+
+    toolchain = dict(getattr(execution, "toolchain", None) or {})
+    if path is None or not path.is_file():
+        blockers.append("EXOMISER_JAR_NOT_STAGED")
+        checks["exomiser"] = {"status": "NOT_RUN", "reason": "jar not staged"}
+        return
+    try:
+        runner = ExomiserRunner(toolchain)
+    except ExomiserError as exc:
+        blockers.append("EXOMISER_CONTRACT_INVALID")
+        checks["exomiser"] = {"status": "BLOCKED", "error": str(exc)}
+        return
+    result: dict[str, Any] = {"exomiser_version": runner.exomiser_version,
+                              "genome_data_version": runner.genome_data_version,
+                              "phenotype_data_version": runner.phenotype_data_version}
+    if runner.jar_sha256 != str(resource.checksum or "").lower():
+        blockers.append("EXOMISER_JAR_DIGEST_MISMATCH")
+    assembly = str(toolchain.get("assembly") or resource.genome_build or "GRCh38")
+    data = Path(runner.data_directory)
+    for folder in (f"{runner.genome_data_version}_{ASSEMBLY.get(assembly, '?')}", f"{runner.phenotype_data_version}_phenotype"):
+        if not (data / folder).is_dir():
+            blockers.append("EXOMISER_DATA_RELEASE_MISSING")
+            result.setdefault("missing", []).append(str(data / folder))
+    try:
+        result["pairing"] = check_exomiser_pairing(cli_version=runner.exomiser_version,
+                                                   data_release=runner.genome_data_version, assembly=assembly)
+    except CompatibilityError as exc:
+        blockers.append("EXOMISER_CLI_DATA_PAIRING_UNSUPPORTED")
+        result["pairing_error"] = str(exc)
+    try:
+        version = subprocess.run([runner.java, "-version"], capture_output=True, text=True, timeout=60)
+        line = (version.stderr or version.stdout).splitlines()[0] if (version.stderr or version.stdout) else ""
+        result["java"] = line
+        import re
+
+        major = re.search(r'version "(\d+)', line)
+        if not major or int(major.group(1)) < 21:
+            blockers.append("EXOMISER_JAVA_21_REQUIRED")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        blockers.append("EXOMISER_JAVA_NOT_RUNNABLE")
+        result["java_error"] = str(exc)
+    result["status"] = "VERIFIED" if not any(b.startswith("EXOMISER_") for b in blockers) else "BLOCKED"
+    checks["exomiser"] = result
+
+
 def _qualify_hgmd(execution: Any, path: Path | None, blockers: list[str], checks: dict[str, Any]) -> None:
     """The VCF header must declare the INFO fields the execution contract maps."""
     from backend.app.adapters.evidence.hgmd import HGMDProfessionalVCFProvider, HGMDProviderError
@@ -475,6 +531,8 @@ def qualify_resource(
     if resource.provider == "HGMD":
         _qualify_tabix_index(path, staging, blockers, checks)
         _qualify_hgmd(execution, path, blockers, checks)
+    if resource.provider == "EXOMISER":
+        _qualify_exomiser(resource, execution, path, blockers, checks)
     if resource.provider == "NCBI ClinVar":
         _qualify_clinvar(resource, path, checks)
     if resource.provider == "gnomad-local-tabix":

@@ -37,10 +37,10 @@ def test_parse_keeps_best_score_per_gene_and_ranks():
 def test_runner_requires_pinned_contract(tmp_path):
     base = {"java_binary": "/usr/bin/java", "jar": "/opt/exomiser/exomiser-cli.jar", "jar_sha256": "a" * 64,
             "data_directory": "/data/references/exomiser", "exomiser_version": "15.1.0",
-            "genome_data_version": "2609", "phenotype_data_version": "2609"}
+            "genome_data_version": "2512", "phenotype_data_version": "2512"}
     runner = ExomiserRunner(base)
     cmd = runner.command(phenopacket=tmp_path / "p.json", vcf=tmp_path / "x.vcf.gz", assembly="GRCh38", output_dir=tmp_path / "o", ped=None)
-    assert "-Dexomiser.hg38.data-version=2609" in cmd and "-Dexomiser.phenotype.data-version=2609" in cmd
+    assert "-Dexomiser.hg38.data-version=2512" in cmd and "-Dexomiser.phenotype.data-version=2512" in cmd
     assert cmd[cmd.index("--assembly") + 1] == "hg38" and "analyse" in cmd
     for key, value in (("jar_sha256", "short"), ("genome_data_version", "latest"), ("data_directory", "relative/path")):
         with pytest.raises(ExomiserError):
@@ -74,3 +74,33 @@ def test_request_run_requires_active_resource_and_hpo(monkeypatch):
     monkeypatch.setattr(pp, "case_hpo_terms", lambda *a: {"present": [], "excluded": []})
     with pytest.raises(pp.PrioritisationError, match="at least one observed HPO term"):
         pp.request_run(None, analysis=analysis, organization_id=uuid4(), user_id=uuid4())
+
+
+def test_exomiser_qualification_checks_jar_java_data_and_pairing(tmp_path):
+    from types import SimpleNamespace
+
+    from backend.app.domain.resource_qualification import _qualify_exomiser
+
+    jar = tmp_path / "exomiser-cli-15.1.0.jar"
+    jar.write_bytes(b"jar")
+    import hashlib
+
+    digest = hashlib.sha256(b"jar").hexdigest()
+    java = tmp_path / "java"
+    java.write_text('#!/bin/sh\necho \'openjdk version "21.0.13.1" 2026-11-17 LTS\' >&2\n')
+    java.chmod(0o755)
+    (tmp_path / "data" / "2512_hg38").mkdir(parents=True)
+    toolchain = {"java_binary": str(java), "jar": str(jar), "jar_sha256": digest, "data_directory": str(tmp_path / "data"),
+                 "exomiser_version": "15.1.0", "genome_data_version": "2512", "phenotype_data_version": "2512"}
+    resource = SimpleNamespace(checksum=digest, genome_build="GRCh38")
+    blockers, checks = [], {}
+    _qualify_exomiser(resource, SimpleNamespace(toolchain=toolchain), jar, blockers, checks)
+    assert blockers == ["EXOMISER_DATA_RELEASE_MISSING"]          # the phenotype release is not installed
+    (tmp_path / "data" / "2512_phenotype").mkdir()
+    blockers, checks = [], {}
+    _qualify_exomiser(resource, SimpleNamespace(toolchain=toolchain), jar, blockers, checks)
+    assert blockers == [] and checks["exomiser"]["status"] == "VERIFIED"
+    java.write_text('#!/bin/sh\necho \'openjdk version "17.0.2"\' >&2\n')
+    blockers, checks = [], {}
+    _qualify_exomiser(resource, SimpleNamespace(toolchain=toolchain), jar, blockers, checks)
+    assert "EXOMISER_JAVA_21_REQUIRED" in blockers

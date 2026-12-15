@@ -140,7 +140,7 @@ class ExomiserRunner:
             raise ExomiserError("Exomiser contract must pin jar_sha256")
         for name, value in (("genome_data_version", self.genome_data_version), ("phenotype_data_version", self.phenotype_data_version)):
             if not _DATA_VERSION.match(value):
-                raise ExomiserError(f"Exomiser contract must pin {name} (e.g. 2609)")
+                raise ExomiserError(f"Exomiser contract must pin {name} (e.g. 2512)")
         if not self.exomiser_version:
             raise ExomiserError("Exomiser contract must declare exomiser_version")
         from backend.app.domain.compatibility import CompatibilityError, check_exomiser_pairing
