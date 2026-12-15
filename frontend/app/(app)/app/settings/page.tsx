@@ -5,6 +5,7 @@ import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { LaboratoryPolicies } from "../../../../components/laboratory-policies";
+import { IntegrationSettings } from "../../../../components/integration-settings";
 
 
 const INVITATION_ROLES = ["lab_director", "clinical_geneticist", "reviewer", "bioinformatician", "lab_scientist", "read_only"] as const;
@@ -120,6 +121,7 @@ export default function SettingsPage() {
       </section>}
 
       {session && <LaboratoryPolicies apiFetch={apiFetch} canEdit={session.role === "lab_director" || session.role === "platform_admin"} />}
+      {session && <IntegrationSettings apiFetch={apiFetch} canEdit={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} />}
 
       <div className="settings-meta">
         <section className="panel">

@@ -637,6 +637,47 @@ export type TranslationKey =
   | "policies.lofFile"
   | "policies.lofLoaded"
   | "policies.approveLof"
+  | "integration.title"
+  | "integration.intro"
+  | "integration.loadFailed"
+  | "integration.actionFailed"
+  | "integration.keys"
+  | "integration.keyName"
+  | "integration.keyPrefix"
+  | "integration.lastUsed"
+  | "integration.status"
+  | "integration.revoke"
+  | "integration.createKey"
+  | "integration.newKey"
+  | "integration.newKeyNote"
+  | "integration.testCodes"
+  | "integration.testCodesNone"
+  | "integration.testCodesFile"
+  | "integration.codesLoaded"
+  | "integration.approveCodes"
+  | "integration.delivery"
+  | "integration.deliveryNone"
+  | "integration.format"
+  | "integration.transport"
+  | "integration.url"
+  | "integration.host"
+  | "integration.port"
+  | "integration.receivingApp"
+  | "integration.receivingFacility"
+  | "integration.includePdf"
+  | "integration.approveDelivery"
+  | "integration.log"
+  | "integration.logEmpty"
+  | "integration.time"
+  | "integration.direction"
+  | "integration.messageType"
+  | "integration.order"
+  | "integration.detail"
+  | "integration.inbound"
+  | "integration.outbound"
+  | "integration.attempts"
+  | "integration.retry"
+  | "integration.retryQueued"
   | "policies.geneCriteriaTitle"
   | "policies.geneCriteriaDefault"
   | "policies.geneCriteriaFile"
@@ -2543,6 +2584,47 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofFile": "Gene list (JSON, e.g. from scripts/resources/clingen_dosage_lof_candidates.py)",
     "policies.lofLoaded": "{count} genes loaded for review.",
     "policies.approveLof": "Approve LoF gene list",
+    "integration.title": "LIMS and hospital integration",
+    "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
+    "integration.loadFailed": "Integration settings could not be loaded.",
+    "integration.actionFailed": "The action did not complete.",
+    "integration.keys": "Integration keys",
+    "integration.keyName": "Name",
+    "integration.keyPrefix": "Key",
+    "integration.lastUsed": "Last used",
+    "integration.status": "Status",
+    "integration.revoke": "Revoke",
+    "integration.createKey": "Create integration key",
+    "integration.newKey": "New integration key",
+    "integration.newKeyNote": "Copy it into the interface engine now. SIRALOOM keeps only its fingerprint and cannot show it again.",
+    "integration.testCodes": "Test codes",
+    "integration.testCodesNone": "No test codes mapped: orders are refused until the laboratory maps its test codes to analysis profiles.",
+    "integration.testCodesFile": "Test-code mapping (JSON: codes with code, system, resource_profile_id)",
+    "integration.codesLoaded": "{count} test codes loaded for review.",
+    "integration.approveCodes": "Approve test-code mapping",
+    "integration.delivery": "Result delivery",
+    "integration.deliveryNone": "No result destination: signed reports are not sent to the LIMS.",
+    "integration.format": "Format",
+    "integration.transport": "Transport",
+    "integration.url": "Destination URL",
+    "integration.host": "Host",
+    "integration.port": "Port",
+    "integration.receivingApp": "Receiving application",
+    "integration.receivingFacility": "Receiving facility",
+    "integration.includePdf": "Include the signed PDF",
+    "integration.approveDelivery": "Approve result delivery",
+    "integration.log": "Message log",
+    "integration.logEmpty": "No messages yet.",
+    "integration.time": "Time",
+    "integration.direction": "Direction",
+    "integration.messageType": "Message",
+    "integration.order": "Order",
+    "integration.detail": "Detail",
+    "integration.inbound": "Order received",
+    "integration.outbound": "Result sent",
+    "integration.attempts": "Attempts",
+    "integration.retry": "Retry",
+    "integration.retryQueued": "The result is queued for delivery again.",
     "policies.geneCriteriaTitle": "Gene-level criteria (PP2, BP1, BS2, PM1)",
     "policies.geneCriteriaDefault": "No genes curated: under the general specification PP2, BP1, BS2 and PM1 stay with the reviewer.",
     "policies.geneCriteriaFile": "Gene curation (JSON: gene, criteria, basis, reference; BS2 also inheritance AR/AD and minimum_observations; PM1 also pm1_regions)",
@@ -4201,6 +4283,47 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofFile": "قائمة الجينات (JSON، مثلًا من scripts/resources/clingen_dosage_lof_candidates.py)",
     "policies.lofLoaded": "حُمّلت {count} جينات للمراجعة.",
     "policies.approveLof": "اعتماد قائمة جينات فقدان الوظيفة",
+    "integration.title": "التكامل مع نظام المختبر والمستشفى",
+    "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
+    "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",
+    "integration.actionFailed": "لم يكتمل الإجراء.",
+    "integration.keys": "مفاتيح التكامل",
+    "integration.keyName": "الاسم",
+    "integration.keyPrefix": "المفتاح",
+    "integration.lastUsed": "آخر استخدام",
+    "integration.status": "الحالة",
+    "integration.revoke": "إلغاء",
+    "integration.createKey": "إنشاء مفتاح تكامل",
+    "integration.newKey": "مفتاح تكامل جديد",
+    "integration.newKeyNote": "انسخه الآن إلى محرك الواجهات. يحتفظ SIRALOOM ببصمته فقط ولا يمكنه عرضه مجددًا.",
+    "integration.testCodes": "رموز الفحوص",
+    "integration.testCodesNone": "لا توجد رموز فحوص مربوطة: تُرفض الطلبات حتى يربط المختبر رموز فحوصه بملفات التحليل.",
+    "integration.testCodesFile": "ربط رموز الفحوص (JSON: رموز تتضمن code وsystem وresource_profile_id)",
+    "integration.codesLoaded": "حُمّلت {count} رموز فحوص للمراجعة.",
+    "integration.approveCodes": "اعتماد ربط رموز الفحوص",
+    "integration.delivery": "إرسال النتائج",
+    "integration.deliveryNone": "لا توجد وجهة للنتائج: لا تُرسل التقارير الموقّعة إلى نظام المختبر.",
+    "integration.format": "الصيغة",
+    "integration.transport": "طريقة النقل",
+    "integration.url": "عنوان الوجهة",
+    "integration.host": "المضيف",
+    "integration.port": "المنفذ",
+    "integration.receivingApp": "التطبيق المستقبِل",
+    "integration.receivingFacility": "المنشأة المستقبِلة",
+    "integration.includePdf": "إرفاق ملف PDF الموقّع",
+    "integration.approveDelivery": "اعتماد إرسال النتائج",
+    "integration.log": "سجل الرسائل",
+    "integration.logEmpty": "لا توجد رسائل بعد.",
+    "integration.time": "الوقت",
+    "integration.direction": "الاتجاه",
+    "integration.messageType": "الرسالة",
+    "integration.order": "الطلب",
+    "integration.detail": "التفاصيل",
+    "integration.inbound": "طلب مستلم",
+    "integration.outbound": "نتيجة مرسلة",
+    "integration.attempts": "المحاولات",
+    "integration.retry": "إعادة المحاولة",
+    "integration.retryQueued": "أُعيدت النتيجة إلى قائمة الإرسال.",
     "policies.geneCriteriaTitle": "معايير على مستوى الجين (PP2 وBP1 وBS2 وPM1)",
     "policies.geneCriteriaDefault": "لا توجد جينات منسّقة: وفق المواصفة العامة تبقى PP2 وBP1 وBS2 وPM1 للمراجع.",
     "policies.geneCriteriaFile": "تنسيق الجينات (JSON: الجين والمعايير والأساس والمرجع؛ ولـ BS2 نمط الوراثة AR/AD والحد الأدنى للمشاهدات؛ ولـ PM1 مناطق البروتين pm1_regions)",
