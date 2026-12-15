@@ -264,6 +264,33 @@ def import_gene_coverage(analysis_id: UUID, payload: GeneCoverageImport, db=Depe
     return {"analysis_id": str(analysis.id), "genes_recorded": len(payload.rows)}
 
 
+class CoverageFileImport(BaseModel):
+    min_depth: int = Field(default=20, ge=1, le=1000)
+    content_base64: str = Field(min_length=4, max_length=60_000_000)
+    file_format: str = Field(default="MOSDEPTH_THRESHOLDS")
+    source_version: str | None = Field(default=None, max_length=100)
+
+
+@router.post("/analyses/{analysis_id}/quality/gene-coverage-file", status_code=201)
+def import_gene_coverage_file(analysis_id: UUID, payload: CoverageFileImport, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Import per-gene coverage straight from the laboratory's mosdepth thresholds output."""
+    import base64
+    import binascii
+
+    from backend.app.quality_coverage import CoverageFileError, parse_mosdepth_thresholds
+
+    if payload.file_format != "MOSDEPTH_THRESHOLDS":
+        raise HTTPException(status_code=422, detail="Supported coverage format: MOSDEPTH_THRESHOLDS")
+    try:
+        rows = parse_mosdepth_thresholds(base64.b64decode(payload.content_base64, validate=True), min_depth=payload.min_depth)
+    except (CoverageFileError, binascii.Error, UnicodeDecodeError, ValueError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return import_gene_coverage(analysis_id, GeneCoverageImport(
+        min_depth=payload.min_depth, source="MOSDEPTH_THRESHOLDS", source_version=payload.source_version,
+        rows=[GeneCoverageRow(gene=r["gene"], pct_bases_at_min_depth=r["pct_bases_at_min_depth"]) for r in rows]),
+        db, principal)
+
+
 def coverage_gaps(db, analysis, *, threshold_pct: float = 100.0) -> dict:
     """Panel genes whose recorded coverage is below the laboratory threshold, or not reported at all."""
     from backend.app.api.v1.gene_panels import case_panel_genes

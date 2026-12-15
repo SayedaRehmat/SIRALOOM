@@ -54,6 +54,15 @@ export default function QualityPage() {
     if (!file || !analysisId) return;
     setMessage("");
     try {
+      if (/\.bed(\.gz)?$/i.test(file.name)) {
+        // mosdepth --thresholds output: per-gene percentages are computed by the server from the base counts.
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        const result = await apiJson(`/analyses/${analysisId}/quality/gene-coverage-file`, { method: "POST", body: JSON.stringify({ min_depth: Number(minDepth), content_base64: btoa(binary), file_format: "MOSDEPTH_THRESHOLDS" }) });
+        setMessage(`${result.genes_recorded} ${t("quality.genesRecorded")}`); await load();
+        return;
+      }
       const rows = (await file.text()).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^gene[\t,]/i.test(l) && !l.startsWith("#"))
         .map(l => l.split(/[\t,]/)).map(([gene, pct, mean]) => ({ gene, pct_bases_at_min_depth: Number(pct), mean_depth: mean ? Number(mean) : null }));
       const result = await apiJson(`/analyses/${analysisId}/quality/gene-coverage`, { method: "POST", body: JSON.stringify({ min_depth: Number(minDepth), rows }) });
@@ -98,7 +107,7 @@ export default function QualityPage() {
         <section className="panel"><h3>{t("quality.coverageImport")}</h3>
           <p><small>{t("quality.coverageHelp")}</small></p>
           <label>{t("quality.minDepth")}<input inputMode="numeric" value={minDepth} onChange={e => setMinDepth(e.target.value)} /></label>
-          <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt" onChange={e => void upload(e.target.files?.[0])} /></label>
+          <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt,.bed,.gz" onChange={e => void upload(e.target.files?.[0])} /></label>
         </section>
       </div>
       <section className="panel">
