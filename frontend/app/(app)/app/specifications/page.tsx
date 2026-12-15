@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 import { uiLocale } from "../../../../lib/locale";
+import { CutoffPack } from "../../../../components/cutoff-pack";
 
 type Summary = { id: string; specification_id: string; version: string; gene_scope: string[]; validation_status: string; validated_for_automation: boolean; configured_criteria: string[] };
 type Citation = { source_type: "SPECIFICATION" | "LABORATORY_POLICY"; quote: string; policy_reference?: string };
@@ -139,6 +140,7 @@ export default function SpecificationsPage() {
         </tbody>
       </table>
       </section>
+      <CutoffPack onApplied={() => void load()} />
       {selected && (
         <>
           <h2>{selected.specification_id} v{selected.version} · {selected.gene_scope.join(", ")}</h2>

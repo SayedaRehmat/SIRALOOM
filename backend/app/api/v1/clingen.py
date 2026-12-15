@@ -368,3 +368,122 @@ def get_specification(
         "criteria": row.criteria or {},
         "configurable_criteria": {k: sorted(v) for k, v in CRITERION_PARAMETERS.items()},
     }
+
+
+class CutoffAcceptance(BaseModel):
+    specification_id: UUID
+    criterion: str
+    option_index: int = 0
+
+
+class CutoffAcceptRequest(BaseModel):
+    items: list[CutoffAcceptance] = Field(min_length=1, max_length=500)
+    reason: str = Field(min_length=10)
+    validation_reference: str = Field(min_length=1)
+    policy_reference: str | None = None  # SOP for laboratory-defined values (minimum allele number)
+    reapprove: bool = True
+
+
+@router.get("/clingen/cutoff-proposals")
+def cutoff_proposals(
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Draft PM2/BA1/BS1 frequency cut-offs for every imported expert-panel specification, each with its sentence."""
+    from backend.app.acmg.cutoff_proposals import proposals_for_specification
+    from backend.app.acmg.general_specification import is_general_specification
+
+    require_role(principal, READ_ROLES)
+    rows = db.scalars(select(ClinGenSpecification).where(
+        ClinGenSpecification.validation_status.in_(["APPROVED_FOR_AUTOMATION", "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"]))
+        .order_by(ClinGenSpecification.specification_id)).all()
+    out = []
+    for row in rows:
+        if is_general_specification(row.gene_scope or []):
+            continue
+        out.append({"id": str(row.id), "specification_id": row.specification_id, "version": row.version,
+                    "gene_scope": row.gene_scope or [], "validation_status": row.validation_status,
+                    "proposals": proposals_for_specification(dict(row.criteria or {}))})
+    return {"specifications": out}
+
+
+@router.post("/clingen/cutoff-proposals/accept")
+def accept_cutoff_proposals(
+    payload: CutoffAcceptRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Apply the director's accepted cut-offs in one audited batch; every value passes the strict citation check.
+
+    Specifications that were approved for automation are re-approved with the batch's reason and reference when
+    ``reapprove`` is set (the director's decision covers the configured thresholds); otherwise they wait for
+    individual re-approval.
+    """
+    from backend.app.acmg.criterion_configuration import CriterionConfigurationError, configure_criterion
+    from backend.app.acmg.cutoff_proposals import propose_for_criterion
+
+    require_role(principal, scientific_governance_roles())
+    results, touched = [], {}
+    for item in payload.items:
+        row = db.get(ClinGenSpecification, item.specification_id)
+        criterion = item.criterion.strip().upper()
+        if row is None:
+            results.append({"specification_id": str(item.specification_id), "criterion": criterion, "status": "NOT_FOUND"})
+            continue
+        proposal = propose_for_criterion(criterion, (row.criteria or {}).get(criterion) or {})
+        options = proposal.get("options") or []
+        if not 0 <= item.option_index < len(options):
+            results.append({"specification_id": str(row.id), "criterion": criterion, "status": "NO_SUCH_OPTION",
+                            "detail": proposal.get("status")})
+            continue
+        option = options[item.option_index]
+        citations = {k: dict(v) for k, v in option["citations"].items()}
+        for citation in citations.values():
+            if citation.get("source_type") == "LABORATORY_POLICY":
+                if not payload.policy_reference:
+                    citation["policy_reference"] = None
+                else:
+                    citation["policy_reference"] = payload.policy_reference
+        try:
+            updated, record = configure_criterion(dict(row.criteria or {}), criterion=criterion,
+                                                  parameters=dict(option["parameters"]), citations=citations,
+                                                  reason=payload.reason, configured_by=str(principal.user_id))
+        except CriterionConfigurationError as exc:
+            results.append({"specification_id": str(row.id), "criterion": criterion, "status": "REJECTED", "detail": str(exc)})
+            continue
+        touched.setdefault(row.id, (row, row.validation_status))
+        row.criteria = updated
+        row.validated_for_automation = False
+        row.validation_status = "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"
+        AuditService(db).record(
+            event_type="CLINGEN_CRITERION_CONFIGURED", case_id=None, analysis_id=None, actor_type="HUMAN",
+            actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION", subject_id=str(row.id),
+            operation="CONFIGURE_CRITERION_FROM_PROPOSAL", before_state={"criterion": criterion},
+            after_state={"configuration": record, "option_index": item.option_index}, reason=payload.reason)
+        results.append({"specification_id": str(row.id), "criterion": criterion, "status": "CONFIGURED",
+                        "parameters": record["parameters"]})
+    reapproved = []
+    for row, previous_status in touched.values():
+        if payload.reapprove and previous_status in {"APPROVED_FOR_AUTOMATION", "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"}:
+            try:
+                metadata = validate_snapshot_for_automation(row, approved_by=str(principal.user_id), reason=payload.reason,
+                                                            validation_reference=payload.validation_reference)
+            except ValueError as exc:
+                results.append({"specification_id": str(row.id), "status": "REAPPROVAL_REFUSED", "detail": str(exc)})
+                continue
+            row.validated_for_automation = True
+            row.validation_status = "APPROVED_FOR_AUTOMATION"
+            row.validated_by = str(principal.user_id)
+            row.validation_reason = payload.reason
+            row.validation_reference = payload.validation_reference
+            row.validated_at = datetime.now(timezone.utc)
+            AuditService(db).record(event_type="CLINGEN_SPECIFICATION_VALIDATED", case_id=None, analysis_id=None,
+                                    actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION",
+                                    subject_id=str(row.id), operation="VALIDATE",
+                                    before_state={"validation_status": "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"},
+                                    after_state={"validation_status": row.validation_status, **metadata}, reason=payload.reason)
+            reapproved.append(str(row.id))
+        db.add(row)
+    db.commit()
+    return {"results": results, "reapproved": reapproved,
+            "configured": sum(1 for r in results if r["status"] == "CONFIGURED")}

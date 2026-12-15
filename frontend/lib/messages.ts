@@ -657,6 +657,21 @@ export type TranslationKey =
   | "readiness.check.WARN"
   | "readiness.check.FAIL"
   | "readiness.fix"
+  | "cutoffs.title"
+  | "cutoffs.intro"
+  | "cutoffs.counts"
+  | "cutoffs.selectProposed"
+  | "cutoffs.criterion"
+  | "cutoffs.value"
+  | "cutoffs.source"
+  | "cutoffs.notFrequency"
+  | "cutoffs.cannotCite"
+  | "cutoffs.reason"
+  | "cutoffs.reference"
+  | "cutoffs.policyReference"
+  | "cutoffs.apply"
+  | "cutoffs.applied"
+  | "cutoffs.notApplied"
   | "integration.title"
   | "integration.intro"
   | "integration.loadFailed"
@@ -2621,6 +2636,21 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "readiness.check.WARN": "Warning",
     "readiness.check.FAIL": "Fail",
     "readiness.fix": "How to fix",
+    "cutoffs.title": "Expert-panel frequency cut-offs",
+    "cutoffs.intro": "SIRALOOM drafted each panel's PM2, BA1 and BS1 cut-off from the published sentence shown beside it. Nothing is used until you tick it and approve. Rules written as allele counts stay with the reviewer.",
+    "cutoffs.counts": "{proposed} ready to approve · {choose} need you to choose · {manual} stay manual",
+    "cutoffs.selectProposed": "Select all ready proposals",
+    "cutoffs.criterion": "Criterion",
+    "cutoffs.value": "Proposed cut-off",
+    "cutoffs.source": "Published sentence",
+    "cutoffs.notFrequency": "Stated as allele counts or absence: applied by the reviewer",
+    "cutoffs.cannotCite": "Cannot be cited exactly",
+    "cutoffs.reason": "Approval reason",
+    "cutoffs.reference": "Validation reference",
+    "cutoffs.policyReference": "SOP for laboratory-defined minimum allele number",
+    "cutoffs.apply": "Approve {n} cut-offs",
+    "cutoffs.applied": "{n} cut-offs configured and approved",
+    "cutoffs.notApplied": "Not applied",
     "integration.title": "LIMS and hospital integration",
     "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
     "integration.loadFailed": "Integration settings could not be loaded.",
@@ -4340,6 +4370,21 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "readiness.check.WARN": "تنبيه",
     "readiness.check.FAIL": "فاشل",
     "readiness.fix": "طريقة الإصلاح",
+    "cutoffs.title": "حدود التكرار لدى لجان الخبراء",
+    "cutoffs.intro": "استخرج SIRALOOM حد PM2 وBA1 وBS1 لكل لجنة من الجملة المنشورة المعروضة بجانبه. لا يُستخدم أي حد حتى تحدده وتعتمده. القواعد المكتوبة كعدد أليلات تبقى للمراجع.",
+    "cutoffs.counts": "{proposed} جاهزة للاعتماد · {choose} تحتاج اختيارك · {manual} تبقى يدوية",
+    "cutoffs.selectProposed": "تحديد كل المقترحات الجاهزة",
+    "cutoffs.criterion": "المعيار",
+    "cutoffs.value": "الحد المقترح",
+    "cutoffs.source": "الجملة المنشورة",
+    "cutoffs.notFrequency": "مذكور كعدد أليلات أو غياب: يطبقه المراجع",
+    "cutoffs.cannotCite": "لا يمكن الاستشهاد به حرفياً",
+    "cutoffs.reason": "سبب الاعتماد",
+    "cutoffs.reference": "مرجع التحقق",
+    "cutoffs.policyReference": "إجراء التشغيل للحد الأدنى لعدد الأليلات المحدد من المختبر",
+    "cutoffs.apply": "اعتماد {n} حدود",
+    "cutoffs.applied": "تم ضبط {n} حدود واعتمادها",
+    "cutoffs.notApplied": "لم تُطبق",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
     "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
     "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",
