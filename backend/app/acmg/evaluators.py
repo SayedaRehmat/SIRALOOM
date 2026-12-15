@@ -7,6 +7,7 @@ clinical criteria without a calibrated rule profile.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from numbers import Integral, Real
 from typing import Any
@@ -894,3 +895,47 @@ def evaluate_splicing_pp3_bp4(variant_context: dict[str, Any], splice: dict[str,
                                f"{reference} maximum delta {score:.2f} > {SPLICEAI_BP4_MAX}.",
                                metadata={"predictor": "SpliceAI", "score": score})
     raise ValueError("criterion must be PP3 or BP4")
+
+
+_INTRON_OFFSET = re.compile(r"c\.[-*]?\d+([+-])(\d+)")
+
+
+def _intronic_offset(hgvs_c: str | None) -> int | None:
+    """Signed distance into the intron from the nearest exon (c.123+8 -> 8, c.124-25 -> -25)."""
+    if not hgvs_c:
+        return None
+    match = _INTRON_OFFSET.search(str(hgvs_c).split(":")[-1])
+    if not match:
+        return None
+    return int(match.group(2)) * (1 if match.group(1) == "+" else -1)
+
+
+def evaluate_bp7(variant_context: dict[str, Any], splice: dict[str, Any]) -> EvaluatorResult:
+    """BP7 per the ClinGen SVI splicing recommendations (Walker et al. 2023).
+
+    Synonymous variants, and intronic variants at or beyond +7 (donor side) or -21 (acceptor side), with a SpliceAI
+    maximum delta score <= 0.1. Without a SpliceAI result BP7 is left to the reviewer.
+    """
+    terms = {t.strip() for t in str(variant_context.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
+    splice_terms = terms & {"splice_region_variant", "splice_donor_variant", "splice_acceptor_variant",
+                            "splice_donor_5th_base_variant", "splice_donor_region_variant",
+                            "splice_polypyrimidine_tract_variant"}
+    offset = _intronic_offset(variant_context.get("hgvs_c"))
+    synonymous = "synonymous_variant" in terms
+    deep_intronic = "intron_variant" in terms and offset is not None and (offset >= 7 or offset <= -21)
+    if splice_terms or not (synonymous or deep_intronic):
+        return EvaluatorResult("BP7", False, None, "BENIGN", "NOT_MET",
+                               "BP7 applies to synonymous variants and intronic variants at or beyond +7/-21 outside splice "
+                               "regions (ClinGen SVI splicing, Walker et al. 2023).")
+    score = _finite_float(splice.get("spliceai"))
+    if score is None:
+        return EvaluatorResult("BP7", False, None, "BENIGN", "REQUIRES_REVIEW",
+                               "BP7 needs a splicing prediction; no SpliceAI result is available (licensed resource).")
+    if score <= SPLICEAI_BP4_MAX:
+        where = "synonymous" if synonymous else f"intronic (position {offset:+d})"
+        return EvaluatorResult("BP7", True, "SUPPORTING", "BENIGN", "PROPOSED",
+                               f"BP7: {where} variant with SpliceAI maximum delta {score:.2f} ≤ {SPLICEAI_BP4_MAX} "
+                               "(ClinGen SVI splicing, Walker et al. 2023).",
+                               metadata={"predictor": "SpliceAI", "score": score, "intronic_offset": offset})
+    return EvaluatorResult("BP7", False, None, "BENIGN", "NOT_MET",
+                           f"BP7 not met: SpliceAI maximum delta {score:.2f} > {SPLICEAI_BP4_MAX}.")

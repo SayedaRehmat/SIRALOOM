@@ -29,6 +29,7 @@ from backend.app.acmg.evaluators import (
     EvaluatorConfigurationError,
     EvaluatorResult,
     evaluate_ba1_bs1,
+    evaluate_bp7,
     evaluate_bs2,
     evaluate_pm1,
     evaluate_pp2_bp1,
@@ -127,9 +128,9 @@ def _predictor_evidence_ids(
     return tuple(sorted(set(matches)))
 
 
-SUPPORTED_AUTOMATED_CRITERIA = {"PM2", "BA1", "BS1", "PP3", "BP4", "PVS1", "PS1", "PM5", "PM4", "PP2", "BP1", "BS2", "PM1"}
+SUPPORTED_AUTOMATED_CRITERIA = {"PM2", "BA1", "BS1", "PP3", "BP4", "PVS1", "PS1", "PM5", "PM4", "PP2", "BP1", "BS2", "PM1", "BP7"}
 # Criteria automated only under the general specification (VCEP specifications modify them).
-GENERAL_ONLY_CRITERIA = frozenset({"PS1", "PM5", "PM4", "PP2", "BP1", "BS2", "PM1"})
+GENERAL_ONLY_CRITERIA = frozenset({"PS1", "PM5", "PM4", "PP2", "BP1", "BS2", "PM1", "BP7"})
 @dataclass(frozen=True)
 class SpecificationBinding:
     status: str
@@ -435,6 +436,12 @@ class ACMGSpecificationAssessmentService:
                     result = evaluate_pm1(variant_context, gene_curation)
                 elif criterion == "BS2":
                     result = evaluate_bs2(observations, gene_curation)
+                elif criterion == "BP7":
+                    result = evaluate_bp7(variant_context, normalized.get("splice") or {})
+                    if result.status == "PROPOSED":
+                        result = replace(result, evidence_ids=_predictor_evidence_ids(
+                            db, analysis_id=analysis.id, variant_id=variant.id, annotation=annotation,
+                            predictor="spliceai", score=(normalized.get("splice") or {}).get("spliceai")))
                 elif criterion == "PM4":
                     result = evaluate_pm4(variant_context, pvs1_proposed=any(
                         r.criterion == "PVS1" and r.status == "PROPOSED" for r in evaluator_results))
@@ -1415,6 +1422,7 @@ def _variant_context(normalized: dict[str, Any]) -> dict[str, Any]:
         "transcript_selection_status": selection.get("status"),
         "nmd": normalized.get("nmd"),
         "protein": protein_change(normalized),
+        "hgvs_c": ((normalized.get("hgvs") or {}).get("c") if isinstance(normalized.get("hgvs"), dict) else None),
     }
 
 

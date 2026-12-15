@@ -24,7 +24,7 @@ import json
 from typing import Any
 
 GENERAL_SPECIFICATION_ID = "CLINGEN-SVI-GENERAL-ACMG-AMP"
-GENERAL_SPECIFICATION_VERSION = "1.2.0"
+GENERAL_SPECIFICATION_VERSION = "1.3.0"
 GENERAL_GENE_SCOPE = "*"
 
 SOURCES: dict[str, dict[str, str]] = {
@@ -42,6 +42,12 @@ SOURCES: dict[str, dict[str, str]] = {
         "citation": "ClinGen Sequence Variant Interpretation Recommendation for PM2 - Version 1.0 "
                     "(approved September 4, 2020).",
         "url": "https://clinicalgenome.org/site/assets/files/5182/pm2_-_svi_recommendation_-_approved_sept2020.pdf",
+    },
+    "WALKER_2023": {
+        "citation": "Walker LC, et al. Using the ACMG/AMP framework to capture evidence related to predicted and "
+                    "observed impact on splicing: Recommendations from the ClinGen SVI Splicing Subgroup. "
+                    "Am J Hum Genet. 2023;110:1046-1067.",
+        "doi": "10.1016/j.ajhg.2023.06.002",
     },
     "PEJAVER_2022": {
         "citation": "Pejaver V, et al. Calibration of computational tools for missense variant pathogenicity "
@@ -194,11 +200,21 @@ _AUTOMATED: dict[str, dict[str, Any]] = {
     },
 }
 
+_AUTOMATED["BP7"] = {
+    "strengths": ["Supporting"],
+    "specification_text": [{"strength": "Supporting", "text":
+        "Synonymous variants, and intronic variants at or beyond +7 (donor side) or -21 (acceptor side), with no "
+        "predicted splicing impact (SpliceAI maximum delta score <= 0.1). Summary of the ClinGen SVI Splicing "
+        "Subgroup recommendation; see the cited publication for the full decision tree."}],
+    "sources": ["WALKER_2023"],
+    "predictor": "SpliceAI",
+}
+
 # Criteria of Richards et al. 2015 without an automated evaluator. They remain in the
 # specification so the reviewer completes them before a classification is final.
 _REVIEWER_ASSESSED = (
     "PS2", "PS3", "PS4", "PM3", "PM6",
-    "PP1", "PP4", "PP5", "BS3", "BS4", "BP2", "BP3", "BP5", "BP6", "BP7",
+    "PP1", "PP4", "PP5", "BS3", "BS4", "BP2", "BP3", "BP5", "BP6",
 )
 
 
