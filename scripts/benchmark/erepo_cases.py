@@ -128,7 +128,8 @@ def main() -> int:
                 counts["excluded"] += 1
                 continue
             key = (chrom, pos, ref, alt)
-            records.setdefault(key, row["ClinVar Variation Id"])
+            # The ClinGen Allele Registry identifier is unique per allele (ClinVar IDs can be missing).
+            records.setdefault(key, row["Allele Registry Id"] or f"{chrom}_{pos}_{ref}_{alt}")
             truth.write(json.dumps({
                 "uuid": row["Uuid"], "variation": row["Variation"], "clinvar_variation_id": row["ClinVar Variation Id"],
                 "caid": row["Allele Registry Id"], "gene": row["HGNC Gene Symbol"], "disease": row["Disease"],
@@ -148,7 +149,7 @@ def main() -> int:
             vcf.write(f"##contig=<ID={chrom},length={length}>\n")
         vcf.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tEREPO\n")
         for (chrom, pos, ref, alt), vid in sorted(records.items(), key=lambda kv: (order[kv[0][0]], kv[0][1], kv[0][2], kv[0][3])):
-            vcf.write(f"{chrom}\t{pos}\tVCV{vid}\t{ref}\t{alt}\t60\tPASS\t.\tGT\t0/1\n")
+            vcf.write(f"{chrom}\t{pos}\t{vid}\t{ref}\t{alt}\t60\tPASS\t.\tGT\t0/1\n")
     counts["unique_vcf_records"] = len(records)
     out.joinpath("summary.json").write_text(json.dumps(counts, indent=2))
     print(json.dumps(counts))

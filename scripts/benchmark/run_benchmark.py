@@ -137,11 +137,26 @@ class Run:
             a = self.call("GET", f"/analyses/{st['analysis_id']}")
             return a if str(a.get("status")) in TERMINAL else None
         analysis = self.wait(finished, 12 * 3600, 30)
+        if str(analysis.get("status")) in {"BLOCKED", "FAILED", "RESOURCE_FAILURE"} and st.get("resumed", 0) < 2:
+            # The laboratory fixes the cause (e.g. a resource) and presses Resume, which restarts from the failed step.
+            st["resumed"] = st.get("resumed", 0) + 1
+            st.setdefault("resume_reasons", []).append(
+                [(s.get("step_id"), s.get("status"), s.get("error_code")) for s in analysis.get("steps") or []
+                 if s.get("status") not in {"PENDING", "SUCCEEDED"}])
+            self.save()
+            self.call("POST", f"/analyses/{st['analysis_id']}/start", {})
+            time.sleep(30)
+            analysis = self.wait(finished, 12 * 3600, 30)
         st["analysis_status"] = analysis.get("status")
         st["analysis_seconds"] = round(time.time() - t0)
         self.save()
         if prioritise and st["analysis_status"] in {"REQUIRES_REVIEW", "COMPLETED", "SUCCEEDED"} and "prioritisation" not in st:
-            self.call("POST", f"/analyses/{st['analysis_id']}/phenotype-prioritisation", {})
+            for _ in range(240):  # the Exomiser resource may still be in setup; a 409 names the missing resource
+                started = self.call("POST", f"/analyses/{st['analysis_id']}/phenotype-prioritisation", {},
+                                    ok=(200, 201, 202, 409))
+                if not (isinstance(started, dict) and started.get("detail")):
+                    break
+                time.sleep(60)
 
             def ranked():
                 r = self.call("GET", f"/analyses/{st['analysis_id']}/phenotype-prioritisation", ok=(200, 404))

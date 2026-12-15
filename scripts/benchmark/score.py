@@ -110,7 +110,7 @@ def normalized_keys(vcf: Path) -> dict[str, tuple]:
             if line.startswith("#"):
                 continue
             chrom, pos, vid, ref, alt = line.split("\t")[:5]
-            keys[vid.removeprefix("VCV")] = (chrom, int(pos), ref, alt)
+            keys[vid] = (chrom, int(pos), ref, alt)
     return keys
 
 
@@ -128,7 +128,7 @@ def erepo(truth_path: Path, normalized_vcf: Path, assessments_path: Path, out: P
     specification_used = collections.Counter()
     for line in truth_path.read_text().splitlines():
         truth = json.loads(line)
-        key = keys.get(truth["clinvar_variation_id"])
+        key = keys.get(truth["caid"] or "{chrom}_{pos}_{ref}_{alt}".format(**truth["vcf"]))
         rows = by_variant.get(key) if key else None
         if not rows:
             unmatched += 1
