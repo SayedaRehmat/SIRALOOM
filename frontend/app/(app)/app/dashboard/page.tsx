@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WorkSummary } from "../../../../components/work-summary";
 import { useCallback, useEffect, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
@@ -153,6 +154,8 @@ export default function Dashboard() {
 
       {errors.map((error, index) => <div className="notice error-notice" role="status" key={index}>{error}</div>)}
       {actionMessage && <div className="notice error-notice" role="status">{actionMessage}</div>}
+
+      <WorkSummary />
 
       <section className="operations-metrics" aria-label={t("dashboard.operationalView")}>
         <article><span>{t("dashboard.totalCases")}</span><strong>{casesUnavailable ? "—" : cases.length}</strong></article>

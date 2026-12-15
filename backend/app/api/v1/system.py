@@ -18,3 +18,13 @@ READ_ROLES = frozenset({"platform_admin", "organization_admin", "lab_director", 
 def readiness(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     require_role(principal, READ_ROLES)
     return laboratory_readiness(db, principal.organization_id)
+
+
+@router.get("/work-summary")
+def work_summary_view(target_days: int = 14, db: Session = Depends(get_db),
+                      principal: Principal = Depends(get_current_principal)):
+    """Cases by stage, oldest open cases first, and turnaround against the laboratory's target."""
+    from backend.app.application.work_dashboard import work_summary
+
+    require_role(principal, READ_ROLES)
+    return work_summary(db, principal.organization_id, target_days=max(1, min(target_days, 365)))

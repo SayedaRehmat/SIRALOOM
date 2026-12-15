@@ -178,3 +178,4 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .candidate-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .candidate-list ul { margin: 6px 0; padding-inline-start: 18px; font-size: 13px; }
 .note-suggestions { list-style: none; padding: 0; display: grid; gap: 6px; margin-top: 8px; }
+.overdue-row td { color: var(--danger); }

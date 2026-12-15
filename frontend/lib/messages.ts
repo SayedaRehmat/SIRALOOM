@@ -693,6 +693,22 @@ export type TranslationKey =
   | "reports.clinvarExportHelp"
   | "reports.clinvarExported"
   | "reports.clinvarSkipped"
+  | "work.title"
+  | "work.unavailable"
+  | "work.target"
+  | "work.stage.NO_ANALYSIS"
+  | "work.stage.ANALYSING"
+  | "work.stage.NEEDS_ATTENTION"
+  | "work.stage.IN_REVIEW"
+  | "work.stage.AWAITING_SIGN_OUT"
+  | "work.stage.SIGNED"
+  | "work.tat"
+  | "work.overdue"
+  | "work.overdueOne"
+  | "work.case"
+  | "work.stage"
+  | "work.age"
+  | "work.days"
   | "integration.title"
   | "integration.intro"
   | "integration.loadFailed"
@@ -2693,6 +2709,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.clinvarExportHelp": "Your laboratory's signed classifications in the ClinVar Submission API format; review it and submit with your ClinVar organisation account. No patient data is included.",
     "reports.clinvarExported": "{n} variants written to the ClinVar submission file",
     "reports.clinvarSkipped": "skipped (no final class or no HGVS)",
+    "work.title": "Work in progress",
+    "work.unavailable": "Work summary unavailable",
+    "work.target": "Turnaround target (days)",
+    "work.stage.NO_ANALYSIS": "No analysis yet",
+    "work.stage.ANALYSING": "Analysing",
+    "work.stage.NEEDS_ATTENTION": "Needs attention",
+    "work.stage.IN_REVIEW": "In review",
+    "work.stage.AWAITING_SIGN_OUT": "Awaiting sign-out",
+    "work.stage.SIGNED": "Signed",
+    "work.tat": "Last 90 days: {n} cases signed · median {median} days · 90th percentile {p90} days · {within}% within target",
+    "work.overdue": "open cases past the target",
+    "work.overdueOne": "past target",
+    "work.case": "Case",
+    "work.stage": "Stage",
+    "work.age": "Waiting",
+    "work.days": "days",
     "integration.title": "LIMS and hospital integration",
     "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
     "integration.loadFailed": "Integration settings could not be loaded.",
@@ -4448,6 +4480,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.clinvarExportHelp": "تصنيفات مختبرك الموقعة بصيغة واجهة إرسال ClinVar؛ راجعها وأرسلها بحساب مؤسستك في ClinVar. لا تتضمن بيانات المرضى.",
     "reports.clinvarExported": "تمت كتابة {n} متغيرات في ملف إرسال ClinVar",
     "reports.clinvarSkipped": "مُستبعدة (دون تصنيف نهائي أو دون HGVS)",
+    "work.title": "العمل الجاري",
+    "work.unavailable": "ملخص العمل غير متاح",
+    "work.target": "الهدف الزمني (أيام)",
+    "work.stage.NO_ANALYSIS": "دون تحليل بعد",
+    "work.stage.ANALYSING": "قيد التحليل",
+    "work.stage.NEEDS_ATTENTION": "يحتاج متابعة",
+    "work.stage.IN_REVIEW": "قيد المراجعة",
+    "work.stage.AWAITING_SIGN_OUT": "بانتظار التوقيع",
+    "work.stage.SIGNED": "موقّع",
+    "work.tat": "آخر 90 يوماً: {n} حالات موقعة · الوسيط {median} يوماً · المئين 90 {p90} يوماً · {within}% ضمن الهدف",
+    "work.overdue": "حالات مفتوحة تجاوزت الهدف",
+    "work.overdueOne": "تجاوز الهدف",
+    "work.case": "الحالة",
+    "work.stage": "المرحلة",
+    "work.age": "مدة الانتظار",
+    "work.days": "أيام",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
     "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
     "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",
