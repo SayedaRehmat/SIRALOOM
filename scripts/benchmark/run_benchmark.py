@@ -200,7 +200,7 @@ def fullscale(args):
     run = Run(args.base, args.out)
     config = {"clingen_disease_context": "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"}
     hpo = ["HP:0001250", "HP:0001263", "HP:0001252"]  # seizures, developmental delay, hypotonia
-    jobs = [(f"GENOME-{args.genome_sample}", args.genome, "WGS_GRCh38_STANDARD", args.genome_sample),
+    jobs = [(f"GENOME-{args.label or args.genome_sample}", args.genome, "WGS_GRCh38_STANDARD", args.genome_sample),
             (f"EXOME-{args.sample}", args.exome, "WES_GRCh38_STANDARD", args.sample)]
 
     def one(job):
@@ -241,6 +241,7 @@ def main() -> int:
     f = sub.add_parser("fullscale")
     f.add_argument("--genome", help="genome VCF (a /data/lab-storage/ path is imported in place)")
     f.add_argument("--genome-sample", default="HG002")
+    f.add_argument("--label", default="", help="case label, e.g. the caller (DRAGEN, GATK, DEEPVARIANT)")
     f.add_argument("--exome")
     f.add_argument("--sample", default="PrecisionFDA_v2_HG002_hg38")
     f.add_argument("--out", type=Path, required=True)
