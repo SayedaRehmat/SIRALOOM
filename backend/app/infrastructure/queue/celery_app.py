@@ -1174,6 +1174,13 @@ if Celery is not None:
         from backend.app.infrastructure.db.models import Resource
         from backend.app.infrastructure.db.session import SessionLocal
 
+        import redis as redis_lib
+
+        # One build at a time across all workers: a full ClinVar index is hours of CPU and about 12 GB.
+        lock = redis_lib.Redis.from_url(settings.redis_url).lock("siraloom:derived-index-build", timeout=6 * 3600,
+                                                                  blocking=False)
+        if not lock.acquire(blocking=False):
+            return {"skipped": "another worker is preparing derived indexes"}
         db = SessionLocal()
         prepared = []
         try:
@@ -1201,6 +1208,21 @@ if Celery is not None:
             return {"prepared": prepared}
         finally:
             db.close()
+            try:
+                lock.release()
+            except Exception:  # expired or already released
+                pass
+
+    from celery.signals import worker_ready
+
+    @worker_ready.connect
+    def _prepare_indexes_after_start(sender=None, **_kwargs):
+        """After an install or upgrade, rebuild outdated derived indexes now rather than at the next 6-hour run
+        or inside the first patient's analysis."""
+        try:
+            celery_app.send_task("siraloom.prepare_derived_resource_indexes", countdown=30)
+        except Exception:  # broker not reachable yet: the periodic schedule still covers it
+            pass
 
     @celery_app.task(name="siraloom.worker_readiness", autoretry_for=(), acks_late=False)
     def worker_readiness(resource_ids):

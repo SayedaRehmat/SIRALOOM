@@ -336,3 +336,38 @@ def test_submitted_records_use_the_real_release_layout(tmp_path):
     assert scv.payload["submitter"] == "Example Expert Panel"
     assert scv.payload["condition"] == "COPROPORPHYRIA"
     assert records["VCV"].payload["classification"] == "Pathogenic"
+
+
+def test_rebuild_removes_the_outdated_index_first(tmp_path, monkeypatch):
+    from backend.app.adapters.evidence import clinvar
+
+    path = _write_fixture(tmp_path)
+    provider = ClinVarVCVProvider.from_execution_contract(
+        resolved=_resolved(path), resource_location=str(path), genome_build="GRCh38", index_root=str(tmp_path / "cache"))
+    provider.query_variant(chromosome="1", position=100, reference="A", alternate="G")
+    index = provider.index_path
+    seen = []
+    original = clinvar.sqlite3.connect
+
+    def spy(target, *a, **k):
+        if str(target).endswith(".tmp"):
+            seen.append(index.exists())
+        return original(target, *a, **k)
+
+    monkeypatch.setattr(clinvar, "CLINVAR_INDEX_SCHEMA_VERSION", "older-test")
+    monkeypatch.setattr(clinvar.sqlite3, "connect", spy)
+    clinvar._build_index_unlocked(xml_path=path, index_path=index, source_sha256="x", resource_version="2026-09", genome_build="GRCh38")
+    assert seen and seen[0] is False  # the old index was gone before the new one was written
+    assert index.exists()
+
+
+def test_a_waiting_builder_finds_the_index_built_and_does_not_rebuild(tmp_path, monkeypatch):
+    from backend.app.adapters.evidence import clinvar
+
+    path = _write_fixture(tmp_path)
+    index = tmp_path / "cache" / "index.sqlite3"
+    clinvar._build_index(xml_path=path, index_path=index, source_sha256="s", resource_version="2026-09", genome_build="GRCh38")
+    calls = []
+    monkeypatch.setattr(clinvar, "_build_index_unlocked", lambda **kw: calls.append(kw))
+    clinvar._build_index(xml_path=path, index_path=index, source_sha256="s", resource_version="2026-09", genome_build="GRCh38")
+    assert calls == []

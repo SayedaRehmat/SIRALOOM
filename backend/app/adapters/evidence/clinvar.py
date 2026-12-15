@@ -299,6 +299,33 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _build_index(
+    *,
+    xml_path: Path,
+    index_path: Path,
+    source_sha256: str,
+    resource_version: str,
+    genome_build: str,
+) -> None:
+    """Build under an exclusive file lock; a process that waited finds the index already built and stops.
+
+    The scheduled index task and an analysis's evidence step can both find the index outdated after an upgrade;
+    without the lock they built the same 12 GB index twice at once.
+    """
+    import fcntl
+
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(index_path.parent / ".build.lock", "w") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            if _index_is_current(index_path, source_sha256, resource_version, genome_build):
+                return
+            _build_index_unlocked(xml_path=xml_path, index_path=index_path, source_sha256=source_sha256,
+                                  resource_version=resource_version, genome_build=genome_build)
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
 def _index_is_current(
     index_path: Path,
     source_sha256: str,
@@ -320,7 +347,7 @@ def _index_is_current(
         return False
 
 
-def _build_index(
+def _build_index_unlocked(
     *,
     xml_path: Path,
     index_path: Path,
@@ -329,6 +356,13 @@ def _build_index(
     genome_build: str,
 ) -> None:
     index_path.parent.mkdir(parents=True, exist_ok=True)
+    # An index from an older format or release is never read again (it is not current), and a full ClinVar
+    # index is about 12 GB: removing it before the rebuild avoids needing twice that space (a local rebuild
+    # after the format change filled the disk). Temporary files are left alone: another worker may be building.
+    try:
+        index_path.unlink()
+    except FileNotFoundError:
+        pass
     with tempfile.NamedTemporaryFile(
         prefix=f".{index_path.name}.",
         suffix=".tmp",
