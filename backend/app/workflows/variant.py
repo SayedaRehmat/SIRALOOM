@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 from collections import defaultdict
 import json
+import os
 import shutil
 import tempfile
 from dataclasses import asdict, dataclass
@@ -612,6 +613,7 @@ def _persist_annotation_response_checkpoint(
         mode="w",
         encoding="utf-8",
         prefix="siraloom-annotation-response-",
+        dir=analysis_scratch_dir(analysis.id),
         suffix=".json",
         delete=False,
     ) as handle:
@@ -1346,6 +1348,7 @@ def _materialize_artifact_for_worker(
             prefix="siraloom-artifact-",
             suffix=suffix,
             delete=False,
+            dir=analysis_scratch_dir(artifact.analysis_id) if getattr(artifact, "analysis_id", None) else None,
         ) as handle:
             local_path = Path(handle.name)
         try:
@@ -1501,7 +1504,8 @@ def _persist_terminal_provenance(
     db.add(provenance_step)
 
     with NamedTemporaryFile(
-        prefix="siraloom-provenance-", suffix=".json", mode="w", encoding="utf-8", delete=False
+        prefix="siraloom-provenance-", suffix=".json", mode="w", encoding="utf-8", delete=False,
+        dir=analysis_scratch_dir(analysis.id),
     ) as provenance_tmp:
         provenance_tmp.write(json.dumps({
             "schema_version": "1.0.0",
@@ -1576,11 +1580,42 @@ def _persist_terminal_provenance(
     return provenance_artifact
 
 
+def analysis_scratch_dir(analysis_id: UUID) -> Path:
+    """The per-analysis working directory under the laboratory's configured worker scratch root.
+
+    Every intermediate file of an analysis (routed VCF records, normalized output before it is stored,
+    downloaded artifacts, report and provenance drafts) is written here, so the capacity preflight that
+    checks WORKER_SCRATCH_ROOT covers it and a genome never fills the operating-system temporary
+    directory. Falls back to the system temporary directory only when the scratch root is unusable.
+    """
+    root = Path(settings.worker_scratch_root).expanduser()
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        if not os.access(root, os.W_OK):
+            raise PermissionError(str(root))
+    except OSError:
+        root = Path(tempfile.gettempdir()) / "siraloom-scratch"
+    path = root / "analyses" / str(analysis_id)
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return path
+
+
+def release_analysis_scratch(analysis_id: UUID) -> None:
+    """Remove an analysis's working directory, including files an interrupted execution left behind."""
+    for root in (Path(settings.worker_scratch_root).expanduser(), Path(tempfile.gettempdir()) / "siraloom-scratch"):
+        shutil.rmtree(root / "analyses" / str(analysis_id), ignore_errors=True)
+
+
 def run_variant_analysis(analysis_id: UUID) -> None:
     from backend.app.infrastructure.db.session import SessionLocal
 
     db = SessionLocal()
     temporary_artifact_paths: list[Path] = []
+    # The caller holds the analysis execution lock, so no other execution uses this directory:
+    # anything in it was left by an interrupted attempt (worker loss) and is removed before resuming.
+    release_analysis_scratch(analysis_id)
+    scratch = analysis_scratch_dir(analysis_id)
+    temporary_artifact_paths.append(scratch)
     try:
         analysis = db.get(Analysis, analysis_id)
         if not analysis:
@@ -1920,7 +1955,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
 
             try:
                 profile = classify_records(input_path)
-                routing_dir = Path(tempfile.mkdtemp(prefix=f"siraloom-vcf-routing-{analysis.id}-"))
+                routing_dir = Path(tempfile.mkdtemp(prefix="vcf-routing-", dir=analysis_scratch_dir(analysis.id)))
                 temporary_artifact_paths.append(routing_dir)
                 routing = route_vcf_records(
                     input_path,
@@ -2392,7 +2427,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             temp_path: Path | None = None
             try:
                 suffix = ".vcf.gz"
-                with NamedTemporaryFile(prefix="siraloom-normalized-", suffix=suffix, delete=False) as temp:
+                with NamedTemporaryFile(prefix="siraloom-normalized-", suffix=suffix, delete=False,
+                                        dir=analysis_scratch_dir(analysis.id)) as temp:
                     temp_path = Path(temp.name)
 
                 request_material = {
@@ -5687,7 +5723,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     content["report_version"] = version
                     pdf = render_pdf(content)
                     with NamedTemporaryFile(
-                        prefix="siraloom-report-", suffix=".pdf", delete=False
+                        prefix="siraloom-report-", suffix=".pdf", delete=False,
+                        dir=analysis_scratch_dir(analysis.id),
                     ) as report_tmp:
                         report_tmp.write(pdf)
                         report_tmp_path = Path(report_tmp.name)

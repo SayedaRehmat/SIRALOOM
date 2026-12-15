@@ -136,7 +136,8 @@ def route_vcf_records(
         else declared_vcf_contig_lengths(source)
     )
     names = {
-        "sequence": output / "sequence-input.vcf",
+        # Compressed: a genome's sequence records with their provenance tags are several gigabytes as text.
+        "sequence": output / "sequence-input.vcf.gz",
         "gvcf_blocks": output / "gvcf-reference-blocks.vcf",
         "gvcf_unresolved": output / "gvcf-unresolved-variants.vcf",
         "structural": output / "structural-variants.vcf",
@@ -225,7 +226,12 @@ def route_vcf_records(
         def emit(key: str, record: str) -> None:
             handle = handles.get(key)
             if handle is None:
-                handle = stack.enter_context(names[key].open("w", encoding="utf-8", newline="\n"))
+                if key == "sequence":
+                    handle = stack.enter_context(
+                        gzip.open(names[key], "wt", encoding="utf-8", newline="\n", compresslevel=1)
+                    )
+                else:
+                    handle = stack.enter_context(names[key].open("w", encoding="utf-8", newline="\n"))
                 handles[key] = handle
                 for header in headers:
                     if key == "sequence" and header.startswith("#CHROM\t"):
