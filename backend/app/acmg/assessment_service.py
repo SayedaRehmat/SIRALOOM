@@ -419,6 +419,7 @@ class ACMGSpecificationAssessmentService:
                         profile=profile,
                         evidence_ids=predictor_evidence_ids,
                     )
+                    result = _splice_guard_bp4(result, variant_context, predictor_context)
                 elif criterion == "PVS1":
                     result = evaluate_pvs1(variant_context, profile=profile)
                 elif criterion in {"PS1", "PM5"}:
@@ -1219,6 +1220,40 @@ def _clinvar_residue_matches(db: Session, analysis_id: Any, variant_id: Any) -> 
         if payload.get("interpretive_use") == "CLINVAR_SAME_RESIDUE":
             return list(payload.get("matches") or [])
     return None
+
+
+# Consequences where a variant can disrupt splicing even though a missense predictor scores the protein change.
+SPLICE_SENSITIVE_TERMS = frozenset({
+    "splice_region_variant", "splice_donor_5th_base_variant", "splice_donor_region_variant",
+    "splice_polypyrimidine_tract_variant", "splice_donor_variant", "splice_acceptor_variant",
+})
+SPLICING_PREDICTORS = ("spliceai", "spliceai_ds_max", "spliceai_pred_ds_ag", "spliceai_pred_ds_dg")
+
+
+def _splice_guard_bp4(result: EvaluatorResult, variant_context: dict, predictor_context: dict) -> EvaluatorResult:
+    """BP4 from a missense predictor alone is not proposed for a variant in a splice region.
+
+    The ClinGen SVI splicing recommendations (Walker et al., Am J Hum Genet 2023) require splicing impact to be
+    assessed before computational evidence supports benignity; a missense score says nothing about splicing.
+    Found by the ClinGen expert-panel benchmark: exon-edge variants the panels classified pathogenic through
+    PVS1 (splicing) received BP4 from REVEL.
+    """
+    if result.criterion != "BP4" or result.status != "PROPOSED":
+        return result
+    terms = {t.strip() for t in str(variant_context.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
+    splice_terms = sorted(terms & SPLICE_SENSITIVE_TERMS)
+    if not splice_terms:
+        return result
+    has_splice_prediction = any(str(k).strip().lower() in SPLICING_PREDICTORS for k in predictor_context)
+    if has_splice_prediction:
+        return result
+    return EvaluatorResult(
+        "BP4", False, None, "BENIGN", "REQUIRES_REVIEW",
+        f"BP4 not proposed: the variant is a {', '.join(splice_terms)}; a missense predictor cannot exclude a "
+        "splicing effect and no splicing predictor result is available. The reviewer assesses splicing first "
+        "(ClinGen SVI splicing recommendations, Walker et al. 2023).",
+        evidence_ids=(), metadata={**(result.metadata or {}), "splice_guard": splice_terms},
+    )
 
 
 def _laboratory_gene_curation(db: Session, analysis: Analysis, gene: str) -> dict | None:

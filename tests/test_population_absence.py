@@ -43,3 +43,14 @@ def test_ba1_not_met_when_absent_at_called_site():
 def test_ba1_still_needs_review_without_coverage():
     rows = _absent(an=None, quality="SITE_NOT_CALLED_IN_SOURCE", availability="NOT_COVERED")
     assert evaluate_ba1_bs1(rows, criterion="BA1", profile=PROFILE).status == "REQUIRES_REVIEW"
+
+
+def test_bp4_not_proposed_for_splice_region_missense_without_splice_prediction():
+    from backend.app.acmg.assessment_service import _splice_guard_bp4
+    from backend.app.acmg.evaluators import EvaluatorResult
+
+    proposed = EvaluatorResult("BP4", True, "MODERATE", "BENIGN", "PROPOSED", "BP4", evidence_ids=("e",))
+    edge = {"consequence": "missense_variant&splice_region_variant"}
+    assert _splice_guard_bp4(proposed, edge, {"REVEL": 0.05}).status == "REQUIRES_REVIEW"
+    assert _splice_guard_bp4(proposed, edge, {"REVEL": 0.05, "SpliceAI": 0.01}).status == "PROPOSED"
+    assert _splice_guard_bp4(proposed, {"consequence": "missense_variant"}, {"REVEL": 0.05}).status == "PROPOSED"
