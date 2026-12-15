@@ -171,3 +171,9 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .cutoff-quote { margin: 0; font-size: 12px; max-width: 520px; border-inline-start: 3px solid var(--border); padding-inline-start: 8px; }
 .cutoff-note { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
 .cutoff-approve { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end; margin-top: 12px; }
+
+/* Most likely diagnosis */
+.candidate-list { display: grid; gap: 10px; padding-inline-start: 0; list-style: none; }
+.candidate-list > li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.candidate-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.candidate-list ul { margin: 6px 0; padding-inline-start: 18px; font-size: 13px; }

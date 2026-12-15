@@ -78,3 +78,20 @@ def triage(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"analysis_id": str(analysis_id), "case_panels": panels, **triage_analysis(db, analysis_id, request)}
+
+
+@router.get("/analyses/{analysis_id}/diagnosis-candidates")
+def diagnosis_candidate_list(
+    analysis_id: UUID,
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Genes ranked for curation across dominant, recessive and X-linked inheritance, with every reason shown."""
+    from backend.app.api.v1.gene_panels import case_panel_genes
+    from backend.app.application.diagnosis_candidates import diagnosis_candidates
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    genes, panels = case_panel_genes(db, analysis.case_id)
+    return {"analysis_id": str(analysis_id), "case_panels": panels,
+            **diagnosis_candidates(db, analysis_id, panel_genes=frozenset(genes), limit=max(1, min(limit, 100)))}

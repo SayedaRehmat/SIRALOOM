@@ -277,7 +277,8 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         score = scores.get(str(c.row.get("gene") or "").upper())
         c.row = {**c.row, "phenotype_rank": score.get("rank") if score else None,
                  "phenotype_score": score.get("phenotype_score") if score else None,
-                 "exomiser_combined_score": score.get("combined_score") if score else None}
+                 "exomiser_combined_score": score.get("combined_score") if score else None,
+                 "exomiser_moi": score.get("mode_of_inheritance") if score else None}
     order = {"TIER_1": 0, "TIER_2": 1, "TIER_3": 2, "UNTIERED": 3}
     # Within a tier, Exomiser's combined score (when run) orders curation; otherwise impact and rarity.
     triaged.sort(key=lambda c: (order[c.tier], -(c.row.get("exomiser_combined_score") or 0), -IMPACT_ORDER[c.impact],

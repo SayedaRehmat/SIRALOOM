@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { DiagnosisCandidates } from "../../../../components/diagnosis-candidates";
 
 type TriageVariant = {
   variant_id: string; gene: string; chromosome: string; position: number; reference: string; alternate: string;
@@ -70,6 +71,7 @@ export default function TriagePage() {
         <button className="button secondary" type="button" onClick={runExomiser}>{t("triage.runPrioritisation")}</button></div>
         {message && <p className="form-message" role="status">{message}</p>}
       </form>
+      <DiagnosisCandidates analysisId={analysisId} />
       {result && <section className="panel">
         <div className="panel-head"><h3>{result.variants.length} {t("triage.candidates")} · {result.analysed_variants} {t("triage.analysed")}</h3>
           <div className="queue-badges">{["TIER_1", "TIER_2", "TIER_3", "UNTIERED"].map(tier => <span key={tier} className={`badge ${tierClass(tier)}`}>{pretty(tier)}: {result.tier_counts[tier] ?? 0}</span>)}</div></div>

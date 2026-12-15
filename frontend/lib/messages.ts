@@ -672,6 +672,16 @@ export type TranslationKey =
   | "cutoffs.apply"
   | "cutoffs.applied"
   | "cutoffs.notApplied"
+  | "candidates.title"
+  | "candidates.intro"
+  | "candidates.run"
+  | "candidates.none"
+  | "candidates.score"
+  | "candidates.part.classification"
+  | "candidates.part.tier"
+  | "candidates.part.phenotype"
+  | "candidates.part.inheritance"
+  | "candidates.part.family"
   | "integration.title"
   | "integration.intro"
   | "integration.loadFailed"
@@ -2651,6 +2661,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cutoffs.apply": "Approve {n} cut-offs",
     "cutoffs.applied": "{n} cut-offs configured and approved",
     "cutoffs.notApplied": "Not applied",
+    "candidates.title": "Most likely diagnosis",
+    "candidates.intro": "Genes ranked for curation across dominant, recessive and X-linked inheritance. Every point of the score is shown with its reason. This orders your review; it is not a diagnosis.",
+    "candidates.run": "Rank candidate genes",
+    "candidates.none": "No candidate passed triage.",
+    "candidates.score": "Score",
+    "candidates.part.classification": "classification",
+    "candidates.part.tier": "tier",
+    "candidates.part.phenotype": "phenotype",
+    "candidates.part.inheritance": "inheritance",
+    "candidates.part.family": "family",
     "integration.title": "LIMS and hospital integration",
     "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
     "integration.loadFailed": "Integration settings could not be loaded.",
@@ -4385,6 +4405,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cutoffs.apply": "اعتماد {n} حدود",
     "cutoffs.applied": "تم ضبط {n} حدود واعتمادها",
     "cutoffs.notApplied": "لم تُطبق",
+    "candidates.title": "التشخيص الأكثر احتمالاً",
+    "candidates.intro": "الجينات مرتبة للمراجعة عبر الوراثة السائدة والمتنحية والمرتبطة بالكروموسوم X. تظهر كل نقطة من الدرجة مع سببها. هذا يرتب مراجعتك وليس تشخيصاً.",
+    "candidates.run": "ترتيب الجينات المرشحة",
+    "candidates.none": "لم يجتز أي مرشح الفرز.",
+    "candidates.score": "الدرجة",
+    "candidates.part.classification": "التصنيف",
+    "candidates.part.tier": "المستوى",
+    "candidates.part.phenotype": "النمط الظاهري",
+    "candidates.part.inheritance": "الوراثة",
+    "candidates.part.family": "العائلة",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
     "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
     "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",
