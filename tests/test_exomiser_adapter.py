@@ -128,3 +128,70 @@ def test_parse_gene_tsv_rejects_unknown_layout():
 
     with pytest.raises(ExomiserError):
         parse_gene_tsv(["#RANK\tSYMBOL\tSCORE", "1\tX\t0.5"])
+
+
+def _execute_with(monkeypatch, analysis, artifact, runner_run):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from backend.app.application import phenotype_prioritisation as pp
+    from backend.app.infrastructure.db.models import Analysis, Artifact, Resource, Specimen
+    from backend.app.infrastructure.db.phenotype_prioritisation import PhenotypePrioritisationRun
+
+    run = SimpleNamespace(id=uuid4(), status="QUEUED", analysis_id=analysis.id, resource_id=uuid4(),
+                          hpo_terms={"present": ["HP:0001250"], "excluded": []}, results=[], provenance={}, error=None,
+                          completed_at=None)
+    specimen = SimpleNamespace(metadata_json={"vcf_sample_name": "S1"})
+    objects = {PhenotypePrioritisationRun: run, Analysis: analysis, Artifact: artifact, Specimen: specimen,
+               Resource: SimpleNamespace(id=run.resource_id, version="15.1.0-2512", metadata_json={})}
+
+    class DB:
+        def get(self, model, _key):
+            return objects.get(model)
+
+        def commit(self):
+            pass
+
+        def rollback(self):
+            pass
+
+    class Runner:
+        def __init__(self, _toolchain):
+            pass
+
+        def run(self, **kwargs):
+            return runner_run(**kwargs)
+
+    monkeypatch.setattr("backend.app.adapters.phenotype.exomiser.ExomiserRunner", Runner)
+    monkeypatch.setattr("backend.app.workflows.variant._materialize_artifact_for_worker", lambda *_a: "/tmp/x.vcf.gz")
+    return pp.execute_run(DB(), run.id)
+
+
+def test_execute_run_reads_the_input_artifact_from_the_analysis_configuration(monkeypatch):
+    """Live finding: every run crashed with "'Analysis' object has no attribute 'input_artifact_id'"."""
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    artifact_id = uuid4()
+    analysis = SimpleNamespace(id=uuid4(), reference_build="GRCh38", configuration={"input_artifact_id": str(artifact_id)})
+    artifact = SimpleNamespace(id=artifact_id, specimen_id=uuid4())
+    seen = {}
+
+    def run(**kwargs):
+        seen.update(kwargs)
+        return [], {"exomiser_version": "15.1.0"}
+    out = _execute_with(monkeypatch, analysis, artifact, run)
+    assert out.status == "SUCCEEDED" and seen["sample_id"] == "S1" and seen["present"] == ["HP:0001250"]
+
+
+def test_unexpected_error_marks_the_run_failed_instead_of_running_for_ever(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    analysis = SimpleNamespace(id=uuid4(), reference_build="GRCh38", configuration={"input_artifact_id": str(uuid4())})
+    artifact = SimpleNamespace(id=uuid4(), specimen_id=uuid4())
+
+    def boom(**_kwargs):
+        raise KeyError("unexpected")
+    out = _execute_with(monkeypatch, analysis, artifact, boom)
+    assert out.status == "FAILED" and "KeyError" in out.error
