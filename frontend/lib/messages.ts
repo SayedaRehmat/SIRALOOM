@@ -688,6 +688,7 @@ export type TranslationKey =
   | "phenotypeIntake.noteAccept"
   | "phenotypeIntake.noteAdded"
   | "phenotypeIntake.noteUnavailable"
+  | "triage.col.inHouse"
   | "integration.title"
   | "integration.intro"
   | "integration.loadFailed"
@@ -2683,6 +2684,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.noteAccept": "Accept",
     "phenotypeIntake.noteAdded": "Added",
     "phenotypeIntake.noteUnavailable": "No approved HPO release is available for this laboratory.",
+    "triage.col.inHouse": "Other cases in this lab",
     "integration.title": "LIMS and hospital integration",
     "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
     "integration.loadFailed": "Integration settings could not be loaded.",
@@ -4433,6 +4435,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.noteAccept": "قبول",
     "phenotypeIntake.noteAdded": "أُضيف",
     "phenotypeIntake.noteUnavailable": "لا يتوفر إصدار HPO معتمد لهذا المختبر.",
+    "triage.col.inHouse": "حالات أخرى في هذا المختبر",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
     "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
     "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",
