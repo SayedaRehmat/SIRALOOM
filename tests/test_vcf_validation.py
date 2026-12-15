@@ -2504,18 +2504,50 @@ def test_header_only_decoy_contig_absent_from_reference_is_disclosed_not_fatal(t
     assert profile["declared_contigs_not_in_reference"] == ["hs38d1"]
 
 
-def test_record_on_contig_absent_from_reference_still_fails(tmp_path):
+def test_record_on_primary_chromosome_absent_from_reference_still_fails(tmp_path):
     fasta = _one_contig_reference(tmp_path)
-    source = tmp_path / "decoy-call.vcf"
+    source = tmp_path / "missing-chromosome.vcf"
     source.write_text(
-        "##fileformat=VCFv4.2\n##contig=<ID=1,length=30>\n##contig=<ID=hs38d1,length=38228>\n"
+        "##fileformat=VCFv4.2\n##contig=<ID=1,length=30>\n##contig=<ID=2,length=30>\n"
         "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
-        "hs38d1\t5\t.\tA\tG\t50\tPASS\t.\n",
+        "2\t5\t.\tA\tG\t50\tPASS\t.\n",
         encoding="ascii",
     )
     with pytest.raises(StrictVCFValidationError) as exc:
         validate_vcf_reference_alleles(source, fasta)
     assert exc.value.code == "REFERENCE_CONTIG_MISMATCH"
+    with pytest.raises(StrictVCFValidationError) as strict_exc:
+        validate_vcf_strict(source, reference_contigs={"1"})
+    assert strict_exc.value.code == "REFERENCE_CONTIG_MISMATCH"
+
+
+@pytest.mark.parametrize("contig", ["hs38d1", "HLA-DRB1*03:01:01:01", "chrUn_KI270742v1", "chr6_GL000256v2_alt"])
+def test_record_on_non_primary_contig_absent_from_reference_is_excluded_not_fatal(tmp_path, contig):
+    """AWS lab run: a DRAGEN whole genome was blocked at normalize by a call on
+    'HLA-DRB1*03:01:01:01'. Such records are listed and excluded; the analysis continues."""
+    from backend.app.domain.vcf_tools import route_vcf_records
+
+    fasta = _one_contig_reference(tmp_path)
+    source = tmp_path / "dragen-hla.vcf"
+    source.write_text(
+        "##fileformat=VCFv4.2\n##contig=<ID=1,length=30>\n"
+        f"##contig=<ID={contig},length=38228>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "1\t5\t.\tA\tG\t50\tPASS\t.\n"
+        f"{contig}\t5\t.\tA\tG\t50\tPASS\t.\n",
+        encoding="ascii",
+    )
+    assert validate_vcf_strict(source, reference_contigs={"1"})["records"] == 2
+    profile = validate_vcf_reference_alleles(source, fasta)
+    assert profile["result"] == "PASS"
+    assert profile["off_reference_contig_record_count"] == 1
+    routing = route_vcf_records(source, tmp_path / "routed", reference_contig_lengths={"1": 30})
+    assert routing["sequence_records"] == 1
+    assert routing["off_reference_contig_records"] == 1
+    assert routing["off_reference_contig_path"]
+    assert contig in Path(routing["off_reference_contig_path"]).read_text()
+    manifest = Path(routing["exclusion_manifest_path"]).read_text()
+    assert "CONTIG_NOT_IN_SELECTED_REFERENCE" in manifest
 
 
 def test_declared_length_mismatch_on_resolvable_contig_still_fails(tmp_path):

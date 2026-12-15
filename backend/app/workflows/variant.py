@@ -1889,7 +1889,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     + routing["telomere_records"]
                     + routing["telomere_after_contig_records"]
                 )
-                routed_count = specialized_review_count + routing["reference_only_records"]
+                routed_count = (
+                    specialized_review_count
+                    + routing["reference_only_records"]
+                    + routing.get("off_reference_contig_records", 0)
+                )
                 if specialized_review_count:
                     reason = (
                         "The source contains preserved GVCF, mitochondrial, repeat-expansion, CNV, "
@@ -2040,6 +2044,12 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         "telomere-after-contig-records.vcf",
                         "VCF_TELOMERE_COORDINATE_UNSUPPORTED",
                     ),
+                    (
+                        "off_reference_contig_path",
+                        "OFF_REFERENCE_CONTIG_RECORDS",
+                        "off-reference-contig-records.vcf",
+                        "CONTIG_NOT_IN_SELECTED_REFERENCE",
+                    ),
                 )
                 for path_key, artifact_type, filename, review_reason_code in routed_artifact_specs:
                     routed_path = routing.get(path_key)
@@ -2070,6 +2080,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 "SPANNING_DELETION_RECORDS": "spanning_deletion_records",
                                 "TELOMERE_COORDINATE_RECORDS": "telomere_records",
                                 "TELOMERE_AFTER_CONTIG_RECORDS": "telomere_after_contig_records",
+                                "OFF_REFERENCE_CONTIG_RECORDS": "off_reference_contig_records",
                             }[artifact_type]],
                             "interpretation_status": "NOT_ANALYZED",
                             "review_status": "REQUIRES_SPECIALIZED_REVIEW",
@@ -2254,35 +2265,46 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 )
                 routing_contig_lengths_resolved = True
                 persist_exclusion_manifest(contig_lengths_resolved=True)
-                telomere_after_path = routing.get("telomere_after_contig_path")
-                if telomere_after_path:
-                    telomere_after_id = uuid5(
-                        analysis.id,
-                        "siraloom:normalization:routed:telomere_after_contig_records:v1",
-                    )
-                    if not any(item.id == telomere_after_id for item in routed_artifacts):
-                        routed_artifacts.append(_put_idempotent_stage_artifact(
-                            artifacts,
-                            artifact_id=telomere_after_id,
-                            db=db,
-                            case_id=analysis.case_id,
-                            analysis_id=analysis.id,
-                            source_path=Path(telomere_after_path),
-                            filename="telomere-after-contig-records.vcf",
-                            artifact_type="TELOMERE_AFTER_CONTIG_RECORDS",
-                            media_type="text/vcf",
-                            genome_build=reference_build,
-                            metadata={
-                                "routing_version": routing["routing_version"],
-                                "source_artifact_id": str(input_artifact.id),
-                                "source_sha256": input_artifact.sha256,
-                                "record_count": routing["telomere_after_contig_records"],
-                                "interpretation_status": "NOT_ANALYZED",
-                                "review_status": "REQUIRES_SPECIALIZED_REVIEW",
-                                "review_reason_code": "VCF_TELOMERE_COORDINATE_UNSUPPORTED",
-                                "reference_validation_status": "PENDING",
-                            },
-                        ))
+                reference_routed_specs = (
+                    ("telomere_after_contig_path", "telomere_after_contig_records", "TELOMERE_AFTER_CONTIG_RECORDS",
+                     "telomere-after-contig-records.vcf", "VCF_TELOMERE_COORDINATE_UNSUPPORTED",
+                     "REQUIRES_SPECIALIZED_REVIEW"),
+                    ("off_reference_contig_path", "off_reference_contig_records", "OFF_REFERENCE_CONTIG_RECORDS",
+                     "off-reference-contig-records.vcf", "CONTIG_NOT_IN_SELECTED_REFERENCE",
+                     "EXCLUDED_OUTSIDE_REFERENCE"),
+                )
+                routed_added = False
+                for path_key, count_key, routed_type, routed_name, routed_reason, routed_review in reference_routed_specs:
+                    routed_path = routing.get(path_key)
+                    if not routed_path:
+                        continue
+                    routed_id = uuid5(analysis.id, f"siraloom:normalization:routed:{count_key}:v1")
+                    if any(item.id == routed_id for item in routed_artifacts):
+                        continue
+                    routed_artifacts.append(_put_idempotent_stage_artifact(
+                        artifacts,
+                        artifact_id=routed_id,
+                        db=db,
+                        case_id=analysis.case_id,
+                        analysis_id=analysis.id,
+                        source_path=Path(routed_path),
+                        filename=routed_name,
+                        artifact_type=routed_type,
+                        media_type="text/vcf",
+                        genome_build=reference_build,
+                        metadata={
+                            "routing_version": routing["routing_version"],
+                            "source_artifact_id": str(input_artifact.id),
+                            "source_sha256": input_artifact.sha256,
+                            "record_count": routing[count_key],
+                            "interpretation_status": "NOT_ANALYZED",
+                            "review_status": routed_review,
+                            "review_reason_code": routed_reason,
+                            "reference_validation_status": "PENDING",
+                        },
+                    ))
+                    routed_added = True
+                if routed_added:
                     normalization_step.output_artifacts = [
                         *(str(item.id) for item in routed_artifacts),
                         *(str(item.id) for item in exclusion_manifest_artifacts),
@@ -6474,6 +6496,7 @@ ROUTED_RECORD_ARTIFACT_TYPES = frozenset({
     "SPANNING_DELETION_RECORDS",
     "TELOMERE_COORDINATE_RECORDS",
     "TELOMERE_AFTER_CONTIG_RECORDS",
+    "OFF_REFERENCE_CONTIG_RECORDS",
 })
 
 def _put_idempotent_stage_artifact(

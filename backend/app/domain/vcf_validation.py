@@ -1397,14 +1397,18 @@ def _validate_record(
             )
     if reference_contigs is not None:
         from backend.app.domain.reference import FastaReference, ReferenceError
+        from backend.app.domain.vcf_tools import is_non_primary_contig
 
         try:
             FastaReference.resolve_contig_name(chrom, reference_contigs)
         except ReferenceError as exc:
-            raise StrictVCFValidationError(
-                f"Contig {chrom!r} cannot be resolved in the selected reference package at line {line_no}",
-                code="REFERENCE_CONTIG_MISMATCH",
-            ) from exc
+            if not is_non_primary_contig(chrom):
+                raise StrictVCFValidationError(
+                    f"Contig {chrom!r} cannot be resolved in the selected reference package at line {line_no}",
+                    code="REFERENCE_CONTIG_MISMATCH",
+                ) from exc
+            # HLA / decoy / unplaced sequence absent from the reference: the record is still checked
+            # for VCF syntax here, then routed to the off-reference artifact and the exclusion manifest.
 
     try:
         pos = int(pos_text)
@@ -2447,6 +2451,7 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
     checked_records = 0
     checked_breakend_mates = 0
     telomere_records = 0
+    off_reference_records = 0
     declared_contig_lengths = declared_vcf_contig_lengths(path)
     declared_contig_md5s = declared_vcf_contig_md5s(path)
     try:
@@ -2520,6 +2525,12 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
                         resolved_contigs[chrom] = resolved_chrom
                     contig_length = reference.contig_length(resolved_chrom)
                 except ReferenceError as exc:
+                    from backend.app.domain.vcf_tools import is_non_primary_contig
+
+                    if is_non_primary_contig(chrom):
+                        # HLA / decoy / unplaced sequence the reference lacks: listed and excluded at routing.
+                        off_reference_records += 1
+                        continue
                     raise StrictVCFValidationError(
                         f"VCF contig {chrom!r} cannot be resolved in the selected reference at line {line_no}",
                         code="REFERENCE_CONTIG_MISMATCH",
@@ -2593,6 +2604,7 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
         "checked_record_count": checked_records,
         "checked_breakend_mate_count": checked_breakend_mates,
         "unvalidated_telomere_record_count": telomere_records,
+        "off_reference_contig_record_count": off_reference_records,
         "reference_fasta": str(reference_fasta),
         "resolved_contig_aliases": {
             source: resolved

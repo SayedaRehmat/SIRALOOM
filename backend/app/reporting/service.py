@@ -1027,6 +1027,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
                 "GVCF_REFERENCE_BLOCKS",
                 "TELOMERE_COORDINATE_RECORDS",
                 "TELOMERE_AFTER_CONTIG_RECORDS",
+                "OFF_REFERENCE_CONTIG_RECORDS",
             ],
             "scope_statement": (
                 "This report covers SNV and INDEL findings analyzed by SIRALOOM. "
