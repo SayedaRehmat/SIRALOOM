@@ -637,6 +637,7 @@ export type TranslationKey =
   | "policies.lofFile"
   | "policies.lofLoaded"
   | "policies.approveLof"
+  | "resources.supersedeConfirm"
   | "integration.title"
   | "integration.intro"
   | "integration.loadFailed"
@@ -2584,6 +2585,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofFile": "Gene list (JSON, e.g. from scripts/resources/clingen_dosage_lof_candidates.py)",
     "policies.lofLoaded": "{count} genes loaded for review.",
     "policies.approveLof": "Approve LoF gene list",
+    "resources.supersedeConfirm": "Activate this resource and supersede the one currently active? Analyses already run keep the resource they used.",
     "integration.title": "LIMS and hospital integration",
     "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
     "integration.loadFailed": "Integration settings could not be loaded.",
@@ -4283,6 +4285,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofFile": "قائمة الجينات (JSON، مثلًا من scripts/resources/clingen_dosage_lof_candidates.py)",
     "policies.lofLoaded": "حُمّلت {count} جينات للمراجعة.",
     "policies.approveLof": "اعتماد قائمة جينات فقدان الوظيفة",
+    "resources.supersedeConfirm": "تفعيل هذا المورد واستبدال المورد المفعّل حاليًا؟ تحتفظ التحليلات المنجزة بالمورد الذي استخدمته.",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
     "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
     "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",

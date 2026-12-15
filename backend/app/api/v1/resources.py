@@ -980,6 +980,26 @@ def activate_resource(
         {"resource_id": str(item.id), "version": item.version, "status": item.status}
         for item in active_siblings
     ]
+    # Another active resource of the same kind from the same provider under a different name would leave
+    # analyses unable to choose (they stop with RESOURCE_AMBIGUOUS). The director decides here, at activation:
+    # supersede the other resource(s), or keep this one inactive.
+    sibling_ids = {item.id for item in active_siblings}
+    conflicts = [
+        item for item in db.scalars(select(Resource).where(
+            Resource.organization_id == row.organization_id,
+            Resource.resource_type == row.resource_type,
+            Resource.genome_build == row.genome_build,
+            Resource.status == "ACTIVE",
+            Resource.id != row.id,
+        )).all()
+        if item.id not in sibling_ids and str(item.provider or "").upper() == str(row.provider or "").upper()
+    ]
+    if conflicts and payload.get("supersede_conflicting") is not True:
+        names = "; ".join(f"{item.name} {item.version}" for item in conflicts)
+        raise HTTPException(status_code=409, detail=(
+            f"Activating this resource would leave two active {row.resource_type} resources from {row.provider} "
+            f"({names}); analyses could not choose between them and would stop. Confirm that this resource "
+            "supersedes the active one, or retire one of them first."))
     try:
         from backend.app.domain.resources import activate_resource_version
         row = activate_resource_version(
@@ -989,6 +1009,9 @@ def activate_resource(
         )
     except ResourceRegistryError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    for item in conflicts:
+        item.status = "SUPERSEDED"
+        active_siblings.append(item)
     AuditService(db).record(
         event_type="RESOURCE_VERSION_ACTIVATED",
         case_id=None,
@@ -1007,7 +1030,8 @@ def activate_resource(
             ],
         },
         workflow={"domain": "resource_registry", "organization_id": str(row.organization_id) if row.organization_id else None},
-        payload={"qualification_version": str(payload.get("qualification_version") or "")},
+        payload={"qualification_version": str(payload.get("qualification_version") or ""),
+                 "superseded_conflicting": [str(item.id) for item in conflicts]},
     )
     db.commit()
     scan_queued = _queue_reanalysis_scan(row.organization_id)

@@ -369,17 +369,24 @@ export default function ResourcesPage() {
     } finally { setBusy(null); }
   }
 
-  async function activate(resource: Resource) {
+  async function activate(resource: Resource, supersedeConflicting = false) {
     setBusy(resource.resource_id); setError(""); setMessage("");
     try {
       await apiFetch(`/resources/${resource.resource_id}/activate`, {
         method: "POST",
-        body: JSON.stringify({ qualification_version: qualificationVersion.trim() }),
+        body: JSON.stringify({ qualification_version: qualificationVersion.trim(), supersede_conflicting: supersedeConflicting }),
       });
       setMessage(t("resources.activated"));
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("resources.operationFailed"));
+      const text = e instanceof Error ? e.message : "";
+      // Another active resource of the same kind and provider: the director chooses which one analyses use.
+      if (!supersedeConflicting && text.includes("could not choose") && window.confirm(`${text}\n\n${t("resources.supersedeConfirm")}`)) {
+        setBusy(null);
+        await activate(resource, true);
+        return;
+      }
+      setError(text || t("resources.operationFailed"));
     } finally { setBusy(null); }
   }
 
