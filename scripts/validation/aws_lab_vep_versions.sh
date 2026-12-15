@@ -15,17 +15,17 @@ SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT=/root/vep-versions; mkdir -p "$OUT"
 W=/srv/vepcheck; mkdir -p "$W"
 declare -A PKG=([112]=112.0 [113]=113.4 [114]=114.2 [115]=115.2 [116]=116.3)
-FASTA=$(find /srv/siraloom/references -name "*.fa" -size +1G 2>/dev/null | head -1)
+FASTA=$(find /srv/siraloom/references -maxdepth 4 \( -name "*.fa" -o -name "*.fa.gz" -o -name "*.fasta" -o -name "*.fasta.gz" \) -size +500M 2>/dev/null | head -1)
 INPUT=/srv/realdata/dragen.chr20.vcf.gz
 up() { python3 -c "import boto3,sys; boto3.client('s3',region_name='ap-southeast-2').upload_file(sys.argv[1],'siraloom-devbox-58c2c454c2','v3/results/vep-versions/'+sys.argv[2])" "$1" "$2"; }
 
 # The same 5,000 real variants for every release.
-docker run --rm -v /srv:/srv --entrypoint bash "siraloom/siraloom-worker:$V" -c \
+docker run --rm --user 0:0 -v /srv:/srv --entrypoint bash "siraloom/siraloom-worker:$V" -c \
   "bcftools view -H $INPUT | head -5000 | cat <(bcftools view -h $INPUT) - | bgzip > $W/sample.vcf.gz && tabix -f -p vcf $W/sample.vcf.gz"
 echo "input: $(zcat $W/sample.vcf.gz | grep -vc '^#') variants; fasta: $FASTA"
 
 annotate() { # image cache_dir cache_version out
-  docker run --rm -v /srv:/srv --entrypoint bash "$1" -c "
+  docker run --rm --user 0:0 -v /srv:/srv --entrypoint bash "$1" -c "
     vep --version 2>/dev/null | head -3 || vep --help | grep -m1 ensembl-vep
     vep --offline --cache --dir_cache $2 --cache_version $3 --assembly GRCh38 --fasta $FASTA \
         --hgvs --mane --symbol --canonical --pick --json --no_stats --force_overwrite \
@@ -52,7 +52,7 @@ for r in $RELEASES; do
     tar -xzf "$W/cache$r.tar.gz" -C "$C" && rm -f "$W/cache$r.tar.gz"
   fi
   annotate "$IMG" "$C" "$r" "$W/$r.json"
-  docker run --rm -i -v /srv:/srv -w /app --entrypoint python "$IMG" - "$r" "${PKG[$r]}" <<'PY' > "$OUT/$r.summary.json"
+  docker run --rm -i --user 0:0 -v /srv:/srv -w /app --entrypoint python "$IMG" - "$r" "${PKG[$r]}" <<'PY' > "$OUT/$r.summary.json"
 import json, sys
 from backend.app.domain.compatibility import CompatibilityError, check_vep_pairing
 release, pkg = sys.argv[1], sys.argv[2]

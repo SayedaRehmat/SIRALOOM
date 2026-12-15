@@ -44,13 +44,13 @@ fi
 for c in $(cut -f1 regions.bed | uniq); do
   [ -s "slim.$c.vcf.gz" ] && continue
   grep -P "^$c\t" regions.bed > "regions.$c.bed"
-  docker run --rm -v "$G:/g" -w /g --entrypoint bash "$W" -c "
+  docker run --rm --user 0:0 -v "$G:/g" -w /g --entrypoint bash "$W" -c "
     set -e
     bcftools view --threads 4 -R regions.$c.bed $BASE/gnomad.genomes.v4.1.sites.$c.vcf.bgz -Ou \
       | bcftools annotate -x '^$KEEP' -Oz -o slim.$c.tmp.vcf.gz && mv slim.$c.tmp.vcf.gz slim.$c.vcf.gz" \
     && echo "region-sliced $c $(date -u +%H:%M:%S)" || echo "FAILED $c"
 done
-docker run --rm -v "$G:/g" -w /g --entrypoint bash "$W" -c '
+docker run --rm --user 0:0 -v "$G:/g" -w /g --entrypoint bash "$W" -c '
   ls slim.chr*.vcf.gz | sort -V > parts.txt
   bcftools concat -f parts.txt -Oz -o gnomad.genomes.v4.1.exonic.slim.vcf.gz && tabix -f -p vcf gnomad.genomes.v4.1.exonic.slim.vcf.gz
   echo records: $(bcftools index -n gnomad.genomes.v4.1.exonic.slim.vcf.gz)'
