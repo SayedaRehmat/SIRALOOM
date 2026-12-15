@@ -228,7 +228,8 @@ class Harness:
             for _ in range(3600):
                 status = self.step_status(analysis, step)
                 if status == "RUNNING":
-                    time.sleep(1.5 if step in {"validate_input", "normalize"} else 4)
+                    # validate_input finishes in about a second on an exome: inject at once or the fault misses it
+                    time.sleep({"validate_input": 0, "normalize": 1.5}.get(step, 4))
                     if self.step_status(analysis, step) == "RUNNING":
                         injected = time.strftime("%H:%M:%S")
                         inject(fault)
@@ -286,7 +287,7 @@ def main() -> int:
     for fault in args.faults:
         for step in args.steps:
             if (step, fault) in done:
-                continue
+                continue  # a run whose fault missed its step (injected_at null) is removed from the report to repeat it
             result = harness.run(f"{step[:8]}-{fault[:8]}", step, fault, args.stale_minutes)
             result["identical_to_baseline"] = result["fingerprint"] == base
             result["differences"] = {k: [base.get(k), v] for k, v in result["fingerprint"].items() if base.get(k) != v}
