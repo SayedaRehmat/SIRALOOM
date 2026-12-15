@@ -1,0 +1,88 @@
+# SIRALOOM germline SNV/indel interpretation — validation package
+
+For the laboratory director preparing SIRALOOM for clinical use under CAP (MOL/GEN checklists), CLIA
+(42 CFR 493.1253 establishment of performance specifications) and ISO 15189:2022 (§7.3 examination
+processes, §7.11 laboratory information management). SIRALOOM supplies the evidence below; the laboratory
+performs its own verification on its own samples and pipeline and keeps the records.
+
+## 1. Intended use and scope
+
+* Input: VCF from the laboratory's validated germline caller (DRAGEN, GATK, DeepVariant…), exome or genome,
+  singleton or family; GRCh38 (GRCh37 supported).
+* In scope: SNVs and small indels — normalisation, annotation, population frequency, ACMG/AMP criterion
+  proposals under ClinGen expert-panel or general (SVI) rules, phenotype-driven ranking, review, sign-out,
+  report, reanalysis.
+* Out of scope in this release: CNV/SV, repeat expansions, mitochondrial heteroplasmy, somatic, sequencing and
+  variant calling. Such records are routed out and listed, never silently dropped.
+* SIRALOOM proposes; the qualified reviewer decides. Every automated criterion is reviewable and every change
+  is audited.
+
+## 2. Evidence supplied
+
+| Area | What was measured | Evidence |
+|---|---|---|
+| Software verification | 2,880+ automated tests on every change (backend), web application session tests, type checks | CI on the release branch; `pytest` output |
+| Failure behaviour | Every known failure with its detection and test; fault injection (worker kill/restart, database restart, broker restart, power loss) at each workflow step with result identical to an undisturbed run | `FAILURE_MODES.md`; chaos report `chaos-report.json` |
+| Readiness | Daily and pre-analysis check of every dependency; analysis refused while not ready | `FAILURE_MODES.md` §1; System readiness page |
+| Variant representation | VCF standards conformance, normalisation, reference build checks, known answers | `VCF_STANDARDS_TRACEABILITY_2026-11-01.md`, `REFERENCE_BUILD_KNOWN_ANSWERS.md`, `VCF_QUALIFICATION_MATRIX` tests |
+| Caller compatibility | Real DRAGEN, GATK and DeepVariant VCFs (GIAB HG002) | `GERMLINE_CALLER_VCF_COMPATIBILITY.md`, `REAL_DATA_RUNS_2026-12-06.md` |
+| Family analysis | GIAB trio HG002/HG003/HG004: pedigree, Mendelian consistency, sex and identity checks | `LAB_WORKFLOW_REAL_DATA_MATRIX.md` |
+| Classification concordance | ClinGen Evidence Repository (13,233 expert-classified variants) run through the laboratory installation; per-criterion precision against the expert panels' applied criteria | §3 below |
+| Diagnostic ranking | Phenopacket Store published cases spiked into a real exome: rank of the causal gene | §4 below |
+| Nomenclature | HGVS produced for every coding variant and checked against the call before report and sign-out | `test_hgvs_check.py` |
+| Security and privacy | Access control, tenant isolation, audit chain, integrity, dependency audit | `SECURITY_PRIVACY_EVIDENCE.md` |
+
+## 3. ACMG criterion concordance (ClinGen Evidence Repository)
+
+Truth: the criteria ClinGen expert panels applied to 13,233 variants (GRCh38, matched by ClinGen Allele
+Registry ID). SIRALOOM ran the automated criteria with the laboratory's approved ClinGen specifications.
+
+Precision where SIRALOOM proposed a criterion (validation laboratory, release rc38):
+
+| Criterion | Precision |
+|---|---|
+| PVS1 | 1.00 |
+| PM4 | 1.00 |
+| BA1 | 0.979 |
+| PM2 | 0.91 |
+| BP4 | 0.837 |
+| PS1 | 0.833 |
+| BS1 | 0.785 |
+| PP3 | 0.732 |
+| PM5 | 0.563 |
+
+Automated-only classification versus the expert class: 4,439 identical; 7 in the opposite direction. All 7
+were analysed and fixed in later releases:
+
+* 5 × BS1 on recessive pathogenic variants (GAA c.-32-13T>G, HBB c.92+5G>C, HBB c.93-21G>A, HBA2 c.*92A>G,
+  HBA2 c.*94A>G) — expert-panel conflict guard (criteria against a ClinVar expert-panel classification go to
+  review).
+* 2 × BP4 on exon-edge variants (DNAH5 c.1730G>C, NF1 c.6820G>T) — splice-region guard and SpliceAI rules.
+
+Sensitivity at rc38 was limited because most expert-panel specifications publish their frequency cut-offs as
+free text: the cut-off pack (drafted values with their sentence, approved by the director) addresses this. The
+benchmark is repeated after the director approves the pack; the repeat result replaces this table.
+
+Known limitation of the comparison: the expert-panel guard uses ClinVar expert-panel classifications, which
+overlap the truth set; its effect is reported separately and not counted as independent evidence.
+
+## 4. Diagnostic ranking (Phenopacket Store)
+
+100 published cases (783 genes available; cases chosen at random among those with a causal SNV/indel on
+GRCh38) were spiked into the GIAB HG002 DRAGEN exome with their HPO terms. Measured: rank of the causal gene
+in Exomiser and in SIRALOOM's most-likely-diagnosis list. Result file: `dx-score.json` from the validation
+laboratory (filled in when the run completes; the run in progress at the time of writing found and fixed a
+defect that made every prioritisation run fail — `FAILURE_MODES.md` N5).
+
+## 5. What the laboratory does (its own verification)
+
+1. Install, run `siraloomctl doctor`, open System readiness: all rows pass.
+2. Register and qualify its resources (reference, VEP cache and plugins, gnomAD, ClinVar, licensed sources).
+3. Approve the ClinGen specifications it uses; review and approve the expert-panel cut-off pack.
+4. Run its own known samples (GIAB plus previously reported patients) through the full workflow; compare
+   classifications and reports with its previous results; document discrepancies and decisions.
+5. Run the fault-injection script once on its installation (`scripts/validation/chaos_workflow.py`).
+6. Record the accepted performance, the SOP references, and the approval in its quality system.
+
+Repeat 4 for every release and whenever a resource version changes (SIRALOOM raises reanalysis candidates
+and records every version in each report).
