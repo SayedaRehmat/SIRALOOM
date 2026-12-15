@@ -89,7 +89,7 @@ class Run:
         raise TimeoutError("timed out")
 
     def run_case(self, key: str, *, vcf: Path, sample: str, hpo: list[str], configuration: dict,
-                 prioritise: bool) -> dict:
+                 prioritise: bool, profile: str = "WES_GRCh38_STANDARD", lab_path: str | None = None) -> dict:
         st = self.state.setdefault(key, {})
         t0 = time.time()
         if "case_id" not in st:
@@ -108,7 +108,12 @@ class Run:
             st["hpo_recorded"] = True
             self.save()
         if "artifact_id" not in st:
-            st["artifact_id"] = self.upload(st["case_id"], st["specimen_id"], vcf)
+            if lab_path:
+                # Large files: imported in place from the laboratory's storage, as a lab does with a genome.
+                st["artifact_id"] = self.call("POST", f"/cases/{st['case_id']}/artifacts/import", {
+                    "path": lab_path, "specimen_id": st["specimen_id"], "genome_build": "GRCh38"})["artifact_id"]
+            else:
+                st["artifact_id"] = self.upload(st["case_id"], st["specimen_id"], vcf)
             self.save()
 
         def validated():
@@ -127,7 +132,7 @@ class Run:
             st["caller_review"] = True
         if "analysis_id" not in st:
             created = self.call("POST", f"/cases/{st['case_id']}/analyses", {
-                "input_artifact_id": st["artifact_id"], "resource_profile_id": "WES_GRCh38_STANDARD",
+                "input_artifact_id": st["artifact_id"], "resource_profile_id": profile,
                 "configuration": configuration})
             st["analysis_id"] = created.get("analysis_id") or created.get("id")
             self.save()
@@ -190,6 +195,30 @@ def diagnosis(args):
         list(pool.map(one, cases))
 
 
+def fullscale(args):
+    """Full-size laboratory cases: a whole genome and a whole exome, each with phenotype ranking, timed."""
+    run = Run(args.base, args.out)
+    config = {"clingen_disease_context": "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"}
+    hpo = ["HP:0001250", "HP:0001263", "HP:0001252"]  # seizures, developmental delay, hypotonia
+    jobs = [(f"GENOME-{args.genome_sample}", args.genome, "WGS_GRCh38_STANDARD", args.genome_sample),
+            (f"EXOME-{args.sample}", args.exome, "WES_GRCh38_STANDARD", args.sample)]
+
+    def one(job):
+        key, vcf, profile, sample = job
+        if not vcf:
+            return
+        try:
+            st = run.run_case(key, vcf=Path(vcf), sample=sample, hpo=hpo, configuration=config, prioritise=True,
+                              profile=profile, lab_path=vcf if vcf.startswith("/data/lab-storage/") else None)
+            print(time.strftime("%H:%M:%S"), "done", key, st.get("analysis_status"), st.get("analysis_seconds"), flush=True)
+        except Exception as exc:
+            run.state.setdefault(key, {})["error"] = str(exc)[:1000]
+            run.save()
+            print(time.strftime("%H:%M:%S"), "error", key, str(exc)[:300], flush=True)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(one, jobs))
+
+
 def erepo(args):
     run = Run(args.base, args.out)
     config = {"clingen_disease_context": "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE",
@@ -209,11 +238,17 @@ def main() -> int:
     d.add_argument("--sample", default="PrecisionFDA_v2_HG002_hg38")
     d.add_argument("--parallel", type=int, default=4)
     d.add_argument("--limit", type=int, default=0)
+    f = sub.add_parser("fullscale")
+    f.add_argument("--genome", help="genome VCF (a /data/lab-storage/ path is imported in place)")
+    f.add_argument("--genome-sample", default="HG002")
+    f.add_argument("--exome")
+    f.add_argument("--sample", default="PrecisionFDA_v2_HG002_hg38")
+    f.add_argument("--out", type=Path, required=True)
     e = sub.add_parser("erepo")
     e.add_argument("--vcf", type=Path, required=True)
     e.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    diagnosis(args) if args.mode == "diagnosis" else erepo(args)
+    {"diagnosis": diagnosis, "fullscale": fullscale, "erepo": erepo}[args.mode](args)
     return 0
 
 
