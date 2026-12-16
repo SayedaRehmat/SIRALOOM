@@ -53,6 +53,11 @@ class Run:
         for attempt in range(6):
             try:
                 return self.api.call(method, path, body, as_role=role, ok=ok)
+            except (OSError, TimeoutError) as exc:  # connection reset / refused while the API restarts
+                if attempt < 5:
+                    time.sleep(30)
+                    continue
+                raise SystemExit(f"{method} {path} -> {exc}") from exc
             except SystemExit as exc:
                 text = str(exc)
                 if "HTTP 401" in text:
