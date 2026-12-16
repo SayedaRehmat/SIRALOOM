@@ -10,7 +10,8 @@
 #   ./siraloomctl license status
 #   ./siraloomctl backup [dir]       consistent database + data backup
 #   ./siraloomctl restore <backup>   restore into an EMPTY installation
-#   ./siraloomctl upgrade <version>  back up, switch version, migrate, restart
+#   ./siraloomctl upgrade <version> [--backup-dir DIR | --skip-backup REASON]
+#                                    back up, switch version, migrate, restart
 #   ./siraloomctl installation-id    print the ID to send to SIRALOOM for licensing
 set -euo pipefail
 
@@ -271,9 +272,25 @@ cmd_restore() {
 
 cmd_upgrade() {
   require_env
-  local target="${1:-}"; [[ -n "$target" ]] || die "Usage: siraloomctl upgrade <version>"
-  log "Backing up before upgrade"
-  cmd_backup
+  local target="${1:-}"; [[ -n "$target" ]] || die "Usage: siraloomctl upgrade <version> [--backup-dir DIR | --skip-backup REASON]"
+  shift
+  case "${1:-}" in
+    --backup-dir)
+      [[ -n "${2:-}" ]] || die "Usage: siraloomctl upgrade <version> --backup-dir DIR"
+      log "Backing up before upgrade to $2"
+      cmd_backup "$2" ;;
+    --skip-backup)
+      # For installations whose data is protected another way (volume snapshot, storage replication) or holds
+      # no patient data. The reason is recorded next to the backups so the decision is auditable.
+      [[ -n "${2:-}" ]] || die "--skip-backup needs a reason, e.g. 'volume snapshot snap-0123 taken'"
+      mkdir -p "$SIRALOOM_DATA_DIR/backups"
+      printf '%s\tupgrade to %s without backup\t%s\n' "$(date -u +%FT%TZ)" "$target" "$2" >> "$SIRALOOM_DATA_DIR/backups/skipped-backups.log"
+      log "Upgrade without backup: $2" ;;
+    "")
+      log "Backing up before upgrade"
+      cmd_backup ;;
+    *) die "Unknown option $1" ;;
+  esac
   sed -i "s/^SIRALOOM_VERSION=.*/SIRALOOM_VERSION=$target/" "$ENV_FILE"
   require_env
   docker image inspect "$SIRALOOM_REGISTRY/siraloom-api:$target" >/dev/null 2>&1 || "${COMPOSE[@]}" pull
@@ -299,7 +316,7 @@ main() {
     restore) cmd_restore "$@" ;;
     upgrade) cmd_upgrade "$@" ;;
     installation-id) cmd_installation_id ;;
-    *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
   esac
 }
 main "$@"
