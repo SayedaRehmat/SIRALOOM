@@ -401,6 +401,8 @@ export type TranslationKey =
   | "quality.status"
   | "quality.noIdentity"
   | "quality.trio"
+  | "quality.alleleBalance"
+  | "quality.alleleBalanceWarn"
   | "quality.mendelianErrors"
   | "quality.genesWithCoverage"
   | "quality.meanDepth"
@@ -2499,6 +2501,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.status": "Status",
     "quality.noIdentity": "No sample identity checks have been run for this analysis.",
     "quality.trio": "Trio",
+    "quality.alleleBalance": "Contamination screen (heterozygous outside 0.3–0.7 / homozygous below 0.9)",
+    "quality.alleleBalanceWarn": "allele balance is skewed; the sample may be contaminated or mixed. Confirm with the laboratory's read-level estimate before reporting.",
     "quality.mendelianErrors": "Mendelian errors",
     "quality.genesWithCoverage": "genes with coverage",
     "quality.meanDepth": "Mean depth",
@@ -4273,6 +4277,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.status": "الحالة",
     "quality.noIdentity": "لم تُجرَ فحوص هوية العينة لهذا التحليل.",
     "quality.trio": "الثلاثي",
+    "quality.alleleBalance": "فحص التلوث (المتغايرة خارج 0.3–0.7 / المتماثلة أقل من 0.9)",
+    "quality.alleleBalanceWarn": "توازن الأليلات منحرف؛ قد تكون العينة ملوثة أو مختلطة. أكّد ذلك بتقدير المختبر على مستوى القراءات قبل إصدار التقرير.",
     "quality.mendelianErrors": "أخطاء مندلية",
     "quality.genesWithCoverage": "جين بتغطية",
     "quality.meanDepth": "متوسط العمق",

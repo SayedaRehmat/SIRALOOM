@@ -360,17 +360,20 @@ def request_sample_identity_qc(analysis_id: UUID, payload: SampleIdentityRequest
 
 @router.get("/analyses/{analysis_id}/quality/sample-identity")
 def get_sample_identity_qc(analysis_id: UUID, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    from backend.app.domain.sample_identity_qc import SEX_METRIC, TRIO_METRIC
+    from backend.app.domain.sample_identity_qc import ALLELE_BALANCE_METRIC, SEX_METRIC, TRIO_METRIC
 
     analysis = get_accessible_analysis(analysis_id, db, principal)
     rows = db.scalars(select(TechnicalQCObservation).where(
         TechnicalQCObservation.analysis_id == analysis.id,
-        TechnicalQCObservation.metric_name.in_([SEX_METRIC, TRIO_METRIC]),
+        TechnicalQCObservation.metric_name.in_([SEX_METRIC, TRIO_METRIC, ALLELE_BALANCE_METRIC]),
     ).order_by(TechnicalQCObservation.created_at)).all()
     latest_sex: dict[str, dict] = {}
+    latest_balance: dict[str, dict] = {}
     trio = None
     for row in rows:
-        if row.metric_name == SEX_METRIC:
+        if row.metric_name == ALLELE_BALANCE_METRIC:
+            latest_balance[str((row.metadata_json or {}).get("sample"))] = {**(row.metadata_json or {}), "tool": row.source_version}
+        elif row.metric_name == SEX_METRIC:
             latest_sex[str((row.metadata_json or {}).get("sample"))] = {**(row.metadata_json or {}), "tool": row.source_version}
         else:
             trio = {**(row.metadata_json or {}), "tool": row.source_version}
@@ -384,6 +387,7 @@ def get_sample_identity_qc(analysis_id: UUID, db=Depends(get_db), principal: Pri
     if failure is not None and (last_result_at is None or (failure.occurred_at and _aware(failure.occurred_at) > _aware(last_result_at))):
         last_error = {"message": failure.reason, "occurred_at": failure.occurred_at.isoformat() if failure.occurred_at else None}
     return {"analysis_id": str(analysis.id), "sex_check": list(latest_sex.values()), "trio_check": trio,
+            "allele_balance": list(latest_balance.values()),
             "last_error": last_error}
 
 
