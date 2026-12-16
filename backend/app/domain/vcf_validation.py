@@ -1063,6 +1063,32 @@ def _validate_local_field_equivalence(
                 )
 
 
+# Fields SIRALOOM reads to make or report a call. Their declared Number/Type is enforced strictly. A violation in any
+# other field (caller-specific diagnostics such as GLnexus RNC, or INFO/SOURCE in the 1000 Genomes panel) does not
+# change what SIRALOOM interprets: it is counted and disclosed instead of refusing the whole file.
+CONSUMED_FIELDS = {
+    ("FORMAT", key) for key in (
+        "GT", "AD", "DP", "GQ", "PL", "GL", "GP", "PS", "FT", "VAF", "AF", "LAA", "LAD", "LPL", "LGT", "PGT", "PID",
+        "CN", "MIN_DP", "SB")
+} | {
+    ("INFO", key) for key in (
+        "END", "SVTYPE", "SVLEN", "CIPOS", "CIEND", "MATEID", "IMPRECISE", "EVENT", "CN", "RU", "RL", "REF", "REPID",
+        "DP", "AF", "AC", "AN", "MEINFO", "METRANS", "SVCLAIM", "DUPHOLD")
+}
+TOLERABLE_FIELD_CODES = {"VCF_FIELD_CARDINALITY_INVALID", "VCF_FIELD_TYPE_INVALID"}
+
+
+def _validate_or_tolerate(tolerated: dict, **kwargs) -> None:
+    scope = "FORMAT" if str(kwargs["kind"]).startswith("FORMAT") else str(kwargs["kind"])
+    try:
+        _validate_declared_value(**kwargs)
+    except StrictVCFValidationError as exc:
+        if exc.code not in TOLERABLE_FIELD_CODES or (scope, kwargs["key"]) in CONSUMED_FIELDS:
+            raise
+        entry = tolerated.setdefault(f"{scope}/{kwargs['key']}", {"code": exc.code, "count": 0, "first": str(exc)})
+        entry["count"] += 1
+
+
 def _validate_declared_value(
     *,
     kind: str,
@@ -1403,8 +1429,15 @@ def _validate_record(
             FastaReference.resolve_contig_name(chrom, reference_contigs)
         except ReferenceError as exc:
             if not is_non_primary_contig(chrom):
+                other_style = chrom[3:] if chrom.lower().startswith("chr") else f"chr{chrom}"
+                hint = (
+                    f" The reference names this chromosome {other_style!r}: the file uses a different naming style "
+                    "(or a different genome build, e.g. GRCh37/hs37d5). Rename the chromosomes (bcftools annotate "
+                    "--rename-chrs) or select a reference package that matches the file."
+                    if other_style in reference_contigs else ""
+                )
                 raise StrictVCFValidationError(
-                    f"Contig {chrom!r} cannot be resolved in the selected reference package at line {line_no}",
+                    f"Contig {chrom!r} cannot be resolved in the selected reference package at line {line_no}.{hint}",
                     code="REFERENCE_CONTIG_MISMATCH",
                 ) from exc
             # HLA / decoy / unplaced sequence absent from the reference: the record is still checked
@@ -1705,6 +1738,7 @@ def validate_vcf_strict(
         else None
     )
     dragen_gp_phred_semantics_applicable = caller_semantic_attestation is not None
+    tolerated_field_issues: dict[str, dict] = {}
     # DRAGEN (and its derivatives) write FORMAT/GP Phred-scaled and say so in the header
     # ("Phred-scaled posterior probabilities for genotypes..."). A file that declares this scale
     # for its own GP field is read on that declared scale, recorded as a semantic deviation and
@@ -1955,7 +1989,8 @@ def validate_vcf_strict(
                     # record carries multiple samples; leave it unresolved here.
                     if definition["Number"] == "G" and value not in {None, "."}:
                         unchecked_info_number_g_fields.add(key)
-                    _validate_declared_value(
+                    _validate_or_tolerate(
+                        tolerated_field_issues,
                         kind="INFO",
                         key=key,
                         value=value,
@@ -2203,7 +2238,8 @@ def validate_vcf_strict(
                                     line_no,
                                 )
                             )
-                        _validate_declared_value(
+                        _validate_or_tolerate(
+                            tolerated_field_issues,
                             kind=f"FORMAT sample {sample_index}",
                             key=key,
                             value=value,
@@ -2427,6 +2463,7 @@ def validate_vcf_strict(
         "vcf45_reference_block_sample_count": vcf45_reference_block_sample_count,
         "sample_count": max(0, len(chrom_header) - 9),
         "reference_contig_policy": "EXACT_OR_EXPLICIT_ALIAS" if reference_contigs is not None else "NOT_CHECKED",
+        "tolerated_field_issues": tolerated_field_issues,
         "declared_contig_md5s": contig_md5s,
         "compression": compression,
         "warning_codes": (

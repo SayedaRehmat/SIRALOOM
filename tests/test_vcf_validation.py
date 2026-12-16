@@ -788,9 +788,9 @@ def test_declared_info_payload_type_is_enforced(tmp_path: Path, field_type: str,
         f"1\t2\t.\tA\tG\t.\tPASS\tX={value}\n",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 @pytest.mark.parametrize("value", ["1.25e-3", "-INF", "nan", "."])
@@ -1303,10 +1303,9 @@ def test_vcf45_number_m_rejects_wrong_cardinality(tmp_path: Path):
         version="VCFv4.5",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_CARDINALITY_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_CARDINALITY_INVALID"]
 
 
 @pytest.mark.parametrize(
@@ -1427,10 +1426,9 @@ def test_vcf45_reserved_base_modification_fraction_must_be_between_zero_and_one(
         version="VCFv4.5",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 def test_vcf45_reserved_base_modification_depth_must_be_nonnegative(tmp_path: Path):
@@ -1443,10 +1441,9 @@ def test_vcf45_reserved_base_modification_depth_must_be_nonnegative(tmp_path: Pa
         version="VCFv4.5",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 def test_vcf45_reserved_base_modification_header_cannot_override_builtin_type_or_number(
@@ -1912,10 +1909,16 @@ def test_vcf45_implicit_reserved_info_definitions_validate_record_values(
     path = tmp_path / "vcf45-implicit-info.vcf"
     write_vcf(path, f"1\t2\t.\tA\tC\t.\tPASS\t{info}\n", version="VCFv4.5")
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
+    from backend.app.domain.vcf_validation import CONSUMED_FIELDS
 
-    assert exc.value.code == expected_code
+    if ("INFO", info.split("=")[0]) in CONSUMED_FIELDS:
+        with pytest.raises(StrictVCFValidationError) as exc:
+            validate_vcf_strict(path)
+        assert exc.value.code == expected_code
+        return
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == [expected_code]
 
 
 def test_vcf45_ps_must_be_nonnegative(tmp_path: Path):
@@ -2010,10 +2013,9 @@ def test_variable_number_info_fields_still_validate_declared_value_type(tmp_path
         "1\t2\t.\tA\tC\t.\tPASS\tCUSTOM=1,not-an-integer\n",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 def test_variable_number_format_fields_still_validate_declared_value_type(tmp_path: Path):
@@ -2025,10 +2027,9 @@ def test_variable_number_format_fields_still_validate_declared_value_type(tmp_pa
         sample=True,
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 def test_number_g_fields_without_gt_still_validate_declared_value_type(tmp_path: Path):
@@ -2145,10 +2146,16 @@ def test_vcf45_reserved_info_numeric_domains_are_enforced(tmp_path: Path, info: 
     path = tmp_path / "vcf45-invalid-info-domain.vcf"
     write_vcf(path, f"1\t2\t.\tA\tC\t.\tPASS\t{info}\n", version="VCFv4.5")
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
+    from backend.app.domain.vcf_validation import CONSUMED_FIELDS
 
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    if ("INFO", info.split("=")[0]) in CONSUMED_FIELDS:
+        with pytest.raises(StrictVCFValidationError) as exc:
+            validate_vcf_strict(path)
+        assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+        return
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 @pytest.mark.parametrize(
