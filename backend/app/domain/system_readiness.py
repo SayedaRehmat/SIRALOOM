@@ -72,6 +72,8 @@ def resource_file_issues(resource) -> list[str]:
         seen.add(path)
         if not Path(path).exists():
             problems.append(f"{key or 'file'} missing: {path}")
+        elif not _readable(Path(path)):
+            problems.append(f"{key or 'file'} not readable by the analysis worker: {path}")
         elif _needs_index(path) and not any(Path(path + s).exists() for s in (".tbi", ".csi")):
             problems.append(f"index (.tbi/.csi) missing for {path}")
     toolchain = _toolchain(resource)
@@ -82,9 +84,42 @@ def resource_file_issues(resource) -> list[str]:
         assembly = ASSEMBLY.get(str(toolchain.get("assembly") or resource.genome_build or "GRCh38"), "hg38")
         for release_key, suffix in (("genome_data_version", assembly), ("phenotype_data_version", "phenotype")):
             release = toolchain.get(release_key)
-            if release and data.is_dir() and not (data / f"{release}_{suffix}").is_dir():
+            release_dir = data / f"{release}_{suffix}"
+            if release and data.is_dir() and not release_dir.is_dir():
                 problems.append(f"Exomiser data release {release}_{suffix} missing in {data}")
+            elif release and release_dir.is_dir():
+                unreadable = _unreadable_entries(release_dir)
+                if unreadable:
+                    problems.append(f"Exomiser data not readable by the analysis worker: {', '.join(unreadable[:3])}")
     return problems
+
+
+def _readable(path: Path) -> bool:
+    """The worker (an unprivileged user) can read the file, or list and enter the directory.
+
+    Found on the validation laboratory: Exomiser data copied as root with mode 0770 existed but every
+    prioritisation failed with "Permission denied"; existence alone passed the check.
+    """
+    import os
+
+    if path.is_dir():
+        return os.access(path, os.R_OK | os.X_OK)
+    return os.access(path, os.R_OK)
+
+
+def _unreadable_entries(directory: Path, limit: int = 200) -> list[str]:
+    if not _readable(directory):
+        return [str(directory)]
+    out: list[str] = []
+    try:
+        for index, entry in enumerate(directory.iterdir()):
+            if index >= limit:
+                break
+            if not _readable(entry):
+                out.append(str(entry))
+    except OSError:
+        return [str(directory)]
+    return out
 
 
 def _derived_index_note(resource) -> str | None:

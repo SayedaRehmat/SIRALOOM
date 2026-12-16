@@ -14,7 +14,7 @@ from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
 from uuid import UUID, uuid5
 
-from sqlalchemy import func, or_, select, tuple_
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -433,13 +433,37 @@ def _succeeded_evidence_execution(
     )
 
 
-def _batch_key(start: int, end: int) -> str:
-    return f"{start}:{end}"
+def _batch_key(start: int, end: int, prefix: str = "") -> str:
+    return f"{prefix}{start}:{end}"
 
 
-def _batch_checkpoint(step: WorkflowStep, start: int, end: int) -> dict:
+SCOPED_BATCH_PREFIX = "scoped:"
+
+
+def _scoped_annotation_ids(db: Session, analysis_id, scope) -> tuple[list, str]:
+    """Annotation ids to process, in (created_at, id) order, and the batch-key prefix for them.
+
+    Evidence building and ACMG assessment only act on clinical candidates. Iterating every annotation of a
+    genome in batches of 250 loaded about 19,000 batches of full rows and rewrote the step's checkpoint JSON
+    (growing with every batch) twice per batch: hours of work and gigabytes of database churn for a few
+    thousand candidates. With a candidate set only the candidates' annotations are batched; their batch keys
+    carry their own prefix so a checkpoint written for all-annotation positions is never taken for them.
+    Without a candidate set (all variants in scope) the list and keys are exactly as before.
+    """
+    rows = db.execute(
+        select(Annotation.id, Annotation.variant_id)
+        .where(Annotation.analysis_id == analysis_id)
+        .order_by(Annotation.created_at, Annotation.id)
+        .execution_options(yield_per=5000)
+    )
+    if scope is None or scope.variant_ids is None:
+        return [row[0] for row in rows], ""
+    return [row[0] for row in rows if row[1] in scope.variant_ids], SCOPED_BATCH_PREFIX
+
+
+def _batch_checkpoint(step: WorkflowStep, start: int, end: int, prefix: str = "") -> dict:
     batches = (step.metadata_json or {}).get("batches") or {}
-    return dict(batches.get(_batch_key(start, end)) or {})
+    return dict(batches.get(_batch_key(start, end, prefix)) or {})
 
 
 def _save_batch_checkpoint(
@@ -452,10 +476,11 @@ def _save_batch_checkpoint(
     attempt: int | None = None,
     metadata: dict | None = None,
     commit: bool = True,
+    prefix: str = "",
 ) -> None:
     current = dict(step.metadata_json or {})
     batches = dict(current.get("batches") or {})
-    key = _batch_key(start, end)
+    key = _batch_key(start, end, prefix)
     item = dict(batches.get(key) or {})
     item["start"] = start
     item["end"] = end
@@ -479,9 +504,9 @@ def _completed_batch_keys(step: WorkflowStep) -> set[str]:
     batches = (step.metadata_json or {}).get("batches") or {}
     return {k for k, v in batches.items() if (v or {}).get("status") == "SUCCEEDED"}
 
-def _completed_acmg_batch_outcome_counts(step: WorkflowStep, start: int, end: int) -> tuple[int, int]:
+def _completed_acmg_batch_outcome_counts(step: WorkflowStep, start: int, end: int, prefix: str = "") -> tuple[int, int]:
     """Restore human-review/blocking counters from a durable successful batch checkpoint."""
-    checkpoint = _batch_checkpoint(step, start, end)
+    checkpoint = _batch_checkpoint(step, start, end, prefix)
     return (
         int(checkpoint.get("requires_review", 0) or 0),
         int(checkpoint.get("blocked", 0) or 0),
@@ -4823,28 +4848,17 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 candidate_scope = compute_candidate_scope(db, analysis)
                 batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(evidence_step)
-                # Keyset pagination over (created_at, id): an OFFSET query re-sorts and skips every earlier
-                # row for each batch, which made a 4.5-million-variant genome quadratic (hours on the lab).
-                evidence_cursor: tuple | None = None
+                # One ordered id list (no OFFSET re-scan per batch), restricted to the clinical candidates.
 
-                def _next_annotation_page(limit: int, *, keys_only: bool = False):
-                    query = select(Annotation.created_at, Annotation.id) if keys_only else select(Annotation)
-                    query = query.where(Annotation.analysis_id == analysis.id)
-                    if evidence_cursor is not None:
-                        query = query.where(tuple_(Annotation.created_at, Annotation.id) > evidence_cursor)
-                    query = query.order_by(Annotation.created_at, Annotation.id).limit(limit)
-                    return db.execute(query).all() if keys_only else db.scalars(query).all()
-
-                for start_i, end_i in _chunk_ranges(total_annotation_rows, batch_size):
+                evidence_annotation_ids, evidence_key_prefix = _scoped_annotation_ids(db, analysis.id, candidate_scope)
+                for start_i, end_i in _chunk_ranges(len(evidence_annotation_ids), batch_size):
                     _raise_if_cancel_requested(db, analysis.id)
-                    key = _batch_key(start_i, end_i)
+                    key = _batch_key(start_i, end_i, evidence_key_prefix)
                     if key in completed_batches:
-                        skipped = _next_annotation_page(end_i - start_i, keys_only=True)
-                        if skipped:
-                            evidence_cursor = (skipped[-1][0], skipped[-1][1])
                         continue
-                    attempt = int((_batch_checkpoint(evidence_step, start_i, end_i).get("attempt") or 0)) + 1
-                    _save_batch_checkpoint(db, evidence_step, start_i, end_i, status="RUNNING", attempt=attempt)
+                    attempt = int((_batch_checkpoint(evidence_step, start_i, end_i, evidence_key_prefix).get("attempt") or 0)) + 1
+                    _save_batch_checkpoint(db, evidence_step, start_i, end_i, status="RUNNING", attempt=attempt,
+                                           prefix=evidence_key_prefix)
                     batch_created = 0
                     hpo_provenance = None
                     if hpo_resource is not None and hpo_execution is not None and hpo_ontology is not None:
@@ -4936,9 +4950,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             "request_fingerprint": hpo_request_fingerprint,
                             "response_sha256": hpo_response_sha256,
                         }
-                    annotations = _next_annotation_page(end_i - start_i)
-                    if annotations:
-                        evidence_cursor = (annotations[-1].created_at, annotations[-1].id)
+                    evidence_batch_ids = evidence_annotation_ids[start_i:end_i]
+                    evidence_rows_by_id = {
+                        row.id: row for row in db.scalars(select(Annotation).where(Annotation.id.in_(evidence_batch_ids))).all()
+                    }
+                    annotations = [evidence_rows_by_id[item] for item in evidence_batch_ids if item in evidence_rows_by_id]
                     variant_ids_for_batch = [a.variant_id for a in annotations]
                     population_rows = db.scalars(select(PopulationObservation).where(PopulationObservation.analysis_id == analysis.id, PopulationObservation.variant_id.in_(variant_ids_for_batch))).all() if variant_ids_for_batch else []
                     resource_rows = _require_population_resource_rows(
@@ -5259,7 +5275,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             persist_clingen_source_assertions(db, evidence=evidence_row)
                             created += 1; batch_created += 1
                     db.commit()
-                    _save_batch_checkpoint(db, evidence_step, start_i, end_i, status="SUCCEEDED", attempt=attempt, metadata={"created_evidence": batch_created})
+                    _save_batch_checkpoint(db, evidence_step, start_i, end_i, status="SUCCEEDED", attempt=attempt,
+                                           metadata={"created_evidence": batch_created}, prefix=evidence_key_prefix)
                 db.commit()
                 # A prior attempt may have committed evidence rows and then died
                 # before checkpointing the batch as SUCCEEDED. On retry, those
@@ -5515,29 +5532,26 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 completed_batches = _completed_batch_keys(acmg_step)
                 # One ordered id list instead of OFFSET pagination (which rescans every earlier
                 # row for each batch); batch keys keep the same positional meaning.
-                acmg_annotation_ids = list(db.scalars(
-                    select(Annotation.id).where(Annotation.analysis_id == analysis.id)
-                    .order_by(Annotation.created_at, Annotation.id)
-                ).all())
+                acmg_annotation_ids, acmg_key_prefix = _scoped_annotation_ids(db, analysis.id, acmg_candidate_scope)
                 total_annotation_rows = len(acmg_annotation_ids)
                 for start_i, end_i in _chunk_ranges(total_annotation_rows, batch_size):
                     _raise_if_cancel_requested(db, analysis.id)
                     batch_ids = acmg_annotation_ids[start_i:end_i]
                     rows_by_id = {row.id: row for row in db.scalars(select(Annotation).where(Annotation.id.in_(batch_ids))).all()}
                     rows = [rows_by_id[item] for item in batch_ids if item in rows_by_id]
-                    key = _batch_key(start_i, end_i)
+                    key = _batch_key(start_i, end_i, acmg_key_prefix)
                     if key in completed_batches:
                         # Assessments persist across retries, but local counters do not.
                         # Restore review/blocking outcomes from the durable checkpoint so
                         # a partial manual review cannot incorrectly mark ACMG succeeded.
                         batch_review, batch_blocked = _completed_acmg_batch_outcome_counts(
-                            acmg_step, start_i, end_i
+                            acmg_step, start_i, end_i, acmg_key_prefix
                         )
                         review_variants += batch_review
                         blocked_variants += batch_blocked
                         continue
-                    attempt = int((_batch_checkpoint(acmg_step, start_i, end_i).get("attempt") or 0)) + 1
-                    _save_batch_checkpoint(db, acmg_step, start_i, end_i, status="RUNNING", attempt=attempt)
+                    attempt = int((_batch_checkpoint(acmg_step, start_i, end_i, acmg_key_prefix).get("attempt") or 0)) + 1
+                    _save_batch_checkpoint(db, acmg_step, start_i, end_i, status="RUNNING", attempt=attempt, prefix=acmg_key_prefix)
                     batch_assessed = 0
                     batch_proposed = 0
                     batch_review = 0
@@ -5606,6 +5620,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             "requires_review": batch_review,
                             "blocked": batch_blocked,
                         },
+                        prefix=acmg_key_prefix,
                     )
 
                 if (

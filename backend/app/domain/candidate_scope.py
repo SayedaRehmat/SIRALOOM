@@ -180,16 +180,18 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
     _quarantined: set[UUID] = set()
     common = consequence = outside_panel = 0
     stream = db.execute(
-        select(Annotation.variant_id, Annotation.payload).where(Annotation.analysis_id == analysis.id)
+        # Only the normalized part is read: the raw provider response is about half of each payload and decoding
+        # it for every variant of a genome (twice per analysis) dominated evidence building.
+        select(Annotation.variant_id, Annotation.payload["normalized"]).where(Annotation.analysis_id == analysis.id)
         # Deterministic first annotation per variant (the one the variant table displays).
         .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
         .execution_options(yield_per=200)
     )
-    for vid, payload in stream:
+    for vid, normalized in stream:
         if vid in seen:
             continue
         seen.add(vid)
-        normalized = (payload or {}).get("normalized") or {}
+        normalized = normalized if isinstance(normalized, dict) else {}
         if normalized.get("annotation_quarantine"):
             # Declined by the annotation tool (bounded quarantine): listed and disclosed, never a candidate.
             consequence += 1
