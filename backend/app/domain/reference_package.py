@@ -400,7 +400,10 @@ def validate_reference_package(
             code="REFERENCE_CHECKSUM_MISMATCH",
         )
 
-    contigs = validate_fasta_index_consistency(fasta_path, fai_path)
+    contigs = _cached_by_verified_checksums(
+        "fasta-index", f"{actual_fasta_sha}-{actual_fai_sha}" if actual_fasta_sha and actual_fai_sha else "",
+        lambda: validate_fasta_index_consistency(fasta_path, fai_path),
+    )
     actual_contigs_sha = contig_manifest_sha256(contigs)
     expected_contigs_sha = str(metadata.get("contigs_sha256") or "")
     if actual_contigs_sha != expected_contigs_sha:
@@ -431,7 +434,7 @@ def validate_reference_package(
                 code="REFERENCE_CHECKSUM_MISMATCH",
             )
         try:
-            sequence_identity = inspect_fasta_sequence_identity(fasta_path)
+            sequence_identity = _sequence_identity_for_verified_fasta(fasta_path, actual_fasta_sha)
             dictionary_identity = validate_sequence_dictionary(
                 dictionary_path,
                 sequence_identity["sequences"],
@@ -542,4 +545,58 @@ def load_reference_package(
         resource,
         expected_genome_build=expected_genome_build,
         allow_approved_qualified=allow_approved_qualified,
+    )
+
+
+
+_VERIFIED_CONTENT_MEMO: dict[str, object] = {}
+
+
+def _cached_by_verified_checksums(kind: str, key: str, compute):
+    """Result of a whole-reference scan whose inputs' SHA-256 checksums were verified just before.
+
+    The scans (FAI geometry against the FASTA bytes; per-contig sequence identity) are pure functions of the file
+    contents, so they are cached by those verified checksums (content addressed: an altered file has a different key
+    and is scanned afresh). Without this each analysis re-read the 3-Gbase reference twice in Python, which was most
+    of a genome's normalization time on the validation laboratory. A cache problem never blocks or alters the check:
+    it falls back to scanning.
+    """
+    import os
+
+    if not key:
+        return compute()
+    memo_key = f"{kind}:{key}"
+    if memo_key in _VERIFIED_CONTENT_MEMO:
+        return _VERIFIED_CONTENT_MEMO[memo_key]
+    cache_file = None
+    try:
+        from backend.app.config import settings
+
+        cache_file = Path(str(settings.resource_cache_root)).expanduser() / ".reference-verification" / f"{kind}-{key}.json"
+        if cache_file.is_file():
+            loaded = json.loads(cache_file.read_text(encoding="utf-8"))
+            if loaded.get("kind") == kind and loaded.get("key") == key and "result" in loaded:
+                _VERIFIED_CONTENT_MEMO[memo_key] = loaded["result"]
+                return loaded["result"]
+    except Exception:  # noqa: BLE001
+        cache_file = None
+    result = compute()
+    _VERIFIED_CONTENT_MEMO[memo_key] = result
+    if cache_file is not None:
+        try:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache_file.with_suffix(f".{os.getpid()}.tmp")
+            tmp.write_text(json.dumps({"kind": kind, "key": key, "result": result}), encoding="utf-8")
+            os.replace(tmp, cache_file)
+        except OSError:
+            pass
+    return result
+
+
+def _sequence_identity_for_verified_fasta(fasta_path, fasta_sha256: str) -> dict:
+    """Per-contig sequence identity of a FASTA whose SHA-256 has just been verified (cached by that checksum)."""
+    from backend.app.domain.reference_identity import inspect_fasta_sequence_identity
+
+    return _cached_by_verified_checksums(
+        "sequence-identity", fasta_sha256 or "", lambda: inspect_fasta_sequence_identity(fasta_path)
     )

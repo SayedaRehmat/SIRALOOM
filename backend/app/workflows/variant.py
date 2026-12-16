@@ -1746,7 +1746,10 @@ def _bind_reference_fasta_for_hgvs(db, analysis, provider) -> None:
 def run_variant_analysis(analysis_id: UUID) -> None:
     from backend.app.infrastructure.db.session import SessionLocal
 
+    from backend.app.infrastructure.memory_trace import start_memory_trace
+
     db = SessionLocal()
+    memory_trace_stop = start_memory_trace(str(analysis_id))
     temporary_artifact_paths: list[Path] = []
     # The caller holds the analysis execution lock, so no other execution uses this directory:
     # anything in it was left by an interrupted attempt (worker loss) and is removed before resuming.
@@ -6194,6 +6197,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
         raise
     finally:
         db.close()
+        if memory_trace_stop is not None:
+            memory_trace_stop.set()
         for temporary_path in temporary_artifact_paths:
             try:
                 if temporary_path.is_dir():
