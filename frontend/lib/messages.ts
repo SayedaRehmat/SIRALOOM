@@ -402,6 +402,8 @@ export type TranslationKey =
   | "quality.noIdentity"
   | "quality.trio"
   | "quality.alleleBalance"
+  | "quality.identityMatch"
+  | "quality.identityMatchWarn"
   | "quality.alleleBalanceWarn"
   | "quality.mendelianErrors"
   | "quality.genesWithCoverage"
@@ -2502,6 +2504,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.noIdentity": "No sample identity checks have been run for this analysis.",
     "quality.trio": "Trio",
     "quality.alleleBalance": "Contamination screen (heterozygous outside 0.3–0.7 / homozygous below 0.9)",
+    "quality.identityMatch": "Genotype fingerprint against the laboratory's other cases",
+    "quality.identityMatchWarn": "same genotype as the sample in:",
     "quality.alleleBalanceWarn": "allele balance is skewed; the sample may be contaminated or mixed. Confirm with the laboratory's read-level estimate before reporting.",
     "quality.mendelianErrors": "Mendelian errors",
     "quality.genesWithCoverage": "genes with coverage",
@@ -4278,6 +4282,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.noIdentity": "لم تُجرَ فحوص هوية العينة لهذا التحليل.",
     "quality.trio": "الثلاثي",
     "quality.alleleBalance": "فحص التلوث (المتغايرة خارج 0.3–0.7 / المتماثلة أقل من 0.9)",
+    "quality.identityMatch": "بصمة الطراز الجيني مقارنة بحالات المختبر الأخرى",
+    "quality.identityMatchWarn": "الطراز الجيني نفسه لعينة في:",
     "quality.alleleBalanceWarn": "توازن الأليلات منحرف؛ قد تكون العينة ملوثة أو مختلطة. أكّد ذلك بتقدير المختبر على مستوى القراءات قبل إصدار التقرير.",
     "quality.mendelianErrors": "أخطاء مندلية",
     "quality.genesWithCoverage": "جين بتغطية",

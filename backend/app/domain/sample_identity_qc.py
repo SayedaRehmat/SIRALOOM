@@ -236,6 +236,99 @@ def allele_balance_screen(rows) -> dict:
     }
 
 
+FINGERPRINT_METRIC = "GENOTYPE_FINGERPRINT_MATCH"
+FINGERPRINT_STEP = 64          # sites whose position is a multiple of 64: the same sites in every VCF
+FINGERPRINT_MAX_SITES = 5000
+FINGERPRINT_MIN_SHARED = 50
+FINGERPRINT_SAME_PERSON = 0.9  # same person: 0.97-1.0 across callers; parent-child about 0.8 / 0.75, unrelated about 0.69 / 0.62
+
+
+def genotype_fingerprint(rows) -> list[str]:
+    """Hazard A6: a small, deterministic genotype fingerprint (autosomal PASS SNVs at positions that are multiples of
+    64), comparable between any two VCFs of the same build without a separate genotyping assay."""
+    sites = []
+    for chrom, pos, alt, genotype in rows:
+        name = chrom[3:] if chrom.lower().startswith("chr") else chrom
+        if not name.isdigit() or int(pos) % FINGERPRINT_STEP:
+            continue
+        gt = genotype.replace("|", "/")
+        if gt in {"0/1", "1/1"}:
+            sites.append(f"{name}:{pos}:{alt}:{gt}")
+        if len(sites) >= FINGERPRINT_MAX_SITES:
+            break
+    return sorted(sites)
+
+
+def compare_fingerprints(mine: list[str], theirs: list[str]) -> dict:
+    """Same person when, over the stretch of each chromosome both files cover, nearly every sampled variant site of
+    the smaller set is also a variant site in the other, with the same genotype. Unrelated people share only the
+    common variants; a parent and child share about half."""
+    def parse(sites):
+        out = {}
+        for site in sites:
+            chrom, pos, alt, gt = site.split(":")
+            out[(chrom, int(pos), alt)] = gt
+        return out
+
+    a, b = parse(mine), parse(theirs)
+    span: dict[str, tuple[int, int]] = {}
+    for chrom in {k[0] for k in a} & {k[0] for k in b}:
+        pa = [k[1] for k in a if k[0] == chrom]
+        pb = [k[1] for k in b if k[0] == chrom]
+        span[chrom] = (max(min(pa), min(pb)), min(max(pa), max(pb)))
+
+    def inside(key):
+        lo_hi = span.get(key[0])
+        return lo_hi is not None and lo_hi[0] <= key[1] <= lo_hi[1]
+
+    a_in = {k for k in a if inside(k)}
+    b_in = {k for k in b if inside(k)}
+    smaller = min(len(a_in), len(b_in))
+    if smaller < FINGERPRINT_MIN_SHARED:
+        return {"status": "INSUFFICIENT_DATA", "comparable_sites": smaller}
+    shared = a_in & b_in
+    containment = len(shared) / smaller
+    agreement = sum(a[k] == b[k] for k in shared) / len(shared) if shared else 0.0
+    same = containment >= FINGERPRINT_SAME_PERSON and agreement >= FINGERPRINT_SAME_PERSON
+    return {"status": "SAME_PERSON" if same else "DIFFERENT", "site_containment": round(containment, 3),
+            "genotype_agreement": round(agreement, 3), "comparable_sites": smaller}
+
+
+def run_fingerprint(bcftools: str, vcf: str, sample: str) -> list[str]:
+    text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && FILTER="PASS"', "-f", "%CHROM\t%POS\t%ALT[\t%GT]\n", vcf])
+    rows = (line.split("\t")[:4] for line in text.splitlines() if line.count("\t") >= 3)
+    return genotype_fingerprint(rows)
+
+
+def fingerprint_matches_in_other_cases(db, analysis, fingerprint: list[str]) -> list[dict]:
+    """Other cases of the laboratory whose sample is genetically the same person (or the same file)."""
+    from sqlalchemy import select
+
+    from backend.app.infrastructure.db.models import Analysis, Case, TechnicalQCObservation
+
+    case = db.get(Case, analysis.case_id)
+    rows = db.execute(
+        select(TechnicalQCObservation, Case.case_identifier)
+        .join(Analysis, Analysis.id == TechnicalQCObservation.analysis_id)
+        .join(Case, Case.id == Analysis.case_id)
+        .where(TechnicalQCObservation.metric_name == FINGERPRINT_METRIC,
+               Case.organization_id == case.organization_id, Case.id != case.id)
+        .order_by(TechnicalQCObservation.created_at.desc())
+        .limit(2000)
+    ).all()
+    matches, seen = [], set()
+    for observation, case_identifier in rows:
+        other = (observation.metadata_json or {}).get("fingerprint") or []
+        key = (case_identifier, (observation.metadata_json or {}).get("sample"))
+        if key in seen:
+            continue
+        seen.add(key)
+        result = compare_fingerprints(fingerprint, other)
+        if result["status"] == "SAME_PERSON":
+            matches.append({"case_identifier": case_identifier, "sample": key[1], **result})
+    return matches
+
+
 def run_allele_balance_screen(bcftools: str, vcf: str, sample: str) -> dict:
     text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && FILTER="PASS"', "-f", "[%GT\t%AD\n]", vcf])
     rows = (line.split("\t", 1) for line in text.splitlines() if "\t" in line)
@@ -317,6 +410,7 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         sex = evaluate_sex(calls, recorded)
         sex = [r for r in sex if r["sample"] in recorded] or sex
         balance = [run_allele_balance_screen(bcftools, vcf, sample) for sample in recorded]
+        fingerprints = {sample: run_fingerprint(bcftools, vcf, sample) for sample in recorded}
         trio = None
         if {"proband", "father", "mother"} <= set(roles):
             trio = evaluate_trio(
@@ -340,6 +434,21 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
             source="bcftools query (caller haploid chrX genotypes)" if row.get("method") == "CALLER_HAPLOID_X" else "bcftools +guess-ploidy",
             source_version=version, metadata_json=row,
         ))
+    identity_matches = []
+    for sample, fingerprint in fingerprints.items():
+        matches = fingerprint_matches_in_other_cases(db, analysis, fingerprint)
+        identity_matches.extend({"sample": sample, **m} for m in matches)
+        db.add(TechnicalQCObservation(
+            id=uuid4(), analysis_id=analysis.id, artifact_id=artifact.id, metric_name=FINGERPRINT_METRIC,
+            metric_value=float(len(matches)), metric_unit="other cases with the same genotype",
+            status="WARN" if matches else "PASS", source="bcftools query (sampled autosomal SNVs)",
+            source_version=version,
+            metadata_json={"sample": sample, "fingerprint": fingerprint, "sites": len(fingerprint), "matches": matches,
+                           "message": (
+                               "The genotype matches another case's sample: same person under two cases, or a "
+                               "swapped file. Check before reporting." if matches else
+                               "No other case of this laboratory has the same genotype.")},
+        ))
     for row in balance:
         db.add(TechnicalQCObservation(
             id=uuid4(), analysis_id=analysis.id, artifact_id=artifact.id, metric_name=ALLELE_BALANCE_METRIC,
@@ -354,5 +463,5 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         ))
     db.commit()
     return {"analysis_id": str(analysis.id), "tool": version, "sex_check": sex, "trio_check": trio,
-            "allele_balance": balance,
+            "allele_balance": balance, "identity_matches": identity_matches,
             "trio_check_skipped_reason": None if trio else "Proband, father and mother samples are not all mapped to the VCF"}
