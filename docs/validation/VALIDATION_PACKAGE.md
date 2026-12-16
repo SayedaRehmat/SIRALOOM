@@ -74,6 +74,40 @@ in Exomiser and in SIRALOOM's most-likely-diagnosis list. Result file: `dx-score
 laboratory (filled in when the run completes; the run in progress at the time of writing found and fixed a
 defect that made every prioritisation run fail — `FAILURE_MODES.md` N5).
 
+## 4b. Validation-laboratory run, 15–16 December 2026 (rc44)
+
+Recorded as found, including what did not finish.
+
+**VEP releases, one at a time** (build the release's worker image, download its GRCh38 cache, annotate the
+same 5,000 real HG002 chr20 variants, compare with VEP 116, delete cache and image):
+
+| VEP | Catalogue pairing | Annotated | Same consequence as 116 | Same c. (of 2,643 with c.) |
+|---|---|---|---|---|
+| 112 | accepted | 5,000 | 4,464 (89.3%) | 2,038 (77.1%) |
+| 113 | not tested: worker image build failed (dependency lock step) | – | – | – |
+| 114 | accepted | 5,000 | 4,965 (99.3%) | 2,618 (99.1%) |
+| 115 | accepted | 5,000 | 4,972 (99.4%) | 2,638 (99.8%) |
+
+Differences against 116 follow Ensembl gene-model changes (112: regions 116 annotates as intronic were
+intergenic; 114/115: SIRPB1/SIRPD models).
+
+**Whole genomes, three callers (HG002):**
+
+- DRAGEN: the first run stopped at normalisation on contig `HLA-DRB1*03:01:01:01` (fixed in rc44, FAILURE_MODES N6).
+  The rc44 re-run was queued behind the other genomes and had not started when the server was stopped.
+- GATK: validation, normalisation passed; annotation failed after 3 h: "VEP result set does not match the
+  requested batch; missing=1066". Open defect.
+- DeepVariant: validation, normalisation, annotation, population passed; evidence building still running after
+  4.5 h when the server was stopped.
+- Whole-genome trio (HG002/HG003/HG004): normalisation, annotation, population passed; evidence building still
+  running when the server was stopped.
+
+**gnomAD v4.1 genomes (exons ±50 bp):** chr1–chr7 sliced from the public bucket (about 2 h per chromosome by
+remote reads); remaining chromosomes not done. Too slow this way; to be redone from downloaded files.
+
+**Open items from this run:** GATK annotation batch mismatch; genome evidence-building time; running three
+genomes and a trio at once on one 16-CPU server queued the DRAGEN re-run for 12 h; VEP 113 image build.
+
 ## 5. What the laboratory does (its own verification)
 
 1. Install, run `siraloomctl doctor`, open System readiness: all rows pass.
