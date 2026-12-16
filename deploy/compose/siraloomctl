@@ -198,7 +198,7 @@ cmd_load() {
 
 cmd_backup() {
   require_env
-  local include_resources=0 base="$SIRALOOM_DATA_DIR/backups"
+  local include_resources=0 base="${SIRALOOM_BACKUP_DIR:-$SIRALOOM_DATA_DIR/backups}"
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --include-resources) include_resources=1 ;;
@@ -207,22 +207,33 @@ cmd_backup() {
     shift
   done
   local dest="$base/siraloom-backup-$(date -u +%Y%m%dT%H%M%SZ)"
-  # Patient data (database, artifacts) and configuration are always backed up. Staged
-  # scientific resources are large, re-acquirable and checksum-governed: they are listed in
-  # a manifest (their SHA-256 values are also in the database registry) and copied only
-  # with --include-resources.
-  local paths=(artifacts license) need_kb free_kb
+  # What is copied, and why the size stays small over time:
+  #  - database: a compressed dump every time (the only thing an upgrade changes);
+  #  - artifacts and licence: content-addressed files that are never modified, so each backup is an
+  #    incremental snapshot (rsync --link-dest): files already in the previous backup are hard-linked,
+  #    only new files take space. The first backup is full; later ones cost only what was added since.
+  #  - staged scientific resources: listed in a checksummed manifest, copied only with --include-resources.
+  local paths=(artifacts license) need_kb free_kb prev=""
   [[ $include_resources == 1 ]] && paths+=(resource-cache)
-  need_kb=$(du -sk "${paths[@]/#/$SIRALOOM_DATA_DIR/}" 2>/dev/null | awk '{s+=$1} END {print s+0}')
-  need_kb=$(( need_kb + $(du -sk "$SIRALOOM_DATA_DIR/postgres" 2>/dev/null | awk '{print $1+0}') ))
   mkdir -p "$base"
+  prev=$( { ls -1d "$base"/siraloom-backup-* 2>/dev/null || true; } | sort | while read -r d; do if [[ -d "$d/files" ]]; then echo "$d"; fi; done | tail -1)
+  local db_kb new_kb
+  db_kb=$(du -sk "$SIRALOOM_DATA_DIR/postgres" 2>/dev/null | awk '{print int($1/2)+0}')   # a compressed dump is well under half the data directory
+  if [[ -n "$prev" ]]; then
+    new_kb=$(cd "$SIRALOOM_DATA_DIR" && find "${paths[@]}" -type f -newer "$prev/VERSION" -printf '%k\n' 2>/dev/null | awk '{s+=$1} END {print s+0}')
+  else
+    new_kb=$(du -sk "${paths[@]/#/$SIRALOOM_DATA_DIR/}" 2>/dev/null | awk '{s+=$1} END {print s+0}')
+  fi
+  need_kb=$(( db_kb + new_kb ))
   free_kb=$(df -Pk "$base" | awk 'NR==2 {print $4}')
-  (( free_kb > need_kb + 2097152 )) || die "Not enough free space for a backup in $base (need ~$((need_kb/1048576)) GiB + 2 GiB headroom, have $((free_kb/1048576)) GiB)."
+  (( free_kb > need_kb + 2097152 )) || die "Not enough free space for a backup in $base (need ~$((need_kb/1048576)) GiB + 2 GiB headroom, have $((free_kb/1048576)) GiB). Set SIRALOOM_BACKUP_DIR to separate storage (recommended: a backup on the same disk does not survive a disk failure)."
+  if [[ "$(df -P "$base" | awk 'NR==2 {print $1}')" == "$(df -P "$SIRALOOM_DATA_DIR" | awk 'NR==2 {print $1}')" ]]; then
+    warn "Backups are on the same disk as the data ($base). Set SIRALOOM_BACKUP_DIR to separate storage so a disk failure does not take both."
+  fi
   mkdir -p "$dest"; chmod 700 "$dest"
-  # A consistent backup needs the writers stopped: the database dump and the artifact archive
-  # must describe the same moment, and tar fails ("file changed as we read it") when a worker
-  # writes an artifact during the copy. Stop api/worker/beat for the copy and restart the ones
-  # that were running. Interrupted analyses resume from their last completed partition.
+  # A consistent backup needs the writers stopped: the database dump and the artifact snapshot
+  # must describe the same moment. Stop api/worker/beat for the copy and restart the ones that
+  # were running. Interrupted analyses resume from their last completed partition.
   local writers=() svc
   for svc in api worker beat; do
     [[ -n "$("${COMPOSE[@]}" ps -q --status running "$svc" 2>/dev/null)" ]] && writers+=("$svc")
@@ -235,20 +246,51 @@ cmd_backup() {
   log "Backing up database"
   "${COMPOSE[@]}" exec -T postgres pg_dump -U siraloom -d siraloom -Fc > "$dest/database.dump" \
     || { resume_writers; die "Database backup failed."; }
-  log "Backing up ${paths[*]} and configuration"
-  tar -C "$SIRALOOM_DATA_DIR" -czf "$dest/data.tar.gz" "${paths[@]}" \
-    || { resume_writers; die "Data backup failed."; }
+  log "Backing up ${paths[*]} (incremental${prev:+ from $(basename "$prev")})"
+  mkdir -p "$dest/files"
+  local p
+  for p in "${paths[@]}"; do
+    [[ -e "$SIRALOOM_DATA_DIR/$p" ]] || continue
+    if command -v rsync >/dev/null 2>&1; then
+      rsync -a ${prev:+--link-dest="$prev/files/$p"} "$SIRALOOM_DATA_DIR/$p/" "$dest/files/$p/" \
+        || { resume_writers; die "Backup of $p failed."; }
+    else
+      if [[ -n "$prev" && -d "$prev/files/$p" ]]; then cp -al "$prev/files/$p" "$dest/files/$p"; fi
+      cp -a -u --remove-destination "$SIRALOOM_DATA_DIR/$p/." "$dest/files/$p/" 2>/dev/null || cp -a "$SIRALOOM_DATA_DIR/$p" "$dest/files/" \
+        || { resume_writers; die "Backup of $p failed."; }
+    fi
+  done
   resume_writers
-  (cd "$SIRALOOM_DATA_DIR" && find resource-cache -type f -printf '%P\t%s\n' 2>/dev/null | sort) > "$dest/resource-cache-manifest.tsv"
+  (cd "$SIRALOOM_DATA_DIR" && { find resource-cache -type f -printf '%P\t%s\n' 2>/dev/null || true; } | sort) > "$dest/resource-cache-manifest.tsv"
+  (cd "$dest/files" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) > "$dest/FILES.SHA256"
   cp "$ENV_FILE" "$dest/env"; chmod 600 "$dest/env"
-  (cd "$dest" && sha256sum database.dump data.tar.gz env resource-cache-manifest.tsv > SHA256SUMS)
+  (cd "$dest" && sha256sum database.dump env resource-cache-manifest.tsv FILES.SHA256 > SHA256SUMS)
   echo "$SIRALOOM_VERSION" > "$dest/VERSION"
   [[ $include_resources == 1 ]] && echo full > "$dest/SCOPE" || echo patient-data-and-configuration > "$dest/SCOPE"
-  # Retention for the default location: keep the newest SIRALOOM_BACKUP_RETAIN (default 5).
-  if [[ "$base" == "$SIRALOOM_DATA_DIR/backups" ]]; then
-    ls -1d "$base"/siraloom-backup-* 2>/dev/null | sort | head -n -"${SIRALOOM_BACKUP_RETAIN:-5}" | xargs -r rm -rf
-  fi
-  log "Backup written to $dest ($(cat "$dest/SCOPE")). Reference genomes and staged resources are re-acquired and re-qualified on restore unless --include-resources was used."
+  # Retention: keep the newest SIRALOOM_BACKUP_RETAIN (default 5). Hard-linked files stay as long as
+  # any kept backup refers to them.
+  { ls -1d "$base"/siraloom-backup-* 2>/dev/null || true; } | sort | head -n -"${SIRALOOM_BACKUP_RETAIN:-5}" | xargs -r rm -rf
+  log "Backup written to $dest ($(cat "$dest/SCOPE"), $(du -sh "$dest" --apparent-size 2>/dev/null | cut -f1) referenced, $((new_kb/1024)) MiB new)."
+}
+
+cmd_backup_database() {
+  # What an upgrade can change is the database schema: before an upgrade the database and configuration
+  # are always dumped (small and fast). Artifacts are never modified by an upgrade; they are protected by
+  # the regular incremental backup.
+  require_env
+  local base="${SIRALOOM_BACKUP_DIR:-$SIRALOOM_DATA_DIR/backups}"
+  local dest="$base/siraloom-pre-upgrade-$(date -u +%Y%m%dT%H%M%SZ)"
+  mkdir -p "$dest"; chmod 700 "$dest"
+  local db_kb free_kb
+  db_kb=$(du -sk "$SIRALOOM_DATA_DIR/postgres" 2>/dev/null | awk '{print int($1/2)+0}')
+  free_kb=$(df -Pk "$base" | awk 'NR==2 {print $4}')
+  (( free_kb > db_kb + 1048576 )) || die "Not enough free space for the pre-upgrade database dump in $base (need ~$((db_kb/1048576)) GiB). Set SIRALOOM_BACKUP_DIR to separate storage."
+  "${COMPOSE[@]}" exec -T postgres pg_dump -U siraloom -d siraloom -Fc > "$dest/database.dump" || die "Database dump failed."
+  cp "$ENV_FILE" "$dest/env"; chmod 600 "$dest/env"
+  echo "$SIRALOOM_VERSION" > "$dest/VERSION"
+  (cd "$dest" && sha256sum database.dump env > SHA256SUMS)
+  { ls -1d "$base"/siraloom-pre-upgrade-* 2>/dev/null || true; } | sort | head -n -3 | xargs -r rm -rf
+  log "Pre-upgrade database dump written to $dest"
 }
 
 cmd_restore() {
@@ -261,7 +303,12 @@ cmd_restore() {
   [[ "${orgs// /}" == "0" || -z "${orgs// /}" ]] || die "Refusing to restore over an installation that already contains data."
   "${COMPOSE[@]}" stop api worker beat frontend proxy
   "${COMPOSE[@]}" exec -T postgres pg_restore -U siraloom -d siraloom --clean --if-exists --no-owner < "$src/database.dump"
-  tar -C "$SIRALOOM_DATA_DIR" -xzf "$src/data.tar.gz"
+  if [[ -d "$src/files" ]]; then
+    (cd "$src/files" && sha256sum -c --quiet "$src/FILES.SHA256") || die "Backup file verification failed."
+    cp -a "$src/files/." "$SIRALOOM_DATA_DIR/"
+  else
+    tar -C "$SIRALOOM_DATA_DIR" -xzf "$src/data.tar.gz"   # backups written before incremental snapshots
+  fi
   if [[ "$(cat "$src/SCOPE" 2>/dev/null)" == patient-data-and-configuration ]]; then
     warn "This backup excludes staged scientific resources; re-stage them (see resource-cache-manifest.tsv) and re-qualify before running analyses."
   fi
@@ -288,7 +335,10 @@ cmd_upgrade() {
       log "Upgrade without backup: $2" ;;
     "")
       log "Backing up before upgrade"
-      cmd_backup ;;
+      cmd_backup_database
+      # The incremental data backup only adds what is new since the last one; if even that does not fit, the
+      # upgrade still has its database dump and says so (artifacts are not changed by an upgrade).
+      ( cmd_backup ) || warn "The incremental data backup did not run (see above); the upgrade continues with the pre-upgrade database dump. Fix backup storage (SIRALOOM_BACKUP_DIR) soon." ;;
     *) die "Unknown option $1" ;;
   esac
   sed -i "s/^SIRALOOM_VERSION=.*/SIRALOOM_VERSION=$target/" "$ENV_FILE"
