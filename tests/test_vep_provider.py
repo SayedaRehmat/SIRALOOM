@@ -838,3 +838,25 @@ def test_more_declined_records_than_the_bounded_share_stop_the_batch():
             ProviderRawResult("annotate", records, "digest", {"vep_skipped_reasons": reasons}),
             inputs={"variants": variants, "genome_build": "GRCh38"},
         )
+
+
+def test_duplicate_alleles_in_one_batch_are_annotated_once(monkeypatch):
+    """Lab run 16 Dec: a DRAGEN whole genome failed annotation with 'VEP request contains duplicate normalized
+    alleles' (overlapping records normalizing to the same allele)."""
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variant = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100, reference="A", alternate="G")
+    twin = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100, reference="A", alternate="G")
+    other = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=101, reference="C", alternate="T")
+    seen = {}
+
+    monkeypatch.setattr(provider, "verify_local_runtime", lambda build: {})
+
+    def fake_execute(request):
+        seen["variants"] = request.payload["variants"]
+        return ProviderRawResult("annotate", [_input_record(i, v) for i, v in enumerate(request.payload["variants"])],
+                                 "digest", {})
+
+    monkeypatch.setattr(provider, "execute", fake_execute)
+    observations = provider.annotate([variant, twin, other], {"genome_build": "GRCh38"})
+    assert len(seen["variants"]) == 2
+    assert sorted(o["pos"] for o in observations) == [100, 101]

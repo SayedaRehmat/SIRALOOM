@@ -788,9 +788,15 @@ class VEPProvider(ScientificResourceProvider):
         if not genome_build:
             raise VEPProviderError("VEP annotation requires an explicit GRCh37/GRCh38 assembly.")
         runtime_check = self.verify_local_runtime(genome_build)
+        # The same normalized allele can occur twice in one batch (found on a DRAGEN whole genome: overlapping
+        # records that normalize to one allele). Annotation depends only on the allele, so it is annotated once;
+        # the workflow stores one annotation per canonical variant.
+        unique: dict[str, CanonicalVariant] = {}
+        for variant in variants:
+            unique.setdefault(f"{variant.chromosome}:{variant.position}:{variant.reference}:{variant.alternate}", variant)
         request = self.prepare_request(
             "annotate",
-            {"variants": variants, "genome_build": context.get("genome_build") or context.get("genome")},
+            {"variants": list(unique.values()), "genome_build": context.get("genome_build") or context.get("genome")},
         )
         raw = self.execute(request)
         raw.metadata["runtime_check"] = runtime_check
