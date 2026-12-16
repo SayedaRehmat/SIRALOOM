@@ -235,6 +235,53 @@ def expected_schema_head() -> str | None:
         return None
 
 
+LICENCE_WARNING_DAYS = 30
+
+
+def _licence_checks(active, selected_resources, today=None) -> list[dict[str, Any]]:
+    from datetime import date
+
+    today = today or date.today()
+    out: list[dict[str, Any]] = []
+
+    def assess(check_id: str, title: str, expires: str | None, *, critical: bool) -> None:
+        if not expires:
+            return
+        try:
+            end = date.fromisoformat(str(expires)[:10])
+        except ValueError:
+            out.append(_check(check_id, "Licences", title, WARN, f"licence expiry {expires!r} is not a date (YYYY-MM-DD)",
+                              "Correct the licence expiry date."))
+            return
+        days = (end - today).days
+        if days < 0:
+            out.append(_check(check_id, "Licences", title, FAIL if critical else WARN,
+                              f"licence expired on {end.isoformat()} ({-days} days ago)",
+                              "Renew the licence and record the new expiry date, or retire the source."))
+        elif days <= LICENCE_WARNING_DAYS:
+            out.append(_check(check_id, "Licences", title, WARN, f"licence expires on {end.isoformat()} (in {days} days)",
+                              "Renew the licence before it expires."))
+        else:
+            out.append(_check(check_id, "Licences", title, PASS, f"licensed until {end.isoformat()}"))
+
+    for resource in active:
+        expires = (resource.metadata_json or {}).get("license_expires_on")
+        assess(f"licence:{resource.id}", f"{resource.name} {resource.version}", expires,
+               critical=resource.id in selected_resources)
+    try:
+        from backend.app.platform.license import current_license_state
+
+        state = current_license_state()
+        if state.status == "EXPIRED":
+            out.append(_check("licence:siraloom", "Licences", "SIRALOOM licence", WARN, state.detail,
+                              "Install the renewed SIRALOOM licence (siraloomctl license install)."))
+        elif state.valid_until:
+            assess("licence:siraloom", "SIRALOOM licence", state.valid_until, critical=False)
+    except Exception:  # licence evaluation must never break the readiness page
+        pass
+    return out
+
+
 def _schema_check(db) -> dict[str, Any]:
     try:
         current = db.execute(text("SELECT version_num FROM alembic_version")).scalar()
@@ -365,6 +412,11 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
         else:
             checks.append(_check(f"resource:{resource.id}", "Data and tools", f"{resource.name} {resource.version}",
                                  PASS, "files present"))
+
+    # Licences (hazard B5): licensed data sources carry their expiry in metadata.license_expires_on (ISO date,
+    # entered at registration); the SIRALOOM licence carries valid_until. Warn 30 days ahead, fail once expired
+    # for a source an analysis profile uses.
+    checks.extend(_licence_checks(active, selected_resources))
 
     # Interpretation rules
     try:
