@@ -6189,6 +6189,23 @@ def _query_licensed_evidence_source(
     return build(items, fingerprint, {**source["metadata"], "query": query_material, "response_sha256": response_sha256})
 
 
+def _is_storage_full(exc: BaseException) -> str | None:
+    """The path (or 'disk') when ``exc`` or its cause chain is an out-of-space error, else None."""
+    import errno
+
+    seen = 0
+    current: BaseException | None = exc
+    while current is not None and seen < 10:
+        if isinstance(current, OSError) and current.errno in {errno.ENOSPC, errno.EDQUOT}:
+            return str(current.filename or "disk")
+        text = str(current)
+        if "No space left on device" in text or "Disk quota exceeded" in text:
+            return "disk"
+        current = current.__cause__ or current.__context__
+        seen += 1
+    return None
+
+
 def _record_unexpected_failure(db: Session, analysis_id: UUID, exc: BaseException) -> None:
     """Fail the analysis with the step that was running and the error, so the laboratory sees why.
 
@@ -6200,13 +6217,22 @@ def _record_unexpected_failure(db: Session, analysis_id: UUID, exc: BaseExceptio
         return
     now = _now()
     message = f"{type(exc).__name__}: {exc}"[:2000]
+    storage_full = _is_storage_full(exc)
+    if storage_full:
+        # Hazard D4: the disk filled during the analysis. Completed batches are kept; the laboratory frees space
+        # and presses Resume, which continues from the last completed partition.
+        message = (f"Storage is full ({storage_full}). Completed work is kept: free disk space, then press Resume. "
+                   f"[{type(exc).__name__}: {exc}]")[:2000]
     failed_steps = []
     for step in db.scalars(select(WorkflowStep).where(
         WorkflowStep.analysis_id == analysis_id,
         WorkflowStep.status.in_([StepStatus.RUNNING, StepStatus.RETRYING]),
     )).all():
-        step.status = StepStatus.FAILED
-        step.error_code = step.error_code if step.error_code and step.error_code != "WORKER_INTERRUPTED" else "UNEXPECTED_ERROR"
+        step.status = StepStatus.RESOURCE_FAILURE if storage_full else StepStatus.FAILED
+        step.error_code = (
+            "STORAGE_FULL" if storage_full else
+            step.error_code if step.error_code and step.error_code != "WORKER_INTERRUPTED" else "UNEXPECTED_ERROR"
+        )
         step.error_message = message
         step.updated_at = now
         failed_steps.append(step.step_id)
@@ -6218,10 +6244,10 @@ def _record_unexpected_failure(db: Session, analysis_id: UUID, exc: BaseExceptio
         partition.lease_token = None
         partition.lease_expires_at = None
         partition.updated_at = now
-    analysis.status = AnalysisStatus.FAILED
-    analysis.completed_at = now
+    analysis.status = AnalysisStatus.RESOURCE_FAILURE if storage_full else AnalysisStatus.FAILED
+    analysis.completed_at = None if storage_full else now
     AuditService(db).record(
-        event_type="WORKFLOW_FAILED",
+        event_type="WORKFLOW_STORAGE_FULL" if storage_full else "WORKFLOW_FAILED",
         case_id=analysis.case_id,
         analysis_id=analysis.id,
         actor_type="SYSTEM",
