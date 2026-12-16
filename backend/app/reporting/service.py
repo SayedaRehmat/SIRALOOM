@@ -740,6 +740,33 @@ def _hgvs_check(finding: dict[str, Any], normalized: dict[str, Any]) -> dict[str
     return check_finding(finding, strand=strand, effect=normalized.get("effect") or finding.get("consequence"))
 
 
+def _excluded_record_disclosure(db: Session, analysis_id) -> str:
+    """Records set aside rather than interpreted: named in the report so absence is never implied."""
+    steps = {
+        step.step_id: step.metadata_json or {}
+        for step in db.scalars(
+            select(WorkflowStep).where(
+                WorkflowStep.analysis_id == analysis_id,
+                WorkflowStep.step_id.in_(("normalize", "annotate")),
+            )
+        )
+    }
+    parts = []
+    non_primary = int(((steps.get("normalize") or {}).get("routing") or {}).get("non_primary_contig_records") or 0)
+    if non_primary:
+        parts.append(
+            f" {non_primary} record(s) on sequences outside the primary assembly (alternate loci, unplaced "
+            "scaffolds, decoys, HLA or viral sequences) were listed and not interpreted."
+        )
+    quarantined = int((steps.get("annotate") or {}).get("quarantined_record_count") or 0)
+    if quarantined:
+        parts.append(
+            f" {quarantined} record(s) could not be annotated by the annotation tool (reasons are listed in the "
+            "analysis record) and were not interpreted."
+        )
+    return "".join(parts)
+
+
 def build_report_content(db: Session, analysis: Analysis, language: str, *, report_type: str = "CLINICAL_INTERPRETATION", include_full_evidence: bool = False) -> dict[str, Any]:
     if language not in {"en", "ar", "bilingual"}:
         raise ValueError("Unsupported report language")
@@ -1058,6 +1085,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "clinical findings. Unresolved sample genotype encodings that could affect an "
             "SNV/INDEL call remain subject to the normal review gate. Clinical use requires validation of the deployed product/workflow, qualified review, "
             "and applicable quality/regulatory controls."
+            + _excluded_record_disclosure(db, analysis.id)
         ),
         "recommendations": case.clinical_context.get("recommendations"),
         "references": case.clinical_context.get("references", []),

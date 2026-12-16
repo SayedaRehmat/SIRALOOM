@@ -177,6 +177,7 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
     panel = case_scope_panel_genes(db, analysis)
     seen: set[UUID] = set()
     in_scope: set[UUID] = set()
+    _quarantined: set[UUID] = set()
     common = consequence = outside_panel = 0
     stream = db.execute(
         select(Annotation.variant_id, Annotation.payload).where(Annotation.analysis_id == analysis.id)
@@ -188,9 +189,14 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
         if vid in seen:
             continue
         seen.add(vid)
+        normalized = (payload or {}).get("normalized") or {}
+        if normalized.get("annotation_quarantine"):
+            # Declined by the annotation tool (bounded quarantine): listed and disclosed, never a candidate.
+            consequence += 1
+            _quarantined.add(vid)
+            continue
         if mode == "ALL_VARIANTS" and panel is None:
             continue
-        normalized = (payload or {}).get("normalized") or {}
         effect = normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or ""
         reason = scope_reason(mode, threshold, str(effect), frequency.get(vid), variant_genes(normalized), panel)
         if reason == "NON_CODING_NON_SPLICE":
@@ -204,6 +210,9 @@ def compute_candidate_scope(db, analysis) -> CandidateScope:
             continue
         in_scope.add(vid)
     if mode == "ALL_VARIANTS" and panel is None:
+        if consequence:
+            in_all = frozenset(seen) - frozenset(_quarantined)
+            return CandidateScope(mode, threshold, in_all, len(seen), len(in_all), 0, consequence)
         return CandidateScope(mode, threshold, None, len(seen), len(seen), 0, 0)
     return CandidateScope(mode, threshold, frozenset(in_scope), len(seen), len(in_scope), common, consequence,
                           outside_panel, len(panel or ()))

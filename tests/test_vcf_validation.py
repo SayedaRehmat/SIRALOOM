@@ -2521,7 +2521,7 @@ def test_record_on_primary_chromosome_absent_from_reference_still_fails(tmp_path
     assert strict_exc.value.code == "REFERENCE_CONTIG_MISMATCH"
 
 
-@pytest.mark.parametrize("contig", ["hs38d1", "HLA-DRB1*03:01:01:01", "chrUn_KI270742v1", "chr6_GL000256v2_alt"])
+@pytest.mark.parametrize("contig", ["hs38d1", "HLA-DRB1*03:01:01:01", "chrUn_KI270742v1", "chr6_GL000256v2_alt", "a_contig_never_seen_before"])
 def test_record_on_non_primary_contig_absent_from_reference_is_excluded_not_fatal(tmp_path, contig):
     """AWS lab run: a DRAGEN whole genome was blocked at normalize by a call on
     'HLA-DRB1*03:01:01:01'. Such records are listed and excluded; the analysis continues."""

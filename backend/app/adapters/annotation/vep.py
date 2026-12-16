@@ -32,6 +32,12 @@ from backend.app.domain.tool_execution import (
 )
 
 
+# Bounded quarantine: at most this share of a batch (and never fewer than QUARANTINE_MIN_RECORDS) may be declined
+# by VEP with a stated reason before the batch is treated as a systematic failure.
+QUARANTINE_MAX_FRACTION = 0.001
+QUARANTINE_MIN_RECORDS = 5
+
+
 def _vep_fork_count() -> int:
     import os
 
@@ -521,11 +527,22 @@ class VEPProvider(ScientificResourceProvider):
                 except json.JSONDecodeError as exc:
                     raise VEPProviderError("VEP returned a non-JSON record in JSON mode.") from exc
 
+            # VEP lists the records it could not annotate in <output>_warnings.txt ("line N skipped (...
+            # SIRALOOM_k ...): reason"). Keep the reason per submitted record for the quarantine decision.
+            skipped_reasons: dict[int, str] = {}
+            warnings_file = Path(f"{output_json}_warnings.txt")
+            if warnings_file.exists():
+                for warning in warnings_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                    found = re.search(r"skipped \(.*?\bSIRALOOM_(\d+)\b.*?\):\s*(.*)$", warning)
+                    if found:
+                        skipped_reasons[int(found.group(1))] = found.group(2).strip()[:300]
+
             return ProviderRawResult(
                 operation="annotate",
                 payload=records,
                 response_sha256=response_sha256,
                 metadata={
+                    "vep_skipped_reasons": skipped_reasons,
                     "observed_at": datetime.now(timezone.utc).isoformat(),
                     "command_provider": self.provider_id,
                     "assembly": build,
@@ -657,11 +674,53 @@ class VEPProvider(ScientificResourceProvider):
             })
 
         expected = set(by_input_index)
-        if observed_indices != expected:
+        missing = sorted(expected - observed_indices)
+        extra = observed_indices - expected
+        skipped_reasons = result.metadata.get("vep_skipped_reasons") or {}
+        allowed = max(QUARANTINE_MIN_RECORDS, int(len(expected) * QUARANTINE_MAX_FRACTION))
+        unexplained = [index for index in missing if index not in skipped_reasons]
+        if extra or unexplained or len(missing) > allowed:
+            # Records VEP left out without saying why, or more than the bounded share, mean something systematic
+            # (wrong build, cache or input): stop instead of quietly losing variants.
             raise VEPProviderError(
                 f"VEP result set does not match the requested batch; "
-                f"missing={len(expected - observed_indices)}, extra={len(observed_indices - expected)}"
+                f"missing={len(missing)} (unexplained={len(unexplained)}, allowed={allowed}), extra={len(extra)}"
             )
+        for index in missing:
+            # Bounded quarantine: a record VEP declined, with its stated reason, is kept as an explicit
+            # "not annotated" row so it is counted, shown and reported, and the rest of the genome goes on.
+            original = by_input_index[index]
+            normalized.append({
+                "chr": original.chromosome,
+                "pos": original.position,
+                "ref": original.reference,
+                "alt": original.alternate,
+                "genome": original.genome_build,
+                "gene_symbol": None,
+                "gene": None,
+                "transcript": None,
+                "effect": "annotation_not_available",
+                "consequences": [],
+                "hgvsc": None,
+                "hgvsp": None,
+                "canonical": False,
+                "mane_select": None,
+                "annotation_quarantine": {
+                    "status": "TOOL_SKIPPED",
+                    "tool": "ensembl-vep",
+                    "reason": skipped_reasons[index],
+                },
+                "transcript_selection": {"status": "NOT_ANNOTATED", "policy": None, "selected_transcript_id": None},
+                "_siraloom_annotation_provenance": {
+                    "provider": self.provider_id,
+                    "provider_version": self.contract.provider_version,
+                    "observed_at": result.metadata.get("observed_at"),
+                    "response_sha256": result.response_sha256,
+                    "assembly": inputs.get("genome_build"),
+                    "cache_version": self.cache_version,
+                    "tool_execution_record_id": result.metadata.get("tool_execution_record_id"),
+                },
+            })
         return ProviderNormalizedResult("annotate", tuple(normalized), result.metadata)
 
     def verify_plugins(self) -> dict[str, Any]:

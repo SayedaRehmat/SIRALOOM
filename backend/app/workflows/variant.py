@@ -2264,6 +2264,17 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     unresolved_spanning_deletion_record_indexes=unresolved_spanning_deletion_record_indexes,
                 )
                 routing_contig_lengths_resolved = True
+                non_primary_limit = float(
+                    (analysis.configuration or {}).get("max_non_primary_contig_fraction", 0.2) or 0.2
+                )
+                routed_total = int(routing.get("records_total") or 0)
+                if routed_total and routing.get("non_primary_contig_records", 0) > non_primary_limit * routed_total:
+                    raise StrictVCFValidationError(
+                        f"{routing['non_primary_contig_records']} of {routed_total} records are on contigs outside "
+                        f"the primary assembly (limit {non_primary_limit:.0%}). Check the chromosome naming, species "
+                        "and genome build of the file before analysing it.",
+                        code="NON_PRIMARY_CONTIG_FRACTION_TOO_HIGH",
+                    )
                 persist_exclusion_manifest(contig_lengths_resolved=True)
                 reference_routed_specs = (
                     ("telomere_after_contig_path", "telomere_after_contig_records", "TELOMERE_AFTER_CONTIG_RECORDS",
@@ -3195,7 +3206,14 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     )
                     _save_batch_checkpoint(
                         db, annotation_step, start, end, status="SUCCEEDED", attempt=attempt,
-                        metadata={"provider": provider.provider_id, "new_annotation_rows": new_count, "returned_rows": returned_rows},
+                        metadata={
+                            "provider": provider.provider_id, "new_annotation_rows": new_count, "returned_rows": returned_rows,
+                            "quarantined_records": [
+                                {"chr": item.get("chr"), "pos": item.get("pos"), "ref": item.get("ref"), "alt": item.get("alt"),
+                                 "reason": (item.get("annotation_quarantine") or {}).get("reason")}
+                                for item in payloads if isinstance(item, dict) and item.get("annotation_quarantine")
+                            ][:200],
+                        },
                         commit=False,
                     )
                     if partition.status == "RUNNING" and partition.lease_owner == worker_id:
@@ -3227,10 +3245,19 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         f"Annotation checkpoint reconciliation failed: expected {expected_count} rows, found {persisted_count}"
                     )
                 annotation_step.input_artifacts = [str(normalized_artifact.id)] if normalized_artifact else []
+                quarantined_records = [
+                    record
+                    for batch_item in ((annotation_step.metadata_json or {}).get("batches") or {}).values()
+                    for record in (batch_item.get("quarantined_records") or [])
+                ]
                 mark_step(db, annotation_step, StepStatus.SUCCEEDED, metadata={
                     "provider": provider.provider_id,
                     "provider_version": provider.provider_version,
                     "count": persisted_count,
+                    # Records the annotation tool declined with a stated reason (bounded quarantine): not
+                    # interpreted, listed for the reviewer and disclosed in the report.
+                    "quarantined_record_count": len(quarantined_records),
+                    "quarantined_records": quarantined_records[:1000],
                     "batch_limit": batch_limit,
                     "checkpointed": True,
                 })

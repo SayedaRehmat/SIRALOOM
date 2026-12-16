@@ -108,17 +108,26 @@ def _is_copy_number_record(
     return has_copy_number_evidence and has_del_dup_allele
 
 
-# Sequences outside the primary assembly that callers emit: HLA alleles (DRAGEN / hs38DH), decoys, unplaced and
-# unlocalised scaffolds, alternate loci, EBV. Records on them are listed and excluded from interpretation, never
-# silently dropped, whether or not the selected reference contains the contig; a primary chromosome missing from
-# the reference still stops the analysis.
-NON_PRIMARY_CONTIG = re.compile(
-    r"^(HLA-.+|chrUn_.+|Un_.+|.+_decoy|.+_alt|.+_random|.+_fix|chrEBV|EBV|hs37d5|hs38d1|NC_007605(\.\d+)?|"
-    r"(chr)?(GL|KI|KN|KQ|KV|KZ|JH|JTFH)\d+.*)$")
+# Only the primary assembly is interpreted: autosomes 1-22, X, Y and the mitochondrion, under the UCSC/Ensembl,
+# RefSeq (NC_0000xx / NC_012920) or GenBank (CM0006xx / J01415) names. Everything else a caller can emit
+# (HLA alleles, decoys, unplaced/unlocalised scaffolds, alternate loci, patches, EBV, names never seen before) is
+# listed and excluded from interpretation, never silently dropped. This is an allow-list on purpose: an unknown
+# contig name cannot reach the annotation tools. A run where most records fall outside it (unexpected naming or
+# the wrong species/build) is stopped by the caller, not quietly emptied.
+PRIMARY_CONTIG = re.compile(
+    r"^(?:(?:chr)?(?:[1-9]|1[0-9]|2[0-2]|X|Y|M|MT)"
+    r"|NC_0000(?:0[1-9]|1[0-9]|2[0-4])\.\d+|NC_012920\.\d+"
+    r"|CM0006(?:6[3-9]|7[0-9]|8[0-6])\.\d+|J01415\.\d+)$",
+    re.IGNORECASE,
+)
+
+
+def is_primary_contig(name: str) -> bool:
+    return bool(PRIMARY_CONTIG.match(str(name)))
 
 
 def is_non_primary_contig(name: str) -> bool:
-    return bool(NON_PRIMARY_CONTIG.match(str(name)))
+    return not is_primary_contig(name)
 
 
 def _in_reference(chrom: str, lengths: dict[str, int]) -> bool:
@@ -346,9 +355,9 @@ def route_vcf_records(
                                 position + block_length - 1,
                             )
                 if is_non_primary_contig(chrom):
-                    # Alternate loci, unplaced scaffolds, decoys, HLA and EBV are outside the interpreted primary
-                    # assembly: VEP has no annotation for them and skips them (a lab GATK genome on the full
-                    # analysis set failed annotation with 1,066 skipped records). Listed and excluded.
+                    # Outside the interpreted primary assembly (see PRIMARY_CONTIG): VEP has no annotation for such
+                    # contigs and skips them (a lab GATK genome on the full analysis set failed annotation with
+                    # 1,066 skipped records). Listed and excluded.
                     emit("non_primary", line)
                     in_reference = reference_contig_lengths is not None and _in_reference(chrom, reference_contig_lengths)
                     record_exclusion(
