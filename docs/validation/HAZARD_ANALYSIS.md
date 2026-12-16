@@ -16,11 +16,13 @@ Status: CONTROLLED (control + test) · PARTIAL (control exists, not proven at sc
 | A3 | Wrong genome build (GRCh37 file, GRCh38 reference) | Refused at upload with a named reason and what to do; corpus includes two GRCh37 files | CONTROLLED |
 | A4 | GRCh38 file with "1" naming against a "chr1" reference | Refused with instructions; no automatic renaming yet | PARTIAL |
 | A5 | Truncated or corrupted upload | BGZF/gzip stream checks, sha256 at intake, record reconciliation | CONTROLLED |
-| A6 | File from the wrong patient | Sample-name binding per specimen; trio identity QC (relatedness, Mendelian errors). No genotype fingerprint against an independent sample for singletons | **OPEN** |
+| A6 | File from the wrong patient | Sample-name binding; sex check; trio Mendelian check; genotype fingerprint compared with every other case of the lab (same person across technologies 0.99, unrelated 0.62–0.69). A lab-supplied independent fingerprint (separate SNP assay) is not yet accepted | PARTIAL |
 | A7 | Reported sex differs from genetic sex | Sex-chromosome ploidy policy (`SEX_CHROMOSOME_PLOIDY_POLICY.md`); not shown as a QC flag for every case | PARTIAL |
-| A8 | Contaminated or mixed sample (allele balance skewed genome-wide) | None | **OPEN** |
-| A9 | Same file uploaded twice for different cases | sha256 recorded; no warning on reuse across cases | **OPEN** |
+| A8 | Contaminated or mixed sample (allele balance skewed genome-wide) | Allele-balance screen with the identity checks (clean HG002: 3.6% / 1.0%; warning above 10% / 5%). A screen: low-level contamination (<10%) needs the lab's read-level estimate | PARTIAL |
+| A9 | Same file uploaded twice for different cases | Warning at upload naming the other cases (a family VCF may be shared legitimately) | CONTROLLED |
 | A10 | Multi-sample file with no sample chosen | Sample selection required for multi-sample input | CONTROLLED |
+
+| A11 | Other files a lab sends (HL7 v2 and FHIR orders, coverage files, HPO/HPOA/OMIM releases, clinical notes) are malformed | Generated odd inputs for every parser (200 each): accepted or refused by name. Found and fixed: FHIR bundles of the wrong shape and damaged coverage files caused internal errors | CONTROLLED |
 
 ## B. Reference data and resources
 
@@ -30,7 +32,7 @@ Status: CONTROLLED (control + test) · PARTIAL (control exists, not proven at sc
 | B2 | Annotation cache does not match the runtime | Compatibility catalogue; VEP 112, 114, 115 checked against 116 on real data. VEP 113 is not tested: its worker image failed to build | PARTIAL |
 | B3 | Database update changes past classifications | Analysis freezes its resource plan; a new version raises reanalysis candidates | CONTROLLED |
 | B4 | Derived index from an old format | Rebuild with lock, readiness shows it (N4) | CONTROLLED |
-| B5 | Licence expiry for a licensed source | Licence metadata on the resource; no expiry alert | **OPEN** |
+| B5 | Licence expiry for a licensed source | Readiness warns 30 days ahead; an expired licence of a source in use fails readiness and blocks new starts | CONTROLLED |
 | B6 | gnomAD genomes absent outside exons | Only exomes are active; the genome-frequency limitation is stated in the report. Region build unfinished | PARTIAL |
 
 ## C. Tools
@@ -49,7 +51,7 @@ Status: CONTROLLED (control + test) · PARTIAL (control exists, not proven at sc
 | D1 | Worker killed mid-step | Checkpoints and resume; chaos test at 4 steps recovered identically | CONTROLLED |
 | D2 | Several analyses at once | Queue with fixed slots; queued work waits, never fails. Being proven on the lab now (1 genome alone, then 5 files at once) | PARTIAL |
 | D3 | A step's cost grows with the square of the variant count (real: N8) | Keyset paging; per-step timings recorded. No automatic check that new code scales | PARTIAL |
-| D4 | Disk fills during an analysis | Capacity preflight before start only; mid-run disk-full is not tested | **OPEN** |
+| D4 | Disk fills during an analysis | Capacity preflight before start; out-of-space mid-run pauses the analysis (STORAGE_FULL, completed work kept, Resume) | CONTROLLED (unit-tested; not yet forced on the lab) |
 | D5 | Worker runs out of memory on a large genome | Streaming design; no out-of-memory test | **OPEN** |
 | D6 | Database or Redis restarts mid-run | Not tested | **OPEN** |
 | D7 | Web/API unreachable while analyses run (seen: 502s for hours on 15–16 Dec, cause unknown) | Analyses run in workers and continue. The cause of the 502s is still being investigated | **OPEN** |
