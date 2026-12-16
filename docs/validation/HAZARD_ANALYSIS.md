@@ -57,6 +57,7 @@ Status: CONTROLLED (control + test) · PARTIAL (control exists, not proven at sc
 | D7 | Web/API unreachable while analyses run (seen: 502s for hours on 15–16 Dec, cause unknown) | Analyses run in workers and continue. The cause of the 502s is still being investigated | **OPEN** |
 | D8 | All workers busy, readiness check misreads it | Busy mode (R16) | CONTROLLED |
 | D9 | Upgrade stopped because the pre-upgrade backup no longer fits as data grows (seen twice: staged resources on 5 Dec, 201 GiB of patient data on 16 Dec) | Incremental backups (only new files take space), database dump always taken before an upgrade, separate backup storage with a warning when it is the data disk | CONTROLLED (tested with simulated storage; next lab upgrade will confirm) |
+| D10 | Database growth per whole genome fills the disk within a few genomes (seen 16 Dec: 600 GB full; one analysis process also used about 30 GB of memory in the population step) | **OPEN**: store per-variant annotation in files and only clinical candidates in the database; count database growth in the capacity preflight |
 
 ## E. Interpretation
 
