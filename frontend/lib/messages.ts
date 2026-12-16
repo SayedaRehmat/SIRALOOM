@@ -1211,6 +1211,8 @@ export type TranslationKey =
   | "phenotypeIntake.attributes"
   | "phenotypeIntake.evidence"
   | "cases.callerReviewRequired"
+  | "cases.sameFileTitle"
+  | "cases.sameFileExplain"
   | "cases.callerReviewExplain"
   | "cases.callerReviewAccept"
   | "cases.callerReviewSopPrompt"
@@ -3228,6 +3230,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.attributes": "Clinical attributes",
     "phenotypeIntake.evidence": "Source evidence",
     "cases.callerReviewRequired": "Caller review required before analysis",
+    "cases.sameFileTitle": "This exact file is already used in another case",
+    "cases.sameFileExplain": "Expected when one family VCF is shared by relatives' cases; otherwise check that this is the right patient's file. Other cases:",
     "cases.callerReviewExplain": "Caller-specific field convention (e.g. DRAGEN Phred-scaled GP). Requires laboratory director acceptance under the pipeline SOP.",
     "cases.callerReviewAccept": "Accept as laboratory director",
     "cases.callerReviewSopPrompt": "SOP reference for the validated caller pipeline:",
@@ -5000,6 +5004,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.attributes": "السمات السريرية",
     "phenotypeIntake.evidence": "دليل المصدر",
     "cases.callerReviewRequired": "مطلوب مراجعة أداة الاستدعاء قبل التحليل",
+    "cases.sameFileTitle": "هذا الملف نفسه مستخدم بالفعل في حالة أخرى",
+    "cases.sameFileExplain": "هذا متوقع عندما يُستخدم ملف VCF عائلي واحد لحالات الأقارب؛ وإلا فتحقق من أن هذا ملف المريض الصحيح. الحالات الأخرى:",
     "cases.callerReviewExplain": "اصطلاح حقول خاص بأداة الاستدعاء (مثل GP بمقياس Phred في DRAGEN). يتطلب قبول مدير المختبر وفق إجراء خط المعالجة.",
     "cases.callerReviewAccept": "القبول بصفة مدير المختبر",
     "cases.callerReviewSopPrompt": "مرجع إجراء التشغيل القياسي لمسار أداة الاستدعاء المعتمد:",

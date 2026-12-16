@@ -91,7 +91,38 @@ def _artifact_upload_response(artifact: Artifact, case: Case) -> dict:
         "validation": metadata.get("validation") or {},
         "workflow_eligibility": metadata.get("workflow_eligibility"),
         "capacity_preflight": ingestion.get("capacity_preflight"),
+        "identity_warnings": metadata.get("identity_warnings") or [],
     }
+
+
+def _same_file_in_other_cases(db: Session, artifact: Artifact, case: Case) -> list[dict]:
+    """Hazard A9: the identical VCF already belongs to another case of this laboratory.
+
+    Legitimate for one family VCF shared by relatives' cases; otherwise usually a mix-up. It is a warning shown at
+    upload and recorded, not a refusal.
+    """
+    rows = db.execute(
+        select(Case.case_identifier)
+        .join(Artifact, Artifact.case_id == Case.id)
+        .where(
+            Artifact.sha256 == artifact.sha256,
+            Artifact.case_id != case.id,
+            Artifact.artifact_type == ArtifactType.VCF,
+            Case.organization_id == case.organization_id,
+        )
+        .distinct()
+        .limit(20)
+    ).scalars().all()
+    if not rows:
+        return []
+    return [{
+        "code": "SAME_FILE_IN_OTHER_CASE",
+        "case_identifiers": sorted(rows),
+        "message": (
+            f"This exact file is already used in {len(rows)} other case(s): {', '.join(sorted(rows)[:5])}. "
+            "Expected for a family VCF shared by relatives; otherwise check that the right patient's file was uploaded."
+        ),
+    }]
 
 
 def _artifact_matches_upload_intent(
@@ -563,6 +594,11 @@ async def ingest_artifact(
             )
             db.add(dispatch)
 
+            identity_warnings = _same_file_in_other_cases(db, artifact, case) if kind == "VCF" else []
+            if identity_warnings:
+                artifact.metadata_json = {**(artifact.metadata_json or {}), "identity_warnings": identity_warnings}
+                db.add(artifact)
+
             before_status = case.status
             if kind == "VCF":
                 case, before_status = _refresh_case_vcf_intake_status(db, case_id)
@@ -587,6 +623,7 @@ async def ingest_artifact(
                     "toolchain_profile_id": profile["id"],
                     "toolchain_bcftools_version": profile["bcftools_version"],
                     "toolchain_htslib_version": profile["htslib_version"],
+                    "identity_warnings": identity_warnings,
                 },
             )
             if upload_intent is not None:

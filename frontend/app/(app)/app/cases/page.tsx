@@ -827,6 +827,16 @@ export default function Cases() {
               </div>
             </div>
 
+            {(((primaryArtifact?.metadata?.identity_warnings as Array<{ case_identifiers?: string[] }> | undefined) ?? [])[0]) ? (
+              <div className="ready-callout warning-callout" role="alert">
+                <strong>{t("cases.sameFileTitle")}</strong>
+                <p>
+                  {t("cases.sameFileExplain")}{" "}
+                  {((primaryArtifact?.metadata?.identity_warnings as Array<{ case_identifiers?: string[] }>)[0].case_identifiers ?? []).join(", ")}
+                </p>
+              </div>
+            ) : null}
+
             {validPrimary && primaryArtifact?.workflow_eligibility === "REVIEW_REQUIRED" ? (
               <div className="ready-callout warning-callout">
                 <strong>{t("cases.callerReviewRequired")}</strong>
