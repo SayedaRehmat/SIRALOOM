@@ -13,7 +13,7 @@ from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
 from uuid import UUID, uuid5
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -1892,7 +1892,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 routed_count = (
                     specialized_review_count
                     + routing["reference_only_records"]
-                    + routing.get("off_reference_contig_records", 0)
+                    + routing.get("non_primary_contig_records", 0)
                 )
                 if specialized_review_count:
                     reason = (
@@ -2045,10 +2045,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         "VCF_TELOMERE_COORDINATE_UNSUPPORTED",
                     ),
                     (
-                        "off_reference_contig_path",
-                        "OFF_REFERENCE_CONTIG_RECORDS",
-                        "off-reference-contig-records.vcf",
-                        "CONTIG_NOT_IN_SELECTED_REFERENCE",
+                        "non_primary_contig_path",
+                        "NON_PRIMARY_CONTIG_RECORDS",
+                        "non-primary-contig-records.vcf",
+                        "NON_PRIMARY_ASSEMBLY_CONTIG",
                     ),
                 )
                 for path_key, artifact_type, filename, review_reason_code in routed_artifact_specs:
@@ -2080,7 +2080,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 "SPANNING_DELETION_RECORDS": "spanning_deletion_records",
                                 "TELOMERE_COORDINATE_RECORDS": "telomere_records",
                                 "TELOMERE_AFTER_CONTIG_RECORDS": "telomere_after_contig_records",
-                                "OFF_REFERENCE_CONTIG_RECORDS": "off_reference_contig_records",
+                                "NON_PRIMARY_CONTIG_RECORDS": "non_primary_contig_records",
                             }[artifact_type]],
                             "interpretation_status": "NOT_ANALYZED",
                             "review_status": "REQUIRES_SPECIALIZED_REVIEW",
@@ -2269,9 +2269,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     ("telomere_after_contig_path", "telomere_after_contig_records", "TELOMERE_AFTER_CONTIG_RECORDS",
                      "telomere-after-contig-records.vcf", "VCF_TELOMERE_COORDINATE_UNSUPPORTED",
                      "REQUIRES_SPECIALIZED_REVIEW"),
-                    ("off_reference_contig_path", "off_reference_contig_records", "OFF_REFERENCE_CONTIG_RECORDS",
-                     "off-reference-contig-records.vcf", "CONTIG_NOT_IN_SELECTED_REFERENCE",
-                     "EXCLUDED_OUTSIDE_REFERENCE"),
+                    ("non_primary_contig_path", "non_primary_contig_records", "NON_PRIMARY_CONTIG_RECORDS",
+                     "non-primary-contig-records.vcf", "NON_PRIMARY_ASSEMBLY_CONTIG",
+                     "EXCLUDED_NON_PRIMARY_CONTIG"),
                 )
                 routed_added = False
                 for path_key, count_key, routed_type, routed_name, routed_reason, routed_review in reference_routed_specs:
@@ -4632,10 +4632,25 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 candidate_scope = compute_candidate_scope(db, analysis)
                 batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(evidence_step)
+                # Keyset pagination over (created_at, id): an OFFSET query re-sorts and skips every earlier
+                # row for each batch, which made a 4.5-million-variant genome quadratic (hours on the lab).
+                evidence_cursor: tuple | None = None
+
+                def _next_annotation_page(limit: int, *, keys_only: bool = False):
+                    query = select(Annotation.created_at, Annotation.id) if keys_only else select(Annotation)
+                    query = query.where(Annotation.analysis_id == analysis.id)
+                    if evidence_cursor is not None:
+                        query = query.where(tuple_(Annotation.created_at, Annotation.id) > evidence_cursor)
+                    query = query.order_by(Annotation.created_at, Annotation.id).limit(limit)
+                    return db.execute(query).all() if keys_only else db.scalars(query).all()
+
                 for start_i, end_i in _chunk_ranges(total_annotation_rows, batch_size):
                     _raise_if_cancel_requested(db, analysis.id)
                     key = _batch_key(start_i, end_i)
                     if key in completed_batches:
+                        skipped = _next_annotation_page(end_i - start_i, keys_only=True)
+                        if skipped:
+                            evidence_cursor = (skipped[-1][0], skipped[-1][1])
                         continue
                     attempt = int((_batch_checkpoint(evidence_step, start_i, end_i).get("attempt") or 0)) + 1
                     _save_batch_checkpoint(db, evidence_step, start_i, end_i, status="RUNNING", attempt=attempt)
@@ -4730,7 +4745,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             "request_fingerprint": hpo_request_fingerprint,
                             "response_sha256": hpo_response_sha256,
                         }
-                    annotations = db.scalars(select(Annotation).where(Annotation.analysis_id == analysis.id).order_by(Annotation.created_at, Annotation.id).offset(start_i).limit(end_i - start_i)).all()
+                    annotations = _next_annotation_page(end_i - start_i)
+                    if annotations:
+                        evidence_cursor = (annotations[-1].created_at, annotations[-1].id)
                     variant_ids_for_batch = [a.variant_id for a in annotations]
                     population_rows = db.scalars(select(PopulationObservation).where(PopulationObservation.analysis_id == analysis.id, PopulationObservation.variant_id.in_(variant_ids_for_batch))).all() if variant_ids_for_batch else []
                     resource_rows = _require_population_resource_rows(
@@ -6496,7 +6513,7 @@ ROUTED_RECORD_ARTIFACT_TYPES = frozenset({
     "SPANNING_DELETION_RECORDS",
     "TELOMERE_COORDINATE_RECORDS",
     "TELOMERE_AFTER_CONTIG_RECORDS",
-    "OFF_REFERENCE_CONTIG_RECORDS",
+    "NON_PRIMARY_CONTIG_RECORDS",
 })
 
 def _put_idempotent_stage_artifact(

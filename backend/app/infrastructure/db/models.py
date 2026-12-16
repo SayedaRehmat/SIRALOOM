@@ -555,6 +555,8 @@ class Annotation(Base):
             sqlite_where=text("resource_id IS NOT NULL"),
             postgresql_where=text("resource_id IS NOT NULL"),
         ),
+        # Keyset pagination of one analysis's annotations (evidence building over a whole genome).
+        Index("ix_annotations_analysis_created_id", "analysis_id", "created_at", "id"),
     )
 
 class Resource(Base):

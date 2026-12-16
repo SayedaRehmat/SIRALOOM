@@ -1408,7 +1408,7 @@ def _validate_record(
                     code="REFERENCE_CONTIG_MISMATCH",
                 ) from exc
             # HLA / decoy / unplaced sequence absent from the reference: the record is still checked
-            # for VCF syntax here, then routed to the off-reference artifact and the exclusion manifest.
+            # for VCF syntax here, then routed to the non-primary-contig artifact and the exclusion manifest.
 
     try:
         pos = int(pos_text)

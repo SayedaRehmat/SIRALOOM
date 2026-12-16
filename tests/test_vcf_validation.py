@@ -2543,11 +2543,44 @@ def test_record_on_non_primary_contig_absent_from_reference_is_excluded_not_fata
     assert profile["off_reference_contig_record_count"] == 1
     routing = route_vcf_records(source, tmp_path / "routed", reference_contig_lengths={"1": 30})
     assert routing["sequence_records"] == 1
-    assert routing["off_reference_contig_records"] == 1
-    assert routing["off_reference_contig_path"]
-    assert contig in Path(routing["off_reference_contig_path"]).read_text()
+    assert routing["non_primary_contig_records"] == 1
+    assert routing["non_primary_contig_path"]
+    assert contig in Path(routing["non_primary_contig_path"]).read_text()
     manifest = Path(routing["exclusion_manifest_path"]).read_text()
     assert "CONTIG_NOT_IN_SELECTED_REFERENCE" in manifest
+
+
+@pytest.mark.parametrize("contig", ["chr1_KI270762v1_alt", "chrUn_KI270302v1", "chrEBV", "chr6_GL000256v2_alt"])
+def test_record_on_non_primary_contig_in_the_reference_is_excluded_before_annotation(tmp_path, contig):
+    """AWS lab run: a GATK genome called on the full analysis set (alts, chrUn, EBV in the reference) failed
+    annotation: VEP 116 skips such records ("not found in annotation sources"), 1,066 in one batch."""
+    from backend.app.domain.vcf_tools import route_vcf_records
+
+    source = tmp_path / "gatk-full-analysis-set.vcf"
+    source.write_text(
+        "##fileformat=VCFv4.2\n##contig=<ID=chr20,length=64444167>\n"
+        f"##contig=<ID={contig},length=100000>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "chr20\t5\t.\tA\tG\t50\tPASS\t.\n"
+        f"{contig}\t1000\t.\tC\tA\t50\tPASS\t.\n",
+        encoding="ascii",
+    )
+    routing = route_vcf_records(
+        source, tmp_path / "routed", reference_contig_lengths={"chr20": 64444167, contig: 100000}
+    )
+    assert routing["sequence_records"] == 1
+    assert routing["non_primary_contig_records"] == 1
+    manifest = Path(routing["exclusion_manifest_path"]).read_text()
+    assert "NON_PRIMARY_ASSEMBLY_CONTIG" in manifest
+    records = [line for line in gzip.open(routing["sequence_path"], "rt") if not line.startswith("#")]
+    assert [line.split("\t")[0] for line in records] == ["chr20"]
+
+
+@pytest.mark.parametrize("contig", ["chr1", "chrX", "chrY", "chrM", "1", "MT"])
+def test_primary_chromosomes_are_not_treated_as_non_primary(contig):
+    from backend.app.domain.vcf_tools import is_non_primary_contig
+
+    assert not is_non_primary_contig(contig)
 
 
 def test_declared_length_mismatch_on_resolvable_contig_still_fails(tmp_path):

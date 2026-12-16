@@ -108,10 +108,10 @@ def _is_copy_number_record(
     return has_copy_number_evidence and has_del_dup_allele
 
 
-# Sequences outside the primary assembly that callers emit and analysis references often lack: HLA alleles
-# (DRAGEN / hs38DH), decoys, unplaced and unlocalised scaffolds, alternate loci, EBV. Records on such a contig
-# that the selected reference does not contain are listed and excluded, never silently dropped; a primary
-# chromosome missing from the reference still stops the analysis.
+# Sequences outside the primary assembly that callers emit: HLA alleles (DRAGEN / hs38DH), decoys, unplaced and
+# unlocalised scaffolds, alternate loci, EBV. Records on them are listed and excluded from interpretation, never
+# silently dropped, whether or not the selected reference contains the contig; a primary chromosome missing from
+# the reference still stops the analysis.
 NON_PRIMARY_CONTIG = re.compile(
     r"^(HLA-.+|chrUn_.+|Un_.+|.+_decoy|.+_alt|.+_random|.+_fix|chrEBV|EBV|hs37d5|hs38d1|NC_007605(\.\d+)?|"
     r"(chr)?(GL|KI|KN|KQ|KV|KZ|JH|JTFH)\d+.*)$")
@@ -164,7 +164,7 @@ def route_vcf_records(
         "spanning_deletions": output / "spanning-deletion-records.vcf",
         "telomere": output / "telomere-records.vcf",
         "telomere_after": output / "telomere-after-contig-records.vcf",
-        "off_reference": output / "off-reference-contig-records.vcf",
+        "non_primary": output / "non-primary-contig-records.vcf",
         "exclusions": output / "excluded-source-records.jsonl",
     }
     opener = gzip.open if source.name.lower().endswith((".gz", ".bgz")) else open
@@ -345,10 +345,18 @@ def route_vcf_records(
                                 chrom,
                                 position + block_length - 1,
                             )
-                if (reference_contig_lengths is not None and is_non_primary_contig(chrom)
-                        and not _in_reference(chrom, reference_contig_lengths)):
-                    emit("off_reference", line)
-                    record_exclusion(line, "CONTIG_NOT_IN_SELECTED_REFERENCE", "OFF_REFERENCE_CONTIG_RECORDS")
+                if is_non_primary_contig(chrom):
+                    # Alternate loci, unplaced scaffolds, decoys, HLA and EBV are outside the interpreted primary
+                    # assembly: VEP has no annotation for them and skips them (a lab GATK genome on the full
+                    # analysis set failed annotation with 1,066 skipped records). Listed and excluded.
+                    emit("non_primary", line)
+                    in_reference = reference_contig_lengths is not None and _in_reference(chrom, reference_contig_lengths)
+                    record_exclusion(
+                        line,
+                        "NON_PRIMARY_ASSEMBLY_CONTIG" if in_reference or reference_contig_lengths is None
+                        else "CONTIG_NOT_IN_SELECTED_REFERENCE",
+                        "NON_PRIMARY_CONTIG_RECORDS",
+                    )
                     continue
                 if position == 0:
                     emit("telomere", line)
@@ -474,7 +482,7 @@ def route_vcf_records(
         "spanning_deletions": counts["spanning_deletions"],
         "telomere_coordinates": counts["telomere"],
         "after_contig_coordinates": counts["telomere_after"],
-        "off_reference_contigs": counts["off_reference"],
+        "non_primary_contigs": counts["non_primary"],
         "reference_only": counts["reference_only"],
     }
     routed_record_count = sum(record_disposition_counts.values())
@@ -510,12 +518,12 @@ def route_vcf_records(
         "unresolved_spanning_deletion_records": counts["unresolved_spanning_deletions"],
         "telomere_records": counts["telomere"],
         "telomere_after_contig_records": counts["telomere_after"],
-        "off_reference_contig_records": counts["off_reference"],
+        "non_primary_contig_records": counts["non_primary"],
         "reference_only_genotype_alleles": counts["reference_only_genotype_alleles"],
         "exclusion_manifest_path": str(names["exclusions"]) if exclusion_handle is not None else None,
         "exclusion_manifest_records": sum(counts[key] for key in (
             "reference_only", "gvcf_blocks", "gvcf_unresolved", "structural",
-            "spanning_deletions", "telomere", "telomere_after", "off_reference",
+            "spanning_deletions", "telomere", "telomere_after", "non_primary",
             "reference_only_genotype_alleles", "cnv", "repeat_expansions", "mitochondrial",
         )),
         "sequence_path": str(names["sequence"]) if counts["sequence"] else None,
@@ -528,7 +536,7 @@ def route_vcf_records(
         "spanning_deletions_path": str(names["spanning_deletions"]) if counts["spanning_deletions"] else None,
         "telomere_path": str(names["telomere"]) if counts["telomere"] else None,
         "telomere_after_contig_path": str(names["telomere_after"]) if counts["telomere_after"] else None,
-        "off_reference_contig_path": str(names["off_reference"]) if counts["off_reference"] else None,
+        "non_primary_contig_path": str(names["non_primary"]) if counts["non_primary"] else None,
         "gvcf_wildcard_policy": "BCFTOOLS_VIEW_TRIM_UNSEEN_AT_VARIANT_SITES",
     }
 
