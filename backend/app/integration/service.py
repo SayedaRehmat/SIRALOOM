@@ -179,7 +179,22 @@ def receive_hl7_order(db: Session, *, credential, text: str) -> tuple[str, str]:
 
 
 def order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
-    """The order in a FHIR R4 Bundle holding a ServiceRequest, its Patient and Specimen."""
+    """The order in a FHIR R4 Bundle holding a ServiceRequest, its Patient and Specimen.
+
+    A bundle whose elements have the wrong JSON shape is refused with a named reason, never an internal error.
+    """
+    try:
+        order = _order_from_fhir_bundle(bundle)
+    except (AttributeError, TypeError, IndexError, KeyError) as exc:
+        raise OrderRejected(f"The FHIR Bundle does not have the expected structure ({type(exc).__name__}: {exc})") from exc
+    for label, value in (("ServiceRequest.identifier", order["placer_order_number"]),
+                         ("ServiceRequest.code", order["test"]["code"])):
+        if not isinstance(value, str):
+            raise OrderRejected(f"{label} must be text")
+    return order
+
+
+def _order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(bundle, dict) or bundle.get("resourceType") != "Bundle":
         raise OrderRejected("Expected a FHIR Bundle")
     resources = [e.get("resource") or {} for e in bundle.get("entry") or [] if isinstance(e, dict)]

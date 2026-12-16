@@ -8,6 +8,7 @@ by the laboratory's capture BED; the gene is the region name up to the first ``_
 from __future__ import annotations
 
 import gzip
+import zlib
 import io
 import re
 from collections import defaultdict
@@ -26,8 +27,15 @@ def _gene(region: str) -> str | None:
 
 
 def parse_mosdepth_thresholds(data: bytes, *, min_depth: int) -> list[dict]:
-    raw = gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
-    lines = io.StringIO(raw.decode("utf-8", errors="strict")).read().splitlines()
+    try:
+        raw = gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
+    except (EOFError, OSError, zlib.error) as exc:
+        raise CoverageFileError("The compressed file is incomplete or damaged; upload it again.") from exc
+    try:
+        text = raw.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as exc:
+        raise CoverageFileError("The file is not plain text (UTF-8); upload the mosdepth *.thresholds.bed(.gz) file.") from exc
+    lines = io.StringIO(text.lstrip("\ufeff")).read().splitlines()
     if not lines or not lines[0].startswith("#chrom"):
         raise CoverageFileError("Not a mosdepth thresholds file: the first line must be the '#chrom start end region …' header.")
     header = lines[0].lstrip("#").split("\t")
@@ -48,7 +56,10 @@ def parse_mosdepth_thresholds(data: bytes, *, min_depth: int) -> list[dict]:
         gene = _gene(fields[3])
         if not gene:
             raise CoverageFileError(f"Line {number}: the region has no name; the capture BED must name each region by gene.")
-        start, end, at_depth = int(fields[1]), int(fields[2]), int(fields[index])
+        try:
+            start, end, at_depth = int(fields[1]), int(fields[2]), int(fields[index])
+        except ValueError as exc:
+            raise CoverageFileError(f"Line {number}: start, end and base counts must be whole numbers.") from exc
         if end <= start or at_depth < 0 or at_depth > end - start:
             raise CoverageFileError(f"Line {number}: inconsistent region or base count.")
         covered[gene] += at_depth
