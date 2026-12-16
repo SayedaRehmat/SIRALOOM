@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.application.analysis import (
@@ -58,6 +58,14 @@ from backend.app.quality import normalize_rules
 
 router = APIRouter(tags=["analyses"])
 
+
+RESUMABLE_INFRASTRUCTURE_CODES = frozenset({
+    "STORAGE_FULL",
+    "UNEXPECTED_ERROR",
+    "ANNOTATION_UNEXPECTED_ERROR",
+    "ANNOTATION_PROVIDER_TRANSIENT",
+    "WORKER_INTERRUPTED",
+})
 
 @router.get("/toolchain-profiles")
 def list_toolchain_profiles(principal: Principal = Depends(get_current_principal)):
@@ -298,6 +306,7 @@ def start(
         )
 
     blocked_for_capacity = False
+    blocked_by_infrastructure = False
     if current_status == "BLOCKED":
         previous_plan = configuration.get("resource_plan")
         previous_plan = previous_plan if isinstance(previous_plan, dict) else {}
@@ -311,9 +320,24 @@ def start(
             preflight_step
             and preflight_step.error_code == "STORAGE_CAPACITY_PREFLIGHT_BLOCKED"
         )
+        # An analysis stopped by the infrastructure (disk full, a crashed or interrupted worker, an
+        # unexpected error) keeps its completed partitions and can be resumed once the cause is fixed.
+        # Found on the lab: two genomes stopped by a full disk could not be resumed at all.
+        infrastructure_markers = ("No space left on device", "DiskFull", "Disk quota exceeded")
+        blocked_by_infrastructure = bool(db.scalar(
+            select(WorkflowStep.id).where(
+                WorkflowStep.analysis_id == analysis.id,
+                WorkflowStep.status.in_(("FAILED", "RESOURCE_FAILURE", "BLOCKED")),
+                or_(
+                    WorkflowStep.error_code.in_(RESUMABLE_INFRASTRUCTURE_CODES),
+                    *(WorkflowStep.error_message.contains(marker) for marker in infrastructure_markers),
+                ),
+            ).limit(1)
+        ))
         if (
             str(previous_plan.get("status") or "").upper() != "BLOCKED"
             and not blocked_for_capacity
+            and not blocked_by_infrastructure
         ):
             raise HTTPException(
                 status_code=409,
@@ -415,6 +439,10 @@ def start(
         # Capacity is an operational preflight blocker, not a scientific result.
         # Restore only this explicitly identified state before durable dispatch.
         analysis.status = "CREATED"
+        analysis.completed_at = None
+    elif current_status == "BLOCKED" and blocked_by_infrastructure and not resource_blocked:
+        # Stopped by the infrastructure, not by a scientific finding: resume from the last completed partition.
+        analysis.status = "RESOURCE_FAILURE"
         analysis.completed_at = None
     db.add(analysis)
 
