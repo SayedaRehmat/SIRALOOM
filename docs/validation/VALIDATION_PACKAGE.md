@@ -51,13 +51,25 @@ Precision where SIRALOOM proposed a criterion (validation laboratory, release rc
 | PP3 | 0.732 |
 | PM5 | 0.563 |
 
-Automated-only classification versus the expert class: 4,439 identical; 7 in the opposite direction. All 7
-were analysed and fixed in later releases:
+Automated-only classification versus the expert class (rc38): 4,439 identical; 7 in the opposite direction.
+
+**Re-run on 16 December 2026 (rc48, same 13,233 variants, validation laboratory):** 4,437 identical; **1** in the
+opposite direction (was 7). Per-criterion precision unchanged within ±0.02 (PVS1 1.00, PM4 1.00, BA1 0.979,
+PM2 0.914, BP4 0.857, PS1 0.833, BS1 0.793, PP3 0.748, PM5 0.557). The 7 rc38 cases:
 
 * 5 × BS1 on recessive pathogenic variants (GAA c.-32-13T>G, HBB c.92+5G>C, HBB c.93-21G>A, HBA2 c.*92A>G,
   HBA2 c.*94A>G) — expert-panel conflict guard (criteria against a ClinVar expert-panel classification go to
-  review).
-* 2 × BP4 on exon-edge variants (DNAH5 c.1730G>C, NF1 c.6820G>T) — splice-region guard and SpliceAI rules.
+  review). Four are resolved; **HBA2 c.*94A>G still receives BS1 (Strong) and an automated Likely benign**
+  against the Hemoglobinopathy VCEP's Pathogenic. Open: the guard did not fire for this variant; to be
+  analysed before release. A reviewer sees the population evidence and the ClinVar record on the variant page.
+* 2 × BP4 on exon-edge variants (DNAH5 c.1730G>C, NF1 c.6820G>T) — splice-region guard and SpliceAI rules
+  (resolved).
+
+What the numbers mean for a laboratory: automation alone reached the expert class for a third of variants,
+mostly benign and uncertain ones; most expert Pathogenic classifications rest on case-level evidence (PS3
+functional studies, PM3 in trans, PP1 segregation, PS4 case counts) that no software has without the
+laboratory's data, so SIRALOOM leaves those criteria to the reviewer (shown as "requires review", e.g. PVS1
+in 2,713 variants). The safety figure is the opposite-direction count: 1 in 13,233.
 
 Sensitivity at rc38 was limited because most expert-panel specifications publish their frequency cut-offs as
 free text: the cut-off pack (drafted values with their sentence, approved by the director) addresses this. The
@@ -69,10 +81,14 @@ overlap the truth set; its effect is reported separately and not counted as inde
 ## 4. Diagnostic ranking (Phenopacket Store)
 
 100 published cases (783 genes available; cases chosen at random among those with a causal SNV/indel on
-GRCh38) were spiked into the GIAB HG002 DRAGEN exome with their HPO terms. Measured: rank of the causal gene
-in Exomiser and in SIRALOOM's most-likely-diagnosis list. Result file: `dx-score.json` from the validation
-laboratory (filled in when the run completes; the run in progress at the time of writing found and fixed a
-defect that made every prioritisation run fail — `FAILURE_MODES.md` N5).
+GRCh38) spiked into the GIAB HG002 DRAGEN exome with their HPO terms. Measured: rank of the causal gene in
+Exomiser and in SIRALOOM's most-likely-diagnosis list.
+
+**15 December run: no valid result.** 86 of 100 analyses stopped at annotation (a second VEP resource had been
+activated next to the first, and SIRALOOM correctly refused to choose between them — FAILURE_MODES N16), and
+Exomiser failed in the remaining cases because its data files were readable only by root (N15; the readiness
+check now reports this). Both causes are fixed; the benchmark is re-running on rc50 (16–17 December) and its
+score file `dx10-score.json` replaces this paragraph.
 
 ## 4b. Validation-laboratory run, 15–16 December 2026 (rc44)
 
