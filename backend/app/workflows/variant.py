@@ -1077,6 +1077,67 @@ def _apply_scientific_limitation(
     )
 
 
+def _annotation_parallelism(analysis) -> int:
+    """How many VEP processes one analysis may run side by side: its share of the worker's CPUs."""
+    configured = (analysis.configuration or {}).get("annotation_parallelism")
+    if configured:
+        return max(1, int(configured))
+    cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    concurrent = max(1, int(getattr(settings, "celery_concurrency", 1) or 1))
+    return max(1, min(cpus // concurrent, 16))
+
+
+def _annotation_prefetcher(db, analysis, provider, genome, batch_limit, batch_iterator):
+    """Yield (start, batch, future) with the VEP work of the next partitions already running in parallel.
+
+    Annotation of a genome is thousands of independent partitions, each one VEP process; run one after another
+    they used one CPU (4 h 16 min for a DeepVariant HG002 genome on the lab). Up to N partitions are annotated
+    ahead in worker threads (each a separate VEP process with one fork), while the main loop keeps persisting,
+    checkpointing and leasing partitions strictly in order exactly as before. Partitions already complete (a
+    resumed analysis) are not re-annotated. Governed persistent execution (an assigned execution environment)
+    keeps the sequential path: its execution records are written through the database session.
+    """
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
+
+    workers = _annotation_parallelism(analysis)
+    configuration = analysis.configuration or {}
+    governed = bool(configuration.get("execution_environment_registration_id")
+                    or configuration.get("require_persistent_tool_execution"))
+    if workers <= 1 or governed or getattr(provider, "provider_id", "") != "VEP":
+        for start, batch in batch_iterator:
+            yield start, batch, None
+        return
+    done = {
+        key for key, status in db.execute(
+            select(AnalysisPartition.partition_key, AnalysisPartition.status).where(
+                AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "annotate",
+            )
+        ).all() if status == "SUCCEEDED"
+    }
+    provider.fork_override = 1
+    pending: deque = deque()
+    try:
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="siraloom-vep") as pool:
+            try:
+                for start, batch in batch_iterator:
+                    key = _batch_key(start, start + len(batch))
+                    future = None if key in done else pool.submit(
+                        _annotate_in_provider_batches, provider, batch, genome, batch_limit,
+                    )
+                    pending.append((start, batch, future))
+                    if len(pending) > workers:
+                        yield pending.popleft()
+                while pending:
+                    yield pending.popleft()
+            finally:
+                for _, _, future in pending:
+                    if future is not None:
+                        future.cancel()
+    finally:
+        provider.fork_override = None   # after the pool has finished: running calls keep one fork
+
+
 TRIAL_PER_STRATUM = 20
 TRIAL_MAX_RECORDS = 2000
 
@@ -3048,12 +3109,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 annotation_partition_size = int(
                     (normalization_step.metadata_json or {}).get("partition_size") or batch_limit
                 )
-                for start, batch in _iter_variant_batches(
+                batch_iterator = _iter_variant_batches(
                     normalized_path,
                     reference_build,
                     annotation_partition_size,
                     sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
-                ):
+                )
+                prefetch = _annotation_prefetcher(
+                    db, analysis, provider, genome, batch_limit, batch_iterator,
+                )
+                for start, batch, prefetched in prefetch:
                     _raise_if_cancel_requested(db, analysis.id)
                     end = start + len(batch)
                     partition = db.scalar(select(AnalysisPartition).where(
@@ -3209,7 +3274,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                         return published
 
                                     provider.persistent_artifact_publisher = publish_vep_tool_outputs
-                            payloads = _annotate_in_provider_batches(provider, batch, genome, batch_limit)
+                            payloads = (
+                                prefetched.result() if prefetched is not None
+                                else _annotate_in_provider_batches(provider, batch, genome, batch_limit)
+                            )
                             scheduler.heartbeat(partition.id, worker_id, lease_token)
                             _ensure_annotation_request_fingerprint(
                                 payloads,

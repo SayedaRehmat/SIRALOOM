@@ -224,6 +224,8 @@ class VEPProvider(ScientificResourceProvider):
         self.dir_plugins, self.plugins = parse_vep_plugins(toolchain)
         self._runtime_checks: dict[str, dict[str, Any]] = {}
         self.persistent_execution_service = None
+        # Set when the workflow runs several VEP processes side by side (one per partition), so each uses one CPU.
+        self.fork_override: int | None = None
         self.persistent_artifact_publisher = None
         self.persistent_execution_required = False
         self._validate_toolchain()
@@ -338,7 +340,7 @@ class VEPProvider(ScientificResourceProvider):
                 "--flag_pick",
             ]
             cmd.extend(["--assembly", build])
-            forks = _vep_fork_count()
+            forks = self.fork_override or _vep_fork_count()
             if forks > 1 and len(variants) >= 2 * forks:
                 cmd.extend(["--fork", str(forks)])
             annotation_options = ["--canonical", "--symbol", "--transcript_version", "--flag_pick"]
