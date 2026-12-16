@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1074,6 +1075,59 @@ def _apply_scientific_limitation(
             "scientific_limitation": True,
         },
     )
+
+
+TRIAL_PER_STRATUM = 20
+TRIAL_MAX_RECORDS = 2000
+
+
+def _variant_class(variant) -> str:
+    ref, alt = len(variant.reference), len(variant.alternate)
+    if ref == 1 and alt == 1:
+        return "SNV"
+    if ref < alt:
+        return "INSERTION"
+    if ref > alt:
+        return "DELETION"
+    return "COMPLEX"
+
+
+def _annotation_trial(provider, normalized_path, reference_build, genome, provider_limit, *, sample_name=None) -> dict:
+    """Annotate a stratified sample (every chromosome x variant class) before the full run; never raises."""
+    started = time.monotonic()
+    sample: list = []
+    per_stratum: dict[tuple[str, str], int] = {}
+    for _, batch in _iter_variant_batches(normalized_path, reference_build, 5000, sample_name=sample_name):
+        for variant in batch:
+            stratum = (str(variant.chromosome), _variant_class(variant))
+            if per_stratum.get(stratum, 0) >= TRIAL_PER_STRATUM:
+                continue
+            per_stratum[stratum] = per_stratum.get(stratum, 0) + 1
+            sample.append(variant)
+        if len(sample) >= TRIAL_MAX_RECORDS:
+            break
+    sample = sample[:TRIAL_MAX_RECORDS]
+    saved = (getattr(provider, "persistent_execution_service", None),
+             getattr(provider, "persistent_execution_required", False))
+    try:
+        # The trial's output is discarded, so it runs as a plain tool call, not a governed execution record.
+        provider.persistent_execution_service = None
+        provider.persistent_execution_required = False
+        payloads = _annotate_in_provider_batches(provider, sample, genome, provider_limit) if sample else []
+        status, error = "PASSED", None
+    except Exception as exc:  # the trial reports any failure instead of crashing the step
+        payloads, status, error = [], "FAILED", str(exc)[:1000]
+    finally:
+        provider.persistent_execution_service, provider.persistent_execution_required = saved
+    quarantined = sum(1 for item in payloads if isinstance(item, dict) and item.get("annotation_quarantine"))
+    return {
+        "status": status,
+        "error": error,
+        "sampled": len(sample),
+        "strata": len(per_stratum),
+        "quarantined": quarantined,
+        "seconds": round(time.monotonic() - started, 1),
+    }
 
 
 def _annotate_in_provider_batches(provider, batch: list, genome: str, provider_limit: int) -> list:
@@ -2964,6 +3018,27 @@ def run_variant_analysis(analysis_id: UUID) -> None:
 
                 # One streamed iterator drives all annotation batches; no repeated file scans.
                 genome = "hg38" if normalize_build(analysis.reference_build) == "GRCh38" else "hg19"
+                if provider.provider_id == "VEP" and not (annotation_step.metadata_json or {}).get("trial"):
+                    # Rule 3, quick trial: a sample from every chromosome and variant class goes through the
+                    # annotation tool first, so a systematic problem stops the analysis in minutes instead of
+                    # failing hours into a genome.
+                    trial = _annotation_trial(
+                        provider,
+                        normalized_path,
+                        reference_build,
+                        genome,
+                        batch_limit,
+                        sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
+                    )
+                    annotation_step.metadata_json = {**(annotation_step.metadata_json or {}), "trial": trial}
+                    db.add(annotation_step)
+                    db.commit()
+                    if trial["status"] != "PASSED":
+                        raise ResourceConsumptionError(
+                            "ANNOTATION_TRIAL_FAILED",
+                            f"The quick annotation trial on {trial['sampled']} sampled records failed before the "
+                            f"full run: {trial['error']}",
+                        )
                 expected_count = int((normalization_step.metadata_json or {}).get("record_count", 0) or 0)
                 scheduler = PartitionScheduler(db)
                 worker_id = f"workflow:{analysis.id}"
