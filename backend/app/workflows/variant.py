@@ -3700,6 +3700,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         )
                     ).all())
 
+                    # One execution record per chunk, not per variant: 4.7 million per-variant records
+                    # made a whole genome's population step slow and its table 23 GB on the lab. The
+                    # chunk key (provider, ordinal, first and last allele) is deterministic, so a resumed
+                    # analysis skips completed chunks; per-variant fingerprints stay on each observation.
                     def _population_chunks():
                         chunk = []
                         for item in iter_normalized_vcf(
@@ -3714,22 +3718,30 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         if chunk:
                             yield chunk
 
-                    for variant_chunk in _population_chunks():
+                    for chunk_ordinal, variant_chunk in enumerate(_population_chunks()):
                         _raise_if_cancel_requested(db, analysis.id)
+                        first, last = variant_chunk[0], variant_chunk[-1]
+                        chunk_key = (
+                            f"{provider.provider_id}:chunk:{chunk_ordinal}:"
+                            f"{first.chromosome}:{first.position}:{first.reference}:{first.alternate}-"
+                            f"{last.chromosome}:{last.position}:{last.reference}:{last.alternate}"
+                        )
+                        if chunk_key in succeeded_population_keys:
+                            continue
                         pending = []
+                        seen_in_chunk: set[str] = set()
                         for variant in variant_chunk:
-                            batch_key = (
-                                f"{provider.provider_id}:{variant.chromosome}:"
-                                f"{variant.position}:{variant.reference}:{variant.alternate}"
+                            allele_key = (
+                                f"{variant.chromosome}:{variant.position}:{variant.reference}:{variant.alternate}"
                             )
-                            if batch_key in succeeded_population_keys:
+                            if allele_key in seen_in_chunk:
                                 continue
-                            succeeded_population_keys.add(batch_key)  # also skips a repeat in this chunk
+                            seen_in_chunk.add(allele_key)
                             variant_uuid = stable_variant_uuid(canonical_key(
                                 variant.genome_build, variant.chromosome, variant.position,
                                 variant.reference, variant.alternate,
                             ))
-                            pending.append((variant, batch_key, variant_uuid))
+                            pending.append((variant, chunk_key, variant_uuid))
                         if not pending:
                             continue
                         rows_by_id = {
@@ -3748,8 +3760,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 PopulationObservation.variant_id.in_([v for _, _, v in pending]),
                             )
                         ).all())
-                        execution_records = [
-                            start_resource_execution(
+                        chunk_execution = start_resource_execution(
                                 db,
                                 analysis_id=analysis.id,
                                 step_id="population",
@@ -3757,15 +3768,14 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 resolved=execution,
                                 requested_resource_id=resource.id,
                                 fallback_resource_id=None,
-                                batch_key=batch_key,
+                                batch_key=chunk_key,
                                 metadata={
                                     "provider": provider.provider_id,
                                     "resource_id": str(resource.id),
                                     "query_mode": "BATCH" if query_variants is not None else "SINGLE",
+                                    "variant_count": len(pending),
                                 },
                             )
-                            for _, batch_key, _ in pending
-                        ]
                         db.commit()
                         try:
                             if query_variants is not None:
@@ -3777,20 +3787,20 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             else:
                                 results = [query_variant(v) for v, _, _ in pending]
                         except GnomADProviderError as exc:
-                            for execution_record in execution_records:
-                                complete_resource_execution(
-                                    db,
-                                    execution_record,
-                                    status="FAILED",
-                                    error_code="POPULATION_PROVIDER_ERROR",
-                                    error_message=str(exc),
-                                )
+                            complete_resource_execution(
+                                db,
+                                chunk_execution,
+                                status="FAILED",
+                                error_code="POPULATION_PROVIDER_ERROR",
+                                error_message=str(exc),
+                            )
                             db.commit()
                             raise
 
-                        for (variant, batch_key, variant_uuid), obs_list, execution_record in zip(
-                            pending, results, execution_records
-                        ):
+                        outcome_counts: dict[str, int] = {}
+                        request_fingerprints: list[str] = []
+                        response_hashes: list[str] = []
+                        for (variant, _chunk_key, variant_uuid), obs_list in zip(pending, results):
                             row = rows_by_id[variant_uuid]
                             for obs in obs_list:
                                 if (row.id, obs.population_code) in existing_codes:
@@ -3838,21 +3848,28 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 query_outcome = "NO_MATCH"
                             else:
                                 query_outcome = "MATCHED"
-                            execution_record.metadata_json = {
-                                **(execution_record.metadata_json or {}),
-                                "query_outcome": query_outcome,
-                            }
-                            complete_resource_execution(
-                                db,
-                                execution_record,
-                                status="SUCCEEDED",
-                                request_fingerprint=(
-                                    sample.request_fingerprint if sample else None
-                                ),
-                                response_sha256=(
-                                    sample.response_sha256 if sample else None
-                                ),
-                            )
+                            outcome_counts[query_outcome] = outcome_counts.get(query_outcome, 0) + 1
+                            if sample is not None:
+                                request_fingerprints.append(sample.request_fingerprint)
+                                response_hashes.append(sample.response_sha256)
+                        chunk_execution.metadata_json = {
+                            **(chunk_execution.metadata_json or {}),
+                            "query_outcomes": outcome_counts,
+                            "query_outcome": next(iter(outcome_counts)) if len(outcome_counts) == 1 else "MIXED",
+                        }
+
+                        def _combined(values):
+                            # One query: its own hash; several: a hash over the per-variant hashes, in order.
+                            values = [v for v in values if v]
+                            if not values:
+                                return None
+                            return values[0] if len(values) == 1 else hashlib.sha256("\n".join(values).encode()).hexdigest()
+
+                        complete_resource_execution(
+                            db, chunk_execution, status="SUCCEEDED",
+                            request_fingerprint=_combined(request_fingerprints),
+                            response_sha256=_combined(response_hashes),
+                        )
                         db.commit()
                 secondary_count = 0
                 secondary_limitations: list[dict] = []
