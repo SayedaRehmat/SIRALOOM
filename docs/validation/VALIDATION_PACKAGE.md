@@ -65,6 +65,16 @@ PM2 0.914, BP4 0.857, PS1 0.833, BS1 0.793, PP3 0.748, PM5 0.557). The 7 rc38 ca
 * 2 × BP4 on exon-edge variants (DNAH5 c.1730G>C, NF1 c.6820G>T) — splice-region guard and SpliceAI rules
   (resolved).
 
+**Correction (17 December): what SIRALOOM actually classifies.** The "automated class" and "opposite direction"
+figures above are computed by the benchmark script, which adds up the criteria SIRALOOM proposed on the
+Tavtigian point scale. SIRALOOM itself does not do that: its classification engine (ACMG/AMP 2015 rules) sends
+every variant with conflicting pathogenic and benign evidence, or without a complete rule, to human review
+with no class. Checked on the validation laboratory for the same 13,233 variants: SIRALOOM proposed a class
+for 299 variants, all Benign; 289 are in the truth set — 258 expert Benign, 30 Likely benign, 1 Uncertain
+significance, **0 Pathogenic or Likely pathogenic**. Every other variant went to the reviewer. The
+point-sum figures stay in this report as a measure of how the proposed criteria would add up, not as
+SIRALOOM's output.
+
 What the numbers mean for a laboratory: automation alone reached the expert class for a third of variants,
 mostly benign and uncertain ones; most expert Pathogenic classifications rest on case-level evidence (PS3
 functional studies, PM3 in trans, PP1 segregation, PS4 case counts) that no software has without the
@@ -97,16 +107,16 @@ check now reports this).
 | In the top 3 / top 5 / top 10 | 20 (63%) / 21 (66%) / 22 (69%) |
 | In the top 20 | 25 (78%) |
 | Not in the top 200 | 0 |
-| Causal variant with a benign-side criterion proposed | 2 (CYLC1: BP4 moderate + PM2 → automated Likely benign; EIF4A2: BP4 supporting) |
+| Causal variant with a benign-side criterion proposed | 2 (CYLC1: BP4 moderate with PM2; EIF4A2: BP4 supporting) — SIRALOOM gave neither a class: both went to review as conflicting evidence. ("Likely benign" in the score file is the benchmark script's point sum, not SIRALOOM's output.) |
 | Median analysis time per exome | 37 min (ACMG assessment about 25 min of it) |
 
 Not completed: 2 cases cancelled during a release change, 2 cancelled when the run was stopped. Most of the
 causal genes ranked below 10 (APOLD1, BORCS5, CACHD1, CFAP57, CYLC1, DMAP1, EIF4A2, FBXO22) were described
 recently, which suggests that the phenotype data has not yet linked them to the disease. To be confirmed
 against the Exomiser data release. The two benign-side proposals are missense variants where a missense predictor
-(REVEL) alone gave BP4; under the points system BP4 moderate plus PM2 supporting sums to Likely benign. A
-reviewer sees both, but this is the most important accuracy item to address before release (do not let a
-predictor-only BP4 produce an automated benign class when the variant is the top phenotype match).
+(REVEL) alone gave BP4. SIRALOOM did not classify them (conflicting evidence goes to review), but the
+reviewer sees a benign-side computational criterion on a causal variant; predictor-based BP4 is shown with
+its score and predictor so the reviewer can weigh it.
 The remaining 64 cases are to be run on a laboratory server.
 
 ## 4b. Validation-laboratory run, 15–16 December 2026 (rc44)
