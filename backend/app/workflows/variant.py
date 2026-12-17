@@ -3747,7 +3747,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         if chunk:
                             yield chunk
 
+                    unreadable_population_records: list[dict] = []
+                    population_variant_total = 0
                     for chunk_ordinal, variant_chunk in enumerate(_population_chunks()):
+                        population_variant_total += len(variant_chunk)
                         _raise_if_cancel_requested(db, analysis.id)
                         first, last = variant_chunk[0], variant_chunk[-1]
                         chunk_key = (
@@ -3865,6 +3868,13 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             sample = next(iter(obs_list), None)
                             if not obs_list:
                                 query_outcome = "NO_OBSERVATIONS"
+                            elif any(obs.quality_status == "SOURCE_RECORD_UNREADABLE" for obs in obs_list):
+                                query_outcome = "SOURCE_RECORD_UNREADABLE"
+                                unreadable_population_records.append({
+                                    "variant": f"{variant.chromosome}:{variant.position}:{variant.reference}:{variant.alternate}",
+                                    "provider": provider.provider_id,
+                                    "reason": str((sample.request_metadata or {}).get("error") or "")[:300],
+                                })
                             elif any(obs.quality_status == "ABSENT_AT_CALLED_SITE" for obs in obs_list):
                                 query_outcome = "ABSENT_AT_CALLED_SITE"
                             elif any(obs.quality_status == "SITE_NOT_CALLED_IN_SOURCE" for obs in obs_list):
@@ -3900,6 +3910,27 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             response_sha256=_combined(response_hashes),
                         )
                         db.commit()
+                    if unreadable_population_records:
+                        allowed = max(5, int(population_variant_total * 0.001))
+                        population_step.metadata_json = {
+                            **(population_step.metadata_json or {}),
+                            "unreadable_source_records": {
+                                "provider": provider.provider_id,
+                                "count": len(unreadable_population_records),
+                                "allowed": allowed,
+                                "examples": unreadable_population_records[:20],
+                            },
+                        }
+                        db.add(population_step)
+                        db.commit()
+                        if len(unreadable_population_records) > allowed:
+                            raise ResourceConsumptionError(
+                                "POPULATION_SOURCE_RECORDS_UNREADABLE",
+                                f"{len(unreadable_population_records)} of {population_variant_total} variants had a "
+                                f"{provider.provider_id} record SIRALOOM could not read (more than {allowed}): the "
+                                "release looks damaged or of an unsupported layout. Example: "
+                                f"{unreadable_population_records[0]['reason']}",
+                            )
                 secondary_count = 0
                 secondary_limitations: list[dict] = []
                 if (analysis.configuration or {}).get("resource_profile_id"):

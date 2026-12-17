@@ -1,3 +1,4 @@
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -62,10 +63,12 @@ def test_local_gnomad_rejects_malformed_tabix_records(monkeypatch, stdout, messa
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match=message):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search(message, observations[0].request_metadata["error"])
 
 
 def test_local_gnomad_rejects_duplicate_records_for_same_normalized_allele(monkeypatch):
@@ -83,10 +86,12 @@ def test_local_gnomad_rejects_duplicate_records_for_same_normalized_allele(monke
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match="multiple records matching"):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search("multiple records matching", observations[0].request_metadata["error"])
 
 
 @pytest.mark.parametrize(
@@ -152,10 +157,12 @@ def test_local_gnomad_rejects_invalid_count_fields(monkeypatch, info):
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match="Local gnomAD"):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search("Local gnomAD", observations[0].request_metadata["error"])
 
 
 @pytest.mark.parametrize("frequency", ["-0.01", "1.01", "nan", "inf", "not-a-float"])
@@ -177,10 +184,12 @@ def test_local_gnomad_rejects_invalid_source_allele_frequency(monkeypatch, frequ
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match="Local gnomAD AF"):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search("Local gnomAD AF", observations[0].request_metadata["error"])
 
 
 @pytest.mark.parametrize(
@@ -209,10 +218,12 @@ def test_local_gnomad_rejects_source_af_inconsistent_with_counts(monkeypatch, ac
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match="inconsistent with AC/AN"):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search("inconsistent with AC/AN", observations[0].request_metadata["error"])
 
 
 def test_local_gnomad_uses_count_derived_frequency_after_validating_source_rounding(monkeypatch):
