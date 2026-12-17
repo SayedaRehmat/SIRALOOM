@@ -2398,6 +2398,44 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     for item in reference_package["contigs"]
                 }
 
+                # Chromosome names: "1", "chr1", "NC_000001.11", "CM000663.2", "MT"/"chrM" are names of the
+                # same sequence. A provable renaming to the reference's names is applied to a working copy
+                # (the delivered file is untouched) and recorded; a different build is still refused.
+                from backend.app.domain.contig_harmonization import (
+                    ContigHarmonizationError,
+                    harmonize_contig_names,
+                )
+
+                try:
+                    contig_plan = harmonize_contig_names(
+                        input_path,
+                        reference_contig_lengths,
+                        normalize_build(reference_build) or str(reference_build),
+                        analysis_scratch_dir(analysis.id) / "contig-harmonization",
+                        bcftools_executable=settings.bcftools_executable,
+                    )
+                except ContigHarmonizationError as exc:
+                    raise StrictVCFValidationError(str(exc), code=exc.code) from exc
+                if contig_plan.applied:
+                    input_path = contig_plan.output_path
+                    normalization_step.metadata_json = {
+                        **(normalization_step.metadata_json or {}),
+                        "contig_harmonization": contig_plan.as_metadata(),
+                    }
+                    db.add(normalization_step)
+                    db.commit()
+                    audit.record(
+                        event_type="VCF_CONTIG_NAMES_HARMONIZED",
+                        case_id=analysis.case_id,
+                        analysis_id=analysis.id,
+                        actor_type="SYSTEM",
+                        actor_id="siraloom-normalizer",
+                        input_artifacts=[{"artifact_id": str(input_artifact.id), "sha256": input_artifact.sha256}],
+                        reason="Chromosome names converted to the reference package's names",
+                        payload=contig_plan.as_metadata(),
+                    )
+                    db.commit()
+
                 # The header may omit contig lengths. Re-route once the
                 # organization-approved reference is resolved so POS=N+1 is
                 # recognized from the selected FASTA and cannot reach BCFtools.
@@ -2647,6 +2685,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         key: value for key, value in routing.items() if not key.endswith("_path")
                     },
                 }
+                if (normalization_step.metadata_json or {}).get("contig_harmonization"):
+                    # Present only when names were converted, so earlier fingerprints stay unchanged.
+                    request_material["contig_harmonization"] = normalization_step.metadata_json["contig_harmonization"]
                 request_fingerprint = hashlib.sha256(
                     json.dumps(request_material, sort_keys=True, separators=(",", ":")).encode("utf-8")
                 ).hexdigest()
