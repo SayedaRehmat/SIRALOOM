@@ -747,7 +747,7 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
         for step in db.scalars(
             select(WorkflowStep).where(
                 WorkflowStep.analysis_id == analysis_id,
-                WorkflowStep.step_id.in_(("normalize", "annotate")),
+                WorkflowStep.step_id.in_(("normalize", "annotate", "population")),
             )
         )
     }
@@ -763,6 +763,12 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
         parts.append(
             f" {quarantined} record(s) could not be annotated by the annotation tool (reasons are listed in the "
             "analysis record) and were not interpreted."
+        )
+    unreadable = int(((steps.get("population") or {}).get("unreadable_source_records") or {}).get("count") or 0)
+    if unreadable:
+        parts.append(
+            f" For {unreadable} variant(s) the population frequency source record could not be read; their "
+            "frequency is treated as unknown (not absent) and frequency-based criteria were left to the reviewer."
         )
     return "".join(parts)
 
