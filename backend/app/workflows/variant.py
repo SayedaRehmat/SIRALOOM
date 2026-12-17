@@ -2932,6 +2932,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             ordinal = 0
             total_variants = 0
             normalization_exclusions: dict[str, int] = {}
+            from backend.app.domain.whole_file_check import WholeFileTally
+
+            whole_file = WholeFileTally()
             for start, batch in _iter_variant_batches(
                 normalized_path,
                 reference_build,
@@ -2954,6 +2957,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         part.status = "READY"
                     part.variant_count = len(batch)
                     part.input_artifact_id = normalized_artifact.id
+                for variant in batch:
+                    whole_file.add(reference_build, variant.chromosome, variant.position, variant.reference, variant.alternate)
+                if whole_file.unsorted_examples or whole_file.invalid_alleles:
+                    # Found in the first minutes instead of hours into annotation.
+                    whole_file.raise_for_unusable()
                 rows = _persist_canonical_variants(db, batch, reference_build)
                 part.metadata_json = _normalized_partition_metadata(rows, batch)
                 total_variants += len(batch)
@@ -2972,6 +2980,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 "excluded_reference_only_genotype_allele_count": normalization_exclusions.get(
                     "reference_only_genotype_alleles", 0
                 ),
+                # Exact whole-file counts: later steps reconcile against distinct variants, not records.
+                "whole_file_check": whole_file.result(),
             }
             normalization_step.last_heartbeat = _now()
             db.commit()
@@ -3470,7 +3480,13 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         Annotation.provider_name == provider.provider_id,
                     )
                 ) or 0
-                expected_count -= duplicate_records
+                whole_file_check = (normalization_step.metadata_json or {}).get("whole_file_check") or {}
+                if "distinct_variants" in whole_file_check:
+                    # Exact: counted over the whole normalized file before annotation started.
+                    expected_count = int(whole_file_check["distinct_variants"])
+                else:
+                    # Analyses normalized before the whole-file check: neighbouring-partition estimate.
+                    expected_count -= duplicate_records
                 if persisted_count < expected_count:
                     raise GeneBeError(
                         f"Annotation checkpoint reconciliation failed: expected {expected_count} rows, found {persisted_count}"

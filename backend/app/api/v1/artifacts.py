@@ -397,6 +397,40 @@ async def ingest_artifact(
         if digest_size == 0:
             raise HTTPException(status_code=400, detail="The uploaded artifact is empty.")
 
+        recompression = None
+        if kind == "VCF":
+            from starlette.concurrency import run_in_threadpool
+
+            from backend.app.domain.vcf_compression import (
+                VCFCompressionError,
+                compression_of,
+                gzip_to_bgzf,
+            )
+
+            compression = compression_of(staged)
+            if compression == "OTHER":
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        "code": "VCF_COMPRESSION_UNSUPPORTED",
+                        "message": "The VCF is compressed with bzip2, xz, zip or zstd. Upload it uncompressed, "
+                        "or compressed with gzip or bgzip.",
+                    },
+                )
+            if compression == "GZIP":
+                # Ordinary gzip (often a LIMS or a plain `gzip`): re-compressed to BGZF with identical content.
+                bgzf_name = filename if filename.lower().endswith((".gz", ".bgz")) else f"{filename}.gz"
+                bgzf_path = Path(tmp) / f"bgzf-{bgzf_name}"
+                try:
+                    recompression = await run_in_threadpool(gzip_to_bgzf, staged, bgzf_path)
+                except VCFCompressionError as exc:
+                    raise HTTPException(status_code=400, detail={"code": exc.code, "message": str(exc)}) from exc
+                staged.unlink(missing_ok=True)
+                staged = Path(tmp) / bgzf_name
+                bgzf_path.replace(staged)
+                filename = bgzf_name
+                digest_size = staged.stat().st_size
+
         if kind == "VCF":
             artifact_type = ArtifactType.VCF
             build_for_artifact = requested_build
@@ -410,8 +444,9 @@ async def ingest_artifact(
                 "workflow_eligibility": "PENDING_VALIDATION",
                 "ingestion": {
                     "file_kind": "VCF",
-                    "original_filename": filename,
+                    "original_filename": file.filename or filename,
                     "capacity_preflight": capacity_preflight,
+                    **({"recompression": recompression} if recompression else {}),
                 },
             }
         else:
