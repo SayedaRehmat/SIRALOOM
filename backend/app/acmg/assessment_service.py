@@ -1324,6 +1324,7 @@ def _splice_guard_bp4(result: EvaluatorResult, variant_context: dict, predictor_
 
 
 EXPERT_REVIEW_STATUSES = frozenset({"reviewed by expert panel", "practice guideline"})
+MULTIPLE_SUBMITTERS_NO_CONFLICT = "criteria provided, multiple submitters, no conflicts"
 PATHOGENIC_CLASSES = frozenset({"pathogenic", "likely pathogenic", "pathogenic/likely pathogenic"})
 BENIGN_CLASSES = frozenset({"benign", "likely benign", "benign/likely benign"})
 
@@ -1344,6 +1345,17 @@ def _expert_assertion(db: Session, analysis_id: Any, variant_id: Any) -> dict[st
                     "accession": accession, "evidence_id": str(row.id),
                     "direction": "PATHOGENIC" if classification in PATHOGENIC_CLASSES
                     else "BENIGN" if classification in BENIGN_CLASSES else None}
+    # Two-star Pathogenic/Likely pathogenic (several submitters, no conflict): not an expert panel, but strong
+    # enough that automated benign evidence alone must not classify the variant benign. Only the benign side is
+    # held back for these; pathogenic criteria are unaffected.
+    for row in rows:
+        payload = row.payload or {}
+        review = str(payload.get("review_status") or "").strip().lower()
+        classification = str(payload.get("classification") or "").strip().lower()
+        if review == MULTIPLE_SUBMITTERS_NO_CONFLICT and classification in PATHOGENIC_CLASSES:
+            accession = payload.get("accession") or (payload.get("vcv") or {}).get("accession")
+            return {"classification": payload.get("classification"), "review_status": payload.get("review_status"),
+                    "accession": accession, "evidence_id": str(row.id), "direction": "PATHOGENIC"}
     return None
 
 

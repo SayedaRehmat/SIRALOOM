@@ -35,3 +35,29 @@ def test_no_expert_or_uncertain_expert_changes_nothing():
 def test_already_reviewable_results_are_untouched():
     results = [_r("BS1", "BENIGN", status="NOT_MET")]
     assert _expert_panel_conflict_guard(results, EXPERT_P) == results
+
+
+def test_two_star_pathogenic_holds_back_benign_criteria(monkeypatch):
+    """ClinVar Pathogenic with several agreeing submitters: automated benign evidence goes to review."""
+    from types import SimpleNamespace
+
+    import backend.app.acmg.assessment_service as svc
+
+    rows = [SimpleNamespace(id="e1", payload={"review_status": "criteria provided, multiple submitters, no conflicts",
+                                              "classification": "Pathogenic", "accession": "VCV000000009"})]
+    db = SimpleNamespace(scalars=lambda *_a, **_k: SimpleNamespace(all=lambda: rows))
+    expert = svc._expert_assertion(db, "a", "v")
+    assert expert and expert["direction"] == "PATHOGENIC"
+    out = _expert_panel_conflict_guard([_r("BS1", "BENIGN"), _r("BP4", "BENIGN"), _r("PM2", "PATHOGENIC")], expert)
+    assert [r.status for r in out] == ["REQUIRES_REVIEW", "REQUIRES_REVIEW", "PROPOSED"]
+
+
+def test_single_submitter_does_not_trigger(monkeypatch):
+    from types import SimpleNamespace
+
+    import backend.app.acmg.assessment_service as svc
+
+    rows = [SimpleNamespace(id="e1", payload={"review_status": "criteria provided, single submitter",
+                                              "classification": "Pathogenic"})]
+    db = SimpleNamespace(scalars=lambda *_a, **_k: SimpleNamespace(all=lambda: rows))
+    assert svc._expert_assertion(db, "a", "v") is None
