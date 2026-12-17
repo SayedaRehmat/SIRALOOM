@@ -7,7 +7,31 @@ try:
 except ImportError:  # test/dev environments without queue dependencies installed
     Celery = None
 
+STACK_DUMP_SIGNAL_OFFSET = 7  # kill -s $((SIGRTMIN+7)), i.e. `kill -41 <pid>` on Linux
+
+
+def _enable_stack_dump_on_signal(*_args, **_kwargs) -> None:
+    """`kill -41 <worker pid>` (SIGRTMIN+7) writes every thread's Python stack to the worker log.
+
+    Support aid for a laboratory: shows what a long-running analysis is doing (which step, which query)
+    without stopping it and without installing a profiler. A real-time signal is used because Celery's pool
+    uses SIGUSR1 for the soft time limit, which would stop the task.
+    """
+    import faulthandler
+    import signal
+
+    try:
+        faulthandler.register(signal.SIGRTMIN + STACK_DUMP_SIGNAL_OFFSET, all_threads=True, chain=False)
+    except (AttributeError, ValueError, RuntimeError):  # not available on this platform/thread
+        pass
+
+
+_enable_stack_dump_on_signal()
+
 if Celery is not None:
+    from celery.signals import worker_process_init
+
+    worker_process_init.connect(_enable_stack_dump_on_signal, weak=False)
     celery_app = Celery("siraloom", broker=settings.redis_url, backend=settings.redis_url)
     celery_app.conf.update(
         task_track_started=True,
