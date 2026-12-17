@@ -16,6 +16,10 @@ becomes a fixed, automatic step before a release is handed to a laboratory:
   chaos       worker kill, database restart and queue restart while steps run
               (chaos_workflow.py): every disturbed run gives exactly the undisturbed result.
   load        --load N analyses started at once: all finish; none fails.
+  offline     --offline: the containers lose internet access (iptables); an analysis still finishes.
+  genome      --genome-chaos: a whole genome with the database restarted during annotation and ACMG
+              and the queue restarted during population, optionally with --worker-memory (a small
+              server); the result must equal the undisturbed baseline analysis of the same file.
 
     CHAOS_MODE=compose CHAOS_API=https://localhost python3 scripts/validation/release_gate.py \\
         --reference /path/GRCh38.fa --sample-vcf chr20.vcf.gz --sample HG002 \\
@@ -38,7 +42,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from chaos_workflow import Harness, fingerprint, psql
+from chaos_workflow import TERMINAL, Harness, fingerprint, psql
 from generate_edge_case_vcf import generate
 
 GOOD_END = {"REQUIRES_REVIEW", "SUCCEEDED", "COMPLETED"}
@@ -202,6 +206,88 @@ def check_load(sample_vcf: Path, sample: str, count: int, timeout: int) -> dict:
     }
 
 
+def _compose(args: str) -> str:
+    project = os.environ.get("COMPOSE_DIR", "/opt/customer/siraloom")
+    return subprocess.run(["bash", "-c", f"docker compose --project-directory {project} {args}"],
+                          capture_output=True, text=True, check=False).stdout.strip()
+
+
+def check_genome_chaos(spec: str, timeout: int, worker_memory: str | None) -> dict:
+    """A whole genome with the database and the queue restarted mid-run, optionally on a small worker.
+
+    ``spec`` is ``label=/path/genome.vcf.gz:SAMPLE:BASELINE_ANALYSIS_ID``; the result fingerprint must
+    equal the undisturbed baseline analysis of the same file.
+    """
+    from chaos_workflow import inject
+
+    label, _, rest = spec.partition("=")
+    path, sample, baseline_id = rest.rsplit(":", 2)
+    worker = _compose("ps -q worker")
+    if worker_memory:
+        # Smaller server: the worker gets this much memory (and no swap) for the whole run.
+        subprocess.run(["docker", "update", "--memory", worker_memory, "--memory-swap", worker_memory, worker],
+                       check=True, capture_output=True)
+    harness = Harness(Path(path), sample)
+    t0 = time.time()
+    _case_id, analysis = harness.accession(label)
+    harness.call("POST", f"/analyses/{analysis}/start", {})
+    injected = []
+    for step, fault in (("annotate", "db_restart"), ("population", "broker_restart"), ("acmg_assessment", "db_restart")):
+        while time.time() - t0 < timeout:
+            status = harness.step_status(analysis, step)
+            if status == "RUNNING":
+                time.sleep(60)
+                inject(fault)
+                injected.append({"step": step, "fault": fault, "at": time.strftime("%H:%M:%S")})
+                break
+            if status in {"SUCCEEDED", "REQUIRES_REVIEW", "FAILED", "BLOCKED"} or \
+                    psql(f"select status from analyses where id='{analysis}'") in TERMINAL:
+                break
+            time.sleep(20)
+    final = harness.wait_terminal(analysis, timeout, 15)
+    result = {
+        "check": "genome_chaos", "label": label, "analysis_id": analysis, "final_status": final,
+        "seconds": round(time.time() - t0), "injected": injected, "worker_memory_limit": worker_memory,
+        "oom_killed": _compose("ps -q worker") and subprocess.run(
+            ["docker", "inspect", "-f", "{{.State.OOMKilled}}", _compose("ps -q worker")],
+            capture_output=True, text=True, check=False).stdout.strip(),
+        "failed_steps": _failed_steps(analysis),
+    }
+    current, baseline = fingerprint(analysis), fingerprint(baseline_id)
+    result["differences_from_baseline"] = {k: [baseline.get(k), v] for k, v in current.items()
+                                           if k != "steps" and baseline.get(k) != v}
+    result["passed"] = (final in GOOD_END and not result["failed_steps"] and len(injected) == 3
+                        and not result["differences_from_baseline"])
+    if worker_memory:
+        subprocess.run(["docker", "update", "--memory", "0", "--memory-swap", "-1", _compose("ps -q worker")],
+                       capture_output=True, check=False)
+    return result
+
+
+def check_offline(vcf: Path, sample: str, timeout: int) -> dict:
+    """No internet for the installation's containers (only private networks): the analysis still finishes."""
+    network = os.environ.get("COMPOSE_NETWORK", "siraloom_default")
+    subnet = subprocess.run(["docker", "network", "inspect", network, "-f", "{{range .IPAM.Config}}{{.Subnet}}{{end}}"],
+                            capture_output=True, text=True, check=True).stdout.strip()
+    rules = [["-s", subnet, "-j", "REJECT"]] + [
+        ["-s", subnet, "-d", private, "-j", "RETURN"]
+        for private in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")
+    ]
+    for rule in rules:  # inserted at the top, so the RETURN rules end up before the REJECT
+        subprocess.run(["iptables", "-I", "DOCKER-USER", *rule], check=True)
+    try:
+        probe = subprocess.run(["docker", "exec", _compose("ps -q worker"), "python", "-c",
+                                "import urllib.request;urllib.request.urlopen('https://www.ncbi.nlm.nih.gov',timeout=10)"],
+                               capture_output=True, text=True, check=False)
+        run = run_one(vcf, sample, "offline", timeout)
+    finally:
+        for rule in rules:
+            subprocess.run(["iptables", "-D", "DOCKER-USER", *rule], check=False)
+    run.update({"check": "offline", "internet_blocked": probe.returncode != 0})
+    run["passed"] = run["internet_blocked"] and run["final_status"] in GOOD_END and not run["failed_steps"]
+    return run
+
+
 def _markdown(summary: dict) -> str:
     lines = [f"# Release gate {summary['release']}", "",
              (f"Started {summary['started']}, finished {summary['finished']}. "
@@ -223,7 +309,11 @@ def main() -> int:
     parser.add_argument("--sample", required=True, help="sample name in --sample-vcf")
     parser.add_argument("--case", action="append", default=[], help="label=/path/file.vcf.gz:SAMPLE (repeatable)")
     parser.add_argument("--load", type=int, default=0, help="number of analyses started at once")
-    parser.add_argument("--skip", nargs="*", default=[], choices=["edge", "unreadable", "callers", "chaos", "load"])
+    parser.add_argument("--skip", nargs="*", default=[],
+                        choices=["edge", "unreadable", "callers", "chaos", "load", "offline", "genome_chaos"])
+    parser.add_argument("--genome-chaos", help="label=/path/genome.vcf.gz:SAMPLE:BASELINE_ANALYSIS_ID")
+    parser.add_argument("--worker-memory", help="memory limit for the worker during --genome-chaos, e.g. 16g")
+    parser.add_argument("--offline", action="store_true", help="also run one analysis with internet blocked (root)")
     parser.add_argument("--baseline", type=Path, help="release-gate.json of the previous release")
     parser.add_argument("--timeout", type=int, default=6 * 3600)
     parser.add_argument("--out", type=Path, required=True)
@@ -255,6 +345,12 @@ def main() -> int:
         save()
     if args.load and "load" not in args.skip:
         summary["results"].append(check_load(args.sample_vcf, args.sample, args.load, args.timeout))
+        save()
+    if args.offline and "offline" not in args.skip:
+        summary["results"].append(check_offline(args.sample_vcf, args.sample, args.timeout))
+        save()
+    if args.genome_chaos and "genome_chaos" not in args.skip:
+        summary["results"].append(check_genome_chaos(args.genome_chaos, args.timeout, args.worker_memory))
         save()
     save()
     print(_markdown(summary))
