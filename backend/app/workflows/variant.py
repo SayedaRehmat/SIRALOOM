@@ -3175,23 +3175,25 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     # Reuse is allowed only for the exact governed observation
                     # identity. A row from another resource release must never be
                     # mistaken for the current annotation result.
-                    existing_rows = db.scalars(
-                        select(Annotation).where(
-                            Annotation.analysis_id == analysis.id,
-                            Annotation.provider_name == provider.provider_id,
-                            Annotation.provider_version == provider.provider_version,
-                            Annotation.resource_id == annotation_resource.id,
-                            Annotation.resource_version == annotation_resource.version,
-                            Annotation.variant_id.in_(list(variant_ids.values())),
-                        )
-                    ).all()
+                    # Which variants of this partition already have the exact governed observation. Only ids are
+                    # read here: loading every completed partition's full payloads to check existence made resuming
+                    # a whole genome take tens of minutes and tens of GB of memory (validation laboratory).
+                    existing_filter = (
+                        Annotation.analysis_id == analysis.id,
+                        Annotation.provider_name == provider.provider_id,
+                        Annotation.provider_version == provider.provider_version,
+                        Annotation.resource_id == annotation_resource.id,
+                        Annotation.resource_version == annotation_resource.version,
+                        Annotation.variant_id.in_(list(variant_ids.values())),
+                    )
+                    existing_variant_ids = set(db.scalars(select(Annotation.variant_id).where(*existing_filter)).all())
 
                     # Legacy/unbound or resource-drifted observations are unsafe to
                     # merge into the current governed result set. Fail closed rather
                     # than allowing the same analysis to contain scientifically
                     # ambiguous annotation releases.
-                    conflicting_rows = db.scalars(
-                        select(Annotation).where(
+                    conflicting = db.scalar(
+                        select(Annotation.id).where(
                             Annotation.analysis_id == analysis.id,
                             Annotation.provider_name == provider.provider_id,
                             Annotation.variant_id.in_(list(variant_ids.values())),
@@ -3202,31 +3204,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 Annotation.resource_version.is_(None),
                                 Annotation.resource_version != annotation_resource.version,
                             ),
-                        )
-                    ).all()
-                    if conflicting_rows:
+                        ).limit(1)
+                    )
+                    if conflicting is not None:
                         raise ResourceConsumptionError(
                             "ANNOTATION_OBSERVATION_IDENTITY_CONFLICT",
                             "Existing annotation observations for this analysis use a different "
                             "provider/resource identity; the analysis cannot silently mix annotation releases.",
                         )
 
-                    existing_variant_rows = {
-                        row.id: row for row in db.scalars(
-                            select(Variant).where(Variant.id.in_(list(variant_ids.values())))
-                        ).all()
-                    }
-                    existing_keys = {
-                        canonical_key(
-                            normalize_build(analysis.reference_build),
-                            existing_variant_rows[ann.variant_id].chromosome,
-                            existing_variant_rows[ann.variant_id].position,
-                            existing_variant_rows[ann.variant_id].reference,
-                            existing_variant_rows[ann.variant_id].alternate,
-                        )
-                        for ann in existing_rows
-                        if ann.variant_id in existing_variant_rows
-                    }
+                    existing_keys = {key for key, vid in variant_ids.items() if vid in existing_variant_ids}
                     checkpoint = _batch_checkpoint(annotation_step, start, end)
                     if checkpoint.get("status") == "SUCCEEDED" and all(k in existing_keys for k in variant_ids):
                         if partition.status == "RUNNING" and partition.lease_owner == worker_id:
@@ -3366,6 +3353,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         )
                         raise
 
+                    existing_rows = db.scalars(select(Annotation).where(*existing_filter)).all() if existing_variant_ids else []
                     new_count, returned_rows = _persist_annotation_batch_rows(
                         db,
                         analysis=analysis,
