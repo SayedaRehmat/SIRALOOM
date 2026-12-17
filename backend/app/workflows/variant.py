@@ -2862,58 +2862,78 @@ def run_variant_analysis(analysis_id: UUID) -> None:
         # Build/rebuild a durable logical partition manifest and persist canonical
         # Variant identities batch-by-batch. This is the memory boundary for all
         # downstream steps; only one bounded partition is resident at a time.
-        existing_partitions = db.scalars(select(AnalysisPartition).where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize").order_by(AnalysisPartition.ordinal)).all()
-        if not existing_partitions or sum(p.variant_count for p in existing_partitions) != int((normalization_step.metadata_json or {}).get("record_count", 0) or 0):
+        # Counts only: loading every partition row (each carries its partition's per-variant calls) held the
+        # whole genome's calls in memory on every resume (18-40 GB on the validation laboratory).
+        recorded_count = int((normalization_step.metadata_json or {}).get("record_count", 0) or 0)
+        normalize_partition_count, normalize_variant_total = db.execute(
+            select(func.count(AnalysisPartition.id), func.coalesce(func.sum(AnalysisPartition.variant_count), 0))
+            .where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize")
+        ).one()
+        annotate_partition_count = db.scalar(
+            select(func.count(AnalysisPartition.id))
+            .where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "annotate")
+        ) or 0
+        # The annotate partitions are created only after the normalize manifest (partitions, canonical variants and
+        # per-variant calls) was completely written, so a matching set proves it is complete. A resumed analysis
+        # then reuses it instead of re-reading the whole normalized file and rewriting every partition (35 minutes
+        # per resume for a genome).
+        manifest_complete = (
+            normalize_partition_count > 0
+            and int(normalize_variant_total) == recorded_count
+            and annotate_partition_count == normalize_partition_count
+            and int((normalization_step.metadata_json or {}).get("partition_count", -1) or -1) == normalize_partition_count
+        )
+        if not manifest_complete and (normalize_partition_count == 0 or int(normalize_variant_total) != recorded_count):
             db.query(AnalysisPartition).filter(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize").delete(synchronize_session=False)
             db.commit()
-            existing_partitions = []
+        if not manifest_complete:
 
-        ordinal = 0
-        total_variants = 0
-        normalization_exclusions: dict[str, int] = {}
-        for start, batch in _iter_variant_batches(
-            normalized_path,
-            reference_build,
-            partition_size,
-            exclusion_stats=normalization_exclusions,
-            sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
-        ):
-            end = start + len(batch)
-            partition_key = _batch_key(start, end)
-            part = db.scalar(select(AnalysisPartition).where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize", AnalysisPartition.partition_key == partition_key))
-            if part is None:
-                part = AnalysisPartition(id=__import__("uuid").uuid4(), analysis_id=analysis.id, step_id="normalize", partition_key=partition_key, ordinal=ordinal, record_start=start, record_end=end, variant_count=len(batch), status="READY", input_artifact_id=normalized_artifact.id, metadata_json={"genome_build": reference_build})
-                db.add(part)
-            else:
-                # A resumed workflow reparses the immutable normalized artifact
-                # to rebuild its in-memory batch cursor, but completed durable
-                # partitions must remain terminal and must not become schedulable
-                # again after a human review gate.
-                if part.status != "SUCCEEDED":
-                    part.status = "READY"
-                part.variant_count = len(batch)
-                part.input_artifact_id = normalized_artifact.id
-            rows = _persist_canonical_variants(db, batch, reference_build)
-            part.metadata_json = _normalized_partition_metadata(rows, batch)
-            total_variants += len(batch)
-            ordinal += 1
+            ordinal = 0
+            total_variants = 0
+            normalization_exclusions: dict[str, int] = {}
+            for start, batch in _iter_variant_batches(
+                normalized_path,
+                reference_build,
+                partition_size,
+                exclusion_stats=normalization_exclusions,
+                sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
+            ):
+                end = start + len(batch)
+                partition_key = _batch_key(start, end)
+                part = db.scalar(select(AnalysisPartition).where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize", AnalysisPartition.partition_key == partition_key))
+                if part is None:
+                    part = AnalysisPartition(id=__import__("uuid").uuid4(), analysis_id=analysis.id, step_id="normalize", partition_key=partition_key, ordinal=ordinal, record_start=start, record_end=end, variant_count=len(batch), status="READY", input_artifact_id=normalized_artifact.id, metadata_json={"genome_build": reference_build})
+                    db.add(part)
+                else:
+                    # A resumed workflow reparses the immutable normalized artifact
+                    # to rebuild its in-memory batch cursor, but completed durable
+                    # partitions must remain terminal and must not become schedulable
+                    # again after a human review gate.
+                    if part.status != "SUCCEEDED":
+                        part.status = "READY"
+                    part.variant_count = len(batch)
+                    part.input_artifact_id = normalized_artifact.id
+                rows = _persist_canonical_variants(db, batch, reference_build)
+                part.metadata_json = _normalized_partition_metadata(rows, batch)
+                total_variants += len(batch)
+                ordinal += 1
+                db.commit()
+
+            normalization_step.metadata_json = {
+                **(normalization_step.metadata_json or {}),
+                "partition_count": ordinal,
+                "record_count": total_variants,
+                "partition_size": partition_size,
+                "streaming": True,
+                "normalized_allele_record_count": normalization_exclusions.get(
+                    "normalized_allele_records", 0
+                ),
+                "excluded_reference_only_genotype_allele_count": normalization_exclusions.get(
+                    "reference_only_genotype_alleles", 0
+                ),
+            }
+            normalization_step.last_heartbeat = _now()
             db.commit()
-
-        normalization_step.metadata_json = {
-            **(normalization_step.metadata_json or {}),
-            "partition_count": ordinal,
-            "record_count": total_variants,
-            "partition_size": partition_size,
-            "streaming": True,
-            "normalized_allele_record_count": normalization_exclusions.get(
-                "normalized_allele_records", 0
-            ),
-            "excluded_reference_only_genotype_allele_count": normalization_exclusions.get(
-                "reference_only_genotype_alleles", 0
-            ),
-        }
-        normalization_step.last_heartbeat = _now()
-        db.commit()
         _ensure_execution_partitions(db, analysis.id, "normalize", "annotate")
 
         # 3. Annotation is selected from the governed execution plan.
