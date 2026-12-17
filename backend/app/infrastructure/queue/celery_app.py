@@ -7,7 +7,31 @@ try:
 except ImportError:  # test/dev environments without queue dependencies installed
     Celery = None
 
+STACK_DUMP_SIGNAL_OFFSET = 7  # kill -s $((SIGRTMIN+7)), i.e. `kill -41 <pid>` on Linux
+
+
+def _enable_stack_dump_on_signal(*_args, **_kwargs) -> None:
+    """`kill -41 <worker pid>` (SIGRTMIN+7) writes every thread's Python stack to the worker log.
+
+    Support aid for a laboratory: shows what a long-running analysis is doing (which step, which query)
+    without stopping it and without installing a profiler. A real-time signal is used because Celery's pool
+    uses SIGUSR1 for the soft time limit, which would stop the task.
+    """
+    import faulthandler
+    import signal
+
+    try:
+        faulthandler.register(signal.SIGRTMIN + STACK_DUMP_SIGNAL_OFFSET, all_threads=True, chain=False)
+    except (AttributeError, ValueError, RuntimeError):  # not available on this platform/thread
+        pass
+
+
+_enable_stack_dump_on_signal()
+
 if Celery is not None:
+    from celery.signals import worker_process_init
+
+    worker_process_init.connect(_enable_stack_dump_on_signal, weak=False)
     celery_app = Celery("siraloom", broker=settings.redis_url, backend=settings.redis_url)
     celery_app.conf.update(
         task_track_started=True,
@@ -21,6 +45,22 @@ if Celery is not None:
         beat_schedule={
             "discover-scientific-resource-releases-daily": {
                 "task": "siraloom.discover_scientific_resources",
+                "schedule": 86400.0,
+            },
+            "prepare-derived-resource-indexes": {
+                "task": "siraloom.prepare_derived_resource_indexes",
+                "schedule": 21600.0,
+            },
+            "deliver-integration-messages": {
+                "task": "siraloom.deliver_integration_messages",
+                "schedule": 60.0,
+            },
+            "check-system-readiness-daily": {
+                "task": "siraloom.check_system_readiness",
+                "schedule": 86400.0,
+            },
+            "check-resource-currency-daily": {
+                "task": "siraloom.check_resource_currency",
                 "schedule": 86400.0,
             },
             "scan-reanalysis-resources-daily": {
@@ -1140,6 +1180,116 @@ if Celery is not None:
                 dispatched += 1
         return {"inspected": len(pending_ids), "dispatched": dispatched}
 
+
+    @celery_app.task(name="siraloom.prepare_derived_resource_indexes", autoretry_for=(), acks_late=True)
+    def prepare_derived_resource_indexes():
+        """Rebuild derived query indexes of active resources whose index is missing or from an older schema.
+
+        After an upgrade that changes a derived index format (for example the ClinVar index), active
+        resources are re-indexed here, outside patient analyses, instead of during the first
+        analysis's evidence step. Already-current indexes are confirmed without rebuilding.
+        """
+        from pathlib import Path
+
+        from sqlalchemy import select
+
+        from backend.app.adapters.evidence.clinvar import ClinVarProviderError, build_release_index
+        from backend.app.infrastructure.audit.service import AuditService
+        from backend.app.infrastructure.db.models import Resource
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        import redis as redis_lib
+
+        # One build at a time across all workers: a full ClinVar index is hours of CPU and about 12 GB.
+        lock = redis_lib.Redis.from_url(settings.redis_url).lock("siraloom:derived-index-build", timeout=6 * 3600,
+                                                                  blocking=False)
+        if not lock.acquire(blocking=False):
+            return {"skipped": "another worker is preparing derived indexes"}
+        db = SessionLocal()
+        prepared = []
+        try:
+            for resource in db.scalars(select(Resource).where(
+                Resource.status == "ACTIVE", Resource.provider == "NCBI ClinVar")).all():
+                path = Path(str(resource.location or ""))
+                if not path.is_file():
+                    continue
+                for build in ([resource.genome_build] if resource.genome_build else ["GRCh38", "GRCh37"]):
+                    try:
+                        result = build_release_index(xml_path=path, resource_id=resource.id,
+                                                     resource_version=resource.version, genome_build=build,
+                                                     index_root=settings.resource_cache_root)
+                    except (ClinVarProviderError, OSError) as exc:
+                        result = {"error": str(exc)[:500]}
+                    prepared.append({"resource_id": str(resource.id), "build": build,
+                                     **{k: result.get(k) for k in ("reused_existing_index", "distinct_variants", "error")}})
+                    if not result.get("reused_existing_index"):
+                        AuditService(db).record(
+                            event_type="RESOURCE_DERIVED_INDEX_PREPARED", case_id=None, analysis_id=None,
+                            actor_type="SYSTEM", actor_id="resource-maintenance", subject_type="RESOURCE",
+                            subject_id=str(resource.id), operation="INDEX", reason="Derived index missing or outdated",
+                            payload=prepared[-1])
+                        db.commit()
+            return {"prepared": prepared}
+        finally:
+            db.close()
+            try:
+                lock.release()
+            except Exception:  # expired or already released
+                pass
+
+    from celery.signals import worker_ready
+
+    @worker_ready.connect
+    def _prepare_indexes_after_start(sender=None, **_kwargs):
+        """After an install or upgrade, rebuild outdated derived indexes now rather than at the next 6-hour run
+        or inside the first patient's analysis."""
+        try:
+            celery_app.send_task("siraloom.prepare_derived_resource_indexes", countdown=30)
+        except Exception:  # broker not reachable yet: the periodic schedule still covers it
+            pass
+
+    @celery_app.task(name="siraloom.worker_readiness", autoretry_for=(), acks_late=False)
+    def worker_readiness(resource_ids):
+        """Readiness checks that must run where analyses run (tools in the worker image, mounted data)."""
+        from backend.app.domain.system_readiness import worker_side_checks
+
+        return worker_side_checks(list(resource_ids or []))
+
+    @celery_app.task(name="siraloom.check_system_readiness", autoretry_for=(), acks_late=True)
+    def check_system_readiness():
+        """Run the laboratory readiness check and notify stewards of anything that would stop an analysis."""
+        from backend.app.domain.system_readiness import notify_readiness_failures
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            return {"notifications": notify_readiness_failures(db)}
+        finally:
+            db.close()
+
+    @celery_app.task(name="siraloom.check_resource_currency", autoretry_for=(), acks_late=True)
+    def check_resource_currency():
+        """Notify resource stewards when an active resource is older than its publisher's release cycle."""
+        from backend.app.domain.resource_currency import notify_stale_resources
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            return {"notifications": notify_stale_resources(db)}
+        finally:
+            db.close()
+
+    @celery_app.task(name="siraloom.deliver_integration_messages", autoretry_for=(), acks_late=True)
+    def deliver_integration_messages():
+        """Send signed results to the laboratory's LIMS / interface engine, with retries."""
+        from backend.app.infrastructure.db.session import SessionLocal
+        from backend.app.integration.service import deliver_pending
+
+        db = SessionLocal()
+        try:
+            return deliver_pending(db)
+        finally:
+            db.close()
 
     @celery_app.task(name="siraloom.recover_abandoned_analysis_executions", autoretry_for=(), acks_late=True)
     def recover_abandoned_analysis_executions():

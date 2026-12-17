@@ -555,6 +555,8 @@ class Annotation(Base):
             sqlite_where=text("resource_id IS NOT NULL"),
             postgresql_where=text("resource_id IS NOT NULL"),
         ),
+        # Keyset pagination of one analysis's annotations (evidence building over a whole genome).
+        Index("ix_annotations_analysis_created_id", "analysis_id", "created_at", "id"),
     )
 
 class Resource(Base):
@@ -897,7 +899,11 @@ class Evidence(Base):
     created_by_id: Mapped[str] = mapped_column(Text)
     evidence_fingerprint: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    __table_args__ = (UniqueConstraint("analysis_id", "evidence_fingerprint"),)
+    __table_args__ = (
+        UniqueConstraint("analysis_id", "evidence_fingerprint"),
+        # Per-variant lookups in evidence building and ACMG assessment (migration 0071).
+        Index("ix_evidence_analysis_variant", "analysis_id", "variant_id"),
+    )
 
 
 class ACMGSourceAssertion(Base):
@@ -1435,3 +1441,45 @@ class LaboratoryPolicy(Base):
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     approved_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class IntegrationCredential(Base):
+    """A machine credential for the laboratory's LIMS or interface engine (only its SHA-256 is stored)."""
+    __tablename__ = "integration_credentials"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    key_sha256: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    key_prefix: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class IntegrationMessage(Base):
+    """An order received from, or a result sent to, the laboratory's LIMS / hospital system.
+
+    Inbound messages are idempotent on (organization, direction, control id): a resent order returns the
+    original acknowledgement and never creates a second case. Outbound results are retried until the
+    receiver acknowledges them.
+    """
+    __tablename__ = "integration_messages"
+    __table_args__ = (UniqueConstraint("organization_id", "direction", "control_id", name="uq_integration_message"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    direction: Mapped[str] = mapped_column(Text, nullable=False)          # INBOUND | OUTBOUND
+    protocol: Mapped[str] = mapped_column(Text, nullable=False)           # HL7V2 | FHIR
+    message_type: Mapped[str] = mapped_column(Text, nullable=False)
+    control_id: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)             # ACCEPTED | REJECTED | PENDING | DELIVERED | FAILED
+    case_id: Mapped[UUID | None] = mapped_column(ForeignKey("cases.id"))
+    report_id: Mapped[UUID | None] = mapped_column(ForeignKey("reports.id"))
+    placer_order_number: Mapped[str | None] = mapped_column(Text)
+    payload: Mapped[str] = mapped_column(Text, nullable=False)
+    response: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

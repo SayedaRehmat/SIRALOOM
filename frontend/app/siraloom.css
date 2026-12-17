@@ -149,3 +149,33 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .pedigree-entry h2 { margin: 0 0 12px; font-size: 1.05rem; }
 .siraloom-workspace .pedigree-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px; }
 .siraloom-workspace .pedigree-form label { display: grid; gap: 4px; font-size: .85rem; }
+
+/* Analysis pipeline: plain name for the laboratory, versions folded under Technical details */
+.pipeline-summary { display: grid; gap: 4px; margin: 4px 0 12px; }
+.pipeline-summary .field-label { font-size: 0.85em; color: var(--muted, #5b6472); }
+.pipeline-summary details summary { cursor: pointer; font-size: 0.85em; color: var(--muted, #5b6472); }
+.pipeline-summary details[open] { display: grid; gap: 6px; }
+
+/* System readiness */
+.readiness-panel { margin-bottom: 16px; }
+.readiness-summary { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 8px 0 12px; }
+.readiness-area h3 { font-size: 13px; margin: 12px 0 6px; }
+.readiness-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.readiness-row { display: grid; grid-template-columns: 90px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.readiness-row.fail { border-color: var(--sl-danger-bg); }
+.readiness-action { margin-top: 4px; font-size: 12px; font-weight: 600; }
+.inline-check { display: inline-flex; gap: 6px; align-items: center; font-weight: 500; }
+
+/* Expert-panel cut-off pack */
+.cutoff-pack .muted-row td { opacity: .75; }
+.cutoff-quote { margin: 0; font-size: 12px; max-width: 520px; border-inline-start: 3px solid var(--border); padding-inline-start: 8px; }
+.cutoff-note { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.cutoff-approve { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end; margin-top: 12px; }
+
+/* Most likely diagnosis */
+.candidate-list { display: grid; gap: 10px; padding-inline-start: 0; list-style: none; }
+.candidate-list > li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.candidate-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.candidate-list ul { margin: 6px 0; padding-inline-start: 18px; font-size: 13px; }
+.note-suggestions { list-style: none; padding: 0; display: grid; gap: 6px; margin-top: 8px; }
+.overdue-row td { color: var(--danger); }

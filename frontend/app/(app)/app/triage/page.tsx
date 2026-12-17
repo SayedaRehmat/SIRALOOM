@@ -5,11 +5,12 @@ import { FormEvent, useEffect, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { DiagnosisCandidates } from "../../../../components/diagnosis-candidates";
 
 type TriageVariant = {
   variant_id: string; gene: string; chromosome: string; position: number; reference: string; alternate: string;
   consequence: string; protein_change: string; impact: string; zygosity: string; triage_frequency: number | null;
-  triage_frequency_source: string | null; clinvar_significance: string; classification: string; tier: string; tier_reasons: string[]; phenotype_rank: number | null; phenotype_score: number | null; exomiser_combined_score: number | null;
+  triage_frequency_source: string | null; clinvar_significance: string; classification: string; tier: string; tier_reasons: string[]; phenotype_rank: number | null; phenotype_score: number | null; exomiser_combined_score: number | null; in_house_cases?: number; in_house_cases_total?: number;
 };
 type TriageResult = { phenotype_prioritisation?: { exomiser_version?: string; genome_data_version?: string; phenotype_data_version?: string; hpo_terms?: { present: string[] } } | null; case_panels?: { name: string; version: string }[]; analysed_variants: number; tier_counts: Record<string, number>; basis: Record<string, string>; request: { frequency_threshold: number }; variants: TriageVariant[] };
 
@@ -70,12 +71,13 @@ export default function TriagePage() {
         <button className="button secondary" type="button" onClick={runExomiser}>{t("triage.runPrioritisation")}</button></div>
         {message && <p className="form-message" role="status">{message}</p>}
       </form>
+      <DiagnosisCandidates analysisId={analysisId} />
       {result && <section className="panel">
         <div className="panel-head"><h3>{result.variants.length} {t("triage.candidates")} · {result.analysed_variants} {t("triage.analysed")}</h3>
           <div className="queue-badges">{["TIER_1", "TIER_2", "TIER_3", "UNTIERED"].map(tier => <span key={tier} className={`badge ${tierClass(tier)}`}>{pretty(tier)}: {result.tier_counts[tier] ?? 0}</span>)}</div></div>
         {result.phenotype_prioritisation ? <p><strong>{t("triage.prioritisation")}:</strong> Exomiser {result.phenotype_prioritisation.exomiser_version} · {t("triage.dataVersion")} {result.phenotype_prioritisation.genome_data_version}/{result.phenotype_prioritisation.phenotype_data_version} · HPO {result.phenotype_prioritisation.hpo_terms?.present?.join(", ")}</p> : <p><small>{t("triage.noPrioritisation")}</small></p>}{result.case_panels?.length ? <p><strong>{t("nav.panels")}:</strong> {result.case_panels.map(p => `${p.name} v${p.version}`).join(", ")}</p> : null}<small>{t("triage.basis")}: {result.basis.impact} · {result.basis.tiering} · {result.basis.frequency} ({t("triage.threshold")} {result.request.frequency_threshold})</small>
         <div className="table-scroll"><table className="data-table">
-          <thead><tr><th>{t("triage.col.tier")}</th><th>{t("triage.col.gene")}</th><th>{t("triage.col.variant")}</th><th>{t("triage.col.consequence")}</th><th>{t("triage.col.zygosity")}</th><th>{t("triage.col.phenotype")}</th><th>{t("triage.col.frequency")}</th><th>{t("triage.col.clinvar")}</th><th>{t("triage.col.classification")}</th><th>{t("triage.col.reasons")}</th><th /></tr></thead>
+          <thead><tr><th>{t("triage.col.tier")}</th><th>{t("triage.col.gene")}</th><th>{t("triage.col.variant")}</th><th>{t("triage.col.consequence")}</th><th>{t("triage.col.zygosity")}</th><th>{t("triage.col.phenotype")}</th><th>{t("triage.col.frequency")}</th><th>{t("triage.col.inHouse")}</th><th>{t("triage.col.clinvar")}</th><th>{t("triage.col.classification")}</th><th>{t("triage.col.reasons")}</th><th /></tr></thead>
           <tbody>{result.variants.map(v => <tr key={v.variant_id}>
             <td><span className={`badge ${tierClass(v.tier)}`}>{pretty(v.tier)}</span></td>
             <td><strong>{v.gene || "—"}</strong></td>
@@ -84,6 +86,7 @@ export default function TriagePage() {
             <td>{pretty(v.zygosity)}</td>
             <td>{v.phenotype_rank == null ? "—" : `#${v.phenotype_rank}`}<br /><small>{v.exomiser_combined_score == null ? "" : `${t("triage.combined")} ${v.exomiser_combined_score.toFixed(3)} · ${t("triage.phenotypeScore")} ${v.phenotype_score?.toFixed(3) ?? "—"}`}</small></td>
             <td>{v.triage_frequency == null ? "—" : v.triage_frequency.toExponential(2)}<br /><small>{v.triage_frequency_source ?? ""}</small></td>
+            <td>{v.in_house_cases == null ? "—" : `${v.in_house_cases} / ${v.in_house_cases_total}`}</td>
             <td>{pretty(v.clinvar_significance)}</td>
             <td>{pretty(v.classification)}</td>
             <td><small>{v.tier_reasons.join(" · ")}</small></td>

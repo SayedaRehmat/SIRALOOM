@@ -781,3 +781,82 @@ def test_vep_records_intergenic_consequence_for_alleles_outside_transcripts():
     ).observations[0]
     assert observation["effect"] == "intergenic_variant"
     assert normalize_annotation_payload("VEP", observation)["effect"] == "intergenic_variant"
+
+
+def _input_record(index, variant):
+    return {
+        "id": f"SIRALOOM_{index}",
+        "input": f"{variant.chromosome}\t{variant.position}\tSIRALOOM_{index}\t{variant.reference}\t{variant.alternate}\t.\t.\t.",
+        "transcript_consequences": [],
+    }
+
+
+def _variants(count):
+    return [
+        CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100 + i, reference="A", alternate="G")
+        for i in range(count)
+    ]
+
+
+def test_records_vep_declines_with_a_reason_are_quarantined_not_fatal():
+    """Bounded quarantine: a record VEP skips with a stated reason becomes an explicit 'not annotated' row."""
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variants = _variants(10)
+    records = [_input_record(i, v) for i, v in enumerate(variants) if i != 3]
+    result = ProviderRawResult("annotate", records, "digest", {"vep_skipped_reasons": {3: "Chromosome not found"}})
+
+    normalized = provider.normalize_result(result, inputs={"variants": variants, "genome_build": "GRCh38"})
+
+    assert len(normalized.observations) == 10
+    quarantined = [r for r in normalized.observations if r.get("annotation_quarantine")]
+    assert len(quarantined) == 1
+    assert quarantined[0]["pos"] == 103
+    assert quarantined[0]["annotation_quarantine"]["reason"] == "Chromosome not found"
+
+
+def test_records_vep_leaves_out_without_a_reason_still_stop_the_batch():
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variants = _variants(10)
+    records = [_input_record(i, v) for i, v in enumerate(variants) if i != 3]
+
+    with pytest.raises(VEPProviderError, match="unexplained=1"):
+        provider.normalize_result(
+            ProviderRawResult("annotate", records, "digest", {}),
+            inputs={"variants": variants, "genome_build": "GRCh38"},
+        )
+
+
+def test_more_declined_records_than_the_bounded_share_stop_the_batch():
+    """Many skipped records mean a systematic problem (build, cache, naming), not odd records."""
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variants = _variants(20)
+    records = [_input_record(i, v) for i, v in enumerate(variants) if i >= 6]
+    reasons = {i: "Chromosome not found" for i in range(6)}
+
+    with pytest.raises(VEPProviderError, match="allowed=5"):
+        provider.normalize_result(
+            ProviderRawResult("annotate", records, "digest", {"vep_skipped_reasons": reasons}),
+            inputs={"variants": variants, "genome_build": "GRCh38"},
+        )
+
+
+def test_duplicate_alleles_in_one_batch_are_annotated_once(monkeypatch):
+    """Lab run 16 Dec: a DRAGEN whole genome failed annotation with 'VEP request contains duplicate normalized
+    alleles' (overlapping records normalizing to the same allele)."""
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variant = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100, reference="A", alternate="G")
+    twin = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100, reference="A", alternate="G")
+    other = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=101, reference="C", alternate="T")
+    seen = {}
+
+    monkeypatch.setattr(provider, "verify_local_runtime", lambda build: {})
+
+    def fake_execute(request):
+        seen["variants"] = request.payload["variants"]
+        return ProviderRawResult("annotate", [_input_record(i, v) for i, v in enumerate(request.payload["variants"])],
+                                 "digest", {})
+
+    monkeypatch.setattr(provider, "execute", fake_execute)
+    observations = provider.annotate([variant, twin, other], {"genome_build": "GRCh38"})
+    assert len(seen["variants"]) == 2
+    assert sorted(o["pos"] for o in observations) == [100, 101]

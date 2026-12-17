@@ -1004,7 +1004,7 @@ def test_real_workflow_recovers_population_evidence_and_acmg_after_commits(
                 assert executions[0].status == "FAILED"
                 assert executions[0].error_code == "CLINGEN_VARIANT_PATHOGENICITY_QUERY_FAILED"
                 assert evidence_step.status == StepStatus.RUNNING
-                assert evidence_step.metadata_json["batches"]["0:1"]["status"] == "RUNNING"
+                assert evidence_step.metadata_json["batches"]["scoped:0:1"]["status"] == "RUNNING"
             return
         try:
             workflow.run_variant_analysis(analysis_id)
@@ -1123,7 +1123,7 @@ def test_real_workflow_recovers_population_evidence_and_acmg_after_commits(
             else:
                 assert all(row.status == "FAILED" for row in hpo_executions)
                 assert all(row.error_code == "HPO_ONTOLOGY_RESOURCE_INVALID" for row in hpo_executions)
-            assert evidence_step.metadata_json["batches"]["0:1"]["status"] == "RUNNING"
+            assert evidence_step.metadata_json["batches"]["scoped:0:1"]["status"] == "RUNNING"
             assert clinvar_calls["count"] == 1
             hpo_execution_count = db.scalar(select(func.count(ResourceExecutionRecord.id)).where(
                 ResourceExecutionRecord.analysis_id == analysis_id,
@@ -1314,7 +1314,7 @@ def test_real_workflow_recovers_population_evidence_and_acmg_after_commits(
                         "ACMG_ASSESSMENT_REQUIRES_MANUAL_REVIEW",
                     )),
                 ))
-                assert acmg_step.metadata_json["batches"]["0:1"]["status"] == "RUNNING"
+                assert acmg_step.metadata_json["batches"]["scoped:0:1"]["status"] == "RUNNING"
                 assert stage_event_count == 0
                 assert tuple(db.scalars(select(ACMGAssessment.id).where(
                     ACMGAssessment.analysis_id == analysis_id,
@@ -1341,7 +1341,7 @@ def test_real_workflow_recovers_population_evidence_and_acmg_after_commits(
                     )),
                 ))
                 assert acmg_worker_loss["injected"]
-                assert acmg_step.metadata_json["batches"]["0:1"]["status"] == "SUCCEEDED"
+                assert acmg_step.metadata_json["batches"]["scoped:0:1"]["status"] == "SUCCEEDED"
                 assert final_assessment_ids == acmg_persisted_ids["assessments"]
                 assert final_classification_ids == acmg_persisted_ids["classifications"]
                 assert stage_event_count == 1

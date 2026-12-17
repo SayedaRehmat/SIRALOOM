@@ -69,13 +69,13 @@ def test_running_analysis_stops_at_next_step_boundary(monkeypatch, tmp_path):
     engine, local, store, analysis_id, *_ = _setup(tmp_path, AnalysisStatus.QUEUED)
     workflow = _patch(monkeypatch, local, store)
 
-    def validate_then_user_cancels(_path):
+    def validate_then_user_cancels(path, *_args, **_kwargs):
         with local() as other:  # the user's cancel request, from another session
             other.get(Analysis, analysis_id).status = AnalysisStatus.CANCEL_REQUESTED
             other.commit()
-        return {"records": 1, "warning_codes": []}
+        return {"path": path, "applied": False, "profile": {"records": 1, "warning_codes": []}}
 
-    monkeypatch.setattr(workflow, "validate_vcf_strict", validate_then_user_cancels)
+    monkeypatch.setattr(workflow, "sieve_vcf", validate_then_user_cancels)
     workflow.run_variant_analysis(analysis_id)
     with local() as db:
         assert db.get(Analysis, analysis_id).status == AnalysisStatus.CANCELLED

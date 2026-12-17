@@ -6,6 +6,7 @@ import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { reanalysisActionState } from "../../../../lib/reanalysis-status.mjs";
+import { SystemReadiness } from "../../../../components/system-readiness";
 
 
 
@@ -235,6 +236,8 @@ export default function OperationsPage() {
         <button className="button secondary" onClick={() => void load()} disabled={busy}>{copy.refresh}</button>
       </header>
       {message && <div className="notice" role="status">{message}</div>}
+
+      <SystemReadiness apiFetch={apiFetch} />
 
       <div className="operations-grid">
         <section className="panel">

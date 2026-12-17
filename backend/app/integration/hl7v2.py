@@ -1,0 +1,303 @@
+"""HL7 version 2 messages exchanged with a laboratory's LIMS or hospital interface engine.
+
+Laboratories receive test orders and return results as HL7 v2 (ER7 pipe-delimited) messages, usually
+through an interface engine (Mirth/NextGen Connect, Rhapsody, Cloverleaf):
+
+* inbound order: ``OML^O21`` (laboratory order) or ``ORM^O01`` (general order), answered with an
+  ``ACK`` whose MSA-1 is AA (accepted), AE (application error) or AR (rejected);
+* outbound result: ``ORU^R01`` with the overall interpretation, one OBX group per reported variant
+  coded with the LOINC terms of the HL7 genomics guidance (as in the FHIR export), and the signed PDF
+  as an encapsulated-data (ED) OBX.
+
+This module only parses and builds messages; it has no database or network access.
+"""
+from __future__ import annotations
+
+import base64
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any
+
+SEGMENT_SEPARATOR = "\r"
+DEFAULT_ENCODING = "^~\\&"
+ORDER_MESSAGE_TYPES = frozenset({"OML^O21", "ORM^O01"})
+
+
+class HL7ParseError(ValueError):
+    """The message is not well-formed HL7 v2; it is answered with an AR acknowledgement."""
+
+
+@dataclass
+class Segment:
+    name: str
+    fields: list[str]
+
+    def field(self, number: int) -> str:
+        """HL7 field number as in the standard; for MSH, fields[1] holds the separator (MSH-1)."""
+        return self.fields[number] if 0 < number < len(self.fields) else ""
+
+
+@dataclass
+class Message:
+    segments: list[Segment]
+    component: str = "^"
+    repetition: str = "~"
+    escape: str = "\\"
+    subcomponent: str = "&"
+    raw: str = field(default="", repr=False)
+
+    def first(self, name: str) -> Segment | None:
+        return next((s for s in self.segments if s.name == name), None)
+
+    def all(self, name: str) -> list[Segment]:
+        return [s for s in self.segments if s.name == name]
+
+    def components(self, value: str) -> list[str]:
+        return [self.unescape(part) for part in value.split(self.component)]
+
+    def component_of(self, segment: Segment | None, number: int, component: int = 1) -> str:
+        if segment is None:
+            return ""
+        first_repetition = segment.field(number).split(self.repetition)[0]
+        parts = first_repetition.split(self.component)
+        return self.unescape(parts[component - 1]) if len(parts) >= component else ""
+
+    def unescape(self, value: str) -> str:
+        e = self.escape
+        if not e or e not in value:
+            return value
+        return (value.replace(f"{e}F{e}", "|").replace(f"{e}S{e}", self.component)
+                .replace(f"{e}R{e}", self.repetition).replace(f"{e}T{e}", self.subcomponent)
+                .replace(f"{e}E{e}", e))
+
+    @property
+    def message_type(self) -> str:
+        msh = self.first("MSH")
+        parts = (msh.field(9) if msh else "").split(self.component)
+        return "^".join(parts[:2])
+
+    @property
+    def control_id(self) -> str:
+        msh = self.first("MSH")
+        return msh.field(10) if msh else ""
+
+
+def parse(text: str) -> Message:
+    """Parse an ER7 message; MLLP framing characters and either line ending are tolerated."""
+    if not isinstance(text, str):
+        raise HL7ParseError("HL7 message must be text")
+    cleaned = text.strip("\x0b\x1c\r\n ")
+    lines = [line for line in cleaned.replace("\r\n", "\r").replace("\n", "\r").split("\r") if line.strip()]
+    if not lines or not lines[0].startswith("MSH") or len(lines[0]) < 8:
+        raise HL7ParseError("HL7 message must start with an MSH segment")
+    separator = lines[0][3]
+    encoding = lines[0][4:8]
+    if len(set(encoding + separator)) != 5:
+        raise HL7ParseError("MSH-2 encoding characters are invalid")
+    component, repetition, escape, subcomponent = encoding
+    segments = []
+    for line in lines:
+        name = line[:3]
+        if not name.isalnum() or (len(line) > 3 and line[3] != separator):
+            raise HL7ParseError(f"Malformed segment: {line[:20]!r}")
+        if name == "MSH":
+            # MSH-1 is the field separator itself and MSH-2 the encoding characters.
+            fields = ["MSH", separator, *line[4:].split(separator)]
+            fields[2] = encoding
+        else:
+            fields = line.split(separator)
+        segments.append(Segment(name, fields))
+    message = Message(segments, component, repetition, escape, subcomponent, raw=text)
+    if not message.control_id:
+        raise HL7ParseError("MSH-10 message control ID is required")
+    if not message.message_type:
+        raise HL7ParseError("MSH-9 message type is required")
+    return message
+
+
+def escape(value: Any) -> str:
+    """Escape HL7 delimiters in free text (HL7 v2 section 2.7)."""
+    text = "" if value is None else str(value)
+    return (text.replace("\\", "\\E\\").replace("|", "\\F\\").replace("^", "\\S\\")
+            .replace("~", "\\R\\").replace("&", "\\T\\").replace("\r", " ").replace("\n", " "))
+
+
+def timestamp(moment: datetime | None = None) -> str:
+    return (moment or datetime.now(timezone.utc)).astimezone(timezone.utc).strftime("%Y%m%d%H%M%S+0000")
+
+
+def _msh(*, sending_app: str, sending_facility: str, receiving_app: str, receiving_facility: str,
+         message_type: str, control_id: str, version: str = "2.5.1") -> str:
+    return "|".join(["MSH", DEFAULT_ENCODING, escape(sending_app), escape(sending_facility),
+                     escape(receiving_app), escape(receiving_facility), timestamp(), "",
+                     message_type, escape(control_id), "P", version])
+
+
+def acknowledgement(message: Message | None, *, code: str, text: str = "", control_id: str,
+                    raw_control_id: str = "") -> str:
+    """ACK for an inbound message: AA accepted, AE application error, AR rejected."""
+    if code not in {"AA", "AE", "AR"}:
+        raise ValueError("acknowledgement code must be AA, AE or AR")
+    msh = message.first("MSH") if message else None
+    sender_app = msh.field(3) if msh else ""
+    sender_facility = msh.field(4) if msh else ""
+    receiver_app = msh.field(5) if msh else "SIRALOOM"
+    receiver_facility = msh.field(6) if msh else ""
+    trigger = (message.message_type.split("^")[1] if message and "^" in message.message_type else "")
+    lines = [
+        _msh(sending_app=receiver_app or "SIRALOOM", sending_facility=receiver_facility,
+             receiving_app=sender_app, receiving_facility=sender_facility,
+             message_type=f"ACK^{trigger}^ACK" if trigger else "ACK", control_id=control_id),
+        "|".join(["MSA", code, escape(message.control_id if message else raw_control_id), escape(text[:200])]),
+    ]
+    if code != "AA" and text:
+        lines.append("|".join(["ERR", "", "", "", "E", "", "", "", escape(text[:200])]))
+    return SEGMENT_SEPARATOR.join(lines) + SEGMENT_SEPARATOR
+
+
+def order_from_message(message: Message) -> dict[str, Any]:
+    """The laboratory order carried by an OML^O21 / ORM^O01 message, in SIRALOOM's order shape.
+
+    Raises HL7ParseError when a field the laboratory needs to accession the order is missing.
+    """
+    if message.message_type not in ORDER_MESSAGE_TYPES:
+        raise HL7ParseError(f"Unsupported message type {message.message_type}; expected OML^O21 or ORM^O01")
+    msh, pid, orc, obr = (message.first(name) for name in ("MSH", "PID", "ORC", "OBR"))
+    if pid is None or obr is None:
+        raise HL7ParseError("An order needs PID and OBR segments")
+    placer = message.component_of(orc, 2) or message.component_of(obr, 2)
+    if not placer:
+        raise HL7ParseError("ORC-2 or OBR-2 placer order number is required")
+    patient_id = message.component_of(pid, 3)
+    if not patient_id:
+        raise HL7ParseError("PID-3 patient identifier is required")
+    test_code = message.component_of(obr, 4, 1)
+    if not test_code:
+        raise HL7ParseError("OBR-4 universal service identifier (test code) is required")
+    birth = message.component_of(pid, 7)[:8]
+    spm = message.first("SPM")
+    indication = message.component_of(obr, 31, 2) or message.component_of(obr, 31, 1)
+    diagnoses = [
+        {"code": message.component_of(dg1, 3, 1), "text": message.component_of(dg1, 3, 2),
+         "system": message.component_of(dg1, 3, 3)}
+        for dg1 in message.all("DG1") if message.component_of(dg1, 3, 1)
+    ]
+    phenotypes = []
+    for obx in message.all("OBX"):
+        code, text, system = (message.component_of(obx, 5, i) for i in (1, 2, 3))
+        if code.upper().startswith("HP:") or system.upper() in {"HPO", "HP"}:
+            phenotypes.append({"hpo_id": code, "label": text})
+    return {
+        "message_control_id": message.control_id,
+        "message_type": message.message_type,
+        "sending_application": msh.field(3) if msh else "",
+        "sending_facility": msh.field(4) if msh else "",
+        "placer_order_number": placer,
+        "filler_order_number": message.component_of(orc, 3) or message.component_of(obr, 3),
+        "order_control": message.component_of(orc, 1) or "NW",
+        "test": {"code": test_code, "text": message.component_of(obr, 4, 2),
+                 "system": message.component_of(obr, 4, 3)},
+        "patient": {
+            "identifier": patient_id,
+            "identifier_authority": message.component_of(pid, 3, 4),
+            "family_name": message.component_of(pid, 5, 1),
+            "given_name": message.component_of(pid, 5, 2),
+            "date_of_birth": f"{birth[:4]}-{birth[4:6]}-{birth[6:8]}" if len(birth) == 8 and birth.isdigit() else None,
+            "sex": {"M": "MALE", "F": "FEMALE", "U": "UNKNOWN", "O": "OTHER", "A": "OTHER", "N": "UNKNOWN"}.get(
+                message.component_of(pid, 8).upper()),
+        },
+        "specimen": {
+            "identifier": message.component_of(spm, 2, 1) if spm else "",
+            "type": (message.component_of(spm, 4, 2) or message.component_of(spm, 4, 1)) if spm else "",
+            "collected_at": message.component_of(spm, 17) if spm else "",
+        },
+        "ordering_provider": " ".join(p for p in (message.component_of(obr, 16, 3), message.component_of(obr, 16, 2)) if p),
+        "clinical_indication": indication,
+        "diagnoses": diagnoses,
+        "phenotypes": phenotypes,
+    }
+
+
+def _obx(set_id: int, value_type: str, code: str, display: str, value: str, sub_id: str = "",
+         status: str = "F") -> str:
+    return "|".join(["OBX", str(set_id), value_type, f"{code}^{escape(display)}^LN", sub_id, value,
+                     "", "", "", "", "", status])
+
+
+def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any], control_id: str,
+                   pdf_bytes: bytes | None = None, receiving_application: str = "",
+                   receiving_facility: str = "") -> str:
+    """ORU^R01 for a signed report: interpretation, one OBX group per reported variant, the PDF.
+
+    An amended report (it supersedes an earlier one) is sent with result status C (corrected).
+    """
+    if str(getattr(report, "status", "")) != "FINAL":
+        raise ValueError("Only signed-out (FINAL) reports are sent as results")
+    status = "C" if getattr(report, "supersedes_report_id", None) else "F"
+    patient = order.get("patient") or {}
+    test = order.get("test") or {}
+    lines = [
+        _msh(sending_app="SIRALOOM", sending_facility=order.get("receiving_facility") or "",
+             receiving_app=receiving_application or order.get("sending_application") or "",
+             receiving_facility=receiving_facility or order.get("sending_facility") or "",
+             message_type="ORU^R01^ORU_R01", control_id=control_id),
+        "|".join(["PID", "1", "", f"{escape(patient.get('identifier'))}^^^{escape(patient.get('identifier_authority'))}",
+                  "", f"{escape(patient.get('family_name'))}^{escape(patient.get('given_name'))}", "",
+                  (patient.get("date_of_birth") or "").replace("-", ""),
+                  {"MALE": "M", "FEMALE": "F"}.get(str(patient.get("sex") or "").upper(), "U")]),
+        "|".join(["ORC", "RE", escape(order.get("placer_order_number")), escape(str(report.id))]),
+        _segment("OBR", {
+            1: "1", 2: escape(order.get("placer_order_number")), 3: escape(str(report.id)),
+            4: f"{escape(test.get('code'))}^{escape(test.get('text'))}^{escape(test.get('system'))}",
+            22: timestamp(getattr(report, "approved_at", None)), 25: status,
+        }),
+    ]
+    set_id = 1
+    from backend.app.reporting.service import _result_statement
+
+    summary = _result_statement(content.get("final_result") or {})
+    if summary:
+        lines.append(_obx(set_id, "TX", "51968-6", "Genetic disease analysis overall interpretation",
+                          escape(summary), status=status))
+        set_id += 1
+    group = 0
+    for finding in content.get("findings") or []:
+        if (finding.get("reportability") or {}).get("disposition") != "REPORT":
+            continue
+        group += 1
+        hgvs = finding.get("hgvs") or {}
+        genotype = finding.get("genotype") or {}
+        genomic = finding.get("genomic") or {}
+        rows = [
+            ("48018-6", "Gene studied [ID]", finding.get("gene")),
+            ("48004-6", "DNA change (c.HGVS)", hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c")),
+            ("48005-3", "Amino acid change (pHGVS)", hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p")),
+            ("81252-9", "Discrete genetic variant",
+             f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
+             f"{genomic.get('reference')}>{genomic.get('alternate')}" if genomic.get("position") else None),
+            ("53034-5", "Allelic state", genotype.get("zygosity") or finding.get("zygosity")),
+            ("53037-8", "Genetic variation clinical significance [Imp]", finding.get("classification")),
+        ]
+        for code, display, value in rows:
+            if value:
+                lines.append(_obx(set_id, "ST", code, display, escape(value), sub_id=str(group), status=status))
+                set_id += 1
+    if pdf_bytes:
+        encoded = base64.b64encode(pdf_bytes).decode("ascii")
+        lines.append(_obx(set_id, "ED", "51969-4", "Genetic analysis report",
+                          f"SIRALOOM^AP^PDF^Base64^{encoded}", status=status))
+    return SEGMENT_SEPARATOR.join(lines) + SEGMENT_SEPARATOR
+
+
+def _segment(name: str, values: dict[int, str]) -> str:
+    """A segment from field-number -> value, so field positions follow the standard exactly."""
+    fields = [""] * (max(values) + 1)
+    fields[0] = name
+    for number, value in values.items():
+        fields[number] = value
+    return "|".join(fields)
+
+
+def mllp_frame(message: str) -> bytes:
+    """Minimal Lower Layer Protocol framing: <VT> message <FS><CR>."""
+    return b"\x0b" + message.encode("utf-8") + b"\x1c\x0d"

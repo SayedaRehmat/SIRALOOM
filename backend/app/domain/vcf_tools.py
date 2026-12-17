@@ -108,6 +108,32 @@ def _is_copy_number_record(
     return has_copy_number_evidence and has_del_dup_allele
 
 
+# Only the primary assembly is interpreted: autosomes 1-22, X, Y and the mitochondrion, under the UCSC/Ensembl,
+# RefSeq (NC_0000xx / NC_012920) or GenBank (CM0006xx / J01415) names. Everything else a caller can emit
+# (HLA alleles, decoys, unplaced/unlocalised scaffolds, alternate loci, patches, EBV, names never seen before) is
+# listed and excluded from interpretation, never silently dropped. This is an allow-list on purpose: an unknown
+# contig name cannot reach the annotation tools. A run where most records fall outside it (unexpected naming or
+# the wrong species/build) is stopped by the caller, not quietly emptied.
+PRIMARY_CONTIG = re.compile(
+    r"^(?:(?:chr)?(?:[1-9]|1[0-9]|2[0-2]|X|Y|M|MT)"
+    r"|NC_0000(?:0[1-9]|1[0-9]|2[0-4])\.\d+|NC_012920\.\d+"
+    r"|CM0006(?:6[3-9]|7[0-9]|8[0-6])\.\d+|J01415\.\d+)$",
+    re.IGNORECASE,
+)
+
+
+def is_primary_contig(name: str) -> bool:
+    return bool(PRIMARY_CONTIG.match(str(name)))
+
+
+def is_non_primary_contig(name: str) -> bool:
+    return not is_primary_contig(name)
+
+
+def _in_reference(chrom: str, lengths: dict[str, int]) -> bool:
+    return chrom in lengths or ("chr" + chrom) in lengths or (chrom.startswith("chr") and chrom[3:] in lengths)
+
+
 def route_vcf_records(
     input_path: str | Path,
     output_dir: str | Path,
@@ -136,7 +162,8 @@ def route_vcf_records(
         else declared_vcf_contig_lengths(source)
     )
     names = {
-        "sequence": output / "sequence-input.vcf",
+        # Compressed: a genome's sequence records with their provenance tags are several gigabytes as text.
+        "sequence": output / "sequence-input.vcf.gz",
         "gvcf_blocks": output / "gvcf-reference-blocks.vcf",
         "gvcf_unresolved": output / "gvcf-unresolved-variants.vcf",
         "structural": output / "structural-variants.vcf",
@@ -146,6 +173,7 @@ def route_vcf_records(
         "spanning_deletions": output / "spanning-deletion-records.vcf",
         "telomere": output / "telomere-records.vcf",
         "telomere_after": output / "telomere-after-contig-records.vcf",
+        "non_primary": output / "non-primary-contig-records.vcf",
         "exclusions": output / "excluded-source-records.jsonl",
     }
     opener = gzip.open if source.name.lower().endswith((".gz", ".bgz")) else open
@@ -225,7 +253,12 @@ def route_vcf_records(
         def emit(key: str, record: str) -> None:
             handle = handles.get(key)
             if handle is None:
-                handle = stack.enter_context(names[key].open("w", encoding="utf-8", newline="\n"))
+                if key == "sequence":
+                    handle = stack.enter_context(
+                        gzip.open(names[key], "wt", encoding="utf-8", newline="\n", compresslevel=1)
+                    )
+                else:
+                    handle = stack.enter_context(names[key].open("w", encoding="utf-8", newline="\n"))
                 handles[key] = handle
                 for header in headers:
                     if key == "sequence" and header.startswith("#CHROM\t"):
@@ -321,6 +354,19 @@ def route_vcf_records(
                                 chrom,
                                 position + block_length - 1,
                             )
+                if is_non_primary_contig(chrom):
+                    # Outside the interpreted primary assembly (see PRIMARY_CONTIG): VEP has no annotation for such
+                    # contigs and skips them (a lab GATK genome on the full analysis set failed annotation with
+                    # 1,066 skipped records). Listed and excluded.
+                    emit("non_primary", line)
+                    in_reference = reference_contig_lengths is not None and _in_reference(chrom, reference_contig_lengths)
+                    record_exclusion(
+                        line,
+                        "NON_PRIMARY_ASSEMBLY_CONTIG" if in_reference or reference_contig_lengths is None
+                        else "CONTIG_NOT_IN_SELECTED_REFERENCE",
+                        "NON_PRIMARY_CONTIG_RECORDS",
+                    )
+                    continue
                 if position == 0:
                     emit("telomere", line)
                     record_exclusion(line, "VCF_TELOMERE_COORDINATE_UNSUPPORTED", "TELOMERE_COORDINATE_RECORDS")
@@ -445,6 +491,7 @@ def route_vcf_records(
         "spanning_deletions": counts["spanning_deletions"],
         "telomere_coordinates": counts["telomere"],
         "after_contig_coordinates": counts["telomere_after"],
+        "non_primary_contigs": counts["non_primary"],
         "reference_only": counts["reference_only"],
     }
     routed_record_count = sum(record_disposition_counts.values())
@@ -480,11 +527,12 @@ def route_vcf_records(
         "unresolved_spanning_deletion_records": counts["unresolved_spanning_deletions"],
         "telomere_records": counts["telomere"],
         "telomere_after_contig_records": counts["telomere_after"],
+        "non_primary_contig_records": counts["non_primary"],
         "reference_only_genotype_alleles": counts["reference_only_genotype_alleles"],
         "exclusion_manifest_path": str(names["exclusions"]) if exclusion_handle is not None else None,
         "exclusion_manifest_records": sum(counts[key] for key in (
             "reference_only", "gvcf_blocks", "gvcf_unresolved", "structural",
-            "spanning_deletions", "telomere", "telomere_after",
+            "spanning_deletions", "telomere", "telomere_after", "non_primary",
             "reference_only_genotype_alleles", "cnv", "repeat_expansions", "mitochondrial",
         )),
         "sequence_path": str(names["sequence"]) if counts["sequence"] else None,
@@ -497,6 +545,7 @@ def route_vcf_records(
         "spanning_deletions_path": str(names["spanning_deletions"]) if counts["spanning_deletions"] else None,
         "telomere_path": str(names["telomere"]) if counts["telomere"] else None,
         "telomere_after_contig_path": str(names["telomere_after"]) if counts["telomere_after"] else None,
+        "non_primary_contig_path": str(names["non_primary"]) if counts["non_primary"] else None,
         "gvcf_wildcard_policy": "BCFTOOLS_VIEW_TRIM_UNSEEN_AT_VARIANT_SITES",
     }
 

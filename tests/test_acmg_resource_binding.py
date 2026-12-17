@@ -166,3 +166,11 @@ def test_unknown_selection_mode_is_rejected():
     service = ACMGSpecificationAssessmentService(selector=_Selector())
     with pytest.raises(SpecificationBindingError, match="selection_mode"):
         service.bind(SimpleNamespace(), gene="PAH", specification_resource=_resource({"selection_mode": "ANY"}))
+
+
+def test_empty_registry_snapshot_allows_no_gene_specific_specification(tmp_path):
+    """A laboratory whose genes have no released VCEP specification relies on the approved
+    general specification; an empty snapshot restricts gene-specific selection to nothing."""
+    service = ACMGSpecificationAssessmentService(selector=_Selector())
+    scope = service.governed_scope(_snapshot(tmp_path, []))
+    assert scope.allowed == frozenset()

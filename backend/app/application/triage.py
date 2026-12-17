@@ -277,7 +277,8 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         score = scores.get(str(c.row.get("gene") or "").upper())
         c.row = {**c.row, "phenotype_rank": score.get("rank") if score else None,
                  "phenotype_score": score.get("phenotype_score") if score else None,
-                 "exomiser_combined_score": score.get("combined_score") if score else None}
+                 "exomiser_combined_score": score.get("combined_score") if score else None,
+                 "exomiser_moi": score.get("mode_of_inheritance") if score else None}
     order = {"TIER_1": 0, "TIER_2": 1, "TIER_3": 2, "UNTIERED": 3}
     # Within a tier, Exomiser's combined score (when run) orders curation; otherwise impact and rarity.
     triaged.sort(key=lambda c: (order[c.tier], -(c.row.get("exomiser_combined_score") or 0), -IMPACT_ORDER[c.impact],
@@ -318,8 +319,28 @@ def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> d
     from backend.app.application.phenotype_prioritisation import latest_scores_by_gene
 
     scores, run = latest_scores_by_gene(db, analysis_id)
-    return triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id), request, scores, run,
-                       analysis_parental_origins(db, analysis_id))
+    result = triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id), request, scores, run,
+                         analysis_parental_origins(db, analysis_id))
+    return _with_in_house_counts(db, analysis_id, result)
+
+
+def _with_in_house_counts(db: Session, analysis_id: UUID, result: dict) -> dict:
+    """Add how many other cases of this laboratory carry each candidate (local frequency)."""
+    from backend.app.domain.in_house_frequency import in_house_counts
+    from backend.app.infrastructure.db.models import Analysis, Case
+
+    analysis = db.get(Analysis, analysis_id)
+    case = db.get(Case, analysis.case_id) if analysis is not None else None
+    if case is None or not result.get("variants"):
+        return result
+    counts = in_house_counts(db, organization_id=case.organization_id, exclude_case_id=case.id,
+                             variant_ids=[v["variant_id"] for v in result["variants"]])
+    for v in result["variants"]:
+        v["in_house_cases"] = counts["cases_with_variant"].get(str(v["variant_id"]), 0)
+        v["in_house_cases_total"] = counts["cases_total"]
+    result["basis"] = {**result.get("basis", {}), "in_house": "Other cases of this laboratory carrying the variant "
+                       "(one count per case; the current case excluded)"}
+    return result
 
 
 def analysis_parental_origins(db: Session, analysis_id: UUID) -> dict[str, str]:

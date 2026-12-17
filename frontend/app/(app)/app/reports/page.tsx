@@ -142,6 +142,7 @@ export default function ReportsPage() {
   const [signoutReason, setSignoutReason] = useState("");
   const finalize = async (report: Report) => {
     if (!signoutReason.trim()) { setMessage(t("reports.messageSignoutReason")); return; }
+    setMessage(t("reports.signingOut"));
     try { await apiFetch(`/reports/${report.report_id}/finalize`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expected_version: report.version, reason: signoutReason.trim() }) }); setSignoutReason(""); setMessage(await load() ? t("reports.messageFinalize") : t("reports.messageRefreshFailed")); }
     catch (e) { setMessage(e instanceof Error ? e.message : t("reports.messageErrorFinalize")); }
   };
@@ -163,9 +164,21 @@ export default function ReportsPage() {
   const canEditReports = canGenerateOrEvaluateReports(sessionRole);
   const canSignOutReports = canFinalizeClinicalReports(sessionRole);
 
+  const exportClinVar = async () => {
+    try {
+      const token = await getAccessToken();
+      const response = await fetch(`${API_BASE}/clinvar-submission`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const body = await response.json();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(body.submission, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a"); link.href = url; link.download = "clinvar-submission.json"; link.click(); URL.revokeObjectURL(url);
+      setMessage(`${t("reports.clinvarExported").replace("{n}", String(body.summary?.variants ?? 0))}${body.summary?.skipped?.length ? ` · ${body.summary.skipped.length} ${t("reports.clinvarSkipped")}` : ""}`);
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
+
   return <div className="reports-page">
     <header className="reports-header"><div><p className="eyebrow">{t("reports.eyebrow")}</p><h1>{t("reports.title")}</h1><p className="lead compact">{t("reports.lead")}</p></div></header>
-    <section className="panel reports-controls"><div className="control-grid reports-control-grid"><label data-analysis-field>{t("reports.analysisId")}<input value={analysisId} onChange={e => setAnalysisId(e.target.value.trim())} placeholder={t("reports.analysisId")} /></label><label>{t("reports.type")}<select value={reportType} onChange={e => setReportType(e.target.value)}><option value="CLINICAL_INTERPRETATION">{t("reports.clinical")}</option><option value="ANALYTICAL">{t("reports.analytical")}</option></select></label></div><div className="actions-row"><button className="primary" onClick={load} disabled={loading}>{loading ? t("reports.loading") : t("reports.refresh")}</button><button className="secondary" onClick={evaluate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.evaluate")}</button><button className="secondary" onClick={generate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.generate")}</button></div>{!roleResolved?<p className="quiet">{t("reports.authorizationChecking")}</p>:!sessionRole?<p className="quiet">{t("reports.authorizationUnavailable")}</p>:!canEditReports?<p className="quiet">{t("reports.writeRoleHelp")}</p>:null}{message && <div className="configuration-notice">{message}</div>}</section>
+    <section className="panel reports-controls"><div className="control-grid reports-control-grid"><label data-analysis-field>{t("reports.analysisId")}<input value={analysisId} onChange={e => setAnalysisId(e.target.value.trim())} placeholder={t("reports.analysisId")} /></label><label>{t("reports.type")}<select value={reportType} onChange={e => setReportType(e.target.value)}><option value="CLINICAL_INTERPRETATION">{t("reports.clinical")}</option><option value="ANALYTICAL">{t("reports.analytical")}</option></select></label></div><div className="actions-row"><button className="primary" onClick={load} disabled={loading}>{loading ? t("reports.loading") : t("reports.refresh")}</button><button className="secondary" onClick={evaluate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.evaluate")}</button><button className="secondary" onClick={generate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.generate")}</button>{canSignOutReports&&<button className="secondary" onClick={() => void exportClinVar()} title={t("reports.clinvarExportHelp")}>{t("reports.clinvarExport")}</button>}</div>{!roleResolved?<p className="quiet">{t("reports.authorizationChecking")}</p>:!sessionRole?<p className="quiet">{t("reports.authorizationUnavailable")}</p>:!canEditReports?<p className="quiet">{t("reports.writeRoleHelp")}</p>:null}{message && <div className="configuration-notice">{message}</div>}</section>
 
     <div className="reports-grid">
       <section className="panel"><div className="panel-head"><div><div className="section-kicker">{t("reports.section")}</div><h3>{currentDecisions.length} {t("reports.decisions")} · {reportableCount} {t("reports.reportable")}</h3></div><span className={`badge ${currentReportabilityReady ? "success" : "active"}`}>{currentReportabilityReady ? t("reports.finalized") : t("reports.reviewRequired")}</span></div>

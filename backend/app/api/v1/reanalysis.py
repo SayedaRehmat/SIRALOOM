@@ -400,6 +400,13 @@ def request_reanalysis(
             "candidate_id": str(candidate.id) if candidate else None,
         }
 
+    from backend.app.domain.system_readiness import runtime_gate_detail
+
+    gate = runtime_gate_detail(db, plan)
+    if gate is not None:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=gate)
+
     try:
         task_id = enqueue_analysis(db, child)
     except ValueError as exc:
@@ -542,6 +549,13 @@ def execute_reanalysis_candidate(
             "candidate_id": str(candidate.id),
             "earliest_affected_step": candidate.earliest_affected_step,
         }
+
+    from backend.app.domain.system_readiness import runtime_gate_detail
+
+    gate = runtime_gate_detail(db, plan)
+    if gate is not None:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=gate)
 
     try:
         task_id = enqueue_analysis(db, child)

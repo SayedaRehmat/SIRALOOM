@@ -1,0 +1,49 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { apiJson } from "../lib/api-client";
+import { useLanguage } from "../lib/i18n";
+
+type Candidate = {
+  rank: number; gene: string; score: number; components: Record<string, number>; fitting_models: string[];
+  best_classification: string | null; best_tier: string; reasons: string[];
+  variants: Array<{ variant_id: string; chromosome: string; position: number; reference: string; alternate: string; protein_change?: string; zygosity?: string }>;
+};
+
+/** Genes ranked across dominant, recessive and X-linked inheritance, with each point of the score explained. */
+export function DiagnosisCandidates({ analysisId }: { analysisId: string }) {
+  const { t } = useLanguage();
+  const [rows, setRows] = useState<Candidate[] | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    if (!analysisId) { setMessage(t("triage.noAnalysis")); return; }
+    setBusy(true); setMessage("");
+    try { setRows((await apiJson(`/analyses/${analysisId}/diagnosis-candidates`)).candidates ?? []); }
+    catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="panel">
+      <div className="panel-head"><div><h3>{t("candidates.title")}</h3><p className="muted">{t("candidates.intro")}</p></div>
+        <button className="button secondary" type="button" disabled={busy} onClick={() => void load()}>{busy ? t("auth.working") : t("candidates.run")}</button></div>
+      {message && <p className="form-message" role="status">{message}</p>}
+      {rows && !rows.length && <p className="muted">{t("candidates.none")}</p>}
+      {rows && rows.length > 0 && <ol className="candidate-list">
+        {rows.map(c => (
+          <li key={c.gene}>
+            <div className="candidate-head"><strong>#{c.rank} {c.gene}</strong>
+              <span className="badge active">{t("candidates.score")} {c.score}</span>
+              <small className="muted">{Object.entries(c.components).map(([k, v]) => `${t(`candidates.part.${k}` as never)} ${v}`).join(" · ")}</small></div>
+            <ul>{c.reasons.map(r => <li key={r}>{r}</li>)}</ul>
+            <small>{c.variants.map(v => (
+              <Link key={v.variant_id} className="text-button" href={`/app/review?variant=${v.variant_id}`}>
+                {v.chromosome}:{v.position} {v.reference}&gt;{v.alternate}{v.protein_change ? ` (${v.protein_change})` : ""}
+              </Link>))}</small>
+          </li>
+        ))}
+      </ol>}
+    </section>
+  );
+}

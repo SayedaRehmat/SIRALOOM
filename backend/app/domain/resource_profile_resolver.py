@@ -193,6 +193,22 @@ def runtime_adapter_accepts(capability: str, execution: ResolvedResourceExecutio
         except SecondaryPopulationProviderError:
             return False
         return True
+    if capability == "GENE_DISEASE" and str(contract.provider_id).upper() == "OMIM":
+        from backend.app.adapters.evidence.omim import OMIMGeneMap2Provider, OMIMProviderError
+
+        try:
+            OMIMGeneMap2Provider.validate_contract(contract)
+        except OMIMProviderError:
+            return False
+        return True
+    if capability == "LITERATURE_VARIANT_DATABASE":
+        from backend.app.adapters.evidence.hgmd import HGMDProfessionalVCFProvider, HGMDProviderError
+
+        try:
+            HGMDProfessionalVCFProvider.validate_contract(contract)
+        except HGMDProviderError:
+            return False
+        return True
     if capability == "CLINICAL_DATABASE":
         from backend.app.adapters.evidence.clinvar import ClinVarProviderError, ClinVarVCVProvider
 

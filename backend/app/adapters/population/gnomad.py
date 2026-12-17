@@ -476,7 +476,12 @@ class LocalGnomADTabixProvider:
                 raise GnomADProviderError(
                     "gnomAD allele-number sites table must declare the same dataset as the frequency VCF."
                 )
-            if str(toolchain.get("frequency_vcf_scope") or "") != "COMPLETE_RELEASE":
+            # COMPLETE_WITHIN_ALLELE_NUMBER_REGIONS: a regional extract that keeps every record of
+            # the release inside the regions the allele-number table covers (the table is cut to the
+            # same regions, so a position outside them has no row and is reported as not called).
+            if str(toolchain.get("frequency_vcf_scope") or "") not in {
+                "COMPLETE_RELEASE", "COMPLETE_WITHIN_ALLELE_NUMBER_REGIONS",
+            }:
                 raise GnomADProviderError(
                     "gnomAD allele-number sites require frequency_vcf_scope=COMPLETE_RELEASE "
                     "(the frequency VCF must hold every variant of the release in the covered regions)."
@@ -518,7 +523,27 @@ class LocalGnomADTabixProvider:
         site_an = None
         if self.allele_number_sites_path:
             site_an = self._site_allele_numbers(self._tabix([region], timeout=30, path=self.allele_number_sites_path))
-        return self._observations(variant, region, self._tabix([region], timeout=30), site_an)
+        return self._observations_or_set_aside(variant, region, self._tabix([region], timeout=30), site_an)
+
+    def _observations_or_set_aside(self, variant, region, stdout, site_an=None) -> list[PopulationObservationData]:
+        """Observations for one variant; a source record SIRALOOM cannot read is set aside, not fatal.
+
+        One unreadable gnomAD record (a new INFO layout, a damaged value) used to stop the population step of a
+        whole genome. The variant now gets one GLOBAL observation with availability SOURCE_ERROR and the reason;
+        frequency criteria treat it as missing data (review, never "absent"), and the workflow counts these and
+        refuses the step when more than a small fraction of variants are affected (a damaged release).
+        """
+        try:
+            return self._observations(variant, region, stdout, site_an)
+        except GnomADProviderError as exc:
+            return [PopulationObservationData(
+                population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
+                allele_count=None, allele_number=None, allele_frequency=None, homozygote_count=None,
+                availability="SOURCE_ERROR", quality_status="SOURCE_RECORD_UNREADABLE",
+                source_record_id=None,
+                request_metadata={"provider": self.provider_id, "resource_location": self.vcf_path,
+                                  "region": region, "error": str(exc)[:500]},
+            )]
 
     @staticmethod
     def _site_allele_numbers(stdout: str) -> dict[tuple[str, int], str]:
@@ -588,7 +613,7 @@ class LocalGnomADTabixProvider:
             region = f"{variant.chromosome}:{variant.position}-{variant.position}"
             lines = [line for begin, end, line in by_chrom.get(variant.chromosome, ())
                      if begin <= variant.position <= end]
-            results.append(self._observations(variant, region, "".join(f"{x}\n" for x in lines), site_an))
+            results.append(self._observations_or_set_aside(variant, region, "".join(f"{x}\n" for x in lines), site_an))
         return results
 
     def _observations(

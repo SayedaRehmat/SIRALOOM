@@ -91,7 +91,38 @@ def _artifact_upload_response(artifact: Artifact, case: Case) -> dict:
         "validation": metadata.get("validation") or {},
         "workflow_eligibility": metadata.get("workflow_eligibility"),
         "capacity_preflight": ingestion.get("capacity_preflight"),
+        "identity_warnings": metadata.get("identity_warnings") or [],
     }
+
+
+def _same_file_in_other_cases(db: Session, artifact: Artifact, case: Case) -> list[dict]:
+    """Hazard A9: the identical VCF already belongs to another case of this laboratory.
+
+    Legitimate for one family VCF shared by relatives' cases; otherwise usually a mix-up. It is a warning shown at
+    upload and recorded, not a refusal.
+    """
+    rows = db.execute(
+        select(Case.case_identifier)
+        .join(Artifact, Artifact.case_id == Case.id)
+        .where(
+            Artifact.sha256 == artifact.sha256,
+            Artifact.case_id != case.id,
+            Artifact.artifact_type == ArtifactType.VCF,
+            Case.organization_id == case.organization_id,
+        )
+        .distinct()
+        .limit(20)
+    ).scalars().all()
+    if not rows:
+        return []
+    return [{
+        "code": "SAME_FILE_IN_OTHER_CASE",
+        "case_identifiers": sorted(rows),
+        "message": (
+            f"This exact file is already used in {len(rows)} other case(s): {', '.join(sorted(rows)[:5])}. "
+            "Expected for a family VCF shared by relatives; otherwise check that the right patient's file was uploaded."
+        ),
+    }]
 
 
 def _artifact_matches_upload_intent(
@@ -221,6 +252,31 @@ async def upload_artifact(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
 ):
+    return await ingest_artifact(
+        case_id=case_id, response=response, file=file, specimen_id=specimen_id,
+        genome_build=genome_build, paired_artifact_id=paired_artifact_id,
+        idempotency_key=idempotency_key, db=db, principal=principal, default_max_bytes=MAX_BYTES,
+    )
+
+
+async def ingest_artifact(
+    *,
+    case_id: UUID,
+    response: Response,
+    file: UploadFile,
+    specimen_id: UUID | None,
+    genome_build: str | None,
+    paired_artifact_id: UUID | None,
+    idempotency_key: str | None,
+    db: Session,
+    principal: Principal,
+    default_max_bytes: int,
+):
+    """Store and queue validation for one VCF or index, whatever route delivered its bytes.
+
+    Browser uploads, resumable upload sessions and imports from laboratory storage all
+    end here, so every path gets the same checks, idempotency, storage and audit.
+    """
     case = db.get(Case, case_id)
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -233,7 +289,7 @@ async def upload_artifact(
             status_code=400,
             detail={"code": "INVALID_IDEMPOTENCY_KEY", "message": str(exc)},
         ) from exc
-    max_bytes = effective_max_upload_bytes(db, principal.organization_id, MAX_BYTES)
+    max_bytes = effective_max_upload_bytes(db, principal.organization_id, default_max_bytes)
 
     filename = _safe_filename(file.filename or "")
     kind = classify_filename(filename)
@@ -341,6 +397,40 @@ async def upload_artifact(
         if digest_size == 0:
             raise HTTPException(status_code=400, detail="The uploaded artifact is empty.")
 
+        recompression = None
+        if kind == "VCF":
+            from starlette.concurrency import run_in_threadpool
+
+            from backend.app.domain.vcf_compression import (
+                VCFCompressionError,
+                compression_of,
+                gzip_to_bgzf,
+            )
+
+            compression = compression_of(staged)
+            if compression == "OTHER":
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        "code": "VCF_COMPRESSION_UNSUPPORTED",
+                        "message": "The VCF is compressed with bzip2, xz, zip or zstd. Upload it uncompressed, "
+                        "or compressed with gzip or bgzip.",
+                    },
+                )
+            if compression == "GZIP":
+                # Ordinary gzip (often a LIMS or a plain `gzip`): re-compressed to BGZF with identical content.
+                bgzf_name = filename if filename.lower().endswith((".gz", ".bgz")) else f"{filename}.gz"
+                bgzf_path = Path(tmp) / f"bgzf-{bgzf_name}"
+                try:
+                    recompression = await run_in_threadpool(gzip_to_bgzf, staged, bgzf_path)
+                except VCFCompressionError as exc:
+                    raise HTTPException(status_code=400, detail={"code": exc.code, "message": str(exc)}) from exc
+                staged.unlink(missing_ok=True)
+                staged = Path(tmp) / bgzf_name
+                bgzf_path.replace(staged)
+                filename = bgzf_name
+                digest_size = staged.stat().st_size
+
         if kind == "VCF":
             artifact_type = ArtifactType.VCF
             build_for_artifact = requested_build
@@ -354,8 +444,9 @@ async def upload_artifact(
                 "workflow_eligibility": "PENDING_VALIDATION",
                 "ingestion": {
                     "file_kind": "VCF",
-                    "original_filename": filename,
+                    "original_filename": file.filename or filename,
                     "capacity_preflight": capacity_preflight,
+                    **({"recompression": recompression} if recompression else {}),
                 },
             }
         else:
@@ -538,6 +629,11 @@ async def upload_artifact(
             )
             db.add(dispatch)
 
+            identity_warnings = _same_file_in_other_cases(db, artifact, case) if kind == "VCF" else []
+            if identity_warnings:
+                artifact.metadata_json = {**(artifact.metadata_json or {}), "identity_warnings": identity_warnings}
+                db.add(artifact)
+
             before_status = case.status
             if kind == "VCF":
                 case, before_status = _refresh_case_vcf_intake_status(db, case_id)
@@ -562,6 +658,7 @@ async def upload_artifact(
                     "toolchain_profile_id": profile["id"],
                     "toolchain_bcftools_version": profile["bcftools_version"],
                     "toolchain_htslib_version": profile["htslib_version"],
+                    "identity_warnings": identity_warnings,
                 },
             )
             if upload_intent is not None:

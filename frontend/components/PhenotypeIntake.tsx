@@ -168,6 +168,29 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
     setClinicalNote("");
   };
 
+  const [noteText, setNoteText] = useState("");
+  const [noteSuggestions, setNoteSuggestions] = useState<Array<{ hpo_id: string; label: string; status: string; matched_text: string; sentence: string }>>([]);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteAdded, setNoteAdded] = useState<Record<string, boolean>>({});
+  const suggestFromNote = async () => {
+    setNoteBusy(true); setError(""); setNoteAdded({});
+    try {
+      const result = await apiFetch(`/cases/${caseId}/phenotype-suggestions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note: noteText }) });
+      setNoteSuggestions(result?.suggestions ?? []);
+      if (result?.availability !== "AVAILABLE") setError(t("phenotypeIntake.noteUnavailable"));
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    finally { setNoteBusy(false); }
+  };
+  const acceptSuggestion = async (item: { hpo_id: string; label: string; status: string; sentence: string }) => {
+    try {
+      await apiFetch(`/cases/${caseId}/phenotypes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        hpo_id: item.hpo_id, label: item.label, phenotype_status: item.status, source: "CLINICAL_NOTE",
+        evidence: { clinical_note: item.sentence } }) });
+      setNoteAdded(prev => ({ ...prev, [item.hpo_id]: true }));
+      await refresh();
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+  };
+
   const save = async () => {
     setSaving(true);
     setError("");
@@ -246,6 +269,25 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
 
       {error && <p className="danger-text" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
+
+      <div className="clinical-card">
+        <h4>{t("phenotypeIntake.noteSection")}</h4>
+        <p className="muted"><small>{t("phenotypeIntake.noteHelp")}</small></p>
+        <textarea rows={4} value={noteText} onChange={event => setNoteText(event.target.value)} maxLength={20000} aria-label={t("phenotypeIntake.noteSection")} />
+        <button className="button secondary" type="button" disabled={noteBusy || noteText.trim().length < 3} onClick={() => void suggestFromNote()}>{t("phenotypeIntake.noteFind")}</button>
+        {noteSuggestions.length > 0 && <ul className="note-suggestions">
+          {noteSuggestions.map(item => (
+            <li key={item.hpo_id}>
+              <span className={`badge ${item.status === "PRESENT" ? "success" : item.status === "EXCLUDED" ? "neutral" : "danger"}`}>{item.status}</span>
+              {" "}<strong>{item.label}</strong> <small>{item.hpo_id}</small>
+              <div><small className="muted">“{item.sentence}”</small></div>
+              <button className="text-button" type="button" disabled={item.status === "CONFLICTING" || noteAdded[item.hpo_id]} onClick={() => void acceptSuggestion(item)}>
+                {noteAdded[item.hpo_id] ? t("phenotypeIntake.noteAdded") : t("phenotypeIntake.noteAccept")}
+              </button>
+            </li>
+          ))}
+        </ul>}
+      </div>
 
       <div className="clinical-card">
         <h4>{t("phenotypeIntake.termSection")}</h4>

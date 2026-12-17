@@ -1,0 +1,110 @@
+"""Report content laboratories print on a germline report (ACMG/CAP reporting practice)."""
+import pytest
+
+from backend.app.domain.laboratory_policy import (
+    REPORT_LABORATORY_IDENTITY,
+    LaboratoryPolicyError,
+    _validate,
+)
+from backend.app.reporting.service import (
+    _finding_conditions,
+    _finding_interpretation,
+    render_html,
+)
+from backend.app.review.service import _approved_metadata
+
+
+def _finding(disposition="REPORT", **extra):
+    base = {
+        "gene": "BRCA2",
+        "classification": "Likely pathogenic",
+        "genomic": {"build": "GRCh38", "chromosome": "13", "position": 32340300, "reference": "A", "alternate": "G"},
+        "hgvs": {"c_mane_refseq": "NM_000059.4:c.1234A>G", "protein": "p.Lys412Glu"},
+        "genotype": {"gt": "0/1", "zygosity": "HETEROZYGOUS"},
+        "zygosity": "HETEROZYGOUS",
+        "reportability": {"disposition": disposition},
+        "conditions": [{"disease": "Hereditary breast and ovarian cancer syndrome", "mondo_id": "MONDO:0003582",
+                        "inheritance": "Autosomal dominant", "validity": "Definitive"}],
+        "interpretation": {"text": "This variant is absent from gnomAD and is predicted deleterious.", "source": "REVIEWER_INTERPRETATION"},
+        "acmg_applied_criteria": ["PM2"],
+        "acmg_criteria": [
+            {"criterion": "PM2", "state": "ACCEPTED", "assessment": {"strength": "SUPPORTING", "reason": "Absent from gnomAD v4.1"}},
+            {"criterion": "BA1", "state": "NOT_MET", "assessment": {"strength": None, "reason": "AF below 0.05"}},
+        ],
+    }
+    base.update(extra)
+    return base
+
+
+def _content(findings, laboratory=None, reportable=None):
+    return {
+        "language": "en", "case_id": "c", "analysis_id": "a", "methodology": "m", "limitations": "l",
+        "findings": findings, "laboratory": laboratory or {},
+        "final_result": {"findings_count": len(findings),
+                         "reportable_findings_count": reportable if reportable is not None else
+                         sum(1 for f in findings if f["reportability"]["disposition"] == "REPORT")},
+    }
+
+
+def test_positive_report_has_lab_header_result_table_zygosity_condition_and_interpretation():
+    lab = {"laboratory_name": "Riyadh Genomics Laboratory", "address": "King Fahd Rd, Riyadh",
+           "accreditations": ["CAP #1234567", "ISO 15189:2022"], "director": "Dr. A. Director",
+           "methodology_statement": "Exome capture with Twist Exome 2.0; NovaSeq 6000; DRAGEN 4.2."}
+    html = render_html(_content([_finding()], lab)).decode()
+    assert "Riyadh Genomics Laboratory" in html
+    assert "CAP #1234567 · ISO 15189:2022" in html
+    assert "Laboratory director: Dr. A. Director" in html
+    assert "<th>Associated condition</th>" in html
+    assert "Heterozygous (0/1)" in html
+    assert "Hereditary breast and ovarian cancer syndrome (MONDO:0003582; Autosomal dominant; ClinGen validity: Definitive)" in html
+    assert "<h3>Interpretation</h3><p>This variant is absent from gnomAD" in html
+    assert "<td>PM2</td><td>Applied</td><td>Supporting</td><td>Absent from gnomAD v4.1</td>" in html
+    assert "<td>BA1</td><td>Not met</td>" in html
+    assert "Twist Exome 2.0" in html
+    assert "Residual risk" not in html
+    assert "{&quot;" not in html  # no raw JSON in the clinical report
+
+
+def test_negative_report_states_residual_risk_with_lab_wording_when_configured():
+    html = render_html(_content([_finding("DO_NOT_REPORT")])).decode()
+    assert "<th>Associated condition</th>" not in html
+    assert "Residual risk:</strong> A negative result does not exclude a genetic cause" in html
+    assert "LABORATORY NOT CONFIGURED" in html
+    lab = {"laboratory_name": "Lab", "negative_result_statement": "Analytical sensitivity for SNVs is 99.7%."}
+    html = render_html(_content([_finding("DO_NOT_REPORT")], lab)).decode()
+    assert "Residual risk:</strong> Analytical sensitivity for SNVs is 99.7%." in html
+
+
+def test_laboratory_identity_policy_validation():
+    clean = _validate(REPORT_LABORATORY_IDENTITY, {"laboratory_name": " Lab ", "accreditations": ["CAP 1", " "], "unknown": "x"})
+    assert clean == {"laboratory_name": "Lab", "accreditations": ["CAP 1"]}
+    with pytest.raises(LaboratoryPolicyError):
+        _validate(REPORT_LABORATORY_IDENTITY, {"address": "no name"})
+    with pytest.raises(LaboratoryPolicyError):
+        _validate(REPORT_LABORATORY_IDENTITY, {"laboratory_name": "Lab", "accreditations": "CAP"})
+
+
+def test_interpretation_prefers_reviewer_summary_then_approval_reason():
+    class Cls:
+        metadata_json = {"interpretation_summary": "Written summary"}
+
+    history = [{"action": "CLASSIFICATION_APPROVED", "reason": "Agree with automated evidence"}]
+    assert _finding_interpretation(Cls, history) == {"text": "Written summary", "source": "REVIEWER_INTERPRETATION"}
+    Cls.metadata_json = {}
+    assert _finding_interpretation(Cls, history)["source"] == "APPROVAL_REASON"
+    assert _finding_interpretation(Cls, [])["text"] is None
+
+
+def test_approval_records_interpretation_without_dropping_metadata():
+    assert _approved_metadata({"k": 1}, "  Summary  ") == {"k": 1, "interpretation_summary": "Summary"}
+    assert _approved_metadata({"k": 1}, "  ") == {"k": 1}
+
+
+def test_conditions_from_gene_disease_evidence_are_deduplicated():
+    evidence = [
+        {"type": "GENE_DISEASE", "payload": {"disease": "Lynch syndrome", "moi": "AD", "classification": "Definitive"}, "source": {"name": "ClinGen GDV"}},
+        {"type": "GENE_DISEASE", "payload": {"disease": "Lynch syndrome", "moi": "AD"}, "source": {"name": "ClinGen GDV"}},
+        {"type": "PHENOTYPE", "payload": {"disease": "ignored"}},
+    ]
+    assert _finding_conditions(evidence) == [{"disease": "Lynch syndrome", "mondo_id": None, "omim_id": None, "relationship": None, "inheritance": "AD",
+                                              "validity": "Definitive", "source": "ClinGen GDV"}]

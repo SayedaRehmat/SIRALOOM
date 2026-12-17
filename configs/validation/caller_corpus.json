@@ -1,0 +1,20 @@
+{
+ "description": "Real caller VCFs for the conformance check (rule 4). Every source was verified reachable when added. Extend with each caller and version a laboratory uses; a lab's own files are added by path.",
+ "files": [
+  {"name": "lab-dragen-hg002-wgs", "caller": "DRAGEN", "version": "precisionFDA v2", "source": "/srv/realdata/dragen.vcf.gz"},
+  {"name": "lab-gatk-hg002-wgs", "caller": "GATK HaplotypeCaller", "version": "4.x", "source": "/srv/realdata/gatk.vcf.gz"},
+  {"name": "lab-deepvariant-hg002-wgs", "caller": "DeepVariant", "version": "precisionFDA v2", "source": "/srv/realdata/deepvariant.vcf.gz"},
+  {"name": "dv-1.6-wgs", "caller": "DeepVariant", "version": "1.6.0", "source": "https://storage.googleapis.com/deepvariant/case-study-outputs/1.6.0/WGS/deepvariant.output.vcf.gz"},
+  {"name": "dv-1.6-wgs-gvcf", "caller": "DeepVariant", "version": "1.6.0 gVCF", "source": "https://storage.googleapis.com/deepvariant/case-study-outputs/1.6.0/WGS/deepvariant.output.g.vcf.gz"},
+  {"name": "dv-1.6-wes", "caller": "DeepVariant", "version": "1.6.0 exome", "source": "https://storage.googleapis.com/deepvariant/case-study-outputs/1.6.0/WES/deepvariant.output.vcf.gz"},
+  {"name": "dv-1.6-pacbio", "caller": "DeepVariant", "version": "1.6.0 PacBio HiFi", "source": "https://storage.googleapis.com/deepvariant/case-study-outputs/1.6.0/PacBio/deepvariant.output.vcf.gz"},
+  {"name": "deeptrio-1.6-joint", "caller": "DeepTrio + GLnexus", "version": "1.6.0 trio", "source": "https://storage.googleapis.com/deepvariant/case-study-outputs/1.6.0/deeptrio/PacBio/HG002-3-4.output.vcf.gz"},
+  {"name": "dv-1.0-wgs", "caller": "DeepVariant", "version": "1.0.0", "source": "https://storage.googleapis.com/deepvariant/case-study-outputs/1.0.0/WGS/output/HG002.output.vcf.gz"},
+  {"name": "happy-output", "caller": "hap.py (not a caller: comparison output)", "version": "DeepVariant 1.6 case study", "source": "https://storage.googleapis.com/deepvariant/case-study-outputs/1.6.0/WGS/happy.output.vcf.gz"},
+  {"name": "giab-v4.2.1-benchmark", "caller": "GIAB integration", "version": "v4.2.1 GRCh38", "source": "https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/AshkenazimTrio/HG002_NA24385_son/NISTv4.2.1/GRCh38/HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz"},
+  {"name": "1kgp-chr20-panel", "caller": "1000 Genomes high coverage (GATK joint, multi-sample)", "version": "2022 phased panel", "source": "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20220422_3202_phased_SNV_INDEL_SV/1kGP_high_coverage_Illumina.chr20.filtered.SNV_INDEL_SV_phased_panel.vcf.gz"},
+  {"name": "freebayes-grch37", "caller": "FreeBayes", "version": "hs37d5 (wrong build: must be refused)", "source": "https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/AshkenazimTrio/analysis/NIST_Ill300x_Freebayes_160626/HG002_ALLCHROM_hs37d5_novoalign_Ilmn150bp300X_FB.vcf.gz"},
+  {"name": "gatk3.5-grch37", "caller": "GATK HaplotypeCaller", "version": "3.5 hs37d5 (wrong build: must be refused)", "source": "https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/AshkenazimTrio/analysis/NIST_Ill300x_GATKHC3.5_160626/HG002_ALLCHROM_hs37d5_novoalign_Ilmn150bp300X_GATKHC.vcf.gz"},
+  {"name": "sentieon-tnscope", "caller": "Sentieon TNscope", "version": "2017 (somatic-style fields)", "source": "https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/AshkenazimTrio/analysis/Sentieon_tnscope_05052017/HG002_300x_tnscope_hq_altallele_head.vcf.gz"}
+ ]
+}

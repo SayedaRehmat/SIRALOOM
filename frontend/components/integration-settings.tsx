@@ -1,0 +1,152 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useLanguage } from "../lib/i18n";
+import { uiLocale } from "../lib/locale";
+
+type ApiFetch = (path: string, init?: RequestInit) => Promise<any>;
+type Credential = { credential_id: string; name: string; key_prefix: string; created_at: string | null; last_used_at: string | null; revoked_at: string | null };
+type Message = {
+  message_id: string; direction: string; protocol: string; message_type: string; control_id: string; status: string;
+  placer_order_number: string | null; error: string | null; attempts: number; created_at: string | null;
+};
+
+const sopValid = (sop: string, reason: string) => sop.trim().length > 0 && reason.trim().length >= 10;
+
+export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch; canEdit: boolean }) {
+  const { t, label } = useLanguage();
+  const [credentials, setCredentials] = useState<Credential[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [policies, setPolicies] = useState<any[]>([]);
+  const [notice, setNotice] = useState("");
+  const [newKey, setNewKey] = useState("");
+  const [keyName, setKeyName] = useState("");
+  const [codes, setCodes] = useState<any[]>([]);
+  const [codesSop, setCodesSop] = useState("");
+  const [codesReason, setCodesReason] = useState("");
+  const [delivery, setDelivery] = useState<Record<string, string>>({ format: "HL7V2_ORU", transport: "HTTPS", url: "", host: "", port: "", receiving_application: "", receiving_facility: "" });
+  const [includePdf, setIncludePdf] = useState(true);
+  const [tls, setTls] = useState(true);
+  const [deliverySop, setDeliverySop] = useState("");
+  const [deliveryReason, setDeliveryReason] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!canEdit) return;
+    try {
+      const [c, m, p] = await Promise.all([
+        apiFetch("/integration/credentials"), apiFetch("/integration/messages?limit=100"), apiFetch("/laboratory-policies"),
+      ]);
+      setCredentials(c ?? []); setMessages(m ?? []); setPolicies(p ?? []);
+    } catch (e) { setNotice(e instanceof Error ? e.message : t("integration.loadFailed")); }
+  }, [apiFetch, canEdit, t]);
+  useEffect(() => { void load(); }, [load]);
+
+  if (!canEdit) return null;
+  const active = (key: string) => policies.find((p) => p.policy_key === key && p.status === "ACTIVE");
+  const codesPolicy = active("ORDER_TEST_CODES");
+  const deliveryPolicy = active("RESULT_DELIVERY");
+  const when = (value: string | null) => (value ? new Date(value).toLocaleString(uiLocale()) : "—");
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true); setNotice("");
+    try { await action(); await load(); }
+    catch (e) { setNotice(e instanceof Error ? e.message : t("integration.actionFailed")); }
+    finally { setBusy(false); }
+  }
+  const createKey = () => run(async () => {
+    const created = await apiFetch("/integration/credentials", { method: "POST", body: JSON.stringify({ name: keyName.trim() }) });
+    setNewKey(created.key); setKeyName("");
+  });
+  const revoke = (id: string) => run(async () => { await apiFetch(`/integration/credentials/${id}/revoke`, { method: "POST" }); });
+  const retry = (id: string) => run(async () => { await apiFetch(`/integration/messages/${id}/retry`, { method: "POST" }); setNotice(t("integration.retryQueued")); });
+  const savePolicy = (key: string, value: any, sop: string, reason: string) => run(async () => {
+    await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim() }) });
+    setNotice(t("policies.saved"));
+  });
+  async function loadCodes(file: File | undefined) {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const list = Array.isArray(parsed?.codes) ? parsed.codes : [];
+      setCodes(list);
+      setNotice(t("integration.codesLoaded").replace("{count}", String(list.length)));
+    } catch { setNotice(t("specs.invalidJson")); }
+  }
+  function deliveryValue() {
+    const value: Record<string, any> = { format: delivery.format, transport: delivery.transport, include_pdf: includePdf };
+    if (delivery.receiving_application.trim()) value.receiving_application = delivery.receiving_application.trim();
+    if (delivery.receiving_facility.trim()) value.receiving_facility = delivery.receiving_facility.trim();
+    if (delivery.transport === "HTTPS") value.url = delivery.url.trim();
+    else { value.host = delivery.host.trim(); value.port = Number(delivery.port); value.tls = tls; }
+    return value;
+  }
+  const field = (key: string) => (e: { target: { value: string } }) => setDelivery((cur) => ({ ...cur, [key]: e.target.value }));
+
+  return <section className="panel">
+    <h2>{t("integration.title")}</h2>
+    <p className="muted">{t("integration.intro")}</p>
+    <div className="context-list">
+      <div className="keyline"><span>HL7 v2 (OML^O21 / ORM^O01)</span><code>POST /api/v1/integration/hl7v2</code></div>
+      <div className="keyline"><span>FHIR R4 (ServiceRequest bundle)</span><code>POST /api/v1/integration/fhir/orders</code></div>
+    </div>
+    {notice && <div className="notice">{notice}</div>}
+
+    <h3 className="settings-subhead">{t("integration.keys")}</h3>
+    {credentials.length > 0 && <table className="data-table"><thead><tr><th>{t("integration.keyName")}</th><th>{t("integration.keyPrefix")}</th><th>{t("integration.lastUsed")}</th><th>{t("integration.status")}</th><th /></tr></thead>
+      <tbody>{credentials.map((c) => <tr key={c.credential_id}>
+        <td>{c.name}</td><td><code>{c.key_prefix}…</code></td><td>{when(c.last_used_at)}</td>
+        <td>{c.revoked_at ? label("REVOKED") : label("ACTIVE")}</td>
+        <td>{!c.revoked_at && <button type="button" className="secondary" disabled={busy} onClick={() => void revoke(c.credential_id)}>{t("integration.revoke")}</button>}</td>
+      </tr>)}</tbody></table>}
+    <div className="m10-form-grid">
+      <label>{t("integration.keyName")}<input value={keyName} onChange={(e) => setKeyName(e.target.value)} maxLength={100} placeholder="Mirth Connect" /></label>
+      <button type="button" className="primary" disabled={busy || !keyName.trim()} onClick={() => void createKey()}>{t("integration.createKey")}</button>
+    </div>
+    {newKey && <div className="notice"><strong>{t("integration.newKey")}</strong><code style={{ display: "block", marginTop: 8, overflowWrap: "anywhere" }}>{newKey}</code><p className="muted">{t("integration.newKeyNote")}</p></div>}
+
+    <h3 className="settings-subhead">{t("integration.testCodes")}</h3>
+    <p className="muted">{codesPolicy ? `v${codesPolicy.version} · ${codesPolicy.sop_reference} · ${(codesPolicy.value?.codes ?? []).map((c: any) => `${c.code} → ${c.resource_profile_id}`).join(", ")}` : t("integration.testCodesNone")}</p>
+    <div className="m10-form-grid">
+      <label>{t("integration.testCodesFile")}<input type="file" accept="application/json" onChange={(e) => void loadCodes(e.target.files?.[0])} /></label>
+      <label>{t("policies.sop")}<input value={codesSop} onChange={(e) => setCodesSop(e.target.value)} maxLength={200} placeholder="SOP-IT-001" /></label>
+      <label>{t("policies.reason")}<input value={codesReason} onChange={(e) => setCodesReason(e.target.value)} maxLength={2000} /></label>
+      <button type="button" className="primary" disabled={busy || !codes.length || !sopValid(codesSop, codesReason)}
+        onClick={() => void savePolicy("ORDER_TEST_CODES", { codes }, codesSop, codesReason).then(() => { setCodes([]); setCodesReason(""); })}>{t("integration.approveCodes")}</button>
+    </div>
+
+    <h3 className="settings-subhead">{t("integration.delivery")}</h3>
+    <p className="muted">{deliveryPolicy ? `v${deliveryPolicy.version} · ${deliveryPolicy.value?.format} · ${deliveryPolicy.value?.transport} · ${deliveryPolicy.value?.url ?? `${deliveryPolicy.value?.host}:${deliveryPolicy.value?.port}`}` : t("integration.deliveryNone")}</p>
+    <div className="m10-form-grid">
+      <label>{t("integration.format")}<select value={delivery.format} onChange={field("format")}><option value="HL7V2_ORU">HL7 v2 ORU^R01</option><option value="FHIR_BUNDLE">FHIR R4 Genomics bundle</option></select></label>
+      <label>{t("integration.transport")}<select value={delivery.transport} onChange={field("transport")}><option value="HTTPS">HTTPS</option>{delivery.format === "HL7V2_ORU" && <option value="MLLP">MLLP</option>}</select></label>
+      {delivery.transport === "HTTPS"
+        ? <label>{t("integration.url")}<input value={delivery.url} onChange={field("url")} placeholder="https://engine.example.org/siraloom/results" /></label>
+        : <>
+          <label>{t("integration.host")}<input value={delivery.host} onChange={field("host")} /></label>
+          <label>{t("integration.port")}<input value={delivery.port} onChange={field("port")} inputMode="numeric" /></label>
+          <label className="checkbox"><input type="checkbox" checked={tls} onChange={(e) => setTls(e.target.checked)} />TLS</label>
+        </>}
+      <label>{t("integration.receivingApp")}<input value={delivery.receiving_application} onChange={field("receiving_application")} maxLength={100} /></label>
+      <label>{t("integration.receivingFacility")}<input value={delivery.receiving_facility} onChange={field("receiving_facility")} maxLength={100} /></label>
+      <label className="checkbox"><input type="checkbox" checked={includePdf} onChange={(e) => setIncludePdf(e.target.checked)} />{t("integration.includePdf")}</label>
+      <label>{t("policies.sop")}<input value={deliverySop} onChange={(e) => setDeliverySop(e.target.value)} maxLength={200} placeholder="SOP-IT-002" /></label>
+      <label>{t("policies.reason")}<input value={deliveryReason} onChange={(e) => setDeliveryReason(e.target.value)} maxLength={2000} /></label>
+      <button type="button" className="primary" disabled={busy || !sopValid(deliverySop, deliveryReason)}
+        onClick={() => void savePolicy("RESULT_DELIVERY", deliveryValue(), deliverySop, deliveryReason).then(() => setDeliveryReason(""))}>{t("integration.approveDelivery")}</button>
+    </div>
+
+    <h3 className="settings-subhead">{t("integration.log")}</h3>
+    {messages.length === 0 ? <p className="muted">{t("integration.logEmpty")}</p> :
+      <table className="data-table"><thead><tr><th>{t("integration.time")}</th><th>{t("integration.direction")}</th><th>{t("integration.messageType")}</th><th>{t("integration.order")}</th><th>{t("integration.status")}</th><th>{t("integration.detail")}</th><th /></tr></thead>
+        <tbody>{messages.map((m) => <tr key={m.message_id}>
+          <td>{when(m.created_at)}</td>
+          <td>{m.direction === "INBOUND" ? t("integration.inbound") : t("integration.outbound")}</td>
+          <td>{m.message_type}<br /><code>{m.control_id}</code></td>
+          <td>{m.placer_order_number ?? "—"}</td>
+          <td><span className="badge">{label(m.status)}</span>{m.direction === "OUTBOUND" && <div className="muted">{t("integration.attempts")}: {m.attempts}</div>}</td>
+          <td>{m.error ?? ""}</td>
+          <td>{m.direction === "OUTBOUND" && m.status === "FAILED" && <button type="button" className="secondary" disabled={busy} onClick={() => void retry(m.message_id)}>{t("integration.retry")}</button>}</td>
+        </tr>)}</tbody></table>}
+  </section>;
+}

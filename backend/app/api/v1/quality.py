@@ -264,6 +264,33 @@ def import_gene_coverage(analysis_id: UUID, payload: GeneCoverageImport, db=Depe
     return {"analysis_id": str(analysis.id), "genes_recorded": len(payload.rows)}
 
 
+class CoverageFileImport(BaseModel):
+    min_depth: int = Field(default=20, ge=1, le=1000)
+    content_base64: str = Field(min_length=4, max_length=60_000_000)
+    file_format: str = Field(default="MOSDEPTH_THRESHOLDS")
+    source_version: str | None = Field(default=None, max_length=100)
+
+
+@router.post("/analyses/{analysis_id}/quality/gene-coverage-file", status_code=201)
+def import_gene_coverage_file(analysis_id: UUID, payload: CoverageFileImport, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Import per-gene coverage straight from the laboratory's mosdepth thresholds output."""
+    import base64
+    import binascii
+
+    from backend.app.quality_coverage import CoverageFileError, parse_mosdepth_thresholds
+
+    if payload.file_format != "MOSDEPTH_THRESHOLDS":
+        raise HTTPException(status_code=422, detail="Supported coverage format: MOSDEPTH_THRESHOLDS")
+    try:
+        rows = parse_mosdepth_thresholds(base64.b64decode(payload.content_base64, validate=True), min_depth=payload.min_depth)
+    except (CoverageFileError, binascii.Error, UnicodeDecodeError, ValueError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return import_gene_coverage(analysis_id, GeneCoverageImport(
+        min_depth=payload.min_depth, source="MOSDEPTH_THRESHOLDS", source_version=payload.source_version,
+        rows=[GeneCoverageRow(gene=r["gene"], pct_bases_at_min_depth=r["pct_bases_at_min_depth"]) for r in rows]),
+        db, principal)
+
+
 def coverage_gaps(db, analysis, *, threshold_pct: float = 100.0) -> dict:
     """Panel genes whose recorded coverage is below the laboratory threshold, or not reported at all."""
     from backend.app.api.v1.gene_panels import case_panel_genes
@@ -333,17 +360,24 @@ def request_sample_identity_qc(analysis_id: UUID, payload: SampleIdentityRequest
 
 @router.get("/analyses/{analysis_id}/quality/sample-identity")
 def get_sample_identity_qc(analysis_id: UUID, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    from backend.app.domain.sample_identity_qc import SEX_METRIC, TRIO_METRIC
+    from backend.app.domain.sample_identity_qc import ALLELE_BALANCE_METRIC, FINGERPRINT_METRIC, SEX_METRIC, TRIO_METRIC
 
     analysis = get_accessible_analysis(analysis_id, db, principal)
     rows = db.scalars(select(TechnicalQCObservation).where(
         TechnicalQCObservation.analysis_id == analysis.id,
-        TechnicalQCObservation.metric_name.in_([SEX_METRIC, TRIO_METRIC]),
+        TechnicalQCObservation.metric_name.in_([SEX_METRIC, TRIO_METRIC, ALLELE_BALANCE_METRIC, FINGERPRINT_METRIC]),
     ).order_by(TechnicalQCObservation.created_at)).all()
     latest_sex: dict[str, dict] = {}
+    latest_balance: dict[str, dict] = {}
+    latest_identity: dict[str, dict] = {}
     trio = None
     for row in rows:
-        if row.metric_name == SEX_METRIC:
+        if row.metric_name == FINGERPRINT_METRIC:
+            meta = {k: v for k, v in (row.metadata_json or {}).items() if k != "fingerprint"}
+            latest_identity[str(meta.get("sample"))] = {**meta, "status": row.status}
+        elif row.metric_name == ALLELE_BALANCE_METRIC:
+            latest_balance[str((row.metadata_json or {}).get("sample"))] = {**(row.metadata_json or {}), "tool": row.source_version}
+        elif row.metric_name == SEX_METRIC:
             latest_sex[str((row.metadata_json or {}).get("sample"))] = {**(row.metadata_json or {}), "tool": row.source_version}
         else:
             trio = {**(row.metadata_json or {}), "tool": row.source_version}
@@ -357,6 +391,8 @@ def get_sample_identity_qc(analysis_id: UUID, db=Depends(get_db), principal: Pri
     if failure is not None and (last_result_at is None or (failure.occurred_at and _aware(failure.occurred_at) > _aware(last_result_at))):
         last_error = {"message": failure.reason, "occurred_at": failure.occurred_at.isoformat() if failure.occurred_at else None}
     return {"analysis_id": str(analysis.id), "sex_check": list(latest_sex.values()), "trio_check": trio,
+            "allele_balance": list(latest_balance.values()),
+            "identity_matches": list(latest_identity.values()),
             "last_error": last_error}
 
 

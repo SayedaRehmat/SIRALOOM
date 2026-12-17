@@ -332,6 +332,7 @@ def approve(
             reviewer=reviewer,
             expected_version=payload.expected_version,
             reason=payload.reason,
+            interpretation=getattr(payload, "interpretation", None),
         )
         resume_queued = False
         if (

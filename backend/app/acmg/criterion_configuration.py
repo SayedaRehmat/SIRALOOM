@@ -34,21 +34,24 @@ CRITERION_PARAMETERS: dict[str, dict[str, str]] = {
     "BS1": {"minimum_allele_frequency": "threshold", "minimum_allele_number": "integer_threshold",
             "population_level": "choice", "population_codes": "codes", "strength": "strength",
             "comparison": "lower_comparison"},
+    # A single score interval with one strength, or graded "intervals" (one strength per
+    # interval, e.g. the calibrated REVEL intervals of Pejaver et al. 2022, Table 2).
     "PP3": {"predictor": "text", "minimum_score": "threshold", "maximum_score": "threshold",
-            "strength": "strength", "calibration": "text"},
+            "strength": "strength", "calibration": "calibration", "intervals": "intervals"},
     "BP4": {"predictor": "text", "minimum_score": "threshold", "maximum_score": "threshold",
-            "strength": "strength", "calibration": "text"},
+            "strength": "strength", "calibration": "calibration", "intervals": "intervals"},
     "PVS1": {"lof_mechanism_established": "boolean", "allowed_consequences": "consequences"},
 }
 REQUIRED_PARAMETERS = {
     "PM2": {"max_allele_frequency", "minimum_allele_number"},
     "BA1": {"minimum_allele_frequency", "minimum_allele_number"},
     "BS1": {"minimum_allele_frequency", "minimum_allele_number"},
-    "PP3": {"predictor", "strength"},
-    "BP4": {"predictor", "strength"},
+    "PP3": {"predictor", "calibration"},
+    "BP4": {"predictor", "calibration"},
     "PVS1": {"lof_mechanism_established", "allowed_consequences"},
 }
-CITED_KINDS = {"threshold", "integer_threshold", "boolean"}
+CITED_KINDS = {"threshold", "integer_threshold", "boolean", "intervals"}
+CALIBRATION_FIELDS = ("calibration_id", "model_version", "validation_dataset", "calibration_reference")
 POPULATION_LEVELS = {"GLOBAL", "ANCESTRY", "GROUP_MAXIMUM", "FILTERING_AF"}
 STRENGTHS = {"SUPPORTING", "MODERATE", "STRONG", "VERY_STRONG"}
 SOURCE_TYPES = {"SPECIFICATION", "LABORATORY_POLICY"}
@@ -82,6 +85,19 @@ def numbers_in(text: str) -> list[float]:
 
 def _quoted(value: float, quote: str) -> bool:
     return any(math.isclose(value, n, rel_tol=1e-9, abs_tol=1e-15) for n in numbers_in(quote))
+
+
+def _cited_numbers_present(kind: str, value: Any, quote: str) -> bool:
+    if kind == "boolean":
+        return True
+    if kind == "intervals":
+        return all(
+            _quoted(float(interval[bound]), quote)
+            for interval in value
+            for bound in ("minimum_score", "maximum_score")
+            if bound in interval
+        )
+    return _quoted(float(value), quote)
 
 
 def _specification_text(criterion_entry: dict[str, Any]) -> list[str]:
@@ -128,6 +144,48 @@ def _check_value(criterion: str, name: str, kind: str, value: Any) -> Any:
         if value not in STRENGTHS:
             raise CriterionConfigurationError(f"{criterion} {name} must be one of {sorted(STRENGTHS)}")
         return value
+    if kind == "calibration":
+        if not isinstance(value, dict) or any(
+            not isinstance(value.get(field), str) or not value[field].strip() for field in CALIBRATION_FIELDS
+        ):
+            raise CriterionConfigurationError(
+                f"{criterion} {name} must give {', '.join(CALIBRATION_FIELDS)}"
+            )
+        return {field: value[field].strip() for field in CALIBRATION_FIELDS}
+    if kind == "intervals":
+        if not isinstance(value, list) or not value:
+            raise CriterionConfigurationError(f"{criterion} {name} must be a non-empty list of score intervals")
+        checked_intervals = []
+        for item in value:
+            if not isinstance(item, dict):
+                raise CriterionConfigurationError(f"{criterion} {name} entries must be objects")
+            strength = item.get("strength")
+            if strength not in STRENGTHS:
+                raise CriterionConfigurationError(f"{criterion} interval strength must be one of {sorted(STRENGTHS)}")
+            bounds = {}
+            for bound in ("minimum_score", "maximum_score"):
+                raw = item.get(bound)
+                if raw is None:
+                    continue
+                if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
+                    raise CriterionConfigurationError(f"{criterion} interval {bound} must be a finite number")
+                bounds[bound] = float(raw)
+            if not bounds:
+                raise CriterionConfigurationError(f"{criterion} interval needs minimum_score and/or maximum_score")
+            if len(bounds) == 2 and bounds["minimum_score"] > bounds["maximum_score"]:
+                raise CriterionConfigurationError(f"{criterion} interval minimum_score exceeds maximum_score")
+            entry = {"strength": strength, **bounds,
+                     "minimum_inclusive": item.get("minimum_inclusive", True) is not False,
+                     "maximum_inclusive": item.get("maximum_inclusive", True) is not False}
+            checked_intervals.append(entry)
+        ordered = sorted(checked_intervals, key=lambda x: (x.get("minimum_score", float("-inf")), x.get("maximum_score", float("inf"))))
+        for left, right in zip(ordered, ordered[1:]):
+            lmax, rmin = left.get("maximum_score"), right.get("minimum_score")
+            if lmax is None or rmin is None or lmax > rmin or (
+                lmax == rmin and left["maximum_inclusive"] and right["minimum_inclusive"]
+            ):
+                raise CriterionConfigurationError(f"{criterion} score intervals must not overlap")
+        return ordered
     if kind == "boolean":
         if value is not True:
             raise CriterionConfigurationError(f"{criterion} {name} can only be asserted as true")
@@ -166,12 +224,24 @@ def configure_criterion(
     missing = REQUIRED_PARAMETERS[criterion] - set(parameters)
     if missing:
         raise CriterionConfigurationError(f"{criterion} requires: {', '.join(sorted(missing))}")
-    if criterion in {"PP3", "BP4"} and "minimum_score" not in parameters and "maximum_score" not in parameters:
-        raise CriterionConfigurationError(f"{criterion} requires minimum_score and/or maximum_score")
+    if criterion in {"PP3", "BP4"}:
+        single = "minimum_score" in parameters or "maximum_score" in parameters
+        if single == ("intervals" in parameters):
+            raise CriterionConfigurationError(
+                f"{criterion} requires either intervals or a single minimum_score/maximum_score with strength"
+            )
+        if single and "strength" not in parameters:
+            raise CriterionConfigurationError(f"{criterion} single score interval requires strength")
 
     checked = {name: _check_value(criterion, name, allowed[name], value) for name, value in parameters.items()}
+    approved = _approved_strengths(entry)
+    for interval in checked.get("intervals") or []:
+        if approved and interval["strength"] not in approved:
+            raise CriterionConfigurationError(
+                f"{criterion} interval strength {interval['strength']} is not an approved strength of this "
+                f"specification ({', '.join(sorted(approved))})"
+            )
     if "strength" in checked:
-        approved = _approved_strengths(entry)
         if approved and checked["strength"] not in approved:
             raise CriterionConfigurationError(
                 f"{criterion} strength {checked['strength']} is not an approved strength of this specification "
@@ -197,7 +267,7 @@ def configure_criterion(
                 raise CriterionConfigurationError(
                     f"{criterion} {name} quote does not appear verbatim in the imported {criterion} specification text"
                 )
-            if allowed[name] != "boolean" and not _quoted(float(value), quote):
+            if not _cited_numbers_present(allowed[name], value, quote):
                 raise CriterionConfigurationError(
                     f"{criterion} {name}={value} does not appear in the cited specification text"
                 )
@@ -207,7 +277,7 @@ def configure_criterion(
                 raise CriterionConfigurationError(
                     f"{criterion} {name} laboratory-policy citation needs a policy_reference (SOP identifier)"
                 )
-            if allowed[name] != "boolean" and not _quoted(float(value), quote):
+            if not _cited_numbers_present(allowed[name], value, quote):
                 raise CriterionConfigurationError(f"{criterion} {name}={value} does not appear in the cited policy text")
             recorded[name] = {"source_type": source_type, "quote": quote, "policy_reference": reference}
             continue

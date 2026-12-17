@@ -13,18 +13,21 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from backend.app.config import settings
 from backend.app.domain.local_uri import local_path_from_uri
 from backend.app.domain.reference_package import ReferencePackageError, validate_reference_package
-from backend.app.domain.reference_provenance import PublisherChecksumError, verify_publisher_checksum_evidence
+from backend.app.domain.reference_provenance import (
+    PublisherChecksumError,
+    verify_publisher_checksum_evidence,
+)
+from backend.app.domain.reference_toolchain_qualification import (
+    execute_bcftools_reference_check,
+)
 from backend.app.domain.resource_source_contract import (
     ResourceSourceContractError,
     validate_execution_contract,
     validate_source_contract,
 )
-from backend.app.domain.reference_toolchain_qualification import (
-    execute_bcftools_reference_check,
-)
-from backend.app.config import settings
 from backend.app.infrastructure.db.models import Resource, ResourceStaging
 
 
@@ -109,6 +112,21 @@ def _qualify_clinvar(resource: Resource, path: Path | None, checks: dict[str, An
     except (ClinVarProviderError, OSError, sqlite3.Error) as exc:
         checks["artifact_validation"] = f"INDEX_BUILD_FAILED: {exc}"
     checks["derived_indexes"] = indexes
+    # Read the new release the way analyses will and check known answers (release_probe): a
+    # layout the parser cannot read blocks activation; a changed known answer goes to the director.
+    from backend.app.domain.release_probe import probe_clinvar_index
+
+    probes = {}
+    for build, index in indexes.items():
+        try:
+            probes[build] = probe_clinvar_index(index["index_path"], build)
+        except (OSError, sqlite3.Error, KeyError) as exc:
+            probes[build] = {"status": "BLOCKED", "blockers": ["CLINVAR_RELEASE_PROBE_FAILED"], "error": str(exc)[:300]}
+    if probes:
+        checks["release_probe"] = probes
+        blocked = sorted({b for probe in probes.values() for b in probe.get("blockers", [])})
+        if blocked:
+            checks["artifact_validation"] = "RELEASE_PROBE_BLOCKED: " + ", ".join(blocked)
 
 
 def _qualify_reference_toolchain(resource: Resource, execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:
@@ -182,6 +200,21 @@ def _qualify_vep_runtime(execution: Any, blockers: list[str], checks: dict[str, 
         }
 
 
+def _probe_vep_plugin_files(execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:
+    """Every predictor score file a VEP plugin reads (SpliceAI, REVEL, AlphaMissense, CADD), any release."""
+    from backend.app.adapters.annotation.vep import VEPProviderError, parse_vep_plugins
+    from backend.app.domain.release_probe import probe_score_file
+
+    try:
+        _dir, plugins = parse_vep_plugins(dict(execution.toolchain or {}))
+    except VEPProviderError:
+        return  # reported by the runtime preflight
+    for plugin in plugins:
+        for key, file_path in plugin["files"].items():
+            if Path(file_path).is_file():
+                _record_probe(checks, blockers, f"{plugin['name']}:{key}", probe_score_file(plugin["name"], key, file_path))
+
+
 def _qualify_tabix_index(path: Path | None, staging: ResourceStaging | None, blockers: list[str], checks: dict[str, Any]) -> None:
     """Region-queried resources need the index staged with them, unchanged since staging."""
     from backend.app.domain.resource_staging import index_sidecars
@@ -199,6 +232,156 @@ def _qualify_tabix_index(path: Path | None, staging: ResourceStaging | None, blo
         blockers.append("TABIX_INDEX_MISSING")
     elif not any(item["matches_staging_record"] for item in evidence):
         blockers.append("TABIX_INDEX_NOT_STAGED_WITH_ARTIFACT")
+
+
+LICENSED_PROVIDERS = frozenset({"OMIM", "HGMD"})
+
+
+def _record_probe(checks: dict[str, Any], blockers: list[str], name: str, probe: dict[str, Any]) -> None:
+    """Store a known-answer probe; its blockers block activation, its review items go to the director."""
+    checks.setdefault("release_probes", {})[name] = probe
+    blockers.extend(b for b in probe.get("blockers", []) if b not in blockers)
+    if probe.get("review"):
+        checks.setdefault("requires_director_review", []).extend(probe["review"])
+
+
+def _qualify_omim(execution: Any, path: Path | None, blockers: list[str], checks: dict[str, Any]) -> None:
+    """Parse the staged genemap2.txt in full: the layout must be OMIM's and phenotypes must parse."""
+    from backend.app.adapters.evidence.omim import OMIMGeneMap2Provider, OMIMProviderError
+
+    if path is None or not path.is_file():
+        checks["omim_structure"] = {"status": "NOT_RUN", "reason": "artifact not staged"}
+        return
+    try:
+        provider = OMIMGeneMap2Provider.from_execution_contract(execution)
+        provider.path = path
+        summary = provider.structure_summary()
+    except (OMIMProviderError, OSError, UnicodeDecodeError) as exc:
+        blockers.append("OMIM_STRUCTURE_INVALID")
+        checks["omim_structure"] = {"status": "BLOCKED", "error": str(exc)[:2000]}
+        return
+    checks["omim_structure"] = {"status": "VERIFIED", **summary}
+    if not summary["phenotype_relationships"]:
+        blockers.append("OMIM_NO_PHENOTYPE_RELATIONSHIPS")
+    from backend.app.domain.release_probe import probe_omim
+
+    _record_probe(checks, blockers, "omim", probe_omim(provider))
+
+
+def _qualify_exomiser(resource: Any, execution: Any, path: Path | None, blockers: list[str],
+                      checks: dict[str, Any]) -> None:
+    """Exomiser: the staged jar is the pinned one, Java 21+ runs it, and the data release is installed and paired.
+
+    The data directory must hold ``<release>_<assembly>`` and ``<release>_phenotype`` and the CLI/data pairing
+    must be in SIRALOOM's compatibility catalog (Exomiser data releases are tied to CLI versions).
+    """
+    import subprocess
+
+    from backend.app.adapters.phenotype.exomiser import ASSEMBLY, ExomiserError, ExomiserRunner
+    from backend.app.domain.compatibility import CompatibilityError, check_exomiser_pairing
+
+    toolchain = dict(getattr(execution, "toolchain", None) or {})
+    if path is None or not path.is_file():
+        blockers.append("EXOMISER_JAR_NOT_STAGED")
+        checks["exomiser"] = {"status": "NOT_RUN", "reason": "jar not staged"}
+        return
+    try:
+        runner = ExomiserRunner(toolchain)
+    except ExomiserError as exc:
+        blockers.append("EXOMISER_CONTRACT_INVALID")
+        checks["exomiser"] = {"status": "BLOCKED", "error": str(exc)}
+        return
+    result: dict[str, Any] = {"exomiser_version": runner.exomiser_version,
+                              "genome_data_version": runner.genome_data_version,
+                              "phenotype_data_version": runner.phenotype_data_version}
+    if runner.jar_sha256 != str(resource.checksum or "").lower():
+        blockers.append("EXOMISER_JAR_DIGEST_MISMATCH")
+    assembly = str(toolchain.get("assembly") or resource.genome_build or "GRCh38")
+    data = Path(runner.data_directory)
+    for folder in (f"{runner.genome_data_version}_{ASSEMBLY.get(assembly, '?')}", f"{runner.phenotype_data_version}_phenotype"):
+        if not (data / folder).is_dir():
+            blockers.append("EXOMISER_DATA_RELEASE_MISSING")
+            result.setdefault("missing", []).append(str(data / folder))
+    try:
+        result["pairing"] = check_exomiser_pairing(cli_version=runner.exomiser_version,
+                                                   data_release=runner.genome_data_version, assembly=assembly)
+    except CompatibilityError as exc:
+        # Not in the catalogue: judged by a known-answer run instead of refused by version numbers.
+        result["pairing_error"] = str(exc)
+        import tempfile
+
+        from backend.app.domain.release_probe import probe_exomiser_known_answer
+
+        if any(b.startswith("EXOMISER_DATA_RELEASE_MISSING") for b in blockers):
+            blockers.append("EXOMISER_CLI_DATA_PAIRING_UNSUPPORTED")
+        else:
+            with tempfile.TemporaryDirectory(prefix="siraloom-exomiser-probe-") as work:
+                probe = probe_exomiser_known_answer(runner, assembly, work)
+            _record_probe(checks, blockers, "exomiser", probe)
+            if probe["status"] == "BLOCKED":
+                blockers.append("EXOMISER_CLI_DATA_PAIRING_UNSUPPORTED")
+    try:
+        version = subprocess.run([runner.java, "-version"], capture_output=True, text=True, timeout=60)
+        line = (version.stderr or version.stdout).splitlines()[0] if (version.stderr or version.stdout) else ""
+        result["java"] = line
+        import re
+
+        major = re.search(r'version "(\d+)', line)
+        if not major or int(major.group(1)) < 21:
+            blockers.append("EXOMISER_JAVA_21_REQUIRED")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        blockers.append("EXOMISER_JAVA_NOT_RUNNABLE")
+        result["java_error"] = str(exc)
+    result["status"] = "VERIFIED" if not any(b.startswith("EXOMISER_") for b in blockers) else "BLOCKED"
+    checks["exomiser"] = result
+
+
+def _qualify_hgmd(execution: Any, path: Path | None, blockers: list[str], checks: dict[str, Any]) -> None:
+    """The VCF header must declare the INFO fields the execution contract maps."""
+    from backend.app.adapters.evidence.hgmd import HGMDProfessionalVCFProvider, HGMDProviderError
+
+    if path is None or not path.is_file():
+        checks["hgmd_structure"] = {"status": "NOT_RUN", "reason": "artifact not staged"}
+        return
+    try:
+        provider = HGMDProfessionalVCFProvider.from_execution_contract(execution)
+        provider.vcf_path = str(path)
+        checks["hgmd_structure"] = {"status": "VERIFIED", **provider.verify_header()}
+    except (HGMDProviderError, OSError, UnicodeDecodeError) as exc:
+        blockers.append("HGMD_STRUCTURE_INVALID")
+        checks["hgmd_structure"] = {"status": "BLOCKED", "error": str(exc)[:2000]}
+        return
+    from backend.app.domain.release_probe import probe_hgmd
+
+    _record_probe(checks, blockers, "hgmd", probe_hgmd(provider))
+
+
+def _qualify_gnomad_allele_number_sites(resource: Resource, execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:
+    """The all-sites allele-number table must be the one recorded in the derivation, indexed and readable."""
+    toolchain = dict(execution.toolchain or {})
+    table = str(toolchain.get("allele_number_sites") or "")
+    if not table:
+        checks["allele_number_sites"] = {"status": "NOT_CONFIGURED",
+                                         "effect": "absent variants are reported as not found, without an allele number"}
+        return
+    path = Path(table)
+    expected = str(((resource.metadata_json or {}).get("source_contract") or {}).get("derivation", {})
+                   .get("allele_number_sites_sha256") or "").lower()
+    evidence: dict[str, Any] = {"path": table, "expected_sha256": expected or None}
+    if not path.is_file():
+        blockers.append("ALLELE_NUMBER_SITES_MISSING")
+        checks["allele_number_sites"] = {**evidence, "status": "BLOCKED"}
+        return
+    actual = _sha256(path)
+    evidence["sha256"] = actual
+    if not expected:
+        blockers.append("ALLELE_NUMBER_SITES_CHECKSUM_NOT_RECORDED")
+    elif actual != expected:
+        blockers.append("ALLELE_NUMBER_SITES_CHECKSUM_MISMATCH")
+    if not Path(f"{table}.tbi").is_file() and not Path(f"{table}.csi").is_file():
+        blockers.append("ALLELE_NUMBER_SITES_INDEX_MISSING")
+    checks["allele_number_sites"] = {**evidence, "status": "VERIFIED" if not any(
+        b.startswith("ALLELE_NUMBER_SITES") for b in blockers) else "BLOCKED"}
 
 
 def qualify_resource(
@@ -400,10 +583,29 @@ def qualify_resource(
         blockers.append("LICENSE_REVIEW_REQUIRED")
     if contract.access_mode == "LICENSE_REQUIRED" and contract.license_status != "VERIFIED":
         blockers.append("LICENSE_NOT_VERIFIED")
+    if resource.provider in LICENSED_PROVIDERS and contract.license_status != "VERIFIED":
+        # Licensed sources (OMIM, HGMD) need the laboratory's own verified licence on record.
+        blockers.append("LICENSE_NOT_VERIFIED")
+    if resource.provider == "OMIM":
+        _qualify_omim(execution, path, blockers, checks)
+    if resource.provider == "HGMD":
+        _qualify_tabix_index(path, staging, blockers, checks)
+        _qualify_hgmd(execution, path, blockers, checks)
+    if resource.provider == "EXOMISER":
+        _qualify_exomiser(resource, execution, path, blockers, checks)
     if resource.provider == "NCBI ClinVar":
         _qualify_clinvar(resource, path, checks)
     if resource.provider == "gnomad-local-tabix":
         _qualify_tabix_index(path, staging, blockers, checks)
+        _qualify_gnomad_allele_number_sites(resource, execution, blockers, checks)
+        if path is not None and path.is_file():
+            # Any gnomAD release is accepted by what it contains: read through the analysis adapter,
+            # consumed fields present, known frequencies plausible (release_probe).
+            from backend.app.domain.release_probe import probe_gnomad
+
+            probe = probe_gnomad(execution, str(resource.genome_build or "GRCh38"))
+            checks["release_probe"] = probe
+            blockers.extend(b for b in probe.get("blockers", []) if b not in blockers)
     if resource.provider == "VEP":
         if not path or not path.is_file() or not staging or staging.status != "STAGED":
             blockers.append("VEP_RESOURCE_ARTIFACT_NOT_STAGED")
@@ -418,6 +620,31 @@ def qualify_resource(
             ):
                 blockers.append("VEP_CACHE_ARTIFACT_DIGEST_MISMATCH")
             _qualify_vep_runtime(execution, blockers, checks)
+            _probe_vep_plugin_files(execution, blockers, checks)
+    if resource.provider in {"HPO", "HPOA"} and path is not None and path.is_file():
+        from backend.app.domain.release_probe import probe_hpo_annotations, probe_hpo_ontology
+
+        probe = probe_hpo_ontology(path) if resource.provider == "HPO" else probe_hpo_annotations(path)
+        _record_probe(checks, blockers, resource.provider.lower(), probe)
+    if resource.provider in {"ClinGen Gene-Disease Validity", "ClinGen Variant Pathogenicity"} and (
+        path is not None and path.is_file()
+    ):
+        from backend.app.adapters.clingen.gene_disease_validity import (
+            ClinGenGeneDiseaseValidityProvider,
+        )
+        from backend.app.adapters.clingen.variant_pathogenicity import (
+            ClinGenVariantPathogenicityProvider,
+        )
+        from backend.app.domain.release_probe import (
+            probe_clingen_gene_validity,
+            probe_clingen_variant_pathogenicity,
+        )
+
+        if resource.provider == "ClinGen Gene-Disease Validity":
+            probe = probe_clingen_gene_validity(ClinGenGeneDiseaseValidityProvider(resource_path=str(path)))
+        else:
+            probe = probe_clingen_variant_pathogenicity(ClinGenVariantPathogenicityProvider(resource_path=str(path)))
+        _record_probe(checks, blockers, "clingen", probe)
     passed = all(bool(checks.get(name)) for name in ("publisher_present", "release_identity_match", "artifact_location_match")) and not blockers
     if resource.provider == "NCBI ClinVar" and checks.get("artifact_validation") != "GZIP_XML_WELL_FORMED":
         passed = False

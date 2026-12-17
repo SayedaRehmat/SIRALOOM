@@ -1,3 +1,4 @@
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -62,10 +63,12 @@ def test_local_gnomad_rejects_malformed_tabix_records(monkeypatch, stdout, messa
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match=message):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search(message, observations[0].request_metadata["error"])
 
 
 def test_local_gnomad_rejects_duplicate_records_for_same_normalized_allele(monkeypatch):
@@ -83,10 +86,12 @@ def test_local_gnomad_rejects_duplicate_records_for_same_normalized_allele(monke
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match="multiple records matching"):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search("multiple records matching", observations[0].request_metadata["error"])
 
 
 @pytest.mark.parametrize(
@@ -152,10 +157,12 @@ def test_local_gnomad_rejects_invalid_count_fields(monkeypatch, info):
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match="Local gnomAD"):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search("Local gnomAD", observations[0].request_metadata["error"])
 
 
 @pytest.mark.parametrize("frequency", ["-0.01", "1.01", "nan", "inf", "not-a-float"])
@@ -177,10 +184,12 @@ def test_local_gnomad_rejects_invalid_source_allele_frequency(monkeypatch, frequ
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match="Local gnomAD AF"):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search("Local gnomAD AF", observations[0].request_metadata["error"])
 
 
 @pytest.mark.parametrize(
@@ -209,10 +218,12 @@ def test_local_gnomad_rejects_source_af_inconsistent_with_counts(monkeypatch, ac
     )
     provider = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz")
 
-    with pytest.raises(gnomad.GnomADProviderError, match="inconsistent with AC/AN"):
-        provider.query_variant(CanonicalVariant(
+    # A record SIRALOOM cannot read is set aside for this variant (SOURCE_ERROR, reviewed), not fatal.
+    observations = provider.query_variant(CanonicalVariant(
             genome_build="GRCh38", chromosome="1", position=555, reference="T", alternate="C"
         ))
+    assert [o.availability for o in observations] == ["SOURCE_ERROR"]
+    assert re.search("inconsistent with AC/AN", observations[0].request_metadata["error"])
 
 
 def test_local_gnomad_uses_count_derived_frequency_after_validating_source_rounding(monkeypatch):
@@ -491,3 +502,24 @@ def test_allele_number_sites_require_the_complete_vcf_of_the_same_dataset(extra,
     else:
         with pytest.raises(GnomADProviderError):
             LocalGnomADTabixProvider.from_execution_contract(contract)
+
+
+def test_allele_number_table_is_pinned_at_qualification(tmp_path):
+    from types import SimpleNamespace
+
+    from backend.app.domain.resource_qualification import _qualify_gnomad_allele_number_sites
+
+    table = tmp_path / "an.tsv.gz"
+    table.write_bytes(b"table")
+    (tmp_path / "an.tsv.gz.tbi").write_bytes(b"index")
+    import hashlib
+    digest = hashlib.sha256(b"table").hexdigest()
+    execution = SimpleNamespace(toolchain={"allele_number_sites": str(table)})
+    resource = SimpleNamespace(metadata_json={"source_contract": {"derivation": {"allele_number_sites_sha256": digest}}})
+    blockers, checks = [], {}
+    _qualify_gnomad_allele_number_sites(resource, execution, blockers, checks)
+    assert blockers == [] and checks["allele_number_sites"]["status"] == "VERIFIED"
+    resource.metadata_json["source_contract"]["derivation"]["allele_number_sites_sha256"] = "0" * 64
+    blockers, checks = [], {}
+    _qualify_gnomad_allele_number_sites(resource, execution, blockers, checks)
+    assert blockers == ["ALLELE_NUMBER_SITES_CHECKSUM_MISMATCH"]

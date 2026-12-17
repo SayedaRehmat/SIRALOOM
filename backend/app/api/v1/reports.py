@@ -117,6 +117,12 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
         report_type=payload.report_type,
         include_full_evidence=payload.include_full_evidence,
     )
+    from backend.app.reporting.hgvs_check import blocking_problems
+
+    hgvs_problems = blocking_problems(content.get("findings") or [])
+    if hgvs_problems:
+        raise HTTPException(status_code=409, detail="Report generation is blocked: the variant nomenclature (HGVS) "
+                            "does not agree with the called variant. " + "; ".join(hgvs_problems))
     # Record who prepared the draft (part of the hashed content) for the independent sign-out policy.
     content = {**content, "prepared_by": str(principal.user_id)}
     last = db.scalar(
@@ -240,6 +246,23 @@ def get_report(report_id: UUID, db: Session = Depends(get_db), principal: Princi
     report=get_accessible_report(report_id, db, principal)
     return {"report_id":str(report.id),"case_id":str(report.case_id),"analysis_id":str(report.analysis_id),"version":report.report_version,"status":report.status,"language":report.language,"report_type":report.report_type,"artifact_id":str(report.artifact_id) if report.artifact_id else None,"signed_artifact_id":str(report.signed_artifact_id) if report.signed_artifact_id else None,"signed_sha256":report.signed_sha256,"signout_reason":report.signout_reason,"approved_by":str(report.approved_by) if report.approved_by else None,"approved_at":report.approved_at.isoformat() if report.approved_at else None,"content":report.content_json}
 
+@router.get("/reports/{report_id}/fhir")
+def report_fhir(report_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """The signed report as an HL7 FHIR R4 Bundle (Genomics Reporting IG) for the EHR or LIS."""
+    from backend.app.reporting.fhir import report_bundle
+
+    report = get_accessible_report(report_id, db, principal)
+    try:
+        bundle = report_bundle(report, dict(report.content_json or {}))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    AuditService(db).record(event_type="REPORT_EXPORTED_FHIR", case_id=report.case_id, analysis_id=report.analysis_id,
+                            actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="REPORT",
+                            subject_id=str(report.id), operation="EXPORT", reason="FHIR export of the signed report")
+    db.commit()
+    return bundle
+
+
 @router.post("/reports/{report_id}/finalize")
 def finalize(report_id: UUID, payload: ClassificationReviewRequest, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     report = get_accessible_report(report_id, db, principal, "review"); require_role(principal, REPORT_FINALIZE_ROLES)
@@ -273,6 +296,12 @@ def finalize(report_id: UUID, payload: ClassificationReviewRequest, db: Session 
         }
     if report.status != "DRAFT":
         raise HTTPException(status_code=409, detail=f"Report cannot be finalized from status {report.status}")
+    from backend.app.reporting.hgvs_check import blocking_problems
+
+    signed_problems = blocking_problems((getattr(report, "content_json", None) or {}).get("findings") or [])
+    if signed_problems:
+        raise HTTPException(status_code=409, detail="Sign-out is blocked: the variant nomenclature (HGVS) does not "
+                            "agree with the called variant. " + "; ".join(signed_problems))
     if payload.expected_version != report.report_version:
         raise HTTPException(
             status_code=409,
@@ -532,3 +561,28 @@ def download_case_export(export_id: UUID, db: Session = Depends(get_db), princip
         filename=Path(artifact.filename).name,
         headers={"X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.get("/clinvar-submission")
+def clinvar_submission_export(
+    since: str | None = None,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """The laboratory's signed classifications as a ClinVar Submission API file (reviewed and sent by the lab)."""
+    from datetime import datetime as _dt
+
+    from backend.app.reporting.clinvar_submission import build_submission
+
+    require_role(principal, REPORT_FINALIZE_ROLES)
+    query = (select(Report).join(Case, Case.id == Report.case_id)
+             .where(Case.organization_id == principal.organization_id, Report.status == "FINAL")
+             .order_by(Report.approved_at.desc()))
+    if since:
+        try:
+            query = query.where(Report.approved_at >= _dt.fromisoformat(since))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="since must be an ISO date") from exc
+    rows = db.scalars(query).all()
+    return build_submission([{"report_id": str(r.id), "approved_at": r.approved_at.isoformat() if r.approved_at else None,
+                              "content": r.content_json or {}} for r in rows])

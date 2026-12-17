@@ -1,0 +1,107 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { apiJson } from "../lib/api-client";
+import { useLanguage } from "../lib/i18n";
+
+type Option = { parameters: Record<string, any>; citations: Record<string, { source_type: string; quote: string }>; notes: string[]; check: string | null };
+type Proposal = { criterion: string; status: string; options?: Option[]; text?: string[]; note?: string };
+type Spec = { id: string; specification_id: string; version: string; gene_scope: string[]; validation_status: string; proposals: Proposal[] };
+
+const key = (specId: string, criterion: string) => `${specId}:${criterion}`;
+
+/** Expert-panel frequency cut-offs drafted from the published text; the director ticks, chooses and approves. */
+export function CutoffPack({ onApplied }: { onApplied?: () => void }) {
+  const { t } = useLanguage();
+  const [specs, setSpecs] = useState<Spec[]>([]);
+  const [chosen, setChosen] = useState<Record<string, number | undefined>>({});
+  const [reason, setReason] = useState("");
+  const [reference, setReference] = useState("");
+  const [policyReference, setPolicyReference] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try { setSpecs((await apiJson("/clingen/cutoff-proposals")).specifications ?? []); }
+    catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const rows = useMemo(() => specs.flatMap(spec => spec.proposals
+    .filter(p => p.status === "PROPOSED" || p.status === "CHOOSE" || p.status === "CANNOT_CITE" || p.status === "NOT_A_FREQUENCY")
+    .map(p => ({ spec, p }))), [specs]);
+  const counts = useMemo(() => rows.reduce<Record<string, number>>((acc, r) => ({ ...acc, [r.p.status]: (acc[r.p.status] ?? 0) + 1 }), {}), [rows]);
+  const selected = Object.entries(chosen).filter(([, v]) => v !== undefined);
+
+  const selectAllProposed = () => setChosen(prev => {
+    const next = { ...prev };
+    rows.forEach(({ spec, p }) => { if (p.status === "PROPOSED" && !p.options?.[0]?.check) next[key(spec.id, p.criterion)] = 0; });
+    return next;
+  });
+
+  const apply = async () => {
+    setBusy(true); setMessage("");
+    try {
+      const items = selected.map(([k, option]) => { const [specification_id, criterion] = k.split(":"); return { specification_id, criterion, option_index: option }; });
+      const out = await apiJson("/clingen/cutoff-proposals/accept", { method: "POST", body: JSON.stringify({
+        items, reason, validation_reference: reference, policy_reference: policyReference || null, reapprove: true }) });
+      const rejected = (out.results ?? []).filter((r: any) => r.status !== "CONFIGURED");
+      setMessage(t("cutoffs.applied").replace("{n}", String(out.configured)) + (rejected.length ? ` · ${t("cutoffs.notApplied")}: ${rejected.map((r: any) => `${r.criterion} ${r.detail ?? r.status}`).join("; ")}` : ""));
+      setChosen({}); await load(); onApplied?.();
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+
+  const fmt = (params: Record<string, any>) => {
+    const value = params.max_allele_frequency ?? params.minimum_allele_frequency;
+    const sign = { LESS_THAN: "<", LESS_THAN_OR_EQUAL: "≤", GREATER_THAN: ">", GREATER_THAN_OR_EQUAL: "≥" }[String(params.comparison)] ?? "";
+    return `${sign} ${value} · ${String(params.population_level ?? "").replaceAll("_", " ").toLowerCase()} · AN ≥ ${params.minimum_allele_number}${params.strength ? ` · ${String(params.strength).toLowerCase()}` : ""}`;
+  };
+
+  return (
+    <section className="panel cutoff-pack">
+      <div className="section-heading">
+        <div><h2>{t("cutoffs.title")}</h2><p className="muted">{t("cutoffs.intro")}</p></div>
+      </div>
+      <p className="muted">{t("cutoffs.counts").replace("{proposed}", String(counts.PROPOSED ?? 0)).replace("{choose}", String(counts.CHOOSE ?? 0)).replace("{manual}", String((counts.NOT_A_FREQUENCY ?? 0) + (counts.CANNOT_CITE ?? 0)))}</p>
+      <button className="button secondary" type="button" onClick={selectAllProposed}>{t("cutoffs.selectProposed")}</button>
+      <table className="sl-table">
+        <thead><tr><th /><th>{t("specs.title")}</th><th>{t("specs.gene")}</th><th>{t("cutoffs.criterion")}</th><th>{t("cutoffs.value")}</th><th>{t("cutoffs.source")}</th></tr></thead>
+        <tbody>
+          {rows.map(({ spec, p }) => {
+            const k = key(spec.id, p.criterion);
+            return (
+              <tr key={k} className={p.status === "PROPOSED" ? "" : "muted-row"}>
+                <td>{p.status === "PROPOSED" && <input type="checkbox" aria-label={`${spec.specification_id} ${p.criterion}`} checked={chosen[k] === 0} disabled={!!p.options?.[0]?.check}
+                  onChange={e => setChosen(prev => ({ ...prev, [k]: e.target.checked ? 0 : undefined }))} />}</td>
+                <td>{spec.specification_id} v{spec.version}</td>
+                <td>{spec.gene_scope.join(", ")}</td>
+                <td>{p.criterion}</td>
+                <td>
+                  {p.status === "NOT_A_FREQUENCY" && <span>{t("cutoffs.notFrequency")}</span>}
+                  {p.status === "CANNOT_CITE" && <span>{t("cutoffs.cannotCite")}: {p.options?.[0]?.check}</span>}
+                  {p.status === "PROPOSED" && p.options && <span>{fmt(p.options[0].parameters)}{p.options[0].check ? ` · ${p.options[0].check}` : ""}</span>}
+                  {p.status === "CHOOSE" && p.options?.map((o, i) => (
+                    <label key={i} className="inline-check"><input type="radio" name={k} checked={chosen[k] === i} disabled={!!o.check}
+                      onChange={() => setChosen(prev => ({ ...prev, [k]: i }))} /> {fmt(o.parameters)}</label>
+                  ))}
+                  {(p.options ?? []).flatMap(o => o.notes).filter((n, i, all) => all.indexOf(n) === i).map(n => <small key={n} className="cutoff-note">{n}</small>)}
+                </td>
+                <td><blockquote className="cutoff-quote">{p.options?.[chosen[k] ?? 0]?.citations ? Object.values(p.options[chosen[k] ?? 0].citations)[0]?.quote : (p.text?.[0] ?? "")}</blockquote></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="cutoff-approve">
+        <label>{t("cutoffs.reason")}<input value={reason} onChange={e => setReason(e.target.value)} minLength={10} required /></label>
+        <label>{t("cutoffs.reference")}<input value={reference} onChange={e => setReference(e.target.value)} required /></label>
+        <label>{t("cutoffs.policyReference")}<input value={policyReference} onChange={e => setPolicyReference(e.target.value)} /></label>
+        <button className="button" type="button" disabled={busy || !selected.length || reason.trim().length < 10 || !reference.trim()} onClick={() => void apply()}>
+          {t("cutoffs.apply").replace("{n}", String(selected.length))}
+        </button>
+      </div>
+      {message && <p className="form-message" role="status">{message}</p>}
+    </section>
+  );
+}

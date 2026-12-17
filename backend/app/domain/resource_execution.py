@@ -112,6 +112,28 @@ def resolve_resource_execution(
     )
 
 
+# Which profile capabilities each workflow step may execute.
+PROFILE_STEP_CAPABILITIES: dict[str, set[str]] = {
+    "normalize": {"REFERENCE_PACKAGE"},
+    "annotate": {"ANNOTATION_ENGINE"},
+    "population": {"POPULATION", "POPULATION_SECONDARY"},
+    "build_evidence": {
+        "CLINICAL_DATABASE",
+        "CLINGEN_VARIANT_ASSERTION",
+        "CLINGEN_GENE_DISEASE_VALIDITY",
+        "GENE_DISEASE",
+        "PHENOTYPE_ONTOLOGY",
+        "DISEASE_PHENOTYPE_ASSOCIATION",
+        "COMPUTATIONAL_PREDICTOR",
+        "SPLICING_PREDICTOR",
+        "FUNCTIONAL_EVIDENCE",
+        "LITERATURE_PROVIDER",
+        "INTERNAL_LAB_EVIDENCE",
+        "LITERATURE_VARIANT_DATABASE",
+    },
+    "acmg_assessment": {"ACMG_RULE_SPECIFICATION"},
+}
+
 def _assert_profile_bound_resource_execution(
     db: Session,
     *,
@@ -143,26 +165,7 @@ def _assert_profile_bound_resource_execution(
             f"Profile-bound analysis {analysis_id} has a non-runnable resource plan: {plan.get('status')!r}."
         )
 
-    allowed_capabilities = {
-        "normalize": {"REFERENCE_PACKAGE"},
-        "annotate": {"ANNOTATION_ENGINE"},
-        "population": {"POPULATION", "POPULATION_SECONDARY"},
-        "build_evidence": {
-            "CLINICAL_DATABASE",
-            "CLINGEN_VARIANT_ASSERTION",
-            "CLINGEN_GENE_DISEASE_VALIDITY",
-            "GENE_DISEASE",
-            "PHENOTYPE_ONTOLOGY",
-            "DISEASE_PHENOTYPE_ASSOCIATION",
-            "COMPUTATIONAL_PREDICTOR",
-            "SPLICING_PREDICTOR",
-            "FUNCTIONAL_EVIDENCE",
-            "LITERATURE_PROVIDER",
-            "INTERNAL_LAB_EVIDENCE",
-        },
-        "acmg_assessment": {"ACMG_RULE_SPECIFICATION"},
-    }
-    capabilities_for_step = allowed_capabilities.get(step_id)
+    capabilities_for_step = PROFILE_STEP_CAPABILITIES.get(step_id)
     if capabilities_for_step is None:
         raise ResourceExecutionError(
             f"Profile-bound resource execution is not permitted for workflow step {step_id!r}."

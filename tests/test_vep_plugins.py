@@ -28,7 +28,8 @@ def _toolchain(tmp_path: Path) -> dict:
     return {"dir_plugins": str(plugins), "plugins": [
         {"name": "SpliceAI", "module_sha256": sha256(b"package SpliceAI;").hexdigest(),
          "files": {"snv": str(tmp_path / "spliceai.snv.vcf.gz"), "indel": str(tmp_path / "spliceai.indel.vcf.gz")},
-         "files_sha256": {"snv": snv, "indel": indel}},
+         "files_sha256": {"snv": snv, "indel": indel},
+         "licence": {"status": "VERIFIED", "reference": "Illumina commercial licence LAB-2026-01"}},
         {"name": "REVEL", "module_sha256": sha256(b"package REVEL;").hexdigest(),
          "files": {"file": str(tmp_path / "revel.tsv.gz")}, "files_sha256": {"file": revel}},
     ]}
@@ -75,3 +76,43 @@ def test_plugin_preflight_detects_substituted_score_file(tmp_path, monkeypatch):
     (tmp_path / "revel.tsv.gz").write_bytes(b"different scores")
     with pytest.raises(VEPProviderError, match="pinned SHA-256"):
         provider.verify_plugins()
+
+
+def test_licensed_plugin_without_recorded_licence_is_refused(tmp_path):
+    toolchain = _toolchain(tmp_path)
+    del toolchain["plugins"][0]["licence"]
+    with pytest.raises(VEPProviderError, match="licensed score files"):
+        parse_vep_plugins(toolchain)
+    toolchain["plugins"][0]["licence"] = {"status": "REVIEW_REQUIRED", "reference": "x"}
+    with pytest.raises(VEPProviderError, match="licensed score files"):
+        parse_vep_plugins(toolchain)
+
+
+def test_freely_licensed_plugins_need_no_licence_record(tmp_path):
+    toolchain = _toolchain(tmp_path)
+    toolchain["plugins"] = toolchain["plugins"][1:]
+    _, plugins = parse_vep_plugins(toolchain)
+    assert plugins[0]["name"] == "REVEL" and "licence" not in plugins[0]
+
+
+def test_nested_plugin_output_of_vep_json_is_read():
+    """VEP 116 --json nests AlphaMissense and SpliceAI results (captured from a real run)."""
+    transcript = {
+        "transcript_id": "ENST00000306058",
+        "spliceai": {"DS_DL": 0, "DS_AG": 0.01, "SYMBOL": "ASXL1", "DS_DG": 0.12, "DS_AL": 0,
+                     "DP_AL": 10, "DP_DG": 2, "DP_AG": -3, "DP_DL": -7},
+        "alphamissense": {"am_class": "likely_pathogenic", "am_pathogenicity": 0.9991},
+        "revel": 0.718,
+    }
+    plugins = [{"name": "SpliceAI"}, {"name": "AlphaMissense"}, {"name": "REVEL"}]
+    predictions = plugin_predictions(transcript, plugins)
+    assert predictions["AlphaMissense"] == {"am_pathogenicity": 0.9991, "am_class": "likely_pathogenic"}
+    assert predictions["SpliceAI"]["spliceai_pred_ds_dg"] == 0.12
+    assert predictions["SpliceAI"]["spliceai_pred_dp_al"] == 10
+    assert predictions["REVEL"] == {"revel": 0.718}
+
+    from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
+
+    normalized = normalize_annotation_payload("VEP", {"predictors": predictions})
+    assert normalized["computational"]["alphamissense"] == 0.9991
+    assert normalized["splice"]["spliceai"] == 0.12

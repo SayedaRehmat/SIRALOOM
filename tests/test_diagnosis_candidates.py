@@ -1,0 +1,37 @@
+"""Most-likely-diagnosis list: transparent points, combined across inheritance models."""
+from backend.app.application.diagnosis_candidates import rank_candidates
+
+
+def _v(vid, gene, tier, cls="UNCERTAIN_SIGNIFICANCE", pheno=None, moi=None, zyg="HETEROZYGOUS", **extra):
+    return {"variant_id": vid, "gene": gene, "tier": tier, "tier_reasons": [f"{tier} reason"], "classification": cls,
+            "phenotype_score": pheno, "phenotype_rank": 1 if pheno else None, "exomiser_moi": moi, "zygosity": zyg, **extra}
+
+
+def test_phenotype_and_inheritance_lift_the_right_gene():
+    by_model = {
+        "AUTOSOMAL_DOMINANT": {"variants": [_v("a", "SCN1A", "TIER_2", pheno=0.95, moi="AD"),
+                                            _v("b", "TTN", "TIER_1", cls="LIKELY_PATHOGENIC")]},
+        "AUTOSOMAL_RECESSIVE": {"variants": []},
+        "X_LINKED": {"variants": []},
+    }
+    ranked = rank_candidates(by_model)
+    assert [c["gene"] for c in ranked] == ["SCN1A", "TTN"]
+    scn1a = ranked[0]
+    assert scn1a["components"] == {"classification": 1, "tier": 2, "phenotype": 3.8, "inheritance": 2, "family": 0}
+    assert scn1a["score"] == 8.8 and scn1a["rank"] == 1
+    assert any("autosomal dominant" in r for r in scn1a["reasons"])
+
+
+def test_gene_fitting_several_models_is_listed_once_with_all_models():
+    v = _v("c", "GJB2", "TIER_1", cls="PATHOGENIC", zyg="HOMOZYGOUS")
+    ranked = rank_candidates({"AUTOSOMAL_DOMINANT": {"variants": []}, "AUTOSOMAL_RECESSIVE": {"variants": [v]},
+                              "X_LINKED": {"variants": [v]}})
+    assert len(ranked) == 1 and ranked[0]["fitting_models"] == ["AUTOSOMAL_RECESSIVE", "X_LINKED"]
+
+
+def test_family_evidence_counts_and_is_explained():
+    v = _v("d", "STXBP1", "TIER_1", parental_origin="DE_NOVO_CANDIDATE")
+    ranked = rank_candidates({"AUTOSOMAL_DOMINANT": {"variants": [v]}})
+    assert ranked[0]["components"]["family"] == 1
+    assert any("De novo candidate" in r for r in ranked[0]["reasons"])
+    assert any("No phenotype match" in r for r in ranked[0]["reasons"])

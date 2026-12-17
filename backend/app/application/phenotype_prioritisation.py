@@ -46,6 +46,9 @@ def active_prioritisation_resource(db: Session, organization_id: UUID, genome_bu
     ).order_by(Resource.version.desc()))
 
 
+STALE_RUN_HOURS = 2
+
+
 def request_run(db: Session, *, analysis: Analysis, organization_id: UUID, user_id: UUID) -> PhenotypePrioritisationRun:
     from uuid import uuid4
 
@@ -59,6 +62,17 @@ def request_run(db: Session, *, analysis: Analysis, organization_id: UUID, user_
     terms = case_hpo_terms(db, analysis.case_id)
     if not terms["present"]:
         raise PrioritisationError("Record at least one observed HPO term for the proband before prioritisation")
+    # A run left RUNNING by a worker that died (or by an earlier release's crash) is closed, not waited on.
+    from datetime import timedelta
+
+    stale_before = datetime.now(timezone.utc) - timedelta(hours=STALE_RUN_HOURS)
+    for stale in db.scalars(select(PhenotypePrioritisationRun).where(
+            PhenotypePrioritisationRun.analysis_id == analysis.id,
+            PhenotypePrioritisationRun.status.in_(["QUEUED", "RUNNING"]),
+            PhenotypePrioritisationRun.created_at < stale_before)).all():
+        stale.status = "FAILED"
+        stale.error = f"Interrupted: no result after {STALE_RUN_HOURS} hours; superseded by a new run."
+        stale.completed_at = datetime.now(timezone.utc)
     run = PhenotypePrioritisationRun(
         id=uuid4(), analysis_id=analysis.id, case_id=analysis.case_id, resource_id=resource.id,
         status="QUEUED", hpo_terms=terms, provenance={}, results=[], requested_by=user_id,
@@ -82,7 +96,8 @@ def execute_run(db: Session, run_id: UUID) -> PhenotypePrioritisationRun:
     try:
         analysis = db.get(Analysis, run.analysis_id)
         resource = db.get(Resource, run.resource_id)
-        artifact = db.get(Artifact, analysis.input_artifact_id) if analysis.input_artifact_id else None
+        artifact_id = (analysis.configuration or {}).get("input_artifact_id")
+        artifact = db.get(Artifact, UUID(str(artifact_id))) if artifact_id else None
         if artifact is None:
             raise PrioritisationError("The analysis has no input VCF artifact")
         specimen = db.get(Specimen, artifact.specimen_id) if artifact.specimen_id else None
@@ -102,6 +117,11 @@ def execute_run(db: Session, run_id: UUID) -> PhenotypePrioritisationRun:
     except (ExomiserError, PrioritisationError, OSError, RuntimeError) as exc:
         run.status = "FAILED"
         run.error = str(exc)[:4000]
+    except Exception as exc:  # noqa: BLE001 - an unexpected error must not leave the run RUNNING for ever
+        db.rollback()
+        run = db.get(PhenotypePrioritisationRun, run_id)
+        run.status = "FAILED"
+        run.error = f"Unexpected error ({type(exc).__name__}): {exc}"[:4000]
     finally:
         for path in temporary:
             try:

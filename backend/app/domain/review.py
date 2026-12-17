@@ -25,6 +25,9 @@ class ClassificationReviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=0)
     reason: str = Field(min_length=1, max_length=5000)
+    # The variant interpretation printed on the report (the laboratory's written summary of the
+    # evidence and conclusion). Optional at approval; the approval reason is used when absent.
+    interpretation: str | None = Field(default=None, max_length=10000)
 
 
 class ReviewResponse(BaseModel):

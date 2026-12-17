@@ -91,12 +91,14 @@ names any that are missing. Place reference packages under
 |---|---|
 | Health check | `./siraloomctl doctor` |
 | Status / logs | `./siraloomctl status`, `./siraloomctl logs api` |
-| Backup (database, case artifacts, license and configuration; checksummed; keeps the newest 5 by default) | `./siraloomctl backup /mnt/backup` (add `--include-resources` to also copy staged scientific resources) |
+| Backup (database dump, case artifacts, license and configuration; checksummed; incremental: unchanged files are hard links to the previous backup, so a daily backup costs only what was added that day; keeps the newest 5) | `./siraloomctl backup` (to `SIRALOOM_BACKUP_DIR`, or a directory given on the command line; add `--include-resources` to also copy staged scientific resources) |
 | Restore into a new, empty installation | `./siraloomctl restore /mnt/backup/siraloom-backup-…` |
-| Upgrade (backs up first; migrations are automatic) | `./siraloomctl upgrade <version>` |
+| Upgrade (always dumps the database first, which is what an upgrade changes, then takes an incremental backup; migrations are automatic) | `./siraloomctl upgrade <version>` (`--backup-dir DIR`, or `--skip-backup REASON` when the data is protected another way) |
 | Reset a built-in account password | `docker compose exec api siraloom reset-password --email …` |
 
-Schedule a daily `siraloomctl backup` and copy the backups off the server. Test a
+Set `SIRALOOM_BACKUP_DIR` in `.env` to storage that is not the data disk (a second volume, NFS or a mounted
+object-storage bucket): a backup on the same disk does not survive a disk failure, and `siraloomctl` warns about
+it. Schedule a daily `siraloomctl backup`. Test a
 restore at least once per quarter on a separate machine.
 
 ## 7. Clinical-use boundary

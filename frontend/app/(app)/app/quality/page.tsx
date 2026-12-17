@@ -54,6 +54,15 @@ export default function QualityPage() {
     if (!file || !analysisId) return;
     setMessage("");
     try {
+      if (/\.bed(\.gz)?$/i.test(file.name)) {
+        // mosdepth --thresholds output: per-gene percentages are computed by the server from the base counts.
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        const result = await apiJson(`/analyses/${analysisId}/quality/gene-coverage-file`, { method: "POST", body: JSON.stringify({ min_depth: Number(minDepth), content_base64: btoa(binary), file_format: "MOSDEPTH_THRESHOLDS" }) });
+        setMessage(`${result.genes_recorded} ${t("quality.genesRecorded")}`); await load();
+        return;
+      }
       const rows = (await file.text()).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^gene[\t,]/i.test(l) && !l.startsWith("#"))
         .map(l => l.split(/[\t,]/)).map(([gene, pct, mean]) => ({ gene, pct_bases_at_min_depth: Number(pct), mean_depth: mean ? Number(mean) : null }));
       const result = await apiJson(`/analyses/${analysisId}/quality/gene-coverage`, { method: "POST", body: JSON.stringify({ min_depth: Number(minDepth), rows }) });
@@ -98,7 +107,7 @@ export default function QualityPage() {
         <section className="panel"><h3>{t("quality.coverageImport")}</h3>
           <p><small>{t("quality.coverageHelp")}</small></p>
           <label>{t("quality.minDepth")}<input inputMode="numeric" value={minDepth} onChange={e => setMinDepth(e.target.value)} /></label>
-          <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt" onChange={e => void upload(e.target.files?.[0])} /></label>
+          <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt,.bed,.gz" onChange={e => void upload(e.target.files?.[0])} /></label>
         </section>
       </div>
       <section className="panel">
@@ -108,6 +117,8 @@ export default function QualityPage() {
         <p><small>{t("quality.identityHelp")}</small></p>
         {identity?.sex_check?.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("quality.sample")}</th><th>{t("quality.recordedSex")}</th><th>{t("quality.inferredSex")}</th><th>{t("quality.xSites")}</th><th>{t("quality.status")}</th></tr></thead>
           <tbody>{identity.sex_check.map((r: any) => <tr key={r.sample}><td>{r.sample}</td><td>{prettyLabel(r.recorded_sex ?? "—")}</td><td>{prettyLabel(r.inferred_sex)}</td><td>{r.x_sites}</td><td><span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></div> : <p>{t("quality.noIdentity")}</p>}
+        {identity?.identity_matches?.map((r: any) => <p key={`id-${r.sample}`}>{t("quality.identityMatch")} ({r.sample}): <span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span>{(r.matches ?? []).length ? <> — {t("quality.identityMatchWarn")} {(r.matches ?? []).map((m: any) => m.case_identifier).join(", ")}</> : null}</p>)}
+        {identity?.allele_balance?.map((r: any) => <p key={`ab-${r.sample}`}>{t("quality.alleleBalance")} ({r.sample}): {r["heterozygous_outside_0.3_0.7"] ?? "—"} / {r["homozygous_alt_below_0.9"] ?? "—"} <span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span>{r.status === "WARN" ? <> — {t("quality.alleleBalanceWarn")}</> : null}</p>)}
         {identity?.trio_check && <p>{t("quality.trio")}: {identity.trio_check.child} / {identity.trio_check.father} / {identity.trio_check.mother} — {identity.trio_check.mendelian_errors} {t("quality.mendelianErrors")} ({identity.trio_check.error_rate ?? "—"}) <span className={`badge ${badge(identity.trio_check.status)}`}>{prettyLabel(identity.trio_check.status)}</span></p>}
       </section>
       {gaps && <section className="panel">
