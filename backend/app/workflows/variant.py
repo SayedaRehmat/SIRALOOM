@@ -3231,6 +3231,27 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
                     )
                     annotation_step.metadata_json = {**(annotation_step.metadata_json or {}), "trial": trial}
+                    # Known answer for every configured predictor (REVEL, AlphaMissense, CADD, SpliceAI): three
+                    # well-known missense variants must come back scored on this installation.
+                    plugin_names = [str(item.get("name")) for item in (getattr(provider, "plugins", None) or [])]
+                    if plugin_names:
+                        from backend.app.domain.predictor_coverage import known_answer_probe
+
+                        saved_execution = (getattr(provider, "persistent_execution_service", None),
+                                           getattr(provider, "persistent_execution_required", False))
+                        try:
+                            provider.persistent_execution_service = None
+                            provider.persistent_execution_required = False
+                            predictor_probe = known_answer_probe(
+                                lambda variants: _annotate_in_provider_batches(provider, variants, genome, batch_limit),
+                                plugin_names, normalize_build(reference_build) or str(reference_build),
+                            )
+                        finally:
+                            provider.persistent_execution_service, provider.persistent_execution_required = saved_execution
+                        annotation_step.metadata_json = {
+                            **annotation_step.metadata_json,
+                            "predictor_check": {"known_answer": predictor_probe},
+                        }
                     db.add(annotation_step)
                     db.commit()
                     if trial["status"] != "PASSED":
@@ -3531,6 +3552,29 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         f"Annotation checkpoint reconciliation failed: expected {expected_count} rows, found {persisted_count}"
                     )
                 annotation_step.input_artifacts = [str(normalized_artifact.id)] if normalized_artifact else []
+                plugin_names = [str(item.get("name")) for item in (getattr(provider, "plugins", None) or [])]
+                if plugin_names:
+                    # Over the whole analysis: did each predictor score the variants it should?
+                    from backend.app.domain.predictor_coverage import coverage as predictor_coverage
+
+                    predictor_check = dict((annotation_step.metadata_json or {}).get("predictor_check") or {})
+                    predictor_check["coverage"] = predictor_coverage(db, analysis.id, plugin_names)
+                    failing = sorted(set((predictor_check.get("known_answer") or {}).get("failing") or [])
+                                     | set(predictor_check["coverage"].get("failing") or []))
+                    predictor_check["failing"] = failing
+                    annotation_step.metadata_json = {**(annotation_step.metadata_json or {}),
+                                                     "predictor_check": predictor_check}
+                    if failing:
+                        audit.record(
+                            event_type="PREDICTOR_NOT_RETURNING_SCORES",
+                            case_id=analysis.case_id,
+                            analysis_id=analysis.id,
+                            actor_type="SYSTEM",
+                            actor_id=provider.provider_id,
+                            reason=f"Predictor(s) {', '.join(failing)} returned no or few scores on this installation; "
+                                   "PP3/BP4 for unscored variants are left to the reviewer.",
+                            payload=predictor_check,
+                        )
                 quarantined_records = [
                     record
                     for batch_item in ((annotation_step.metadata_json or {}).get("batches") or {}).values()

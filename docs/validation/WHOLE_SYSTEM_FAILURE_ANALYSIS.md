@@ -153,8 +153,17 @@ path analyses use and checked against known answers:
 | VEP cache (a new Ensembl release) | Needs its runtime image | — | Refused until a SIRALOOM update ships that worker (pinned by design) | catalogue |
 | ClinGen CSpec, ClinGen ERepo API, PubMed, PanelApp (live services) | Called during an analysis | — | A failed or unreadable response is a named gap for review, never "absent" | C9 | 
 
-Open: an analysis-time check that a configured predictor actually produced scores, so that a plugin silently
-emitting nothing on one installation is caught even when its files passed qualification.
+**A predictor that quietly returns no scores on one installation** is now caught during every analysis (N29):
+
+1. **At the start**, five known missense variants are annotated before the patient's file: HBB p.Glu7Val,
+   CFTR p.Gly551Asp, HFE p.Cys282Tyr, GNAS p.Arg201His and one chr20 variant. A configured predictor that
+   scores none of them is reported at once.
+2. **Over the whole analysis**, each predictor's coverage of the variants it should score is measured. On the
+   validation data, REVEL scored 90% of missense variants and AlphaMissense 96%. Under 50% counts as a failure.
+
+Either failure is recorded in the analysis, written to the audit trail and stated in the report. Every unscored
+variant already has PP3/BP4 left to the reviewer, never treated as benign. Checked on real data: a predictor
+that was configured but not installed (CADD) was flagged, with 0 of 60,448 variants scored.
 
 ### 2.10 ACMG classification
 
@@ -234,5 +243,4 @@ emitting nothing on one installation is caught even when its files passed qualif
 2. **D7, API 502s:** reproduce under the 50-case load with API logs at debug level.
 3. **W1:** sign-out priority over batch work (separate queue).
 4. **Clock jumps:** a lease test with a shifted clock.
-5. **Predictor coverage at analysis time:** warn when a configured predictor returns no score for any missense variant.
-6. **60 VCEP cut-offs:** need a medical expert; not software.
+5. **60 VCEP cut-offs:** need a medical expert; not software.

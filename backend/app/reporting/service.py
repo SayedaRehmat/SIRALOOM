@@ -768,6 +768,11 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
             f" {non_primary} record(s) on sequences outside the primary assembly (alternate loci, unplaced "
             "scaffolds, decoys, HLA or viral sequences) were listed and not interpreted."
         )
+    from backend.app.domain.predictor_coverage import disclosure as predictor_disclosure
+
+    predictor_text = predictor_disclosure(steps.get("annotate") or {})
+    if predictor_text:
+        parts.append(predictor_text)
     quarantined = int((steps.get("annotate") or {}).get("quarantined_record_count") or 0)
     if quarantined:
         parts.append(
