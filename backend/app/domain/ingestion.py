@@ -10,7 +10,7 @@ from pathlib import Path
 from backend.app.config import settings
 from backend.app.domain.vcf import VCFValidationError, parse_vcf
 from backend.app.domain.vcf_caller_profiles import inspect_caller_provenance
-from backend.app.domain.vcf_validation import StrictVCFValidationError, validate_vcf_strict
+from backend.app.domain.vcf_validation import StrictVCFValidationError
 
 PRIMARY_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz")
 INDEX_SUFFIXES = (".tbi", ".csi")
@@ -197,9 +197,6 @@ def validate_vcf(path: str | Path) -> ValidationResult:
     p = Path(path)
     if classify_filename(p.name) != "VCF":
         return ValidationResult("INVALID", "UNSUPPORTED", 0, [], None, ["File is not a supported VCF input."], [])
-    fileformat: str | None = None
-    bcftools_version: str | None = None
-    htslib_version: str | None = None
     import shutil
     import tempfile
 

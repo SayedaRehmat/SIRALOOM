@@ -38,8 +38,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from chaos_workflow import TERMINAL, Harness, fingerprint, psql  # noqa: E402
-from generate_edge_case_vcf import generate  # noqa: E402
+from chaos_workflow import Harness, fingerprint, psql
+from generate_edge_case_vcf import generate
 
 GOOD_END = {"REQUIRES_REVIEW", "SUCCEEDED", "COMPLETED"}
 
@@ -162,7 +162,7 @@ def check_chaos(sample_vcf: Path, sample: str, out: Path) -> dict:
         [sys.executable, str(HERE / "chaos_workflow.py"), "--vcf", str(sample_vcf), "--sample", sample,
          "--steps", "normalize", "annotate", "population", "acmg_assessment",
          "--faults", "worker_kill", "db_restart", "broker_restart", "--out", str(report)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     )
     runs = json.loads(report.read_text())["runs"] if report.exists() else []
     disturbed = [r for r in runs if r.get("fault")]
@@ -204,8 +204,8 @@ def check_load(sample_vcf: Path, sample: str, count: int, timeout: int) -> dict:
 
 def _markdown(summary: dict) -> str:
     lines = [f"# Release gate {summary['release']}", "",
-             f"Started {summary['started']}, finished {summary['finished']}. "
-             f"**{'PASSED' if summary['passed'] else 'FAILED'}**", "",
+             (f"Started {summary['started']}, finished {summary['finished']}. "
+              f"**{'PASSED' if summary['passed'] else 'FAILED'}**"), "",
              "| Check | Result | Detail |", "|---|---|---|"]
     for item in summary["results"]:
         detail = {k: v for k, v in item.items()

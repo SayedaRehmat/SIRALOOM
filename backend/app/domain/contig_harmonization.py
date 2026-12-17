@@ -266,7 +266,7 @@ def write_harmonized_vcf(
             def emit(text: str) -> None:
                 writer.write(text.encode("utf-8"))
         else:
-            sink = gzip.open(output, "wt", encoding="utf-8", newline="", compresslevel=3)
+            sink = gzip.open(output, "wt", encoding="utf-8", newline="", compresslevel=3)  # noqa: SIM115 (closed below)
             writer = None
 
             def emit(text: str) -> None:

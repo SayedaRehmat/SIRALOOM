@@ -102,7 +102,6 @@ from backend.app.domain.vcf_tools import (
 from backend.app.domain.vcf_validation import (
     StrictVCFValidationError,
     validate_vcf_reference_alleles,
-    validate_vcf_strict,
 )
 from backend.app.domain.workflow_decision import OutcomeKind, WorkflowAction, decide_step_outcome
 from backend.app.domain.workflow_decision_persistence import record_workflow_decision

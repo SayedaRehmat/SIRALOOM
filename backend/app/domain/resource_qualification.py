@@ -109,6 +109,21 @@ def _qualify_clinvar(resource: Resource, path: Path | None, checks: dict[str, An
     except (ClinVarProviderError, OSError, sqlite3.Error) as exc:
         checks["artifact_validation"] = f"INDEX_BUILD_FAILED: {exc}"
     checks["derived_indexes"] = indexes
+    # Read the new release the way analyses will and check known answers (release_probe): a
+    # layout the parser cannot read blocks activation; a changed known answer goes to the director.
+    from backend.app.domain.release_probe import probe_clinvar_index
+
+    probes = {}
+    for build, index in indexes.items():
+        try:
+            probes[build] = probe_clinvar_index(index["index_path"], build)
+        except (OSError, sqlite3.Error, KeyError) as exc:
+            probes[build] = {"status": "BLOCKED", "blockers": ["CLINVAR_RELEASE_PROBE_FAILED"], "error": str(exc)[:300]}
+    if probes:
+        checks["release_probe"] = probes
+        blocked = sorted({b for probe in probes.values() for b in probe.get("blockers", [])})
+        if blocked:
+            checks["artifact_validation"] = "RELEASE_PROBE_BLOCKED: " + ", ".join(blocked)
 
 
 def _qualify_reference_toolchain(resource: Resource, execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:
@@ -538,6 +553,14 @@ def qualify_resource(
     if resource.provider == "gnomad-local-tabix":
         _qualify_tabix_index(path, staging, blockers, checks)
         _qualify_gnomad_allele_number_sites(resource, execution, blockers, checks)
+        if path is not None and path.is_file():
+            # Any gnomAD release is accepted by what it contains: read through the analysis adapter,
+            # consumed fields present, known frequencies plausible (release_probe).
+            from backend.app.domain.release_probe import probe_gnomad
+
+            probe = probe_gnomad(execution, str(resource.genome_build or "GRCh38"))
+            checks["release_probe"] = probe
+            blockers.extend(b for b in probe.get("blockers", []) if b not in blockers)
     if resource.provider == "VEP":
         if not path or not path.is_file() or not staging or staging.status != "STAGED":
             blockers.append("VEP_RESOURCE_ARTIFACT_NOT_STAGED")

@@ -15,8 +15,8 @@ from backend.app.domain.vcf_compression import (
 )
 from backend.app.domain.vcf_validation import _verify_bgzf
 from backend.app.infrastructure.db.models import Artifact
-from tests.test_large_intake import VCF, intake  # noqa: F401  (fixture)
 from tests.test_artifact_upload_idempotency_api import upload_api  # noqa: F401  (fixture)
+from tests.test_large_intake import VCF, intake  # noqa: F401  (fixture)
 
 
 def test_gzip_is_recompressed_losslessly(tmp_path):

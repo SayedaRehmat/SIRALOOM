@@ -106,7 +106,7 @@ class BGZFWriter:
     """Minimal binary BGZF writer (``with BGZFWriter(path) as out: out.write(b"...")``)."""
 
     def __init__(self, path: str | Path, level: int = 3):
-        self._handle = Path(path).open("wb")
+        self._handle = Path(path).open("wb")  # noqa: SIM115 (closed by close())
         self._pending = bytearray()
         self._level = level
 

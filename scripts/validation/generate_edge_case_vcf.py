@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from backend.app.domain.reference import FastaReference  # noqa: E402
+from backend.app.domain.reference import FastaReference
 
 PARTITION_SIZE = 2000
 
@@ -161,7 +161,7 @@ def generate(reference_path: Path, out: Path, sample: str, *, naming: str, seed:
     lines.append("##contig=<ID=HLA-DRB1*03:01:01:01,length=13000>")
     lines.append("##contig=<ID=chrUn_JTFH01000001v1_decoy,length=25139>")
     lines.append("##reference=GRCh38")
-    lines.append("\t".join(["#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO", "FORMAT", sample]))
+    lines.append(f"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t{sample}")
     for contig, p, r, a, gt in [*records, *excluded]:
         lines.append("\t".join([name(contig) if contig in order else contig, str(p), ".", r, a, "50", "PASS", ".", "GT", gt]))
     out.parent.mkdir(parents=True, exist_ok=True)
