@@ -792,15 +792,17 @@ class ACMGSpecificationAssessmentService:
         db.refresh(locked_analysis, with_for_update=True)
         analysis = locked_analysis
 
+        # All current criterion rows of this variant in one query (was one query, and one autoflush, per
+        # criterion: most of ACMG assessment time on the lab, about 0.4 s per candidate variant).
+        current_rows = {
+            item.criterion: item for item in db.scalars(select(ACMGAssessment).where(
+                ACMGAssessment.variant_id == variant.id,
+                ACMGAssessment.analysis_id == analysis.id,
+            )).all()
+        }
         classification = result.classification
         for evaluated in result.evaluator_results:
-            existing = db.scalar(
-                select(ACMGAssessment).where(
-                    ACMGAssessment.variant_id == variant.id,
-                    ACMGAssessment.analysis_id == analysis.id,
-                    ACMGAssessment.criterion == evaluated.criterion,
-                )
-            )
+            existing = current_rows.get(evaluated.criterion)
             row = existing or ACMGAssessment(
                 id=uuid4(),
                 variant_id=variant.id,
@@ -827,6 +829,7 @@ class ACMGSpecificationAssessmentService:
             }
             row.state = evaluated.status
             db.add(row)
+            current_rows[row.criterion] = row
 
         # Persist configured criteria that have no executable evaluator or
         # source assertion. The transient workflow result alone is not enough
@@ -834,11 +837,7 @@ class ACMGSpecificationAssessmentService:
         unresolved = (result.combination_metadata or {}).get("unresolved_criteria") or []
         from backend.app.acmg.rules import BENIGN_CRITERIA
         for criterion in sorted({str(item).upper() for item in unresolved}):
-            existing = db.scalar(select(ACMGAssessment).where(
-                ACMGAssessment.variant_id == variant.id,
-                ACMGAssessment.analysis_id == analysis.id,
-                ACMGAssessment.criterion == criterion,
-            ))
+            existing = current_rows.get(criterion)
             row = existing or ACMGAssessment(
                 id=uuid4(), variant_id=variant.id, analysis_id=analysis.id,
                 framework_name="ACMG/AMP", framework_version="2015",
@@ -866,6 +865,7 @@ class ACMGSpecificationAssessmentService:
                 "metadata": {"assessment_origin": "UNRESOLVED_SPECIFICATION_COVERAGE"},
             }
             db.add(row)
+            current_rows[row.criterion] = row
 
         # Source assertions that cannot be proposed still need a durable,
         # criterion-level disposition. In particular, retired PP5/BP6 source
@@ -875,13 +875,7 @@ class ACMGSpecificationAssessmentService:
         for assessed in result.source_assessments:
             if assessed.status == "PROPOSED":
                 continue
-            existing = db.scalar(
-                select(ACMGAssessment).where(
-                    ACMGAssessment.variant_id == variant.id,
-                    ACMGAssessment.analysis_id == analysis.id,
-                    ACMGAssessment.criterion == assessed.criterion,
-                )
-            )
+            existing = current_rows.get(assessed.criterion)
             row = existing or ACMGAssessment(
                 id=uuid4(),
                 variant_id=variant.id,
@@ -932,6 +926,7 @@ class ACMGSpecificationAssessmentService:
             row.specification_id = result.binding.specification_id
             row.specification_version = result.binding.specification_version
             db.add(row)
+            current_rows[row.criterion] = row
 
         # Persist source-derived proposed criteria that were not already represented
         # by an evaluator row. Source assertions remain the provenance authority;
@@ -941,13 +936,7 @@ class ACMGSpecificationAssessmentService:
                 item.criterion for item in result.evaluator_results
             }:
                 continue
-            existing = db.scalar(
-                select(ACMGAssessment).where(
-                    ACMGAssessment.variant_id == variant.id,
-                    ACMGAssessment.analysis_id == analysis.id,
-                    ACMGAssessment.criterion == assessed.criterion,
-                )
-            )
+            existing = current_rows.get(assessed.criterion)
             row = existing or ACMGAssessment(
                 id=uuid4(),
                 variant_id=variant.id,
@@ -971,17 +960,12 @@ class ACMGSpecificationAssessmentService:
             }
             row.state = assessed.status
             db.add(row)
+            current_rows[row.criterion] = row
 
         if classification is not None:
             criterion_ids: list[str] = []
             for assessed in classification.criteria:
-                row = db.scalar(
-                    select(ACMGAssessment).where(
-                        ACMGAssessment.variant_id == variant.id,
-                        ACMGAssessment.analysis_id == analysis.id,
-                        ACMGAssessment.criterion == assessed.criterion,
-                    )
-                )
+                row = current_rows.get(assessed.criterion)
                 if row:
                     criterion_ids.append(str(row.id))
             existing = db.scalar(
