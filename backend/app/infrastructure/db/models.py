@@ -899,7 +899,11 @@ class Evidence(Base):
     created_by_id: Mapped[str] = mapped_column(Text)
     evidence_fingerprint: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    __table_args__ = (UniqueConstraint("analysis_id", "evidence_fingerprint"),)
+    __table_args__ = (
+        UniqueConstraint("analysis_id", "evidence_fingerprint"),
+        # Per-variant lookups in evidence building and ACMG assessment (migration 0071).
+        Index("ix_evidence_analysis_variant", "analysis_id", "variant_id"),
+    )
 
 
 class ACMGSourceAssertion(Base):
