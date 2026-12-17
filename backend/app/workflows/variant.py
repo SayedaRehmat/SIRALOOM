@@ -3150,6 +3150,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             f"full run: {trial['error']}",
                         )
                 expected_count = int((normalization_step.metadata_json or {}).get("record_count", 0) or 0)
+                duplicate_records = 0
+                recent_partition_keys: tuple[set, set] = (set(), set())
                 scheduler = PartitionScheduler(db)
                 worker_id = f"workflow:{analysis.id}"
                 # Annotation partitions mirror the normalization manifest exactly (same
@@ -3191,6 +3193,13 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate): stable_variant_uuid(canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate))
                         for v in batch
                     }
+                    # Records that normalize to a variant already counted (in this partition or one of the two
+                    # before it: normalized duplicates sit next to each other in position order) have one
+                    # annotation row between them, so the final reconciliation expects distinct variants, not
+                    # records. Found on the DRAGEN genome: 38 of 5,007,578 records were such duplicates.
+                    duplicate_records += len(batch) - len(variant_ids)
+                    duplicate_records += sum(1 for k in variant_ids if k in recent_partition_keys[0] or k in recent_partition_keys[1])
+                    recent_partition_keys = (recent_partition_keys[1], set(variant_ids))
                     key = _batch_key(start, end)
                     # Reuse is allowed only for the exact governed observation
                     # identity. A row from another resource release must never be
@@ -3420,6 +3429,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         Annotation.provider_name == provider.provider_id,
                     )
                 ) or 0
+                expected_count -= duplicate_records
                 if persisted_count < expected_count:
                     raise GeneBeError(
                         f"Annotation checkpoint reconciliation failed: expected {expected_count} rows, found {persisted_count}"
