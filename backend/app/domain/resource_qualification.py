@@ -13,18 +13,21 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from backend.app.config import settings
 from backend.app.domain.local_uri import local_path_from_uri
 from backend.app.domain.reference_package import ReferencePackageError, validate_reference_package
-from backend.app.domain.reference_provenance import PublisherChecksumError, verify_publisher_checksum_evidence
+from backend.app.domain.reference_provenance import (
+    PublisherChecksumError,
+    verify_publisher_checksum_evidence,
+)
+from backend.app.domain.reference_toolchain_qualification import (
+    execute_bcftools_reference_check,
+)
 from backend.app.domain.resource_source_contract import (
     ResourceSourceContractError,
     validate_execution_contract,
     validate_source_contract,
 )
-from backend.app.domain.reference_toolchain_qualification import (
-    execute_bcftools_reference_check,
-)
-from backend.app.config import settings
 from backend.app.infrastructure.db.models import Resource, ResourceStaging
 
 
@@ -197,6 +200,21 @@ def _qualify_vep_runtime(execution: Any, blockers: list[str], checks: dict[str, 
         }
 
 
+def _probe_vep_plugin_files(execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:
+    """Every predictor score file a VEP plugin reads (SpliceAI, REVEL, AlphaMissense, CADD), any release."""
+    from backend.app.adapters.annotation.vep import VEPProviderError, parse_vep_plugins
+    from backend.app.domain.release_probe import probe_score_file
+
+    try:
+        _dir, plugins = parse_vep_plugins(dict(execution.toolchain or {}))
+    except VEPProviderError:
+        return  # reported by the runtime preflight
+    for plugin in plugins:
+        for key, file_path in plugin["files"].items():
+            if Path(file_path).is_file():
+                _record_probe(checks, blockers, f"{plugin['name']}:{key}", probe_score_file(plugin["name"], key, file_path))
+
+
 def _qualify_tabix_index(path: Path | None, staging: ResourceStaging | None, blockers: list[str], checks: dict[str, Any]) -> None:
     """Region-queried resources need the index staged with them, unchanged since staging."""
     from backend.app.domain.resource_staging import index_sidecars
@@ -219,6 +237,14 @@ def _qualify_tabix_index(path: Path | None, staging: ResourceStaging | None, blo
 LICENSED_PROVIDERS = frozenset({"OMIM", "HGMD"})
 
 
+def _record_probe(checks: dict[str, Any], blockers: list[str], name: str, probe: dict[str, Any]) -> None:
+    """Store a known-answer probe; its blockers block activation, its review items go to the director."""
+    checks.setdefault("release_probes", {})[name] = probe
+    blockers.extend(b for b in probe.get("blockers", []) if b not in blockers)
+    if probe.get("review"):
+        checks.setdefault("requires_director_review", []).extend(probe["review"])
+
+
 def _qualify_omim(execution: Any, path: Path | None, blockers: list[str], checks: dict[str, Any]) -> None:
     """Parse the staged genemap2.txt in full: the layout must be OMIM's and phenotypes must parse."""
     from backend.app.adapters.evidence.omim import OMIMGeneMap2Provider, OMIMProviderError
@@ -237,6 +263,9 @@ def _qualify_omim(execution: Any, path: Path | None, blockers: list[str], checks
     checks["omim_structure"] = {"status": "VERIFIED", **summary}
     if not summary["phenotype_relationships"]:
         blockers.append("OMIM_NO_PHENOTYPE_RELATIONSHIPS")
+    from backend.app.domain.release_probe import probe_omim
+
+    _record_probe(checks, blockers, "omim", probe_omim(provider))
 
 
 def _qualify_exomiser(resource: Any, execution: Any, path: Path | None, blockers: list[str],
@@ -277,8 +306,20 @@ def _qualify_exomiser(resource: Any, execution: Any, path: Path | None, blockers
         result["pairing"] = check_exomiser_pairing(cli_version=runner.exomiser_version,
                                                    data_release=runner.genome_data_version, assembly=assembly)
     except CompatibilityError as exc:
-        blockers.append("EXOMISER_CLI_DATA_PAIRING_UNSUPPORTED")
+        # Not in the catalogue: judged by a known-answer run instead of refused by version numbers.
         result["pairing_error"] = str(exc)
+        import tempfile
+
+        from backend.app.domain.release_probe import probe_exomiser_known_answer
+
+        if any(b.startswith("EXOMISER_DATA_RELEASE_MISSING") for b in blockers):
+            blockers.append("EXOMISER_CLI_DATA_PAIRING_UNSUPPORTED")
+        else:
+            with tempfile.TemporaryDirectory(prefix="siraloom-exomiser-probe-") as work:
+                probe = probe_exomiser_known_answer(runner, assembly, work)
+            _record_probe(checks, blockers, "exomiser", probe)
+            if probe["status"] == "BLOCKED":
+                blockers.append("EXOMISER_CLI_DATA_PAIRING_UNSUPPORTED")
     try:
         version = subprocess.run([runner.java, "-version"], capture_output=True, text=True, timeout=60)
         line = (version.stderr or version.stdout).splitlines()[0] if (version.stderr or version.stdout) else ""
@@ -309,6 +350,10 @@ def _qualify_hgmd(execution: Any, path: Path | None, blockers: list[str], checks
     except (HGMDProviderError, OSError, UnicodeDecodeError) as exc:
         blockers.append("HGMD_STRUCTURE_INVALID")
         checks["hgmd_structure"] = {"status": "BLOCKED", "error": str(exc)[:2000]}
+        return
+    from backend.app.domain.release_probe import probe_hgmd
+
+    _record_probe(checks, blockers, "hgmd", probe_hgmd(provider))
 
 
 def _qualify_gnomad_allele_number_sites(resource: Resource, execution: Any, blockers: list[str], checks: dict[str, Any]) -> None:
@@ -575,6 +620,31 @@ def qualify_resource(
             ):
                 blockers.append("VEP_CACHE_ARTIFACT_DIGEST_MISMATCH")
             _qualify_vep_runtime(execution, blockers, checks)
+            _probe_vep_plugin_files(execution, blockers, checks)
+    if resource.provider in {"HPO", "HPOA"} and path is not None and path.is_file():
+        from backend.app.domain.release_probe import probe_hpo_annotations, probe_hpo_ontology
+
+        probe = probe_hpo_ontology(path) if resource.provider == "HPO" else probe_hpo_annotations(path)
+        _record_probe(checks, blockers, resource.provider.lower(), probe)
+    if resource.provider in {"ClinGen Gene-Disease Validity", "ClinGen Variant Pathogenicity"} and (
+        path is not None and path.is_file()
+    ):
+        from backend.app.adapters.clingen.gene_disease_validity import (
+            ClinGenGeneDiseaseValidityProvider,
+        )
+        from backend.app.adapters.clingen.variant_pathogenicity import (
+            ClinGenVariantPathogenicityProvider,
+        )
+        from backend.app.domain.release_probe import (
+            probe_clingen_gene_validity,
+            probe_clingen_variant_pathogenicity,
+        )
+
+        if resource.provider == "ClinGen Gene-Disease Validity":
+            probe = probe_clingen_gene_validity(ClinGenGeneDiseaseValidityProvider(resource_path=str(path)))
+        else:
+            probe = probe_clingen_variant_pathogenicity(ClinGenVariantPathogenicityProvider(resource_path=str(path)))
+        _record_probe(checks, blockers, "clingen", probe)
     passed = all(bool(checks.get(name)) for name in ("publisher_present", "release_identity_match", "artifact_location_match")) and not blockers
     if resource.provider == "NCBI ClinVar" and checks.get("artifact_validation") != "GZIP_XML_WELL_FORMED":
         passed = False

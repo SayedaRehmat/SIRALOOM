@@ -130,6 +130,32 @@ exists but is not yet proven at full scale. **OPEN** means there is no adequate 
 | Infrastructure | **No internet at all** (hospital network) | Analyses use local releases only. The release gate blocks the containers' internet access and runs an analysis. | release gate `offline` check (queued on the laboratory) | PARTIAL (proof pending) |
 | Dependency | A licence expires (OMIM, HGMD, SpliceAI) | Readiness warns 30 days ahead; an expired licence blocks new starts | B5 | CONTROLLED |
 
+### 2.9a Every other data source: new releases are judged by what they contain
+
+The release name does not decide for any source. At qualification, each new release is read through the code
+path analyses use and checked against known answers:
+
+- **Unreadable layout:** activation is blocked, with the reason.
+- **Changed known answer:** listed for the director, who approves with the evidence in front of them.
+
+| Source | What is read | Known answers | Blocks when | Evidence |
+|---|---|---|---|---|
+| gnomAD | INFO fields through the frequency adapter | MTHFR c.665C>T, HFE C282Y, APOE rs429358, CFTR F508del frequencies | Consumed fields missing; records unreadable | `test_release_probe.py` |
+| ClinVar | Freshly built index | CFTR F508del, HBB p.Glu7Val, HFE C282Y = Pathogenic | Classifications empty (N3); known variants absent | `test_release_probe.py` |
+| SpliceAI, REVEL, AlphaMissense, CADD (VEP plugin score files) | The column or INFO field the plugin reads, on records in the CFTR region | Values on the documented scale (0–1; CADD PHRED 0–99) | Column renamed (every variant would silently get no score); values on another scale | `test_release_probe.py::test_predictor_score_file_of_any_release`, `test_spliceai_vcf_layout` |
+| OMIM genemap2 | Phenotype parser | CFTR → 219700, FBN1 → 154700, HBB → 603903 | No known gene found (layout change) | `test_release_probe.py::test_omim_known_answers` |
+| HGMD Professional | INFO mapping through the adapter | CFTR F508del = DM | Adapter cannot read the release | `test_release_probe.py::test_hgmd_known_answer_and_unreadable_layout` |
+| HPO ontology | OBO parser | Root HP:0000118, Seizure, exocrine pancreatic insufficiency | Unparseable; root missing; under 1,000 terms | `test_release_probe.py::test_hpo_ontology_release` |
+| HPO annotations (HPOA) | HPOA parser | Cystic fibrosis and Marfan syndrome annotated | Unparseable; no annotations | `test_release_probe.py::test_hpo_annotations_release` |
+| ClinGen gene–disease validity | CSV adapter | MYH7–HCM, FBN1–Marfan, CFTR–CF are Definitive | Classifications empty; known genes absent | `test_release_probe.py::test_clingen_gene_validity_release` |
+| ClinGen variant pathogenicity (ERepo export) | Export reader | Rows have classifications | No rows; classification column unreadable (renamed) | `test_release_probe.py::test_clingen_erepo_export_layout` |
+| Exomiser data (a pairing not in the catalogue) | Exomiser itself, run on a homozygous CFTR F508del with cystic-fibrosis phenotypes | CFTR ranks in the top 3 | Run fails, or CFTR is not in the top 3; otherwise the director approves | `release_probe.probe_exomiser_known_answer` (runs on the laboratory) |
+| VEP cache (a new Ensembl release) | Needs its runtime image | — | Refused until a SIRALOOM update ships that worker (pinned by design) | catalogue |
+| ClinGen CSpec, ClinGen ERepo API, PubMed, PanelApp (live services) | Called during an analysis | — | A failed or unreadable response is a named gap for review, never "absent" | C9 | 
+
+Open: an analysis-time check that a configured predictor actually produced scores, so that a plugin silently
+emitting nothing on one installation is caught even when its files passed qualification.
+
 ### 2.10 ACMG classification
 
 | Form | What can happen | What SIRALOOM does | Evidence | Status |
@@ -208,4 +234,5 @@ exists but is not yet proven at full scale. **OPEN** means there is no adequate 
 2. **D7, API 502s:** reproduce under the 50-case load with API logs at debug level.
 3. **W1:** sign-out priority over batch work (separate queue).
 4. **Clock jumps:** a lease test with a shifted clock.
-5. **60 VCEP cut-offs:** need a medical expert; not software.
+5. **Predictor coverage at analysis time:** warn when a configured predictor returns no score for any missense variant.
+6. **60 VCEP cut-offs:** need a medical expert; not software.

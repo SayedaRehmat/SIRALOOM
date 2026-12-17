@@ -104,3 +104,144 @@ def test_clinvar_changed_known_answer_is_listed_for_review(tmp_path):
 def test_full_clinvar_release_missing_every_known_variant_is_blocked(tmp_path):
     probe = probe_clinvar_index(_clinvar(tmp_path, _filler(100_001)), "GRCh38")
     assert "CLINVAR_RELEASE_KNOWN_VARIANTS_NOT_FOUND" in probe["blockers"]
+
+
+# ---- every other source ---------------------------------------------------------------------------
+
+from backend.app.domain.release_probe import (
+    probe_clingen_gene_validity,
+    probe_clingen_variant_pathogenicity,
+    probe_hgmd,
+    probe_hpo_annotations,
+    probe_hpo_ontology,
+    probe_omim,
+    probe_score_file,
+)
+
+
+def _tabix_tsv(tmp_path, name, header, rows, *, seq_col=1, pos_col=2):
+    plain = tmp_path / f"{name}.tsv"
+    plain.write_text(header + "\n" + "\n".join(rows) + "\n")
+    subprocess.run(["bgzip", "-f", str(plain)], check=True)
+    subprocess.run(["tabix", "-f", "-s", str(seq_col), "-b", str(pos_col), "-e", str(pos_col), "-c", "#",
+                    f"{plain}.gz"], check=True)
+    return f"{plain}.gz"
+
+
+@needs_tabix
+@pytest.mark.parametrize(("plugin", "header", "row", "status"), [
+    ("REVEL", "#chr\tpos\tref\talt\tREVEL", "7\t117559600\tA\tG\t0.82", "PASS"),
+    ("AlphaMissense", "#CHROM\tPOS\tREF\tALT\tgenome\tam_pathogenicity\tam_class",
+     "chr7\t117559600\tA\tG\thg38\t0.91\tlikely_pathogenic", "PASS"),
+    ("CADD", "#Chrom\tPos\tRef\tAlt\tRawScore\tPHRED", "7\t117559600\tA\tG\t5.1\t28.4", "PASS"),
+    # A new release that renamed the score column: every variant would silently get no score.
+    ("REVEL", "#chr\tpos\tref\talt\tREVEL_score_v2", "7\t117559600\tA\tG\t0.82", "BLOCKED"),
+    # A new release on another scale (0-100): every score would be read wrongly.
+    ("REVEL", "#chr\tpos\tref\talt\tREVEL", "7\t117559600\tA\tG\t82", "BLOCKED"),
+])
+def test_predictor_score_file_of_any_release(tmp_path, plugin, header, row, status):
+    path = _tabix_tsv(tmp_path, plugin, header, [row])
+    assert probe_score_file(plugin, "file", path)["status"] == status
+
+
+@needs_tabix
+def test_spliceai_vcf_layout(tmp_path):
+    vcf = tmp_path / "spliceai.vcf"
+    vcf.write_text(
+        "##fileformat=VCFv4.0\n##INFO=<ID=SpliceAI,Number=.,Type=String,Description=\"x\">\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "7\t117559600\t.\tA\tG\t.\t.\tSpliceAI=G|CFTR|0.01|0.00|0.92|0.00|-3|20|1|-4\n"
+    )
+    subprocess.run(["bgzip", "-f", str(vcf)], check=True)
+    subprocess.run(["tabix", "-f", "-p", "vcf", f"{vcf}.gz"], check=True)
+    assert probe_score_file("SpliceAI", "snv", f"{vcf}.gz")["status"] == "PASS"
+
+
+class _Omim:
+    def __init__(self, table):
+        self.table = table
+
+    def query_gene(self, *, gene):
+        return [SimpleNamespace(phenotype_mim=m) for m in self.table.get(gene, [])]
+
+
+def test_omim_known_answers():
+    assert probe_omim(_Omim({"CFTR": ["219700"], "FBN1": ["154700"], "HBB": ["603903"]}))["status"] == "PASS"
+    changed = probe_omim(_Omim({"CFTR": ["219700"], "FBN1": ["154700"], "HBB": []}))
+    assert changed["status"] == "REVIEW"
+    assert probe_omim(_Omim({}))["blockers"] == ["OMIM_KNOWN_GENES_NOT_FOUND"]
+
+
+def test_hgmd_known_answer_and_unreadable_layout():
+    class Good:
+        def query_variant(self, **_):
+            return [SimpleNamespace(variant_class="DM")]
+
+    class Broken:
+        def query_variant(self, **_):
+            raise ValueError("INFO layout changed")
+
+    assert probe_hgmd(Good())["status"] == "PASS"
+    assert probe_hgmd(Broken())["blockers"] == ["HGMD_RELEASE_UNREADABLE"]
+
+
+def test_hpo_ontology_release(tmp_path):
+    terms = "".join(f"[Term]\nid: HP:{i:07d}\nname: term {i}\nis_a: HP:0000118\n\n" for i in range(2000, 3200))
+    obo = tmp_path / "hp.obo"
+    obo.write_text(
+        "format-version: 1.2\ndata-version: hp/releases/2026-12-01\nontology: hp.obo\n\n"
+        "[Term]\nid: HP:0000001\nname: All\n\n[Term]\nid: HP:0000118\nname: Phenotypic abnormality\nis_a: HP:0000001\n\n"
+        "[Term]\nid: HP:0001250\nname: Seizure\nis_a: HP:0000118\n\n"
+        "[Term]\nid: HP:0001738\nname: Exocrine pancreatic insufficiency\nis_a: HP:0000118\n\n" + terms
+    )
+    assert probe_hpo_ontology(obo)["status"] == "PASS"
+    broken = tmp_path / "broken.obo"
+    broken.write_text("format-version: 1.2\n\n[Term]\nid: HP:0000001\nname: All\n")
+    assert probe_hpo_ontology(broken)["status"] == "BLOCKED"
+
+
+def test_hpo_annotations_release(tmp_path):
+    header = ("#version: 2026-12-01\n#hpo-version: http://purl.obolibrary.org/obo/hp/releases/2026-12-01/hp.json\n"
+              "database_id\tdisease_name\tqualifier\thpo_id\treference\tevidence\tonset\tfrequency\tsex\t"
+              "modifier\taspect\tbiocuration\n")
+    rows = "".join(f"{d}\tX\t\tHP:{i:07d}\tPMID:1\tPCS\t\t\t\t\tP\tHPO:c[2026-01-01]\n"
+                   for d in ("OMIM:219700", "OMIM:154700") for i in range(1250, 1260))
+    path = tmp_path / "phenotype.hpoa"
+    path.write_text(header + rows)
+    assert probe_hpo_annotations(path)["status"] == "PASS"
+    empty = tmp_path / "empty.hpoa"
+    empty.write_text(header)
+    assert probe_hpo_annotations(empty)["status"] == "BLOCKED"
+
+
+def test_clingen_gene_validity_release(tmp_path):
+    def assertion(disease, classification):
+        return SimpleNamespace(disease=disease, classification=classification)
+
+    class Provider:
+        def __init__(self, table):
+            self.table = table
+
+        def query_gene(self, *, gene):
+            return self.table.get(gene, [])
+
+    good = Provider({"MYH7": [assertion("hypertrophic cardiomyopathy", "Definitive")],
+                     "FBN1": [assertion("Marfan syndrome", "Definitive")],
+                     "CFTR": [assertion("cystic fibrosis", "Definitive")]})
+    assert probe_clingen_gene_validity(good)["status"] == "PASS"
+    unreadable = Provider({"MYH7": [assertion("hypertrophic cardiomyopathy", None)]})
+    assert "CLINGEN_VALIDITY_CLASSIFICATIONS_UNREADABLE" in probe_clingen_gene_validity(unreadable)["blockers"]
+
+
+def test_clingen_erepo_export_layout(tmp_path):
+    from backend.app.adapters.clingen.variant_pathogenicity import (
+        ClinGenVariantPathogenicityProvider,
+    )
+
+    good = tmp_path / "erepo.tsv"
+    good.write_text("Gene\tHGVS\tClassification\nMYH7\tNM_000257.4:c.1208G>A\tPathogenic\n")
+    assert probe_clingen_variant_pathogenicity(ClinGenVariantPathogenicityProvider(resource_path=str(good)))["status"] == "PASS"
+    renamed = tmp_path / "erepo2.tsv"
+    renamed.write_text("Gene\tHGVS\tAssertion\nMYH7\tNM_000257.4:c.1208G>A\tPathogenic\n")
+    probe = probe_clingen_variant_pathogenicity(ClinGenVariantPathogenicityProvider(resource_path=str(renamed)))
+    assert probe["blockers"] == ["CLINGEN_EREPO_CLASSIFICATIONS_UNREADABLE"]
