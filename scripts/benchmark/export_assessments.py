@@ -51,7 +51,10 @@ def main() -> int:
                 "v.reference as ref, v.alternate as alt, a.criterion, a.state, "
                 "a.automated_assessment->>'strength' as strength, a.automated_assessment->>'direction' as direction, "
                 "a.specification_id, a.specification_version, "
-                "left(a.automated_assessment->>'reason', 400) as reason "
+                "left(a.automated_assessment->>'reason', 400) as reason, "
+                # SIRALOOM's own classification of the variant (latest version), not a sum computed here.
+                "(select cl.result || '/' || cl.state from classifications cl where cl.analysis_id = a.analysis_id "
+                "and cl.variant_id = a.variant_id order by cl.version desc limit 1) as siraloom_class "
                 f"from acmg_assessments a join variants v on v.id = a.variant_id where {where}) t"
             )
             rows = json.loads(psql(sql) or "[]")

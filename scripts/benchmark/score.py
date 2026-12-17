@@ -81,7 +81,9 @@ def diagnosis(state_path: Path, manifest_path: Path, assessments_path: Path, out
                      "analysis_seconds": st.get("analysis_seconds"), "error": st.get("error"),
                      "prioritisation_status": prioritisation.get("status"),
                      "rank": min(ranks) if ranks else None, "proposed": sorted(set(proposed)),
-                     "automated_class": classify(proposed) if proposed else None})
+                     "point_sum_class": classify(proposed) if proposed else None,
+                     "siraloom_class": next((r.get("siraloom_class") for r in assessments.get(case["case_id"], [])
+                                             if r.get("siraloom_class")), None)})
     done = [r for r in rows if r["prioritisation_status"] == "SUCCEEDED"]
 
     def within(n):
@@ -91,7 +93,10 @@ def diagnosis(state_path: Path, manifest_path: Path, assessments_path: Path, out
         "prioritised": len(done),
         "top1": within(1), "top3": within(3), "top5": within(5), "top10": within(10), "top20": within(20),
         "not_in_top200": sum(1 for r in done if r["rank"] is None),
-        "automated_class": dict(collections.Counter(r["automated_class"] or "NO_PROPOSED_CRITERIA" for r in rows)),
+        # SIRALOOM's own classification of the causal variant (None: no class, sent to review).
+        "siraloom_class": dict(collections.Counter(r["siraloom_class"] or "NO_CLASS_REVIEW" for r in rows)),
+        # What the proposed criteria would sum to on the Tavtigian scale (a measure of the criteria, not an output).
+        "point_sum_class": dict(collections.Counter(r["point_sum_class"] or "NO_PROPOSED_CRITERIA" for r in rows)),
         "benign_side_proposals_for_causal_variants": sum(
             1 for r in rows if any(code.startswith("B") for code, _ in r["proposed"])),
         "median_analysis_seconds": sorted(r["analysis_seconds"] for r in rows if r["analysis_seconds"])[len(rows) // 2]
@@ -124,6 +129,8 @@ def erepo(truth_path: Path, normalized_vcf: Path, assessments_path: Path, out: P
     strength_agree = collections.Counter()
     confusion = collections.Counter()
     opposite, matched, unmatched = [], 0, 0
+    actual_confusion = collections.Counter()
+    actual_opposite: list[dict] = []
     panels = collections.defaultdict(collections.Counter)
     specification_used = collections.Counter()
     for line in truth_path.read_text().splitlines():
@@ -147,7 +154,12 @@ def erepo(truth_path: Path, normalized_vcf: Path, assessments_path: Path, out: P
                 strength_agree["same" if ours_strength == met[code] else "different"] += 1
         proposed = [(c, r.get("strength") or "SUPPORTING") for c, r in state.items() if r.get("state") == "PROPOSED"]
         ours_class = classify(proposed)
+        actual = next((r.get("siraloom_class") for r in rows if r.get("siraloom_class")), None)
+        actual_class = (actual or "NO_CLASS_REVIEW").split("/")[0]
         expert_class = norm_class(truth["assertion"])
+        actual_confusion[f"{expert_class}|{actual_class}"] += 1
+        if actual and side(actual_class) * side(expert_class) == -1:
+            actual_opposite.append({"variation": truth["variation"], "expert": expert_class, "siraloom": actual})
         confusion[f"{expert_class}|{ours_class}"] += 1
         panels[truth["expert_panel"]]["variants"] += 1
         panels[truth["expert_panel"]]["same_class"] += ours_class == expert_class
@@ -178,10 +190,14 @@ def erepo(truth_path: Path, normalized_vcf: Path, assessments_path: Path, out: P
         }
     summary = {
         "truth_rows_matched": matched, "truth_rows_unmatched": unmatched,
+        "siraloom_classification_vs_expert": dict(actual_confusion),
+        "siraloom_opposite_direction": len(actual_opposite),
+        "siraloom_opposite_direction_cases": actual_opposite[:50],
         "specification_applied": dict(specification_used),
-        "classification_confusion_expert_vs_automated": dict(confusion),
-        "same_class": sum(v for k, v in confusion.items() if k.split("|")[0] == k.split("|")[1]),
-        "opposite_direction": len(opposite),
+        "point_sum_class_vs_expert": dict(confusion),
+        "point_sum_same_class": sum(v for k, v in confusion.items() if k.split("|")[0] == k.split("|")[1]),
+        "siraloom_same_class": sum(v for k, v in actual_confusion.items() if k.split("|")[0] == k.split("|")[1]),
+        "point_sum_opposite_direction": len(opposite),
         "strength_when_both_met": dict(strength_agree),
         "criteria": criterion_summary,
         "panels": {p: dict(c) for p, c in sorted(panels.items())},
