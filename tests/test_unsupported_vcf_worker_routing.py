@@ -664,19 +664,25 @@ def test_production_worker_normalizes_called_variant_from_gvcf_and_preserves_blo
             assert exclusion_manifest.metadata_json["source_artifact_id"] == str(input_artifact.id)
             assert exclusion_manifest.metadata_json["source_sha256"] == input_artifact.sha256
             assert exclusion_manifest.metadata_json["reference_contig_lengths_resolved"] is True
-            assert exclusion_manifest.metadata_json["record_count"] == 5
             exclusion_rows = [
                 json.loads(line)
                 for line in store.read_bytes(exclusion_manifest.storage_uri).decode("utf-8").splitlines()
             ]
-            assert [row["source_record_index"] for row in exclusion_rows] == [1, 2, 5, 6, 7]
-            star_exclusion = next(row for row in exclusion_rows if row["source_record_index"] == 6)
-            assert star_exclusion["reason_code"] == "UNRESOLVED_SPANNING_DELETION_CONTEXT"
-            assert {row["routed_artifact_type"] for row in exclusion_rows} == {
-                "GVCF_REFERENCE_BLOCKS", "SPANNING_DELETION_RECORDS",
-                "STRUCTURAL_VARIANT_RECORDS", "TELOMERE_COORDINATE_RECORDS",
-                "TELOMERE_AFTER_CONTIG_RECORDS",
-            }
+            if reference_mismatch:
+                # The record whose REF disagrees with the reference is set aside by the record sieve
+                # (listed with its reason) before the final routing, which therefore sees six records.
+                assert exclusion_manifest.metadata_json["record_count"] == 4
+                assert [row["source_record_index"] for row in exclusion_rows] == [1, 2, 5, 6]
+            else:
+                assert exclusion_manifest.metadata_json["record_count"] == 5
+                assert [row["source_record_index"] for row in exclusion_rows] == [1, 2, 5, 6, 7]
+                star_exclusion = next(row for row in exclusion_rows if row["source_record_index"] == 6)
+                assert star_exclusion["reason_code"] == "UNRESOLVED_SPANNING_DELETION_CONTEXT"
+                assert {row["routed_artifact_type"] for row in exclusion_rows} == {
+                    "GVCF_REFERENCE_BLOCKS", "SPANNING_DELETION_RECORDS",
+                    "STRUCTURAL_VARIANT_RECORDS", "TELOMERE_COORDINATE_RECORDS",
+                    "TELOMERE_AFTER_CONTIG_RECORDS",
+                }
             assert block_artifact.metadata_json["source_artifact_id"] == str(input_artifact.id)
             assert star_artifact.metadata_json["source_sha256"] == input_artifact.sha256
             assert sv_artifact.metadata_json["source_sha256"] == input_artifact.sha256
@@ -698,36 +704,15 @@ def test_production_worker_normalizes_called_variant_from_gvcf_and_preserves_blo
             assert "\t0\ttelo1\t" in store.read_bytes(telomere_artifact.storage_uri).decode("utf-8")
             assert "\t1001\ttelo-after\t" in store.read_bytes(telomere_after_artifact.storage_uri).decode("utf-8")
             if reference_mismatch:
-                for artifact in (block_artifact, star_artifact, sv_artifact):
-                    assert artifact.metadata_json["reference_validation_status"] == "FAILED"
-                    assert artifact.metadata_json["reference_validation_reason_code"] == "VCF_REFERENCE_MISMATCH"
-                assert telomere_artifact.metadata_json["reference_validation_status"] == (
-                    "NOT_VALIDATED_UNSUPPORTED_COORDINATE"
-                )
-                assert telomere_after_artifact.metadata_json["reference_validation_status"] == (
-                    "NOT_VALIDATED_UNSUPPORTED_COORDINATE"
-                )
-                assert analysis.status == AnalysisStatus.BLOCKED
-                assert step.status == StepStatus.BLOCKED
-                assert step.error_code == "VCF_REFERENCE_MISMATCH"
-                assert step.metadata_json["next_step"] == "REFERENCE_OR_INPUT_REVIEW"
-                assert normalized is None
-                blocked_event = db.scalar(select(AuditEvent).where(
-                    AuditEvent.analysis_id == analysis_id,
-                    AuditEvent.event_type == "NORMALIZATION_BLOCKED",
-                ))
-                assert blocked_event is not None
-                assert {item["artifact_id"] for item in blocked_event.output_artifacts} == {
-                    str(block_artifact.id), str(star_artifact.id), str(sv_artifact.id),
-                    str(telomere_artifact.id),
-                    str(telomere_after_artifact.id),
-                    str(exclusion_manifest.id),
-                }
-                assert set(step.output_artifacts) == {
-                    str(block_artifact.id), str(star_artifact.id), str(sv_artifact.id),
-                    str(telomere_artifact.id), str(telomere_after_artifact.id),
-                    str(exclusion_manifest.id),
-                }
+                # One record disagreeing with the reference no longer blocks the patient's analysis:
+                # it is set aside with its reason, disclosed, and the rest is analysed.
+                assert step.status == StepStatus.SUCCEEDED, (step.error_code, step.error_message)
+                sieve = step.metadata_json["record_sieve_reference"]
+                assert sieve["set_aside_count"] == 1
+                assert sieve["set_aside"][0]["code"] == "VCF_REFERENCE_MISMATCH"
+                assert sieve["set_aside"][0]["pos"] == "30"
+                assert sieve["set_aside"][0]["delivered_record_index"] == 5
+                assert normalized is not None and store.exists(normalized.storage_uri)
             else:
                 for artifact in (block_artifact, star_artifact, sv_artifact):
                     assert artifact.metadata_json["reference_validation_status"] == "PASS"

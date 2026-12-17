@@ -200,8 +200,40 @@ def validate_vcf(path: str | Path) -> ValidationResult:
     fileformat: str | None = None
     bcftools_version: str | None = None
     htslib_version: str | None = None
+    import shutil
+    import tempfile
+
+    sieve_dir = Path(tempfile.mkdtemp(prefix="siraloom-sieve-", dir=_sieve_scratch_root()))
     try:
-        strict_profile = validate_vcf_strict(p)
+        return _validate_vcf(p, sieve_dir)
+    finally:
+        shutil.rmtree(sieve_dir, ignore_errors=True)
+
+
+def _sieve_scratch_root() -> str | None:
+    try:
+        root = Path(settings.worker_scratch_root).expanduser()
+        root.mkdir(parents=True, exist_ok=True)
+        return str(root)
+    except OSError:
+        return None
+
+
+def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
+    from backend.app.domain.record_sieve import sieve_summary, sieve_vcf
+
+    fileformat: str | None = None
+    bcftools_version: str | None = None
+    htslib_version: str | None = None
+    record_sieve: dict | None = None
+    try:
+        # Records that break the VCF specification on their own are set aside (listed, disclosed,
+        # review required) instead of refusing the whole file; see record_sieve.
+        sieve = sieve_vcf(p, sieve_dir, bcftools_executable=settings.bcftools_executable)
+        strict_profile = sieve["profile"]
+        if sieve["applied"]:
+            record_sieve = sieve_summary(sieve)
+            p = Path(sieve["path"])
         compression = strict_profile["compression"]
         headers, detected_build, has_fileformat, fileformat = _header_info(p)
         if not has_fileformat:
@@ -325,6 +357,14 @@ def validate_vcf(path: str | Path) -> ValidationResult:
                 + ", ".join(unchecked_format_number_g)
                 + "."
             )
+        if record_sieve and record_sieve["set_aside_count"]:
+            warnings.append(
+                f"{record_sieve['set_aside_count']} record(s) break the VCF specification and cannot be read "
+                "(listed with their reasons). They are set aside, not interpreted, disclosed in the report, "
+                "and the analysis requires review."
+            )
+        if record_sieve and record_sieve["sorted"]:
+            warnings.append("The records were not in position order; a sorted working copy is analysed.")
         if "VCF_BGZF_EOF_MARKER_MISSING" in strict_profile["warning_codes"]:
             warnings.append(
                 "BGZF stream has no terminal empty block; the HTS specification recommends an EOF marker to help detect truncation."
@@ -354,6 +394,7 @@ def validate_vcf(path: str | Path) -> ValidationResult:
             "toolchain_validation_status": "PASS",
             "compression": compression,
             "warning_codes": strict_profile["warning_codes"],
+            **({"record_sieve": record_sieve} if record_sieve else {}),
         }
         return ValidationResult(
             "VALID",

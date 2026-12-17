@@ -220,6 +220,31 @@ class StrictVCFValidationError(ValueError):
         self.code = code
 
 
+# Faults confined to one data record. In tolerant mode (the record sieve) such a record is set
+# aside, listed and disclosed instead of refusing the patient's whole file; a file with more than
+# a small number of them is still refused (a systematic problem: wrong tool, wrong file, damage).
+# Not included, because they concern the file as a whole: header, compression, encoding of the
+# header, genome build / contig identity, order of records (sorted instead) and caller attestation.
+RECORD_LEVEL_FAULT_CODES = frozenset({
+    "VCF_ALT_DUPLICATE", "VCF_ALT_INVALID", "VCF_BASE_MODIFICATION_GT_MISSING",
+    "VCF_BREAKEND_ALT_INVALID", "VCF_BREAKEND_MATE_COORDINATE_MISMATCH", "VCF_BREAKEND_MATE_INVALID",
+    "VCF_BREAKEND_MATE_MISSING", "VCF_BREAKEND_MATE_NOT_RECIPROCAL", "VCF_BREAKEND_SVTYPE_INVALID",
+    "VCF_CHROM_INVALID", "VCF_ENCODING_INVALID", "VCF_END_INVALID", "VCF_END_MISMATCH",
+    "VCF_FIELD_CARDINALITY_INVALID", "VCF_FIELD_TYPE_INVALID", "VCF_FILTER_INVALID", "VCF_FORMAT_INVALID",
+    "VCF_GENOTYPE_INVALID", "VCF_GVCF_BLOCK_INVALID", "VCF_GVCF_BLOCK_LAA_INVALID", "VCF_ID_DUPLICATE",
+    "VCF_ID_INVALID", "VCF_INFO_INVALID", "VCF_LEN_GENOTYPE_INVALID", "VCF_LEN_INVALID",
+    "VCF_LOCAL_ALLELE_INVALID", "VCF_LOCAL_FIELD_EQUIVALENCE_INVALID", "VCF_PHASE_SET_INVALID",
+    "VCF_POS_INVALID", "VCF_QUAL_INVALID", "VCF_RECORD_INVALID", "VCF_REF_INVALID",
+    "VCF_REFERENCE_SPAN_OUT_OF_BOUNDS", "VCF_SAMPLE_INVALID", "VCF_SVLEN_INVALID",
+    "VCF_SV_IMPRECISE_CIPOS_MISSING", "VCF_SV_INFO_CARDINALITY_INVALID", "VCF_SV_INFO_INTERVAL_INVALID",
+    "VCF_SV_INVALID", "VCF_SV_SPAN_MISSING",
+    # Reference checks: one record whose REF disagrees with the reference sequence (a wrong build
+    # disagrees on most records and is refused by the bound).
+    "VCF_REFERENCE_MISMATCH", "VCF_REFERENCE_COORDINATE_INVALID",
+})
+_SURROGATE_RE = re.compile("[\udc80-\udcff]")
+
+
 def _verify_bgzf(path: str | Path) -> dict[str, int | str | bool]:
     """Validate every BGZF block and return compression provenance."""
     source = Path(path)
@@ -337,7 +362,7 @@ def _verify_bgzf(path: str | Path) -> dict[str, int | str | bool]:
 
 
 @contextmanager
-def _open(path: str | Path):
+def _open(path: str | Path, errors: str = "strict"):
     """Open a VCF text stream and normalize compressed-stream failures.
 
     gzip validates member headers, checksums, and trailers while the stream is
@@ -347,8 +372,8 @@ def _open(path: str | Path):
     """
     p = Path(path)
     compressed = p.name.lower().endswith((".gz", ".bgz"))
-    handle = gzip.open(p, "rt", encoding="utf-8") if compressed else open(
-        p, "rt", encoding="utf-8"
+    handle = gzip.open(p, "rt", encoding="utf-8", errors=errors) if compressed else open(
+        p, "rt", encoding="utf-8", errors=errors
     )
     try:
         with handle:
@@ -358,12 +383,19 @@ def _open(path: str | Path):
             f"VCF compressed stream is corrupt or truncated: {p.name}",
             code="VCF_COMPRESSION_INVALID",
         ) from exc
+    except UnicodeDecodeError as exc:
+        # Not UTF-8 text: named refusal instead of an unhandled decode error. The record sieve
+        # reads with surrogate escapes and sets an affected record aside instead.
+        raise StrictVCFValidationError(
+            f"VCF contains bytes that are not UTF-8 text (byte offset {exc.start} of a read block): {p.name}",
+            code="VCF_ENCODING_INVALID",
+        ) from exc
 
 
 def declared_vcf_contig_md5s(path: str | Path) -> dict[str, str]:
     """Return and syntax-check optional SAM/VCF contig MD5 digests."""
     digests: dict[str, str] = {}
-    with _open(path) as handle:
+    with _open(path, errors="surrogateescape") as handle:
         for line_no, raw in enumerate(handle, 1):
             if raw.startswith("#CHROM"):
                 break
@@ -399,7 +431,7 @@ def declared_vcf_contig_md5s(path: str | Path) -> dict[str, str]:
 def declared_vcf_contig_lengths(path: str | Path) -> dict[str, int]:
     """Return declared contig lengths from a VCF header, when supplied."""
     lengths: dict[str, int] = {}
-    with _open(path) as handle:
+    with _open(path, errors="surrogateescape") as handle:
         for line_no, raw in enumerate(handle, 1):
             if raw.startswith("#CHROM"):
                 break
@@ -1730,7 +1762,14 @@ def validate_vcf_strict(
     *,
     reference_contigs: set[str] | None = None,
     caller_attestation: dict[str, Any] | None = None,
+    record_faults: list[dict] | None = None,
 ) -> dict:
+    """Validate a VCF strictly.
+
+    With ``record_faults`` (a list), faults confined to one record (``RECORD_LEVEL_FAULT_CODES``)
+    are appended to it and the record is skipped instead of refusing the file; see
+    ``backend.app.domain.record_sieve``.
+    """
     source = Path(path)
     caller_semantic_attestation = (
         _verify_dragen_42_gp_attestation(source, caller_attestation)
@@ -1785,8 +1824,13 @@ def validate_vcf_strict(
     contig_lengths = declared_vcf_contig_lengths(path)
     contig_md5s = declared_vcf_contig_md5s(path)
 
-    with _open(path) as fh:
+    with _open(path, errors="surrogateescape" if record_faults is not None else "strict") as fh:
         for line_no, raw in enumerate(fh, 1):
+            if record_faults is not None and raw.startswith("#") and _SURROGATE_RE.search(raw):
+                raise StrictVCFValidationError(
+                    f"The VCF header contains bytes that are not UTF-8 text at line {line_no}",
+                    code="VCF_ENCODING_INVALID_HEADER",
+                )
             if FORBIDDEN_CONTROL_RE.search(raw):
                 raise StrictVCFValidationError(
                     f"VCF contains a forbidden control character at line {line_no}",
@@ -1907,429 +1951,454 @@ def validate_vcf_strict(
                     f"VCF data encountered before #CHROM at line {line_no}",
                     code="VCF_HEADER_INVALID",
                 )
-            fields = line.split("\t")
-            if len(fields) > 9:
-                sample_record_count += 1
-                record_format_keys = fields[8].split(":") if fields[8] not in {"", "."} else []
-                if "GT" not in record_format_keys:
-                    sample_records_without_gt += 1
-            if chrom_header is None or len(fields) != len(chrom_header):
-                expected = len(chrom_header) if chrom_header is not None else 0
-                raise StrictVCFValidationError(
-                    f"VCF record has {len(fields)} columns but the #CHROM header declares {expected} at line {line_no}",
-                    code="VCF_RECORD_INVALID",
-                )
-            if fileformat == "VCFv4.5" and len(fields) > 8:
-                for format_key in fields[8].split(":"):
-                    if (
-                        format_definitions.get(format_key, {}).get("Number") == "M"
-                        or _reserved_base_modification_format_definition(format_key) is not None
-                    ):
-                        base_modification_format_fields.add(format_key)
-            _chrom, _pos, alts = _validate_record(
-                fields, line_no, reference_contigs, fileformat, format_definitions,
-            )
-            if fileformat == "VCFv4.5" and _pos > 0:
-                _validate_vcf45_reference_block_coverage(
-                    fields,
-                    chrom=_chrom,
-                    pos=_pos,
-                    active_blocks=active_vcf45_reference_blocks,
-                    line_no=line_no,
-                )
-            if _chrom != current_chrom:
-                if _chrom in closed_chroms:
+            try:
+                if record_faults is not None and _SURROGATE_RE.search(line):
                     raise StrictVCFValidationError(
-                        f"Contig {_chrom!r} reappears after its VCF block ended at line {line_no}",
-                        code="VCF_CHROM_BLOCK_NONCONTIGUOUS",
+                        f"VCF record at line {line_no} contains bytes that are not UTF-8 text",
+                        code="VCF_ENCODING_INVALID",
                     )
-                if current_chrom is not None:
-                    closed_chroms.add(current_chrom)
-                current_chrom = _chrom
-                last_position_on_chrom = _pos
-            elif last_position_on_chrom is not None and _pos < last_position_on_chrom:
-                raise StrictVCFValidationError(
-                    f"POS {_pos} is lower than the preceding position {last_position_on_chrom} "
-                    f"on contig {_chrom!r} at line {line_no}",
-                    code="VCF_POS_ORDER_INVALID",
+                fields = line.split("\t")
+                if len(fields) > 9:
+                    sample_record_count += 1
+                    record_format_keys = fields[8].split(":") if fields[8] not in {"", "."} else []
+                    if "GT" not in record_format_keys:
+                        sample_records_without_gt += 1
+                if chrom_header is None or len(fields) != len(chrom_header):
+                    expected = len(chrom_header) if chrom_header is not None else 0
+                    raise StrictVCFValidationError(
+                        f"VCF record has {len(fields)} columns but the #CHROM header declares {expected} at line {line_no}",
+                        code="VCF_RECORD_INVALID",
+                    )
+                if fileformat == "VCFv4.5" and len(fields) > 8:
+                    for format_key in fields[8].split(":"):
+                        if (
+                            format_definitions.get(format_key, {}).get("Number") == "M"
+                            or _reserved_base_modification_format_definition(format_key) is not None
+                        ):
+                            base_modification_format_fields.add(format_key)
+                _chrom, _pos, alts = _validate_record(
+                    fields, line_no, reference_contigs, fileformat, format_definitions,
                 )
-            else:
-                last_position_on_chrom = _pos
-            if _pos == 0 or _pos == contig_lengths.get(_chrom, -2) + 1:
-                # VCF permits POS=0 as a telomere sentinel. It is not a
-                # sequence coordinate accepted by SIRALOOM's small-variant
-                # normalizer, so preserve it for explicit review routing.
-                telomere_records += 1
-            if not alts:
-                reference_only += 1
-            else:
-                alternate_allele_count += len(alts)
-            if fields[2] != ".":
-                record_ids = fields[2].split(";")
-                if len(record_ids) != len(set(record_ids)):
-                    raise StrictVCFValidationError(
-                        f"Record ID list contains duplicates at line {line_no}",
-                        code="VCF_ID_DUPLICATE",
-                    )
-                duplicate_ids = record_ids_seen.intersection(record_ids)
-                if duplicate_ids:
-                    duplicate_id = sorted(duplicate_ids)[0]
-                    raise StrictVCFValidationError(
-                        f"Record ID {duplicate_id!r} was already used before line {line_no}",
-                        code="VCF_ID_DUPLICATE",
-                    )
-                record_ids_seen.update(record_ids)
-            info_values = _info_values(fields[7])
-            for key, value in info_values.items():
-                definition = info_definitions.get(key)
-                if definition is None and fileformat == "VCFv4.5":
-                    definition = _reserved_vcf45_info_definition(key)
-                if definition is not None:
-                    # INFO/Number=G has no single sample ploidy to use when a
-                    # record carries multiple samples; leave it unresolved here.
-                    if definition["Number"] == "G" and value not in {None, "."}:
-                        unchecked_info_number_g_fields.add(key)
-                    _validate_or_tolerate(
-                        tolerated_field_issues,
-                        kind="INFO",
-                        key=key,
-                        value=value,
-                        definition=definition,
-                        alternate_count=len(alts),
+                if fileformat == "VCFv4.5" and _pos > 0:
+                    _validate_vcf45_reference_block_coverage(
+                        fields,
+                        chrom=_chrom,
+                        pos=_pos,
+                        active_blocks=active_vcf45_reference_blocks,
                         line_no=line_no,
-                        allow_empty_values=(
-                            fileformat == "VCFv4.5" and key in {"MEINFO", "METRANS"}
-                        ),
                     )
-            if fileformat == "VCFv4.5":
-                _validate_vcf45_structural_info(info_values, alts, line_no)
-            breakend_alts = [alt for alt in alts if "[" in alt or "]" in alt]
-            if breakend_alts:
-                if info_values.get("SVTYPE") != "BND":
-                    raise StrictVCFValidationError(
-                        f"Breakend ALT requires INFO/SVTYPE=BND at line {line_no}",
-                        code="VCF_BREAKEND_SVTYPE_INVALID",
-                    )
-                record_ids = set() if fields[2] == "." else set(fields[2].split(";"))
-                mate_value = info_values.get("MATEID")
-                mate_ids = set(mate_value.split(",")) if mate_value else set()
-                # The ALT grammar above already requires one complete bracket
-                # pair. Retain its remote coordinates for MATEID checks after
-                # the whole file has been read; the VCF-defined orientations
-                # are preserved but are not constrained by a local heuristic.
-                remote_loci = [
-                    (match.group(2), int(match.group(3)))
-                    for alt in breakend_alts
-                    for match in [re.search(r"([\[\]])([^:\[\]]+):([1-9][0-9]*)\1", alt)]
-                    if match is not None
-                ]
-                if fileformat in {"VCFv4.3", "VCFv4.4", "VCFv4.5"} and any(
-                    not VCF_CONTIG_NAME_RE.fullmatch(contig) for contig, _position in remote_loci
+                if record_faults is not None and (
+                    (_chrom != current_chrom and _chrom in closed_chroms)
+                    or (_chrom == current_chrom and last_position_on_chrom is not None
+                        and _pos < last_position_on_chrom)
                 ):
-                    raise StrictVCFValidationError(
-                        f"Breakend mate contig violates the VCFv4.3+ SAM reference-name grammar at line {line_no}",
-                        code="VCF_BREAKEND_ALT_INVALID",
-                    )
-                if len(remote_loci) != len(breakend_alts):
-                    raise StrictVCFValidationError(
-                        f"Breakend ALT does not contain one unambiguous mate locus at line {line_no}",
-                        code="VCF_BREAKEND_ALT_INVALID",
-                    )
-                if mate_ids:
-                    if not record_ids:
-                        raise StrictVCFValidationError(
-                            f"Breakend with INFO/MATEID requires a non-missing record ID at line {line_no}",
-                            code="VCF_BREAKEND_MATE_INVALID",
-                        )
-                    if len(mate_ids) != len(breakend_alts):
-                        raise StrictVCFValidationError(
-                            f"Breakend MATEID cardinality does not match breakend ALT alleles at line {line_no}",
-                            code="VCF_BREAKEND_MATE_INVALID",
-                        )
-                    breakend_links.append((
-                        fields[2], _chrom, _pos, mate_ids, remote_loci, line_no,
-                    ))
-                for record_id in record_ids:
-                    if record_id in breakend_records_by_id:
-                        raise StrictVCFValidationError(
-                            f"Breakend record ID {record_id!r} is not unique at line {line_no}",
-                            code="VCF_BREAKEND_MATE_INVALID",
-                        )
-                    breakend_records_by_id[record_id] = {
-                        "chrom": _chrom,
-                        "pos": _pos,
-                        "remote_loci": remote_loci,
-                        "mate_ids": mate_ids,
+                    # Tolerant mode: an out-of-order record is kept; the sieve sorts the file.
+                    record_faults.append({
                         "line_no": line_no,
-                    }
-            format_keys = fields[8].split(":") if len(fields) > 8 else []
-            gt_index = format_keys.index("GT") if "GT" in format_keys else None
-            if fileformat == "VCFv4.0" and "GL" in format_keys and len(alts) != 1:
-                gl_index = format_keys.index("GL")
-                for sample_index, sample in enumerate(fields[9:], start=1):
-                    gl_values = sample.split(":")
-                    gl_value = gl_values[gl_index] if gl_index < len(gl_values) else "."
-                    if gl_value not in {"", "."}:
+                        "code": "VCF_POS_ORDER_INVALID",
+                        "message": f"Record {_chrom}:{_pos} at line {line_no} is out of position order",
+                        "order_only": True,
+                    })
+                elif _chrom != current_chrom:
+                    if _chrom in closed_chroms:
                         raise StrictVCFValidationError(
-                            f"VCFv4.0 FORMAT/GL is defined only for biallelic records at line {line_no}, sample {sample_index}",
-                            code="VCF_FIELD_CARDINALITY_INVALID",
+                            f"Contig {_chrom!r} reappears after its VCF block ended at line {line_no}",
+                            code="VCF_CHROM_BLOCK_NONCONTIGUOUS",
                         )
-            for sample_index, sample in enumerate(fields[9:], start=1):
-                sample_values = sample.split(":")
-                if "PSL" in format_keys:
-                    psl_index = format_keys.index("PSL")
-                    psl_value = sample_values[psl_index] if psl_index < len(sample_values) else "."
-                    gt_value = (
-                        sample_values[format_keys.index("GT")]
-                        if "GT" in format_keys and format_keys.index("GT") < len(sample_values)
-                        else "."
-                    )
-                    if gt_value == "." and psl_value not in {"", "."}:
-                        raise StrictVCFValidationError(
-                            f"FORMAT/PSL cannot assign phase sets to a fully missing GT at line {line_no}, sample {sample_index}",
-                            code="VCF_PHASE_SET_INVALID",
-                        )
-                    if "GT" not in format_keys and psl_value not in {"", "."}:
-                        raise StrictVCFValidationError(
-                            f"FORMAT/PSL requires FORMAT/GT at line {line_no}, sample {sample_index}",
-                            code="VCF_PHASE_SET_INVALID",
-                        )
-                    if gt_value not in {"", "."} and psl_value not in {"", "."}:
-                        psl_entries = psl_value.split(",")
-                        allele_phase = _gt_alleles_with_phase(gt_value, fileformat, line_no)
-                        if len(psl_entries) == len(allele_phase) and any(
-                            separator != "|" and phase_set != "."
-                            for (_allele, separator), phase_set in zip(allele_phase, psl_entries)
-                        ):
-                            raise StrictVCFValidationError(
-                                f"FORMAT/PSL must use '.' for every unphased GT allele at line {line_no}, sample {sample_index}",
-                                code="VCF_PHASE_SET_INVALID",
-                            )
-                    for dependent_key in ("PSO", "PSQ"):
-                        if dependent_key not in format_keys:
-                            continue
-                        dependent_index = format_keys.index(dependent_key)
-                        dependent_value = (
-                            sample_values[dependent_index]
-                            if dependent_index < len(sample_values)
-                            else "."
-                        )
-                        if dependent_value in {"", "."}:
-                            continue
-                        if psl_value in {"", "."}:
-                            raise StrictVCFValidationError(
-                                f"FORMAT/{dependent_key} requires populated FORMAT/PSL at line {line_no}, sample {sample_index}",
-                                code="VCF_PHASE_SET_INVALID",
-                            )
-                        dependent_entries = dependent_value.split(",")
-                        psl_entries = psl_value.split(",")
-                        if len(dependent_entries) == len(psl_entries) and any(
-                            phase_set == "." and dependent_entry != "."
-                            for phase_set, dependent_entry in zip(psl_entries, dependent_entries)
-                        ):
-                            raise StrictVCFValidationError(
-                                f"FORMAT/{dependent_key} must use '.' where the corresponding PSL value is missing at line {line_no}, sample {sample_index}",
-                                code="VCF_PHASE_SET_INVALID",
-                            )
-                elif any(
-                    key in format_keys
-                    and format_keys.index(key) < len(sample_values)
-                    and sample_values[format_keys.index(key)] not in {"", "."}
-                    for key in ("PSO", "PSQ")
-                ):
+                    if current_chrom is not None:
+                        closed_chroms.add(current_chrom)
+                    current_chrom = _chrom
+                    last_position_on_chrom = _pos
+                elif last_position_on_chrom is not None and _pos < last_position_on_chrom:
                     raise StrictVCFValidationError(
-                        f"FORMAT/PSO and FORMAT/PSQ require FORMAT/PSL at line {line_no}, sample {sample_index}",
-                        code="VCF_PHASE_SET_INVALID",
-                    )
-                if "PS" in format_keys and "PSL" in format_keys:
-                    ps_value = sample_values[format_keys.index("PS")] if format_keys.index("PS") < len(sample_values) else "."
-                    psl_value = sample_values[format_keys.index("PSL")] if format_keys.index("PSL") < len(sample_values) else "."
-                    if ps_value not in {"", "."} and psl_value not in {"", "."}:
-                        raise StrictVCFValidationError(
-                            f"FORMAT/PS and FORMAT/PSL cannot both be populated for one sample at line {line_no}",
-                            code="VCF_PHASE_SET_INVALID",
-                        )
-                if gt_index is None:
-                    # The VCF specification defines diploidy as the default
-                    # when a Number=G FORMAT field is present without GT.
-                    genotype_ploidy = 2
-                elif gt_index >= len(sample_values) or sample_values[gt_index] == "":
-                    raise StrictVCFValidationError(
-                        f"FORMAT/GT must contain an explicit genotype or missing-value token at line {line_no}, sample {sample_index}",
-                        code="VCF_GENOTYPE_INVALID",
+                        f"POS {_pos} is lower than the preceding position {last_position_on_chrom} "
+                        f"on contig {_chrom!r} at line {line_no}",
+                        code="VCF_POS_ORDER_INVALID",
                     )
                 else:
-                    # A missing GT value still carries ploidy: "." is haploid,
-                    # "./." is diploid, and so on.
-                    genotype_ploidy = len(_gt_allele_tokens(sample_values[gt_index], fileformat, line_no))
-                local_allele_count: int | None = None
-                local_alt_indexes: list[int] = []
-                if fileformat == "VCFv4.5" and "LAA" in format_keys and format_keys.index("LAA") < len(sample_values):
-                    raw_laa = sample_values[format_keys.index("LAA")]
-                    if raw_laa == ".":
-                        local_allele_count = 1
-                    else:
-                        try:
-                            local_alt_indexes = [int(item) for item in raw_laa.split(",")]
-                        except ValueError as exc:
-                            raise StrictVCFValidationError(
-                                f"FORMAT/LAA contains a non-integer ALT index at line {line_no}",
-                                code="VCF_LOCAL_ALLELE_INVALID",
-                            ) from exc
-                        if any(index < 1 or index > len(alts) for index in local_alt_indexes) or len(local_alt_indexes) != len(set(local_alt_indexes)):
-                            raise StrictVCFValidationError(
-                                f"FORMAT/LAA must contain distinct 1-based ALT indices at line {line_no}",
-                                code="VCF_LOCAL_ALLELE_INVALID",
-                            )
-                        local_allele_count = len(local_alt_indexes) + 1
-                    # LAA defines the ALT alleles in play for this sample.
-                    # Every called non-reference GT allele must therefore be
-                    # represented in LAA; LAA may additionally contain <*> for
-                    # reference-block semantics or alleles used by likelihoods.
-                    if gt_index is not None and gt_index < len(sample_values):
-                        sample_gt = sample_values[gt_index]
-                        if sample_gt not in {"", "."}:
-                            called_alt_indexes = {
-                                int(allele)
-                                for allele in _gt_allele_tokens(sample_gt, fileformat, line_no)
-                                if allele != "." and int(allele) > 0
-                            }
-                            if not called_alt_indexes.issubset(set(local_alt_indexes if raw_laa != "." else [])):
-                                raise StrictVCFValidationError(
-                                    f"FORMAT/LAA omits a called GT ALT allele at line {line_no}, sample {sample_index}",
-                                    code="VCF_LOCAL_ALLELE_INVALID",
-                                )
-                for key, value in zip(format_keys, sample_values):
-                    definition = format_definitions.get(key)
-                    if definition is None and fileformat == "VCFv4.0":
-                        definition = _reserved_vcf40_format_definition(key)
+                    last_position_on_chrom = _pos
+                if _pos == 0 or _pos == contig_lengths.get(_chrom, -2) + 1:
+                    # VCF permits POS=0 as a telomere sentinel. It is not a
+                    # sequence coordinate accepted by SIRALOOM's small-variant
+                    # normalizer, so preserve it for explicit review routing.
+                    telomere_records += 1
+                if not alts:
+                    reference_only += 1
+                else:
+                    alternate_allele_count += len(alts)
+                if fields[2] != ".":
+                    record_ids = fields[2].split(";")
+                    if len(record_ids) != len(set(record_ids)):
+                        raise StrictVCFValidationError(
+                            f"Record ID list contains duplicates at line {line_no}",
+                            code="VCF_ID_DUPLICATE",
+                        )
+                    duplicate_ids = record_ids_seen.intersection(record_ids)
+                    if duplicate_ids:
+                        duplicate_id = sorted(duplicate_ids)[0]
+                        raise StrictVCFValidationError(
+                            f"Record ID {duplicate_id!r} was already used before line {line_no}",
+                            code="VCF_ID_DUPLICATE",
+                        )
+                    record_ids_seen.update(record_ids)
+                info_values = _info_values(fields[7])
+                for key, value in info_values.items():
+                    definition = info_definitions.get(key)
                     if definition is None and fileformat == "VCFv4.5":
-                        definition = _reserved_vcf45_format_definition(key)
+                        definition = _reserved_vcf45_info_definition(key)
                     if definition is not None:
-                        if (
-                            definition["Number"] == "P"
-                            and value not in {None, "."}
-                            and gt_index is None
-                        ):
-                            raise StrictVCFValidationError(
-                                f"Populated FORMAT/{key} with Number=P requires a sample GT at line {line_no}, sample {sample_index}",
-                                code="VCF_FIELD_CARDINALITY_INVALID",
-                            )
-                        if (
-                            definition["Number"] == "G"
-                            and genotype_ploidy is None
-                            and value not in {None, "."}
-                        ):
-                            unchecked_format_number_g_fields.add(key)
-                        base_modification_cardinality = None
-                        if definition["Number"] == "M":
-                            if gt_index is None or gt_index >= len(sample_values):
-                                raise StrictVCFValidationError(
-                                    f"VCFv4.5 base-modification field {key!r} has no sample GT at line {line_no}",
-                                    code="VCF_BASE_MODIFICATION_GT_MISSING",
-                                )
-                            base_modification_cardinality = (
-                                _expected_base_modification_cardinality(
-                                    sample_values[gt_index],
-                                    fields[3].upper(),
-                                    alts,
-                                    key,
-                                    fileformat,
-                                    line_no,
-                                )
-                            )
+                        # INFO/Number=G has no single sample ploidy to use when a
+                        # record carries multiple samples; leave it unresolved here.
+                        if definition["Number"] == "G" and value not in {None, "."}:
+                            unchecked_info_number_g_fields.add(key)
                         _validate_or_tolerate(
                             tolerated_field_issues,
-                            kind=f"FORMAT sample {sample_index}",
+                            kind="INFO",
                             key=key,
                             value=value,
                             definition=definition,
                             alternate_count=len(alts),
                             line_no=line_no,
-                            ploidy=genotype_ploidy,
-                            local_allele_count=local_allele_count,
-                            base_modification_cardinality=base_modification_cardinality,
-                            allow_phred_gp=dragen_gp_phred_semantics_applicable or gp_declared_phred,
+                            allow_empty_values=(
+                                fileformat == "VCFv4.5" and key in {"MEINFO", "METRANS"}
+                            ),
                         )
                 if fileformat == "VCFv4.5":
-                    _validate_local_field_equivalence(
-                        format_keys=format_keys,
-                        sample_values=sample_values,
-                        alternate_count=len(alts),
-                        local_alt_indexes=local_alt_indexes,
-                        ploidy=genotype_ploidy,
-                        line_no=line_no,
-                        sample_index=sample_index,
-                    )
-
-            if fileformat == "VCFv4.5" and _pos > 0:
-                record_span = compute_vcf45_record_span(fields, line_no)
-                if record_span is not None:
-                    vcf45_reference_span_records += 1
-                    vcf45_max_reference_end = max(vcf45_max_reference_end, record_span[0])
-                    vcf45_reference_block_sample_count += len(record_span[1])
-                    declared_contig_length = contig_lengths.get(_chrom)
-                    if declared_contig_length is not None and record_span[0] > declared_contig_length:
+                    _validate_vcf45_structural_info(info_values, alts, line_no)
+                breakend_alts = [alt for alt in alts if "[" in alt or "]" in alt]
+                if breakend_alts:
+                    if info_values.get("SVTYPE") != "BND":
                         raise StrictVCFValidationError(
-                            f"Computed VCFv4.5 reference span END={record_span[0]} exceeds declared contig {_chrom} length {declared_contig_length} at line {line_no}",
-                            code="VCF_REFERENCE_SPAN_OUT_OF_BOUNDS",
+                            f"Breakend ALT requires INFO/SVTYPE=BND at line {line_no}",
+                            code="VCF_BREAKEND_SVTYPE_INVALID",
                         )
-                    for sample_index, block_length in record_span[1]:
-                        active_vcf45_reference_blocks[sample_index] = (
-                            _chrom,
-                            _pos + block_length - 1,
+                    record_ids = set() if fields[2] == "." else set(fields[2].split(";"))
+                    mate_value = info_values.get("MATEID")
+                    mate_ids = set(mate_value.split(",")) if mate_value else set()
+                    # The ALT grammar above already requires one complete bracket
+                    # pair. Retain its remote coordinates for MATEID checks after
+                    # the whole file has been read; the VCF-defined orientations
+                    # are preserved but are not constrained by a local heuristic.
+                    remote_loci = [
+                        (match.group(2), int(match.group(3)))
+                        for alt in breakend_alts
+                        for match in [re.search(r"([\[\]])([^:\[\]]+):([1-9][0-9]*)\1", alt)]
+                        if match is not None
+                    ]
+                    if fileformat in {"VCFv4.3", "VCFv4.4", "VCFv4.5"} and any(
+                        not VCF_CONTIG_NAME_RE.fullmatch(contig) for contig, _position in remote_loci
+                    ):
+                        raise StrictVCFValidationError(
+                            f"Breakend mate contig violates the VCFv4.3+ SAM reference-name grammar at line {line_no}",
+                            code="VCF_BREAKEND_ALT_INVALID",
                         )
-
-            def carriers(alt_index: int) -> set[int] | None:
-                record_format_keys = fields[8].split(":") if len(fields) > 8 else []
-                record_gt_index = (
-                    record_format_keys.index("GT") if "GT" in record_format_keys else None
-                )
-                if len(fields) <= 9 or record_gt_index is None:
-                    return None
-                result: set[int] = set()
-                for sample_index, sample in enumerate(fields[9:]):
-                    values = sample.split(":")
-                    if record_gt_index >= len(values):
-                        continue
-                    gt = values[record_gt_index]
-                    if gt in {"", "."}:
-                        continue
-                    # GT syntax was already validated for this record above.
-                    # Compare the validated allele tokens directly so a parse
-                    # exception cannot silently erase a called '*' carrier.
-                    called = _gt_allele_tokens(gt, fileformat, line_no)
-                    if str(alt_index) in called:
-                        result.add(sample_index)
-                return result
-
-            if _pos > 0 and "*" in alts:
-                spanning_deletion_records.append((_chrom, _pos, line_no, records + 1, carriers(alts.index("*") + 1)))
-            for alt_index, alternate in enumerate(alts, start=1):
-                if _pos == 0:
-                    continue
-                if DNA_RE.fullmatch(alternate):
-                    interval = _deleted_reference_interval(_pos, fields[3].upper(), alternate)
-                    if interval is not None:
-                        deletion_intervals.setdefault(_chrom, []).append((*interval, carriers(alt_index)))
-                elif alternate == "<DEL>":
-                    structural_end = _info_values(fields[7]).get("END")
-                    if structural_end is not None:
-                        end = int(structural_end)  # checked by _validate_record
-                        if end > _pos:
-                            deletion_intervals.setdefault(_chrom, []).append(
-                                (_pos + 1, end, carriers(alt_index))
+                    if len(remote_loci) != len(breakend_alts):
+                        raise StrictVCFValidationError(
+                            f"Breakend ALT does not contain one unambiguous mate locus at line {line_no}",
+                            code="VCF_BREAKEND_ALT_INVALID",
+                        )
+                    if mate_ids:
+                        if not record_ids:
+                            raise StrictVCFValidationError(
+                                f"Breakend with INFO/MATEID requires a non-missing record ID at line {line_no}",
+                                code="VCF_BREAKEND_MATE_INVALID",
                             )
-            records += 1
-            if len(alts) > 1:
-                multiallelic += 1
-            for alt in alts:
-                if SYMBOLIC_RE.fullmatch(alt) or alt == "*":
-                    symbolic += 1
-                if "[" in alt or "]" in alt:
-                    breakends += 1
-                if alt == "<NON_REF>":
-                    gvcf_markers += 1
+                        if len(mate_ids) != len(breakend_alts):
+                            raise StrictVCFValidationError(
+                                f"Breakend MATEID cardinality does not match breakend ALT alleles at line {line_no}",
+                                code="VCF_BREAKEND_MATE_INVALID",
+                            )
+                        breakend_links.append((
+                            fields[2], _chrom, _pos, mate_ids, remote_loci, line_no,
+                        ))
+                    for record_id in record_ids:
+                        if record_id in breakend_records_by_id:
+                            raise StrictVCFValidationError(
+                                f"Breakend record ID {record_id!r} is not unique at line {line_no}",
+                                code="VCF_BREAKEND_MATE_INVALID",
+                            )
+                        breakend_records_by_id[record_id] = {
+                            "chrom": _chrom,
+                            "pos": _pos,
+                            "remote_loci": remote_loci,
+                            "mate_ids": mate_ids,
+                            "line_no": line_no,
+                        }
+                format_keys = fields[8].split(":") if len(fields) > 8 else []
+                gt_index = format_keys.index("GT") if "GT" in format_keys else None
+                if fileformat == "VCFv4.0" and "GL" in format_keys and len(alts) != 1:
+                    gl_index = format_keys.index("GL")
+                    for sample_index, sample in enumerate(fields[9:], start=1):
+                        gl_values = sample.split(":")
+                        gl_value = gl_values[gl_index] if gl_index < len(gl_values) else "."
+                        if gl_value not in {"", "."}:
+                            raise StrictVCFValidationError(
+                                f"VCFv4.0 FORMAT/GL is defined only for biallelic records at line {line_no}, sample {sample_index}",
+                                code="VCF_FIELD_CARDINALITY_INVALID",
+                            )
+                for sample_index, sample in enumerate(fields[9:], start=1):
+                    sample_values = sample.split(":")
+                    if "PSL" in format_keys:
+                        psl_index = format_keys.index("PSL")
+                        psl_value = sample_values[psl_index] if psl_index < len(sample_values) else "."
+                        gt_value = (
+                            sample_values[format_keys.index("GT")]
+                            if "GT" in format_keys and format_keys.index("GT") < len(sample_values)
+                            else "."
+                        )
+                        if gt_value == "." and psl_value not in {"", "."}:
+                            raise StrictVCFValidationError(
+                                f"FORMAT/PSL cannot assign phase sets to a fully missing GT at line {line_no}, sample {sample_index}",
+                                code="VCF_PHASE_SET_INVALID",
+                            )
+                        if "GT" not in format_keys and psl_value not in {"", "."}:
+                            raise StrictVCFValidationError(
+                                f"FORMAT/PSL requires FORMAT/GT at line {line_no}, sample {sample_index}",
+                                code="VCF_PHASE_SET_INVALID",
+                            )
+                        if gt_value not in {"", "."} and psl_value not in {"", "."}:
+                            psl_entries = psl_value.split(",")
+                            allele_phase = _gt_alleles_with_phase(gt_value, fileformat, line_no)
+                            if len(psl_entries) == len(allele_phase) and any(
+                                separator != "|" and phase_set != "."
+                                for (_allele, separator), phase_set in zip(allele_phase, psl_entries)
+                            ):
+                                raise StrictVCFValidationError(
+                                    f"FORMAT/PSL must use '.' for every unphased GT allele at line {line_no}, sample {sample_index}",
+                                    code="VCF_PHASE_SET_INVALID",
+                                )
+                        for dependent_key in ("PSO", "PSQ"):
+                            if dependent_key not in format_keys:
+                                continue
+                            dependent_index = format_keys.index(dependent_key)
+                            dependent_value = (
+                                sample_values[dependent_index]
+                                if dependent_index < len(sample_values)
+                                else "."
+                            )
+                            if dependent_value in {"", "."}:
+                                continue
+                            if psl_value in {"", "."}:
+                                raise StrictVCFValidationError(
+                                    f"FORMAT/{dependent_key} requires populated FORMAT/PSL at line {line_no}, sample {sample_index}",
+                                    code="VCF_PHASE_SET_INVALID",
+                                )
+                            dependent_entries = dependent_value.split(",")
+                            psl_entries = psl_value.split(",")
+                            if len(dependent_entries) == len(psl_entries) and any(
+                                phase_set == "." and dependent_entry != "."
+                                for phase_set, dependent_entry in zip(psl_entries, dependent_entries)
+                            ):
+                                raise StrictVCFValidationError(
+                                    f"FORMAT/{dependent_key} must use '.' where the corresponding PSL value is missing at line {line_no}, sample {sample_index}",
+                                    code="VCF_PHASE_SET_INVALID",
+                                )
+                    elif any(
+                        key in format_keys
+                        and format_keys.index(key) < len(sample_values)
+                        and sample_values[format_keys.index(key)] not in {"", "."}
+                        for key in ("PSO", "PSQ")
+                    ):
+                        raise StrictVCFValidationError(
+                            f"FORMAT/PSO and FORMAT/PSQ require FORMAT/PSL at line {line_no}, sample {sample_index}",
+                            code="VCF_PHASE_SET_INVALID",
+                        )
+                    if "PS" in format_keys and "PSL" in format_keys:
+                        ps_value = sample_values[format_keys.index("PS")] if format_keys.index("PS") < len(sample_values) else "."
+                        psl_value = sample_values[format_keys.index("PSL")] if format_keys.index("PSL") < len(sample_values) else "."
+                        if ps_value not in {"", "."} and psl_value not in {"", "."}:
+                            raise StrictVCFValidationError(
+                                f"FORMAT/PS and FORMAT/PSL cannot both be populated for one sample at line {line_no}",
+                                code="VCF_PHASE_SET_INVALID",
+                            )
+                    if gt_index is None:
+                        # The VCF specification defines diploidy as the default
+                        # when a Number=G FORMAT field is present without GT.
+                        genotype_ploidy = 2
+                    elif gt_index >= len(sample_values) or sample_values[gt_index] == "":
+                        raise StrictVCFValidationError(
+                            f"FORMAT/GT must contain an explicit genotype or missing-value token at line {line_no}, sample {sample_index}",
+                            code="VCF_GENOTYPE_INVALID",
+                        )
+                    else:
+                        # A missing GT value still carries ploidy: "." is haploid,
+                        # "./." is diploid, and so on.
+                        genotype_ploidy = len(_gt_allele_tokens(sample_values[gt_index], fileformat, line_no))
+                    local_allele_count: int | None = None
+                    local_alt_indexes: list[int] = []
+                    if fileformat == "VCFv4.5" and "LAA" in format_keys and format_keys.index("LAA") < len(sample_values):
+                        raw_laa = sample_values[format_keys.index("LAA")]
+                        if raw_laa == ".":
+                            local_allele_count = 1
+                        else:
+                            try:
+                                local_alt_indexes = [int(item) for item in raw_laa.split(",")]
+                            except ValueError as exc:
+                                raise StrictVCFValidationError(
+                                    f"FORMAT/LAA contains a non-integer ALT index at line {line_no}",
+                                    code="VCF_LOCAL_ALLELE_INVALID",
+                                ) from exc
+                            if any(index < 1 or index > len(alts) for index in local_alt_indexes) or len(local_alt_indexes) != len(set(local_alt_indexes)):
+                                raise StrictVCFValidationError(
+                                    f"FORMAT/LAA must contain distinct 1-based ALT indices at line {line_no}",
+                                    code="VCF_LOCAL_ALLELE_INVALID",
+                                )
+                            local_allele_count = len(local_alt_indexes) + 1
+                        # LAA defines the ALT alleles in play for this sample.
+                        # Every called non-reference GT allele must therefore be
+                        # represented in LAA; LAA may additionally contain <*> for
+                        # reference-block semantics or alleles used by likelihoods.
+                        if gt_index is not None and gt_index < len(sample_values):
+                            sample_gt = sample_values[gt_index]
+                            if sample_gt not in {"", "."}:
+                                called_alt_indexes = {
+                                    int(allele)
+                                    for allele in _gt_allele_tokens(sample_gt, fileformat, line_no)
+                                    if allele != "." and int(allele) > 0
+                                }
+                                if not called_alt_indexes.issubset(set(local_alt_indexes if raw_laa != "." else [])):
+                                    raise StrictVCFValidationError(
+                                        f"FORMAT/LAA omits a called GT ALT allele at line {line_no}, sample {sample_index}",
+                                        code="VCF_LOCAL_ALLELE_INVALID",
+                                    )
+                    for key, value in zip(format_keys, sample_values):
+                        definition = format_definitions.get(key)
+                        if definition is None and fileformat == "VCFv4.0":
+                            definition = _reserved_vcf40_format_definition(key)
+                        if definition is None and fileformat == "VCFv4.5":
+                            definition = _reserved_vcf45_format_definition(key)
+                        if definition is not None:
+                            if (
+                                definition["Number"] == "P"
+                                and value not in {None, "."}
+                                and gt_index is None
+                            ):
+                                raise StrictVCFValidationError(
+                                    f"Populated FORMAT/{key} with Number=P requires a sample GT at line {line_no}, sample {sample_index}",
+                                    code="VCF_FIELD_CARDINALITY_INVALID",
+                                )
+                            if (
+                                definition["Number"] == "G"
+                                and genotype_ploidy is None
+                                and value not in {None, "."}
+                            ):
+                                unchecked_format_number_g_fields.add(key)
+                            base_modification_cardinality = None
+                            if definition["Number"] == "M":
+                                if gt_index is None or gt_index >= len(sample_values):
+                                    raise StrictVCFValidationError(
+                                        f"VCFv4.5 base-modification field {key!r} has no sample GT at line {line_no}",
+                                        code="VCF_BASE_MODIFICATION_GT_MISSING",
+                                    )
+                                base_modification_cardinality = (
+                                    _expected_base_modification_cardinality(
+                                        sample_values[gt_index],
+                                        fields[3].upper(),
+                                        alts,
+                                        key,
+                                        fileformat,
+                                        line_no,
+                                    )
+                                )
+                            _validate_or_tolerate(
+                                tolerated_field_issues,
+                                kind=f"FORMAT sample {sample_index}",
+                                key=key,
+                                value=value,
+                                definition=definition,
+                                alternate_count=len(alts),
+                                line_no=line_no,
+                                ploidy=genotype_ploidy,
+                                local_allele_count=local_allele_count,
+                                base_modification_cardinality=base_modification_cardinality,
+                                allow_phred_gp=dragen_gp_phred_semantics_applicable or gp_declared_phred,
+                            )
+                    if fileformat == "VCFv4.5":
+                        _validate_local_field_equivalence(
+                            format_keys=format_keys,
+                            sample_values=sample_values,
+                            alternate_count=len(alts),
+                            local_alt_indexes=local_alt_indexes,
+                            ploidy=genotype_ploidy,
+                            line_no=line_no,
+                            sample_index=sample_index,
+                        )
+
+                if fileformat == "VCFv4.5" and _pos > 0:
+                    record_span = compute_vcf45_record_span(fields, line_no)
+                    if record_span is not None:
+                        vcf45_reference_span_records += 1
+                        vcf45_max_reference_end = max(vcf45_max_reference_end, record_span[0])
+                        vcf45_reference_block_sample_count += len(record_span[1])
+                        declared_contig_length = contig_lengths.get(_chrom)
+                        if declared_contig_length is not None and record_span[0] > declared_contig_length:
+                            raise StrictVCFValidationError(
+                                f"Computed VCFv4.5 reference span END={record_span[0]} exceeds declared contig {_chrom} length {declared_contig_length} at line {line_no}",
+                                code="VCF_REFERENCE_SPAN_OUT_OF_BOUNDS",
+                            )
+                        for sample_index, block_length in record_span[1]:
+                            active_vcf45_reference_blocks[sample_index] = (
+                                _chrom,
+                                _pos + block_length - 1,
+                            )
+
+                def carriers(alt_index: int) -> set[int] | None:
+                    record_format_keys = fields[8].split(":") if len(fields) > 8 else []
+                    record_gt_index = (
+                        record_format_keys.index("GT") if "GT" in record_format_keys else None
+                    )
+                    if len(fields) <= 9 or record_gt_index is None:
+                        return None
+                    result: set[int] = set()
+                    for sample_index, sample in enumerate(fields[9:]):
+                        values = sample.split(":")
+                        if record_gt_index >= len(values):
+                            continue
+                        gt = values[record_gt_index]
+                        if gt in {"", "."}:
+                            continue
+                        # GT syntax was already validated for this record above.
+                        # Compare the validated allele tokens directly so a parse
+                        # exception cannot silently erase a called '*' carrier.
+                        called = _gt_allele_tokens(gt, fileformat, line_no)
+                        if str(alt_index) in called:
+                            result.add(sample_index)
+                    return result
+
+                if _pos > 0 and "*" in alts:
+                    spanning_deletion_records.append((_chrom, _pos, line_no, records + 1, carriers(alts.index("*") + 1)))
+                for alt_index, alternate in enumerate(alts, start=1):
+                    if _pos == 0:
+                        continue
+                    if DNA_RE.fullmatch(alternate):
+                        interval = _deleted_reference_interval(_pos, fields[3].upper(), alternate)
+                        if interval is not None:
+                            deletion_intervals.setdefault(_chrom, []).append((*interval, carriers(alt_index)))
+                    elif alternate == "<DEL>":
+                        structural_end = _info_values(fields[7]).get("END")
+                        if structural_end is not None:
+                            end = int(structural_end)  # checked by _validate_record
+                            if end > _pos:
+                                deletion_intervals.setdefault(_chrom, []).append(
+                                    (_pos + 1, end, carriers(alt_index))
+                                )
+                records += 1
+                if len(alts) > 1:
+                    multiallelic += 1
+                for alt in alts:
+                    if SYMBOLIC_RE.fullmatch(alt) or alt == "*":
+                        symbolic += 1
+                    if "[" in alt or "]" in alt:
+                        breakends += 1
+                    if alt == "<NON_REF>":
+                        gvcf_markers += 1
+            except StrictVCFValidationError as exc:
+                # Tolerant mode (the record sieve): a fault confined to this record sets the record
+                # aside; anything about the file as a whole still refuses the file.
+                if record_faults is None or exc.code not in RECORD_LEVEL_FAULT_CODES:
+                    raise
+                record_faults.append({"line_no": line_no, "code": exc.code, "message": str(exc)})
+                continue
 
     if fileformat not in SUPPORTED_VCF_VERSIONS:
         raise StrictVCFValidationError(
@@ -2476,7 +2545,9 @@ def validate_vcf_strict(
     }
 
 
-def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path) -> dict:
+def validate_vcf_reference_alleles(
+    path: str | Path, reference_fasta: str | Path, *, record_faults: list[dict] | None = None
+) -> dict:
     """Check reference spans and disclose records that cannot be REF-checked.
 
     This deliberately includes records routed away from sequence normalization
@@ -2550,88 +2621,94 @@ def validate_vcf_reference_alleles(path: str | Path, reference_fasta: str | Path
                     continue
                 if not raw or raw.startswith("#"):
                     continue
-                fields = raw.rstrip("\r\n").split("\t")
-                if len(fields) < 8:
-                    continue  # validate_vcf_strict reports the structural error first.
-                chrom, pos_text, _identifier, ref, alt_text = fields[:5]
-                pos = int(pos_text)
                 try:
-                    resolved_chrom = resolved_contigs.get(chrom)
-                    if resolved_chrom is None:
-                        resolved_chrom = FastaReference.resolve_contig_name(chrom, reference.contigs)
-                        resolved_contigs[chrom] = resolved_chrom
-                    contig_length = reference.contig_length(resolved_chrom)
-                except ReferenceError as exc:
-                    from backend.app.domain.vcf_tools import is_non_primary_contig
-
-                    if is_non_primary_contig(chrom):
-                        # HLA / decoy / unplaced sequence the reference lacks: listed and excluded at routing.
-                        off_reference_records += 1
-                        continue
-                    raise StrictVCFValidationError(
-                        f"VCF contig {chrom!r} cannot be resolved in the selected reference at line {line_no}",
-                        code="REFERENCE_CONTIG_MISMATCH",
-                    ) from exc
-                if pos == 0:
-                    # POS=0 is a VCF telomere sentinel, not a 1-based FASTA
-                    # interval. Preserve it for review routing without
-                    # claiming that this record passed REF validation.
-                    telomere_records += 1
-                    continue
-                if pos == contig_length + 1:
-                    # The selected reference, not an untrusted VCF header,
-                    # confirms the N+1 telomere sentinel.
-                    telomere_records += 1
-                    continue
-                try:
-                    observed = reference.fetch(resolved_chrom, pos - 1, pos - 1 + len(ref))
-                except ReferenceError as exc:
-                    raise StrictVCFValidationError(
-                        f"Reference interval is invalid at {chrom}:{pos} line {line_no}: {exc}",
-                        code="VCF_REFERENCE_COORDINATE_INVALID",
-                    ) from exc
-                if observed != ref.upper():
-                    raise StrictVCFValidationError(
-                        f"Reference allele mismatch at {chrom}:{pos} line {line_no}: "
-                        f"VCF REF={ref.upper()}, selected reference={observed}",
-                        code="VCF_REFERENCE_MISMATCH",
-                    )
-                info = _info_values(fields[7])
-                if fileformat == "VCFv4.5":
-                    span = compute_vcf45_record_span(fields, line_no)
-                    end = span[0] if span is not None else pos + len(ref) - 1
-                else:
-                    end = int(info["END"]) if info.get("END") not in {None, "."} else None
-                if end is not None and end > contig_length:
-                    raise StrictVCFValidationError(
-                        f"Reference span END={end} exceeds contig {chrom} length {contig_length} at line {line_no}",
-                        code="VCF_REFERENCE_SPAN_OUT_OF_BOUNDS",
-                    )
-                for alt in alt_text.split(","):
-                    if "[" not in alt and "]" not in alt:
-                        continue
-                    match = re.search(r"[\[\]]([^:\[\]]+):([1-9][0-9]*)[\[\]]", alt)
-                    if match is None:
-                        continue
-                    mate_contig, mate_position = match.group(1), int(match.group(2))
+                    fields = raw.rstrip("\r\n").split("\t")
+                    if len(fields) < 8:
+                        continue  # validate_vcf_strict reports the structural error first.
+                    chrom, pos_text, _identifier, ref, alt_text = fields[:5]
+                    pos = int(pos_text)
                     try:
-                        resolved_mate_contig = resolved_contigs.get(mate_contig)
-                        if resolved_mate_contig is None:
-                            resolved_mate_contig = FastaReference.resolve_contig_name(mate_contig, reference.contigs)
-                            resolved_contigs[mate_contig] = resolved_mate_contig
-                        mate_length = reference.contig_length(resolved_mate_contig)
+                        resolved_chrom = resolved_contigs.get(chrom)
+                        if resolved_chrom is None:
+                            resolved_chrom = FastaReference.resolve_contig_name(chrom, reference.contigs)
+                            resolved_contigs[chrom] = resolved_chrom
+                        contig_length = reference.contig_length(resolved_chrom)
+                    except ReferenceError as exc:
+                        from backend.app.domain.vcf_tools import is_non_primary_contig
+
+                        if is_non_primary_contig(chrom):
+                            # HLA / decoy / unplaced sequence the reference lacks: listed and excluded at routing.
+                            off_reference_records += 1
+                            continue
+                        raise StrictVCFValidationError(
+                            f"VCF contig {chrom!r} cannot be resolved in the selected reference at line {line_no}",
+                            code="REFERENCE_CONTIG_MISMATCH",
+                        ) from exc
+                    if pos == 0:
+                        # POS=0 is a VCF telomere sentinel, not a 1-based FASTA
+                        # interval. Preserve it for review routing without
+                        # claiming that this record passed REF validation.
+                        telomere_records += 1
+                        continue
+                    if pos == contig_length + 1:
+                        # The selected reference, not an untrusted VCF header,
+                        # confirms the N+1 telomere sentinel.
+                        telomere_records += 1
+                        continue
+                    try:
+                        observed = reference.fetch(resolved_chrom, pos - 1, pos - 1 + len(ref))
                     except ReferenceError as exc:
                         raise StrictVCFValidationError(
-                            f"Breakend mate contig {mate_contig!r} cannot be resolved in the selected reference at line {line_no}",
-                            code="VCF_BREAKEND_REFERENCE_MISMATCH",
+                            f"Reference interval is invalid at {chrom}:{pos} line {line_no}: {exc}",
+                            code="VCF_REFERENCE_COORDINATE_INVALID",
                         ) from exc
-                    if mate_position > mate_length:
+                    if observed != ref.upper():
                         raise StrictVCFValidationError(
-                            f"Breakend mate coordinate {mate_contig}:{mate_position} exceeds selected reference length {mate_length} at line {line_no}",
-                            code="VCF_BREAKEND_REFERENCE_MISMATCH",
+                            f"Reference allele mismatch at {chrom}:{pos} line {line_no}: "
+                            f"VCF REF={ref.upper()}, selected reference={observed}",
+                            code="VCF_REFERENCE_MISMATCH",
                         )
-                    checked_breakend_mates += 1
-                checked_records += 1
+                    info = _info_values(fields[7])
+                    if fileformat == "VCFv4.5":
+                        span = compute_vcf45_record_span(fields, line_no)
+                        end = span[0] if span is not None else pos + len(ref) - 1
+                    else:
+                        end = int(info["END"]) if info.get("END") not in {None, "."} else None
+                    if end is not None and end > contig_length:
+                        raise StrictVCFValidationError(
+                            f"Reference span END={end} exceeds contig {chrom} length {contig_length} at line {line_no}",
+                            code="VCF_REFERENCE_SPAN_OUT_OF_BOUNDS",
+                        )
+                    for alt in alt_text.split(","):
+                        if "[" not in alt and "]" not in alt:
+                            continue
+                        match = re.search(r"[\[\]]([^:\[\]]+):([1-9][0-9]*)[\[\]]", alt)
+                        if match is None:
+                            continue
+                        mate_contig, mate_position = match.group(1), int(match.group(2))
+                        try:
+                            resolved_mate_contig = resolved_contigs.get(mate_contig)
+                            if resolved_mate_contig is None:
+                                resolved_mate_contig = FastaReference.resolve_contig_name(mate_contig, reference.contigs)
+                                resolved_contigs[mate_contig] = resolved_mate_contig
+                            mate_length = reference.contig_length(resolved_mate_contig)
+                        except ReferenceError as exc:
+                            raise StrictVCFValidationError(
+                                f"Breakend mate contig {mate_contig!r} cannot be resolved in the selected reference at line {line_no}",
+                                code="VCF_BREAKEND_REFERENCE_MISMATCH",
+                            ) from exc
+                        if mate_position > mate_length:
+                            raise StrictVCFValidationError(
+                                f"Breakend mate coordinate {mate_contig}:{mate_position} exceeds selected reference length {mate_length} at line {line_no}",
+                                code="VCF_BREAKEND_REFERENCE_MISMATCH",
+                            )
+                        checked_breakend_mates += 1
+                    checked_records += 1
+                except StrictVCFValidationError as exc:
+                    if record_faults is None or exc.code not in RECORD_LEVEL_FAULT_CODES:
+                        raise
+                    record_faults.append({"line_no": line_no, "code": exc.code, "message": str(exc)})
+                    continue
     except ReferenceError as exc:
         raise StrictVCFValidationError(
             f"Selected reference cannot validate VCF REF alleles: {exc}",

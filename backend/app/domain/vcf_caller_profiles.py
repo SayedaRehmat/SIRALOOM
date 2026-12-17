@@ -165,7 +165,9 @@ _ATTR_RE = re.compile(r'([A-Za-z][A-Za-z0-9_.-]*)=(?:"((?:\\.|[^"])*)"|([^,>]*))
 def _open_text(path: str | Path):
     source = Path(path)
     opener = gzip.open if source.name.lower().endswith((".gz", ".bgz")) else open
-    return opener(source, "rt", encoding="utf-8-sig", newline="")
+    # Header provenance only: a non-UTF-8 byte in a data record (set aside by the record sieve) must
+    # not stop the header from being read; the strict validator reports bad bytes in the header.
+    return opener(source, "rt", encoding="utf-8-sig", errors="surrogateescape", newline="")
 
 
 def _header(path: str | Path) -> list[str]:

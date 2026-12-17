@@ -106,21 +106,17 @@ def test_vcf_validation_reads_real_content(tmp_path: Path):
 
 
 @pytest.mark.parametrize(
-    ("records", "error_line"),
+    "records",
     [
-        (
-            "chr1\t101\t.\tA\tG\t.\tPASS\t.\nchr1\t100\t.\tC\tT\t.\tPASS\t.\n",
-            "line 5",
-        ),
-        (
-            "chr1\t100\t.\tA\tG\t.\tPASS\t.\nchr2\t100\t.\tC\tT\t.\tPASS\t.\nchr1\t101\t.\tG\tA\t.\tPASS\t.\n",
-            "line 6",
-        ),
+        "chr1\t101\t.\tA\tG\t.\tPASS\t.\nchr1\t100\t.\tC\tT\t.\tPASS\t.\n",
+        "chr1\t100\t.\tA\tG\t.\tPASS\t.\nchr2\t100\t.\tC\tT\t.\tPASS\t.\nchr1\t101\t.\tG\tA\t.\tPASS\t.\n",
     ],
 )
-def test_vcf_intake_rejects_nonconforming_record_order(
-    tmp_path: Path, records: str, error_line: str
-):
+def test_vcf_intake_sorts_records_out_of_position_order(tmp_path: Path, monkeypatch, records: str):
+    """An unsorted file is a property of the file, not of a record: a sorted working copy is analysed."""
+    import backend.app.domain.ingestion as ingestion
+
+    monkeypatch.setattr(ingestion, "_bcftools_validate", lambda _path: (None, f"bcftools {settings.bcftools_version}", settings.bcftools_version))
     path = tmp_path / "out-of-order.vcf"
     path.write_text(
         "##fileformat=VCFv4.3\n"
@@ -132,9 +128,10 @@ def test_vcf_intake_rejects_nonconforming_record_order(
 
     result = validate_vcf(path)
 
-    assert result.status == "INVALID"
-    assert result.record_count == 0
-    assert error_line in result.errors[0]
+    assert result.status == "VALID", result.errors
+    assert result.metadata["record_sieve"]["sorted"] is True
+    assert result.metadata["record_sieve"]["set_aside_count"] == 0
+    assert any("position order" in warning for warning in result.warnings)
 
 
 def test_vcf_intake_rejects_whitespace_in_chromosome_name(tmp_path: Path):

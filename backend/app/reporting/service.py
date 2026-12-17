@@ -747,11 +747,21 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
         for step in db.scalars(
             select(WorkflowStep).where(
                 WorkflowStep.analysis_id == analysis_id,
-                WorkflowStep.step_id.in_(("normalize", "annotate", "population")),
+                WorkflowStep.step_id.in_(("validate_input", "normalize", "annotate", "population")),
             )
         )
     }
     parts = []
+    unreadable_records = sum(
+        int(((steps.get(step) or {}).get(key) or {}).get("set_aside_count") or 0)
+        for step, key in (("validate_input", "record_sieve"), ("normalize", "record_sieve_reference"))
+    )
+    if unreadable_records:
+        parts.append(
+            f" {unreadable_records} record(s) of the delivered VCF break the VCF specification or disagree with "
+            "the reference sequence and could not be read; they were set aside, not interpreted, and are listed "
+            "with their reasons in the analysis record. A variant in such a record is not assessed by this report."
+        )
     non_primary = int(((steps.get("normalize") or {}).get("routing") or {}).get("non_primary_contig_records") or 0)
     if non_primary:
         parts.append(

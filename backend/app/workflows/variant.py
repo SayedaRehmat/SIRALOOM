@@ -91,6 +91,7 @@ from backend.app.domain.storage_profiles import (
     artifact_store_for_uri,
 )
 from backend.app.domain.variant_identity import canonical_key, normalize_build, stable_variant_uuid
+from backend.app.domain.record_sieve import sieve_summary, sieve_vcf
 from backend.app.domain.vcf_tools import (
     MULTIALLELIC_OVERLAP_POLICY,
     VCFToolError,
@@ -1846,7 +1847,15 @@ def run_variant_analysis(analysis_id: UUID) -> None:
         if validation_step.status != StepStatus.SUCCEEDED:
             mark_step(db, validation_step, StepStatus.RUNNING)
             try:
-                profile = validate_vcf_strict(str(input_path))
+                # Records that break the specification on their own are set aside (listed, disclosed,
+                # review required); the rest of the file is analysed. File-level faults still block.
+                record_sieve = sieve_vcf(
+                    input_path,
+                    analysis_scratch_dir(analysis.id) / "record-sieve",
+                    bcftools_executable=settings.bcftools_executable,
+                )
+                profile = record_sieve["profile"]
+                input_path = Path(record_sieve["path"])
                 validation_step.input_artifacts = [str(input_artifact.id)]
                 validation_step.output_artifacts = [str(input_artifact.id)]
                 validation_status = "PASS_WITH_WARNINGS" if profile.get("warning_codes") else "PASS"
@@ -1859,6 +1868,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         "validation": validation_status,
                         "warning_codes": profile.get("warning_codes", []),
                         "validation_profile": profile,
+                        **({"record_sieve": sieve_summary(record_sieve)} if record_sieve["applied"] else {}),
                     },
                 )
                 audit.record(
@@ -1909,6 +1919,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 )
                 db.commit()
                 return
+
+        elif ((validation_step.metadata_json or {}).get("record_sieve") or {}).get("applied") and (
+            _step(db, analysis.id, "normalize").status != StepStatus.SUCCEEDED
+        ):
+            # Resumed before normalization finished: rebuild the same working copy (deterministic).
+            input_path = Path(sieve_vcf(
+                input_path,
+                analysis_scratch_dir(analysis.id) / "record-sieve",
+                bcftools_executable=settings.bcftools_executable,
+            )["path"])
 
         validation_profile = (validation_step.metadata_json or {}).get("validation_profile", {})
         unresolved_spanning_deletion_record_indexes = {
@@ -2436,6 +2456,28 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     )
                     db.commit()
 
+                # Records whose REF disagrees with the reference sequence (or lies outside it) are set
+                # aside like other unreadable records, within the same bound; a wrong build disagrees
+                # almost everywhere and is still refused.
+                reference_sieve = sieve_vcf(
+                    input_path,
+                    analysis_scratch_dir(analysis.id) / "record-sieve-reference",
+                    reference_contigs=reference_contigs,
+                    reference_fasta=reference_fasta_path,
+                    bcftools_executable=settings.bcftools_executable,
+                    prior_set_aside=int(
+                        ((validation_step.metadata_json or {}).get("record_sieve") or {}).get("set_aside_count") or 0
+                    ),
+                )
+                input_path = Path(reference_sieve["path"])
+                if reference_sieve["applied"]:
+                    normalization_step.metadata_json = {
+                        **(normalization_step.metadata_json or {}),
+                        "record_sieve_reference": sieve_summary(reference_sieve),
+                    }
+                    db.add(normalization_step)
+                    db.commit()
+
                 # The header may omit contig lengths. Re-route once the
                 # organization-approved reference is resolved so POS=N+1 is
                 # recognized from the selected FASTA and cannot reach BCFtools.
@@ -2507,11 +2549,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
 
                 # Re-validate against the selected package so build/contig compatibility
                 # is established before bcftools is allowed to transform the VCF.
-                package_profile = validate_vcf_strict(
-                    str(input_path),
-                    reference_contigs=reference_contigs,
-                )
-                reference_allele_profile = validate_vcf_reference_alleles(
+                # Already established by the reference sieve's final (clean) pass on this same file.
+                package_profile = reference_sieve["profile"]
+                reference_allele_profile = reference_sieve["reference_profile"] or validate_vcf_reference_alleles(
                     str(input_path),
                     reference_fasta_path,
                 )

@@ -100,3 +100,33 @@ def gzip_to_bgzf(source: str | Path, destination: str | Path, *, level: int = 6)
         "uncompressed_sha256": content_in.hexdigest(),
         "uncompressed_size_bytes": uncompressed,
     }
+
+
+class BGZFWriter:
+    """Minimal binary BGZF writer (``with BGZFWriter(path) as out: out.write(b"...")``)."""
+
+    def __init__(self, path: str | Path, level: int = 3):
+        self._handle = Path(path).open("wb")
+        self._pending = bytearray()
+        self._level = level
+
+    def write(self, data: bytes) -> None:
+        self._pending += data
+        while len(self._pending) >= _BLOCK_INPUT:
+            self._handle.write(_bgzf_block(bytes(self._pending[:_BLOCK_INPUT]), self._level))
+            del self._pending[:_BLOCK_INPUT]
+
+    def close(self) -> None:
+        if self._handle.closed:
+            return
+        if self._pending:
+            self._handle.write(_bgzf_block(bytes(self._pending), self._level))
+            self._pending.clear()
+        self._handle.write(_BGZF_EOF)
+        self._handle.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
