@@ -171,6 +171,34 @@ class GovernedSpecificationScope:
     ba1_exceptions: frozenset[str] = frozenset()
 
 
+# ClinGen SVI BA1 exception list (Ghosh et al., Hum Mutat 2018;39:1525-1530, Table 1; ClinGen SVI web page).
+# Common variants that are pathogenic or uncertain although above the BA1 frequency: neither BA1 nor BS1 may be
+# applied automatically. Matched by gene and coding change on the selected (MANE) transcript, whose numbering
+# matches the listed RefSeq transcripts.
+SVI_BA1_EXCEPTIONS: frozenset[tuple[str, str]] = frozenset({
+    ("ACAD9", "c.-44_-41dup"),   # NM_014049.4:c.-44_-41dupTAAG, VUS
+    ("GJB2", "c.109G>A"),        # NM_004004.5 p.Val37Ile, Pathogenic
+    ("HFE", "c.187C>G"),         # NM_000410.3 p.His63Asp, Pathogenic (low penetrance)
+    ("HFE", "c.845G>A"),         # NM_000410.3 p.Cys282Tyr, Pathogenic (low penetrance)
+    ("MEFV", "c.1105C>T"),       # NM_000243.2 p.Pro369Ser, VUS
+    ("MEFV", "c.1223G>A"),       # NM_000243.2 p.Arg408Gln, VUS
+    ("PIBF1", "c.1214G>A"),      # NM_006346.2 p.Arg405Gln, VUS
+    ("ACADS", "c.511C>T"),       # NM_000017.3 p.Arg171Trp, VUS
+    ("BTD", "c.1330G>C"),        # NM_000060.4 p.Asp444His, Pathogenic
+})
+SVI_BA1_EXCEPTION_SOURCE = "Ghosh R et al. Hum Mutat. 2018;39(11):1525-1530 (ClinGen SVI BA1 exception list)"
+
+
+def _svi_ba1_exception(gene: str | None, hgvs_c: str | None) -> bool:
+    import re
+
+    if not gene or not hgvs_c:
+        return False
+    change = str(hgvs_c).split(":")[-1].strip()
+    change = re.sub(r"(dup|del)[ACGTN]+$", r"\1", change)
+    return (str(gene).strip().upper(), change) in SVI_BA1_EXCEPTIONS
+
+
 def _ba1_exceptions(metadata: dict[str, Any]) -> frozenset[str]:
     """Cited BA1 exceptions from the qualified resource's metadata; malformed entries fail closed."""
     import re
@@ -474,6 +502,18 @@ class ACMGSpecificationAssessmentService:
                     "The variant is on the laboratory's cited BA1 exception list; BA1 must not be applied automatically.",
                     metadata={**(r.metadata or {}), "ba1_exception": True},
                 ) if r.criterion == "BA1" and r.status == "PROPOSED" else r
+                for r in evaluator_results
+            ]
+        if _svi_ba1_exception(gene, variant_context.get("hgvs_c")):
+            # Common but pathogenic or uncertain (e.g. HFE p.Cys282Tyr, GJB2 p.Val37Ile): without this, BA1 would
+            # classify them Benign on frequency alone.
+            evaluator_results = [
+                EvaluatorResult(
+                    r.criterion, False, None, r.direction, "REQUIRES_REVIEW",
+                    f"{r.criterion} not applied: the variant is on the ClinGen SVI BA1 exception list "
+                    f"({SVI_BA1_EXCEPTION_SOURCE}); its frequency does not establish benignity. The reviewer decides.",
+                    metadata={**(r.metadata or {}), "ba1_exception": "CLINGEN_SVI"},
+                ) if r.criterion in {"BA1", "BS1"} and r.status == "PROPOSED" else r
                 for r in evaluator_results
             ]
 
