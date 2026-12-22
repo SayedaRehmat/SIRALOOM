@@ -25,6 +25,9 @@ from backend.app.domain.vcf_validation import (
 )
 
 GVCF_WILDCARD_ALLELES = {"<NON_REF>", "<*>"}
+# "*" says that this copy is removed by a deletion written in an earlier record. That deletion is interpreted
+# from its own record; "*" itself is not a variant.
+SPANNING_DELETION_ALLELE = "*"
 SOURCE_RECORD_TAG = "SIRALOOM_SOURCE"
 SOURCE_RECORD_TAG_HEADER = (
     '##INFO=<ID=SIRALOOM_SOURCE,Number=1,Type=String,'
@@ -181,6 +184,7 @@ def route_vcf_records(
     counts = {key: 0 for key in names}
     counts["reference_only"] = 0
     counts["unresolved_spanning_deletions"] = 0
+    counts["star_alleles_beside_variants"] = 0
     unresolved_star_indexes = unresolved_spanning_deletion_record_indexes or set()
     counts["reference_only_genotype_alleles"] = 0
     handles = {}
@@ -241,7 +245,7 @@ def route_vcf_records(
                 return
             called_alt_indexes.update(int(allele) for allele in alleles if int(allele) > 0)
         for index, alternate in enumerate(alts, start=1):
-            if alternate not in GVCF_WILDCARD_ALLELES and index not in called_alt_indexes:
+            if alternate not in GVCF_WILDCARD_ALLELES | {SPANNING_DELETION_ALLELE} and index not in called_alt_indexes:
                 counts["reference_only_genotype_alleles"] += 1
                 record_exclusion(
                     record,
@@ -407,7 +411,14 @@ def route_vcf_records(
                         "CNV_VARIANT_RECORDS",
                     )
                     continue
-                if any(alt == "*" for alt in alts):
+                # A record such as ALT "*,G" also holds a real variant of the patient (one copy deleted, the other
+                # changed): it continues below and only its "*" allele is dropped after splitting. Records with
+                # nothing but "*" have no variant of their own.
+                if SPANNING_DELETION_ALLELE in alts and any(
+                    alt not in GVCF_WILDCARD_ALLELES | {SPANNING_DELETION_ALLELE} for alt in alts
+                ):
+                    counts["star_alleles_beside_variants"] += 1
+                elif SPANNING_DELETION_ALLELE in alts:
                     emit("spanning_deletions", line)
                     unresolved_context = source_record_index in unresolved_star_indexes
                     if unresolved_context:
@@ -503,7 +514,7 @@ def route_vcf_records(
         )
 
     return {
-        "routing_version": "3",
+        "routing_version": "4",
         "source_record_count": source_record_index,
         "records_total": routed_record_count,
         "record_reconciliation": {
@@ -525,6 +536,7 @@ def route_vcf_records(
         "mitochondrial_variant_records": counts["mitochondrial"],
         "spanning_deletion_records": counts["spanning_deletions"],
         "unresolved_spanning_deletion_records": counts["unresolved_spanning_deletions"],
+        "star_alleles_beside_variants": counts["star_alleles_beside_variants"],
         "telomere_records": counts["telomere"],
         "telomere_after_contig_records": counts["telomere_after"],
         "non_primary_contig_records": counts["non_primary"],
@@ -1422,7 +1434,8 @@ def _validate_source_child_reconciliation(source_path: Path, normalized_path: Pa
     expected_mappings = {
         (source_index, alt_index)
         for source_index, source in expected.items()
-        for alt_index in source["alt_indexes"]
+        for alt_index, alternate in zip(source["alt_indexes"], source["prepared_alt_values"], strict=True)
+        if alternate != SPANNING_DELETION_ALLELE
     }
     if observed != expected_mappings:
         missing = sorted(expected_mappings - observed)
@@ -1852,6 +1865,32 @@ def normalize_vcf_with_bcftools(
         if not normalized_path.is_file() or normalized_path.stat().st_size == 0:
             raise VCFToolError("bcftools reported success but produced no normalized VCF.")
 
+        star_command: list[str] = []
+        star_stderr = ""
+        if _has_spanning_deletion_allele(input_path):
+            without_star_path = work / "without-star.vcf.gz"
+            star_command = [
+                bcftools_executable, "view", "--no-version", "-e", f'ALT="{SPANNING_DELETION_ALLELE}"', "-Oz",
+                "-o", str(without_star_path), str(normalized_path),
+            ]
+            try:
+                star_result = _run_bcftools_command(
+                    star_command, persistent_execution=persistent_execution,
+                    workflow_id=workflow_id, operation="normalize", workspace=work,
+                    input_paths=[normalized_path], output_paths=[without_star_path], timeout_seconds=timeout,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise VCFToolError(f"bcftools removal of spanning-deletion alleles timed out after {timeout}s.") from exc
+            except OSError as exc:
+                raise VCFToolError(f"Unable to execute bcftools removal of spanning-deletion alleles: {exc}") from exc
+            star_stderr = (star_result.stderr or "").strip()
+            if star_result.returncode != 0:
+                detail = (star_result.stderr or star_result.stdout or "unknown bcftools view error").strip()
+                raise VCFToolError(f"bcftools could not remove spanning-deletion alleles: {detail}")
+            if not without_star_path.is_file() or without_star_path.stat().st_size == 0:
+                raise VCFToolError("bcftools reported success but produced no VCF without spanning-deletion alleles.")
+            normalized_path = without_star_path
+
         sort_command = [
             bcftools_executable, "sort", "-Oz", "-o", str(sorted_path),
             str(normalized_path),
@@ -2012,6 +2051,7 @@ def normalize_vcf_with_bcftools(
                 " ".join(view_command),
                 header_injection or "preserve existing SIRALOOM_ORIG mapping",
                 " ".join(normalize_command),
+                *([" ".join(star_command)] if star_command else []),
                 " ".join(sort_command),
                 " ".join(source_only_command) if source_only_command else "preserve source fields unchanged",
                 " ".join(index_command),
@@ -2036,11 +2076,20 @@ def normalize_vcf_with_bcftools(
             "gvcf_wildcard_command": "bcftools view -A",
             "stderr": "\n".join(
                 x for x in (
-                    view_stderr, normalized_stderr, sorted_stderr,
+                    view_stderr, normalized_stderr, star_stderr, sorted_stderr,
                     source_only_stderr, indexed_stderr,
                 ) if x
             ),
         }
+
+
+def _has_spanning_deletion_allele(path: Path) -> bool:
+    opener = gzip.open if path.name.lower().endswith((".gz", ".bgz")) else open
+    with opener(path, "rt", encoding="utf-8-sig") as handle:
+        return any(
+            SPANNING_DELETION_ALLELE in line.split("\t", 5)[4].split(",")
+            for line in handle if "*" in line and not line.startswith("#")
+        )
 
 
 def _write_original_record_info_header(source: Path, destination: Path) -> str:

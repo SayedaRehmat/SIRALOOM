@@ -339,7 +339,7 @@ def final_report_eligibility(
             "gvcf_reference_blocks",
             "gvcf_unresolved_variant_records",
             "structural_variant_records",
-            "spanning_deletion_records",
+            "unresolved_spanning_deletion_records",
             "telomere_records",
             "telomere_after_contig_records",
         )

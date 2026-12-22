@@ -428,7 +428,7 @@ def test_production_worker_normalizes_called_variant_from_gvcf_and_preserves_blo
         "1\t11\trs1\tA\tC,<NON_REF>\t50\tPASS\tDP=24\tGT:AD:PL\t0/1:15,9,0:100,50,60,40,0,30\n"
         "1\t20\tdel1\tAT\tA\t50\tPASS\t.\tGT:AD:PL\t0/1:10,10:0,20,200\n"
         + f"1\t30\tsvdel1\t{'C' if reference_mismatch else 'A'}\t<DEL>\t50\tPASS\tSVTYPE=DEL;END=35\tGT:AD:PL\t0/1:10,10:0,20,200\n"
-        + "1\t50\tstar1\tA\t*,G\t50\tPASS\t.\tGT:AD:PL\t1/2:10,10,10:0,20,200,20,0,200\n"
+        + "1\t50\tstar1\tA\t*\t50\tPASS\t.\tGT:AD:PL\t0/1:10,10:20,0,200\n"
         + "1\t1001\ttelo-after\tA\tG\t50\tPASS\t.\tGT:AD:PL\t0/1:10,10:0,20,200\n",
         encoding="utf-8",
     )
@@ -505,7 +505,6 @@ def test_production_worker_normalizes_called_variant_from_gvcf_and_preserves_blo
             assert "A\tC,<NON_REF>" in routed_text
             assert "AT\tA" in routed_text
             assert "\t*\t" not in routed_text
-            assert "\t*,G\t" not in routed_text
             assert "\t0\ttelo1\t" not in routed_text
             assert "\t1001\ttelo-after\t" not in routed_text
             assert "<NON_REF>\t.\tPASS\tEND=10" not in routed_text
@@ -698,8 +697,8 @@ def test_production_worker_normalizes_called_variant_from_gvcf_and_preserves_blo
             assert sha256(store.read_bytes(telomere_after_artifact.storage_uri)).hexdigest() == telomere_after_artifact.sha256
             assert "END=10" in store.read_bytes(block_artifact.storage_uri).decode("utf-8")
             star_artifact_text = store.read_bytes(star_artifact.storage_uri).decode("utf-8")
-            assert "\t*,G\t" in star_artifact_text
-            assert "\tGT:AD:PL\t1/2:10,10,10:0,20,200,20,0,200" in star_artifact_text
+            assert "\tA\t*\t" in star_artifact_text
+            assert "\tGT:AD:PL\t0/1:10,10:20,0,200" in star_artifact_text
             assert "<DEL>" in store.read_bytes(sv_artifact.storage_uri).decode("utf-8")
             assert "\t0\ttelo1\t" in store.read_bytes(telomere_artifact.storage_uri).decode("utf-8")
             assert "\t1001\ttelo-after\t" in store.read_bytes(telomere_after_artifact.storage_uri).decode("utf-8")

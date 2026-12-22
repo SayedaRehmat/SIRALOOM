@@ -1109,7 +1109,7 @@ def test_router_separates_mitochondrial_contigs_from_nuclear_sequence_normalizat
         if not line.startswith("#")
     ]
 
-    assert routed["routing_version"] == "3"
+    assert routed["routing_version"] == "4"
     assert routed["mitochondrial_variant_records"] == 4
     assert routed["sequence_records"] == 1
     assert len(mitochondrial_lines) == 4
