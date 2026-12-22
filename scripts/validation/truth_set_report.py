@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import subprocess
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -27,13 +28,18 @@ def dosage(genotype: str) -> int:
 
 def read_calls(vcf: str, regions: str, fasta: str) -> dict[tuple[str, int, str, str], int]:
     """(chrom, pos, ref, alt) -> number of copies, left-aligned and one allele per line, inside the regions."""
-    norm = subprocess.Popen(["bcftools", "norm", "-f", fasta, "-c", "w", "-m", "-any", "-Ou", vcf],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    # Only the chromosomes of the truth set: callers also list decoy and HLA sequences the reference may not hold.
+    with open(regions) as handle:
+        chromosomes = sorted({line.split("\t")[0] for line in handle if line.strip() and not line.startswith(("#", "track"))})
+    errors = tempfile.TemporaryFile("w+")
+    norm = subprocess.Popen(["bcftools", "norm", "-f", fasta, "-c", "w", "-m", "-any", "-t", ",".join(chromosomes),
+                             "-Ou", vcf], stdout=subprocess.PIPE, stderr=errors)
     view = subprocess.Popen(["bcftools", "view", "-T", regions, "-Ou"], stdin=norm.stdout, stdout=subprocess.PIPE)
     query = subprocess.run(["bcftools", "query", "-f", "%CHROM\t%POS\t%REF\t%ALT[\t%GT]\n"], stdin=view.stdout,
-                           capture_output=True, text=True, check=True)
+                           capture_output=True, text=True)
     if norm.wait() or view.wait():
-        raise RuntimeError(f"bcftools could not read {vcf}")
+        errors.seek(0)
+        raise RuntimeError(f"bcftools could not read {vcf}: {errors.read()[-500:]}")
     calls: dict[tuple[str, int, str, str], int] = {}
     for line in query.stdout.splitlines():
         chrom, pos, ref, alt, genotype = line.split("\t")[:5]

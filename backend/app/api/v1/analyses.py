@@ -35,6 +35,7 @@ from backend.app.domain.schemas import AnalysisCreate
 from backend.app.domain.storage_capacity import (
     enforce_laboratory_capacity_policy,
     preflight_analysis_capacity,
+    result_bytes_of_analyses,
 )
 from backend.app.domain.storage_profiles import (
     StorageProfileError,
@@ -393,8 +394,14 @@ def start(
     except StorageProfileError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    result_bytes, reserved_bytes = (
+        result_bytes_of_analyses(db, analysis)
+        if settings.storage_capacity_preflight_enabled and input_artifact is not None else (0, 0)
+    )
     capacity = preflight_analysis_capacity(
         int(input_artifact.size_bytes or 0) if input_artifact else 0,
+        result_bytes=result_bytes,
+        reserved_bytes=reserved_bytes,
         artifact_root=(storage_target if storage_backend == "LOCAL_FILESYSTEM" else None),
         artifact_backend_type=storage_backend,
     )

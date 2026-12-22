@@ -219,9 +219,70 @@ def preflight_upload_capacity(
     return result
 
 
+# A gVCF also lists reference blocks, which are never annotated; no person has more variants than about this.
+MAX_VARIANTS_PER_SAMPLE_GVCF = 6_000_000
+# Share of the stored bytes written by the annotation step; frequencies and evidence follow.
+ANNOTATION_SHARE = 0.7
+
+
+def expected_variant_records(artifact_metadata: dict[str, Any] | None) -> int:
+    """Variant records of an input file as counted when it was uploaded (0 when it was never counted)."""
+    metadata = artifact_metadata or {}
+    records = int((metadata.get("validation") or {}).get("record_count") or 0)
+    # Reference blocks of a gVCF are kept in the file but never annotated.
+    records -= int((metadata.get("validation") or {}).get("reference_only_record_count") or 0)
+    is_gvcf = int((metadata.get("validation") or {}).get("gvcf_marker_count") or 0) > 0
+    return max(0, min(records, MAX_VARIANTS_PER_SAMPLE_GVCF) if is_gvcf else records)
+
+
+def remaining_result_bytes(variant_records: int, annotated: int = 0, population_done: bool = False) -> int:
+    """Bytes an analysis still has to write to the database and the response store."""
+    if population_done or variant_records <= 0:
+        return 0
+    done = min(1.0, annotated / variant_records) * ANNOTATION_SHARE
+    return math.ceil(variant_records * settings.analysis_bytes_per_variant * (1 - done))
+
+
+def result_bytes_of_analyses(db, analysis) -> tuple[int, int]:
+    """(bytes this analysis still needs, bytes promised to every other queued or running analysis).
+
+    Free space alone is not enough: ten genomes started one after another each see the same free disk.
+    """
+    from uuid import UUID
+
+    from sqlalchemy import func, select
+
+    from backend.app.infrastructure.db.models import Analysis, AnalysisPartition, Artifact, WorkflowStep
+
+    rows = {analysis.id: analysis.configuration or {}}
+    rows.update(db.execute(select(Analysis.id, Analysis.configuration).where(
+        Analysis.status.in_(("QUEUED", "RUNNING", "RETRYING")), Analysis.id != analysis.id)).all())
+    inputs = {}
+    for key, configuration in rows.items():
+        try:
+            inputs[key] = UUID(str((configuration or {}).get("input_artifact_id")))
+        except ValueError:
+            continue
+    files = dict(db.execute(select(Artifact.id, Artifact.metadata_json).where(
+        Artifact.id.in_(set(inputs.values())))).all())
+    annotated = dict(db.execute(select(AnalysisPartition.analysis_id, func.sum(AnalysisPartition.variant_count)).where(
+        AnalysisPartition.analysis_id.in_(inputs), AnalysisPartition.step_id == "annotate",
+        AnalysisPartition.status == "SUCCEEDED").group_by(AnalysisPartition.analysis_id)).all())
+    finished = set(db.scalars(select(WorkflowStep.analysis_id).where(
+        WorkflowStep.analysis_id.in_(inputs), WorkflowStep.step_id == "population",
+        WorkflowStep.status == "SUCCEEDED")).all())
+    needed = {key: remaining_result_bytes(expected_variant_records(files.get(file_id)),
+                                          int(annotated.get(key) or 0), key in finished)
+              for key, file_id in inputs.items()}
+    own = needed.pop(analysis.id, 0)
+    return own, sum(needed.values())
+
+
 def preflight_analysis_capacity(
     input_size_bytes: int,
     *,
+    result_bytes: int = 0,
+    reserved_bytes: int = 0,
     artifact_root: str | None = None,
     artifact_backend_type: str = "LOCAL_FILESYSTEM",
 ) -> dict[str, Any]:
@@ -262,6 +323,8 @@ def preflight_analysis_capacity(
         if root["error_code"]:
             issues.append({"code": root["error_code"], "message": root["error_message"], "storage": root["label"]})
 
+    # The database normally shares the disk of the artifact store (one data folder); with a remote store, the scratch disk.
+    result_root = next((root["label"] for root in roots if root["label"] == "artifact_store"), "worker_scratch")
     device_groups: dict[int, dict[str, Any]] = {}
     required_by_label = {
         "artifact_store": artifact_required,
@@ -269,6 +332,8 @@ def preflight_analysis_capacity(
     }
     for root in roots:
         required = required_by_label[root["label"]]
+        if root["label"] == result_root:
+            required += result_bytes + reserved_bytes
         device_id = root.get("_device_id")
         if device_id is None:
             continue
@@ -284,7 +349,13 @@ def preflight_analysis_capacity(
         if group["available_bytes"] is not None and group["available_bytes"] < group["required_bytes"]:
             issues.append({
                 "code": "INSUFFICIENT_STORAGE_CAPACITY",
-                "message": "Available filesystem capacity is below the configured analysis planning estimate.",
+                "message": (
+                    f"Not enough free disk space: about {group['required_bytes'] / 1e9:.1f} GB needed"
+                    + (f" (of which {reserved_bytes / 1e9:.1f} GB is kept for analyses already queued or running)"
+                       if reserved_bytes else "")
+                    + f", {group['available_bytes'] / 1e9:.1f} GB free. Free space or extend the disk, or wait for "
+                    "the running analyses, then start again. Nothing was started and nothing is lost."
+                ),
                 "storage": ", ".join(group["labels"]),
                 "available_bytes": group["available_bytes"],
                 "required_bytes": group["required_bytes"],
@@ -303,7 +374,9 @@ def preflight_analysis_capacity(
         "input_size_bytes": input_size_bytes,
         "estimated_required_bytes": sum(
             required_by_label[root["label"]] for root in roots
-        ),
+        ) + result_bytes,
+        "result_bytes": result_bytes,
+        "reserved_for_other_analyses_bytes": reserved_bytes,
         "artifact_output_multiplier": settings.analysis_artifact_output_multiplier,
         "scratch_multiplier": settings.analysis_scratch_multiplier,
         "headroom_bytes_per_root": headroom,
@@ -317,3 +390,27 @@ def preflight_analysis_capacity(
             "estimated_artifact_bytes": artifact_required,
         }
     return result
+
+
+def capacity_gate_detail(db, analysis, organization_id) -> dict[str, Any] | None:
+    """Why a reanalysis may not be queued now for lack of disk space, else None (same rule as a first analysis)."""
+    from uuid import UUID
+
+    from backend.app.domain.storage_profiles import artifact_storage_target_for_organization
+    from backend.app.infrastructure.db.models import Artifact
+
+    if not settings.storage_capacity_preflight_enabled:
+        return None
+    input_id = (analysis.configuration or {}).get("input_artifact_id")
+    artifact = db.get(Artifact, UUID(str(input_id))) if input_id else None
+    if artifact is None:
+        return None
+    backend_type, _target_id, target = artifact_storage_target_for_organization(db, organization_id=organization_id)
+    own, reserved = result_bytes_of_analyses(db, analysis)
+    capacity = preflight_analysis_capacity(
+        int(artifact.size_bytes or 0), result_bytes=own, reserved_bytes=reserved,
+        artifact_root=target if backend_type == "LOCAL_FILESYSTEM" else None, artifact_backend_type=backend_type)
+    if capacity["status"] != "BLOCKED":
+        return None
+    return {"code": "STORAGE_CAPACITY_PREFLIGHT_BLOCKED",
+            "message": " ".join(str(issue["message"]) for issue in capacity["issues"]), "capacity_preflight": capacity}

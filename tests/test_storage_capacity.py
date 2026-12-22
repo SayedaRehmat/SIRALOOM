@@ -194,3 +194,39 @@ def test_laboratory_capacity_policy_does_not_duplicate_required_issue():
 
     assert result["status"] == "BLOCKED"
     assert result["issues"].count(existing_issue) == 1
+
+
+def test_a_genome_is_refused_when_only_a_few_gigabytes_are_free(monkeypatch, tmp_path):
+    for name in ("artifact_root", "worker_scratch_root"):
+        (tmp_path / name).mkdir()
+        monkeypatch.setattr(settings, name, str(tmp_path / name))
+    monkeypatch.setattr(settings, "storage_capacity_preflight_enabled", True)
+    free = 20 * 10**9
+    monkeypatch.setattr(storage_capacity.shutil, "disk_usage", lambda _path: Usage(10**12, 10**12 - free, free))
+    genome = storage_capacity.remaining_result_bytes(4_700_000)
+    exome = storage_capacity.remaining_result_bytes(60_000)
+    assert 40e9 < genome < 60e9
+
+    refused = storage_capacity.preflight_analysis_capacity(277_000_000, result_bytes=genome)
+    assert refused["status"] == "BLOCKED"
+    assert "GB free" in refused["issues"][0]["message"]
+    assert storage_capacity.preflight_analysis_capacity(5_000_000, result_bytes=exome)["status"] == "READY"
+    # The space is already promised to a genome that is running.
+    assert storage_capacity.preflight_analysis_capacity(
+        5_000_000, result_bytes=exome, reserved_bytes=genome)["status"] == "BLOCKED"
+
+
+def test_a_resumed_analysis_only_needs_what_is_still_missing():
+    full = storage_capacity.remaining_result_bytes(1_000_000)
+    assert storage_capacity.remaining_result_bytes(1_000_000, annotated=1_000_000) < full / 3
+    assert storage_capacity.remaining_result_bytes(1_000_000, annotated=500_000) < full
+    assert storage_capacity.remaining_result_bytes(1_000_000, 1_000_000, population_done=True) == 0
+
+
+def test_reference_blocks_of_a_gvcf_are_not_counted_as_variants():
+    def records(**counts):
+        return storage_capacity.expected_variant_records({"validation": {"record_count": 90_000_000, **counts}})
+    assert records(reference_only_record_count=85_000_000, gvcf_marker_count=1) == 5_000_000
+    assert records(gvcf_marker_count=1) == storage_capacity.MAX_VARIANTS_PER_SAMPLE_GVCF
+    assert records() == 90_000_000
+    assert storage_capacity.expected_variant_records({}) == 0

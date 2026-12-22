@@ -400,9 +400,10 @@ def request_reanalysis(
             "candidate_id": str(candidate.id) if candidate else None,
         }
 
+    from backend.app.domain.storage_capacity import capacity_gate_detail
     from backend.app.domain.system_readiness import runtime_gate_detail
 
-    gate = runtime_gate_detail(db, plan)
+    gate = runtime_gate_detail(db, plan) or capacity_gate_detail(db, child, principal.organization_id)
     if gate is not None:
         db.rollback()
         raise HTTPException(status_code=409, detail=gate)
@@ -550,9 +551,10 @@ def execute_reanalysis_candidate(
             "earliest_affected_step": candidate.earliest_affected_step,
         }
 
+    from backend.app.domain.storage_capacity import capacity_gate_detail
     from backend.app.domain.system_readiness import runtime_gate_detail
 
-    gate = runtime_gate_detail(db, plan)
+    gate = runtime_gate_detail(db, plan) or capacity_gate_detail(db, child, principal.organization_id)
     if gate is not None:
         db.rollback()
         raise HTTPException(status_code=409, detail=gate)
