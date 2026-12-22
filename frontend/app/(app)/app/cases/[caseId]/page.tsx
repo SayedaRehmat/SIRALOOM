@@ -78,7 +78,9 @@ export default function CaseDossierPage() {
         apiFetch(`/cases/${caseId}/artifacts`),
       ]);
       const analysisRows: Analysis[] = Array.isArray(caseData.analyses) ? caseData.analyses : [];
-      if (analysisRows[0]?.analysis_id) window.localStorage.setItem("siraloom.analysis_id", analysisRows[0].analysis_id);
+      // Keep the analysis chosen in the header: replacing it by the latest one showed another analysis than the header named.
+      const chosen = window.localStorage.getItem("siraloom.analysis_id") ?? "";
+      if (analysisRows[0]?.analysis_id && !analysisRows.some((row) => row.analysis_id === chosen)) window.localStorage.setItem("siraloom.analysis_id", analysisRows[0].analysis_id);
       const reportGroups = await Promise.all(analysisRows.map(async (analysis) => {
         try {
           const result = await apiFetch(`/analyses/${analysis.analysis_id}/reports`);

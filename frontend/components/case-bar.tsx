@@ -22,15 +22,17 @@ export function CaseBar() {
   const [place, setPlace] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [analysisId, setAnalysisId] = useState("");
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     const read = () => {
       setCaseId(window.localStorage.getItem("siraloom.case_id") ?? "");
       setIdentifier(window.localStorage.getItem("siraloom.case_identifier") ?? "");
+      setAnalysisId(window.localStorage.getItem("siraloom.analysis_id") ?? "");
+      setRefresh((n) => n + 1);
     };
     read();
     // A case tab opened without a selected case goes to the case list.
     if (!window.localStorage.getItem("siraloom.case_id") && ["/app/case/", "/app/pedigree", "/app/quality", "/app/triage"].some((r) => pathname.startsWith(r))) router.replace("/app/cases");
-    setAnalysisId(window.localStorage.getItem("siraloom.analysis_id") ?? "");
     window.addEventListener("siraloom-case", read);
     return () => window.removeEventListener("siraloom-case", read);
   }, [pathname]);
@@ -49,7 +51,7 @@ export function CaseBar() {
       }
     }).catch(() => undefined);
     return () => { cancelled = true; };
-  }, [caseId]);
+  }, [caseId, refresh]);
   const current = analyses.find((a) => a.analysis_id === analysisId);
   const currentStatus = current?.status;
   useEffect(() => {
@@ -61,6 +63,12 @@ export function CaseBar() {
     const timer = window.setInterval(read, 30000);
     return () => { stopped = true; window.clearInterval(timer); };
   }, [analysisId, currentStatus, priority]);
+  const active = ["QUEUED", "RUNNING"].includes(currentStatus ?? "");
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => setRefresh((n) => n + 1), 15000);
+    return () => window.clearInterval(timer);
+  }, [active]);
   const changePriority = async () => {
     setNotice("");
     try {
