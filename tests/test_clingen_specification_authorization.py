@@ -54,6 +54,7 @@ def test_clingen_validation_audit_identity_comes_from_authenticated_principal(mo
         validated_at=None,
         specification_id="specification-1",
         version="1",
+        criteria={},
     )
     observed = {}
 
@@ -62,6 +63,12 @@ def test_clingen_validation_audit_identity_comes_from_authenticated_principal(mo
             assert model is clingen.ClinGenSpecification
             assert requested_id == specification_id
             return row
+
+        def scalar(self, _statement):
+            return None  # never approved before
+
+        def scalars(self, _statement):
+            return SimpleNamespace(all=list)  # no finished case used this rule
 
         def add(self, value):
             pass

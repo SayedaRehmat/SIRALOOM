@@ -170,7 +170,10 @@ that was configured but not installed (CADD) was flagged, with 0 of 60,448 varia
 | Form | What can happen | What SIRALOOM does | Evidence | Status |
 |---|---|---|---|---|
 | People | ACMG settings name a predictor that is not installed; frequency criteria without gnomAD; BA1, BS1 and PM2 cut-offs in the wrong order; an order code mapped to a missing profile or panel; four-eyes sign-out with fewer than two signers | Reported on screen when the setting is saved and on the System page. A predictor the laboratory did not install is not mentioned. | `test_settings_consistency.py`; run on the local database | CONTROLLED |
-| People | A cut-off, policy or ClinGen rule changes after a case was finished | The next analysis uses it. Finished cases are **not** flagged for reanalysis (data-source updates are). | code review, 22 Dec 2026 | **OPEN** |
+| People | A cut-off or ClinGen rule changes after a case was finished | On approval, each finished case that used the rule gets a reanalysis candidate and a notification; a person decides. Approving an unchanged rule flags nothing. | `test_rule_change_reanalysis.py` | CONTROLLED |
+| People | A gene-list policy (PVS1, PP2, BP1, BS2, PM1) changes after a case was finished | The next analysis uses it; finished cases are not flagged | code review, 22 Dec 2026 | **OPEN** |
+| Dependency | PanelApp is offline, or its document changes layout | Used only when a panel is imported; the panel is then stored, so analyses never depend on it. Offline: import the exported file. A document in another layout, or without a green gene, is refused with the reason. | `test_gene_panels.py`, `test_rule_change_reanalysis.py` | CONTROLLED |
+| Dependency | PubMed is offline, rate-limited or answers unexpectedly | Used only when a reviewer searches; the search shows a named error and the analysis is unaffected | `test_pubmed_literature_provider.py` | CONTROLLED |
 
 ### 2.10 ACMG classification
 

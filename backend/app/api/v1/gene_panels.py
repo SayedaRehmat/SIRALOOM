@@ -37,11 +37,19 @@ PANEL_ADMIN_ROLES = frozenset({"organization_admin", "lab_director", "clinical_g
 
 
 def normalize_panelapp_panel(payload: dict) -> tuple[str, str, list[dict]]:
-    """Extract name, version and genes from a PanelApp panel JSON document."""
+    """Extract name, version and genes from a PanelApp panel JSON document.
+
+    A document in another layout is refused with a reason: stored as it is, it could become a panel
+    without usable genes and silently change what a case is filtered to.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("genes"), list):
+        raise ValueError("This is not a PanelApp panel document (no list of genes)")
     name = str(payload.get("name") or "").strip()
     version = str(payload.get("version") or "").strip()
     genes: list[dict] = []
     for item in payload.get("genes") or []:
+        if not isinstance(item, dict) or not isinstance(item.get("gene_data") or {}, dict):
+            raise ValueError("The PanelApp gene list has an unexpected layout")
         data = item.get("gene_data") or {}
         symbol = str(data.get("gene_symbol") or item.get("entity_name") or "").strip()
         if not symbol:
@@ -54,6 +62,8 @@ def normalize_panelapp_panel(payload: dict) -> tuple[str, str, list[dict]]:
         })
     if not name or not version or not genes:
         raise ValueError("PanelApp document must contain a name, version and at least one gene")
+    if not any(gene["confidence_level"] >= 3 for gene in genes):
+        raise ValueError("The panel has no green (confidence 3) gene, so it cannot be used to filter a case")
     return name, version, sorted(genes, key=lambda g: g["symbol"])
 
 
@@ -117,6 +127,8 @@ def import_panelapp(payload: PanelAppImport, db: Session = Depends(get_db), prin
             document = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             raise HTTPException(status_code=502, detail=f"PanelApp could not be reached ({exc}); upload the exported panel JSON instead") from exc
+    if not isinstance(document, dict):
+        raise HTTPException(status_code=422, detail="PanelApp answered with something other than a panel document")
     if str(document.get("id", payload.panel_id)) != str(payload.panel_id):
         raise HTTPException(status_code=422, detail="Panel document id does not match the requested PanelApp panel")
     try:

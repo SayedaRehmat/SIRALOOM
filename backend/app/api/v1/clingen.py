@@ -243,6 +243,9 @@ def validate_specification(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     before = {"validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation}
     from backend.app.acmg.general_specification import is_general_specification
+    from backend.app.acmg.rule_change import criteria_digest, flag_cases_for_rule_change, last_approved_digest
+
+    previous_digest = last_approved_digest(db, row)
 
     if is_general_specification(getattr(row, "gene_scope", None) or []):
         # One approved general specification at a time: approving a version retires the others.
@@ -265,9 +268,10 @@ def validate_specification(
     row.validation_reference = payload.validation_reference
     row.validated_at = datetime.now(timezone.utc)
     db.add(row)
-    AuditService(db).record(event_type="CLINGEN_SPECIFICATION_VALIDATED", case_id=None, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION", subject_id=str(row.id), operation="VALIDATE", before_state=before, after_state={"validation_status": row.validation_status, "validated_for_automation": True, **metadata}, reason=payload.reason)
+    AuditService(db).record(event_type="CLINGEN_SPECIFICATION_VALIDATED", case_id=None, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION", subject_id=str(row.id), operation="VALIDATE", before_state=before, after_state={"validation_status": row.validation_status, "validated_for_automation": True, "criteria_digest": criteria_digest(row.criteria), **metadata}, reason=payload.reason)
+    flagged = flag_cases_for_rule_change(db, row, previous_status=before["validation_status"], previous_digest=previous_digest)
     db.commit()
-    return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version, "validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation, "validated_by": row.validated_by, "validated_at": row.validated_at.isoformat() if row.validated_at else None}
+    return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version, "validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation, "validated_by": row.validated_by, "validated_at": row.validated_at.isoformat() if row.validated_at else None, "cases_flagged_for_reanalysis": flagged}
 
 
 @router.put("/clingen/specifications/{specification_id}/criteria/{criterion}/configuration")
@@ -466,7 +470,9 @@ def accept_cutoff_proposals(
             after_state={"configuration": record, "option_index": item.option_index}, reason=payload.reason)
         results.append({"specification_id": str(row.id), "criterion": criterion, "status": "CONFIGURED",
                         "parameters": record["parameters"]})
-    reapproved = []
+    from backend.app.acmg.rule_change import criteria_digest, flag_cases_for_rule_change, last_approved_digest
+
+    reapproved, flagged = [], 0
     for row, previous_status in touched.values():
         if payload.reapprove and previous_status in {"APPROVED_FOR_AUTOMATION", "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"}:
             try:
@@ -475,6 +481,7 @@ def accept_cutoff_proposals(
             except ValueError as exc:
                 results.append({"specification_id": str(row.id), "status": "REAPPROVAL_REFUSED", "detail": str(exc)})
                 continue
+            previous_digest = last_approved_digest(db, row)
             row.validated_for_automation = True
             row.validation_status = "APPROVED_FOR_AUTOMATION"
             row.validated_by = str(principal.user_id)
@@ -485,9 +492,13 @@ def accept_cutoff_proposals(
                                     actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION",
                                     subject_id=str(row.id), operation="VALIDATE",
                                     before_state={"validation_status": "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"},
-                                    after_state={"validation_status": row.validation_status, **metadata}, reason=payload.reason)
+                                    after_state={"validation_status": row.validation_status,
+                                                 "criteria_digest": criteria_digest(row.criteria), **metadata},
+                                    reason=payload.reason)
+            flagged += flag_cases_for_rule_change(db, row, previous_status="CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED",
+                                                  previous_digest=previous_digest)
             reapproved.append(str(row.id))
         db.add(row)
     db.commit()
-    return {"results": results, "reapproved": reapproved,
+    return {"results": results, "reapproved": reapproved, "cases_flagged_for_reanalysis": flagged,
             "configured": sum(1 for r in results if r["status"] == "CONFIGURED")}
