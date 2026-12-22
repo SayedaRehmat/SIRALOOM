@@ -441,3 +441,67 @@ def probe_exomiser_known_answer(runner: Any, assembly: str, work_dir: str | Path
             "The laboratory director approves its use."
         )
     return _finish(result)
+
+
+# GRCh38 known answers for a VEP release SIRALOOM has not seen: consequence, gene and HGVS must come back
+# exactly as every recent Ensembl release reports them for these variants.
+VEP_KNOWN_ANSWERS = [
+    ("chr11", 5227002, "T", "A", "HBB", "missense_variant", "Glu7Val"),
+    ("chr7", 117559590, "ATCT", "A", "CFTR", "inframe_deletion", "Phe508del"),
+    ("chr6", 26092913, "G", "A", "HFE", "missense_variant", "Cys282Tyr"),
+    ("chr20", 58909366, "G", "A", "GNAS", "missense_variant", "Arg201His"),
+]
+
+
+def probe_vep_known_answers(provider: Any, genome: str = "hg38") -> dict[str, Any]:
+    """Annotate known variants with a VEP runtime and cache pair not in the catalogue.
+
+    The release is accepted by what it returns, with the director's approval, instead of refused by
+    its number: consequence terms, gene symbol and the protein change SIRALOOM reports must be the
+    established ones, and the output must parse with SIRALOOM's reader (a changed JSON layout fails here).
+    """
+    from backend.app.domain.schemas import CanonicalVariant
+
+    result = _result("vep-known-answers-v1")
+    variants = [CanonicalVariant(genome_build="GRCh38", chromosome=c, position=p, reference=r, alternate=a,
+                                 normalization_status="NORMALIZED") for c, p, r, a, *_ in VEP_KNOWN_ANSWERS]
+    saved = (getattr(provider, "persistent_execution_service", None),
+             getattr(provider, "persistent_execution_required", False))
+    try:
+        provider.persistent_execution_service = None
+        provider.persistent_execution_required = False
+        payloads = [item for item in provider.annotate(variants, {"genome": genome}) if isinstance(item, dict)]
+    except Exception as exc:  # noqa: BLE001 - the release does not run or its output cannot be read
+        result["blockers"].append("VEP_KNOWN_ANSWER_RUN_FAILED")
+        result["error"] = str(exc)[:500]
+        return _finish(result)
+    finally:
+        provider.persistent_execution_service, provider.persistent_execution_required = saved
+    by_position = {(str(item.get("chr")), int(item.get("pos") or 0)): item for item in payloads}
+    wrong = 0
+    found = 0
+    for chrom, pos, _ref, _alt, gene, consequence, protein in VEP_KNOWN_ANSWERS:
+        item = by_position.get((chrom, pos))
+        if item is None or "annotation_not_available" in str(item.get("effect") or ""):
+            result["checks"][gene] = "NOT_COVERED_BY_CACHE"
+            continue
+        found += 1
+        # HGVS needs a reference FASTA bound to VEP (analyses bind the pinned reference package); when the
+        # qualification run has none, consequence and gene are compared and HGVS is checked in analyses.
+        hgvs_checked = bool(getattr(provider, "fasta", None)) or item.get("hgvsp") is not None
+        ok = (str(item.get("gene_symbol")) == gene and consequence in str(item.get("effect") or "")
+              and (not hgvs_checked or protein in str(item.get("hgvsp") or "")))
+        result["checks"][gene] = {"effect": item.get("effect"), "hgvsp": item.get("hgvsp"), "ok": ok}
+        if not ok:
+            wrong += 1
+    if found == 0:
+        # A cache limited to some chromosomes: nothing to compare (not a failure of the release).
+        result["review"].append("No known-answer variant is covered by this annotation cache.")
+    elif wrong:
+        result["blockers"].append("VEP_KNOWN_ANSWER_WRONG")
+    else:
+        result["review"].append(
+            "VEP release not in SIRALOOM's compatibility catalogue; the known answers passed "
+            f"({found} variants). The laboratory director approves its use."
+        )
+    return _finish(result)

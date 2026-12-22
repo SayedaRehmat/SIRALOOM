@@ -245,3 +245,41 @@ def test_clingen_erepo_export_layout(tmp_path):
     renamed.write_text("Gene\tHGVS\tAssertion\nMYH7\tNM_000257.4:c.1208G>A\tPathogenic\n")
     probe = probe_clingen_variant_pathogenicity(ClinGenVariantPathogenicityProvider(resource_path=str(renamed)))
     assert probe["blockers"] == ["CLINGEN_EREPO_CLASSIFICATIONS_UNREADABLE"]
+
+
+def _vep(outputs):
+    class Provider:
+        persistent_execution_service = None
+        persistent_execution_required = False
+        fasta = "/ref.fa"
+
+        def annotate(self, variants, _context):
+            return [outputs(v) for v in variants]
+    return Provider()
+
+
+def test_new_vep_release_with_the_established_answers_goes_to_the_director():
+    from backend.app.domain.release_probe import VEP_KNOWN_ANSWERS, probe_vep_known_answers
+
+    table = {(c, p): (g, e, f"ENSP0001:p.{prot}") for c, p, _r, _a, g, e, prot in VEP_KNOWN_ANSWERS}
+    provider = _vep(lambda v: {"chr": v.chromosome, "pos": v.position, "gene_symbol": table[(v.chromosome, v.position)][0],
+                               "effect": table[(v.chromosome, v.position)][1], "hgvsp": table[(v.chromosome, v.position)][2]})
+    result = probe_vep_known_answers(provider)
+    assert result["status"] == "REVIEW" and result["blockers"] == []
+
+
+def test_new_vep_release_that_reads_differently_is_blocked():
+    from backend.app.domain.release_probe import probe_vep_known_answers
+
+    provider = _vep(lambda v: {"chr": v.chromosome, "pos": v.position, "gene_symbol": "HBB",
+                               "effect": "synonymous_variant", "hgvsp": None})
+    assert "VEP_KNOWN_ANSWER_WRONG" in probe_vep_known_answers(provider)["blockers"]
+
+
+def test_vep_release_whose_output_cannot_be_read_is_blocked():
+    from backend.app.domain.release_probe import probe_vep_known_answers
+
+    class Broken:
+        def annotate(self, *_):
+            raise ValueError("unexpected JSON layout")
+    assert probe_vep_known_answers(Broken())["blockers"] == ["VEP_KNOWN_ANSWER_RUN_FAILED"]

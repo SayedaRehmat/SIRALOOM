@@ -317,10 +317,14 @@ def configure_specification_criterion(
         reason=payload.reason,
     )
     db.commit()
+    from backend.app.domain.settings_consistency import findings_after_save
+
     return {
         "id": str(row.id), "specification_id": row.specification_id, "version": row.version,
         "configuration": record, "validation_status": row.validation_status,
         "validated_for_automation": row.validated_for_automation,
+        # What the saved settings now mean together with everything else installed and configured.
+        "settings_findings": findings_after_save(db, principal),
     }
 
 

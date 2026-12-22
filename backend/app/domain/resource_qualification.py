@@ -190,8 +190,24 @@ def _qualify_vep_runtime(execution: Any, blockers: list[str], checks: dict[str, 
             )
             checks["compatibility"] = {"status": "COMPATIBLE", "catalog_entry": entry["package_version"]}
         except CompatibilityError as exc:
-            blockers.append("TOOL_DATA_INCOMPATIBLE")
-            checks["compatibility"] = {"status": "INCOMPATIBLE", "error": str(exc)}
+            checks["compatibility"] = {"status": "NOT_IN_CATALOGUE", "error": str(exc)}
+            runtime_release = str(checks["vep_runtime"].get("vep_version") or "").split(".")[0]
+            cache_release = str((execution.toolchain or {}).get("cache_version") or "").split(".")[0]
+            if not runtime_release or runtime_release != cache_release:
+                # Ensembl caches are read only by the VEP release of the same number.
+                blockers.append("TOOL_DATA_INCOMPATIBLE")
+                checks["compatibility"]["status"] = "INCOMPATIBLE"
+            else:
+                # A newer (or older) matched runtime and cache SIRALOOM has not catalogued: judged by
+                # known answers through SIRALOOM's own reader, then approved by the director.
+                from backend.app.domain.release_probe import probe_vep_known_answers
+
+                probe = probe_vep_known_answers(provider, "hg38" if build == "GRCh38" else "hg19")
+                _record_probe(checks, blockers, "vep", probe)
+                checks["compatibility"]["status"] = (
+                    "INCOMPATIBLE" if probe["status"] == "BLOCKED" else "QUALIFIED_BY_KNOWN_ANSWERS")
+                if probe["status"] == "BLOCKED":
+                    blockers.append("TOOL_DATA_INCOMPATIBLE")
     except (VEPProviderError, OSError) as exc:
         blockers.append("VEP_RUNTIME_PREFLIGHT_FAILED")
         checks["vep_runtime"] = {

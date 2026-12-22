@@ -54,4 +54,6 @@ def update_policy(policy_key: str, body: PolicyUpdate, db: Session = Depends(get
         after_state=_out(row), reason=row.reason,
     )
     db.commit()
-    return _out(row)
+    from backend.app.domain.settings_consistency import findings_after_save
+
+    return {**_out(row), "settings_findings": findings_after_save(db, principal)}

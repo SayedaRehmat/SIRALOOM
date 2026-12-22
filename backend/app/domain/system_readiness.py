@@ -476,6 +476,20 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
                                  "Review and approve the drafted cut-offs in Specifications > Expert-panel frequency cut-offs." if unconfigured else ""))
     except Exception as exc:  # pragma: no cover - reported, never raised
         checks.append(_check("rules", "Interpretation rules", "ClinGen specifications", WARN, str(exc)[:300]))
+    # Do the settings fit together and fit what is installed (predictors, population source, cut-off order,
+    # policies)? Shown once here instead of on every variant of every analysis.
+    try:
+        from backend.app.domain.settings_consistency import check_interpretation_settings
+
+        for issue in check_interpretation_settings(db, organization_id):
+            status = {"ERROR": FAIL, "WARNING": WARN}.get(issue["severity"])
+            if status is None:
+                continue  # INFO is shown with the settings, not as a readiness problem
+            checks.append(_check(f"settings:{issue['code']}:{issue['where']}", "Interpretation rules",
+                                 issue["where"], status, issue["message"], issue["action"]))
+    except Exception as exc:  # reported, never raised
+        db.rollback()
+        checks.append(_check("settings", "Interpretation rules", "Settings consistency", WARN, str(exc)[:300]))
 
     # Operations
     try:
