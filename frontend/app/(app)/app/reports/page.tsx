@@ -156,7 +156,9 @@ export default function ReportsPage() {
   };
 
   const analysisReady = isWorkspaceAnalysisReady(analysisId, loadedAnalysisId);
-  const currentDecisions = analysisReady ? decisions : [];
+  // The findings that matter most are decided first.
+  const classRank = (d: Decision) => { const i = ["PATHOGENIC", "LIKELY_PATHOGENIC", "VUS", "LIKELY_BENIGN", "BENIGN"].indexOf(String((d.variant as any)?.classification ?? "").toUpperCase()); return i < 0 ? 5 : i; };
+  const currentDecisions = analysisReady ? [...decisions].sort((a, b) => classRank(a) - classRank(b)) : [];
   const currentReports = analysisReady ? reports : [];
   const currentSelection = analysisReady ? selected : null;
   const currentReportabilityReady = currentDecisions.length > 0 && currentDecisions.every(d => d.status === "FINAL");

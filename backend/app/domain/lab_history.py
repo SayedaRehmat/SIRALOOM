@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None = None) -> dict[str, dict]:
     """Per variant: the lab's latest signed classification elsewhere, and the number of other cases carrying it."""
     from backend.app.infrastructure.db.models import Analysis, Annotation, Case, Classification
+    from backend.app.domain.analysis_archive import variant_analysis_pairs
 
     analysis = db.get(Analysis, analysis_id)
     if analysis is None:
@@ -38,13 +39,14 @@ def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None =
 
     for start in range(0, len(variant_ids), 1000):
         chunk = variant_ids[start:start + 1000]
+        seen = variant_analysis_pairs(chunk)
         counts = db.execute(
-            select(Annotation.variant_id, func.count(func.distinct(Analysis.case_id)))
-            .join(Analysis, Analysis.id == Annotation.analysis_id)
+            select(seen.c.variant_id, func.count(func.distinct(Analysis.case_id)))
+            .join(Analysis, Analysis.id == seen.c.analysis_id)
             .join(Case, Case.id == Analysis.case_id)
-            .where(Annotation.variant_id.in_(chunk), Case.organization_id == case.organization_id,
+            .where(Case.organization_id == case.organization_id,
                    Analysis.case_id != analysis.case_id)
-            .group_by(Annotation.variant_id)
+            .group_by(seen.c.variant_id)
         ).all()
         for variant_id, n in counts:
             history[str(variant_id)]["lab_case_count"] = int(n)

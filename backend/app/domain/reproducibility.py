@@ -645,6 +645,10 @@ def compare_reanalysis_outputs(
             "Child analysis is not a direct reanalysis of the selected parent."
         )
 
+    if parent_analysis.archive or child_analysis.archive:
+        raise ReanalysisComparisonError(
+            "An archived analysis cannot be compared row by row: its recalculable rows were removed.")
+
     parent = build_reproducibility_manifest(db, parent_analysis_id)
     child = build_reproducibility_manifest(db, child_analysis_id)
     resources_match = parent["resource_snapshot_sha256"] == child["resource_snapshot_sha256"]

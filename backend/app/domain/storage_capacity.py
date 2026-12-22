@@ -280,9 +280,40 @@ def result_bytes_of_analyses(db, analysis) -> tuple[int, int]:
     return own, sum(needed.values())
 
 
+# Share of the result bytes stored in the database; the rest are files in the artifact store.
+DATABASE_SHARE = 0.9
+
+
+def database_space(db) -> dict[str, int | None]:
+    """``free_bytes`` of the database's own disk (None: it shares the data folder's disk) and ``reusable_bytes``,
+    space inside the database files that archived analyses left and new rows fill first."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+
+    result: dict[str, int | None] = {"free_bytes": None, "reusable_bytes": 0}
+    if db.get_bind().dialect.name != "postgresql":
+        return result
+    try:
+        with db.begin_nested():
+            if settings.database_disk_total_gb > 0:
+                used = int(db.scalar(text("SELECT sum(pg_database_size(datname)) FROM pg_database WHERE datallowconn")) or 0)
+                result["free_bytes"] = max(0, int(settings.database_disk_total_gb * 1e9) - used)
+        with db.begin_nested():
+            if db.scalar(text("SELECT 1 FROM pg_extension WHERE extname = 'pg_freespacemap'")):
+                # Only pages that are at least half empty: small gaps are not reliably filled.
+                result["reusable_bytes"] = int(db.scalar(text(
+                    "SELECT coalesce(sum(f.avail), 0) FROM pg_class c, LATERAL (VALUES (c.oid), (c.reltoastrelid)) AS r(rel), "
+                    "LATERAL pg_freespace(r.rel::regclass) AS f WHERE c.relname IN ('annotations', 'population_observations') "
+                    "AND c.relkind = 'r' AND r.rel <> 0 AND f.avail >= 4096")) or 0)
+    except DBAPIError:
+        pass   # not permitted on this database: the space is not counted, which is the safe side
+    return result
+
+
 def preflight_analysis_capacity(
     input_size_bytes: int,
     *,
+    database: dict[str, int | None] | None = None,
     result_bytes: int = 0,
     reserved_bytes: int = 0,
     artifact_root: str | None = None,
@@ -327,6 +358,21 @@ def preflight_analysis_capacity(
 
     # The database normally shares the disk of the artifact store (one data folder); with a remote store, the scratch disk.
     result_root = next((root["label"] for root in roots if root["label"] == "artifact_store"), "worker_scratch")
+    database = database or {}
+    in_database = math.ceil((result_bytes + reserved_bytes) * DATABASE_SHARE)
+    new_in_database = max(0, in_database - int(database.get("reusable_bytes") or 0))
+    on_result_root = result_bytes + reserved_bytes - in_database
+    database_free = database.get("free_bytes")
+    if database_free is None:
+        on_result_root += new_in_database
+    elif result_bytes and database_free < new_in_database + headroom:
+        issues.append({
+            "code": "INSUFFICIENT_STORAGE_CAPACITY",
+            "message": (f"Not enough free space on the database disk: about {(new_in_database + headroom) / 1e9:.1f} GB needed, "
+                        f"{database_free / 1e9:.1f} GB free. Archive old cases or extend that disk. "
+                        "Nothing was started and nothing is lost."),
+            "storage": "database", "available_bytes": database_free, "required_bytes": new_in_database + headroom,
+        })
     device_groups: dict[int, dict[str, Any]] = {}
     required_by_label = {
         "artifact_store": artifact_required,
@@ -335,7 +381,7 @@ def preflight_analysis_capacity(
     for root in roots:
         required = required_by_label[root["label"]]
         if root["label"] == result_root:
-            required += result_bytes + reserved_bytes
+            required += on_result_root
         device_id = root.get("_device_id")
         if device_id is None:
             continue
@@ -355,7 +401,7 @@ def preflight_analysis_capacity(
                     f"Not enough free disk space: about {group['required_bytes'] / 1e9:.1f} GB needed"
                     + (f" (of which {reserved_bytes / 1e9:.1f} GB is kept for analyses already queued or running)"
                        if reserved_bytes else "")
-                    + f", {group['available_bytes'] / 1e9:.1f} GB free. Free space or "
+                    + f", {group['available_bytes'] / 1e9:.1f} GB free. Archive old cases or "
                     "extend the disk. Nothing was started and nothing is lost."
                 ),
                 "storage": ", ".join(group["labels"]),
@@ -410,7 +456,7 @@ def capacity_gate_detail(db, analysis, organization_id) -> dict[str, Any] | None
     backend_type, _target_id, target = artifact_storage_target_for_organization(db, organization_id=organization_id)
     own, reserved = result_bytes_of_analyses(db, analysis)
     capacity = preflight_analysis_capacity(
-        int(artifact.size_bytes or 0), result_bytes=own, reserved_bytes=reserved,
+        int(artifact.size_bytes or 0), result_bytes=own, reserved_bytes=reserved, database=database_space(db),
         artifact_root=target if backend_type == "LOCAL_FILESYSTEM" else None, artifact_backend_type=backend_type)
     if capacity["status"] != "BLOCKED":
         return None

@@ -132,6 +132,12 @@ The API enforces a configurable per-file ceiling through `MAX_ARTIFACT_UPLOAD_BY
 
 Configure the reverse proxy or ingress request-body limit to the same value or lower. The endpoint-level check runs while reading the multipart upload, but the ASGI multipart parser may already have spooled request bytes to temporary storage before the endpoint executes; therefore this setting is not, by itself, protection against ingress-level disk exhaustion. Monitor temporary-disk free space and reject overload at the ingress layer. Do not set an unlimited value.
 
+## Busy laboratories: queue, archive, database disk
+
+- Urgent cases start first; after them the account, then the person, with the fewest running analyses. Nothing needs to be set.
+- `ARCHIVE_AFTER_DAYS` (default: off) archives finished analyses after that many days. Results, reports and the input file stay; an archived analysis is reanalysed from its input file.
+- `DATABASE_DISK_TOTAL_GB` is needed only when PostgreSQL has a disk of its own: its size in GB. The space check then covers it too. The Helm chart sets it from the volume size.
+
 ## Health checks
 
 ```bash

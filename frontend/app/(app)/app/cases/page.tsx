@@ -14,6 +14,7 @@ type CaseSummary = {
   case_id: string;
   case_identifier: string;
   status: string;
+  priority?: string;
   language: string;
   clinical_context: Record<string, unknown>;
   created_at?: string;
@@ -487,7 +488,7 @@ export default function Cases() {
               const intakeIncomplete = ["DRAFT", "SPECIMEN_REGISTERED", "ARTIFACT_UPLOADED", "VALIDATING", "INVALID"].includes(String(item.status).toUpperCase()) || !(item.specimens?.length);
               return (
                 <tr key={item.case_id}>
-                  <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link></td>
+                  <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link>{item.priority === "URGENT" && <span className="badge-urgent">{t("caseTabs.urgent")}</span>}</td>
                   <td>{pretty(item.status)}</td>
                   <td>{item.specimens?.length ?? 0}</td>
                   <td>{latestAnalysis ? pretty(latestAnalysis.status) : <span className="muted">—</span>}</td>

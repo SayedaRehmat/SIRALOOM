@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     # Measured 6-8 KB; a whole genome of 4.7 million variants therefore needs about 45 GB. 0 leaves this part out,
     # for an installation whose database is on another disk.
     analysis_bytes_per_variant: int = Field(default=10_000, ge=0)
+    # Size of the disk that holds the database when it is NOT the disk of the data folder (another server, a managed
+    # database, its own volume). 0 = same disk. Used space is measured; only the size must be told.
+    database_disk_total_gb: float = Field(default=0, ge=0)
+    # Finished analyses are archived automatically after this many days (domain.analysis_archive). 0 = only by hand.
+    archive_after_days: int = Field(default=0, ge=0)
     analysis_storage_headroom_bytes: int = Field(default=1024 * 1024 * 1024, ge=0)
     # One immutable scientific execution profile per process/container. Different
     # profiles run in separate worker images; never rely on PATH selecting a random tool.

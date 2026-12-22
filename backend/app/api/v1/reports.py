@@ -1,3 +1,4 @@
+import re
 import tempfile
 from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
@@ -46,7 +47,7 @@ from backend.app.infrastructure.artifacts.compensation import (
 )
 from backend.app.infrastructure.artifacts.firebase_store import FirebaseArtifactStore
 from backend.app.infrastructure.audit.service import AuditService
-from backend.app.infrastructure.db.models import Analysis, Artifact, Case, CaseExport, Report
+from backend.app.infrastructure.db.models import Analysis, Artifact, Case, CaseExport, Report, Variant
 from backend.app.infrastructure.db.session import get_db
 from backend.app.reporting.finalization import ReportFinalizationError, finalize_report
 from backend.app.reporting.reportability import (
@@ -61,6 +62,15 @@ from backend.app.reporting.service import (
 )
 
 router = APIRouter(tags=["reports"])
+
+
+def name_variants(db: Session, errors: list[str]) -> list[str]:
+    """The same reasons with the position of the variant instead of its internal number."""
+    found = {UUID(value) for error in errors for value in re.findall(r"Variant ([0-9a-f-]{36})", error)}
+    names = {str(v.id): f"{v.chromosome}:{v.position} {v.reference}>{v.alternate}"
+             for v in db.scalars(select(Variant).where(Variant.id.in_(found)))} if found else {}
+    named = [re.sub(r"(?<=Variant )[0-9a-f-]{36}", lambda m: names.get(m.group(), m.group()), error) for error in errors]
+    return [f"{error} (Review tab, Confirmation)" if "confirmation" in error else error for error in named]
 
 
 def _require_reportability_variant(analysis, variant_id: UUID, db: Session) -> None:
@@ -108,7 +118,7 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
         db, analysis_id=analysis.id, report_type=payload.report_type
     )
     if not eligible:
-        raise HTTPException(status_code=409, detail="Report generation is blocked until classification review and reportability are finalized: " + "; ".join(errors))
+        raise HTTPException(status_code=409, detail="Report generation is blocked until classification review and reportability are finalized: " + "; ".join(name_variants(db, errors)))
 
     content = build_report_content(
         db,

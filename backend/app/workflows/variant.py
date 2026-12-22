@@ -5057,8 +5057,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             )
 
                 created = 0
-                from backend.app.domain.candidate_scope import compute_candidate_scope
+                from backend.app.domain.candidate_scope import compute_candidate_scope, mark_known_disease_variants
 
+                if clinvar_provider is not None:
+                    mark_known_disease_variants(db, analysis, clinvar_provider.known_disease_keys())
                 candidate_scope = compute_candidate_scope(db, analysis, refresh=True)
                 batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(evidence_step)
@@ -5669,7 +5671,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 analysis_id=analysis.id,
                 actor_type="SYSTEM",
                 actor_id="siraloom-acmg-specification-engine",
-                reason="All annotated variants have final approved classifications; variants without automated ACMG criteria were explicitly reviewed and classified manually.",
+                reason="All variants in the interpretation scope have final approved classifications; variants without automated ACMG criteria were explicitly reviewed and classified manually.",
                 payload={
                     "annotated_variants": len(annotated_variant_ids),
                     "manual_classification_count": manual_classification_count,
@@ -6600,40 +6602,23 @@ def _manifest_variant_membership(db: Session, analysis_id: UUID) -> set[UUID] | 
 
 
 def _manual_acmg_review_complete(db: Session, analysis_id: UUID) -> bool:
-    """Whether every annotated variant has a final, approved classification and any
+    """Whether every variant in the interpretation scope has a final, approved classification and any
     variant without persisted ACMG criteria was explicitly classified manually.
+
+    The scope is the one of the review and report gates: asking for a class for all annotated variants
+    left the step waiting for ever although the report was already signed.
     """
-    annotated_variant_ids = set(db.scalars(
-        select(Annotation.variant_id)
-        .where(Annotation.analysis_id == analysis_id)
-        .distinct()
-    ).all())
-    manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
-    if manifest_variant_ids is not None:
-        if annotated_variant_ids != manifest_variant_ids:
-            return False
-        annotated_variant_ids = manifest_variant_ids
-    if not annotated_variant_ids:
+    if not _classification_review_gate_ready(db, analysis_id):
         return False
-
-    latest = _latest_classifications_by_variant(db, analysis_id)
-    if not annotated_variant_ids.issubset(latest):
-        return False
-
     variants_with_criteria = set(db.scalars(
         select(ACMGAssessment.variant_id)
         .where(ACMGAssessment.analysis_id == analysis_id)
         .distinct()
     ).all())
-
-    for variant_id in annotated_variant_ids:
-        classification = latest[variant_id]
-        if classification.state != "FINAL" or classification.review_status != "APPROVED":
-            return False
-        if variant_id not in variants_with_criteria:
-            if (classification.metadata_json or {}).get("decision_mode") != "MANUAL":
-                return False
-    return True
+    return all(
+        variant_id in variants_with_criteria or (row.metadata_json or {}).get("decision_mode") == "MANUAL"
+        for variant_id, row in _latest_classifications_by_variant(db, analysis_id).items()
+    )
 
 
 def _classification_review_gate_ready(db: Session, analysis_id: UUID) -> bool:

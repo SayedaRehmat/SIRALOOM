@@ -30,6 +30,7 @@ licensing:
 
 policy:
   independentSignout: true
+  archiveAfterDays: 0           # finished analyses are archived after this many days; 0 = only by hand
 
 # Secrets: provide an existing Secret (recommended, managed by your secret store) with keys
 # POSTGRES_PASSWORD, REDIS_PASSWORD, LOCAL_AUTH_SECRET; otherwise random values are generated once.
@@ -38,8 +39,9 @@ existingSecret: ""
 database:
   bundled: true                 # false = use the hospital's managed PostgreSQL 15+
   externalUrl: ""               # postgresql+psycopg://user:pass@host:5432/siraloom (when bundled=false)
-  storageSize: 50Gi
+  storageSize: 50Gi             # a whole genome needs about 45 GB until it is archived: use 500Gi+ for genomes
   storageClass: ""
+  diskTotalGb: ""               # size in GB of an external database's disk, so that its free space can be checked
 
 redis:
   storageSize: 5Gi

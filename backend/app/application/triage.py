@@ -25,6 +25,8 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.reporting.variant_report import is_known_pathogenic
+
 # Ensembl VEP IMPACT for SO consequence terms (https://www.ensembl.org/info/genome/variation/prediction/predicted_data.html)
 VEP_IMPACT: dict[str, str] = {
     "transcript_ablation": "HIGH", "splice_acceptor_variant": "HIGH", "splice_donor_variant": "HIGH",
@@ -202,7 +204,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         if row.get("gene_selection"):
             reasons.append(f"Overlapping genes: {row['gene']} shown for the case panel "
                            f"(annotation's preferred transcript is in {row['gene_selection']['annotation_gene']})")
-        known = str(row.get("clinvar_significance") or "").upper().replace(" ", "_") in KNOWN_PATHOGENIC or str(row.get("classification") or "").upper() in KNOWN_PATHOGENIC
+        known = is_known_pathogenic(row.get("clinvar_significance")) or str(row.get("classification") or "").upper() in KNOWN_PATHOGENIC
         rare = freq is None or freq <= threshold
         if freq is None:
             reasons.append("No population frequency available (treated as rare; verify coverage)")
@@ -257,7 +259,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             fits = chrom == "X"
         if not fits:
             continue
-        known = str(c.row.get("clinvar_significance") or "").upper().replace(" ", "_") in KNOWN_PATHOGENIC or str(c.row.get("classification") or "").upper() in KNOWN_PATHOGENIC
+        known = is_known_pathogenic(c.row.get("clinvar_significance")) or str(c.row.get("classification") or "").upper() in KNOWN_PATHOGENIC
         in_panel = not panel or gene.upper() in panel
         if known and in_panel:
             c.tier, why = "TIER_1", "Known pathogenic/likely pathogenic assertion"

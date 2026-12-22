@@ -115,7 +115,7 @@ def test_case_permissions_require_assignment_and_role(case_access_db):
 
     with pytest.raises(HTTPException) as denied:
         require_case_permission(case, _principal(users["reviewer"], org.id), db, "write")
-    assert denied.value.status_code == 404
+    assert denied.value.status_code == 403   # may open the case, so is told the step is not theirs
 
     # A grant cannot elevate the organization's role.
     writer = db.scalar(

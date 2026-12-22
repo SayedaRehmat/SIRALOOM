@@ -179,3 +179,15 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .candidate-list ul { margin: 6px 0; padding-inline-start: 18px; font-size: 13px; }
 .note-suggestions { list-style: none; padding: 0; display: grid; gap: 6px; margin-top: 8px; }
 .overdue-row td { color: var(--danger); }
+.case-bar-action { height: 32px; padding: 0 12px; font-size: 13px; border: 1px solid currentColor; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; opacity: .85; }
+.case-bar-action:hover, .case-bar-action:focus-visible { opacity: 1; }
+.case-bar-action[data-urgent="true"], .badge-urgent { background: #b42318; border-color: #b42318; color: #fff; opacity: 1; }
+.badge-urgent { display: inline-block; margin-inline-start: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; }
+.case-bar-note { font-size: 13px; }
+.own-evidence { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.own-evidence summary { cursor: pointer; font-weight: 600; }
+.own-evidence label { display: block; margin: 8px 0; }
+.criterion-card label { display: block; margin: 6px 0; font-size: 12px; }
+.criterion-card select, .criterion-card input { width: 100%; }
+.criterion-card p { font-size: 12px; }
+.criterion-card[data-state="NOT_MET"] { opacity: .75; }

@@ -757,6 +757,9 @@ def test_real_workflow_recovers_population_evidence_and_acmg_after_commits(
                 ]
 
         class FakeClinVarProvider:
+            def known_disease_keys(self):
+                return []
+
             def query_variant(self, **_kwargs):
                 clinvar_calls["count"] += 1
                 return []

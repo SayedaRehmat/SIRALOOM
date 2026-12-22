@@ -864,6 +864,14 @@ export type TranslationKey =
   | "caseTabs.audit"
   | "caseTabs.allCases"
   | "caseTabs.label"
+  | "caseTabs.urgent"
+  | "caseTabs.markUrgent"
+  | "caseTabs.priorityHelp"
+  | "caseTabs.queuePlace"
+  | "caseTabs.archive"
+  | "caseTabs.archived"
+  | "caseTabs.archivedHelp"
+  | "caseTabs.archiveConfirm"
   | "navGroups.work"
   | "navGroups.laboratory"
   | "workspace.productName"
@@ -1070,6 +1078,16 @@ export type TranslationKey =
   | "workspace.noGeneSymbol"
   | "workspace.openPubmed"
   | "workspace.criterionReasonPlaceholder"
+  | "workspace.pageError"
+  | "workspace.pageErrorHelp"
+  | "workspace.pageErrorRetry"
+  | "workspace.ownEvidence"
+  | "workspace.ownEvidenceHelp"
+  | "workspace.ownEvidenceType"
+  | "workspace.ownEvidenceSource"
+  | "workspace.ownEvidenceStatement"
+  | "workspace.ownEvidenceSave"
+  | "workspace.ownEvidenceSaved"
   | "workspace.approvalReasonPlaceholder"
   | "clinicalIntake.revision"
   | "clinicalIntake.noRevision"
@@ -2004,7 +2022,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.refresh": "Refresh clinical queue",
     "review.queue": "CLINICAL QUEUE",
     "review.none": "No review candidates",
-    "review.refreshHelp": "Run a completed interpretation and refresh.",
+    "review.refreshHelp": "Variants appear here once a class is proposed. Open the Variants tab to decide the criteria of a variant.",
     "review.select": "Select a variant",
     "review.dossier": "The clinical review dossier will appear here.",
     "review.clinicalClassification": "Clinical classification",
@@ -2887,6 +2905,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "caseTabs.audit": "Audit",
     "caseTabs.allCases": "Cases",
     "caseTabs.label": "Case",
+    "caseTabs.urgent": "Urgent",
+    "caseTabs.markUrgent": "Mark as urgent",
+    "caseTabs.priorityHelp": "Urgent cases that are waiting start before routine ones.",
+    "caseTabs.queuePlace": "Place in queue:",
+    "caseTabs.archive": "Archive",
+    "caseTabs.archived": "Archived",
+    "caseTabs.archivedHelp": "Frees disk space. Files, reviewed and candidate variants, evidence, reports and the audit trail are kept.",
+    "caseTabs.archiveConfirm": "Archive this analysis? The full list of ordinary variants is removed and can be made again only by a reanalysis. The report, reviewed and candidate variants, evidence and files are kept.",
     "navGroups.work": "WORK",
     "navGroups.laboratory": "LABORATORY",
     "workspace.productName": "Variant",
@@ -3093,6 +3119,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noGeneSymbol": "No annotated gene.",
     "workspace.openPubmed": "PubMed",
     "workspace.criterionReasonPlaceholder": "Rationale",
+    "workspace.pageError": "This page could not be shown",
+    "workspace.pageErrorHelp": "Your saved work is not affected. Try again; if it happens again, tell your administrator and give this text:",
+    "workspace.pageErrorRetry": "Try again",
+    "workspace.ownEvidence": "Add your own evidence",
+    "workspace.ownEvidenceHelp": "A paper, a family result or a laboratory result. It can then be linked to a criterion.",
+    "workspace.ownEvidenceType": "Kind of evidence",
+    "workspace.ownEvidenceSource": "Source (for example a PMID)",
+    "workspace.ownEvidenceStatement": "What it shows",
+    "workspace.ownEvidenceSave": "Save evidence",
+    "workspace.ownEvidenceSaved": "Evidence saved. You can link it to a criterion.",
     "workspace.approvalReasonPlaceholder": "Basis for decision",
     "clinicalIntake.revision": "Revision",
     "clinicalIntake.noRevision": "No revision",
@@ -3782,7 +3818,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.refresh": "تحديث قائمة المراجعة السريرية",
     "review.queue": "قائمة المراجعة السريرية",
     "review.none": "لا توجد متغيرات مرشحة للمراجعة",
-    "review.refreshHelp": "شغّل تفسيرًا مكتملًا ثم حدّث القائمة.",
+    "review.refreshHelp": "تظهر المتغيرات هنا بعد اقتراح تصنيف. افتح تبويب المتغيرات لاتخاذ قرار بشأن معايير المتغير.",
     "review.select": "اختر متغيرًا",
     "review.dossier": "سيظهر ملف المراجعة السريرية هنا.",
     "review.clinicalClassification": "التصنيف السريري",
@@ -4665,6 +4701,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "caseTabs.audit": "التدقيق",
     "caseTabs.allCases": "الحالات",
     "caseTabs.label": "الحالة",
+    "caseTabs.urgent": "عاجل",
+    "caseTabs.markUrgent": "وضع علامة عاجل",
+    "caseTabs.priorityHelp": "تبدأ الحالات العاجلة المنتظرة قبل الحالات الاعتيادية.",
+    "caseTabs.queuePlace": "الترتيب في قائمة الانتظار:",
+    "caseTabs.archive": "أرشفة",
+    "caseTabs.archived": "مؤرشف",
+    "caseTabs.archivedHelp": "يحرر مساحة القرص. تُحفظ الملفات والمتغيرات المراجَعة والمرشحة والأدلة والتقارير وسجل التدقيق.",
+    "caseTabs.archiveConfirm": "هل تريد أرشفة هذا التحليل؟ تُزال القائمة الكاملة للمتغيرات العادية ولا يمكن إنشاؤها مجددًا إلا بإعادة التحليل. يُحفظ التقرير والمتغيرات المراجَعة والمرشحة والأدلة والملفات.",
     "navGroups.work": "العمل",
     "navGroups.laboratory": "المختبر",
     "workspace.productName": "Variant",
@@ -4871,6 +4915,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noGeneSymbol": "لا يوجد جين موصّف.",
     "workspace.openPubmed": "PubMed",
     "workspace.criterionReasonPlaceholder": "المبرر",
+    "workspace.pageError": "تعذّر عرض هذه الصفحة",
+    "workspace.pageErrorHelp": "لم يتأثر عملك المحفوظ. حاول مرة أخرى، وإذا تكرر ذلك فأبلغ مسؤول النظام بهذا النص:",
+    "workspace.pageErrorRetry": "حاول مرة أخرى",
+    "workspace.ownEvidence": "أضف دليلك",
+    "workspace.ownEvidenceHelp": "ورقة علمية أو نتيجة عائلية أو نتيجة مختبرية. يمكن بعد ذلك ربطه بمعيار.",
+    "workspace.ownEvidenceType": "نوع الدليل",
+    "workspace.ownEvidenceSource": "المصدر (مثل رقم PMID)",
+    "workspace.ownEvidenceStatement": "ما الذي يثبته",
+    "workspace.ownEvidenceSave": "حفظ الدليل",
+    "workspace.ownEvidenceSaved": "تم حفظ الدليل. يمكنك ربطه بمعيار.",
     "workspace.approvalReasonPlaceholder": "أساس القرار",
     "clinicalIntake.revision": "المراجعة",
     "clinicalIntake.noRevision": "لا توجد مراجعة",

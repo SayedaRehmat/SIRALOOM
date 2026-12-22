@@ -145,6 +145,9 @@ def review_queue(
     rows = list(db.execute(page_stmt).all())
     _require_manifest_membership(analysis, rows, db)
 
+    from backend.app.reporting.variant_report import clinvar_by_variant
+
+    clinvar_records = clinvar_by_variant(db, analysis_id, [variant.id for variant, _ in rows]) if rows else {}
     items = []
     for variant, cls in rows:
         criteria_count = int(db.scalar(select(func.count(ACMGAssessment.id)).where(ACMGAssessment.analysis_id == analysis_id, ACMGAssessment.variant_id == variant.id)) or 0)
@@ -163,7 +166,7 @@ def review_queue(
             gene = normalized["gene"]
         gene = gene or normalized.get("symbol")
         clinvar = normalized.get("clinvar") if isinstance(normalized.get("clinvar"), dict) else None
-        clinvar_significance = normalized.get("clinvar_significance") or (clinvar or {}).get("significance")
+        clinvar_significance = (clinvar_records.get(variant.id) or ("",))[0] or normalized.get("clinvar_significance") or (clinvar or {}).get("significance")
         decision = db.scalar(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == analysis_id, ReportabilityDecision.variant_id == variant.id).order_by(ReportabilityDecision.version.desc()))
         reportability_value = decision.disposition if decision else "NOT_DETERMINED"
         items.append({

@@ -101,6 +101,13 @@ def require_case_permission(case: Case, principal: Principal, db: Session, permi
     if permission != "read":
         grant_query = grant_query.with_for_update()
     granted = db.scalar(grant_query)
+    if granted is None and permission != "read":
+        # Someone who may open the case is told that this step is not theirs, not that the case is gone.
+        readable = db.scalar(select(CaseAccessGrant.id).where(
+            CaseAccessGrant.case_id == case.id, CaseAccessGrant.user_id == principal.user_id,
+            CaseAccessGrant.can_read.is_(True)).limit(1))
+        if readable is not None:
+            raise HTTPException(status_code=403, detail="Your role on this case does not allow this step")
     if granted is None:
         # Hide both foreign-tenant and unassigned cases behind the same response.
         raise HTTPException(status_code=404, detail="Case not found")

@@ -280,6 +280,15 @@ function nextActionHref(nextStep?: string | null) {
 
 export type WorkspaceView = "all" | "clinical" | "analysis" | "variants" | "report";
 
+// What needs a decision first: proposals and open questions, then decided ones, then criteria that do not apply.
+const criterionRank = (state: string) => ({ PROPOSED: 0, REQUIRES_REVIEW: 1, ACCEPTED: 2, MODIFIED: 2, REJECTED: 3 } as Record<string, number>)[state] ?? 4;
+const linkedEvidence = (item: any): string[] => {
+  for (const assessment of [item?.reviewed_assessment, item?.automated_assessment]) {
+    if (Array.isArray(assessment?.evidence_ids) && assessment.evidence_ids.length) return assessment.evidence_ids as string[];
+  }
+  return [];
+};
+
 export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const show = (...views: WorkspaceView[]) => view === "all" || views.includes(view);
   const { label: prettyStatus } = useLanguage();
@@ -339,7 +348,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [gateReason, setGateReason] = useState("");
   const [gateInputsChanged, setGateInputsChanged] = useState(false);
   const [pollingEpoch, setPollingEpoch] = useState(0);
-  const [criterionReason, setCriterionReason] = useState("");
+  const [criterionReasons, setCriterionReasons] = useState<Record<string, string>>({});
+  const [criterionEvidence, setCriterionEvidence] = useState<Record<string, string>>({});
+  const [ownEvidence, setOwnEvidence] = useState({ type: "LITERATURE", source: "", statement: "" });
   const [criterionStrengths, setCriterionStrengths] = useState<Record<string, string>>({});
   const [manualClassificationResult, setManualClassificationResult] = useState("VUS");
   const [manualClassificationReason, setManualClassificationReason] = useState("");
@@ -1035,15 +1046,34 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     }
   };
 
+  // Entries belong to one variant: nothing typed for one variant may be applied to the next.
+  useEffect(() => {
+    setCriterionStrengths({}); setCriterionReasons({}); setCriterionEvidence({});
+    setOwnEvidence({ type: "LITERATURE", source: "", statement: "" });
+  }, [analysisId, selectedVariantId]);
+
+  const addOwnEvidence = async () => {
+    if (!analysisId || !selectedVariantId || !ownEvidence.source.trim() || !ownEvidence.statement.trim()) return;
+    try {
+      const pmid = ownEvidence.source.match(/^(?:PMID:?\s*)?(\d{4,9})$/i)?.[1];
+      await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/context-evidence`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ evidence_type: ownEvidence.type, source_name: pmid ? `PMID:${pmid}` : ownEvidence.source.trim(),
+          statement: ownEvidence.statement.trim(), payload: pmid ? { pmid } : {} }),
+      });
+      setOwnEvidence((current) => ({ ...current, source: "", statement: "" }));
+      setReview(await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`));
+      setMessage(t("workspace.ownEvidenceSaved"));
+    } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+  };
+
   const reviewCriterion = async (criterion: string, decision: "ACCEPT" | "REJECT") => {
     const current = review?.criteria.find((item) => item.criterion === criterion);
     const expectedVersion = Number((current as any)?.review_version ?? 0);
-    const strength = criterionStrengths[criterion] ?? "";
-    const reviewedEvidenceIds = current?.reviewed_assessment?.evidence_ids;
-    const automatedEvidenceIds = current?.automated_assessment?.evidence_ids;
-    const evidenceIds = Array.isArray(reviewedEvidenceIds) && reviewedEvidenceIds.length
-      ? reviewedEvidenceIds as string[]
-      : Array.isArray(automatedEvidenceIds) ? automatedEvidenceIds as string[] : [];
+    const strength = criterionStrengths[criterion] ?? String(current?.automated_assessment?.strength ?? "");
+    const criterionReason = criterionReasons[criterion] ?? "";
+    const linked = linkedEvidence(current);
+    const evidenceIds = linked.length ? linked : criterionEvidence[criterion] ? [criterionEvidence[criterion]] : [];
     if (!analysisId || !selectedVariantId || !criterionReason.trim() || (decision === "ACCEPT" && !strength) || (decision === "ACCEPT" && !evidenceIds.length)) {
       setMessage(!criterionReason.trim() ? t("workspace.reviewReasonRequired") : !strength ? t("review.strengthRequired") : t("review.evidenceRequired"));
       return;
@@ -1062,8 +1092,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       });
       const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
       setReview(next);
-      setCriterionReason("");
-      if (decision === "ACCEPT") setCriterionStrengths((current) => ({ ...current, [criterion]: "" }));
+      setCriterionReasons((current) => ({ ...current, [criterion]: "" }));
       setMessage(`${criterion} · ${t("workspace.criterionSaved")}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("workspace.criterionReviewFailed"));
@@ -1551,7 +1580,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             ? <div className="empty"><strong>{t("workspace.reviewNoAccess")}</strong><p>{t("workspace.reviewNoAccessHint")}</p></div>
             : <div className="empty"><strong>{t("workspace.reviewPending")}</strong><p>{t("workspace.automatedOutputProposed")}</p></div>) : <>
             <div className="classification-banner"><span>{t("workspace.proposedCurrent")}</span><strong>{String(review.classification?.result ?? t("workspace.noClassification"))}</strong><small>{t("workspace.reviewRevision")} {String(review.classification?.review_version ?? 0)}</small></div>
-            {(!review.classification || Boolean(review.classification.metadata?.criterion_review_requires_reassessment)) && (analysis?.steps as Step[] | undefined)?.some(step => step.step_id === "acmg_assessment" && step.status === "REQUIRES_REVIEW" && ["NO_AUTOMATABLE_CLINGEN_CONTEXT", "ACMG_VARIANTS_REQUIRE_REVIEW", "CLASSIFICATION_COMBINATION_REQUIRES_REVIEW"].includes(String(step.error_code))) && <div className="manual-classification-form">
+            {(!review.classification || Boolean(review.classification.metadata?.criterion_review_requires_reassessment)) && (analysis?.steps as Step[] | undefined)?.some(step => step.step_id === "acmg_assessment" && step.status === "REQUIRES_REVIEW" && ["NO_AUTOMATABLE_CLINGEN_CONTEXT", "ACMG_VARIANTS_REQUIRE_REVIEW", "CLASSIFICATION_COMBINATION_REQUIRES_REVIEW", "SCIENTIFIC_EVIDENCE_GAP_REQUIRES_REVIEW"].includes(String(step.error_code))) && <div className="manual-classification-form">
               <div className="section-kicker">{t("workspace.manualClassificationTitle")}</div>
               {review.classification?.metadata?.criterion_review_requires_reassessment
                 ? <p className="quiet">{String(review.classification.metadata.criterion_review_reassessment_reason ?? t("workspace.manualClassificationHelp"))} {t("workspace.manualReassessmentRequired")}</p>
@@ -1577,8 +1606,34 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <button className="primary" type="button" onClick={() => void proposeManualClassification()} disabled={busy || !manualClassificationEvidence.length}>{t("workspace.manualClassificationSubmit")}</button>
             </div>}
             <div className="actions-row"><button className="secondary" onClick={startReview} disabled={!review.classification || review.review_status === "APPROVED"}>{t("workspace.startReview")}</button></div>
-            <div className="criteria-grid">{review.criteria.map((item) => <div className="criterion-card" key={item.criterion}><div className="criterion-head"><strong>{item.criterion}</strong><span className={`badge ${statusTone(item.state)}`}>{prettyStatus(item.state)}</span></div><p>{String(item.automated_assessment?.reason ?? t("workspace.noAutomatedRationale"))}</p><label>{t("review.selectStrength")}<select value={criterionStrengths[item.criterion] ?? ""} onChange={(e) => setCriterionStrengths((current) => ({ ...current, [item.criterion]: e.target.value }))}><option value="">{t("review.selectStrength")}</option>{item.criterion === "BA1" ? <option value="STANDALONE">{prettyStatus("STANDALONE")}</option> : <><option value="SUPPORTING">{prettyStatus("SUPPORTING")}</option><option value="MODERATE">{prettyStatus("MODERATE")}</option><option value="STRONG">{prettyStatus("STRONG")}</option><option value="VERY_STRONG">{prettyStatus("VERY_STRONG")}</option></>}</select></label><div className="mini-actions"><button onClick={() => reviewCriterion(item.criterion, "ACCEPT")} className="ghost">{t("workspace.accept")}</button><button onClick={() => reviewCriterion(item.criterion, "REJECT")} className="ghost danger-text">{t("workspace.reject")}</button></div></div>)}</div>
-            <label>{t("workspace.criterionReviewReason")}<input value={criterionReason} onChange={(e: ChangeEvent<HTMLInputElement>) => setCriterionReason(e.target.value)} placeholder={t("workspace.criterionReasonPlaceholder")} /></label>
+            <details className="own-evidence"><summary>{t("workspace.ownEvidence")}</summary>
+              <p className="quiet">{t("workspace.ownEvidenceHelp")}</p>
+              <label>{t("workspace.ownEvidenceType")}<select value={ownEvidence.type} onChange={(e) => setOwnEvidence((current) => ({ ...current, type: e.target.value }))}>
+                {["LITERATURE", "GENE_DISEASE", "PHENOTYPE"].map((value) => <option key={value} value={value}>{prettyStatus(value)}</option>)}
+              </select></label>
+              <label>{t("workspace.ownEvidenceSource")}<input value={ownEvidence.source} onChange={(e: ChangeEvent<HTMLInputElement>) => setOwnEvidence((current) => ({ ...current, source: e.target.value }))} /></label>
+              <label>{t("workspace.ownEvidenceStatement")}<textarea rows={2} value={ownEvidence.statement} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setOwnEvidence((current) => ({ ...current, statement: e.target.value }))} /></label>
+              <button type="button" className="secondary" onClick={() => void addOwnEvidence()} disabled={!ownEvidence.source.trim() || !ownEvidence.statement.trim()}>{t("workspace.ownEvidenceSave")}</button>
+            </details>
+            <div className="criteria-grid">{[...review.criteria].sort((a, b) => criterionRank(a.state) - criterionRank(b.state)).map((item) => {
+              const automatedStrength = String(item.automated_assessment?.strength ?? "");
+              const strengths = item.criterion === "BA1" ? ["STANDALONE"] : ["SUPPORTING", "MODERATE", "STRONG", "VERY_STRONG"];
+              const linked = linkedEvidence(item);
+              return <div className="criterion-card" key={item.criterion} data-state={item.state}>
+                <div className="criterion-head"><strong>{item.criterion}</strong><span className={`badge ${statusTone(item.state)}`}>{prettyStatus(item.state)}</span></div>
+                <p>{String(item.automated_assessment?.reason ?? t("workspace.noAutomatedRationale"))}</p>
+                <label>{t("review.selectStrength")}<select value={criterionStrengths[item.criterion] ?? automatedStrength} onChange={(e) => setCriterionStrengths((current) => ({ ...current, [item.criterion]: e.target.value }))}>
+                  <option value="">{t("review.selectStrength")}</option>
+                  {strengths.map((value) => <option key={value} value={value}>{prettyStatus(value)}</option>)}
+                </select></label>
+                {!linked.length && <label>{t("workspace.selectEvidence")}<select value={criterionEvidence[item.criterion] ?? ""} onChange={(e) => setCriterionEvidence((current) => ({ ...current, [item.criterion]: e.target.value }))}>
+                  <option value="">{t("workspace.selectEvidence")}</option>
+                  {manualClassificationEvidence.map((row) => <option key={String(row.id)} value={String(row.id)}>{String(row.type ?? "Evidence")} — {String(row.statement ?? row.source ?? row.id)}</option>)}
+                </select></label>}
+                <label>{t("workspace.criterionReviewReason")}<input value={criterionReasons[item.criterion] ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => setCriterionReasons((current) => ({ ...current, [item.criterion]: e.target.value }))} placeholder={t("workspace.criterionReasonPlaceholder")} /></label>
+                <div className="mini-actions"><button type="button" onClick={() => reviewCriterion(item.criterion, "ACCEPT")} className="ghost">{t("workspace.accept")}</button><button type="button" onClick={() => reviewCriterion(item.criterion, "REJECT")} className="ghost danger-text">{t("workspace.reject")}</button></div>
+              </div>;
+            })}</div>
             <label>{t("workspace.finalApprovalReason")}<textarea value={reviewReason} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReviewReason(e.target.value)} placeholder={t("workspace.approvalReasonPlaceholder")} rows={3} /></label>
             <label>{t("workspace.interpretationSummary")}<textarea value={interpretationText} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setInterpretationText(e.target.value)} placeholder={t("workspace.interpretationPlaceholder")} rows={4} maxLength={10000} /></label>
             <div className="actions-row"><button className="primary" onClick={approve} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.approveClassification")}</button><button className="secondary" onClick={requestMoreEvidence} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.requestMoreEvidence")}</button><button className="secondary" onClick={generateReport} disabled={!analysisId || review.review_status !== "APPROVED"}>{t("workspace.generateReport")}</button></div>

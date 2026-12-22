@@ -80,6 +80,14 @@ def _existing_message(db: Session, organization_id: UUID, direction: str, contro
         IntegrationMessage.control_id == control_id))
 
 
+def case_priority_of_order(value: str | None) -> str | None:
+    """URGENT/ROUTINE for an HL7 (S, A, R, T...) or FHIR (stat, asap, urgent, routine) priority; None when not given."""
+    code = str(value or "").strip().upper()
+    if not code:
+        return None
+    return "URGENT" if code in {"S", "A", "STAT", "ASAP", "URGENT"} else "ROUTINE"
+
+
 def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: str):
     """Create (or find) the case for an order. Returns the Case. Raises OrderRejected."""
     from backend.app.domain.laboratory_policy import order_test_code_entry
@@ -114,7 +122,10 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
                        "patient": patient, "placer_order_number": placer},
     }
     audit = AuditService(db)
+    priority = case_priority_of_order(order.get("priority"))
     if case is not None:
+        if priority is not None:
+            case.priority = priority
         # An updated order (XO/SC) refreshes the order details; the laboratory's own case data is kept.
         case.clinical_context = {**(case.clinical_context or {}), **context}
         audit.record(event_type="LIMS_ORDER_UPDATED", case_id=case.id, analysis_id=None, actor_type="SYSTEM",
@@ -122,6 +133,7 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
                      operation="UPDATE", after_state={"placer_order_number": placer, "protocol": protocol})
         return case
     case = Case(id=uuid4(), organization_id=organization_id, case_identifier=placer, status="DRAFT",
+                priority=priority or "ROUTINE",
                 language="en", clinical_context=context, created_by=credential.created_by)
     db.add(case)
     db.flush()
@@ -228,6 +240,7 @@ def _order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         "message_type": "FHIR ServiceRequest",
         "placer_order_number": placer,
         "order_control": "NW",
+        "priority": request.get("priority") or "",
         "test": {"code": coding.get("code"), "text": coding.get("display") or "", "system": coding.get("system") or ""},
         "patient": {
             "identifier": next((i.get("value") for i in patient.get("identifier") or []), None),

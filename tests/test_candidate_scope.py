@@ -219,3 +219,65 @@ def test_kept_selection_is_reused_until_the_settings_change(monkeypatch):
     analysis.configuration = {"candidate_scope": scope}
     cs.compute_candidate_scope(db, analysis, refresh=True)   # annotated again: recomputed
     assert len(calls) == 3
+
+
+def test_known_disease_variant_stays_a_candidate_when_common_or_intronic(tmp_path):
+    """HFE p.Cys282Tyr is above 5% in some populations; CFTR c.3718-2477C>T is deep in an intron."""
+    from backend.app.domain.candidate_scope import mark_known_disease_variants
+    from backend.app.infrastructure.db.models import Evidence, Variant
+    from backend.app.reporting.variant_report import build_variant_rows, variant_table_page
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'k.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        ids = {}
+        for name, position, effect, af in (("splice", 5, "splice_region_variant", None), ("missense", 10, "missense_variant", 0.001),
+                                           ("hfe", 20, "missense_variant", 0.06), ("cftr", 30, "intron_variant", None),
+                                           ("common", 40, "missense_variant", 0.3)):
+            ids[name] = vid = _variant(db, a, effect, af)
+            db.add(Variant(id=vid, genome_build="GRCh38", chromosome="chr6", position=position, reference="G", alternate="A",
+                           normalization_status="NORMALIZED", identifiers={}, canonical_key=f"GRCh38:6:{position}:G:A"))
+        db.add(Evidence(id=uuid4(), analysis_id=a.id, variant_id=ids["hfe"], evidence_type="CLINICAL_DATABASE", statement="s",
+                        direction="NEUTRAL", source_record_id="VCV:VCV000000009.1", observation_ids=[], created_by_type="SERVICE",
+                        created_by_id="t", request_metadata={}, evidence_fingerprint="f",
+                        payload={"classification": "Pathogenic; other", "review_status": "criteria provided, multiple submitters"}))
+        db.commit()
+        assert not compute_candidate_scope(db, a).includes(ids["hfe"])
+        assert mark_known_disease_variants(db, a, ["GRCh38:6:20:G:A", "GRCh38:6:30:G:A", "GRCh38:1:1:A:C"]) == 2
+        scope = compute_candidate_scope(db, a)
+        assert scope.variant_ids == {ids["splice"], ids["missense"], ids["hfe"], ids["cftr"]}
+        rows = {r["variant_id"]: r for r in build_variant_rows(db, a.id)}
+        assert rows[str(ids["cftr"])]["interpretation_scope"] == "IN_SCOPE"
+        assert rows[str(ids["common"])]["interpretation_scope"] == "OUT_OF_SCOPE_COMMON"
+        assert rows[str(ids["hfe"])]["clinvar_significance"] == "Pathogenic; other"
+        page = variant_table_page(db, a.id)
+        assert page["total"] == 4
+
+
+def test_reading_order_and_known_pathogenic_words(monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.app.reporting import variant_report as vr
+
+    a, b, c, d = (uuid4() for _ in range(4))
+    effects = {a: "splice_region_variant", b: "missense_variant", c: "stop_gained", d: "intron_variant"}
+    monkeypatch.setattr(vr, "clinvar_by_variant", lambda *_: {d: ("Likely pathogenic", "")})
+    db = SimpleNamespace(execute=lambda _q: [(v, {"effect": e}) for v, e in effects.items()])
+    assert vr.reading_order(db, uuid4(), [a, b, c, d]) == [d, c, b, a]
+    assert vr.is_known_pathogenic("PATHOGENIC/LIKELY_PATHOGENIC")
+    assert not vr.is_known_pathogenic("Conflicting classifications of pathogenicity") and not vr.is_known_pathogenic(None)
+
+
+def test_report_reads_population_rows_with_their_source(tmp_path):
+    """Every report with a frequency failed: the query returned the observation without its source."""
+    from backend.app.reporting.service import _population_summary
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'p.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        vid = _variant(db, a, "missense_variant", 0.001)
+        db.commit()
+        (row,) = _population_summary(db, a.id, vid)
+    assert row["resource"] == {"name": "gnomAD", "version": "4.1"} and row["population_code"] == "GLOBAL"

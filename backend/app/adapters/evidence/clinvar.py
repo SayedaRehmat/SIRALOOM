@@ -148,6 +148,25 @@ class ClinVarVCVProvider:
             ).fetchall()
         return [_row_to_assertion(row) for row in rows]
 
+    def known_disease_keys(self) -> list[str]:
+        """SIRALOOM keys of every variant this release lists as pathogenic or likely pathogenic.
+
+        ClinVar's own aggregate (VCV) with assertion criteria; conflicting and unreviewed ones are left out.
+        """
+        self._ensure_index()
+        with closing(sqlite3.connect(self.index_path)) as connection:
+            rows = connection.execute(
+                """
+                SELECT DISTINCT variant_key FROM clinvar_records
+                WHERE record_type = 'VCV'
+                  AND (classification LIKE 'Pathogenic%' OR classification LIKE 'Likely pathogenic%')
+                  AND (review_status LIKE 'criteria provided%' OR review_status LIKE 'reviewed by expert panel%'
+                       OR review_status LIKE 'practice guideline%')
+                  AND review_status NOT LIKE '%conflicting%'
+                """
+            ).fetchall()
+        return [str(key).replace("|", ":") for (key,) in rows]
+
     def query_residue(self, *, transcript: str, protein_position: int) -> list[dict[str, Any]]:
         """ClinVar missense variants at one amino acid of a RefSeq transcript (NM_, unversioned)."""
         self._ensure_index()

@@ -345,11 +345,16 @@ def _create_dispatch_locked(
 def _publish_dispatch_after_commit(
     db: Session,
     dispatch: AnalysisDispatch,
+    analysis: Analysis,
 ) -> str | None:
     db.commit()
     db.refresh(dispatch)
     try:
+        from backend.app.domain.analysis_queue import must_wait_for_turn
         from backend.app.infrastructure.queue.celery_app import publish_analysis_dispatch
+
+        if must_wait_for_turn(db, analysis):
+            return None   # stays in the database; handed over in its turn when a worker is free
         return publish_analysis_dispatch(dispatch.id)
     except Exception as exc:
         # The dispatch remains a durable PENDING intent. The periodic outbox
@@ -421,7 +426,7 @@ def enqueue_analysis(
         )
 
     dispatch = _create_dispatch_locked(db, analysis)
-    return _publish_dispatch_after_commit(db, dispatch)
+    return _publish_dispatch_after_commit(db, dispatch, analysis)
 
 
 def resume_analysis(
@@ -454,4 +459,4 @@ def resume_analysis(
         )
 
     dispatch = _create_dispatch_locked(db, locked)
-    return _publish_dispatch_after_commit(db, dispatch)
+    return _publish_dispatch_after_commit(db, dispatch, analysis)

@@ -78,6 +78,9 @@ def _effective_reanalysis_start_step(
     """
     if profile_bound:
         return "normalize", None
+    if parent.archive and STEP_ORDER[earliest_affected_step] > STEP_ORDER["annotate"]:
+        # Most annotation and population rows of an archived analysis were removed; they are made again.
+        return "annotate", "PARENT_ARCHIVED"
     if STEP_ORDER[earliest_affected_step] <= STEP_ORDER["build_evidence"]:
         return earliest_affected_step, None
 

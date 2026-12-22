@@ -448,7 +448,7 @@ def test_reviewed_criterion_recomputes_baseline_classification_into_new_proposal
     latest = db.query(Classification).filter_by(analysis_id=analysis.id, variant_id=variant.id).order_by(Classification.version.desc()).first()
     assert latest.version == 2
     assert latest.result == "VUS"
-    assert latest.review_status == ReviewStatus.NOT_STARTED
+    assert latest.review_status == ReviewStatus.IN_REVIEW
     assert latest.supersedes_classification_id == classification.id
     assert latest.metadata_json["reviewed_criterion_recombination"] is True
     assert latest.metadata_json["criterion_snapshot"][0]["strength"] == "MODERATE"
@@ -976,3 +976,49 @@ def test_population_and_clinical_database_evidence_can_support_a_manual_proposal
     )
     db.commit()
     assert proposal.metadata_json["evidence_ids"] == [str(population.id), str(clinvar.id)]
+
+
+def test_criterion_left_open_by_the_software_counts_once_accepted_and_so_does_the_next_one():
+    """PVS1 in the last exon has no automated strength: no class exists until the reviewer decides."""
+    db, reviewer, _, analysis, variant, assessment, classification = seed()
+    evidence = add_review_evidence(db, reviewer, analysis, variant)
+    db.delete(classification)
+    assessment.state = "PROPOSED"
+    assessment.automated_assessment = {"strength": "SUPPORTING", "direction": "PATHOGENIC", "evidence_ids": [str(evidence.id)],
+                                       "combination_method": "STANDARD_ACMG_AMP"}
+    for name, state in (("PVS1", "REQUIRES_REVIEW"), ("PS4", "REQUIRES_REVIEW"), ("BP2", "REQUIRES_REVIEW")):
+        db.add(ACMGAssessment(
+            id=uuid4(), analysis_id=analysis.id, variant_id=variant.id, criterion=name, state=state,
+            framework_name=assessment.framework_name, framework_version=assessment.framework_version,
+            automated_assessment={"strength": None, "evidence_ids": [], "combination_method": "STANDARD_ACMG_AMP"}))
+    db.commit()
+
+    def decide(name, decision, strength):
+        review_criterion(db, analysis_id=analysis.id, variant_id=variant.id, criterion=name, reviewer=reviewer,
+                         mutation=ReviewMutation(decision, strength, "Reviewed.", (evidence.id,), 0))
+        db.commit()
+        return db.query(Classification).filter_by(variant_id=variant.id).order_by(Classification.version.desc()).first()
+
+    first = decide("PVS1", "ACCEPT", "STRONG")
+    assert (first.version, first.result, first.review_status) == (1, "VUS", ReviewStatus.NOT_STARTED)
+    assert first.metadata_json["criteria_left_undecided"] == ["BP2", "PS4"]
+    second = decide("PS4", "ACCEPT", "MODERATE")      # before "start review": must not be lost
+    assert (second.version, second.result) == (2, "LIKELY_PATHOGENIC")
+    assert second.metadata_json["proposed_by"] == str(reviewer.id)
+    conflict = decide("BP2", "ACCEPT", "SUPPORTING")
+    assert conflict.metadata_json["criterion_review_requires_reassessment"] is True
+
+
+def test_review_bundle_gives_the_gene_symbol_for_vep_annotations():
+    """The Review page crashed for every VEP-annotated variant: it received an object where it shows text."""
+    from backend.app.review.service import get_review_bundle
+
+    db, _, _, analysis, variant, _, _ = seed()
+    db.add(Annotation(
+        id=uuid4(), variant_id=variant.id, analysis_id=analysis.id, provider_name="VEP", provider_version="116",
+        resource_name="VEP", resource_version="116", request_fingerprint="a" * 64, response_sha256="b" * 64,
+        request_metadata={}, observed_at=datetime.now(timezone.utc), retry_count=0,
+        payload={"normalized": {"gene": {"symbol": "ASXL1", "gene_id": "171023"}, "effect": "stop_gained"}},
+    ))
+    db.commit()
+    assert get_review_bundle(db, analysis_id=analysis.id, variant_id=variant.id)["variant_context"]["gene"] == "ASXL1"

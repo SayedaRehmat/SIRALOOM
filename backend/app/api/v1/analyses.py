@@ -17,6 +17,7 @@ from backend.app.application.entitlements import (
     reserve_analysis_quota,
 )
 from backend.app.auth.authorization import (
+    CASE_ACCESS_ADMIN_ROLES,
     CASE_WRITE_ROLES,
     get_accessible_analysis,
     get_analysis_variant_ids,
@@ -34,6 +35,7 @@ from backend.app.domain.resource_deployment import resolve_resource_deployment_p
 from backend.app.domain.schemas import AnalysisCreate
 from backend.app.domain.storage_capacity import (
     enforce_laboratory_capacity_policy,
+    database_space,
     preflight_analysis_capacity,
     result_bytes_of_analyses,
 )
@@ -295,7 +297,8 @@ def start_waiting_analyses(db: Session, limit: int = 50) -> list[str]:
     waiting = list(db.execute(select(Analysis.id, Case.organization_id).join(Case, Case.id == Analysis.case_id).where(
         Analysis.status == "BLOCKED",
         Analysis.configuration["capacity_preflight"]["status"].as_string() == "BLOCKED",
-    ).order_by(Analysis.created_at, Analysis.id).limit(limit)).all())
+    ).order_by(
+        Case.priority != "URGENT", Analysis.created_at, Analysis.id).limit(limit)).all())
     started = []
     for analysis_id, organization_id in waiting:
         try:
@@ -329,6 +332,8 @@ def start_analysis_run(db: Session, analysis: Analysis, organization_id: UUID) -
             "capacity_preflight": configuration.get("capacity_preflight"),
         }
 
+    if getattr(analysis, "archive", None):
+        raise HTTPException(status_code=409, detail="This analysis is archived. Start a reanalysis instead.")
     if current_status not in {"CREATED", "FAILED", "RESOURCE_FAILURE", "BLOCKED"}:
         raise HTTPException(
             status_code=409,
@@ -434,6 +439,7 @@ def start_analysis_run(db: Session, analysis: Analysis, organization_id: UUID) -
         int(input_artifact.size_bytes or 0) if input_artifact else 0,
         result_bytes=result_bytes,
         reserved_bytes=reserved_bytes,
+        database=database_space(db) if result_bytes else None,
         artifact_root=(storage_target if storage_backend == "LOCAL_FILESYSTEM" else None),
         artifact_backend_type=storage_backend,
     )
@@ -533,6 +539,28 @@ def start_analysis_run(db: Session, analysis: Analysis, organization_id: UUID) -
     }
 
 
+@router.post("/analyses/{analysis_id}/archive", status_code=202)
+def archive(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Free the disk space of a finished analysis; the medical record is kept (domain.analysis_archive)."""
+    from backend.app.domain.analysis_archive import ArchiveError, archive_public, request_archive
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_ACCESS_ADMIN_ROLES)
+    try:
+        record = request_archive(db, analysis, actor_type="HUMAN", actor_id=str(principal.user_id))
+    except ArchiveError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    db.commit()
+    from backend.app.infrastructure.queue.celery_app import celery_app
+
+    try:
+        celery_app.send_task("siraloom.archive_analyses")
+    except Exception:
+        pass   # the mark is saved; the periodic task does the work
+    return {"analysis_id": str(analysis_id), "archive": archive_public(record)}
+
+
 @router.get("/analyses/{analysis_id}")
 def get(
     analysis_id: UUID,
@@ -582,8 +610,17 @@ def get(
 
     workflow_next_step = _resolve_workflow_next_step(step_payloads)
 
+    from backend.app.domain.analysis_archive import archive_public
+
+    place = None
+    if str(analysis.status) == "QUEUED":
+        from backend.app.domain.analysis_queue import waiting_in_order
+
+        place = next((n for n, row in enumerate(waiting_in_order(db), 1) if row[1] == analysis.id), None)
     return {
         "analysis_id": str(analysis.id),
+        "archive": archive_public(analysis.archive),
+        "queue_place": place,
         "case_id": str(analysis.case_id),
         "status": analysis.status,
         "analysis_version": analysis.analysis_version,

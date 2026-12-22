@@ -195,6 +195,9 @@ def order_from_message(message: Message) -> dict[str, Any]:
         "placer_order_number": placer,
         "filler_order_number": message.component_of(orc, 3) or message.component_of(obr, 3),
         "order_control": message.component_of(orc, 1) or "NW",
+        # HL7 v2.5.1: TQ1-9 priority, before that ORC-7.6 / OBR-27.6, and OBR-5 (S = stat, A = as soon as possible).
+        "priority": next((p for p in (message.component_of(message.first("TQ1"), 9), message.component_of(orc, 7, 6),
+                                      message.component_of(obr, 27, 6), message.component_of(obr, 5)) if p), ""),
         "test": {"code": test_code, "text": message.component_of(obr, 4, 2),
                  "system": message.component_of(obr, 4, 3)},
         "patient": {

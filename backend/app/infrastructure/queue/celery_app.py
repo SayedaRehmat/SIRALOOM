@@ -79,6 +79,10 @@ if Celery is not None:
                 "task": "siraloom.start_waiting_analyses",
                 "schedule": 120.0,
             },
+            "archive-analyses": {
+                "task": "siraloom.archive_analyses",
+                "schedule": 3600.0,
+            },
             "recover-abandoned-analysis-executions": {
                 "task": "siraloom.recover_abandoned_analysis_executions",
                 "schedule": 300.0,
@@ -602,6 +606,21 @@ if Celery is not None:
         return result
 
 
+    def _hand_over_next_analyses() -> None:
+        """Called when an analysis starts or ends; a failure is repaired by the periodic relay."""
+        from backend.app.domain.analysis_queue import next_dispatches
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        try:
+            with SessionLocal() as db:
+                dispatch_ids = next_dispatches(db)
+            for dispatch_id in dispatch_ids:
+                publish_analysis_dispatch(dispatch_id)
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).warning("The next analysis could not be handed over now", exc_info=True)
+
     @celery_app.task(bind=True, autoretry_for=(), acks_late=True, max_retries=3)
     def run_analysis_task(self, analysis_id: str):
         from uuid import UUID
@@ -655,6 +674,7 @@ if Celery is not None:
             )
             if not claimed:
                 return {"analysis_id": analysis_id, "status": "ALREADY_CLAIMED_OR_TERMINAL"}
+            _hand_over_next_analyses()
 
             if redelivered:
                 recovery_db = SessionLocal()
@@ -1172,9 +1192,12 @@ if Celery is not None:
                 .join(Analysis, Analysis.id == AnalysisDispatch.analysis_id)
                 .where(
                     Analysis.status == AnalysisStatus.QUEUED,
-                    AnalysisDispatch.status.in_(("PENDING", "PUBLISHED")),
+                    AnalysisDispatch.status == "PUBLISHED",
                 )
             ))
+            from backend.app.domain.analysis_queue import next_dispatches
+
+            pending_ids.extend(next_dispatches(db))
         finally:
             db.close()
 
@@ -1357,6 +1380,32 @@ if Celery is not None:
             return {"inspected": inspected, "recovered": recovered}
         finally:
             db.close()
+
+    @celery_app.task(name="siraloom.archive_analyses", autoretry_for=(), acks_late=True)
+    def archive_analyses():
+        """Archive the analyses a person marked, and those older than ARCHIVE_AFTER_DAYS."""
+        from sqlalchemy import select
+
+        from backend.app.domain.analysis_archive import (
+            ArchiveError, due_analyses, reclaim_space, remove_bulk_rows, request_archive,
+        )
+        from backend.app.infrastructure.db.models import Analysis
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        results = []
+        with SessionLocal() as db:
+            for analysis in due_analyses(db, settings.archive_after_days):
+                try:
+                    request_archive(db, analysis, actor_type="SYSTEM", actor_id="ARCHIVE_AFTER_DAYS")
+                    db.commit()
+                except ArchiveError:
+                    db.rollback()
+            for analysis_id in db.scalars(select(Analysis.id).where(
+                    Analysis.archive["status"].as_string() == "REQUESTED")).all():
+                results.append(remove_bulk_rows(db, analysis_id))
+        if any(r["status"] == "DONE" for r in results):
+            reclaim_space(engine)
+        return {"archived": results}
 
     @celery_app.task(name="siraloom.start_waiting_analyses", autoretry_for=(), acks_late=True)
     def start_waiting_analyses_task():

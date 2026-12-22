@@ -3,7 +3,10 @@ import hashlib
 import json
 from uuid import UUID, uuid4
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -16,6 +19,7 @@ from backend.app.auth.authorization import (
     require_role,
 )
 from backend.app.auth.principal import Principal, get_current_principal
+from backend.app.domain.analysis_archive import archive_public
 from backend.app.domain.case_change import create_case_change_candidates
 from backend.app.domain.case_workspace import CaseUpdate, SpecimenCreate, SpecimenPloidyEvidenceCreate
 from backend.app.domain.sample_ploidy_policy import PloidyPolicyValidationError, parse_sample_ploidy_evidence
@@ -41,7 +45,7 @@ def _case_payload(db: Session, case: Case) -> dict:
     ).all()
     return {
         "case_id": str(case.id), "case_identifier": case.case_identifier, "organization_id": str(case.organization_id),
-        "status": case.status, "language": case.language, "clinical_context": case.clinical_context or {},
+        "status": case.status, "priority": case.priority, "language": case.language, "clinical_context": case.clinical_context or {},
         "created_by": str(case.created_by), "created_at": case.created_at.isoformat(), "updated_at": case.updated_at.isoformat(),
         "assays": [{
             "assay_id": str(assay.id), "name": assay.name,
@@ -56,7 +60,7 @@ def _case_payload(db: Session, case: Case) -> dict:
         "analyses": [{
             "analysis_id": str(a.id), "status": a.status, "analysis_type": a.analysis_type,
             "workflow_id": a.workflow_id, "workflow_version": a.workflow_version, "reference_build": a.reference_build,
-            "created_at": a.created_at.isoformat(),
+            "created_at": a.created_at.isoformat(), "archive": archive_public(a.archive),
         } for a in analyses],
     }
 
@@ -172,6 +176,29 @@ def update_case(case_id: UUID, payload: CaseUpdate, db: Session = Depends(get_db
         )
     db.commit()
     return _case_payload(db, case)
+
+
+class CasePriority(BaseModel):
+    priority: Literal["URGENT", "ROUTINE"]
+
+
+@router.post("/{case_id}/priority")
+def set_case_priority(case_id: UUID, payload: CasePriority, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Urgent cases that wait are started before routine ones; nothing about the interpretation changes."""
+    case = db.get(Case, case_id, with_for_update=True)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    require_case_permission(case, principal, db, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    if case.priority != payload.priority:
+        before, case.priority = case.priority, payload.priority
+        AuditService(db).record(
+            event_type="CASE_PRIORITY_CHANGED", case_id=case.id, analysis_id=None, actor_type="HUMAN",
+            actor_id=str(principal.user_id), subject_type="CASE", subject_id=str(case.id), operation="UPDATE",
+            before_state={"priority": before}, after_state={"priority": case.priority},
+        )
+    db.commit()
+    return {"case_id": str(case.id), "priority": case.priority}
 
 
 @router.post("/{case_id}/specimens", status_code=201)

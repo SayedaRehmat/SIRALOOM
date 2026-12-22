@@ -1,6 +1,13 @@
+import importlib
 import pytest
 
 from backend.app.domain.enums import AnalysisStatus, StepStatus
+
+@pytest.fixture(autouse=True)
+def _no_hand_over(monkeypatch):
+    """These tests count database sessions; handing over the next case has its own tests."""
+    module = importlib.import_module("backend.app.infrastructure.queue.celery_app")
+    monkeypatch.setattr(module, "_hand_over_next_analyses", lambda: None, raising=False)
 
 
 def test_resource_failure_is_a_first_class_workflow_state():

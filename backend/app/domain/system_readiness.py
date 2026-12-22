@@ -394,6 +394,15 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
                                  "" if genomes >= 5 else "Plan more storage. Cases that do not fit wait and start by "
                                  "themselves when there is room."))
 
+    from backend.app.domain.storage_capacity import DATABASE_SHARE, database_space
+
+    database_free = database_space(db)["free_bytes"]
+    if database_free is not None:
+        genomes = int(database_free / max(1, settings.analysis_bytes_per_variant * GENOME_VARIANTS * DATABASE_SHARE))
+        checks.append(_check("storage:database", "Platform", "Storage: database disk", PASS if genomes >= 5 else WARN,
+                             f"{database_free / 1024 ** 3:.0f} GB free, room for about {genomes} more whole genomes",
+                             "" if genomes >= 5 else "Archive old cases or extend the database disk."))
+
     # Analysis profiles: can each one run today?
     active = db.scalars(select(Resource).where(
         or_(Resource.organization_id == organization_id, Resource.organization_id.is_(None)),

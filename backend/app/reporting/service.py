@@ -495,7 +495,7 @@ def _criterion_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> list
 
 def _population_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> list[dict[str, Any]]:
     rows = list(
-        db.scalars(
+        db.execute(
             select(PopulationObservation, Resource)
             .join(Resource, PopulationObservation.resource_id == Resource.id)
             .where(
@@ -1165,7 +1165,7 @@ def _html_document(content: dict[str, Any]) -> str:
         genomic_text = f"{genomic['build']}:{genomic['chromosome']}:{genomic['position']} {genomic['reference']}>{genomic['alternate']}"
         criteria = finding.get("acmg_criteria", [])
         applied_ids = {str(x).upper() for x in (finding.get("acmg_applied_criteria") or [])}
-        criterion_rows = "".join(_criterion_row(c, applied_ids) for c in criteria)
+        criterion_rows = _criterion_rows(criteria, applied_ids)
         zygosity_text = html.escape(_zygosity_text(finding))
         conditions_text = html.escape(_conditions_text(finding.get("conditions") or []))
         interpretation_text = (finding.get("interpretation") or {}).get("text")
@@ -1173,7 +1173,7 @@ def _html_document(content: dict[str, Any]) -> str:
             f"<h3>Interpretation</h3><p>{html.escape(interpretation_text)}</p>" if interpretation_text else ""
         )
         pop_rows = "".join(
-            f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(str(p['allele_frequency']))}</td><td>{html.escape(str(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
+            f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(_frequency_text(p['allele_frequency']))}</td><td>{html.escape(str(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
             for p in finding.get("population", [])
         )
         annotation_rows = "".join(
@@ -1432,6 +1432,27 @@ STATUS_LABELS = {"MET": "Met", "NOT_MET": "Not met", "PROPOSED": "Met", "ACCEPTE
                  "MODIFIED": "Met (modified on review)", "REJECTED": "Not met (rejected on review)",
                  "REQUIRES_REVIEW": "Not evaluated", "NOT_APPLICABLE": "Not applicable",
                  "INSUFFICIENT_EVIDENCE": "Insufficient evidence"}
+
+
+def _frequency_text(value: Any) -> str:
+    if value is None:
+        return "-"
+    return f"{value:.3g}" if isinstance(value, (int, float)) else str(value)
+
+
+def _criterion_rows(criteria: list[dict], applied_ids: set[str]) -> str:
+    """Applied criteria first, then those not met; criteria nobody evaluated share one line."""
+    def code(item: dict) -> str:
+        return str(item.get("criterion") or "-").upper()
+
+    applied = [c for c in criteria if code(c) in applied_ids]
+    others = [c for c in criteria if code(c) not in applied_ids]
+    open_ones = [c for c in others if applied_ids and str(c.get("state") or "").upper() == "REQUIRES_REVIEW"]
+    rows = "".join(_criterion_row(c, applied_ids) for c in [*applied, *(c for c in others if c not in open_ones)])
+    if open_ones:
+        rows += (f"<tr><td>{html.escape(', '.join(code(c) for c in open_ones))}</td><td>Not evaluated</td><td>-</td>"
+                 "<td>Not used for this classification.</td></tr>")
+    return rows
 
 
 def _criterion_row(criterion: dict, applied_ids: set[str]) -> str:

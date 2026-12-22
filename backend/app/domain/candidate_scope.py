@@ -15,6 +15,11 @@ laboratory's active CANDIDATE_SCOPE policy, otherwise the defaults. It is record
 Defaults: CLINICAL_CANDIDATES; maximum population frequency 5% (the ACMG/AMP 2015 BA1 level:
 a variant above it is benign stand-alone and needs no evidence collection). Variants with no
 population observation stay in scope (absence is not evidence of being common).
+
+A variant that the laboratory's ClinVar release lists as pathogenic or likely pathogenic, with assertion
+criteria and without conflict, is always a candidate, however common it is and wherever it lies: HFE
+p.Cys282Tyr is carried by more than 5% of some populations, and CFTR c.3718-2477C>T lies deep in an intron.
+A gene panel still limits the test to its genes.
 """
 from __future__ import annotations
 
@@ -114,14 +119,15 @@ def scope_frequencies(rows) -> dict[UUID, float]:
 
 
 def scope_reason(mode: str, threshold: float, effect: str, af: float | None,
-                 genes: set[str] | None = None, panel_genes: set[str] | None = None) -> str | None:
+                 genes: set[str] | None = None, panel_genes: set[str] | None = None,
+                 known_disease: bool = False) -> str | None:
     """None when the variant is in scope, otherwise why it is not.
 
     With a gene panel selected for the case (a virtual panel on exome or genome data), only
     variants in the panel's genes are interpreted; the report states the panel as the test scope.
     """
     outside_panel = panel_genes is not None and not ({g.upper() for g in (genes or set())} & panel_genes)
-    if mode == "ALL_VARIANTS":
+    if mode == "ALL_VARIANTS" or known_disease:
         # A panel restricts the scope whatever the consequence/frequency mode.
         return "OUTSIDE_PANEL" if outside_panel else None
     if not _consequence_qualifies(str(effect or "")):
@@ -168,6 +174,32 @@ def scope_facts(normalized: dict) -> dict:
     if normalized.get("annotation_quarantine"):
         facts["annotation_quarantine"] = True
     return facts
+
+
+KNOWN_DISEASE = "clinvar_known_disease"
+
+
+def mark_known_disease_variants(db, analysis, canonical_keys) -> int:
+    """Record on this analysis' annotations which variants ClinVar lists as disease-causing.
+
+    canonical_keys: every such variant of the release used by the analysis. Written once, before the
+    candidates are chosen, so review, sign-out and report later see the same candidates.
+    """
+    from sqlalchemy import select
+
+    from backend.app.infrastructure.db.bulk import chunks
+    from backend.app.infrastructure.db.models import Annotation, Variant
+
+    marked = 0
+    for batch in chunks(canonical_keys, 5_000):
+        for row in db.scalars(select(Annotation).join(Variant, Variant.id == Annotation.variant_id).where(
+                Annotation.analysis_id == analysis.id, Variant.canonical_key.in_(batch))):
+            facts = row.scope_facts if isinstance(row.scope_facts, dict) else scope_facts((row.payload or {}).get("normalized") or {})
+            if not facts.get(KNOWN_DISEASE):
+                row.scope_facts = {**facts, KNOWN_DISEASE: True}
+            marked += 1
+    db.commit()
+    return marked
 
 
 def can_be_candidate(facts: dict | str | None) -> bool:
@@ -264,7 +296,8 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
         if mode == "ALL_VARIANTS" and panel is None:
             continue
         effect = normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or ""
-        reason = scope_reason(mode, threshold, str(effect), frequency.get(vid), variant_genes(normalized), panel)
+        reason = scope_reason(mode, threshold, str(effect), frequency.get(vid), variant_genes(normalized), panel,
+                              bool(normalized.get(KNOWN_DISEASE)))
         if reason == "NON_CODING_NON_SPLICE":
             consequence += 1
             continue

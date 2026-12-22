@@ -901,7 +901,7 @@ class ACMGSpecificationAssessmentService:
                 "applicable": None, "strength": None,
                 "direction": "BENIGN" if criterion in BENIGN_CRITERIA else "PATHOGENIC",
                 "status": "REQUIRES_REVIEW", "evidence_ids": [],
-                "reason": "This configured specification criterion is not executable by the current SIRALOOM ruleset and has no source assessment.",
+                "reason": "Not assessed automatically: this criterion rests on functional, family, case or clinical data that a reviewer enters and judges.",
                 "metadata": {"assessment_origin": "UNRESOLVED_SPECIFICATION_COVERAGE"},
             }
             db.add(row)
@@ -1001,6 +1001,12 @@ class ACMGSpecificationAssessmentService:
             row.state = assessed.status
             db.add(row)
             current_rows[row.criterion] = row
+
+        # How this specification combines criteria: a class can then follow the reviewer's decisions even
+        # when a criterion waited for a person and no automated class was proposed.
+        for row in current_rows.values():
+            if row.review_version in (None, 0):
+                row.automated_assessment = {**(row.automated_assessment or {}), "combination_method": result.combination_method}
 
         if classification is not None:
             criterion_ids: list[str] = []

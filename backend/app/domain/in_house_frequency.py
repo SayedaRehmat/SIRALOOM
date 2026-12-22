@@ -13,7 +13,8 @@ from sqlalchemy import distinct, func, select
 
 
 def in_house_counts(db, *, organization_id: UUID, variant_ids: Iterable[UUID], exclude_case_id: UUID | None = None) -> dict[str, Any]:
-    from backend.app.infrastructure.db.models import Analysis, Annotation, Case
+    from backend.app.infrastructure.db.models import Analysis, Case
+    from backend.app.domain.analysis_archive import variant_analysis_pairs
 
     ids = list({UUID(str(v)) for v in variant_ids})
     base = select(Analysis.case_id).join(Case, Case.id == Analysis.case_id).where(Case.organization_id == organization_id,
@@ -24,12 +25,13 @@ def in_house_counts(db, *, organization_id: UUID, variant_ids: Iterable[UUID], e
     counts: dict[str, int] = {}
     for start in range(0, len(ids), 5000):
         chunk = ids[start:start + 5000]
-        query = (select(Annotation.variant_id, func.count(distinct(Analysis.case_id)))
-                 .join(Analysis, Analysis.id == Annotation.analysis_id)
+        seen = variant_analysis_pairs(chunk)
+        query = (select(seen.c.variant_id, func.count(distinct(Analysis.case_id)))
+                 .join(Analysis, Analysis.id == seen.c.analysis_id)
                  .join(Case, Case.id == Analysis.case_id)
-                 .where(Annotation.variant_id.in_(chunk), Case.organization_id == organization_id,
+                 .where(Case.organization_id == organization_id,
                         Analysis.status != "CANCELLED")
-                 .group_by(Annotation.variant_id))
+                 .group_by(seen.c.variant_id))
         if exclude_case_id is not None:
             query = query.where(Analysis.case_id != exclude_case_id)
         for variant_id, n in db.execute(query).all():

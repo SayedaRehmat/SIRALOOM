@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.auth.authorization import get_analysis_variant_ids
+from backend.app.domain.candidate_scope import KNOWN_DISEASE
 from backend.app.domain.population import qualified_allele_frequency
 from backend.app.infrastructure.db.models import (
     Analysis,
@@ -25,7 +26,7 @@ from backend.app.infrastructure.db.models import (
 
 CSV_COLUMNS = [
     "variant_id", "canonical_key", "genome_build", "chromosome", "position", "reference", "alternate",
-    "normalization_status", "gene", "transcript", "consequence", "protein_change", "clinvar_significance",
+    "normalization_status", "gene", "transcript", "consequence", "protein_change", "clinvar_significance", "clinvar_review_status",
     "global_af", "mid_af", "local_af", "gnomad_exomes_af", "gnomad_genomes_af",
     "gnomad_mid_exomes_af", "gnomad_mid_genomes_af", "functional_summary", "splice_summary", "literature_evidence_count",
     "evidence_count", "acmg_criteria", "classification", "classification_state", "review_status", "reportability",
@@ -111,6 +112,63 @@ def _text(value: object | None) -> str:
     return str(value)
 
 
+def clinvar_by_variant(db: Session, analysis_id: UUID, variant_ids) -> dict[UUID, tuple[str, str]]:
+    """ClinVar's own aggregate (VCV) classification and review status, from the recorded evidence.
+
+    ClinVar is read as an evidence source, not by the annotation tool, so its result is not in the
+    annotation. The individual submissions (SCV) stay in the evidence list of the variant.
+    """
+    from backend.app.infrastructure.db.bulk import chunks
+
+    found: dict[UUID, tuple[str, str]] = {}
+    batches = [None] if variant_ids is None else chunks(dict.fromkeys(variant_ids), 5_000)
+    for batch in batches:
+        for variant_id, payload in db.execute(
+            select(Evidence.variant_id, Evidence.payload).where(
+                Evidence.analysis_id == analysis_id, Evidence.evidence_type == "CLINICAL_DATABASE",
+                Evidence.source_record_id.like("VCV:%"), *(() if batch is None else (Evidence.variant_id.in_(batch),)),
+            ).order_by(Evidence.created_at, Evidence.id)
+        ):
+            payload = payload if isinstance(payload, dict) else {}
+            if payload.get("classification"):
+                found[variant_id] = (str(payload["classification"]), str(payload.get("review_status") or ""))
+    return found
+
+
+def is_known_pathogenic(significance: object) -> bool:
+    """Pathogenic or likely pathogenic, also with ClinVar's additions ("Pathogenic; drug response")."""
+    text = str(significance or "").strip().upper().replace("_", " ")
+    return text.startswith(("PATHOGENIC", "LIKELY PATHOGENIC"))
+
+
+_SEVERITY = (
+    ("stop_gained", "frameshift", "splice_acceptor", "splice_donor", "start_lost"),
+    ("missense", "inframe", "stop_lost", "protein_altering"),
+    ("splice",),
+)
+
+
+def reading_order(db: Session, analysis_id: UUID, ordered_ids: list[UUID]) -> list[UUID]:
+    """Candidates in the order a scientist reads them: known disease variants, then severity, then position."""
+    from backend.app.infrastructure.db.bulk import chunks
+
+    known = {vid for vid, (value, _) in clinvar_by_variant(db, analysis_id, ordered_ids).items() if is_known_pathogenic(value)}
+    effects: dict[UUID, str] = {}
+    for batch in chunks(ordered_ids, 5_000):
+        for vid, facts in db.execute(select(Annotation.variant_id, Annotation.scope_facts).where(
+                Annotation.analysis_id == analysis_id, Annotation.variant_id.in_(batch))
+                .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)):
+            effects.setdefault(vid, str((facts or {}).get("effect") or "") if isinstance(facts, dict) else "")
+
+    def rank(vid: UUID) -> int:
+        if vid in known:
+            return 0
+        effect = effects.get(vid, "")
+        return next((i for i, terms in enumerate(_SEVERITY, 1) if any(t in effect for t in terms)), len(_SEVERITY) + 1)
+
+    return sorted(ordered_ids, key=rank)   # stable: position order is kept inside each group
+
+
 def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | None = None,
                        *, ids_from_manifest: bool = False) -> list[dict[str, object]]:
     """Rows of the complete variant report; with variant_ids, only those variants (a table page).
@@ -151,13 +209,13 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     # read as the few columns the report uses.
     summary_by_variant: dict[UUID, dict[str, object]] = {}
     annotation_stream = db.execute(
-        select(Annotation.variant_id, Annotation.payload)
+        select(Annotation.variant_id, Annotation.payload, Annotation.scope_facts)
         .where(Annotation.analysis_id == analysis_id, *_only(Annotation.variant_id, variant_ids))
         # Deterministic "first annotation" per variant, shared with the table filters.
         .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
         .execution_options(yield_per=50)
     )
-    for variant_id, payload in annotation_stream:
+    for variant_id, payload, facts in annotation_stream:
         if variant_id in summary_by_variant:
             continue
         normalized = (payload or {}).get("normalized") or {}
@@ -169,6 +227,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
             "splice": normalized.get("splice") if isinstance(normalized, dict) else None,
             "gene_alternatives": _gene_alternatives(normalized, gene),
             "genes": _variant_genes(normalized),
+            "known_disease": bool(facts.get(KNOWN_DISEASE)) if isinstance(facts, dict) else False,
             "effect": normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or "",
         }
     populations = db.execute(select(
@@ -181,6 +240,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     classifications = db.scalars(select(Classification).where(Classification.analysis_id == analysis_id, *_only(Classification.variant_id, variant_ids))).all()
     reportability = db.scalars(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == analysis_id, *_only(ReportabilityDecision.variant_id, variant_ids))).all()
 
+    clinvar_records = clinvar_by_variant(db, analysis_id, variant_ids)
     pop_by_variant: dict[UUID, list] = {}
     for row in populations:
         pop_by_variant.setdefault(row.variant_id, []).append(row)
@@ -202,7 +262,8 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
         summary = summary_by_variant.get(variant.id) or {}
         gene, transcript = summary.get("gene"), summary.get("transcript")
         consequence, protein_change = summary.get("consequence"), summary.get("protein_change")
-        clinvar, functional, splice = summary.get("clinvar"), summary.get("functional"), summary.get("splice")
+        clinvar, clinvar_review = clinvar_records.get(variant.id) or (summary.get("clinvar"), "")
+        functional, splice = summary.get("functional"), summary.get("splice")
 
         # gnomAD columns: primary population rows only (secondary cohorts default to code GLOBAL).
         by_code = {p.population_code: p for p in pop_by_variant.get(variant.id, []) if p.population_level != "SECONDARY"}
@@ -225,7 +286,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
             "chromosome": variant.chromosome, "position": variant.position, "reference": variant.reference,
             "alternate": variant.alternate, "normalization_status": variant.normalization_status, "gene": _text(gene),
             "transcript": _text(transcript), "consequence": _text(consequence), "protein_change": _text(protein_change),
-            "clinvar_significance": _text(clinvar), "global_af": qualified_allele_frequency(global_pop.allele_frequency, global_pop.allele_number) if global_pop else None,
+            "clinvar_significance": _text(clinvar), "clinvar_review_status": clinvar_review, "global_af": qualified_allele_frequency(global_pop.allele_frequency, global_pop.allele_number) if global_pop else None,
             "mid_af": qualified_allele_frequency(mid_pop.allele_frequency, mid_pop.allele_number) if mid_pop else None, "local_af": qualified_allele_frequency(local_pop.allele_frequency, local_pop.allele_number) if local_pop else None,
             "gnomad_exomes_af": qualified_allele_frequency(exomes_pop.allele_frequency, exomes_pop.allele_number) if exomes_pop else None,
             "gnomad_genomes_af": qualified_allele_frequency(genomes_pop.allele_frequency, genomes_pop.allele_number) if genomes_pop else None,
@@ -257,7 +318,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
         vid = UUID(str(row["variant_id"]))
         summary = summary_by_variant.get(vid) or {}
         reason = scope_reason(mode, threshold, str(summary.get("effect") or ""), frequency.get(vid),
-                              set(summary.get("genes") or ()), panel)
+                              set(summary.get("genes") or ()), panel, bool(summary.get("known_disease")))
         row["interpretation_scope"] = "IN_SCOPE" if reason is None else f"OUT_OF_SCOPE_{reason}"
     # The laboratory's own history of each variant (prior signed classifications, other cases carrying it).
     from backend.app.domain.lab_history import lab_history
@@ -441,11 +502,17 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
 
     from backend.app.domain.variant_manifest import has_spans, in_input_order
 
+    if analysis.archive:
+        # Only the variants of the medical record still have their annotation.
+        still_there = set(db.scalars(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)))
+        selected = still_there if selected is None else selected & still_there
     # A short selection is ordered by itself; expanding the list of a whole genome for one page is not needed.
     if selected is not None and len(selected) <= 200_000 and has_spans(db, analysis_id):
         order = in_input_order(db, analysis_id, selected)
     else:
         order = _manifest_order(db, analysis_id)
+    if view == "candidates" and selected is not None and order is not None and len(selected) <= 200_000:
+        order = reading_order(db, analysis_id, [vid for vid in order if vid in selected])
     if order is not None:
         if selected is None and max_af is None:
             total, page_ids = len(order), order[offset:offset + limit]   # unfiltered: slice directly

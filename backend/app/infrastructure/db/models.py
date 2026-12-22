@@ -166,6 +166,8 @@ class Case(Base):
     status: Mapped[str] = mapped_column(Text)
     clinical_context: Mapped[dict] = mapped_column(JSON, default=dict)
     language: Mapped[str] = mapped_column(Text, default="en")
+    # ROUTINE or URGENT (domain.analysis_queue): the order in which waiting analyses are started.
+    priority: Mapped[str] = mapped_column(Text, default="ROUTINE", server_default="ROUTINE")
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
@@ -319,6 +321,8 @@ class Analysis(Base):
     toolchain_snapshot: Mapped[dict] = mapped_column(JSON, default=_default_toolchain_snapshot, nullable=False)
     # The candidate selection computed by the workflow (domain.candidate_scope); loaded only when asked for.
     candidate_scope: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), deferred=True)
+    # Set when the bulk rows were removed (domain.analysis_archive): {status, by, at, kept, removed}.
+    archive: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (
         Index(
@@ -330,6 +334,14 @@ class Analysis(Base):
             postgresql_where=text("parent_analysis_id IS NOT NULL"),
         ),
     )
+
+class ArchivedVariant(Base):
+    """A variant of an archived analysis whose annotation was removed; keeps the laboratory's own counts right."""
+    __tablename__ = "archived_variants"
+    variant_id: Mapped[UUID] = mapped_column(ForeignKey("variants.id"), primary_key=True)
+    analysis_id: Mapped[UUID] = mapped_column(ForeignKey("analyses.id"), primary_key=True)
+    __table_args__ = (Index("ix_archived_variants_analysis", "analysis_id"),)
+
 
 class AnalysisDispatch(Base):
     """Durable publication intent for an analysis execution.

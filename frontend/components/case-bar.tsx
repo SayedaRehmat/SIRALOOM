@@ -17,7 +17,10 @@ export function CaseBar() {
   const router = useRouter();
   const [caseId, setCaseId] = useState("");
   const [identifier, setIdentifier] = useState("");
-  const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string }>>([]);
+  const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string; archive?: { status?: string } | null }>>([]);
+  const [priority, setPriority] = useState("ROUTINE");
+  const [place, setPlace] = useState<number | null>(null);
+  const [notice, setNotice] = useState("");
   const [analysisId, setAnalysisId] = useState("");
   useEffect(() => {
     const read = () => {
@@ -38,6 +41,7 @@ export function CaseBar() {
       if (cancelled) return;
       const rows = (Array.isArray(data?.analyses) ? data.analyses : []).slice().sort((a: any, b: any) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
       setAnalyses(rows);
+      setPriority(data?.priority ?? "ROUTINE");
       const stored = window.localStorage.getItem("siraloom.analysis_id") ?? "";
       if (rows.length && !rows.some((r: any) => r.analysis_id === stored)) {
         window.localStorage.setItem("siraloom.analysis_id", rows[0].analysis_id);
@@ -46,6 +50,32 @@ export function CaseBar() {
     }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [caseId]);
+  const current = analyses.find((a) => a.analysis_id === analysisId);
+  const currentStatus = current?.status;
+  useEffect(() => {
+    setPlace(null);
+    if (!analysisId || currentStatus !== "QUEUED") return;
+    let stopped = false;
+    const read = () => apiJson(`/analyses/${analysisId}`).then((data: any) => { if (!stopped) setPlace(data?.queue_place ?? null); }).catch(() => undefined);
+    read();
+    const timer = window.setInterval(read, 30000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [analysisId, currentStatus, priority]);
+  const changePriority = async () => {
+    setNotice("");
+    try {
+      const result: any = await apiJson(`/cases/${caseId}/priority`, { method: "POST", body: JSON.stringify({ priority: priority === "URGENT" ? "ROUTINE" : "URGENT" }) });
+      setPriority(result.priority);
+    } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
+  };
+  const archive = async () => {
+    setNotice("");
+    if (!window.confirm(t("caseTabs.archiveConfirm"))) return;
+    try {
+      const result: any = await apiJson(`/analyses/${analysisId}/archive`, { method: "POST", body: JSON.stringify({}) });
+      setAnalyses((rows) => rows.map((a) => (a.analysis_id === analysisId ? { ...a, archive: result.archive } : a)));
+    } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
+  };
   const onCaseRoute = CASE_ROUTES.some((r) => pathname.startsWith(r)) || (caseId && pathname === `/app/cases/${caseId}`);
   if (!onCaseRoute || !caseId) return null;
   const tabs: Array<[string, TranslationKey]> = [
@@ -70,6 +100,11 @@ export function CaseBar() {
         {analyses.length > 0 && <select className="case-bar-analysis" aria-label={t("caseTabs.analysisVersion")} value={analysisId} onChange={(e) => { window.localStorage.setItem("siraloom.analysis_id", e.target.value); window.location.reload(); }}>
           {analyses.map((a, i) => <option key={a.analysis_id} value={a.analysis_id}>{t("caseTabs.analysisVersion")} {analyses.length - i} · {label(a.status)}{a.created_at ? ` · ${new Date(a.created_at).toLocaleDateString(uiLocale(), { day: "numeric", month: "short" })} ${new Date(a.created_at).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" })}` : ""}</option>)}
         </select>}
+        <button type="button" className="case-bar-action" aria-pressed={priority === "URGENT"} data-urgent={priority === "URGENT"} onClick={changePriority} title={t("caseTabs.priorityHelp")}>{priority === "URGENT" ? t("caseTabs.urgent") : t("caseTabs.markUrgent")}</button>
+        {place !== null && <span className="case-bar-note">{t("caseTabs.queuePlace")} {place}</span>}
+        {current?.archive ? <span className="case-bar-note" title={t("caseTabs.archivedHelp")}>{t("caseTabs.archived")}</span>
+          : ["SUCCEEDED", "CANCELLED", "FAILED"].includes(currentStatus ?? "") && <button type="button" className="case-bar-action" onClick={archive} title={t("caseTabs.archivedHelp")}>{t("caseTabs.archive")}</button>}
+        {notice && <span className="case-bar-note" role="alert">{notice}</span>}
       </div>
       <nav className="case-tabs" aria-label={t("caseTabs.label")}>
         {tabs.map(([href, key]) => {

@@ -3,6 +3,12 @@ from uuid import uuid4
 
 import pytest
 
+@pytest.fixture(autouse=True)
+def _no_hand_over(monkeypatch):
+    """These tests count database sessions; handing over the next case has its own tests."""
+    module = importlib.import_module("backend.app.infrastructure.queue.celery_app")
+    monkeypatch.setattr(module, "_hand_over_next_analyses", lambda: None, raising=False)
+
 
 def test_orphaned_dispatch_recovery_requeues_only_definitive_failures(monkeypatch):
     module = importlib.import_module("backend.app.infrastructure.queue.celery_app")
