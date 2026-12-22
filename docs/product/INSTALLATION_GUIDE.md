@@ -12,10 +12,22 @@ on this server. SIRALOOM does not send data to the vendor or to any third party.
 | CPU | 4 x86-64 cores | 16 cores |
 | Memory | 16 GiB | 64 GiB |
 | Disk | 200 GB SSD | 1–2 TB SSD (references, resource packs, VCF archive) |
-| OS | Any 64-bit Linux with Docker Engine 24+ and Docker Compose v2 | Ubuntu 24.04 LTS / RHEL 9 |
+| OS | Any 64-bit Linux with Docker Engine 24+ and Docker Compose v2, **or** Apptainer 1.2+ (Singularity) without Docker and without root | Ubuntu 24.04 LTS / RHEL 9 |
 | Network | Inbound HTTPS (443) from users' workstations | Internal DNS name and your hospital TLS certificate |
 
 Internet access is **not** required when installing from the offline bundle.
+
+SIRALOOM reads the number of processors and the memory of the server itself. An analysis that runs alone uses
+all processors; analyses that run together share them. A small server works the same way, only slower. A virtual
+machine or container limit is respected. No setting is needed.
+
+Which form to choose:
+
+| Your site | Use |
+|---|---|
+| One server, Docker allowed | Docker (sections 2 to 6) |
+| Docker not allowed, university or national computing centre, Slurm cluster | Apptainer / Singularity (section 9) |
+| Hospital Kubernetes platform | Helm chart (section 8) |
 
 ## 2. Install
 
@@ -33,7 +45,8 @@ The installer asks for:
 - **TLS mode**:
   - `internal`: the installation's own certificate authority, for intranets;
   - an email address: an automatic public certificate, if the server is reachable from the internet;
-  - `/path/cert.pem /path/key.pem`: your hospital's certificate. Mount the files into the proxy.
+  - `/path/cert.pem /path/key.pem`: your hospital's certificate. Put both files in `<data>/tls` and answer
+    `/etc/siraloom/tls/cert.pem /etc/siraloom/tls/key.pem`.
 - **Identity**:
   - `local`: built-in SIRALOOM accounts;
   - `oidc`: your single sign-on provider, such as Keycloak, Microsoft Entra ID, ADFS or Okta.
@@ -128,3 +141,39 @@ helm install siraloom ./helm/siraloom -n siraloom --create-namespace \
 | `licensing.existingLicenseSecret` | Mount the activated license. |
 
 Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure Files or EFS.
+
+## 9. Apptainer / Singularity installation (no Docker, no root)
+
+Use a normal account (a service account), not root. The commands are the same as with Docker:
+
+```bash
+tar -xzf siraloom-<version>.tar.gz
+cd siraloom-<version>
+export SIRALOOM_ENGINE=apptainer     # only needed when Docker is installed too
+./siraloomctl load images/siraloom-images-<version>.tar.gz
+./siraloomctl install
+```
+
+- `load` converts the images to `.sif` files once. It needs `python3`.
+- Users open `https://<server>:8443`: without root, ports below 1024 are not available. Set `INSTALL_HTTPS_PORT`
+  before `install` to choose another port.
+- Database, queue and API listen on the server itself only (127.0.0.1). Port 8000 must be free.
+- `backup`, `restore`, `upgrade`, `doctor`, `status` and `logs` work as described in section 6.
+
+`./siraloomctl supervise` starts everything and restarts any service that stops. Run it as a service so it also
+starts after a reboot (`loginctl enable-linger <account>` once, by the administrator):
+
+```ini
+# ~/.config/systemd/user/siraloom.service
+[Service]
+ExecStart=/srv/siraloom-<version>/siraloomctl supervise
+TimeoutStopSec=300
+Restart=on-failure
+[Install]
+WantedBy=default.target
+```
+
+**More computing power from a Slurm cluster (preview, not yet validated on a real cluster).** Put the data directory on
+storage that all nodes share, set `SIRALOOM_CLUSTER_ADDRESS=<private address of the main server>` in `.env`, restart, and
+submit extra workers with `sbatch --cpus-per-task=32 --mem=64G --wrap "./siraloomctl worker"`. The database and queue are
+then reachable from the cluster network with a password but without encryption: use a private network only.

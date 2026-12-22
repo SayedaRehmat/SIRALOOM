@@ -321,6 +321,7 @@ cmd_restore() {
   require_env
   local src="${1:-}"
   [[ -d "$src" && -f "$src/database.dump" ]] || die "Usage: siraloomctl restore <backup-directory>"
+  src="$(cd "$src" && pwd)"
   (cd "$src" && sha256sum -c SHA256SUMS) || die "Backup checksum verification failed."
   local orgs
   orgs=$("${COMPOSE[@]}" exec -T postgres psql -U siraloom -d siraloom -tAc "SELECT count(*) FROM organizations" 2>/dev/null || echo 0)
@@ -328,7 +329,8 @@ cmd_restore() {
   "${COMPOSE[@]}" stop api worker beat frontend proxy
   "${COMPOSE[@]}" exec -T postgres pg_restore -U siraloom -d siraloom --clean --if-exists --no-owner < "$src/database.dump"
   if [[ -d "$src/files" ]]; then
-    (cd "$src/files" && sha256sum -c --quiet "$src/FILES.SHA256") || die "Backup file verification failed."
+    # An installation without any file yet has an empty list, which sha256sum reports as an error.
+    [[ ! -s "$src/FILES.SHA256" ]] || (cd "$src/files" && sha256sum -c --quiet "$src/FILES.SHA256") || die "Backup file verification failed."
     cp -a "$src/files/." "$SIRALOOM_DATA_DIR/"
   else
     tar -C "$SIRALOOM_DATA_DIR" -xzf "$src/data.tar.gz"   # backups written before incremental snapshots

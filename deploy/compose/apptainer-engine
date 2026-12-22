@@ -29,12 +29,29 @@ load() {
   mkdir -p "$SIF"
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/siraloom-load.XXXXXX")
   trap 'rm -rf "${WORK:?}"' EXIT
-  if [[ "$archive" == *.gz ]]; then gunzip -c "$archive" > "$WORK/images.tar"; else ln -s "$(realpath "$archive")" "$WORK/images.tar"; fi
-  tar -xOf "$WORK/images.tar" manifest.json | grep -o '"RepoTags":\["[^"]*"' | cut -d'"' -f4 > "$WORK/tags"
+  command -v python3 >/dev/null || die "python3 is needed to unpack the image bundle."
+  mkdir "$WORK/all"
+  log "Unpacking $archive"
+  if [[ "$archive" == *.gz ]]; then gunzip -c "$archive" | tar -xf - -C "$WORK/all"; else tar -xf "$archive" -C "$WORK/all"; fi
+  # Apptainer reads an archive that holds one image: write one per image (files are linked, not copied).
+  python3 - "$WORK" > "$WORK/tags" <<'PY'
+import json, os, sys
+work = sys.argv[1]; root = os.path.join(work, "all")
+for number, image in enumerate(json.load(open(os.path.join(root, "manifest.json")))):
+    folder = os.path.join(work, str(number)); os.mkdir(folder)
+    for name in {image["Config"], *image["Layers"]}:
+        os.makedirs(os.path.dirname(os.path.join(folder, name)), exist_ok=True)
+        os.link(os.path.realpath(os.path.join(root, name)), os.path.join(folder, name))
+    keep = {k: image[k] for k in ("Config", "RepoTags", "Layers")}
+    json.dump([keep], open(os.path.join(folder, "manifest.json"), "w"))
+    for tag in image.get("RepoTags") or []:
+        print(number, tag)
+PY
   [[ -s "$WORK/tags" ]] || die "No images found in $archive"
-  while read -r tag; do
+  while read -r number tag; do
     log "Converting $tag"
-    "$BIN" build --force "$(sif_path "$tag")" "docker-archive:$WORK/images.tar:$tag" >"$WORK/log" 2>&1 < /dev/null \
+    (cd "$WORK/$number" && tar -cf "$WORK/one.tar" *)   # names without "./", as Docker writes them
+    "$BIN" build --force "$(sif_path "$tag")" "docker-archive:$WORK/one.tar" >"$WORK/log" 2>&1 < /dev/null \
       || { tail -5 "$WORK/log" >&2; die "Could not convert $tag"; }
   done < "$WORK/tags"
 }
@@ -66,7 +83,7 @@ private_file() { (umask 077; cat > "$1.$$"; mv "$1.$$" "$1"); }  # secrets: neve
 # Sets ARGS (options) and CMD (command) for a service. $2: host where the database and queue run.
 describe() {
   local host="${2:-127.0.0.1}"
-  ARGS=(--containall --cleanenv --no-home --writable-tmpfs); CMD=()
+  ARGS=(--containall --cleanenv --no-home --writable-tmpfs --pwd /); CMD=()
   case "$1" in
     postgres)
       mkdir -p "$D/postgres" "$STATE/postgres"
@@ -125,7 +142,7 @@ VALUES
   esac
 }
 
-started_at() { awk '{print $22}' "/proc/$1/stat" 2>/dev/null; }
+started_at() { awk '$3 != "Z" {print $22}' "/proc/$1/stat" 2>/dev/null || true; }   # a finished process counts as gone
 pid_of() {  # the recorded process, if it still is the one we started (a reused number is not)
   local pid start
   { read -r pid start < "$STATE/$1.pid"; } 2>/dev/null || return 1
@@ -151,7 +168,8 @@ stop_service() {
   pid=$(pid_of "$1") || { forget "$1"; return 0; }
   [[ "$1" == postgres ]] && signal=INT   # "fast" shutdown: disconnects clients, ends cleanly
   kill -"$signal" -- "-$pid" 2>/dev/null || true
-  for _ in $(seq 1 60); do running "$1" || break; sleep 0.5; done
+  # A busy database writes everything to disk before it ends; only after this limit is it forced.
+  for _ in $(seq 1 $(( ${SIRALOOM_STOP_SECONDS:-120} * 2 ))); do running "$1" || break; sleep 0.5; done
   if running "$1"; then kill -KILL -- "-$pid" 2>/dev/null || true; fi
   forget "$1"; log "Stopped $1"
 }
@@ -172,8 +190,21 @@ wait_for() {
   die "$1 did not become ready. See $D/logs/$1.log"
 }
 
+can_run() {  # names the usual reason in plain words before any service is started
+  local sif out; sif=$(sif_path "$(image redis)")
+  [[ -f "$sif" ]] || die "Image $(image redis) is not here ($sif). Run: ./siraloomctl load images/<bundle>.tar.gz"
+  out=$("$BIN" exec --containall "$sif" true 2>&1) && return 0
+  echo "$out" | tail -3 >&2
+  case "$out" in
+    *fuse*) die "This user may not open /dev/fuse. Ask the administrator to allow it (chmod 0666 /dev/fuse, the usual default) or to install apptainer-suid." ;;
+    *namespace*) die "This server does not allow user namespaces. Ask the administrator to enable them or to install apptainer-suid." ;;
+    *) die "Apptainer cannot run a container here (message above)." ;;
+  esac
+}
+
 up() {
   local service
+  can_run
   for service in postgres redis; do start_service "$service"; done
   for service in postgres redis; do wait_for "$service"; done
   start_service api; wait_for api
