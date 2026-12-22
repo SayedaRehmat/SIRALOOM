@@ -173,6 +173,12 @@ class ExomiserRunner:
         self.genome_data_version = str(toolchain.get("genome_data_version") or "")
         self.phenotype_data_version = str(toolchain.get("phenotype_data_version") or "")
         self.max_heap = str(toolchain.get("max_heap") or "6g")
+        # Which gene-phenotype knowledge Exomiser compares with the patient. HUMAN_ONLY is what the Exomiser
+        # authors advise for diagnostics and what ranked best in 386 solved Undiagnosed Diseases Network cases
+        # (Cooperstein et al., Genome Med 2025; 17:127). ALL_SPECIES adds mouse, fish and protein-interaction data.
+        self.phenotype_evidence = str(toolchain.get("phenotype_evidence") or "HUMAN_ONLY").upper()
+        if self.phenotype_evidence not in {"HUMAN_ONLY", "ALL_SPECIES"}:
+            raise ExomiserError("Exomiser contract phenotype_evidence must be HUMAN_ONLY or ALL_SPECIES")
         for name, value in (("java_binary", self.java), ("jar", self.jar), ("data_directory", self.data_directory)):
             if not value or not Path(value).is_absolute():
                 raise ExomiserError(f"Exomiser contract must declare an absolute {name}")
@@ -192,11 +198,23 @@ class ExomiserRunner:
             except CompatibilityError as exc:
                 raise ExomiserError(str(exc)) from exc
 
+    def analysis_script(self) -> Path | None:
+        """The publisher's own human-only exome script, shipped next to the jar; None runs the default preset."""
+        if self.phenotype_evidence != "HUMAN_ONLY":
+            return None
+        script = Path(self.jar).parent / "examples" / "preset-exome-analysis-human-only.yml"
+        return script if script.is_file() else None
+
     def provenance(self, assembly: str) -> dict:
+        script = self.analysis_script()
         return {
             "tool": "Exomiser", "exomiser_version": self.exomiser_version, "jar_sha256": self.jar_sha256,
             "assembly": ASSEMBLY.get(assembly), "genome_data_version": self.genome_data_version,
             "phenotype_data_version": self.phenotype_data_version,
+            # What really ran: an installation without the publisher's script falls back to the default preset.
+            "phenotype_evidence": "HUMAN_ONLY" if script else "ALL_SPECIES",
+            "analysis_script": script.name if script else "exome (default preset)",
+            "analysis_script_sha256": _sha256(script) if script else None,
         }
 
     def command(self, *, phenopacket: Path, vcf: Path, assembly: str, output_dir: Path, ped: Path | None) -> list[str]:
@@ -212,6 +230,9 @@ class ExomiserRunner:
             "--sample", str(phenopacket), "--vcf", str(vcf), "--assembly", assembly,
             "--output-directory", str(output_dir), "--output-filename", "siraloom", "--output-format", "TSV_GENE",
         ]
+        script = self.analysis_script()
+        if script is not None:
+            cmd += ["--analysis", str(script)]
         if ped is not None:
             cmd += ["--ped", str(ped)]
         return cmd

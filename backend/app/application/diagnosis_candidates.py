@@ -9,6 +9,8 @@ sees why a gene is high and can disagree:
 * inheritance – the genotypes fit at least one mode of inheritance (+1), and +1 more when that is the mode
   Exomiser associates with the gene's disease;
 * family – a de novo candidate or a compound heterozygote confirmed in trans (+1).
+
+Genes with the same score are ordered by Exomiser's combined score (phenotype and variant together).
 """
 from __future__ import annotations
 
@@ -76,9 +78,10 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
             "variants": [{k: v.get(k) for k in ("variant_id", "chromosome", "position", "reference", "alternate", "consequence",
                                                 "protein_change", "zygosity", "classification", "tier", "parental_origin")}
                          for v in variants],
+            "exomiser_combined_score": max((float(v.get("exomiser_combined_score") or 0) for v in variants), default=0.0),
             "reasons": list(dict.fromkeys(reasons)),
         })
-    out.sort(key=lambda c: (-c["score"], c["gene"]))
+    out.sort(key=lambda c: (-c["score"], -c["exomiser_combined_score"], c["gene"]))
     for rank, candidate in enumerate(out, start=1):
         candidate["rank"] = rank
     return out[:limit]

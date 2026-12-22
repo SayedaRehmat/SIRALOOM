@@ -35,3 +35,14 @@ def test_family_evidence_counts_and_is_explained():
     assert ranked[0]["components"]["family"] == 1
     assert any("De novo candidate" in r for r in ranked[0]["reasons"])
     assert any("No phenotype match" in r for r in ranked[0]["reasons"])
+
+
+def test_equal_scores_are_ordered_by_exomiser_not_by_the_alphabet():
+    from backend.app.application.diagnosis_candidates import rank_candidates
+
+    def variant(gene, combined):
+        return {"variant_id": gene, "gene": gene, "tier": "TIER_2", "tier_reasons": ["x"], "classification": None,
+                "phenotype_score": 0.5, "exomiser_combined_score": combined}
+    ranked = rank_candidates({"AUTOSOMAL_DOMINANT": {"variants": [variant("AAA1", 0.1), variant("ZZZ1", 0.9)]}})
+    assert ranked[0]["score"] == ranked[1]["score"]
+    assert [c["gene"] for c in ranked] == ["ZZZ1", "AAA1"]

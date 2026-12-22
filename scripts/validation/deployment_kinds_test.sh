@@ -103,7 +103,7 @@ apptainer_kind() {
   id $U >/dev/null 2>&1 || useradd -m -u 10001 -s /bin/bash $U
   P=$D/siraloom-$V; mkdir -p "$D/data"; cp -r "$W/siraloom-$V" "$D/" 2>/dev/null; share "$D/data" resource-cache; share "$D/data" references
   chown -R $U "$P"; chown $U "$D" "$D/data"
-  as() { sudo -u $U -H env SIRALOOM_ENGINE=apptainer TMPDIR="$D/tmp" INSTALL_DATA_DIR="$D/data" INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local INSTALL_VERSION="$V" INSTALL_REGISTRY=siraloom bash -c "cd $P && $1"; }
+  as() { sudo -u $U -H env SIRALOOM_NONINTERACTIVE=1 SIRALOOM_ENGINE=apptainer TMPDIR="$D/tmp" INSTALL_DATA_DIR="$D/data" INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local INSTALL_VERSION="$V" INSTALL_REGISTRY=siraloom bash -c "cd $P && $1"; }
   mkdir -p "$D/tmp"; chown $U "$D/tmp"
   as "./siraloomctl load images/siraloom-images-$V.tar.gz" 2>&1 | tail -3
   as "./siraloomctl install < /dev/null" 2>&1 | tail -6

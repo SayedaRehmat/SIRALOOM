@@ -195,3 +195,26 @@ def test_unexpected_error_marks_the_run_failed_instead_of_running_for_ever(monke
         raise KeyError("unexpected")
     out = _execute_with(monkeypatch, analysis, artifact, boom)
     assert out.status == "FAILED" and "KeyError" in out.error
+
+
+def test_human_only_script_of_the_publisher_is_used_when_installed(tmp_path):
+    jar = tmp_path / "exomiser-cli.jar"
+    base = {"java_binary": "/usr/bin/java", "jar": str(jar), "jar_sha256": "a" * 64,
+            "data_directory": "/data/references/exomiser", "exomiser_version": "15.1.0",
+            "genome_data_version": "2512", "phenotype_data_version": "2512"}
+    paths = {"phenopacket": tmp_path / "p.json", "vcf": tmp_path / "x.vcf.gz", "assembly": "GRCh38",
+             "output_dir": tmp_path / "o", "ped": None}
+    # Not installed: the default preset runs, and the record says so.
+    assert "--analysis" not in ExomiserRunner(base).command(**paths)
+    assert ExomiserRunner(base).provenance("GRCh38")["phenotype_evidence"] == "ALL_SPECIES"
+    script = tmp_path / "examples" / "preset-exome-analysis-human-only.yml"
+    script.parent.mkdir()
+    script.write_text("analysisMode: PASS_ONLY\n")
+    cmd = ExomiserRunner(base).command(**paths)
+    assert cmd[cmd.index("--analysis") + 1] == str(script)
+    record = ExomiserRunner(base).provenance("GRCh38")
+    assert record["phenotype_evidence"] == "HUMAN_ONLY" and len(record["analysis_script_sha256"]) == 64
+    # The laboratory can choose all species.
+    assert "--analysis" not in ExomiserRunner({**base, "phenotype_evidence": "ALL_SPECIES"}).command(**paths)
+    with pytest.raises(ExomiserError):
+        ExomiserRunner({**base, "phenotype_evidence": "mouse"})

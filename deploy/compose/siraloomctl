@@ -69,7 +69,9 @@ ask() {
     if [[ -n "$var" ]]; then echo "${!var:-$default}"; else echo "$default"; fi
     return
   fi
-  read -r -p "$prompt${default:+ [$default]}: " reply; echo "${reply:-$default}"
+  # A value given in the environment is offered as the answer, also when nobody is there to type it.
+  [[ -n "$var" && -n "${!var:-}" ]] && default="${!var}"
+  read -r -p "$prompt${default:+ [$default]}: " reply || true; echo "${reply:-$default}"
 }
 
 cmd_install() {
@@ -104,6 +106,8 @@ cmd_install() {
     [[ "$https_port" == 443 ]] || scheme_host+=":$https_port"
   fi
   local installation_id; installation_id=$(uuid)
+  # Before .env is written: otherwise a wrong folder leaves a half installation that cannot be repeated.
+  mkdir -p "$data_dir" 2>/dev/null && [[ -w "$data_dir" ]] || die "Cannot write to the data directory $data_dir. Choose another one (INSTALL_DATA_DIR) or give this user permission."
 
   umask 077
   cat > "$ENV_FILE" <<ENV
