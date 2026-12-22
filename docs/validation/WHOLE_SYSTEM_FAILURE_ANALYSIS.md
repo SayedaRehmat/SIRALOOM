@@ -110,7 +110,7 @@ exists but is not yet proven at full scale. **OPEN** means there is no adequate 
 | Tool | A systematic VEP problem | A quick trial on a sample from every chromosome stops the run in minutes | Rule 3 | CONTROLLED |
 | Tool | VEP hangs | Timeout per run, scaled to the record count; the process group is killed; the partition is retried | C3 | CONTROLLED |
 | Dependency | Cache and runtime versions do not match | Compatibility catalogue; the worker refuses a different profile | R13, `test_compatibility_*` | CONTROLLED |
-| Dependency | A **new VEP release** (117 onwards) | Refused with the reason: running a VEP release requires its worker image, which comes with a SIRALOOM update qualified by the release gate. SIRALOOM 1.0 ships workers for VEP 112–116 (113 under test). | catalogue | CONTROLLED (by design) |
+| Dependency | A **new VEP release** not in the catalogue | The laboratory installs the matching VEP program with its cache. A matched pair is judged by known answers (HBB, CFTR, HFE and GNAS consequence, gene and protein change) and goes to the director; a cache whose release differs from the program is refused. SIRALOOM ships workers for VEP 112–116. | `test_release_probe.py`; run on the local VEP 116 (chr20 cache: GNAS only). Not yet run with a release newer than 116. | PARTIAL |
 | Infrastructure | Worker killed mid-batch | Partition checkpoint; the run resumes | chaos tests; laboratory genome resumes | CONTROLLED |
 
 ### 2.8 Population frequency (gnomAD)
@@ -150,7 +150,7 @@ path analyses use and checked against known answers:
 | ClinGen gene–disease validity | CSV adapter | MYH7–HCM, FBN1–Marfan, CFTR–CF are Definitive | Classifications empty; known genes absent | `test_release_probe.py::test_clingen_gene_validity_release` |
 | ClinGen variant pathogenicity (ERepo export) | Export reader | Rows have classifications | No rows; classification column unreadable (renamed) | `test_release_probe.py::test_clingen_erepo_export_layout` |
 | Exomiser data (a pairing not in the catalogue) | Exomiser itself, run on a homozygous CFTR F508del with cystic-fibrosis phenotypes | CFTR ranks in the top 3 | Run fails, or CFTR is not in the top 3; otherwise the director approves | `release_probe.probe_exomiser_known_answer` (runs on the laboratory) |
-| VEP cache (a new Ensembl release) | Needs its runtime image | — | Refused until a SIRALOOM update ships that worker (pinned by design) | catalogue |
+| VEP (a runtime and cache pair not in the catalogue) | VEP itself, through SIRALOOM's reader | HBB p.Glu7Val, CFTR p.Phe508del, HFE p.Cys282Tyr, GNAS p.Arg201His | Program and cache releases differ; output unreadable; an answer differs | `test_release_probe.py` |
 | ClinGen CSpec, ClinGen ERepo API, PubMed, PanelApp (live services) | Called during an analysis | — | A failed or unreadable response is a named gap for review, never "absent" | C9 | 
 
 **A predictor that quietly returns no scores on one installation** is now caught during every analysis (N29):
@@ -164,6 +164,13 @@ path analyses use and checked against known answers:
 Either failure is recorded in the analysis, written to the audit trail and stated in the report. Every unscored
 variant already has PP3/BP4 left to the reviewer, never treated as benign. Checked on real data: a predictor
 that was configured but not installed (CADD) was flagged, with 0 of 60,448 variants scored.
+
+### 2.9b Laboratory settings
+
+| Form | What can happen | What SIRALOOM does | Evidence | Status |
+|---|---|---|---|---|
+| People | ACMG settings name a predictor that is not installed; frequency criteria without gnomAD; BA1, BS1 and PM2 cut-offs in the wrong order; an order code mapped to a missing profile or panel; four-eyes sign-out with fewer than two signers | Reported on screen when the setting is saved and on the System page. A predictor the laboratory did not install is not mentioned. | `test_settings_consistency.py`; run on the local database | CONTROLLED |
+| People | A cut-off, policy or ClinGen rule changes after a case was finished | The next analysis uses it. Finished cases are **not** flagged for reanalysis (data-source updates are). | code review, 22 Dec 2026 | **OPEN** |
 
 ### 2.10 ACMG classification
 

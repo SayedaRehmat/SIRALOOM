@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 import { uiLocale } from "../lib/locale";
+import { savedMessage } from "../lib/settings-findings";
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<any>;
 type Deviation = { field_id: string; status: string };
@@ -112,8 +113,8 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   async function save(key: string, value: any, sop: string, reason: string) {
     setSaving(true); setMessage("");
     try {
-      await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim() }) });
-      setMessage(t("policies.saved"));
+      const result = await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim() }) });
+      setMessage(savedMessage(t("policies.saved"), result));
       await load();
       return true;
     } catch (e) { setMessage(e instanceof Error ? e.message : t("policies.saveFailed")); return false; }
@@ -143,7 +144,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   return (
     <section className="panel settings-section policies-panel">
       <div className="panel-head"><h2>{t("policies.title")}</h2></div>
-      {message && <p className="notice" role="status">{message}</p>}
+      {message && <p className="notice" role="status" style={{ whiteSpace: "pre-line" }}>{message}</p>}
 
       <h3 className="settings-subhead">{t("policies.callerPipelines")}</h3>
       {callerPolicy && <p className="muted">v{callerPolicy.version} · {callerPolicy.sop_reference} · {callerPolicy.approved_at ? new Date(callerPolicy.approved_at).toLocaleString(uiLocale()) : "—"}</p>}

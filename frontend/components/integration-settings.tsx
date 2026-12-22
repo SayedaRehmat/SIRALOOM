@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 import { uiLocale } from "../lib/locale";
+import { savedMessage } from "../lib/settings-findings";
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<any>;
 type Credential = { credential_id: string; name: string; key_prefix: string; created_at: string | null; last_used_at: string | null; revoked_at: string | null };
@@ -61,8 +62,8 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
   const revoke = (id: string) => run(async () => { await apiFetch(`/integration/credentials/${id}/revoke`, { method: "POST" }); });
   const retry = (id: string) => run(async () => { await apiFetch(`/integration/messages/${id}/retry`, { method: "POST" }); setNotice(t("integration.retryQueued")); });
   const savePolicy = (key: string, value: any, sop: string, reason: string) => run(async () => {
-    await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim() }) });
-    setNotice(t("policies.saved"));
+    const result = await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim() }) });
+    setNotice(savedMessage(t("policies.saved"), result));
   });
   async function loadCodes(file: File | undefined) {
     if (!file) return;
@@ -90,7 +91,7 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
       <div className="keyline"><span>HL7 v2 (OML^O21 / ORM^O01)</span><code>POST /api/v1/integration/hl7v2</code></div>
       <div className="keyline"><span>FHIR R4 (ServiceRequest bundle)</span><code>POST /api/v1/integration/fhir/orders</code></div>
     </div>
-    {notice && <div className="notice">{notice}</div>}
+    {notice && <div className="notice" style={{ whiteSpace: "pre-line" }}>{notice}</div>}
 
     <h3 className="settings-subhead">{t("integration.keys")}</h3>
     {credentials.length > 0 && <table className="data-table"><thead><tr><th>{t("integration.keyName")}</th><th>{t("integration.keyPrefix")}</th><th>{t("integration.lastUsed")}</th><th>{t("integration.status")}</th><th /></tr></thead>

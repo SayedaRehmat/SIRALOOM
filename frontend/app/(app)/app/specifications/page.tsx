@@ -5,6 +5,7 @@ import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 import { uiLocale } from "../../../../lib/locale";
 import { CutoffPack } from "../../../../components/cutoff-pack";
+import { savedMessage } from "../../../../lib/settings-findings";
 
 type Summary = { id: string; specification_id: string; version: string; gene_scope: string[]; validation_status: string; validated_for_automation: boolean; configured_criteria: string[] };
 type Citation = { source_type: "SPECIFICATION" | "LABORATORY_POLICY"; quote: string; policy_reference?: string };
@@ -47,8 +48,8 @@ function CriterionForm({ spec, code, onSaved }: { spec: Detail; code: string; on
     } catch { setError(t("specs.invalidJson")); return; }
     const cited = Object.fromEntries(Object.entries(citations).filter(([k]) => k in parameters));
     try {
-      await apiJson(`/clingen/specifications/${spec.id}/criteria/${code}/configuration`, { method: "PUT", body: JSON.stringify({ parameters, citations: cited, reason }) });
-      onSaved(`${code}: ${t("specs.saved")}`);
+      const result = await apiJson(`/clingen/specifications/${spec.id}/criteria/${code}/configuration`, { method: "PUT", body: JSON.stringify({ parameters, citations: cited, reason }) });
+      onSaved(savedMessage(`${code}: ${t("specs.saved")}`, result));
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
 
@@ -116,7 +117,7 @@ export default function SpecificationsPage() {
   return (
     <section className="page-stack">
       <header className="page-header"><div className="section-kicker">{t("specs.kicker")}</div><h1>{t("specs.title")}</h1><p>{t("specs.lead")}</p></header>
-      {message && <p className="form-message" role="status">{message}</p>}
+      {message && <p className="form-message" role="status" style={{ whiteSpace: "pre-line" }}>{message}</p>}
       <section className="panel">
       <form className="spec-filter" onSubmit={e => { e.preventDefault(); load().catch(err => setMessage(String(err))); }}>
         <label>{t("specs.gene")}<input value={gene} onChange={e => setGene(e.target.value)} placeholder="PAH" /></label>
