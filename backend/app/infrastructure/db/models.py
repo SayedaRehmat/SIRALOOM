@@ -317,6 +317,8 @@ class Analysis(Base):
     toolchain_htslib_version: Mapped[str] = mapped_column(Text, nullable=False, default=_default_toolchain_htslib_version)
     toolchain_queue: Mapped[str] = mapped_column(Text, nullable=False, default=_default_toolchain_queue)
     toolchain_snapshot: Mapped[dict] = mapped_column(JSON, default=_default_toolchain_snapshot, nullable=False)
+    # The candidate selection computed by the workflow (domain.candidate_scope); loaded only when asked for.
+    candidate_scope: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), deferred=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (
         Index(
@@ -536,6 +538,8 @@ class Annotation(Base):
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    # What candidate selection reads (domain.candidate_scope.scope_facts); NULL on rows written before it existed.
+    scope_facts: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (
         # A governed annotation observation is unique for one analysis, canonical

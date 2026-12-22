@@ -51,6 +51,7 @@ from backend.app.application.analysis import validate_analysis_input_artifact
 from backend.app.auth.authorization import get_analysis_variant_ids
 from backend.app.config import settings
 from backend.app.domain.artifact_integrity import verify_artifact_file
+from backend.app.domain.candidate_scope import scope_facts
 from backend.app.domain.enums import AnalysisStatus, StepStatus
 from backend.app.infrastructure.db.bulk import bulk_insert
 from backend.app.workflows.partition_work import PreparedAnnotation, population_chunk
@@ -1627,6 +1628,7 @@ def _annotation_rows(payloads: list[dict], *, analysis, provider, resource, batc
             raise GeneBeError(f"Duplicate provider result for canonical variant {key}")
         provenance = dict(payload.get("_siraloom_annotation_provenance") or {})
         raw = {name: value for name, value in payload.items() if name != "_siraloom_annotation_provenance"}
+        normalized = normalize_annotation_payload(provider.provider_id, raw)
         rows[key] = {
             "id": uuid4(),
             "analysis_id": analysis.id,
@@ -1649,7 +1651,8 @@ def _annotation_rows(payloads: list[dict], *, analysis, provider, resource, batc
                 datetime.fromisoformat(provenance["observed_at"]) if provenance.get("observed_at") else None
             ),
             "retry_count": int(provenance.get("retry_count", 0) or 0),
-            "payload": json_text({"raw": raw, "normalized": normalize_annotation_payload(provider.provider_id, raw)}),
+            "payload": json_text({"raw": raw, "normalized": normalized}),
+            "scope_facts": json_text(scope_facts(normalized)),
             "created_at": now,
         }
     return rows
@@ -5031,7 +5034,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 created = 0
                 from backend.app.domain.candidate_scope import compute_candidate_scope
 
-                candidate_scope = compute_candidate_scope(db, analysis)
+                candidate_scope = compute_candidate_scope(db, analysis, refresh=True)
                 batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(evidence_step)
                 # One ordered id list (no OFFSET re-scan per batch), restricted to the clinical candidates.

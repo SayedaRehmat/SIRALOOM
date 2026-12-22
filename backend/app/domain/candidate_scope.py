@@ -18,7 +18,7 @@ population observation stay in scope (absence is not evidence of being common).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from uuid import UUID
 
 DEFAULT_MAX_POPULATION_FREQUENCY = 0.05
@@ -93,6 +93,8 @@ def _consequence_qualifies(effect: str) -> bool:
     return IMPACT_ORDER[consequence_impact(effect)] >= IMPACT_ORDER["MODERATE"]
 
 
+# Above this the selection is not a short list any more and is computed when needed.
+MAX_KEPT_VARIANTS = 200_000
 FREQUENCY_ORDER = {"FAF95_MAX": 0, "GRPMAX": 1, "GLOBAL": 2}
 
 
@@ -151,6 +153,23 @@ def variant_genes(normalized: dict) -> set[str]:
     return {g.strip().upper() for g in genes if g and g.strip()}
 
 
+def scope_facts(normalized: dict) -> dict:
+    """The few fields of a normalized annotation that decide whether a variant is a candidate.
+
+    Stored beside each annotation. Reading them instead of the full annotation matters because the scope is
+    computed again at review, sign-out and report: on a genome that meant decoding five million annotations
+    inside a web request.
+    """
+    facts = {key: normalized[key] for key in ("effect", "consequence", "most_severe_consequence", "gene_symbol", "symbol")
+             if normalized.get(key)}
+    gene = normalized.get("gene")
+    if gene:
+        facts["gene"] = {"symbol": gene.get("symbol")} if isinstance(gene, dict) else gene
+    if normalized.get("annotation_quarantine"):
+        facts["annotation_quarantine"] = True
+    return facts
+
+
 def case_scope_panel_genes(db, analysis) -> set[str] | None:
     """Green genes of the panels fixed for the analysis when it was created; None without a panel.
 
@@ -162,36 +181,70 @@ def case_scope_panel_genes(db, analysis) -> set[str] | None:
     return {str(g).upper() for g in snapshot.get("genes") or []}
 
 
-def compute_candidate_scope(db, analysis) -> CandidateScope:
+def _scope_key(mode: str, threshold: float, panel: set[str] | None) -> dict:
+    return {"mode": mode, "threshold": threshold, "panel": None if panel is None else sorted(panel)}
+
+
+def compute_candidate_scope(db, analysis, *, refresh: bool = False) -> CandidateScope:
+    """The variants interpreted in this analysis.
+
+    The workflow computes it when annotation and frequencies are complete (``refresh``) and keeps it on the
+    analysis. Later readers (review, sign-out, report) reuse it while the settings that decided it are the
+    same; after a change of the laboratory's policy it is computed again from the stored data.
+    """
+    mode, threshold = scope_policy(effective_scope_configuration(db, analysis))
+    panel = case_scope_panel_genes(db, analysis)
+    key = _scope_key(mode, threshold, panel)
+    if not refresh:
+        kept = getattr(analysis, "candidate_scope", None)
+        if isinstance(kept, dict) and kept.get("key") == key:
+            ids = kept["variant_ids"]
+            return CandidateScope(mode, threshold, None if ids is None else frozenset(UUID(i) for i in ids), *kept["counts"])
+    scope = _select_candidates(db, analysis, mode, threshold, panel)
+    if refresh:
+        analysis.candidate_scope = {
+            "key": key,
+            "variant_ids": None if scope.variant_ids is None else sorted(str(i) for i in scope.variant_ids),
+            "counts": [getattr(scope, f.name) for f in fields(scope)][3:],
+        } if scope.variant_ids is None or len(scope.variant_ids) <= MAX_KEPT_VARIANTS else None
+        db.commit()
+    return scope
+
+
+def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
     """Stream the analysis' annotations and population data; never loads every payload at once."""
-    from sqlalchemy import select
+    from sqlalchemy import case, select
 
     from backend.app.infrastructure.db.models import Annotation, PopulationObservation
 
-    mode, threshold = scope_policy(effective_scope_configuration(db, analysis))
     frequency = scope_frequencies(db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.availability, PopulationObservation.allele_frequency,
-    ).where(PopulationObservation.analysis_id == analysis.id)))
+    ).where(
+        PopulationObservation.analysis_id == analysis.id,
+        PopulationObservation.population_code.in_(list(FREQUENCY_ORDER)),
+        PopulationObservation.availability == "AVAILABLE",
+    ).execution_options(yield_per=5000)))
 
-    panel = case_scope_panel_genes(db, analysis)
     seen: set[UUID] = set()
     in_scope: set[UUID] = set()
     _quarantined: set[UUID] = set()
     common = consequence = outside_panel = 0
     stream = db.execute(
-        # Only the normalized part is read: the raw provider response is about half of each payload and decoding
-        # it for every variant of a genome (twice per analysis) dominated evidence building.
-        select(Annotation.variant_id, Annotation.payload["normalized"]).where(Annotation.analysis_id == analysis.id)
+        # The full annotation is opened only for rows written before scope_facts existed.
+        select(
+            Annotation.variant_id, Annotation.scope_facts,
+            case((Annotation.scope_facts.is_(None), Annotation.payload["normalized"]), else_=None),
+        ).where(Annotation.analysis_id == analysis.id)
         # Deterministic first annotation per variant (the one the variant table displays).
         .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
-        .execution_options(yield_per=200)
+        .execution_options(yield_per=2000)
     )
-    for vid, normalized in stream:
+    for vid, facts, normalized in stream:
         if vid in seen:
             continue
         seen.add(vid)
-        normalized = normalized if isinstance(normalized, dict) else {}
+        normalized = facts if isinstance(facts, dict) else normalized if isinstance(normalized, dict) else {}
         if normalized.get("annotation_quarantine"):
             # Declined by the annotation tool (bounded quarantine): listed and disclosed, never a candidate.
             consequence += 1

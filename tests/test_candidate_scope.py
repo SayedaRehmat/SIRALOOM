@@ -168,3 +168,54 @@ def test_panel_restricts_scope_in_all_variants_mode(tmp_path):
         db.commit()
         scope = compute_candidate_scope(db, a)
     assert scope.includes(intronic_in_panel) and not scope.includes(coding_outside)
+
+
+def test_scope_facts_decide_exactly_like_the_full_annotation():
+    from itertools import product
+
+    from backend.app.domain.candidate_scope import scope_facts, scope_reason, variant_genes
+
+    effects = [{}, {"effect": "missense_variant"}, {"consequence": "intron_variant"},
+               {"effect": "", "most_severe_consequence": "stop_gained"}, {"effect": "splice_region_variant&intron_variant"}]
+    genes = [{}, {"gene": {"symbol": "BRCA1", "id": "ENSG1"}}, {"gene": {"symbol": None}, "gene_symbol": "tp53"},
+             {"gene": "MLH1"}, {"symbol": "PTEN"}]
+
+    def effect(n):
+        return n.get("effect") or n.get("consequence") or n.get("most_severe_consequence") or ""
+
+    for e, g, extra in product(effects, genes, ({}, {"annotation_quarantine": {"reason": "too long"}})):
+        full = {**e, **g, **extra, "transcripts": [{"id": "ENST1"}], "scores": {"revel": 0.9}}
+        facts = scope_facts(full)
+        assert variant_genes(facts) == variant_genes(full)
+        assert bool(facts.get("annotation_quarantine")) == bool(full.get("annotation_quarantine"))
+        for af in (None, 0.0001, 0.2):
+            assert (scope_reason("CLINICAL_CANDIDATES", 0.01, effect(facts), af, variant_genes(facts), {"BRCA1", "TP53"})
+                    == scope_reason("CLINICAL_CANDIDATES", 0.01, effect(full), af, variant_genes(full), {"BRCA1", "TP53"}))
+        assert "transcripts" not in facts and "scores" not in facts
+
+
+def test_kept_selection_is_reused_until_the_settings_change(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from backend.app.domain import candidate_scope as cs
+
+    calls = []
+    chosen = frozenset({uuid4(), uuid4()})
+
+    def select(db, analysis, mode, threshold, panel):
+        calls.append((mode, threshold))
+        return cs.CandidateScope(mode, threshold, chosen, 10, 2, 5, 3, 0, 0)
+
+    monkeypatch.setattr(cs, "_select_candidates", select)
+    db = SimpleNamespace(commit=lambda: None)
+    scope = {"mode": "CLINICAL_CANDIDATES", "max_population_frequency": 0.01}
+    analysis = SimpleNamespace(configuration={"candidate_scope": scope}, candidate_scope=None)
+    first = cs.compute_candidate_scope(db, analysis, refresh=True)
+    assert cs.compute_candidate_scope(db, analysis) == first and len(calls) == 1
+    analysis.configuration = {"candidate_scope": {**scope, "max_population_frequency": 0.05}}
+    cs.compute_candidate_scope(db, analysis)
+    assert calls[-1][1] == 0.05 and len(calls) == 2          # other cut-off: never the kept answer
+    analysis.configuration = {"candidate_scope": scope}
+    cs.compute_candidate_scope(db, analysis, refresh=True)   # annotated again: recomputed
+    assert len(calls) == 3

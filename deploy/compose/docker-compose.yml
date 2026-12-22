@@ -37,6 +37,7 @@ services:
       SIRALOOM_MAX_UPLOAD: ${SIRALOOM_MAX_UPLOAD:-2GB}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${SIRALOOM_DATA_DIR}/tls:/etc/siraloom/tls:ro
       - ${SIRALOOM_DATA_DIR}/proxy/data:/data
       - ${SIRALOOM_DATA_DIR}/proxy/config:/config
     depends_on:

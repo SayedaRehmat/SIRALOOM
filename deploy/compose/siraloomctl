@@ -12,13 +12,22 @@
 #   ./siraloomctl restore <backup>   restore into an EMPTY installation
 #   ./siraloomctl upgrade <version> [--backup-dir DIR | --skip-backup REASON]
 #                                    back up, switch version, migrate, restart
+#   ./siraloomctl supervise          (Apptainer) start and keep every service running, for systemd or a cluster job
+#   ./siraloomctl worker             (Apptainer) run an additional analysis worker on another cluster node
 #   ./siraloomctl installation-id    print the ID to send to SIRALOOM for licensing
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE"
 ENV_FILE="$HERE/.env"
-COMPOSE=(docker compose --project-directory "$HERE" -f "$HERE/docker-compose.yml")
+# Docker where it is installed, otherwise Apptainer/Singularity. SIRALOOM_ENGINE=docker|apptainer decides explicitly.
+ENGINE="${SIRALOOM_ENGINE:-$(sed -n 's/^SIRALOOM_ENGINE=//p' "$ENV_FILE" 2>/dev/null || true)}"
+if [[ -z "$ENGINE" ]]; then
+  if ! command -v docker >/dev/null && { command -v apptainer || command -v singularity; } >/dev/null; then ENGINE=apptainer; else ENGINE=docker; fi
+fi
+if [[ "$ENGINE" == apptainer ]]; then COMPOSE=("$HERE/apptainer-engine")
+else COMPOSE=(docker compose --project-directory "$HERE" -f "$HERE/docker-compose.yml"); fi
+image_present() { if [[ "$ENGINE" == apptainer ]]; then "${COMPOSE[@]}" image-present "$1"; else docker image inspect "$1" >/dev/null 2>&1; fi; }
 SERVICE_UID=10001
 
 log() { printf '\033[1;34m[siraloom]\033[0m %s\n' "$*"; }
@@ -30,9 +39,14 @@ secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:
 uuid() { cat /proc/sys/kernel/random/uuid 2>/dev/null || python3 -c 'import uuid;print(uuid.uuid4())'; }
 
 preflight() {
+  if [[ "$ENGINE" == apptainer ]]; then
+    { command -v apptainer || command -v singularity; } >/dev/null || die "Apptainer (or Singularity) is required."
+    [[ "$(id -u)" != 0 ]] || die "With Apptainer, install as a normal user (a service account), not root."
+  else
   command -v docker >/dev/null || die "Docker Engine is required (https://docs.docker.com/engine/install/)."
   docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required."
   docker info >/dev/null 2>&1 || die "Cannot talk to the Docker daemon (are you in the docker group or root?)."
+  fi
   local cpus mem_gb
   cpus=$(nproc 2>/dev/null || echo 0)
   mem_gb=$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 0)
@@ -75,6 +89,13 @@ cmd_install() {
 
   local scheme_host="${site}"
   [[ "$site" == :* ]] && scheme_host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  # Users type the port unless it is 443; without root (Apptainer) ports below 1024 are not available.
+  local https_port="${INSTALL_HTTPS_PORT:-}" http_port="${INSTALL_HTTP_PORT:-}" port_lines=""
+  if [[ "$ENGINE" == apptainer ]]; then https_port="${https_port:-8443}"; http_port="${http_port:-8080}"; fi
+  if [[ -n "$https_port" ]]; then
+    port_lines="SIRALOOM_HTTPS_PORT=$https_port"$'\n'"SIRALOOM_HTTP_PORT=${http_port:-80}"
+    [[ "$https_port" == 443 ]] || scheme_host+=":$https_port"
+  fi
   local installation_id; installation_id=$(uuid)
 
   umask 077
@@ -85,7 +106,9 @@ SIRALOOM_REGISTRY=$registry
 SIRALOOM_DATA_DIR=$data_dir
 # Quoted: Caddy accepts several addresses separated by ", ", and siraloomctl sources this file.
 SIRALOOM_SITE_ADDRESS="$site"
-SIRALOOM_TLS=$tls
+SIRALOOM_TLS="$tls"
+SIRALOOM_ENGINE=$ENGINE
+$port_lines
 SIRALOOM_MAX_UPLOAD=2GB
 
 APP_ENV=production
@@ -140,12 +163,12 @@ ENV
   umask 022
 
   log "Creating data directories under $data_dir"
-  mkdir -p "$data_dir"/{postgres,redis,artifacts,references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,backups}
-  chown -R "$SERVICE_UID:$SERVICE_UID" "$data_dir"/{artifacts,resource-cache,scratch,beat} 2>/dev/null || warn "Could not chown data directories to UID $SERVICE_UID; run as root or fix permissions."
+  mkdir -p "$data_dir"/{postgres,redis,artifacts,references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,tls,backups}
+  [[ "$ENGINE" == apptainer ]] || chown -R "$SERVICE_UID:$SERVICE_UID" "$data_dir"/{artifacts,resource-cache,scratch,beat} 2>/dev/null || warn "Could not chown data directories to UID $SERVICE_UID; run as root or fix permissions."
   chmod 700 "$data_dir"
 
   require_env
-  if ! docker image inspect "$SIRALOOM_REGISTRY/siraloom-api:$SIRALOOM_VERSION" >/dev/null 2>&1; then
+  if ! image_present "$SIRALOOM_REGISTRY/siraloom-api:$SIRALOOM_VERSION"; then
     log "Pulling images"
     "${COMPOSE[@]}" pull || die "Could not obtain images. For offline sites run: ./siraloomctl load <bundle>"
   fi
@@ -193,6 +216,7 @@ cmd_license() {
 cmd_load() {
   [[ -f "${1:-}" ]] || die "Usage: siraloomctl load <siraloom-images.tar[.gz]>"
   log "Loading images from $1"
+  if [[ "$ENGINE" == apptainer ]]; then "${COMPOSE[@]}" load "$1"; return; fi
   if [[ "$1" == *.gz ]]; then gunzip -c "$1" | docker load; else docker load -i "$1"; fi
 }
 
@@ -312,7 +336,7 @@ cmd_restore() {
   if [[ "$(cat "$src/SCOPE" 2>/dev/null)" == patient-data-and-configuration ]]; then
     warn "This backup excludes staged scientific resources; re-stage them (see resource-cache-manifest.tsv) and re-qualify before running analyses."
   fi
-  chown -R "$SERVICE_UID:$SERVICE_UID" "$SIRALOOM_DATA_DIR"/{artifacts,resource-cache} 2>/dev/null || true
+  [[ "$ENGINE" == apptainer ]] || chown -R "$SERVICE_UID:$SERVICE_UID" "$SIRALOOM_DATA_DIR"/{artifacts,resource-cache} 2>/dev/null || true
   cmd_start
   log "Restore complete. Verify with: ./siraloomctl doctor"
 }
@@ -343,7 +367,7 @@ cmd_upgrade() {
   esac
   sed -i "s/^SIRALOOM_VERSION=.*/SIRALOOM_VERSION=$target/" "$ENV_FILE"
   require_env
-  docker image inspect "$SIRALOOM_REGISTRY/siraloom-api:$target" >/dev/null 2>&1 || "${COMPOSE[@]}" pull
+  image_present "$SIRALOOM_REGISTRY/siraloom-api:$target" || "${COMPOSE[@]}" pull
   # Database migrations run automatically when the API starts.
   cmd_start
   "${COMPOSE[@]}" exec -T api siraloom version
@@ -365,8 +389,9 @@ main() {
     backup) cmd_backup "$@" ;;
     restore) cmd_restore "$@" ;;
     upgrade) cmd_upgrade "$@" ;;
+    supervise|worker) require_env; [[ "$ENGINE" == apptainer ]] || die "Only with Apptainer: Docker restarts services itself."; exec "${COMPOSE[@]}" "$command" ;;
     installation-id) cmd_installation_id ;;
-    *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
   esac
 }
 main "$@"

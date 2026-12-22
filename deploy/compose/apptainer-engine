@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+# apptainer-engine: runs the SIRALOOM services with Apptainer (Singularity) instead of Docker, for servers and
+# clusters where Docker is not allowed. No root and no daemon: every process belongs to the user who starts it.
+#
+# siraloomctl calls it with the same words it uses for Docker Compose (up, down, start, stop, ps, logs, exec,
+# pull), so install, backup, restore, upgrade and doctor are one implementation for both. Extra commands:
+#   load <images.tar.gz>   convert the images of the offline bundle to .sif files
+#   supervise              start everything and restart whatever stops (for systemd or a cluster job)
+#   worker                 run one more analysis worker here, on another node of the cluster (foreground)
+#
+# Services listen on 127.0.0.1 only. A cluster with workers on other nodes sets SIRALOOM_CLUSTER_ADDRESS to
+# this node's address on the private cluster network; the data directory must then be on shared storage.
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="$HERE/.env"
+SIF="${SIRALOOM_SIF_DIR:-$HERE/images/sif}"
+SERVICES=(postgres redis api worker beat frontend proxy)
+BIN="$(command -v apptainer || command -v singularity || true)"
+
+log() { printf '[siraloom] %s\n' "$*"; }
+die() { printf '[siraloom] %s\n' "$*" >&2; exit 1; }
+[[ -n "$BIN" ]] || die "Apptainer (or Singularity 3.8+) is not installed."
+
+sif_path() { echo "$SIF/$(echo "$1" | sed 's#^docker.io/##; s#[/:]#_#g').sif"; }
+
+load() {
+  [[ -f "${1:-}" ]] || die "Usage: siraloomctl load <siraloom-images.tar[.gz]>"
+  local archive="$1" tag
+  mkdir -p "$SIF"
+  WORK=$(mktemp -d "${TMPDIR:-/tmp}/siraloom-load.XXXXXX")
+  trap 'rm -rf "${WORK:?}"' EXIT
+  if [[ "$archive" == *.gz ]]; then gunzip -c "$archive" > "$WORK/images.tar"; else ln -s "$(realpath "$archive")" "$WORK/images.tar"; fi
+  tar -xOf "$WORK/images.tar" manifest.json | grep -o '"RepoTags":\["[^"]*"' | cut -d'"' -f4 > "$WORK/tags"
+  [[ -s "$WORK/tags" ]] || die "No images found in $archive"
+  while read -r tag; do
+    log "Converting $tag"
+    "$BIN" build --force "$(sif_path "$tag")" "docker-archive:$WORK/images.tar:$tag" >"$WORK/log" 2>&1 < /dev/null \
+      || { tail -5 "$WORK/log" >&2; die "Could not convert $tag"; }
+  done < "$WORK/tags"
+}
+
+[[ "${1:-}" == load ]] && { load "${2:-}"; exit 0; }
+
+[[ -f "$ENV_FILE" ]] || die "Not installed yet. Run: ./siraloomctl install"
+set -a; source "$ENV_FILE"; set +a
+D="${SIRALOOM_DATA_DIR:?}"
+LISTEN="127.0.0.1${SIRALOOM_CLUSTER_ADDRESS:+,$SIRALOOM_CLUSTER_ADDRESS}"
+PG_PORT="${SIRALOOM_POSTGRES_PORT:-15432}" REDIS_PORT="${SIRALOOM_REDIS_PORT:-16379}"
+WEB_PORT="${SIRALOOM_WEB_PORT:-13000}" API_PORT=8000   # 8000: siraloomctl asks the API there
+STATE="$D/run"; mkdir -p "$STATE" "$D/logs"
+
+image() {
+  case "$1" in
+    postgres) echo "${SIRALOOM_POSTGRES_IMAGE:-postgres:16-alpine}" ;;
+    redis) echo "${SIRALOOM_REDIS_IMAGE:-redis:7-alpine}" ;;
+    proxy) echo "${SIRALOOM_PROXY_IMAGE:-caddy:2.8-alpine}" ;;
+    frontend) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-web:$SIRALOOM_VERSION" ;;
+    worker) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-worker:$SIRALOOM_VERSION${SIRALOOM_WORKER_VARIANT:-}" ;;
+    api|beat) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-api:$SIRALOOM_VERSION" ;;
+    *) die "Unknown service $1" ;;
+  esac
+}
+
+private_file() { (umask 077; cat > "$1.$$"; mv "$1.$$" "$1"); }  # secrets: never on a command line
+
+# Sets ARGS (options) and CMD (command) for a service. $2: host where the database and queue run.
+describe() {
+  local host="${2:-127.0.0.1}"
+  ARGS=(--containall --cleanenv --no-home --writable-tmpfs); CMD=()
+  case "$1" in
+    postgres)
+      mkdir -p "$D/postgres" "$STATE/postgres"
+      printf '%s\n' POSTGRES_DB=siraloom POSTGRES_USER=siraloom "POSTGRES_PASSWORD=$POSTGRES_PASSWORD" "PGPORT=$PG_PORT" \
+        | private_file "$STATE/postgres.env"
+      ARGS+=(--env-file "$STATE/postgres.env" --bind "$D/postgres:/var/lib/postgresql/data"
+             --bind "$STATE/postgres:/var/run/postgresql")
+      CMD=(docker-entrypoint.sh postgres -c "listen_addresses=$LISTEN" -c "port=$PG_PORT") ;;
+    redis)
+      printf 'requirepass %s\n' "$REDIS_PASSWORD" | private_file "$STATE/redis.conf"
+      printf 'REDISCLI_AUTH=%s\n' "$REDIS_PASSWORD" | private_file "$STATE/redis.env"
+      ARGS+=(--env-file "$STATE/redis.env" --bind "$D/redis:/data" --pwd /data --bind "$STATE/redis.conf:/etc/siraloom-redis.conf:ro")
+      CMD=(redis-server /etc/siraloom-redis.conf --appendonly yes --bind ${LISTEN//,/ } --port "$REDIS_PORT") ;;
+    api|worker|beat)
+      mkdir -p "$D/scratch/tmp"
+      { cat "$ENV_FILE"; cat <<VALUES; } | private_file "$STATE/backend-$host.env"
+
+DATABASE_URL="postgresql+psycopg://siraloom:$POSTGRES_PASSWORD@$host:$PG_PORT/siraloom"
+REDIS_URL="redis://:$REDIS_PASSWORD@$host:$REDIS_PORT/0"
+TMPDIR=/data/siraloom/scratch
+LICENSE_FILE=/etc/siraloom/license/license.json
+BIND_ADDRESS=127.0.0.1
+PORT=$API_PORT
+VALUES
+      ARGS+=(--pwd /app --env-file "$STATE/backend-$host.env" --bind "$D/scratch/tmp:/tmp"
+             --bind "$D/artifacts:/data/siraloom/artifacts" --bind "$D/references:/data/references:ro"
+             --bind "${SIRALOOM_LAB_STORAGE_DIR:-$D/lab-storage}:/data/lab-storage:ro"
+             --bind "$D/resource-cache:/data/siraloom/resource-cache" --bind "$D/scratch:/data/siraloom/scratch"
+             --bind "$D/license:/etc/siraloom/license:ro" --bind "$D/beat:/data/siraloom/beat")
+      case "$1" in
+        api) CMD=(sh /app/scripts/start_api.sh) ;;
+        worker) CMD=(sh /app/scripts/start_worker.sh) ;;
+        beat) CMD=(celery -A backend.app.infrastructure.queue.celery_app.celery_app beat --loglevel=INFO
+                   --schedule=/data/siraloom/beat/celerybeat-schedule --pidfile=) ;;
+      esac ;;
+    frontend)
+      ARGS+=(--pwd /app --env "PORT=$WEB_PORT,HOSTNAME=127.0.0.1,NODE_ENV=production")
+      CMD=(node server.js) ;;
+    proxy)
+      mkdir -p "$D/tls"
+      private_file "$STATE/proxy.env" <<VALUES
+SIRALOOM_SITE_ADDRESS="$SIRALOOM_SITE_ADDRESS"
+SIRALOOM_TLS="${SIRALOOM_TLS:-internal}"
+SIRALOOM_TLS_MODE="${SIRALOOM_TLS_MODE:-directive}"
+SIRALOOM_MAX_UPLOAD="${SIRALOOM_MAX_UPLOAD:-2GB}"
+SIRALOOM_LISTEN_HTTP="${SIRALOOM_HTTP_PORT:-8080}"
+SIRALOOM_LISTEN_HTTPS="${SIRALOOM_HTTPS_PORT:-8443}"
+SIRALOOM_API_UPSTREAM="127.0.0.1:$API_PORT"
+SIRALOOM_WEB_UPSTREAM="127.0.0.1:$WEB_PORT"
+XDG_DATA_HOME=/data
+XDG_CONFIG_HOME=/config
+VALUES
+      ARGS+=(--env-file "$STATE/proxy.env" --bind "$HERE/Caddyfile:/etc/caddy/Caddyfile:ro" --bind "$D/tls:/etc/siraloom/tls:ro"
+             --bind "$D/proxy/data:/data" --bind "$D/proxy/config:/config")
+      CMD=(caddy run --config /etc/caddy/Caddyfile --adapter caddyfile) ;;
+  esac
+}
+
+started_at() { awk '{print $22}' "/proc/$1/stat" 2>/dev/null; }
+pid_of() {  # the recorded process, if it still is the one we started (a reused number is not)
+  local pid start
+  { read -r pid start < "$STATE/$1.pid"; } 2>/dev/null || return 1
+  [[ -n "$start" && "$(started_at "$pid")" == "$start" ]] && echo "$pid"
+}
+running() { pid_of "$1" >/dev/null; }
+forget() { rm -f "${STATE:?}/${1:?}.pid"; }
+
+start_service() {
+  running "$1" && return 0
+  local sif pid; sif=$(sif_path "$(image "$1")")
+  [[ -f "$sif" ]] || die "Image $(image "$1") is not here ($sif). Run: ./siraloomctl load images/<bundle>.tar.gz"
+  describe "$1"
+  # Its own process group, so stopping it also stops everything it started.
+  setsid "$BIN" exec "${ARGS[@]}" "$sif" "${CMD[@]}" >> "$D/logs/$1.log" 2>&1 < /dev/null &
+  pid=$!
+  echo "$pid $(started_at "$pid")" > "$STATE/$1.pid"
+  log "Started $1"
+}
+
+stop_service() {
+  local pid signal=TERM
+  pid=$(pid_of "$1") || { forget "$1"; return 0; }
+  [[ "$1" == postgres ]] && signal=INT   # "fast" shutdown: disconnects clients, ends cleanly
+  kill -"$signal" -- "-$pid" 2>/dev/null || true
+  for _ in $(seq 1 60); do running "$1" || break; sleep 0.5; done
+  if running "$1"; then kill -KILL -- "-$pid" 2>/dev/null || true; fi
+  forget "$1"; log "Stopped $1"
+}
+
+run_in() { local service="$1"; shift; describe "$service"; "$BIN" exec "${ARGS[@]}" "$(sif_path "$(image "$service")")" "$@"; }
+
+wait_for() {
+  for _ in $(seq 1 90); do
+    case "$1" in
+      postgres) run_in postgres pg_isready -q -h 127.0.0.1 -p "$PG_PORT" -U siraloom 2>/dev/null && return 0 ;;
+      redis) [[ "$(run_in redis redis-cli -p "$REDIS_PORT" ping 2>/dev/null)" == PONG ]] && return 0 ;;
+      api) run_in api python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:$API_PORT/api/v1/ready', timeout=3)" >/dev/null 2>&1 && return 0 ;;
+      *) return 0 ;;
+    esac
+    running "$1" || { tail -5 "$D/logs/$1.log" >&2; die "$1 stopped while starting. See $D/logs/$1.log"; }
+    sleep 1
+  done
+  die "$1 did not become ready. See $D/logs/$1.log"
+}
+
+up() {
+  local service
+  for service in postgres redis; do start_service "$service"; done
+  for service in postgres redis; do wait_for "$service"; done
+  start_service api; wait_for api
+  for service in worker beat frontend proxy; do start_service "$service"; done
+}
+
+down() { local i; for ((i=${#SERVICES[@]}-1; i>=0; i--)); do stop_service "${SERVICES[i]}"; done; }
+
+[[ "$(id -u)" != 0 ]] || die "Run this as a normal user (a service account), not root."
+command="${1:-}"; shift || true
+case "$command" in
+  up) up ;;
+  down) down ;;
+  start) for s in "$@"; do start_service "$s"; wait_for "$s"; done ;;
+  stop) for s in "$@"; do stop_service "$s"; done ;;
+  ps)
+    if [[ "${1:-}" == -q ]]; then pid_of "${!#}" || true
+    else for s in "${SERVICES[@]}"; do if running "$s"; then echo "$s running"; else echo "$s stopped"; fi; done; fi ;;
+  logs)
+    args=(); files=()
+    for a in "$@"; do case "$a" in --tail=*) args+=(-n "${a#--tail=}") ;; -f) args+=(-F) ;; *) files+=("$D/logs/$a.log") ;; esac; done
+    (( ${#files[@]} )) || files=("$D"/logs/*.log)
+    exec tail "${args[@]}" "${files[@]}" ;;
+  exec)
+    [[ "${1:-}" == -T ]] && shift
+    run_in "$@" ;;
+  image-present) [[ -f "$(sif_path "$1")" ]] ;;
+  pull)
+    mkdir -p "$SIF"
+    for s in "${SERVICES[@]}"; do
+      [[ -f "$(sif_path "$(image "$s")")" ]] || "$BIN" build "$(sif_path "$(image "$s")")" "docker://$(image "$s")"
+    done ;;
+  supervise)
+    trap 'down; exit 0' TERM INT
+    up
+    while true; do
+      sleep 10 & wait $! || true
+      for s in "${SERVICES[@]}"; do
+        running "$s" || { log "$s stopped; starting it again"; start_service "$s"; }
+      done
+    done ;;
+  worker)
+    [[ -n "${SIRALOOM_CLUSTER_ADDRESS:-}" ]] || die "Set SIRALOOM_CLUSTER_ADDRESS in .env to the main node's private address and restart it."
+    describe worker "$SIRALOOM_CLUSTER_ADDRESS"
+    exec "$BIN" exec "${ARGS[@]}" "$(sif_path "$(image worker)")" "${CMD[@]}" ;;
+  *) die "Unknown command '$command'" ;;
+esac
