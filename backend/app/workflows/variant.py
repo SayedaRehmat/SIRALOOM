@@ -54,7 +54,7 @@ from backend.app.domain.artifact_integrity import verify_artifact_file
 from backend.app.domain.candidate_scope import can_be_candidate, scope_facts
 from backend.app.domain.variant_manifest import partition_span
 from backend.app.domain.enums import AnalysisStatus, StepStatus
-from backend.app.infrastructure.db.bulk import bulk_insert
+from backend.app.infrastructure.db.bulk import bulk_insert, copy_insert
 from backend.app.workflows.partition_work import PreparedAnnotation, population_chunk
 from backend.app.domain.local_uri import local_path_from_uri
 from backend.app.domain.normalization import (
@@ -3998,7 +3998,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
 
                     unreadable_population_records: list[dict] = []
                     population_variant_total = 0
-                    population_context = {"analysis_id": analysis.id, "resource_id": resource.id, "now": _now()}
+                    population_context = {"analysis_id": analysis.id, "resource_id": resource.id, "now": _now(),
+                                          "as_copy_text": db.get_bind().dialect.name == "postgresql"}
                     # Reading the frequency file and building rows runs in helper processes when the provider
                     # is the local file; this process stores the chunks in order.
                     use_helpers = type(provider) is LocalGnomADTabixProvider and _annotation_parallelism(analysis, db) > 1
@@ -4078,10 +4079,15 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 )
                                 db.commit()
                                 raise
-                            direct_count += bulk_insert(db, PopulationObservation, [
-                                row for row in result.rows
-                                if (row["variant_id"], row["population_code"]) not in existing_codes
-                            ])
+                            if result.copy is not None:
+                                prepared_rows = result.copy if not existing_codes else result.copy.without(
+                                    ("variant_id", "population_code"), {(str(v), code) for v, code in existing_codes})
+                                direct_count += copy_insert(db, PopulationObservation, prepared_rows)
+                            else:
+                                direct_count += bulk_insert(db, PopulationObservation, [
+                                    row for row in result.rows
+                                    if (row["variant_id"], row["population_code"]) not in existing_codes
+                                ])
                             unreadable_population_records.extend(result.unreadable)
                             outcome_counts = dict(result.outcomes)
                             chunk_execution.metadata_json = {

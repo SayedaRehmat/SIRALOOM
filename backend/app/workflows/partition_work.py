@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
-from backend.app.infrastructure.db.bulk import json_text
+from backend.app.infrastructure.db.bulk import CopyRows, json_text
 
 
 @dataclass
@@ -30,6 +30,7 @@ class PreparedAnnotation:
 @dataclass
 class PreparedPopulation:
     rows: list[dict[str, Any]] = field(default_factory=list)
+    copy: CopyRows | None = None      # the same rows as text, instead of ``rows``
     outcomes: Counter = field(default_factory=Counter)
     unreadable: list[dict[str, Any]] = field(default_factory=list)
     request_fingerprints: list[str] = field(default_factory=list)
@@ -112,4 +113,8 @@ def population_chunk(provider, pending: list[tuple[Any, UUID]], context: dict[st
         if sample is not None:
             out.request_fingerprints.append(sample.request_fingerprint)
             out.response_hashes.append(sample.response_sha256)
+    if context.get("as_copy_text"):
+        from backend.app.infrastructure.db.models import PopulationObservation
+
+        out.copy, out.rows = CopyRows.encode(PopulationObservation, out.rows), []
     return out

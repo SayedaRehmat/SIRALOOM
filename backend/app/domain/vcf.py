@@ -3,6 +3,7 @@ import gzip
 import json
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Iterator
 
 from backend.app.domain.schemas import CanonicalVariant
@@ -464,6 +465,7 @@ def _sample_calls_for_alt(
     return projected
 
 
+@lru_cache(maxsize=4096)
 def _zygosity(genotype: str | None) -> str:
     if not genotype or genotype == ".":
         return "NO_CALL"
