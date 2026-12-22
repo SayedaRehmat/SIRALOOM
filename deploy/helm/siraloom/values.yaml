@@ -69,7 +69,8 @@ api:
 worker:
   replicas: 2
   concurrency: 2
-  resources: { requests: { cpu: "2", memory: 8Gi }, limits: { memory: 16Gi } }
+  # A whole genome needs up to 33 GB at its peak; panels and exomes stay below 16 GB.
+  resources: { requests: { cpu: "2", memory: 8Gi }, limits: { memory: 40Gi } }
   partitionCpuCapacity: 4
   partitionMemoryMb: 8192
 web:

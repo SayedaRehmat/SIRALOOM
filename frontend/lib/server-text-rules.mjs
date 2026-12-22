@@ -138,6 +138,45 @@ export const SERVER_TEXT_RULES = [
   r("Clinical context is frozen for an active analysis .*", "البيانات السريرية مجمدة أثناء تشغيل التحليل لأنه استخدمها بالفعل. انتظر انتهاء التحليل قبل تسجيل نسخة جديدة."),
   r("matching successful qualification is required before approval", "يلزم تأهيل ناجح مطابق قبل طلب الاعتماد"),
   r("No approved phenotype prioritisation resource .*", "لا يوجد مورد معتمد لترتيب المتغيرات حسب النمط الظاهري (مثل Exomiser). سجّله وأهّله واعتمده في الموارد أولاً."),
+  // Report preparation and sign-out: what is still missing
+  r("Report generation is blocked until classification review and reportability are finalized: (.*)", "لا يمكن إعداد التقرير بعد؛ المتبقي: {1}"),
+  r("The file holds (\\d+) record\\(s\\) that SIRALOOM does not interpret .*", "يحتوي الملف على $1 سجل لا يفسره SIRALOOM (مثل المتغيرات البنيوية أو عدد النسخ). يجب أن يبيّن شخص مخوّل بتوقيع التقارير كيف تُعالج (تبويب الجودة، سجلات الملف)."),
+  r("Every record of this file was interpreted; no statement is needed", "جرى تفسير كل سجلات الملف؛ لا حاجة إلى بيان"),
+  r("The counts changed; refresh the page and read them again", "تغيرت الأعداد؛ حدّث الصفحة وراجعها من جديد"),
+  r("Laboratory policy requires independent sign-out: .*", "سياسة المختبر تشترط توقيعاً مستقلاً: لا يمكن لمن أعد التقرير أن يوقعه"),
+  r("Analysis status (\\S+) is not report-eligible", "حالة التحليل ({1}) لا تسمح بإعداد تقرير"),
+  r("Clinical report requires an organization-bound assay QC profile", "يحتاج التقرير السريري إلى ملف جودة للفحص معتمد في المختبر"),
+  r("Clinical report requires an active assay QC profile with configured rules", "يحتاج التقرير السريري إلى ملف جودة فعّال يتضمن قواعد"),
+  r("Clinical report requires a reviewed technical QC assessment", "يحتاج التقرير السريري إلى تقييم جودة تقنية تمت مراجعته"),
+  r("Clinical report requires a PASS technical QC assessment \\(current gate: (\\S+)\\)", "يحتاج التقرير السريري إلى تقييم جودة تقنية ناجح (الحالي: {1})"),
+  r("Technical QC (?:observations changed after assessment|metrics do not match the persisted observations|assessment (?:requires reassessment|does not match) .*)", "تغيرت بيانات الجودة أو قواعدها بعد التقييم؛ أعد تقييم الجودة"),
+  r("No variant classification is available for final reporting", "لا يوجد تصنيف لأي متغير يمكن إدراجه في التقرير"),
+  r("Variant (.+?) classification is not FINAL \\+ APPROVED", "تصنيف المتغير $1 لم يُعتمد نهائياً بعد"),
+  r("Variant (.+?) (?:has no reviewed confirmation or not-required decision|has an? (?:unreviewed|unresolved|completed|waived) .*|requires confirmation before .*)", "المتغير $1 يحتاج إلى قرار تأكيد مُراجَع (تبويب المراجعة، التأكيد)"),
+  r("Variant (.+?) reportability (?:is|decision is) not .*", "قرار إدراج المتغير $1 في التقرير لم يُعتمد نهائياً بعد"),
+  r("Apply the laboratory's approved reporting policy to the test scope .*", "طبّق سياسة المختبر المعتمدة للإبلاغ على نطاق الفحص وسياق الحالة؛ التصنيف وحده لا يحدد ما يُدرج في التقرير."),
+  r("Reviewer: (.*)", "المراجع: $1"),
+  r("Reviewer opened interpretation for review", "فتح المراجع التفسير للمراجعة"),
+  r("A newer report version was finalized\\.", "اعتُمدت نسخة أحدث من التقرير."),
+  r("Case export failed\\..*", "تعذر تصدير الحالة. تواصل مع مسؤول المختبر."),
+  r("Case export failed after the configured number of attempts\\..*", "تعذر تصدير الحالة بعد عدة محاولات. تواصل مع مسؤول المختبر."),
+  // Evidence statements
+  r("Gene, transcript, and consequence annotations describe .*", "بيانات الجين والنسخة والأثر تصف النتيجة الجزيئية المتوقعة للمتغير."),
+  r("(?:Provider-derived p|P)opulation observation is available for (.+?); .*", "توجد بيانات تكرار سكاني لـ $1؛ لا تُسند إليها قوة معيار ACMG هنا."),
+  r("Direct ClinVar (\\S+) (\\S+) was retrieved .*", "سجل ClinVar $1 $2 من الإصدار المعتمد، محفوظ كدليل من قاعدة بيانات سريرية."),
+  r("OMIM lists this gene-phenotype relationship \\(mapping key (.+?)\\); .*", "تذكر OMIM هذه العلاقة بين الجين والمرض (مفتاح التعيين $1)؛ هي سياق للجين ولا تصنف المتغير."),
+  r("ClinGen VCEP evidence repository contains .*", "يحتوي مستودع ClinGen على تقييم من لجنة خبراء لهذا المتغير؛ محفوظ كدليل وليس تصنيف SIRALOOM النهائي."),
+  r("ClinGen Gene-Disease Validity provides .*", "تقدم ClinGen تقييماً لصحة العلاقة بين الجين والمرض؛ هو دليل سياقي ولا يصنف المتغير."),
+  r("Structured HPO phenotype context is available .*", "توجد أعراض HPO للحالة تساعد في الترتيب والصلة؛ وليست وحدها دليلاً على الإمراض."),
+  r("A structured gene-disease association is recorded .*", "سُجلت علاقة بين الجين والمرض كدليل سياقي؛ تحتاج صحتها وقوتها إلى مراجعة المصدر."),
+  r("The annotation provider returned a ClinVar-derived .*", "أعادت أداة الشرح تقييماً من ClinVar لهذا المتغير؛ يحتاج إلى مراجعة المصدر قبل الاستخدام السريري."),
+  r("Computational predictor observations are available; .*", "توجد درجات من أدوات التنبؤ الحاسوبية؛ تحتاج إلى تفسير وفق المعيار والجين قبل الاستخدام السريري."),
+  r("Splicing prediction observations are available; .*", "توجد درجات للتنبؤ بالتضفير؛ لا تكفي وحدها لإثبات معيار سريري."),
+  r("The annotation provider returned an ACMG-oriented assertion\\..*", "أعادت أداة الشرح تقييماً على نمط ACMG؛ محفوظ كما ورد ولا يعادل تصنيفاً نهائياً مُراجَعاً."),
+  r("ClinVar lists (\\S+) variant record\\(s\\) at (\\S+) residue (\\S+); used for PS1/PM5 review\\.", "تذكر ClinVar $1 سجل متغير عند الموضع $3 على $2؛ تُستخدم لمراجعة PS1/PM5."),
+  r("HGMD Professional lists this variant as (.+?)\\. The reviewer assesses .*", "تذكر HGMD Professional هذا المتغير بالفئة $1. يقيّم المراجع المنشورات المذكورة؛ فئة HGMD وحدها ليست دليل ACMG."),
+  r("Versioned HPO disease-phenotype assertions are available .*", "توجد علاقات HPO موثقة الإصدار بين الأمراض والأعراض للمراجعة؛ وليست دليلاً تشخيصياً أو تصنيفياً مثبتاً."),
+  r("Population observations are unavailable for one or more annotated variants\\..*", "لا تتوفر بيانات تكرار سكاني لمتغير واحد أو أكثر. غياب البيانات لا يعني أن التكرار صفر؛ يلزم مراجعة بشرية للتصنيف."),
 ];
 
 export function translateWith(rules, text, word = (code) => code) {
@@ -145,7 +184,9 @@ export function translateWith(rules, text, word = (code) => code) {
     const match = pattern.exec(text);
     if (!match) continue;
     return arabic
-      .replace(/\{(\d)\}/g, (_, n) => { const part = match[Number(n)] ?? ""; const inner = translateWith(rules, part, word); return inner === part ? word(part) : inner; })
+      .replace(/\{(\d)\}/g, (_, n) => { const one = (part) => { const inner = translateWith(rules, part, word); return inner === part ? word(part) : inner; };
+        const part = match[Number(n)] ?? ""; const whole = one(part);
+        return whole === part && part.includes("; ") ? part.split("; ").map(one).join("؛ ") : whole; })
       .replace(/\$(\d)/g, (_, n) => match[Number(n)] ?? "").trim();
   }
   return text;

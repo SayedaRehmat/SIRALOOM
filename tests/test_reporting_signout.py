@@ -1,16 +1,22 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from backend.app.api.v1.quality import RecordStatementInput, state_record_handling
+from backend.app.domain.record_disposition import record_disposition
+from backend.app.reporting.service import _excluded_record_disclosure
 from backend.app.domain.report_integrity import (
     REPORT_CONTENT_INTEGRITY_VERSION,
     report_content_sha256,
 )
 from backend.app.infrastructure.db.base import Base
 from backend.app.infrastructure.db.models import (
+    OrganizationMembership,
     ACMGAssessment,
     Analysis,
     AnalysisPartition,
@@ -596,7 +602,7 @@ def test_clinical_qc_requires_reassessment_after_new_observation():
             "gvcf_reference_blocks": 2,
             "gvcf_unresolved_variant_records": 0,
             "structural_variant_records": 1,
-        }, 3),
+        }, 1),
         ({"telomere_records": 1}, 1),
         ({"telomere_after_contig_records": 1}, 1),
     ],
@@ -616,16 +622,55 @@ def test_signout_rejects_reports_when_unsupported_routed_records_were_preserved_
 
     assert not eligible
     assert any(
-        f"{expected_count} preserved GVCF/SV/telomere record(s)" in error
+        f"{expected_count} record(s) that SIRALOOM does not interpret" in error
         for error in errors
     )
-    with pytest.raises(Exception, match="preserved GVCF/SV/telomere record"):
+    with pytest.raises(Exception, match="does not interpret"):
         finalize_report(
             db, report_id=report.id, approver_id=reviewer.id,
             reason="Attempt sign-out while a routed VCF record is unreviewed",
         )
     db.refresh(report)
     assert report.status == "DRAFT"
+
+
+def _normalized(db, analysis, routing):
+    step = WorkflowStep(
+        id=uuid4(), analysis_id=analysis.id, step_id="normalize", step_order=2,
+        status="SUCCEEDED", attempt=1, input_artifacts=[], output_artifacts=[], metadata_json={"routing": routing},
+    )
+    db.add(step)
+    db.commit()
+    return step
+
+
+def test_gvcf_reference_blocks_do_not_stop_a_report():
+    db, _reviewer, analysis, _report = seed_finalizable_report()
+    _normalized(db, analysis, {"gvcf_reference_blocks": 90000, "mitochondrial_variant_records": 4, "source_record_count": 95000})
+    assert final_report_eligibility(db, analysis_id=analysis.id) == (True, [])
+    assert "4 mitochondrial record(s)" in _excluded_record_disclosure(db, analysis.id)
+
+
+def test_a_signatory_statement_opens_the_report_and_is_printed_in_it():
+    db, reviewer, analysis, _report = seed_finalizable_report()
+    step = _normalized(db, analysis, {"structural_variant_records": 3, "cnv_variant_records": 2})
+    principal = SimpleNamespace(user_id=reviewer.id, organization_id=reviewer.organization_id, role="lab_director")
+    db.add(OrganizationMembership(id=uuid4(), organization_id=reviewer.organization_id, user_id=reviewer.id,
+                                  role="lab_director", status="ACTIVE", created_at=datetime.now(UTC)))
+    db.commit()
+    shown = record_disposition(db, analysis.id)
+    assert shown["statement_missing"] and shown["statement_counts"] == {"STRUCTURAL": 3, "COPY_NUMBER": 2}
+    reason = "Structural and copy-number calls are reported by the CNV pipeline."
+    with pytest.raises(HTTPException, match="counts changed"):
+        state_record_handling(analysis.id, RecordStatementInput(counts={"STRUCTURAL": 1}, reason=reason), db, principal)
+    state_record_handling(analysis.id, RecordStatementInput(counts=shown["statement_counts"], reason=reason), db, principal)
+    assert final_report_eligibility(db, analysis_id=analysis.id) == (True, [])
+    text = _excluded_record_disclosure(db, analysis.id)
+    assert "3 structural variant record(s), 2 copy-number record(s)" in text and "reported by the CNV pipeline" in text
+    # Other counts (a new run of the step) need a new statement.
+    step.metadata_json = {"routing": {"structural_variant_records": 4, "cnv_variant_records": 2}}
+    db.commit()
+    assert record_disposition(db, analysis.id)["statement_missing"]
 
 
 def test_report_generation_and_signout_eligibility_reject_classification_outside_manifest():

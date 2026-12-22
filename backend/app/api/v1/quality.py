@@ -7,6 +7,7 @@ from sqlalchemy import or_, select
 from backend.app.auth.authorization import (
     CASE_WRITE_ROLES,
     READ_ROLES,
+    REPORT_FINALIZE_ROLES,
     REVIEW_ROLES,
     get_accessible_analysis,
     require_analysis_artifact,
@@ -16,6 +17,7 @@ from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import Artifact, Assay, TechnicalQCObservation, QCAssessment
 from backend.app.infrastructure.db.session import get_db
+from backend.app.domain.record_disposition import EVENT as RECORD_STATEMENT_EVENT, record_disposition
 from backend.app.domain.quality_provenance import qc_observation_snapshot, validate_qc_source_artifact
 from backend.app.quality import assess_metrics, normalize_rules
 
@@ -179,6 +181,39 @@ def get_quality(analysis_id: UUID, db=Depends(get_db), principal: Principal=Depe
                              "clinical_gate_status":x.gate_status if assessment_is_current(x) else "REASSESSMENT_REQUIRED",
                              "reviewer_note":x.reviewer_note,"reviewed_by":x.reviewed_by,"reviewed_at":x.reviewed_at.isoformat() if x.reviewed_at else None,
                              "created_at":x.created_at.isoformat()} for x in assessments]}
+
+class RecordStatementInput(BaseModel):
+    counts: dict[str, int]
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+@router.get("/analyses/{analysis_id}/quality/records")
+def get_record_disposition(analysis_id: UUID, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
+    """What happened to every record of the delivered file."""
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    require_role(principal, READ_ROLES)
+    return record_disposition(db, analysis.id)
+
+
+@router.post("/analyses/{analysis_id}/quality/records/statement")
+def state_record_handling(analysis_id: UUID, body: RecordStatementInput, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
+    """A signatory states how the records SIRALOOM does not interpret are handled. Bound to the counts that were shown."""
+    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    require_role(principal, REPORT_FINALIZE_ROLES)
+    _lock_analysis_for_qc_write(db, analysis)
+    needed = record_disposition(db, analysis.id)["statement_counts"]
+    if not needed:
+        raise HTTPException(409, "Every record of this file was interpreted; no statement is needed")
+    if body.counts != needed:
+        raise HTTPException(409, "The counts changed; refresh the page and read them again")
+    if len(body.reason.strip()) < 10:
+        raise HTTPException(422, "Write how these records are handled (at least 10 characters)")
+    AuditService(db).record(event_type=RECORD_STATEMENT_EVENT, case_id=analysis.case_id, analysis_id=analysis.id,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="ANALYSIS", subject_id=str(analysis.id),
+        operation="APPROVE", after_state={"counts": needed}, reason=body.reason.strip())
+    db.commit()
+    return record_disposition(db, analysis.id)
+
 
 @router.post("/analyses/{analysis_id}/quality/assess")
 def assess_quality(analysis_id: UUID, body: QCAssessmentInput, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):

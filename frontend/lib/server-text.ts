@@ -13,6 +13,12 @@ export function serverText(language: AppLanguage, value: unknown): string {
   return language === "ar" ? translateWith(SERVER_TEXT_RULES, text, word) : text;
 }
 
+/** The Arabic name of a code when the page is Arabic; undefined when there is none. */
+export function enumText(value: unknown): string | undefined {
+  const arabic = typeof document !== "undefined" && document.documentElement.lang === "ar";
+  return arabic ? ENUM_AR[String(value).trim().toUpperCase().replaceAll(" ", "_")] : undefined;
+}
+
 /** The reason of a refused request, in the language of the page. */
 export function errorText(value: unknown): string {
   const arabic = typeof document !== "undefined" && document.documentElement.lang === "ar";

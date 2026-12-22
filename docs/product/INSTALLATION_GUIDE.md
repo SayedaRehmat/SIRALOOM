@@ -139,6 +139,15 @@ helm install siraloom ./helm/siraloom -n siraloom --create-namespace \
 | `image.workerVariant=-vep112` (or `-vep113`, `-vep114`, `-vep115`) | Laboratories on an older Ensembl release. |
 | `worker.replicas` | Scale analysis capacity. |
 | `licensing.existingLicenseSecret` | Mount the activated license. |
+| `storage.labStorage.existingClaim` | The sequencer's or secondary-analysis share, read-only: files are imported in place instead of uploaded. |
+| `database.storageSize` | One whole genome needs about 45 GB until it is archived. Use 500 GB or more for genomes. |
+| `worker.resources.limits.memory` | 40 GB is enough for one whole genome per worker pod. Panels and exomes need less than 16 GB. |
+| `policy.archiveAfterDays` | Archive finished analyses after this many days, so that the database does not fill. |
+
+An upgrade is `helm upgrade` with the chart of the new package. The installation number and all data are kept, the
+database is migrated once, and a changed setting restarts the services that use it.
+
+Without internet access, load `images/siraloom-images-<version>.tar.gz` into your own registry and set `image.registry`.
 
 Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure Files or EFS.
 

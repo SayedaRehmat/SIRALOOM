@@ -371,6 +371,38 @@ export type TranslationKey =
   | "quality.minDepth"
   | "quality.coverageFile"
   | "quality.genesRecorded"
+  | "quality.records"
+  | "quality.recordsHelp"
+  | "quality.recordsTotal"
+  | "quality.recordsVariants"
+  | "quality.recordsAll"
+  | "quality.recordKind"
+  | "quality.recordCount"
+  | "quality.recordHandling"
+  | "quality.recordStated"
+  | "quality.recordNamed"
+  | "quality.recordInfo"
+  | "quality.recordStatement"
+  | "quality.recordStatementPlaceholder"
+  | "quality.recordStatementSave"
+  | "quality.recordStatementSaved"
+  | "quality.recordStatementRole"
+  | "quality.recordStatementDone"
+  | "quality.recordShow"
+  | "quality.kind_STRUCTURAL"
+  | "quality.kind_COPY_NUMBER"
+  | "quality.kind_REPEAT_EXPANSION"
+  | "quality.kind_MITOCHONDRIAL"
+  | "quality.kind_GVCF_UNRESOLVED"
+  | "quality.kind_SPANNING_UNRESOLVED"
+  | "quality.kind_SYMBOLIC_BESIDE"
+  | "quality.kind_TELOMERE"
+  | "quality.kind_TELOMERE_AFTER"
+  | "quality.kind_NON_PRIMARY"
+  | "quality.kind_REFERENCE_ONLY"
+  | "quality.kind_GVCF_REFERENCE_BLOCKS"
+  | "quality.kind_UNREADABLE"
+  | "quality.kind_NOT_ANNOTATED"
   | "quality.coverageGaps"
   | "quality.threshold"
   | "quality.noPanel"
@@ -1810,19 +1842,19 @@ export type TranslationKey =
 
 export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> = {
   en: {
-    "review.pending": "PENDING",
-    "review.inReview": "IN_REVIEW",
-    "review.moreEvidence": "MORE_EVIDENCE",
-    "review.approved": "APPROVED",
-    "review.pathogenic": "PATHOGENIC",
-    "review.likelyPathogenic": "LIKELY_PATHOGENIC",
+    "review.pending": "Pending",
+    "review.inReview": "In review",
+    "review.moreEvidence": "More evidence",
+    "review.approved": "Approved",
+    "review.pathogenic": "Pathogenic",
+    "review.likelyPathogenic": "Likely pathogenic",
     "review.vus": "VUS",
-    "review.likelyBenign": "LIKELY_BENIGN",
-    "review.benign": "BENIGN",
-    "review.report": "REPORT",
-    "review.reviewDisposition": "REVIEW",
-    "review.doNotReport": "DO_NOT_REPORT",
-    "review.notDetermined": "NOT_DETERMINED",
+    "review.likelyBenign": "Likely benign",
+    "review.benign": "Benign",
+    "review.report": "Report",
+    "review.reviewDisposition": "Review",
+    "review.doNotReport": "Do not report",
+    "review.notDetermined": "Not determined",
     "review.all": "All",
     "review.loading": "Loading…",
     "review.refreshQueue": "Refresh clinical queue",
@@ -2494,6 +2526,38 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.minDepth": "Minimum depth",
     "quality.coverageFile": "Coverage file",
     "quality.genesRecorded": "genes recorded",
+    "quality.records": "Records in the file",
+    "quality.recordsHelp": "Every record of the delivered file, and what SIRALOOM did with it. Nothing is dropped silently.",
+    "quality.recordsTotal": "records in the file",
+    "quality.recordsVariants": "variants interpreted",
+    "quality.recordsAll": "Every record was interpreted.",
+    "quality.recordKind": "Kind of record",
+    "quality.recordCount": "Number",
+    "quality.recordHandling": "What happens",
+    "quality.recordStated": "Not interpreted here; a statement is needed before the report",
+    "quality.recordNamed": "Not interpreted; listed and named in the report",
+    "quality.recordInfo": "No variant to interpret; counted only",
+    "quality.recordStatement": "How does the laboratory handle these records?",
+    "quality.recordStatementPlaceholder": "For example: structural and copy-number calls are assessed by the CNV pipeline under a separate report.",
+    "quality.recordStatementSave": "Record statement",
+    "quality.recordStatementSaved": "Statement recorded. The report will name these records.",
+    "quality.recordStatementRole": "A person who may sign reports must write this statement.",
+    "quality.recordStatementDone": "Laboratory statement",
+    "quality.recordShow": "Show the records",
+    "quality.kind_STRUCTURAL": "Structural variants",
+    "quality.kind_COPY_NUMBER": "Copy-number changes",
+    "quality.kind_REPEAT_EXPANSION": "Repeat expansions",
+    "quality.kind_MITOCHONDRIAL": "Mitochondrial variants",
+    "quality.kind_GVCF_UNRESOLVED": "gVCF sites without a clear alternate allele",
+    "quality.kind_SPANNING_UNRESOLVED": "Star (*) records whose deletion is not in the file",
+    "quality.kind_SYMBOLIC_BESIDE": "Symbolic alleles written beside a variant (the variant itself was interpreted)",
+    "quality.kind_TELOMERE": "Telomere coordinates",
+    "quality.kind_TELOMERE_AFTER": "Positions after the end of a chromosome",
+    "quality.kind_NON_PRIMARY": "Sequences outside the main chromosomes",
+    "quality.kind_REFERENCE_ONLY": "Positions equal to the reference",
+    "quality.kind_GVCF_REFERENCE_BLOCKS": "gVCF blocks equal to the reference",
+    "quality.kind_UNREADABLE": "Unreadable records",
+    "quality.kind_NOT_ANNOTATED": "Records the annotation tool declined",
     "quality.coverageGaps": "Coverage gaps in genes in scope",
     "quality.threshold": "Threshold",
     "quality.noPanel": "No panel selected: all reported genes are in scope",
@@ -3447,9 +3511,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.selected": "Selected",
     "workspace.open": "Open",
     "workspace.evidenceSection": "EVIDENCE",
-    "workspace.reviewSection": "REVIEW",
+    "workspace.reviewSection": "Review",
     "workspace.decisionHistory": "DECISION HISTORY",
-    "workspace.reportSection": "REPORT",
+    "workspace.reportSection": "Report",
     "workspace.auditSection": "AUDIT & PROVENANCE",
     "workspace.auditLead": "Workflow, resource, evidence, review and report events.",
     "workspace.footer": "Results are subject to laboratory review and validation.",
@@ -4293,6 +4357,38 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.minDepth": "الحد الأدنى للعمق",
     "quality.coverageFile": "ملف التغطية",
     "quality.genesRecorded": "جين مسجل",
+    "quality.records": "سجلات الملف",
+    "quality.recordsHelp": "كل سجل في الملف المُسلَّم وما فعله SIRALOOM به. لا يُحذف شيء دون إظهاره.",
+    "quality.recordsTotal": "سجل في الملف",
+    "quality.recordsVariants": "متغير جرى تفسيره",
+    "quality.recordsAll": "جرى تفسير كل السجلات.",
+    "quality.recordKind": "نوع السجل",
+    "quality.recordCount": "العدد",
+    "quality.recordHandling": "ما الذي يحدث",
+    "quality.recordStated": "لا يُفسَّر هنا؛ يلزم بيان قبل التقرير",
+    "quality.recordNamed": "لم يُفسَّر؛ مدرج ومذكور في التقرير",
+    "quality.recordInfo": "لا يوجد متغير للتفسير؛ يُحسب فقط",
+    "quality.recordStatement": "كيف يتعامل المختبر مع هذه السجلات؟",
+    "quality.recordStatementPlaceholder": "مثال: تُقيَّم المتغيرات البنيوية وتغيرات عدد النسخ في مسار CNV ضمن تقرير منفصل.",
+    "quality.recordStatementSave": "تسجيل البيان",
+    "quality.recordStatementSaved": "سُجل البيان. سيذكر التقرير هذه السجلات.",
+    "quality.recordStatementRole": "يجب أن يكتب هذا البيان شخص مخوّل بتوقيع التقارير.",
+    "quality.recordStatementDone": "بيان المختبر",
+    "quality.recordShow": "عرض السجلات",
+    "quality.kind_STRUCTURAL": "متغيرات بنيوية",
+    "quality.kind_COPY_NUMBER": "تغيرات عدد النسخ",
+    "quality.kind_REPEAT_EXPANSION": "توسعات التكرار",
+    "quality.kind_MITOCHONDRIAL": "متغيرات الميتوكوندريا",
+    "quality.kind_GVCF_UNRESOLVED": "مواقع gVCF دون أليل بديل واضح",
+    "quality.kind_SPANNING_UNRESOLVED": "سجلات النجمة (*) التي لا يوجد حذفها في الملف",
+    "quality.kind_SYMBOLIC_BESIDE": "أليلات رمزية مكتوبة بجانب متغير (جرى تفسير المتغير نفسه)",
+    "quality.kind_TELOMERE": "إحداثيات التيلومير",
+    "quality.kind_TELOMERE_AFTER": "مواقع بعد نهاية الكروموسوم",
+    "quality.kind_NON_PRIMARY": "تسلسلات خارج الكروموسومات الرئيسية",
+    "quality.kind_REFERENCE_ONLY": "مواقع مطابقة للمرجع",
+    "quality.kind_GVCF_REFERENCE_BLOCKS": "كتل gVCF مطابقة للمرجع",
+    "quality.kind_UNREADABLE": "سجلات غير قابلة للقراءة",
+    "quality.kind_NOT_ANNOTATED": "سجلات رفضتها أداة الشرح",
     "quality.coverageGaps": "فجوات التغطية في الجينات ضمن النطاق",
     "quality.threshold": "الحد",
     "quality.noPanel": "لم تُختر لوحة: كل الجينات المبلغ عنها ضمن النطاق",

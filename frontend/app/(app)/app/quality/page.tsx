@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
+import { RecordsInFile } from "../../../../components/records-in-file";
 
 type Gaps = { threshold_pct: number; panels: { name: string; version: string }[]; genes_in_scope: number; genes_with_coverage: number; below_threshold: { gene: string; pct_bases_at_min_depth: number; min_depth: number; mean_depth: number | null }[]; not_reported: string[] };
 
@@ -84,6 +85,7 @@ export default function QualityPage() {
     <section className="page-stack">
       <header className="page-header"><div className="section-kicker">{t("quality.kicker")}</div><h1>{t("quality.title")}</h1><p>{t("quality.lead")}</p></header>
       {message && <p className="form-message" role="status">{message}</p>}
+      {analysisId && <RecordsInFile analysisId={analysisId} />}
       <div className="panels-forms">
         <section className="panel"><h3>{t("quality.gate")}</h3>
           {quality?.assay ? <p className="muted">{quality.assay.name} {quality.assay.version}</p> : <p className="muted">{t("quality.noAssay")}</p>}

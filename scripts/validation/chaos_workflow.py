@@ -56,7 +56,9 @@ def sh(cmd: str, check: bool = False) -> str:
 
 def psql(sql: str) -> str:
     for _ in range(30):
-        if MODE == "compose":
+        if os.environ.get("CHAOS_PSQL"):   # Kubernetes, Apptainer: a command that reads SQL and prints bare rows
+            proc = subprocess.run(["bash", "-c", os.environ["CHAOS_PSQL"]], input=sql, capture_output=True, text=True)
+        elif MODE == "compose":
             proc = subprocess.run(["bash", "-c", f"{COMPOSE} exec -T postgres sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -Atq'"],
                                   input=sql, capture_output=True, text=True)
         else:
@@ -158,6 +160,9 @@ def inject(fault: str) -> None:
 
 def trigger_recovery() -> None:
     """Run the platform's own scheduled recovery task now instead of waiting for its 5-minute schedule."""
+    if os.environ.get("CHAOS_RECOVERY"):
+        sh(os.environ["CHAOS_RECOVERY"])
+        return
     if MODE == "compose":
         sh(f"{COMPOSE} exec -T worker celery -A backend.app.infrastructure.queue.celery_app.celery_app call "
            "siraloom.recover_abandoned_analysis_executions")

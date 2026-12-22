@@ -13,7 +13,7 @@ const overall = { READY: "success", READY_WITH_WARNINGS: "active", NOT_READY: "d
 
 /** "Can we run patients today?" — every dependency of an analysis, with the fix for anything not ready. */
 export function SystemReadiness({ apiFetch }: { apiFetch: ApiFetch }) {
-  const { t } = useLanguage();
+  const { t, say } = useLanguage();
   const [report, setReport] = useState<Readiness | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,9 +54,9 @@ export function SystemReadiness({ apiFetch }: { apiFetch: ApiFetch }) {
                 <li key={check.id} className={`readiness-row ${check.status.toLowerCase()}`}>
                   <span className={`badge ${badge[check.status]}`}>{t(`readiness.check.${check.status}` as any)}</span>
                   <div>
-                    <strong>{check.title}</strong>
-                    <div className="muted">{check.detail}</div>
-                    {check.action && <div className="readiness-action">{t("readiness.fix")}: {check.action}</div>}
+                    <strong>{say(check.title)}</strong>
+                    <div className="muted">{say(check.detail)}</div>
+                    {check.action && <div className="readiness-action">{t("readiness.fix")}: {say(check.action)}</div>}
                   </div>
                 </li>
               ))}

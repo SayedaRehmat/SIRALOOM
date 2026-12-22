@@ -44,6 +44,12 @@ def _sentences():
 
     for name in ("evaluators", "source_assessment", "criterion_execution"):
         visit(ast.parse((ROOT / f"backend/app/acmg/{name}.py").read_text()))
+    engine = ast.parse((ROOT / "backend/app/evidence/engine.py").read_text())
+    for node in ast.walk(engine):
+        if isinstance(node, ast.keyword) and node.arg == "statement":
+            text = _text(node.value)
+            if text and text.endswith("."):
+                found.add(text)
     return sorted(found)
 
 

@@ -129,13 +129,13 @@ export default function Dashboard() {
 
   const notificationTitle = (notification: NotificationRow) => {
     const arabic = String(notification.metadata?.title_ar ?? "");
-    if (language === "ar") return arabic || notification.title;
+    if (language === "ar") return arabic || say(notification.title);
     return notification.title;
   };
 
   const notificationBody = (notification: NotificationRow) => {
     const arabic = String(notification.metadata?.body_ar ?? "");
-    if (language === "ar") return arabic || notification.body;
+    if (language === "ar") return arabic || say(notification.body);
     return notification.body;
   };
 

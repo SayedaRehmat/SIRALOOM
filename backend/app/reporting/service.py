@@ -19,6 +19,7 @@ from backend.app.domain.clinical_input_snapshot import saved_case_clinical_input
 from backend.app.domain.phenotype_evidence import phenotype_evidence_display_payload
 from backend.app.domain.population import qualified_allele_frequency
 from backend.app.domain.quality_provenance import qc_observation_snapshot
+from backend.app.domain.record_disposition import record_disposition
 from backend.app.domain.sample_call import get_analysis_sample_calls
 from backend.app.domain.variant_manifest import outside_manifest
 from backend.app.infrastructure.db.models import (
@@ -326,30 +327,12 @@ def final_report_eligibility(
                             "Technical QC assessment does not match the current assay QC rules"
                         )
 
-    normalization_step = db.scalar(
-        select(WorkflowStep).where(
-            WorkflowStep.analysis_id == analysis_id,
-            WorkflowStep.step_id == "normalize",
-        )
-    )
-    routing = (normalization_step.metadata_json or {}).get("routing", {}) if normalization_step else {}
-    unprocessed_count = sum(
-        int(routing.get(key, 0) or 0)
-        for key in (
-            "gvcf_reference_blocks",
-            "gvcf_unresolved_variant_records",
-            "structural_variant_records",
-            "unresolved_spanning_deletion_records",
-            "symbolic_alleles_beside_variants",
-            "called_variants_of_other_pipelines",
-            "telomere_records",
-            "telomere_after_contig_records",
-        )
-    )
-    if unprocessed_count:
+    disposition = record_disposition(db, analysis_id)
+    if disposition["statement_missing"]:
         errors.append(
-            f"Analysis contains {unprocessed_count} preserved GVCF/SV/telomere record(s) that were not interpreted; "
-            "a report cannot imply complete analysis until a qualified workflow addresses them."
+            f"The file holds {sum(disposition['statement_counts'].values())} record(s) that SIRALOOM does not interpret "
+            "(for example structural, copy-number or mitochondrial). A person who may sign reports must first state how "
+            "they are handled (Quality tab, Records in the file)."
         )
 
     classifications = list(db.scalars(select(Classification).where(Classification.analysis_id == analysis_id)))
@@ -773,6 +756,14 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
         )
     from backend.app.domain.predictor_coverage import disclosure as predictor_disclosure
 
+    disposition = record_disposition(db, analysis_id)
+    outside = [g for g in disposition["groups"] if g.get("named_in_report")]
+    if outside:
+        parts.append(
+            " The file also holds " + ", ".join(f"{g['count']} {g['text']}" for g in outside)
+            + "; these are outside this SNV/indel interpretation and were not interpreted."
+            + (f" Laboratory statement: {disposition['statement']['reason'].rstrip('.')}." if disposition["statement"] else "")
+        )
     predictor_text = predictor_disclosure(steps.get("annotate") or {})
     if predictor_text:
         parts.append(predictor_text)
