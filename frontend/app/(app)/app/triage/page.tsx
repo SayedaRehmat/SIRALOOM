@@ -1,5 +1,6 @@
 "use client";
 
+import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
@@ -41,7 +42,7 @@ export default function TriagePage() {
       const token = await getAccessToken();
       const response = await fetch(`${API_BASE}/analyses/${analysisId}/triage?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      if (!response.ok) throw new Error(refusalText(body, response.status));
       setResult(body);
     } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }
     finally { setBusy(false); }
@@ -54,7 +55,7 @@ export default function TriagePage() {
       const token = await getAccessToken();
       const response = await fetch(`${API_BASE}/analyses/${analysisId}/phenotype-prioritisation`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      if (!response.ok) throw new Error(refusalText(body, response.status));
       setMessage(t("triage.prioritisationQueued"));
     } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }
   };

@@ -1,5 +1,6 @@
 "use client";
 
+import { refusalText } from "../../../../lib/server-text";
 import { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
@@ -24,7 +25,7 @@ async function apiFetch(path: string, init?: RequestInit) {
   const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
   const text = await response.text(); let body: any = null; try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(refusalText(body, response.status));
   return body;
 }
 const badgeClass = (v: string) => ["FINAL", "APPROVED", "REPORT"].includes(v) ? "success" : ["REVIEW", "PROPOSED", "DRAFT"].includes(v) ? "active" : ["DO_NOT_REPORT", "SUPERSEDED"].includes(v) ? "neutral" : "danger";

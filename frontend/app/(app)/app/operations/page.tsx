@@ -1,5 +1,6 @@
 "use client";
 
+import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
@@ -83,7 +84,7 @@ async function apiFetch(path: string, init?: RequestInit) {
   const text = await response.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(refusalText(body, response.status));
   return body;
 }
 
@@ -96,7 +97,7 @@ function bytes(value?: number) {
 }
 
 export default function OperationsPage() {
-  const { label: pretty } = useLanguage();
+  const { label: pretty, say } = useLanguage();
   const { language } = useLanguage();
   const englishCopy = {
     eyebrow: "", title: "Storage and capacity", lead: "",
@@ -256,7 +257,7 @@ export default function OperationsPage() {
               <small>{root.path ?? "—"} · {root.writable ? copy.writable : copy.notWritable}</small>
               {root.error_message && <small>{root.error_message}</small>}
             </article>)}</div>
-            {(capacity.issues ?? []).map((issue, index) => <p className="preflight-stage-issue" key={`${issue.code}-${index}`}>{issue.code}: {issue.message}</p>)}
+            {(capacity.issues ?? []).map((issue, index) => <p className="preflight-stage-issue" key={`${issue.code}-${index}`}>{issue.code}: {say(issue.message)}</p>)}
           </> : <p className="muted">—</p>}
         </section>
 

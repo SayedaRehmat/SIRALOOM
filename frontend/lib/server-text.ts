@@ -1,0 +1,30 @@
+// Arabic for the sentences the server writes itself (automatic ACMG reasons, system checks, notices).
+// The stored text stays English because it is part of the signed record; only the display is translated.
+// A sentence without a rule is shown as it is, so nothing is hidden. tests: server-text.test.mjs
+import type { AppLanguage } from "./i18n";
+import { SERVER_TEXT_RULES } from "./server-text-rules.mjs";
+import { translateWith } from "./server-text-rules.mjs";
+import { ENUM_AR } from "./enum-labels";
+
+const word = (code: string) => ENUM_AR[code.trim().toUpperCase()] ?? code;
+
+export function serverText(language: AppLanguage, value: unknown): string {
+  const text = value == null ? "" : String(value);
+  return language === "ar" ? translateWith(SERVER_TEXT_RULES, text, word) : text;
+}
+
+/** The reason of a refused request, in the language of the page. */
+export function errorText(value: unknown): string {
+  const arabic = typeof document !== "undefined" && document.documentElement.lang === "ar";
+  return serverText(arabic ? "ar" : "en", value);
+}
+
+/** The reason in a refused response, whatever its form: a sentence, a list of field errors, or a coded object. */
+export function refusalText(body: any, status: number): string {
+  const detail = body?.detail;
+  const parts: unknown[] = typeof detail === "string" ? [detail]
+    : Array.isArray(detail) ? detail.map((item) => String(item?.msg ?? "").replace(/^Value error, /, ""))
+    : detail?.message ? [detail.message, ...(Array.isArray(detail.issues) ? detail.issues.map((item: any) => item?.message) : [])]
+    : detail ? [JSON.stringify(detail)] : [];
+  return parts.filter(Boolean).map(errorText).join(" · ") || `HTTP ${status}`;
+}

@@ -32,6 +32,9 @@ data:
   RESOURCE_CACHE_ROOT: /data/siraloom/resource-cache
   WORKER_SCRATCH_ROOT: /data/siraloom/scratch
   RESOURCE_STAGING_LOCAL_SOURCE_ROOTS: /data/references
+  # VCFs on the laboratory's own storage are imported in place; browser uploads are sent in resumable chunks.
+  LAB_IMPORT_ROOTS: /data/lab-storage
+  MAX_LARGE_ARTIFACT_BYTES: "214748364800"
   STORAGE_CAPACITY_PREFLIGHT_ENABLED: "true"
   # The database has its own volume here; its size lets SIRALOOM check that a case fits.
   DATABASE_DISK_TOTAL_GB: {{ .Values.database.diskTotalGb | default (ternary (ternary (mul 1024 (trimSuffix "Ti" .Values.database.storageSize | int)) (trimSuffix "Gi" .Values.database.storageSize | int) (hasSuffix "Ti" .Values.database.storageSize)) 0 .Values.database.bundled) | quote }}

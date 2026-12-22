@@ -1,5 +1,6 @@
 "use client";
 
+import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
@@ -16,7 +17,7 @@ async function apiFetch(path: string) {
   const text = await response.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(refusalText(body, response.status));
   return body;
 }
 

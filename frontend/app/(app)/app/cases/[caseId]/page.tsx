@@ -1,5 +1,6 @@
 "use client";
 
+import { refusalText } from "../../../../../lib/server-text";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -29,7 +30,7 @@ async function apiFetch(path: string, init?: RequestInit) {
   const text = await response.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(refusalText(body, response.status));
   return body;
 }
 
@@ -168,9 +169,9 @@ export default function CaseDossierPage() {
       });
       if (!response.ok) {
         const body = await response.text();
-        let detail = `HTTP ${response.status}`;
-        try { const parsed = body ? JSON.parse(body) : null; if (parsed?.detail) detail = String(parsed.detail); } catch {}
-        throw new Error(detail);
+        let parsed: any = null;
+        try { parsed = body ? JSON.parse(body) : null; } catch {}
+        throw new Error(refusalText(parsed, response.status));
       }
       const picker = (window as any).showSaveFilePicker as undefined | ((options: any) => Promise<any>);
       if (response.body && picker) {

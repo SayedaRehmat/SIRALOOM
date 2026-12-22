@@ -49,6 +49,7 @@ services:
   postgres:
     image: ${SIRALOOM_POSTGRES_IMAGE:-postgres:16-alpine}
     restart: unless-stopped
+    shm_size: 1gb   # the default of 64 MB is too small for parallel queries on whole genomes
     environment:
       POSTGRES_DB: siraloom
       POSTGRES_USER: siraloom

@@ -1,4 +1,5 @@
 import { getAccessToken } from "./auth-client";
+import { refusalText } from "./server-text";
 import { API_BASE } from "./api-base";
 
 /** Authenticated JSON request against the SIRALOOM API; throws with the server's detail on failure. */
@@ -12,13 +13,7 @@ export async function apiJson<T = any>(path: string, init?: RequestInit): Promis
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
   if (!response.ok) {
-    const detail = body?.detail;
-    const message = typeof detail === "string" ? detail
-      : Array.isArray(detail) ? detail.map((item: any) => String(item?.msg ?? "").replace(/^Value error, /, "")).filter(Boolean).join("; ")
-      : detail?.message
-        ? [detail.message, ...(Array.isArray(detail.issues) ? detail.issues.map((item: any) => String(item?.message ?? "")).filter(Boolean) : [])].join(" · ")
-        : (detail ? JSON.stringify(detail) : "");
-    throw new Error(message || `HTTP ${response.status}`);
+    throw new Error(refusalText(body, response.status));
   }
   return body as T;
 }

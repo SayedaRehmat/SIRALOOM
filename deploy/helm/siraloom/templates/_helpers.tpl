@@ -30,6 +30,9 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 - { name: data, mountPath: /data/siraloom/resource-cache, subPath: resource-cache }
 - { name: data, mountPath: /data/siraloom/scratch, subPath: scratch }
 - { name: references, mountPath: /data/references, readOnly: true }
+{{- if .Values.storage.labStorage.existingClaim }}
+- { name: lab-storage, mountPath: /data/lab-storage, readOnly: true }
+{{- end }}
 {{- if .Values.licensing.existingLicenseSecret }}
 - { name: license, mountPath: /etc/siraloom/license, readOnly: true }
 {{- end }}
@@ -39,6 +42,10 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
   persistentVolumeClaim: { claimName: {{ include "siraloom.dataClaim" . }} }
 - name: references
   persistentVolumeClaim: { claimName: {{ include "siraloom.refClaim" . }}, readOnly: true }
+{{- with .Values.storage.labStorage.existingClaim }}
+- name: lab-storage
+  persistentVolumeClaim: { claimName: {{ . }}, readOnly: true }
+{{- end }}
 {{- if .Values.licensing.existingLicenseSecret }}
 - name: license
   secret: { secretName: {{ .Values.licensing.existingLicenseSecret }} }
@@ -50,6 +57,8 @@ securityContext:
   runAsUser: 10001
   runAsGroup: 10001
   fsGroup: 10001
+  # Changing the owner of every file of a large volume at each start would take hours.
+  fsGroupChangePolicy: OnRootMismatch
   seccompProfile: { type: RuntimeDefault }
 {{- end -}}
 {{- /* Every pod that uses the database first brings it to this release. A lock in the database lets one pod do it

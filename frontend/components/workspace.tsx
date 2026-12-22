@@ -1,5 +1,6 @@
 "use client";
 
+import { refusalText } from "../lib/server-text";
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAccessToken } from "../lib/auth-client";
@@ -196,23 +197,8 @@ async function apiFetch(path: string, init?: RequestInit) {
     const detailObject = detail && typeof detail === "object"
       ? detail as Record<string, unknown>
       : null;
-    // FastAPI validation errors arrive as a list of {loc, msg}; show the messages, not a bare status.
-    const validationMessages = Array.isArray(detail)
-      ? detail.map(item => String((item as { msg?: unknown })?.msg ?? "").replace(/^Value error, /, "")).filter(Boolean)
-      : [];
-    // A not-ready system names each blocking item (missing resource file, no worker) so the user sees the fix.
-    const issueMessages = Array.isArray(detailObject?.issues)
-      ? (detailObject.issues as Array<{ message?: unknown }>).map(item => String(item?.message ?? "")).filter(Boolean)
-      : [];
-    const message = typeof detailObject?.message === "string"
-      ? [detailObject.message, ...issueMessages].join(" · ")
-      : typeof detail === "string"
-        ? detail
-        : validationMessages.length
-          ? validationMessages.join("; ")
-          : `HTTP ${response.status}`;
     const code = typeof detailObject?.code === "string" ? detailObject.code : undefined;
-    throw new ApiRequestError(response.status, message, code);
+    throw new ApiRequestError(response.status, refusalText(body, response.status), code);
   }
   return body as any;
 }
@@ -291,7 +277,7 @@ const linkedEvidence = (item: any): string[] => {
 
 export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const show = (...views: WorkspaceView[]) => view === "all" || views.includes(view);
-  const { label: prettyStatus } = useLanguage();
+  const { label: prettyStatus, say } = useLanguage();
   const { language, t } = useLanguage();
   const [caseId, setCaseId] = useState("");
   const [caseIdentifier, setCaseIdentifier] = useState("");
@@ -876,9 +862,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       });
       if (!response.ok) {
         const body = await response.text();
-        let detail = `HTTP ${response.status}`;
-        try { const parsed = body ? JSON.parse(body) : null; if (parsed?.detail) detail = String(parsed.detail); } catch {}
-        throw new Error(detail);
+        let parsed: any = null;
+        try { parsed = body ? JSON.parse(body) : null; } catch {}
+        throw new Error(refusalText(parsed, response.status));
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
@@ -890,7 +876,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (error) {
-      setMessage(error instanceof Error ? `${t("workspace.downloadFailed")} ${error.message}` : t("workspace.downloadFailed"));
+      setMessage(error instanceof Error ? `${t("workspace.downloadFailed")} ${say(error.message)}` : t("workspace.downloadFailed"));
     }
   };
 
@@ -925,7 +911,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       setAnalysis(current);
       setPollingEpoch(epoch => epoch + 1);
       if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
-        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${issue.message}`).join(" · ");
+        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${say(issue.message)}`).join(" · ");
         setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
       } else {
         setMessage(t("workspace.analysisQueued"));
@@ -946,7 +932,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       setAnalysis(await apiFetch(`/analyses/${analysisId}`));
       setPollingEpoch(epoch => epoch + 1);
       if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
-        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${issue.message}`).join(" · ");
+        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${say(issue.message)}`).join(" · ");
         setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
       } else {
         setMessage(t("workspace.analysisResumed"));
@@ -1341,8 +1327,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               return (
                 <div key={item.notification_id} className="keyline">
                   <div>
-                    <strong>{item.title}</strong>
-                    <div>{item.body}</div>
+                    <strong>{say(item.title)}</strong>
+                    <div>{say(item.body)}</div>
                     {typeof affected === "string" && <small>{String(t("workspace.reanalysisAffected"))}: {prettyStatus(affected)}</small>}
                     <small>{formatDate(item.created_at)}</small>
                   </div>
@@ -1528,11 +1514,11 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <div className="capacity-preflight-summary"><span>{t("workspace.inputSize")}: <strong>{formatBytes(capacityPreflight.input_size_bytes)}</strong></span><span>{t("workspace.capacityEstimate")}: <strong>{formatBytes(capacityPreflight.estimated_required_bytes)}</strong></span></div>
               {capacityPreflight.status === "NOT_CONFIGURED" && <p className="muted">{t("workspace.capacityNotConfigured")}</p>}
               {(capacityPreflight.roots ?? []).map((root: any) => <div className="capacity-root-row" key={root.label}><strong>{prettyStatus(root.label)}</strong><span>{t("workspace.availableStorage")}: {formatBytes(root.free_bytes)} / {t("workspace.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>{t("workspace.estimatedForStep")}: {formatBytes(root.estimated_required_bytes)}</small>{root.error_message && <small className="preflight-stage-issue">{root.error_message}</small>}</div>)}
-              {(capacityPreflight.issues ?? []).map((issue: any, index: number) => <p className="preflight-stage-issue" key={`${issue.code ?? "capacity"}-${index}`}>{issue.code}: {issue.message}</p>)}
+              {(capacityPreflight.issues ?? []).map((issue: any, index: number) => <p className="preflight-stage-issue" key={`${issue.code ?? "capacity"}-${index}`}>{issue.code}: {say(issue.message)}</p>)}
               <p className="capacity-reservation-note">{t("workspace.capacityReservationNotProvided")}</p>
             </div>}
             {preflightIssues.length ? <div className="preflight-issues"><strong>{t("workspace.preflightIssues")}</strong>{preflightIssues.map((issue: any, index: number) => <div className="preflight-issue" key={`${issue.capability ?? "resource"}-${issue.code ?? index}`}><b>{issue.capability ?? t("workspace.resource")}{issue.required ? ` · ${t("workspace.required")}` : ""}</b><span>{issue.message ?? issue.code ?? t("workspace.preflightIssues")}</span>{issue.code && <small>{issue.code}</small>}</div>)}</div> : <p className="muted">{t("workspace.preflightNoIssues")}</p>}
-            {resourceStageReadiness.length > 0 && <details className="preflight-details"><summary>{t("workspace.preflightDetails")}</summary>{resourceStageReadiness.map(stage => <div className="preflight-stage" key={stage.step_id}><strong>{prettyStatus(stage.step_id)}</strong><span className={`badge ${stage.status === "BLOCKED" ? "danger" : "neutral"}`}>{prettyStatus(stage.status)}</span>{stage.selected.map((resource: any, index: number) => <small key={`${resource.resource_id ?? resource.provider ?? "resource"}-${index}`}>{resource.capability}: {resource.name ?? resource.provider} · {resource.version ?? "unversioned"}</small>)}{stage.issues.map((issue: any, index: number) => <small className="preflight-stage-issue" key={`${issue.code ?? "issue"}-${index}`}>{issue.capability}: {issue.message ?? issue.code}</small>)}</div>)}</details>}
+            {resourceStageReadiness.length > 0 && <details className="preflight-details"><summary>{t("workspace.preflightDetails")}</summary>{resourceStageReadiness.map(stage => <div className="preflight-stage" key={stage.step_id}><strong>{prettyStatus(stage.step_id)}</strong><span className={`badge ${stage.status === "BLOCKED" ? "danger" : "neutral"}`}>{prettyStatus(stage.status)}</span>{stage.selected.map((resource: any, index: number) => <small key={`${resource.resource_id ?? resource.provider ?? "resource"}-${index}`}>{resource.capability}: {resource.name ?? resource.provider} · {resource.version ?? "unversioned"}</small>)}{stage.issues.map((issue: any, index: number) => <small className="preflight-stage-issue" key={`${issue.code ?? "issue"}-${index}`}>{issue.capability}: {say(issue.message ?? issue.code)}</small>)}</div>)}</details>}
           </div>}
           {annotationProgress && <div className="run-meta"><span>{t("workspace.annotationCheckpoints")} {annotationProgress.completed}/{annotationProgress.total}</span></div>}
           {analysis?.started_at && <div className="run-meta"><span>{t("workspace.started")} {formatDate(analysis.started_at)}</span><span>{t("workspace.lastUpdate")} {formatDate(analysis.completed_at ?? analysis.started_at)}</span></div>}
@@ -1584,7 +1570,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
                 ? <p>{literatureResult.gene_symbol} · {t("workspace.literatureNoMatch")}</p>
                 : <div><p>{literatureResult.gene_symbol} · {literatureResult.candidates.length} {t("workspace.citationCandidates")}</p>
                   {literatureResult.candidates.map((candidate) => <article className="evidence-item" key={candidate.evidence_id}>
-                    <div><strong>{candidate.title}</strong><span>{candidate.citation ?? `PMID ${candidate.pmid}`}</span></div>
+                    <div><strong>{say(candidate.title)}</strong><span>{candidate.citation ?? `PMID ${candidate.pmid}`}</span></div>
                     <a href={candidate.source_url} target="_blank" rel="noreferrer">{t("workspace.openPubmed")}</a>
                   </article>)}
                 </div>}
@@ -1647,7 +1633,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               const linked = linkedEvidence(item);
               return <div className="criterion-card" key={item.criterion} data-state={item.state}>
                 <div className="criterion-head"><strong>{item.criterion}</strong><span className={`badge ${statusTone(item.state)}`}>{prettyStatus(item.state)}</span></div>
-                <p>{String(item.automated_assessment?.reason ?? t("workspace.noAutomatedRationale"))}</p>
+                <p>{say(item.automated_assessment?.reason ?? t("workspace.noAutomatedRationale"))}</p>
                 <label>{t("review.selectStrength")}<select value={criterionStrengths[item.criterion] ?? automatedStrength} onChange={(e) => setCriterionStrengths((current) => ({ ...current, [item.criterion]: e.target.value }))}>
                   <option value="">{t("review.selectStrength")}</option>
                   {strengths.map((value) => <option key={value} value={value}>{prettyStatus(value)}</option>)}
@@ -1663,14 +1649,14 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             <label>{t("workspace.finalApprovalReason")}<textarea value={reviewReason} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReviewReason(e.target.value)} placeholder={t("workspace.approvalReasonPlaceholder")} rows={3} /></label>
             <label>{t("workspace.interpretationSummary")}<textarea value={interpretationText} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setInterpretationText(e.target.value)} placeholder={t("workspace.interpretationPlaceholder")} rows={4} maxLength={10000} /></label>
             <div className="actions-row"><button className="primary" onClick={approve} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.approveClassification")}</button><button className="secondary" onClick={requestMoreEvidence} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.requestMoreEvidence")}</button><button className="secondary" onClick={generateReport} disabled={!analysisId || review.review_status !== "APPROVED"}>{t("workspace.generateReport")}</button></div>
-            <div className="history"><div className="section-kicker">{t("workspace.decisionHistory")}</div>{review.history.length === 0 ? <p>{t("workspace.noReviewActions")}</p> : review.history.map((item, index) => <div className="history-row" key={`${item.action_type}-${index}`}><span>{formatDate(item.created_at)}</span><strong>{item.action_type}</strong><p>{item.reason}</p></div>)}</div>
+            <div className="history"><div className="section-kicker">{t("workspace.decisionHistory")}</div>{review.history.length === 0 ? <p>{t("workspace.noReviewActions")}</p> : review.history.map((item, index) => <div className="history-row" key={`${item.action_type}-${index}`}><span>{formatDate(item.created_at)}</span><strong>{item.action_type}</strong><p>{say(item.reason)}</p></div>)}</div>
           </>}
         </section>
       </section>}
 
       {show("report") && <section className="bottom-grid">
         <section id="report" className="panel report-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.reportSection")}</div><h3>{t("workspace.finalReport")}</h3></div>{report?.status && <span className={`badge ${statusTone(report.status)}`}>{prettyStatus(report.status)}</span>}</div>{!report ? <div className="empty"><strong>{t("workspace.noReportGenerated")}</strong><p>{t("workspace.reportPending")}</p></div> : <div className="report-preview"><div className="report-title">{t("workspace.reportTitle")} v{String(report.version)}</div><div className="report-summary">{String(report.content?.summary?.overall_result ?? t("workspace.reportArtifact"))}</div>{report.status !== "FINAL" && <label>{t("workspace.reportSignoutReason")}<textarea value={reportSignoutReason} onChange={(event) => setReportSignoutReason(event.target.value)} rows={3} disabled={!canFinalizeClinicalReports(sessionRole)} placeholder={t("workspace.reportSignoutReasonRequired")} /></label>}{!sessionRoleResolved ? <p className="quiet">{t("workspace.reportSignoutRoleChecking")}</p> : report.status !== "FINAL" && !canFinalizeClinicalReports(sessionRole) ? <p className="quiet">{t("workspace.reportSignoutRoleHelp")}</p> : null}<div className="actions-row"><button className="primary" onClick={finalize} disabled={busy || !sessionRoleResolved || !canSubmitReportSignout(sessionRole, reportSignoutReason) || report.status === "FINAL"}>{t("workspace.finalizeReport")}</button>{(report.signed_artifact_id || report.artifact_id) && <button className="secondary" onClick={() => downloadAuthenticated(`/artifacts/${report.signed_artifact_id || report.artifact_id}/download`, `siraloom-report-v${report.version}.pdf`)}>{t("workspace.downloadPdf")}</button>}{report.status === "FINAL" && reportId && <button className="secondary" onClick={() => downloadAuthenticated(`/reports/${reportId}/fhir`, `siraloom-report-${reportId}.fhir.json`)}>{t("workspace.downloadFhir")}</button>}</div></div>}</section>
-        <section id="audit" className="panel audit-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.auditSection")}</div><h3>{t("workspace.caseTimeline")}</h3></div><span className="badge neutral">{auditEvents.length} {t("workspace.eventsCount")}</span></div><div className="audit-callout"><strong>{t("workspace.auditReconstructable")}</strong><p>{t("workspace.auditLead")}</p></div><div className="audit-timeline">{auditEvents.length === 0 ? <div className="empty small"><strong>{t("workspace.noAuditEvents")}</strong></div> : auditEvents.slice().reverse().slice(0, 20).map((event) => { const expanded = expandedAuditId === event.event_id; return <div className={`audit-event ${expanded ? "expanded" : ""}`} key={event.event_id} onClick={() => setExpandedAuditId(expanded ? null : event.event_id)}><span>{formatDate(event.occurred_at)}</span><div><strong>{prettyStatus(event.event_type)}</strong><small>{event.actor_type ?? "SYSTEM"} · {event.actor_id ?? "siraloom"}{event.operation ? ` · ${event.operation}` : ""}</small>{event.reason && <p>{event.reason}</p>}{expanded && <pre className="audit-json">{JSON.stringify({ before_state: event.before_state, after_state: event.after_state, input_artifacts: event.input_artifacts, output_artifacts: event.output_artifacts, software: event.software, workflow: event.workflow, resource_versions: event.resource_versions, subject: { type: event.subject_type, id: event.subject_id } }, null, 2)}</pre>}</div><span className="audit-toggle">{expanded ? "−" : "+"}</span></div>; })}</div><button className="secondary full" onClick={exportHistory} disabled={!caseId}>{t("workspace.exportHistory")}</button>{exportId && <><div className="keyline"><span>{t("workspace.export")}</span><code>{exportId}</code></div><div className="keyline"><span>{t("workspace.status")}</span><strong>{exportStatus ? prettyStatus(exportStatus) : t("workspace.queued")}</strong></div>{exportStatus === "SUCCEEDED" && <button className="secondary full" onClick={() => downloadAuthenticated(`/exports/${exportId}/download`, `siraloom-case-history-${exportId}.zip`)}>{t("workspace.downloadHistoryZip")}</button>}</>}</section>
+        <section id="audit" className="panel audit-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.auditSection")}</div><h3>{t("workspace.caseTimeline")}</h3></div><span className="badge neutral">{auditEvents.length} {t("workspace.eventsCount")}</span></div><div className="audit-callout"><strong>{t("workspace.auditReconstructable")}</strong><p>{t("workspace.auditLead")}</p></div><div className="audit-timeline">{auditEvents.length === 0 ? <div className="empty small"><strong>{t("workspace.noAuditEvents")}</strong></div> : auditEvents.slice().reverse().slice(0, 20).map((event) => { const expanded = expandedAuditId === event.event_id; return <div className={`audit-event ${expanded ? "expanded" : ""}`} key={event.event_id} onClick={() => setExpandedAuditId(expanded ? null : event.event_id)}><span>{formatDate(event.occurred_at)}</span><div><strong>{prettyStatus(event.event_type)}</strong><small>{event.actor_type ?? "SYSTEM"} · {event.actor_id ?? "siraloom"}{event.operation ? ` · ${event.operation}` : ""}</small>{event.reason && <p>{say(event.reason)}</p>}{expanded && <pre className="audit-json">{JSON.stringify({ before_state: event.before_state, after_state: event.after_state, input_artifacts: event.input_artifacts, output_artifacts: event.output_artifacts, software: event.software, workflow: event.workflow, resource_versions: event.resource_versions, subject: { type: event.subject_type, id: event.subject_id } }, null, 2)}</pre>}</div><span className="audit-toggle">{expanded ? "−" : "+"}</span></div>; })}</div><button className="secondary full" onClick={exportHistory} disabled={!caseId}>{t("workspace.exportHistory")}</button>{exportId && <><div className="keyline"><span>{t("workspace.export")}</span><code>{exportId}</code></div><div className="keyline"><span>{t("workspace.status")}</span><strong>{exportStatus ? prettyStatus(exportStatus) : t("workspace.queued")}</strong></div>{exportStatus === "SUCCEEDED" && <button className="secondary full" onClick={() => downloadAuthenticated(`/exports/${exportId}/download`, `siraloom-case-history-${exportId}.zip`)}>{t("workspace.downloadHistoryZip")}</button>}</>}</section>
       </section>}
 
       <footer className="footer"><span>SIRALOOM</span><span>{t("workspace.footer")}</span></footer>

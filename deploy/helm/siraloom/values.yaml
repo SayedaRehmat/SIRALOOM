@@ -59,6 +59,10 @@ storage:
     storageClass: ""
     existingClaim: ""
 
+  # The sequencer's or secondary-analysis share (read-only), so VCFs are imported in place instead of uploaded.
+  labStorage:
+    existingClaim: ""
+
 api:
   replicas: 2
   resources: { requests: { cpu: 500m, memory: 1Gi }, limits: { memory: 2Gi } }

@@ -1,5 +1,6 @@
 "use client";
 
+import { refusalText } from "../../../../lib/server-text";
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, reload, sendEmailVerification, signOut, User } from "firebase/auth";
 import { Brand } from "../../../../components/brand";
@@ -37,7 +38,7 @@ function OidcInvitationAcceptance() {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` }, body: JSON.stringify({ token }),
       });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      if (!response.ok) throw new Error(refusalText(body, response.status));
       window.location.assign("/app/dashboard");
     } catch (error) { setMessage(error instanceof Error ? error.message : t("invite.acceptFailed")); }
     finally { setBusy(false); }
@@ -126,7 +127,7 @@ function FirebaseInvitationAcceptance() {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ token }),
       });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.detail || `HTTP ${response.status}`);
+      if (!response.ok) throw new Error(refusalText(body, response.status));
       window.localStorage.removeItem("siraloom.case_id");
       window.localStorage.removeItem("siraloom.analysis_id");
       window.location.assign("/app/dashboard");

@@ -1,5 +1,6 @@
 "use client";
 
+import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
 import { WorkSummary } from "../../../../components/work-summary";
 import { useCallback, useEffect, useState } from "react";
@@ -25,7 +26,7 @@ async function apiFetch(path: string, init?: RequestInit) {
   const text = await response.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(refusalText(body, response.status));
   return body;
 }
 
@@ -60,7 +61,7 @@ function statusTone(value?: string | null) {
 }
 
 export default function Dashboard() {
-  const { label: pretty } = useLanguage();
+  const { label: pretty, say } = useLanguage();
   const { t, language } = useLanguage();
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
@@ -230,7 +231,7 @@ export default function Dashboard() {
               {typeof root.writable === "boolean" && <small>{root.writable ? t("resources.storageWritable") : t("dashboard.storageNotWritable")}</small>}
             </article>)}
           </div>
-          {(capacity.issues ?? []).map((issue, index) => <div className="notice error-notice" key={index}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {issue.message}</div>)}
+          {(capacity.issues ?? []).map((issue, index) => <div className="notice error-notice" key={index}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {say(issue.message)}</div>)}
         </>}
       </section>
     </div>
