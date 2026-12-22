@@ -2,6 +2,7 @@
 
 import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
+import { SetupSteps } from "../../../../components/setup-steps";
 import { WorkSummary } from "../../../../components/work-summary";
 import { useCallback, useEffect, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
@@ -110,10 +111,6 @@ export default function Dashboard() {
   };
 
   const latestAnalysis = (item: CaseRow) => (item.analyses ?? [])[0] ?? null;
-  const activeStatuses = ["CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW", "IN_PROGRESS"];
-  const attentionStatuses = ["BLOCKED", "REQUIRES_REVIEW", "FAILED", "NEEDS_REVIEW"];
-  const activeAnalysisCount = cases.reduce((count, item) => count + (item.analyses ?? []).filter(analysis => activeStatuses.includes(String(analysis.status).toUpperCase())).length, 0);
-  const attentionCount = cases.reduce((count, item) => count + (item.analyses ?? []).filter(analysis => attentionStatuses.includes(String(analysis.status).toUpperCase())).length, 0);
   const unreadCount = notifications.filter(item => String(item.status).toUpperCase() === "UNREAD").length;
   const recentCases = [...cases].sort((a, b) => new Date(b.updated_at ?? b.created_at ?? 0).getTime() - new Date(a.updated_at ?? a.created_at ?? 0).getTime()).slice(0, 8);
 
@@ -156,14 +153,9 @@ export default function Dashboard() {
       {errors.map((error, index) => <div className="notice error-notice" role="status" key={index}>{error}</div>)}
       {actionMessage && <div className="notice error-notice" role="status">{actionMessage}</div>}
 
+      <SetupSteps />
       <WorkSummary />
 
-      <section className="operations-metrics" aria-label={t("dashboard.operationalView")}>
-        <article><span>{t("dashboard.totalCases")}</span><strong>{casesUnavailable ? "—" : cases.length}</strong></article>
-        <article><span>{t("dashboard.activeAnalyses")}</span><strong>{casesUnavailable ? "—" : activeAnalysisCount}</strong></article>
-        <article><span>{t("dashboard.needsAttention")}</span><strong>{casesUnavailable ? "—" : attentionCount}</strong></article>
-        <article><span>{t("dashboard.unreadNotifications")}</span><strong>{notificationsUnavailable ? "—" : unreadCount}</strong></article>
-      </section>
 
       <div className="operations-main-grid">
         <section className="panel operations-worklist">
@@ -172,15 +164,14 @@ export default function Dashboard() {
             <Link className="secondary link-button" href="/app/cases">{t("dashboard.viewAllCases")}</Link>
           </div>
           {casesUnavailable ? <div className="empty small"><strong>{t("dashboard.caseDataUnavailable")}</strong></div> : !recentCases.length ? <div className="empty small"><strong>{t("cases.none")}</strong><Link className="primary link-button" href="/app/cases">{t("dashboard.createCase")}</Link></div> : <table className="sl-table">
-            <thead><tr><th>{t("dashboard.colCase")}</th><th>{t("dashboard.colStatus")}</th><th>{t("dashboard.colAnalysis")}</th><th>{t("dashboard.lastUpdated")}</th><th /></tr></thead>
+            <thead><tr><th>{t("dashboard.colCase")}</th><th>{t("dashboard.colStatus")}</th><th>{t("dashboard.colAnalysis")}</th><th>{t("dashboard.lastUpdated")}</th></tr></thead>
             <tbody>{recentCases.map(item => {
               const analysis = latestAnalysis(item);
               return <tr key={item.case_id}>
                 <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link></td>
-                <td>{pretty(item.status)}</td>
+                <td>{pretty((item as any).stage ?? item.status)}</td>
                 <td>{analysis ? <><span className={`badge ${statusTone(analysis.status)}`}>{pretty(analysis.status)}</span> <small className="muted">{analysis.reference_build ?? "—"} · v{analysis.analysis_version ?? 1}</small></> : <span className="muted">—</span>}</td>
                 <td className="muted">{formatShortDate(item.updated_at ?? item.created_at)}</td>
-                <td><Link className="operations-open-link" href={`/app/cases/${item.case_id}`}>{t("dashboard.open")}</Link></td>
               </tr>;
             })}</tbody>
           </table>}

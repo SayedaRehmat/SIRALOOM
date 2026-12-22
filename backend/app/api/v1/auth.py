@@ -472,6 +472,19 @@ def accept_invitation_for_identity(db: Session, *, subject: str, claims: dict, t
     }
 
 
+@router.get("/invitations")
+def list_pending_invitations(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Invitations nobody has accepted yet. The secret link itself is never shown again."""
+    if principal.role not in {"organization_admin", "lab_director"}:
+        raise HTTPException(status_code=403, detail="Your organization role is not authorized to list invitations")
+    now = datetime.now(timezone.utc)
+    rows = db.scalars(select(OrganizationInvitation).where(
+        OrganizationInvitation.organization_id == principal.organization_id, OrganizationInvitation.status == "PENDING",
+    ).order_by(OrganizationInvitation.created_at.desc())).all()
+    return [{"invitation_id": str(r.id), "email": r.email, "role": r.role, "expires_at": _as_utc(r.expires_at).isoformat()}
+            for r in rows if _as_utc(r.expires_at) > now]
+
+
 @router.post("/invitations/{invitation_id}/revoke")
 def revoke_organization_invitation(
     invitation_id: str,

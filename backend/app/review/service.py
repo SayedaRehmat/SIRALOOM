@@ -523,6 +523,57 @@ def start_review(
     return current
 
 
+def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, reviewer: User, reason: str) -> Classification:
+    """Take an approved class back into review before the report is signed.
+
+    The approved record stays as it was; a new version is opened. The reportability decision and any draft
+    report point to the old version, so both must be made again and cannot be signed by accident.
+    """
+    from backend.app.infrastructure.db.models import Report
+
+    require_reviewer(reviewer)
+    if not reason.strip():
+        raise ReviewError("Write why the approved class is opened again")
+    analysis = db.get(Analysis, analysis_id, with_for_update=True)
+    if analysis is None:
+        raise ReviewError("Analysis not found")
+    _require_analysis_variant(db, analysis, variant_id)
+    if db.scalar(select(Report.id).where(Report.analysis_id == analysis_id, Report.status == "FINAL").limit(1)):
+        raise ReviewError("The report is signed. Start a reanalysis to change the class; it will replace the signed report.")
+    current = db.scalar(
+        select(Classification)
+        .where(Classification.analysis_id == analysis_id, Classification.variant_id == variant_id)
+        .order_by(Classification.version.desc()).with_for_update()
+    )
+    if current is None or current.review_status != ReviewStatus.APPROVED:
+        raise ReviewError("Only an approved classification can be opened again")
+    before = _classification_dict(current)
+    new = Classification(
+        id=uuid4(), variant_id=variant_id, analysis_id=analysis_id, version=current.version + 1,
+        supersedes_classification_id=current.id, framework_name=current.framework_name,
+        framework_version=current.framework_version, specification_provider=current.specification_provider,
+        specification_id=current.specification_id, specification_version=current.specification_version,
+        result=current.result, criterion_ids=list(current.criterion_ids or []),
+        metadata_json={**(current.metadata_json or {}), "proposed_by": str(reviewer.id)},
+        state="PROPOSED", review_status=ReviewStatus.IN_REVIEW, review_version=current.review_version + 1,
+    )
+    db.add(new)
+    after = _classification_dict(new)
+    db.add(ReviewAction(
+        id=uuid4(), case_id=analysis.case_id, analysis_id=analysis_id, variant_id=variant_id, reviewer_id=reviewer.id,
+        action_type="CLASSIFICATION_REOPENED", sequence_number=_next_review_sequence(db, analysis_id, variant_id),
+        reason=reason.strip(), before_state=before, after_state=after,
+        expected_version=current.review_version, resulting_version=new.review_version,
+    ))
+    AuditService(db).record(
+        event_type="CLASSIFICATION_REOPENED", case_id=analysis.case_id, analysis_id=analysis_id, actor_type="HUMAN",
+        actor_id=str(reviewer.id), subject_type="CLASSIFICATION", subject_id=str(new.id), operation="UPDATE",
+        before_state=before, after_state=after, reason=reason.strip(),
+    )
+    db.flush()
+    return new
+
+
 def review_criterion(
     db: Session,
     *,
@@ -788,11 +839,14 @@ def _refresh_classification_after_criterion_review(
     )
 
 
-def _approved_metadata(metadata: dict | None, interpretation: str | None) -> dict:
+def _approved_metadata(metadata: dict | None, interpretation: str | None, reported: dict | None = None) -> dict:
     clean = dict(metadata or {})
     text = (interpretation or "").strip()
     if text:
         clean["interpretation_summary"] = text
+    given = {k: str(v).strip() for k, v in (reported or {}).items() if str(v or "").strip()}
+    if given:
+        clean["reported"] = given
     return clean
 
 
@@ -805,6 +859,7 @@ def approve_classification(
     expected_version: int,
     reason: str,
     interpretation: str | None = None,
+    reported: dict | None = None,
 ) -> Classification:
     require_reviewer(reviewer)
     if not reason.strip():
@@ -870,7 +925,7 @@ def approve_classification(
         specification_version=current.specification_version,
         result=current.result,
         criterion_ids=list(current.criterion_ids or []),
-        metadata_json=_approved_metadata(current.metadata_json, interpretation),
+        metadata_json=_approved_metadata(current.metadata_json, interpretation, reported),
         state="FINAL",
         review_status=ReviewStatus.APPROVED,
         review_version=current.review_version + 1,

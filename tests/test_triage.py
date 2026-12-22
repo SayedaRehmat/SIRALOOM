@@ -153,3 +153,22 @@ def test_overlapping_locus_shows_the_case_panel_gene():
     assert any("case panel" in r for r in variant["tier_reasons"])
     # Without a panel the annotation's own choice stands (and the intron variant is filtered as low impact).
     assert triage_rows([row], {}, {vid: {"zygosity": "HETEROZYGOUS"}}, TriageRequest(inheritance_model="ANY"))["variants"] == []
+
+
+def test_no_call_and_non_coding_splice_sites_do_not_stand_above_the_patients_variants():
+    """Seen on a merged trio: Tier 1 opened with variants the child has no genotype for, and with pseudogene splice sites."""
+    from backend.app.application.triage import TriageRequest, consequence_impact, triage_rows
+
+    assert consequence_impact("splice_donor_variant") == "HIGH"
+    assert consequence_impact("splice_donor_variant,non_coding_transcript_variant") == "LOW"
+    ids = [uuid4() for _ in range(4)]
+    base = {"chromosome": "20", "position": 1, "reference": "C", "alternate": "T", "gene": "G"}
+    rows = [{**base, "variant_id": str(ids[0]), "consequence": "stop_gained"},
+            {**base, "variant_id": str(ids[1]), "consequence": "stop_gained"},
+            {**base, "variant_id": str(ids[2]), "consequence": "stop_gained", "clinvar_significance": "Pathogenic"},
+            {**base, "variant_id": str(ids[3]), "consequence": "stop_gained"}]
+    calls = {ids[0]: {"zygosity": "NO_CALL"}, ids[1]: {"zygosity": "HETEROZYGOUS"}, ids[2]: {"zygosity": "NO_CALL"},
+             ids[3]: {"zygosity": "HETEROZYGOUS"}}
+    result = triage_rows(rows, {}, calls, TriageRequest(), parental_origins={str(ids[3]): "DE_NOVO_CANDIDATE"})
+    assert [v["variant_id"] for v in result["variants"]] == [str(ids[2]), str(ids[3]), str(ids[1])]
+    assert result["no_call_variants"] == 2

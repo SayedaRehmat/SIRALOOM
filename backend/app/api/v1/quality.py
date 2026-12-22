@@ -15,7 +15,7 @@ from backend.app.auth.authorization import (
 )
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.infrastructure.audit.service import AuditService
-from backend.app.infrastructure.db.models import Artifact, Assay, TechnicalQCObservation, QCAssessment
+from backend.app.infrastructure.db.models import Artifact, Assay, QCAssessment, Report, TechnicalQCObservation
 from backend.app.infrastructure.db.session import get_db
 from backend.app.domain.record_disposition import EVENT as RECORD_STATEMENT_EVENT, record_disposition
 from backend.app.domain.quality_provenance import qc_observation_snapshot, validate_qc_source_artifact
@@ -86,6 +86,34 @@ def list_assays(db=Depends(get_db), principal: Principal=Depends(get_current_pri
     require_role(principal, READ_ROLES)
     rows=list(db.scalars(select(Assay).where(Assay.organization_id==principal.organization_id).order_by(Assay.name, Assay.version)))
     return {"assays": [_assay(x) for x in rows]}
+
+class AssaySelection(BaseModel):
+    assay_id: UUID
+
+
+@router.put("/analyses/{analysis_id}/quality/assay")
+def select_assay(analysis_id: UUID, body: AssaySelection, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
+    """Attach the assay QC profile after the start. An analysis started without one could never be reported before."""
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    _lock_analysis_for_qc_write(db, analysis)
+    if db.scalar(select(Report.id).where(Report.analysis_id == analysis.id, Report.status == "FINAL").limit(1)):
+        raise HTTPException(409, "The report of this analysis is signed; its QC profile cannot change")
+    assay = db.get(Assay, body.assay_id)
+    try:
+        usable = assay is not None and assay.organization_id == principal.organization_id and assay.status == "ACTIVE" and bool(normalize_rules(assay.configuration or {}))
+    except (KeyError, TypeError, ValueError):
+        usable = False
+    if not usable:
+        raise HTTPException(422, "Choose an active assay QC profile of this laboratory that has QC rules")
+    before = str(analysis.assay_id) if analysis.assay_id else None
+    analysis.assay_id = assay.id
+    AuditService(db).record(event_type="ANALYSIS_ASSAY_PROFILE_SELECTED", case_id=analysis.case_id, analysis_id=analysis.id,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="ANALYSIS", subject_id=str(analysis.id), operation="UPDATE",
+        before_state={"assay_id": before}, after_state={"assay_id": str(assay.id), "name": assay.name, "version": assay.version})
+    db.commit()
+    return _assay(assay)
+
 
 @router.post("/analyses/{analysis_id}/quality/observations", status_code=201)
 def record_qc_observation(analysis_id: UUID, body: QCObservationInput, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):

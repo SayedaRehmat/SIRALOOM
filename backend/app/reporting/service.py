@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import hashlib
 import html
 import json
@@ -290,7 +291,7 @@ def final_report_eligibility(
                         observation_lineage_valid = False
                     else:
                         if qc.observation_snapshot != current_observations:
-                            errors.append("Technical QC observations changed after assessment")
+                            errors.append("Technical QC observations changed after assessment: open Quality and check the QC gate again")
                             observation_lineage_valid = False
                 if (
                     qc.assay_id != assay.id
@@ -571,8 +572,13 @@ def _finding_interpretation(classification, review_history: list[dict[str, Any]]
     return {"text": None, "source": None}
 
 
-def _finding_conditions(contextual_evidence: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Gene-disease associations (ClinGen Gene-Disease Validity or curated) recorded for the finding."""
+def _finding_conditions(contextual_evidence: list[dict[str, Any]], reported: dict | None = None) -> list[dict[str, Any]]:
+    """The condition the signatory reports the variant for; without one, the recorded gene-disease associations."""
+    if (reported or {}).get("condition"):
+        identifier = re.sub(r"^([A-Z]+):?", r"\1:", str(reported.get("condition_id") or "").upper().replace(" ", ""))
+        return [{"disease": reported["condition"], "mondo_id": identifier if identifier.startswith("MONDO") else None,
+                 "omim_id": identifier if identifier and not identifier.startswith("MONDO") else None, "relationship": None,
+                 "inheritance": reported.get("inheritance"), "validity": None, "source": "REVIEWER"}]
     seen, out = set(), []
     for item in contextual_evidence:
         if item.get("type") != "GENE_DISEASE":
@@ -595,6 +601,23 @@ def _finding_conditions(contextual_evidence: list[dict[str, Any]]) -> list[dict[
             "source": (item.get("source") or {}).get("name"),
         })
     return out
+
+
+ORIGIN_TEXT = {"MATERNAL": "inherited from the mother", "PATERNAL": "inherited from the father", "AMBIGUOUS": "present in both parents",
+               "DE_NOVO_CANDIDATE": "not found in either parent (de novo)", "MATERNAL_ONE_PARENT_TESTED": "present in the mother; no genotype for the father",
+               "PATERNAL_ONE_PARENT_TESTED": "present in the father; no genotype for the mother"}
+
+
+def _finding_origin(segregation_rows, members: dict) -> str | None:
+    from backend.app.application.triage import parental_origin
+
+    genotypes = {}
+    for row in segregation_rows:
+        relation = str(getattr(members.get(row.pedigree_member_id), "relationship_to_proband", "") or "").upper().removeprefix("BIOLOGICAL_")
+        if relation in {"MOTHER", "FATHER"}:
+            genotypes[relation] = row.genotype
+    origin = parental_origin(genotypes.get("MOTHER"), genotypes.get("FATHER")) if genotypes else None
+    return origin if origin in ORIGIN_TEXT else None
 
 
 def _review_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> list[dict[str, Any]]:
@@ -984,7 +1007,10 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         finding["annotations"] = annotations
         finding["acmg_applied_criteria"] = [a.get("criterion") for a in finding["acmg_assessment_snapshot"] if a.get("criterion")]
         finding["interpretation"] = _finding_interpretation(cls, finding["review_history"])
-        finding["conditions"] = _finding_conditions(contextual_evidence)
+        reported = (cls.metadata_json or {}).get("reported") or {}
+        finding["conditions"] = _finding_conditions(contextual_evidence, reported)
+        finding["recommendation"] = reported.get("recommendation")
+        finding["parental_origin"] = _finding_origin(segregation_rows, pedigree_member_by_id)
         if include_full_evidence:
             finding["evidence"] = _evidence_summary(db, analysis.id, variant.id)
         finding["hgvs_check"] = _hgvs_check(finding, normalized)
@@ -1156,10 +1182,8 @@ def _html_document(content: dict[str, Any]) -> str:
         tx = html.escape(str(finding.get("transcript") or "-"))
         transcript_selection = finding.get("transcript_selection") or {}
         transcript_selection_status = html.escape(
-            str(transcript_selection.get("status") or "NOT_REPORTED")
-        )
-        selected_transcript_id = html.escape(
-            str(transcript_selection.get("selected_transcript_id") or "-")
+            {"SELECTED_MANE_SELECT": "MANE Select", "SELECTED_MANE_PLUS_CLINICAL": "MANE Plus Clinical"}.get(
+                str(transcript_selection.get("status") or ""), _humanize(transcript_selection.get("status")) or "Not reported")
         )
         hgvs = finding.get("hgvs") or {}
         # Laboratories report the MANE Select RefSeq form (NM_) when available; the
@@ -1174,14 +1198,14 @@ def _html_document(content: dict[str, Any]) -> str:
         criteria = finding.get("acmg_criteria", [])
         applied_ids = {str(x).upper() for x in (finding.get("acmg_applied_criteria") or [])}
         criterion_rows = _criterion_rows(criteria, applied_ids)
-        zygosity_text = html.escape(_zygosity_text(finding))
+        zygosity_text = html.escape(_zygosity_and_origin(finding))
         conditions_text = html.escape(_conditions_text(finding.get("conditions") or []))
         interpretation_text = (finding.get("interpretation") or {}).get("text")
         interpretation_html = (
             f"<h3>Interpretation</h3><p>{html.escape(interpretation_text)}</p>" if interpretation_text else ""
         )
         pop_rows = "".join(
-            f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(_frequency_text(p['allele_frequency']))}</td><td>{html.escape(str(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
+            f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(_frequency_text(p['allele_frequency']))}</td><td>{html.escape(_humanize(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
             for p in finding.get("population", [])
         )
         annotation_rows = "".join(
@@ -1201,11 +1225,11 @@ def _html_document(content: dict[str, Any]) -> str:
             "<tr>"
             f"<td>{html.escape(str(row.get('member_identifier') or row.get('pedigree_member_id') or '-'))}</td>"
             f"<td>{html.escape(str(row.get('genotype') or '-'))}</td>"
-            f"<td>{html.escape(str(row.get('zygosity') or '-'))}</td>"
-            f"<td>{html.escape(str(row.get('phase') or '-'))}</td>"
+            f"<td>{html.escape(_humanize(row.get('zygosity')) or '-')}</td>"
+            f"<td>{html.escape(_humanize(row.get('phase')) or '-')}</td>"
             f"<td>{html.escape(str(row.get('allele_observed') or '-'))}</td>"
-            f"<td>{html.escape(str(row.get('phenotype_status') or '-'))}</td>"
-            f"<td>{html.escape(str(row.get('source') or '-'))}</td>"
+            f"<td>{html.escape(_humanize(row.get('phenotype_status')) or '-')}</td>"
+            f"<td>{html.escape({'VCF_JOINT_CALL': 'Family VCF', 'HUMAN_REVIEW': 'Entered by a reviewer'}.get(str(row.get('source')), _humanize(row.get('source'))) or '-')}</td>"
             "</tr>"
             for row in segregation_observations if isinstance(row, dict)
         )
@@ -1225,10 +1249,10 @@ def _html_document(content: dict[str, Any]) -> str:
               {interpretation_html}
               <p><strong>Genomic:</strong> {html.escape(genomic_text)}</p>
               <p><strong>Transcript:</strong> {tx}</p>
-              <p><strong>Transcript selection:</strong> {transcript_selection_status} ({selected_transcript_id})</p>
+              <p><strong>Transcript selection:</strong> {transcript_selection_status}</p>
               <p><strong>HGVS c.:</strong> {c_hgvs}<br><strong>HGVS p.:</strong> {p_hgvs}</p>
               <h3>Annotation provenance</h3><ul>{annotation_rows or '<li>No annotation provenance recorded</li>'}</ul>
-              <p><strong>Reportability:</strong> {html.escape(str((finding.get("reportability") or {}).get("disposition", "NOT_DETERMINED")))}</p>
+              <p><strong>Reportability:</strong> {html.escape(_humanize((finding.get("reportability") or {}).get("disposition") or "NOT_DETERMINED"))}</p>
               <h3>ACMG Evidence</h3>
               <table><thead><tr><th>Criterion</th><th>Status</th><th>Strength</th><th>Basis</th></tr></thead><tbody>{criterion_rows or '<tr><td colspan="4">No criterion records</td></tr>'}</tbody></table>
               <h3>Population Context</h3>
@@ -1247,9 +1271,9 @@ def _html_document(content: dict[str, Any]) -> str:
     pedigree_member_rows = "".join(
         "<tr>"
         f"<td>{html.escape(str(member.get('member_identifier') or member.get('id') or '-'))}</td>"
-        f"<td>{html.escape(str(member.get('relationship_to_proband') or '-'))}</td>"
-        f"<td>{html.escape(str(member.get('sex') or '-'))}</td>"
-        f"<td>{html.escape(str(member.get('affected_status') or 'UNKNOWN'))}</td>"
+        f"<td>{html.escape(_humanize(member.get('relationship_to_proband')) or '-')}</td>"
+        f"<td>{html.escape(_humanize(member.get('sex')) or '-')}</td>"
+        f"<td>{html.escape(_humanize(member.get('affected_status') or 'UNKNOWN'))}</td>"
         f"<td>{'Yes' if member.get('sampled') else 'No'}</td>"
         "</tr>"
         for member in pedigree.get("members", []) if isinstance(member, dict)
@@ -1259,7 +1283,7 @@ def _html_document(content: dict[str, Any]) -> str:
         "<li>"
         f"{html.escape(str(relationship.get('parent_member_identifier') or relationship.get('parent_member_id') or '-'))} → "
         f"{html.escape(str(relationship.get('child_member_identifier') or relationship.get('child_member_id') or '-'))} "
-        f"({html.escape(str(relationship.get('relationship_type') or 'relationship not specified'))})"
+        f"({html.escape(_humanize(relationship.get('relationship_type') or 'relationship not specified').replace('Parent child', 'parent → child'))})"
         "</li>"
         for relationship in pedigree.get("relationships", []) if isinstance(relationship, dict)
     )
@@ -1276,27 +1300,30 @@ def _html_document(content: dict[str, Any]) -> str:
         no_observation_row = "<tr><td colspan='4'>No observation provenance recorded</td></tr>"
         rule_rows = "".join(
             "<tr>"
-            f"<td>{html.escape(str(rule.get('metric') or '-'))}</td>"
+            f"<td>{html.escape(_metric_text(rule.get('metric')))}</td>"
             f"<td>{html.escape(str(rule.get('value') if rule.get('value') is not None else 'Unavailable'))}</td>"
-            f"<td>{html.escape(str(rule.get('status') or 'NOT_ASSESSED'))}</td>"
-            f"<td>{html.escape(str(rule.get('direction') or '-'))} "
-            f"{html.escape(str(rule.get('threshold') if rule.get('threshold') is not None else ''))}</td>"
+            f"<td>{html.escape(_humanize(rule.get('status') or 'NOT_ASSESSED'))}</td>"
+            f"<td>{html.escape(_rule_text(rule))}</td>"
             "</tr>"
             for rule in quality.get("evaluated_rules", [])
             if isinstance(rule, dict)
         )
+        # One line per source: a trio with per-gene coverage otherwise filled pages with the same text.
+        provenance: dict[tuple[str, str, str], dict[str, int]] = {}
+        for observation in quality.get("observation_snapshot", []):
+            if isinstance(observation, dict):
+                key = (str(observation.get("source") or "Unspecified"), str(observation.get("source_version") or "-"),
+                       str((observation.get("artifact") or {}).get("sha256") or "-"))
+                names = provenance.setdefault(key, {})
+                name = str(observation.get("metric_name") or "-")
+                names[name] = names.get(name, 0) + 1
         observation_rows = "".join(
-            "<tr>"
-            f"<td>{html.escape(str(observation.get('metric_name') or '-'))}</td>"
-            f"<td>{html.escape(str(observation.get('source') or 'Unspecified'))}</td>"
-            f"<td>{html.escape(str(observation.get('source_version') or '-'))}</td>"
-            f"<td>{html.escape(str((observation.get('artifact') or {}).get('sha256') or '-'))}</td>"
-            "</tr>"
-            for observation in quality.get("observation_snapshot", [])
-            if isinstance(observation, dict)
+            f"<tr><td>{html.escape(', '.join(_metric_text(n) + (f' (×{c})' if c > 1 else '') for n, c in names.items()))}</td>"
+            f"<td>{html.escape(_metric_text(source))}</td><td>{html.escape(version)}</td><td style='word-break:break-all'>{html.escape(sha)}</td></tr>"
+            for (source, version, sha), names in provenance.items()
         )
         quality_html = (
-            f"<p><strong>Gate:</strong> {html.escape(str(quality.get('gate_status') or 'NOT_ASSESSED'))} "
+            f"<p><strong>Gate:</strong> {html.escape(_humanize(quality.get('gate_status') or 'NOT_ASSESSED'))} "
             f"· {html.escape(str(quality.get('profile_name') or 'No assay profile'))} "
             f"{html.escape(str(quality.get('profile_version') or ''))}</p>"
             "<h3>Evaluated QC rules</h3><table><thead><tr><th>Metric</th><th>Value</th><th>Result</th><th>Rule</th></tr></thead>"
@@ -1382,7 +1409,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
 {_residual_risk_html(content)}
 <h2>{'Recommendations' if not bilingual else 'Recommendations / التوصيات'}</h2>
-<p>{html.escape(str(content.get('recommendations') or '-'))}</p>
+<p>{html.escape(_recommendations_text(content))}</p>
 <h2>{'References' if not bilingual else 'References / المراجع'}</h2>
 <ul>{''.join(f"<li>{html.escape(str(r))}</li>" for r in content.get('references', [])) or '<li>No case-specific references recorded.</li>'}</ul>
 <div class='footer small'>
@@ -1426,6 +1453,26 @@ def patient_identification_errors(content: dict) -> list[str]:
     if not order.get("ordering_clinician"):
         errors.append("Ordering clinician is not recorded")
     return errors
+
+
+def _metric_text(value: Any) -> str:
+    text = str(value or "-")
+    if text == "LAB_QC":
+        return "Laboratory QC values"
+    return _humanize(text) if text.isupper() or text.islower() and "_" in text else text
+
+
+def _rule_text(rule: dict) -> str:
+    direction = str(rule.get("direction") or "")
+    if direction == "RANGE":
+        return f"{rule.get('minimum')} – {rule.get('maximum')}"
+    return f"{ {'MIN': '≥', 'MAX': '≤', 'EXACT': '='}.get(direction, direction) } {rule.get('threshold') if rule.get('threshold') is not None else ''}".strip()
+
+
+def _recommendations_text(content: dict) -> str:
+    texts = [str(content["recommendations"])] if content.get("recommendations") else []
+    texts += [str(f["recommendation"]) for f in content.get("findings") or [] if f.get("recommendation")]
+    return " ".join(dict.fromkeys(texts)) or "-"
 
 
 def _humanize(value: Any) -> str:
@@ -1504,6 +1551,11 @@ def _conditions_text(conditions: list[dict]) -> str:
     return "; ".join(parts) or "No gene-disease association recorded for this analysis"
 
 
+def _zygosity_and_origin(finding: dict) -> str:
+    origin = ORIGIN_TEXT.get(str(finding.get("parental_origin") or ""))
+    return _zygosity_text(finding) + (f"; {origin}" if origin else "")
+
+
 def _result_summary_html(findings: list[dict]) -> str:
     reportable = [f for f in findings if (f.get("reportability") or {}).get("disposition") == "REPORT"]
     if not reportable:
@@ -1516,7 +1568,7 @@ def _result_summary_html(findings: list[dict]) -> str:
         rows.append(
             f"<tr><td>{html.escape(str(finding.get('gene') or '-'))}</td>"
             f"<td>{html.escape(str(c_text))}{('<br>' + html.escape(str(p_text))) if p_text else ''}</td>"
-            f"<td>{html.escape(_zygosity_text(finding))}</td>"
+            f"<td>{html.escape(_zygosity_and_origin(finding))}</td>"
             f"<td>{html.escape(_conditions_text(finding.get('conditions') or []))}</td>"
             f"<td><strong>{html.escape(str(finding.get('classification') or '-'))}</strong></td></tr>"
         )

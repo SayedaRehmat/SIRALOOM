@@ -312,6 +312,9 @@ def finalize(report_id: UUID, payload: ClassificationReviewRequest, db: Session 
     if signed_problems:
         raise HTTPException(status_code=409, detail="Sign-out is blocked: the variant nomenclature (HGVS) does not "
                             "agree with the called variant. " + "; ".join(signed_problems))
+    if db.scalar(select(Report.id).where(Report.analysis_id == report.analysis_id, Report.report_type == report.report_type,
+                                         Report.report_version > report.report_version, Report.status == "DRAFT").limit(1)):
+        raise HTTPException(409, "A newer draft of this report exists. Check and sign the newest one.")
     if payload.expected_version != report.report_version:
         raise HTTPException(
             status_code=409,
@@ -408,15 +411,9 @@ def list_reportability(analysis_id: UUID, db: Session = Depends(get_db), princip
     for row in rows:
         _require_reportability_variant(analysis, row.variant_id, db)
         latest[row.variant_id] = row
-    if any(
-        not is_current_approved_reportability_decision(db, decision)
-        for decision in latest.values()
-    ):
-        raise HTTPException(
-            status_code=409,
-            detail="Reportability decision is not linked to the latest approved classification",
-        )
-    return {"analysis_id": str(analysis_id), "items": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": d.status, "disposition": d.disposition, "reasons": d.reasons, "policy_name": d.policy_name, "policy_version": d.policy_version, "review_version": d.review_version, "reviewed_by": str(d.reviewed_by) if d.reviewed_by else None, "approved_at": d.approved_at.isoformat() if d.approved_at else None, "variant": _variant_summary(db, analysis_id, d.variant_id, d.classification_id)} for d in latest.values()]}
+    # The class changed after the decision: shown as outdated, so the person can evaluate again.
+    outdated = {d.id for d in latest.values() if not is_current_approved_reportability_decision(db, d)}
+    return {"analysis_id": str(analysis_id), "items": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": "OUTDATED" if d.id in outdated else d.status, "disposition": d.disposition, "reasons": d.reasons, "policy_name": d.policy_name, "policy_version": d.policy_version, "review_version": d.review_version, "reviewed_by": str(d.reviewed_by) if d.reviewed_by else None, "approved_at": d.approved_at.isoformat() if d.approved_at else None, "variant": _variant_summary(db, analysis_id, d.variant_id, d.classification_id)} for d in latest.values()]}
 
 @router.post("/reportability/{decision_id}/finalize")
 def finalize_reportability_decision(decision_id: UUID, payload: ReportabilityDecisionRequest, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):

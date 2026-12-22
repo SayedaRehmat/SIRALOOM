@@ -770,6 +770,13 @@ class LocalGnomADTabixProvider:
             response_sha256=response_sha256, request_metadata=request_metadata,
             observed_at=observed_at,
         ))
+        total = next((o for o in observations if o.population_level == "GLOBAL"), None)
+        if (best["filter"] not in {"PASS", "."} and total is not None and total.allele_count == 0
+                and (total.allele_number or 0) > 0):
+            # Listed, but no person in gnomAD has a confident genotype with it (gnomAD filter AC0): the same
+            # knowledge as a variant that is not listed at a called site, so it counts as absent.
+            from dataclasses import replace
+            return [replace(obs, quality_status=f"NO_CONFIDENT_CARRIER:{best['filter']}") for obs in observations]
         if best["filter"] not in {"PASS", "."}:
             # gnomAD marks sites that failed its own QC (e.g. AC0, AS_VQSR,
             # InbreedingCoeff) in FILTER. Their frequencies are kept for the

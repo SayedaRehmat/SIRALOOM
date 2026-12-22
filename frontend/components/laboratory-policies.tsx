@@ -71,6 +71,15 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
       setMessage(t("policies.lofLoaded").replace("{count}", String(genes.length)));
     } catch { setMessage(t("specs.invalidJson")); }
   }
+  const [newLof, setNewLof] = useState({ gene: "", basis: "", reference: "" });
+  // Adding one gene keeps the approved list; the director still approves the new version below.
+  function addLofGene() {
+    const entry = { gene: newLof.gene.trim(), basis: newLof.basis.trim(), reference: newLof.reference.trim() };
+    const start = lofGenes.length ? lofGenes : (lofPolicy?.value?.genes ?? []);
+    const next = [...start.filter((g: any) => g.gene !== entry.gene), entry];
+    setLofGenes(next); setNewLof({ gene: "", basis: "", reference: "" });
+    setMessage(t("policies.lofLoaded").replace("{count}", String(next.length)));
+  }
   async function loadLofFile(file: File | undefined) {
     if (!file) return;
     try {
@@ -234,6 +243,10 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
       <h3 className="settings-subhead">{t("policies.lofTitle")}</h3>
       <p className="muted">{lofPolicy ? `v${lofPolicy.version} · ${lofPolicy.sop_reference} · ${(lofPolicy.value?.genes ?? []).length} ${t("policies.lofGenes")}` : t("policies.lofDefault")}</p>
       {canEdit && <div className="m10-form-grid">
+        <label>{t("policies.lofGene")}<input value={newLof.gene} onChange={(e) => setNewLof((v) => ({ ...v, gene: e.target.value.toUpperCase() }))} placeholder="ASXL1" /></label>
+        <label>{t("policies.lofBasis")}<input value={newLof.basis} onChange={(e) => setNewLof((v) => ({ ...v, basis: e.target.value }))} /></label>
+        <label>{t("policies.lofReference")}<input value={newLof.reference} onChange={(e) => setNewLof((v) => ({ ...v, reference: e.target.value }))} placeholder="https://" /></label>
+        <button type="button" className="secondary" disabled={!canEdit || !newLof.gene.trim() || !newLof.basis.trim() || !newLof.reference.startsWith("https://")} onClick={addLofGene}>{t("policies.lofAdd")}</button>
         <label>{t("policies.lofFile")}<input type="file" accept="application/json" onChange={(e) => void loadLofFile(e.target.files?.[0])} /></label>
         <label>{t("policies.sop")}<input value={lofSop} onChange={(e) => setLofSop(e.target.value)} maxLength={200} placeholder="SOP-INT-003" /></label>
         <label>{t("policies.reason")}<input value={lofReason} onChange={(e) => setLofReason(e.target.value)} maxLength={2000} /></label>

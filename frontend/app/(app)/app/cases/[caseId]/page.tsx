@@ -223,6 +223,13 @@ export default function CaseDossierPage() {
 
   const analyses = record.analyses ?? [];
   const clinicalContext = record.clinical_context ?? {};
+  const patient = ((clinicalContext as any).patient ?? {}) as Record<string, unknown>;
+  const stage = String((record as any).stage ?? record.status).toUpperCase();
+  const steps: Record<string, [string, string]> = {
+    ANALYSING: ["/app/case/analysis", "cases.nextFollow"], NEEDS_ATTENTION: ["/app/case/analysis", "cases.nextProblem"],
+    IN_REVIEW: ["/app/triage", "cases.nextReview"], AWAITING_SIGN_OUT: ["/app/reports", "cases.nextSign"], SIGNED: ["/app/reports", "cases.nextReport"],
+  };
+  const next = steps[stage] ?? (stage === "READY_FOR_ANALYSIS" ? ["/app/case/analysis", "cases.nextStart"] : ["/app/cases", "cases.nextIntake"]);
 
   return (
     <div className="case-dossier-page">
@@ -233,36 +240,74 @@ export default function CaseDossierPage() {
       {error && <div className="notice error-notice" role="alert">{error}</div>}
       {message && <div className="notice" role="status">{message}</div>}
 
-      <section className="case-dossier-summary">
-        <div><span>{t("workspace.status")}</span><strong>{pretty(record.status)}</strong></div>
-        <div><span>{t("cases.specimenCount")}</span><strong>{record.specimens?.length ?? 0}</strong></div>
-        <div><span>{t("cases.analysis")}</span><strong>{analyses.length}</strong></div>
-        <div><span>{t("workspace.files")}</span><strong>{artifacts.length}</strong></div>
-        <div><span>{t("workspace.reportSection")}</span><strong>{reports.length}</strong></div>
+      <section className="panel case-overview-head">
+        <div>
+          <h2>{String(patient.full_name ?? record.case_identifier)}</h2>
+          <p className="quiet">{[patient.date_of_birth, patient.sex ? pretty(String(patient.sex)) : "", patient.medical_record_number ? `MRN ${patient.medical_record_number}` : ""].filter(Boolean).join(" · ") || t("cases.noPatientDetails")}</p>
+          <p>{String(clinicalContext.indication ?? "—")}</p>
+        </div>
+        <div className="case-next">
+          <span>{t("cases.stage")}</span><strong>{pretty(stage)}</strong>
+          <Link className="primary link-button" href={next[0]} onClick={() => { if (analyses[0]) selectAnalysis(analyses[0]); }}>{t(next[1] as never)}</Link>
+        </div>
       </section>
 
       <section className="panel case-dossier-panel">
-        <div className="panel-head"><div><p className="eyebrow">{t("workspace.caseSection")}</p><h2>{t("workspace.caseSection")}</h2></div></div>
-        <div className="case-dossier-detail-grid">
-          <div><span>{t("cases.caseIdentifier")}</span><strong>{record.case_identifier}</strong></div>
-          <div><span>{t("settings.caseId")}</span><code>{record.case_id}</code></div>
-          <div><span>{t("workspace.createdAt")}</span><strong>{formatDate(record.created_at)}</strong></div>
-          <div><span>{t("workspace.updatedAt")}</span><strong>{formatDate(record.updated_at)}</strong></div>
-          <div className="wide"><span>{t("cases.clinicalIndication")}</span><strong>{String(clinicalContext.indication ?? "—")}</strong></div>
-        </div>
         <div className="case-dossier-subsection">
           <h3>{t("workspace.specimenSection")}</h3>
           {!record.specimens?.length ? <p className="muted">{t("cases.dossierNoSpecimens")}</p> : <div className="case-dossier-list">
             {record.specimens.map(specimen => <article key={specimen.specimen_id}>
-              <div><strong>{specimen.specimen_identifier}</strong><small>{pretty(specimen.specimen_type)} · {pretty(specimen.status)}</small></div>
-              <code>{specimen.specimen_id}</code>
+              <div><strong>{specimen.specimen_identifier}</strong><small>{pretty(specimen.specimen_type)}{(specimen as any).metadata?.vcf_sample_name ? ` · ${t("cases.vcfSample")}: ${String((specimen as any).metadata.vcf_sample_name)}` : ""}</small></div>
             </article>)}
           </div>}
         </div>
       </section>
 
       <section className="panel case-dossier-panel">
-        <div className="panel-head"><div><p className="eyebrow">{t("workspace.files")}</p><h2>{t("workspace.files")}</h2><p className="muted">{t("workspace.filesLead")}</p></div><span className="badge neutral">{artifacts.length}</span></div>
+        <div className="panel-head"><div><h2>{t("workspace.executionSection")}</h2></div><span className="badge neutral">{analyses.length}</span></div>
+        {!analyses.length ? <div className="empty small"><strong>{t("cases.dossierNoAnalyses")}</strong><p>{t("cases.dossierStartFromWorkspace")}</p><Link className="primary link-button" href="/app/workspace">{t("cases.openWorkspace")}</Link></div> : <div className="case-dossier-list">
+          {analyses.map(analysis => <article key={analysis.analysis_id}>
+            <div>
+              <strong>{pretty(analysis.analysis_type ?? "VARIANT_INTERPRETATION")} · v{analysis.analysis_version ?? 1}</strong>
+              <small>{pretty(analysis.status)} · {analysis.reference_build ?? "—"} · {analysis.workflow_id ?? "—"} v{analysis.workflow_version ?? "—"}</small>
+              <small>{t("workspace.createdAt")}: {formatDate(analysis.created_at)}</small>
+            </div>
+            <div className="case-dossier-actions">
+              <Link className="secondary link-button" href="/app/workspace" onClick={() => selectAnalysis(analysis)}>{t("cases.openWorkspace")}</Link>
+              <Link className="secondary link-button" href="/app/review" onClick={() => selectAnalysis(analysis)}>{t("nav.reviewQueue")}</Link>
+              <Link className="secondary link-button" href="/app/reports" onClick={() => selectAnalysis(analysis)}>{t("nav.reports")}</Link>
+            </div>
+          </article>)}
+        </div>}
+      </section>
+
+      <section className="panel case-dossier-panel">
+        <div className="panel-head"><div><h2>{t("workspace.reportSection")}</h2></div><span className="badge neutral">{reports.length}</span></div>
+        {reportError && <div className="notice error-notice" role="status">{t("cases.dossierReportsUnavailable")}: {reportError}</div>}
+        {!reports.length && reportError ? <div className="empty small"><strong>{t("cases.dossierReportsUnavailable")}</strong></div> : !reports.length ? <div className="empty small"><strong>{t("cases.dossierNoReports")}</strong><p>{t("cases.dossierReportsLead")}</p></div> : <div className="case-dossier-list">
+          {reports.map(report => {
+            const reportArtifactId = report.signed_artifact_id ?? report.artifact_id;
+            const reportArtifact = reportArtifactId ? artifacts.find(item => item.artifact_id === reportArtifactId) : undefined;
+            return <article key={report.report_id}>
+              <div>
+                <strong>{pretty(report.report_type ?? "CLINICAL_INTERPRETATION")} · v{report.version}</strong>
+                <small>{pretty(report.status)} · {report.language ?? "—"} · {formatDate(report.created_at)}</small>
+                {report.signed_sha256 && <code>{t("cases.dossierSignedHash")}: {report.signed_sha256}</code>}
+              </div>
+              <div className="case-dossier-actions">
+                {reportArtifact && <button className="secondary small" type="button" disabled={downloadingId === reportArtifact.artifact_id} onClick={() => void downloadArtifact(reportArtifact)}>{downloadingId === reportArtifact.artifact_id ? t("workspace.downloading") : t("workspace.downloadPdf")}</button>}
+                <Link className="secondary link-button" href="/app/reports" onClick={() => {
+                  const analysis = analyses.find(item => item.analysis_id === report.analysis_id);
+                  if (analysis) selectAnalysis(analysis);
+                }}>{t("cases.dossierOpenReports")}</Link>
+              </div>
+            </article>;
+          })}
+        </div>}
+      </section>
+
+      <details className="panel case-dossier-panel">
+        <summary>{t("workspace.files")} ({artifacts.length})</summary><p className="muted">{t("workspace.filesLead")}</p>
         {!artifacts.length ? <div className="empty small"><strong>{t("cases.dossierNoFiles")}</strong></div> : <div className="case-dossier-list">
           {artifacts.map(artifact => {
             const sourceOnlyFormatFields = Array.isArray(artifact.metadata?.source_only_format_fields)
@@ -290,52 +335,7 @@ export default function CaseDossierPage() {
             );
           })}
         </div>}
-      </section>
-
-      <section className="panel case-dossier-panel">
-        <div className="panel-head"><div><p className="eyebrow">{t("workspace.executionSection")}</p><h2>{t("workspace.executionSection")}</h2></div><span className="badge neutral">{analyses.length}</span></div>
-        {!analyses.length ? <div className="empty small"><strong>{t("cases.dossierNoAnalyses")}</strong><p>{t("cases.dossierStartFromWorkspace")}</p><Link className="primary link-button" href="/app/workspace">{t("cases.openWorkspace")}</Link></div> : <div className="case-dossier-list">
-          {analyses.map(analysis => <article key={analysis.analysis_id}>
-            <div>
-              <strong>{pretty(analysis.analysis_type ?? "VARIANT_INTERPRETATION")} · v{analysis.analysis_version ?? 1}</strong>
-              <small>{pretty(analysis.status)} · {analysis.reference_build ?? "—"} · {analysis.workflow_id ?? "—"} v{analysis.workflow_version ?? "—"}</small>
-              <small>{t("workspace.createdAt")}: {formatDate(analysis.created_at)}</small>
-              <code>{analysis.analysis_id}</code>
-            </div>
-            <div className="case-dossier-actions">
-              <Link className="secondary link-button" href="/app/workspace" onClick={() => selectAnalysis(analysis)}>{t("cases.openWorkspace")}</Link>
-              <Link className="secondary link-button" href="/app/review" onClick={() => selectAnalysis(analysis)}>{t("nav.reviewQueue")}</Link>
-              <Link className="secondary link-button" href="/app/reports" onClick={() => selectAnalysis(analysis)}>{t("nav.reports")}</Link>
-            </div>
-          </article>)}
-        </div>}
-      </section>
-
-      <section className="panel case-dossier-panel">
-        <div className="panel-head"><div><p className="eyebrow">{t("workspace.reportSection")}</p><h2>{t("workspace.reportSection")}</h2></div><span className="badge neutral">{reports.length}</span></div>
-        {reportError && <div className="notice error-notice" role="status">{t("cases.dossierReportsUnavailable")}: {reportError}</div>}
-        {!reports.length && reportError ? <div className="empty small"><strong>{t("cases.dossierReportsUnavailable")}</strong></div> : !reports.length ? <div className="empty small"><strong>{t("cases.dossierNoReports")}</strong><p>{t("cases.dossierReportsLead")}</p></div> : <div className="case-dossier-list">
-          {reports.map(report => {
-            const reportArtifactId = report.signed_artifact_id ?? report.artifact_id;
-            const reportArtifact = reportArtifactId ? artifacts.find(item => item.artifact_id === reportArtifactId) : undefined;
-            return <article key={report.report_id}>
-              <div>
-                <strong>{pretty(report.report_type ?? "CLINICAL_INTERPRETATION")} · v{report.version}</strong>
-                <small>{pretty(report.status)} · {report.language ?? "—"} · {formatDate(report.created_at)}</small>
-                {report.signed_sha256 && <code>{t("cases.dossierSignedHash")}: {report.signed_sha256}</code>}
-                <code>{report.report_id}</code>
-              </div>
-              <div className="case-dossier-actions">
-                {reportArtifact && <button className="secondary small" type="button" disabled={downloadingId === reportArtifact.artifact_id} onClick={() => void downloadArtifact(reportArtifact)}>{downloadingId === reportArtifact.artifact_id ? t("workspace.downloading") : t("workspace.downloadPdf")}</button>}
-                <Link className="secondary link-button" href="/app/reports" onClick={() => {
-                  const analysis = analyses.find(item => item.analysis_id === report.analysis_id);
-                  if (analysis) selectAnalysis(analysis);
-                }}>{t("cases.dossierOpenReports")}</Link>
-              </div>
-            </article>;
-          })}
-        </div>}
-      </section>
+      </details>
 
       {canManageCaseAccess && <section className="panel case-dossier-panel">
         <div className="panel-head"><div><p className="eyebrow">{t("caseAccess.kicker")}</p><h2>{t("caseAccess.title")}</h2></div></div>

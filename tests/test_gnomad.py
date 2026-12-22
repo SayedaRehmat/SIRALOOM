@@ -523,3 +523,21 @@ def test_allele_number_table_is_pinned_at_qualification(tmp_path):
     blockers, checks = [], {}
     _qualify_gnomad_allele_number_sites(resource, execution, blockers, checks)
     assert blockers == ["ALLELE_NUMBER_SITES_CHECKSUM_MISMATCH"]
+
+
+def test_listed_variant_without_a_confident_carrier_counts_as_absent(monkeypatch):
+    """gnomAD lists sites whose every carrier failed genotype quality (AC0). AC 0 of a large AN is absence, not missing data."""
+    import backend.app.adapters.population.gnomad as gnomad
+    from backend.app.acmg.evaluators import evaluate_pm2
+
+    monkeypatch.setattr(gnomad.subprocess, "Popen", lambda *a, **k: SimpleNamespace(
+        pid=123, returncode=0, communicate=lambda timeout: ("chr1\t555\t.\tT\tC\t.\tAC0\tAC=0;AN=1460000;AF=0\n", "")))
+    rows = LocalGnomADTabixProvider("/qualified/gnomad.vcf.gz").query_variant(CanonicalVariant(
+        genome_build="GRCh38", chromosome="chr1", position=555, reference="T", alternate="C"))
+    total = next(o for o in rows if o.population_level == "GLOBAL")
+    assert (total.availability, total.quality_status) == ("AVAILABLE", "NO_CONFIDENT_CARRIER:AC0")
+    result = evaluate_pm2([{"population_level": o.population_level, "population_code": o.population_code,
+                            "allele_frequency": o.allele_frequency, "allele_number": o.allele_number,
+                            "allele_count": o.allele_count, "availability": o.availability} for o in rows],
+                          profile={"PM2": {"max_allele_frequency": 0.0001, "minimum_allele_number": 2000, "population_level": "GLOBAL"}})
+    assert result.status == "PROPOSED"

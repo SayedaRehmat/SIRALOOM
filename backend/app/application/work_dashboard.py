@@ -40,11 +40,13 @@ def case_stage(analysis_status: str | None, report_statuses: set[str]) -> str:
     return "ANALYSING"
 
 
-def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datetime | None = None) -> dict[str, Any]:
+def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datetime | None = None,
+                 access=None) -> dict[str, Any]:
+    """``access`` is the SQL condition for the cases this person may open."""
     from backend.app.infrastructure.db.models import Analysis, Case, Report
 
     now = now or datetime.now(timezone.utc)
-    cases = db.scalars(select(Case).where(Case.organization_id == organization_id)).all()
+    cases = db.scalars(select(Case).where(Case.organization_id == organization_id, *([access] if access is not None else []))).all()
     case_ids = [c.id for c in cases]
     latest: dict[UUID, Any] = {}
     for a in db.scalars(select(Analysis).where(Analysis.case_id.in_(case_ids)).order_by(Analysis.created_at)).all():
@@ -56,7 +58,9 @@ def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datet
     open_cases, turnaround = [], []
     for case in cases:
         analysis = latest.get(case.id)
-        statuses = {r.status for r in reports[case.id]}
+        # The reports of the latest analysis: a signed case that was analysed again waits for review again.
+        statuses = {r.status for r in reports[case.id]
+                    if analysis is None or getattr(r, "analysis_id", analysis.id) == analysis.id}
         stage = case_stage(str(analysis.status) if analysis else None, statuses)
         stage_counts[stage] += 1
         created = _aware(case.created_at)
@@ -85,3 +89,33 @@ def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datet
             "within_target_pct": round(100 * sum(1 for d in tat if d <= target_days) / len(tat), 1) if tat else None,
         },
     }
+
+
+def setup_steps(db, organization_id: UUID) -> list[dict[str, Any]]:
+    """What a new laboratory still has to do before its first patient, in order. Read from the records themselves."""
+    from backend.app.domain.laboratory_policy import REPORT_LABORATORY_IDENTITY, active_policy
+    from backend.app.infrastructure.db.models import (
+        Assay, Case, ClinGenSpecification, OrganizationMembership, Report, Resource,
+    )
+
+    roles = set(db.scalars(select(OrganizationMembership.role).where(
+        OrganizationMembership.organization_id == organization_id, OrganizationMembership.status == "ACTIVE")))
+    types = {(str(t).upper(), str(p).upper()) for t, p in db.execute(select(Resource.resource_type, Resource.provider).where(
+        (Resource.organization_id == organization_id) | Resource.organization_id.is_(None), Resource.status == "ACTIVE"))}
+    kinds, providers = {t for t, _ in types}, " ".join(p for _, p in types)
+    missing = [name for name, present in (
+        ("reference genome", "REFERENCE_PACKAGE" in kinds), ("annotation (VEP)", "ANNOTATION_ENGINE" in kinds),
+        ("population frequencies (gnomAD)", "POPULATION" in kinds), ("ClinVar", "CLINVAR" in providers)) if not present]
+    has = lambda model, *where: db.scalar(select(model.id).where(*where).limit(1)) is not None  # noqa: E731
+    reviewers = len(roles & {"lab_director", "clinical_geneticist"})
+    steps = [
+        ("identity", active_policy(db, organization_id, REPORT_LABORATORY_IDENTITY) is not None, "/app/settings", []),
+        ("people", reviewers == 2, "/app/settings", []),
+        ("data", not missing, "/app/resources", missing),
+        ("rules", has(ClinGenSpecification, ClinGenSpecification.validated_for_automation.is_(True)), "/app/specifications", []),
+        ("assay", has(Assay, Assay.organization_id == organization_id, Assay.status == "ACTIVE"), "/app/assays", []),
+        ("case", has(Case, Case.organization_id == organization_id), "/app/cases", []),
+        ("report", db.scalar(select(Report.id).join(Case, Case.id == Report.case_id).where(
+            Case.organization_id == organization_id, Report.status == "FINAL").limit(1)) is not None, "/app/cases", []),
+    ]
+    return [{"id": i, "done": done, "href": href, "missing": m} for i, done, href, m in steps]

@@ -58,7 +58,7 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
         }
         reasons = []
         if components["classification"]:
-            reasons.append(f"Best automated classification in {gene}: {best_class.replace('_', ' ').lower()}.")
+            reasons.append(f"Best classification in {gene}: {best_class.replace('_', ' ').lower()}.")
         if best_tier in TIER_POINTS:
             tier_reason = next((v.get("tier_reasons") or [""] for v in variants if v.get("tier") == best_tier), [""])[0]
             reasons.append(f"{best_tier.replace('_', ' ').title()}: {tier_reason}".rstrip(": "))
@@ -91,9 +91,9 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
 
 
 def diagnosis_candidates(db, analysis_id, *, panel_genes: frozenset[str] = frozenset(), limit: int = 20) -> dict[str, Any]:
-    from backend.app.application.triage import TriageRequest, triage_analysis
+    from backend.app.application.triage import TriageRequest, triage_requests
 
-    by_model = {model: triage_analysis(db, analysis_id, TriageRequest(inheritance_model=model, panel_genes=panel_genes))
-                for model in MODELS}
+    by_model = dict(zip(MODELS, triage_requests(db, analysis_id, [
+        TriageRequest(inheritance_model=model, panel_genes=panel_genes) for model in MODELS]), strict=True))
     return {"basis": __doc__.strip().split("\n\n", 1)[1], "candidates": rank_candidates(by_model, limit=limit),
             "phenotype_prioritisation": next(iter(by_model.values())).get("phenotype_prioritisation")}

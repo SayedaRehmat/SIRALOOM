@@ -431,6 +431,7 @@ export type TranslationKey =
   | "triage.col.origin"
   | "triage.inTrans"
   | "triage.mother"
+  | "triage.noCall"
   | "triage.father"
   | "triage.origin.MATERNAL"
   | "triage.origin.PATERNAL"
@@ -1586,6 +1587,81 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "settings.invitationRevoked"
+  | "settings.pendingInvitations"
+  | "settings.validUntil"
+  | "policies.lofGene"
+  | "policies.lofBasis"
+  | "policies.lofReference"
+  | "policies.lofAdd"
+  | "integration.testCode"
+  | "integration.testProfile"
+  | "integration.addCode"
+  | "cases.stage"
+  | "cases.noPatientDetails"
+  | "cases.vcfSample"
+  | "workspace.noReportedFinding"
+  | "cases.nextFollow"
+  | "cases.nextProblem"
+  | "cases.nextReview"
+  | "cases.nextSign"
+  | "cases.nextReport"
+  | "cases.nextStart"
+  | "cases.nextIntake"
+  | "reports.outdatedHelp"
+  | "reports.olderDraft"
+  | "review.reopen"
+  | "review.reopenHelp"
+  | "review.reopened"
+  | "audit.automatic"
+  | "setup.stepsTitle"
+  | "setup.done"
+  | "setup.toDo"
+  | "setup.stillMissing"
+  | "setup.step.identity"
+  | "setup.stepHelp.identity"
+  | "setup.step.people"
+  | "setup.stepHelp.people"
+  | "setup.step.data"
+  | "setup.stepHelp.data"
+  | "setup.step.rules"
+  | "setup.stepHelp.rules"
+  | "setup.step.assay"
+  | "setup.stepHelp.assay"
+  | "setup.step.case"
+  | "setup.stepHelp.case"
+  | "setup.step.report"
+  | "setup.stepHelp.report"
+  | "waiting.review"
+  | "waiting.reviewHelp"
+  | "waiting.reports"
+  | "waiting.reportsHelp"
+  | "waiting.none"
+  | "review.ownClass"
+  | "review.recordClass"
+  | "review.noEvidenceForClass"
+  | "review.classRecorded"
+  | "review.condition"
+  | "review.conditionPlaceholder"
+  | "review.conditionId"
+  | "review.conditionInheritance"
+  | "review.reportText"
+  | "review.reportTextPlaceholder"
+  | "review.recommendation"
+  | "review.recommendationPlaceholder"
+  | "review.conditionMissing"
+  | "quality.checkAgain"
+  | "quality.identityDone"
+  | "quality.assayAttached"
+  | "quality.numbersOnly"
+  | "quality.chooseAssay"
+  | "quality.attachAssay"
+  | "quality.createAssay"
+  | "quality.saveAndAssess"
+  | "quality.otherMetric"
+  | "quality.noCoverageYet"
+  | "assays.whoMayEdit"
+  | "assays.startHelp"
   | "review.noCriterionYet"
   | "review.asideChoose"
   | "review.asideRefused"
@@ -1984,7 +2060,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.messageEvaluate": "Reportability evaluated. Final dispositions require authorized review.",
     "reports.messageReason": "A reportability review reason is required.",
     "reports.messageFinalized": "Reportability disposition finalized and audited.",
-    "reports.messageGenerate": "Immutable report artifact generated as a draft.",
+    "reports.messageGenerate": "Draft created. Open the PDF, check it, then sign it below.",
     "reports.messageFinalize": "Sign-out recorded. The new final report supersedes the previous version.",
     "reports.messageSignoutReason": "Use the review reason field for report sign-out.",
     "reports.messageErrorEvaluate": "Unable to evaluate reportability.",
@@ -2091,7 +2167,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.rationale": "Reviewer rationale",
     "reports.finalize": "Finalize reportability",
     "reports.versions": "REPORT VERSIONS",
-    "reports.lineage": "Immutable report lineage",
+    "reports.lineage": "Drafts and signed reports",
     "reports.noReports": "No reports generated",
     "reports.reportHelp": "Generate a clinical or analytical draft.",
     "reports.pdf": "PDF",
@@ -2127,6 +2203,81 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "settings.invitationRevoked": "Invitation withdrawn.",
+    "settings.pendingInvitations": "Invitations waiting",
+    "settings.validUntil": "Valid until",
+    "policies.lofGene": "Add one gene",
+    "policies.lofBasis": "Why loss of function causes disease",
+    "policies.lofReference": "Source link",
+    "policies.lofAdd": "Add gene to the list",
+    "integration.testCode": "Test code in your LIMS",
+    "integration.testProfile": "Analysis to run",
+    "integration.addCode": "Add code",
+    "cases.stage": "Where the case is",
+    "cases.noPatientDetails": "No patient details recorded yet",
+    "cases.vcfSample": "VCF sample",
+    "workspace.noReportedFinding": "No variant is reported.",
+    "cases.nextFollow": "Follow the analysis",
+    "cases.nextProblem": "See what stopped it",
+    "cases.nextReview": "Review the variants",
+    "cases.nextSign": "Check and sign the report",
+    "cases.nextReport": "Open the signed report",
+    "cases.nextStart": "Start the analysis",
+    "cases.nextIntake": "Complete the case",
+    "reports.outdatedHelp": "A class changed after its reportability decision. Press “Evaluate reportability”, then decide again.",
+    "reports.olderDraft": "Replaced by a newer draft",
+    "review.reopen": "Open again to correct",
+    "review.reopenHelp": "Before the report is signed. Write the reason first. The reportability decision and the draft report must be made again.",
+    "review.reopened": "Opened again. Correct it, approve it, then decide reportability again and create a new draft.",
+    "audit.automatic": "SIRALOOM (automatic)",
+    "setup.stepsTitle": "Before your first patient",
+    "setup.done": "Done",
+    "setup.toDo": "To do",
+    "setup.stillMissing": "Still missing:",
+    "setup.step.identity": "Laboratory details for the report",
+    "setup.stepHelp.identity": "Name, address, accreditation and director printed on every report. The laboratory director approves them.",
+    "setup.step.people": "Invite your staff",
+    "setup.stepHelp.people": "At least a laboratory director and a clinical geneticist.",
+    "setup.step.data": "Reference data",
+    "setup.stepHelp.data": "Reference genome, VEP, gnomAD and ClinVar are installed and approved.",
+    "setup.step.rules": "Approve the ACMG rules",
+    "setup.stepHelp.rules": "The rule set and cut-offs your laboratory classifies with.",
+    "setup.step.assay": "Add your test and its quality limits",
+    "setup.stepHelp.assay": "One profile per test: panel, exome or genome.",
+    "setup.step.case": "Create the first case",
+    "setup.stepHelp.case": "Start with a sample whose answer you already know.",
+    "setup.step.report": "Sign the first report",
+    "setup.stepHelp.report": "Review the variants, check the report and sign it out.",
+    "waiting.review": "Waiting for variant review",
+    "waiting.reviewHelp": "Cases whose analysis is finished and whose variants need a person's decision. Oldest first.",
+    "waiting.reports": "Waiting for sign-out",
+    "waiting.reportsHelp": "Cases with a draft report to check and sign. Oldest first.",
+    "waiting.none": "Nothing is waiting.",
+    "review.ownClass": "Choose a class yourself",
+    "review.recordClass": "Record this class",
+    "review.noEvidenceForClass": "This variant has no recorded evidence to base a class on.",
+    "review.classRecorded": "Class recorded. Approve it below when you are ready.",
+    "review.condition": "Condition the variant is reported for",
+    "review.conditionPlaceholder": "e.g. Bohring-Opitz syndrome",
+    "review.conditionId": "OMIM or MONDO number",
+    "review.conditionInheritance": "Inheritance of the condition",
+    "review.reportText": "Interpretation printed on the report",
+    "review.reportTextPlaceholder": "What the variant does, how it fits this patient, and the conclusion. Without it the approval reason is printed.",
+    "review.recommendation": "Recommendation printed on the report",
+    "review.recommendationPlaceholder": "e.g. genetic counselling; test the parents",
+    "review.conditionMissing": "Write the condition: a report of a pathogenic variant should name the disease.",
+    "quality.checkAgain": "New quality values were recorded after the last check. Press \"Save values and check the gate\" again.",
+    "quality.identityDone": "Sample identity checks finished. Check the QC gate again.",
+    "quality.assayAttached": "QC profile attached.",
+    "quality.numbersOnly": "Write numbers only.",
+    "quality.chooseAssay": "Choose a QC profile",
+    "quality.attachAssay": "Use this profile",
+    "quality.createAssay": "Create an assay QC profile first",
+    "quality.saveAndAssess": "Save values and check the gate",
+    "quality.otherMetric": "Record another metric",
+    "quality.noCoverageYet": "No coverage imported yet: gaps are not known",
+    "assays.whoMayEdit": "Only the laboratory director or an administrator can add a profile.",
+    "assays.startHelp": "These are common starting values. Replace them with the limits from your own validation.",
     "review.noCriterionYet": "No criterion met yet",
     "review.asideChoose": "Choose",
     "review.asideRefused": "This one points to disease or is being reviewed. It needs its own decision.",
@@ -2681,14 +2832,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.origin": "Inherited from",
     "triage.inTrans": "In trans",
     "triage.mother": "Mother",
+    "triage.noCall": "rare variants of the family have no genotype for the patient. They are not listed as findings.",
     "triage.father": "Father",
     "triage.origin.MATERNAL": "Mother",
     "triage.origin.PATERNAL": "Father",
     "triage.origin.DE_NOVO_CANDIDATE": "De novo candidate",
     "triage.origin.AMBIGUOUS": "Both parents",
     "triage.origin.UNKNOWN": "Unknown",
-    "triage.origin.MATERNAL_ONE_PARENT_TESTED": "Mother (father not tested)",
-    "triage.origin.PATERNAL_ONE_PARENT_TESTED": "Father (mother not tested)",
+    "triage.origin.MATERNAL_ONE_PARENT_TESTED": "Mother (no genotype for the father)",
+    "triage.origin.PATERNAL_ONE_PARENT_TESTED": "Father (no genotype for the mother)",
     "family.segTitle": "Co-segregation calculator (PP1 / BS4)",
     "family.segHelp": "Dominant inheritance, Jarvik & Browning 2016: 3 informative meioses Supporting · 5 Moderate · 7 Strong. Filled from the recorded genotypes; check against the pedigree.",
     "family.segNone": "No relative has both a genotype for this variant and a known affected status.",
@@ -2712,7 +2864,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.identityHelp": "Genetic sex (bcftools +guess-ploidy) and trio Mendelian consistency (bcftools +mendelian2).",
     "quality.maxTrioError": "Max trio error rate",
     "quality.runIdentity": "Run checks",
-    "quality.identityQueued": "Sample identity checks queued; reload in a moment.",
+    "quality.identityQueued": "Sample identity checks are running.",
     "quality.sample": "Sample",
     "quality.recordedSex": "Recorded sex",
     "quality.inferredSex": "Genetic sex",
@@ -3881,7 +4033,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.messageEvaluate": "تم تقييم قابلية الإبلاغ. القرارات النهائية تتطلب مراجعة معتمدة.",
     "reports.messageReason": "سبب مراجعة قابلية الإبلاغ مطلوب.",
     "reports.messageFinalized": "تم اعتماد قرار قابلية الإبلاغ وتسجيله في سجل التدقيق.",
-    "reports.messageGenerate": "تم إنشاء أثر تقرير غير قابل للتغيير كمسودة.",
+    "reports.messageGenerate": "أُنشئت المسودة. افتح ملف PDF وراجعه ثم وقّعه أدناه.",
     "reports.messageFinalize": "تم تسجيل الاعتماد. يحل التقرير النهائي الجديد محل النسخة السابقة.",
     "reports.messageSignoutReason": "استخدم حقل سبب المراجعة لتوقيع التقرير.",
     "reports.messageErrorEvaluate": "تعذر تقييم قابلية الإبلاغ.",
@@ -3988,7 +4140,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.rationale": "مبررات المراجع",
     "reports.finalize": "اعتماد قابلية الإبلاغ نهائيًا",
     "reports.versions": "إصدارات التقرير",
-    "reports.lineage": "سلسلة نسب التقرير غير القابلة للتغيير",
+    "reports.lineage": "المسودات والتقارير الموقعة",
     "reports.noReports": "لم يتم إنشاء تقارير",
     "reports.reportHelp": "أنشئ مسودة سريرية أو تحليلية.",
     "reports.pdf": "PDF",
@@ -4024,6 +4176,81 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "settings.invitationRevoked": "سُحبت الدعوة.",
+    "settings.pendingInvitations": "دعوات بانتظار القبول",
+    "settings.validUntil": "صالحة حتى",
+    "policies.lofGene": "إضافة جين",
+    "policies.lofBasis": "لماذا يسبب فقدان الوظيفة المرض",
+    "policies.lofReference": "رابط المصدر",
+    "policies.lofAdd": "إضافة الجين إلى القائمة",
+    "integration.testCode": "رمز الفحص في نظام المختبر",
+    "integration.testProfile": "التحليل المطلوب",
+    "integration.addCode": "إضافة الرمز",
+    "cases.stage": "مرحلة الحالة",
+    "cases.noPatientDetails": "لم تُسجل بيانات المريض بعد",
+    "cases.vcfSample": "عينة VCF",
+    "workspace.noReportedFinding": "لا يوجد متغير مُبلَّغ عنه.",
+    "cases.nextFollow": "متابعة التحليل",
+    "cases.nextProblem": "معرفة سبب التوقف",
+    "cases.nextReview": "مراجعة المتغيرات",
+    "cases.nextSign": "فحص التقرير وتوقيعه",
+    "cases.nextReport": "فتح التقرير الموقع",
+    "cases.nextStart": "بدء التحليل",
+    "cases.nextIntake": "إكمال بيانات الحالة",
+    "reports.outdatedHelp": "تغيّر تصنيف بعد قرار الإبلاغ. اضغط «تقييم قابلية الإبلاغ» ثم اتخذ القرار من جديد.",
+    "reports.olderDraft": "استُبدلت بمسودة أحدث",
+    "review.reopen": "إعادة الفتح للتصحيح",
+    "review.reopenHelp": "قبل توقيع التقرير. اكتب السبب أولاً. يجب إعادة قرار الإبلاغ ومسودة التقرير.",
+    "review.reopened": "أُعيد الفتح. صحّحه واعتمده، ثم أعد قرار الإبلاغ وأنشئ مسودة جديدة.",
+    "audit.automatic": "SIRALOOM (تلقائي)",
+    "setup.stepsTitle": "قبل أول مريض",
+    "setup.done": "تم",
+    "setup.toDo": "مطلوب",
+    "setup.stillMissing": "لا يزال ناقصاً:",
+    "setup.step.identity": "بيانات المختبر في التقرير",
+    "setup.stepHelp.identity": "الاسم والعنوان والاعتماد والمدير، تُطبع في كل تقرير. يعتمدها مدير المختبر.",
+    "setup.step.people": "دعوة العاملين",
+    "setup.stepHelp.people": "على الأقل مدير المختبر وأخصائي وراثة سريرية.",
+    "setup.step.data": "البيانات المرجعية",
+    "setup.stepHelp.data": "الجينوم المرجعي وVEP وgnomAD وClinVar مثبتة ومعتمدة.",
+    "setup.step.rules": "اعتماد قواعد ACMG",
+    "setup.stepHelp.rules": "القواعد والحدود التي يصنف بها مختبركم.",
+    "setup.step.assay": "إضافة الفحص وحدود الجودة",
+    "setup.stepHelp.assay": "ملف لكل فحص: لوحة جينات أو إكسوم أو جينوم.",
+    "setup.step.case": "إنشاء أول حالة",
+    "setup.stepHelp.case": "ابدأ بعينة تعرف نتيجتها مسبقاً.",
+    "setup.step.report": "توقيع أول تقرير",
+    "setup.stepHelp.report": "راجع المتغيرات وافحص التقرير ثم وقّعه.",
+    "waiting.review": "بانتظار مراجعة المتغيرات",
+    "waiting.reviewHelp": "حالات انتهى تحليلها وتحتاج متغيراتها إلى قرار. الأقدم أولاً.",
+    "waiting.reports": "بانتظار التوقيع",
+    "waiting.reportsHelp": "حالات لها مسودة تقرير للفحص والتوقيع. الأقدم أولاً.",
+    "waiting.none": "لا يوجد شيء بالانتظار.",
+    "review.ownClass": "اختر التصنيف بنفسك",
+    "review.recordClass": "سجّل هذا التصنيف",
+    "review.noEvidenceForClass": "لا توجد أدلة مسجلة لهذا المتغير يُبنى عليها التصنيف.",
+    "review.classRecorded": "سُجل التصنيف. اعتمده أدناه عندما تكون جاهزاً.",
+    "review.condition": "المرض الذي يُبلَّغ عن المتغير بسببه",
+    "review.conditionPlaceholder": "مثال: متلازمة بوهرينغ-أوبيتز",
+    "review.conditionId": "رقم OMIM أو MONDO",
+    "review.conditionInheritance": "نمط وراثة المرض",
+    "review.reportText": "التفسير المطبوع في التقرير",
+    "review.reportTextPlaceholder": "تأثير المتغير وملاءمته للمريض والاستنتاج. عند تركه فارغاً يُطبع سبب الاعتماد.",
+    "review.recommendation": "التوصية المطبوعة في التقرير",
+    "review.recommendationPlaceholder": "مثال: استشارة وراثية؛ فحص الوالدين",
+    "review.conditionMissing": "اكتب المرض: يجب أن يذكر تقرير المتغير الممرض اسم المرض.",
+    "quality.checkAgain": "سُجلت قيم جودة جديدة بعد آخر فحص. اضغط «احفظ القيم وافحص بوابة الجودة» مرة أخرى.",
+    "quality.identityDone": "اكتمل فحص هوية العينات. افحص بوابة الجودة مرة أخرى.",
+    "quality.assayAttached": "أُرفق ملف جودة الفحص.",
+    "quality.numbersOnly": "اكتب أرقاماً فقط.",
+    "quality.chooseAssay": "اختر ملف جودة",
+    "quality.attachAssay": "استخدم هذا الملف",
+    "quality.createAssay": "أنشئ ملف جودة الفحص أولاً",
+    "quality.saveAndAssess": "احفظ القيم وافحص بوابة الجودة",
+    "quality.otherMetric": "تسجيل قياس آخر",
+    "quality.noCoverageYet": "لم تُستورد التغطية بعد: الفجوات غير معروفة",
+    "assays.whoMayEdit": "يمكن لمدير المختبر أو المسؤول فقط إضافة ملف.",
+    "assays.startHelp": "هذه قيم بداية شائعة. استبدلها بالحدود الواردة في تحقق مختبرك.",
     "review.noCriterionYet": "لا يوجد معيار مستوفى بعد",
     "review.asideChoose": "اختيار",
     "review.asideRefused": "يشير هذا المتغير إلى مرض أو هو قيد المراجعة، ويحتاج إلى قرار خاص به.",
@@ -4578,14 +4805,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.origin": "مصدر الوراثة",
     "triage.inTrans": "متقابل",
     "triage.mother": "الأم",
+    "triage.noCall": "متغيرات نادرة في العائلة ليس للمريض نمط جيني فيها، ولا تُعرض كنتائج.",
     "triage.father": "الأب",
     "triage.origin.MATERNAL": "الأم",
     "triage.origin.PATERNAL": "الأب",
     "triage.origin.DE_NOVO_CANDIDATE": "طفرة مستجدة محتملة",
     "triage.origin.AMBIGUOUS": "كلا الوالدين",
     "triage.origin.UNKNOWN": "غير معروف",
-    "triage.origin.MATERNAL_ONE_PARENT_TESTED": "الأم (لم يُفحص الأب)",
-    "triage.origin.PATERNAL_ONE_PARENT_TESTED": "الأب (لم تُفحص الأم)",
+    "triage.origin.MATERNAL_ONE_PARENT_TESTED": "الأم (لا يوجد نمط جيني للأب)",
+    "triage.origin.PATERNAL_ONE_PARENT_TESTED": "الأب (لا يوجد نمط جيني للأم)",
     "family.segTitle": "حاسبة التشارك العائلي (PP1 / BS4)",
     "family.segHelp": "وراثة سائدة وفق Jarvik & Browning 2016: ثلاثة انقسامات داعم · خمسة متوسط · سبعة قوي. تُملأ من الأنماط الجينية المسجلة؛ راجعها مع شجرة النسب.",
     "family.segNone": "لا يوجد قريب له نمط جيني لهذا المتغير وحالة إصابة معروفة.",
@@ -4609,7 +4837,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.identityHelp": "الجنس الجيني (bcftools +guess-ploidy) واتساق مندل للثلاثي (bcftools +mendelian2).",
     "quality.maxTrioError": "أقصى معدل خطأ للثلاثي",
     "quality.runIdentity": "تشغيل الفحوص",
-    "quality.identityQueued": "تمت جدولة فحوص هوية العينة؛ أعد التحميل بعد قليل.",
+    "quality.identityQueued": "جارٍ فحص هوية العينات.",
     "quality.sample": "العينة",
     "quality.recordedSex": "الجنس المسجل",
     "quality.inferredSex": "الجنس الوراثي",

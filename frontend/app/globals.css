@@ -798,7 +798,7 @@ tbody tr.selected { background: var(--sl-surface); }
 .operations-metrics article > span { color: var(--muted); font-size: 10px; font-weight: 650; }
 .operations-metrics article > strong { font-size: 25px; font-weight: 650; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .operations-metrics article > small { color: var(--muted); font-size: 9px; line-height: 1.45; }
-.operations-main-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(330px, .9fr); gap: 14px; align-items: start; }
+.operations-main-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, .9fr); gap: 14px; align-items: start; }
 .operations-dashboard .panel { padding: 17px; border-radius: 11px; box-shadow: none; }
 .operations-dashboard .panel-head { align-items: center; margin-bottom: 12px; }
 .operations-dashboard .panel-head h2 { margin: 2px 0 0; font-size: 15px; letter-spacing: -.015em; }
@@ -899,3 +899,16 @@ details.clinical-section > summary, .criteria-group > summary { cursor: pointer;
 .criteria-group > summary { font-weight: 600; font-size: 14px; padding: 6px 0; }
 .clinical-review-v2 .interpretation-panel, .clinical-review-v2 .three-column > *, .clinical-review-v2 .two-column > * { min-width: 0; }
 .clinical-review-v2 .context-row strong { overflow-wrap: anywhere; }
+.clinical-review-v2 .queue-list > button.queue-item { display: block; }
+.clinical-review-v2 .context-row strong { white-space: normal; text-align: end; }
+.triage-why { min-width: 200px; max-width: 280px; }
+
+.setup-steps ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}.setup-steps li{display:flex;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid #efe6dd}.setup-steps li:last-child{border-bottom:0}.setup-steps li>div{flex:1;min-width:0;display:grid;gap:2px}.setup-steps li small{color:#80695e}.setup-steps li[data-done=true] strong{color:#80695e;font-weight:500}.setup-mark{width:22px;height:22px;border-radius:50%;border:1px solid #c9b6a6;display:grid;place-items:center;font-size:12px;flex:none}.setup-steps li[data-done=true] .setup-mark{background:#e4eddf;border-color:#a9c19c;color:#3f6331}
+
+.audit-full{max-height:none}.audit-full .audit-event{display:block;padding:0}.audit-full summary{display:grid;grid-template-columns:170px minmax(0,1fr);gap:2px 14px;padding:10px 4px;cursor:pointer}.audit-full summary>span{font-size:12px;color:#80695e;grid-row:span 2}.audit-full summary>strong{font-size:14px}.audit-full summary>small{font-size:12px}
+
+.reports-page>.panel,.audit-page>.panel{margin-bottom:14px}.reports-page .configuration-notice{margin-top:12px}
+
+.case-overview-head{display:flex;gap:24px;justify-content:space-between;align-items:flex-start}.case-overview-head h2{margin:0}.case-overview-head p{margin:6px 0 0;max-width:70ch}.case-next{display:grid;gap:6px;justify-items:end;flex:none}.case-next span{font-size:12px;color:#80695e}@media(max-width:800px){.case-overview-head{flex-direction:column}.case-next{justify-items:start}}
+
+.m10-form-grid label.inline{display:flex;flex-direction:row;align-items:center;gap:8px;text-align:start}.m10-form-grid label.inline input[type=checkbox]{width:16px;height:16px;min-height:0;margin:0;flex:none}.settings-page .m10-form-grid>button{justify-self:start;width:auto;align-self:end}

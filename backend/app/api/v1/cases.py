@@ -32,6 +32,16 @@ from backend.app.infrastructure.db.session import get_db
 router = APIRouter(prefix="/cases", tags=["cases"])
 
 
+def _stage(db: Session, case: Case, latest: Analysis | None) -> str:
+    """Where the case is now (the stored status only follows the intake and stays at "ready for analysis")."""
+    from backend.app.application.work_dashboard import case_stage
+    from backend.app.infrastructure.db.models import Report
+
+    statuses = set(db.scalars(select(Report.status).where(Report.analysis_id == latest.id)).all()) if latest else set()
+    stage = case_stage(str(latest.status) if latest else None, statuses)
+    return str(case.status) if stage == "NO_ANALYSIS" else stage
+
+
 def _case_payload(db: Session, case: Case) -> dict:
     specimens = db.scalars(select(Specimen).where(Specimen.case_id == case.id).order_by(Specimen.created_at)).all()
     analyses = db.scalars(select(Analysis).where(Analysis.case_id == case.id).order_by(Analysis.created_at.desc())).all()
@@ -45,7 +55,7 @@ def _case_payload(db: Session, case: Case) -> dict:
     ).all()
     return {
         "case_id": str(case.id), "case_identifier": case.case_identifier, "organization_id": str(case.organization_id),
-        "status": case.status, "priority": case.priority, "language": case.language, "clinical_context": case.clinical_context or {},
+        "status": case.status, "stage": _stage(db, case, analyses[0] if analyses else None), "priority": case.priority, "language": case.language, "clinical_context": case.clinical_context or {},
         "created_by": str(case.created_by), "created_at": case.created_at.isoformat(), "updated_at": case.updated_at.isoformat(),
         "assays": [{
             "assay_id": str(assay.id), "name": assay.name,

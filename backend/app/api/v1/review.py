@@ -18,6 +18,7 @@ from backend.app.domain.review import (
     ClassificationReviewRequest,
     CriterionReviewRequest,
     ManualClassificationRequest,
+    ReopenRequest,
     ReviewResponse,
 )
 from backend.app.infrastructure.db.models import (
@@ -39,6 +40,7 @@ from backend.app.review.service import (
     approve_classification,
     get_review_bundle,
     propose_manual_classification,
+    reopen_classification,
     request_more_evidence,
     review_criterion,
     start_review,
@@ -317,6 +319,24 @@ def propose_manual(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@router.post("/analyses/{analysis_id}/variants/{variant_id}/review/reopen")
+def reopen(analysis_id: UUID, variant_id: UUID, payload: ReopenRequest, db: Session = Depends(get_db),
+           principal: Principal = Depends(get_current_principal)):
+    """Correct an approved class before the report is signed."""
+    get_accessible_analysis(analysis_id, db, principal, "review")
+    reviewer = _reviewer(db, principal)
+    try:
+        row = reopen_classification(db, analysis_id=analysis_id, variant_id=variant_id, reviewer=reviewer, reason=payload.reason)
+        db.commit()
+    except ReviewAuthorizationError as exc:
+        db.rollback()
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except (ReviewConflictError, ReviewError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"classification_id": str(row.id), "version": row.version, "review_status": row.review_status, "review_version": row.review_version}
+
+
 @router.post("/analyses/{analysis_id}/variants/{variant_id}/review/start")
 def start(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     get_accessible_analysis(analysis_id, db, principal, "review"); reviewer = _reviewer(db, principal)
@@ -396,6 +416,8 @@ def approve(
             expected_version=payload.expected_version,
             reason=payload.reason,
             interpretation=getattr(payload, "interpretation", None),
+            reported={"condition": payload.condition, "condition_id": payload.condition_id,
+                      "inheritance": payload.condition_inheritance, "recommendation": payload.recommendation},
         )
         resume_queued = False
         if (

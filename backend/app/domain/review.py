@@ -21,6 +21,11 @@ class ManualClassificationRequest(BaseModel):
     evidence_ids: list[str] = Field(min_length=1, max_length=100)
 
 
+class ReopenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=5000)
+
+
 class ClassificationReviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=0)
@@ -28,6 +33,11 @@ class ClassificationReviewRequest(BaseModel):
     # The variant interpretation printed on the report (the laboratory's written summary of the
     # evidence and conclusion). Optional at approval; the approval reason is used when absent.
     interpretation: str | None = Field(default=None, max_length=10000)
+    # The disease the variant is reported for (ACMG/AMP reporting standards ask for it), with its identifier.
+    condition: str | None = Field(default=None, max_length=300)
+    condition_id: str | None = Field(default=None, max_length=60, pattern=r"^\s*((OMIM|MONDO|ORPHA|ORPHANET):?\s?\d+)?\s*$")
+    condition_inheritance: str | None = Field(default=None, max_length=60)
+    recommendation: str | None = Field(default=None, max_length=5000)
 
 
 class ReviewResponse(BaseModel):

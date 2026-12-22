@@ -8,6 +8,13 @@ type Rule = { metric: string; direction: "MIN" | "MAX" | "RANGE" | "EXACT"; thre
 type Assay = { id: string; name: string; version: string; assay_type: string; status: string; configuration?: { rules?: Array<Record<string, unknown>> } };
 
 const EMPTY_RULE: Rule = { metric: "", direction: "MIN", threshold: "", minimum: "", maximum: "", severity: "FAIL" };
+// Common starting points. The laboratory's own validation decides the final numbers.
+const START: Record<string, Array<[string, Rule["direction"], string, Rule["severity"]]>> = {
+  WES: [["mean_target_coverage", "MIN", "80", "FAIL"], ["pct_target_bases_20x", "MIN", "95", "FAIL"], ["contamination_pct", "MAX", "2", "FAIL"], ["pct_duplicate_reads", "MAX", "30", "WARN"]],
+  WGS: [["mean_genome_coverage", "MIN", "30", "FAIL"], ["pct_genome_bases_20x", "MIN", "90", "FAIL"], ["contamination_pct", "MAX", "2", "FAIL"], ["pct_duplicate_reads", "MAX", "20", "WARN"]],
+  PANEL: [["mean_target_coverage", "MIN", "200", "FAIL"], ["pct_target_bases_50x", "MIN", "98", "FAIL"], ["contamination_pct", "MAX", "2", "FAIL"]],
+};
+const startRules = (type: string): Rule[] => START[type].map(([metric, direction, threshold, severity]) => ({ metric, direction, threshold, severity, minimum: "", maximum: "" }));
 const DIRECTIONS: Rule["direction"][] = ["MIN", "MAX", "RANGE", "EXACT"];
 
 /** Assay QC profiles: the technical acceptance criteria a laboratory validated for each assay. */
@@ -17,9 +24,11 @@ export default function AssaysPage() {
   const [name, setName] = useState("");
   const [version, setVersion] = useState("");
   const [assayType, setAssayType] = useState("WES");
-  const [rules, setRules] = useState<Rule[]>([{ ...EMPTY_RULE, metric: "mean_target_coverage", threshold: "80" }, { ...EMPTY_RULE, metric: "pct_target_bases_20x", threshold: "95" }]);
+  const [rules, setRules] = useState<Rule[]>(startRules("WES"));
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mayEdit, setMayEdit] = useState<boolean | null>(null);
+  useEffect(() => { apiJson("/auth/session").then(s => setMayEdit(["platform_admin", "organization_admin", "lab_director"].includes(s.role))).catch(() => setMayEdit(false)); }, []);
 
   const load = async () => {
     try { setAssays((await apiJson("/assays")).assays ?? []); } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
@@ -57,12 +66,14 @@ export default function AssaysPage() {
           </tbody>
         </table>
       </section>
-      <form className="panel assay-form" onSubmit={save}>
+      {mayEdit === false && <p className="quiet">{t("assays.whoMayEdit")}</p>}
+      {mayEdit && <form className="panel assay-form" onSubmit={save}>
         <h3 className="settings-subhead" style={{ marginTop: 0 }}>{t("assays.new")}</h3>
+        <p className="quiet">{t("assays.startHelp")}</p>
         <div className="assay-head">
           <label>{t("assays.name")}<input value={name} onChange={e => setName(e.target.value)} required placeholder="Clinical exome" /></label>
           <label>{t("assays.version")}<input value={version} onChange={e => setVersion(e.target.value)} required placeholder="v1.0" /></label>
-          <label>{t("assays.type")}<select value={assayType} onChange={e => setAssayType(e.target.value)}>{["WES", "WGS", "PANEL"].map(v => <option key={v} value={v}>{v}</option>)}</select></label>
+          <label>{t("assays.type")}<select value={assayType} onChange={e => { setAssayType(e.target.value); setRules(startRules(e.target.value)); }}>{["WES", "WGS", "PANEL"].map(v => <option key={v} value={v}>{v}</option>)}</select></label>
         </div>
         <table className="sl-table">
           <thead><tr><th>{t("assays.metric")}</th><th>{t("assays.direction")}</th><th>{t("assays.threshold")}</th><th>{t("assays.severity")}</th><th /></tr></thead>
@@ -80,7 +91,7 @@ export default function AssaysPage() {
           <button type="button" className="secondary" onClick={() => setRules(rows => [...rows, { ...EMPTY_RULE }])}>{t("assays.addRule")}</button>
           <button type="submit" className="primary" disabled={busy || !name.trim() || !version.trim() || !rules.some(r => r.metric.trim())}>{t("assays.create")}</button>
         </div>
-      </form>
+      </form>}
     </section>
   );
 }

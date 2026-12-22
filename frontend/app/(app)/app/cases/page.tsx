@@ -489,7 +489,7 @@ export default function Cases() {
               return (
                 <tr key={item.case_id}>
                   <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link>{item.priority === "URGENT" && <span className="badge-urgent">{t("caseTabs.urgent")}</span>}</td>
-                  <td>{pretty(item.status)}</td>
+                  <td>{pretty((item as any).stage ?? item.status)}</td>
                   <td>{item.specimens?.length ?? 0}</td>
                   <td>{latestAnalysis ? pretty(latestAnalysis.status) : <span className="muted">—</span>}</td>
                   <td className="muted">{formatCaseDate(item.updated_at ?? item.created_at)}</td>

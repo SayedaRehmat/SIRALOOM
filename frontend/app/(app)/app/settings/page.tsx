@@ -4,6 +4,7 @@ import { refusalText } from "../../../../lib/server-text";
 import { useEffect, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
+import { uiLocale } from "../../../../lib/locale";
 import { useLanguage } from "../../../../lib/i18n";
 import { LaboratoryPolicies } from "../../../../components/laboratory-policies";
 import { IntegrationSettings } from "../../../../components/integration-settings";
@@ -61,6 +62,15 @@ export default function SettingsPage() {
   const canAssignAdmin = session?.role === "organization_admin";
   const memberRoleOptions = canAssignAdmin ? [ADMIN_ROLE, ...INVITATION_ROLES] : [...INVITATION_ROLES];
 
+  const succeeded = [t("settings.invitationCreated"), t("settings.membershipUpdated"), t("settings.invitationRevoked")].includes(message);
+  const [invitations, setInvitations] = useState<Array<{ invitation_id: string; email: string; role: string; expires_at: string }>>([]);
+  const [invitationsVersion, setInvitationsVersion] = useState(0);
+  useEffect(() => { if (canManageMembers) apiFetch("/auth/invitations").then((rows) => setInvitations(Array.isArray(rows) ? rows : [])).catch(() => undefined); }, [canManageMembers, invitationsVersion]);
+  async function revokeInvitation(id: string) {
+    try { await apiFetch(`/auth/invitations/${id}/revoke`, { method: "POST" }); setInvitationLink(""); setMessage(t("settings.invitationRevoked")); setInvitationsVersion((n) => n + 1); }
+    catch (e) { setMessage(e instanceof Error ? e.message : t("settings.membershipFailed")); }
+  }
+
   async function inviteMember() {
     setMessage(""); setInvitationLink("");
     if (!inviteEmail.trim()) { setMessage(t("settings.emailRequired")); return; }
@@ -70,6 +80,7 @@ export default function SettingsPage() {
       const link = `${window.location.origin}/onboarding/invite?token=${encodeURIComponent(result.invitation_token)}`;
       setInvitationLink(link);
       setMessage(t("settings.invitationCreated"));
+      setInvitationsVersion((n) => n + 1);
       setInviteEmail("");
       await loadMembers();
     } catch (e) { setMessage(e instanceof Error ? e.message : t("settings.invitationFailed")); }
@@ -97,18 +108,18 @@ export default function SettingsPage() {
   return (
     <div className="settings-page">
       <header className="page-heading"><div><h1>{t("settings.title")}</h1></div></header>
-      {message && <div className="notice error-notice" role="status">{message}</div>}
+      {message && <div className={`notice ${succeeded ? "" : "error-notice"}`} role={succeeded ? "status" : "alert"}>{message}</div>}
 
       {canManageMembers && <section className="panel settings-section">
         <div className="panel-head"><h2>{t("settings.labMembers")}</h2></div>
         {members.length === 0 ? <p className="muted">{t("settings.noMembers")}</p> : <table className="sl-table">
-          <thead><tr><th>{t("settings.email")}</th><th>{t("settings.memberRole")}</th><th>{t("settings.memberStatus")}</th></tr></thead>
+          <thead><tr><th>{t("caseAccess.member")}</th><th>{t("settings.memberRole")}</th><th>{t("settings.memberStatus")}</th></tr></thead>
           <tbody>{members.map((member) => {
             const isSelf = member.user_id === session?.user_id;
             const isProtectedAdmin = member.role === ADMIN_ROLE && !canAssignAdmin;
             const updating = updatingMembershipId === member.membership_id;
             return <tr key={member.membership_id}>
-              <td><strong>{member.email ?? member.display_name ?? "—"}</strong>{isSelf && <span className="muted"> · {t("settings.you")}</span>}</td>
+              <td><strong>{member.display_name || member.email || "—"}</strong>{isSelf && <span className="muted"> · {t("settings.you")}</span>}{member.display_name && member.email && <small className="muted" style={{ display: "block" }}>{member.email}</small>}</td>
               <td>{isProtectedAdmin ? label(member.role) : <select className="compact-select" aria-label={t("settings.memberRole")} value={member.role} disabled={updating || isSelf} title={isSelf ? t("settings.ownRole") : undefined} onChange={(e) => updateMember(member.membership_id, e.target.value, member.status)}>{memberRoleOptions.map((role) => <option key={role} value={role}>{label(role)}</option>)}</select>}</td>
               <td>{isProtectedAdmin ? label(member.status) : <select className="compact-select" aria-label={t("settings.memberStatus")} value={member.status} disabled={updating || isSelf} onChange={(e) => updateMember(member.membership_id, member.role, e.target.value)}><option value="ACTIVE">{label("ACTIVE")}</option><option value="SUSPENDED">{label("SUSPENDED")}</option><option value="REVOKED">{label("REVOKED")}</option></select>}</td>
             </tr>;
@@ -121,6 +132,7 @@ export default function SettingsPage() {
           <label>{t("settings.expiresIn")}<select value={inviteDays} onChange={(e) => setInviteDays(Number(e.target.value))}><option value={1}>1 {t("settings.day")}</option><option value={7}>7 {t("settings.days")}</option><option value={14}>14 {t("settings.days")}</option><option value={30}>30 {t("settings.days")}</option></select></label>
           <button type="button" className="primary" onClick={inviteMember} disabled={inviting}>{inviting ? t("settings.creating") : t("settings.createInvitation")}</button>
         </div>
+        {invitations.length > 0 && <><h3 className="settings-subhead">{t("settings.pendingInvitations")}</h3><table className="sl-table"><tbody>{invitations.map((row) => <tr key={row.invitation_id}><td>{row.email}</td><td>{label(row.role)}</td><td>{t("settings.validUntil")} {new Date(row.expires_at).toLocaleDateString(uiLocale())}</td><td><button type="button" className="secondary small" onClick={() => void revokeInvitation(row.invitation_id)}>{t("caseAccess.revoke")}</button></td></tr>)}</tbody></table></>}
         {invitationLink && <div className="notice"><strong>{t("settings.invitationLink")}</strong><code style={{ display: "block", marginTop: 8, overflowWrap: "anywhere" }}>{invitationLink}</code><p className="muted">{t("settings.invitationLinkNote")}</p></div>}
       </section>}
 

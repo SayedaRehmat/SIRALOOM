@@ -31,14 +31,14 @@ export function WorkSummary() {
       <div className="operations-metrics">
         {STAGES.map(s => <article key={s}><span>{t(`work.stage.${s}` as never)}</span><strong>{data.stages[s] ?? 0}</strong></article>)}
       </div>
-      <p>{t("work.tat").replace("{n}", String(tat.signed_cases)).replace("{median}", tat.median_days == null ? "—" : String(tat.median_days))
+      <p className="quiet">{tat.signed_cases > 0 && <>{t("work.tat").replace("{n}", String(tat.signed_cases)).replace("{median}", tat.median_days == null ? "—" : String(tat.median_days))
         .replace("{p90}", tat.p90_days == null ? "—" : String(tat.p90_days)).replace("{within}", tat.within_target_pct == null ? "—" : String(tat.within_target_pct))}
-        {" · "}<strong>{data.overdue}</strong> {t("work.overdue")}</p>
+        {" · "}</>}<strong>{data.overdue}</strong> {t("work.overdue")}</p>
       {data.open_cases.length > 0 && <table className="sl-table">
         <thead><tr><th>{t("work.case")}</th><th>{t("work.stage")}</th><th>{t("work.age")}</th></tr></thead>
         <tbody>{data.open_cases.slice(0, 15).map(c => (
           <tr key={c.case_id} className={c.overdue ? "overdue-row" : ""}>
-            <td><Link href={`/app/workspace?case=${c.case_id}`}>{c.case_identifier}</Link></td>
+            <td><Link href={`/app/cases/${c.case_id}`}>{c.case_identifier}</Link></td>
             <td>{t(`work.stage.${c.stage}` as never)}</td>
             <td>{c.age_days} {t("work.days")}{c.overdue ? ` · ${t("work.overdueOne")}` : ""}</td>
           </tr>))}</tbody>

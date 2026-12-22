@@ -25,6 +25,18 @@ def work_summary_view(target_days: int = 14, db: Session = Depends(get_db),
                       principal: Principal = Depends(get_current_principal)):
     """Cases by stage, oldest open cases first, and turnaround against the laboratory's target."""
     from backend.app.application.work_dashboard import work_summary
+    from backend.app.auth.authorization import READ_ROLES as CASE_READ_ROLES
+    from backend.app.auth.authorization import case_access_predicate
+
+    require_role(principal, CASE_READ_ROLES)
+    return work_summary(db, principal.organization_id, target_days=max(1, min(target_days, 365)),
+                        access=case_access_predicate(principal))
+
+
+@router.get("/setup-steps")
+def setup_steps_view(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """The laboratory's first-installation checklist."""
+    from backend.app.application.work_dashboard import setup_steps
 
     require_role(principal, READ_ROLES)
-    return work_summary(db, principal.organization_id, target_days=max(1, min(target_days, 365)))
+    return {"steps": setup_steps(db, principal.organization_id)}

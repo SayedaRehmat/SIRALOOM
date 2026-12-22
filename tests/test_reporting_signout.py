@@ -476,7 +476,7 @@ def test_report_preserves_and_renders_unresolved_transcript_selection():
     assert finding["transcript_selection"]["status"] == "AMBIGUOUS_CANONICAL"
     assert finding["annotations"][0]["annotation_options"] == ["--canonical", "--symbol", "--mane"]
     assert finding["annotations"][0]["response_sha256"] == "d" * 64
-    assert "Transcript selection:</strong> AMBIGUOUS_CANONICAL (-)" in rendered
+    assert "Transcript selection:</strong> Ambiguous canonical" in rendered
     assert "Annotation provenance" in rendered
     assert "--canonical, --symbol, --mane" in rendered
     assert "internal.example.invalid" not in rendered
@@ -490,8 +490,8 @@ def test_rendered_report_contains_persisted_qc_gate_and_observation_provenance()
     rendered = _html_document(content)
 
     assert "Technical Quality Assessment" in rendered
-    assert "mean_depth" in rendered
-    assert "LAB_QC" in rendered
+    assert "Mean depth" in rendered
+    assert "Laboratory QC values" in rendered
     assert "Evaluated QC rules" in rendered
     assert "QC observation provenance" in rendered
 
@@ -1136,3 +1136,35 @@ def test_a_later_draft_or_preparer_does_not_invalidate_an_earlier_draft():
     ))
     db.commit()
     _verify_report_source_snapshot(db, report, report.content_json)
+
+
+def test_approved_class_can_be_corrected_before_signing_and_the_old_draft_cannot_be_signed(monkeypatch):
+    from backend.app.review import service as review
+
+    db, reviewer, analysis, report = seed_finalizable_report()
+    monkeypatch.setattr(review, "_require_analysis_variant", lambda *_a: None)
+    row = db.scalar(select(Classification).where(Classification.analysis_id == analysis.id))
+    reopened = review.reopen_classification(db, analysis_id=analysis.id, variant_id=row.variant_id, reviewer=reviewer,
+                                            reason="The disease name was missing")
+    assert (reopened.version, reopened.state, row.state) == (row.version + 1, "PROPOSED", "FINAL")
+    with pytest.raises(ReportFinalizationError):
+        finalize_report(db, report_id=report.id, approver_id=reviewer.id, reason="sign")
+    approved = review.approve_classification(
+        db, analysis_id=analysis.id, variant_id=row.variant_id, reviewer=reviewer, expected_version=reopened.review_version,
+        reason="Checked", reported={"condition": "Bohring-Opitz syndrome", "condition_id": "omim 605039",
+                                    "inheritance": "Autosomal dominant", "recommendation": "Genetic counselling."})
+    from backend.app.reporting.service import _conditions_text, _finding_conditions
+    text = _conditions_text(_finding_conditions([], approved.metadata_json["reported"]))
+    assert text == "Bohring-Opitz syndrome (OMIM:605039; Autosomal dominant)"
+
+
+def test_signed_report_blocks_reopening_the_class(monkeypatch):
+    from backend.app.review import service as review
+
+    db, reviewer, analysis, report = seed_finalizable_report()
+    monkeypatch.setattr(review, "_require_analysis_variant", lambda *_a: None)
+    row = db.scalar(select(Classification).where(Classification.analysis_id == analysis.id))
+    report.status = "FINAL"
+    db.flush()
+    with pytest.raises(review.ReviewError, match="reanalysis"):
+        review.reopen_classification(db, analysis_id=analysis.id, variant_id=row.variant_id, reviewer=reviewer, reason="x")

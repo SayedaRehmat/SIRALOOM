@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
@@ -21,6 +22,31 @@ export default function QualityPage() {
   const [metricValue, setMetricValue] = useState("");
   const [metricSource, setMetricSource] = useState("");
   const [reviewNote, setReviewNote] = useState("");
+  const [assays, setAssays] = useState<any[]>([]);
+  const [assayId, setAssayId] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
+  useEffect(() => { apiJson("/assays").then(r => setAssays((r.assays ?? []).filter((a: any) => a.status === "ACTIVE"))).catch(() => undefined); }, []);
+  const rules: any[] = quality?.assay?.configuration?.rules ?? [];
+  const latest = (metric: string) => [...(quality?.observations ?? [])].reverse().find((o: any) => o.metric_name === metric)?.metric_value;
+
+  // What is recorded beside the profile's own metrics and the per-gene coverage below.
+  const others = (quality?.observations ?? []).filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH" && !rules.some(r => r.metric === o.metric_name));
+
+  const attach = async () => {
+    try { await apiJson(`/analyses/${analysisId}/quality/assay`, { method: "PUT", body: JSON.stringify({ assay_id: assayId }) }); setMessage(t("quality.assayAttached")); await load(); }
+    catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
+  // The values of the profile in one step: only what was typed is saved, then the gate is assessed on what is recorded.
+  const saveProfileValues = async () => {
+    const typed = Object.entries(values).filter(([, v]) => v.trim() !== "");
+    if (typed.some(([, v]) => !Number.isFinite(Number(v)))) { setMessage(t("quality.numbersOnly")); return; }
+    try {
+      for (const [metric, v] of typed) await apiJson(`/analyses/${analysisId}/quality/observations`, { method: "POST", body: JSON.stringify({ metric_name: metric, metric_value: Number(v), source: metricSource.trim() || "LAB_QC" }) });
+      setValues({});
+      const fresh = await apiJson(`/analyses/${analysisId}/quality`);
+      setQuality(fresh); await assess(fresh);
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
 
   const recordMetric = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -31,10 +57,10 @@ export default function QualityPage() {
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
 
-  const assess = async () => {
+  const assess = async (source = quality) => {
     if (!analysisId) return;
     const metrics: Record<string, number | null> = {};
-    for (const o of quality?.observations ?? []) metrics[o.metric_name] = o.metric_value;
+    for (const o of source?.observations ?? []) metrics[o.metric_name] = o.metric_value;
     try {
       const result = await apiJson(`/analyses/${analysisId}/quality/assess`, { method: "POST", body: JSON.stringify({ metrics, reviewer_note: reviewNote.trim() || null }) });
       setMessage(`${t("quality.assessed")}: ${prettyLabel(result.status)}`); setReviewNote(""); await load();
@@ -76,6 +102,12 @@ export default function QualityPage() {
     try {
       await apiJson(`/analyses/${analysisId}/quality/sample-identity`, { method: "POST", body: JSON.stringify({ max_trio_error_rate: maxTrioError ? Number(maxTrioError) : null }) });
       setMessage(t("quality.identityQueued"));
+      const before = JSON.stringify(identity);
+      for (let i = 0; i < 60; i++) {
+        await new Promise(r => setTimeout(r, 3000));
+        const fresh = await apiJson(`/analyses/${analysisId}/quality/sample-identity`);
+        if (JSON.stringify(fresh) !== before) { setIdentity(fresh); setQuality(await apiJson(`/analyses/${analysisId}/quality`)); setMessage(t("quality.identityDone")); return; }
+      }
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
   const badge = (status: string) => status === "CONSISTENT" ? "success" : status === "DISCORDANT" || status === "INCONSISTENT" ? "danger" : "active";
@@ -88,23 +120,30 @@ export default function QualityPage() {
       {analysisId && <RecordsInFile analysisId={analysisId} />}
       <div className="panels-forms">
         <section className="panel"><h3>{t("quality.gate")}</h3>
-          {quality?.assay ? <p className="muted">{quality.assay.name} {quality.assay.version}</p> : <p className="muted">{t("quality.noAssay")}</p>}
+          {quality?.assay ? <p className="muted">{quality.assay.name} {quality.assay.version}</p> : <><p className="muted">{t("quality.noAssay")}</p>
+            {assays.length ? <div className="actions-row"><select aria-label={t("quality.chooseAssay")} value={assayId} onChange={e => setAssayId(e.target.value)}><option value="">{t("quality.chooseAssay")}</option>{assays.map(a => <option key={a.id} value={a.id}>{a.name} {a.version} · {a.assay_type}</option>)}</select>
+              <button type="button" className="primary" disabled={!assayId} onClick={() => void attach()}>{t("quality.attachAssay")}</button></div>
+              : <p><Link href="/app/assays">{t("quality.createAssay")}</Link></p>}</>}
           {current ? <><p><span className={`badge ${current.clinical_gate_status === "PASS" ? "success" : current.clinical_gate_status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(current.clinical_gate_status)}</span></p>
             <table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("quality.value")}</th><th>{t("assays.rules")}</th><th>{t("quality.status")}</th></tr></thead>
-              <tbody>{(current.evaluated_rules ?? []).map((r: any, i: number) => <tr key={i}><td><code>{r.metric}</code></td><td>{String(r.value ?? "—")}</td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td><td><span className={`badge ${r.status === "PASS" ? "success" : r.status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></> : <p>{t("quality.noAssessment")}</p>}
-          <h4 className="settings-subhead">{t("quality.observations")}</h4>
-          {(quality?.observations ?? []).filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH").length ? <table className="sl-table"><tbody>{(quality?.observations ?? []).filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH").map((o: any) => <tr key={o.id}><td><code>{o.metric_name}</code></td><td>{String(o.metric_value ?? "—")} {o.metric_unit ?? ""}</td><td className="muted">{o.source}</td></tr>)}</tbody></table> : <p className="muted">—</p>}
-          <form className="qc-record" onSubmit={recordMetric}>
+              <tbody>{(current.evaluated_rules ?? []).map((r: any, i: number) => <tr key={i}><td><code>{r.metric}</code></td><td>{String(r.value ?? "—")}</td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td><td><span className={`badge ${r.status === "PASS" ? "success" : r.status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></> : (quality?.assessments ?? []).length ? <p className="danger-text">{t("quality.checkAgain")}</p> : <p>{t("quality.noAssessment")}</p>}
+          {others.length > 0 && <><h4 className="settings-subhead">{t("quality.observations")}</h4><table className="sl-table"><tbody>{others.map((o: any) => <tr key={o.id}><td>{prettyLabel(o.metric_name)}</td><td>{String(o.metric_value ?? prettyLabel(o.metadata?.status ?? o.status) ?? "—")} {o.metric_unit ?? ""}</td><td className="muted">{prettyLabel(o.source)}</td></tr>)}</tbody></table></>}
+          {rules.length > 0 && <div className="qc-profile">
+            <table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("assays.rules")}</th><th>{t("quality.value")}</th></tr></thead><tbody>
+              {rules.map(r => <tr key={r.metric}><td><code>{r.metric}</code></td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td>
+                <td><input inputMode="decimal" aria-label={r.metric} value={values[r.metric] ?? ""} placeholder={latest(r.metric) == null ? "" : String(latest(r.metric))} onChange={e => setValues(v => ({ ...v, [r.metric]: e.target.value }))} /></td></tr>)}
+            </tbody></table>
+            <label>{t("quality.source")}<input value={metricSource} onChange={e => setMetricSource(e.target.value)} placeholder="Picard HsMetrics 3.3" /></label>
+            <label>{t("quality.reviewNote")}<input value={reviewNote} onChange={e => setReviewNote(e.target.value)} /></label>
+            <button type="button" className="primary" onClick={() => void saveProfileValues()}>{t("quality.saveAndAssess")}</button>
+          </div>}
+          <details><summary>{t("quality.otherMetric")}</summary><form className="qc-record" onSubmit={recordMetric}>
             <label>{t("assays.metric")}<input list="qc-metrics" required value={metricName} onChange={e => setMetricName(e.target.value)} placeholder="mean_target_coverage" /></label>
             <datalist id="qc-metrics">{(quality?.assay?.configuration?.rules ?? []).map((r: any) => <option key={r.metric} value={r.metric} />)}</datalist>
             <label>{t("quality.value")}<input required inputMode="decimal" value={metricValue} onChange={e => setMetricValue(e.target.value)} /></label>
             <label>{t("quality.source")}<input value={metricSource} onChange={e => setMetricSource(e.target.value)} placeholder="Picard HsMetrics 3.3" /></label>
             <button type="submit" className="secondary">{t("quality.recordMetric")}</button>
-          </form>
-          {quality?.assay && <div className="qc-assess">
-            <label>{t("quality.reviewNote")}<input value={reviewNote} onChange={e => setReviewNote(e.target.value)} /></label>
-            <button type="button" className="primary" onClick={() => void assess()} disabled={!(quality?.observations ?? []).length}>{t("quality.assess")}</button>
-          </div>}
+          </form></details>
         </section>
         <section className="panel"><h3>{t("quality.coverageImport")}</h3>
           <p><small>{t("quality.coverageHelp")}</small></p>
@@ -128,7 +167,7 @@ export default function QualityPage() {
           <label className="inline">{t("quality.threshold")} <input style={{ width: 80 }} value={threshold} onChange={e => setThreshold(e.target.value)} onBlur={() => void load()} />%</label></div>
         <p>{gaps.panels.length ? gaps.panels.map(p => `${p.name} v${p.version}`).join(", ") : t("quality.noPanel")} · {gaps.genes_with_coverage}/{gaps.genes_in_scope} {t("quality.genesWithCoverage")}</p>
         {gaps.below_threshold.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("triage.col.gene")}</th><th>% ≥ {t("quality.minDepth")}</th><th>{t("quality.meanDepth")}</th></tr></thead>
-          <tbody>{gaps.below_threshold.map(g => <tr key={g.gene}><td><strong>{g.gene}</strong></td><td>{g.pct_bases_at_min_depth.toFixed(1)}% (≥{g.min_depth}x)</td><td>{g.mean_depth ?? "—"}</td></tr>)}</tbody></table></div> : <p><span className="badge success">{t("quality.noGaps")}</span></p>}
+          <tbody>{gaps.below_threshold.map(g => <tr key={g.gene}><td><strong>{g.gene}</strong></td><td>{g.pct_bases_at_min_depth.toFixed(1)}% (≥{g.min_depth}x)</td><td>{g.mean_depth ?? "—"}</td></tr>)}</tbody></table></div> : gaps.genes_with_coverage === 0 ? <p><span className="badge active">{t("quality.noCoverageYet")}</span></p> : <p><span className="badge success">{t("quality.noGaps")}</span></p>}
         {gaps.not_reported.length > 0 && <p><strong>{t("quality.notReported")}:</strong> {gaps.not_reported.join(", ")}</p>}
         <small>{t("quality.reportNote")}</small>
       </section>}

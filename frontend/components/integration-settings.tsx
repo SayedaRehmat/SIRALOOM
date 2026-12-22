@@ -14,6 +14,8 @@ type Message = {
 
 const sopValid = (sop: string, reason: string) => sop.trim().length > 0 && reason.trim().length >= 10;
 
+const PROFILES = { WES_GRCh38_STANDARD: "workspace.profileWes38", WGS_GRCh38_STANDARD: "workspace.profileWgs38", WES_GRCh37_STANDARD: "workspace.profileWes37" } as const;
+
 export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch; canEdit: boolean }) {
   const { t, label } = useLanguage();
   const [credentials, setCredentials] = useState<Credential[]>([]);
@@ -31,6 +33,7 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
   const [deliverySop, setDeliverySop] = useState("");
   const [deliveryReason, setDeliveryReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [newCode, setNewCode] = useState({ code: "", profile: "" });
 
   const load = useCallback(async () => {
     if (!canEdit) return;
@@ -65,6 +68,11 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
     const result = await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim() }) });
     setNotice(savedMessage(t("policies.saved"), result));
   });
+  function addCode() {
+    const start: any[] = codes.length ? codes : (codesPolicy?.value?.codes ?? []);
+    setCodes([...start.filter((c) => c.code !== newCode.code.trim() || c.system), { code: newCode.code.trim(), system: "", resource_profile_id: newCode.profile }]);
+    setNewCode({ code: "", profile: "" });
+  }
   async function loadCodes(file: File | undefined) {
     if (!file) return;
     try {
@@ -109,6 +117,10 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
     <h3 className="settings-subhead">{t("integration.testCodes")}</h3>
     <p className="muted">{codesPolicy ? `v${codesPolicy.version} · ${codesPolicy.sop_reference} · ${(codesPolicy.value?.codes ?? []).map((c: any) => `${c.code} → ${c.resource_profile_id}`).join(", ")}` : t("integration.testCodesNone")}</p>
     <div className="m10-form-grid">
+      <label>{t("integration.testCode")}<input value={newCode.code} onChange={(e) => setNewCode((v) => ({ ...v, code: e.target.value }))} placeholder="WES-TRIO" /></label>
+      <label>{t("integration.testProfile")}<select value={newCode.profile} onChange={(e) => setNewCode((v) => ({ ...v, profile: e.target.value }))}><option value="">—</option>{Object.entries(PROFILES).map(([id, key]) => <option key={id} value={id}>{t(key)}</option>)}</select></label>
+      <button type="button" className="secondary" disabled={!newCode.code.trim() || !newCode.profile} onClick={addCode}>{t("integration.addCode")}</button>
+      {codes.length > 0 && <p className="muted">{codes.map((c: any) => `${c.code} → ${c.resource_profile_id in PROFILES ? t(PROFILES[c.resource_profile_id as keyof typeof PROFILES]) : c.resource_profile_id}`).join(", ")}</p>}
       <label>{t("integration.testCodesFile")}<input type="file" accept="application/json" onChange={(e) => void loadCodes(e.target.files?.[0])} /></label>
       <label>{t("policies.sop")}<input value={codesSop} onChange={(e) => setCodesSop(e.target.value)} maxLength={200} placeholder="SOP-IT-001" /></label>
       <label>{t("policies.reason")}<input value={codesReason} onChange={(e) => setCodesReason(e.target.value)} maxLength={2000} /></label>
@@ -126,11 +138,11 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
         : <>
           <label>{t("integration.host")}<input value={delivery.host} onChange={field("host")} /></label>
           <label>{t("integration.port")}<input value={delivery.port} onChange={field("port")} inputMode="numeric" /></label>
-          <label className="checkbox"><input type="checkbox" checked={tls} onChange={(e) => setTls(e.target.checked)} />TLS</label>
+          <label className="inline"><input type="checkbox" checked={tls} onChange={(e) => setTls(e.target.checked)} />TLS</label>
         </>}
       <label>{t("integration.receivingApp")}<input value={delivery.receiving_application} onChange={field("receiving_application")} maxLength={100} /></label>
       <label>{t("integration.receivingFacility")}<input value={delivery.receiving_facility} onChange={field("receiving_facility")} maxLength={100} /></label>
-      <label className="checkbox"><input type="checkbox" checked={includePdf} onChange={(e) => setIncludePdf(e.target.checked)} />{t("integration.includePdf")}</label>
+      <label className="inline"><input type="checkbox" checked={includePdf} onChange={(e) => setIncludePdf(e.target.checked)} />{t("integration.includePdf")}</label>
       <label>{t("policies.sop")}<input value={deliverySop} onChange={(e) => setDeliverySop(e.target.value)} maxLength={200} placeholder="SOP-IT-002" /></label>
       <label>{t("policies.reason")}<input value={deliveryReason} onChange={(e) => setDeliveryReason(e.target.value)} maxLength={2000} /></label>
       <button type="button" className="primary" disabled={busy || !sopValid(deliverySop, deliveryReason)}

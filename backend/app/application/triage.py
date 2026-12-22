@@ -55,7 +55,13 @@ KNOWN_PATHOGENIC = {"PATHOGENIC", "LIKELY_PATHOGENIC", "PATHOGENIC/LIKELY_PATHOG
 
 
 def consequence_impact(consequence: str | None) -> str:
-    """Most severe VEP impact among a comma/ampersand separated consequence list."""
+    """Most severe VEP impact among a comma/ampersand separated consequence list.
+
+    On a transcript that makes no protein (a pseudogene, a non-coding RNA), VEP still rates a splice site HIGH. No protein
+    is lost there, so for curation it counts as LOW: seen on screen above the patient's real splice variant.
+    """
+    if "non_coding_transcript" in str(consequence or "").lower():
+        return "LOW"
     best = "MODIFIER"
     for term in str(consequence or "").replace("&", ",").split(","):
         impact = VEP_IMPACT.get(term.strip().lower(), "MODIFIER")
@@ -193,6 +199,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
     panel = {g.upper() for g in request.panel_genes}
 
     candidates: list[TriagedVariant] = []
+    no_call = 0  # no genotype for the patient here (common in a merged family file): not a finding, but counted
     for row in rows:
         row = _gene_for_case_panel(row, panel)
         variant_id = UUID(str(row["variant_id"]))
@@ -214,6 +221,13 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             continue
         if IMPACT_ORDER[impact] < IMPACT_ORDER["MODERATE"] and not request.include_low_impact and not known:
             continue
+        if zygosity in {"HOMOZYGOUS_REFERENCE", "REFERENCE_CALL"}:
+            continue
+        if zygosity == "NO_CALL":
+            no_call += 1
+            if not known:
+                continue
+            reasons.append("The patient has no genotype call at this known disease variant: check the reads")
         candidates.append(TriagedVariant(row, impact, freq, source, zygosity, "", reasons))
 
     # Parental origin of each candidate when parents' genotypes were recorded (trio analysis).
@@ -282,8 +296,14 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
                  "exomiser_combined_score": score.get("combined_score") if score else None,
                  "exomiser_moi": score.get("mode_of_inheritance") if score else None}
     order = {"TIER_1": 0, "TIER_2": 1, "TIER_3": 2, "UNTIERED": 3}
-    # Within a tier, Exomiser's combined score (when run) orders curation; otherwise impact and rarity.
-    triaged.sort(key=lambda c: (order[c.tier], -(c.row.get("exomiser_combined_score") or 0), -IMPACT_ORDER[c.impact],
+    # Within a tier: known disease variants, Exomiser's combined score (when run), family support, impact, rarity.
+    def family_support(c: TriagedVariant) -> int:
+        return int(c.row.get("parental_origin") == "DE_NOVO_CANDIDATE" or c.row.get("compound_heterozygous_phase") == "IN_TRANS")
+
+    def is_known(c: TriagedVariant) -> bool:
+        return is_known_pathogenic(c.row.get("clinvar_significance")) or str(c.row.get("classification") or "").upper() in KNOWN_PATHOGENIC
+
+    triaged.sort(key=lambda c: (order[c.tier], not is_known(c), -(c.row.get("exomiser_combined_score") or 0), -family_support(c), -IMPACT_ORDER[c.impact],
                                 c.frequency if c.frequency is not None else -1))
     return {
         "basis": {
@@ -299,47 +319,68 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             "panel_genes": sorted(panel), "include_low_impact": request.include_low_impact,
         },
         "analysed_variants": len(rows),
+        "no_call_variants": no_call,
         "tier_counts": dict(Counter(c.tier for c in triaged)),
         "variants": [c.as_dict() for c in triaged],
     }
 
 
-# Up to here every variant is looked at; above, only what can reach a tier.
+# Up to here every variant is looked at when the request asks for more than the clinical candidates (low impact, or a
+# frequency above the laboratory's candidate limit). Otherwise only what can reach a tier is read: reading all 14,000
+# variants of one chromosome segment for the diagnosis list took half a minute, an exome would take several.
 TRIAGE_ALL_VARIANTS_LIMIT = 300_000
 
 
+def _analysed_total(db: Session, analysis_id: UUID) -> int:
+    from sqlalchemy import func
+
+    from backend.app.infrastructure.db.models import AnalysisPartition
+
+    return int(db.scalar(select(func.coalesce(func.sum(AnalysisPartition.variant_count), 0)).where(
+        AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.step_id == "normalize")) or 0)
+
+
 def _triage_selection(db: Session, analysis_id: UUID, request: TriageRequest) -> set[UUID] | None:
-    """For a genome, the variants triage can place in a tier: the clinical candidates and those already classified.
+    """The variants triage can place in a tier: the clinical candidates and those already classified.
 
     Building a row for each of five million variants to discard nearly all of them exhausted the API's memory.
     """
-    from sqlalchemy import func
-
     from backend.app.domain.candidate_scope import compute_candidate_scope
-    from backend.app.infrastructure.db.models import Analysis, AnalysisPartition, Classification
+    from backend.app.infrastructure.db.models import Analysis, Classification
 
-    total = int(db.scalar(select(func.coalesce(func.sum(AnalysisPartition.variant_count), 0)).where(
-        AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.step_id == "normalize")) or 0)
-    if total <= TRIAGE_ALL_VARIANTS_LIMIT:
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
         return None
-    scope = compute_candidate_scope(db, db.get(Analysis, analysis_id))
-    if scope.variant_ids is None:
+    total = _analysed_total(db, analysis_id)
+    scope = compute_candidate_scope(db, analysis)
+    if scope.variant_ids is None or not total:
+        return None
+    wider = request.include_low_impact or request.frequency_threshold > scope.max_population_frequency
+    if wider and total <= TRIAGE_ALL_VARIANTS_LIMIT:
         return None
     return set(scope.variant_ids) | set(db.scalars(select(Classification.variant_id).where(
         Classification.analysis_id == analysis_id)))
 
 
 def large_analysis_selection(db: Session, analysis_id: UUID) -> set[UUID] | None:
-    """The variants triage looks at in a genome; None when every variant is looked at."""
+    """The variants whose family genotypes are kept in a genome; None when all are kept."""
+    if _analysed_total(db, analysis_id) <= TRIAGE_ALL_VARIANTS_LIMIT:
+        return None
     return _triage_selection(db, analysis_id, TriageRequest())
 
 
 def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> dict:
+    return triage_requests(db, analysis_id, [request])[0]
+
+
+def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest]) -> list[dict]:
+    """Triage for several inheritance models; the case is read once."""
     from backend.app.domain.sample_call import get_analysis_sample_calls
     from backend.app.infrastructure.db.models import PopulationObservation
     from backend.app.reporting.variant_report import _only, build_variant_rows
 
-    selection = _triage_selection(db, analysis_id, request)
+    selections = [_triage_selection(db, analysis_id, request) for request in requests]
+    selection = None if any(s is None for s in selections) else set().union(*selections)
     rows = build_variant_rows(db, analysis_id, selection, ids_from_manifest=selection is not None)
     populations: dict[UUID, dict[str, PopulationObservation]] = defaultdict(dict)
     # Only the columns triage reads: ORM objects for every observation of an exome-scale case
@@ -354,13 +395,18 @@ def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> d
 
     scores, run = latest_scores_by_gene(db, analysis_id)
     parents = analysis_parent_calls(db, analysis_id)
-    result = triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id, selection), request, scores, run,
-                         _origins(parents))
-    for v in result["variants"]:
-        if str(v["variant_id"]) in parents:
-            v["parent_calls"] = parents[str(v["variant_id"])]
-    result["family_genotypes"] = bool(parents)
-    return _with_in_house_counts(db, analysis_id, result)
+    calls = get_analysis_sample_calls(db, analysis_id, selection)
+    analysed = _analysed_total(db, analysis_id) or len(rows)
+    results = []
+    for request in requests:
+        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents))
+        for v in result["variants"]:
+            if str(v["variant_id"]) in parents:
+                v["parent_calls"] = parents[str(v["variant_id"])]
+        result["family_genotypes"] = bool(parents)
+        result["analysed_variants"] = analysed
+        results.append(_with_in_house_counts(db, analysis_id, result))
+    return results
 
 
 def _with_in_house_counts(db: Session, analysis_id: UUID, result: dict) -> dict:

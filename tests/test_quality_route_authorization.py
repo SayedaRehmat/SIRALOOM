@@ -334,3 +334,27 @@ def test_assay_creation_refuses_a_duplicate_name_and_version(monkeypatch):
             db, principal,
         )
     assert not db.added
+
+
+def test_qc_profile_can_be_attached_after_the_start_but_not_after_signing(monkeypatch):
+    from backend.app.api.v1 import quality
+
+    organization = uuid4()
+    assay = SimpleNamespace(id=uuid4(), organization_id=organization, status="ACTIVE", name="Exome", version="1", assay_type="WES",
+                            configuration={"rules": [{"metric": "mean_depth", "direction": "MIN", "threshold": 20}]}, created_at=None)
+    analysis = SimpleNamespace(id=uuid4(), case_id=uuid4(), assay_id=None)
+    recorded, signed = [], []
+    db = SimpleNamespace(scalar=lambda _q: signed[0] if signed else None, get=lambda *_a: assay, commit=lambda: None)
+    principal = Principal(user_id=uuid4(), organization_id=organization, role="clinical_geneticist", subject="test")
+    monkeypatch.setattr(quality, "get_accessible_analysis", lambda *_a: analysis)
+    monkeypatch.setattr(quality, "_lock_analysis_for_qc_write", lambda *_a: None)
+    monkeypatch.setattr(quality, "AuditService", lambda _db: SimpleNamespace(record=lambda **kw: recorded.append(kw)))
+    quality.select_assay(analysis.id, quality.AssaySelection(assay_id=assay.id), db, principal)
+    assert analysis.assay_id == assay.id and recorded[0]["event_type"] == "ANALYSIS_ASSAY_PROFILE_SELECTED"
+    assay.organization_id = uuid4()
+    with pytest.raises(HTTPException) as other:
+        quality.select_assay(analysis.id, quality.AssaySelection(assay_id=assay.id), db, principal)
+    signed.append(uuid4())
+    with pytest.raises(HTTPException) as final:
+        quality.select_assay(analysis.id, quality.AssaySelection(assay_id=assay.id), db, principal)
+    assert (other.value.status_code, final.value.status_code) == (422, 409)
