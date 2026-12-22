@@ -92,13 +92,15 @@ def build_package(
     output_dir: Path,
     *,
     samtools: str,
-    picard_jar: Path,
+    picard_jar: Path | None = None,
     bcftools: str = "bcftools",
     execution_scope: str = "ORGANIZATION_MANAGED",
+    source_dir: Path | None = None,
 ) -> dict:
     """Build the package. ``execution_scope`` must match who will own the registered
     resource: ORGANIZATION_MANAGED for a laboratory installation (the default),
-    SIRALOOM_MANAGED only for the vendor-governed global catalogue."""
+    SIRALOOM_MANAGED only for the vendor-governed global catalogue. ``source_dir`` holds an already
+    downloaded copy of the two NCBI files, for servers without internet access; its MD5 is checked the same way."""
     if execution_scope not in {"ORGANIZATION_MANAGED", "SIRALOOM_MANAGED"}:
         raise BuildError(f"unsupported execution scope {execution_scope!r}")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -108,8 +110,12 @@ def build_package(
     fai_path = Path(str(fasta_path) + ".fai")
     dictionary_path = fasta_path.with_suffix(".dict")
 
-    _download(BASE_URL + FASTA_FILENAME, source_fasta)
-    _download(BASE_URL + CHECKSUM_FILENAME, checksum_file)
+    for filename, target in ((FASTA_FILENAME, source_fasta), (CHECKSUM_FILENAME, checksum_file)):
+        if source_dir is None:
+            _download(BASE_URL + filename, target)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(Path(source_dir) / filename, target)
 
     publisher_md5 = _publisher_md5(checksum_file, FASTA_FILENAME)
     observed_md5 = hashlib.md5(usedforsecurity=False)
@@ -137,11 +143,14 @@ def build_package(
     bcftools_version = _run([bcftools, "--version"])
     # Picard refuses to overwrite an existing dictionary; a re-run regenerates it from this FASTA.
     dictionary_path.unlink(missing_ok=True)
-    picard_output = _run(
-        ["java", "-jar", str(picard_jar), "CreateSequenceDictionary",
-         f"R={fasta_path}", f"O={dictionary_path}"],
-        timeout=3600,
-    )
+    if picard_jar is not None:
+        dictionary_tool = {"picard": (_run(
+            ["java", "-jar", str(picard_jar), "CreateSequenceDictionary", f"R={fasta_path}", f"O={dictionary_path}"],
+            timeout=3600,
+        ).splitlines() or ["EXECUTED"])[0]}
+    else:
+        _run([samtools, "dict", "-a", "GRCh38", "-s", "Homo sapiens", "-o", str(dictionary_path), str(fasta_path)], timeout=3600)
+        dictionary_tool = {"sequence_dictionary": "samtools dict"}
     if not fai_path.is_file() or not dictionary_path.is_file():
         raise BuildError("samtools/Picard completed without producing required FAI and DICT assets")
 
@@ -228,7 +237,7 @@ def build_package(
                     "output": samtools_output[-1000:],
                 },
                 "bcftools": {"version": bcftools_version.splitlines()[0] if bcftools_version else "UNKNOWN"},
-                "picard": picard_output.splitlines()[0] if picard_output else "EXECUTED",
+                **dictionary_tool,
             },
         },
         "qualification_preview": {
@@ -250,7 +259,7 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--samtools", default="samtools")
     parser.add_argument("--bcftools", default="bcftools")
-    parser.add_argument("--picard-jar", type=Path, required=True)
+    parser.add_argument("--picard-jar", type=Path, help="Use Picard for the sequence dictionary (default: samtools dict).")
     parser.add_argument(
         "--execution-scope", default="ORGANIZATION_MANAGED",
         choices=("ORGANIZATION_MANAGED", "SIRALOOM_MANAGED"),

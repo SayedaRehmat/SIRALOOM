@@ -47,6 +47,11 @@ if Celery is not None:
                 "task": "siraloom.discover_scientific_resources",
                 "schedule": 86400.0,
             },
+            "advance-data-source-installs": {
+                "task": "siraloom.advance_data_source_installs",
+                "schedule": 10.0,
+                "options": {"expires": 10},
+            },
             "prepare-derived-resource-indexes": {
                 "task": "siraloom.prepare_derived_resource_indexes",
                 "schedule": 21600.0,
@@ -1958,6 +1963,48 @@ if Celery is not None:
             return recover_resource_jobs(
                 db, send=lambda kind, record_id, task_id: tasks[kind].apply_async(args=[record_id], task_id=task_id))
 
+    @celery_app.task(name="siraloom.advance_data_source_install", autoretry_for=(), acks_late=True)
+    def advance_data_source_install_task(install_id: str):
+        from uuid import UUID as _UUID
+
+        from sqlalchemy import text
+
+        from backend.app.application.data_source_setup import advance
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        # Reading and unpacking a source takes minutes to hours; the session lock keeps a second worker out and is
+        # released by the database when this one is stopped, so the next run starts that step again.
+        lock = engine.connect() if engine.dialect.name == "postgresql" else None
+        key = int.from_bytes(hashlib.sha256(f"data-source-install:{install_id}".encode()).digest()[:8], "big", signed=True)
+        try:
+            if lock is not None:
+                acquired = lock.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": key}).scalar_one()
+                lock.commit()
+                if not acquired:
+                    return {"install_id": install_id, "status": "ALREADY_CLAIMED"}
+            with SessionLocal() as db:
+                return {"install_id": install_id, "status": advance(db, _UUID(install_id))}
+        finally:
+            if lock is not None:
+                try:
+                    lock.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
+                    lock.commit()
+                except Exception:  # noqa: BLE001 - a lost connection has released the lock already
+                    lock.invalidate()
+                finally:
+                    lock.close()
+
+    @celery_app.task(name="siraloom.advance_data_source_installs", autoretry_for=(), acks_late=True)
+    def advance_data_source_installs():
+        from backend.app.application.data_source_setup import open_installs
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        with SessionLocal() as db:
+            waiting = open_installs(db)
+        for install_id in waiting:
+            advance_data_source_install_task.apply_async(args=[str(install_id)], expires=30)
+        return {"open": len(waiting)}
+
     @celery_app.task(name="siraloom.run_phenotype_prioritisation", autoretry_for=(), acks_late=True)
     def run_phenotype_prioritisation_task(run_id: str):
         from uuid import UUID as _UUID
@@ -2043,6 +2090,7 @@ else:
     run_resource_staging_task = _UnavailableTask()
     run_resource_qualification_task = _UnavailableTask()
     run_phenotype_prioritisation_task = _UnavailableTask()
+    advance_data_source_install_task = _UnavailableTask()
     run_sample_identity_qc_task = _UnavailableTask()
     import_family_genotypes_task = _UnavailableTask()
     discover_scientific_resources = _UnavailableTask()

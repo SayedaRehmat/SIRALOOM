@@ -1587,6 +1587,68 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "resources.advanced"
+  | "resources.advancedHelp"
+  | "dataSources.title"
+  | "dataSources.help"
+  | "dataSources.folder"
+  | "dataSources.noFolder"
+  | "dataSources.truncated"
+  | "dataSources.loading"
+  | "dataSources.lookAgain"
+  | "dataSources.need.REQUIRED"
+  | "dataSources.need.RECOMMENDED"
+  | "dataSources.need.OPTIONAL"
+  | "dataSources.licence"
+  | "dataSources.inUse"
+  | "dataSources.notInstalled"
+  | "dataSources.newRelease"
+  | "dataSources.install"
+  | "dataSources.cancel"
+  | "dataSources.scoresRead"
+  | "dataSources.use.reference"
+  | "dataSources.use.vep"
+  | "dataSources.use.gnomad"
+  | "dataSources.use.clingen_rules"
+  | "dataSources.use.clinvar"
+  | "dataSources.use.hpo"
+  | "dataSources.use.hpoa"
+  | "dataSources.use.clingen_validity"
+  | "dataSources.use.omim"
+  | "dataSources.use.hgmd"
+  | "dataSources.use.exomiser"
+  | "dataSources.chooseFile"
+  | "dataSources.noFile"
+  | "dataSources.getFile"
+  | "dataSources.fromInternet"
+  | "dataSources.ownRules"
+  | "dataSources.release"
+  | "dataSources.licenceReference"
+  | "dataSources.licenceExample"
+  | "dataSources.scores"
+  | "dataSources.noScores"
+  | "dataSources.problem.INDEX_MISSING"
+  | "dataSources.problem.FILE_MISSING"
+  | "dataSources.problem.CHECKSUM_FILE_MISSING"
+  | "dataSources.problem.EXOMISER_PARTS_MISSING"
+  | "dataSources.step.CHECKING_FILES"
+  | "dataSources.step.UNPACKING"
+  | "dataSources.step.DOWNLOADING"
+  | "dataSources.step.BUILDING_REFERENCE"
+  | "dataSources.step.COPYING"
+  | "dataSources.step.CHECKING"
+  | "dataSources.startedAt"
+  | "dataSources.mayLeave"
+  | "dataSources.failed"
+  | "dataSources.readyToApprove"
+  | "dataSources.installedBy"
+  | "dataSources.replaces"
+  | "dataSources.replacesHelp"
+  | "dataSources.reason"
+  | "dataSources.reasonExample"
+  | "dataSources.approve"
+  | "dataSources.refuse"
+  | "dataSources.directorApproves"
   | "workspace.reanalysisWhy"
   | "workspace.reanalysisWhyPlaceholder"
   | "quality.earlierHelp"
@@ -2219,6 +2281,68 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "resources.advanced": "All registered releases and manual registration",
+    "resources.advancedHelp": "For special cases: other sources, details of every check, storage.",
+    "dataSources.title": "Reference data",
+    "dataSources.help": "Copy the publisher's file to the server, choose it here, and SIRALOOM checks and installs it. The laboratory director then approves it. Analyses use only approved releases.",
+    "dataSources.folder": "Files are looked for in:",
+    "dataSources.noFolder": "No folder for reference files is set on this server. Set RESOURCE_STAGING_LOCAL_SOURCE_ROOTS and restart.",
+    "dataSources.truncated": "The folder holds too many files to look through completely. Move the reference files to the top of the folder.",
+    "dataSources.loading": "Looking for reference files…",
+    "dataSources.lookAgain": "Look for files again",
+    "dataSources.need.REQUIRED": "Required",
+    "dataSources.need.RECOMMENDED": "Recommended",
+    "dataSources.need.OPTIONAL": "Optional",
+    "dataSources.licence": "Needs a licence",
+    "dataSources.inUse": "In use",
+    "dataSources.notInstalled": "Not installed",
+    "dataSources.newRelease": "Install a new release",
+    "dataSources.install": "Install",
+    "dataSources.cancel": "Cancel",
+    "dataSources.scoresRead": "Prediction scores read with it:",
+    "dataSources.use.reference": "The genome sequence every variant is checked against.",
+    "dataSources.use.vep": "Works out the gene, transcript and protein change of every variant.",
+    "dataSources.use.gnomad": "How often a variant is seen in the general population.",
+    "dataSources.use.clingen_rules": "The rule sets used to classify variants. Import and approve them on the ACMG specifications page first.",
+    "dataSources.use.clinvar": "Classifications that other laboratories have published.",
+    "dataSources.use.hpo": "The dictionary of clinical features, used to record what the patient has.",
+    "dataSources.use.hpoa": "Which clinical features belong to which disease; used to match the patient to a disease.",
+    "dataSources.use.clingen_validity": "How well the link between a gene and a disease is proven.",
+    "dataSources.use.omim": "Genes and the diseases they cause, with inheritance.",
+    "dataSources.use.hgmd": "Disease-causing variants reported in the literature.",
+    "dataSources.use.exomiser": "Ranks variants by how well they match the patient's clinical features.",
+    "dataSources.chooseFile": "Choose the file",
+    "dataSources.noFile": "No suitable file was found in the folder above.",
+    "dataSources.getFile": "File to download:",
+    "dataSources.fromInternet": "Download it from NCBI now (about 1 GB; needs internet access)",
+    "dataSources.ownRules": "The rule sets approved in this installation",
+    "dataSources.release": "Release (not written in the file)",
+    "dataSources.licenceReference": "Licence reference of your laboratory",
+    "dataSources.licenceExample": "Contract number, date",
+    "dataSources.scores": "Prediction scores to read with it",
+    "dataSources.noScores": "No score files (REVEL, AlphaMissense, SpliceAI, CADD) were found in the folder.",
+    "dataSources.problem.INDEX_MISSING": "The index file (.tbi) is missing.",
+    "dataSources.problem.FILE_MISSING": "One of its two files is missing.",
+    "dataSources.problem.CHECKSUM_FILE_MISSING": "md5checksums.txt is missing next to it.",
+    "dataSources.problem.EXOMISER_PARTS_MISSING": "The data folders (…_hg38, …_phenotype) were not found.",
+    "dataSources.step.CHECKING_FILES": "Reading the file…",
+    "dataSources.step.UNPACKING": "Unpacking the annotation cache…",
+    "dataSources.step.DOWNLOADING": "Downloading and preparing the reference genome…",
+    "dataSources.step.BUILDING_REFERENCE": "Preparing the reference genome…",
+    "dataSources.step.COPYING": "Copying the file…",
+    "dataSources.step.CHECKING": "Checking the release with known answers…",
+    "dataSources.startedAt": "Started at",
+    "dataSources.mayLeave": "You can leave this page; large files take up to a few hours.",
+    "dataSources.failed": "Not installed.",
+    "dataSources.readyToApprove": "Checked and ready for approval:",
+    "dataSources.installedBy": "Installed by",
+    "dataSources.replaces": "It replaces",
+    "dataSources.replacesHelp": "Finished cases that could be affected are listed under Reanalysis.",
+    "dataSources.reason": "Reason for the decision",
+    "dataSources.reasonExample": "Example: Release reviewed according to SOP-BI-004",
+    "dataSources.approve": "Approve and use",
+    "dataSources.refuse": "Refuse",
+    "dataSources.directorApproves": "The laboratory director approves it on this page.",
     "workspace.reanalysisWhy": "Why is it analysed again?",
     "workspace.reanalysisWhyPlaceholder": "New ClinVar release; new findings in the patient; request of the clinician",
     "quality.earlierHelp": "An earlier analysis of the same file has quality values from your laboratory. The measurement is the same, so you can copy them and only assess the gate again.",
@@ -3840,10 +3964,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.reanalysisAffected": "Earliest affected stage",
     "workspace.markRead": "Mark read",
     "reports.validationDisclaimer": "Software validation does not replace laboratory validation, accreditation or regulatory authorization.",
-    "nav.resources": "Resources",
+    "nav.resources": "Reference data",
     "resources.eyebrow": "Laboratory configuration",
-    "resources.title": "Resources & analysis profiles",
-    "resources.lead": "Scientific resources: registration, qualification, approval and activation.",
+    "resources.title": "Reference data",
+    "resources.lead": "The published data every analysis relies on: which release is in use, and how to install a new one.",
     "resources.refresh": "Refresh",
     "resources.catalog": "Resource registry",
     "resources.register": "Register a resource",
@@ -4208,6 +4332,68 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "resources.advanced": "جميع الإصدارات المسجلة والتسجيل اليدوي",
+    "resources.advancedHelp": "للحالات الخاصة: مصادر أخرى وتفاصيل كل فحص والتخزين.",
+    "dataSources.title": "البيانات المرجعية",
+    "dataSources.help": "انسخ ملف الناشر إلى الخادم ثم اختره هنا، وسيقوم SIRALOOM بفحصه وتثبيته. بعد ذلك يعتمده مدير المختبر. لا تستخدم التحاليل إلا الإصدارات المعتمدة.",
+    "dataSources.folder": "يتم البحث عن الملفات في:",
+    "dataSources.noFolder": "لم يُحدَّد مجلد للملفات المرجعية على هذا الخادم. اضبط RESOURCE_STAGING_LOCAL_SOURCE_ROOTS ثم أعد التشغيل.",
+    "dataSources.truncated": "يحتوي المجلد على ملفات كثيرة جدًا لا يمكن فحصها كلها. انقل الملفات المرجعية إلى أعلى المجلد.",
+    "dataSources.loading": "جارٍ البحث عن الملفات المرجعية…",
+    "dataSources.lookAgain": "ابحث عن الملفات مجددًا",
+    "dataSources.need.REQUIRED": "مطلوب",
+    "dataSources.need.RECOMMENDED": "موصى به",
+    "dataSources.need.OPTIONAL": "اختياري",
+    "dataSources.licence": "يحتاج إلى ترخيص",
+    "dataSources.inUse": "قيد الاستخدام",
+    "dataSources.notInstalled": "غير مثبت",
+    "dataSources.newRelease": "تثبيت إصدار جديد",
+    "dataSources.install": "تثبيت",
+    "dataSources.cancel": "إلغاء",
+    "dataSources.scoresRead": "درجات التنبؤ المقروءة معه:",
+    "dataSources.use.reference": "تسلسل الجينوم الذي يُفحص كل متغير مقابله.",
+    "dataSources.use.vep": "يحدد الجين والنسخة وتغير البروتين لكل متغير.",
+    "dataSources.use.gnomad": "مدى تكرار المتغير في عموم السكان.",
+    "dataSources.use.clingen_rules": "مجموعات القواعد المستخدمة لتصنيف المتغيرات. استوردها واعتمدها أولًا في صفحة مواصفات ACMG.",
+    "dataSources.use.clinvar": "تصنيفات نشرتها مختبرات أخرى.",
+    "dataSources.use.hpo": "قاموس السمات السريرية المستخدم لتسجيل ما لدى المريض.",
+    "dataSources.use.hpoa": "السمات السريرية لكل مرض؛ تُستخدم لمطابقة المريض مع مرض.",
+    "dataSources.use.clingen_validity": "مدى ثبوت العلاقة بين الجين والمرض.",
+    "dataSources.use.omim": "الجينات والأمراض التي تسببها مع نمط الوراثة.",
+    "dataSources.use.hgmd": "المتغيرات المسببة للأمراض المنشورة في الأدبيات.",
+    "dataSources.use.exomiser": "يرتب المتغيرات حسب مطابقتها للسمات السريرية للمريض.",
+    "dataSources.chooseFile": "اختر الملف",
+    "dataSources.noFile": "لم يُعثر على ملف مناسب في المجلد أعلاه.",
+    "dataSources.getFile": "الملف المطلوب تنزيله:",
+    "dataSources.fromInternet": "نزّله الآن من NCBI (حوالي 1 غيغابايت؛ يحتاج إلى الإنترنت)",
+    "dataSources.ownRules": "مجموعات القواعد المعتمدة في هذا التثبيت",
+    "dataSources.release": "الإصدار (غير مكتوب في الملف)",
+    "dataSources.licenceReference": "مرجع ترخيص مختبرك",
+    "dataSources.licenceExample": "رقم العقد والتاريخ",
+    "dataSources.scores": "درجات التنبؤ التي تُقرأ معه",
+    "dataSources.noScores": "لم يُعثر على ملفات درجات (REVEL وAlphaMissense وSpliceAI وCADD) في المجلد.",
+    "dataSources.problem.INDEX_MISSING": "ملف الفهرس (.tbi) مفقود.",
+    "dataSources.problem.FILE_MISSING": "أحد الملفين مفقود.",
+    "dataSources.problem.CHECKSUM_FILE_MISSING": "الملف md5checksums.txt مفقود بجانبه.",
+    "dataSources.problem.EXOMISER_PARTS_MISSING": "لم يُعثر على مجلدات البيانات (…_hg38، …_phenotype).",
+    "dataSources.step.CHECKING_FILES": "جارٍ قراءة الملف…",
+    "dataSources.step.UNPACKING": "جارٍ فك ضغط ذاكرة التعليقات…",
+    "dataSources.step.DOWNLOADING": "جارٍ تنزيل الجينوم المرجعي وتجهيزه…",
+    "dataSources.step.BUILDING_REFERENCE": "جارٍ تجهيز الجينوم المرجعي…",
+    "dataSources.step.COPYING": "جارٍ نسخ الملف…",
+    "dataSources.step.CHECKING": "جارٍ فحص الإصدار بإجابات معروفة…",
+    "dataSources.startedAt": "بدأ في",
+    "dataSources.mayLeave": "يمكنك مغادرة هذه الصفحة؛ قد تستغرق الملفات الكبيرة عدة ساعات.",
+    "dataSources.failed": "لم يتم التثبيت.",
+    "dataSources.readyToApprove": "تم الفحص وهو جاهز للاعتماد:",
+    "dataSources.installedBy": "ثبّته",
+    "dataSources.replaces": "سيحل محل",
+    "dataSources.replacesHelp": "تظهر الحالات المكتملة التي قد تتأثر ضمن إعادة التحليل.",
+    "dataSources.reason": "سبب القرار",
+    "dataSources.reasonExample": "مثال: تمت مراجعة الإصدار وفق SOP-BI-004",
+    "dataSources.approve": "اعتماد واستخدام",
+    "dataSources.refuse": "رفض",
+    "dataSources.directorApproves": "يعتمده مدير المختبر في هذه الصفحة.",
     "workspace.reanalysisWhy": "لماذا يُعاد التحليل؟",
     "workspace.reanalysisWhyPlaceholder": "إصدار جديد من ClinVar؛ أعراض جديدة لدى المريض؛ طلب من الطبيب",
     "quality.earlierHelp": "يوجد تحليل سابق للملف نفسه مع قيم جودة من مختبركم. القياس هو نفسه، فيمكنكم نسخها وإعادة تقييم البوابة فقط.",
@@ -5829,10 +6015,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.reanalysisAffected": "أول مرحلة متأثرة",
     "workspace.markRead": "تحديد كمقروء",
     "reports.validationDisclaimer": "التحقق من البرنامج لا يغني عن تحقق المختبر أو الاعتماد أو الترخيص التنظيمي.",
-    "nav.resources": "الموارد",
+    "nav.resources": "البيانات المرجعية",
     "resources.eyebrow": "تهيئة المختبر",
-    "resources.title": "الموارد وملفات التحليل",
-    "resources.lead": "الموارد العلمية: التسجيل والتأهيل والاعتماد والتفعيل.",
+    "resources.title": "البيانات المرجعية",
+    "resources.lead": "البيانات المنشورة التي يعتمد عليها كل تحليل: الإصدار المستخدم وكيفية تثبيت إصدار جديد.",
     "resources.refresh": "تحديث",
     "resources.catalog": "سجل الموارد",
     "resources.register": "تسجيل مورد",

@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { DataSources } from "../../../../components/data-sources";
 import { uiLocale } from "../../../../lib/locale";
 
 const RESOURCE_TYPES = [
@@ -428,16 +429,17 @@ export default function ResourcesPage() {
           <h1>{t("resources.title")}</h1>
           <p className="lead">{t("resources.lead")}</p>
         </div>
-        <div className="resources-heading-actions">
-          <button type="button" className="secondary" onClick={() => void load()} disabled={loading}>{loading ? t("cases.refreshing") : t("resources.refresh")}</button>
-          <button type="button" className="primary" onClick={() => setShowRegister(value => !value)}>{showRegister ? t("cases.back") : t("resources.register")}</button>
-        </div>
       </header>
 
       {message && <div className="notice resources-status-message" role="status">{message}</div>}
       {error && <div className="notice error-notice" role="alert">{error}</div>}
 
+      <DataSources onChanged={() => void load()} />
+
+      <details className="panel resources-advanced"><summary><strong>{t("resources.advanced")}</strong> <span className="muted">{t("resources.advancedHelp")}</span></summary>
       <section className="panel resources-governance-note">
+        <button type="button" className="secondary" onClick={() => void load()} disabled={loading}>{loading ? t("cases.refreshing") : t("resources.refresh")}</button>{" "}
+        <button type="button" className="secondary" onClick={() => setShowRegister(value => !value)}>{showRegister ? t("cases.back") : t("resources.register")}</button>
         <strong>{t("resources.lifecycleNote")}</strong>
         <p>{t("resources.stagingGap")}</p>
         <label className="resources-qualification-version">{t("resources.qualificationVersion")}<input value={qualificationVersion} onChange={e => setQualificationVersion(e.target.value)} /></label>
@@ -580,6 +582,7 @@ export default function ResourcesPage() {
         <p className="muted">{t("resources.profileHelp")}</p>
         <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.profileId")}</th><th>{t("resources.assay")}</th><th>{t("resources.build")}</th><th>{t("resources.requiredCapabilities")}</th></tr></thead><tbody>{PROFILE_ROWS.map(profile => <tr key={profile.id}><td><strong>{profile.id}</strong></td><td>{profile.scope}</td><td>{profile.build}</td><td>{profile.required.split(" · ").map(capability => <span className="resource-capability" key={capability}>{pretty(capability)}</span>)}</td></tr>)}</tbody></table></div>
       </section>
+      </details>
     </div>
   );
 }

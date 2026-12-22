@@ -1,0 +1,423 @@
+"""The reference data a laboratory can install, how its files are recognised, and how a file becomes a registration.
+
+The registry (resources, staging, qualification, approval) needs an exact contract for every source. A laboratory
+should not write that contract by hand: it copies the publisher's file to the server's references folder, picks it on
+the screen, and this module reads the release from the file and writes the contract.
+"""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import importlib
+import json
+import os
+import re
+import shutil
+import sys
+import tarfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+MAX_DEPTH = 5
+MAX_ENTRIES = 20_000
+CSPEC_SCHEMA = "siraloom.clingen-cspec-registry-snapshot.v1"
+NCBI_FASTA = "GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
+GNOMAD_DATASETS = {"JOINT": "_joint", "EXOMES": "", "GENOMES": ""}
+# name -> (file keys, licence the laboratory must hold)
+PREDICTOR_FILES = {
+    "REVEL": {"file": re.compile(r"revel.*grch38.*\.tsv\.gz$", re.I)},
+    "AlphaMissense": {"file": re.compile(r"alphamissense_hg38\.tsv\.gz$", re.I)},
+    "SpliceAI": {"snv": re.compile(r"spliceai_scores.*snv.*hg38.*\.vcf\.gz$", re.I),
+                 "indel": re.compile(r"spliceai_scores.*indel.*hg38.*\.vcf\.gz$", re.I)},
+    "CADD": {"snv": re.compile(r"(whole_genome_snvs|cadd.*snv).*\.tsv\.gz$", re.I),
+             "indels": re.compile(r"(gnomad.*indel|cadd.*indel).*\.tsv\.gz$", re.I)},
+}
+LICENSED_PREDICTORS = frozenset({"SpliceAI", "CADD"})
+
+
+class DataSourceError(ValueError):
+    """The file cannot be used; the message is shown to the laboratory."""
+
+
+@dataclass(frozen=True)
+class DataSource:
+    key: str
+    provider: str
+    resource_type: str
+    name: str
+    publisher: str
+    home: str
+    download: str
+    file_hint: str
+    need: str  # REQUIRED | RECOMMENDED | OPTIONAL
+    pattern: re.Pattern | None
+    execution_version: str
+    dataset: str
+    genome_build: str | None = None
+    licensed: bool = False
+    licence_url: str | None = None
+    terms: str | None = None
+    indexed: bool = False
+
+
+SOURCES: tuple[DataSource, ...] = (
+    DataSource("reference", "SIRALOOM_REFERENCE", "REFERENCE_PACKAGE", "GRCh38 NCBI analysis set (full_plus_hs38d1)", "NCBI",
+               "https://www.ncbi.nlm.nih.gov/genome/",
+               "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/" + NCBI_FASTA,
+               NCBI_FASTA + " + md5checksums.txt", "REQUIRED", re.compile(re.escape(NCBI_FASTA) + "$"), "", "", "GRCh38"),
+    DataSource("vep", "VEP", "ANNOTATION_ENGINE", "Ensembl VEP GRCh38", "Ensembl",
+               "https://www.ensembl.org/info/docs/tools/vep/",
+               "https://ftp.ensembl.org/pub/release-116/variation/indexed_vep_cache/homo_sapiens_vep_116_GRCh38.tar.gz",
+               "homo_sapiens_vep_116_GRCh38.tar.gz", "REQUIRED",
+               re.compile(r"homo_sapiens(?:_merged|_refseq)?_vep_(\d+)_GRCh38.*\.tar\.gz$"), "", "Ensembl VEP cache", "GRCh38"),
+    DataSource("gnomad", "gnomad-local-tabix", "POPULATION", "gnomAD", "Broad Institute gnomAD",
+               "https://gnomad.broadinstitute.org/", "https://gnomad.broadinstitute.org/downloads",
+               "gnomad.exomes.v4.1….vcf.gz + .tbi", "REQUIRED", re.compile(r".*\.vcf\.b?gz$", re.I), "vcf-tabix", "gnomAD", "GRCh38", indexed=True),
+    DataSource("clingen_rules", "CLINGEN", "ACMG_RULE_SPECIFICATION", "ClinGen expert-panel specifications", "ClinGen",
+               "https://cspec.clinicalgenome.org/", "https://cspec.clinicalgenome.org/cspec/", "", "REQUIRED",
+               re.compile(r".*cspec.*\.json$", re.I), "", "ClinGen CSpec registry snapshot", "GRCh38"),
+    DataSource("clinvar", "NCBI ClinVar", "EVIDENCE", "NCBI ClinVar VCV XML", "NCBI ClinVar",
+               "https://www.ncbi.nlm.nih.gov/clinvar/", "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/xml/",
+               "ClinVarVCVRelease_YYYY-MM.xml.gz + .md5", "RECOMMENDED",
+               re.compile(r"ClinVarVCVRelease_(\d{4}-\d{2}(?:-?\d{2})?|00-latest)\.xml\.gz$"), "release-xml-v1", "ClinVar VCV XML", "GRCh38"),
+    DataSource("hpo", "HPO", "PHENOTYPE_ONTOLOGY", "Human Phenotype Ontology", "Human Phenotype Ontology",
+               "https://hpo.jax.org/", "https://github.com/obophenotype/human-phenotype-ontology/releases", "hp.obo", "RECOMMENDED",
+               re.compile(r".*\.obo$"), "OBO", "HPO"),
+    DataSource("hpoa", "HPOA", "DISEASE_PHENOTYPE_ASSOCIATION", "HPO disease annotations", "Human Phenotype Ontology",
+               "https://hpo.jax.org/data/annotations", "https://github.com/obophenotype/human-phenotype-ontology/releases",
+               "phenotype.hpoa", "RECOMMENDED", re.compile(r".*\.hpoa(\.gz)?$"), "HPOA_TSV", "HPOA",
+               licence_url="https://hpo.jax.org/license", terms="HPO licence (hpo.jax.org/license)"),
+    DataSource("clingen_validity", "ClinGen Gene-Disease Validity", "EVIDENCE", "ClinGen Gene-Disease Validity", "ClinGen",
+               "https://search.clinicalgenome.org/kb/gene-validity", "https://search.clinicalgenome.org/kb/gene-validity/download",
+               "Clingen-Gene-Disease-Summary-….csv", "RECOMMENDED", re.compile(r".*\.csv$", re.I), "GeneValidity",
+               "ClinGen Gene-Disease Validity"),
+    DataSource("omim", "OMIM", "GENE_DISEASE", "OMIM genemap2", "Johns Hopkins University (OMIM)", "https://omim.org/",
+               "https://omim.org/downloads", "genemap2.txt", "OPTIONAL", re.compile(r"genemap2.*\.txt$", re.I), "genemap2",
+               "OMIM genemap2.txt", licensed=True, licence_url="https://omim.org/help/agreement"),
+    DataSource("hgmd", "HGMD", "LITERATURE_VARIANT_DATABASE", "HGMD Professional", "QIAGEN Digital Insights (HGMD)",
+               "https://www.hgmd.cf.ac.uk/", "https://my.qiagendigitalinsights.com/", "hgmd_pro_….vcf.gz + .tbi", "OPTIONAL",
+               re.compile(r"hgmd.*\.vcf\.b?gz$", re.I), "professional-vcf", "HGMD Professional VCF", "GRCh38",
+               licensed=True, licence_url="https://digitalinsights.qiagen.com/", indexed=True),
+    DataSource("exomiser", "EXOMISER", "PHENOTYPE_PRIORITISATION", "Exomiser", "Monarch Initiative (Exomiser)",
+               "https://github.com/exomiser/Exomiser", "https://github.com/exomiser/Exomiser/releases",
+               "exomiser-cli-….jar + data folders (…_hg38, …_phenotype)", "OPTIONAL", re.compile(r"exomiser-cli-([\d.]+)\.jar$"), "",
+               "Exomiser data", "GRCh38"),
+)
+BY_KEY = {s.key: s for s in SOURCES}
+
+
+def delivered_script(name: str):
+    """A preparation script delivered with SIRALOOM (folder ``scripts``), also when the worker was started elsewhere."""
+    root = str(Path(__file__).resolve().parents[3])
+    if root not in sys.path:
+        sys.path.append(root)
+    return importlib.import_module(f"scripts.{name}")
+
+
+@dataclass
+class Listing:
+    """One walk of the references folders, shared by all sources."""
+    files: list[Path] = field(default_factory=list)
+    dirs: list[Path] = field(default_factory=list)
+    truncated: bool = False
+
+
+def scan(roots: list[Path], *, exclude: list[Path] = ()) -> Listing:
+    out, seen = Listing(), 0
+    skip = {p.resolve() for p in exclude}
+    for root in roots:
+        if not root.is_dir() or root.resolve() in skip:
+            continue
+        for base, dirs, files in os.walk(root):
+            here = Path(base)
+            depth = len(here.relative_to(root).parts)
+            dirs[:] = sorted(d for d in dirs if not d.startswith(".") and (here / d).resolve() not in skip)
+            out.dirs += [here / d for d in dirs]
+            # An unpacked VEP cache or Exomiser release holds thousands of files that are never picked one by one.
+            dirs[:] = [] if depth >= MAX_DEPTH else [d for d in dirs if not re.search(r"^\d+_GRCh3\d$|_hg38$|_hg19$|_phenotype$", d)]
+            for name in sorted(files):
+                seen += 1
+                if seen > MAX_ENTRIES:
+                    out.truncated = True
+                    return out
+                out.files.append(here / name)
+    return out
+
+
+def _head(path: Path, size: int = 65536) -> str:
+    try:
+        with (gzip.open(path, "rb") if path.name.endswith(("gz",)) else path.open("rb")) as handle:
+            return handle.read(size).decode("utf-8", "replace")
+    except (OSError, EOFError):
+        return ""
+
+
+def _index(path: Path) -> bool:
+    return any(Path(f"{path}{s}").is_file() for s in (".tbi", ".csi"))
+
+
+def read_release(source: DataSource, path: Path, text: str | None = None) -> str | None:
+    """The release as the file itself (or its published name) states it; None when this is not such a file."""
+    text = _head(path) if text is None else text
+    if source.key == "hpo":
+        found = re.search(r"^data-version: (?:hp/)?releases/(\d{4}-\d{2}-\d{2})", text, re.M)
+    elif source.key == "hpoa":
+        found = re.search(r"^#version: (\d{4}-\d{2}-\d{2})", text, re.M)
+    elif source.key == "omim":
+        found = re.search(r"^# Generated: (\d{4}-\d{2}-\d{2})", text, re.M)
+    elif source.key == "clingen_validity":
+        if "GENE DISEASE VALIDITY" not in text[:2000].upper():
+            return None
+        found = re.search(r"FILE CREATED: (\d{4}-\d{2}-\d{2})", text)
+    elif source.key == "hgmd":
+        found = re.search(r"(20\d{2}[._]\d)", path.name)
+        return found[1].replace("_", ".") if found else ""
+    elif source.key == "gnomad":
+        if "gnomad" not in path.name.lower() and "gnomad" not in text[:20000].lower() and not re.search(r"ID=(AF_joint|AF_grpmax)", text):
+            return None
+        found = re.search(r"v(\d\.\d(?:\.\d)?)", path.name) or re.search(r"gnomad[^\n]{0,80}?v?(\d\.\d(?:\.\d)?)", text, re.I)
+        return found[1] if found else ""
+    elif source.key == "clingen_rules":
+        return "" if CSPEC_SCHEMA in text else None
+    else:
+        found = source.pattern.match(path.name) if source.pattern and source.pattern.groups else None
+        if not found and source.key != "reference":
+            return None
+        return found[1] if found else "GCA_000001405.15"
+    return found[1] if found else ("" if source.key in {"omim", "clingen_validity"} else None)
+
+
+def gnomad_dataset(path: Path, text: str) -> str:
+    if re.search(r"ID=AF_joint\b", text):
+        return "JOINT"
+    return "GENOMES" if "genomes" in path.name.lower() else "EXOMES"
+
+
+def find_files(source: DataSource, listing: Listing) -> list[dict[str, Any]]:
+    out = []
+    for path in listing.files:
+        if not source.pattern or not source.pattern.match(path.name):
+            continue
+        text = _head(path) if source.key not in {"vep", "clinvar", "exomiser", "reference"} else ""
+        release = read_release(source, path, text)
+        if release is None or (source.key == "gnomad" and "hgmd" in path.name.lower()):
+            continue
+        item = {"path": str(path), "file": path.name, "release": release or None, "size_bytes": path.stat().st_size, "problem": None}
+        if source.indexed and not _index(path):
+            item["problem"] = "INDEX_MISSING"
+        if source.key == "gnomad":
+            item["dataset"] = gnomad_dataset(path, text)
+        if source.key == "exomiser" and not exomiser_parts(path, listing):
+            item["problem"] = "EXOMISER_PARTS_MISSING"
+        out.append(item)
+    return sorted(out, key=lambda i: (i["release"] or "", i["file"]), reverse=True)
+
+
+def find_predictors(listing: Listing) -> list[dict[str, Any]]:
+    """Score files that the annotation tool can read together with the VEP cache."""
+    out = []
+    for name, files in PREDICTOR_FILES.items():
+        found = {key: next((p for p in listing.files if rx.search(p.name)), None) for key, rx in files.items()}
+        if not any(found.values()):
+            continue
+        missing = [k for k, p in found.items() if p is None]
+        problem = "FILE_MISSING" if missing else ("INDEX_MISSING" if any(not _index(p) for p in found.values()) else None)
+        out.append({"name": name, "licensed": name in LICENSED_PREDICTORS, "problem": problem,
+                    "files": {k: str(p) for k, p in found.items() if p}})
+    return out
+
+
+def exomiser_parts(jar: Path, listing: Listing) -> dict[str, str] | None:
+    releases = {}
+    for folder in listing.dirs:
+        found = re.fullmatch(r"(\d{4})_(hg38|phenotype)", folder.name)
+        if found:
+            releases.setdefault((str(folder.parent), found[1]), set()).add(found[2])
+    complete = sorted((k for k, v in releases.items() if v == {"hg38", "phenotype"}), key=lambda k: k[1])
+    java = next((str(d / "bin/java") for d in listing.dirs if (d / "bin/java").is_file()), None) or shutil.which("java")
+    return {"data_directory": complete[-1][0], "release": complete[-1][1], "java": java} if complete and java else None
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def digests(path: Path) -> tuple[str, str]:
+    sha, md5 = hashlib.sha256(), hashlib.md5(usedforsecurity=False)
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            sha.update(block)
+            md5.update(block)
+    return sha.hexdigest(), md5.hexdigest()
+
+
+def published_md5(path: Path) -> str | None:
+    note = Path(f"{path}.md5")
+    found = re.search(r"\b([0-9a-fA-F]{32})\b", note.read_text(errors="replace")) if note.is_file() else None
+    return found[1].lower() if found else None
+
+
+def _segment(value: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", value).strip("._") or "file"
+
+
+def registration(source: DataSource, path: Path, *, cache: Path, release: str, licence: str | None = None,
+                 toolchain: dict[str, Any] | None = None, version: str | None = None, dataset: str | None = None, execution_version: str | None = None,
+                 extra_derivation: dict[str, Any] | None = None, extra_metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The payload of POST /resources for one publisher file."""
+    if not release:
+        raise DataSourceError("The release of this file could not be read. Enter it.")
+    if source.licensed and not (licence or "").strip():
+        raise DataSourceError(f"{source.name} may only be used with a licence. Enter the licence reference.")
+    version = version or release
+    sha, md5 = digests(path)
+    expected = published_md5(path)
+    if expected and expected != md5:
+        raise DataSourceError("The file does not match the publisher's checksum (.md5). It is damaged or incomplete; download it again.")
+    location = str(cache / _segment(source.provider) / _segment(f"{version}-{sha[:12]}") / path.name)
+    contract: dict[str, Any] = {
+        "publisher": source.publisher, "canonical_source_url": source.home, "artifact_url": source.download,
+        "release_identity": version, "access_mode": "LICENSE_REQUIRED" if source.licensed else "LOCAL_ONLY",
+        "license_status": "VERIFIED" if source.licensed else "NOT_REQUIRED", "authority_evidence_url": source.home,
+        **({"license_url": source.licence_url} if source.licence_url else {}),
+    }
+    if expected:
+        contract |= {"checksum_status": "PUBLISHED_AND_VERIFIED",
+                     "published_checksum": {"algorithm": "MD5", "value": expected, "file": f"{path.name}.md5"}}
+    else:
+        contract |= {"checksum_status": "LABORATORY_DERIVED", "derivation": {
+            "parent_release": f"{source.name} {release}", "parent_artifacts": [{"url": source.download}],
+            "method": "publisher file placed on the server by the laboratory; the publisher gives no checksum next to it, "
+                      "so its SHA-256 was calculated at installation",
+            "tools": {"siraloom": "data source setup"}, "derived_sha256": sha, "scope": path.name, **(extra_derivation or {})}}
+    return {
+        "name": source.name, "provider": source.provider, "resource_type": source.resource_type, "version": version,
+        "genome_build": source.genome_build, "access_method": "LOCAL", "checksum": sha, "location": location, "status": "CANDIDATE",
+        "license_text": (licence or "").strip() or source.terms,
+        **({"population_definition": f"{dataset or source.dataset} {release}"} if source.key == "gnomad" else {}),
+        "metadata": {"source_contract": contract, **(extra_metadata or {}), "execution": {
+            "provider_id": source.provider, "provider_version": execution_version or source.execution_version or release,
+            "access_method": "LOCAL", "location": location, "dataset": dataset or source.dataset,
+            **({"toolchain": toolchain} if toolchain else {})}},
+    }
+
+
+def build(source: DataSource, path: Path, *, cache: Path, listing: Listing, release: str | None = None, licence: str | None = None,
+          predictors: list[str] = (), predictor_licences: dict[str, str] | None = None, progress=lambda _s: None) -> dict[str, Any]:
+    """Everything a source needs besides its file; runs in the worker because it reads and unpacks large files."""
+    text = "" if source.key in {"vep", "clinvar", "exomiser", "reference"} else _head(path)
+    release = (read_release(source, path, text) or "").strip() or (release or "").strip()
+    common: dict[str, Any] = {"cache": cache, "release": release, "licence": licence}
+    if source.key == "hpo":
+        return registration(source, path, **common, dataset=release, toolchain={"sha256": sha256(path), "release": release})
+    if source.key == "hpoa":
+        ontology = re.search(r"^#hpo-version:.*?(\d{4}-\d{2}-\d{2})", text, re.M)
+        if not ontology:
+            raise DataSourceError("The file does not say which HPO release it belongs to.")
+        return registration(source, path, **common, dataset=release,
+                            toolchain={"sha256": sha256(path), "release": release, "hpo_release": ontology[1]})
+    if source.key == "clingen_validity":
+        return registration(source, path, **common, toolchain={"delimiter": ","})
+    if source.key == "clingen_rules":
+        common["release"] = release or sha256(path)[:12]
+        return registration(source, path, **common, extra_metadata={"selection_mode": "PER_GENE_VALIDATED_SPECIFICATIONS"})
+    if source.key == "hgmd":
+        tabix = shutil.which("tabix")
+        return registration(source, path, **common, toolchain={"tabix_executable": tabix} if tabix else None)
+    if source.key == "gnomad":
+        kind = gnomad_dataset(path, text)
+        dataset = f"gnomAD v{release} {kind.lower()}"
+        tools: dict[str, Any] = {"field_suffix": GNOMAD_DATASETS[kind]}
+        derivation: dict[str, Any] = {}
+        table = next((p for p in listing.files if "allele_number" in p.name and p.name.endswith((".tsv.gz", ".tsv.bgz"))
+                      and kind.lower() in p.name and release in p.name and _index(p)), None)
+        if table and kind != "JOINT":
+            progress("CHECKING_FILES")
+            tools |= {"allele_number_sites": str(table), "allele_number_sites_dataset": dataset,
+                      "frequency_vcf_scope": "COMPLETE_WITHIN_ALLELE_NUMBER_REGIONS"}
+            derivation["allele_number_sites_sha256"] = sha256(table)
+        return registration(source, path, **common, dataset=dataset, toolchain=tools, extra_derivation=derivation)
+    if source.key == "exomiser":
+        parts = exomiser_parts(path, listing)
+        if not parts:
+            raise DataSourceError("The Exomiser data folders (…_hg38 and …_phenotype) or Java were not found next to it.")
+        common["release"] = f"{release}-{parts['release']}"
+        return registration(source, path, **common, dataset=f"Exomiser data {parts['release']}", execution_version=release, toolchain={
+            "java_binary": parts["java"], "jar": str(path), "jar_sha256": sha256(path), "data_directory": parts["data_directory"],
+            "exomiser_version": release, "genome_data_version": parts["release"], "phenotype_data_version": parts["release"],
+            "assembly": "GRCh38", "max_heap": "12g"})
+    if source.key == "vep":
+        return registration(source, path, **common, version="+".join([release, *predictors]), execution_version=release, toolchain=_vep_toolchain(
+            path, release, cache, listing, list(predictors), predictor_licences or {}, progress))
+    return registration(source, path, **common)
+
+
+def vep_program() -> Path | None:
+    found = next((p for p in ("/opt/vep/bin/vep", "/usr/local/bin/vep") if Path(p).is_file()), None) or shutil.which("vep")
+    return Path(found) if found else None
+
+
+def _unpack(archive: Path, target: Path, wanted: str) -> None:
+    """Unpack into a new folder and rename it when complete, so an interrupted unpacking is never used."""
+    partial = target.with_name(target.name + ".partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    partial.mkdir(parents=True)
+    needed = archive.stat().st_size * 2
+    if shutil.disk_usage(partial).free < needed:
+        raise DataSourceError(f"Not enough free disk space to unpack the annotation cache (about {needed // 2**30 + 1} GB needed).")
+    with tarfile.open(archive, "r:gz") as tar:
+        tar.extractall(partial, filter="data")
+    if not (partial / wanted).is_dir():
+        raise DataSourceError(f"The archive does not contain {wanted}.")
+    partial.replace(target)
+
+
+def _vep_toolchain(archive: Path, release: str, cache: Path, listing: Listing, predictors: list[str],
+                   licences: dict[str, str], progress) -> dict[str, Any]:
+    program = vep_program()
+    if program is None:
+        raise DataSourceError("The annotation program (VEP) is not installed in the worker.")
+    inside = re.match(r"(homo_sapiens(?:_merged|_refseq)?)_vep", archive.name)[1] + f"/{release}_GRCh38"
+    archive_sha = sha256(archive)
+    folder = cache / "VEP" / f"{release}-{archive_sha[:12]}-unpacked"
+    if not (folder / inside).is_dir():
+        progress("UNPACKING")
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        _unpack(archive, folder, inside)
+    manifest = folder.with_name(folder.name + "-manifest.json")
+    if not manifest.is_file():
+        progress("CHECKING_FILES")
+        document = delivered_script("generate_vep_cache_manifest").build_manifest(folder, cache_version=release, species=inside.split("/")[0], assembly="GRCh38",
+                                  source_artifact_sha256=archive_sha)
+        temporary = manifest.with_suffix(".partial")
+        temporary.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
+        temporary.replace(manifest)
+    modules = next((p for p in sorted(Path("/opt/vep/share").glob("ensembl-vep-*")) if (p / "NMD.pm").is_file()), None)
+    plugins, available = [], {p["name"]: p for p in find_predictors(listing)}
+    if modules:
+        plugins.append({"name": "NMD", "version": release, "module_sha256": sha256(modules / "NMD.pm"), "files": {}, "files_sha256": {}})
+    for name in predictors:
+        found = available.get(name)
+        if not found or found["problem"]:
+            raise DataSourceError(f"The files of {name} are missing or have no index.")
+        if modules is None or not (modules / f"{name}.pm").is_file():
+            raise DataSourceError(f"The installed annotation program cannot read {name}.")
+        if found["licensed"] and not (licences.get(name) or "").strip():
+            raise DataSourceError(f"{name} may only be used with a licence. Enter the licence reference.")
+        progress("CHECKING_FILES")
+        version = re.search(r"v?(\d+(?:\.\d+)+)", " ".join(Path(f).name for f in found["files"].values()))
+        plugins.append({"name": name, "version": version[1] if version else {"REVEL": "1.3", "AlphaMissense": "2023"}.get(name, "as supplied"),
+                        "module_sha256": sha256(modules / f"{name}.pm"), "files": found["files"],
+                        "files_sha256": {k: sha256(Path(f)) for k, f in found["files"].items()},
+                        **({"licence": {"status": "VERIFIED", "reference": licences[name].strip()}} if found["licensed"] else {})})
+    fasta = next((p for p in listing.files if re.fullmatch(r"Homo_sapiens\.GRCh38\.dna\.\w+\.fa\.gz", p.name)
+                  and Path(f"{p}.fai").is_file() and Path(f"{p}.gzi").is_file()), None)
+    return {"vep_binary": str(program), "vep_binary_sha256": sha256(program), "cache_dir": str(folder), "cache_version": release,
+            "assembly": "GRCh38", "cache_manifest": str(manifest), "cache_manifest_sha256": sha256(manifest),
+            "cache_artifact_sha256": archive_sha, **({"dir_plugins": str(modules), "plugins": plugins} if plugins else {}),
+            **({"fasta": str(fasta)} if fasta else {})}

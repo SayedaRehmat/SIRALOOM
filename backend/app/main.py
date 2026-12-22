@@ -27,6 +27,7 @@ from backend.app.api.v1.case_access import router as case_access_router
 from backend.app.api.v1.local_auth import router as local_auth_router
 from backend.app.api.v1.platform import router as platform_router
 from backend.app.api.v1.system import router as system_router
+from backend.app.api.v1.data_sources import router as data_sources_router
 from backend.app.api.v1.gene_panels import router as gene_panels_router
 from backend.app.api.v1.phenotype_prioritisation import router as phenotype_prioritisation_router
 from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
@@ -96,6 +97,7 @@ app.include_router(clinical_followup_router, prefix="/api/v1", dependencies=secu
 
 app.include_router(reanalysis_router, prefix="/api/v1", dependencies=secured)
 app.include_router(resources_router, prefix="/api/v1", dependencies=secured)
+app.include_router(data_sources_router, prefix="/api/v1", dependencies=secured)
 
 app.include_router(storage_router, prefix="/api/v1", dependencies=secured)
 app.include_router(workflow_router, prefix="/api/v1", dependencies=secured)

@@ -44,6 +44,7 @@ def test_every_periodic_beat_entry_references_a_registered_task():
 def test_every_registered_application_task_has_an_explicit_scope_classification():
     app = queue.celery_app
     workload_tasks = {
+        "siraloom.advance_data_source_install",
         "backend.app.infrastructure.queue.celery_app.run_analysis_task",
         "backend.app.infrastructure.queue.celery_app.run_case_export_task",
         "siraloom.run_artifact_validation",
@@ -69,6 +70,7 @@ def test_every_registered_application_task_has_an_explicit_scope_classification(
         "siraloom.dispatch_pending_case_export_outbox",
         "siraloom.recover_orphaned_case_export_dispatches",
         "siraloom.recover_interrupted_resource_jobs",
+        "siraloom.advance_data_source_installs",
     }
 
     # Enumerate the full application-owned namespace before comparing against

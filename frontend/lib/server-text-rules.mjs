@@ -3,6 +3,29 @@ const C = "([A-Z]{2,3}\\d)";
 const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 
 export const SERVER_TEXT_RULES = [
+  // Reference data setup
+  r("Unexpected error \\((.*)\\)\\. Details are in the worker log\\.", "خطأ غير متوقع ($1). التفاصيل في سجل العامل."),
+  r("The index file \\(\\.tbi\\) is missing next to the file\\.", "ملف الفهرس (.tbi) مفقود بجانب الملف."),
+  r("This cache belongs to another release of the annotation program\\. Use the cache of the installed release\\.(.*)", "تعود هذه البيانات إلى إصدار آخر من برنامج التعليق. استخدم بيانات الإصدار المثبت.$1"),
+  r("The licence is not recorded\\.(.*)", "لم يُسجَّل الترخيص.$1"),
+  r("Well-known genes, variants or terms were not found in this file\\. It is incomplete, a test file, or not the file this source needs\\.(.*)", "لم يُعثر في هذا الملف على جينات أو متغيرات أو مصطلحات معروفة. الملف غير مكتمل أو ملف اختبار أو ليس الملف المطلوب لهذا المصدر.$1"),
+  r("The file does not have the layout of this source, or it is damaged\\. Download it again\\.(.*)", "بنية الملف لا تطابق هذا المصدر أو أن الملف تالف. نزّله مجددًا.$1"),
+  r("The annotation program could not start with this cache\\.(.*)", "تعذر تشغيل برنامج التعليق بهذه البيانات.$1"),
+  r("Exomiser needs Java 21 or newer\\.(.*)", "يحتاج Exomiser إلى Java 21 أو أحدث.$1"),
+  r("The Exomiser data folders are missing or belong to another Exomiser release\\.(.*)", "مجلدات بيانات Exomiser مفقودة أو تعود إلى إصدار آخر.$1"),
+  r("The reference genome could not be read by the normalisation tool\\.(.*)", "تعذر على أداة التوحيد قراءة الجينوم المرجعي.$1"),
+  r("The copied file differs from the original\\. Check the disk and install it again\\.(.*)", "يختلف الملف المنسوخ عن الأصل. افحص القرص وأعد التثبيت.$1"),
+  r("The file matches the checksum of the publisher\\.", "يطابق الملف المجموع الاختباري الذي نشره الناشر."),
+  r("The copied file is identical to the file you supplied\\.", "الملف المنسوخ مطابق للملف الذي قدمته."),
+  r("Known answers were read from the file correctly\\.", "قُرئت إجابات معروفة من الملف بشكل صحيح."),
+  r("Please look at: (.*)", "يرجى مراجعة: $1"),
+  r("Licence: (.*)", "الترخيص: $1"),
+  r("The release of this file could not be read\\. Enter it\\.", "تعذرت قراءة إصدار هذا الملف. أدخله."),
+  r("The file does not match the publisher's checksum \\(\\.md5\\)\\. It is damaged or incomplete; download it again\\.", "لا يطابق الملف المجموع الاختباري للناشر (.md5). الملف تالف أو غير مكتمل؛ نزّله مجددًا."),
+  r("The server cannot reach ncbi\\.nlm\\.nih\\.gov\\. Download the two files on another computer, copy them to the references folder and install from there\\.", "لا يستطيع الخادم الوصول إلى ncbi.nlm.nih.gov. نزّل الملفين على حاسوب آخر وانسخهما إلى مجلد المراجع ثم ثبّتهما من هناك."),
+  r("This source is already being installed\\.", "يجري تثبيت هذا المصدر بالفعل."),
+  r("This file is no longer in the references folder\\. Look for files again\\.", "لم يعد هذا الملف في مجلد المراجع. ابحث عن الملفات مجددًا."),
+  r("Not enough free disk space to unpack the annotation cache \\(about (\\d+) GB needed\\)\\.", "لا توجد مساحة كافية على القرص لفك ضغط بيانات التعليق (يلزم حوالي $1 غيغابايت)."),
   // Reanalysis of the same file
   r("A completed confirmation needs the method, the result, the laboratory, its accession number and the date it was done", "يحتاج التأكيد المكتمل إلى الطريقة والنتيجة والمختبر ورقم العينة لديه وتاريخ إجرائه"),
   r("No earlier analysis of the same file has quality values", "لا يوجد تحليل سابق للملف نفسه يحتوي على قيم جودة"),
