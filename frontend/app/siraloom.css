@@ -98,7 +98,7 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 @media (max-width: 900px) { .siraloom-workspace .settings-invite, .siraloom-workspace .settings-meta, .siraloom-workspace .policies-panel .m10-form-grid { grid-template-columns: 1fr; } }
 
 /* Pedigree */
-.siraloom-workspace .pedigree-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.siraloom-workspace .pedigree-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .siraloom-workspace .pedigree-drawing { overflow-x: auto; }
 .siraloom-workspace .pedigree-legend { font-size: 12px; color: var(--sl-muted); margin: 12px 0 0; }
 .siraloom-workspace .panel.empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 40px; text-align: center; }

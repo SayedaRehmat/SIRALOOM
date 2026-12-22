@@ -264,9 +264,9 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         if known and in_panel:
             c.tier, why = "TIER_1", "Known pathogenic/likely pathogenic assertion"
         elif c.impact == "HIGH" and in_panel:
-            c.tier, why = "TIER_1", "Loss-of-function (HIGH impact) in panel gene"
+            c.tier, why = "TIER_1", "Loss-of-function (HIGH impact)" + (" in panel gene" if panel else "")
         elif c.impact == "MODERATE" and in_panel:
-            c.tier, why = "TIER_2", "Protein-altering (MODERATE impact) in panel gene"
+            c.tier, why = "TIER_2", "Protein-altering (MODERATE impact)" + (" in panel gene" if panel else "")
         elif not in_panel and IMPACT_ORDER[c.impact] >= IMPACT_ORDER["MODERATE"]:
             c.tier, why = "TIER_3", "Rare protein-affecting variant outside the selected panel"
         else:
@@ -329,6 +329,11 @@ def _triage_selection(db: Session, analysis_id: UUID, request: TriageRequest) ->
         Classification.analysis_id == analysis_id)))
 
 
+def large_analysis_selection(db: Session, analysis_id: UUID) -> set[UUID] | None:
+    """The variants triage looks at in a genome; None when every variant is looked at."""
+    return _triage_selection(db, analysis_id, TriageRequest())
+
+
 def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> dict:
     from backend.app.domain.sample_call import get_analysis_sample_calls
     from backend.app.infrastructure.db.models import PopulationObservation
@@ -348,8 +353,13 @@ def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> d
     from backend.app.application.phenotype_prioritisation import latest_scores_by_gene
 
     scores, run = latest_scores_by_gene(db, analysis_id)
+    parents = analysis_parent_calls(db, analysis_id)
     result = triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id, selection), request, scores, run,
-                         analysis_parental_origins(db, analysis_id))
+                         _origins(parents))
+    for v in result["variants"]:
+        if str(v["variant_id"]) in parents:
+            v["parent_calls"] = parents[str(v["variant_id"])]
+    result["family_genotypes"] = bool(parents)
     return _with_in_house_counts(db, analysis_id, result)
 
 
@@ -372,8 +382,8 @@ def _with_in_house_counts(db: Session, analysis_id: UUID, result: dict) -> dict:
     return result
 
 
-def analysis_parental_origins(db: Session, analysis_id: UUID) -> dict[str, str]:
-    """Parental origin per variant from recorded segregation genotypes of the proband's mother and father."""
+def analysis_parent_calls(db: Session, analysis_id: UUID) -> dict[str, dict[str, dict]]:
+    """Mother's and father's recorded genotype, depth and genotype quality, per variant."""
     from backend.app.infrastructure.db.models import Analysis, PedigreeMember, SegregationObservation
 
     analysis = db.get(Analysis, analysis_id)
@@ -389,10 +399,23 @@ def analysis_parental_origins(db: Session, analysis_id: UUID) -> dict[str, str]:
             role[m.id] = "father"
     if not role:
         return {}
-    genotypes: dict[UUID, dict[str, str | None]] = defaultdict(dict)
-    for obs in db.scalars(select(SegregationObservation).where(
-        SegregationObservation.analysis_id == analysis_id,
-        SegregationObservation.pedigree_member_id.in_(list(role)),
-    )).all():
-        genotypes[obs.variant_id][role[obs.pedigree_member_id]] = obs.genotype
-    return {str(vid): parental_origin(g.get("mother"), g.get("father")) for vid, g in genotypes.items()}
+    calls: dict[str, dict[str, dict]] = defaultdict(dict)
+    # Columns, not ORM objects: a trio exome has more than a hundred thousand of these.
+    for variant_id, member_id, genotype, meta in db.execute(select(
+        SegregationObservation.variant_id, SegregationObservation.pedigree_member_id,
+        SegregationObservation.genotype, SegregationObservation.metadata_json,
+    ).where(SegregationObservation.analysis_id == analysis_id,
+            SegregationObservation.pedigree_member_id.in_(list(role)))):
+        calls[str(variant_id)][role[member_id]] = {
+            "genotype": genotype, "depth": (meta or {}).get("DP"), "quality": (meta or {}).get("GQ")}
+    return dict(calls)
+
+
+def _origins(calls: dict[str, dict[str, dict]]) -> dict[str, str]:
+    return {vid: parental_origin((c.get("mother") or {}).get("genotype"), (c.get("father") or {}).get("genotype"))
+            for vid, c in calls.items()}
+
+
+def analysis_parental_origins(db: Session, analysis_id: UUID) -> dict[str, str]:
+    """Parental origin per variant from recorded segregation genotypes of the proband's mother and father."""
+    return _origins(analysis_parent_calls(db, analysis_id))

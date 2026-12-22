@@ -46,3 +46,14 @@ def test_equal_scores_are_ordered_by_exomiser_not_by_the_alphabet():
     ranked = rank_candidates({"AUTOSOMAL_DOMINANT": {"variants": [variant("AAA1", 0.1), variant("ZZZ1", 0.9)]}})
     assert ranked[0]["score"] == ranked[1]["score"]
     assert [c["gene"] for c in ranked] == ["ZZZ1", "AAA1"]
+
+
+def test_a_compound_heterozygote_in_trans_counts_even_when_the_dominant_triage_listed_it_first():
+    """Seen on the screen: a confirmed in-trans pair got no family point, because its phase came only with the recessive list."""
+    from backend.app.application.diagnosis_candidates import rank_candidates
+
+    row = {"variant_id": "v1", "gene": "AHCY", "tier": "TIER_1", "tier_reasons": ["x"], "classification": None}
+    phased = {**row, "compound_heterozygous_phase": "IN_TRANS"}
+    top = rank_candidates({"AUTOSOMAL_DOMINANT": {"variants": [row]}, "AUTOSOMAL_RECESSIVE": {"variants": [phased]}})[0]
+    assert top["components"]["family"] == 1
+    assert any("in trans" in reason for reason in top["reasons"])

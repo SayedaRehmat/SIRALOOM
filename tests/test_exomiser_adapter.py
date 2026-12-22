@@ -164,6 +164,7 @@ def _execute_with(monkeypatch, analysis, artifact, runner_run):
 
     monkeypatch.setattr("backend.app.adapters.phenotype.exomiser.ExomiserRunner", Runner)
     monkeypatch.setattr("backend.app.workflows.variant._materialize_artifact_for_worker", lambda *_a: "/tmp/x.vcf.gz")
+    monkeypatch.setattr("backend.app.application.exomiser_family.exomiser_input", lambda _db, _case, vcf, *_a: (vcf, None))
     return pp.execute_run(DB(), run.id)
 
 
@@ -173,7 +174,7 @@ def test_execute_run_reads_the_input_artifact_from_the_analysis_configuration(mo
     from uuid import uuid4
 
     artifact_id = uuid4()
-    analysis = SimpleNamespace(id=uuid4(), reference_build="GRCh38", configuration={"input_artifact_id": str(artifact_id)})
+    analysis = SimpleNamespace(id=uuid4(), case_id=uuid4(), reference_build="GRCh38", configuration={"input_artifact_id": str(artifact_id)})
     artifact = SimpleNamespace(id=artifact_id, specimen_id=uuid4())
     seen = {}
 
@@ -188,7 +189,7 @@ def test_unexpected_error_marks_the_run_failed_instead_of_running_for_ever(monke
     from types import SimpleNamespace
     from uuid import uuid4
 
-    analysis = SimpleNamespace(id=uuid4(), reference_build="GRCh38", configuration={"input_artifact_id": str(uuid4())})
+    analysis = SimpleNamespace(id=uuid4(), case_id=uuid4(), reference_build="GRCh38", configuration={"input_artifact_id": str(uuid4())})
     artifact = SimpleNamespace(id=uuid4(), specimen_id=uuid4())
 
     def boom(**_kwargs):

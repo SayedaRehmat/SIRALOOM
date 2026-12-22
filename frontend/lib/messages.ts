@@ -410,6 +410,42 @@ export type TranslationKey =
   | "family.title"
   | "family.denovoHelp"
   | "family.pm3Help"
+  | "pedigree.edit"
+  | "pedigree.remove"
+  | "pedigree.removed"
+  | "pedigree.removeQuestion"
+  | "pedigree.saveMember"
+  | "pedigree.cancelEdit"
+  | "pedigree.genotypes"
+  | "pedigree.genotypesHelp"
+  | "pedigree.genotypesRead"
+  | "pedigree.genotypesCandidates"
+  | "pedigree.genotypesMissing"
+  | "pedigree.genotypesNotRun"
+  | "pedigree.genotypesReading"
+  | "pedigree.genotypesReadButton"
+  | "pedigree.genotypesSlow"
+  | "triage.prioritisationDone"
+  | "triage.prioritisationFailed"
+  | "triage.prioritisationRunning"
+  | "triage.col.origin"
+  | "triage.inTrans"
+  | "triage.mother"
+  | "triage.father"
+  | "triage.origin.MATERNAL"
+  | "triage.origin.PATERNAL"
+  | "triage.origin.DE_NOVO_CANDIDATE"
+  | "triage.origin.AMBIGUOUS"
+  | "triage.origin.UNKNOWN"
+  | "triage.origin.MATERNAL_ONE_PARENT_TESTED"
+  | "triage.origin.PATERNAL_ONE_PARENT_TESTED"
+  | "family.segTitle"
+  | "family.segHelp"
+  | "family.segNone"
+  | "family.segAffected"
+  | "family.segCarrier"
+  | "family.segObligate"
+  | "family.segMeioses"
   | "family.proband"
   | "family.phenotype"
   | "family.parentageConfirmed"
@@ -2506,7 +2542,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.useForCase": "Use for current case",
     "triage.panelOverride": "Gene list override",
     "triage.runPrioritisation": "Run Exomiser",
-    "triage.prioritisationQueued": "Phenotype prioritisation queued. Run triage again when it completes.",
+    "triage.prioritisationQueued": "Phenotype prioritisation is running. The list is updated when it finishes; you can also leave this page.",
     "triage.prioritisation": "Phenotype prioritisation",
     "triage.noPrioritisation": "No phenotype prioritisation; ordered by tier, impact and rarity.",
     "triage.col.phenotype": "Phenotype rank",
@@ -2564,6 +2600,42 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "family.kicker": "06b · CLINGEN FAMILY EVIDENCE",
     "family.title": "De novo and in trans points calculator",
     "family.denovoHelp": "ClinGen SVI PS2/PM6 v1.1 points. 0.5 Supporting · 1 Moderate · 2 Strong · 4 Very strong.",
+    "pedigree.edit": "Correct",
+    "pedigree.remove": "Remove",
+    "pedigree.removed": "Removed.",
+    "pedigree.removeQuestion": "Remove from this family?",
+    "pedigree.saveMember": "Save changes",
+    "pedigree.cancelEdit": "Cancel",
+    "pedigree.genotypes": "Relatives' genotypes",
+    "pedigree.genotypesHelp": "Read from the family VCF when an analysis finishes. Read them again after changing family members or their specimens.",
+    "pedigree.genotypesRead": "Genotypes recorded for",
+    "pedigree.genotypesCandidates": "candidate variants only",
+    "pedigree.genotypesMissing": "Not in this VCF",
+    "pedigree.genotypesNotRun": "Not read yet.",
+    "pedigree.genotypesReading": "Reading…",
+    "pedigree.genotypesReadButton": "Read genotypes from the VCF",
+    "pedigree.genotypesSlow": "Still reading. Open this page again in a few minutes.",
+    "triage.prioritisationDone": "Phenotype prioritisation finished; the list below is updated.",
+    "triage.prioritisationFailed": "Phenotype prioritisation failed",
+    "triage.prioritisationRunning": "Exomiser is running…",
+    "triage.col.origin": "Inherited from",
+    "triage.inTrans": "In trans",
+    "triage.mother": "Mother",
+    "triage.father": "Father",
+    "triage.origin.MATERNAL": "Mother",
+    "triage.origin.PATERNAL": "Father",
+    "triage.origin.DE_NOVO_CANDIDATE": "De novo candidate",
+    "triage.origin.AMBIGUOUS": "Both parents",
+    "triage.origin.UNKNOWN": "Unknown",
+    "triage.origin.MATERNAL_ONE_PARENT_TESTED": "Mother (father not tested)",
+    "triage.origin.PATERNAL_ONE_PARENT_TESTED": "Father (mother not tested)",
+    "family.segTitle": "Co-segregation calculator (PP1 / BS4)",
+    "family.segHelp": "Dominant inheritance, Jarvik & Browning 2016: 3 informative meioses Supporting · 5 Moderate · 7 Strong. Filled from the recorded genotypes; check against the pedigree.",
+    "family.segNone": "No relative has both a genotype for this variant and a known affected status.",
+    "family.segAffected": "Affected",
+    "family.segCarrier": "Carries the variant",
+    "family.segObligate": "Obligate carrier",
+    "family.segMeioses": "informative meioses",
     "family.pm3Help": "ClinGen SVI PM3 v1.0 points. 0.5 Supporting · 1 Moderate · 2 Strong · 4 Very strong.",
     "family.proband": "Proband",
     "family.phenotype": "Phenotypic consistency",
@@ -4337,7 +4409,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.useForCase": "استخدام للحالة الحالية",
     "triage.panelOverride": "قائمة جينات بديلة",
     "triage.runPrioritisation": "تشغيل Exomiser",
-    "triage.prioritisationQueued": "تمت جدولة ترتيب الأولويات. شغّل الفرز مرة أخرى عند اكتماله.",
+    "triage.prioritisationQueued": "ترتيب الأولويات قيد التشغيل. تُحدَّث القائمة عند انتهائه، ويمكنك مغادرة هذه الصفحة.",
     "triage.prioritisation": "ترتيب الأولويات حسب النمط الظاهري",
     "triage.noPrioritisation": "لا توجد أولوية حسب النمط الظاهري؛ الترتيب حسب المستوى والتأثير والندرة.",
     "triage.col.phenotype": "ترتيب النمط الظاهري",
@@ -4395,6 +4467,42 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "family.kicker": "06ب · أدلة العائلة وفق ClinGen",
     "family.title": "حاسبة نقاط الطفرات المستجدة والتموضع المتقابل",
     "family.denovoHelp": "نقاط ClinGen SVI PS2/PM6 v1.1. 0.5 داعم · 1 متوسط · 2 قوي · 4 قوي جداً.",
+    "pedigree.edit": "تصحيح",
+    "pedigree.remove": "إزالة",
+    "pedigree.removed": "تمت الإزالة.",
+    "pedigree.removeQuestion": "هل تريد الإزالة من هذه العائلة؟",
+    "pedigree.saveMember": "حفظ التغييرات",
+    "pedigree.cancelEdit": "إلغاء",
+    "pedigree.genotypes": "الأنماط الجينية للأقارب",
+    "pedigree.genotypesHelp": "تُقرأ من ملف VCF العائلي عند انتهاء التحليل. أعد قراءتها بعد تغيير أفراد العائلة أو عيناتهم.",
+    "pedigree.genotypesRead": "الأنماط الجينية مسجلة لـ",
+    "pedigree.genotypesCandidates": "المتغيرات المرشحة فقط",
+    "pedigree.genotypesMissing": "غير موجود في ملف VCF",
+    "pedigree.genotypesNotRun": "لم تُقرأ بعد.",
+    "pedigree.genotypesReading": "جارٍ القراءة…",
+    "pedigree.genotypesReadButton": "قراءة الأنماط الجينية من ملف VCF",
+    "pedigree.genotypesSlow": "ما زالت القراءة جارية. افتح هذه الصفحة مجدداً بعد دقائق.",
+    "triage.prioritisationDone": "اكتمل ترتيب الأولويات حسب النمط الظاهري وتم تحديث القائمة أدناه.",
+    "triage.prioritisationFailed": "فشل ترتيب الأولويات حسب النمط الظاهري",
+    "triage.prioritisationRunning": "Exomiser قيد التشغيل…",
+    "triage.col.origin": "مصدر الوراثة",
+    "triage.inTrans": "متقابل",
+    "triage.mother": "الأم",
+    "triage.father": "الأب",
+    "triage.origin.MATERNAL": "الأم",
+    "triage.origin.PATERNAL": "الأب",
+    "triage.origin.DE_NOVO_CANDIDATE": "طفرة مستجدة محتملة",
+    "triage.origin.AMBIGUOUS": "كلا الوالدين",
+    "triage.origin.UNKNOWN": "غير معروف",
+    "triage.origin.MATERNAL_ONE_PARENT_TESTED": "الأم (لم يُفحص الأب)",
+    "triage.origin.PATERNAL_ONE_PARENT_TESTED": "الأب (لم تُفحص الأم)",
+    "family.segTitle": "حاسبة التشارك العائلي (PP1 / BS4)",
+    "family.segHelp": "وراثة سائدة وفق Jarvik & Browning 2016: ثلاثة انقسامات داعم · خمسة متوسط · سبعة قوي. تُملأ من الأنماط الجينية المسجلة؛ راجعها مع شجرة النسب.",
+    "family.segNone": "لا يوجد قريب له نمط جيني لهذا المتغير وحالة إصابة معروفة.",
+    "family.segAffected": "مصاب",
+    "family.segCarrier": "يحمل المتغير",
+    "family.segObligate": "حامل حتمي",
+    "family.segMeioses": "انقسامات مفيدة",
     "family.pm3Help": "نقاط ClinGen SVI PM3 v1.0. 0.5 داعم · 1 متوسط · 2 قوي · 4 قوي جداً.",
     "family.proband": "المريض",
     "family.phenotype": "اتساق النمط الظاهري",

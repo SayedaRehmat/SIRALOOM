@@ -872,3 +872,8 @@ tbody tr.selected { background: var(--sl-surface); }
 .lab-storage-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
 .lab-storage-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lab-storage-list button.link { background: none; border: 0; padding: 0; color: var(--accent, #1d4ed8); cursor: pointer; text-decoration: underline; }
+
+.pedigree-links { list-style: none; margin: 16px 0; padding: 0; font-size: 13px; }
+.triage-why { min-width: 240px; }
+.family-genotypes h2 { font-size: 16px; }
+.family-genotypes p { font-size: 13px; }

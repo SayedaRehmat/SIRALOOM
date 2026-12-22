@@ -84,7 +84,12 @@ def request_run(db: Session, *, analysis: Analysis, organization_id: UUID, user_
 
 def execute_run(db: Session, run_id: UUID) -> PhenotypePrioritisationRun:
     """Worker-side execution. Results are Exomiser's own gene scores, stored verbatim."""
+    import tempfile
+    from pathlib import Path
+
     from backend.app.adapters.phenotype.exomiser import ExomiserError, ExomiserRunner
+    from backend.app.application.exomiser_family import exomiser_input
+    from backend.app.config import settings
     from backend.app.workflows.variant import _materialize_artifact_for_worker
 
     run = db.get(PhenotypePrioritisationRun, run_id)
@@ -107,10 +112,15 @@ def execute_run(db: Session, run_id: UUID) -> PhenotypePrioritisationRun:
         toolchain = dict(((resource.metadata_json or {}).get("execution") or {}).get("toolchain") or {})
         runner = ExomiserRunner(toolchain)
         vcf_path = _materialize_artifact_for_worker(db, artifact, temporary)
-        results, provenance = runner.run(
-            vcf=vcf_path, assembly=str(analysis.reference_build), sample_id=sample,
-            present=list(run.hpo_terms["present"]), excluded=list(run.hpo_terms.get("excluded") or []),
-        )
+        scratch = settings.worker_scratch_root if Path(settings.worker_scratch_root).is_dir() else None
+        with tempfile.TemporaryDirectory(prefix="siraloom-family-", dir=scratch) as work:
+            family_vcf, ped = exomiser_input(db, analysis.case_id, Path(vcf_path), sample, Path(work), settings.bcftools_executable)
+            pedigree = ped.read_text().splitlines() if ped else []
+            results, provenance = runner.run(
+                vcf=family_vcf, assembly=str(analysis.reference_build), sample_id=sample, ped=ped,
+                present=list(run.hpo_terms["present"]), excluded=list(run.hpo_terms.get("excluded") or []),
+            )
+        provenance = {**provenance, "family_samples": [line.split("\t")[1] for line in pedigree]}
         run.results = [r.as_dict() for r in results]
         run.provenance = {**provenance, "resource_id": str(resource.id), "resource_version": resource.version}
         run.status = "SUCCEEDED"

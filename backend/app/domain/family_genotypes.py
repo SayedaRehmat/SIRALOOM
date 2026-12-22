@@ -113,7 +113,11 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
     if not members:
         raise FamilyGenotypeError("No pedigree member is linked to a specimen with a VCF sample name")
 
-    analysis_variants = set(db.scalars(
+    from backend.app.application.triage import large_analysis_selection
+
+    # A genome has millions of variants: relatives' genotypes are kept for those that can reach a tier, as triage does.
+    selection = large_analysis_selection(db, analysis.id)
+    analysis_variants = selection if selection is not None else set(db.scalars(
         select(Annotation.variant_id).where(Annotation.analysis_id == analysis.id).distinct()
     ).all())
     reviewed = {
@@ -129,6 +133,7 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
         bcftools = settings.bcftools_executable
         present = set(vcf_samples(bcftools, vcf))
         missing = sorted(set(members) - present)
+        missing_members = sorted(members[s].member_identifier for s in missing)
         samples = sorted(s for s in members if s in present)
         if not samples:
             raise FamilyGenotypeError(f"None of the pedigree's VCF sample names are in the VCF (missing: {missing})")
@@ -170,8 +175,46 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
         actor_type="HUMAN" if actor_id else "SYSTEM", actor_id=actor_id or "worker", subject_type="ANALYSIS",
         subject_id=str(analysis.id), operation="CREATE",
         after_state={"samples": samples, "missing_samples": missing, "observations": recorded,
+                     "members_without_genotypes": missing_members,
+                     "scope": "ALL_VARIANTS" if selection is None else "CANDIDATE_VARIANTS",
                      "artifact_id": str(artifact.id)},
     )
     db.commit()
     return {"analysis_id": str(analysis.id), "samples": samples, "missing_samples": missing,
             "observations": recorded, "source": SOURCE}
+
+
+def record_family_import_failure(db, analysis_id: UUID, error: str, *, actor_id: str | None = None) -> None:
+    """The failure is part of the case history, so that the Family page can show it."""
+    from backend.app.infrastructure.audit.service import AuditService
+    from backend.app.infrastructure.db.models import Analysis
+
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
+        return
+    AuditService(db).record(
+        event_type="FAMILY_GENOTYPES_IMPORT_FAILED", case_id=analysis.case_id, analysis_id=analysis.id,
+        actor_type="HUMAN" if actor_id else "SYSTEM", actor_id=actor_id or "worker", subject_type="ANALYSIS",
+        subject_id=str(analysis.id), operation="CREATE", reason=error[:2000],
+    )
+    db.commit()
+
+
+def family_import_state(db, analysis_id: UUID) -> dict:
+    """The last import of this analysis: NOT_RUN, SUCCEEDED (with counts) or FAILED (with the reason)."""
+    from sqlalchemy import select
+
+    from backend.app.infrastructure.db.models import AuditEvent
+
+    event = db.scalar(select(AuditEvent).where(
+        AuditEvent.analysis_id == analysis_id,
+        AuditEvent.event_type.in_(["FAMILY_GENOTYPES_IMPORTED", "FAMILY_GENOTYPES_IMPORT_FAILED"]),
+    ).order_by(AuditEvent.occurred_at.desc()).limit(1))
+    if event is None:
+        return {"status": "NOT_RUN"}
+    if event.event_type == "FAMILY_GENOTYPES_IMPORT_FAILED":
+        return {"status": "FAILED", "error": event.reason, "at": event.occurred_at.isoformat()}
+    state = event.after_state or {}
+    return {"status": "SUCCEEDED", "at": event.occurred_at.isoformat(), "observations": state.get("observations"),
+            "samples": state.get("samples") or [], "missing_samples": state.get("missing_samples") or [],
+            "scope": state.get("scope") or "ALL_VARIANTS"}

@@ -713,6 +713,7 @@ if Celery is not None:
                 refresh = getattr(claim_db, "refresh", None)
                 if callable(refresh):
                     refresh(analysis)
+            _start_case_followups(analysis_id)
             return {"analysis_id": analysis_id, "status": str(analysis.status) if analysis else "NOT_FOUND"}
         finally:
             claim_db.close()
@@ -1982,14 +1983,37 @@ if Celery is not None:
     def import_family_genotypes_task(analysis_id: str, actor_id: str | None = None):
         from uuid import UUID as _UUID
 
-        from backend.app.domain.family_genotypes import FamilyGenotypeError, import_family_genotypes
+        from backend.app.domain.family_genotypes import (
+            FamilyGenotypeError, import_family_genotypes, record_family_import_failure,
+        )
         from backend.app.infrastructure.db.session import SessionLocal
 
         with SessionLocal() as db:
             try:
                 return import_family_genotypes(db, _UUID(analysis_id), actor_id=actor_id)
             except FamilyGenotypeError as exc:
+                db.rollback()
+                record_family_import_failure(db, _UUID(analysis_id), str(exc), actor_id=actor_id)
                 return {"analysis_id": analysis_id, "status": "FAILED", "error": str(exc)}
+            except Exception as exc:  # noqa: BLE001 - the page must say it failed, not wait for ever
+                db.rollback()
+                record_family_import_failure(db, _UUID(analysis_id), f"Unexpected error ({type(exc).__name__})", actor_id=actor_id)
+                raise
+
+    def _start_case_followups(analysis_id: str) -> None:
+        """Never lets a follow-up touch the finished analysis: its own session, every error only logged."""
+        import logging
+        from uuid import UUID as _UUID
+
+        from backend.app.application.case_followups import start_followups
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        try:
+            with SessionLocal() as db:
+                start_followups(db, _UUID(analysis_id), family_task=import_family_genotypes_task,
+                                prioritisation_task=run_phenotype_prioritisation_task)
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).exception("follow-up work of analysis %s could not be started", analysis_id)
 
 else:
     class _UnavailableTask:

@@ -4,10 +4,12 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { apiJson } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 
-type Member = { id: string; member_identifier: string; relationship_to_proband: string; sex: string | null; affected_status: string; is_proband: boolean; sampled: boolean };
-type Relationship = { parent_member_id: string; child_member_id: string };
+type Member = { id: string; member_identifier: string; relationship_to_proband: string; sex: string | null; affected_status: string; is_proband: boolean; sampled: boolean; specimen_id: string | null };
+type GenotypeState = { status: "NOT_RUN" | "SUCCEEDED" | "FAILED" | "READING"; error?: string; at?: string; observations?: number; samples?: string[]; missing_samples?: string[]; scope?: string };
+type Relationship = { id: string; parent_member_id: string; child_member_id: string };
 type Specimen = { specimen_id: string; specimen_identifier: string; metadata?: Record<string, unknown> };
 const RELATIONS = ["PROBAND", "MOTHER", "FATHER", "SIBLING", "BROTHER", "SISTER", "SON", "DAUGHTER", "MATERNAL_GRANDMOTHER", "MATERNAL_GRANDFATHER", "PATERNAL_GRANDMOTHER", "PATERNAL_GRANDFATHER", "AUNT", "UNCLE", "COUSIN", "OTHER"];
+const SEX_OF: Record<string, string> = Object.fromEntries([...["MOTHER", "SISTER", "DAUGHTER", "MATERNAL_GRANDMOTHER", "PATERNAL_GRANDMOTHER", "AUNT"].map(r => [r, "FEMALE"]), ...["FATHER", "BROTHER", "SON", "MATERNAL_GRANDFATHER", "PATERNAL_GRANDFATHER", "UNCLE"].map(r => [r, "MALE"])]);
 const EMPTY_MEMBER = { member_identifier: "", relationship_to_proband: "PROBAND", sex: "UNKNOWN", affected_status: "UNKNOWN", specimen_id: "" };
 
 /** Standard pedigree symbols (Bennett et al., NSGC): square = male, circle = female, diamond = unknown; filled = affected; arrow = proband. */
@@ -22,6 +24,9 @@ export default function PedigreePage() {
   const [parentId, setParentId] = useState("");
   const [childId, setChildId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState("");
+  const [analysisId, setAnalysisId] = useState("");
+  const [genotypes, setGenotypes] = useState<GenotypeState | null>(null);
   const load = useCallback(async (id: string) => {
     const [body, record] = await Promise.all([apiJson(`/cases/${id}/pedigree`), apiJson(`/cases/${id}`)]);
     setMembers(body.members ?? []); setRelationships(body.relationships ?? []); setSpecimens(record.specimens ?? []);
@@ -30,19 +35,50 @@ export default function PedigreePage() {
     const id = window.localStorage.getItem("siraloom.case_id") ?? "";
     if (!id) { setMessage(t("pedigree.noCase")); return; }
     setCaseId(id);
+    const analysis = window.localStorage.getItem("siraloom.analysis_id") ?? "";
+    setAnalysisId(analysis);
+    if (analysis) apiJson(`/analyses/${analysis}/family-genotypes`).then(setGenotypes).catch(() => setGenotypes(null));
     load(id).catch(e => setMessage(e instanceof Error ? e.message : String(e)));
   }, [t, load]);
+
+  // The relatives' genotypes are read from the family VCF by the server; wait for its answer.
+  const readGenotypes = async () => {
+    const before = genotypes?.at ?? "";
+    setGenotypes({ status: "READING" }); setMessage("");
+    try {
+      await apiJson(`/analyses/${analysisId}/family-genotypes`, { method: "POST" });
+      for (let i = 0; i < 100; i++) {
+        await new Promise(r => setTimeout(r, 3000));
+        const state: GenotypeState = await apiJson(`/analyses/${analysisId}/family-genotypes`);
+        if (state.at && state.at !== before) { setGenotypes(state); return; }
+      }
+      setMessage(t("pedigree.genotypesSlow"));
+    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+    setGenotypes(await apiJson(`/analyses/${analysisId}/family-genotypes`).catch(() => null));
+  };
+  const edit = (m: Member) => {
+    setEditing(m.id); setMessage("");
+    setDraft({ member_identifier: m.member_identifier, relationship_to_proband: m.is_proband ? "PROBAND" : m.relationship_to_proband || "OTHER",
+      sex: m.sex || "UNKNOWN", affected_status: m.affected_status, specimen_id: m.specimen_id ?? "" });
+  };
+  const remove = async (path: string, question: string) => {
+    if (!window.confirm(question)) return;
+    setBusy(true); setMessage("");
+    try { await apiJson(`/cases/${caseId}/pedigree/${path}`, { method: "DELETE" }); setMessage(t("pedigree.removed")); await load(caseId); }
+    catch (e) { setMessage(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  const nameOf = (id: string) => members.find(m => m.id === id)?.member_identifier ?? "";
 
   // Pre-analysis family entry: members (linked to their specimens) and parent-child links.
   const addMember = async (event: FormEvent) => {
     event.preventDefault(); if (!caseId || !draft.member_identifier.trim()) return;
     setBusy(true); setMessage("");
     try {
-      await apiJson(`/cases/${caseId}/pedigree/members`, { method: "POST", body: JSON.stringify({
+      await apiJson(`/cases/${caseId}/pedigree/members${editing ? `/${editing}` : ""}`, { method: editing ? "PUT" : "POST", body: JSON.stringify({
         member_identifier: draft.member_identifier.trim(), relationship_to_proband: draft.relationship_to_proband,
         sex: draft.sex, affected_status: draft.affected_status, is_proband: draft.relationship_to_proband === "PROBAND",
         sampled: Boolean(draft.specimen_id), specimen_id: draft.specimen_id || null }) });
-      setDraft(EMPTY_MEMBER); setMessage(t("pedigree.memberSaved")); await load(caseId);
+      setDraft(EMPTY_MEMBER); setEditing(""); setMessage(t("pedigree.memberSaved")); await load(caseId);
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
   const addRelationship = async (event: FormEvent) => {
@@ -67,6 +103,15 @@ export default function PedigreePage() {
       depth.set(id, d); return d;
     };
     members.forEach(m => level(m.id));
+    // A couple stands on one line, also when only one of them has recorded parents; children move down with them.
+    for (let pass = 0, moved = true; moved && pass <= members.length; pass++) {
+      moved = false;
+      parents.forEach((ps, child) => {
+        const row = Math.max(...ps.map(p => depth.get(p) ?? 0));
+        ps.forEach(p => { if ((depth.get(p) ?? 0) < row) { depth.set(p, row); moved = true; } });
+        if ((depth.get(child) ?? 0) < row + 1) { depth.set(child, row + 1); moved = true; }
+      });
+    }
     const rows = new Map<number, Member[]>();
     members.forEach(m => rows.set(depth.get(m.id) ?? 0, [...(rows.get(depth.get(m.id) ?? 0) ?? []), m]));
     const pos = new Map<string, { x: number; y: number }>();
@@ -107,7 +152,7 @@ export default function PedigreePage() {
       if (ps.length > 1) out.push({ x1: minPx + 20, y1: py, x2: maxPx - 20, y2: py });
       const mid = (minPx + maxPx) / 2;
       const sibY = cs[0].y - 50;
-      out.push({ x1: mid, y1: ps.length > 1 ? py : py + 20, x2: mid, y2: sibY });
+      out.push({ x1: mid, y1: ps.length > 1 ? py : py + 58, x2: mid, y2: sibY });
       const minCx = Math.min(mid, ...cs.map(c => c.x)), maxCx = Math.max(mid, ...cs.map(c => c.x));
       out.push({ x1: minCx, y1: sibY, x2: maxCx, y2: sibY });
       cs.forEach(c => out.push({ x1: c.x, y1: sibY, x2: c.x, y2: c.y - 22 }));
@@ -134,10 +179,22 @@ export default function PedigreePage() {
           <p className="pedigree-legend">{t("pedigree.legend")}</p>
         </section>
         <section className="panel">
-          <table className="sl-table">
-            <thead><tr><th>{t("pedigree.colMember")}</th><th>{t("pedigree.colRelationship")}</th><th>{t("pedigree.colSex")}</th><th>{t("pedigree.colStatus")}</th><th>{t("pedigree.colSampled")}</th></tr></thead>
-            <tbody>{members.map(m => <tr key={m.id}><td><strong>{m.member_identifier}</strong>{m.is_proband && <span className="badge active" style={{ marginInlineStart: 8 }}>{t("pedigree.proband")}</span>}</td><td>{label(m.relationship_to_proband)}</td><td>{m.sex ? label(m.sex) : "—"}</td><td>{label(m.affected_status)}</td><td>{m.sampled ? "✓" : "—"}</td></tr>)}</tbody>
-          </table>
+          <div className="table-scroll"><table className="sl-table">
+            <thead><tr><th>{t("pedigree.colMember")}</th><th>{t("pedigree.colRelationship")}</th><th>{t("pedigree.colSex")}</th><th>{t("pedigree.colStatus")}</th><th>{t("pedigree.colSampled")}</th><th /></tr></thead>
+            <tbody>{members.map(m => <tr key={m.id}><td><strong>{m.member_identifier}</strong>{m.is_proband && <span className="badge active" style={{ marginInlineStart: 8 }}>{t("pedigree.proband")}</span>}</td><td>{label(m.relationship_to_proband)}</td><td>{m.sex ? label(m.sex) : "—"}</td><td>{label(m.affected_status)}</td><td>{m.sampled ? "✓" : "—"}</td><td><button className="ghost" type="button" disabled={busy} onClick={() => edit(m)}>{t("pedigree.edit")}</button> <button className="ghost danger-text" type="button" disabled={busy} onClick={() => void remove(`members/${m.id}`, `${t("pedigree.removeQuestion")} ${m.member_identifier}`)}>{t("pedigree.remove")}</button></td></tr>)}</tbody>
+          </table></div>
+          {relationships.length > 0 && <ul className="pedigree-links">{relationships.map(r => <li key={r.id}>{nameOf(r.parent_member_id)} → {nameOf(r.child_member_id)} <button className="ghost danger-text" type="button" disabled={busy} onClick={() => void remove(`relationships/${r.id}`, `${t("pedigree.removeQuestion")} ${nameOf(r.parent_member_id)} → ${nameOf(r.child_member_id)}`)}>{t("pedigree.remove")}</button></li>)}</ul>}
+          {members.some(m => !m.is_proband && m.specimen_id) && <div className="family-genotypes">
+            <h2>{t("pedigree.genotypes")}</h2>
+            <p className="muted">{t("pedigree.genotypesHelp")}</p>
+            {!analysisId ? <p>{t("triage.noAnalysis")}</p> : <>
+              {genotypes?.status === "SUCCEEDED" && <p role="status">{t("pedigree.genotypesRead")}: {(genotypes.samples ?? []).join(", ")} · {genotypes.observations}{genotypes.scope === "CANDIDATE_VARIANTS" ? ` · ${t("pedigree.genotypesCandidates")}` : ""}</p>}
+              {!!genotypes?.missing_samples?.length && <p className="form-message" role="alert">{t("pedigree.genotypesMissing")}: {genotypes.missing_samples.join(", ")}</p>}
+              {genotypes?.status === "FAILED" && <p className="form-message" role="alert">{genotypes.error}</p>}
+              {genotypes?.status === "NOT_RUN" && <p>{t("pedigree.genotypesNotRun")}</p>}
+              <button className="secondary" type="button" disabled={genotypes?.status === "READING"} onClick={() => void readGenotypes()}>{genotypes?.status === "READING" ? t("pedigree.genotypesReading") : t("pedigree.genotypesReadButton")}</button>
+            </>}
+          </div>}
         </section>
       </div> : <section className="panel empty">
         <strong>{t("pedigree.none")}</strong>
@@ -147,11 +204,12 @@ export default function PedigreePage() {
         <h2>{t("pedigree.recordFamily")}</h2>
         <form className="pedigree-form" onSubmit={addMember}>
           <label>{t("pedigree.colMember")}<input required value={draft.member_identifier} onChange={e => setDraft(d => ({ ...d, member_identifier: e.target.value }))} placeholder="FATHER-01" /></label>
-          <label>{t("pedigree.colRelationship")}<select value={draft.relationship_to_proband} onChange={e => setDraft(d => ({ ...d, relationship_to_proband: e.target.value }))}>{RELATIONS.map(r => <option key={r} value={r}>{label(r)}</option>)}</select></label>
+          <label>{t("pedigree.colRelationship")}<select value={draft.relationship_to_proband} onChange={e => setDraft(d => ({ ...d, relationship_to_proband: e.target.value, sex: SEX_OF[e.target.value] ?? d.sex }))}>{RELATIONS.map(r => <option key={r} value={r}>{label(r)}</option>)}</select></label>
           <label>{t("pedigree.colSex")}<select value={draft.sex} onChange={e => setDraft(d => ({ ...d, sex: e.target.value }))}>{["FEMALE", "MALE", "UNKNOWN"].map(v => <option key={v} value={v}>{label(v)}</option>)}</select></label>
           <label>{t("pedigree.colStatus")}<select value={draft.affected_status} onChange={e => setDraft(d => ({ ...d, affected_status: e.target.value }))}>{["AFFECTED", "UNAFFECTED", "UNKNOWN"].map(v => <option key={v} value={v}>{label(v)}</option>)}</select></label>
           <label>{t("pedigree.specimen")}<select value={draft.specimen_id} onChange={e => setDraft(d => ({ ...d, specimen_id: e.target.value }))}><option value="">{t("pedigree.notSampled")}</option>{specimens.map(sp => <option key={sp.specimen_id} value={sp.specimen_id}>{sp.specimen_identifier}{sp.metadata?.vcf_sample_name ? ` · ${String(sp.metadata.vcf_sample_name)}` : ""}</option>)}</select></label>
-          <button className="primary" type="submit" disabled={busy || !draft.member_identifier.trim()}>{t("pedigree.addMember")}</button>
+          <button className="primary" type="submit" disabled={busy || !draft.member_identifier.trim()}>{editing ? t("pedigree.saveMember") : t("pedigree.addMember")}</button>
+          {editing && <button className="secondary" type="button" onClick={() => { setEditing(""); setDraft(EMPTY_MEMBER); }}>{t("pedigree.cancelEdit")}</button>}
         </form>
         {members.length > 1 && <form className="pedigree-form" onSubmit={addRelationship}>
           <label>{t("pedigree.parent")}<select value={parentId} onChange={e => setParentId(e.target.value)}><option value="">—</option>{members.map(m => <option key={m.id} value={m.id}>{m.member_identifier}</option>)}</select></label>

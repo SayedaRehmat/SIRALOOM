@@ -37,7 +37,10 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
                 continue
             entry = genes[gene]
             entry["models"].add(model)
-            entry["variants"].setdefault(str(v["variant_id"]), v)
+            known = entry["variants"].setdefault(str(v["variant_id"]), v)
+            # Phase is worked out by the recessive triage only; the dominant row of the same variant lacks it.
+            if v.get("compound_heterozygous_phase") and not known.get("compound_heterozygous_phase"):
+                entry["variants"][str(v["variant_id"])] = {**known, "compound_heterozygous_phase": v["compound_heterozygous_phase"]}
     out = []
     for gene, entry in genes.items():
         variants = list(entry["variants"].values())

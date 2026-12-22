@@ -8,12 +8,12 @@ import { useLanguage } from "../lib/i18n";
 type Candidate = {
   rank: number; gene: string; score: number; components: Record<string, number>; fitting_models: string[];
   best_classification: string | null; best_tier: string; reasons: string[];
-  variants: Array<{ variant_id: string; chromosome: string; position: number; reference: string; alternate: string; protein_change?: string; zygosity?: string }>;
+  variants: Array<{ variant_id: string; chromosome: string; position: number; reference: string; alternate: string; protein_change?: string; zygosity?: string; parental_origin?: string }>;
 };
 
 /** Genes ranked across dominant, recessive and X-linked inheritance, with each point of the score explained. */
 export function DiagnosisCandidates({ analysisId }: { analysisId: string }) {
-  const { t } = useLanguage();
+  const { t, label } = useLanguage();
   const [rows, setRows] = useState<Candidate[] | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,9 +38,9 @@ export function DiagnosisCandidates({ analysisId }: { analysisId: string }) {
               <small className="muted">{Object.entries(c.components).map(([k, v]) => `${t(`candidates.part.${k}` as never)} ${v}`).join(" · ")}</small></div>
             <ul>{c.reasons.map(r => <li key={r}>{r}</li>)}</ul>
             <small>{c.variants.map(v => (
-              <Link key={v.variant_id} className="text-button" href={`/app/review?variant=${v.variant_id}`}>
+              <span key={v.variant_id}><Link className="text-button" href={`/app/review?variant=${v.variant_id}`}>
                 {v.chromosome}:{v.position} {v.reference}&gt;{v.alternate}{v.protein_change ? ` (${v.protein_change})` : ""}
-              </Link>))}</small>
+              </Link>{v.zygosity ? ` · ${label(v.zygosity)}` : ""}{v.parental_origin ? ` · ${t(`triage.origin.${v.parental_origin}` as never)}` : ""}<br /></span>))}</small>
           </li>
         ))}
       </ol>}

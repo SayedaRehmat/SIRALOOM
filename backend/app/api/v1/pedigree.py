@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from backend.app.auth.authorization import (
@@ -18,6 +18,7 @@ from backend.app.auth.authorization import (
 )
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.domain.case_change import create_case_change_candidates
+from backend.app.domain.family_genotypes import SOURCE as VCF_SOURCE
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import (
     Analysis,
@@ -26,6 +27,7 @@ from backend.app.infrastructure.db.models import (
     InheritanceAssessment,
     PedigreeMember,
     PedigreeRelationship,
+    PhenotypeObservation,
     SegregationObservation,
     Specimen,
 )
@@ -252,6 +254,71 @@ def add_member(case_id: UUID, body: MemberInput, db: Session=Depends(get_db), pr
     )
     db.commit(); return _member(row)
 
+def _editable_pedigree_case(db: Session, case_id: UUID, principal: Principal) -> Case:
+    case=db.get(Case,case_id,with_for_update=True)
+    if not case: raise HTTPException(404,"Case not found")
+    db.refresh(case,with_for_update=True)
+    require_case_permission(case, principal, db, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    return case
+
+
+@router.put("/cases/{case_id}/pedigree/members/{member_id}")
+def update_member(case_id: UUID, member_id: UUID, body: MemberInput, db: Session=Depends(get_db), principal: Principal=Depends(get_current_principal)):
+    """Correct a family member (a wrong sex, status or specimen would give wrong inheritance results)."""
+    case=_editable_pedigree_case(db, case_id, principal)
+    row=db.get(PedigreeMember,member_id)
+    if not row or row.case_id!=case_id: raise HTTPException(404,"Pedigree member not found")
+    if body.specimen_id:
+        specimen=db.get(Specimen,body.specimen_id)
+        if not specimen or specimen.case_id!=case_id: raise HTTPException(404,"Specimen not found in this case")
+    others=[PedigreeMember.case_id==case_id,PedigreeMember.id!=member_id]
+    if db.scalar(select(PedigreeMember).where(*others,PedigreeMember.member_identifier==body.member_identifier.strip())):
+        raise HTTPException(409,"Pedigree member identifier already exists")
+    if body.is_proband and db.scalar(select(PedigreeMember).where(*others,PedigreeMember.is_proband.is_(True))):
+        raise HTTPException(409,"A case can have only one designated proband")
+    before=_member(row)
+    if row.specimen_id!=body.specimen_id:
+        # Genotypes read for the earlier specimen belong to another person's sample.
+        db.execute(delete(SegregationObservation).where(SegregationObservation.pedigree_member_id==row.id,SegregationObservation.source==VCF_SOURCE))
+    row.member_identifier=body.member_identifier.strip(); row.relationship_to_proband=body.relationship_to_proband
+    row.sex=body.sex; row.affected_status=body.affected_status; row.is_proband=body.is_proband
+    row.sampled=body.sampled or bool(body.specimen_id); row.specimen_id=body.specimen_id
+    AuditService(db).record(event_type="PEDIGREE_MEMBER_UPDATED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_MEMBER",subject_id=str(row.id),operation="UPDATE",before_state=before,after_state=_member(row))
+    create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family member context for case {case_id} changed; completed analyses may require reanalysis.",metadata={"change_type":"MEMBER_UPDATED","member_id":str(row.id)})
+    db.commit(); return _member(row)
+
+
+@router.delete("/cases/{case_id}/pedigree/members/{member_id}",status_code=204)
+def remove_member(case_id: UUID, member_id: UUID, db: Session=Depends(get_db), principal: Principal=Depends(get_current_principal)):
+    """Remove a member recorded by mistake, with its links and imported genotypes. Work a person recorded blocks it."""
+    case=_editable_pedigree_case(db, case_id, principal)
+    row=db.get(PedigreeMember,member_id)
+    if not row or row.case_id!=case_id: raise HTTPException(404,"Pedigree member not found")
+    if db.scalar(select(SegregationObservation.id).where(SegregationObservation.pedigree_member_id==row.id,SegregationObservation.source!=VCF_SOURCE).limit(1)):
+        raise HTTPException(409,"A reviewer recorded genotypes for this family member; correct the member instead of removing it")
+    if db.scalar(select(PhenotypeObservation.id).where(PhenotypeObservation.subject_member_id==row.id).limit(1)):
+        raise HTTPException(409,"Clinical features are recorded for this family member; correct the member instead of removing it")
+    before=_member(row)
+    db.execute(delete(PedigreeRelationship).where((PedigreeRelationship.parent_member_id==row.id)|(PedigreeRelationship.child_member_id==row.id)))
+    db.execute(delete(SegregationObservation).where(SegregationObservation.pedigree_member_id==row.id))
+    db.delete(row)
+    AuditService(db).record(event_type="PEDIGREE_MEMBER_REMOVED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_MEMBER",subject_id=str(member_id),operation="DELETE",before_state=before)
+    create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family member context for case {case_id} changed; completed analyses may require reanalysis.",metadata={"change_type":"MEMBER_REMOVED","member_id":str(member_id)})
+    db.commit()
+
+
+@router.delete("/cases/{case_id}/pedigree/relationships/{relationship_id}",status_code=204)
+def remove_relationship(case_id: UUID, relationship_id: UUID, db: Session=Depends(get_db), principal: Principal=Depends(get_current_principal)):
+    case=_editable_pedigree_case(db, case_id, principal)
+    row=db.get(PedigreeRelationship,relationship_id)
+    if not row or row.case_id!=case_id: raise HTTPException(404,"Pedigree relationship not found")
+    before=_relationship(row); db.delete(row)
+    AuditService(db).record(event_type="PEDIGREE_RELATIONSHIP_REMOVED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_RELATIONSHIP",subject_id=str(relationship_id),operation="DELETE",before_state=before)
+    create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family relationships for case {case_id} changed; completed analyses may require reanalysis.",metadata={"change_type":"RELATIONSHIP_REMOVED","relationship_id":str(relationship_id)})
+    db.commit()
+
+
 @router.post("/cases/{case_id}/pedigree/relationships",status_code=201)
 def add_relationship(case_id: UUID, body: RelationshipInput, db: Session=Depends(get_db), principal: Principal=Depends(get_current_principal)):
     require_role(principal, CASE_WRITE_ROLES)
@@ -365,6 +432,15 @@ def assess_inheritance(analysis_id: UUID,variant_id: UUID,body: AssessmentInput,
         AuditService(db).record(event_type="INHERITANCE_ASSESSMENT_RECORDED",case_id=analysis.case_id,analysis_id=analysis_id,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="VARIANT_INHERITANCE",subject_id=str(variant_id),operation="UPSERT",after_state={"changes":audit_changes,"observation_fingerprint":fp},reason=body.reviewer_note)
     db.commit(); return {"analysis_id":str(analysis_id),"variant_id":str(variant_id),"observation_fingerprint":fp,"results":results,"important_note":"No automated inheritance compatibility conclusion or ACMG/ClinGen criterion is generated. Review disease-specific mechanism, penetrance, phase, pedigree and required family evidence."}
 
+
+
+@router.get("/analyses/{analysis_id}/family-genotypes")
+def family_genotypes_state(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """What the last reading of the relatives' genotypes gave."""
+    from backend.app.domain.family_genotypes import family_import_state
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    return {"analysis_id": str(analysis.id), **family_import_state(db, analysis.id)}
 
 
 @router.post("/analyses/{analysis_id}/family-genotypes", status_code=202)
