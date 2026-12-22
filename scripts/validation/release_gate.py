@@ -12,7 +12,8 @@ becomes a fixed, automatic step before a release is handed to a laboratory:
               aside with their reasons, the file is sorted, the rest is analysed.
   callers     real caller VCFs given with --case (DRAGEN, GATK, DeepVariant; exome or genome): each
               reaches a terminal state with no failed step; result fingerprints are recorded and,
-              with --baseline, compared with the previous release.
+              with --baseline, compared with the previous release. The time of each step per variant is
+              recorded too; a step that became more than 1.5 times slower than in the baseline fails the gate.
   chaos       worker kill, database restart and queue restart while steps run
               (chaos_workflow.py): every disturbed run gives exactly the undisturbed result.
   load        --load N analyses started at once: all finish; none fails.
@@ -142,6 +143,34 @@ def check_unreadable(sample_vcf: Path, out: Path, sample: str, timeout: int) -> 
     return run
 
 
+SPEED_TOLERANCE = 1.5
+SPEED_MIN_SECONDS = 30.0
+
+
+def step_speed(analysis: str) -> dict:
+    """Seconds of each step, and the number of variants they were spent on."""
+    rows = psql("select string_agg(step_id||'='||round(extract(epoch from completed_at-started_at))::text, ',') "
+                f"from workflow_steps where analysis_id='{analysis}' and completed_at is not null and started_at is not null")
+    variants = psql(f"select count(distinct variant_id) from annotations where analysis_id='{analysis}'")
+    return {"variants": int(variants or 0),
+            "seconds": {name: float(value) for name, value in (part.split("=") for part in rows.split(",") if part)}}
+
+
+def slower_steps(now: dict, before: dict | None) -> dict:
+    """Steps that take more than SPEED_TOLERANCE times as long per variant as in the previous release."""
+    if not before or not now.get("variants") or not before.get("variants"):
+        return {}
+    slower = {}
+    for step, seconds in now["seconds"].items():
+        old = before["seconds"].get(step)
+        if old is None or seconds < SPEED_MIN_SECONDS:
+            continue
+        ratio = (seconds / now["variants"]) / (max(old, 1.0) / before["variants"])
+        if ratio > SPEED_TOLERANCE:
+            slower[step] = {"seconds": seconds, "before": old, "times_slower": round(ratio, 1)}
+    return slower
+
+
 def check_cases(cases: list[str], timeout: int, baseline: dict) -> list[dict]:
     results = []
     for spec in cases:
@@ -155,7 +184,9 @@ def check_cases(cases: list[str], timeout: int, baseline: dict) -> list[dict]:
             {k: [previous.get(k), v] for k, v in run["fingerprint"].items() if previous.get(k) != v}
             if previous else None
         )
-        run["passed"] = run["final_status"] in GOOD_END and not run["failed_steps"]
+        run["speed"] = step_speed(run["analysis_id"])
+        run["slower_steps"] = slower_steps(run["speed"], (baseline.get("speed") or {}).get(label))
+        run["passed"] = run["final_status"] in GOOD_END and not run["failed_steps"] and not run["slower_steps"]
         results.append(run)
     return results
 
@@ -321,7 +352,7 @@ def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     baseline = json.loads(args.baseline.read_text()) if args.baseline and args.baseline.exists() else {}
     summary = {"release": args.release, "started": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
-               "results": [], "cases": {}}
+               "results": [], "cases": {}, "speed": {}}
 
     def save() -> None:
         summary["passed"] = bool(summary["results"]) and all(r["passed"] for r in summary["results"])
@@ -339,6 +370,7 @@ def main() -> int:
         for run in check_cases(args.case, args.timeout, baseline):
             summary["results"].append(run)
             summary["cases"][run["label"]] = run["fingerprint"]
+            summary["speed"][run["label"]] = run["speed"]
             save()
     if "chaos" not in args.skip:
         summary["results"].append(check_chaos(args.sample_vcf, args.sample, args.out))

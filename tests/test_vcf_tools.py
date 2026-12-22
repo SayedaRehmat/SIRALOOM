@@ -587,21 +587,15 @@ def test_vcf45_router_uses_sample_specific_reference_blocks_for_mixed_variant_re
     validate_vcf_strict(source)
     routed = route_vcf_records(source, tmp_path / "routed")
 
-    assert routed["sequence_records"] == 1
+    # rs2 lies outside the reference block, so the other sample is a no-call; the variant itself is called.
+    assert routed["sequence_records"] == 2
     assert routed["gvcf_reference_blocks"] == 1
-    assert routed["gvcf_unresolved_variant_records"] == 1
+    assert routed["gvcf_unresolved_variant_records"] == 0
     sequence_records = [
         line for line in _routed_text(routed["sequence_path"]).splitlines()
         if line and not line.startswith("#")
     ]
-    assert len(sequence_records) == 1
-    assert sequence_records[0].split("\t")[9:] == [".:.", "0/1:30"]
-    unresolved_records = [
-        line for line in Path(routed["gvcf_unresolved_path"]).read_text(encoding="utf-8").splitlines()
-        if line and not line.startswith("#")
-    ]
-    assert len(unresolved_records) == 1
-    assert unresolved_records[0].split("\t")[2] == "rs2"
+    assert [record.split("\t")[9:] for record in sequence_records] == [[".:.", "0/1:30"], [".:.", "0/1:28"]]
 
 
 def test_router_exclusion_manifest_is_absent_when_no_source_records_are_excluded(tmp_path: Path):

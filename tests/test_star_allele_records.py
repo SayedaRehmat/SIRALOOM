@@ -67,3 +67,22 @@ def test_the_variant_beside_a_star_is_normalized_with_its_own_genotype(tmp_path,
         assert call["selected_alt_dosage"] == 1            # one copy: never shown as homozygous
         assert call["original_source_alt_index"] == alts.split(",").index(alternate) + 1
         assert depth in str(call)
+
+
+@pytest.mark.skipif(shutil.which("bcftools") is None, reason="needs bcftools")
+def test_a_variant_is_not_set_aside_with_a_symbolic_or_wildcard_neighbour(tmp_path):
+    reference = tmp_path / "ref.fa"
+    reference.write_text(f">chr1\n{SEQUENCE}\n", encoding="utf-8")
+    (tmp_path / "ref.fa.fai").write_text("chr1\t60\t6\t60\t61\n", encoding="utf-8")
+    routing = _route(tmp_path, [
+        f"chr1\t10\t.\t{SEQUENCE[9]}\tC,<DEL>\t50\t.\tEND=30\tGT:AD\t1/2:0,7,6\n",
+        f"chr1\t12\t.\t{SEQUENCE[11]}\tG,<NON_REF>\t50\t.\t.\tGT:AD\t./1:0,7,0\n",
+        f"chr1\t14\t.\t{SEQUENCE[13]}\tG,<NON_REF>\t50\t.\t.\tGT:AD\t0/2:7,0,7\n",
+    ])
+    assert routing["sequence_records"] == 2
+    assert routing["symbolic_alleles_beside_variants"] == 1       # listed as not interpreted; the report gate counts it
+    assert routing["gvcf_unresolved_variant_records"] == 1        # the genotype names only "some other allele"
+    assert routing["set_aside_called_variants"] == {}
+    output = tmp_path / "out.vcf.gz"
+    normalize_vcf_with_bcftools(routing["sequence_path"], output, reference_fasta=reference)
+    assert [(v.position, v.alternate) for v in iter_normalized_vcf(str(output), "GRCh38")] == [(10, "C"), (12, "G")]

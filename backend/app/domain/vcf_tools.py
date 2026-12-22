@@ -28,6 +28,29 @@ GVCF_WILDCARD_ALLELES = {"<NON_REF>", "<*>"}
 # "*" says that this copy is removed by a deletion written in an earlier record. That deletion is interpreted
 # from its own record; "*" itself is not a variant.
 SPANNING_DELETION_ALLELE = "*"
+_SEQUENCE_ALLELE = re.compile(r"[ACGTN]+", re.IGNORECASE)
+
+
+def is_sequence_allele(alternate: str) -> bool:
+    """A written-out DNA change (SNV, insertion, deletion, MNV), the only kind of allele SIRALOOM interprets.
+
+    Rule for every record: a sequence allele of the patient is never set aside because of another allele in the
+    same record ("*", <DEL>, a breakend, <NON_REF>). The other allele is dropped after splitting, not the record.
+    """
+    return _SEQUENCE_ALLELE.fullmatch(alternate) is not None
+
+
+def holds_called_sequence_allele(fields: list[str]) -> bool:
+    """Whether a sample of this record carries a written-out DNA change (no genotype given: assume so)."""
+    alts = fields[4].split(",")
+    sequence = {str(index) for index, alt in enumerate(alts, start=1) if is_sequence_allele(alt)}
+    if not sequence:
+        return False
+    if len(fields) < 10 or fields[8].split(":")[0] != "GT":
+        return True
+    return any(sequence.intersection(re.split(r"[/|]", sample.split(":", 1)[0])) for sample in fields[9:])
+
+
 SOURCE_RECORD_TAG = "SIRALOOM_SOURCE"
 SOURCE_RECORD_TAG_HEADER = (
     '##INFO=<ID=SIRALOOM_SOURCE,Number=1,Type=String,'
@@ -185,6 +208,7 @@ def route_vcf_records(
     counts["reference_only"] = 0
     counts["unresolved_spanning_deletions"] = 0
     counts["star_alleles_beside_variants"] = 0
+    counts["symbolic_alleles_beside_variants"] = 0
     unresolved_star_indexes = unresolved_spanning_deletion_record_indexes or set()
     counts["reference_only_genotype_alleles"] = 0
     handles = {}
@@ -195,6 +219,7 @@ def route_vcf_records(
     active_vcf45_block_chrom: str | None = None
     exclusion_handle = None
     excluded_source_record_indexes: set[int] = set()
+    set_aside_called_variants: dict[str, int] = {}
 
     def record_exclusion(
         record: str,
@@ -225,6 +250,8 @@ def route_vcf_records(
             entry["source_alt_index"] = source_alt_index
         else:
             excluded_source_record_indexes.add(source_record_index)
+            if holds_called_sequence_allele(fields):
+                set_aside_called_variants[reason_code] = set_aside_called_variants.get(reason_code, 0) + 1
         exclusion_handle.write(json.dumps(entry, sort_keys=True, separators=(",", ":")) + "\n")
 
     def record_reference_genotype_exclusions(record: str, fields: list[str], alts: list[str]) -> None:
@@ -245,7 +272,7 @@ def route_vcf_records(
                 return
             called_alt_indexes.update(int(allele) for allele in alleles if int(allele) > 0)
         for index, alternate in enumerate(alts, start=1):
-            if alternate not in GVCF_WILDCARD_ALLELES | {SPANNING_DELETION_ALLELE} and index not in called_alt_indexes:
+            if is_sequence_allele(alternate) and index not in called_alt_indexes:
                 counts["reference_only_genotype_alleles"] += 1
                 record_exclusion(
                     record,
@@ -395,7 +422,13 @@ def route_vcf_records(
                         "MITOCHONDRIAL_VARIANT_RECORDS",
                     )
                     continue
-                if _is_repeat_expansion_record(alts, info_values, format_keys):
+                has_sequence_allele = any(is_sequence_allele(alt) for alt in alts)
+                symbolic_indexes = [
+                    index for index, alt in enumerate(alts, start=1)
+                    if alt not in GVCF_WILDCARD_ALLELES and alt != SPANNING_DELETION_ALLELE and not is_sequence_allele(alt)
+                ]
+                beside_variant = has_sequence_allele and bool(symbolic_indexes)
+                if not beside_variant and _is_repeat_expansion_record(alts, info_values, format_keys):
                     emit("repeat_expansions", line)
                     record_exclusion(
                         line,
@@ -403,7 +436,7 @@ def route_vcf_records(
                         "REPEAT_EXPANSION_RECORDS",
                     )
                     continue
-                if _is_copy_number_record(alts, info_values, format_keys):
+                if not beside_variant and _is_copy_number_record(alts, info_values, format_keys):
                     emit("cnv", line)
                     record_exclusion(
                         line,
@@ -414,11 +447,8 @@ def route_vcf_records(
                 # A record such as ALT "*,G" also holds a real variant of the patient (one copy deleted, the other
                 # changed): it continues below and only its "*" allele is dropped after splitting. Records with
                 # nothing but "*" have no variant of their own.
-                if SPANNING_DELETION_ALLELE in alts and any(
-                    alt not in GVCF_WILDCARD_ALLELES | {SPANNING_DELETION_ALLELE} for alt in alts
-                ):
-                    counts["star_alleles_beside_variants"] += 1
-                elif SPANNING_DELETION_ALLELE in alts:
+                star_beside_variant = SPANNING_DELETION_ALLELE in alts and has_sequence_allele
+                if SPANNING_DELETION_ALLELE in alts and not has_sequence_allele and not symbolic_indexes:
                     emit("spanning_deletions", line)
                     unresolved_context = source_record_index in unresolved_star_indexes
                     if unresolved_context:
@@ -433,11 +463,7 @@ def route_vcf_records(
                         "SPANNING_DELETION_RECORDS",
                     )
                     continue
-                is_structural = any(
-                    alt not in GVCF_WILDCARD_ALLELES and
-                    (alt.startswith("<") or "[" in alt or "]" in alt)
-                    for alt in alts
-                )
+                is_structural = bool(symbolic_indexes) and not beside_variant
                 if is_structural:
                     emit("structural", line)
                     record_exclusion(line, "STRUCTURAL_VARIANT_INTERPRETATION_UNSUPPORTED", "STRUCTURAL_VARIANT_RECORDS")
@@ -448,48 +474,36 @@ def route_vcf_records(
                         emit("gvcf_blocks", line)
                         record_exclusion(line, "GVCF_REFERENCE_CONFIDENCE_ANALYSIS_UNSUPPORTED", "GVCF_REFERENCE_BLOCKS")
                         continue
-                    format_keys = fields[8].split(":") if len(fields) > 8 else []
+                    # A variant is resolved when a sample's genotype names it, whatever the wildcard or the other
+                    # samples say, or when no genotype points at the wildcard.
                     gt_index = format_keys.index("GT") if "GT" in format_keys else None
+                    called_sequence = False
                     fully_unseen = sample_count > 0 and gt_index is not None
                     if fully_unseen:
                         for sample_index, sample in enumerate(fields[9:], start=1):
                             sample_values = sample.split(":")
-                            if gt_index >= len(sample_values):
-                                fully_unseen = False
-                                break
-                            gt = sample_values[gt_index]
-                            if gt == ".":
-                                if fileformat == "VCFv4.5" and sample_index in covered_vcf45_block_samples:
-                                    # The validator proved this sample is inside
-                                    # a preceding reference block. Preserve its
-                                    # missing GT; do not convert it to 0/0.
-                                    continue
-                                fully_unseen = False
-                                break
-                            if gt in {"./.", ".|."}:
-                                fully_unseen = False
-                                break
+                            gt = sample_values[gt_index] if gt_index < len(sample_values) else ""
+                            if gt == "." and fileformat == "VCFv4.5" and sample_index in covered_vcf45_block_samples:
+                                # The validator proved this sample is inside a preceding reference block.
+                                # Preserve its missing GT; do not convert it to 0/0.
+                                continue
                             for allele in re.split(r"[/|]", gt):
-                                if allele == ".":
+                                if not allele.isdigit() or int(allele) in wildcard_indexes:
                                     fully_unseen = False
-                                    break
-                                try:
-                                    if int(allele) in wildcard_indexes:
-                                        fully_unseen = False
-                                        break
-                                except ValueError:
-                                    fully_unseen = False
-                                    break
-                            if not fully_unseen:
-                                break
-                    if fully_unseen:
-                        emit("sequence", line)
-                        record_reference_genotype_exclusions(line, fields, alts)
-                    else:
+                                elif 0 < int(allele) <= len(alts) and is_sequence_allele(alts[int(allele) - 1]):
+                                    called_sequence = True
+                    if not (fully_unseen or called_sequence):
                         emit("gvcf_unresolved", line)
                         record_exclusion(line, "GVCF_VARIANT_ALLELE_UNRESOLVED", "UNRESOLVED_GVCF_VARIANTS")
-                    continue
+                        continue
                 emit("sequence", line)
+                counts["star_alleles_beside_variants"] += int(star_beside_variant)
+                for index in symbolic_indexes:
+                    counts["symbolic_alleles_beside_variants"] += 1
+                    record_exclusion(
+                        line, "SYMBOLIC_ALLELE_BESIDE_VARIANT_NOT_INTERPRETED", "SYMBOLIC_ALLELE_OF_INTERPRETED_RECORD",
+                        source_alt_index=index,
+                    )
                 record_reference_genotype_exclusions(line, fields, alts)
     record_disposition_counts = {
         "sequence": counts["sequence"],
@@ -526,6 +540,11 @@ def route_vcf_records(
             "disposition_counts": record_disposition_counts,
         },
         "excluded_source_record_count": len(excluded_source_record_indexes),
+        # Balanced record counts do not prove that nothing important was set aside; this says what was.
+        "set_aside_called_variants": set_aside_called_variants,
+        "called_variants_of_other_pipelines": sum(
+            set_aside_called_variants.get(code, 0) for code in ("REPEAT_EXPANSION_PIPELINE_PENDING", "CNV_PIPELINE_PENDING")
+        ),
         "sequence_records": counts["sequence"],
         "reference_only_records": counts["reference_only"],
         "gvcf_reference_blocks": counts["gvcf_blocks"],
@@ -537,6 +556,7 @@ def route_vcf_records(
         "spanning_deletion_records": counts["spanning_deletions"],
         "unresolved_spanning_deletion_records": counts["unresolved_spanning_deletions"],
         "star_alleles_beside_variants": counts["star_alleles_beside_variants"],
+        "symbolic_alleles_beside_variants": counts["symbolic_alleles_beside_variants"],
         "telomere_records": counts["telomere"],
         "telomere_after_contig_records": counts["telomere_after"],
         "non_primary_contig_records": counts["non_primary"],
@@ -545,7 +565,7 @@ def route_vcf_records(
         "exclusion_manifest_records": sum(counts[key] for key in (
             "reference_only", "gvcf_blocks", "gvcf_unresolved", "structural",
             "spanning_deletions", "telomere", "telomere_after", "non_primary",
-            "reference_only_genotype_alleles", "cnv", "repeat_expansions", "mitochondrial",
+            "reference_only_genotype_alleles", "symbolic_alleles_beside_variants", "cnv", "repeat_expansions", "mitochondrial",
         )),
         "sequence_path": str(names["sequence"]) if counts["sequence"] else None,
         "gvcf_blocks_path": str(names["gvcf_blocks"]) if counts["gvcf_blocks"] else None,
@@ -1435,7 +1455,7 @@ def _validate_source_child_reconciliation(source_path: Path, normalized_path: Pa
         (source_index, alt_index)
         for source_index, source in expected.items()
         for alt_index, alternate in zip(source["alt_indexes"], source["prepared_alt_values"], strict=True)
-        if alternate != SPANNING_DELETION_ALLELE
+        if is_sequence_allele(alternate)
     }
     if observed != expected_mappings:
         missing = sorted(expected_mappings - observed)
@@ -1865,31 +1885,31 @@ def normalize_vcf_with_bcftools(
         if not normalized_path.is_file() or normalized_path.stat().st_size == 0:
             raise VCFToolError("bcftools reported success but produced no normalized VCF.")
 
-        star_command: list[str] = []
-        star_stderr = ""
-        if _has_spanning_deletion_allele(input_path):
-            without_star_path = work / "without-star.vcf.gz"
-            star_command = [
-                bcftools_executable, "view", "--no-version", "-e", f'ALT="{SPANNING_DELETION_ALLELE}"', "-Oz",
-                "-o", str(without_star_path), str(normalized_path),
+        drop_command: list[str] = []
+        drop_stderr = ""
+        if _has_allele_to_drop(input_path):
+            sequence_only_path = work / "sequence-alleles.vcf.gz"
+            drop_command = [
+                bcftools_executable, "view", "--no-version", "-e", 'ALT="*" || ALT~"[][<]"', "-Oz",
+                "-o", str(sequence_only_path), str(normalized_path),
             ]
             try:
-                star_result = _run_bcftools_command(
-                    star_command, persistent_execution=persistent_execution,
+                drop_result = _run_bcftools_command(
+                    drop_command, persistent_execution=persistent_execution,
                     workflow_id=workflow_id, operation="normalize", workspace=work,
-                    input_paths=[normalized_path], output_paths=[without_star_path], timeout_seconds=timeout,
+                    input_paths=[normalized_path], output_paths=[sequence_only_path], timeout_seconds=timeout,
                 )
             except subprocess.TimeoutExpired as exc:
-                raise VCFToolError(f"bcftools removal of spanning-deletion alleles timed out after {timeout}s.") from exc
+                raise VCFToolError(f"bcftools removal of non-sequence alleles timed out after {timeout}s.") from exc
             except OSError as exc:
-                raise VCFToolError(f"Unable to execute bcftools removal of spanning-deletion alleles: {exc}") from exc
-            star_stderr = (star_result.stderr or "").strip()
-            if star_result.returncode != 0:
-                detail = (star_result.stderr or star_result.stdout or "unknown bcftools view error").strip()
-                raise VCFToolError(f"bcftools could not remove spanning-deletion alleles: {detail}")
-            if not without_star_path.is_file() or without_star_path.stat().st_size == 0:
-                raise VCFToolError("bcftools reported success but produced no VCF without spanning-deletion alleles.")
-            normalized_path = without_star_path
+                raise VCFToolError(f"Unable to execute bcftools removal of non-sequence alleles: {exc}") from exc
+            drop_stderr = (drop_result.stderr or "").strip()
+            if drop_result.returncode != 0:
+                detail = (drop_result.stderr or drop_result.stdout or "unknown bcftools view error").strip()
+                raise VCFToolError(f"bcftools could not remove non-sequence alleles: {detail}")
+            if not sequence_only_path.is_file() or sequence_only_path.stat().st_size == 0:
+                raise VCFToolError("bcftools reported success but produced no VCF without non-sequence alleles.")
+            normalized_path = sequence_only_path
 
         sort_command = [
             bcftools_executable, "sort", "-Oz", "-o", str(sorted_path),
@@ -2051,7 +2071,7 @@ def normalize_vcf_with_bcftools(
                 " ".join(view_command),
                 header_injection or "preserve existing SIRALOOM_ORIG mapping",
                 " ".join(normalize_command),
-                *([" ".join(star_command)] if star_command else []),
+                *([" ".join(drop_command)] if drop_command else []),
                 " ".join(sort_command),
                 " ".join(source_only_command) if source_only_command else "preserve source fields unchanged",
                 " ".join(index_command),
@@ -2076,20 +2096,26 @@ def normalize_vcf_with_bcftools(
             "gvcf_wildcard_command": "bcftools view -A",
             "stderr": "\n".join(
                 x for x in (
-                    view_stderr, normalized_stderr, star_stderr, sorted_stderr,
+                    view_stderr, normalized_stderr, drop_stderr, sorted_stderr,
                     source_only_stderr, indexed_stderr,
                 ) if x
             ),
         }
 
 
-def _has_spanning_deletion_allele(path: Path) -> bool:
+def _has_allele_to_drop(path: Path) -> bool:
     opener = gzip.open if path.name.lower().endswith((".gz", ".bgz")) else open
     with opener(path, "rt", encoding="utf-8-sig") as handle:
-        return any(
-            SPANNING_DELETION_ALLELE in line.split("\t", 5)[4].split(",")
-            for line in handle if "*" in line and not line.startswith("#")
-        )
+        for line in handle:
+            if line.startswith("#"):
+                continue
+            fields = line.split("\t", 5)
+            alternates = fields[4] if len(fields) > 5 else ""
+            if ("*" in alternates or "<" in alternates or "[" in alternates or "]" in alternates) and any(
+                alt not in GVCF_WILDCARD_ALLELES and not is_sequence_allele(alt) for alt in alternates.split(",")
+            ):
+                return True
+    return False
 
 
 def _write_original_record_info_header(source: Path, destination: Path) -> str:

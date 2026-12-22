@@ -340,6 +340,8 @@ def final_report_eligibility(
             "gvcf_unresolved_variant_records",
             "structural_variant_records",
             "unresolved_spanning_deletion_records",
+            "symbolic_alleles_beside_variants",
+            "called_variants_of_other_pipelines",
             "telomere_records",
             "telomere_after_contig_records",
         )
