@@ -52,7 +52,7 @@ from backend.app.auth.authorization import get_analysis_variant_ids
 from backend.app.config import settings
 from backend.app.domain.artifact_integrity import verify_artifact_file
 from backend.app.domain.candidate_scope import can_be_candidate, scope_facts
-from backend.app.domain.variant_manifest import partition_span
+from backend.app.domain.variant_manifest import outside_manifest, partition_span
 from backend.app.domain.enums import AnalysisStatus, StepStatus
 from backend.app.infrastructure.db.bulk import bulk_insert, copy_insert
 from backend.app.workflows.partition_work import PreparedAnnotation, population_chunk
@@ -6646,19 +6646,21 @@ def _classification_review_gate_ready(db: Session, analysis_id: UUID) -> bool:
     the policy population frequency) decides which are clinically classified. The same scope
     drives the ACMG step and the report gate.
     """
+    from backend.app.review.gate import classification_gate_complete
+
+    # First the question that needs the candidates only. While reviews are open (every time the workflow
+    # reaches this point before sign-out) the lists of the whole genome below are not read.
+    if not classification_gate_complete(db, analysis_id):
+        return False
     annotated_variant_ids = set(db.scalars(
         select(Annotation.variant_id)
         .where(Annotation.analysis_id == analysis_id)
         .distinct()
     ).all())
-    manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
-    if manifest_variant_ids is not None and annotated_variant_ids != manifest_variant_ids:
-        return False
     if not annotated_variant_ids:
         return False
-    from backend.app.review.gate import classification_gate_complete
-
-    return classification_gate_complete(db, analysis_id)
+    manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
+    return manifest_variant_ids is None or annotated_variant_ids == manifest_variant_ids
 
 
 def _reportability_gate_ready(db: Session, analysis_id: UUID) -> bool:
@@ -6674,10 +6676,10 @@ def _reportability_gate_ready(db: Session, analysis_id: UUID) -> bool:
     for row in classifications:
         latest.setdefault(row.variant_id, row)
 
-    manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
-    if manifest_variant_ids is not None and not set(latest) <= manifest_variant_ids:
-        return False
     if not latest:
+        return False
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is not None and outside_manifest(db, analysis, set(latest)):
         return False
     from backend.app.review.gate import classification_gate_complete
 

@@ -192,9 +192,10 @@ def get_accessible_analysis(analysis_id: UUID, db: Session = Depends(get_db), pr
 
 def get_analysis_variant_ids(analysis: Analysis, db: Session) -> set[UUID] | None:
     """Return manifest membership, or None for legacy analyses without a manifest."""
-    # The normalization partition manifest is authoritative before annotation.
+    # The normalization partition manifest is authoritative before annotation. Only the id lists are read, a few
+    # partitions at a time: the complete partition records of a genome took 27 GB of memory (laboratory test).
     partitions = db.scalars(
-        select(AnalysisPartition.metadata_json).where(
+        select(AnalysisPartition.id).where(
             AnalysisPartition.analysis_id == analysis.id,
             AnalysisPartition.step_id == "normalize",
         )
@@ -226,17 +227,15 @@ def get_analysis_variant_ids(analysis: Analysis, db: Session) -> set[UUID] | Non
         # downstream annotation rows must not activate the legacy fallback.
         return set()
 
+    from backend.app.domain.variant_manifest import listed_ids
+
     variant_ids: set[UUID] = set()
-    for metadata in partitions:
-        raw_variant_ids = metadata.get("variant_ids", []) if isinstance(metadata, dict) else []
-        if not isinstance(raw_variant_ids, (list, tuple)):
+    for item in listed_ids(db, partitions):
+        try:
+            variant_ids.add(UUID(str(item)))
+        except (TypeError, ValueError):
+            # Ignore malformed manifest entries; they cannot establish membership.
             continue
-        for item in raw_variant_ids:
-            try:
-                variant_ids.add(UUID(str(item)))
-            except (TypeError, ValueError):
-                # Ignore malformed manifest entries; they cannot establish membership.
-                continue
     return variant_ids
 
 

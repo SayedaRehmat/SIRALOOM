@@ -408,10 +408,11 @@ def _manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
 
 
 def _expand_manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
+    from backend.app.domain.variant_manifest import listed_ids
     from backend.app.infrastructure.db.models import AnalysisPartition
 
     partitions = db.execute(
-        select(AnalysisPartition.metadata_json).where(
+        select(AnalysisPartition.id).where(
             AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.step_id == "normalize",
         ).order_by(AnalysisPartition.ordinal)
     ).scalars().all()
@@ -422,14 +423,13 @@ def _expand_manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
         return [] if manifest is not None else None
     order: list[UUID] = []
     seen: set[UUID] = set()
-    for metadata in partitions:
-        for raw in (metadata or {}).get("variant_ids") or []:
-            try:
-                vid = UUID(str(raw))
-            except ValueError:
-                continue
-            if vid not in seen:
-                seen.add(vid); order.append(vid)
+    for raw in listed_ids(db, partitions):
+        try:
+            vid = UUID(str(raw))
+        except ValueError:
+            continue
+        if vid not in seen:
+            seen.add(vid); order.append(vid)
     return order
 
 

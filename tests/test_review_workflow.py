@@ -1022,3 +1022,31 @@ def test_review_bundle_gives_the_gene_symbol_for_vep_annotations():
     ))
     db.commit()
     assert get_review_bundle(db, analysis_id=analysis.id, variant_id=variant.id)["variant_context"]["gene"] == "ASXL1"
+
+
+def test_open_reviews_are_found_without_reading_the_whole_variant_list(monkeypatch):
+    from backend.app.workflows import variant as workflow
+
+    db, _, _, analysis, variant, _, classification = seed()
+    _add_annotation(db, analysis, variant)
+    db.delete(classification)
+    db.commit()
+
+    def whole_list(*_args):
+        raise AssertionError("the variant list of the whole genome was read although reviews are open")
+
+    monkeypatch.setattr(workflow, "_manifest_variant_membership", whole_list)
+    assert workflow._classification_review_gate_ready(db, analysis.id) is False
+
+
+def test_id_lists_keep_their_order_and_ignore_other_partition_data():
+    from backend.app.domain.variant_manifest import listed_ids
+    from backend.app.infrastructure.db.models import AnalysisPartition
+
+    db, _, _, analysis, _, _, _ = seed()
+    parts = [db.query(AnalysisPartition).filter_by(analysis_id=analysis.id, step_id="normalize").first()]
+    known = list(parts[0].metadata_json["variant_ids"])
+    assert list(listed_ids(db, [parts[0].id])) == known
+    parts[0].metadata_json = {"sample_calls": [{"variant_id": "x"}]}
+    db.commit()
+    assert list(listed_ids(db, [parts[0].id])) == []

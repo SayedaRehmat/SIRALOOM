@@ -69,6 +69,17 @@ def _candidate_partitions(db, analysis_id, variant_ids: set[UUID]) -> list | Non
     return _covering(spans, rows_by_ids(db, Variant, Variant.id, variant_ids))
 
 
+def listed_ids(db, partition_ids) -> Iterator[str]:
+    """The variant ids these partitions list, in the given order, without loading anything else of the partitions."""
+    for batch in chunks(partition_ids, PARTITIONS_PER_READ):
+        found = dict(db.execute(select(AnalysisPartition.id, AnalysisPartition.metadata_json["variant_ids"])
+                                .where(AnalysisPartition.id.in_(batch))).all())
+        for partition_id in batch:
+            listed = found.get(partition_id)
+            if isinstance(listed, (list, tuple)):
+                yield from listed
+
+
 def outside_manifest(db, analysis, variant_ids: Iterable[UUID]) -> set[UUID] | None:
     """The given variants that are not in the analysis' normalized input; None without a manifest (legacy)."""
     wanted = set(variant_ids)
@@ -79,12 +90,8 @@ def outside_manifest(db, analysis, variant_ids: Iterable[UUID]) -> set[UUID] | N
         manifest = get_analysis_variant_ids(analysis, db)
         return None if manifest is None else wanted - manifest
     missing = {str(value): value for value in wanted}
-    for batch in chunks(partitions, PARTITIONS_PER_READ):
-        for metadata in db.scalars(select(AnalysisPartition.metadata_json).where(AnalysisPartition.id.in_(batch))).all():
-            listed = metadata.get("variant_ids") if isinstance(metadata, dict) else None
-            if isinstance(listed, (list, tuple)):
-                for item in listed:
-                    missing.pop(str(item), None)
+    for item in listed_ids(db, partitions):
+        missing.pop(str(item), None)
         if not missing:
             break
     return set(missing.values())
