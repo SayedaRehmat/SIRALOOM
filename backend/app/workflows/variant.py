@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import contextlib
+import gzip
 import hashlib
-from collections import defaultdict
+from collections import defaultdict, deque
 import json
 import os
 import shutil
@@ -12,7 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
-from uuid import UUID, uuid5
+from typing import Any
+from uuid import UUID, uuid4, uuid5
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
@@ -22,7 +25,7 @@ from backend.app.acmg.source_assertions import persist_clingen_source_assertions
 from backend.app.adapters.annotation.genebe import GeneBeError, GeneBeProvider
 from backend.app.adapters.annotation.genebe_normalizer import normalize_gene_be_variant
 from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
-from backend.app.adapters.annotation.vep import VEPProviderError
+from backend.app.adapters.annotation.vep import VEPProvider, VEPProviderError
 from backend.app.adapters.clingen.gene_disease_validity import (
     ClinGenGeneDiseaseValidityError,
     ClinGenGeneDiseaseValidityProvider,
@@ -35,6 +38,7 @@ from backend.app.adapters.evidence.clinvar import ClinVarProviderError, ClinVarV
 from backend.app.adapters.phenotype.hpo_obo import HPOOntologyError
 from backend.app.adapters.phenotype.hpoa import HPOAError
 from backend.app.adapters.population.gnomad import (
+    LocalGnomADTabixProvider,
     GnomADGraphQLProvider,
     GnomADProviderError,
     PopulationObservationData,
@@ -48,6 +52,8 @@ from backend.app.auth.authorization import get_analysis_variant_ids
 from backend.app.config import settings
 from backend.app.domain.artifact_integrity import verify_artifact_file
 from backend.app.domain.enums import AnalysisStatus, StepStatus
+from backend.app.infrastructure.db.bulk import bulk_insert
+from backend.app.workflows.partition_work import PreparedAnnotation, population_chunk
 from backend.app.domain.local_uri import local_path_from_uri
 from backend.app.domain.normalization import (
     NormalizationError,
@@ -583,47 +589,33 @@ def _ensure_annotation_request_fingerprint(
     return fingerprint
 
 
-def _persist_annotation_response_checkpoint(
-    db: Session,
-    artifacts: ArtifactStore,
-    *,
-    analysis: Analysis,
-    step: WorkflowStep,
-    start: int,
-    end: int,
-    payloads: list[dict],
-    resource: Resource,
-    provider_id: str,
-    provider_version: str,
-) -> Artifact:
-    """Durably store a provider response before attempting annotation-row persistence.
-
-    The artifact reference and batch checkpoint are committed together. On retry,
-    the workflow can replay the exact received payload instead of issuing a second
-    provider request after a crash between response receipt and annotation writes.
-    """
+def _annotation_response_provenance(payloads: list[dict], provider_id: str, provider_version: str) -> dict:
+    """The provenance shared by every record of one provider response; inconsistent records are refused."""
     if not isinstance(payloads, list) or not payloads or not all(isinstance(x, dict) for x in payloads):
         raise ValueError("Annotation provider response must be a non-empty list of objects.")
-    provenances = [
-        item.get("_siraloom_annotation_provenance")
-        for item in payloads
-    ]
+    provenances = [item.get("_siraloom_annotation_provenance") for item in payloads]
     if any(not isinstance(item, dict) for item in provenances):
         raise ValueError("Annotation response record is missing provider provenance.")
     provenance = provenances[0]
-    request_fingerprint = provenance.get("request_fingerprint")
-    response_sha256 = provenance.get("response_sha256")
     if any(
         item.get("provider") != provider_id
         or item.get("provider_version") != provider_version
-        or item.get("request_fingerprint") != request_fingerprint
-        or item.get("response_sha256") != response_sha256
+        or item.get("request_fingerprint") != provenance.get("request_fingerprint")
+        or item.get("response_sha256") != provenance.get("response_sha256")
         for item in provenances
     ):
         raise ValueError("Annotation response records have inconsistent provider provenance.")
-    if not request_fingerprint or not response_sha256:
+    if not provenance.get("request_fingerprint") or not provenance.get("response_sha256"):
         raise ValueError("Annotation response is missing its request/response fingerprint.")
-    response_material = {
+    return provenance
+
+
+def _write_annotation_response(
+    payloads: list[dict], provenance: dict, *, directory: Path, analysis, start: int, end: int, resource,
+    provider_id: str, provider_version: str,
+) -> Path:
+    """The provider response as the (gzip) file the replay checkpoint stores: plain JSON was 40 GB for a genome."""
+    text = json.dumps({
         "schema_version": 1,
         "analysis_id": str(analysis.id),
         "batch_key": _batch_key(start, end),
@@ -634,26 +626,58 @@ def _persist_annotation_response_checkpoint(
         "request_fingerprint": provenance["request_fingerprint"],
         "response_sha256": provenance["response_sha256"],
         "payloads": payloads,
-    }
-    with NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        prefix="siraloom-annotation-response-",
-        dir=analysis_scratch_dir(analysis.id),
-        suffix=".json",
-        delete=False,
-    ) as handle:
-        temp_path = Path(handle.name)
-        json.dump(response_material, handle, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    with NamedTemporaryFile(prefix="siraloom-annotation-response-", dir=directory, suffix=".json.gz",
+                            delete=False) as handle:
+        handle.write(gzip.compress(text.encode("utf-8"), compresslevel=1, mtime=0))
+        return Path(handle.name)
+
+
+def _quarantined_records(payloads: list) -> list[dict]:
+    return [
+        {"chr": item.get("chr"), "pos": item.get("pos"), "ref": item.get("ref"), "alt": item.get("alt"),
+         "reason": (item.get("annotation_quarantine") or {}).get("reason")}
+        for item in payloads if isinstance(item, dict) and item.get("annotation_quarantine")
+    ][:200]
+
+
+def _persist_annotation_response_checkpoint(
+    db: Session,
+    artifacts: ArtifactStore,
+    *,
+    analysis: Analysis,
+    step: WorkflowStep,
+    start: int,
+    end: int,
+    payloads: list[dict] | None,
+    resource: Resource,
+    provider_id: str,
+    provider_version: str,
+    prepared=None,
+) -> Artifact:
+    """Durably store a provider response before attempting annotation-row persistence.
+
+    The artifact reference and batch checkpoint are committed together. On retry,
+    the workflow can replay the exact received payload instead of issuing a second
+    provider request after a crash between response receipt and annotation writes.
+    """
+    if prepared is not None:
+        provenance, temp_path = prepared.provenance, Path(prepared.response_path)
+    else:
+        provenance = _annotation_response_provenance(payloads, provider_id, provider_version)
+        temp_path = _write_annotation_response(
+            payloads, provenance, directory=analysis_scratch_dir(analysis.id), analysis=analysis, start=start, end=end,
+            resource=resource, provider_id=provider_id, provider_version=provider_version,
+        )
     try:
         artifact = artifacts.put_file(
             db=db,
             case_id=analysis.case_id,
             analysis_id=analysis.id,
             source_path=temp_path,
-            filename=f"annotation-response-{start}-{end}.json",
+            filename=f"annotation-response-{start}-{end}.json.gz",
             artifact_type="ANNOTATION_PROVIDER_RESPONSE",
-            media_type="application/json",
+            media_type="application/gzip",
             genome_build=analysis.reference_build,
             validation_status="VALIDATED",
             metadata={
@@ -730,8 +754,9 @@ def _load_annotation_response_checkpoint(
     path = _materialize_artifact_for_worker(db, artifact, temporary_paths)
     if sha256_file(path) != artifact.sha256:
         raise RuntimeError("Persisted annotation response artifact failed SHA-256 verification.")
-    with path.open("r", encoding="utf-8") as handle:
-        response = json.load(handle)
+    stored = path.read_bytes()
+    # Responses stored before compression are plain JSON.
+    response = json.loads(gzip.decompress(stored) if stored[:2] == b"\x1f\x8b" else stored)
     if (
         response.get("schema_version") != 1
         or response.get("analysis_id") != str(analysis.id)
@@ -1102,17 +1127,20 @@ def _apply_scientific_limitation(
     )
 
 
-def _annotation_parallelism(analysis) -> int:
-    """How many VEP processes one analysis may run side by side: its share of the worker's CPUs."""
+def _annotation_parallelism(analysis, db=None) -> int:
+    """How many heavy processes this analysis may run side by side right now: its share of this machine."""
     configured = (analysis.configuration or {}).get("annotation_parallelism")
     if configured:
         return max(1, int(configured))
-    cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
-    concurrent = max(1, int(getattr(settings, "celery_concurrency", 1) or 1))
-    return max(1, min(cpus // concurrent, 16))
+    from backend.app.infrastructure.cpu_budget import analysis_share
+
+    running = settings.celery_concurrency
+    if db is not None:
+        running = db.scalar(select(func.count(Analysis.id)).where(Analysis.status == AnalysisStatus.RUNNING)) or 1
+    return analysis_share(running, settings.celery_concurrency)
 
 
-def _annotation_prefetcher(db, analysis, provider, genome, batch_limit, batch_iterator):
+def _annotation_prefetcher(db, analysis, provider, genome, batch_limit, batch_iterator, resource=None):
     """Yield (start, batch, future) with the VEP work of the next partitions already running in parallel.
 
     Annotation of a genome is thousands of independent partitions, each one VEP process; run one after another
@@ -1122,10 +1150,9 @@ def _annotation_prefetcher(db, analysis, provider, genome, batch_limit, batch_it
     resumed analysis) are not re-annotated. Governed persistent execution (an assigned execution environment)
     keeps the sequential path: its execution records are written through the database session.
     """
-    from collections import deque
     from concurrent.futures import ThreadPoolExecutor
 
-    workers = _annotation_parallelism(analysis)
+    workers = _annotation_parallelism(analysis, db)
     configuration = analysis.configuration or {}
     governed = bool(configuration.get("execution_environment_registration_id")
                     or configuration.get("require_persistent_tool_execution"))
@@ -1140,8 +1167,29 @@ def _annotation_prefetcher(db, analysis, provider, genome, batch_limit, batch_it
             )
         ).all() if status == "SUCCEEDED"
     }
-    provider.fork_override = 1
     pending: deque = deque()
+    if resource is not None and type(provider) is VEPProvider:
+        # The tool, the reading of its output and the building of rows all run in helper processes; this
+        # process only stores. The share is asked for again per partition: it grows when a neighbour finishes.
+        from backend.app.infrastructure.cpu_budget import machine_processes
+        from backend.app.infrastructure.helper_pool import HelperPool
+
+        context = {
+            "analysis_id": analysis.id, "reference_build": analysis.reference_build, "genome": genome,
+            "batch_limit": batch_limit, "scratch": str(analysis_scratch_dir(analysis.id)),
+            "resource": {name: getattr(resource, name) for name in ("id", "name", "version", "checksum")},
+        }
+        with HelperPool(max(workers, machine_processes()), shared=provider) as pool:
+            for start, batch in batch_iterator:
+                future = None if _batch_key(start, start + len(batch)) in done else pool.submit(
+                    "backend.app.workflows.partition_work:annotate_partition", batch, start, context)
+                pending.append((start, batch, future))
+                while len(pending) > _annotation_parallelism(analysis, db) + 1:
+                    yield pending.popleft()
+            while pending:
+                yield pending.popleft()
+        return
+    provider.fork_override = 1
     try:
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="siraloom-vep") as pool:
             try:
@@ -1532,8 +1580,9 @@ def _persist_annotation_batch_rows(
     annotation_resource: Resource,
     variant_ids: dict[str, UUID],
     existing_rows: list[Annotation],
-    payloads: list[dict],
+    payloads: list[dict] | None,
     batch_key: str,
+    prepared=None,
 ) -> tuple[int, int]:
     """Validate and idempotently persist one provider batch's annotation rows.
 
@@ -1543,67 +1592,67 @@ def _persist_annotation_batch_rows(
     before the batch success checkpoint, so retries must recognize existing
     observations and avoid duplicates.
     """
-    payloads_by_key: dict[str, dict] = {}
-    for payload in payloads:
-        try:
-            payload_key = canonical_key(
-                normalize_build(analysis.reference_build),
-                str(payload.get("chr")),
-                int(payload["pos"]),
-                str(payload["ref"]),
-                str(payload["alt"]),
-            )
-        except (KeyError, TypeError, ValueError) as exc:
-            raise GeneBeError(f"Invalid annotation response record in batch {batch_key}") from exc
-        if payload_key in payloads_by_key:
-            raise GeneBeError(f"Duplicate provider result for canonical variant {payload_key}")
-        payloads_by_key[payload_key] = payload
-
+    rows = prepared.rows if prepared is not None else _annotation_rows(
+        payloads, analysis=analysis, provider=provider, resource=annotation_resource, batch_key=batch_key)
     expected_batch = set(variant_ids)
-    if payloads_by_key.keys() != expected_batch:
-        missing = expected_batch - payloads_by_key.keys()
-        extra = payloads_by_key.keys() - expected_batch
+    if rows.keys() != expected_batch:
+        missing = expected_batch - rows.keys()
+        extra = rows.keys() - expected_batch
         raise GeneBeError(
             f"Provider result set does not match batch {batch_key}; missing={len(missing)}, extra={len(extra)}"
         )
+    existing = {str(row.variant_id) for row in existing_rows}
+    new_rows = [
+        {**rows[canonical], "variant_id": row_id}
+        for canonical, row_id in variant_ids.items() if str(row_id) not in existing
+    ]
+    bulk_insert(db, Annotation, new_rows)
+    db.commit()
+    return len(new_rows), len(rows)
 
-    existing_by_variant = {str(row.variant_id): row for row in existing_rows}
-    new_count = 0
-    for canonical, row_id in variant_ids.items():
-        if str(row_id) in existing_by_variant:
-            continue
-        payload = payloads_by_key[canonical]
-        provenance = dict(payload.pop("_siraloom_annotation_provenance", {}) or {})
-        normalized = normalize_annotation_payload(provider.provider_id, payload)
-        db.add(Annotation(
-            id=__import__("uuid").uuid4(),
-            variant_id=row_id,
-            analysis_id=analysis.id,
-            provider_name=provider.provider_id,
-            provider_version=provider.provider_version,
-            resource_id=annotation_resource.id,
-            resource_name=annotation_resource.name,
-            resource_version=annotation_resource.version,
-            request_fingerprint=provenance.get("request_fingerprint"),
-            response_sha256=provenance.get("response_sha256"),
-            request_metadata={
+
+def _annotation_rows(payloads: list[dict], *, analysis, provider, resource, batch_key: str) -> dict[str, dict]:
+    """Annotation rows by canonical variant key (``variant_id`` is added where they are stored)."""
+    from backend.app.infrastructure.db.bulk import json_text
+
+    build, now = normalize_build(analysis.reference_build), _now()
+    rows: dict[str, dict] = {}
+    for payload in payloads:
+        try:
+            key = canonical_key(build, str(payload.get("chr")), int(payload["pos"]), str(payload["ref"]),
+                                str(payload["alt"]))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise GeneBeError(f"Invalid annotation response record in batch {batch_key}") from exc
+        if key in rows:
+            raise GeneBeError(f"Duplicate provider result for canonical variant {key}")
+        provenance = dict(payload.get("_siraloom_annotation_provenance") or {})
+        raw = {name: value for name, value in payload.items() if name != "_siraloom_annotation_provenance"}
+        rows[key] = {
+            "id": uuid4(),
+            "analysis_id": analysis.id,
+            "provider_name": provider.provider_id,
+            "provider_version": provider.provider_version,
+            "resource_id": resource.id,
+            "resource_name": resource.name,
+            "resource_version": resource.version,
+            "request_fingerprint": provenance.get("request_fingerprint"),
+            "response_sha256": provenance.get("response_sha256"),
+            "request_metadata": json_text({
                 "endpoint": provenance.get("endpoint"),
                 "genome": provenance.get("genome"),
                 "provider": provenance.get("provider"),
                 "provider_version": provenance.get("provider_version"),
                 "annotation_options": provenance.get("annotation_options"),
                 "runtime_check": provenance.get("runtime_check"),
-            },
-            observed_at=(
-                datetime.fromisoformat(provenance["observed_at"])
-                if provenance.get("observed_at") else None
+            }),
+            "observed_at": (
+                datetime.fromisoformat(provenance["observed_at"]) if provenance.get("observed_at") else None
             ),
-            retry_count=int(provenance.get("retry_count", 0) or 0),
-            payload={"raw": payload, "normalized": normalized},
-        ))
-        new_count += 1
-    db.commit()
-    return new_count, len(payloads_by_key)
+            "retry_count": int(provenance.get("retry_count", 0) or 0),
+            "payload": json_text({"raw": raw, "normalized": normalize_annotation_payload(provider.provider_id, raw)}),
+            "created_at": now,
+        }
+    return rows
 
 
 def _persist_terminal_provenance(
@@ -3278,7 +3327,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
                 )
                 prefetch = _annotation_prefetcher(
-                    db, analysis, provider, genome, batch_limit, batch_iterator,
+                    db, analysis, provider, genome, batch_limit, batch_iterator, resource=annotation_resource,
                 )
                 for start, batch, prefetched in prefetch:
                     _raise_if_cancel_requested(db, analysis.id)
@@ -3377,6 +3426,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     )
                     execution_record = start_resource_execution(db, analysis_id=analysis.id, step_id="annotate", attempt=attempt, resolved=annotation_execution, requested_resource_id=resolution.requested_resource_id, fallback_resource_id=resolution.fallback_resource_id, batch_key=key, metadata={"provider": provider.provider_id, "genome": genome})
                     db.commit()
+                    prepared = None
                     try:
                         scheduler.heartbeat(partition.id, worker_id, lease_token)
                         payloads = _load_annotation_response_checkpoint(
@@ -3435,16 +3485,19 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 else _annotate_in_provider_batches(provider, batch, genome, batch_limit)
                             )
                             scheduler.heartbeat(partition.id, worker_id, lease_token)
-                            _ensure_annotation_request_fingerprint(
-                                payloads,
-                                analysis=analysis,
-                                start=start,
-                                end=end,
-                                resource=annotation_resource,
-                                provider_id=provider.provider_id,
-                                provider_version=provider.provider_version,
-                            )
-                            sample = next((item.get("_siraloom_annotation_provenance", {}) for item in payloads if isinstance(item, dict)), {})
+                            if isinstance(payloads, PreparedAnnotation):
+                                prepared, payloads = payloads, []
+                            else:
+                                _ensure_annotation_request_fingerprint(
+                                    payloads,
+                                    analysis=analysis,
+                                    start=start,
+                                    end=end,
+                                    resource=annotation_resource,
+                                    provider_id=provider.provider_id,
+                                    provider_version=provider.provider_version,
+                                )
+                            sample = prepared.provenance if prepared is not None else next((item.get("_siraloom_annotation_provenance", {}) for item in payloads if isinstance(item, dict)), {})
                             _persist_annotation_response_checkpoint(
                                 db,
                                 artifacts,
@@ -3456,6 +3509,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 resource=annotation_resource,
                                 provider_id=provider.provider_id,
                                 provider_version=provider.provider_version,
+                                prepared=prepared,
                             )
                             # The response artifact and replay checkpoint are the
                             # durable evidence that the provider execution completed.
@@ -3503,16 +3557,13 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         existing_rows=existing_rows,
                         payloads=payloads,
                         batch_key=key,
+                        prepared=prepared,
                     )
                     _save_batch_checkpoint(
                         db, annotation_step, start, end, status="SUCCEEDED", attempt=attempt,
                         metadata={
                             "provider": provider.provider_id, "new_annotation_rows": new_count, "returned_rows": returned_rows,
-                            "quarantined_records": [
-                                {"chr": item.get("chr"), "pos": item.get("pos"), "ref": item.get("ref"), "alt": item.get("alt"),
-                                 "reason": (item.get("annotation_quarantine") or {}).get("reason")}
-                                for item in payloads if isinstance(item, dict) and item.get("annotation_quarantine")
-                            ][:200],
+                            "quarantined_records": prepared.quarantined if prepared is not None else _quarantined_records(payloads),
                         },
                         commit=False,
                     )
@@ -3907,50 +3958,59 @@ def run_variant_analysis(analysis_id: UUID) -> None:
 
                     unreadable_population_records: list[dict] = []
                     population_variant_total = 0
-                    for chunk_ordinal, variant_chunk in enumerate(_population_chunks()):
-                        population_variant_total += len(variant_chunk)
-                        _raise_if_cancel_requested(db, analysis.id)
-                        first, last = variant_chunk[0], variant_chunk[-1]
-                        chunk_key = (
-                            f"{provider.provider_id}:chunk:{chunk_ordinal}:"
-                            f"{first.chromosome}:{first.position}:{first.reference}:{first.alternate}-"
-                            f"{last.chromosome}:{last.position}:{last.reference}:{last.alternate}"
-                        )
-                        if chunk_key in succeeded_population_keys:
-                            continue
-                        pending = []
-                        seen_in_chunk: set[str] = set()
-                        for variant in variant_chunk:
-                            allele_key = (
-                                f"{variant.chromosome}:{variant.position}:{variant.reference}:{variant.alternate}"
+                    population_context = {"analysis_id": analysis.id, "resource_id": resource.id, "now": _now()}
+                    # Reading the frequency file and building rows runs in helper processes when the provider
+                    # is the local file; this process stores the chunks in order.
+                    use_helpers = type(provider) is LocalGnomADTabixProvider and _annotation_parallelism(analysis, db) > 1
+
+                    def _prepared_chunks(pool):
+                        ahead: deque = deque()
+                        for ordinal, chunk in enumerate(_population_chunks()):
+                            first, last = chunk[0], chunk[-1]
+                            key = (
+                                f"{provider.provider_id}:chunk:{ordinal}:"
+                                f"{first.chromosome}:{first.position}:{first.reference}:{first.alternate}-"
+                                f"{last.chromosome}:{last.position}:{last.reference}:{last.alternate}"
                             )
-                            if allele_key in seen_in_chunk:
+                            if key in succeeded_population_keys:
+                                ahead.append((key, len(chunk), None, None))
+                            else:
+                                unique = {
+                                    stable_variant_uuid(canonical_key(
+                                        v.genome_build, v.chromosome, v.position, v.reference, v.alternate)): v
+                                    for v in reversed(chunk)
+                                }
+                                pairs = [(v, variant_id) for variant_id, v in reversed(unique.items())]
+                                ahead.append((key, len(chunk), pairs, pool.submit(
+                                    "backend.app.workflows.partition_work:population_chunk", pairs, population_context,
+                                ) if pool is not None else None))
+                            while len(ahead) > (_annotation_parallelism(analysis, db) + 1 if pool is not None else 0):
+                                yield ahead.popleft()
+                        yield from ahead
+
+                    pool_context = contextlib.nullcontext(None)
+                    if use_helpers:
+                        from backend.app.infrastructure.cpu_budget import machine_processes
+                        from backend.app.infrastructure.helper_pool import HelperPool
+
+                        pool_context = HelperPool(machine_processes(), shared=provider)
+                    with pool_context as population_pool:
+                        for chunk_key, chunk_size, pending, future in _prepared_chunks(population_pool):
+                            population_variant_total += chunk_size
+                            _raise_if_cancel_requested(db, analysis.id)
+                            if not pending:
                                 continue
-                            seen_in_chunk.add(allele_key)
-                            variant_uuid = stable_variant_uuid(canonical_key(
-                                variant.genome_build, variant.chromosome, variant.position,
-                                variant.reference, variant.alternate,
-                            ))
-                            pending.append((variant, chunk_key, variant_uuid))
-                        if not pending:
-                            continue
-                        rows_by_id = {
-                            item.id: item for item in db.scalars(
-                                select(Variant).where(Variant.id.in_([v for _, _, v in pending]))
-                            ).all()
-                        }
-                        if any(v not in rows_by_id for _, _, v in pending):
-                            raise RuntimeError(
-                                "Canonical variant row missing during population processing"
-                            )
-                        existing_codes = set(db.execute(
-                            select(PopulationObservation.variant_id, PopulationObservation.population_code).where(
-                                PopulationObservation.analysis_id == analysis.id,
-                                PopulationObservation.resource_id == resource.id,
-                                PopulationObservation.variant_id.in_([v for _, _, v in pending]),
-                            )
-                        ).all())
-                        chunk_execution = start_resource_execution(
+                            chunk_ids = [variant_id for _, variant_id in pending]
+                            if len(db.scalars(select(Variant.id).where(Variant.id.in_(chunk_ids))).all()) != len(chunk_ids):
+                                raise RuntimeError("Canonical variant row missing during population processing")
+                            existing_codes = set(db.execute(
+                                select(PopulationObservation.variant_id, PopulationObservation.population_code).where(
+                                    PopulationObservation.analysis_id == analysis.id,
+                                    PopulationObservation.resource_id == resource.id,
+                                    PopulationObservation.variant_id.in_(chunk_ids),
+                                )
+                            ).tuples().all())
+                            chunk_execution = start_resource_execution(
                                 db,
                                 analysis_id=analysis.id,
                                 step_id="population",
@@ -3966,108 +4026,45 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                     "variant_count": len(pending),
                                 },
                             )
-                        db.commit()
-                        try:
-                            if query_variants is not None:
-                                results = query_variants([v for v, _, _ in pending])
-                                if len(results) != len(pending):
-                                    raise GnomADProviderError(
-                                        "Population provider returned a result count that differs from the request"
-                                    )
-                            else:
-                                results = [query_variant(v) for v, _, _ in pending]
-                        except GnomADProviderError as exc:
+                            db.commit()
+                            try:
+                                result = future.result() if future is not None else population_chunk(
+                                    provider, pending, population_context)
+                            except GnomADProviderError as exc:
+                                complete_resource_execution(
+                                    db,
+                                    chunk_execution,
+                                    status="FAILED",
+                                    error_code="POPULATION_PROVIDER_ERROR",
+                                    error_message=str(exc),
+                                )
+                                db.commit()
+                                raise
+                            direct_count += bulk_insert(db, PopulationObservation, [
+                                row for row in result.rows
+                                if (row["variant_id"], row["population_code"]) not in existing_codes
+                            ])
+                            unreadable_population_records.extend(result.unreadable)
+                            outcome_counts = dict(result.outcomes)
+                            chunk_execution.metadata_json = {
+                                **(chunk_execution.metadata_json or {}),
+                                "query_outcomes": outcome_counts,
+                                "query_outcome": next(iter(outcome_counts)) if len(outcome_counts) == 1 else "MIXED",
+                            }
+
+                            def _combined(values):
+                                # One query: its own hash; several: a hash over the per-variant hashes, in order.
+                                values = [v for v in values if v]
+                                if not values:
+                                    return None
+                                return values[0] if len(values) == 1 else hashlib.sha256("\n".join(values).encode()).hexdigest()
+
                             complete_resource_execution(
-                                db,
-                                chunk_execution,
-                                status="FAILED",
-                                error_code="POPULATION_PROVIDER_ERROR",
-                                error_message=str(exc),
+                                db, chunk_execution, status="SUCCEEDED",
+                                request_fingerprint=_combined(result.request_fingerprints),
+                                response_sha256=_combined(result.response_hashes),
                             )
                             db.commit()
-                            raise
-
-                        outcome_counts: dict[str, int] = {}
-                        request_fingerprints: list[str] = []
-                        response_hashes: list[str] = []
-                        for (variant, _chunk_key, variant_uuid), obs_list in zip(pending, results):
-                            row = rows_by_id[variant_uuid]
-                            for obs in obs_list:
-                                if (row.id, obs.population_code) in existing_codes:
-                                    continue
-                                existing_codes.add((row.id, obs.population_code))
-                                db.add(
-                                    PopulationObservation(
-                                        id=__import__("uuid").uuid4(),
-                                        analysis_id=analysis.id,
-                                        variant_id=row.id,
-                                        resource_id=resource.id,
-                                        population_level=obs.population_level,
-                                        population_code=obs.population_code,
-                                        population_label=obs.population_label,
-                                        allele_count=obs.allele_count,
-                                        allele_number=obs.allele_number,
-                                        allele_frequency=obs.allele_frequency,
-                                        homozygote_count=obs.homozygote_count,
-                                        availability=obs.availability,
-                                        quality_status=obs.quality_status,
-                                        source_record_id=obs.source_record_id,
-                                        request_fingerprint=obs.request_fingerprint,
-                                        response_sha256=obs.response_sha256,
-                                        request_metadata=obs.request_metadata or {},
-                                        observed_at=(
-                                            datetime.fromisoformat(obs.observed_at)
-                                            if obs.observed_at
-                                            else None
-                                        ),
-                                    )
-                                )
-                                direct_count += 1
-                            sample = next(iter(obs_list), None)
-                            if not obs_list:
-                                query_outcome = "NO_OBSERVATIONS"
-                            elif any(obs.quality_status == "SOURCE_RECORD_UNREADABLE" for obs in obs_list):
-                                query_outcome = "SOURCE_RECORD_UNREADABLE"
-                                unreadable_population_records.append({
-                                    "variant": f"{variant.chromosome}:{variant.position}:{variant.reference}:{variant.alternate}",
-                                    "provider": provider.provider_id,
-                                    "reason": str((sample.request_metadata or {}).get("error") or "")[:300],
-                                })
-                            elif any(obs.quality_status == "ABSENT_AT_CALLED_SITE" for obs in obs_list):
-                                query_outcome = "ABSENT_AT_CALLED_SITE"
-                            elif any(obs.quality_status == "SITE_NOT_CALLED_IN_SOURCE" for obs in obs_list):
-                                query_outcome = "SITE_NOT_CALLED_IN_SOURCE"
-                            elif all(
-                                obs.quality_status == "NO_MATCH"
-                                or obs.availability == "NOT_FOUND"
-                                for obs in obs_list
-                            ):
-                                query_outcome = "NO_MATCH"
-                            else:
-                                query_outcome = "MATCHED"
-                            outcome_counts[query_outcome] = outcome_counts.get(query_outcome, 0) + 1
-                            if sample is not None:
-                                request_fingerprints.append(sample.request_fingerprint)
-                                response_hashes.append(sample.response_sha256)
-                        chunk_execution.metadata_json = {
-                            **(chunk_execution.metadata_json or {}),
-                            "query_outcomes": outcome_counts,
-                            "query_outcome": next(iter(outcome_counts)) if len(outcome_counts) == 1 else "MIXED",
-                        }
-
-                        def _combined(values):
-                            # One query: its own hash; several: a hash over the per-variant hashes, in order.
-                            values = [v for v in values if v]
-                            if not values:
-                                return None
-                            return values[0] if len(values) == 1 else hashlib.sha256("\n".join(values).encode()).hexdigest()
-
-                        complete_resource_execution(
-                            db, chunk_execution, status="SUCCEEDED",
-                            request_fingerprint=_combined(request_fingerprints),
-                            response_sha256=_combined(response_hashes),
-                        )
-                        db.commit()
                     if unreadable_population_records:
                         allowed = max(5, int(population_variant_total * 0.001))
                         population_step.metadata_json = {
