@@ -13,13 +13,14 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.auth.authorization import get_analysis_variant, get_analysis_variant_ids
+from backend.app.auth.authorization import get_analysis_variant
 from backend.app.domain.annotation_provenance import annotation_provenance_snapshot
 from backend.app.domain.clinical_input_snapshot import saved_case_clinical_input_snapshot
 from backend.app.domain.phenotype_evidence import phenotype_evidence_display_payload
 from backend.app.domain.population import qualified_allele_frequency
 from backend.app.domain.quality_provenance import qc_observation_snapshot
 from backend.app.domain.sample_call import get_analysis_sample_calls
+from backend.app.domain.variant_manifest import outside_manifest
 from backend.app.infrastructure.db.models import (
     Organization,
     ACMGAssessment,
@@ -197,9 +198,9 @@ def _variants_outside_analysis(
     validate_legacy_lineage: bool = True,
 ) -> set[UUID]:
     """Identify downstream variant references absent from this analysis input."""
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if manifest_variant_ids is not None:
-        return variant_ids - manifest_variant_ids
+    outside = outside_manifest(db, analysis, variant_ids)
+    if outside is not None:
+        return outside
     if not validate_legacy_lineage:
         # The caller's analysis-scoped Classification query is itself the
         # historical lineage accepted by the legacy compatibility contract.
@@ -864,7 +865,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         "relationships": [{"parent_member_id": str(r.parent_member_id), "child_member_id": str(r.child_member_id), "parent_member_identifier": pedigree_member_by_id[r.parent_member_id].member_identifier if r.parent_member_id in pedigree_member_by_id else None, "child_member_identifier": pedigree_member_by_id[r.child_member_id].member_identifier if r.child_member_id in pedigree_member_by_id else None, "relationship_type": r.relationship_type} for r in pedigree_relationships],
     }
     reportability_complete, reportability_errors = final_reportability_state(db, analysis.id)
-    sample_calls = get_analysis_sample_calls(db, analysis.id)
+    sample_calls = get_analysis_sample_calls(db, analysis.id, [cls.variant_id for cls in latest_rows])
     for cls in latest_rows:
         decision = latest_decision(db, analysis.id, cls.variant_id)
         # Analytical reports retain the full reviewed variant set. Clinical reports

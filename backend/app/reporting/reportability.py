@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.auth.authorization import get_analysis_variant_ids
 from backend.app.domain.sample_call import get_analysis_sample_calls
+from backend.app.domain.variant_manifest import outside_manifest
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import Artifact, Analysis, Classification, ReportabilityDecision
 
@@ -103,9 +104,8 @@ def evaluate_analysis(db: Session, analysis: Analysis) -> list[ReportabilityDeci
     for row in classifications:
         latest_cls.setdefault(row.variant_id, row)
 
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if manifest_variant_ids is not None:
-        unlinked = set(latest_cls) - manifest_variant_ids
+    unlinked = outside_manifest(db, analysis, set(latest_cls))
+    if unlinked is not None:
         if unlinked:
             raise ValueError(
                 "Cannot evaluate reportability for classifications outside the normalized input: "
@@ -183,8 +183,7 @@ def finalize_reportability(
     db.refresh(decision, with_for_update=True)
     if decision.analysis_id != analysis.id:
         raise ValueError("Reportability decision analysis changed during finalization")
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if manifest_variant_ids is not None and decision.variant_id not in manifest_variant_ids:
+    if outside_manifest(db, analysis, [decision.variant_id]):
         raise ValueError("Reportability decision references a variant outside the normalized analysis input")
 
     current_latest = latest_decision(db, decision.analysis_id, decision.variant_id)
@@ -276,20 +275,21 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
         if row.variant_id not in latest or row.version > latest[row.variant_id].version:
             latest[row.variant_id] = row
     errors: list[str] = pending_specialized_artifact_errors(db, analysis_id)
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if manifest_variant_ids is not None:
+    unlinked = outside_manifest(db, analysis, set(latest))
+    if unlinked is not None:
         # Every classification must belong to the normalized input; every variant in the
         # laboratory's interpretation (candidate) scope must be classified. Variants outside
         # that scope (non-coding or above the policy frequency) are annotated and listed in the
         # complete analytical report but are not clinically classified.
-        if set(latest) - manifest_variant_ids:
+        if unlinked:
             errors.append(
                 "Classifications do not exactly match the normalized input variant set"
             )
         from backend.app.domain.candidate_scope import compute_candidate_scope
 
         scope = compute_candidate_scope(db, analysis)
-        required = manifest_variant_ids if scope.variant_ids is None else manifest_variant_ids & scope.variant_ids
+        required = (get_analysis_variant_ids(analysis, db) if scope.variant_ids is None
+                    else set(scope.variant_ids) - outside_manifest(db, analysis, scope.variant_ids))
         unclassified = required - set(latest)
         if unclassified:
             errors.append(
@@ -297,7 +297,7 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
                 f"({scope.mode}, max population frequency {scope.max_population_frequency}) "
                 "have no classification"
             )
-    sample_calls = get_analysis_sample_calls(db, analysis_id)
+    sample_calls = get_analysis_sample_calls(db, analysis_id, set(latest))
     for variant_id in latest:
         call = sample_calls.get(variant_id)
         if not call or call.get("status") != "AVAILABLE" or not call.get("genotype"):
@@ -324,8 +324,8 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
             "Reportability decisions reference variants without a classification: "
             + ", ".join(sorted(str(value) for value in orphan_decision_variants))
         )
-    if manifest_variant_ids is not None:
-        out_of_manifest_decisions = set(latest_decisions) - manifest_variant_ids
+    if unlinked is not None:
+        out_of_manifest_decisions = outside_manifest(db, analysis, set(latest_decisions))
         if out_of_manifest_decisions:
             errors.append(
                 "Reportability decisions reference variants outside the normalized input: "

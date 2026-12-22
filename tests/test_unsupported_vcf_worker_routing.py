@@ -775,7 +775,7 @@ def test_production_worker_normalizes_called_variant_from_gvcf_and_preserves_blo
                         AnalysisPartition.step_id == "normalize",
                     ))
                     assert partition is not None
-                    source_mappings = partition.metadata_json["source_record_mappings"]
+                    source_mappings = partition.call_details["source_record_mappings"]
                     assert [
                         (item["source_position"], item["source_reference"],
                          item["source_alternate"], item["source_alt_index"])

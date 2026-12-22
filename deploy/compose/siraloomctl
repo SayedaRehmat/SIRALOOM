@@ -54,6 +54,13 @@ preflight() {
   (( mem_gb >= 15 )) || warn "Detected ${mem_gb} GiB RAM; 16 GiB+ recommended."
 }
 
+# parallel_analyses <processors> <memory GB>
+parallel_analyses() {
+  local by_cpu=$(( $1 / 2 )) by_mem=$(( $2 / 6 ))
+  local n=$(( by_cpu < by_mem ? by_cpu : by_mem ))
+  echo $(( n > 2 ? n : 2 ))
+}
+
 NONINTERACTIVE="${SIRALOOM_NONINTERACTIVE:-0}"
 # ask <prompt> <default> [ENV_VAR]: unattended installs (SIRALOOM_NONINTERACTIVE=1) take ENV_VAR or the default.
 ask() {
@@ -155,7 +162,8 @@ REFERENCE_REMOTE_ENABLED=false
 
 # At least two worker slots: a long resource qualification (for example parsing a ClinVar XML
 # release) must not hold up VCF validation and analyses on a small server.
-CELERY_CONCURRENCY=$(( $(nproc 2>/dev/null || echo 2) > 4 ? $(nproc) / 2 : 2 ))
+# Analyses at the same time: half the processors, and no more than one per 6 GB of memory.
+CELERY_CONCURRENCY=$(parallel_analyses "$(nproc 2>/dev/null || echo 2)" "$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 8)")
 PARTITION_SCHEDULER_CPU_CAPACITY=$(nproc 2>/dev/null || echo 2)
 PARTITION_SCHEDULER_MEMORY_MB=$(( $(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 8192) / 2 ))
 ENV

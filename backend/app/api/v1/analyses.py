@@ -46,6 +46,7 @@ from backend.app.domain.toolchain_profiles import (
     resolve_registered_toolchain_profile,
 )
 from backend.app.infrastructure.db.models import (
+    Analysis,
     Annotation,
     Artifact,
     Assay,
@@ -282,6 +283,34 @@ def start(
         CASE_WRITE_ROLES,
     )
 
+    return start_analysis_run(db, analysis, principal.organization_id)
+
+
+def start_waiting_analyses(db: Session, limit: int = 50) -> list[str]:
+    """Start the analyses that were stopped only for lack of disk space and now have room, oldest first.
+
+    A person already asked for each of them to start; nobody has to watch the disk and ask again. Every
+    normal check of a start is repeated, and each started analysis reserves its space before the next is tried.
+    """
+    waiting = list(db.execute(select(Analysis.id, Case.organization_id).join(Case, Case.id == Analysis.case_id).where(
+        Analysis.status == "BLOCKED",
+        Analysis.configuration["capacity_preflight"]["status"].as_string() == "BLOCKED",
+    ).order_by(Analysis.created_at, Analysis.id).limit(limit)).all())
+    started = []
+    for analysis_id, organization_id in waiting:
+        try:
+            result = start_analysis_run(db, db.get(Analysis, analysis_id), organization_id)
+        except HTTPException:
+            db.rollback()   # another check refuses it; the reason is shown when a person starts it
+            continue
+        if result["status"] == "QUEUED":
+            started.append(str(analysis_id))
+    return started
+
+
+def start_analysis_run(db: Session, analysis: Analysis, organization_id: UUID) -> dict:
+    """Check and queue one analysis; the caller has verified who asks for it."""
+    analysis_id = analysis.id
     # Preflight can persist BLOCKED and capacity state without dispatching a
     # task. Serialize that branch against duplicate starts and worker claims,
     # then make the lifecycle decision from the current database row.
@@ -317,9 +346,12 @@ def start(
                 WorkflowStep.step_id == "preflight",
             )
         )
+        # The saved check itself decides: the workflow has no "preflight" step row, so relying on one left a
+        # case refused for lack of space blocked for ever, also after the space was freed.
+        saved_capacity = configuration.get("capacity_preflight")
         blocked_for_capacity = bool(
-            preflight_step
-            and preflight_step.error_code == "STORAGE_CAPACITY_PREFLIGHT_BLOCKED"
+            (isinstance(saved_capacity, dict) and saved_capacity.get("status") == "BLOCKED")
+            or (preflight_step and preflight_step.error_code == "STORAGE_CAPACITY_PREFLIGHT_BLOCKED")
         )
         # An analysis stopped by the infrastructure (disk full, a crashed or interrupted worker, an
         # unexpected error) keeps its completed partitions and can be resumed once the cause is fixed.
@@ -352,7 +384,7 @@ def start(
         plan = preflight_analysis_resources(
             db,
             analysis=analysis,
-            organization_id=principal.organization_id,
+            organization_id=organization_id,
         )
     except (ValueError, KeyError) as exc:
         db.rollback()
@@ -389,7 +421,7 @@ def start(
             raise HTTPException(status_code=409, detail=str(exc)) from exc
     try:
         storage_backend, _target_id, storage_target = artifact_storage_target_for_organization(
-            db, organization_id=principal.organization_id
+            db, organization_id=organization_id
         )
     except StorageProfileError as exc:
         db.rollback()
@@ -407,12 +439,15 @@ def start(
     )
     deployment_policy = resolve_resource_deployment_policy(
         db,
-        organization_id=principal.organization_id,
+        organization_id=organization_id,
     )
     capacity = enforce_laboratory_capacity_policy(
         capacity,
         is_laboratory=deployment_policy.is_laboratory,
     )
+    for issue in capacity.get("issues") or []:
+        if issue.get("code") == "INSUFFICIENT_STORAGE_CAPACITY":
+            issue["message"] += " This case waits and starts by itself as soon as there is room."
     configuration["capacity_preflight"] = capacity
     analysis.configuration = configuration
 
@@ -430,7 +465,9 @@ def start(
             if not (preflight_step.error_code and str(preflight_step.error_code).startswith("RESOURCE_")):
                 preflight_step.status = "BLOCKED"
                 preflight_step.error_code = "STORAGE_CAPACITY_PREFLIGHT_BLOCKED"
-                preflight_step.error_message = "Storage-capacity preflight is not ready. Resolve the reported capacity issues before starting analysis."
+                preflight_step.error_message = " ".join(
+                    str(issue.get("message") or "") for issue in capacity.get("issues") or []).strip() or (
+                    "Storage-capacity preflight is not ready. Resolve the reported capacity issues before starting analysis.")
         elif preflight_step.error_code == "STORAGE_CAPACITY_PREFLIGHT_BLOCKED" and (plan is None or plan.is_ready):
             preflight_step.status = "SUCCEEDED"
             preflight_step.error_code = None

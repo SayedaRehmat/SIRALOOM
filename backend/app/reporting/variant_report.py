@@ -397,8 +397,13 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
         # One pass over the annotations, judged on the same first annotation the row displays.
         chosen: set[UUID] = set()
         seen: set[UUID] = set()
-        for vid, payload in db.execute(
-            select(Annotation.variant_id, Annotation.payload).where(Annotation.analysis_id == analysis_id)
+        from sqlalchemy import case
+
+        # The small copy of the deciding fields when the row has one; the full annotation only for older rows.
+        for vid, facts, payload in db.execute(
+            select(Annotation.variant_id, Annotation.scope_facts,
+                   case((Annotation.scope_facts.is_(None), Annotation.payload), else_=None))
+            .where(Annotation.analysis_id == analysis_id)
             .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
             .execution_options(yield_per=200)
         ):
@@ -407,7 +412,7 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
             seen.add(vid)
             if selected is not None and vid not in selected:
                 continue
-            normalized = (payload or {}).get("normalized") or {}
+            normalized = facts if isinstance(facts, dict) else (payload or {}).get("normalized") or {}
             symbol, _, consequence, _ = annotation_display_fields(normalized)
             effect = str(normalized.get("effect") or consequence or "")
             if view == "coding" and not any(term in effect for term in CODING_TERMS):
@@ -434,7 +439,13 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
             return False
         return max_af is None or frequencies.get(vid) is None or frequencies[vid] <= max_af
 
-    order = _manifest_order(db, analysis_id)
+    from backend.app.domain.variant_manifest import has_spans, in_input_order
+
+    # A short selection is ordered by itself; expanding the list of a whole genome for one page is not needed.
+    if selected is not None and len(selected) <= 200_000 and has_spans(db, analysis_id):
+        order = in_input_order(db, analysis_id, selected)
+    else:
+        order = _manifest_order(db, analysis_id)
     if order is not None:
         if selected is None and max_af is None:
             total, page_ids = len(order), order[offset:offset + limit]   # unfiltered: slice directly

@@ -302,24 +302,51 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
     }
 
 
+# Up to here every variant is looked at; above, only what can reach a tier.
+TRIAGE_ALL_VARIANTS_LIMIT = 300_000
+
+
+def _triage_selection(db: Session, analysis_id: UUID, request: TriageRequest) -> set[UUID] | None:
+    """For a genome, the variants triage can place in a tier: the clinical candidates and those already classified.
+
+    Building a row for each of five million variants to discard nearly all of them exhausted the API's memory.
+    """
+    from sqlalchemy import func
+
+    from backend.app.domain.candidate_scope import compute_candidate_scope
+    from backend.app.infrastructure.db.models import Analysis, AnalysisPartition, Classification
+
+    total = int(db.scalar(select(func.coalesce(func.sum(AnalysisPartition.variant_count), 0)).where(
+        AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.step_id == "normalize")) or 0)
+    if total <= TRIAGE_ALL_VARIANTS_LIMIT:
+        return None
+    scope = compute_candidate_scope(db, db.get(Analysis, analysis_id))
+    if scope.variant_ids is None:
+        return None
+    return set(scope.variant_ids) | set(db.scalars(select(Classification.variant_id).where(
+        Classification.analysis_id == analysis_id)))
+
+
 def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> dict:
     from backend.app.domain.sample_call import get_analysis_sample_calls
     from backend.app.infrastructure.db.models import PopulationObservation
-    from backend.app.reporting.variant_report import build_variant_rows
+    from backend.app.reporting.variant_report import _only, build_variant_rows
 
-    rows = build_variant_rows(db, analysis_id)
+    selection = _triage_selection(db, analysis_id, request)
+    rows = build_variant_rows(db, analysis_id, selection, ids_from_manifest=selection is not None)
     populations: dict[UUID, dict[str, PopulationObservation]] = defaultdict(dict)
     # Only the columns triage reads: ORM objects for every observation of an exome-scale case
     # cost hundreds of MB in the API process.
     for obs in db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.availability, PopulationObservation.allele_frequency,
-    ).where(PopulationObservation.analysis_id == analysis_id)).all():
+    ).where(PopulationObservation.analysis_id == analysis_id,
+            *_only(PopulationObservation.variant_id, selection))).all():
         populations[obs.variant_id][obs.population_code] = obs
     from backend.app.application.phenotype_prioritisation import latest_scores_by_gene
 
     scores, run = latest_scores_by_gene(db, analysis_id)
-    result = triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id), request, scores, run,
+    result = triage_rows(rows, populations, get_analysis_sample_calls(db, analysis_id, selection), request, scores, run,
                          analysis_parental_origins(db, analysis_id))
     return _with_in_house_counts(db, analysis_id, result)
 

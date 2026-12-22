@@ -51,7 +51,8 @@ from backend.app.application.analysis import validate_analysis_input_artifact
 from backend.app.auth.authorization import get_analysis_variant_ids
 from backend.app.config import settings
 from backend.app.domain.artifact_integrity import verify_artifact_file
-from backend.app.domain.candidate_scope import scope_facts
+from backend.app.domain.candidate_scope import can_be_candidate, scope_facts
+from backend.app.domain.variant_manifest import partition_span
 from backend.app.domain.enums import AnalysisStatus, StepStatus
 from backend.app.infrastructure.db.bulk import bulk_insert
 from backend.app.workflows.partition_work import PreparedAnnotation, population_chunk
@@ -445,6 +446,7 @@ def _batch_key(start: int, end: int, prefix: str = "") -> str:
 
 
 SCOPED_BATCH_PREFIX = "scoped:"
+MAX_LISTED_VARIANTS = 100
 
 
 def _scoped_annotation_ids(db: Session, analysis_id, scope) -> tuple[list, str]:
@@ -881,14 +883,13 @@ def _apply_reanalysis_reuse(db: Session, analysis: Analysis) -> None:
                         referenced_ids.add(UUID(str(raw_id)))
                     except (TypeError, ValueError):
                         continue
-        for partition in db.scalars(select(AnalysisPartition).where(
+        referenced_ids.update(db.scalars(select(AnalysisPartition.input_artifact_id).where(
             AnalysisPartition.analysis_id == parent_id,
+            AnalysisPartition.input_artifact_id.is_not(None),
             AnalysisPartition.step_id.in_([
                 name for name, order in WORKFLOW_STEPS if order <= max_order
             ]),
-        )).all():
-            if partition.input_artifact_id is not None:
-                referenced_ids.add(partition.input_artifact_id)
+        ).distinct()).all())
 
         pending_artifact_ids = list(referenced_ids)
         while pending_artifact_ids:
@@ -1001,17 +1002,19 @@ def _apply_reanalysis_reuse(db: Session, analysis: Analysis) -> None:
                     partition.input_artifact_id = UUID(mapped)
                     db.add(partition)
 
-        for src in db.scalars(select(AnalysisPartition).where(
+        for src_id in db.scalars(select(AnalysisPartition.id).where(
             AnalysisPartition.analysis_id == parent_id,
             AnalysisPartition.step_id == "normalize",
         ).order_by(AnalysisPartition.ordinal)).all():
+            # One at a time and forgotten again: the partitions of a genome are gigabytes.
+            src = db.get(AnalysisPartition, src_id)
             exists = db.scalar(select(AnalysisPartition.id).where(
                 AnalysisPartition.analysis_id == analysis.id,
                 AnalysisPartition.step_id == "normalize",
                 AnalysisPartition.partition_key == src.partition_key,
             ))
             if not exists:
-                db.add(AnalysisPartition(
+                copied = AnalysisPartition(
                     id=uuid4(), analysis_id=analysis.id, step_id="normalize",
                     partition_key=src.partition_key, ordinal=src.ordinal,
                     record_start=src.record_start, record_end=src.record_end,
@@ -1021,9 +1024,14 @@ def _apply_reanalysis_reuse(db: Session, analysis: Analysis) -> None:
                     and str(src.input_artifact_id) in artifact_id_map
                     else src.input_artifact_id,
                     metadata_json={**(src.metadata_json or {}), "reused_from_analysis_id": str(parent_id)},
+                    call_details=src.call_details, span=src.span,
                     resource_class=src.resource_class, cpu_request=src.cpu_request,
                     memory_mb=src.memory_mb, attempt=src.attempt,
-                ))
+                )
+                db.add(copied)
+                db.flush()
+                db.expunge(copied)
+            db.expunge(src)
 
     reanalysis["reuse_applied"] = True
     config["reanalysis"] = reanalysis
@@ -1322,12 +1330,18 @@ def _bind_composite_annotation_response(payloads: list, parts: list[dict]) -> st
 
 def _ensure_execution_partitions(db: Session, analysis_id: UUID, source_step: str, target_step: str) -> None:
     """Clone the normalized manifest into an independently leased execution plan."""
-    source = db.scalars(
-        select(AnalysisPartition).where(
+    # Never the partitions' contents: those of a genome are gigabytes, and this runs on every start and resume.
+    source = db.execute(
+        select(
+            AnalysisPartition.id, AnalysisPartition.partition_key, AnalysisPartition.ordinal,
+            AnalysisPartition.record_start, AnalysisPartition.record_end, AnalysisPartition.variant_count,
+            AnalysisPartition.input_artifact_id,
+        ).where(
             AnalysisPartition.analysis_id == analysis_id,
             AnalysisPartition.step_id == source_step,
         ).order_by(AnalysisPartition.ordinal)
     ).all()
+    genome_build = db.scalar(select(Analysis.reference_build).where(Analysis.id == analysis_id))
     existing = db.scalar(
         select(func.count(AnalysisPartition.id)).where(
             AnalysisPartition.analysis_id == analysis_id,
@@ -1349,7 +1363,7 @@ def _ensure_execution_partitions(db: Session, analysis_id: UUID, source_step: st
             record_start=src.record_start, record_end=src.record_end,
             variant_count=src.variant_count, status="READY",
             input_artifact_id=src.input_artifact_id,
-            metadata_json={"source_partition": str(src.id), "genome_build": (src.metadata_json or {}).get("genome_build")},
+            metadata_json={"source_partition": str(src.id), "genome_build": genome_build},
         )
         configure_partition(part, settings.partition_default_resource_class)
         db.add(part)
@@ -1584,6 +1598,7 @@ def _persist_annotation_batch_rows(
     payloads: list[dict] | None,
     batch_key: str,
     prepared=None,
+    calls: dict[str, dict] | None = None,
 ) -> tuple[int, int]:
     """Validate and idempotently persist one provider batch's annotation rows.
 
@@ -1603,8 +1618,12 @@ def _persist_annotation_batch_rows(
             f"Provider result set does not match batch {batch_key}; missing={len(missing)}, extra={len(extra)}"
         )
     existing = {str(row.variant_id) for row in existing_rows}
+    from backend.app.infrastructure.db.bulk import json_text
+
     new_rows = [
-        {**rows[canonical], "variant_id": row_id}
+        {**rows[canonical], "variant_id": row_id,
+         "sample_call": json_text({**calls[canonical], "variant_id": str(row_id)})
+         if calls and canonical in calls and can_be_candidate(rows[canonical]["scope_facts"]) else None}
         for canonical, row_id in variant_ids.items() if str(row_id) not in existing
     ]
     bulk_insert(db, Annotation, new_rows)
@@ -3054,7 +3073,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     # Found in the first minutes instead of hours into annotation.
                     whole_file.raise_for_unusable()
                 rows = _persist_canonical_variants(db, batch, reference_build)
-                part.metadata_json = _normalized_partition_metadata(rows, batch)
+                metadata = _normalized_partition_metadata(rows, batch)
+                part.call_details = {name: metadata.pop(name) for name in ("sample_calls", "source_record_mappings")}
+                part.span = partition_span(batch)
+                part.metadata_json = metadata
                 total_variants += len(batch)
                 ordinal += 1
                 db.commit()
@@ -3561,6 +3583,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         payloads=payloads,
                         batch_key=key,
                         prepared=prepared,
+                        calls=_first_call_records(batch),
                     )
                     _save_batch_checkpoint(
                         db, annotation_step, start, end, status="SUCCEEDED", attempt=attempt,
@@ -4315,7 +4338,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     "secondary_population_observations": secondary_count,
                     "secondary_population_limitations": secondary_limitations,
                     "annotated_variants": len(annotated_variant_ids),
-                    "variants_without_population_observations": variants_without_population,
+                    # Counted, with examples: the full list of a genome was a 190 MB record read by every page.
+                    "variants_without_population_observation_count": len(variants_without_population),
+                    "variants_without_population_observations": variants_without_population[:MAX_LISTED_VARIANTS],
                 }
                 if variants_without_population:
                     _apply_scientific_limitation(
@@ -6693,6 +6718,50 @@ def _iter_variant_batches(
         yield start, batch
 
 
+def _sample_call_record(variant_id: UUID, variant: CanonicalVariant) -> dict:
+    call = dict(variant.sample_call or {})
+    return {
+        "variant_id": str(variant_id),
+        "status": call.get("status", "GENOTYPE_UNAVAILABLE"),
+        "sample_name": call.get("sample_name"),
+        "genotype": call.get("genotype"),
+        "zygosity": call.get("zygosity", "UNKNOWN"),
+        "normalized_genotype": call.get("normalized_genotype"),
+        "normalized_zygosity": call.get("normalized_zygosity"),
+        "normalized_phase": call.get("normalized_phase"),
+        "source_genotype": call.get("source_genotype"),
+        "source_genotype_stage": call.get("source_genotype_stage"),
+        "source_zygosity": call.get("source_zygosity"),
+        "source_alt_index": call.get("source_alt_index"),
+        "source_alt_count": call.get("source_alt_count"),
+        "original_source_alt_index": call.get("original_source_alt_index"),
+        "original_source_alt_count": call.get("original_source_alt_count"),
+        "source_record_index": call.get("source_record_index"),
+        "source_record_sha256": call.get("source_record_sha256"),
+        "projection_status": call.get("projection_status", "GENOTYPE_UNAVAILABLE"),
+        "projected_genotype": call.get("projected_genotype"),
+        "projected_zygosity": call.get("projected_zygosity"),
+        "reference_allele_dosage": call.get("reference_allele_dosage", 0),
+        "selected_alt_dosage": call.get("selected_alt_dosage", 0),
+        "other_alt_dosage": call.get("other_alt_dosage", 0),
+        "missing_allele_count": call.get("missing_allele_count", 0),
+        "phase": call.get("phase", "UNSPECIFIED"),
+        "projected_phase": call.get("projected_phase", "UNSPECIFIED"),
+        "phase_set": call.get("phase_set"),
+        "format_values": call.get("format_values", {}),
+    }
+
+
+def _first_call_records(batch: list[CanonicalVariant]) -> dict[str, dict]:
+    """Genotype record by canonical variant key; the first record counts, as everywhere else."""
+    records: dict[str, dict] = {}
+    for v in batch:
+        key = canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate)
+        if key not in records:
+            records[key] = _sample_call_record(stable_variant_uuid(key), v)
+    return records
+
+
 def _normalized_partition_metadata(
     variant_ids: list[UUID],
     variants: list[CanonicalVariant],
@@ -6702,37 +6771,7 @@ def _normalized_partition_metadata(
         raise ValueError("Normalized partition variant IDs and calls must have equal lengths")
     sample_calls = []
     for variant_id, variant in zip(variant_ids, variants):
-        call = dict(variant.sample_call or {})
-        sample_calls.append({
-            "variant_id": str(variant_id),
-            "status": call.get("status", "GENOTYPE_UNAVAILABLE"),
-            "sample_name": call.get("sample_name"),
-            "genotype": call.get("genotype"),
-            "zygosity": call.get("zygosity", "UNKNOWN"),
-            "normalized_genotype": call.get("normalized_genotype"),
-            "normalized_zygosity": call.get("normalized_zygosity"),
-            "normalized_phase": call.get("normalized_phase"),
-            "source_genotype": call.get("source_genotype"),
-            "source_genotype_stage": call.get("source_genotype_stage"),
-            "source_zygosity": call.get("source_zygosity"),
-            "source_alt_index": call.get("source_alt_index"),
-            "source_alt_count": call.get("source_alt_count"),
-            "original_source_alt_index": call.get("original_source_alt_index"),
-            "original_source_alt_count": call.get("original_source_alt_count"),
-            "source_record_index": call.get("source_record_index"),
-            "source_record_sha256": call.get("source_record_sha256"),
-            "projection_status": call.get("projection_status", "GENOTYPE_UNAVAILABLE"),
-            "projected_genotype": call.get("projected_genotype"),
-            "projected_zygosity": call.get("projected_zygosity"),
-            "reference_allele_dosage": call.get("reference_allele_dosage", 0),
-            "selected_alt_dosage": call.get("selected_alt_dosage", 0),
-            "other_alt_dosage": call.get("other_alt_dosage", 0),
-            "missing_allele_count": call.get("missing_allele_count", 0),
-            "phase": call.get("phase", "UNSPECIFIED"),
-            "projected_phase": call.get("projected_phase", "UNSPECIFIED"),
-            "phase_set": call.get("phase_set"),
-            "format_values": call.get("format_values", {}),
-        })
+        sample_calls.append(_sample_call_record(variant_id, variant))
     return {
         "schema_version": 4,
         "genotype_projection_contract": "SOURCE_GT_AND_PER_ALT_DOSAGE_V1",

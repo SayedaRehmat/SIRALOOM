@@ -239,9 +239,11 @@ def get_analysis_variant(analysis: Analysis, variant_id: UUID, db: Session) -> V
     if variant is None:
         raise HTTPException(status_code=404, detail="Variant not found")
 
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if manifest_variant_ids is not None:
-        if variant_id in manifest_variant_ids:
+    from backend.app.domain.variant_manifest import outside_manifest
+
+    outside = outside_manifest(db, analysis, [variant_id])
+    if outside is not None:
+        if not outside:
             return variant
         # A present normalization manifest is the durable input-membership
         # record. Downstream rows cannot add variants that were absent from it.

@@ -470,6 +470,10 @@ class AnalysisPartition(Base):
     status: Mapped[str] = mapped_column(Text, default="PENDING")
     input_artifact_id: Mapped[UUID | None] = mapped_column(ForeignKey("artifacts.id"))
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
+    # Genotype details of the partition's variants (megabytes); loaded only when asked for.
+    call_details: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), deferred=True)
+    # {chromosome: [lowest, highest position]}: which partition can hold a variant (domain.variant_manifest).
+    span: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     resource_class: Mapped[str] = mapped_column(Text, default="STANDARD")
     cpu_request: Mapped[float] = mapped_column(Float, default=1.0)
     memory_mb: Mapped[int] = mapped_column(Integer, default=1024)
@@ -540,6 +544,8 @@ class Annotation(Base):
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     # What candidate selection reads (domain.candidate_scope.scope_facts); NULL on rows written before it existed.
     scope_facts: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    # The sample's genotype record, only for variants whose consequence can make them a candidate.
+    sample_call: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (
         # A governed annotation observation is unique for one analysis, canonical

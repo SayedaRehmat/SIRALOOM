@@ -30,6 +30,7 @@ def _cls(variant_id, version=1, status="APPROVED", state="FINAL"):
 
 def _run(monkeypatch, rows, manifest, in_scope):
     monkeypatch.setattr(gate, "get_analysis_variant_ids", lambda _a, _db: manifest)
+    monkeypatch.setattr(gate, "outside_manifest", lambda _db, _a, ids: set(ids) - manifest)
     monkeypatch.setattr(gate, "compute_candidate_scope",
                         lambda _db, _a: CandidateScope("CLINICAL_CANDIDATES", 0.05, frozenset(in_scope), len(manifest), len(in_scope), 0, 0))
     return gate.classification_gate_complete(_DB(rows), uuid4())

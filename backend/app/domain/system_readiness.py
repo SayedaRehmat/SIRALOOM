@@ -23,6 +23,8 @@ from uuid import UUID
 from sqlalchemy import func, or_, select, text
 
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
+# Variants of one person's whole genome, for the storage forecast.
+GENOME_VARIANTS = 5_000_000
 MIN_FREE_BYTES = 20 * 1024 ** 3
 
 
@@ -386,8 +388,11 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
                                  f"{free / 1024 ** 3:.1f} GB free at {info.get('path')}",
                                  "Free disk space or extend the volume; a genome needs tens of GB of working space."))
         else:
-            checks.append(_check(f"storage:{label}", "Platform", f"Storage: {label}", PASS,
-                                 f"{(free or 0) / 1024 ** 3:.0f} GB free"))
+            genomes = int((free or 0) / max(1, settings.analysis_bytes_per_variant * GENOME_VARIANTS))
+            checks.append(_check(f"storage:{label}", "Platform", f"Storage: {label}", PASS if genomes >= 5 else WARN,
+                                 f"{(free or 0) / 1024 ** 3:.0f} GB free, room for about {genomes} more whole genomes",
+                                 "" if genomes >= 5 else "Plan more storage. Cases that do not fit wait and start by "
+                                 "themselves when there is room."))
 
     # Analysis profiles: can each one run today?
     active = db.scalars(select(Resource).where(

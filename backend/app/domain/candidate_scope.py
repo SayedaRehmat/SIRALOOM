@@ -170,6 +170,17 @@ def scope_facts(normalized: dict) -> dict:
     return facts
 
 
+def can_be_candidate(facts: dict | str | None) -> bool:
+    """Whether the consequence alone leaves the variant a possible candidate (frequency and panel come later)."""
+    import json
+
+    facts = json.loads(facts) if isinstance(facts, str) else facts or {}
+    if facts.get("annotation_quarantine"):
+        return False
+    return _consequence_qualifies(str(
+        facts.get("effect") or facts.get("consequence") or facts.get("most_severe_consequence") or ""))
+
+
 def case_scope_panel_genes(db, analysis) -> set[str] | None:
     """Green genes of the panels fixed for the analysis when it was created; None without a panel.
 

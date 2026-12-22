@@ -75,6 +75,10 @@ if Celery is not None:
                 "task": "siraloom.dispatch_pending_analysis_outbox",
                 "schedule": 30.0,
             },
+            "start-analyses-waiting-for-disk-space": {
+                "task": "siraloom.start_waiting_analyses",
+                "schedule": 120.0,
+            },
             "recover-abandoned-analysis-executions": {
                 "task": "siraloom.recover_abandoned_analysis_executions",
                 "schedule": 300.0,
@@ -1353,6 +1357,15 @@ if Celery is not None:
             return {"inspected": inspected, "recovered": recovered}
         finally:
             db.close()
+
+    @celery_app.task(name="siraloom.start_waiting_analyses", autoretry_for=(), acks_late=True)
+    def start_waiting_analyses_task():
+        """Start analyses that were refused only for lack of disk space, once there is room."""
+        from backend.app.api.v1.analyses import start_waiting_analyses
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        with SessionLocal() as db:
+            return {"started": start_waiting_analyses(db)}
 
     @celery_app.task(name="siraloom.recover_orphaned_analysis_dispatches", autoretry_for=(), acks_late=True)
     def recover_orphaned_analysis_dispatches():

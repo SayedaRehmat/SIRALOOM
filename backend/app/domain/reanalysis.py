@@ -229,8 +229,11 @@ def snapshot_analysis_resources(db: Session, analysis: Analysis, *, commit: bool
             ))
             count += 1
 
-    annotations = db.scalars(
-        select(Annotation).where(Annotation.analysis_id == analysis.id)
+    # The distinct sources only: a genome has five million annotations from the same few.
+    annotations = db.execute(
+        select(Annotation.resource_id, Annotation.resource_name, Annotation.provider_name,
+               Annotation.provider_version, Annotation.resource_version)
+        .where(Annotation.analysis_id == analysis.id).distinct()
     ).all()
     seen = {}
     for row in annotations:
@@ -447,19 +450,47 @@ def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, reso
     return candidates
 
 
+def _copy_table(db: Session, model, parent_id: UUID, child_id: UUID, remember: set[str] = frozenset()) -> dict[str, str]:
+    """Copy one result table of an analysis in bounded chunks; returns {old id: new id} for ``remember``.
+
+    A genome has millions of rows: they are never held together, and the JSON columns are not decoded.
+    """
+    from sqlalchemy import JSON, Text, cast
+
+    from backend.app.infrastructure.db.bulk import JsonText, bulk_insert
+
+    columns = [c for c in model.__table__.columns if c.name not in {"analysis_id", "created_at"}]
+    json_names = {c.name for c in columns if isinstance(c.type, JSON)}
+    remembered: dict[str, str] = {}
+    query = select(*[(cast(c, Text) if c.name in json_names else c).label(c.name) for c in columns]).where(
+        model.__table__.c.analysis_id == parent_id).execution_options(yield_per=2000)
+    for found in db.execute(query).mappings().partitions():
+        created, rows = datetime.now(timezone.utc), []
+        for source in found:
+            row = {name: JsonText(value) if name in json_names and value is not None else value
+                   for name, value in source.items()}
+            row.update(id=uuid4(), analysis_id=child_id)
+            if "created_at" in model.__table__.columns:
+                row["created_at"] = created
+            if str(source["id"]) in remember:
+                remembered[str(source["id"])] = str(row["id"])
+            rows.append(row)
+        bulk_insert(db, model, rows)
+    return remembered
+
+
 def _copy_rows(db: Session, parent_id: UUID, child_id: UUID, earliest: str) -> None:
     start = STEP_ORDER[earliest]
     population_observation_ids: dict[str, str] = {}
     segregation_observation_ids: dict[str, str] = {}
     evidence_ids: dict[str, str] = {}
     if start > STEP_ORDER["annotate"]:
-        for row in db.scalars(select(Annotation).where(Annotation.analysis_id == parent_id)).all():
-            db.add(Annotation(id=uuid4(), variant_id=row.variant_id, analysis_id=child_id, provider_name=row.provider_name, provider_version=row.provider_version, resource_id=row.resource_id, resource_name=row.resource_name, resource_version=row.resource_version, request_fingerprint=row.request_fingerprint, response_sha256=row.response_sha256, request_metadata=dict(row.request_metadata or {}), observed_at=row.observed_at, retry_count=row.retry_count, payload=row.payload, scope_facts=row.scope_facts))
+        _copy_table(db, Annotation, parent_id, child_id)
     if start > STEP_ORDER["population"]:
-        for row in db.scalars(select(PopulationObservation).where(PopulationObservation.analysis_id == parent_id)).all():
-            copied = PopulationObservation(id=uuid4(), analysis_id=child_id, variant_id=row.variant_id, resource_id=row.resource_id, population_level=row.population_level, population_code=row.population_code, population_label=row.population_label, allele_count=row.allele_count, allele_number=row.allele_number, allele_frequency=row.allele_frequency, homozygote_count=row.homozygote_count, availability=row.availability, quality_status=row.quality_status, source_record_id=row.source_record_id, request_fingerprint=row.request_fingerprint, response_sha256=row.response_sha256, request_metadata=dict(row.request_metadata or {}), observed_at=row.observed_at)
-            population_observation_ids[str(row.id)] = str(copied.id)
-            db.add(copied)
+        # Only observations an evidence record names need their new id remembered.
+        named = {str(i) for ids in db.scalars(select(Evidence.observation_ids).where(
+            Evidence.analysis_id == parent_id)) for i in (ids or [])}
+        population_observation_ids = _copy_table(db, PopulationObservation, parent_id, child_id, remember=named)
     if start > STEP_ORDER["build_evidence"]:
         from backend.app.acmg.source_assertions import persist_clingen_source_assertions
 

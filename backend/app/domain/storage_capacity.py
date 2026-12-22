@@ -29,6 +29,8 @@ def enforce_laboratory_capacity_policy(
         return capacity
 
     issues = list(capacity.get("issues") or [])
+    if capacity.get("status") == "BLOCKED" and issues:
+        return capacity   # the check ran and names the real reason
     if not any(
         isinstance(issue, dict)
         and issue.get("code") == "LAB_CAPACITY_PREFLIGHT_REQUIRED"
@@ -353,8 +355,8 @@ def preflight_analysis_capacity(
                     f"Not enough free disk space: about {group['required_bytes'] / 1e9:.1f} GB needed"
                     + (f" (of which {reserved_bytes / 1e9:.1f} GB is kept for analyses already queued or running)"
                        if reserved_bytes else "")
-                    + f", {group['available_bytes'] / 1e9:.1f} GB free. Free space or extend the disk, or wait for "
-                    "the running analyses, then start again. Nothing was started and nothing is lost."
+                    + f", {group['available_bytes'] / 1e9:.1f} GB free. Free space or "
+                    "extend the disk. Nothing was started and nothing is lost."
                 ),
                 "storage": ", ".join(group["labels"]),
                 "available_bytes": group["available_bytes"],

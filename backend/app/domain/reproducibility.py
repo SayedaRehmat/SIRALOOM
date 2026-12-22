@@ -18,10 +18,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.domain.clinical_input_snapshot import saved_case_clinical_input_snapshot
+from backend.app.domain.variant_manifest import partition_calls
 from backend.app.infrastructure.db.models import (
     ACMGAssessment,
     Analysis,
-    AnalysisPartition,
     AnalysisResourceSnapshot,
     Annotation,
     Artifact,
@@ -537,38 +537,27 @@ def build_reproducibility_manifest(db: Session, analysis_id: UUID) -> dict[str, 
 
     sample_calls = []
     called_variant_keys: set[str] = set()
-    for partition in db.scalars(
-        select(AnalysisPartition).where(
-            AnalysisPartition.analysis_id == analysis_id,
-            AnalysisPartition.step_id == "normalize",
-        )
-    ).all():
-        calls = (partition.metadata_json or {}).get("sample_calls")
-        if not isinstance(calls, list):
+    for call in partition_calls(db, analysis_id):
+        try:
+            call_variant_id = UUID(str(call.get("variant_id")))
+        except (TypeError, ValueError):
+            call_variant_id = None
+        call_variant = db.get(Variant, call_variant_id) if call_variant_id else None
+        key = variant_keys.get(call_variant_id) if call_variant_id else None
+        key = key or (call_variant.canonical_key if call_variant else None)
+        if key is None:
+            provenance_issues.append("SAMPLE_CALL_VARIANT_ID_MISSING_OR_INVALID")
             continue
-        for call in calls:
-            if not isinstance(call, dict):
-                continue
-            try:
-                call_variant_id = UUID(str(call.get("variant_id")))
-            except (TypeError, ValueError):
-                call_variant_id = None
-            call_variant = db.get(Variant, call_variant_id) if call_variant_id else None
-            key = variant_keys.get(call_variant_id) if call_variant_id else None
-            key = key or (call_variant.canonical_key if call_variant else None)
-            if key is None:
-                provenance_issues.append("SAMPLE_CALL_VARIANT_ID_MISSING_OR_INVALID")
-                continue
-            called_variant_keys.add(key)
-            sample_calls.append({
-                "variant": key,
-                "status": call.get("status"),
-                "genotype": call.get("genotype"),
-                "zygosity": call.get("zygosity"),
-                "phase": call.get("phase"),
-                "phase_set": call.get("phase_set"),
-                "format_values": call.get("format_values") or {},
-            })
+        called_variant_keys.add(key)
+        sample_calls.append({
+            "variant": key,
+            "status": call.get("status"),
+            "genotype": call.get("genotype"),
+            "zygosity": call.get("zygosity"),
+            "phase": call.get("phase"),
+            "phase_set": call.get("phase_set"),
+            "format_values": call.get("format_values") or {},
+        })
     if set(variant_keys.values()) - called_variant_keys:
         provenance_issues.append("ANALYSIS_VARIANT_SAMPLE_CALLS_MISSING")
 

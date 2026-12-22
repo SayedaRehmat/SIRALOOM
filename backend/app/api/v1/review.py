@@ -9,7 +9,6 @@ from backend.app.application.analysis import resume_analysis
 from backend.app.auth.authorization import (
     REVIEW_ROLES,
     get_accessible_analysis,
-    get_analysis_variant_ids,
     require_role,
 )
 from backend.app.auth.principal import Principal, get_current_principal
@@ -197,12 +196,11 @@ def review_queue(
 
 def _require_manifest_membership(analysis, rows, db):
     """Fail closed if downstream review rows claim variants absent from input."""
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    # Legacy rows already satisfy the analysis-scoped Annotation and
+    from backend.app.domain.variant_manifest import outside_manifest
+
+    # Legacy rows (None) already satisfy the analysis-scoped Annotation and
     # Classification joins in review_queue; no per-row lookup is needed.
-    if manifest_variant_ids is None:
-        return
-    if any(variant.id not in manifest_variant_ids for variant, _classification in rows):
+    if outside_manifest(db, analysis, {variant.id for variant, _classification in rows}):
         raise HTTPException(status_code=409, detail="Review data references a variant absent from the analysis input")
 
 

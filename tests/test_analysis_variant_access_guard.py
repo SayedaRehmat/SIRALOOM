@@ -30,6 +30,9 @@ class _DB:
     def scalars(self, _statement):
         return _Rows(self.partition_metadata)
 
+    def execute(self, _statement):
+        return _Rows([(uuid4(), None) for _ in self.partition_metadata])
+
     def scalar(self, _statement):
         self.scalar_calls += 1
         from backend.app.infrastructure.db.models import WorkflowStep
