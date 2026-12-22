@@ -206,6 +206,13 @@ def create_analysis(
     return analysis
 
 
+def _never_ran(db: Session, analysis: Analysis) -> bool:
+    """Neither queued nor started: no step was ever attempted."""
+    return analysis.started_at is None and analysis.queue_task_id is None and db.scalar(
+        select(WorkflowStep.id).where(WorkflowStep.analysis_id == analysis.id, WorkflowStep.attempt > 0).limit(1)
+    ) is None
+
+
 def preflight_analysis_resources(
     db: Session,
     *,
@@ -242,11 +249,13 @@ def preflight_analysis_resources(
     previous_plan_hash = str(previous_resource_plan.get("plan_hash") or "")
     # Once a runnable plan has been persisted, retries must not silently select
     # a different resource release. Only an analysis blocked at preflight may
-    # replace its blocked plan after the lab registers/qualifies the missing resource.
+    # replace its blocked plan after the lab registers/qualifies the missing resource, or one that never ran:
+    # nothing was computed with the old plan, and refusing would leave it without any way forward.
     if (
         previous_plan_status in {"READY", "READY_WITH_LIMITATIONS"}
         and previous_plan_hash
         and previous_plan_hash != plan.plan_hash
+        and not _never_ran(db, analysis)
     ):
         raise ValueError(
             "RESOURCE_PLAN_STALE: the resolved resource plan differs from the "

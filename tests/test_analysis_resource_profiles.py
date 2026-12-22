@@ -649,6 +649,7 @@ def test_preflight_rejects_resource_plan_drift_without_overwriting_persisted_pla
         },
         reference_build="GRCh38",
         status="CREATED",
+        started_at="2026-12-22", queue_task_id="task",
     )
 
     with pytest.raises(ValueError, match="RESOURCE_PLAN_STALE"):
@@ -660,3 +661,15 @@ def test_preflight_rejects_resource_plan_drift_without_overwriting_persisted_pla
 
     assert analysis.configuration["resource_plan"] is persisted
     assert analysis.configuration["resource_plan"]["plan_hash"] == "previous-qualified-plan"
+
+
+def test_an_analysis_that_never_ran_takes_the_current_resources():
+    """Created, not started, then the laboratory activated a new resource: it must not be stuck for ever."""
+    from types import SimpleNamespace
+
+    from backend.app.application.analysis import _never_ran
+
+    never = SimpleNamespace(id=None, started_at=None, queue_task_id=None)
+    assert _never_ran(SimpleNamespace(scalar=lambda _q: None), never)
+    assert not _never_ran(SimpleNamespace(scalar=lambda _q: "a step that was attempted"), never)
+    assert not _never_ran(None, SimpleNamespace(id=None, started_at=None, queue_task_id="task"))

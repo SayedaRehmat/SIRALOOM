@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { uiLocale } from "../lib/locale";
 import { useLanguage } from "../lib/i18n";
 import { apiJson } from "../lib/api-client";
+import { canGenerateOrEvaluateReports } from "../lib/report-permissions.mjs";
 import type { TranslationKey } from "../lib/messages";
 
 export const CASE_ROUTES = ["/app/case/", "/app/pedigree", "/app/quality", "/app/triage", "/app/review", "/app/reports", "/app/audit"];
@@ -18,6 +19,7 @@ export function CaseBar() {
   const [caseId, setCaseId] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string; archive?: { status?: string } | null }>>([]);
+  const [role, setRole] = useState("");
   const [priority, setPriority] = useState("ROUTINE");
   const [place, setPlace] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
@@ -52,6 +54,7 @@ export function CaseBar() {
     }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [caseId, refresh]);
+  useEffect(() => { apiJson("/auth/session").then((s: any) => setRole(s?.role ?? "")).catch(() => undefined); }, []);
   const current = analyses.find((a) => a.analysis_id === analysisId);
   const currentStatus = current?.status;
   useEffect(() => {
@@ -108,7 +111,7 @@ export function CaseBar() {
         {analyses.length > 0 && <select className="case-bar-analysis" aria-label={t("caseTabs.analysisVersion")} value={analysisId} onChange={(e) => { window.localStorage.setItem("siraloom.analysis_id", e.target.value); window.location.reload(); }}>
           {analyses.map((a, i) => <option key={a.analysis_id} value={a.analysis_id}>{t("caseTabs.analysisVersion")} {analyses.length - i} · {label(a.status)}{a.created_at ? ` · ${new Date(a.created_at).toLocaleDateString(uiLocale(), { day: "numeric", month: "short" })} ${new Date(a.created_at).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" })}` : ""}</option>)}
         </select>}
-        <button type="button" className="case-bar-action" aria-pressed={priority === "URGENT"} data-urgent={priority === "URGENT"} onClick={changePriority} title={t("caseTabs.priorityHelp")}>{priority === "URGENT" ? t("caseTabs.urgent") : t("caseTabs.markUrgent")}</button>
+        <button type="button" className="case-bar-action" aria-pressed={priority === "URGENT"} data-urgent={priority === "URGENT"} disabled={!canGenerateOrEvaluateReports(role)} onClick={changePriority} title={t("caseTabs.priorityHelp")}>{priority === "URGENT" ? t("caseTabs.urgent") : t("caseTabs.markUrgent")}</button>
         {place !== null && <span className="case-bar-note">{t("caseTabs.queuePlace")} {place}</span>}
         {current?.archive ? <span className="case-bar-note" title={t("caseTabs.archivedHelp")}>{t("caseTabs.archived")}</span>
           : ["SUCCEEDED", "CANCELLED", "FAILED"].includes(currentStatus ?? "") && <button type="button" className="case-bar-action" onClick={archive} title={t("caseTabs.archivedHelp")}>{t("caseTabs.archive")}</button>}

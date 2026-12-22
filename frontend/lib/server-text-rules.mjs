@@ -138,6 +138,9 @@ export const SERVER_TEXT_RULES = [
   r("Clinical context is frozen for an active analysis .*", "البيانات السريرية مجمدة أثناء تشغيل التحليل لأنه استخدمها بالفعل. انتظر انتهاء التحليل قبل تسجيل نسخة جديدة."),
   r("matching successful qualification is required before approval", "يلزم تأهيل ناجح مطابق قبل طلب الاعتماد"),
   r("No approved phenotype prioritisation resource .*", "لا يوجد مورد معتمد لترتيب المتغيرات حسب النمط الظاهري (مثل Exomiser). سجّله وأهّله واعتمده في الموارد أولاً."),
+  r("This analysis was already reanalysed\\..*", "أُعيد تحليل هذا التحليل من قبل. اختر أحدث تحليل للحالة في أعلى الصفحة وتابع العمل هناك."),
+  r("Your role on this case does not allow this step", "دورك في هذه الحالة لا يسمح بهذه الخطوة"),
+  r("RESOURCE_PLAN_STALE: .*", "تغيرت الموارد المعتمدة منذ إنشاء هذا التحليل. ابدأ إعادة تحليل جديدة لاستخدام الموارد الحالية."),
   // Report preparation and sign-out: what is still missing
   r("Report generation is blocked until classification review and reportability are finalized: (.*)", "لا يمكن إعداد التقرير بعد؛ المتبقي: {1}"),
   r("The file holds (\\d+) record\\(s\\) that SIRALOOM does not interpret .*", "يحتوي الملف على $1 سجل لا يفسره SIRALOOM (مثل المتغيرات البنيوية أو عدد النسخ). يجب أن يبيّن شخص مخوّل بتوقيع التقارير كيف تُعالج (تبويب الجودة، سجلات الملف)."),
