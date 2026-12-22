@@ -106,6 +106,15 @@ const METADATA_TEMPLATE = JSON.stringify({
   capabilities: []
 }, null, 2);
 
+// The same lists as the API (backend/app/api/v1/resources.py): a button nobody in this role may use is greyed out
+// and says who may, instead of failing after the click.
+const RESOURCE_ACTION_ROLES = {
+  qualify: ["platform_admin", "lab_director", "bioinformatician"],
+  requestApproval: ["platform_admin", "organization_admin", "lab_director", "bioinformatician"],
+  decide: ["platform_admin", "organization_admin", "lab_director"],
+  activate: ["platform_admin", "lab_director"],
+};
+
 export default function ResourcesPage() {
   const { label: pretty } = useLanguage();
   const { t } = useLanguage();
@@ -333,8 +342,8 @@ export default function ResourcesPage() {
       else setPendingQualification(current => { const next = { ...current }; delete next[resource.resource_id]; return next; });
       await load();
     } catch (e) {
+      await load();   // clears the error line, so the reason is shown after it
       setError(e instanceof Error ? e.message : t("resources.operationFailed"));
-      await load();
     } finally { setBusy(null); }
   }
 
@@ -364,8 +373,8 @@ export default function ResourcesPage() {
       setMessage(t("resources.approvalDecided"));
       await load();
     } catch (e) {
+      await load();   // clears the error line, so the reason is shown after it
       setError(e instanceof Error ? e.message : t("resources.operationFailed"));
-      await load();
     } finally { setBusy(null); }
   }
 
@@ -405,6 +414,10 @@ export default function ResourcesPage() {
       setError(e instanceof Error ? e.message : t("resources.operationFailed"));
     } finally { setBusy(null); }
   }
+
+  const may = (action: keyof typeof RESOURCE_ACTION_ROLES) => !!sessionRole && RESOURCE_ACTION_ROLES[action].includes(sessionRole);
+  const why = (action: keyof typeof RESOURCE_ACTION_ROLES) => may(action) ? undefined
+    : `${t("common.allowedRoles")}: ${RESOURCE_ACTION_ROLES[action].filter(role => role !== "platform_admin").map(role => pretty(role)).join(", ")}`;
 
   return (
     <div className="resources-page">
@@ -500,10 +513,10 @@ export default function ResourcesPage() {
                 <td><div className="resources-row-actions">
                   {isGlobalDiscovery ? <span className="badge neutral">{t("resources.globalDiscovery")}</span> : <>
                     {canStageRelease && <button className="secondary small" type="button" disabled={isBusy || busy === `stage-${resource.resource_id}`} onClick={() => void openStaging(resource)}>{t("resources.stageRelease")}</button>}
-                    <button className="secondary small" type="button" disabled={isBusy} onClick={() => void runQualification(resource)}>{isBusy ? t("resources.working") : t("resources.qualify")}</button>
-                    {["QUALIFIED","ACTIVE"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy} onClick={() => void requestApproval(resource)}>{t("resources.requestApproval")}</button>}
-                    {resource.status !== "ACTIVE" && ["QUALIFIED","APPROVED"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy} onClick={() => void activate(resource)}>{t("resources.activate")}</button>}
-                    {resource.status === "ACTIVE" && <button className="secondary small" type="button" disabled={isBusy} onClick={() => void retire(resource)}>{t("resources.retire")}</button>}
+                    {["CANDIDATE","QUALIFIED"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("qualify")} title={why("qualify")} onClick={() => void runQualification(resource)}>{isBusy ? t("resources.working") : t("resources.qualify")}</button>}
+                    {["QUALIFIED","ACTIVE"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("requestApproval")} title={why("requestApproval")} onClick={() => void requestApproval(resource)}>{t("resources.requestApproval")}</button>}
+                    {resource.status !== "ACTIVE" && ["QUALIFIED","APPROVED"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("activate")} title={why("activate")} onClick={() => void activate(resource)}>{t("resources.activate")}</button>}
+                    {resource.status === "ACTIVE" && <button className="secondary small" type="button" disabled={isBusy || !may("activate")} title={why("activate")} onClick={() => void retire(resource)}>{t("resources.retire")}</button>}
                   </>}
                 </div>
                 {isGlobalDiscovery && <details className="resources-qualification-result"><summary>{t("resources.globalDiscoveryDetails")}</summary><p className="muted">{t("resources.globalDiscoveryNotice")}</p><pre>{JSON.stringify({ source_contract: sourceContract, discovery_provider: resource.metadata?.discovery_provider, release_metadata: resource.metadata }, null, 2)}</pre></details>}
@@ -553,9 +566,9 @@ export default function ResourcesPage() {
             return <article className="resources-approval-row" key={approval.approval_id}>
               <div><strong>{resource?.name ?? approval.resource_id}</strong><p>{resource ? `${resource.provider} · ${resource.version} · ${resource.resource_type}` : approval.qualification_id}</p><small>{t("resources.qualification")} {approval.qualification_id} · v{approval.version}</small></div>
               <div className="resources-row-actions">
-                <button className="primary small" disabled={busy === approval.approval_id} onClick={() => void decideApproval(approval, "APPROVED")}>{t("resources.approve")}</button>
-                <button className="secondary small" disabled={busy === approval.approval_id} onClick={() => void decideApproval(approval, "DEFERRED")}>{t("resources.defer")}</button>
-                <button className="danger-button small" disabled={busy === approval.approval_id} onClick={() => void decideApproval(approval, "REJECTED")}>{t("resources.reject")}</button>
+                <button className="primary small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "APPROVED")}>{t("resources.approve")}</button>
+                <button className="secondary small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "DEFERRED")}>{t("resources.defer")}</button>
+                <button className="danger-button small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "REJECTED")}>{t("resources.reject")}</button>
               </div>
             </article>;
           })}</div>}

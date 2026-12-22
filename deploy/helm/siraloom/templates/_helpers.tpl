@@ -52,3 +52,13 @@ securityContext:
   fsGroup: 10001
   seccompProfile: { type: RuntimeDefault }
 {{- end -}}
+{{- /* Every pod that uses the database first brings it to this release. A lock in the database lets one pod do it
+       while the others wait (migrations/env.py). */ -}}
+{{- define "siraloom.migrate" -}}
+- name: migrate
+  image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  command: [alembic, upgrade, head]
+  env: {{- include "siraloom.backendEnv" . | nindent 4 }}
+  envFrom: [{ configMapRef: { name: {{ include "siraloom.fullname" . }}-config } }]
+{{- end -}}

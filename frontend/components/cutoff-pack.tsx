@@ -64,7 +64,7 @@ export function CutoffPack({ onApplied }: { onApplied?: () => void }) {
         <div><h2>{t("cutoffs.title")}</h2><p className="muted">{t("cutoffs.intro")}</p></div>
       </div>
       <p className="muted">{t("cutoffs.counts").replace("{proposed}", String(counts.PROPOSED ?? 0)).replace("{choose}", String(counts.CHOOSE ?? 0)).replace("{manual}", String((counts.NOT_A_FREQUENCY ?? 0) + (counts.CANNOT_CITE ?? 0)))}</p>
-      <button className="button secondary" type="button" onClick={selectAllProposed}>{t("cutoffs.selectProposed")}</button>
+      <button className="button secondary" type="button" disabled={!rows.some(({ p }) => p.status === "PROPOSED" && !p.options?.[0]?.check)} onClick={selectAllProposed}>{t("cutoffs.selectProposed")}</button>
       <table className="sl-table">
         <thead><tr><th /><th>{t("specs.title")}</th><th>{t("specs.gene")}</th><th>{t("cutoffs.criterion")}</th><th>{t("cutoffs.value")}</th><th>{t("cutoffs.source")}</th></tr></thead>
         <tbody>

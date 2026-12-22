@@ -93,9 +93,9 @@ export default function QualityPage() {
           <h4 className="settings-subhead">{t("quality.observations")}</h4>
           {(quality?.observations ?? []).filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH").length ? <table className="sl-table"><tbody>{(quality?.observations ?? []).filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH").map((o: any) => <tr key={o.id}><td><code>{o.metric_name}</code></td><td>{String(o.metric_value ?? "—")} {o.metric_unit ?? ""}</td><td className="muted">{o.source}</td></tr>)}</tbody></table> : <p className="muted">—</p>}
           <form className="qc-record" onSubmit={recordMetric}>
-            <label>{t("assays.metric")}<input list="qc-metrics" value={metricName} onChange={e => setMetricName(e.target.value)} placeholder="mean_target_coverage" /></label>
+            <label>{t("assays.metric")}<input list="qc-metrics" required value={metricName} onChange={e => setMetricName(e.target.value)} placeholder="mean_target_coverage" /></label>
             <datalist id="qc-metrics">{(quality?.assay?.configuration?.rules ?? []).map((r: any) => <option key={r.metric} value={r.metric} />)}</datalist>
-            <label>{t("quality.value")}<input inputMode="decimal" value={metricValue} onChange={e => setMetricValue(e.target.value)} /></label>
+            <label>{t("quality.value")}<input required inputMode="decimal" value={metricValue} onChange={e => setMetricValue(e.target.value)} /></label>
             <label>{t("quality.source")}<input value={metricSource} onChange={e => setMetricSource(e.target.value)} placeholder="Picard HsMetrics 3.3" /></label>
             <button type="submit" className="secondary">{t("quality.recordMetric")}</button>
           </form>

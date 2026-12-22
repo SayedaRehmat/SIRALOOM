@@ -115,7 +115,11 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
 
-    with connectable.connect() as connection:
+    # Several API copies may start at the same time (Kubernetes): the first one migrates, the others wait and then
+    # find nothing to do. The lock has its own connection without a transaction and ends with it.
+    with connectable.connect() as lock, connectable.connect() as connection:
+        if lock.dialect.name == "postgresql":
+            lock.execution_options(isolation_level="AUTOCOMMIT").execute(text("SELECT pg_advisory_lock(727274657)"))
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

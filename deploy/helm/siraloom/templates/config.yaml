@@ -1,7 +1,12 @@
+{{- $name := printf "%s-config" (include "siraloom.fullname" .) }}
+{{- /* The installation number belongs to the licence: it is made once and kept at every upgrade. */ -}}
+{{- $existing := lookup "v1" "ConfigMap" .Release.Namespace $name }}
+{{- $kept := "" }}
+{{- if $existing }}{{ $kept = index $existing.data "INSTALLATION_ID" | default "" }}{{ end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "siraloom.fullname" . }}-config
+  name: {{ $name }}
   labels: {{- include "siraloom.labels" . | nindent 4 }}
 data:
   APP_ENV: production
@@ -21,7 +26,7 @@ data:
   LICENSE_ENFORCEMENT: {{ .Values.licensing.enforcement | quote }}
   LICENSE_PUBLIC_KEY: {{ .Values.licensing.publicKey | quote }}
   LICENSE_FILE: /etc/siraloom/license/license.json
-  INSTALLATION_ID: {{ default (uuidv4) .Values.licensing.installationId | quote }}
+  INSTALLATION_ID: {{ .Values.licensing.installationId | default $kept | default uuidv4 | quote }}
   REPORT_INDEPENDENT_SIGNOUT_REQUIRED: {{ .Values.policy.independentSignout | quote }}
   ARTIFACT_ROOT: /data/siraloom/artifacts
   RESOURCE_CACHE_ROOT: /data/siraloom/resource-cache

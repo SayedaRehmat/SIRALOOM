@@ -21,6 +21,8 @@ else
   (cd "$APP" && ./siraloomctl upgrade "$V" 2>&1 | tail -3)
 fi
 [ -n "$OLD" ] && docker rmi "siraloom/siraloom-api:$OLD" "siraloom/siraloom-worker:$OLD" "siraloom/siraloom-web:$OLD" >/dev/null 2>&1 || true
-rm -rf "$SRC/dist" /tmp/bundle
+# KEEP_BUNDLE=1 keeps the customer package (dist/siraloom-<version>.tar.gz) for delivery or an installation test.
+[ -n "${KEEP_BUNDLE:-}" ] || rm -rf "$SRC/dist"
+rm -rf /tmp/bundle
 for i in $(seq 1 60); do curl -skf https://localhost/api/v1/platform >/dev/null && break; sleep 5; done
 curl -sk https://localhost/api/v1/platform | python3 -c 'import json,sys;print("platform version:",json.load(sys.stdin).get("version"))'

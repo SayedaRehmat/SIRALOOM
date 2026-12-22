@@ -76,6 +76,9 @@ export default function SettingsPage() {
   }
 
   async function updateMember(membershipId: string, role: string, status: string) {
+    const member = members.find((row) => row.membership_id === membershipId);
+    const question = `${member?.email ?? member?.display_name ?? ""}: ${label(member?.role)} / ${label(member?.status)} → ${label(role)} / ${label(status)}\n${t("settings.confirmMemberChange")}`;
+    if (!window.confirm(question)) return;
     setMessage(""); setUpdatingMembershipId(membershipId);
     try {
       await apiFetch(`/auth/memberships/${encodeURIComponent(membershipId)}`, {
@@ -105,7 +108,7 @@ export default function SettingsPage() {
             const updating = updatingMembershipId === member.membership_id;
             return <tr key={member.membership_id}>
               <td><strong>{member.email ?? member.display_name ?? "—"}</strong>{isSelf && <span className="muted"> · {t("settings.you")}</span>}</td>
-              <td>{isProtectedAdmin ? label(member.role) : <select className="compact-select" aria-label={t("settings.memberRole")} value={member.role} disabled={updating} onChange={(e) => updateMember(member.membership_id, e.target.value, member.status)}>{memberRoleOptions.map((role) => <option key={role} value={role}>{label(role)}</option>)}</select>}</td>
+              <td>{isProtectedAdmin ? label(member.role) : <select className="compact-select" aria-label={t("settings.memberRole")} value={member.role} disabled={updating || isSelf} title={isSelf ? t("settings.ownRole") : undefined} onChange={(e) => updateMember(member.membership_id, e.target.value, member.status)}>{memberRoleOptions.map((role) => <option key={role} value={role}>{label(role)}</option>)}</select>}</td>
               <td>{isProtectedAdmin ? label(member.status) : <select className="compact-select" aria-label={t("settings.memberStatus")} value={member.status} disabled={updating || isSelf} onChange={(e) => updateMember(member.membership_id, member.role, e.target.value)}><option value="ACTIVE">{label("ACTIVE")}</option><option value="SUSPENDED">{label("SUSPENDED")}</option><option value="REVOKED">{label("REVOKED")}</option></select>}</td>
             </tr>;
           })}</tbody>

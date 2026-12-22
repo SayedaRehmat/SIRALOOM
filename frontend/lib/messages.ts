@@ -840,6 +840,9 @@ export type TranslationKey =
   | "pedigree.memberSaved"
   | "pedigree.relationshipSaved"
   | "settings.you"
+  | "settings.ownRole"
+  | "settings.confirmMemberChange"
+  | "common.allowedRoles"
   | "cases.newCase"
   | "cases.continueIntake"
   | "cases.allCases"
@@ -2881,6 +2884,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.memberSaved": "Family member recorded.",
     "pedigree.relationshipSaved": "Parent-child link recorded.",
     "settings.you": "you",
+    "settings.ownRole": "You cannot change your own role. Ask another administrator or director.",
+    "settings.confirmMemberChange": "Change this person's access now?",
+    "common.allowedRoles": "Allowed for",
     "cases.newCase": "New case",
     "cases.continueIntake": "Continue intake",
     "cases.allCases": "All cases",
@@ -4677,6 +4683,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.memberSaved": "سُجّل فرد العائلة.",
     "pedigree.relationshipSaved": "سُجّلت العلاقة بين الوالد والابن.",
     "settings.you": "أنت",
+    "settings.ownRole": "لا يمكنك تغيير دورك بنفسك. اطلب ذلك من مسؤول أو مدير آخر.",
+    "settings.confirmMemberChange": "هل تريد تغيير صلاحيات هذا الشخص الآن؟",
+    "common.allowedRoles": "مسموح لـ",
     "cases.newCase": "حالة جديدة",
     "cases.continueIntake": "متابعة الاستقبال",
     "cases.allCases": "كل الحالات",

@@ -633,6 +633,8 @@ def update_organization_membership(
         raise HTTPException(status_code=404, detail="Membership not found")
     if target.user_id == current_principal.user_id and payload.status in {"SUSPENDED", "REVOKED"}:
         raise HTTPException(status_code=409, detail="You cannot suspend or revoke your own active membership")
+    if target.user_id == current_principal.user_id and payload.role is not None and payload.role != target.role:
+        raise HTTPException(status_code=409, detail="You cannot change your own role; ask another administrator or director")
     _ensure_membership_admin_hierarchy(current_principal.role, target.role)
 
     effective_role = payload.role if payload.role is not None else target.role
