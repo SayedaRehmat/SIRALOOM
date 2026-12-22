@@ -39,7 +39,7 @@ export const ENUM_AR: Record<string, string> = {
   AUTOSOMAL_DOMINANT: "جسمي سائد", AUTOSOMAL_RECESSIVE: "جسمي متنحٍ", X_LINKED: "مرتبط بالكروموسوم X",
   MITOCHONDRIAL: "ميتوكوندري", DE_NOVO: "مستجد", HOMOZYGOUS: "متماثل الزيجوت", HET: "متغاير الزيجوت",
   HOM_ALT: "متماثل للبديل", HOM_REF: "متماثل للمرجع", HEMI: "نصف الزيجوت", CIS: "على نفس الكروموسوم", TRANS: "على كروموسومين",
-  HIGH: "مرتفع", LOW: "منخفض", MODIFIER: "معدِّل", PHASED: "محدد التموضع", UNPHASED: "غير محدد التموضع",
+  CONFLICTING: "أدلة متعارضة",  HIGH: "مرتفع", LOW: "منخفض", MODIFIER: "معدِّل", PHASED: "محدد التموضع", UNPHASED: "غير محدد التموضع",
   BROTHER: "أخ", SISTER: "أخت", SON: "ابن", DAUGHTER: "ابنة", AUNT: "عمة/خالة", UNCLE: "عم/خال", COUSIN: "ابن/ابنة عم أو خال",
   MATERNAL_GRANDMOTHER: "الجدة لأم", MATERNAL_GRANDFATHER: "الجد لأم", PATERNAL_GRANDMOTHER: "الجدة لأب", PATERNAL_GRANDFATHER: "الجد لأب",
   HETEROZYGOUS: "متغاير الزيجوت", HEMIZYGOUS: "نصف الزيجوت", HOMOZYGOUS_ALTERNATE: "متماثل للبديل", HOMOZYGOUS_REFERENCE: "متماثل للمرجع",

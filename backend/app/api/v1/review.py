@@ -197,6 +197,15 @@ def review_queue(
     return {"analysis_id": str(analysis.id), "case_id": str(analysis.case_id), "count": len(items), "total": total, "offset": offset, "limit": limit, "items": items}
 
 
+@router.get("/analyses/{analysis_id}/review-queue/awaiting")
+def review_awaiting(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Variants with proposed criteria but no class yet, strongest first. Read-only; the shown class is a suggestion."""
+    from backend.app.review.awaiting import awaiting_decision
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    return {"analysis_id": str(analysis.id), **awaiting_decision(db, analysis.id)}
+
+
 def _require_manifest_membership(analysis, rows, db):
     """Fail closed if downstream review rows claim variants absent from input."""
     from backend.app.domain.variant_manifest import outside_manifest

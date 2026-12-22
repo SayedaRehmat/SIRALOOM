@@ -1581,6 +1581,11 @@ export type TranslationKey =
   | "review.refresh"
   | "review.queue"
   | "review.none"
+  | "review.awaiting"
+  | "review.awaitingHelp"
+  | "review.suggested"
+  | "review.suggestedNone"
+  | "review.awaitingMore"
   | "review.refreshHelp"
   | "review.select"
   | "review.dossier"
@@ -2092,6 +2097,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.reportability": "Reportability",
     "review.refresh": "Refresh clinical queue",
     "review.queue": "CLINICAL QUEUE",
+    "review.awaiting": "Waiting for your class",
+    "review.awaitingHelp": "These variants have evidence, but no class was recorded because something needs a person. The class shown is what the criteria so far point to. It is not stored and cannot be reported.",
+    "review.suggested": "Suggested",
+    "review.suggestedNone": "needs your combination",
+    "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
     "review.none": "No review candidates",
     "review.refreshHelp": "Variants appear here once a class is proposed. Open the Variants tab to decide the criteria of a variant.",
     "review.select": "Select a variant",
@@ -3959,6 +3969,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.reportability": "قابلية الإبلاغ",
     "review.refresh": "تحديث قائمة المراجعة السريرية",
     "review.queue": "قائمة المراجعة السريرية",
+    "review.awaiting": "بانتظار تصنيفك",
+    "review.awaitingHelp": "لهذه المتغيرات أدلة، لكن لم يُسجَّل تصنيف لأن شيئاً ما يحتاج إلى قرار بشري. التصنيف المعروض هو ما تشير إليه المعايير حتى الآن، ولا يُحفظ ولا يمكن إدراجه في التقرير.",
+    "review.suggested": "مقترح",
+    "review.suggestedNone": "يحتاج إلى جمعك للمعايير",
+    "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
     "review.none": "لا توجد متغيرات مرشحة للمراجعة",
     "review.refreshHelp": "تظهر المتغيرات هنا بعد اقتراح تصنيف. افتح تبويب المتغيرات لاتخاذ قرار بشأن معايير المتغير.",
     "review.select": "اختر متغيرًا",
