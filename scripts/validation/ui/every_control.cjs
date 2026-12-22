@@ -26,8 +26,9 @@ const SEL = "main button, main select, main input, main textarea, main a[href], 
   p.on("download", () => { dl++; }); p.on("dialog", d => dlg.push(d.message().slice(0, 80))); p.on("popup", x => { dl++; x.close().catch(() => {}); });
   let pend = 0; const api = r => /api\/v1/.test(r.url()); p.on("request", r => { if (api(r)) pend++; }); p.on("requestfinished", r => { if (api(r)) pend--; }); p.on("requestfailed", r => { if (api(r)) pend--; });
   const settle = async (ms = 900) => { await p.waitForTimeout(ms); let quiet = 0; for (let i = 0; i < 60 && quiet < 2; i++) { quiet = pend <= 0 ? quiet + 1 : 0; await p.waitForTimeout(150); } };
-  const open = async () => { pend = 0; await p.goto(BASE + path); await settle(1200);
-    if (process.env.ANALYSIS) await p.evaluate(v => localStorage.setItem("siraloom.analysis_id", v), process.env.ANALYSIS);
+  // ANALYSIS (and CASE for the /app/review, /app/pedigree and /app/triage pages) are chosen before the page is read.
+  const choose = () => p.evaluate(([a, c]) => { if (a) localStorage.setItem("siraloom.analysis_id", a); if (c) localStorage.setItem("siraloom.case_id", c); }, [process.env.ANALYSIS, process.env.CASE]);
+  const open = async () => { pend = 0; await choose(); await p.goto(BASE + path); await settle(1200); await choose();
     if (caseTab) { await p.locator(".case-tabs a").nth(+caseTab).click(); pend = 0; await settle(1200); }
     if (process.env.PICK) { await p.locator(process.env.PICK).first().click({ timeout: 5000 }); await settle(900); }
     for (const d of await p.locator("main details:not([open]) > summary").all()) await d.click({ timeout: 800 }).catch(() => {}); };
