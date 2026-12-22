@@ -1587,6 +1587,13 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "reanalysis.case"
+  | "reanalysis.analysis"
+  | "reanalysis.notNeeded"
+  | "reanalysis.notNeededReason"
+  | "reanalysis.confirmNotNeeded"
+  | "reanalysis.cancel"
+  | "reanalysis.declined"
   | "resources.advanced"
   | "resources.advancedHelp"
   | "dataSources.title"
@@ -2281,6 +2288,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "reanalysis.case": "Case",
+    "reanalysis.analysis": "Analysis",
+    "reanalysis.notNeeded": "Not needed",
+    "reanalysis.notNeededReason": "Why this case does not need to be repeated",
+    "reanalysis.confirmNotNeeded": "Record decision",
+    "reanalysis.cancel": "Cancel",
+    "reanalysis.declined": "Recorded: reanalysis not needed.",
     "resources.advanced": "All registered releases and manual registration",
     "resources.advancedHelp": "For special cases: other sources, details of every check, storage.",
     "dataSources.title": "Reference data",
@@ -2460,7 +2474,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.criteria.judgement": "Needs your judgement",
     "review.criteria.notMet": "Not met or not applicable",
     "review.none": "No review candidates",
-    "review.refreshHelp": "Variants appear here once a class is proposed. Open the Variants tab to decide the criteria of a variant.",
+    "review.refreshHelp": "No variant has a class yet. Choose one of the variants below to decide its criteria and class.",
     "review.select": "Select a variant",
     "review.dossier": "The clinical review dossier will appear here.",
     "review.clinicalClassification": "Clinical classification",
@@ -4332,6 +4346,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "reanalysis.case": "الحالة",
+    "reanalysis.analysis": "التحليل",
+    "reanalysis.notNeeded": "غير مطلوبة",
+    "reanalysis.notNeededReason": "سبب عدم الحاجة إلى إعادة هذه الحالة",
+    "reanalysis.confirmNotNeeded": "تسجيل القرار",
+    "reanalysis.cancel": "إلغاء",
+    "reanalysis.declined": "تم التسجيل: لا حاجة إلى إعادة التحليل.",
     "resources.advanced": "جميع الإصدارات المسجلة والتسجيل اليدوي",
     "resources.advancedHelp": "للحالات الخاصة: مصادر أخرى وتفاصيل كل فحص والتخزين.",
     "dataSources.title": "البيانات المرجعية",
@@ -4511,7 +4532,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.criteria.judgement": "يحتاج إلى حكمك",
     "review.criteria.notMet": "غير مستوفى أو غير منطبق",
     "review.none": "لا توجد متغيرات مرشحة للمراجعة",
-    "review.refreshHelp": "تظهر المتغيرات هنا بعد اقتراح تصنيف. افتح تبويب المتغيرات لاتخاذ قرار بشأن معايير المتغير.",
+    "review.refreshHelp": "لا يوجد متغير مصنف بعد. اختر أحد المتغيرات أدناه لتقرر معاييره وتصنيفه.",
     "review.select": "اختر متغيرًا",
     "review.dossier": "سيظهر ملف المراجعة السريرية هنا.",
     "review.clinicalClassification": "التصنيف السريري",

@@ -17,6 +17,14 @@ from backend.app.acmg.engine import ACMGEngine, CriterionAssessment
 _ORDER = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1, "CONFLICTING": 2, "VUS": 3, "LIKELY_BENIGN": 4, "BENIGN": 5}
 
 
+def _latest_per_case(prior: list[dict]) -> list[dict]:
+    """The newest signed class of each of the last three cases; a repeated analysis of one case is not another case."""
+    newest: dict[str, dict] = {}
+    for item in prior:
+        newest.setdefault(item["case_identifier"], item)
+    return list(newest.values())[:3]
+
+
 def suggested_class(criteria: list[dict]) -> str | None:
     """None when the variant's expert panel combines criteria in a way this engine does not carry out."""
     if not criteria or any((c.get("combination_method") or STANDARD_ACMG) != STANDARD_ACMG for c in criteria):
@@ -110,7 +118,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
 
     return {
         "total": len(ranked),
-        "items": [{**described(vid), "suggested_class": suggestion, "earlier": (earlier.get(str(vid), {}).get("lab_prior_classifications") or [])[:3], "can_set_aside": vid in state["can_set_aside"],
+        "items": [{**described(vid), "suggested_class": suggestion, "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"],
                    "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows]}
                   for vid, suggestion, rows in shown if vid in variants],
         "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),

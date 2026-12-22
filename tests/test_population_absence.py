@@ -54,3 +54,9 @@ def test_bp4_not_proposed_for_splice_region_missense_without_splice_prediction()
     assert _splice_guard_bp4(proposed, edge, {"REVEL": 0.05}).status == "REQUIRES_REVIEW"
     assert _splice_guard_bp4(proposed, edge, {"REVEL": 0.05, "SpliceAI": 0.01}).status == "PROPOSED"
     assert _splice_guard_bp4(proposed, {"consequence": "missense_variant"}, {"REVEL": 0.05}).status == "PROPOSED"
+
+
+def test_listed_without_a_confident_carrier_is_absence():
+    rows = _absent(quality="NO_CONFIDENT_CARRIER:AC0")
+    assert evaluate_pm2(rows, profile=PROFILE).status == "PROPOSED"
+    assert evaluate_ba1_bs1(rows, criterion="BA1", profile=PROFILE).status == "NOT_MET"

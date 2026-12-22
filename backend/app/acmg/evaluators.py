@@ -29,6 +29,17 @@ class EvaluatorConfigurationError(ValueError):
     pass
 
 
+class LaboratoryDecisionNeeded(EvaluatorConfigurationError):
+    """The laboratory has not made a choice this criterion depends on; the text is shown to the reviewer as it is."""
+
+
+def _highest(observations: list[dict[str, Any]]) -> str:
+    """The highest allele frequency among the observations, with the group it was seen in."""
+    top = max(observations, key=lambda o: o["af"])
+    group = top.get("population_label") or top.get("population_code") or top.get("population_level")
+    return f"{top['af']:.3g}" + (f" ({group})" if group else "")
+
+
 def _finite_float(value: Any) -> float | None:
     """Accept numeric values only; never coerce text into scientific evidence."""
     if value is None or value == "":
@@ -158,7 +169,9 @@ def _absent_at_called_site(observations: list[dict[str, Any]], *, minimum_allele
     for obs in observations:
         if obs.get("population_level") != "GLOBAL" or obs.get("availability") != "AVAILABLE":
             continue
-        if obs.get("quality_status") != "ABSENT_AT_CALLED_SITE":
+        # Not listed at a called site, or listed without any person who confidently carries it (gnomAD filter AC0).
+        quality = str(obs.get("quality_status") or "")
+        if quality != "ABSENT_AT_CALLED_SITE" and not quality.startswith("NO_CONFIDENT_CARRIER"):
             continue
         an = _int(obs.get("allele_number"))
         if _int(obs.get("allele_count")) == 0 and an is not None and an >= minimum_allele_number:
@@ -230,7 +243,7 @@ def evaluate_pm2(
             )
         return EvaluatorResult(
             "PM2", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
-            "No eligible population observation with AF and AN was available under the configured PM2 specification.",
+            "The population data have no usable frequency for this variant, so the reviewer decides PM2.",
             metadata={"unavailable_population_data": bool(selected)},
         )
 
@@ -243,7 +256,7 @@ def evaluate_pm2(
     if disqualifying:
         return EvaluatorResult(
             "PM2", False, None, "PATHOGENIC", "NOT_MET",
-            "At least one eligible population observation exceeds the configured PM2 rarity threshold.",
+            f"PM2 not met: the highest allele frequency in the population data is {_highest(disqualifying)}; the limit is {max_af:g}.",
             metadata={"threshold_af": max_af, "minimum_an": min_an, "disqualifying": disqualifying},
         )
 
@@ -251,7 +264,7 @@ def evaluate_pm2(
     if incomplete:
         return EvaluatorResult(
             "PM2", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
-            "Population evidence is incomplete under the configured PM2 observation requirements.",
+            f"The population data for this position are incomplete (at least {min_an} alleles are required), so the reviewer decides PM2.",
             metadata={
                 "threshold_af": max_af,
                 "minimum_an": min_an,
@@ -269,7 +282,7 @@ def evaluate_pm2(
     evidence_ids = tuple(str(o["observation_id"]) for o in qualifying if o.get("observation_id"))
     return EvaluatorResult(
         "PM2", True, strength, "PATHOGENIC", "PROPOSED",
-        "Eligible population observations satisfy the configured PM2 rarity threshold.",
+        f"Rare: the highest allele frequency in the population data is {_highest(qualifying)}; the PM2 limit is {max_af:g}.",
         evidence_ids=evidence_ids,
         metadata={"threshold_af": max_af, "minimum_an": min_an, "observations": qualifying},
     )
@@ -290,7 +303,9 @@ def evaluate_ba1_bs1(
     ) if cfg.get("minimum_allele_frequency") is not None else None
     min_an = _int(cfg.get("minimum_allele_number"))
     if threshold is None or min_an is None or min_an <= 0:
-        raise EvaluatorConfigurationError(f"{criterion} requires minimum_allele_frequency and positive minimum_allele_number")
+        raise LaboratoryDecisionNeeded(
+            f"No {criterion} frequency cut-off is set for this gene. The cut-off depends on how common the disease is and how often "
+            "carriers become ill, so the reviewer decides.")
     population_codes = set(cfg.get("population_codes") or [])
     level = cfg.get("population_level")
     selected = [
@@ -337,7 +352,7 @@ def evaluate_ba1_bs1(
         strength = "STANDALONE" if criterion == "BA1" else cfg.get("strength", "STRONG")
         return EvaluatorResult(
             criterion, True, strength, "BENIGN", "PROPOSED",
-            f"Eligible population observation(s) satisfy the configured {criterion} frequency threshold.",
+            f"Common: the highest allele frequency in the population data is {_highest(candidates)}; the {criterion} cut-off is {threshold:g}.",
             evidence_ids=evidence_ids,
             metadata={"threshold_af": threshold, "minimum_an": min_an, "observations": candidates},
         )
@@ -346,7 +361,7 @@ def evaluate_ba1_bs1(
     if incomplete:
         return EvaluatorResult(
             criterion, False, None, "BENIGN", "REQUIRES_REVIEW",
-            f"Population evidence is incomplete under the configured {criterion} observation requirements.",
+            f"The population data for this position are incomplete (at least {min_an} alleles are required), so the reviewer decides {criterion}.",
             metadata={
                 "threshold_af": threshold,
                 "minimum_an": min_an,
@@ -356,7 +371,7 @@ def evaluate_ba1_bs1(
 
     return EvaluatorResult(
         criterion, False, None, "BENIGN", "NOT_MET",
-        f"No eligible population observation satisfies the configured {criterion} frequency threshold.",
+        f"{criterion} not met: the allele frequency in the population data does not reach the cut-off of {threshold:g}.",
         metadata={"threshold_af": threshold, "minimum_an": min_an},
     )
 
@@ -589,7 +604,9 @@ def evaluate_pvs1(
             metadata={"consequence": consequence},
         )
     if not lof_mechanism:
-        raise EvaluatorConfigurationError("PVS1 requires explicit assertion that LoF is an established disease mechanism")
+        raise LaboratoryDecisionNeeded(
+            f"{variant.get('gene') or 'This gene'} is not on your laboratory's list of genes in which loss of function causes disease, "
+            "so PVS1 was not applied. Add the gene under Workspace settings if it belongs there, or decide PVS1 here.")
     if not allowed:
         raise EvaluatorConfigurationError("PVS1 requires an explicit allowed_consequences list")
     terms = {t.strip() for t in str(consequence or "").replace("&", ",").split(",") if t.strip()}

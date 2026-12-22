@@ -261,13 +261,13 @@ export default function OperationsPage() {
           </> : <p className="muted">—</p>}
         </section>
 
-        <section className="panel">
-          <div className="section-heading"><div><h2>{copy.storage}</h2><p className="muted">{copy.activeProfile}: {profiles.find(p => p.status === "ACTIVE")?.name ?? "—"}</p></div></div>
+        <details className="panel" open={profiles.length > 0}><summary><strong>{copy.storage}</strong></summary>
+          <div className="section-heading"><div><p className="muted">{copy.activeProfile}: {profiles.find(p => p.status === "ACTIVE")?.name ?? "—"}</p></div></div>
           {profiles.length === 0 ? <p className="muted">{copy.noProfiles}</p> : <div className="operation-list compact">{profiles.map(profile => <div className="operation-row" key={profile.storage_profile_id}><div className="operation-main"><strong>{profile.name}</strong><small>{profile.backend_type} · {profile.storage_key}</small>{profile.deployment_target_id && <span className="metadata-line">{copy.deploymentTarget}: {profile.deployment_target_id}</span>}<span className="metadata-line">{copy.version}: {profile.version}</span></div><div className="operation-actions">{profile.status === "ACTIVE" ? <span className="badge success">{copy.active}</span> : <button className="text-button" disabled={busy} onClick={() => void activate(profile.storage_profile_id)}>{copy.activate}</button>}</div></div>)}</div>}
           <form className="manual-classification-form" onSubmit={registerStorage}>
             <label>{copy.storageName}<input value={storageProfileName} onChange={event => setStorageProfileName(event.target.value)} required maxLength={120} /></label>
             <label>{copy.storageBackend}<select value={storageBackend} onChange={event => { setStorageBackend(event.target.value as "LOCAL_FILESYSTEM" | "FIREBASE_GCS"); setStorageTargetId(""); }}>
-              <option value="LOCAL_FILESYSTEM">{copy.localFilesystem}</option><option value="FIREBASE_GCS">{copy.cloudStorage}</option>
+              <option value="LOCAL_FILESYSTEM">{copy.localFilesystem}</option>{storageTargets.some(target => target.backend_type === "FIREBASE_GCS") && <option value="FIREBASE_GCS">{copy.cloudStorage}</option>}
             </select></label>
             {storageTargets.length > 0 && <label>{copy.deploymentTarget}<select value={storageTargetId} required onChange={event => setStorageTargetId(event.target.value)}>
               <option value="">{copy.chooseDeploymentTarget}</option>
@@ -276,7 +276,7 @@ export default function OperationsPage() {
             <p>{copy.storageNote}</p>
             <button className="secondary" type="submit" disabled={busy || !storageProfileName.trim() || (storageTargets.length > 0 && !storageTargetId)}>{copy.registerStorage}</button>
           </form>
-        </section>
+        </details>
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, aliased
 from backend.app.application.analysis import enqueue_analysis, preflight_analysis_resources
 from backend.app.auth.authorization import (
     CASE_WRITE_ROLES,
+    REVIEW_ROLES,
     case_access_predicate,
     get_accessible_analysis,
     require_case_permission,
@@ -296,6 +297,8 @@ def list_candidates(
         select(
             ReanalysisCandidate,
             child_analysis.status.label("child_analysis_status"),
+            Case.case_identifier,
+            Analysis.analysis_version,
         )
         .join(Analysis, Analysis.id == ReanalysisCandidate.parent_analysis_id)
         .join(Case, Case.id == ReanalysisCandidate.case_id)
@@ -315,11 +318,13 @@ def list_candidates(
         .order_by(ReanalysisCandidate.created_at.desc())
         .limit(100)
     ).all()
-    for row, _child_analysis_status in rows:
+    for row, *_rest in rows:
         _validate_candidate_event_lineage(row, db)
     return [{
         "candidate_id": str(row.id),
         "case_id": str(row.case_id),
+        "case_identifier": case_identifier,
+        "analysis_version": version,
         "parent_analysis_id": str(row.parent_analysis_id),
         "child_analysis_id": str(row.child_analysis_id) if row.child_analysis_id else None,
         "change_event_id": str(row.change_event_id) if row.change_event_id else None,
@@ -330,7 +335,7 @@ def list_candidates(
         "child_analysis_status": child_status,
         "created_at": row.created_at,
         "acted_at": row.acted_at,
-    } for row, child_status in rows]
+    } for row, child_status, case_identifier, version in rows]
 
 
 @router.post("/analyses/{analysis_id}/reanalysis")
@@ -608,6 +613,42 @@ def execute_reanalysis_candidate(
         "candidate_id": str(candidate.id),
         "earliest_affected_step": candidate.earliest_affected_step,
     }
+
+
+class CandidateDismissal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+@router.post("/reanalysis/candidates/{candidate_id}/dismiss")
+def dismiss_reanalysis_candidate(
+    candidate_id: UUID,
+    payload: CandidateDismissal,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Record that the laboratory decided against repeating the case for this change, with the reason."""
+    require_role(principal, REVIEW_ROLES)
+    candidate = db.get(ReanalysisCandidate, candidate_id)
+    if not candidate or candidate.organization_id != principal.organization_id:
+        raise HTTPException(status_code=404, detail="Reanalysis candidate not found")
+    get_accessible_analysis(candidate.parent_analysis_id, db, principal, "write")
+    if candidate.status != "PENDING" or candidate.child_analysis_id is not None:
+        raise HTTPException(status_code=409, detail="Only a waiting reanalysis can be set to not needed.")
+    reason = payload.reason.strip()
+    if len(reason) < 10:
+        raise HTTPException(status_code=422, detail="Write the reason in at least 10 characters.")
+    candidate.status = "NOT_NEEDED"
+    candidate.acted_at = func.now()
+    AuditService(db).record(
+        event_type="REANALYSIS_NOT_NEEDED", case_id=candidate.case_id, analysis_id=candidate.parent_analysis_id,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="REANALYSIS_CANDIDATE",
+        subject_id=str(candidate.id), operation="DISMISS_REANALYSIS", reason=reason,
+        before_state={"status": "PENDING"}, after_state={"status": "NOT_NEEDED"},
+        payload={"change": candidate.reason, "trigger_type": candidate.trigger_type},
+    )
+    db.commit()
+    return {"candidate_id": str(candidate.id), "status": candidate.status}
 
 
 @router.post("/reanalysis/change-events")

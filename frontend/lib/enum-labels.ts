@@ -6,7 +6,7 @@ export const ENUM_AR: Record<string, string> = {
   // Lifecycle
   CREATED: "تم الإنشاء", QUEUED: "في قائمة الانتظار", QUEUING: "قيد الجدولة", RUNNING: "قيد التشغيل", STARTED: "بدأ",
   SUCCEEDED: "نجح", SUCCESS: "نجح", FAILED: "فشل", FAIL: "فشل", PASS: "اجتاز", WARN: "تحذير", PASS_WITH_WARNINGS: "اجتاز مع تحذيرات",
-  CANCELLED: "أُلغي", CANCEL_REQUESTED: "طُلب الإلغاء", BLOCKED: "محظور", PENDING: "معلّق", COMPLETED: "مكتمل", COMPLETE: "مكتمل",
+  CANCELLED: "أُلغي", CANCEL_REQUESTED: "طُلب الإلغاء", BLOCKED: "محظور", PENDING: "معلّق", NOT_NEEDED: "غير مطلوبة", COMPLETED: "مكتمل", COMPLETE: "مكتمل",
   IN_PROGRESS: "قيد التنفيذ", NOT_STARTED: "لم يبدأ", RETRYING: "إعادة المحاولة", RETRY: "إعادة المحاولة",
   RETRYABLE_FAILURE: "فشل قابل لإعادة المحاولة", TERMINAL_FAILURE: "فشل نهائي", RESOURCE_FAILURE: "فشل المورد",
   INTERRUPTED: "متوقف", RECOVERY_REQUIRED: "يتطلب الاستعادة", DISPATCH_FAILED: "فشل الإرسال", PREFLIGHT_FAILED: "فشل الفحص المسبق",

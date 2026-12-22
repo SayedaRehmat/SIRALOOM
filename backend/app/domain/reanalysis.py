@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
@@ -127,6 +128,17 @@ def mark_reanalysis_completed(db: Session, analysis: Analysis) -> bool:
             ReanalysisCandidate.status.in_(("PENDING", "STARTED")),
         )
     ))
+    if analysis.parent_analysis_id is not None:
+        # Every change that was already waiting for the same analysis was applied by this run too, when the run
+        # started at or before the step the change affects.
+        started_at = STEP_ORDER.get(str(((analysis.configuration or {}).get("reanalysis") or {}).get("execution_start_step")), 99)
+        for waiting in db.scalars(select(ReanalysisCandidate).where(
+                ReanalysisCandidate.parent_analysis_id == analysis.parent_analysis_id,
+                ReanalysisCandidate.child_analysis_id.is_(None), ReanalysisCandidate.status == "PENDING",
+                ReanalysisCandidate.created_at <= analysis.created_at)):
+            if started_at <= STEP_ORDER.get(waiting.earliest_affected_step, 0):
+                waiting.child_analysis_id = analysis.id
+                candidates.append(waiting)
     if not candidates:
         return False
     for candidate in candidates:
@@ -368,7 +380,86 @@ def create_change_event(db: Session, *, organization_id: UUID, trigger_type: str
     return event
 
 
+def _content(contract: dict | None, checksum: str | None) -> tuple:
+    """What a release contains: its file and every score or table file read with it, wherever they are stored."""
+    found: set[str] = set()
+
+    def collect(value) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if isinstance(item, str) and (key.endswith("sha256")) and key != "cache_manifest_sha256":
+                    found.add(item.lower())
+                elif key == "files_sha256" and isinstance(item, dict):
+                    found.update(str(v).lower() for v in item.values())
+                else:
+                    collect(item)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+
+    collect((contract or {}).get("toolchain"))
+    return str(checksum or "").lower(), tuple(sorted(found - {str(checksum or "").lower()}))
+
+
+def _superseded_analysis_ids(db: Session, organization_id: UUID) -> set[UUID]:
+    """Analyses that a finished reanalysis has replaced: only the newest one of a case is worth repeating."""
+    child, parent = aliased(Analysis), aliased(Analysis)
+    return set(db.scalars(select(parent.id).join(child, child.parent_analysis_id == parent.id).join(Case, Case.id == parent.case_id)
+                          .where(Case.organization_id == organization_id, child.status == "SUCCEEDED")))
+
+
+@dataclass(frozen=True)
+class _Affected:
+    analysis_id: UUID
+    version: str | None
+    checksum: str | None
+    added: bool = False
+
+
+def _affected_by_release(db: Session, organization_id: UUID, resource: Resource, trigger_type: str) -> tuple[list[_Affected], set[UUID]]:
+    """Finished analyses whose recorded resource plan used another release of this source, or did not have the source.
+
+    The plan names the exact registered releases of a run, so a source is recognised by its publisher and not by the
+    name the laboratory gave it. Returns the affected analyses and every analysis that has such a record.
+    """
+    planned: set[UUID] = set()
+    affected: list[_Affected] = []
+    new_content = _content((resource.metadata_json or {}).get("execution"), resource.checksum)
+    rows = db.execute(select(Analysis.id, Analysis.configuration, Analysis.reference_build).join(Case, Case.id == Analysis.case_id).where(
+        Case.organization_id == organization_id, Analysis.status == "SUCCEEDED"))
+    for analysis_id, configuration, build in rows:
+        selected = ((configuration or {}).get("resource_plan") or {}).get("selected")
+        if not selected:
+            continue
+        planned.add(analysis_id)
+        if resource.genome_build and build and resource.genome_build != build:
+            continue
+        used = [i for i in selected if str(i.get("provider") or "").casefold() == str(resource.provider or "").casefold()]
+        if any(str(i.get("resource_id")) == str(resource.id) for i in used):
+            continue
+        if used:
+            old = used[0]
+            contract = (old.get("execution") or {}).get("execution_contract")
+            if _content(contract, old.get("checksum")) != new_content:
+                affected.append(_Affected(analysis_id, old.get("version"), old.get("checksum")))
+        elif trigger_type in {"EVIDENCE_UPDATE", "POPULATION_UPDATE"}:
+            affected.append(_Affected(analysis_id, None, None, added=True))
+    return affected, planned
+
+
 def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, resource_kind: str, resource_name: str, new_version: str | None, new_checksum: str | None, resource_id: UUID | None = None, commit: bool = True) -> list[ReanalysisCandidate]:
+    changed_resource = None
+    affected: list[_Affected] = []
+    planned: set[UUID] = set()
+    # The registry says ANNOTATION_ENGINE where a snapshot says ANNOTATION: both are the same kind of change.
+    kinds = {resource_kind, *(k for k, trigger in RESOURCE_TRIGGER_TYPE.items() if resource_id is not None and trigger == trigger_type)}
+    if resource_id is not None:
+        changed_resource = db.get(Resource, resource_id)
+        if changed_resource is None or changed_resource.organization_id not in {None, organization_id}:
+            return []
+        if (changed_resource.metadata_json or {}).get("selection_mode") == "PER_GENE_VALIDATED_SPECIFICATIONS":
+            return []  # the rule sets are compared one by one (acmg/rule_change.py); this file only lists them
+        affected, planned = _affected_by_release(db, organization_id, changed_resource, trigger_type)
     statement = (
         select(AnalysisResourceSnapshot)
         .join(Analysis, Analysis.id == AnalysisResourceSnapshot.analysis_id)
@@ -376,48 +467,27 @@ def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, reso
         .where(
             Case.organization_id == organization_id,
             Analysis.status == "SUCCEEDED",
-            AnalysisResourceSnapshot.resource_kind == resource_kind,
+            AnalysisResourceSnapshot.resource_kind.in_(kinds),
             AnalysisResourceSnapshot.resource_name == resource_name,
         )
     )
-    if resource_id is not None:
+    if changed_resource is not None:
         snapshot_resource = aliased(Resource)
+        same_owner = (snapshot_resource.organization_id.is_(None) if changed_resource.organization_id is None
+                      else snapshot_resource.organization_id == organization_id)
         statement = statement.outerjoin(
             snapshot_resource, snapshot_resource.id == AnalysisResourceSnapshot.resource_id
-        )
-        changed_resource = db.get(Resource, resource_id)
-        if changed_resource is None:
-            return []
-        if changed_resource.organization_id is not None:
-            if changed_resource.organization_id != organization_id:
-                return []
-            ownership_scope = or_(
-                and_(
-                    snapshot_resource.organization_id == organization_id,
-                    snapshot_resource.provider == changed_resource.provider,
-                ),
-                and_(
-                    AnalysisResourceSnapshot.resource_id.is_(None),
-                    AnalysisResourceSnapshot.provider == changed_resource.provider,
-                ),
-            )
-        else:
-            ownership_scope = or_(
-                and_(
-                    snapshot_resource.organization_id.is_(None),
-                    snapshot_resource.provider == changed_resource.provider,
-                ),
-                and_(
-                    AnalysisResourceSnapshot.resource_id.is_(None),
-                    AnalysisResourceSnapshot.provider == changed_resource.provider,
-                ),
-            )
-        statement = statement.where(ownership_scope)
-    snapshots = db.scalars(statement).all()
+        ).where(or_(
+            and_(same_owner, snapshot_resource.provider == changed_resource.provider),
+            and_(AnalysisResourceSnapshot.resource_id.is_(None), AnalysisResourceSnapshot.provider == changed_resource.provider),
+        ))
+    affected += [_Affected(row.analysis_id, row.version, row.checksum) for row in db.scalars(statement)
+                 if row.analysis_id not in planned and (row.version, row.checksum) != (new_version, new_checksum)]
+    superseded = _superseded_analysis_ids(db, organization_id) if affected else set()
     candidates: list[ReanalysisCandidate] = []
     notification_recipients: dict[UUID, set[UUID]] = {}
-    for snapshot in snapshots:
-        if snapshot.version == new_version and snapshot.checksum == new_checksum:
+    for snapshot in affected:
+        if snapshot.analysis_id in superseded:
             continue
         event = create_change_event(db, organization_id=organization_id, trigger_type=trigger_type, resource_kind=resource_kind, resource_name=resource_name, new_version=new_version, new_checksum=new_checksum, previous_version=snapshot.version, previous_checksum=snapshot.checksum, resource_id=resource_id)
         parent = db.get(Analysis, snapshot.analysis_id)
@@ -426,7 +496,9 @@ def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, reso
         candidate = db.scalar(select(ReanalysisCandidate).where(ReanalysisCandidate.parent_analysis_id == parent.id, ReanalysisCandidate.change_event_id == event.id))
         if candidate:
             continue
-        candidate = ReanalysisCandidate(id=uuid4(), organization_id=organization_id, case_id=parent.case_id, parent_analysis_id=parent.id, change_event_id=event.id, trigger_type=trigger_type, earliest_affected_step=affected_step_for_trigger(trigger_type), reason=f"{resource_kind} resource '{resource_name}' changed from {snapshot.version or 'unversioned'} to {new_version or 'unversioned'}.", status="PENDING")
+        candidate = ReanalysisCandidate(id=uuid4(), organization_id=organization_id, case_id=parent.case_id, parent_analysis_id=parent.id, change_event_id=event.id, trigger_type=trigger_type, earliest_affected_step=affected_step_for_trigger(trigger_type), reason=(
+            f"{resource_name} {new_version or ''} was not installed when this case was analysed." if snapshot.added else
+            f"This case was analysed with {resource_name} {snapshot.version or '(no version)'}; {new_version or 'another release'} is in use now."), status="PENDING")
         created_candidate = False
         try:
             with db.begin_nested():
@@ -713,29 +785,9 @@ def scan_active_resources_for_reanalysis(
         elif requested_organization_id is not None:
             organization_ids = [requested_organization_id]
         else:
-            snapshot_resource = aliased(Resource)
             organization_ids = db.scalars(
-                select(Case.organization_id)
-                .join(Analysis, Analysis.case_id == Case.id)
-                .join(AnalysisResourceSnapshot, AnalysisResourceSnapshot.analysis_id == Analysis.id)
-                .outerjoin(snapshot_resource, snapshot_resource.id == AnalysisResourceSnapshot.resource_id)
-                .where(
-                    Analysis.status == "SUCCEEDED",
-                    AnalysisResourceSnapshot.resource_kind == str(resource.resource_type).upper(),
-                    AnalysisResourceSnapshot.resource_name == resource.name,
-                    or_(
-                        and_(
-                            snapshot_resource.organization_id.is_(None),
-                            snapshot_resource.provider == resource.provider,
-                        ),
-                        and_(
-                            AnalysisResourceSnapshot.resource_id.is_(None),
-                            AnalysisResourceSnapshot.provider == resource.provider,
-                        ),
-                    ),
-                )
-                .distinct()
-                .order_by(Case.organization_id)
+                select(Case.organization_id).join(Analysis, Analysis.case_id == Case.id)
+                .where(Analysis.status == "SUCCEEDED").distinct().order_by(Case.organization_id)
             ).all()
         for candidate_organization_id in organization_ids:
             candidates = detect_change(db, organization_id=candidate_organization_id, trigger_type=trigger_type, resource_kind=str(resource.resource_type).upper(), resource_name=resource.name, new_version=resource.version, new_checksum=resource.checksum, resource_id=resource.id)

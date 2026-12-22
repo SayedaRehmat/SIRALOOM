@@ -34,6 +34,7 @@ from backend.app.acmg.evaluators import (
     evaluate_pm1,
     evaluate_pp2_bp1,
     evaluate_pm2,
+    LaboratoryDecisionNeeded,
     evaluate_pp3_bp4,
     evaluate_pm4,
     evaluate_ps1_pm5,
@@ -411,6 +412,7 @@ class ACMGSpecificationAssessmentService:
         from backend.app.acmg.general_specification import is_general_specification
 
         general = is_general_specification(row.gene_scope)
+        variant_context["gene"] = gene
         variant_context["variant_key"] = _clinvar_variant_key(variant)
         residue_matches = _clinvar_residue_matches(db, analysis.id, variant.id) if general else None
         gene_curation = _laboratory_gene_curation(db, analysis, gene) if general else None
@@ -451,6 +453,9 @@ class ACMGSpecificationAssessmentService:
                         profile=profile,
                         evidence_ids=predictor_evidence_ids,
                     )
+                    if predictor_score is None and predictor_name.casefold() in MISSENSE_ONLY_PREDICTORS and "missense_variant" not in str(variant_context.get("consequence")):
+                        result = replace(result, reason=f"{predictor_name} scores missense changes only and this variant is "
+                                                        f"{variant_context.get('consequence') or 'of another kind'}, so the reviewer decides {criterion}.")
                     result = _splice_guard_bp4(result, variant_context, predictor_context)
                     result = _with_splicing_prediction(result, variant_context, normalized.get("splice") or {})
                     if (result.metadata or {}).get("splice_evidence") and not result.evidence_ids:
@@ -487,7 +492,7 @@ class ACMGSpecificationAssessmentService:
                     strength=None,
                     direction="UNKNOWN",
                     status="REQUIRES_REVIEW",
-                    reason=f"Required criterion configuration is unavailable: {exc}",
+                    reason=str(exc) if isinstance(exc, LaboratoryDecisionNeeded) else f"Required criterion configuration is unavailable: {exc}",
                     metadata={"configuration_state": "REQUIRES_REVIEW"},
                 ))
                 continue
@@ -1454,6 +1459,9 @@ def protein_change(normalized: dict[str, Any]) -> dict[str, Any] | None:
                 "reference_aa": THREE_LETTER[ref], "alternate_aa": THREE_LETTER[alt],
                 "protein_change": f"p.{THREE_LETTER[ref]}{position}{THREE_LETTER[alt]}"}
     return None
+
+
+MISSENSE_ONLY_PREDICTORS = frozenset({"revel", "alphamissense", "bayesdel", "vest4", "mutpred2", "varity"})
 
 
 def _variant_context(normalized: dict[str, Any]) -> dict[str, Any]:
