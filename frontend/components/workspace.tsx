@@ -578,7 +578,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   }, [analysisId]);
 
   useEffect(() => {
-    if (!analysisId) return;
+    if (!analysisId || !caseId) return;
     let cancelled = false;
     const loadAudit = async () => {
       try {
