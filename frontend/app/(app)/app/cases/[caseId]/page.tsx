@@ -345,7 +345,7 @@ export default function CaseDossierPage() {
             const defaults = grant ?? { user_id: member.user_id, can_read: false, can_write: false, can_review: false };
             const name = member.display_name || member.email || member.user_id;
             return <tr key={member.user_id}>
-              <td>{name}</td><td>{pretty(member.role)}</td>
+              <td>{name}{member.display_name && member.email ? <small className="muted" style={{ display: "block" }}>{member.email}</small> : null}</td><td>{pretty(member.role)}</td>
               <td><input type="checkbox" aria-label={t("caseAccess.read")} checked={defaults.can_read} disabled={accessSaving || defaults.can_write || defaults.can_review} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: event.target.checked })} /></td>
               <td><input type="checkbox" aria-label={t("caseAccess.write")} checked={defaults.can_write} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_write: event.target.checked })} /></td>
               <td><input type="checkbox" aria-label={t("caseAccess.review")} checked={defaults.can_review} disabled={accessSaving} onChange={(event) => void saveCaseAccess(member.user_id, { ...defaults, can_read: defaults.can_read || event.target.checked, can_review: event.target.checked })} /></td>
