@@ -562,9 +562,9 @@ class Annotation(Base):
     __table_args__ = (
         # A governed annotation observation is unique for one analysis, canonical
         # variant, provider implementation, and exact registered resource release.
-        # The partial predicate preserves compatibility with legacy observations
-        # that predate resource provenance and have resource_id=NULL; new workflow
-        # writes always carry a governed resource_id.
+        # Legacy observations without a resource never conflict (NULLs are distinct).
+        # Not a partial index: questions that do not name the resource must be able to use it,
+        # otherwise the same variants of every earlier analysis are read.
         Index(
             "uq_annotations_observation_identity",
             "analysis_id",
@@ -574,8 +574,6 @@ class Annotation(Base):
             "resource_id",
             "resource_version",
             unique=True,
-            sqlite_where=text("resource_id IS NOT NULL"),
-            postgresql_where=text("resource_id IS NOT NULL"),
         ),
         # Keyset pagination of one analysis's annotations (evidence building over a whole genome).
         Index("ix_annotations_analysis_created_id", "analysis_id", "created_at", "id"),

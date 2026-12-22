@@ -115,6 +115,7 @@ from backend.app.domain.workflow_decision import OutcomeKind, WorkflowAction, de
 from backend.app.domain.workflow_decision_persistence import record_workflow_decision
 from backend.app.infrastructure.artifacts.store import ArtifactStore
 from backend.app.infrastructure.audit.service import AuditService
+from backend.app.infrastructure.db.probe import variant_rows
 from backend.app.infrastructure.db.models import (
     ACMGAssessment,
     Analysis,
@@ -1235,20 +1236,41 @@ def _variant_class(variant) -> str:
     return "COMPLEX"
 
 
+def _trial_extract(source, target: Path) -> Path:
+    """Header and the first lines of every chromosome x variant class; some spare, as calls without the allele drop out."""
+    kept: dict[tuple, int] = {}
+    opener = gzip.open if str(source).endswith((".gz", ".bgz")) else open
+    with opener(source, "rb") as lines, open(target, "wb") as out:
+        for line in lines:
+            if line.startswith(b"#"):
+                out.write(line)
+                continue
+            fields = line.split(b"\t", 5)
+            if len(fields) < 5:
+                continue
+            ref, alt = len(fields[3]), len(fields[4])
+            stratum = (fields[0], ref == 1 and alt == 1, ref < alt, ref > alt)
+            if kept.get(stratum, 0) < 10 * TRIAL_PER_STRATUM:
+                kept[stratum] = kept.get(stratum, 0) + 1
+                out.write(line)
+    return target
+
+
 def _annotation_trial(provider, normalized_path, reference_build, genome, provider_limit, *, sample_name=None) -> dict:
     """Annotate a stratified sample (every chromosome x variant class) before the full run; never raises."""
     started = time.monotonic()
     sample: list = []
     per_stratum: dict[tuple[str, str], int] = {}
-    for _, batch in _iter_variant_batches(normalized_path, reference_build, 5000, sample_name=sample_name):
-        for variant in batch:
-            stratum = (str(variant.chromosome), _variant_class(variant))
-            if per_stratum.get(stratum, 0) >= TRIAL_PER_STRATUM:
-                continue
-            per_stratum[stratum] = per_stratum.get(stratum, 0) + 1
-            sample.append(variant)
-        if len(sample) >= TRIAL_MAX_RECORDS:
-            break
+    with tempfile.TemporaryDirectory(prefix="siraloom-trial-") as scratch:
+        # Only the chosen lines are read in full: parsing a whole genome for 1,440 records took 8 minutes.
+        extract = _trial_extract(normalized_path, Path(scratch) / "trial.vcf")
+        for _, batch in _iter_variant_batches(extract, reference_build, 5000, sample_name=sample_name):
+            for variant in batch:
+                stratum = (str(variant.chromosome), _variant_class(variant))
+                if per_stratum.get(stratum, 0) >= TRIAL_PER_STRATUM:
+                    continue
+                per_stratum[stratum] = per_stratum.get(stratum, 0) + 1
+                sample.append(variant)
     sample = sample[:TRIAL_MAX_RECORDS]
     saved = (getattr(provider, "persistent_execution_service", None),
              getattr(provider, "persistent_execution_required", False))
@@ -3400,27 +3422,19 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         Annotation.resource_version == annotation_resource.version,
                         Annotation.variant_id.in_(list(variant_ids.values())),
                     )
-                    existing_variant_ids = set(db.scalars(select(Annotation.variant_id).where(*existing_filter)).all())
+                    present = variant_rows(
+                        db, Annotation, analysis.id, variant_ids.values(),
+                        (Annotation.variant_id, Annotation.provider_version, Annotation.resource_id, Annotation.resource_version),
+                        Annotation.provider_name == provider.provider_id,
+                    )
+                    governed_identity = (provider.provider_version, annotation_resource.id, annotation_resource.version)
+                    existing_variant_ids = {row[0] for row in present if tuple(row[1:]) == governed_identity}
 
                     # Legacy/unbound or resource-drifted observations are unsafe to
                     # merge into the current governed result set. Fail closed rather
                     # than allowing the same analysis to contain scientifically
                     # ambiguous annotation releases.
-                    conflicting = db.scalar(
-                        select(Annotation.id).where(
-                            Annotation.analysis_id == analysis.id,
-                            Annotation.provider_name == provider.provider_id,
-                            Annotation.variant_id.in_(list(variant_ids.values())),
-                            or_(
-                                Annotation.provider_version != provider.provider_version,
-                                Annotation.resource_id.is_(None),
-                                Annotation.resource_id != annotation_resource.id,
-                                Annotation.resource_version.is_(None),
-                                Annotation.resource_version != annotation_resource.version,
-                            ),
-                        ).limit(1)
-                    )
-                    if conflicting is not None:
+                    if any(tuple(row[1:]) != governed_identity for row in present):
                         raise ResourceConsumptionError(
                             "ANNOTATION_OBSERVATION_IDENTITY_CONFLICT",
                             "Existing annotation observations for this analysis use a different "
@@ -4029,13 +4043,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             chunk_ids = [variant_id for _, variant_id in pending]
                             if len(db.scalars(select(Variant.id).where(Variant.id.in_(chunk_ids))).all()) != len(chunk_ids):
                                 raise RuntimeError("Canonical variant row missing during population processing")
-                            existing_codes = set(db.execute(
-                                select(PopulationObservation.variant_id, PopulationObservation.population_code).where(
-                                    PopulationObservation.analysis_id == analysis.id,
-                                    PopulationObservation.resource_id == resource.id,
-                                    PopulationObservation.variant_id.in_(chunk_ids),
-                                )
-                            ).tuples().all())
+                            existing_codes = set(variant_rows(
+                                db, PopulationObservation, analysis.id, chunk_ids,
+                                (PopulationObservation.variant_id, PopulationObservation.population_code),
+                                PopulationObservation.resource_id == resource.id,
+                            ))
                             chunk_execution = start_resource_execution(
                                 db,
                                 analysis_id=analysis.id,
