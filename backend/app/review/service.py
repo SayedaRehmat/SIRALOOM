@@ -129,6 +129,8 @@ def _evidence_context_dict(evidence: Evidence) -> dict:
 
 
 def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> dict:
+    from backend.app.review.awaiting import described_variant, display_fields
+
     analysis = db.get(Analysis, analysis_id)
     if not analysis:
         raise ReviewError("Analysis not found")
@@ -149,6 +151,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         .where(ReviewAction.analysis_id == analysis_id, ReviewAction.variant_id == variant_id)
         .order_by(ReviewAction.sequence_number)
     ))
+    variant = db.get(Variant, variant_id)
     case = db.get(Case, analysis.case_id)
     phenotypes = list(db.scalars(
         select(PhenotypeObservation)
@@ -289,6 +292,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
             "observations": [{"id": str(q.id), "artifact_id": str(q.artifact_id) if q.artifact_id else None, "metric_name": q.metric_name, "metric_value": q.metric_value, "metric_unit": q.metric_unit, "status": q.status, "source": q.source, "source_version": q.source_version, "metadata": q.metadata_json or {}, "created_at": q.created_at.isoformat()} for q in qc_observations],
             "latest_assessment": {"id": str(qc_assessments[0].id), "status": qc_assessments[0].status, "gate_status": qc_assessments[0].gate_status, "profile_name": qc_assessments[0].profile_name, "profile_version": qc_assessments[0].profile_version, "metrics": qc_assessments[0].metrics_json or {}, "evaluated_rules": qc_assessments[0].evaluated_rules or [], "reviewer_note": qc_assessments[0].reviewer_note, "reviewed_by": qc_assessments[0].reviewed_by, "reviewed_at": qc_assessments[0].reviewed_at.isoformat() if qc_assessments[0].reviewed_at else None} if qc_assessments else None,
         },
+        "variant": described_variant(variant, display_fields(db, analysis_id, [variant_id]).get(variant_id, {})) if variant else None,
         "variant_context": {
             # VEP annotations carry {"symbol", "gene_id"}; the page and other readers expect the symbol.
             "gene": (gene.get("symbol") if isinstance(gene, dict) else gene) or None,
@@ -715,6 +719,8 @@ def _refresh_classification_after_criterion_review(
         strength = source.get("strength") or item.get("strength")
         direction = (source.get("direction") or automated.get("direction") or item.get("direction")
                      or ("BENIGN" if row.criterion.startswith("B") else "PATHOGENIC"))
+        if direction == "UNKNOWN":  # the rule could not run (configuration missing); the reviewer decided it
+            direction = "BENIGN" if row.criterion.startswith("B") else "PATHOGENIC"
         if not strength:
             needs_reassessment(f"Reviewed criterion {row.criterion} lacks a supported strength.")
             return
@@ -1000,10 +1006,15 @@ def _review_points(rows) -> dict:
         reviewed = row.state in {"ACCEPTED", "MODIFIED"}
         source = (row.final_assessment if reviewed else row.automated_assessment) or {}
         met = reviewed or bool(source.get("applicable")) or str(source.get("status") or "").upper() in {"PROPOSED", "MET"}
-        if not met or not source.get("strength") or not source.get("direction"):
+        # A reviewer decides strength, not direction: the direction is the criterion's own.
+        direction = (source.get("direction") or (row.automated_assessment or {}).get("direction")
+                     or ("BENIGN" if row.criterion.startswith("B") else "PATHOGENIC"))
+        if direction not in {"PATHOGENIC", "BENIGN"}:
+            direction = "BENIGN" if row.criterion.startswith("B") else "PATHOGENIC"
+        if not met or not source.get("strength"):
             continue
         counted.append(CriterionAssessment(
-            criterion=row.criterion, strength=str(source["strength"]), direction=str(source["direction"]),
+            criterion=row.criterion, strength=str(source["strength"]), direction=direction,
             status="PROPOSED",
         ))
     try:

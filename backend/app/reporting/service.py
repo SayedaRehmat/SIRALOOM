@@ -348,8 +348,11 @@ def final_report_eligibility(
             "Classification records reference variants absent from the analysis input: "
             + ", ".join(sorted(str(value) for value in unlinked_variants))
         )
-    if not latest:
-        errors.append("No variant classification is available for final reporting")
+    from backend.app.review.set_aside import set_aside_ids
+
+    for variant_id in set_aside_ids(db, analysis_id):  # considered and not reported: needs no class
+        if variant_id in latest and latest[variant_id].review_status != "APPROVED":
+            latest.pop(variant_id)
     for variant_id, row in latest.items():
         if row.review_status != "APPROVED" or row.state != "FINAL":
             errors.append(f"Variant {variant_id} classification is not FINAL + APPROVED")
@@ -726,6 +729,17 @@ def _hgvs_check(finding: dict[str, Any], normalized: dict[str, Any]) -> dict[str
     return check_finding(finding, strand=strand, effect=normalized.get("effect") or finding.get("consequence"))
 
 
+def _set_aside_disclosure(db: Session, analysis_id) -> str:
+    """How many candidates were considered and are not reported: the report must not read as if there were none."""
+    from backend.app.review.set_aside import set_aside_summary
+
+    count = sum(set_aside_summary(db, analysis_id).values())
+    if not count:
+        return ""
+    return (f" {count} further rare variant(s) that could affect a gene were considered by the reviewer and are not reported, because "
+            "they did not fit the patient or the evidence was not sufficient. They were not given a formal class; the laboratory keeps the list.")
+
+
 def _excluded_record_disclosure(db: Session, analysis_id) -> str:
     """Records set aside rather than interpreted: named in the report so absence is never implied."""
     steps = {
@@ -1100,6 +1114,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "clinical findings. Unresolved sample genotype encodings that could affect an "
             "SNV/INDEL call remain subject to the normal review gate. Clinical use requires validation of the deployed product/workflow, qualified review, "
             "and applicable quality/regulatory controls."
+            + _set_aside_disclosure(db, analysis.id)
             + _excluded_record_disclosure(db, analysis.id)
         ),
         "recommendations": case.clinical_context.get("recommendations"),

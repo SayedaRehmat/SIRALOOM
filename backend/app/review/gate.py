@@ -13,7 +13,8 @@ from backend.app.infrastructure.db.models import Analysis, Classification
 
 
 def classification_gate_complete(db: Session, analysis_id: UUID) -> bool:
-    """True when every variant in the interpretation scope has an approved, final classification.
+    """True when every variant in the interpretation scope has an approved, final classification
+    or was set aside by a reviewer.
 
     The same scope decides which variants the ACMG step assesses and which the report requires,
     so the workflow is resumed exactly when the report gate can be met.
@@ -33,6 +34,9 @@ def classification_gate_complete(db: Session, analysis_id: UUID) -> bool:
     else:
         # Only the partitions that hold candidates are opened, not the list of a whole genome.
         required = set(scope.variant_ids) - (outside_manifest(db, analysis, scope.variant_ids) or set())
+    from backend.app.review.set_aside import set_aside_ids
+
+    required = required - set_aside_ids(db, analysis_id)  # considered by a reviewer and not reported
     return all(
         v in latest and latest[v].review_status == "APPROVED" and latest[v].state == "FINAL"
         for v in required

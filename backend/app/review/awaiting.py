@@ -29,32 +29,87 @@ def suggested_class(criteria: list[dict]) -> str | None:
     return "CONFLICTING" if result.state == "REQUIRES_REVIEW" else result.classification
 
 
-def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
-    from backend.app.infrastructure.db.models import ACMGAssessment, Annotation, Classification, Variant
+def proposed_criteria(db, analysis_id: UUID) -> dict[UUID, list[dict]]:
+    """Criteria that count so far (proposed, accepted or changed by a person) of every assessed variant."""
+    from backend.app.infrastructure.db.models import ACMGAssessment
 
-    classified = select(Classification.variant_id).where(Classification.analysis_id == analysis_id)
     criteria: dict[UUID, list[dict]] = defaultdict(list)
-    for variant_id, criterion, detail in db.execute(select(
-        ACMGAssessment.variant_id, ACMGAssessment.criterion, ACMGAssessment.automated_assessment,
-    ).where(ACMGAssessment.analysis_id == analysis_id, ACMGAssessment.state == "PROPOSED",
-            ACMGAssessment.variant_id.not_in(classified)).order_by(ACMGAssessment.criterion)):
-        detail = detail or {}
-        criteria[variant_id].append({"criterion": criterion, "strength": detail.get("strength"), "direction": detail.get("direction"),
-                                     "combination_method": detail.get("combination_method")})
-    ranked = sorted(((vid, suggested_class(rows), rows) for vid, rows in criteria.items()),
-                    key=lambda r: (_ORDER.get(r[1] or "CONFLICTING", 2), -len(r[2]), str(r[0])))
-    shown = ranked[:limit]
-    ids = [vid for vid, _, _ in shown]
-    variants = {v.id: v for v in db.scalars(select(Variant).where(Variant.id.in_(ids)))} if ids else {}
-    genes: dict[UUID, str | None] = {}
-    for variant_id, payload in db.execute(select(Annotation.variant_id, Annotation.payload).where(
-            Annotation.analysis_id == analysis_id, Annotation.variant_id.in_(ids)).order_by(Annotation.created_at)) if ids else ():
-        from backend.app.reporting.variant_report import annotation_display_fields
+    query = select(ACMGAssessment.variant_id, ACMGAssessment.criterion, ACMGAssessment.state,
+                   ACMGAssessment.automated_assessment, ACMGAssessment.final_assessment,
+                   ).where(ACMGAssessment.analysis_id == analysis_id).order_by(ACMGAssessment.criterion)
+    for variant_id, criterion, state, automated, final in db.execute(query):
+        rows = criteria[variant_id]  # a candidate without any proposed criterion is listed too: nothing may wait unseen
+        if state not in {"PROPOSED", "ACCEPTED", "MODIFIED"}:
+            continue
+        automated = automated or {}
+        detail = {**automated, **((final or {}) if state != "PROPOSED" else {})}
+        direction = detail.get("direction")
+        if direction not in {"PATHOGENIC", "BENIGN"}:
+            direction = "BENIGN" if criterion.startswith("B") else "PATHOGENIC"
+        rows.append({"criterion": criterion, "strength": detail.get("strength"), "direction": direction,
+                     "combination_method": automated.get("combination_method")})
+    return criteria
 
-        gene = annotation_display_fields((payload or {}).get("normalized") or {})[0]
-        genes[variant_id] = str(gene) if gene else genes.get(variant_id)
-    return {"total": len(ranked), "items": [{
-        "variant_id": str(vid), "gene": genes.get(vid), "chromosome": variants[vid].chromosome, "position": variants[vid].position,
-        "reference": variants[vid].reference, "alternate": variants[vid].alternate, "suggested_class": suggestion,
-        "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows],
-    } for vid, suggestion, rows in shown if vid in variants]}
+
+def display_fields(db, analysis_id: UUID, ids: list[UUID]) -> dict[UUID, dict]:
+    from backend.app.infrastructure.db.models import Annotation
+    from backend.app.reporting.variant_report import annotation_display_fields
+
+    found: dict[UUID, dict] = {}
+    for start in range(0, len(ids), 5000):
+        for variant_id, payload in db.execute(select(Annotation.variant_id, Annotation.payload).where(
+                Annotation.analysis_id == analysis_id, Annotation.variant_id.in_(ids[start:start + 5000]),
+        ).order_by(Annotation.created_at).execution_options(yield_per=200)):
+            normalized = (payload or {}).get("normalized") or {}
+            gene, _, consequence, protein = annotation_display_fields(normalized)
+            if gene or variant_id not in found:
+                hgvs = normalized.get("hgvs") if isinstance(normalized.get("hgvs"), dict) else {}
+                found[variant_id] = {"gene": str(gene) if gene else None, "consequence": str(consequence or ""),
+                                     "coding_change": hgvs.get("c"), "protein_change": str(protein) if protein else None}
+    return found
+
+
+def described_variant(variant, fields: dict) -> dict:
+    return {"variant_id": str(variant.id), "gene": None, "consequence": None, **fields, "chromosome": variant.chromosome,
+            "position": variant.position, "reference": variant.reference, "alternate": variant.alternate}
+
+
+def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
+    from backend.app.application.triage import IMPACT_ORDER, consequence_impact
+    from backend.app.infrastructure.db.candidate_set_asides import CandidateSetAside
+    from backend.app.infrastructure.db.models import Analysis, Variant
+    from backend.app.review.set_aside import undecided
+
+    aside = list(db.scalars(select(CandidateSetAside).where(
+        CandidateSetAside.analysis_id == analysis_id, CandidateSetAside.withdrawn_at.is_(None),
+    ).order_by(CandidateSetAside.decided_at.desc(), CandidateSetAside.variant_id).limit(200)))
+    analysis = db.get(Analysis, analysis_id)
+    state = undecided(db, analysis)
+    assessed = proposed_criteria(db, analysis_id)
+    criteria = {vid: assessed.get(vid, []) for vid in state["open"] - state["classified"]}
+    fields = display_fields(db, analysis_id, list({*criteria, *(row.variant_id for row in aside)}))
+
+    def rank(item):
+        vid, suggestion, rows = item
+        impact = IMPACT_ORDER[consequence_impact(fields.get(vid, {}).get("consequence"))]
+        # A truncating change without a criterion yet stands above VUS: it is what a reviewer opens next.
+        order = _ORDER[suggestion] if suggestion else 2 if rows or impact == 3 else 3.5
+        return order, -len(rows), -impact, str(vid)
+
+    ranked = sorted(((vid, suggested_class(rows), rows) for vid, rows in criteria.items()), key=rank)
+    shown = ranked[:limit]
+    wanted = [vid for vid, _, _ in shown] + [row.variant_id for row in aside]
+    variants = {v.id: v for v in db.scalars(select(Variant).where(Variant.id.in_(wanted)))} if wanted else {}
+
+    def described(vid):
+        return described_variant(variants[vid], fields.get(vid, {}))
+
+    return {
+        "total": len(ranked),
+        "items": [{**described(vid), "suggested_class": suggestion, "can_set_aside": vid in state["can_set_aside"],
+                   "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows]}
+                  for vid, suggestion, rows in shown if vid in variants],
+        "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),
+        "set_aside": [{**described(row.variant_id), "reason_code": row.reason_code, "reason": row.reason,
+                       "decided_at": row.decided_at.isoformat()} for row in aside if row.variant_id in variants],
+    }

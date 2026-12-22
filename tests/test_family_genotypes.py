@@ -169,3 +169,30 @@ def test_sample_identity_qc_runs_on_a_real_analysis_record(tmp_path, monkeypatch
         result = run_for_analysis(db, analysis.id, max_trio_error_rate=0.5)
         assert result["trio_check"] is not None
         assert db.scalars(select(TechnicalQCObservation).where(TechnicalQCObservation.metric_name == TRIO_METRIC)).one()
+
+
+def test_an_allele_listed_twice_in_a_merged_family_file_gives_one_call_the_informative_one():
+    """Northside customer walk: a merged DRAGEN trio repeats chr20:32964023 C>T; the import stopped with a database error."""
+    from backend.app.domain.family_genotypes import SampleGenotype, one_call_per_allele
+
+    vid = _vid(1000, "A", "G")
+    at = ("chr2", "1000")
+    calls = [SampleGenotype(vid, "dad", "./.", None, None, None, at), SampleGenotype(vid, "mom", "0/.", 27, 39, None, at),
+             SampleGenotype(vid, "dad", "0/1", 33, 39, "21,12", at), SampleGenotype(vid, "mom", "./.", None, None, None, at),
+             SampleGenotype(_vid(2000, "C", "T"), "dad", "0/0", 30, 50, "30,0", ("chr2", "2000"))]
+    result = [(c.sample, c.genotype, repeated) for c, repeated in one_call_per_allele(calls)]
+    assert result == [("dad", "0/1", ["./.", "0/1"]), ("mom", "0/.", ["0/.", "./."]), ("dad", "0/0", [])]
+
+
+def test_the_patients_genotype_in_the_second_record_of_an_allele_is_not_hidden_by_the_first():
+    from backend.app.domain.sample_call import combine_repeated_records
+    from backend.app.domain.schemas import CanonicalVariant
+
+    def record(alt, genotype, dosage, position=10):
+        return CanonicalVariant(genome_build="GRCh38", chromosome="20", position=position, reference="C", alternate=alt,
+                                sample_call={"source_genotype": genotype, "genotype": genotype, "selected_alt_dosage": dosage})
+
+    out = list(combine_repeated_records([record("T", "./.", 0), record("G", "0/1", 1), record("T", "0/1", 1), record("T", "0/0", 0, 11)]))
+    assert [v.sample_call["genotype"] for v in out] == ["0/1", "0/1", "0/1", "0/0"]
+    assert out[0].sample_call["repeated_record_genotypes"] == ["./.", "0/1"]
+    assert "repeated_record_genotypes" not in out[1].sample_call and "repeated_record_genotypes" not in out[3].sample_call

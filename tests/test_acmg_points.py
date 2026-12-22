@@ -52,3 +52,16 @@ def test_review_bundle_points_follow_reviewer_decisions():
     assert points["total"] == 5  # PVS1 downgraded by reviewer to Strong (4) + PM2_Supporting (1)
     assert points["classification"] == "VUS"
     assert [c["criterion"] for c in points["contributions"]] == ["PVS1", "PM2"]
+
+
+def test_a_criterion_accepted_on_the_page_still_counts():
+    """Customer walk: accepting PVS1 and PM2 turned the shown total from 9 points to 0, because a decision stores no direction."""
+    from types import SimpleNamespace
+    from backend.app.review.service import _review_points
+
+    def row(criterion, strength, automated_direction):
+        return SimpleNamespace(criterion=criterion, state="ACCEPTED", final_assessment={"decision": "ACCEPT", "strength": strength},
+                               automated_assessment={"strength": None, "direction": automated_direction})
+    points = _review_points([row("PVS1", "VERY_STRONG", "UNKNOWN"), row("PM2", "SUPPORTING", "PATHOGENIC")])
+    assert (points["total"], points["classification"]) == (9, "LIKELY_PATHOGENIC")
+    assert _review_points([row("BS1", "STRONG", "UNKNOWN")])["total"] == -4

@@ -12,7 +12,6 @@ from backend.app.application.analysis import resume_analysis
 from backend.app.auth.authorization import (
     REVIEW_ROLES,
     get_accessible_analysis,
-    get_analysis_variant_ids,
     require_role,
 )
 from backend.app.auth.principal import Principal, get_current_principal
@@ -21,10 +20,8 @@ from backend.app.domain.workflow_human_gate import HumanGateDecision, resolve_hu
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import (
     Analysis,
-    Annotation,
     Classification,
     Report,
-    ReportabilityDecision,
     WorkflowStep,
 )
 from backend.app.infrastructure.db.session import get_db
@@ -37,89 +34,6 @@ class HumanGateRequest(BaseModel):
     reason: str = Field(min_length=1)
     expected_attempt: int = Field(ge=1)
     inputs_changed: bool = False
-
-
-def _classification_gate_ready(db: Session, analysis_id: UUID) -> bool:
-    analysis = db.get(Analysis, analysis_id)
-    if analysis is None:
-        return False
-    annotated_variant_ids = set(
-        db.scalars(
-            select(Annotation.variant_id)
-            .where(Annotation.analysis_id == analysis_id)
-            .distinct()
-        ).all()
-    )
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if manifest_variant_ids is not None and annotated_variant_ids != manifest_variant_ids:
-        return False
-    expected_variant_ids = (
-        manifest_variant_ids if manifest_variant_ids is not None else annotated_variant_ids
-    )
-    if not expected_variant_ids:
-        return False
-
-    rows = list(
-        db.scalars(
-            select(Classification)
-            .where(Classification.analysis_id == analysis_id)
-            .order_by(Classification.variant_id, Classification.version.desc())
-        )
-    )
-    latest: dict[UUID, Classification] = {}
-    for row in rows:
-        latest.setdefault(row.variant_id, row)
-    return (
-        set(latest) == expected_variant_ids
-        and all(
-            latest[variant_id].state == "FINAL"
-            and latest[variant_id].review_status == "APPROVED"
-            for variant_id in expected_variant_ids
-        )
-    )
-
-
-def _reportability_gate_ready(db: Session, analysis_id: UUID) -> bool:
-    analysis = db.get(Analysis, analysis_id)
-    if analysis is None:
-        return False
-    rows = list(
-        db.scalars(
-            select(Classification)
-            .where(Classification.analysis_id == analysis_id)
-            .order_by(Classification.variant_id, Classification.version.desc())
-        )
-    )
-    latest: dict[UUID, Classification] = {}
-    for row in rows:
-        latest.setdefault(row.variant_id, row)
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if (
-        not latest
-        or (
-            manifest_variant_ids is not None
-            and set(latest) != manifest_variant_ids
-        )
-    ):
-        return False
-    for variant_id, classification in latest.items():
-        if classification.state != "FINAL" or classification.review_status != "APPROVED":
-            return False
-        decision = db.scalar(
-            select(ReportabilityDecision)
-            .where(
-                ReportabilityDecision.analysis_id == analysis_id,
-                ReportabilityDecision.variant_id == variant_id,
-            )
-            .order_by(ReportabilityDecision.version.desc())
-        )
-        if (
-            decision is None
-            or decision.status != "FINAL"
-            or decision.classification_id != classification.id
-        ):
-            return False
-    return True
 
 
 def _acceptance_allowed(db: Session, analysis: Analysis, step: WorkflowStep) -> None:
@@ -140,16 +54,20 @@ def _acceptance_allowed(db: Session, analysis: Analysis, step: WorkflowStep) -> 
                 },
             )
     elif step.step_id == "review":
-        if not _classification_gate_ready(db, analysis.id):
+        from backend.app.workflows.variant import _classification_review_gate_ready
+
+        if not _classification_review_gate_ready(db, analysis.id):
             raise HTTPException(
                 status_code=409,
                 detail={
                     "code": "CLASSIFICATION_REVIEW_INCOMPLETE",
-                    "message": "All latest classifications must be FINAL and APPROVED before the review gate can be released.",
+                    "message": "Every candidate must have an approved class or be set aside before the review gate can be released.",
                     "next_step": "review",
                 },
             )
     elif step.step_id == "reportability":
+        from backend.app.workflows.variant import _reportability_gate_ready
+
         if not _reportability_gate_ready(db, analysis.id):
             raise HTTPException(
                 status_code=409,

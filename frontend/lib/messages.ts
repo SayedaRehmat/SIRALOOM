@@ -1586,6 +1586,31 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.noCriterionYet"
+  | "review.asideChoose"
+  | "review.asideRefused"
+  | "review.asideTitle"
+  | "review.asideHelp"
+  | "review.asideReason"
+  | "review.asideNote"
+  | "review.asideChosen"
+  | "review.asideAll"
+  | "review.asideAllNeedsReason"
+  | "review.asideList"
+  | "review.asideBack"
+  | "review.asideDone"
+  | "review.asideUndone"
+  | "review.aside.PHENOTYPE_DOES_NOT_FIT"
+  | "review.aside.INHERITANCE_DOES_NOT_FIT"
+  | "review.aside.NOT_ENOUGH_EVIDENCE"
+  | "review.aside.LIKELY_NOT_DISEASE_CAUSING"
+  | "review.aside.TECHNICAL_ARTEFACT"
+  | "review.aside.OTHER"
+  | "review.dismiss"
+  | "review.editFamily"
+  | "review.criteria.counting"
+  | "review.criteria.judgement"
+  | "review.criteria.notMet"
   | "review.refreshHelp"
   | "review.select"
   | "review.dossier"
@@ -2098,10 +2123,35 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.refresh": "Refresh clinical queue",
     "review.queue": "CLINICAL QUEUE",
     "review.awaiting": "Waiting for your class",
-    "review.awaitingHelp": "These variants have evidence, but no class was recorded because something needs a person. The class shown is what the criteria so far point to. It is not stored and cannot be reported.",
+    "review.awaitingHelp": "No class was recorded for these, because a person must decide. The class shown is what the criteria point to so far; it is not stored.",
     "review.suggested": "Suggested",
-    "review.suggestedNone": "needs your combination",
+    "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.noCriterionYet": "No criterion met yet",
+    "review.asideChoose": "Choose",
+    "review.asideRefused": "This one points to disease or is being reviewed. It needs its own decision.",
+    "review.asideTitle": "Considered, not reported",
+    "review.asideHelp": "Every candidate needs a decision before the report. Give a class to the ones that may explain the patient. The others can be closed here with a reason; the report says how many were considered.",
+    "review.asideReason": "Reason",
+    "review.asideNote": "Note (needed to close all at once)",
+    "review.asideChosen": "Close chosen",
+    "review.asideAll": "Close all others",
+    "review.asideAllNeedsReason": "Write a note first",
+    "review.asideList": "Closed, not reported",
+    "review.asideBack": "Bring back",
+    "review.asideDone": "Closed as not reported.",
+    "review.asideUndone": "The variant is open again.",
+    "review.aside.PHENOTYPE_DOES_NOT_FIT": "Does not fit the patient's findings",
+    "review.aside.INHERITANCE_DOES_NOT_FIT": "Does not fit the inheritance",
+    "review.aside.NOT_ENOUGH_EVIDENCE": "Not enough evidence",
+    "review.aside.LIKELY_NOT_DISEASE_CAUSING": "Unlikely to cause disease",
+    "review.aside.TECHNICAL_ARTEFACT": "Technical artefact",
+    "review.aside.OTHER": "Other",
+    "review.dismiss": "Close message",
+    "review.editFamily": "Change family members in the Family tab",
+    "review.criteria.counting": "Counting now",
+    "review.criteria.judgement": "Needs your judgement",
+    "review.criteria.notMet": "Not met or not applicable",
     "review.none": "No review candidates",
     "review.refreshHelp": "Variants appear here once a class is proposed. Open the Variants tab to decide the criteria of a variant.",
     "review.select": "Select a variant",
@@ -3970,10 +4020,35 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.refresh": "تحديث قائمة المراجعة السريرية",
     "review.queue": "قائمة المراجعة السريرية",
     "review.awaiting": "بانتظار تصنيفك",
-    "review.awaitingHelp": "لهذه المتغيرات أدلة، لكن لم يُسجَّل تصنيف لأن شيئاً ما يحتاج إلى قرار بشري. التصنيف المعروض هو ما تشير إليه المعايير حتى الآن، ولا يُحفظ ولا يمكن إدراجه في التقرير.",
+    "review.awaitingHelp": "لم يُسجَّل تصنيف لهذه المتغيرات لأن القرار يحتاج إلى شخص. التصنيف المعروض هو ما تشير إليه المعايير حتى الآن ولا يُحفظ.",
     "review.suggested": "مقترح",
-    "review.suggestedNone": "يحتاج إلى جمعك للمعايير",
+    "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.noCriterionYet": "لا يوجد معيار مستوفى بعد",
+    "review.asideChoose": "اختيار",
+    "review.asideRefused": "يشير هذا المتغير إلى مرض أو هو قيد المراجعة، ويحتاج إلى قرار خاص به.",
+    "review.asideTitle": "نُظر فيه ولن يُدرج في التقرير",
+    "review.asideHelp": "يحتاج كل متغير مرشح إلى قرار قبل التقرير. صنّف ما قد يفسّر حالة المريض، وأغلق البقية هنا مع ذكر السبب. يذكر التقرير عدد المتغيرات التي نُظر فيها.",
+    "review.asideReason": "السبب",
+    "review.asideNote": "ملاحظة (مطلوبة لإغلاق الكل دفعة واحدة)",
+    "review.asideChosen": "إغلاق المختار",
+    "review.asideAll": "إغلاق كل البقية",
+    "review.asideAllNeedsReason": "اكتب ملاحظة أولاً",
+    "review.asideList": "مغلق ولن يُدرج في التقرير",
+    "review.asideBack": "إعادة الفتح",
+    "review.asideDone": "أُغلق دون إدراجه في التقرير.",
+    "review.asideUndone": "أُعيد فتح المتغير.",
+    "review.aside.PHENOTYPE_DOES_NOT_FIT": "لا يوافق علامات المريض",
+    "review.aside.INHERITANCE_DOES_NOT_FIT": "لا يوافق نمط الوراثة",
+    "review.aside.NOT_ENOUGH_EVIDENCE": "أدلة غير كافية",
+    "review.aside.LIKELY_NOT_DISEASE_CAUSING": "من غير المرجح أن يسبب مرضاً",
+    "review.aside.TECHNICAL_ARTEFACT": "خطأ تقني",
+    "review.aside.OTHER": "أخرى",
+    "review.dismiss": "إغلاق الرسالة",
+    "review.editFamily": "تعديل أفراد العائلة في تبويب العائلة",
+    "review.criteria.counting": "محسوب الآن",
+    "review.criteria.judgement": "يحتاج إلى حكمك",
+    "review.criteria.notMet": "غير مستوفى أو غير منطبق",
     "review.none": "لا توجد متغيرات مرشحة للمراجعة",
     "review.refreshHelp": "تظهر المتغيرات هنا بعد اقتراح تصنيف. افتح تبويب المتغيرات لاتخاذ قرار بشأن معايير المتغير.",
     "review.select": "اختر متغيرًا",

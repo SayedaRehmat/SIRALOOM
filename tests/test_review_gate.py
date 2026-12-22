@@ -33,6 +33,7 @@ def _run(monkeypatch, rows, manifest, in_scope):
     monkeypatch.setattr(gate, "outside_manifest", lambda _db, _a, ids: set(ids) - manifest)
     monkeypatch.setattr(gate, "compute_candidate_scope",
                         lambda _db, _a: CandidateScope("CLINICAL_CANDIDATES", 0.05, frozenset(in_scope), len(manifest), len(in_scope), 0, 0))
+    monkeypatch.setattr("backend.app.review.set_aside.set_aside_ids", lambda *_: set())
     return gate.classification_gate_complete(_DB(rows), uuid4())
 
 

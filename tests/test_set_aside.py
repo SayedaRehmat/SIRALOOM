@@ -1,0 +1,87 @@
+"""Seen on screen: the report asked for a class on all 21 candidates; a real exome has hundreds, and a case without a
+finding could not be reported at all."""
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import select
+
+from backend.app.api.v1.review import SetAsideRequest, bring_candidate_back, review_awaiting, set_candidates_aside
+from backend.app.infrastructure.db.candidate_set_asides import CandidateSetAside
+from backend.app.infrastructure.db.models import ACMGAssessment, AuditEvent, Classification, Variant
+from backend.app.reporting.reportability import final_reportability_state
+from backend.app.reporting.service import _set_aside_disclosure
+from backend.app.review.gate import classification_gate_complete
+from tests.test_review_queue import seed
+
+
+@pytest.fixture
+def case(monkeypatch):
+    from backend.app.domain import candidate_scope
+    from backend.app.domain.candidate_scope import CandidateScope
+
+    db, principal, analysis, classified = seed()
+    db.query(Classification).delete()
+    ids = [classified.id]
+    for position, criteria in ((1, ()), (2, (("PVS1", "VERY_STRONG"), ("PM2", "SUPPORTING")))):
+        row = Variant(id=uuid4(), genome_build="GRCh38", chromosome="20", position=position, reference="C", alternate="T",
+                      normalization_status="NORMALIZED", canonical_key=f"k{position}", identifiers={})
+        db.add(row)
+        db.flush()
+        for criterion, strength in criteria:
+            db.add(ACMGAssessment(id=uuid4(), variant_id=row.id, analysis_id=analysis.id, framework_name="ACMG/AMP", framework_version="2015",
+                                  criterion=criterion, state="PROPOSED",
+                                  automated_assessment={"strength": strength, "direction": "PATHOGENIC", "combination_method": "STANDARD_ACMG_AMP"}))
+        ids.append(row.id)
+    db.commit()
+    scope = CandidateScope("CLINICAL_CANDIDATES", 0.02, frozenset(ids), len(ids), len(ids), 0, 0)
+    for target in (candidate_scope, __import__("backend.app.review.gate", fromlist=["x"])):
+        monkeypatch.setattr(target, "compute_candidate_scope", lambda *_: scope)
+    monkeypatch.setattr("backend.app.domain.variant_manifest.outside_manifest", lambda *_: set())
+    monkeypatch.setattr("backend.app.review.gate.outside_manifest", lambda *_: set())
+    return db, principal, analysis, ids
+
+
+def close(case, **body):
+    db, principal, analysis, _ = case
+    return set_candidates_aside(analysis.id, SetAsideRequest(**body), db=db, principal=principal)
+
+
+def test_closing_the_rest_leaves_the_disease_variant_for_its_own_decision(case):
+    db, principal, analysis, (first, second, strong) = case
+    result = close(case, reason_code="PHENOTYPE_DOES_NOT_FIT", reason="No match with the findings")
+    assert result == {"set_aside": 2, "still_open": 1}
+    assert not classification_gate_complete(db, analysis.id)
+    listed = review_awaiting(analysis.id, db=db, principal=principal)
+    assert {i["variant_id"] for i in listed["set_aside"]} == {str(first), str(second)}
+    assert [(i["variant_id"], i["can_set_aside"]) for i in listed["items"]] == [(str(strong), False)]
+    with pytest.raises(HTTPException) as refused:
+        close(case, variant_ids=[strong], reason_code="OTHER", reason="not wanted")
+    assert refused.value.status_code == 422
+    event = db.scalar(select(AuditEvent).where(AuditEvent.event_type == "CANDIDATES_SET_ASIDE"))
+    assert event.after_state["count"] == 2 and event.reason == "No match with the findings"
+
+
+def test_a_case_without_a_finding_can_be_reported_and_says_what_was_considered(case):
+    db, _, analysis, ids = case
+    db.query(ACMGAssessment).delete()
+    db.commit()
+    assert any("no decision" in e or "No variant classification" in e for e in final_reportability_state(db, analysis.id)[1])
+    close(case, reason_code="NOT_ENOUGH_EVIDENCE", reason="Reviewed one by one")
+    assert classification_gate_complete(db, analysis.id)
+    assert final_reportability_state(db, analysis.id) == (True, [])
+    assert "3 further rare variant(s)" in _set_aside_disclosure(db, analysis.id)
+
+
+def test_a_closed_candidate_can_be_brought_back_and_closed_again(case):
+    db, principal, analysis, (first, *_) = case
+    close(case, variant_ids=[first], reason_code="TECHNICAL_ARTEFACT")
+    bring_candidate_back(analysis.id, first, db=db, principal=principal)
+    close(case, variant_ids=[first], reason_code="INHERITANCE_DOES_NOT_FIT")
+    rows = db.scalars(select(CandidateSetAside).where(CandidateSetAside.variant_id == first)).all()
+    assert sorted(r.withdrawn_at is None for r in rows) == [False, True]
+
+
+def test_all_at_once_needs_a_written_reason(case):
+    with pytest.raises(HTTPException):
+        close(case, reason_code="PHENOTYPE_DOES_NOT_FIT")

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from uuid import UUID
 
 from sqlalchemy import select
@@ -11,6 +11,46 @@ from sqlalchemy.orm import Session
 from backend.app.domain.variant_manifest import partition_calls
 from backend.app.infrastructure.db.bulk import chunks
 from backend.app.infrastructure.db.models import Annotation
+
+
+def call_strength(call: dict | None) -> int:
+    """How much one VCF record says about this allele: carried 3, fully called without it 2, partly called 1, nothing 0."""
+    call = call or {}
+    if int(call.get("selected_alt_dosage") or 0) > 0:
+        return 3
+    genotype = str(call.get("source_genotype") or call.get("genotype") or "")
+    alleles = [a for a in genotype.replace("|", "/").split("/") if a]
+    called = [a for a in alleles if a != "."]
+    return 0 if not called else 2 if len(called) == len(alleles) else 1
+
+
+def combine_repeated_records(variants: Iterable) -> Iterator:
+    """Give every record of an allele that the VCF lists more than once the same, most informative sample call.
+
+    Merged family files can write one allele twice (once beside another ALT, once alone) with the patient's genotype
+    in only one of them. The first record must not hide a genotype that the second one holds. Records of one allele
+    share their position, and normalized files are in position order. The other genotypes stay in the call.
+    """
+    def finish(group: list) -> list:
+        if len(group) > 1:
+            by_allele: dict[tuple[str, str], list] = {}
+            for v in group:
+                by_allele.setdefault((v.reference, v.alternate), []).append(v)
+            for same in by_allele.values():
+                if len(same) > 1 and any(v.sample_call for v in same):
+                    best = max(same, key=lambda v: call_strength(v.sample_call)).sample_call or {}
+                    genotypes = [(v.sample_call or {}).get("source_genotype") or "." for v in same]
+                    for v in same:
+                        v.sample_call = {**best, "repeated_record_genotypes": genotypes}
+        return group
+
+    group: list = []
+    for variant in variants:
+        if group and (variant.chromosome, variant.position) != (group[0].chromosome, group[0].position):
+            yield from finish(group)
+            group = []
+        group.append(variant)
+    yield from finish(group)
 
 
 def get_analysis_sample_call(

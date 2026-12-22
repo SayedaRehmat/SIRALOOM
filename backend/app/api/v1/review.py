@@ -1,7 +1,9 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.review.gate import classification_gate_complete
@@ -148,6 +150,9 @@ def review_queue(
     from backend.app.reporting.variant_report import clinvar_by_variant
 
     clinvar_records = clinvar_by_variant(db, analysis_id, [variant.id for variant, _ in rows]) if rows else {}
+    from backend.app.review.awaiting import display_fields
+
+    names = display_fields(db, analysis_id, [variant.id for variant, _ in rows])
     items = []
     for variant, cls in rows:
         criteria_count = int(db.scalar(select(func.count(ACMGAssessment.id)).where(ACMGAssessment.analysis_id == analysis_id, ACMGAssessment.variant_id == variant.id)) or 0)
@@ -181,6 +186,8 @@ def review_queue(
             "identifiers": variant.identifiers or {},
             "gene": str(gene) if gene is not None else None,
             "consequence": str(consequence) if consequence is not None else None,
+            "coding_change": names.get(variant.id, {}).get("coding_change"),
+            "protein_change": names.get(variant.id, {}).get("protein_change"),
             "clinvar_significance": str(clinvar_significance) if clinvar_significance is not None else None,
             "classification": cls.result,
             "classification_state": cls.state,
@@ -204,6 +211,52 @@ def review_awaiting(analysis_id: UUID, db: Session = Depends(get_db), principal:
 
     analysis = get_accessible_analysis(analysis_id, db, principal, "review")
     return {"analysis_id": str(analysis.id), **awaiting_decision(db, analysis.id)}
+
+
+class SetAsideRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    variant_ids: list[UUID] | None = Field(default=None, max_length=5000)  # None: every open candidate that may be set aside
+    reason_code: str
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+@router.post("/analyses/{analysis_id}/review-queue/set-aside")
+def set_candidates_aside(analysis_id: UUID, payload: SetAsideRequest, db: Session = Depends(get_db),
+                         principal: Principal = Depends(get_current_principal)):
+    """Record that candidates were considered and are not reported."""
+    from backend.app.review.set_aside import SetAsideError, set_aside
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    reviewer = _reviewer(db, principal)
+    try:
+        result = set_aside(db, analysis, variant_ids=payload.variant_ids, reason_code=payload.reason_code, reason=payload.reason, user=reviewer)
+        # The same as approving the last class: when nothing is left to decide, the workflow goes on to the report steps.
+        if analysis.status == "REQUIRES_REVIEW" and classification_gate_complete(db, analysis_id):
+            result["workflow_resume_queued"] = resume_analysis(db, analysis_id) is not None
+        db.commit()
+    except SetAsideError as exc:
+        db.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Someone else has just decided on these candidates; open the list again") from exc
+    return result
+
+
+@router.delete("/analyses/{analysis_id}/review-queue/set-aside/{variant_id}")
+def bring_candidate_back(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db),
+                         principal: Principal = Depends(get_current_principal)):
+    from backend.app.review.set_aside import SetAsideError, bring_back
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    reviewer = _reviewer(db, principal)
+    try:
+        bring_back(db, analysis, variant_id, user=reviewer)
+        db.commit()
+    except SetAsideError as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"variant_id": str(variant_id), "state": "OPEN"}
 
 
 def _require_manifest_membership(analysis, rows, db):

@@ -1503,3 +1503,7 @@ class IntegrationMessage(Base):
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+# Part of the same schema wherever the models are used.
+from backend.app.infrastructure.db import candidate_set_asides  # noqa: E402,F401

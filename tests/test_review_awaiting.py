@@ -42,7 +42,7 @@ def test_unclassified_variants_are_listed_strongest_first_and_nothing_is_stored(
                               criterion=item["criterion"], automated_assessment=item, state="PROPOSED"))
     variant(1, c("PM2", "SUPPORTING"))
     variant(2, c("PVS1", "VERY_STRONG"), c("PM2", "SUPPORTING"))
-    variant(3)  # nothing proposed: not in this list
+    variant(3)  # never assessed and outside the scope: not in this list
     add(classified, c("PM2", "SUPPORTING"))
     db.commit()
     before = db.scalar(select(func.count(Classification.id)))

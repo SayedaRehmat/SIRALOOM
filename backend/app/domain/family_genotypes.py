@@ -13,6 +13,7 @@ member's genotype (with DP, GQ and AD as called) as a segregation observation wi
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from uuid import UUID, uuid4
 
@@ -34,6 +35,7 @@ class SampleGenotype:
     depth: int | None
     genotype_quality: int | None
     allele_depths: str | None
+    position: tuple[str, str] = ("", "")
 
 
 def _value(text: str) -> str | None:
@@ -76,12 +78,42 @@ def read_family_genotypes(bcftools: str, vcf_path: str, samples: list[str], geno
             calls = fields[4:]
             for index, sample in enumerate(samples):
                 gt, dp, gq, ad = (calls[index * 4: index * 4 + 4] + ["."] * 4)[:4]
-                yield SampleGenotype(variant_id, sample, _value(gt), _int(dp), _int(gq), _value(ad))
+                yield SampleGenotype(variant_id, sample, _value(gt), _int(dp), _int(gq), _value(ad), (chrom, pos))
     finally:
         proc.stdout.close()
         stderr = proc.stderr.read() if proc.stderr else ""
         if proc.wait() != 0:
             raise FamilyGenotypeError(f"bcftools query failed: {stderr.strip()[:300]}")
+
+
+def _informative(call: SampleGenotype) -> int:
+    alleles = [a for a in (call.genotype or "").replace("|", "/").split("/") if a]
+    called = [a for a in alleles if a != "."]
+    if any(a != "0" for a in called):
+        return 3
+    return 0 if not called else 2 if len(called) == len(alleles) else 1
+
+
+def one_call_per_allele(calls: Iterable[SampleGenotype]) -> Iterator[tuple[SampleGenotype, list[str]]]:
+    """One call per allele and sample, with the genotypes of every record when the file lists the allele more than once.
+
+    Merged family files repeat an allele (once beside another ALT, once alone), each sample called in one of the
+    records: the call that carries the allele wins, then a complete call, then a partial one.
+    """
+    window: dict[tuple[UUID, str], list[SampleGenotype]] = {}
+    position = None
+    for call in calls:
+        if position is not None and call.position != position:
+            yield from _best(window)
+            window = {}
+        position = call.position
+        window.setdefault((call.variant_id, call.sample), []).append(call)
+    yield from _best(window)
+
+
+def _best(window):
+    for same in window.values():
+        yield max(same, key=_informative), [c.genotype or "." for c in same] if len(same) > 1 else []
 
 
 def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = None) -> dict:
@@ -142,7 +174,9 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
             SegregationObservation.analysis_id == analysis.id, SegregationObservation.source == SOURCE,
         ))
         recorded, batch = 0, []
-        for call in read_family_genotypes(bcftools, vcf, samples, str(analysis.reference_build)):
+        for call, repeated in one_call_per_allele(
+            read_family_genotypes(bcftools, vcf, samples, str(analysis.reference_build))
+        ):
             if analysis_variants and call.variant_id not in analysis_variants:
                 continue
             member = members[call.sample]
@@ -155,7 +189,8 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
                 phenotype_status=member.affected_status, source=SOURCE,
                 metadata_json={"vcf_sample_name": call.sample, "DP": call.depth, "GQ": call.genotype_quality,
                                "AD": call.allele_depths, "artifact_id": str(artifact.id),
-                               "artifact_sha256": artifact.sha256},
+                               "artifact_sha256": artifact.sha256,
+                               **({"repeated_record_genotypes": repeated} if repeated else {})},
             ))
             if len(batch) >= _BATCH:
                 db.add_all(batch); db.flush(); recorded += len(batch); batch = []

@@ -265,6 +265,13 @@ def pending_specialized_artifact_errors(db: Session, analysis_id: UUID) -> list[
     return errors
 
 
+def _nothing_to_interpret(db: Session, analysis: Analysis) -> bool:
+    """True when the analysis is complete and no variant is in the laboratory's scope (a negative result)."""
+    from backend.app.review.set_aside import interpretation_scope
+
+    return get_analysis_variant_ids(analysis, db) is not None and not interpretation_scope(db, analysis)[0]
+
+
 def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, list[str]]:
     analysis = db.get(Analysis, analysis_id)
     if not analysis:
@@ -274,6 +281,13 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
     for row in classifications:
         if row.variant_id not in latest or row.version > latest[row.variant_id].version:
             latest[row.variant_id] = row
+    from backend.app.review.set_aside import set_aside_ids
+
+    # Candidates a reviewer considered and does not report need no class. An approved class still counts.
+    aside = {vid for vid in set_aside_ids(db, analysis_id)
+             if vid not in latest or latest[vid].review_status != "APPROVED"}
+    for variant_id in aside:
+        latest.pop(variant_id, None)
     errors: list[str] = pending_specialized_artifact_errors(db, analysis_id)
     unlinked = outside_manifest(db, analysis, set(latest))
     if unlinked is not None:
@@ -290,12 +304,12 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
         scope = compute_candidate_scope(db, analysis)
         required = (get_analysis_variant_ids(analysis, db) if scope.variant_ids is None
                     else set(scope.variant_ids) - outside_manifest(db, analysis, scope.variant_ids))
-        unclassified = required - set(latest)
+        unclassified = required - set(latest) - aside
         if unclassified:
             errors.append(
                 f"{len(unclassified)} variant(s) in the interpretation scope "
                 f"({scope.mode}, max population frequency {scope.max_population_frequency}) "
-                "have no classification"
+                "have no decision: classify each one, or set it aside in Review"
             )
     sample_calls = get_analysis_sample_calls(db, analysis_id, set(latest))
     for variant_id in latest:
@@ -318,6 +332,7 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
     latest_decisions: dict[UUID, ReportabilityDecision] = {}
     for row in decision_rows:
         latest_decisions.setdefault(row.variant_id, row)
+    latest_decisions = {vid: row for vid, row in latest_decisions.items() if vid not in aside}
     orphan_decision_variants = set(latest_decisions) - set(latest)
     if orphan_decision_variants:
         errors.append(
@@ -344,6 +359,6 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
             errors.append(
                 f"Variant {variant_id} reportability is linked to a stale classification"
             )
-    if not latest:
+    if not latest and not aside and not _nothing_to_interpret(db, analysis):
         errors.append("No variant classification is available")
     return not errors, errors

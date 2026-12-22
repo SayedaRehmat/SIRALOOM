@@ -98,6 +98,7 @@ from backend.app.domain.storage_profiles import (
     artifact_store_for_organization,
     artifact_store_for_uri,
 )
+from backend.app.domain.sample_call import combine_repeated_records
 from backend.app.domain.variant_identity import canonical_key, normalize_build, stable_variant_uuid
 from backend.app.domain.record_sieve import sieve_summary, sieve_vcf
 from backend.app.domain.vcf_tools import (
@@ -6664,41 +6665,12 @@ def _classification_review_gate_ready(db: Session, analysis_id: UUID) -> bool:
 
 
 def _reportability_gate_ready(db: Session, analysis_id: UUID) -> bool:
-    """Return True only when every latest reportability decision is FINAL."""
-    classifications = list(
-        db.scalars(
-            select(Classification)
-            .where(Classification.analysis_id == analysis_id)
-            .order_by(Classification.variant_id, Classification.version.desc())
-        )
-    )
-    latest: dict[UUID, Classification] = {}
-    for row in classifications:
-        latest.setdefault(row.variant_id, row)
-
-    if not latest:
-        return False
-    analysis = db.get(Analysis, analysis_id)
-    if analysis is not None and outside_manifest(db, analysis, set(latest)):
-        return False
+    """The same answer the report itself gives, so the workflow and the report never disagree."""
+    from backend.app.reporting.reportability import final_reportability_state
     from backend.app.review.gate import classification_gate_complete
 
-    if not classification_gate_complete(db, analysis_id):
-        return False
+    return classification_gate_complete(db, analysis_id) and final_reportability_state(db, analysis_id)[0]
 
-    for variant_id in latest:
-        decision = db.scalar(
-            select(ReportabilityDecision)
-            .where(
-                ReportabilityDecision.analysis_id == analysis_id,
-                ReportabilityDecision.variant_id == variant_id,
-            )
-            .order_by(ReportabilityDecision.version.desc())
-        )
-        if decision is None or decision.status != "FINAL":
-            return False
-
-    return True
 
 def _iter_variant_batches(
     path: Path,
@@ -6711,9 +6683,9 @@ def _iter_variant_batches(
     """Yield (zero-based record start, bounded list) from a normalized VCF."""
     batch: list[CanonicalVariant] = []
     start = 0
-    for variant in iter_normalized_vcf(
+    for variant in combine_repeated_records(iter_normalized_vcf(
         path, genome_build, sample_name=sample_name, exclusion_stats=exclusion_stats
-    ):
+    )):
         batch.append(variant)
         if len(batch) >= batch_size:
             yield start, batch
@@ -6754,11 +6726,12 @@ def _sample_call_record(variant_id: UUID, variant: CanonicalVariant) -> dict:
         "projected_phase": call.get("projected_phase", "UNSPECIFIED"),
         "phase_set": call.get("phase_set"),
         "format_values": call.get("format_values", {}),
+        **({"repeated_record_genotypes": call["repeated_record_genotypes"]} if call.get("repeated_record_genotypes") else {}),
     }
 
 
 def _first_call_records(batch: list[CanonicalVariant]) -> dict[str, dict]:
-    """Genotype record by canonical variant key; the first record counts, as everywhere else."""
+    """Genotype record by canonical variant key; records of one allele already share one call."""
     records: dict[str, dict] = {}
     for v in batch:
         key = canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate)
