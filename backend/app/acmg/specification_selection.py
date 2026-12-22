@@ -8,6 +8,14 @@ from sqlalchemy.orm import Session
 from backend.app.acmg.general_specification import is_general_specification
 from backend.app.infrastructure.db.models import ClinGenSpecification
 
+# Choosing a specification needs its identity and scope only. The rule documents are large (7 MB for the 106
+# specifications of the ClinGen registry); reading them for every gene took most of the ACMG step of a genome.
+_SCOPE_COLUMNS = (
+    ClinGenSpecification.id, ClinGenSpecification.specification_id, ClinGenSpecification.version,
+    ClinGenSpecification.gene_scope, ClinGenSpecification.disease_scope,
+)
+
+
 @dataclass(frozen=True)
 class SpecificationCandidate:
     id: str
@@ -58,7 +66,7 @@ class ClinGenSpecificationSelector:
             conditions.append(ClinGenSpecification.specification_id == specification_id)
         if specification_version:
             conditions.append(ClinGenSpecification.version == specification_version)
-        rows = db.scalars(select(ClinGenSpecification).where(*conditions)).all()
+        rows = db.execute(select(*_SCOPE_COLUMNS).where(*conditions)).all()
         ngene = self._norm(gene)
         ndisease = self._norm(disease) if disease else None
         results: list[SpecificationCandidate] = []
@@ -152,7 +160,7 @@ class ClinGenSpecificationSelector:
         use is governed by the director's explicit automation approval.
         """
         rows = [
-            row for row in db.scalars(select(ClinGenSpecification).where(
+            row for row in db.execute(select(*_SCOPE_COLUMNS).where(
                 ClinGenSpecification.provider == "ClinGen",
                 ClinGenSpecification.validated_for_automation.is_(True),
             )).all()

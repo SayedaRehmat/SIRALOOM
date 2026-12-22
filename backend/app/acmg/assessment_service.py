@@ -268,6 +268,8 @@ class ACMGSpecificationAssessmentService:
         # specification registry; on a 100k-variant case that dominated the ACMG step). It also
         # keeps every variant of a gene on the same specification within one assessment run.
         self._selections: dict[tuple, object] = {}
+        # Holding the row keeps it in the session, so its rule document is not read again for every variant.
+        self._specifications: dict[UUID, ClinGenSpecification] = {}
 
     def governed_scope(self, specification_resource: Resource) -> GovernedSpecificationScope:
         """Validate the ACMG runtime resource once and return the specifications it permits.
@@ -350,6 +352,7 @@ class ACMGSpecificationAssessmentService:
         row = db.get(ClinGenSpecification, UUID(selection.selected.id))
         if row is None:
             raise SpecificationBindingError("Selected ClinGen specification disappeared before assessment")
+        self._specifications[row.id] = row
         if not row.validated_for_automation or row.validation_status != "APPROVED_FOR_AUTOMATION":
             raise SpecificationBindingError("Selected specification is not approved for automation")
         return (
