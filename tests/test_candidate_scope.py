@@ -281,3 +281,14 @@ def test_report_reads_population_rows_with_their_source(tmp_path):
         db.commit()
         (row,) = _population_summary(db, a.id, vid)
     assert row["resource"] == {"name": "gnomAD", "version": "4.1"} and row["population_code"] == "GLOBAL"
+
+
+def test_disease_rna_genes_are_interpreted_and_other_non_coding_transcripts_are_not():
+    from backend.app.domain.candidate_scope import scope_reason
+
+    inside = "non_coding_transcript_exon_variant"
+    assert scope_reason("CLINICAL_CANDIDATES", 0.05, inside, None, {"RNU4-2"}) is None
+    assert scope_reason("CLINICAL_CANDIDATES", 0.05, inside, 0.2, {"RNU4-2"}) == "COMMON"
+    assert scope_reason("CLINICAL_CANDIDATES", 0.05, inside, None, {"BPIFB5P"}) == "NON_CODING_NON_SPLICE"
+    assert scope_reason("CLINICAL_CANDIDATES", 0.05, "splice_donor_variant,non_coding_transcript_variant", None,
+                        {"BPIFB5P"}) == "NON_CODING_NON_SPLICE"

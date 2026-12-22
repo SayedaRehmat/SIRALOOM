@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.reporting.revision import readable_time, report_revision, revision_html
 from backend.app.auth.authorization import get_analysis_variant
 from backend.app.domain.annotation_provenance import annotation_provenance_snapshot
 from backend.app.domain.clinical_input_snapshot import saved_case_clinical_input_snapshot
@@ -1064,7 +1065,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         db, getattr(case, "organization_id", None), organization.name if organization else None
     )
 
-    return {
+    content = {
         "report_schema_version": "1.5.0",
         "laboratory": laboratory,
         "test_scope": {"gene_panels": panels, "panel_gene_count": panel_gene_count},
@@ -1163,6 +1164,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         },
         "generated_at": _utc_now().isoformat(),
     }
+    revision = report_revision(db, case_id=case.id, report_type=report_type, content=content)
+    return {**content, "revision": revision} if revision else content
 
 
 def _html_document(content: dict[str, Any]) -> str:
@@ -1339,7 +1342,7 @@ def _html_document(content: dict[str, Any]) -> str:
             "laboratory-specific validation and applicable quality/regulatory controls."
         )
         signatory = html.escape(str(final_result.get("signed_out_by_display_name") or "Not recorded"))
-        signed_out_at = html.escape(str(final_result["signed_out_at"]))
+        signed_out_at = html.escape(readable_time(final_result["signed_out_at"]))
         signout_details = (
             f"<p><strong>Authorized signatory:</strong> {signatory}</p>"
             f"<p><strong>Report issued:</strong> {signed_out_at}</p>"
@@ -1387,6 +1390,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <div><strong>Reference:</strong> {html.escape(str(reference_build))}</div>
 <div><strong>Findings:</strong> {final_result.get('findings_count', 0)}</div>
 </div></div>
+{revision_html(content.get('revision'))}
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
 <div class='result'><p><strong>{html.escape(_humanize(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
 <p>{html.escape(_result_statement(final_result))}</p></div>
@@ -1413,7 +1417,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <h2>{'References' if not bilingual else 'References / المراجع'}</h2>
 <ul>{''.join(f"<li>{html.escape(str(r))}</li>" for r in content.get('references', [])) or '<li>No case-specific references recorded.</li>'}</ul>
 <div class='footer small'>
-{html.escape(_laboratory_footer_text(content.get('laboratory') or {}))}Interpretation software: SIRALOOM · Report schema {html.escape(str(report_schema_version))} · Report version {report_version} · Generated {html.escape(str(generated_at))}
+{html.escape(_laboratory_footer_text(content.get('laboratory') or {}))}Interpretation software: SIRALOOM · Report schema {html.escape(str(report_schema_version))} · Report version {report_version} · Generated {html.escape(readable_time(generated_at))}
 </div>
 </body></html>"""
 

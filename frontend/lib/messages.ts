@@ -1587,6 +1587,22 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "workspace.reanalysisWhy"
+  | "workspace.reanalysisWhyPlaceholder"
+  | "quality.earlierHelp"
+  | "quality.earlierCopy"
+  | "quality.earlierCopied"
+  | "review.saved.ACCEPT"
+  | "review.saved.MODIFY"
+  | "review.saved.REJECT"
+  | "review.earlierTitle"
+  | "review.earlierCases"
+  | "review.earlierSameCase"
+  | "review.earlierUse"
+  | "review.earlierUsed"
+  | "review.earlierReason"
+  | "review.earlier"
+  | "workspace.anotherFile"
   | "settings.invitationRevoked"
   | "settings.pendingInvitations"
   | "settings.validUntil"
@@ -2203,6 +2219,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "workspace.reanalysisWhy": "Why is it analysed again?",
+    "workspace.reanalysisWhyPlaceholder": "New ClinVar release; new findings in the patient; request of the clinician",
+    "quality.earlierHelp": "An earlier analysis of the same file has quality values from your laboratory. The measurement is the same, so you can copy them and only assess the gate again.",
+    "quality.earlierCopy": "Copy the earlier values",
+    "quality.earlierCopied": "Values copied. Now check the gate",
+    "review.saved.ACCEPT": "accepted and saved",
+    "review.saved.MODIFY": "changed and saved",
+    "review.saved.REJECT": "rejected and saved",
+    "review.earlierTitle": "Earlier decisions of your laboratory on this variant",
+    "review.earlierCases": "Other cases that carry it",
+    "review.earlierSameCase": "this patient",
+    "review.earlierUse": "Use it as a starting point",
+    "review.earlierUsed": "The disease, texts and criterion strengths are filled in below. Check each criterion and confirm it.",
+    "review.earlierReason": "As decided earlier in case",
+    "review.earlier": "Your laboratory signed it before as",
+    "workspace.anotherFile": "Start an analysis with another file or profile",
     "settings.invitationRevoked": "Invitation withdrawn.",
     "settings.pendingInvitations": "Invitations waiting",
     "settings.validUntil": "Valid until",
@@ -4176,6 +4208,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "workspace.reanalysisWhy": "لماذا يُعاد التحليل؟",
+    "workspace.reanalysisWhyPlaceholder": "إصدار جديد من ClinVar؛ أعراض جديدة لدى المريض؛ طلب من الطبيب",
+    "quality.earlierHelp": "يوجد تحليل سابق للملف نفسه مع قيم جودة من مختبركم. القياس هو نفسه، فيمكنكم نسخها وإعادة تقييم البوابة فقط.",
+    "quality.earlierCopy": "نسخ القيم السابقة",
+    "quality.earlierCopied": "تم نسخ القيم. افحصوا البوابة الآن",
+    "review.saved.ACCEPT": "تم القبول والحفظ",
+    "review.saved.MODIFY": "تم التعديل والحفظ",
+    "review.saved.REJECT": "تم الرفض والحفظ",
+    "review.earlierTitle": "قرارات مختبركم السابقة بشأن هذا المتغير",
+    "review.earlierCases": "حالات أخرى تحمله",
+    "review.earlierSameCase": "هذا المريض",
+    "review.earlierUse": "استخدامه كنقطة بداية",
+    "review.earlierUsed": "تمت تعبئة المرض والنصوص وقوة المعايير أدناه. راجعوا كل معيار وأكدوه.",
+    "review.earlierReason": "وفق القرار السابق في الحالة",
+    "review.earlier": "وقّعه مختبركم سابقاً بتصنيف",
+    "workspace.anotherFile": "بدء تحليل بملف أو إعداد آخر",
     "settings.invitationRevoked": "سُحبت الدعوة.",
     "settings.pendingInvitations": "دعوات بانتظار القبول",
     "settings.validUntil": "صالحة حتى",

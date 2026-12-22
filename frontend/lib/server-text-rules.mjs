@@ -3,6 +3,10 @@ const C = "([A-Z]{2,3}\\d)";
 const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 
 export const SERVER_TEXT_RULES = [
+  // Reanalysis of the same file
+  r("A completed confirmation needs the method, the result, the laboratory, its accession number and the date it was done", "يحتاج التأكيد المكتمل إلى الطريقة والنتيجة والمختبر ورقم العينة لديه وتاريخ إجرائه"),
+  r("No earlier analysis of the same file has quality values", "لا يوجد تحليل سابق للملف نفسه يحتوي على قيم جودة"),
+  r("The quality values of the earlier analysis are already copied", "تم نسخ قيم جودة التحليل السابق من قبل"),
   // Automatic ACMG reasons
   r("This configured specification criterion is not executable by the current SIRALOOM ruleset and has no source assessment\\.", "هذا المعيار غير قابل للتنفيذ آلياً بقواعد SIRALOOM الحالية، ولا يوجد له تقييم من مصدر. يقرره المراجع."),
   r("Not assessed automatically: this criterion rests on functional, family, case or clinical data that a reviewer enters and judges\\.", "لا يُقيَّم آلياً: يعتمد هذا المعيار على بيانات وظيفية أو عائلية أو سريرية يدخلها المراجع ويحكم عليها."),

@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiJson } from "../lib/api-client";
 import { useLanguage } from "../lib/i18n";
+import { uiLocale } from "../lib/locale";
 import type { TranslationKey } from "../lib/messages";
 
 type Variant = { variant_id: string; gene: string | null; consequence?: string | null; coding_change?: string | null; protein_change?: string | null;
   chromosome: string; position: number; reference: string; alternate: string };
-type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; criteria: Array<{ criterion: string; strength: string }> };
+type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
 type Aside = Variant & { reason_code: string; reason: string | null; decided_at: string };
 type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; set_aside: Aside[] };
 
@@ -67,6 +68,7 @@ export function AwaitingDecision({ analysisId, selected, canDecide, onChanged }:
             <a href={`/app/review?variant=${i.variant_id}`}>
               <VariantName v={i}/>
               <div className="queue-badges"><span className="badge neutral">{i.criteria.length === 0 ? t("review.noCriterionYet") : `${t("review.suggested")}: ${i.suggested_class ? label(i.suggested_class) : t("review.suggestedNone")}`}</span></div>
+              {(i.earlier ?? []).map(e => <small className="earlier-class" key={e.case_identifier + e.approved_at}>{t("review.earlier")}: <strong>{label(e.classification)}</strong> · <bdi>{e.case_identifier}</bdi>{e.approved_at ? ` · ${new Date(e.approved_at).toLocaleDateString(uiLocale())}` : ""}</small>)}
               <div className="queue-meta">{i.criteria.map(c => <span key={c.criterion}>{c.criterion} {c.strength ? label(c.strength) : ""}</span>)}</div>
             </a>
           </div>))}</div>

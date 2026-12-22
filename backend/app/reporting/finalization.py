@@ -70,6 +70,8 @@ def _verify_report_source_snapshot(db: Session, report: Report, content: dict) -
         projection.pop("audit_summary", None)
         # Who generated the draft is recorded at generation; rebuilding has no actor.
         projection.pop("prepared_by", None)
+        # Which report this one replaces is decided at sign-out, below.
+        projection.pop("revision", None)
         projection["report_version"] = report.report_version
         # The report is rendered before its own draft PDF is stored. Seeded and
         # migrated drafts can include it, so omit only this report's own artifact.
@@ -682,6 +684,12 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
     signed_result["signed_out_at"] = signed_out_at.isoformat()
     signed_result["signout_reason"] = reason.strip()
     signed_content["report_status"] = "FINAL"
+    from backend.app.reporting.revision import report_revision
+
+    signed_content.pop("revision", None)
+    revision = report_revision(db, case_id=report.case_id, report_type=report.report_type, content=signed_content)
+    if revision:
+        signed_content["revision"] = {**revision, "reason": reason.strip()}
     signed_content["final_result"] = signed_result
 
     signed_artifact = _persist_pdf_artifact(

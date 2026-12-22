@@ -25,19 +25,30 @@ def linked_relatives(db, case_id: UUID) -> list:
     return [m for m, s in rows if str((s.metadata_json or {}).get("vcf_sample_name") or "").strip()]
 
 
-def start_followups(db, analysis_id: UUID, *, family_task, prioritisation_task) -> list[str]:
+def start_followups(db, analysis_id: UUID, *, family_task, prioritisation_task, identity_task=None) -> list[str]:
     from backend.app.application.phenotype_prioritisation import PrioritisationError, request_run
+    from backend.app.domain.family_genotypes import SOURCE
     from backend.app.infrastructure.audit.service import AuditService
-    from backend.app.infrastructure.db.models import Analysis, Case
+    from backend.app.infrastructure.db.models import Analysis, Case, SegregationObservation, TechnicalQCObservation
     from backend.app.infrastructure.db.phenotype_prioritisation import PhenotypePrioritisationRun
 
     analysis = db.get(Analysis, analysis_id)
     if analysis is None or str(analysis.status) not in FINISHED:
         return []
     started: list[str] = []
-    if linked_relatives(db, analysis.case_id):
+    # This runs each time the workflow goes on (after review, after reportability). What is already there is not read again:
+    # rewriting it would change the source data of a draft report. A relative added later is imported by the Family page.
+    imported = db.scalar(select(SegregationObservation.id).where(SegregationObservation.analysis_id == analysis.id,
+                                                                 SegregationObservation.source == SOURCE).limit(1))
+    if imported is None and linked_relatives(db, analysis.case_id):
         family_task.delay(str(analysis.id), None)
         started.append("family_genotypes")
+    checked = db.scalar(select(TechnicalQCObservation.id).where(TechnicalQCObservation.analysis_id == analysis.id,
+                                                                TechnicalQCObservation.metric_name == "SAMPLE_GENETIC_SEX_CHECK").limit(1))
+    if identity_task is not None and checked is None:  # once: a repeat after review would put the approved QC gate out of date
+        # A swapped sample must be noticed without anyone remembering to press a button.
+        identity_task.delay(str(analysis.id))
+        started.append("sample_identity")
     already = db.scalar(select(PhenotypePrioritisationRun.id).where(PhenotypePrioritisationRun.analysis_id == analysis.id).limit(1))
     if already is None and analysis.created_by is not None:
         case = db.get(Case, analysis.case_id)

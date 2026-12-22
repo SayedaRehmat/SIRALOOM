@@ -22,6 +22,7 @@ export default function QualityPage() {
   const [metricValue, setMetricValue] = useState("");
   const [metricSource, setMetricSource] = useState("");
   const [reviewNote, setReviewNote] = useState("");
+  const [earlier, setEarlier] = useState<{ analysis_id: string | null; created_at: string | null; values: number } | null>(null);
   const [assays, setAssays] = useState<any[]>([]);
   const [assayId, setAssayId] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -48,6 +49,12 @@ export default function QualityPage() {
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
 
+  const copyEarlier = async () => {
+    try { const r = await apiJson(`/analyses/${analysisId}/quality/earlier/copy`, { method: "POST" }); await load(); setMessage(`${t("quality.earlierCopied")}: ${r.copied}`); }
+    catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
+  const copied = (quality?.observations ?? []).some((o: any) => o.metadata?.copied_from_analysis_id);
+
   const recordMetric = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!analysisId || !metricName.trim() || metricValue.trim() === "" || !Number.isFinite(Number(metricValue))) return;
@@ -73,6 +80,7 @@ export default function QualityPage() {
       setQuality(await apiJson(`/analyses/${id}/quality`));
       setGaps(await apiJson(`/analyses/${id}/quality/coverage-gaps?threshold_pct=${encodeURIComponent(threshold || "100")}`));
       setIdentity(await apiJson(`/analyses/${id}/quality/sample-identity`));
+      setEarlier(await apiJson(`/analyses/${id}/quality/earlier`));
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
   useEffect(() => { const id = window.localStorage.getItem("siraloom.analysis_id") ?? ""; setAnalysisId(id); if (id) void load(id); else setMessage(t("triage.noAnalysis")); }, []);
@@ -127,7 +135,9 @@ export default function QualityPage() {
           {current ? <><p><span className={`badge ${current.clinical_gate_status === "PASS" ? "success" : current.clinical_gate_status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(current.clinical_gate_status)}</span></p>
             <table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("quality.value")}</th><th>{t("assays.rules")}</th><th>{t("quality.status")}</th></tr></thead>
               <tbody>{(current.evaluated_rules ?? []).map((r: any, i: number) => <tr key={i}><td><code>{r.metric}</code></td><td>{String(r.value ?? "—")}</td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td><td><span className={`badge ${r.status === "PASS" ? "success" : r.status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></> : (quality?.assessments ?? []).length ? <p className="danger-text">{t("quality.checkAgain")}</p> : <p>{t("quality.noAssessment")}</p>}
-          {others.length > 0 && <><h4 className="settings-subhead">{t("quality.observations")}</h4><table className="sl-table"><tbody>{others.map((o: any) => <tr key={o.id}><td>{prettyLabel(o.metric_name)}</td><td>{String(o.metric_value ?? prettyLabel(o.metadata?.status ?? o.status) ?? "—")} {o.metric_unit ?? ""}</td><td className="muted">{prettyLabel(o.source)}</td></tr>)}</tbody></table></>}
+          {others.length > 0 && <><h4 className="settings-subhead">{t("quality.observations")}</h4><table className="sl-table"><tbody>{others.map((o: any) => <tr key={o.id}><td>{prettyLabel(o.metric_name)}</td><td>{String(o.metric_value ?? prettyLabel(o.metadata?.status ?? o.status) ?? "—")} {o.metric_unit ?? ""}</td><td className="muted">{o.source}</td></tr>)}</tbody></table></>}
+          {earlier?.analysis_id && !copied && !current && <div className="earlier-decisions"><p>{t("quality.earlierHelp")}</p>
+            <button type="button" className="secondary" onClick={() => void copyEarlier()}>{t("quality.earlierCopy")} ({earlier.values})</button></div>}
           {rules.length > 0 && <div className="qc-profile">
             <table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("assays.rules")}</th><th>{t("quality.value")}</th></tr></thead><tbody>
               {rules.map(r => <tr key={r.metric}><td><code>{r.metric}</code></td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td>

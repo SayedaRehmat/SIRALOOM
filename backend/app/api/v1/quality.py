@@ -15,7 +15,7 @@ from backend.app.auth.authorization import (
 )
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.infrastructure.audit.service import AuditService
-from backend.app.infrastructure.db.models import Artifact, Assay, QCAssessment, Report, TechnicalQCObservation
+from backend.app.infrastructure.db.models import Analysis, Artifact, Assay, QCAssessment, Report, TechnicalQCObservation
 from backend.app.infrastructure.db.session import get_db
 from backend.app.domain.record_disposition import EVENT as RECORD_STATEMENT_EVENT, record_disposition
 from backend.app.domain.quality_provenance import qc_observation_snapshot, validate_qc_source_artifact
@@ -135,6 +135,61 @@ def record_qc_observation(analysis_id: UUID, body: QCObservationInput, db=Depend
     AuditService(db).record(event_type="TECHNICAL_QC_OBSERVATION_RECORDED", case_id=analysis.case_id, analysis_id=analysis.id,
         actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="TECHNICAL_QC", subject_id=str(row.id), operation="CREATE", after_state=_obs(row))
     db.commit(); return _obs(row)
+
+def _earlier_laboratory_values(db, analysis):
+    """The newest other analysis of the very same file and sample in this case, with the values the laboratory gave for it.
+
+    Checks that SIRALOOM computes from the file itself (sex, family, contamination screen) are not carried: they are run again.
+    """
+    settings = analysis.configuration or {}
+    file_id, sample = settings.get("input_artifact_id"), settings.get("vcf_sample_name")
+    if not file_id:
+        return None, []
+    others = db.scalars(select(Analysis).where(Analysis.case_id == analysis.case_id, Analysis.id != analysis.id,
+                                               Analysis.created_at < analysis.created_at).order_by(Analysis.created_at.desc()))
+    for other in others:
+        config = other.configuration or {}
+        if str(config.get("input_artifact_id")) != str(file_id) or config.get("vcf_sample_name") != sample:
+            continue
+        rows = [o for o in db.scalars(select(TechnicalQCObservation).where(TechnicalQCObservation.analysis_id == other.id)
+                                      .order_by(TechnicalQCObservation.created_at, TechnicalQCObservation.id))
+                if o.artifact_id is None and not str(o.source).startswith("bcftools")]
+        if rows:
+            return other, rows
+    return None, []
+
+
+@router.get("/analyses/{analysis_id}/quality/earlier")
+def get_earlier_quality(analysis_id: UUID, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    require_role(principal, READ_ROLES)
+    other, rows = _earlier_laboratory_values(db, analysis)
+    return {"analysis_id": str(other.id) if other else None, "created_at": other.created_at.isoformat() if other else None, "values": len(rows)}
+
+
+@router.post("/analyses/{analysis_id}/quality/earlier/copy", status_code=201)
+def copy_earlier_quality(analysis_id: UUID, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """A reanalysis reads the same file from the same sequencing run, so its measured values are the same. The quality gate
+    is not copied: a person assesses it again for this analysis."""
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    _lock_analysis_for_qc_write(db, analysis)
+    other, rows = _earlier_laboratory_values(db, analysis)
+    if other is None:
+        raise HTTPException(status_code=404, detail="No earlier analysis of the same file has quality values")
+    if db.scalar(select(TechnicalQCObservation.id).where(TechnicalQCObservation.analysis_id == analysis.id,
+                                                         TechnicalQCObservation.metadata_json["copied_from_analysis_id"].as_string() == str(other.id)).limit(1)):
+        raise HTTPException(status_code=409, detail="The quality values of the earlier analysis are already copied")
+    for o in rows:
+        db.add(TechnicalQCObservation(id=uuid4(), analysis_id=analysis.id, metric_name=o.metric_name, metric_value=o.metric_value,
+                                      metric_unit=o.metric_unit, status=o.status, source=o.source, source_version=o.source_version,
+                                      metadata_json={**(o.metadata_json or {}), "copied_from_analysis_id": str(other.id)}))
+    AuditService(db).record(event_type="TECHNICAL_QC_VALUES_COPIED", case_id=analysis.case_id, analysis_id=analysis.id,
+                            actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="TECHNICAL_QC", subject_id=str(analysis.id),
+                            operation="CREATE", after_state={"copied_from_analysis_id": str(other.id), "values": len(rows)})
+    db.commit()
+    return {"copied": len(rows)}
+
 
 @router.get("/analyses/{analysis_id}/quality")
 def get_quality(analysis_id: UUID, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):

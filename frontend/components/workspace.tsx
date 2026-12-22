@@ -698,6 +698,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     };
   }, []);
 
+  const [reanalysisWhy, setReanalysisWhy] = useState("");
   const requestReanalysis = async () => {
     if (!analysisId || analysis?.status !== "SUCCEEDED") return;
     setBusy(true);
@@ -707,9 +708,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          reason: t("workspace.reanalysisReason"),
+          reason: reanalysisWhy.trim() || t("workspace.reanalysisReason"),
         }),
       });
+      setReanalysisWhy("");
       setAnalysisId(result.analysis_id);
       window.localStorage.setItem("siraloom.analysis_id", result.analysis_id); window.dispatchEvent(new Event("siraloom-case"));
       setMessage(`${t("workspace.reanalysisQueued")} · v${result.analysis_version}`);
@@ -1358,6 +1360,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             <span className="badge success">{t("workspace.analysisVersion")} v{String(analysis?.analysis_version ?? "1")}</span>
           </div>
           <p>{t("workspace.reanalysisLead")}</p>
+          <label>{t("workspace.reanalysisWhy")}<input value={reanalysisWhy} maxLength={2000} onChange={e => setReanalysisWhy(e.target.value)} placeholder={t("workspace.reanalysisWhyPlaceholder")}/></label>
           <button className="primary" onClick={requestReanalysis} disabled={busy}>{t("workspace.reanalysisRequest")}</button>
         </section>
       )}
@@ -1396,7 +1399,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>}
         </aside>}
 
-        <section className="panel input-panel">
+        <details className="panel input-panel" open={!analysisId}><summary>{t(analysisId ? "workspace.anotherFile" : "workspace.vcfIntake")}</summary>
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.inputSection")}</div><h3>{t("workspace.vcfIntake")}</h3></div></div>
           <label>{t("workspace.vcfSpecimenOptional")}
             <select value={selectedSpecimenId} onChange={(e) => setSelectedSpecimenId(e.target.value)}>
@@ -1477,7 +1480,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             }}
           />}
           {artifactId && <div className="keyline"><span>{t("workspace.artifactId")}</span><code>{artifactId}</code></div>}
-        </section>
+        </details>
 
         <section id="analysis-workflow" className="panel workflow-panel">
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div><div className="panel-actions">{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}{analysisId && ["CREATED", "QUEUED", "RUNNING"].includes(String(analysis?.status)) && <button type="button" className="secondary" disabled={busy} onClick={cancelAnalysis}>{t("workspace.cancelAnalysis")}</button>}{analysisId && ["FAILED", "RESOURCE_FAILURE", "BLOCKED"].includes(String(analysis?.status)) && <button type="button" className="primary" disabled={busy} onClick={resumeAnalysis} title={t("workspace.resumeAnalysisHelp")}>{t("workspace.resumeAnalysis")}</button>}</div></div>

@@ -98,6 +98,10 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
 
     ranked = sorted(((vid, suggested_class(rows), rows) for vid, rows in criteria.items()), key=rank)
     shown = ranked[:limit]
+    from backend.app.domain.lab_history import lab_history
+
+    # The laboratory's own signed class of the same variant: this patient's earlier analysis, or another patient.
+    earlier = lab_history(db, analysis_id, [vid for vid, _, _ in shown]) if shown else {}
     wanted = [vid for vid, _, _ in shown] + [row.variant_id for row in aside]
     variants = {v.id: v for v in db.scalars(select(Variant).where(Variant.id.in_(wanted)))} if wanted else {}
 
@@ -106,7 +110,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
 
     return {
         "total": len(ranked),
-        "items": [{**described(vid), "suggested_class": suggestion, "can_set_aside": vid in state["can_set_aside"],
+        "items": [{**described(vid), "suggested_class": suggestion, "earlier": (earlier.get(str(vid), {}).get("lab_prior_classifications") or [])[:3], "can_set_aside": vid in state["can_set_aside"],
                    "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows]}
                   for vid, suggestion, rows in shown if vid in variants],
         "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),

@@ -153,3 +153,17 @@ def test_a_second_proband_is_refused_on_correction(editable):
     with pytest.raises(HTTPException) as refused:
         pedigree.update_member(lab.case.id, brother.id, MemberInput(member_identifier="BROTHER", is_proband=True), lab.db, lab.principal)
     assert refused.value.status_code == 409
+
+
+def test_sample_identity_is_checked_without_a_click(lab):
+    asked = []
+    start_followups(lab.db, lab.analysis.id, family_task=lab.family, prioritisation_task=lab.rank,
+                    identity_task=type("T", (), {"delay": staticmethod(asked.append)}))
+    assert asked == [str(lab.analysis.id)]
+    from backend.app.infrastructure.db.models import TechnicalQCObservation
+
+    lab.db.add(TechnicalQCObservation(id=uuid4(), analysis_id=lab.analysis.id, metric_name="SAMPLE_GENETIC_SEX_CHECK", metric_value=0))
+    lab.db.commit()
+    start_followups(lab.db, lab.analysis.id, family_task=lab.family, prioritisation_task=lab.rank,
+                    identity_task=type("T", (), {"delay": staticmethod(asked.append)}))
+    assert len(asked) == 1  # the workflow goes on after review; the approved gate must stay valid

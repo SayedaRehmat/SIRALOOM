@@ -87,8 +87,23 @@ def effective_scope_configuration(db, analysis) -> dict:
     return {"candidate_scope": policy.value} if policy is not None else configuration
 
 
-def _consequence_qualifies(effect: str) -> bool:
+# Genes whose product is the RNA itself and whose variants cause Mendelian disease (OMIM): a change inside the RNA is
+# "non_coding_transcript_exon_variant" for VEP and would otherwise never be interpreted (e.g. RNU4-2, ReNU syndrome).
+DISEASE_RNA_GENES = frozenset({
+    "RNU4-2", "RNU2-2", "RNU2-2P", "RNU5B-1", "RNU4ATAC", "RNU12", "RNU7-1", "RMRP", "TERC", "SNORD118", "MIR96", "MIR184", "MIR140",
+})
+
+
+def in_disease_rna(effect: str, genes) -> bool:
+    return "non_coding_transcript_exon_variant" in str(effect or "").lower() and any(
+        str(g).upper() in DISEASE_RNA_GENES for g in genes or ())
+
+
+def _consequence_qualifies(effect: str, genes=()) -> bool:
     from backend.app.application.triage import IMPACT_ORDER, consequence_impact
+
+    if in_disease_rna(effect, genes):
+        return True
 
     terms = {t.strip().lower() for t in str(effect or "").replace("&", ",").split(",") if t.strip()}
     if not terms:
@@ -130,7 +145,7 @@ def scope_reason(mode: str, threshold: float, effect: str, af: float | None,
     if mode == "ALL_VARIANTS" or known_disease:
         # A panel restricts the scope whatever the consequence/frequency mode.
         return "OUTSIDE_PANEL" if outside_panel else None
-    if not _consequence_qualifies(str(effect or "")):
+    if not _consequence_qualifies(str(effect or ""), genes):
         return "NON_CODING_NON_SPLICE"
     if af is not None and af > threshold:
         return "COMMON"
@@ -210,7 +225,7 @@ def can_be_candidate(facts: dict | str | None) -> bool:
     if facts.get("annotation_quarantine"):
         return False
     return _consequence_qualifies(str(
-        facts.get("effect") or facts.get("consequence") or facts.get("most_severe_consequence") or ""))
+        facts.get("effect") or facts.get("consequence") or facts.get("most_severe_consequence") or ""), variant_genes(facts))
 
 
 def case_scope_panel_genes(db, analysis) -> set[str] | None:

@@ -25,6 +25,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.domain.candidate_scope import in_disease_rna
 from backend.app.reporting.variant_report import is_known_pathogenic
 
 # Ensembl VEP IMPACT for SO consequence terms (https://www.ensembl.org/info/genome/variation/prediction/predicted_data.html)
@@ -204,6 +205,8 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         row = _gene_for_case_panel(row, panel)
         variant_id = UUID(str(row["variant_id"]))
         impact = consequence_impact(str(row.get("consequence") or ""))
+        if in_disease_rna(str(row.get("consequence") or ""), [row.get("gene")]):
+            impact = "MODERATE"
         call = sample_calls.get(variant_id) or {}
         zygosity = str(call.get("zygosity") or "UNKNOWN").upper()
         freq, source = _frequency(populations.get(variant_id, {}))

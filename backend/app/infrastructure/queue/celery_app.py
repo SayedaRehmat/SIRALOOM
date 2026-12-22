@@ -91,6 +91,10 @@ if Celery is not None:
                 "task": "siraloom.recover_orphaned_analysis_dispatches",
                 "schedule": 300.0,
             },
+            "recover-interrupted-resource-jobs": {
+                "task": "siraloom.recover_interrupted_resource_jobs",
+                "schedule": 300.0,
+            },
             "dispatch-pending-case-export-outbox": {
                 "task": "siraloom.dispatch_pending_case_export_outbox",
                 "schedule": 30.0,
@@ -1942,6 +1946,18 @@ if Celery is not None:
                     lock.close()
 
 
+    @celery_app.task(name="siraloom.recover_interrupted_resource_jobs", autoretry_for=(), acks_late=True)
+    def recover_interrupted_resource_jobs():
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+        from backend.app.infrastructure.queue.resource_job_recovery import recover_resource_jobs
+
+        if engine.dialect.name != "postgresql":
+            return {"restarted": 0, "given_up": 0}
+        tasks = {"resource-qualification": run_resource_qualification_task, "resource-staging": run_resource_staging_task}
+        with SessionLocal() as db:
+            return recover_resource_jobs(
+                db, send=lambda kind, record_id, task_id: tasks[kind].apply_async(args=[record_id], task_id=task_id))
+
     @celery_app.task(name="siraloom.run_phenotype_prioritisation", autoretry_for=(), acks_late=True)
     def run_phenotype_prioritisation_task(run_id: str):
         from uuid import UUID as _UUID
@@ -2010,7 +2026,7 @@ if Celery is not None:
 
         try:
             with SessionLocal() as db:
-                start_followups(db, _UUID(analysis_id), family_task=import_family_genotypes_task,
+                start_followups(db, _UUID(analysis_id), family_task=import_family_genotypes_task, identity_task=run_sample_identity_qc_task,
                                 prioritisation_task=run_phenotype_prioritisation_task)
         except Exception:  # noqa: BLE001
             logging.getLogger(__name__).exception("follow-up work of analysis %s could not be started", analysis_id)

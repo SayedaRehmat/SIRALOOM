@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from backend.app.reporting.revision import readable_time
 from backend.app.api.v1.quality import RecordStatementInput, state_record_handling
 from backend.app.domain.record_disposition import record_disposition
 from backend.app.reporting.service import _excluded_record_disclosure
@@ -1046,7 +1047,7 @@ def test_signout_creates_immutable_signed_artifact_and_provenance(monkeypatch):
     assert "Authorized sign-out is recorded." in signed_html
     assert "Authorized signatory:</strong> Sign-out &lt;Reviewer&gt;" in signed_html
     assert "Authorized signatory:</strong> Sign-out <Reviewer>" not in signed_html
-    assert f"Report issued:</strong> {finalized.content_json['final_result']['signed_out_at']}" in signed_html
+    assert f"Report issued:</strong> {readable_time(finalized.content_json['final_result']['signed_out_at'])}" in signed_html
     assert "Clinical use remains subject to laboratory-specific validation" in signed_html
     assert "not a clinical release until an authorized sign-out is recorded" not in signed_html
 

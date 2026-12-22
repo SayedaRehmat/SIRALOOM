@@ -87,8 +87,8 @@ def _validate_confirmation_decision(body: ConfirmationInput) -> None:
             raise HTTPException(
                 status_code=422,
                 detail=(
-                    "A completed confirmation requires method, result, laboratory, "
-                    "accession, and performed_at"
+                    "A completed confirmation needs the method, the result, the laboratory, "
+                    "its accession number and the date it was done"
                 ),
             )
         if body.performed_at and body.performed_at.tzinfo is None:

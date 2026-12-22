@@ -45,6 +45,8 @@ def report_bundle(report: Any, content: dict[str, Any]) -> dict[str, Any]:
     if patient.get("medical_record_number"):
         patient_resource["identifier"] = [{"type": {"text": "MRN"}, "value": patient["medical_record_number"]}]
     entries.append(patient_resource)
+    # "amended" tells the receiving record system to replace the report it already holds.
+    status = "amended" if content.get("revision") else "final"
     observation_refs = []
     for finding in content.get("findings") or []:
         if (finding.get("reportability") or {}).get("disposition") != "REPORT":
@@ -68,8 +70,12 @@ def report_bundle(report: Any, content: dict[str, Any]) -> dict[str, Any]:
         components.append(_component("81252-9", "Discrete genetic variant", _text(
             f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
             f"{genomic.get('reference')}>{genomic.get('alternate')}")))
+        conditions = "; ".join(" ".join(str(p) for p in (c.get("disease"), c.get("omim_id") or c.get("mondo_id")) if p)
+                               for c in finding.get("conditions") or [] if isinstance(c, dict))
+        if conditions:
+            components.append(_component("81259-4", "Associated phenotype", _text(conditions)))
         entries.append({
-            "resourceType": "Observation", "id": oid, "status": "final",
+            "resourceType": "Observation", "id": oid, "status": status,
             "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category",
                                       "code": "laboratory"}]}],
             "code": _loinc("69548-6", "Genetic variant assessment"),
@@ -84,7 +90,7 @@ def report_bundle(report: Any, content: dict[str, Any]) -> dict[str, Any]:
         observation_refs.append({"reference": f"Observation/{oid}"})
     final = content.get("final_result") or {}
     diagnostic = {
-        "resourceType": "DiagnosticReport", "id": rid, "status": "final",
+        "resourceType": "DiagnosticReport", "id": rid, "status": status,
         "code": _loinc("51969-4", "Genetic analysis report"),
         "subject": {"reference": f"Patient/{patient_id}"},
         "issued": final.get("signed_out_at"),

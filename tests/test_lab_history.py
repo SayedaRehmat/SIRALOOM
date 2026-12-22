@@ -68,3 +68,15 @@ def test_variant_report_rows_carry_lab_history(tmp_path):
         row = next(r for r in rows if r["variant_id"] == str(variant.id))
         assert (row["lab_case_count"], row["lab_prior_classification"]) == (3, "LIKELY_PATHOGENIC")
         assert {"lab_case_count", "lab_prior_classification"} <= set(CSV_COLUMNS)
+
+
+def test_text_written_for_one_patient_is_offered_for_that_patient_only():
+    from backend.app.domain.lab_history import _earlier_decision
+
+    metadata = {"interpretation_summary": "This boy ...", "criterion_snapshot": [{"criterion": "PVS1", "strength": "VERY_STRONG", "evidence_ids": ["x"]}],
+                "reported": {"condition": "Bohring-Opitz syndrome", "condition_id": "OMIM:605039", "inheritance": "Autosomal dominant", "recommendation": "Test the brother."}}
+    same, other = _earlier_decision(metadata, same_case=True), _earlier_decision(metadata, same_case=False)
+    assert same["criteria"] == other["criteria"] == [{"criterion": "PVS1", "strength": "VERY_STRONG", "reason": None}]
+    assert same["reported"]["interpretation"] == "This boy ..." and same["reported"]["recommendation"] == "Test the brother."
+    assert other["reported"] == {"condition": "Bohring-Opitz syndrome", "condition_id": "OMIM:605039",
+                                 "condition_inheritance": "Autosomal dominant"}
