@@ -274,6 +274,8 @@ export const ENUM_AR: Record<string, string> = {
 };
 
 const ENUM_EN: Record<string, string> = {
+  ARTIFACT_STORE: "Laboratory files", WORKER_SCRATCH: "Working space", RESOURCE_CACHE: "Reference data", ACMG_MODIFY: "ACMG criterion changed", ANNOTATION_PROVIDER_RESPONSE: "Annotation answer",
+  NCBI_CLINVAR: "ClinVar",
   VUS: "VUS", PATHOGENIC: "Pathogenic", LIKELY_PATHOGENIC: "Likely pathogenic", LIKELY_BENIGN: "Likely benign",
   BENIGN: "Benign", NOT_ASSESSED: "Not assessed", DO_NOT_REPORT: "Do not report",
 };

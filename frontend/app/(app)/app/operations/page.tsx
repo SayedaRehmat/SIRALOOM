@@ -104,9 +104,9 @@ export default function OperationsPage() {
     eyebrow: "", title: "Storage and capacity", lead: "",
     refresh: "Refresh", notifications: "Notifications", reanalysis: "Reanalysis candidates", capacity: "Storage capacity", storage: "Storage profiles",
     unread: "Unread", markRead: "Mark read", openCase: "Open case", execute: "Execute reanalysis", retry: "Retry reanalysis", queuedState: "Queued", runningState: "Running", analysisComplete: "Analysis complete", unavailable: "Action unavailable", childStatus: "Child analysis", staleCandidates: "Reanalysis status could not be refreshed.", pending: "Pending", noNotifications: "No notifications.", noCandidates: "No reanalysis candidates.",
-    capacityNote: "Measured by the deployment capacity probe.", active: "Active", activate: "Activate", activeProfile: "Active profile", noProfiles: "No storage profiles registered.",
+    capacityNote: "Measured on your laboratory's own disks.", active: "Active", activate: "Activate", activeProfile: "Active profile", noProfiles: "No storage profiles registered.",
     queued: "Reanalysis dispatched", failed: "Action failed", source: "Source", affected: "Earliest affected stage", reason: "Reason", status: "Status", version: "Version",
-    uploadLimit: "Upload limit", stagingLimit: "Resource staging limit", preflight: "Capacity preflight", enabled: "Enabled", disabled: "Disabled",
+    uploadLimit: "Upload limit", stagingLimit: "Largest reference file", preflight: "Free-space check", enabled: "Enabled", disabled: "Disabled",
     free: "Free", used: "Used", total: "Total", writable: "Writable", notWritable: "Not writable", capacityIssues: "Capacity issues", loadFailed: "Unable to load laboratory operations.", updateFailed: "Unable to update notification.",
     storageName: "Profile name", storageBackend: "Storage backend", registerStorage: "Register storage profile", localFilesystem: "Lab-managed filesystem",
     cloudStorage: "Firebase Cloud Storage", deploymentTarget: "Deployment target", chooseDeploymentTarget: "Select approved target", noMatchingTarget: "No deployment target configured for this backend.", storageNote: "Selects storage provisioned by the deployment administrator."
@@ -260,7 +260,7 @@ export default function OperationsPage() {
               <strong>{pretty(root.label)}</strong><span>{copy.free}</span><b>{bytes(root.free_bytes ?? undefined)}</b>
               <span>{copy.used}</span><b>{bytes(root.used_bytes ?? undefined)}</b>
               <span>{copy.total}</span><b>{bytes(root.total_bytes ?? undefined)}</b>
-              <small>{root.path ?? "—"} · {root.writable ? copy.writable : copy.notWritable}</small>
+              <small title={root.path ?? undefined}>{root.writable ? copy.writable : copy.notWritable}</small>
               {root.error_message && <small>{root.error_message}</small>}
             </article>)}</div>
             {(capacity.issues ?? []).map((issue, index) => <p className="preflight-stage-issue" key={`${issue.code}-${index}`}>{issue.code}: {say(issue.message)}</p>)}

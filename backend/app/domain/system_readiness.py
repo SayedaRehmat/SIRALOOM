@@ -25,6 +25,7 @@ from sqlalchemy import func, or_, select, text
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
 # Variants of one person's whole genome, for the storage forecast.
 GENOME_VARIANTS = 5_000_000
+STORAGE_NAMES = {"artifact store": "laboratory files", "worker scratch": "working space"}
 MIN_FREE_BYTES = 20 * 1024 ** 3
 
 
@@ -210,7 +211,7 @@ def _bcftools() -> tuple[str, str]:
 
     executable = shutil.which(settings.bcftools_executable)
     if executable is None:
-        return FAIL, f"{settings.bcftools_executable} not found on this server"
+        return FAIL, f"{settings.bcftools_executable} is not installed"
     try:
         out = subprocess.run([executable, "--version"], capture_output=True, text=True, timeout=20).stdout
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -329,7 +330,7 @@ def _schema_check(db) -> dict[str, Any]:
     title = "Database schema matches this release"
     if expected is None:
         return _check("schema", "Platform", title, WARN, f"installed schema {current}; release head unknown",
-                      "Run siraloomctl doctor on the server.")
+                      "Ask your IT department to run: siraloomctl doctor.")
     if current != expected:
         return _check("schema", "Platform", title, FAIL, f"installed schema {current}, this release needs {expected}",
                       "Run the database upgrade (siraloomctl upgrade) before analysing patients.")
@@ -381,15 +382,15 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
         info = inspect_storage_root(label, root)
         free = info.get("free_bytes")
         if not info.get("exists") or not info.get("writable"):
-            checks.append(_check(f"storage:{label}", "Platform", f"Storage: {label}", FAIL,
+            checks.append(_check(f"storage:{label}", "Platform", f"Storage: {STORAGE_NAMES[label]}", FAIL,
                                  f"{info.get('path')} missing or not writable", "Mount the configured storage and fix permissions."))
         elif free is not None and free < MIN_FREE_BYTES:
-            checks.append(_check(f"storage:{label}", "Platform", f"Storage: {label}", WARN,
+            checks.append(_check(f"storage:{label}", "Platform", f"Storage: {STORAGE_NAMES[label]}", WARN,
                                  f"{free / 1024 ** 3:.1f} GB free at {info.get('path')}",
                                  "Free disk space or extend the volume; a genome needs tens of GB of working space."))
         else:
             genomes = int((free or 0) / max(1, settings.analysis_bytes_per_variant * GENOME_VARIANTS))
-            checks.append(_check(f"storage:{label}", "Platform", f"Storage: {label}", PASS if genomes >= 5 else WARN,
+            checks.append(_check(f"storage:{label}", "Platform", f"Storage: {STORAGE_NAMES[label]}", PASS if genomes >= 5 else WARN,
                                  f"{(free or 0) / 1024 ** 3:.0f} GB free, room for about {genomes} more whole genomes",
                                  "" if genomes >= 5 else "Plan more storage. Cases that do not fit wait and start by "
                                  "themselves when there is room."))

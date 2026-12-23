@@ -31,6 +31,7 @@ export default function TriagePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [ranking, setRanking] = useState(false);
+  const [rankingVersion, setRankingVersion] = useState(0);
 
   useEffect(() => { setAnalysisId(window.localStorage.getItem("siraloom.analysis_id") ?? ""); }, []);
 
@@ -66,7 +67,7 @@ export default function TriagePage() {
       for (let i = 0; i < 720; i++) {
         await new Promise(r => setTimeout(r, 5000));
         const latest = (await apiJson(`/analyses/${analysisId}/phenotype-prioritisation`)).run;
-        if (latest?.status === "SUCCEEDED") { setMessage(t("triage.prioritisationDone")); await run(undefined, true); return; }
+        if (latest?.status === "SUCCEEDED") { setMessage(t("triage.prioritisationDone")); setRankingVersion(v => v + 1); await run(undefined, true); return; }
         if (latest?.status === "FAILED") throw new Error(`${t("triage.prioritisationFailed")}: ${latest.error ?? ""}`);
       }
     } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }
@@ -85,7 +86,7 @@ export default function TriagePage() {
         <button className="button secondary" type="button" disabled={ranking} onClick={() => void runExomiser()}>{ranking ? t("triage.prioritisationRunning") : t("triage.runPrioritisation")}</button></div>
         {message && <p className="form-message" role="status">{message}</p>}
       </form>
-      <DiagnosisCandidates analysisId={analysisId} />
+      <DiagnosisCandidates analysisId={analysisId} version={rankingVersion} />
       {result && <section className="panel">
         <div className="panel-head"><h3>{result.variants.length} {t("triage.candidates")} · {result.analysed_variants} {t("triage.analysed")}</h3>
           <div className="queue-badges">{["TIER_1", "TIER_2", "TIER_3", "UNTIERED"].map(tier => <span key={tier} className={`badge ${tierClass(tier)}`}>{pretty(tier)}: {result.tier_counts[tier] ?? 0}</span>)}</div></div>

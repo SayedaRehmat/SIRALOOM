@@ -324,7 +324,7 @@ def import_expert_panels(payload: ExpertPanelImport, db: Session = Depends(get_d
         try:
             document = fetch()
         except CSpecClientError as exc:
-            raise HTTPException(status_code=502, detail="This server cannot reach the ClinGen registry (cspec.clinicalgenome.org). Use the copy on this server.") from exc
+            raise HTTPException(status_code=502, detail="SIRALOOM cannot reach the ClinGen website (cspec.clinicalgenome.org) from your laboratory. Use the copy included with SIRALOOM.") from exc
     else:
         document = read(newest_copy(roots()))
     return {**import_all(db, document, actor=str(principal.user_id), origin=payload.source), "not_read": document.get("not_read") or []}

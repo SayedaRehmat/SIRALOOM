@@ -383,6 +383,7 @@ def record_specimen_ploidy_evidence(
     )
     version = (latest.version if latest else 0) + 1
     audit_event_id = AuditService(db).record(
+        write_now=True,
         event_type="SPECIMEN_PLOIDY_EVIDENCE_RECORDED",
         case_id=case.id,
         analysis_id=None,

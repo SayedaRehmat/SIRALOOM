@@ -3,7 +3,7 @@ const C = "([A-Z]{2,3}\\d)";
 const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 
 export const SERVER_TEXT_RULES = [
-  r("This server cannot reach the ClinGen registry \\(cspec\\.clinicalgenome\\.org\\)\\. Use the copy on this server\\.", "لا يستطيع هذا الخادم الوصول إلى سجل ClinGen (cspec.clinicalgenome.org). استخدم النسخة الموجودة على هذا الخادم."),
+  r("SIRALOOM cannot reach the ClinGen website \\(cspec\\.clinicalgenome\\.org\\) from your laboratory\\. Use the copy included with SIRALOOM\\.", "لا يستطيع SIRALOOM الوصول إلى موقع ClinGen (cspec.clinicalgenome.org) من مختبرك. استخدم النسخة المرفقة مع SIRALOOM."),
   r("Someone else saved this case at the same moment\\. Nothing was changed; press the button again\\.", "حفظ شخص آخر هذه الحالة في اللحظة نفسها. لم يتغير شيء؛ اضغط الزر مرة أخرى."),
   // Settings check
   r("Review and approve the drafted cut-offs in ACMG specifications > Expert-panel frequency cut-offs\\.", "راجع مسودات القيم الحدية واعتمدها في «مواصفات ACMG» > القيم الحدية للتكرار الخاصة بلجان الخبراء."),
@@ -114,15 +114,15 @@ export const SERVER_TEXT_RULES = [
   r("PM4 requires review: the selected transcript is not the MANE Select transcript\\.", "يحتاج PM4 إلى مراجعة: النسخة المختارة ليست نسخة MANE Select."),
   r("PM4: (.+?) on the MANE Select transcript changes the protein length .*", "PM4: يغير $1 على نسخة MANE Select طول البروتين (Richards et al. 2015). يؤكد المراجع أن المنطقة ليست متكررة."),
   r(`${C} needs the variant consequence, which is unavailable\\.`, "يحتاج $1 إلى تأثير المتغير، وهو غير متوفر."),
-  r(`${C} is a gene-level judgement; the laboratory has not curated this gene .*`, "$1 حكم على مستوى الجين؛ لم يوثق المختبر هذا الجين بعد (سياسة GENE_LEVEL_CRITERIA)، لذلك يقرر المراجع."),
+  r(`${C} is a gene-level judgement; the laboratory has not curated this gene .*`, "$1 حكم على مستوى الجين؛ لم يوثق المختبر هذا الجين بعد (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)، لذلك يقرر المراجع."),
   r(`${C}: missense variant; the laboratory's gene curation states that (.+?) \\((.*)\\)\\.`, "$1: متغير مغلوط المعنى؛ ينص توثيق المختبر للجين على أن {2} ($3)."),
   r("missense variants are a common mechanism of disease in this gene and benign missense variation is rare", "المتغيرات مغلوطة المعنى آلية مرض شائعة في هذا الجين والحميد منها نادر"),
   r("primarily truncating variants are known to cause disease in this gene", "المتغيرات القاطعة للبروتين هي المعروفة أساساً بإحداث المرض في هذا الجين"),
-  r("BS2 needs the laboratory's curation that .*", "يحتاج BS2 إلى توثيق المختبر أن المرض كامل النفاذية في سن مبكرة (سياسة GENE_LEVEL_CRITERIA)؛ يقرر المراجع."),
+  r("BS2 needs the laboratory's curation that .*", "يحتاج BS2 إلى توثيق المختبر أن المرض كامل النفاذية في سن مبكرة (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)؛ يقرر المراجع."),
   r("BS2 needs a population allele count and homozygote count, which are unavailable\\.", "يحتاج BS2 إلى عدد الأليلات وعدد المتماثلين في القاعدة السكانية، وهما غير متوفرين."),
   r("BS2 not met: (\\S+) (.+?) in the population dataset, below the laboratory threshold of (\\S+?)\\.", "BS2 غير مستوفى: $1 ($2) في القاعدة السكانية، أقل من حد المختبر $3."),
   r("BS2: (\\S+) (.+?) in the population dataset for a disorder .*threshold (\\S+?); (.*?)\\)\\. .*", "BS2: $1 ($2) في القاعدة السكانية لمرض وثقه المختبر ككامل النفاذية في سن مبكرة (الحد $3؛ $4). يؤكد المراجع ملاءمة أفراد القاعدة."),
-  r("PM1 needs the laboratory's hot-spot or functional-domain curation .*", "يحتاج PM1 إلى توثيق المختبر للمناطق الساخنة أو النطاقات الوظيفية لهذا الجين (سياسة GENE_LEVEL_CRITERIA)؛ يقرر المراجع."),
+  r("PM1 needs the laboratory's hot-spot or functional-domain curation .*", "يحتاج PM1 إلى توثيق المختبر للمناطق الساخنة أو النطاقات الوظيفية لهذا الجين (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)؛ يقرر المراجع."),
   r("PM1 needs the protein position on the MANE Select transcript, which is unavailable\\.", "يحتاج PM1 إلى موضع البروتين على نسخة MANE Select، وهو غير متوفر."),
   r("PM1: (\\S+) lies in (.+?), curated by the laboratory .*\\((.*)\\)\\.", "PM1: يقع $1 في $2، وقد وثقها المختبر كمنطقة ساخنة أو نطاق وظيفي حرج دون تباين حميد ($3)."),
   r("PM1 not met: protein position (\\S+) is outside the laboratory's curated regions\\.", "PM1 غير مستوفى: موضع البروتين $1 خارج المناطق التي وثقها المختبر."),

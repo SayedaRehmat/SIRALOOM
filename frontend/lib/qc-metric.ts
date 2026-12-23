@@ -1,3 +1,4 @@
+import { prettyLabel } from "./api-client";
 import type { TranslationKey } from "./messages";
 
 const NAMES: Record<string, TranslationKey> = {
@@ -9,5 +10,5 @@ const NAMES: Record<string, TranslationKey> = {
 export function qcMetricName(metric: string, t: (key: TranslationKey) => string): string {
   const depth = /^pct_(target|genome)_bases_(\d+)x$/.exec(metric);
   if (depth) return t(depth[1] === "target" ? "qcMetric.pct_target_bases" : "qcMetric.pct_genome_bases").replace("{n}", depth[2]);
-  return NAMES[metric] ? t(NAMES[metric]) : metric;
+  return NAMES[metric] ? t(NAMES[metric]) : prettyLabel(metric);
 }

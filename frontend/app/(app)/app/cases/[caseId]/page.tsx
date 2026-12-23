@@ -304,7 +304,7 @@ export default function CaseDossierPage() {
               <div>
                 <strong>{pretty(report.report_type ?? "CLINICAL_INTERPRETATION")} · v{report.version}</strong>
                 <small>{pretty(report.status)} · {report.language ?? "—"} · {formatDate(report.created_at)}</small>
-                {report.signed_sha256 && <code>{t("cases.dossierSignedHash")}: {report.signed_sha256}</code>}
+                {report.signed_sha256 && <details><summary>{t("common.fingerprint")}</summary><code>{report.signed_sha256}</code></details>}
               </div>
               <div className="case-dossier-actions">
                 {reportArtifact && <button className="secondary small" type="button" disabled={downloadingId === reportArtifact.artifact_id} onClick={() => void downloadArtifact(reportArtifact)}>{downloadingId === reportArtifact.artifact_id ? t("workspace.downloading") : t("workspace.downloadPdf")}</button>}
@@ -331,7 +331,7 @@ export default function CaseDossierPage() {
                 <div className="case-dossier-artifact-main">
                   <strong>{artifact.filename}</strong>
                   <small>{pretty(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} · {pretty(artifact.validation_status)}</small>
-                  <code>{artifact.sha256}</code>
+                  <details><summary>{t("common.fingerprint")}</summary><details><summary>{t("common.fingerprint")}</summary><code>{artifact.sha256}</code></details></details>
                   <small>{t("cases.build")}: {artifact.genome_build ?? "—"} · {formatDate(artifact.created_at)}</small>
                   {sourceOnlyFormatFields.length > 0 && (
                     <small className="muted">

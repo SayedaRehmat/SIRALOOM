@@ -837,7 +837,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       clearUploadIdempotencyAttempt(window.sessionStorage, uploadAttempt);
       const warnings = Array.isArray(result.validation?.warnings) ? result.validation.warnings.join(" ") : "";
       if (result.validation_status === "PENDING") {
-        setMessage(`${t("workspace.inputRegisteredPrefix")}${result.sha256} · ${t("workspace.validationStatus")}: ${t("workspace.queued")}`);
+        setMessage(`${t("workspace.inputRegisteredPrefix")} · ${t("workspace.validationStatus")}: ${t("workspace.queued")}`);
       } else if (siteLevelOnly) {
         setMessage(`${t("workspace.inputRegisteredPrefix")}${result.sha256}${warnings ? ` · ${warnings}` : ""}`);
       } else if (!validatedId) {
@@ -1275,7 +1275,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     <div className="artifact-main"><strong>{artifact.filename}</strong><span>{prettyStatus(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} · {artifact.genome_build ?? "—"}</span>
       <small>{artifact.validation_dispatch_status ? `${t("workspace.validationStatus")}: ${prettyStatus(artifact.validation_status ?? "UNKNOWN")} · ` : ""}{t("workspace.createdAt")}: {formatDate(artifact.created_at)}</small>
       {artifact.validation_dispatch_status === "FAILED" && artifact.validation_dispatch_error && <small className="notice error-notice">{artifact.validation_dispatch_error}</small>}
-      <details><summary>{t("workspace.sha256")}</summary><code>{artifact.sha256}</code>{artifact.metadata && <pre>{JSON.stringify(artifact.metadata, null, 2)}</pre>}</details></div>
+      <details><summary>{t("workspace.technicalDetails")}</summary><code>{artifact.sha256}</code>{artifact.metadata && <pre>{JSON.stringify(artifact.metadata, null, 2)}</pre>}</details></div>
     <div className="artifact-actions"><button type="button" className="secondary small" onClick={() => void downloadAuthenticated(`/artifacts/${artifact.artifact_id}/download`, artifact.filename)}>{t("workspace.downloadArtifact")}</button></div>
   </article>;
   const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
@@ -1443,7 +1443,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </label>
           <div className="pipeline-summary">
             <span className="field-label">{t("workspace.pipeline")}</span>
-            <strong>{t("workspace.pipelineName")}{selectedToolchain ? ` · BCFtools ${selectedToolchain.bcftools_version}` : ""}</strong>
+            <strong>{t("workspace.pipelineName")}</strong>
             <small>{t("workspace.pipelineValidated")}</small>
             <details>
               <summary>{t("workspace.technicalDetails")}</summary>
@@ -1502,7 +1502,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             onImported={async (result) => {
               setArtifactId(result?.workflow_eligibility === "SITE_LEVEL_ONLY" ? "" : validatedArtifactId(result));
               await refreshCaseArtifacts();
-              setMessage(`${t("workspace.inputRegisteredPrefix")}${result.sha256} · ${t("workspace.validationStatus")}: ${t("workspace.queued")}`);
+              setMessage(`${t("workspace.inputRegisteredPrefix")} · ${t("workspace.validationStatus")}: ${t("workspace.queued")}`);
             }}
           />}
           </details>
@@ -1678,7 +1678,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             <label>{t("workspace.finalApprovalReason")}<textarea value={reviewReason} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReviewReason(e.target.value)} placeholder={t("workspace.approvalReasonPlaceholder")} rows={3} /></label>
             <label>{t("workspace.interpretationSummary")}<textarea value={interpretationText} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setInterpretationText(e.target.value)} placeholder={t("workspace.interpretationPlaceholder")} rows={4} maxLength={10000} /></label>
             <div className="actions-row"><button className="primary" onClick={approve} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.approveClassification")}</button><button className="secondary" onClick={requestMoreEvidence} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.requestMoreEvidence")}</button><button className="secondary" onClick={generateReport} disabled={!analysisId || review.review_status !== "APPROVED"}>{t("workspace.generateReport")}</button></div>
-            <div className="history"><div className="section-kicker">{t("workspace.decisionHistory")}</div>{review.history.length === 0 ? <p>{t("workspace.noReviewActions")}</p> : review.history.map((item, index) => <div className="history-row" key={`${item.action_type}-${index}`}><span>{formatDate(item.created_at)}</span><strong>{item.action_type}</strong><p>{say(item.reason)}</p></div>)}</div>
+            <div className="history"><div className="section-kicker">{t("workspace.decisionHistory")}</div>{review.history.length === 0 ? <p>{t("workspace.noReviewActions")}</p> : review.history.map((item, index) => <div className="history-row" key={`${item.action_type}-${index}`}><span>{formatDate(item.created_at)}</span><strong>{prettyStatus(item.action_type)}</strong><p>{say(item.reason)}</p></div>)}</div>
           </>}
         </section>
       </section>}

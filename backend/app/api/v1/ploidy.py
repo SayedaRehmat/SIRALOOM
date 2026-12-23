@@ -129,6 +129,7 @@ def create_caller_ploidy_policy(
         raise HTTPException(status_code=409, detail="Only a previously qualified caller policy can be retired")
 
     audit_event_id = AuditService(db).record(
+        write_now=True,
         event_type="CALLER_PLOIDY_POLICY_RECORDED",
         case_id=None,
         analysis_id=None,

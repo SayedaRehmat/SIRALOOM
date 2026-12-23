@@ -1,8 +1,8 @@
 {
  "rules": [
   [
-   "^This server cannot reach the ClinGen registry \\(cspec\\.clinicalgenome\\.org\\)\\. Use the copy on this server\\.$",
-   "لا يستطيع هذا الخادم الوصول إلى سجل ClinGen (cspec.clinicalgenome.org). استخدم النسخة الموجودة على هذا الخادم."
+   "^SIRALOOM cannot reach the ClinGen website \\(cspec\\.clinicalgenome\\.org\\) from your laboratory\\. Use the copy included with SIRALOOM\\.$",
+   "لا يستطيع SIRALOOM الوصول إلى موقع ClinGen (cspec.clinicalgenome.org) من مختبرك. استخدم النسخة المرفقة مع SIRALOOM."
   ],
   [
    "^Someone else saved this case at the same moment\\. Nothing was changed; press the button again\\.$",
@@ -434,7 +434,7 @@
   ],
   [
    "^([A-Z]{2,3}\\d) is a gene-level judgement; the laboratory has not curated this gene .*$",
-   "$1 حكم على مستوى الجين؛ لم يوثق المختبر هذا الجين بعد (سياسة GENE_LEVEL_CRITERIA)، لذلك يقرر المراجع."
+   "$1 حكم على مستوى الجين؛ لم يوثق المختبر هذا الجين بعد (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)، لذلك يقرر المراجع."
   ],
   [
    "^([A-Z]{2,3}\\d): missense variant; the laboratory's gene curation states that (.+?) \\((.*)\\)\\.$",
@@ -450,7 +450,7 @@
   ],
   [
    "^BS2 needs the laboratory's curation that .*$",
-   "يحتاج BS2 إلى توثيق المختبر أن المرض كامل النفاذية في سن مبكرة (سياسة GENE_LEVEL_CRITERIA)؛ يقرر المراجع."
+   "يحتاج BS2 إلى توثيق المختبر أن المرض كامل النفاذية في سن مبكرة (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)؛ يقرر المراجع."
   ],
   [
    "^BS2 needs a population allele count and homozygote count, which are unavailable\\.$",
@@ -466,7 +466,7 @@
   ],
   [
    "^PM1 needs the laboratory's hot-spot or functional-domain curation .*$",
-   "يحتاج PM1 إلى توثيق المختبر للمناطق الساخنة أو النطاقات الوظيفية لهذا الجين (سياسة GENE_LEVEL_CRITERIA)؛ يقرر المراجع."
+   "يحتاج PM1 إلى توثيق المختبر للمناطق الساخنة أو النطاقات الوظيفية لهذا الجين (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)؛ يقرر المراجع."
   ],
   [
    "^PM1 needs the protein position on the MANE Select transcript, which is unavailable\\.$",

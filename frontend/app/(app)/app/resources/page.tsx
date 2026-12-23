@@ -454,7 +454,7 @@ export default function ResourcesPage() {
           <button type="button" className="secondary" onClick={() => void loadProviderFailures()} disabled={providerFailuresLoading}>{providerFailuresLoading ? t("cases.refreshing") : t("resources.refresh")}</button>
         </div>
         <p className="muted">{t("resources.providerFailuresHelp")}</p>
-        {providerFailuresLoading ? <p className="muted" role="status">{t("resources.loadingProviderFailures")}</p> : providerFailures.length === 0 ? <p className="muted">{t("resources.noProviderFailures")}</p> : <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.provider")}</th><th>{t("resources.failureType")}</th><th>{t("resources.failureTime")}</th><th>{t("resources.auditHash")}</th></tr></thead><tbody>{providerFailures.map(failure => <tr key={failure.event_id}><td><strong>{failure.provider_id ?? "—"}</strong></td><td><span className="badge danger">{failure.error_type ?? "—"}</span></td><td>{new Date(failure.occurred_at).toLocaleString(uiLocale())}</td><td><code>{failure.event_hash ?? "—"}</code></td></tr>)}</tbody></table></div>}
+        {providerFailuresLoading ? <p className="muted" role="status">{t("resources.loadingProviderFailures")}</p> : providerFailures.length === 0 ? <p className="muted">{t("resources.noProviderFailures")}</p> : <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.provider")}</th><th>{t("resources.failureType")}</th><th>{t("resources.failureTime")}</th></tr></thead><tbody>{providerFailures.map(failure => <tr key={failure.event_id}><td><strong>{failure.provider_id ?? "—"}</strong></td><td><span className="badge danger">{failure.error_type ?? "—"}</span></td><td>{new Date(failure.occurred_at).toLocaleString(uiLocale())}</td></tr>)}</tbody></table></div>}
       </section>}
 
       {capacitySnapshot && <section className="panel resources-capacity-panel">
@@ -514,8 +514,8 @@ export default function ResourcesPage() {
                 : LOCAL_STAGING_METHODS.has(String(resource.access_method).toUpperCase()) && resource.resource_type !== "REFERENCE_PACKAGE" && localStagingEnabled);
               const checked = Boolean(result?.passed) || (resource.passed_checks ?? []).includes(qualificationVersion.trim());
               return <tr key={resource.resource_id}>
-                <td><strong>{resource.name}</strong><small>{resource.provider} · {resource.access_method}</small><code>{resource.resource_id}</code>{resource.location && <small className="resources-location">{resource.location}</small>}</td>
-                <td>{pretty(resource.resource_type)}</td><td>{resource.version}<small>{resource.checksum ? `SHA-256 ${resource.checksum.slice(0, 12)}…` : t("resources.noChecksum")}</small></td><td>{resource.genome_build ?? "—"}</td>
+                <td><strong>{resource.name}</strong><small>{resource.provider} · {resource.access_method}</small><details><summary>{t("workspace.technicalDetails")}</summary><small>ID</small> <code>{resource.resource_id}</code>{resource.location && <small className="resources-location">{resource.location}</small>}{resource.checksum && <small className="resources-location">{t("common.fingerprint")}: {resource.checksum}</small>}</details></td>
+                <td>{pretty(resource.resource_type)}</td><td>{resource.version}{!resource.checksum && <small>{t("resources.noChecksum")}</small>}</td><td>{resource.genome_build ?? "—"}</td>
                 <td><span className={`badge ${statusClass(resource.status)}`}>{pretty(resource.status)}</span></td>
                 <td><div className="resources-row-actions">
                   {isGlobalDiscovery ? <span className="badge neutral">{t("resources.globalDiscovery")}</span> : <>
@@ -571,7 +571,7 @@ export default function ResourcesPage() {
           <div className="resources-approval-list">{approvals.map(approval => {
             const resource = resourcesById.get(approval.resource_id);
             return <article className="resources-approval-row" key={approval.approval_id}>
-              <div><strong>{resource?.name ?? approval.resource_id}</strong><p>{resource ? `${resource.provider} · ${resource.version} · ${resource.resource_type}` : approval.qualification_id}</p><small>{t("resources.qualification")} {approval.qualification_id} · v{approval.version}</small></div>
+              <div><strong>{resource?.name ?? approval.resource_id}</strong><p>{resource ? `${resource.provider} · ${resource.version} · ${pretty(resource.resource_type)}` : approval.qualification_id}</p><small>{t("resources.qualification")} {approval.qualification_id} · v{approval.version}</small></div>
               <div className="resources-row-actions">
                 <button className="primary small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "APPROVED")}>{t("resources.approve")}</button>
                 <button className="secondary small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "DEFERRED")}>{t("resources.defer")}</button>

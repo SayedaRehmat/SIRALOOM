@@ -12,7 +12,7 @@ type Candidate = {
 };
 
 /** Genes ranked across dominant, recessive and X-linked inheritance, with each point of the score explained. */
-export function DiagnosisCandidates({ analysisId }: { analysisId: string }) {
+export function DiagnosisCandidates({ analysisId, version = 0 }: { analysisId: string; version?: number }) {
   const { t, label, say } = useLanguage();
   const [rows, setRows] = useState<Candidate[] | null>(null);
   const [message, setMessage] = useState("");
@@ -24,7 +24,8 @@ export function DiagnosisCandidates({ analysisId }: { analysisId: string }) {
     catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   }, [analysisId]);
-  useEffect(() => { void load(); }, [load]);
+  // A new version means that a new Exomiser result exists: the list must not keep the old ranks.
+  useEffect(() => { void load(); }, [load, version]);
   return (
     <section className="panel">
       <div className="panel-head"><div><h3>{t("candidates.title")}</h3><p className="muted">{t("candidates.intro")}</p></div>

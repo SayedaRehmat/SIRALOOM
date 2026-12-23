@@ -54,7 +54,7 @@ export function ExpertPanels({ onChanged }: { onChanged?: () => void }) {
       {!state.being_put_in_use && state.approved > state.in_use && <p className="form-message">{t("expertPanels.notInUse")} <Link href="/app/resources">{t("expertPanels.openReference")}</Link></p>}
       {state.can_manage && <div className="actions-row">
         <button type="button" className={state.imported ? "secondary" : "primary"} disabled={!!busy} onClick={() => void add("INTERNET")}>{busy === "INTERNET" ? t("expertPanels.reading") : t("expertPanels.fromInternet")}</button>
-        <button type="button" className="secondary" disabled={!!busy} onClick={() => void add("COPY")}>{busy === "COPY" ? t("expertPanels.reading") : `${t("expertPanels.fromCopy")} (${state.copy_count} · ${new Date(state.copy_date).toLocaleDateString(uiLocale())})`}</button>
+        <button type="button" className="secondary" disabled={!!busy} onClick={() => void add("COPY")}>{busy === "COPY" ? t("expertPanels.reading") : t("expertPanels.fromCopy").replace("{n}", String(state.copy_count)).replace("{date}", new Date(state.copy_date).toLocaleDateString(uiLocale()))}</button>
       </div>}
       {state.can_manage && state.waiting > 0 && <form className="policy-form" onSubmit={approve}>
         <label>{t("expertPanels.reason")}<input value={reason} minLength={10} required onChange={e => setReason(e.target.value)} /></label>

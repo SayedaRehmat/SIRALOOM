@@ -810,7 +810,7 @@ def evaluate_bs2(observations: list[dict[str, Any]], gene_entry: dict[str, Any] 
         return EvaluatorResult(
             "BS2", False, None, "BENIGN", "REQUIRES_REVIEW",
             "BS2 needs the laboratory's curation that the disorder is fully penetrant at an early age "
-            "(laboratory policy GENE_LEVEL_CRITERIA); the reviewer decides.",
+            "(Settings: gene list for PP2, BP1, BS2 and PM1); the reviewer decides.",
             metadata={"gene_curation": gene_entry})
     inheritance = gene_entry.get("inheritance")
     minimum = int(gene_entry.get("minimum_observations") or 0)
@@ -859,7 +859,7 @@ def evaluate_pm1(variant: dict[str, Any], gene_entry: dict[str, Any] | None) -> 
     if not regions:
         return EvaluatorResult("PM1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
                                "PM1 needs the laboratory's hot-spot or functional-domain curation for this gene "
-                               "(laboratory policy GENE_LEVEL_CRITERIA); the reviewer decides.",
+                               "(Settings: gene list for PP2, BP1, BS2 and PM1); the reviewer decides.",
                                metadata={"gene_curation": gene_entry})
     protein = variant.get("protein") if isinstance(variant.get("protein"), dict) else None
     position = _int((protein or {}).get("position"))

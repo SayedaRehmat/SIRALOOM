@@ -98,7 +98,7 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
     test = order.get("test") or {}
     mapping = order_test_code_entry(db, organization_id, test.get("code") or "", test.get("system") or "")
     if mapping is None:
-        raise OrderRejected(f"Test code {test.get('code')!r} is not mapped in the laboratory's ORDER_TEST_CODES policy")
+        raise OrderRejected(f"Test code {test.get('code')!r} is not mapped in the laboratory's test-code list (Settings)")
     if (order.get("order_control") or "NW").upper() not in {"NW", "XO", "SC"}:
         raise OrderRejected(f"Order control {order.get('order_control')!r} is not supported; cancel orders in SIRALOOM")
     placer = str(order.get("placer_order_number") or "").strip()

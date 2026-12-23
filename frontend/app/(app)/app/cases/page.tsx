@@ -974,7 +974,7 @@ function ArtifactCard({ artifact, t }: { artifact: Artifact; t: ReturnType<typeo
         {pretty(artifact.validation_status)}
       </span>
 
-      <code>{artifact.sha256}</code>
+      <details><summary>{t("common.fingerprint")}</summary><code>{artifact.sha256}</code></details>
 
       {validation !== undefined && (
         <FileCheck validation={validation} />
