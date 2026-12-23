@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _install(tmp_path, data_dir):
+def _install(tmp_path, data_dir, site="lab.example"):
     package = tmp_path / "package"
     package.mkdir()
     ctl = (ROOT / "deploy/compose/siraloomctl").read_text()
@@ -16,10 +16,10 @@ def _install(tmp_path, data_dir):
     (package / "siraloomctl").chmod(0o755)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "docker").write_text("#!/bin/sh\nexit 1\n")
+    (bin_dir / "docker").write_text(f"#!/bin/sh\necho \"tls=$SIRALOOM_TLS_MODE\" >> {tmp_path}/docker.log\nexit 1\n")
     (bin_dir / "docker").chmod(0o755)
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path), "INSTALL_DATA_DIR": str(data_dir),
-           "INSTALL_SITE_ADDRESS": "lab.example"}
+           "INSTALL_SITE_ADDRESS": site}
     result = subprocess.run([shutil.which("bash"), str(package / "siraloomctl"), "install"], cwd=package, env=env,
                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     return result, package / ".env"
@@ -38,3 +38,16 @@ def test_unusable_data_folder_stops_before_anything_is_written(tmp_path):
     result, env_file = _install(tmp_path, blocker / "data")
     assert result.returncode != 0 and not env_file.exists()
     assert "Cannot write to the data directory" in result.stdout + result.stderr
+
+
+def test_any_address_gets_a_certificate_for_the_address_that_is_opened(tmp_path):
+    """':443' names no server; with the plain directive no certificate exists and no page opens."""
+    _install(tmp_path, tmp_path / "data", ":443")
+    assert "tls=any" in (tmp_path / "docker.log").read_text()
+    assert "(tls_any)" in (ROOT / "deploy/compose/Caddyfile").read_text()
+
+
+def test_the_first_of_several_names_is_the_public_address(tmp_path):
+    _, env_file = _install(tmp_path, tmp_path / "data", "lab.example, lab.local")
+    assert "PUBLIC_BASE_URL=https://lab.example\n" in env_file.read_text()
+    assert "tls=any" not in (tmp_path / "docker.log").read_text()

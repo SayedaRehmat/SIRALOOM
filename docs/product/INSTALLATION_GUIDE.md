@@ -42,6 +42,9 @@ The installer asks for:
 
 - **Data directory**, for example `/srv/siraloom`. Put it on encrypted, backed-up storage.
 - **Server address**: the DNS name users will open, for example `siraloom.hospital.org`.
+  SIRALOOM answers only at this name. Several names are possible: `siraloom.hospital.org, siraloom.local`.
+  To open it by IP address, or without a DNS name, answer `:443`: SIRALOOM then answers at every address of the server
+  (the browser warns, because no certificate can be prepared for an unknown address).
 - **TLS mode**:
   - `internal`: the installation's own certificate authority, for intranets;
   - an email address: an automatic public certificate, if the server is reachable from the internet;
@@ -50,6 +53,12 @@ The installer asks for:
 - **Identity**:
   - `local`: built-in SIRALOOM accounts;
   - `oidc`: your single sign-on provider, such as Keycloak, Microsoft Entra ID, ADFS or Okta.
+
+For an installation without questions, give the answers after `sudo` (not every system passes them on with `sudo -E`):
+
+```bash
+sudo env SIRALOOM_NONINTERACTIVE=1 INSTALL_SITE_ADDRESS=siraloom.hospital.org INSTALL_DATA_DIR=/srv/siraloom INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local ./siraloomctl install
+```
 
 The installer generates all secrets into `.env` (mode 600). It starts the
 services, applies database migrations and prints your **Installation ID**.

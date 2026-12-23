@@ -34,15 +34,16 @@ jobs:
           tar -tzf "dist/siraloom-$v.tar.gz" | grep -q "siraloom-$v/images/siraloom-images-$v.tar.gz"
       - name: Install the package on an empty server and work through the first case
         # Every image built above is removed first: only what is inside the package may be used, as at an offline site.
+        shell: bash   # with pipefail: a failed smoke test must fail this step
         run: |
           v="${{ steps.version.outputs.version }}"
           docker system prune --all --force --volumes > /dev/null
           mkdir -p "$RUNNER_TEMP/site" && tar -xzf "dist/siraloom-$v.tar.gz" -C "$RUNNER_TEMP/site"
           cd "$RUNNER_TEMP/site/siraloom-$v"
-          export SIRALOOM_NONINTERACTIVE=1 INSTALL_DATA_DIR=/srv/siraloom INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal
-          export INSTALL_AUTH_PROVIDER=local INSTALL_VERSION="$v" INSTALL_REGISTRY=siraloom
-          sudo -E ./siraloomctl load "images/siraloom-images-$v.tar.gz"
-          sudo -E ./siraloomctl install < /dev/null
+          sudo ./siraloomctl load "images/siraloom-images-$v.tar.gz"
+          # The answers are given after sudo: not every sudo passes the caller's environment on.
+          sudo env SIRALOOM_NONINTERACTIVE=1 INSTALL_DATA_DIR=/srv/siraloom INSTALL_SITE_ADDRESS=:443 INSTALL_TLS=internal \
+            INSTALL_AUTH_PROVIDER=local ./siraloomctl install < /dev/null
           python3 - > "$RUNNER_TEMP/smoke.vcf" <<'PY'
           print("##fileformat=VCFv4.2\n##contig=<ID=chr20,length=64444167>")
           print('##FILTER=<ID=PASS,Description="All filters passed">')
@@ -53,7 +54,15 @@ jobs:
               print(f"chr20\t{position}\t.\tA\tG\t60\tPASS\t.\tGT:DP:GQ\t0/1:30:99")
           PY
           ./smoke-test.sh https://localhost "$RUNNER_TEMP/smoke.vcf" | grep -v TOKEN
-          sudo -E ./siraloomctl stop
+          address="$(hostname -I | awk '{print $1}')"
+          curl -skf "https://$address/api/v1/platform" | grep -F "\"$v\""
+          echo "PASS  opened with the IP address, and it reports version $v"
+          # The same installation with a named server, and everything still there after a restart.
+          sudo sed -i 's/^SIRALOOM_SITE_ADDRESS=.*/SIRALOOM_SITE_ADDRESS="localhost"/' .env
+          sudo ./siraloomctl restart
+          curl -skf --retry 20 --retry-all-errors --retry-delay 3 https://localhost/api/v1/platform | grep -E '"setup_required": ?false'
+          echo "PASS  named server; the laboratory is still there after the restart"
+          sudo ./siraloomctl stop
       - name: Show the services when the installation failed
         if: failure()
         run: |
