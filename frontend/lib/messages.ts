@@ -1587,6 +1587,16 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "phenotypeIntake.orderSection"
+  | "phenotypeIntake.orderHelp"
+  | "phenotypeIntake.orderDiagnoses"
+  | "cases.specimenUnnamed"
+  | "cases.completeOrdered"
+  | "cases.completeSpecimen"
+  | "review.openLofList"
+  | "quality.checkGate"
+  | "workspace.signElsewhere"
+  | "workspace.openReportability"
   | "caseTabs.onlyPanel"
   | "caseTabs.onlyPanelHelp"
   | "caseTabs.changed.GENE_PANEL"
@@ -2274,7 +2284,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.messageErrorGenerate": "Unable to generate report.",
     "reports.messageErrorFinalize": "Report finalization failed.",
     "reports.messageRefreshFailed": "Action completed; status refresh failed.",
-    "cases.refresh": "Refresh cases",
+    "cases.refresh": "Refresh",
     "cases.orgHelp": "Created in your organization.",
     "cases.specimenHelp": "Register the specimen for this VCF.",
     "cases.uploadHelp": "VCF · VCF.GZ · VCF.BGZ",
@@ -2410,6 +2420,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "phenotypeIntake.orderSection": "From the test order",
+    "phenotypeIntake.orderHelp": "Received with the order from your LIMS. Accept a finding to record it; only recorded findings are used in the analysis.",
+    "phenotypeIntake.orderDiagnoses": "Diagnoses in the order",
+    "cases.specimenUnnamed": "Specimen of the order (no identifier)",
+    "cases.completeOrdered": "The order from your LIMS registered this specimen. Enter its identifier and the sample name used in the VCF file.",
+    "cases.completeSpecimen": "Save specimen",
+    "review.openLofList": "Open the gene list",
+    "quality.checkGate": "Check the gate",
+    "workspace.signElsewhere": "This report is a draft. It is read and signed on the Reportability tab.",
+    "workspace.openReportability": "Open the Reportability tab",
     "caseTabs.onlyPanel": "This analysis interprets only the genes of",
     "caseTabs.onlyPanelHelp": "Variants in other genes are in the Variants tab, marked as outside the panel.",
     "caseTabs.changed.GENE_PANEL": "the gene panel",
@@ -2680,7 +2700,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.recommendation": "Recommendation printed on the report",
     "review.recommendationPlaceholder": "e.g. genetic counselling; test the parents",
     "review.conditionMissing": "Write the condition: a report of a pathogenic variant should name the disease.",
-    "quality.checkAgain": "New quality values were recorded after the last check. Press \"Save values and check the gate\" again.",
+    "quality.checkAgain": "New quality values were recorded after the last check. Check the gate again with the button under \"Change the values\".",
     "quality.identityDone": "Sample identity checks finished. Check the QC gate again.",
     "quality.assayAttached": "QC profile attached.",
     "quality.numbersOnly": "Write numbers only.",
@@ -3222,7 +3242,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageGaps": "Coverage gaps in genes in scope",
     "quality.threshold": "Threshold",
     "quality.noPanel": "No panel selected: all reported genes are in scope",
-    "family.kicker": "06b · CLINGEN FAMILY EVIDENCE",
+    "family.kicker": "CLINGEN FAMILY EVIDENCE",
     "family.title": "De novo and in trans points calculator",
     "family.denovoHelp": "ClinGen SVI PS2/PM6 v1.1 points. 0.5 Supporting · 1 Moderate · 2 Strong · 4 Very strong.",
     "pedigree.edit": "Correct",
@@ -4102,7 +4122,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noReviewActions": "No review actions yet.",
     "workspace.finalReport": "Final report",
     "workspace.noReportGenerated": "No report generated",
-    "workspace.reportPending": "Available after reviewer-approved interpretation.",
+    "workspace.reportPending": "Create the draft on the Reportability tab when the review is finished.",
     "workspace.reportSignoutReason": "Report sign-out rationale",
     "workspace.reportSignoutReasonRequired": "Enter the rationale for authorizing this report version.",
     "workspace.reportSignoutRoleHelp": "Your laboratory role cannot authorize report sign-out.",
@@ -4454,7 +4474,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.messageErrorGenerate": "تعذر إنشاء التقرير.",
     "reports.messageErrorFinalize": "فشل اعتماد التقرير النهائي.",
     "reports.messageRefreshFailed": "اكتمل الإجراء؛ تعذر تحديث الحالة.",
-    "cases.refresh": "تحديث الحالات",
+    "cases.refresh": "تحديث",
     "cases.orgHelp": "تُنشأ ضمن مؤسستك.",
     "cases.specimenHelp": "سجّل العينة الخاصة بملف VCF هذا.",
     "cases.uploadHelp": "VCF · VCF.GZ · VCF.BGZ",
@@ -4590,6 +4610,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "phenotypeIntake.orderSection": "من طلب الفحص",
+    "phenotypeIntake.orderHelp": "وصلت مع الطلب من نظام المختبر. اقبل العلامة لتسجيلها؛ لا يستخدم التحليل إلا العلامات المسجّلة.",
+    "phenotypeIntake.orderDiagnoses": "التشخيصات في الطلب",
+    "cases.specimenUnnamed": "عينة الطلب (بلا معرّف)",
+    "cases.completeOrdered": "سجّل الطلب القادم من نظام المختبر هذه العينة. أدخل معرّفها واسم العينة المستخدم في ملف VCF.",
+    "cases.completeSpecimen": "احفظ العينة",
+    "review.openLofList": "افتح قائمة الجينات",
+    "quality.checkGate": "تحقق من بوابة الجودة",
+    "workspace.signElsewhere": "هذا التقرير مسودة. تُقرأ وتُوقّع في تبويب قابلية الإبلاغ.",
+    "workspace.openReportability": "افتح تبويب قابلية الإبلاغ",
     "caseTabs.onlyPanel": "يفسر هذا التحليل جينات هذه اللوحة فقط:",
     "caseTabs.onlyPanelHelp": "توجد المتغيرات في الجينات الأخرى في تبويب المتغيرات مع الإشارة إلى أنها خارج اللوحة.",
     "caseTabs.changed.GENE_PANEL": "لوحة الجينات",
@@ -4860,7 +4890,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.recommendation": "التوصية المطبوعة في التقرير",
     "review.recommendationPlaceholder": "مثال: استشارة وراثية؛ فحص الوالدين",
     "review.conditionMissing": "اكتب المرض: يجب أن يذكر تقرير المتغير الممرض اسم المرض.",
-    "quality.checkAgain": "سُجلت قيم جودة جديدة بعد آخر فحص. اضغط «احفظ القيم وافحص بوابة الجودة» مرة أخرى.",
+    "quality.checkAgain": "سُجلت قيم جودة جديدة بعد آخر فحص. تحقق من البوابة مرة أخرى بالزر الموجود تحت «تغيير القيم».",
     "quality.identityDone": "اكتمل فحص هوية العينات. افحص بوابة الجودة مرة أخرى.",
     "quality.assayAttached": "أُرفق ملف جودة الفحص.",
     "quality.numbersOnly": "اكتب أرقاماً فقط.",
@@ -6282,7 +6312,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noReviewActions": "لا توجد إجراءات مراجعة بعد.",
     "workspace.finalReport": "التقرير النهائي",
     "workspace.noReportGenerated": "لم يتم إنشاء تقرير",
-    "workspace.reportPending": "متاح بعد اعتماد التفسير من المراجع.",
+    "workspace.reportPending": "أنشئ المسودة في تبويب قابلية الإبلاغ عند انتهاء المراجعة.",
     "workspace.reportSignoutReason": "مبرر اعتماد التقرير",
     "workspace.reportSignoutReasonRequired": "أدخل مبرر اعتماد إصدار هذا التقرير.",
     "workspace.reportSignoutRoleHelp": "دورك في المختبر لا يملك صلاحية اعتماد التقرير.",

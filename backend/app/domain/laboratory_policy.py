@@ -430,7 +430,8 @@ def _validate_result_delivery(value: dict) -> dict:
     allowed = {h.strip().lower() for h in str(settings.integration_result_allowed_hosts or "").split(",") if h.strip()}
     if clean["host"] not in allowed:
         raise LaboratoryPolicyError(
-            f"Result host {clean['host']} is not on this installation's INTEGRATION_RESULT_ALLOWED_HOSTS list")
+            f"Results may not be sent to {clean['host']} yet. Your system administrator allows it with "
+            f"INTEGRATION_RESULT_ALLOWED_HOSTS={clean['host']} in the installation settings (.env file, or extraEnv on Kubernetes) and restarts SIRALOOM.")
     return clean
 
 

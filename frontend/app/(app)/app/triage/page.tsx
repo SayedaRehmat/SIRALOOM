@@ -50,6 +50,10 @@ export default function TriagePage() {
     finally { setBusy(false); }
   };
 
+  // The list opens with the laboratory's own defaults; the button applies changed filters.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (analysisId) void run(); }, [analysisId]);
+
   const runExomiser = async () => {
     if (!analysisId) { setMessage(t("triage.noAnalysis")); return; }
     setMessage("");
@@ -87,7 +91,7 @@ export default function TriagePage() {
           <div className="queue-badges">{["TIER_1", "TIER_2", "TIER_3", "UNTIERED"].map(tier => <span key={tier} className={`badge ${tierClass(tier)}`}>{pretty(tier)}: {result.tier_counts[tier] ?? 0}</span>)}</div></div>
         {result.phenotype_prioritisation ? <p><strong>{t("triage.prioritisation")}:</strong> Exomiser {result.phenotype_prioritisation.exomiser_version} · {t("triage.dataVersion")} {result.phenotype_prioritisation.genome_data_version}/{result.phenotype_prioritisation.phenotype_data_version} · HPO {result.phenotype_prioritisation.hpo_terms?.present?.join(", ")}</p> : <p><small>{t("triage.noPrioritisation")}</small></p>}{result.case_panels?.length ? <p><strong>{t("nav.panels")}:</strong> {result.case_panels.map(p => `${p.name} v${p.version}`).join(", ")}</p> : null}<small>{t("triage.basis")}: {result.basis.impact} · {result.basis.tiering} · {result.basis.frequency} ({t("triage.threshold")} {result.request.frequency_threshold})</small>
         {Boolean(result.no_call_variants) && <p className="quiet">{result.no_call_variants} {t("triage.noCall")}</p>}
-        <div className="table-scroll"><table className="data-table">
+        <div className="table-scroll"><table className="data-table triage-table">
           <thead><tr><th>{t("triage.col.tier")}</th><th>{t("triage.col.gene")}</th><th>{t("triage.col.variant")}</th><th>{t("triage.col.consequence")}</th><th>{t("triage.col.reasons")}</th><th>{t("triage.col.zygosity")}</th>{result.family_genotypes && <th>{t("triage.col.origin")}</th>}<th>{t("triage.col.phenotype")}</th><th>{t("triage.col.frequency")}</th><th>{t("triage.col.inHouse")}</th><th>{t("triage.col.clinvar")}</th><th>{t("triage.col.classification")}</th></tr></thead>
           <tbody>{result.variants.map(v => <tr key={v.variant_id}>
             <td><span className={`badge ${tierClass(v.tier)}`}>{pretty(v.tier)}</span></td>

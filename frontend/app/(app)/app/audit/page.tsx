@@ -21,6 +21,17 @@ async function apiFetch(path: string) {
   return body;
 }
 
+/** Newest first; the same automatic step repeated without anything between is one line with its count. */
+function grouped(events: any[]): Array<{ event: any; times: number }> {
+  const rows: Array<{ event: any; times: number }> = [];
+  for (const event of events.slice().reverse()) {
+    const last = rows[rows.length - 1];
+    if (last && last.event.event_type === event.event_type && event.actor_type !== "HUMAN" && last.event.actor_type !== "HUMAN" && !event.reason && !last.event.reason) last.times += 1;
+    else rows.push({ event, times: 1 });
+  }
+  return rows;
+}
+
 export default function AuditPage() {
   const { label: pretty, say } = useLanguage();
   const { t } = useLanguage();
@@ -76,7 +87,7 @@ export default function AuditPage() {
     </section>
     <section className="panel"><div className="panel-head"><div><p className="eyebrow">{t("audit.timeline")}</p><h2>{visibleEvents.length} {t("audit.eventsCount")}</h2></div></div>
       {!visibleEvents.length ? <div className="empty"><strong>{t("audit.eventsNone")}</strong><p>{t("audit.selectHelp")}</p></div> :
-      <div className="audit-timeline audit-full">{visibleEvents.slice().reverse().map((e: any) => <details className="audit-event" key={e.event_id}><summary><span>{e.occurred_at ? new Date(e.occurred_at).toLocaleString(uiLocale()) : "—"}</span><strong>{pretty(e.event_type)}</strong><small>{e.actor_name ?? (e.actor_type === "HUMAN" ? e.actor_id : t("audit.automatic"))}{e.reason ? ` · ${say(String(e.reason))}` : ""}</small></summary><pre className="audit-json">{JSON.stringify({ before_state:e.before_state, after_state:e.after_state, input_artifacts:e.input_artifacts, output_artifacts:e.output_artifacts, software:e.software, workflow:e.workflow, resource_versions:e.resource_versions, subject:{type:e.subject_type,id:e.subject_id}, reason:e.reason }, null, 2)}</pre></details>)}</div>}
+      <div className="audit-timeline audit-full">{grouped(visibleEvents).map(({ event: e, times }) => <details className="audit-event" key={e.event_id}><summary><span>{e.occurred_at ? new Date(e.occurred_at).toLocaleString(uiLocale()) : "—"}</span><strong>{pretty(e.event_type)}{times > 1 ? ` × ${times}` : ""}</strong><small>{e.actor_name ?? (e.actor_type === "HUMAN" ? e.actor_id : t("audit.automatic"))}{e.reason ? ` · ${say(String(e.reason))}` : ""}</small></summary><pre className="audit-json">{JSON.stringify({ before_state:e.before_state, after_state:e.after_state, input_artifacts:e.input_artifacts, output_artifacts:e.output_artifacts, software:e.software, workflow:e.workflow, resource_versions:e.resource_versions, subject:{type:e.subject_type,id:e.subject_id}, reason:e.reason }, null, 2)}</pre></details>)}</div>}
     </section>
   </div>;
 }

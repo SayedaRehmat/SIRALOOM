@@ -148,7 +148,7 @@ export default function QualityPage() {
             </tbody></table>
             <label>{t("quality.source")}<input value={metricSource} onChange={e => setMetricSource(e.target.value)} placeholder="Picard HsMetrics 3.3" /></label>
             <label>{t("quality.reviewNote")}<input value={reviewNote} onChange={e => setReviewNote(e.target.value)} /></label>
-            <button type="button" className="primary" onClick={() => void saveProfileValues()}>{t("quality.saveAndAssess")}</button>
+            <button type="button" className="primary" onClick={() => void saveProfileValues()}>{t(Object.values(values).some(v => String(v ?? "").trim()) ? "quality.saveAndAssess" : "quality.checkGate")}</button>
             {message && <p className="form-message" role="status">{message}</p>}
           </div></details>}
           <details><summary>{t("quality.otherMetric")}</summary><form className="qc-record" onSubmit={recordMetric}>

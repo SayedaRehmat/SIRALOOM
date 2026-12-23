@@ -1,5 +1,6 @@
 "use client";
 
+import type { TranslationKey } from "../lib/messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 import { uiLocale } from "../lib/locale";
@@ -16,6 +17,12 @@ type Policy = {
 
 const CALLER_PROFILES = ["dragen_snv_germline", "gatk_haplotypecaller", "deepvariant_germline"];
 const DEVIATIONS = ["HEADER_DECLARED_PHRED_SCALE"];
+
+const POLICY_NAMES: Record<string, TranslationKey> = {
+  CASE_ACCESS: "policies.caseAccess", CALLER_PIPELINES: "policies.callerPipelines", CANDIDATE_SCOPE: "policies.candidateScope",
+  REVIEW_INDEPENDENCE: "policies.independence", CLINGEN_DISEASE_CONTEXT: "policies.diseaseContext", REPORT_LABORATORY_IDENTITY: "policies.labIdentity",
+  LOF_DISEASE_MECHANISM: "policies.lofTitle", GENE_LEVEL_CRITERIA: "policies.geneCriteriaTitle",
+};
 
 export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; canEdit: boolean }) {
   const { t, label } = useLanguage();
@@ -264,7 +271,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
         </>}
       </div>
 
-      <h3 className="settings-subhead">{t("policies.lofTitle")}</h3>
+      <h3 className="settings-subhead" id="lof-genes">{t("policies.lofTitle")}</h3>
       <p className="muted">{lofPolicy ? `v${lofPolicy.version} · ${lofPolicy.sop_reference} · ${(lofPolicy.value?.genes ?? []).length} ${t("policies.lofGenes")}` : t("policies.lofDefault")}</p>
       <GeneList approved={approvedLof} pending={lofGenes} canEdit={canEdit} onRemove={gene => setLofGenes(cur => (cur.length ? cur : approvedLof as typeof cur).filter(g => g.gene !== gene))} />
       {canEdit && <div className="m10-form-grid">
@@ -294,7 +301,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
       {policies.length > 0 && <details style={{ marginTop: 16 }}><summary>{t("policies.history")} ({policies.length})</summary>
         <div className="history-list">{policies.map((p) => <div className="history-row" key={p.policy_id}>
           <span>{p.approved_at ? new Date(p.approved_at).toLocaleString(uiLocale()) : "—"}</span>
-          <strong>{p.policy_key} v{p.version} · {label(p.status)}</strong>
+          <strong>{POLICY_NAMES[p.policy_key] ? t(POLICY_NAMES[p.policy_key]) : label(p.policy_key)} v{p.version} · {label(p.status)}</strong>
           <p>{p.sop_reference} · {p.reason}</p>
         </div>)}</div>
       </details>}

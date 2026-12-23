@@ -56,4 +56,6 @@ def update_policy(policy_key: str, body: PolicyUpdate, db: Session = Depends(get
     db.commit()
     from backend.app.domain.settings_consistency import findings_after_save
 
-    return {**_out(row), "settings_findings": findings_after_save(db, principal)}
+    # Only settings that change the interpretation are answered with the interpretation check.
+    other = {"RESULT_DELIVERY", "ORDER_TEST_CODES", "CASE_ACCESS", "REPORT_LABORATORY_IDENTITY", "REVIEW_INDEPENDENCE", "CALLER_PIPELINES"}
+    return {**_out(row), "settings_findings": [] if row.policy_key in other else findings_after_save(db, principal)}

@@ -128,10 +128,14 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
             case.priority = priority
         # An updated order (XO/SC) refreshes the order details; the laboratory's own case data is kept.
         case.clinical_context = {**(case.clinical_context or {}), **context}
+        if context["clinical_indication"] and not case.clinical_context.get("indication"):
+            case.clinical_context = {**case.clinical_context, "indication": context["clinical_indication"]}
         audit.record(event_type="LIMS_ORDER_UPDATED", case_id=case.id, analysis_id=None, actor_type="SYSTEM",
                      actor_id=f"integration:{credential.name}", subject_type="CASE", subject_id=str(case.id),
                      operation="UPDATE", after_state={"placer_order_number": placer, "protocol": protocol})
         return case
+    if context["clinical_indication"]:
+        context["indication"] = context["clinical_indication"]   # the field the referral form, the case and the report show
     case = Case(id=uuid4(), organization_id=organization_id, case_identifier=placer, status="DRAFT",
                 priority=priority or "ROUTINE",
                 language="en", clinical_context=context, created_by=credential.created_by)

@@ -205,7 +205,10 @@ export default function Cases() {
         window.localStorage.setItem("siraloom.analysis_id", latestAnalysis.analysis_id);
       }
 
-      if (!specimens.length) setStep(1);
+      // A LIMS order names the specimen but not the sample in the VCF: the laboratory completes it first.
+      const incomplete = specimens.find((s: any) => !s.metadata?.vcf_sample_name);
+      if (incomplete) { setSpecimenIdentifier(String(incomplete.specimen_identifier ?? "")); setSpecimenType(String(incomplete.specimen_type ?? "") || specimenType); }
+      if (!specimens.length || (incomplete && !primary)) setStep(1);
       else if (!primary) setStep(2);
       else setStep(4);
 
@@ -250,6 +253,7 @@ export default function Cases() {
     loadCases();
   }, []);
 
+  const orderedSpecimen = caseData?.specimens?.find((s) => !s.metadata?.vcf_sample_name) ?? null;
   const primaryStatus = primaryArtifact?.validation_status;
   useEffect(() => {
     if (!caseId || !primaryArtifact || !["PENDING", "VALIDATING", "QUEUED"].includes(String(primaryStatus))) return;
@@ -340,6 +344,7 @@ export default function Cases() {
           specimen_identifier: specimenIdentifier.trim(),
           specimen_type: specimenType,
           vcf_sample_name: vcfSampleName.trim(),
+          ...(orderedSpecimen ? { completes_specimen_id: orderedSpecimen.specimen_id } : {}),
         }),
       });
 
@@ -577,6 +582,7 @@ export default function Cases() {
             <p className="eyebrow">{t("cases.phaseTwoStep")}</p>
 
             <h2>{t("cases.specimen")}</h2>
+            {orderedSpecimen && <p className="muted">{t("cases.completeOrdered")}</p>}
 
 
             <div className="form-grid">
@@ -597,6 +603,7 @@ export default function Cases() {
                   value={specimenType}
                   onChange={(e) => setSpecimenType(e.target.value)}
                 >
+                  {![t("cases.blood"), t("cases.saliva"), t("cases.buccal"), t("cases.tissue"), t("cases.other")].includes(specimenType) && <option>{specimenType}</option>}
                   <option>{t("cases.blood")}</option>
                   <option>{t("cases.saliva")}</option>
                   <option>{t("cases.buccal")}</option>
@@ -627,7 +634,7 @@ export default function Cases() {
                 onClick={createSpecimen}
                 disabled={busy}
               >
-                {busy ? t("cases.registering") : t("cases.specimen")}
+                {busy ? t("cases.registering") : t(orderedSpecimen ? "cases.completeSpecimen" : "cases.specimen")}
               </button>
             </div>
 
@@ -648,7 +655,7 @@ export default function Cases() {
                       setStep(2);
                     }}
                   >
-                    <span>{s.specimen_identifier}</span>
+                    <span>{s.specimen_identifier || t("cases.specimenUnnamed")}</span>
                     <small>
                       {s.specimen_type || t("cases.specimenNotSpecified")}
                     </small>
@@ -693,7 +700,7 @@ export default function Cases() {
                       key={s.specimen_id}
                       value={s.specimen_id}
                     >
-                      {s.specimen_identifier}
+                      {s.specimen_identifier || t("cases.specimenUnnamed")}
                     </option>
                   ))}
                 </select>

@@ -28,7 +28,7 @@ export const ENUM_AR: Record<string, string> = {
   CONFLICTED: "متعارض", SELECTED: "محدد", UNRESOLVED: "غير محلول", CURRENT: "حالي", ALTERNATE_ID: "معرّف بديل",
   MET: "مستوفى", NOT_MET: "غير مستوفى", INSUFFICIENT_DATA: "بيانات غير كافية", INSUFFICIENT_EVIDENCE: "أدلة غير كافية",
   SUCCESS_NO_MATCH: "لا توجد نتائج", NO_MATCH: "لا يوجد تطابق", QUERY_FAILED: "فشل الاستعلام", EXHAUSTED: "مستنفد",
-  ARTIFACT_UPLOADED: "تم رفع الملف", SPECIMEN_REGISTERED: "تم تسجيل العينة", CONVERTED: "محوّل", PAID: "مدفوع", TRIAL: "تجريبي",
+  ARTIFACT_UPLOADED: "تم رفع الملف", SPECIMEN_REGISTERED: "تم تسجيل العينة", SPECIMEN_COMPLETED: "استُكملت بيانات العينة", CONVERTED: "محوّل", PAID: "مدفوع", TRIAL: "تجريبي",
   // VEP consequences
   STOP_GAINED: "كودون توقف مبكر", FRAMESHIFT_VARIANT: "انزياح إطار القراءة", SPLICE_ACCEPTOR_VARIANT: "موقع تضفير متقبِّل",
   SPLICE_DONOR_VARIANT: "موقع تضفير مانح", START_LOST: "فقدان كودون البدء", STOP_LOST: "فقدان كودون التوقف",
@@ -63,7 +63,7 @@ export const ENUM_AR: Record<string, string> = {
   RULED_OUT: "مستبعد", LEFT: "أيسر", RIGHT: "أيمن", BILATERAL: "ثنائي الجانب", UNILATERAL: "أحادي الجانب", MIDLINE: "خط الوسط",
   CONTINUOUS: "مستمر", EPISODIC: "نوبي", RECURRENT: "متكرر", PROGRESSIVE: "مترقٍ", REGRESSIVE: "متراجع", STATIC: "ثابت",
   HOURS: "ساعات", DAYS: "أيام", WEEKS: "أسابيع", MONTHS: "أشهر", YEARS: "سنوات",
-  CLINICAL_INPUT: "إدخال سريري", CLINICIAN_EXAMINATION: "فحص الطبيب", MEDICAL_RECORD: "السجل الطبي",
+  TEST_ORDER: "طلب الفحص", CLINICAL_NOTE: "ملاحظة سريرية", CLINICAL_INPUT: "إدخال سريري", CLINICIAN_EXAMINATION: "فحص الطبيب", MEDICAL_RECORD: "السجل الطبي",
   FAMILY_HISTORY: "التاريخ العائلي", LABORATORY_REPORT: "تقرير مختبر", PATIENT_REPORTED: "أبلغ عنه المريض", OTHER: "أخرى",
   // Roles
   ADMIN: "مسؤول", ORGANIZATION_ADMIN: "مسؤول المؤسسة", CLINICAL_GENETICIST: "أخصائي الوراثة السريرية",

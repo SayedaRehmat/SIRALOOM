@@ -253,11 +253,28 @@ def create_specimen(case_id: UUID, payload: SpecimenCreate, db: Session = Depend
             raise HTTPException(status_code=422, detail="vcf_sample_name conflicts with specimen metadata")
         specimen_metadata["vcf_sample_name"] = declared_sample
     duplicate_detail = "A specimen with this identifier already exists in the case"
+    ordered = None
+    if payload.completes_specimen_id is not None:
+        ordered = db.get(Specimen, payload.completes_specimen_id)
+        if ordered is None or ordered.case_id != case.id:
+            raise HTTPException(status_code=404, detail="Specimen not found")
+        if (ordered.metadata_json or {}).get("vcf_sample_name"):
+            raise HTTPException(status_code=409, detail="This specimen already has the sample name of its VCF")
+        if not specimen_metadata.get("vcf_sample_name"):
+            raise HTTPException(status_code=422, detail="vcf_sample_name is required")
     if payload.specimen_identifier and db.scalar(select(Specimen.id).where(
         Specimen.case_id == case.id, Specimen.specimen_identifier == payload.specimen_identifier,
+        *([Specimen.id != ordered.id] if ordered is not None else []),
     )) is not None:
         raise HTTPException(status_code=409, detail=duplicate_detail)
-    specimen = Specimen(
+    before = {"specimen_identifier": ordered.specimen_identifier, "specimen_type": ordered.specimen_type} if ordered is not None else None
+    if ordered is not None:
+        ordered.specimen_identifier = payload.specimen_identifier
+        ordered.specimen_type = payload.specimen_type or ordered.specimen_type
+        ordered.collection_datetime = payload.collection_datetime or ordered.collection_datetime
+        ordered.received_datetime = payload.received_datetime or ordered.received_datetime
+        ordered.metadata_json = {**(ordered.metadata_json or {}), **specimen_metadata}
+    specimen = ordered if ordered is not None else Specimen(
         id=uuid4(), case_id=case.id, specimen_identifier=payload.specimen_identifier, specimen_type=payload.specimen_type,
         collection_datetime=payload.collection_datetime, received_datetime=payload.received_datetime, metadata_json=specimen_metadata,
     )
@@ -265,8 +282,9 @@ def create_specimen(case_id: UUID, payload: SpecimenCreate, db: Session = Depend
         # The audit record flushes the session, so a concurrent duplicate surfaces here as well as at commit.
         db.add(specimen)
         AuditService(db).record(
-            event_type="SPECIMEN_REGISTERED", case_id=case.id, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
-            subject_type="SPECIMEN", subject_id=str(specimen.id), operation="CREATE",
+            event_type="SPECIMEN_REGISTERED" if ordered is None else "SPECIMEN_COMPLETED",
+            case_id=case.id, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
+            subject_type="SPECIMEN", subject_id=str(specimen.id), operation="CREATE" if ordered is None else "UPDATE", before_state=before,
             after_state={"specimen_identifier": specimen.specimen_identifier, "specimen_type": specimen.specimen_type, "vcf_sample_name": specimen_metadata.get("vcf_sample_name")},
         )
         db.commit()

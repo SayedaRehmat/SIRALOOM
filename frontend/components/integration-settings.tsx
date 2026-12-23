@@ -99,7 +99,7 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
       <div className="keyline"><span>HL7 v2 (OML^O21 / ORM^O01)</span><code>POST /api/v1/integration/hl7v2</code></div>
       <div className="keyline"><span>FHIR R4 (ServiceRequest bundle)</span><code>POST /api/v1/integration/fhir/orders</code></div>
     </div>
-    {notice && <div className="notice" style={{ whiteSpace: "pre-line" }}>{notice}</div>}
+    {notice && <div className="toast" role="status"><span style={{ whiteSpace: "pre-line" }}>{notice}</span><button className="ghost" type="button" aria-label={t("review.dismiss")} onClick={() => setNotice("")}>×</button></div>}
 
     <h3 className="settings-subhead">{t("integration.keys")}</h3>
     {credentials.length > 0 && <table className="data-table"><thead><tr><th>{t("integration.keyName")}</th><th>{t("integration.keyPrefix")}</th><th>{t("integration.lastUsed")}</th><th>{t("integration.status")}</th><th /></tr></thead>

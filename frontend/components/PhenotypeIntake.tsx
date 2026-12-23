@@ -210,6 +210,25 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
   };
 
+  // What the order from the LIMS said. Received data is shown here until the laboratory records it.
+  const [ordered, setOrdered] = useState<{ phenotypes: Array<{ hpo_id: string; label?: string }>; diagnoses: Array<{ code?: string; text?: string }> }>({ phenotypes: [], diagnoses: [] });
+  useEffect(() => {
+    if (!caseId) return;
+    let stopped = false;
+    apiFetch(`/cases/${caseId}`).then((data: any) => {
+      if (!stopped) setOrdered({ phenotypes: data?.clinical_context?.order_phenotypes ?? [], diagnoses: data?.clinical_context?.order_diagnoses ?? [] });
+    }).catch(() => undefined);
+    return () => { stopped = true; };
+  }, [caseId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const acceptOrdered = async (item: { hpo_id: string; label?: string }) => {
+    try {
+      await apiFetch(`/cases/${caseId}/phenotypes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        hpo_id: item.hpo_id, label: item.label || undefined, phenotype_status: "PRESENT", source: "TEST_ORDER" }) });
+      await refresh();
+      window.dispatchEvent(new Event("siraloom-case"));
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+  };
+
   const save = async () => {
     setSaving(true);
     setError("");
@@ -285,6 +304,17 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
       </div>
 
       {(error || notice) && <p className={`stay-visible ${error ? "danger-text" : "notice"}`} role={error ? "alert" : "status"}>{error || notice}</p>}
+
+      {(ordered.phenotypes.length > 0 || ordered.diagnoses.length > 0) && <div className="clinical-card">
+        <h4>{t("phenotypeIntake.orderSection")}</h4>
+        <p className="muted"><small>{t("phenotypeIntake.orderHelp")}</small></p>
+        <ul className="note-suggestions">{ordered.phenotypes.map(item => {
+          const recorded = rows.some(row => row.hpo_id === item.hpo_id);
+          return <li key={item.hpo_id}><strong>{item.label || item.hpo_id}</strong> <small>{item.hpo_id}</small>{" "}
+            <button className="text-button" type="button" disabled={recorded} onClick={() => void acceptOrdered(item)}>{recorded ? t("phenotypeIntake.noteAdded") : t("phenotypeIntake.noteAccept")}</button></li>;
+        })}</ul>
+        {ordered.diagnoses.length > 0 && <p>{t("phenotypeIntake.orderDiagnoses")}: {ordered.diagnoses.map(d => [d.text, d.code].filter(Boolean).join(" · ")).join("; ")}</p>}
+      </div>}
 
       <div className="clinical-card">
         <h4>{t("phenotypeIntake.noteSection")}</h4>

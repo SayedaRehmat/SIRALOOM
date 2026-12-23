@@ -49,6 +49,8 @@ def test_hl7_order_creates_case_once(db):
     case = db.scalar(select(Case).where(Case.case_identifier == "ORD-7781"))
     assert case.clinical_context["patient"]["medical_record_number"] == "MRN123"
     assert case.clinical_context["order"]["ordering_clinician"] == "Anna Smith"
+    # The referral form, the case and the report read "indication": an ordered indication must be there too.
+    assert case.clinical_context.get("indication") == case.clinical_context["clinical_indication"]
     assert [p["hpo_id"] for p in case.clinical_context["order_phenotypes"]] == ["HP:0001263", "HP:0001250"]
     assert db.scalar(select(Specimen).where(Specimen.case_id == case.id)).specimen_identifier == "SPC-55"
     again, code2 = service.receive_hl7_order(db, credential=credential, text=OML)   # resent by the engine
@@ -160,3 +162,30 @@ def test_result_host_must_be_allowed(db, monkeypatch):
         set_policy(db, organization_id=db.info["org"], key="RESULT_DELIVERY", sop_reference="S",
                    reason="Results to another host", actor_id=db.info["user"],
                    value={"format": "HL7V2_ORU", "transport": "HTTPS", "url": "https://evil.example/x"})
+
+
+def test_the_specimen_of_an_order_is_completed_and_not_registered_twice(db):
+    """Customer walk: the specimen a LIMS order created had no VCF sample name, so its case could never be analysed."""
+    from fastapi import HTTPException
+
+    from backend.app.api.v1 import cases
+    from backend.app.auth.principal import Principal
+    from backend.app.domain.case_workspace import SpecimenCreate
+    from backend.app.infrastructure.db.models import OrganizationMembership
+
+    credential, _ = _credential(db)
+    service.receive_hl7_order(db, credential=credential, text=OML)
+    case = db.scalar(select(Case).where(Case.case_identifier == "ORD-7781"))
+    ordered = db.scalar(select(Specimen).where(Specimen.case_id == case.id))
+    user = db.get(User, db.info["user"])
+    db.add(OrganizationMembership(id=uuid4(), organization_id=db.info["org"], user_id=user.id, role="organization_admin", status="ACTIVE"))
+    db.commit()
+    principal = Principal(user_id=user.id, organization_id=db.info["org"], role="organization_admin", subject="d")
+    payload = SpecimenCreate(specimen_identifier="SPC-55", vcf_sample_name="S55", completes_specimen_id=ordered.id)
+    assert cases.create_specimen(case.id, payload, db, principal)["specimen_id"] == str(ordered.id)
+    assert db.scalar(select(func.count(Specimen.id))) == 1
+    db.refresh(ordered)
+    assert ordered.metadata_json["vcf_sample_name"] == "S55" and ordered.metadata_json["source"] == "LIMS_ORDER"
+    with pytest.raises(HTTPException) as again:   # a specimen in use is not renamed
+        cases.create_specimen(case.id, payload.model_copy(update={"vcf_sample_name": "OTHER"}), db, principal)
+    assert again.value.status_code == 409
