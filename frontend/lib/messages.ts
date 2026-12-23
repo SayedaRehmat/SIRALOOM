@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "triage.parentsDoNotFit"
+  | "candidates.part.known"
   | "facts.classification"
   | "facts.reviewStatus"
   | "facts.condition"
@@ -2477,6 +2479,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "triage.parentsDoNotFit": "The patient's genotypes do not fit the recorded parents. A sample may be swapped, or a person in the family tree is not the biological parent. Do not use \"de novo\" or \"one variant from each parent\" until this is solved.",
+    "candidates.part.known": "known variant",
     "facts.classification": "Classification",
     "facts.reviewStatus": "Review status",
     "facts.condition": "Condition",
@@ -4724,6 +4728,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "triage.parentsDoNotFit": "أنماط المريض الجينية لا تتوافق مع الوالدين المسجلين. قد تكون عينة قد بُدّلت، أو أن شخصًا في شجرة العائلة ليس الوالد البيولوجي. لا تعتمد على \"متغير جديد\" أو \"متغير من كل والد\" قبل حل ذلك.",
+    "candidates.part.known": "متغير معروف",
     "facts.classification": "التصنيف",
     "facts.reviewStatus": "حالة المراجعة",
     "facts.condition": "الحالة المرضية",

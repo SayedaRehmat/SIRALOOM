@@ -204,8 +204,12 @@ def _gene_for_case_panel(row: dict, panel: set[str]) -> dict:
 
 def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request: TriageRequest,
                 phenotype_scores: dict[str, dict] | None = None, phenotype_run: dict | None = None,
-                parental_origins: dict[str, str] | None = None) -> dict:
+                parental_origins: dict[str, str] | None = None, relatives: dict[str, list[dict]] | None = None,
+                parentage_doubtful: bool = False) -> dict:
     """Pure triage over pre-loaded data (kept separate for testing)."""
+    from backend.app.application.family_fit import compound_fit, impossible_homozygote, single_variant_fit
+
+    relatives = relatives or {}
     model = request.inheritance_model
     threshold = request.frequency_threshold
     panel = {g.upper() for g in request.panel_genes}
@@ -265,7 +269,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         fits = True
         if model == "AUTOSOMAL_DOMINANT":
             fits = _is_het(c.zygosity) and chrom not in {"X", "Y"}
-            if fits and c.row.get("parental_origin") == "DE_NOVO_CANDIDATE":
+            if fits and c.row.get("parental_origin") == "DE_NOVO_CANDIDATE" and not parentage_doubtful:
                 c.reasons.append("Absent from both tested parents: de novo candidate (confirm parentage and the variant before PS2/PM6)")
         elif model == "AUTOSOMAL_RECESSIVE":
             fits = chrom not in {"X", "Y"} and (_is_hom(c.zygosity) or (_is_het(c.zygosity) and het_per_gene[gene] >= 2))
@@ -288,6 +292,22 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             fits = chrom == "X"
         if not fits:
             continue
+        family = relatives.get(str(c.row["variant_id"])) or []
+        verdict, notes = None, []
+        if c.row.get("compound_heterozygous_phase") == "IN_TRANS" and model == "AUTOSOMAL_RECESSIVE":
+            side = _origin_side(c.row.get("parental_origin"))
+            same_gene = [o for o in candidates if str(o.row.get("gene") or "") == gene and _is_het(o.zygosity)]
+            verdict, notes = compound_fit(
+                [relatives.get(str(o.row["variant_id"])) or [] for o in same_gene if _origin_side(o.row.get("parental_origin")) == side],
+                [relatives.get(str(o.row["variant_id"])) or [] for o in same_gene if _origin_side(o.row.get("parental_origin")) not in {side, None}])
+        elif model != "ANY" and not (model == "AUTOSOMAL_RECESSIVE" and _is_het(c.zygosity)):
+            verdict, notes = single_variant_fit(model, c.zygosity, family)
+        impossible = impossible_homozygote(c.zygosity, chrom, family)
+        if verdict:
+            c.row = {**c.row, "family_fit": verdict}
+        c.reasons.extend(notes)
+        if impossible:
+            c.reasons.append(impossible)
         known = is_known_pathogenic(c.row.get("clinvar_significance")) or str(c.row.get("classification") or "").upper() in KNOWN_PATHOGENIC
         in_panel = not panel or gene.upper() in panel
         if known and in_panel:
@@ -317,7 +337,11 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
     order = {"TIER_1": 0, "TIER_2": 1, "TIER_3": 2, "UNTIERED": 3}
     # Within a tier: known disease variants, Exomiser's combined score (when run), family support, impact, rarity.
     def family_support(c: TriagedVariant) -> int:
-        return int(c.row.get("parental_origin") == "DE_NOVO_CANDIDATE" or c.row.get("compound_heterozygous_phase") == "IN_TRANS")
+        if c.row.get("family_fit") == "CONTRADICTS":
+            return -1
+        proven = not parentage_doubtful and (c.row.get("parental_origin") == "DE_NOVO_CANDIDATE"
+                                             or c.row.get("compound_heterozygous_phase") == "IN_TRANS")
+        return int(proven or c.row.get("family_fit") == "SUPPORTS")
 
     def is_known(c: TriagedVariant) -> bool:
         return is_known_pathogenic(c.row.get("clinvar_significance")) or str(c.row.get("classification") or "").upper() in KNOWN_PATHOGENIC
@@ -337,6 +361,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             "inheritance_model": model, "frequency_threshold": threshold,
             "panel_genes": sorted(panel), "include_low_impact": request.include_low_impact,
         },
+        "parentage_doubtful": parentage_doubtful,
         "analysed_variants": len(rows),
         "no_call_variants": no_call,
         "tier_counts": dict(Counter(c.tier for c in triaged)),
@@ -413,7 +438,9 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     from backend.app.application.phenotype_prioritisation import latest_scores_by_gene
 
     scores, run = latest_scores_by_gene(db, analysis_id)
-    parents = analysis_parent_calls(db, analysis_id)
+    relatives = analysis_relative_calls(db, analysis_id)
+    parents = _parents_of(relatives)
+    doubtful = parentage_doubtful(db, analysis_id)
     calls = get_analysis_sample_calls(db, analysis_id, selection)
     analysed = _analysed_total(db, analysis_id) or len(rows)
     from backend.app.domain.family_genotypes import family_import_state
@@ -421,7 +448,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     merged_file = bool(parents) and bool(family_import_state(db, analysis_id).get("merged_file"))
     results = []
     for request in requests:
-        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents))
+        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful)
         for v in result["variants"]:
             if str(v["variant_id"]) in parents:
                 v["parent_calls"] = parents[str(v["variant_id"])]
@@ -451,33 +478,54 @@ def _with_in_house_counts(db: Session, analysis_id: UUID, result: dict) -> dict:
     return result
 
 
-def analysis_parent_calls(db: Session, analysis_id: UUID) -> dict[str, dict[str, dict]]:
-    """Mother's and father's recorded genotype, depth and genotype quality, per variant."""
+def _relation(value: object) -> str:
+    return str(value or "").strip().upper().removeprefix("BIOLOGICAL_")
+
+
+def analysis_relative_calls(db: Session, analysis_id: UUID) -> dict[str, list[dict]]:
+    """Every relative's recorded genotype per variant, with the relation, the sex and whether the relative is ill."""
     from backend.app.infrastructure.db.models import Analysis, PedigreeMember, SegregationObservation
 
     analysis = db.get(Analysis, analysis_id)
     if analysis is None:
         return {}
-    members = db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == analysis.case_id)).all()
-    role = {}
-    for m in members:
-        relation = str(m.relationship_to_proband or "").strip().upper()
-        if relation in {"MOTHER", "BIOLOGICAL_MOTHER"}:
-            role[m.id] = "mother"
-        elif relation in {"FATHER", "BIOLOGICAL_FATHER"}:
-            role[m.id] = "father"
-    if not role:
+    members = {m.id: {"member": str(m.id), "relation": _relation(m.relationship_to_proband), "sex": m.sex, "status": m.affected_status}
+               for m in db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == analysis.case_id)) if not m.is_proband}
+    if not members:
         return {}
-    calls: dict[str, dict[str, dict]] = defaultdict(dict)
+    calls: dict[str, list[dict]] = defaultdict(list)
     # Columns, not ORM objects: a trio exome has more than a hundred thousand of these.
     for variant_id, member_id, genotype, meta in db.execute(select(
         SegregationObservation.variant_id, SegregationObservation.pedigree_member_id,
         SegregationObservation.genotype, SegregationObservation.metadata_json,
     ).where(SegregationObservation.analysis_id == analysis_id,
-            SegregationObservation.pedigree_member_id.in_(list(role)))):
-        calls[str(variant_id)][role[member_id]] = {
-            "genotype": genotype, "depth": (meta or {}).get("DP"), "quality": (meta or {}).get("GQ")}
+            SegregationObservation.pedigree_member_id.in_(list(members)))):
+        calls[str(variant_id)].append({**members[member_id], "genotype": genotype, "depth": (meta or {}).get("DP"), "quality": (meta or {}).get("GQ")})
     return dict(calls)
+
+
+def _parents_of(relatives: dict[str, list[dict]]) -> dict[str, dict[str, dict]]:
+    out = {}
+    for variant_id, calls in relatives.items():
+        parents = {c["relation"].lower(): {k: c[k] for k in ("genotype", "depth", "quality")} for c in calls if c["relation"] in {"MOTHER", "FATHER"}}
+        if parents:
+            out[variant_id] = parents
+    return out
+
+
+def analysis_parent_calls(db: Session, analysis_id: UUID) -> dict[str, dict[str, dict]]:
+    """Mother's and father's recorded genotype, depth and genotype quality, per variant."""
+    return _parents_of(analysis_relative_calls(db, analysis_id))
+
+
+def parentage_doubtful(db: Session, analysis_id: UUID) -> bool:
+    """The newest family check found that the child does not fit the recorded parents."""
+    from backend.app.domain.sample_identity_qc import TRIO_METRIC
+    from backend.app.infrastructure.db.models import TechnicalQCObservation
+
+    return db.scalar(select(TechnicalQCObservation.status).where(
+        TechnicalQCObservation.analysis_id == analysis_id, TechnicalQCObservation.metric_name == TRIO_METRIC,
+    ).order_by(TechnicalQCObservation.created_at.desc()).limit(1)) == "INCONSISTENT"
 
 
 def _origins(calls: dict[str, dict[str, dict]]) -> dict[str, str]:

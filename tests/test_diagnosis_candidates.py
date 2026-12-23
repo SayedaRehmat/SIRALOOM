@@ -17,7 +17,7 @@ def test_phenotype_and_inheritance_lift_the_right_gene():
     ranked = rank_candidates(by_model)
     assert [c["gene"] for c in ranked] == ["SCN1A", "TTN"]
     scn1a = ranked[0]
-    assert scn1a["components"] == {"classification": 1, "tier": 2, "phenotype": 3.8, "inheritance": 2, "family": 0}
+    assert scn1a["components"] == {"classification": 1, "tier": 2, "known": 0, "phenotype": 3.8, "inheritance": 2, "family": 0}
     assert scn1a["score"] == 8.8 and scn1a["rank"] == 1
     assert any("autosomal dominant" in r for r in scn1a["reasons"])
 
@@ -57,3 +57,28 @@ def test_a_compound_heterozygote_in_trans_counts_even_when_the_dominant_triage_l
     top = rank_candidates({"AUTOSOMAL_DOMINANT": {"variants": [row]}, "AUTOSOMAL_RECESSIVE": {"variants": [phased]}})[0]
     assert top["components"]["family"] == 1
     assert any("in trans" in reason for reason in top["reasons"])
+
+
+def test_a_known_variant_counts_only_when_the_genotype_fits_the_disease():
+    carrier = _v("a", "CFTR", "TIER_1", moi="AR", pheno=0.1, clinvar_significance="Pathogenic")
+    models = {"AUTOSOMAL_DOMINANT": {"variants": [carrier]}, "AUTOSOMAL_RECESSIVE": {"variants": []}, "X_LINKED": {"variants": []}}
+    assert rank_candidates(models)[0]["components"]["known"] == 0  # one recessive variant: a healthy carrier
+    models["AUTOSOMAL_RECESSIVE"]["variants"] = [{**carrier, "zygosity": "HOMOZYGOUS_ALTERNATE"}]
+    assert rank_candidates(models)[0]["components"]["known"] == 1
+
+
+def test_family_against_the_variant_lowers_the_gene_and_says_why():
+    v = _v("a", "KCNQ2", "TIER_1", family_fit="CONTRADICTS", parental_origin="PATERNAL")
+    v["tier_reasons"] = ["Loss-of-function", "The healthy father also carries the variant."]
+    models = {"AUTOSOMAL_DOMINANT": {"variants": [v]}, "AUTOSOMAL_RECESSIVE": {"variants": []}, "X_LINKED": {"variants": []}}
+    found = rank_candidates(models)[0]
+    assert found["components"]["family"] == -2 and "The healthy father also carries the variant." in found["reasons"]
+
+
+def test_de_novo_does_not_count_when_the_parents_do_not_fit():
+    v = _v("a", "ASXL1", "TIER_1", parental_origin="DE_NOVO_CANDIDATE")
+    empty = {"variants": []}
+    sure = rank_candidates({"AUTOSOMAL_DOMINANT": {"variants": [v]}, "X_LINKED": empty})[0]
+    doubt = rank_candidates({"AUTOSOMAL_DOMINANT": {"variants": [v], "parentage_doubtful": True}, "X_LINKED": empty})[0]
+    assert (sure["components"]["family"], doubt["components"]["family"]) == (1, 0)
+    assert any("do not fit the child" in r for r in doubt["reasons"])

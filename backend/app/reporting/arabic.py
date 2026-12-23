@@ -91,6 +91,7 @@ TEXTS = {
 ORIGINS = {
     "inherited from the mother": "موروث من الأم", "inherited from the father": "موروث من الأب", "present in both parents": "موجود لدى الوالدين",
     "not found in either parent (de novo)": "لم يُعثر عليه لدى أي من الوالدين (طفرة مستجدة)",
+    "not found in the recorded parents; the family check says that they do not fit the patient, so de novo is not established": "لم يُعثر عليه لدى الوالدين المسجلين؛ يبين فحص العائلة أنهما لا يتوافقان مع المريض، لذا لم يثبت أنه طفرة مستجدة",
     "present in the mother; no genotype for the father": "موجود لدى الأم؛ لا يوجد نمط جيني للأب",
     "present in the father; no genotype for the mother": "موجود لدى الأب؛ لا يوجد نمط جيني للأم",
 }

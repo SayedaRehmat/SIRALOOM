@@ -5,10 +5,14 @@ sees why a gene is high and can disagree:
 
 * variant evidence – best automated classification in the gene (Pathogenic 4, Likely pathogenic 3, VUS 1)
   and the triage tier (Tier 1 = 3, Tier 2 = 2, Tier 3 = 1);
+* known variant – +1 when ClinVar lists a variant of the gene as (likely) pathogenic and the patient's genotype fits the
+  gene's way of inheritance: a carrier of one recessive variant gets no point;
 * phenotype – Exomiser phenotype score × 4 (0–4) when a prioritisation run exists;
 * inheritance – the genotypes fit at least one mode of inheritance (+1), and +1 more when that is the mode
   Exomiser associates with the gene's disease;
-* family – a de novo candidate or a compound heterozygote confirmed in trans (+1).
+* family – a de novo candidate, a compound heterozygote confirmed in trans, or an ill relative with the same genotype (+1);
+  a healthy relative with the genotype that should cause the disease, or an ill relative without it (-2). Neither de novo
+  nor trans counts while the family check says that the recorded parents do not fit the child.
 
 Genes with the same score are ordered by Exomiser's combined score (phenotype and variant together).
 """
@@ -16,6 +20,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 from typing import Any
+
+from backend.app.reporting.variant_report import is_known_pathogenic
 
 MODELS = ("AUTOSOMAL_DOMINANT", "AUTOSOMAL_RECESSIVE", "X_LINKED")
 CLASS_POINTS = {"PATHOGENIC": 4, "LIKELY_PATHOGENIC": 3, "UNCERTAIN_SIGNIFICANCE": 1, "VUS": 1}
@@ -37,10 +43,21 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
                 continue
             entry = genes[gene]
             entry["models"].add(model)
+            trusted = not result.get("parentage_doubtful")
+            proven = trusted and (v.get("parental_origin") == "DE_NOVO_CANDIDATE" or v.get("compound_heterozygous_phase") == "IN_TRANS")
+            value = -2 if v.get("family_fit") == "CONTRADICTS" else 1 if proven or v.get("family_fit") == "SUPPORTS" else 0
+            # The best explanation of the family counts: the strongest variant first, then the way of inheritance that fits best.
+            place = {"TIER_1": 0, "TIER_2": 1, "TIER_3": 2}.get(v.get("tier"), 3)
+            if (-place, value) > entry.get("family", (-9, -9))[:2]:
+                entry["family"] = (-place, value, list(v.get("tier_reasons") or []) if v.get("family_fit") else [], trusted)
             known = entry["variants"].setdefault(str(v["variant_id"]), v)
             # Phase is worked out by the recessive triage only; the dominant row of the same variant lacks it.
             if v.get("compound_heterozygous_phase") and not known.get("compound_heterozygous_phase"):
                 entry["variants"][str(v["variant_id"])] = {**known, "compound_heterozygous_phase": v["compound_heterozygous_phase"]}
+            if is_known_pathogenic(v.get("clinvar_significance")):
+                moi = MOI_CODES.get(str(v.get("exomiser_moi") or "").upper())
+                if moi is None or moi == model:
+                    entry["known"] = True
     out = []
     for gene, entry in genes.items():
         variants = list(entry["variants"].values())
@@ -51,10 +68,10 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
         components = {
             "classification": CLASS_POINTS.get(best_class, 0),
             "tier": TIER_POINTS.get(best_tier, 0),
+            "known": 1 if entry.get("known") else 0,
             "phenotype": round(4 * float(pheno["phenotype_score"]), 2) if pheno else 0.0,
             "inheritance": (1 if entry["models"] else 0) + (1 if exomiser_moi and exomiser_moi in entry["models"] else 0),
-            "family": 1 if any(v.get("parental_origin") == "DE_NOVO_CANDIDATE"
-                               or v.get("compound_heterozygous_phase") == "IN_TRANS" for v in variants) else 0,
+            "family": entry["family"][1],
         }
         reasons = []
         if components["classification"]:
@@ -62,6 +79,8 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
         if best_tier in TIER_POINTS:
             tier_reason = next((v.get("tier_reasons") or [""] for v in variants if v.get("tier") == best_tier), [""])[0]
             reasons.append(f"{best_tier.replace('_', ' ').title()}: {tier_reason}".rstrip(": "))
+        if components["known"]:
+            reasons.append("ClinVar lists a variant of this gene in the patient as pathogenic or likely pathogenic.")
         if pheno:
             reasons.append(f"Phenotype match: Exomiser phenotype score {float(pheno['phenotype_score']):.2f}"
                            + (f", rank {pheno['phenotype_rank']}" if pheno.get("phenotype_rank") else "") + ".")
@@ -69,10 +88,13 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
             reasons.append("No phenotype match available (no prioritisation run, or the gene was not ranked).")
         reasons.append("Genotypes fit " + " and ".join(MODEL_WORDS[m] for m in MODELS if m in entry["models"]) + " inheritance."
                        + (f" Exomiser links the gene's disease to {MODEL_WORDS[exomiser_moi]} inheritance." if exomiser_moi else ""))
+        trusted = entry["family"][3]
+        reasons.extend(r for r in entry["family"][2] if r.startswith(("The healthy", "The ill")))
         for v in variants:
             if v.get("parental_origin") == "DE_NOVO_CANDIDATE":
-                reasons.append("De novo candidate (absent from both tested parents).")
-            if v.get("compound_heterozygous_phase") == "IN_TRANS":
+                reasons.append("De novo candidate (absent from both tested parents)." if trusted
+                               else "Not seen in the recorded parents, but the family check says that they do not fit the child.")
+            if v.get("compound_heterozygous_phase") == "IN_TRANS" and trusted:
                 reasons.append("Compound heterozygote confirmed in trans from parental genotypes.")
         out.append({
             "gene": gene, "score": round(sum(components.values()), 2), "components": components,

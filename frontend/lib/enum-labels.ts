@@ -56,7 +56,7 @@ export const ENUM_AR: Record<string, string> = {
   BROTHER: "أخ", SISTER: "أخت", SON: "ابن", DAUGHTER: "ابنة", AUNT: "عمة/خالة", UNCLE: "عم/خال", COUSIN: "ابن/ابنة عم أو خال",
   MATERNAL_GRANDMOTHER: "الجدة لأم", MATERNAL_GRANDFATHER: "الجد لأم", PATERNAL_GRANDMOTHER: "الجدة لأب", PATERNAL_GRANDFATHER: "الجد لأب",
   HETEROZYGOUS: "متغاير الزيجوت", HEMIZYGOUS: "نصف الزيجوت", HOMOZYGOUS_ALTERNATE: "متماثل للبديل", HOMOZYGOUS_REFERENCE: "متماثل للمرجع",
-  MOTHER: "الأم", FATHER: "الأب", SIBLING: "شقيق", CHILD: "ابن/ابنة", MATERNAL_RELATIVE: "قريب من جهة الأم",
+  HEALTHY: "سليم", ILL: "مريض", MOTHER: "الأم", FATHER: "الأب", SIBLING: "شقيق", CHILD: "ابن/ابنة", MATERNAL_RELATIVE: "قريب من جهة الأم",
   PATERNAL_RELATIVE: "قريب من جهة الأب", PROBAND: "المريض الأساسي", RELATIVE: "قريب",
   AFFECTED: "مصاب", UNAFFECTED: "غير مصاب", MALE: "ذكر", FEMALE: "أنثى", NO_CALL: "دون استدعاء", PARTIAL_CALL: "استدعاء جزئي",
   // Phenotype

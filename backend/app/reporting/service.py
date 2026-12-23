@@ -605,8 +605,15 @@ def _finding_conditions(contextual_evidence: list[dict[str, Any]], reported: dic
 
 
 ORIGIN_TEXT = {"MATERNAL": "inherited from the mother", "PATERNAL": "inherited from the father", "AMBIGUOUS": "present in both parents",
-               "DE_NOVO_CANDIDATE": "not found in either parent (de novo)", "MATERNAL_ONE_PARENT_TESTED": "present in the mother; no genotype for the father",
+               "DE_NOVO_CANDIDATE": "not found in either parent (de novo)",
+               "DE_NOVO_PARENTS_DOUBTFUL": "not found in the recorded parents; the family check says that they do not fit the patient, so de novo is not established", "MATERNAL_ONE_PARENT_TESTED": "present in the mother; no genotype for the father",
                "PATERNAL_ONE_PARENT_TESTED": "present in the father; no genotype for the mother"}
+
+
+def _parentage_doubtful(db: Session, analysis_id: UUID) -> bool:
+    from backend.app.application.triage import parentage_doubtful
+
+    return parentage_doubtful(db, analysis_id)
 
 
 def _finding_origin(segregation_rows, members: dict) -> str | None:
@@ -1012,6 +1019,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         finding["conditions"] = _finding_conditions(contextual_evidence, reported)
         finding["recommendation"] = reported.get("recommendation")
         finding["parental_origin"] = _finding_origin(segregation_rows, pedigree_member_by_id)
+        if finding["parental_origin"] == "DE_NOVO_CANDIDATE" and _parentage_doubtful(db, analysis.id):
+            finding["parental_origin"] = "DE_NOVO_PARENTS_DOUBTFUL"
         if include_full_evidence:
             finding["evidence"] = _evidence_summary(db, analysis.id, variant.id)
         finding["hgvs_check"] = _hgvs_check(finding, normalized)

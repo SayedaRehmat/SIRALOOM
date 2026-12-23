@@ -169,12 +169,17 @@ def run_trio_check(bcftools: str, vcf: str, *, child: str, father: str, mother: 
     return parse_mendelian2(text, child, father, mother)
 
 
+# Real families gave 0.04% (GIAB, chromosome 20) and 1.4% (a noisier file); an unrelated man in place of the father gave 19.6%.
+TRIO_ALARM_RATE = 0.05
+
+
 def evaluate_trio(result: TrioConsistency, *, max_error_rate: float | None) -> dict:
     rate = result.error_rate
     if rate is None:
         status = "INSUFFICIENT_DATA"
     elif max_error_rate is None:
-        status = "REQUIRES_REVIEW"
+        # The laboratory sets its own limit. Without one, only a clear mismatch raises the alarm.
+        status = "INCONSISTENT" if rate > TRIO_ALARM_RATE else "REQUIRES_REVIEW"
     else:
         status = "CONSISTENT" if rate <= max_error_rate else "INCONSISTENT"
     return {"child": result.child, "father": result.father, "mother": result.mother,

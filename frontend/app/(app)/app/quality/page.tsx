@@ -175,6 +175,7 @@ export default function QualityPage() {
         {identity?.identity_matches?.map((r: any) => <p key={`id-${r.sample}`}>{t("quality.identityMatch")} ({r.sample}): <span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span>{(r.matches ?? []).length ? <> — {t("quality.identityMatchWarn")} {(r.matches ?? []).map((m: any) => m.case_identifier).join(", ")}</> : r.status === "INSUFFICIENT_DATA" ? <> — {say(r.message ?? "")}</> : null}</p>)}
         {identity?.allele_balance?.map((r: any) => <p key={`ab-${r.sample}`}>{t("quality.alleleBalance")} ({r.sample}): {r["heterozygous_outside_0.3_0.7"] ?? "—"} / {r["homozygous_alt_below_0.9"] ?? "—"} <span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span>{r.status === "WARN" ? <> — {t("quality.alleleBalanceWarn")}</> : null}</p>)}
         {identity?.trio_check && <p>{t("quality.trio")}: {identity.trio_check.child} / {identity.trio_check.father} / {identity.trio_check.mother} — {identity.trio_check.mendelian_errors} {t("quality.mendelianErrors")} ({identity.trio_check.error_rate ?? "—"}) <span className={`badge ${badge(identity.trio_check.status)}`}>{prettyLabel(identity.trio_check.status)}</span></p>}
+        {identity?.trio_check?.status === "INCONSISTENT" && <p className="notice error-notice" role="alert">{t("triage.parentsDoNotFit")}</p>}
       </section>
       {gaps && <section className="panel">
         <div className="panel-head"><h3>{t("quality.coverageGaps")}</h3>

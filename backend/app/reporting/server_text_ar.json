@@ -537,6 +537,50 @@
    "سجل التدقيق"
   ],
   [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) also carries the variant\\.$",
+   "يحمل المتغير أيضًا قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) does not carry the variant\\.$",
+   "لا يحمل المتغير قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) also has two copies\\.$",
+   "لديه نسختان أيضًا قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) does not have two copies\\.$",
+   "ليس لديه نسختان قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) also has both variants\\.$",
+   "لديه كلا المتغيرين أيضًا قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) does not have both variants\\.$",
+   "ليس لديه كلا المتغيرين قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) also carries it on the only X chromosome\\.$",
+   "يحمله أيضًا على كروموسوم X الوحيد قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) does not carry it on the only X chromosome\\.$",
+   "لا يحمله على كروموسوم X الوحيد قريب: {2} ({1})."
+  ],
+  [
+   "^Two copies in the patient, but the (mother|father) has none: .*$",
+   "نسختان لدى المريض، لكن {1} لا يحمل أي نسخة: تحقق من حذف النسخة الأخرى، أو نسختين من والد واحد، أو عينة خاطئة، أو نداء خاطئ."
+  ],
+  [
+   "^ClinVar lists a variant of this gene in the patient as pathogenic or likely pathogenic\\.$",
+   "يذكر ClinVar أن أحد متغيرات هذا الجين لدى المريض ممرض أو مرجح أن يكون ممرضًا."
+  ],
+  [
+   "^Not seen in the recorded parents, but the family check .*$",
+   "لم يظهر لدى الوالدين المسجلين، لكن فحص العائلة يبين أنهما لا يتوافقان مع المريض."
+  ],
+  [
    "^BP7: (.+?) variant with SpliceAI maximum delta (\\S+) ≤ (\\S+) .*$",
    "BP7: متغير $1 بأعلى قيمة دلتا من SpliceAI $2 ≤ $3 (ClinGen SVI، Walker et al. 2023)."
   ],
@@ -1429,6 +1473,8 @@
   "HEMIZYGOUS": "نصف الزيجوت",
   "HOMOZYGOUS_ALTERNATE": "متماثل للبديل",
   "HOMOZYGOUS_REFERENCE": "متماثل للمرجع",
+  "HEALTHY": "سليم",
+  "ILL": "مريض",
   "MOTHER": "الأم",
   "FATHER": "الأب",
   "SIBLING": "شقيق",
