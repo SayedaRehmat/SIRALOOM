@@ -16,6 +16,7 @@ scripts or other programs use. Found with it: a planned follow-up could not be c
 | Area | Known answers | Result |
 |---|---|---|
 | Inheritance | 3 families, 17 planted variants: new, dominant, recessive (one and two variants), both variants from one parent, X-linked in boys and girls, father without data, ill and healthy relatives, a stranger as father | **Passed** after N89, N90; repeated on this version |
+| Following releases on the disk | Replaced versions of a source | Removal added (N104); automatic tests passed, **not yet tried on the screen** |
 | Relatives' results arrive late or are lost | Worker killed and queue emptied at the moment the analysis ended | **Passed** after N94 |
 | ACMG, automatic | 22 planted variants, 71 expected decisions: yes, no, at the limit; two expert panels | **70 of 71**, see below; after N91 |
 | ACMG, entered by a person | 26 criteria, every strength (101 values) and 8 combinations against the published point scale | **109 of 109**. PP5 and BP6 are retired by ClinGen and cannot be used |
@@ -30,7 +31,12 @@ Both give no point. It is left as it is, because no score exists.
 
 ## 3. Failures during an analysis
 
-FAILURES_TABLE
+| Fault | Result |
+|---|---|
+| Disk too small before the start | Refused in plain words, the case waits and starts by itself when there is room |
+| Disk full during normalisation and during annotation | **Passed** after N101: named in plain words, Resume gives exactly the result of an undisturbed run. Later steps do not write to this disk |
+| Worker killed, database restarted, queue restarted, power loss, each at 6 steps (24 runs) | **Running**; results are added when it ends |
+| Receiver of results switched off | Kept and sent again |
 
 ## 4. Not tested in this part
 
