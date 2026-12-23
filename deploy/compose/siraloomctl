@@ -38,7 +38,7 @@ require_env() {
   [[ -f "$ENV_FILE" ]] || die "Not installed yet. Run: ./siraloomctl install"
   set -a; source "$ENV_FILE"
   # ":443" names no server, so the own certificate must be made for the address that is opened (Caddyfile, tls_any).
-  if [[ "$SIRALOOM_SITE_ADDRESS" == :* && "${SIRALOOM_TLS:-internal}" == internal ]]; then SIRALOOM_TLS_MODE="${SIRALOOM_TLS_MODE:-any}"; fi
+  if [[ "${SIRALOOM_SITE_ADDRESS:-}" == :* && "${SIRALOOM_TLS:-internal}" == internal ]]; then SIRALOOM_TLS_MODE="${SIRALOOM_TLS_MODE:-any}"; fi
   set +a
 }
 secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-48}"; }
