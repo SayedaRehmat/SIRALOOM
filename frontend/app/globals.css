@@ -961,3 +961,13 @@ details.clinical-card > summary { cursor: pointer; font-weight: 600; }
 .case-bar-panel { margin: 6px 0 0; font-size: .82rem; opacity: .85; }
 .triage-table th, .triage-table td { padding-inline: 6px; }
 .triage-table th { white-space: normal; letter-spacing: .02em; }
+
+/* Seen in the full screen check of 23 December */
+.sl-table td > input + small { display: block; margin-top: 4px; white-space: normal; }
+.siraloom-workspace .sl-table td select { height: auto; min-height: 36px; padding-block: 6px; line-height: 1.5; }
+.case-overview-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.siraloom-workspace .shell > .panel + .panel, .siraloom-workspace .shell > .panel + .workspace-grid { margin-top: 14px; }
+.siraloom-workspace .app-content .sl-table.variant-table :is(th, td) { padding-inline: 6px; }
+.siraloom-workspace .app-content .sl-table.variant-table td:nth-child(3) { white-space: normal; min-width: 110px; }
+.siraloom-workspace .sl-table td a:not([class]) { color: var(--accent); }
+.audit-event:has(> .audit-toggle) { grid-template-columns: 116px minmax(0, 1fr) auto; }

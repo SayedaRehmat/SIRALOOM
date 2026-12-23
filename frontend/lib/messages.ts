@@ -1587,6 +1587,20 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.fStatus"
+  | "review.fMethod"
+  | "review.fResult"
+  | "review.fLaboratory"
+  | "review.fAccession"
+  | "review.fAction"
+  | "review.fDue"
+  | "review.fPolicy"
+  | "review.fPolicyVersion"
+  | "review.fConsent"
+  | "review.fDisposition"
+  | "review.fStrength"
+  | "reports.decisionCount"
+  | "reports.reportableCount"
   | "review.unconfirmed"
   | "review.unconfirmedAsk"
   | "pedigree.genotypesMerged"
@@ -2425,6 +2439,20 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.fStatus": "Status",
+    "review.fMethod": "Method",
+    "review.fResult": "Result",
+    "review.fLaboratory": "Laboratory",
+    "review.fAccession": "Accession number",
+    "review.fAction": "Action",
+    "review.fDue": "Due date",
+    "review.fPolicy": "Laboratory policy",
+    "review.fPolicyVersion": "Policy version",
+    "review.fConsent": "Patient consent",
+    "review.fDisposition": "Decision",
+    "review.fStrength": "Criterion strength",
+    "reports.decisionCount": "Decisions",
+    "reports.reportableCount": "To be reported",
     "review.unconfirmed": "Filled in but not confirmed, so not counted for the class:",
     "review.unconfirmedAsk": "Approve the class without them?",
     "pedigree.genotypesMerged": "The family files were only put together (merged), not called together. Where a relative has no record, nobody looked at that position: SIRALOOM shows it as not tested, never as “does not carry it”. For de novo and segregation, ask for a jointly called file.",
@@ -4620,6 +4648,20 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.fStatus": "الحالة",
+    "review.fMethod": "الطريقة",
+    "review.fResult": "النتيجة",
+    "review.fLaboratory": "المختبر",
+    "review.fAccession": "رقم القيد",
+    "review.fAction": "الإجراء",
+    "review.fDue": "تاريخ الاستحقاق",
+    "review.fPolicy": "سياسة المختبر",
+    "review.fPolicyVersion": "إصدار السياسة",
+    "review.fConsent": "موافقة المريض",
+    "review.fDisposition": "القرار",
+    "review.fStrength": "قوة المعيار",
+    "reports.decisionCount": "القرارات",
+    "reports.reportableCount": "للإبلاغ",
     "review.unconfirmed": "معبأة ولكن لم تُؤكَّد، لذلك لا تُحتسب في التصنيف:",
     "review.unconfirmedAsk": "هل تعتمد التصنيف بدونها؟",
     "pedigree.genotypesMerged": "جُمعت ملفات العائلة معًا (دمج) ولم يُجرَ لها استدعاء مشترك. عندما لا يوجد سجل لأحد الأقارب فهذا يعني أن الموضع لم يُفحص: يعرضه SIRALOOM على أنه غير مفحوص، وليس على أنه «لا يحمله». لتقييم المتغيرات المستجدة والانعزال العائلي اطلب ملفًا باستدعاء مشترك.",
