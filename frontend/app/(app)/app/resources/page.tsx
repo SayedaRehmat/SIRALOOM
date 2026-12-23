@@ -1,5 +1,6 @@
 "use client";
 
+import { RESOURCE_WORK_ROLES, myRole } from "../../../../lib/my-role";
 import { refusalText } from "../../../../lib/server-text";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
@@ -22,6 +23,7 @@ const PROFILE_ROWS = [
 ];
 
 type Resource = {
+  passed_checks?: string[];
   resource_id: string;
   name: string;
   provider: string;
@@ -152,11 +154,12 @@ export default function ResourcesPage() {
     setLoading(true);
     setError("");
     try {
+      const mayWork = RESOURCE_WORK_ROLES.includes(await myRole());
       const [resourceRows, approvalRows, stagingConfiguration, capacity] = await Promise.all([
         apiFetch("/resources?status="),
-        apiFetch("/resources/approvals/pending").catch(() => []),
-        apiFetch("/resources/staging/config").catch(() => null),
-        apiFetch("/storage/capacity").catch(() => null),
+        mayWork ? apiFetch("/resources/approvals/pending").catch(() => []) : [],
+        mayWork ? apiFetch("/resources/staging/config").catch(() => null) : null,
+        mayWork ? apiFetch("/storage/capacity").catch(() => null) : null,
       ]);
       setResources(Array.isArray(resourceRows) ? resourceRows : []);
       setApprovals(Array.isArray(approvalRows) ? approvalRows : []);
@@ -509,6 +512,7 @@ export default function ResourcesPage() {
               const canStageRelease = stageable && (resource.access_method === "HTTPS"
                 ? sourceChecksumReady && sourceLicenseReady
                 : LOCAL_STAGING_METHODS.has(String(resource.access_method).toUpperCase()) && resource.resource_type !== "REFERENCE_PACKAGE" && localStagingEnabled);
+              const checked = Boolean(result?.passed) || (resource.passed_checks ?? []).includes(qualificationVersion.trim());
               return <tr key={resource.resource_id}>
                 <td><strong>{resource.name}</strong><small>{resource.provider} · {resource.access_method}</small><code>{resource.resource_id}</code>{resource.location && <small className="resources-location">{resource.location}</small>}</td>
                 <td>{pretty(resource.resource_type)}</td><td>{resource.version}<small>{resource.checksum ? `SHA-256 ${resource.checksum.slice(0, 12)}…` : t("resources.noChecksum")}</small></td><td>{resource.genome_build ?? "—"}</td>
@@ -517,7 +521,7 @@ export default function ResourcesPage() {
                   {isGlobalDiscovery ? <span className="badge neutral">{t("resources.globalDiscovery")}</span> : <>
                     {canStageRelease && <button className="secondary small" type="button" disabled={isBusy || busy === `stage-${resource.resource_id}`} onClick={() => void openStaging(resource)}>{t("resources.stageRelease")}</button>}
                     {["CANDIDATE","QUALIFIED"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("qualify")} title={why("qualify")} onClick={() => void runQualification(resource)}>{isBusy ? t("resources.working") : t("resources.qualify")}</button>}
-                    {["QUALIFIED","ACTIVE"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("requestApproval")} title={why("requestApproval")} onClick={() => void requestApproval(resource)}>{t("resources.requestApproval")}</button>}
+                    {["QUALIFIED","ACTIVE"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("requestApproval") || !checked} title={why("requestApproval") ?? (checked ? undefined : t("resources.checkFirst"))} onClick={() => void requestApproval(resource)}>{t("resources.requestApproval")}</button>}
                     {resource.status !== "ACTIVE" && ["QUALIFIED","APPROVED"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("activate")} title={why("activate")} onClick={() => void activate(resource)}>{t("resources.activate")}</button>}
                     {resource.status === "ACTIVE" && <button className="secondary small" type="button" disabled={isBusy || !may("activate")} title={why("activate")} onClick={() => void retire(resource)}>{t("resources.retire")}</button>}
                   </>}

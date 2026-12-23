@@ -232,8 +232,18 @@ def list_resources(
             (Resource.organization_id == principal.organization_id)
         )
     rows = db.scalars(query.limit(500)).all()
+    # Approval can be asked for only after a successful check; the screen needs to know which ones passed.
+    passed: dict[UUID, list[str]] = {}
+    for resource_id, version in db.execute(
+        select(ResourceQualification.resource_id, ResourceQualification.qualification_version).where(
+            ResourceQualification.resource_id.in_([row.id for row in rows]),
+            ResourceQualification.status == "QUALIFIED",
+        )
+    ):
+        passed.setdefault(resource_id, []).append(version)
     return [{
         "resource_id": str(row.id),
+        "passed_checks": passed.get(row.id, []),
         "name": row.name,
         "provider": row.provider,
         "resource_type": row.resource_type,

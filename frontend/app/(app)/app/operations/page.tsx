@@ -1,5 +1,6 @@
 "use client";
 
+import { LAB_OPERATIONS_ROLES, useMyRole } from "../../../../lib/my-role";
 import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -97,7 +98,7 @@ function bytes(value?: number) {
 }
 
 export default function OperationsPage() {
-  const { label: pretty, say } = useLanguage();
+  const { t, label: pretty, say } = useLanguage();
   const { language } = useLanguage();
   const englishCopy = {
     eyebrow: "", title: "Storage and capacity", lead: "",
@@ -163,7 +164,9 @@ export default function OperationsPage() {
     } finally { setBusy(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  const role = useMyRole();
+  const allowed = role !== null && LAB_OPERATIONS_ROLES.includes(role);
+  useEffect(() => { if (allowed) void load(); }, [load, allowed]);
 
   const refreshCandidates = useCallback(async () => {
     try {
@@ -229,6 +232,9 @@ export default function OperationsPage() {
     } catch (error) { setMessage(error instanceof Error ? error.message : copy.failed); }
     finally { setBusy(false); }
   }
+
+  if (role === null) return null;
+  if (!allowed) return <div className="lab-page"><header className="page-header"><h1>{copy.title}</h1></header><section className="panel"><p>{t("operations.otherRoles")}</p></section></div>;
 
   return (
     <div className="lab-page">

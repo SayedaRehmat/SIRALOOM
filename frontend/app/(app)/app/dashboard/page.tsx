@@ -2,6 +2,7 @@
 
 import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
+import { LAB_OPERATIONS_ROLES, myRole } from "../../../../lib/my-role";
 import { SetupSteps } from "../../../../components/setup-steps";
 import { WorkSummary } from "../../../../components/work-summary";
 import { useCallback, useEffect, useState } from "react";
@@ -67,6 +68,7 @@ export default function Dashboard() {
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [capacity, setCapacity] = useState<Capacity | null>(null);
+  const [mayReadCapacity, setMayReadCapacity] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -81,7 +83,7 @@ export default function Dashboard() {
     const results = await Promise.allSettled([
       apiFetch("/cases"),
       apiFetch("/notifications"),
-      apiFetch("/storage/capacity"),
+      myRole().then(role => { const may = LAB_OPERATIONS_ROLES.includes(role); setMayReadCapacity(may); return may ? apiFetch("/storage/capacity") : null; }),
     ]);
     const nextErrors: string[] = [];
     if (results[0].status === "fulfilled") { setCases(Array.isArray(results[0].value) ? results[0].value : []); setCasesUnavailable(false); }
@@ -203,7 +205,7 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <section className="panel operations-capacity">
+      {mayReadCapacity && <section className="panel operations-capacity">
         <div className="panel-head">
           <div><p className="eyebrow">{t("dashboard.infrastructure")}</p><h2>{t("resources.storageCapacity")}</h2></div>
           <Link className="secondary link-button" href="/app/resources">{t("nav.resources")}</Link>
@@ -224,7 +226,7 @@ export default function Dashboard() {
           </div>
           {(capacity.issues ?? []).map((issue, index) => <div className="notice error-notice" key={index}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {say(issue.message)}</div>)}
         </>}
-      </section>
+      </section>}
     </div>
   );
 }

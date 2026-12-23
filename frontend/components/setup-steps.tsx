@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiJson } from "../lib/api-client";
 import { useLanguage } from "../lib/i18n";
+import { LAB_OPERATIONS_ROLES, myRole } from "../lib/my-role";
 
 type Step = { id: string; done: boolean; href: string; missing: string[] };
 
@@ -11,7 +12,7 @@ type Step = { id: string; done: boolean; href: string; missing: string[] };
 export function SetupSteps() {
   const { t, say } = useLanguage();
   const [steps, setSteps] = useState<Step[]>([]);
-  useEffect(() => { apiJson("/system/setup-steps").then((d: any) => setSteps(d?.steps ?? [])).catch(() => undefined); }, []);
+  useEffect(() => { myRole().then(role => LAB_OPERATIONS_ROLES.includes(role) ? apiJson("/system/setup-steps") : null).then((d: any) => setSteps(d?.steps ?? [])).catch(() => undefined); }, []);
   if (!steps.length || steps.every(s => s.done)) return null;
   const next = steps.find(s => !s.done);
   return <section className="panel setup-steps">

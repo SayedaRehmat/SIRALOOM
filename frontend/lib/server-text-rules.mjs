@@ -4,6 +4,25 @@ const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 
 export const SERVER_TEXT_RULES = [
   r("This server cannot reach the ClinGen registry \\(cspec\\.clinicalgenome\\.org\\)\\. Use the copy on this server\\.", "لا يستطيع هذا الخادم الوصول إلى سجل ClinGen (cspec.clinicalgenome.org). استخدم النسخة الموجودة على هذا الخادم."),
+  // Settings check
+  r("Review and approve the drafted cut-offs in ACMG specifications > Expert-panel frequency cut-offs\\.", "راجع مسودات القيم الحدية واعتمدها في «مواصفات ACMG» > القيم الحدية للتكرار الخاصة بلجان الخبراء."),
+  r("Install and approve it on the ACMG specifications page\\.", "ثبّتها واعتمدها في صفحة «مواصفات ACMG»."),
+  r(`${C} uses (.+?), which is not installed\\. \\S+ will not be applied automatically: every variant it concerns goes to the reviewer with "score missing"\\.`, "يستخدم $1 المتنبئ $2 وهو غير مثبت. لن يُطبَّق $1 تلقائيًا: كل متغير يخصه يُحال إلى المراجع مع عبارة «الدرجة مفقودة»."),
+  r(`Install (.+?), or configure ${C} with a calibrated predictor that is installed \\(installed: (.*)\\)\\.`, "ثبّت $1، أو اضبط $2 على متنبئ معاير مثبت (المثبت: $3)."),
+  r("(.+?) are configured but no population frequency source is active\\.", "ضُبطت $1 لكن لا يوجد مصدر فعّال لتكرار السكان."),
+  r("Register, qualify and activate gnomAD\\.", "سجّل gnomAD وأهّله وفعّله."),
+  r("BS1 \\((.+?)\\) is not below BA1 \\((.+?)\\): every BA1 variant would also be counted for BS1\\.", "قيمة BS1 ($1) ليست أقل من BA1 ($2): سيُحتسب كل متغير يستوفي BA1 ضمن BS1 أيضًا."),
+  r("The PM2 ceiling \\((.+?)\\) is not below BS1 \\((.+?)\\): a variant could meet a rarity criterion and a benign frequency criterion at once\\.", "حد PM2 ($1) ليس أقل من BS1 ($2): قد يستوفي متغير واحد معيار الندرة ومعيار التكرار الحميد معًا."),
+  r("Correct the cut-offs to the specification's text\\.", "صحّح القيم الحدية وفق نص المواصفة."),
+  r("(.+?) is installed; its scores are shown to reviewers but no automated criterion uses them\\.", "$1 مثبت؛ تُعرض درجاته للمراجعين لكن لا يستخدمها أي معيار آلي."),
+  r("Nothing to do unless the laboratory wants a criterion calibrated on it\\.", "لا يلزم أي إجراء إلا إذا أراد المختبر معيارًا معايرًا عليه."),
+  r("Mapped to analysis profile (.+?), which does not exist: orders with it will fail\\.", "مرتبط بملف التحليل $1 غير الموجود: ستفشل الطلبات التي تستخدمه."),
+  r("Map it to one of: (.+)\\.", "اربطه بأحد هذه الملفات: $1."),
+  r("Mapped to gene panel (.+?), which does not exist in this laboratory\\.", "مرتبط بلوحة الجينات $1 غير الموجودة في هذا المختبر."),
+  r("Import the panel, or correct the mapping\\.", "استورد اللوحة أو صحّح الربط."),
+  r("Sign-out requires a second person, but fewer than two people may sign reports: no report could be signed\\.", "يتطلب التوقيع شخصًا ثانيًا، لكن أقل من شخصين يملكان صلاحية توقيع التقارير: لن يمكن توقيع أي تقرير."),
+  r("Give a second person a sign-out role, or change the review-independence policy\\.", "امنح شخصًا ثانيًا دور التوقيع، أو غيّر سياسة استقلال المراجعة."),
+  r("Final reportability disposition is required before report generation\\.", "يلزم قرار نهائي بشأن الإبلاغ قبل إنشاء التقرير."),
   // Reference data setup
   r("Unexpected error \\((.*)\\)\\. Details are in the worker log\\.", "خطأ غير متوقع ($1). التفاصيل في سجل العامل."),
   r("The index file \\(\\.tbi\\) is missing next to the file\\.", "ملف الفهرس (.tbi) مفقود بجانب الملف."),

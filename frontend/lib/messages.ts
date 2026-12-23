@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "operations.otherRoles"
+  | "resources.checkFirst"
   | "review.fStatus"
   | "review.fMethod"
   | "review.fResult"
@@ -2439,6 +2441,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "operations.otherRoles": "This page is for the laboratory director, the administrator, the bioinformatician and the laboratory scientist.",
+    "resources.checkFirst": "Run the qualification first: this release has no successful check with this version number.",
     "review.fStatus": "Status",
     "review.fMethod": "Method",
     "review.fResult": "Result",
@@ -4648,6 +4652,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "operations.otherRoles": "هذه الصفحة لمدير المختبر والمسؤول وأخصائي المعلوماتية الحيوية وعالم المختبر.",
+    "resources.checkFirst": "شغّل التأهيل أولاً: لا يوجد فحص ناجح لهذا الإصدار برقم النسخة هذا.",
     "review.fStatus": "الحالة",
     "review.fMethod": "الطريقة",
     "review.fResult": "النتيجة",

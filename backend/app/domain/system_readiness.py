@@ -481,13 +481,13 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
         checks.append(_check("rules:general", "Interpretation rules", "General ACMG/AMP + ClinGen SVI specification",
                              PASS if general else WARN,
                              "approved" if general else "not approved: genes without an expert panel get no automated criteria",
-                             "" if general else "Install and approve it in Settings > ClinGen specifications."))
+                             "" if general else "Install and approve it on the ACMG specifications page."))
         if vcep:
             checks.append(_check("rules:vcep", "Interpretation rules", "ClinGen expert-panel specifications",
                                  WARN if unconfigured else PASS,
                                  f"{len(vcep)} approved; {len(unconfigured)} with no frequency cut-off configured (PM2, BA1, BS1)"
                                  if unconfigured else f"{len(vcep)} approved and configured",
-                                 "Review and approve the drafted cut-offs in Specifications > Expert-panel frequency cut-offs." if unconfigured else ""))
+                                 "Review and approve the drafted cut-offs in ACMG specifications > Expert-panel frequency cut-offs." if unconfigured else ""))
     except Exception as exc:  # pragma: no cover - reported, never raised
         checks.append(_check("rules", "Interpretation rules", "ClinGen specifications", WARN, str(exc)[:300]))
     # Do the settings fit together and fit what is installed (predictors, population source, cut-off order,

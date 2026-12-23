@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { currentSessionUser, signOutSession, subscribeSession, type SessionUser } from "../lib/auth-client";
 import { useLanguage } from "../lib/i18n";
+import { LAB_OPERATIONS_ROLES, useMyRole } from "../lib/my-role";
 import { apiBase } from "../lib/session";
 import { canShowProtectedContent, verifyBackendSession } from "../lib/backend-session.mjs";
 import { syncWorkspaceContext, workspaceIdentityKey } from "../lib/workspace-context.mjs";
@@ -21,6 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [signOutError, setSignOutError] = useState(false);
   const pathname = usePathname();
   const { t } = useLanguage();
+  const role = useMyRole(backendSession === "ACTIVE");
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   useEffect(() => {
@@ -124,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="nav-label">{t("navGroups.work")}</span>
           {([["/app/dashboard","nav.dashboard"],["/app/cases","nav.cases"],["/app/waiting/review","nav.reviewQueue"],["/app/waiting/reports","nav.reports"],["/app/reanalysis","nav.reanalysis"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
           <span className="nav-label">{t("navGroups.laboratory")}</span>
-          {([["/app/panels","nav.panels"],["/app/assays","nav.assays"],["/app/resources","nav.resources"],["/app/specifications","nav.specifications"],["/app/operations","nav.operations"],["/app/audit","nav.audit"],["/app/settings","nav.settings"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
+          {([["/app/panels","nav.panels"],["/app/assays","nav.assays"],["/app/resources","nav.resources"],["/app/specifications","nav.specifications"],["/app/operations","nav.operations"],["/app/audit","nav.audit"],["/app/settings","nav.settings"]] as const).filter(([href]) => href !== "/app/operations" || !role || LAB_OPERATIONS_ROLES.includes(role)).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
         </nav>
         <div className="app-nav-footer">
           <LanguageSwitcher className="workspace-language-switcher" />
