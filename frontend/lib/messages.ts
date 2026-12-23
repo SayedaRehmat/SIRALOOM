@@ -1587,6 +1587,19 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "panels.genesStored"
+  | "panels.renamed"
+  | "panels.removedFromCase"
+  | "panels.currentCase"
+  | "panels.greenOfAll"
+  | "panels.ownPanel"
+  | "panels.removeFromCase"
+  | "panels.showGenes"
+  | "panels.level3"
+  | "panels.level2"
+  | "panels.level1"
+  | "panels.level0"
+  | "panels.keepUnknown"
   | "reports.stillNeeded"
   | "review.asideBefore"
   | "review.asideEvidenceChanged"
@@ -2378,6 +2391,19 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "panels.genesStored": "genes",
+    "panels.renamed": "Old names replaced",
+    "panels.removedFromCase": "Panel taken off the case. Analyses already made keep the panel they were made with.",
+    "panels.currentCase": "Open case",
+    "panels.greenOfAll": "Genes used / in the panel",
+    "panels.ownPanel": "Own panel",
+    "panels.removeFromCase": "Take off this case",
+    "panels.showGenes": "Show genes",
+    "panels.level3": "Used (green)",
+    "panels.level2": "Not used: moderate evidence (amber)",
+    "panels.level1": "Not used: low evidence (red)",
+    "panels.level0": "Not used: not rated",
+    "panels.keepUnknown": "I checked these names. Keep them as they are; they match only an annotation with exactly this name.",
     "reports.stillNeeded": "Still needed before this report",
     "review.asideBefore": "Closed in the earlier analysis",
     "review.asideEvidenceChanged": "the evidence has changed since then",
@@ -4526,6 +4552,19 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "panels.genesStored": "جينًا",
+    "panels.renamed": "أسماء قديمة استُبدلت",
+    "panels.removedFromCase": "أُزيلت اللوحة من الحالة. تحتفظ التحليلات السابقة باللوحة التي أُجريت بها.",
+    "panels.currentCase": "الحالة المفتوحة",
+    "panels.greenOfAll": "الجينات المستخدمة / في اللوحة",
+    "panels.ownPanel": "لوحة المختبر",
+    "panels.removeFromCase": "إزالة من هذه الحالة",
+    "panels.showGenes": "عرض الجينات",
+    "panels.level3": "مستخدمة (أخضر)",
+    "panels.level2": "غير مستخدمة: أدلة متوسطة (كهرماني)",
+    "panels.level1": "غير مستخدمة: أدلة ضعيفة (أحمر)",
+    "panels.level0": "غير مستخدمة: بلا تقييم",
+    "panels.keepUnknown": "راجعت هذه الأسماء. أبقها كما هي؛ لن تطابق إلا توصيفًا يحمل الاسم نفسه تمامًا.",
     "reports.stillNeeded": "ما زال مطلوبًا قبل هذا التقرير",
     "review.asideBefore": "أُغلق في التحليل السابق",
     "review.asideEvidenceChanged": "تغيرت الأدلة منذ ذلك الحين",

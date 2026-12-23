@@ -60,14 +60,15 @@ def triage(
     """Inheritance-aware triage tiers for curation order. Never removes variants from the record."""
     from backend.app.application.triage import TriageRequest, triage_analysis
 
-    from backend.app.api.v1.gene_panels import case_panel_genes
+    from backend.app.api.v1.gene_panels import case_panel_genes, case_panel_match_names
+    from backend.app.domain.gene_names import names_of
 
     analysis = get_accessible_analysis(analysis_id, db, principal)
-    genes = {g.strip().upper() for g in panel_genes.split(",") if g.strip()}
+    genes = {name for g in panel_genes.split(",") if g.strip() for name in names_of(g)}
     panels: list[dict] = []
     if not genes:
         # Default to the green (diagnostic-grade) genes of the panels selected for the case.
-        genes, panels = case_panel_genes(db, analysis.case_id)
+        genes, panels = case_panel_match_names(db, analysis.case_id), case_panel_genes(db, analysis.case_id)[1]
     try:
         request = TriageRequest(
             inheritance_model=inheritance_model.strip().upper(),
@@ -88,10 +89,10 @@ def diagnosis_candidate_list(
     principal: Principal = Depends(get_current_principal),
 ):
     """Genes ranked for curation across dominant, recessive and X-linked inheritance, with every reason shown."""
-    from backend.app.api.v1.gene_panels import case_panel_genes
+    from backend.app.api.v1.gene_panels import case_panel_genes, case_panel_match_names
     from backend.app.application.diagnosis_candidates import diagnosis_candidates
 
     analysis = get_accessible_analysis(analysis_id, db, principal)
-    genes, panels = case_panel_genes(db, analysis.case_id)
+    genes, panels = case_panel_match_names(db, analysis.case_id), case_panel_genes(db, analysis.case_id)[1]
     return {"analysis_id": str(analysis_id), "case_panels": panels,
             **diagnosis_candidates(db, analysis_id, panel_genes=frozenset(genes), limit=max(1, min(limit, 100)))}

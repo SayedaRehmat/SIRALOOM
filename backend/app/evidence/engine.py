@@ -9,6 +9,7 @@ from numbers import Integral
 from typing import Any, Iterable
 from uuid import UUID, uuid4
 
+from backend.app.domain.gene_names import official
 from backend.app.domain.evidence import EvidenceRecord
 from backend.app.domain.population import qualified_allele_frequency
 
@@ -505,7 +506,7 @@ class EvidenceEngine:
             )
             out.append(case_record)
         for item in gene_disease_records:
-            if gene and item.get("gene") and str(item.get("gene")).upper() != gene.upper():
+            if gene and item.get("gene") and official(str(item.get("gene"))) != official(gene):
                 continue
             disease = str(item.get("disease") or "").strip()
             if not disease: continue
@@ -631,7 +632,7 @@ class EvidenceEngine:
                 payload=payload,
             ))
         for item in literature_records:
-            if gene and item.get("gene") and str(item.get("gene")).upper() != gene.upper():
+            if gene and item.get("gene") and official(str(item.get("gene"))) != official(gene):
                 continue
             title = str(item.get("title") or "").strip(); summary = str(item.get("evidence_summary") or item.get("summary") or "").strip()
             if not title or not summary: continue
@@ -673,7 +674,7 @@ class EvidenceEngine:
             and (
                 not gene
                 or not item.get("gene")
-                or str(item["gene"]).upper() == gene.upper()
+                or official(str(item["gene"])) == official(gene)
             )
         }
         for disease_id, disease_assertions in sorted(annotations_by_disease.items()):

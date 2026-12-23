@@ -282,12 +282,14 @@ def lof_mechanism_entry(db, organization_id: UUID | None, gene: str | None) -> d
     """The laboratory's LoF-mechanism record for a gene, if it has established one."""
     if not organization_id or not gene:
         return None
+    from backend.app.domain.gene_names import official
+
     policy = active_policy(db, organization_id, LOF_DISEASE_MECHANISM)
     if policy is None:
         return None
-    wanted = str(gene).strip().upper()
+    wanted = official(gene)
     for item in (policy.value or {}).get("genes", []):
-        if item.get("gene") == wanted:
+        if official(item.get("gene")) == wanted:
             return {**item, "policy_version": policy.version, "sop_reference": policy.sop_reference}
     return None
 
@@ -346,12 +348,14 @@ def gene_level_criteria_entry(db, organization_id: UUID | None, gene: str | None
     """The laboratory's PP2/BP1/BS2 curation for a gene, if any."""
     if not organization_id or not gene:
         return None
+    from backend.app.domain.gene_names import official
+
     policy = active_policy(db, organization_id, GENE_LEVEL_CRITERIA)
     if policy is None:
         return None
-    wanted = str(gene).strip().upper()
+    wanted = official(gene)
     for item in (policy.value or {}).get("genes", []):
-        if item.get("gene") == wanted:
+        if official(item.get("gene")) == wanted:
             return {**item, "policy_version": policy.version, "sop_reference": policy.sop_reference}
     return None
 

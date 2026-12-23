@@ -38,6 +38,7 @@ export const SERVER_TEXT_RULES = [
   r("Genotypes of the relatives: (.+)\\.", "الأنماط الجينية للأقارب: $1."),
   r("(\\d+) candidate variant\\(s\\) have no decision yet: classify each one, or close it as not reported, on the Review tab", "$1 من المتغيرات المرشحة بلا قرار بعد: صنّف كلًا منها أو أغلقه دون إدراجه في التقرير، في تبويب المراجعة"),
   r("No open candidate was closed in an earlier analysis with the same evidence", "لم يُغلق أي متغير مرشح مفتوح في تحليل سابق بالأدلة نفسها"),
+  r("These are not official gene names \\(HGNC\\): (.*)", "هذه ليست أسماء جينات رسمية (HGNC): $1"),
   // Automatic ACMG reasons
   r("This configured specification criterion is not executable by the current SIRALOOM ruleset and has no source assessment\\.", "هذا المعيار غير قابل للتنفيذ آلياً بقواعد SIRALOOM الحالية، ولا يوجد له تقييم من مصدر. يقرره المراجع."),
   r("Not assessed automatically: this criterion rests on functional, family, case or clinical data that a reviewer enters and judges\\.", "لا يُقيَّم آلياً: يعتمد هذا المعيار على بيانات وظيفية أو عائلية أو سريرية يدخلها المراجع ويحكم عليها."),

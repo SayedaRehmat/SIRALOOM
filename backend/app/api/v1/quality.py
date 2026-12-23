@@ -413,22 +413,23 @@ def import_gene_coverage_file(analysis_id: UUID, payload: CoverageFileImport, db
 def coverage_gaps(db, analysis, *, threshold_pct: float = 100.0) -> dict:
     """Panel genes whose recorded coverage is below the laboratory threshold, or not reported at all."""
     from backend.app.api.v1.gene_panels import case_panel_genes
+    from backend.app.domain.gene_names import official
 
     rows = db.scalars(select(TechnicalQCObservation).where(
         TechnicalQCObservation.analysis_id == analysis.id, TechnicalQCObservation.metric_name == GENE_COVERAGE_METRIC,
     ).order_by(TechnicalQCObservation.created_at)).all()
     latest: dict[str, TechnicalQCObservation] = {}
     for row in rows:
-        latest[str((row.metadata_json or {}).get("gene") or "")] = row
+        latest[official(str((row.metadata_json or {}).get("gene") or ""))] = row
     snapshot = (getattr(analysis, "configuration", None) or {}).get("interpretation_panel")
     if isinstance(snapshot, dict):
         # The analysis' own test scope, fixed when it was created (an empty green set stays empty).
         panels = list(snapshot.get("panels") or [])
         restricted = bool(snapshot.get("restricted", True))
-        scope = {str(g).upper() for g in snapshot.get("genes") or []} if restricted else set(latest)
+        scope = {official(str(g)) for g in snapshot.get("genes") or []} if restricted else set(latest)
     else:
         panel_genes, panels = case_panel_genes(db, analysis.case_id)
-        scope = panel_genes or set(latest)
+        scope = {official(g) for g in panel_genes} or set(latest)
     below = sorted(
         ({"gene": g, "pct_bases_at_min_depth": latest[g].metric_value,
           "min_depth": (latest[g].metadata_json or {}).get("min_depth"),

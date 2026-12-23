@@ -236,7 +236,7 @@ def case_scope_panel_genes(db, analysis) -> set[str] | None:
     snapshot = (analysis.configuration or {}).get("interpretation_panel")
     if not isinstance(snapshot, dict) or not snapshot.get("restricted", True):
         return None
-    return {str(g).upper() for g in snapshot.get("genes") or []}
+    return {str(g).upper() for g in snapshot.get("gene_names") or snapshot.get("genes") or []}
 
 
 def _scope_key(mode: str, threshold: float, panel: set[str] | None) -> dict:

@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.domain.gene_names import official
 from backend.app.acmg.general_specification import is_general_specification
 from backend.app.infrastructure.db.models import ClinGenSpecification
 
@@ -67,7 +68,7 @@ class ClinGenSpecificationSelector:
         if specification_version:
             conditions.append(ClinGenSpecification.version == specification_version)
         rows = db.execute(select(*_SCOPE_COLUMNS).where(*conditions)).all()
-        ngene = self._norm(gene)
+        ngene = official(gene)
         ndisease = self._norm(disease) if disease else None
         results: list[SpecificationCandidate] = []
         for row in rows:
@@ -81,7 +82,7 @@ class ClinGenSpecificationSelector:
                 continue
             genes = tuple(str(x) for x in (row.gene_scope or []) if isinstance(x, str))
             diseases = tuple(str(x) for x in (row.disease_scope or []) if isinstance(x, str))
-            gene_match = ngene in {self._norm(x) for x in genes}
+            gene_match = ngene in {official(x) for x in genes}
             if not gene_match:
                 continue
             disease_match = bool(ndisease and ndisease in {self._norm(x) for x in diseases})

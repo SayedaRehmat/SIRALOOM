@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiJson } from "../../../../lib/api-client";
+import { qcMetricName } from "../../../../lib/qc-metric";
 import { useLanguage } from "../../../../lib/i18n";
 
 type Rule = { metric: string; direction: "MIN" | "MAX" | "RANGE" | "EXACT"; threshold: string; minimum: string; maximum: string; severity: "FAIL" | "WARN" };
@@ -60,7 +61,7 @@ export default function AssaysPage() {
             {assays.length === 0 && <tr><td colSpan={5} className="muted">{t("assays.none")}</td></tr>}
             {assays.map(a => <tr key={a.id}>
               <td><strong>{a.name}</strong></td><td>{a.version}</td><td>{a.assay_type}</td>
-              <td className="wrap">{(a.configuration?.rules ?? []).map((r, i) => <div key={i}><code>{String(r.metric)}</code> {describe(r)} <span className="muted">· {label(String(r.severity ?? "FAIL"))}</span></div>)}</td>
+              <td className="wrap">{(a.configuration?.rules ?? []).map((r, i) => <div key={i}>{qcMetricName(String(r.metric), t)} {describe(r)} <span className="muted">· {label(String(r.severity ?? "FAIL"))}</span></div>)}</td>
               <td>{label(a.status)}</td>
             </tr>)}
           </tbody>
@@ -78,7 +79,7 @@ export default function AssaysPage() {
         <table className="sl-table">
           <thead><tr><th>{t("assays.metric")}</th><th>{t("assays.direction")}</th><th>{t("assays.threshold")}</th><th>{t("assays.severity")}</th><th /></tr></thead>
           <tbody>{rules.map((rule, index) => <tr key={index}>
-            <td><input aria-label={t("assays.metric")} value={rule.metric} onChange={e => update(index, { metric: e.target.value })} placeholder="mean_target_coverage" /></td>
+            <td><input aria-label={t("assays.metric")} value={rule.metric} onChange={e => update(index, { metric: e.target.value })} placeholder="mean_target_coverage" />{rule.metric && qcMetricName(rule.metric, t) !== rule.metric && <small className="muted">{qcMetricName(rule.metric, t)}</small>}</td>
             <td><select aria-label={t("assays.direction")} value={rule.direction} onChange={e => update(index, { direction: e.target.value as Rule["direction"] })}>{DIRECTIONS.map(d => <option key={d} value={d}>{t(`assays.dir.${d}` as never)}</option>)}</select></td>
             <td>{rule.direction === "RANGE"
               ? <span className="range-inputs"><input aria-label={t("assays.minimum")} inputMode="decimal" value={rule.minimum} onChange={e => update(index, { minimum: e.target.value })} placeholder={t("assays.minimum")} /><input aria-label={t("assays.maximum")} inputMode="decimal" value={rule.maximum} onChange={e => update(index, { maximum: e.target.value })} placeholder={t("assays.maximum")} /></span>

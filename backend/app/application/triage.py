@@ -291,9 +291,11 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         c.reasons.insert(0, why)
         triaged.append(c)
 
-    scores = phenotype_scores or {}
+    from backend.app.domain.gene_names import official
+
+    scores = {official(gene): value for gene, value in (phenotype_scores or {}).items()}
     for c in triaged:
-        score = scores.get(str(c.row.get("gene") or "").upper())
+        score = scores.get(official(str(c.row.get("gene") or "")))
         c.row = {**c.row, "phenotype_rank": score.get("rank") if score else None,
                  "phenotype_score": score.get("phenotype_score") if score else None,
                  "exomiser_combined_score": score.get("combined_score") if score else None,

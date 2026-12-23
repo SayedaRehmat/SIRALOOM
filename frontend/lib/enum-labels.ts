@@ -155,7 +155,7 @@ export const ENUM_AR: Record<string, string> = {
   CASE_EXPORT_DISPATCH_RECOVERED: "استُعيد إرسال تصدير الحالة",
   CASE_EXPORT_FAILED: "فشل تصدير الحالة",
   CASE_EXPORT_REQUESTED: "طُلب تصدير الحالة",
-  CASE_GENE_PANEL_SELECTED: "اختيرت لوحة الجينات",
+  CASE_GENE_PANEL_REMOVED: "أُزيلت لوحة الجينات من الحالة", CASE_GENE_PANEL_SELECTED: "اختيرت لوحة الجينات",
   CASE_METADATA_UPDATED: "حُدّثت بيانات الحالة",
   CASE_PRIORITY_CHANGED: "تغيرت أولوية الحالة",
   CASE_UPDATED: "حُدّثت الحالة",
