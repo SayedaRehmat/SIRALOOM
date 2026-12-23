@@ -139,7 +139,7 @@ def _validate(key: str, value: dict) -> dict:
             raise LaboratoryPolicyError("LOF_DISEASE_MECHANISM requires a non-empty 'genes' list")
         clean_genes, seen = [], set()
         for item in genes:
-            gene = str((item or {}).get("gene") or "").strip().upper()
+            gene = _known_gene((item or {}).get("gene"))
             basis = str((item or {}).get("basis") or "").strip()
             reference = str((item or {}).get("reference") or "").strip()
             if not gene or not basis or not reference.startswith("https://"):
@@ -294,6 +294,20 @@ def lof_mechanism_entry(db, organization_id: UUID | None, gene: str | None) -> d
     return None
 
 
+def _known_gene(value) -> str:
+    """The current official name. A misspelt gene would never match a variant, so it is refused."""
+    from backend.app.domain.gene_names import look_up
+
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    found = look_up(text)
+    if found.status == "UNKNOWN":
+        raise LaboratoryPolicyError(f"These are not official gene names (HGNC): {text}"
+                                    + (f" (do you mean {' or '.join(found.options)}?)" if found.options else ""))
+    return found.symbol.upper()
+
+
 def _validate_gene_level_criteria(value: dict) -> dict:
     genes = value.get("genes")
     if not isinstance(genes, list) or not genes:
@@ -301,7 +315,7 @@ def _validate_gene_level_criteria(value: dict) -> dict:
     clean_genes, seen = [], set()
     for item in genes:
         item = item or {}
-        gene = str(item.get("gene") or "").strip().upper()
+        gene = _known_gene(item.get("gene"))
         basis = str(item.get("basis") or "").strip()
         reference = str(item.get("reference") or "").strip()
         criteria = item.get("criteria")

@@ -19,11 +19,11 @@ def test_policy_validates_gene_entries():
 
 
 @pytest.mark.parametrize("entry", [
-    {"gene": "X", "criteria": ["PP2", "BP1"], "basis": "b", "reference": REF},
-    {"gene": "X", "criteria": ["PS3"], "basis": "b", "reference": REF},
-    {"gene": "X", "criteria": ["BS2"], "basis": "b", "reference": REF},
-    {"gene": "X", "criteria": ["BS2"], "inheritance": "XL", "minimum_observations": 1, "basis": "b", "reference": REF},
-    {"gene": "X", "criteria": ["PP2"], "basis": "b", "reference": "http://insecure"},
+    {"gene": "MYH7", "criteria": ["PP2", "BP1"], "basis": "b", "reference": REF},
+    {"gene": "MYH7", "criteria": ["PS3"], "basis": "b", "reference": REF},
+    {"gene": "MYH7", "criteria": ["BS2"], "basis": "b", "reference": REF},
+    {"gene": "MYH7", "criteria": ["BS2"], "inheritance": "XL", "minimum_observations": 1, "basis": "b", "reference": REF},
+    {"gene": "MYH7", "criteria": ["PP2"], "basis": "b", "reference": "http://insecure"},
 ])
 def test_policy_rejects_invalid_entries(entry):
     with pytest.raises(LaboratoryPolicyError):
@@ -59,7 +59,7 @@ def test_bs2_recessive_counts_homozygotes():
 
 
 def test_bs2_dominant_counts_heterozygotes():
-    entry = {"gene": "X", "criteria": ["BS2"], "inheritance": "AD", "minimum_observations": 5,
+    entry = {"gene": "MYH7", "criteria": ["BS2"], "inheritance": "AD", "minimum_observations": 5,
              "basis": "b", "reference": REF}
     assert evaluate_bs2(_global(9, 2), entry).status == "PROPOSED"   # 5 heterozygotes
     assert evaluate_bs2(_global(7, 2), entry).status == "NOT_MET"    # 3 heterozygotes
@@ -67,7 +67,7 @@ def test_bs2_dominant_counts_heterozygotes():
 
 def test_bs2_needs_curation_and_data():
     assert evaluate_bs2(_global(40, 3), None).status == "REQUIRES_REVIEW"
-    entry = {"gene": "X", "criteria": ["BS2"], "inheritance": "AR", "minimum_observations": 1, "basis": "b",
+    entry = {"gene": "MYH7", "criteria": ["BS2"], "inheritance": "AR", "minimum_observations": 1, "basis": "b",
              "reference": REF}
     assert evaluate_bs2([], entry).status == "REQUIRES_REVIEW"
 
@@ -93,7 +93,7 @@ def test_pm1_inside_curated_region():
 
 def test_pm1_policy_requires_regions():
     with pytest.raises(LaboratoryPolicyError):
-        _validate("GENE_LEVEL_CRITERIA", {"genes": [{"gene": "X", "criteria": ["PM1"], "basis": "b", "reference": REF}]})
+        _validate("GENE_LEVEL_CRITERIA", {"genes": [{"gene": "MYH7", "criteria": ["PM1"], "basis": "b", "reference": REF}]})
     with pytest.raises(LaboratoryPolicyError):
-        _validate("GENE_LEVEL_CRITERIA", {"genes": [{"gene": "X", "criteria": ["PM1"], "basis": "b", "reference": REF,
+        _validate("GENE_LEVEL_CRITERIA", {"genes": [{"gene": "MYH7", "criteria": ["PM1"], "basis": "b", "reference": REF,
                                                      "pm1_regions": [{"start": 10, "end": 5, "label": "d"}]}]})

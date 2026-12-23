@@ -3,6 +3,7 @@
 import type { AppLanguage } from "./i18n";
 
 export const ENUM_AR: Record<string, string> = {
+  ANALYSIS_ASSAY_PROFILE_SELECTED: "اختير ملف جودة الفحص للتحليل", CANDIDATES_SET_ASIDE: "أُغلقت متغيرات مرشحة دون إدراجها", CANDIDATE_BROUGHT_BACK: "أُعيد فتح متغير مرشح", CLINGEN_SPECIFICATIONS_IMPORTED: "استُوردت قواعد لجان ClinGen", FAMILY_GENOTYPES_IMPORT_FAILED: "تعذرت قراءة الأنماط الجينية للعائلة", PEDIGREE_MEMBER_REMOVED: "أُزيل فرد من شجرة العائلة", PEDIGREE_MEMBER_UPDATED: "عُدّل فرد في شجرة العائلة", PEDIGREE_RELATIONSHIP_REMOVED: "أُزيلت صلة قرابة", REANALYSIS_NOT_NEEDED: "لا حاجة إلى إعادة التحليل", RESOURCE_JOB_GIVEN_UP: "توقفت مهمة بيانات مرجعية", TECHNICAL_QC_VALUES_COPIED: "نُسخت قيم الجودة", DATA_SOURCE_INSTALL_STARTED: "بدأ تثبيت مصدر بيانات", DATA_SOURCE_INSTALL_FAILED: "فشل تثبيت مصدر بيانات", RESOURCE_JOB_RESTARTED: "أُعيد تشغيل مهمة بيانات مرجعية", DISPOSITION: "القرار", VERSION: "الإصدار", POLICY_NAME: "السياسة", POLICY_VERSION: "إصدار السياسة", ACMG_ACCEPT: "قُبل معيار ACMG", ACMG_MODIFY: "عُدّل معيار ACMG", ACMG_REJECT: "رُفض معيار ACMG",
   // Lifecycle
   CREATED: "تم الإنشاء", QUEUED: "في قائمة الانتظار", QUEUING: "قيد الجدولة", RUNNING: "قيد التشغيل", STARTED: "بدأ",
   SUCCEEDED: "نجح", SUCCESS: "نجح", FAILED: "فشل", FAIL: "فشل", PASS: "اجتاز", WARN: "تحذير", PASS_WITH_WARNINGS: "اجتاز مع تحذيرات",

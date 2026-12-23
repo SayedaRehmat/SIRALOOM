@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 import { uiLocale } from "../lib/locale";
+import { GeneCriteriaForm, GeneList, type GeneEntry } from "./gene-criteria-editor";
 import { savedMessage } from "../lib/settings-findings";
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<any>;
@@ -46,7 +47,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const [lofGenes, setLofGenes] = useState<Array<{ gene: string; basis: string; reference: string }>>([]);
   const [lofSop, setLofSop] = useState("");
   const [lofReason, setLofReason] = useState("");
-  const [geneCriteria, setGeneCriteria] = useState<Array<Record<string, unknown>>>([]);
+  const [geneCriteria, setGeneCriteria] = useState<GeneEntry[]>([]);
   const [geneSop, setGeneSop] = useState("");
   const [geneReason, setGeneReason] = useState("");
   const [labReason, setLabReason] = useState("");
@@ -84,6 +85,9 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
     setLofGenes(next); setNewLof({ gene: "", basis: "", reference: "" });
     setMessage(t("policies.lofLoaded").replace("{count}", String(next.length)));
   }
+  const approvedLof: GeneEntry[] = lofPolicy?.value?.genes ?? [];
+  const approvedCriteria: GeneEntry[] = geneCriteriaPolicy?.value?.genes ?? [];
+  const addGeneCriteria = (entry: GeneEntry) => setGeneCriteria(cur => [...(cur.length ? cur : approvedCriteria).filter(g => g.gene !== entry.gene), entry]);
   async function loadLofFile(file: File | undefined) {
     if (!file) return;
     try {
@@ -262,6 +266,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
 
       <h3 className="settings-subhead">{t("policies.lofTitle")}</h3>
       <p className="muted">{lofPolicy ? `v${lofPolicy.version} · ${lofPolicy.sop_reference} · ${(lofPolicy.value?.genes ?? []).length} ${t("policies.lofGenes")}` : t("policies.lofDefault")}</p>
+      <GeneList approved={approvedLof} pending={lofGenes} canEdit={canEdit} onRemove={gene => setLofGenes(cur => (cur.length ? cur : approvedLof as typeof cur).filter(g => g.gene !== gene))} />
       {canEdit && <div className="m10-form-grid">
         <label>{t("policies.lofGene")}<input value={newLof.gene} onChange={(e) => setNewLof((v) => ({ ...v, gene: e.target.value.toUpperCase() }))} placeholder="ASXL1" /></label>
         <label>{t("policies.lofBasis")}<input value={newLof.basis} onChange={(e) => setNewLof((v) => ({ ...v, basis: e.target.value }))} /></label>
@@ -276,7 +281,9 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
 
       <h3 className="settings-subhead">{t("policies.geneCriteriaTitle")}</h3>
       <p className="muted">{geneCriteriaPolicy ? `v${geneCriteriaPolicy.version} · ${geneCriteriaPolicy.sop_reference} · ${(geneCriteriaPolicy.value?.genes ?? []).length} ${t("policies.lofGenes")}` : t("policies.geneCriteriaDefault")}</p>
+      <GeneList approved={approvedCriteria} pending={geneCriteria} canEdit={canEdit} onRemove={gene => setGeneCriteria(cur => (cur.length ? cur : approvedCriteria).filter(g => g.gene !== gene))} />
       {canEdit && <div className="m10-form-grid">
+        <GeneCriteriaForm onAdd={addGeneCriteria} />
         <label>{t("policies.geneCriteriaFile")}<input type="file" accept="application/json" onChange={(e) => void loadGeneCriteriaFile(e.target.files?.[0])} /></label>
         <label>{t("policies.sop")}<input value={geneSop} onChange={(e) => setGeneSop(e.target.value)} maxLength={200} placeholder="SOP-INT-004" /></label>
         <label>{t("policies.reason")}<input value={geneReason} onChange={(e) => setGeneReason(e.target.value)} maxLength={2000} /></label>

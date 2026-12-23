@@ -1587,6 +1587,22 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "policies.basis"
+  | "policies.criteriaForGene"
+  | "policies.code.PP2"
+  | "policies.code.BP1"
+  | "policies.code.BS2"
+  | "policies.code.PM1"
+  | "policies.pp2bp1"
+  | "policies.bs2Inheritance"
+  | "policies.bs2AR"
+  | "policies.bs2AD"
+  | "policies.bs2Minimum"
+  | "policies.pm1Regions"
+  | "policies.listWaiting"
+  | "policies.listApproved"
+  | "policies.findGene"
+  | "policies.findMore"
   | "panels.genesStored"
   | "panels.renamed"
   | "panels.removedFromCase"
@@ -2391,6 +2407,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "policies.basis": "Basis (your curation)",
+    "policies.criteriaForGene": "Criteria that may be proposed for this gene",
+    "policies.code.PP2": "missense changes are a common cause and rarely benign",
+    "policies.code.BP1": "mainly truncating changes cause the disease",
+    "policies.code.BS2": "seen in healthy adults although the disease starts early",
+    "policies.code.PM1": "the change lies in a critical region of the protein",
+    "policies.pp2bp1": "PP2 and BP1 contradict each other.",
+    "policies.bs2Inheritance": "Inheritance for BS2",
+    "policies.bs2AR": "Recessive: count homozygotes",
+    "policies.bs2AD": "Dominant: count heterozygotes",
+    "policies.bs2Minimum": "Healthy carriers needed",
+    "policies.pm1Regions": "Protein regions of the MANE Select transcript, one per line: start-end name",
+    "policies.listWaiting": "New list, waits for approval below",
+    "policies.listApproved": "Approved list",
+    "policies.findGene": "Find a gene",
+    "policies.findMore": "Type a gene name to find the others.",
     "panels.genesStored": "genes",
     "panels.renamed": "Old names replaced",
     "panels.removedFromCase": "Panel taken off the case. Analyses already made keep the panel they were made with.",
@@ -4552,6 +4584,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "policies.basis": "الأساس (تقييم المختبر)",
+    "policies.criteriaForGene": "المعايير التي يمكن اقتراحها لهذا الجين",
+    "policies.code.PP2": "التغيرات المغلطة سبب شائع ونادرًا ما تكون حميدة",
+    "policies.code.BP1": "تسبب المرضَ أساسًا التغيرات البتّارة",
+    "policies.code.BS2": "يوجد لدى بالغين أصحاء مع أن المرض يبدأ مبكرًا",
+    "policies.code.PM1": "يقع التغير في منطقة حرجة من البروتين",
+    "policies.pp2bp1": "يتعارض PP2 مع BP1.",
+    "policies.bs2Inheritance": "نمط الوراثة لـ BS2",
+    "policies.bs2AR": "متنحٍ: تُحسب الحالات متماثلة الزيجوت",
+    "policies.bs2AD": "سائد: تُحسب الحالات متغايرة الزيجوت",
+    "policies.bs2Minimum": "عدد الحاملين الأصحاء المطلوب",
+    "policies.pm1Regions": "مناطق البروتين في نسخة MANE Select، واحدة في كل سطر: البداية-النهاية الاسم",
+    "policies.listWaiting": "قائمة جديدة تنتظر الاعتماد أدناه",
+    "policies.listApproved": "القائمة المعتمدة",
+    "policies.findGene": "ابحث عن جين",
+    "policies.findMore": "اكتب اسم الجين للعثور على البقية.",
     "panels.genesStored": "جينًا",
     "panels.renamed": "أسماء قديمة استُبدلت",
     "panels.removedFromCase": "أُزيلت اللوحة من الحالة. تحتفظ التحليلات السابقة باللوحة التي أُجريت بها.",
