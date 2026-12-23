@@ -87,7 +87,7 @@ def test_running_analysis_stops_at_next_step_boundary(monkeypatch, tmp_path):
     engine.dispose()
 
 
-@pytest.mark.parametrize(("before", "after"), [("QUEUED", "CANCELLED"), ("RUNNING", "CANCEL_REQUESTED")])
+@pytest.mark.parametrize(("before", "after"), [("QUEUED", "CANCELLED"), ("RUNNING", "CANCEL_REQUESTED"), ("BLOCKED", "CANCELLED")])
 def test_cancel_endpoint_records_who_and_why(monkeypatch, tmp_path, before, after):
     from backend.app.api.v1 import analyses as api
 

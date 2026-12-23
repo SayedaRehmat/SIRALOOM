@@ -1099,6 +1099,13 @@ def mark_step(
 ) -> None:
     if status == StepStatus.RUNNING:
         _raise_if_cancel_requested(db, step.analysis_id)
+    if status == StepStatus.FAILED and error_message and _is_storage_full(RuntimeError(error_message)):
+        # Hazard D4, whichever tool reported it: the laboratory reads what to do, not an error number.
+        status, error_code, error_message = StepStatus.RESOURCE_FAILURE, "STORAGE_FULL", storage_full_message("disk", error_message)
+    if status in {StepStatus.FAILED, StepStatus.RESOURCE_FAILURE}:
+        # A part that was running keeps its share of the machine for the length of its lease (15 minutes):
+        # after a failure every other analysis of the laboratory would wait for it.
+        release_running_partitions(db, step.analysis_id)
     now = _now()
     previous = step.status
     step.status = status
@@ -2025,7 +2032,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 return
             except Exception as exc:
                 mark_step(db, validation_step, StepStatus.FAILED, error_code="VCF_VALIDATION_UNEXPECTED_ERROR", error_message=str(exc))
-                analysis.status = AnalysisStatus.FAILED
+                analysis.status = AnalysisStatus.FAILED if validation_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
                 db.commit()
                 audit.record(
                     event_type="WORKFLOW_FAILED",
@@ -3041,7 +3048,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             except Exception as exc:
                 # Unexpected non-operational failures remain explicit terminal errors.
                 mark_step(db, normalization_step, StepStatus.FAILED, error_code="NORMALIZATION_UNEXPECTED_ERROR", error_message=str(exc))
-                analysis.status = AnalysisStatus.FAILED
+                analysis.status = AnalysisStatus.FAILED if normalization_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
                 db.commit()
                 audit.record(event_type="NORMALIZATION_FAILED", case_id=analysis.case_id, analysis_id=analysis.id, actor_type="SYSTEM", actor_id="siraloom-normalizer", reason=str(exc))
                 db.commit()
@@ -3802,7 +3809,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             except Exception as exc:
                 # Safety net -- see the matching comment on the normalization step above.
                 mark_step(db, annotation_step, StepStatus.FAILED, error_code="ANNOTATION_UNEXPECTED_ERROR", error_message=str(exc))
-                analysis.status = AnalysisStatus.FAILED
+                analysis.status = AnalysisStatus.FAILED if annotation_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
                 db.commit()
                 audit.record(
                     event_type="ANNOTATION_FAILED",
@@ -4535,7 +4542,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             except Exception as exc:
                 # Safety net -- see the matching comment on the normalization step above.
                 mark_step(db, population_step, StepStatus.FAILED, error_code="POPULATION_UNEXPECTED_ERROR", error_message=str(exc))
-                analysis.status = AnalysisStatus.FAILED
+                analysis.status = AnalysisStatus.FAILED if population_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
                 db.commit()
                 audit.record(
                     event_type="POPULATION_FAILED",
@@ -6600,6 +6607,23 @@ def _is_storage_full(exc: BaseException) -> str | None:
     return None
 
 
+def storage_full_message(where: str, detail: str) -> str:
+    return f"Storage is full ({where}). Completed work is kept: free disk space, then press Resume. [{detail}]"[:2000]
+
+
+def release_running_partitions(db: Session, analysis_id: UUID) -> None:
+    """Give the machine capacity of unfinished parts back; finished parts are kept. The caller commits."""
+    now = _now()
+    for partition in db.scalars(select(AnalysisPartition).where(
+        AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.status == "RUNNING",
+    )).all():
+        partition.status = "READY"
+        partition.lease_owner = None
+        partition.lease_token = None
+        partition.lease_expires_at = None
+        partition.updated_at = now
+
+
 def _record_unexpected_failure(db: Session, analysis_id: UUID, exc: BaseException) -> None:
     """Fail the analysis with the step that was running and the error, so the laboratory sees why.
 
@@ -6615,8 +6639,7 @@ def _record_unexpected_failure(db: Session, analysis_id: UUID, exc: BaseExceptio
     if storage_full:
         # Hazard D4: the disk filled during the analysis. Completed batches are kept; the laboratory frees space
         # and presses Resume, which continues from the last completed partition.
-        message = (f"Storage is full ({storage_full}). Completed work is kept: free disk space, then press Resume. "
-                   f"[{type(exc).__name__}: {exc}]")[:2000]
+        message = storage_full_message(storage_full, f"{type(exc).__name__}: {exc}")
     failed_steps = []
     for step in db.scalars(select(WorkflowStep).where(
         WorkflowStep.analysis_id == analysis_id,
@@ -6630,14 +6653,7 @@ def _record_unexpected_failure(db: Session, analysis_id: UUID, exc: BaseExceptio
         step.error_message = message
         step.updated_at = now
         failed_steps.append(step.step_id)
-    for partition in db.scalars(select(AnalysisPartition).where(
-        AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.status == "RUNNING",
-    )).all():
-        partition.status = "READY"
-        partition.lease_owner = None
-        partition.lease_token = None
-        partition.lease_expires_at = None
-        partition.updated_at = now
+    release_running_partitions(db, analysis_id)
     analysis.status = AnalysisStatus.RESOURCE_FAILURE if storage_full else AnalysisStatus.FAILED
     analysis.completed_at = None if storage_full else now
     AuditService(db).record(

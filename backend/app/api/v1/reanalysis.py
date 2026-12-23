@@ -1,8 +1,9 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case as sa_case, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from backend.app.application.analysis import enqueue_analysis, preflight_analysis_resources
@@ -296,9 +297,15 @@ def mark_notification_read(
 def list_candidates(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    case: Annotated[str, Query(max_length=200)] = "",
+    page: Annotated[bool, Query(description="Return {items, total, waiting}: one new release can concern thousands of cases")] = False,
 ):
+    """Cases a new release or new clinical information concerns; those still waiting for a decision come first."""
     child_analysis = aliased(Analysis)
-    rows = db.execute(
+    waiting = and_(ReanalysisCandidate.status == "PENDING", ReanalysisCandidate.child_analysis_id.is_(None))
+    query = (
         select(
             ReanalysisCandidate,
             child_analysis.status.label("child_analysis_status"),
@@ -320,12 +327,15 @@ def list_candidates(
                 ),
             ),
         )
-        .order_by(ReanalysisCandidate.created_at.desc())
-        .limit(100)
-    ).all()
+    )
+    if case.strip():
+        query = query.where(Case.case_identifier.icontains(case.strip(), autoescape=True))
+    rows = db.execute(query.order_by(
+        sa_case((waiting, 0), else_=1), ReanalysisCandidate.created_at.desc(), ReanalysisCandidate.id,
+    ).offset(offset).limit(limit)).all()
     for row, *_rest in rows:
         _validate_candidate_event_lineage(row, db)
-    return [{
+    items = [{
         "candidate_id": str(row.id),
         "case_id": str(row.case_id),
         "case_identifier": case_identifier,
@@ -341,6 +351,10 @@ def list_candidates(
         "created_at": row.created_at,
         "acted_at": row.acted_at,
     } for row, child_status, case_identifier, version in rows]
+    if not page:
+        return items
+    count = lambda q: db.scalar(select(func.count()).select_from(q.order_by(None).subquery())) or 0  # noqa: E731
+    return {"items": items, "total": count(query), "waiting": count(query.where(waiting))}
 
 
 @router.post("/analyses/{analysis_id}/reanalysis")

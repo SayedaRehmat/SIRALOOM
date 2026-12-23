@@ -2375,6 +2375,49 @@ def test_unexpected_error_fails_running_step_with_cause_and_audit():
         assert event.payload["failed_steps"] == ["normalize"]
 
 
+@pytest.mark.parametrize(("text", "expected", "code"), [
+    ("VEP exited with 1: No space left on device", StepStatus.RESOURCE_FAILURE, "STORAGE_FULL"), ("bad tool", StepStatus.FAILED, "X")])
+def test_a_failed_step_gives_its_capacity_back(text, expected, code):
+    """A disk that filled during annotation left the part "running" for 15 minutes: every other patient waited for it."""
+    from uuid import uuid4
+
+    from sqlalchemy import create_engine, select
+    from sqlalchemy.orm import Session
+
+    from backend.app.infrastructure.db.base import Base
+    from backend.app.infrastructure.db.models import (
+        Analysis, AnalysisPartition, AuditEvent, Case, Organization, User, WorkflowStep,
+    )
+    from backend.app.workflows.variant import mark_step
+
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine, tables=[t.__table__ for t in (
+        Organization, User, Case, Analysis, WorkflowStep, AnalysisPartition, AuditEvent)])
+    org, user, case, analysis = uuid4(), uuid4(), uuid4(), uuid4()
+    with Session(engine) as db:
+        db.add(Organization(id=org, name="Lab", external_identifier=None))
+        db.add(User(id=user, organization_id=org, external_subject=None, email="a@b.c", display_name="A",
+                    role="ANALYST", status="ACTIVE"))
+        db.add(Case(id=case, organization_id=org, case_identifier="C-1", status="ACTIVE", clinical_context={},
+                    language="en", created_by=user))
+        db.add(Analysis(id=analysis, case_id=case, parent_analysis_id=None, assay_id=None,
+                        analysis_type="VARIANT_INTERPRETATION", workflow_id="siraloom.variant", workflow_version="1.0",
+                        status=AnalysisStatus.RUNNING, queue_task_id="t", reference_build="GRCh38",
+                        configuration={}, created_by=user))
+        for order, (name, status) in enumerate((("ingest", StepStatus.SUCCEEDED), ("normalize", StepStatus.RUNNING))):
+            db.add(WorkflowStep(id=uuid4(), analysis_id=analysis, step_id=name, step_order=order, status=status,
+                                attempt=1, input_artifacts=[], output_artifacts=[], metadata_json={}))
+        db.add(AnalysisPartition(id=uuid4(), analysis_id=analysis, step_id="normalize", partition_key="0-10",
+                                 ordinal=0, record_start=0, record_end=10, variant_count=10, status="RUNNING",
+                                 lease_owner="w", metadata_json={}))
+        db.commit()
+        step = db.scalar(select(WorkflowStep).where(WorkflowStep.step_id == "normalize"))
+        mark_step(db, step, StepStatus.FAILED, error_code="X", error_message=text)
+        assert (step.status, step.error_code) == (expected, code)
+        part = db.scalars(select(AnalysisPartition)).one()
+        assert part.status == "READY" and part.lease_owner is None
+
+
 def test_disk_full_mid_run_pauses_for_resume_instead_of_failing():
     """Hazard D4: an out-of-space error keeps completed work and asks the lab to free space and resume."""
     import errno

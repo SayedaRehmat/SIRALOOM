@@ -1,0 +1,41 @@
+# Final check, part 1 (without a paid server), 23 December 2026
+
+Rule: write the right answer down first, run it in the running system, compare, and break it once. "Passed" means that
+the answer was right after the corrections listed here; what was not run is called **not tested**.
+Data: chromosomes 20 and X, planted variants and families, practice files for licensed sources.
+No geneticist, laboratory director or authority has approved anything here.
+
+## 1. Is everything that is built also connected?
+
+`python scripts/validation/connection_check.py` compares the code with the pages: 191 API functions, 24 background jobs,
+11 laboratory settings, all kinds of evidence. Result: 0 unexplained. The marked "NOTE" lines are functions that only
+scripts or other programs use. Found with it: a planned follow-up could not be completed on any page (N100).
+
+## 2. Results
+
+| Area | Known answers | Result |
+|---|---|---|
+| Inheritance | 3 families, 17 planted variants: new, dominant, recessive (one and two variants), both variants from one parent, X-linked in boys and girls, father without data, ill and healthy relatives, a stranger as father | **Passed** after N89, N90; repeated on this version |
+| Relatives' results arrive late or are lost | Worker killed and queue emptied at the moment the analysis ended | **Passed** after N94 |
+| ACMG, automatic | 22 planted variants, 71 expected decisions: yes, no, at the limit; two expert panels | **70 of 71**, see below; after N91 |
+| ACMG, entered by a person | 26 criteria, every strength (101 values) and 8 combinations against the published point scale | **109 of 109**. PP5 and BP6 are retired by ClinGen and cannot be used |
+| Settings | Case access, independent second person, laboratory identity, candidate rule (0.2%), test codes, result delivery, loss-of-function list, gene list for PP2/BP1/BS2/PM1, expert-panel scope, phenotype species | **Passed**, each changed and then seen in the next step, after N93 |
+| Setting "accepted caller pipelines" | | Covered by automatic tests; not repeated by hand in this check |
+| Order to delivered result | HL7 order in English, FHIR order in Arabic, wrong test code, changed order, order number of another patient, receiver switched off and on again | **Passed** after N95 to N98: gene, HGVS, zygosity, class and PDF arrived in both messages |
+| Reanalysis | A new gnomAD release in which the reported variant has 1% | **Passed**: both signed cases in the inbox, PM2 "met" became "not met", signed report unchanged; after N99 |
+| Data sources present, missing, damaged, unused | | See `PRACTICE_BY_ROLE_2026-12-23.md` |
+
+The one difference in ACMG: BP4 for a stop variant without a SpliceAI score is "for the reviewer"; "not met" was expected.
+Both give no point. It is left as it is, because no score exists.
+
+## 3. Failures during an analysis
+
+FAILURES_TABLE
+
+## 4. Not tested in this part
+
+* A complete genome or exome on this version, a family genome, many genomes at once, restart of the database during a genome (part 2, paid server).
+* Exomiser itself: it does not fit on this machine. Here a stand-in was used; the real program ran on the laboratory server with version rc64.
+* The final package on a clean machine with only the customer guide (part 3).
+* Real licensed files (OMIM, HGMD, SpliceAI, CADD): only practice files in the same layout.
+* The Arabic report was not read by an Arabic-speaking geneticist.

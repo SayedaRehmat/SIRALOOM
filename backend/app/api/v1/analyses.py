@@ -66,7 +66,10 @@ router = APIRouter(tags=["analyses"])
 RESUMABLE_INFRASTRUCTURE_CODES = frozenset({
     "STORAGE_FULL",
     "UNEXPECTED_ERROR",
+    "VCF_VALIDATION_UNEXPECTED_ERROR",
+    "NORMALIZATION_UNEXPECTED_ERROR",
     "ANNOTATION_UNEXPECTED_ERROR",
+    "POPULATION_UNEXPECTED_ERROR",
     "ANNOTATION_PROVIDER_TRANSIENT",
     "WORKER_INTERRUPTED",
 })
@@ -256,7 +259,8 @@ def cancel(
     before = str(analysis.status)
     if before in {"CANCELLED", "CANCEL_REQUESTED"}:
         return {"analysis_id": str(analysis_id), "status": before}
-    if before not in {"CREATED", "QUEUED", "RUNNING"}:
+    # BLOCKED: waiting (e.g. for disk space); it would start by itself later, so it can be stopped too.
+    if before not in {"CREATED", "QUEUED", "RUNNING", "BLOCKED"}:
         raise HTTPException(status_code=409, detail=f"Analysis cannot be cancelled from status {before}")
     analysis.status = "CANCEL_REQUESTED" if before == "RUNNING" else "CANCELLED"
     AuditService(db).record(

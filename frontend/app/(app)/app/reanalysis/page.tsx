@@ -14,8 +14,17 @@ export default function ReanalysisInbox() {
   const [message, setMessage] = useState("");
   const [declining, setDeclining] = useState("");
   const [reason, setReason] = useState("");
-  const load = async () => {
-    try { const body = await apiJson("/reanalysis/candidates"); setCandidates(Array.isArray(body) ? body : body.items ?? body.candidates ?? []); }
+  const [total, setTotal] = useState(0);
+  const [waitingTotal, setWaitingTotal] = useState(0);
+  const [search, setSearch] = useState("");
+  const [shown, setShown] = useState(100);
+  const load = async (count = shown, text = search) => {
+    try {
+      const pages = [];
+      // The server gives at most 500 at once.
+      for (let offset = 0; offset < count; offset += 500) pages.push(await apiJson(`/reanalysis/candidates?page=true&offset=${offset}&limit=${Math.min(500, count - offset)}&case=${encodeURIComponent(text)}`));
+      setCandidates(pages.flatMap(p => p.items ?? [])); setTotal(pages[0]?.total ?? 0); setWaitingTotal(pages[0]?.waiting ?? 0); setShown(count);
+    }
     catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
   useEffect(() => { void load(); }, []);
@@ -35,6 +44,10 @@ export default function ReanalysisInbox() {
       <header className="page-header"><div className="section-kicker">{t("reanalysis.kicker")}</div><h1>{t("reanalysis.title")}</h1><p>{t("reanalysis.lead")}</p></header>
       {message && <p className="form-message" role="status">{message}</p>}
       <section className="panel">
+        <form className="compact-form" onSubmit={e => { e.preventDefault(); void load(100, search); }}>
+          <label>{t("reanalysis.search")}<input value={search} onChange={e => setSearch(e.target.value)} /></label> <button className="secondary" type="submit">{t("reanalysis.searchButton")}</button>
+        </form>
+        <p><strong>{waitingTotal}</strong> {t("reanalysis.waitingCount")} · {candidates.length} / {total} {t("reanalysis.shownCount")}</p>
         {candidates.length ? <div className="table-scroll"><table className="data-table">
           <thead><tr><th>{t("reanalysis.case")}</th><th>{t("reanalysis.trigger")}</th><th>{t("reanalysis.reason")}</th><th>{t("reanalysis.fromStep")}</th><th>{t("reanalysis.status")}</th><th>{t("reanalysis.created")}</th><th /></tr></thead>
           <tbody>{candidates.map(c => <tr key={c.candidate_id}>
@@ -49,6 +62,7 @@ export default function ReanalysisInbox() {
                 <button className="secondary" type="submit">{t("reanalysis.confirmNotNeeded")}</button> <button className="text-button" type="button" onClick={() => setDeclining("")}>{t("reanalysis.cancel")}</button>
               </form>}</td>
           </tr>)}</tbody></table></div> : <p>{t("reanalysis.none")}</p>}
+        {candidates.length < total && <button className="secondary" type="button" onClick={() => void load(shown + 100)}>{t("reanalysis.more")}</button>}
       </section>
     </section>
   );

@@ -1587,6 +1587,11 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "reanalysis.search"
+  | "reanalysis.searchButton"
+  | "reanalysis.waitingCount"
+  | "reanalysis.shownCount"
+  | "reanalysis.more"
   | "review.familyPending"
   | "triage.familyPending"
   | "triage.familyFailed"
@@ -2486,6 +2491,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "reanalysis.search": "Find a case",
+    "reanalysis.searchButton": "Search",
+    "reanalysis.waitingCount": "waiting for a decision",
+    "reanalysis.shownCount": "shown",
+    "reanalysis.more": "Show more",
     "review.familyPending": "The relatives' results are still being read. Wait for them before you decide: inheritance is not known yet.",
     "triage.familyPending": "The relatives' results are still being read. This list does not know yet which variants are inherited or new. It is updated by itself when they are ready.",
     "triage.familyFailed": "The relatives' results could not be read. This list does not use the family.",
@@ -4742,6 +4752,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "reanalysis.search": "ابحث عن حالة",
+    "reanalysis.searchButton": "بحث",
+    "reanalysis.waitingCount": "بانتظار القرار",
+    "reanalysis.shownCount": "معروضة",
+    "reanalysis.more": "عرض المزيد",
     "review.familyPending": "ما زالت نتائج الأقارب قيد القراءة. انتظرها قبل اتخاذ القرار: الوراثة غير معروفة بعد.",
     "triage.familyPending": "ما زالت نتائج الأقارب قيد القراءة. لا تعرف هذه القائمة بعد أي المتغيرات موروثة وأيها جديدة. ستُحدَّث تلقائيًا عندما تصبح جاهزة.",
     "triage.familyFailed": "تعذرت قراءة نتائج الأقارب. لا تستخدم هذه القائمة بيانات العائلة.",

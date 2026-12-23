@@ -133,7 +133,8 @@ class HelperPool:
         self._threads.shutdown(wait=False, cancel_futures=True)
         for helper in helpers:
             helper.stop()
-        self._threads.shutdown(wait=True)
+        # Python may close an abandoned pool from one of its own threads: a thread cannot wait for itself.
+        self._threads.shutdown(wait=not threading.current_thread().name.startswith("siraloom-helper"))
 
     def __enter__(self) -> HelperPool:
         return self
