@@ -47,6 +47,32 @@ def describe_changes(before: dict | None, after: dict | None) -> list[str]:
     return changes
 
 
+_DETAILS = {"full_name": "name", "date_of_birth": "date of birth", "sex": "sex", "medical_record_number": "medical record number",
+            "ordering_clinician": "ordering clinician", "ordering_institution": "ordering institution", "requisition_id": "requisition number"}
+_SOURCES = {"CLINICAL_DATABASE", "POPULATION", "ANNOTATION_ENGINE", "ACMG_RULE_SPECIFICATION", "GENE_DISEASE"}
+
+
+def scope_text(content: dict | None) -> str:
+    panels = ((content or {}).get("test_scope") or {}).get("gene_panels") or []
+    return ", ".join(f"{p.get('name')} v{p.get('version')}" for p in panels) or "all genes in the file"
+
+
+def describe_other_changes(before: dict | None, after: dict | None) -> list[str]:
+    """Differences outside the reported variants that change what the report means: the person, the genes examined, the sources."""
+    before, after = before or {}, after or {}
+    old, new = ({**(c.get("patient") or {}), **(c.get("order") or {})} for c in (before, after))
+    details = [words for field, words in _DETAILS.items() if (old.get(field) or None) != (new.get(field) or None)]
+    changes = [f"Patient or order details corrected: {', '.join(details)}"] if details else []
+    if before.get("test_scope") is not None and scope_text(before) != scope_text(after):
+        changes.append(f"Genes examined: {scope_text(after)} (before: {scope_text(before)})")
+    old_sources, new_sources = before.get("resource_versions") or {}, after.get("resource_versions") or {}
+    for kind in sorted(_SOURCES & set(old_sources) & set(new_sources)):
+        was, now = old_sources[kind].get("version"), new_sources[kind].get("version")
+        if was != now:
+            changes.append(f"{new_sources[kind].get('name')}: version {now} (before: {was})")
+    return changes
+
+
 def report_revision(db, *, case_id, report_type: str, content: dict) -> dict | None:
     """None for the first report of a case."""
     from backend.app.infrastructure.db.models import Report
@@ -57,7 +83,8 @@ def report_revision(db, *, case_id, report_type: str, content: dict) -> dict | N
         return None
     return {"replaces_report_id": str(prior.id), "replaces_version": prior.report_version,
             "replaces_issued_at": prior.approved_at.isoformat() if prior.approved_at else None,
-            "changes": describe_changes(prior.content_json, content)}
+            "changes": describe_changes(prior.content_json, content),
+            "other_changes": describe_other_changes(prior.content_json, content)}
 
 
 def revision_html(revision: dict | None) -> str:
@@ -66,9 +93,10 @@ def revision_html(revision: dict | None) -> str:
     issued = f", issued {readable_time(revision['replaces_issued_at'])}" if revision.get("replaces_issued_at") else ""
     changes = revision.get("changes") or []
     listed = "".join(f"<li>{html.escape(c)}</li>" for c in changes)
+    other = "".join(f"<li>{html.escape(c)}</li>" for c in revision.get("other_changes") or [])
     reason = f"<p><strong>Reason:</strong> {html.escape(str(revision['reason']))}</p>" if revision.get("reason") else ""
     return (f"<div class='result'><p><strong>REVISED REPORT</strong> — This report replaces report version "
             f"{html.escape(str(revision.get('replaces_version')))}{html.escape(issued)}. Please do not use the earlier version.</p>"
             + (f"<p><strong>What changed:</strong></p><ul>{listed}</ul>" if changes else
                "<p><strong>What changed:</strong> the reported variants, their classes and conditions are the same as before.</p>")
-            + reason + "</div>")
+            + (f"<p><strong>Also different:</strong></p><ul>{other}</ul>" if other else "") + reason + "</div>")

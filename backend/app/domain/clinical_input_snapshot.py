@@ -415,4 +415,11 @@ def clinical_changes_since(db: Session, analysis: Analysis) -> list[str]:
         ClinicalIntakeRevision.case_id == analysis.case_id).order_by(ClinicalIntakeRevision.version.desc()).limit(1))
     if (newest or 0) != ((saved.get("clinical_context_revision") or {}).get("version") or 0):
         changes.append("REFERRAL")
+    scope = (analysis.configuration or {}).get("interpretation_panel")
+    if isinstance(scope, dict):
+        from backend.app.infrastructure.db.gene_panels import CaseGenePanel
+
+        selected = {str(p) for p in db.scalars(select(CaseGenePanel.gene_panel_id).where(CaseGenePanel.case_id == analysis.case_id))}
+        if selected != {str(p.get("panel_id")) for p in scope.get("panels") or []}:
+            changes.append("GENE_PANEL")
     return changes

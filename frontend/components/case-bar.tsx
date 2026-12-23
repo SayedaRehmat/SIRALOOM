@@ -18,7 +18,7 @@ export function CaseBar() {
   const router = useRouter();
   const [caseId, setCaseId] = useState("");
   const [identifier, setIdentifier] = useState("");
-  const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string; archive?: { status?: string } | null; clinical_changes?: string[] }>>([]);
+  const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string; archive?: { status?: string } | null; clinical_changes?: string[]; gene_panel?: { names: string[]; gene_count: number } | null }>>([]);
   const [role, setRole] = useState("");
   const [priority, setPriority] = useState("ROUTINE");
   const [place, setPlace] = useState<number | null>(null);
@@ -117,6 +117,7 @@ export function CaseBar() {
           : ["SUCCEEDED", "CANCELLED", "FAILED"].includes(currentStatus ?? "") && <button type="button" className="case-bar-action" onClick={archive} title={t("caseTabs.archivedHelp")}>{t("caseTabs.archive")}</button>}
         {notice && <span className="case-bar-note" role="alert">{notice}</span>}
       </div>
+      {current?.gene_panel && <p className="case-bar-panel">{t("caseTabs.onlyPanel")} <bdi>{current.gene_panel.names.join(", ")}</bdi> ({current.gene_panel.gene_count} {t("panels.genesStored")}). {t("caseTabs.onlyPanelHelp")}</p>}
       {(current?.clinical_changes ?? []).length > 0 && <p className="case-bar-warning" role="status">{t("caseTabs.changed")} {(current?.clinical_changes ?? []).map((c) => t(`caseTabs.changed.${c}` as TranslationKey)).join(", ")}. {t("caseTabs.changedHelp")} <Link href="/app/case/analysis?start=1">{t("caseTabs.changedStart")}</Link></p>}
       <nav className="case-tabs" aria-label={t("caseTabs.label")}>
         {tabs.map(([href, key]) => {

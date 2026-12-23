@@ -958,3 +958,4 @@ details.clinical-card > summary { cursor: pointer; font-weight: 600; }
 
 .gene-criteria-codes { grid-column: 1 / -1; border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 .gene-criteria-codes legend { font-size: .8rem; font-weight: 600; padding: 0 0 6px; }
+.case-bar-panel { margin: 6px 0 0; font-size: .82rem; opacity: .85; }

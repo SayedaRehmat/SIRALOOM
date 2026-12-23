@@ -78,7 +78,7 @@ def review_queue(
     if not isinstance(reportability, str): reportability = None
     if not isinstance(limit, int): limit = 100
     if not isinstance(offset, int): offset = 0
-    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    analysis = get_accessible_analysis(analysis_id, db, principal)  # everyone who works on the case may read it; decisions need a review role
     latest_version = (
         select(Classification.variant_id, func.max(Classification.version).label("max_version"))
         .where(Classification.analysis_id == analysis_id)
@@ -211,7 +211,7 @@ def review_awaiting(analysis_id: UUID, db: Session = Depends(get_db), principal:
     """Variants with proposed criteria but no class yet, strongest first. Read-only; the shown class is a suggestion."""
     from backend.app.review.awaiting import awaiting_decision
 
-    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    analysis = get_accessible_analysis(analysis_id, db, principal)  # everyone who works on the case may read it; decisions need a review role
     return {"analysis_id": str(analysis.id), **awaiting_decision(db, analysis.id)}
 
 
@@ -277,7 +277,7 @@ def _require_manifest_membership(analysis, rows, db):
 
 @router.get("/analyses/{analysis_id}/variants/{variant_id}/review", response_model=ReviewResponse)
 def get_review(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    get_accessible_analysis(analysis_id, db, principal, "review")
+    get_accessible_analysis(analysis_id, db, principal)  # everyone who works on the case may read it; decisions need a review role
     try:
         return get_review_bundle(db, analysis_id=analysis_id, variant_id=variant_id)
     except ReviewError as exc:

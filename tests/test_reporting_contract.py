@@ -267,7 +267,7 @@ def test_report_finalization_creates_approval_lineage(monkeypatch):
 def test_report_test_scope_is_the_analysis_panel_snapshot():
     """The report states the panels the analysis was interpreted against, not the case's current ones."""
     d, _, _, _, a, _ = seed(True)
-    assert build_report_content(d, a, "en")["test_scope"] == {"gene_panels": [], "panel_gene_count": 0}
+    assert build_report_content(d, a, "en")["test_scope"] == {"gene_panels": [], "panel_gene_count": 0, "genes": []}
     a.configuration = {**(a.configuration or {}), "interpretation_panel": {
         "panels": [{"name": "Additional findings health related - adults", "version": "2.4", "source": "PANELAPP_GE"}],
         "genes": ["APC", "BRCA1", "BRCA2"]}}

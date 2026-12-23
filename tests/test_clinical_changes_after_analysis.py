@@ -61,3 +61,13 @@ def test_a_changed_family_is_shown_as_unused(tmp_path):
                           sex="FEMALE", affected_status="AFFECTED", is_proband=False, sampled=False))
     db.commit()
     assert clinical_changes_since(db, analysis) == ["FAMILY"]
+
+
+def test_a_changed_gene_panel_is_shown_as_unused(tmp_path):
+    from backend.app.infrastructure.db.gene_panels import CaseGenePanel
+
+    db, case, analysis, principal = _case(tmp_path)
+    analysis.configuration = {"interpretation_panel": {"restricted": False, "panels": [], "genes": []}}
+    db.add(CaseGenePanel(id=uuid4(), case_id=case.id, gene_panel_id=uuid4(), selected_by=case.created_by))
+    db.commit()
+    assert clinical_changes_since(db, analysis) == ["GENE_PANEL"]

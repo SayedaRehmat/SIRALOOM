@@ -23,3 +23,25 @@ def test_the_notice_is_printed_only_on_a_replacement_and_is_escaped():
     assert "replaces report version 3, issued 22 December 2026, 22:50 UTC" in text
     assert "same as before" in text and "New &lt;data&gt;" in text
     assert readable_time("not a date") == "not a date"
+
+
+def test_a_changed_person_gene_list_or_source_is_named():
+    """Customer walk: a report limited to a gene panel replaced one of all genes and said that nothing had changed."""
+    from backend.app.reporting.revision import describe_other_changes
+
+    before = {"patient": {"full_name": "A", "date_of_birth": "2001-01-01"}, "test_scope": {"gene_panels": []},
+              "resource_versions": {"CLINICAL_DATABASE": {"name": "ClinVar", "version": "2026-11"}}}
+    after = {"patient": {"full_name": "A", "date_of_birth": "2001-01-10"}, "test_scope": {"gene_panels": [{"name": "Epilepsy", "version": "2"}]},
+             "resource_versions": {"CLINICAL_DATABASE": {"name": "ClinVar", "version": "2026-12"}}}
+    changes = describe_other_changes(before, after)
+    assert changes == ["Patient or order details corrected: date of birth", "Genes examined: Epilepsy v2 (before: all genes in the file)",
+                       "ClinVar: version 2026-12 (before: 2026-11)"]
+    assert describe_other_changes(after, after) == []
+    assert "Also different" in revision_html({"replaces_version": 1, "changes": [], "other_changes": changes})
+
+
+def test_the_genes_of_a_panel_are_listed_in_the_report():
+    from backend.app.reporting.service import _test_scope_html
+
+    text = _test_scope_html({"gene_panels": [{"name": "Epilepsy", "version": "2", "source": "LABORATORY"}], "genes": ["KCNQ2", "SCN1A"]})
+    assert "Epilepsy v2 (laboratory panel)" in text and "Genes examined (2):</strong> KCNQ2, SCN1A" in text

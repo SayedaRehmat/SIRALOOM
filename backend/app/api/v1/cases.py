@@ -76,9 +76,17 @@ def _case_payload(db: Session, case: Case) -> dict:
             "analysis_id": str(a.id), "status": a.status, "analysis_version": a.analysis_version, "analysis_type": a.analysis_type,
             "workflow_id": a.workflow_id, "workflow_version": a.workflow_version, "reference_build": a.reference_build,
             "created_at": a.created_at.isoformat(), "archive": archive_public(a.archive),
-            "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else [],
+            "gene_panel": _analysis_panel(a), "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else [],
         } for a in analyses],
     }
+
+
+def _analysis_panel(analysis: Analysis) -> dict | None:
+    """The gene panels an analysis was limited to, or None when every gene was interpreted."""
+    scope = (analysis.configuration or {}).get("interpretation_panel")
+    if not isinstance(scope, dict) or not scope.get("restricted"):
+        return None
+    return {"names": [f"{p.get('name')} v{p.get('version')}" for p in scope.get("panels") or []], "gene_count": len(scope.get("genes") or [])}
 
 
 def _existing_case_create_response(existing: Case, payload: CaseCreate, principal: Principal, db: Session) -> dict:

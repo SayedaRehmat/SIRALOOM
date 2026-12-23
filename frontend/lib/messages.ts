@@ -1587,6 +1587,9 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "caseTabs.onlyPanel"
+  | "caseTabs.onlyPanelHelp"
+  | "caseTabs.changed.GENE_PANEL"
   | "policies.basis"
   | "policies.criteriaForGene"
   | "policies.code.PP2"
@@ -2407,6 +2410,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "caseTabs.onlyPanel": "This analysis interprets only the genes of",
+    "caseTabs.onlyPanelHelp": "Variants in other genes are in the Variants tab, marked as outside the panel.",
+    "caseTabs.changed.GENE_PANEL": "the gene panel",
     "policies.basis": "Basis (your curation)",
     "policies.criteriaForGene": "Criteria that may be proposed for this gene",
     "policies.code.PP2": "missense changes are a common cause and rarely benign",
@@ -4584,6 +4590,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "caseTabs.onlyPanel": "يفسر هذا التحليل جينات هذه اللوحة فقط:",
+    "caseTabs.onlyPanelHelp": "توجد المتغيرات في الجينات الأخرى في تبويب المتغيرات مع الإشارة إلى أنها خارج اللوحة.",
+    "caseTabs.changed.GENE_PANEL": "لوحة الجينات",
     "policies.basis": "الأساس (تقييم المختبر)",
     "policies.criteriaForGene": "المعايير التي يمكن اقتراحها لهذا الجين",
     "policies.code.PP2": "التغيرات المغلطة سبب شائع ونادرًا ما تكون حميدة",

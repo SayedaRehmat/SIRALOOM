@@ -1068,7 +1068,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
     content = {
         "report_schema_version": "1.5.0",
         "laboratory": laboratory,
-        "test_scope": {"gene_panels": panels, "panel_gene_count": panel_gene_count},
+        "test_scope": {"gene_panels": panels, "panel_gene_count": panel_gene_count,
+                       "genes": sorted(snapshot.get("genes") or []) if panels else []},
         "coverage_gaps": gaps,
         "report_version": 1,
         "report_status": "DRAFT",
@@ -1411,7 +1412,7 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 <p>{html.escape(content['methodology'])}</p>
 {_resource_versions_html(content.get('resource_versions') or {})}
 <h2>{'Test Scope' if not bilingual else 'Test Scope / نطاق الفحص'}</h2>
-<p>{html.escape(', '.join(f"{p.get('name')} v{p.get('version')} ({p.get('source')})" for p in (content.get('test_scope') or {}).get('gene_panels', [])) or 'No gene panel selected: all genes in the VCF were analysed.')}</p>
+{_test_scope_html(content.get('test_scope') or {})}
 <h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
 <p>{product_scope_statement}</p>
 <h2>{'Limitations' if not bilingual else 'Limitations / القيود'}</h2>
@@ -1660,6 +1661,20 @@ def _clinical_features_html(content: dict) -> str:
         return ""
     return "<h2>Clinical features</h2>" + "".join(
         f"<p><strong>{title}:</strong> {html.escape(text)}</p>" for title, text in lines)
+
+
+PANEL_SOURCES = {"PANELAPP_GE": "PanelApp, Genomics England", "PANELAPP_AU": "PanelApp Australia", "LABORATORY": "laboratory panel"}
+
+
+def _test_scope_html(scope: dict) -> str:
+    panels = scope.get("gene_panels") or []
+    if not panels:
+        return "<p>No gene panel selected: all genes in the VCF were analysed.</p>"
+    named = ", ".join(f"{p.get('name')} v{p.get('version')} ({PANEL_SOURCES.get(p.get('source'), p.get('source'))})" for p in panels)
+    genes = scope.get("genes") or []
+    # The clinician must be able to see whether a gene was examined.
+    listed = f"<p class='small'><strong>Genes examined ({len(genes)}):</strong> {html.escape(', '.join(genes))}</p>" if genes else ""
+    return f"<p>{html.escape(named)}</p>{listed}<p>Variants in other genes were not interpreted.</p>"
 
 
 def _specimen_line(specimen: Any) -> str:
