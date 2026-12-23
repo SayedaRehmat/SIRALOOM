@@ -4,6 +4,7 @@ const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 
 export const SERVER_TEXT_RULES = [
   r("This server cannot reach the ClinGen registry \\(cspec\\.clinicalgenome\\.org\\)\\. Use the copy on this server\\.", "لا يستطيع هذا الخادم الوصول إلى سجل ClinGen (cspec.clinicalgenome.org). استخدم النسخة الموجودة على هذا الخادم."),
+  r("Someone else saved this case at the same moment\\. Nothing was changed; press the button again\\.", "حفظ شخص آخر هذه الحالة في اللحظة نفسها. لم يتغير شيء؛ اضغط الزر مرة أخرى."),
   // Settings check
   r("Review and approve the drafted cut-offs in ACMG specifications > Expert-panel frequency cut-offs\\.", "راجع مسودات القيم الحدية واعتمدها في «مواصفات ACMG» > القيم الحدية للتكرار الخاصة بلجان الخبراء."),
   r("Install and approve it on the ACMG specifications page\\.", "ثبّتها واعتمدها في صفحة «مواصفات ACMG»."),

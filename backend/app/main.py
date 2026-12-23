@@ -1,6 +1,7 @@
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.config import settings
+from backend.app.infrastructure.db.deadlock import DeadlockRetryMiddleware
 from backend.app.auth.principal import get_current_principal
 from backend.app.api.v1 import (
     cases_router, artifacts_router, analyses_router, variants_router,
@@ -35,6 +36,8 @@ from backend.app.platform.modules import discover_modules
 
 app = FastAPI(title=f"{settings.app_name} Platform API", version=PLATFORM_VERSION)
 
+# Inside CORS, so that its own answer can be read by the browser too.
+app.add_middleware(DeadlockRetryMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted({

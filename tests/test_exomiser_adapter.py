@@ -130,7 +130,7 @@ def test_parse_gene_tsv_rejects_unknown_layout():
         parse_gene_tsv(["#RANK\tSYMBOL\tSCORE", "1\tX\t0.5"])
 
 
-def _execute_with(monkeypatch, analysis, artifact, runner_run):
+def _execute_with(monkeypatch, analysis, artifact, runner_run, extra=None, toolchain_seen=None):
     from types import SimpleNamespace
     from uuid import uuid4
 
@@ -143,7 +143,7 @@ def _execute_with(monkeypatch, analysis, artifact, runner_run):
                           completed_at=None)
     specimen = SimpleNamespace(metadata_json={"vcf_sample_name": "S1"})
     objects = {PhenotypePrioritisationRun: run, Analysis: analysis, Artifact: artifact, Specimen: specimen,
-               Resource: SimpleNamespace(id=run.resource_id, version="15.1.0-2512", metadata_json={})}
+               Resource: SimpleNamespace(id=run.resource_id, version="15.1.0-2512", metadata_json={}), **(extra or {})}
 
     class DB:
         def get(self, model, _key):
@@ -156,8 +156,9 @@ def _execute_with(monkeypatch, analysis, artifact, runner_run):
             pass
 
     class Runner:
-        def __init__(self, _toolchain):
-            pass
+        def __init__(self, toolchain):
+            if toolchain_seen is not None:
+                toolchain_seen.update(toolchain)
 
         def run(self, **kwargs):
             return runner_run(**kwargs)
@@ -185,6 +186,30 @@ def test_execute_run_reads_the_input_artifact_from_the_analysis_configuration(mo
     assert out.status == "SUCCEEDED" and seen["sample_id"] == "S1" and seen["present"] == ["HP:0001250"]
 
 
+def test_the_choice_of_the_laboratory_reaches_exomiser(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from backend.app.domain import laboratory_policy
+    from backend.app.infrastructure.db.models import Case
+
+    assert laboratory_policy._validate("PHENOTYPE_RANKING", {"mode": "human_only"}) == {"mode": "HUMAN_ONLY"}
+    with pytest.raises(laboratory_policy.LaboratoryPolicyError):
+        laboratory_policy._validate("PHENOTYPE_RANKING", {"mode": "mouse"})
+    organization, asked, seen = uuid4(), [], {}
+
+    def policy(_db, organization_id, key):
+        asked.append((organization_id, key))
+        return SimpleNamespace(value={"mode": "HUMAN_ONLY"})
+    monkeypatch.setattr(laboratory_policy, "active_policy", policy)
+    analysis = SimpleNamespace(id=uuid4(), case_id=uuid4(), reference_build="GRCh38", configuration={"input_artifact_id": str(uuid4())})
+    artifact = SimpleNamespace(id=uuid4(), specimen_id=uuid4())
+    out = _execute_with(monkeypatch, analysis, artifact, lambda **_k: ([], {}),
+                        extra={Case: SimpleNamespace(organization_id=organization)}, toolchain_seen=seen)
+    assert out.status == "SUCCEEDED" and asked == [(organization, "PHENOTYPE_RANKING")]
+    assert seen["phenotype_evidence"] == "HUMAN_ONLY"
+
+
 def test_unexpected_error_marks_the_run_failed_instead_of_running_for_ever(monkeypatch):
     from types import SimpleNamespace
     from uuid import uuid4
@@ -202,12 +227,12 @@ def test_human_only_script_of_the_publisher_is_used_when_installed(tmp_path):
     jar = tmp_path / "exomiser-cli.jar"
     base = {"java_binary": "/usr/bin/java", "jar": str(jar), "jar_sha256": "a" * 64,
             "data_directory": "/data/references/exomiser", "exomiser_version": "15.1.0",
-            "genome_data_version": "2512", "phenotype_data_version": "2512"}
+            "genome_data_version": "2512", "phenotype_data_version": "2512", "phenotype_evidence": "HUMAN_ONLY"}
     paths = {"phenopacket": tmp_path / "p.json", "vcf": tmp_path / "x.vcf.gz", "assembly": "GRCh38",
              "output_dir": tmp_path / "o", "ped": None}
-    # Not installed: the default preset runs, and the record says so.
-    assert "--analysis" not in ExomiserRunner(base).command(**paths)
-    assert ExomiserRunner(base).provenance("GRCh38")["phenotype_evidence"] == "ALL_SPECIES"
+    # Chosen but not installed: refused, never replaced by another setting.
+    with pytest.raises(ExomiserError, match="human data only"):
+        ExomiserRunner(base).command(**paths)
     script = tmp_path / "examples" / "preset-exome-analysis-human-only.yml"
     script.parent.mkdir()
     script.write_text("analysisMode: PASS_ONLY\n")
@@ -215,7 +240,9 @@ def test_human_only_script_of_the_publisher_is_used_when_installed(tmp_path):
     assert cmd[cmd.index("--analysis") + 1] == str(script)
     record = ExomiserRunner(base).provenance("GRCh38")
     assert record["phenotype_evidence"] == "HUMAN_ONLY" and len(record["analysis_script_sha256"]) == 64
-    # The laboratory can choose all species.
-    assert "--analysis" not in ExomiserRunner({**base, "phenotype_evidence": "ALL_SPECIES"}).command(**paths)
+    # All species is the default, also when the human-only script is installed.
+    default = {key: value for key, value in base.items() if key != "phenotype_evidence"}
+    assert "--analysis" not in ExomiserRunner(default).command(**paths)
+    assert ExomiserRunner(default).provenance("GRCh38")["phenotype_evidence"] == "ALL_SPECIES"
     with pytest.raises(ExomiserError):
         ExomiserRunner({**base, "phenotype_evidence": "mouse"})

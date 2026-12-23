@@ -16,6 +16,9 @@ backend.app.domain.candidate_scope). Value:
 CASE_ACCESS: who may open a case. ASSIGNED_ONLY (the default): the people assigned to it. ALL_MEMBERS_BY_ROLE: every
 active member, each limited to what their role allows. Value: {"mode": "ASSIGNED_ONLY" | "ALL_MEMBERS_BY_ROLE"}
 
+PHENOTYPE_RANKING: which gene-phenotype knowledge Exomiser compares with the patient. ALL_SPECIES (the default, also
+Exomiser's own default): human, mouse, fish and protein neighbours. Value: {"mode": "ALL_SPECIES" | "HUMAN_ONLY"}
+
 REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
 as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:
 
@@ -94,6 +97,8 @@ CLINGEN_DISEASE_CONTEXT = "CLINGEN_DISEASE_CONTEXT"
 CLINGEN_DISEASE_CONTEXT_MODES = frozenset({"REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"})
 CASE_ACCESS = "CASE_ACCESS"
 CASE_ACCESS_MODES = frozenset({"ASSIGNED_ONLY", "ALL_MEMBERS_BY_ROLE"})
+PHENOTYPE_RANKING = "PHENOTYPE_RANKING"
+PHENOTYPE_RANKING_MODES = frozenset({"ALL_SPECIES", "HUMAN_ONLY"})
 REPORT_LABORATORY_IDENTITY = "REPORT_LABORATORY_IDENTITY"
 REPORT_IDENTITY_TEXT_FIELDS = ("laboratory_name", "address", "director", "contact",
                                "methodology_statement", "negative_result_statement")
@@ -107,7 +112,7 @@ GENE_LEVEL_CRITERIA_CODES = frozenset({"PP2", "BP1", "BS2", "PM1"})
 BS2_INHERITANCE = frozenset({"AR", "AD"})
 KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
-                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS})
+                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -179,6 +184,11 @@ def _validate(key: str, value: dict) -> dict:
         mode = str(value.get("mode") or "").strip().upper()
         if mode not in CASE_ACCESS_MODES:
             raise LaboratoryPolicyError(f"CASE_ACCESS.mode must be one of {sorted(CASE_ACCESS_MODES)}")
+        return {"mode": mode}
+    if key == PHENOTYPE_RANKING:
+        mode = str(value.get("mode") or "").strip().upper()
+        if mode not in PHENOTYPE_RANKING_MODES:
+            raise LaboratoryPolicyError(f"PHENOTYPE_RANKING.mode must be one of {sorted(PHENOTYPE_RANKING_MODES)}")
         return {"mode": mode}
     if key == CLINGEN_DISEASE_CONTEXT:
         mode = str(value.get("mode") or "").strip().upper()

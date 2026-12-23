@@ -19,7 +19,7 @@ const CALLER_PROFILES = ["dragen_snv_germline", "gatk_haplotypecaller", "deepvar
 const DEVIATIONS = ["HEADER_DECLARED_PHRED_SCALE"];
 
 const POLICY_NAMES: Record<string, TranslationKey> = {
-  CASE_ACCESS: "policies.caseAccess", CALLER_PIPELINES: "policies.callerPipelines", CANDIDATE_SCOPE: "policies.candidateScope",
+  CASE_ACCESS: "policies.caseAccess", PHENOTYPE_RANKING: "policies.ranking", CALLER_PIPELINES: "policies.callerPipelines", CANDIDATE_SCOPE: "policies.candidateScope",
   REVIEW_INDEPENDENCE: "policies.independence", CLINGEN_DISEASE_CONTEXT: "policies.diseaseContext", REPORT_LABORATORY_IDENTITY: "policies.labIdentity",
   LOF_DISEASE_MECHANISM: "policies.lofTitle", GENE_LEVEL_CRITERIA: "policies.geneCriteriaTitle",
 };
@@ -41,6 +41,9 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const [scopeReason, setScopeReason] = useState("");
   const [independentApproval, setIndependentApproval] = useState(false);
   const [independentSignout, setIndependentSignout] = useState(false);
+  const [rankingMode, setRankingMode] = useState("ALL_SPECIES");
+  const [rankingSop, setRankingSop] = useState("");
+  const [rankingReason, setRankingReason] = useState("");
   const [accessMode, setAccessMode] = useState("ASSIGNED_ONLY");
   const [accessSop, setAccessSop] = useState("");
   const [accessReason, setAccessReason] = useState("");
@@ -68,6 +71,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const active = (key: string) => policies.find((p) => p.policy_key === key && p.status === "ACTIVE");
   const callerPolicy = active("CALLER_PIPELINES");
   const scopePolicy = active("CANDIDATE_SCOPE");
+  const rankingPolicy = active("PHENOTYPE_RANKING");
   const accessPolicy = active("CASE_ACCESS");
   const independencePolicy = active("REVIEW_INDEPENDENCE");
   const diseasePolicy = active("CLINGEN_DISEASE_CONTEXT");
@@ -121,6 +125,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   useEffect(() => {
     if (diseasePolicy) setDiseaseMode(String(diseasePolicy.value?.mode ?? "REQUIRE_CASE_DISEASE"));
   }, [diseasePolicy]);
+  useEffect(() => { if (rankingPolicy) setRankingMode(String(rankingPolicy.value?.mode ?? "ALL_SPECIES")); }, [rankingPolicy]);
   useEffect(() => { if (accessPolicy) setAccessMode(String(accessPolicy.value?.mode ?? "ASSIGNED_ONLY")); }, [accessPolicy]);
   useEffect(() => {
     if (!independencePolicy) return;
@@ -170,6 +175,22 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
     <section className="panel settings-section policies-panel">
       <div className="panel-head"><h2>{t("policies.title")}</h2></div>
       {message && <p className="notice" role="status" style={{ whiteSpace: "pre-line" }}>{message}</p>}
+
+      <h3 className="settings-subhead">{t("policies.ranking")}</h3>
+      <p className="muted">{t("policies.rankingHelp")}</p>
+      <p className="muted">{rankingPolicy ? `v${rankingPolicy.version} · ${rankingPolicy.sop_reference}` : t("policies.rankingDefault")}</p>
+      <div className="m10-form-grid">
+        <label>{t("policies.rankingMode")}<select value={rankingMode} disabled={!canEdit} onChange={(e) => setRankingMode(e.target.value)}>
+          <option value="ALL_SPECIES">{t("policies.rankingAll")}</option>
+          <option value="HUMAN_ONLY">{t("policies.rankingHuman")}</option>
+        </select></label>
+        {canEdit && <>
+          <label>{t("policies.sop")}<input value={rankingSop} onChange={(e) => setRankingSop(e.target.value)} maxLength={200} placeholder="SOP-BIO-004" /></label>
+          <label>{t("policies.reason")}<input value={rankingReason} onChange={(e) => setRankingReason(e.target.value)} maxLength={2000} /></label>
+          <button type="button" className="primary" disabled={saving || !sopValid(rankingSop, rankingReason)}
+            onClick={() => void save("PHENOTYPE_RANKING", { mode: rankingMode }, rankingSop, rankingReason).then((ok) => { if (ok) setRankingReason(""); })}>{t("policies.approveRanking")}</button>
+        </>}
+      </div>
 
       <h3 className="settings-subhead">{t("policies.caseAccess")}</h3>
       <p className="muted">{accessPolicy ? `v${accessPolicy.version} · ${accessPolicy.sop_reference}` : t("policies.caseAccessDefault")}</p>

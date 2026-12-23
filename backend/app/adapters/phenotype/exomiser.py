@@ -173,10 +173,13 @@ class ExomiserRunner:
         self.genome_data_version = str(toolchain.get("genome_data_version") or "")
         self.phenotype_data_version = str(toolchain.get("phenotype_data_version") or "")
         self.max_heap = str(toolchain.get("max_heap") or "6g")
-        # Which gene-phenotype knowledge Exomiser compares with the patient. HUMAN_ONLY is what the Exomiser
-        # authors advise for diagnostics and what ranked best in 386 solved Undiagnosed Diseases Network cases
-        # (Cooperstein et al., Genome Med 2025; 17:127). ALL_SPECIES adds mouse, fish and protein-interaction data.
-        self.phenotype_evidence = str(toolchain.get("phenotype_evidence") or "HUMAN_ONLY").upper()
+        # Which gene-phenotype knowledge Exomiser compares with the patient. ALL_SPECIES (human, mouse, fish and
+        # protein-interaction data) is the publisher's default preset. In our 100 published patients it put the
+        # disease gene in the first 10 for 75 patients, HUMAN_ONLY for 67; HUMAN_ONLY had more first places (58 to 53),
+        # and every gene it lost there stayed in the first four (docs/validation/LAB_RUN_2026-12-17.md, section 11).
+        # HUMAN_ONLY ranked best in 386 solved Undiagnosed Diseases Network cases (Cooperstein et al., Genome Med
+        # 2025; 17:127), so the laboratory can choose it in Settings; each result names the setting that was used.
+        self.phenotype_evidence = str(toolchain.get("phenotype_evidence") or "ALL_SPECIES").upper()
         if self.phenotype_evidence not in {"HUMAN_ONLY", "ALL_SPECIES"}:
             raise ExomiserError("Exomiser contract phenotype_evidence must be HUMAN_ONLY or ALL_SPECIES")
         for name, value in (("java_binary", self.java), ("jar", self.jar), ("data_directory", self.data_directory)):
@@ -199,11 +202,15 @@ class ExomiserRunner:
                 raise ExomiserError(str(exc)) from exc
 
     def analysis_script(self) -> Path | None:
-        """The publisher's own human-only exome script, shipped next to the jar; None runs the default preset."""
+        """The publisher's own human-only exome script, shipped next to the jar; None (all species) runs the default preset."""
         if self.phenotype_evidence != "HUMAN_ONLY":
             return None
         script = Path(self.jar).parent / "examples" / "preset-exome-analysis-human-only.yml"
-        return script if script.is_file() else None
+        if not script.is_file():
+            # The laboratory chose this setting: another one must not run in its place.
+            raise ExomiserError("The laboratory chose human data only, but this Exomiser installation has no "
+                                f"{script.name}. Install the publisher's complete package, or choose all species in Settings.")
+        return script
 
     def provenance(self, assembly: str) -> dict:
         script = self.analysis_script()
@@ -211,7 +218,6 @@ class ExomiserRunner:
             "tool": "Exomiser", "exomiser_version": self.exomiser_version, "jar_sha256": self.jar_sha256,
             "assembly": ASSEMBLY.get(assembly), "genome_data_version": self.genome_data_version,
             "phenotype_data_version": self.phenotype_data_version,
-            # What really ran: an installation without the publisher's script falls back to the default preset.
             "phenotype_evidence": "HUMAN_ONLY" if script else "ALL_SPECIES",
             "analysis_script": script.name if script else "exome (default preset)",
             "analysis_script_sha256": _sha256(script) if script else None,

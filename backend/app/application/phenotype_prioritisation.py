@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.models import (
+    Case,
     Analysis,
     Artifact,
     PhenotypeObservation,
@@ -90,6 +91,7 @@ def execute_run(db: Session, run_id: UUID) -> PhenotypePrioritisationRun:
     from backend.app.adapters.phenotype.exomiser import ExomiserError, ExomiserRunner
     from backend.app.application.exomiser_family import exomiser_input
     from backend.app.config import settings
+    from backend.app.domain.laboratory_policy import PHENOTYPE_RANKING, active_policy
     from backend.app.workflows.variant import _materialize_artifact_for_worker
 
     run = db.get(PhenotypePrioritisationRun, run_id)
@@ -110,6 +112,10 @@ def execute_run(db: Session, run_id: UUID) -> PhenotypePrioritisationRun:
         if not sample:
             raise PrioritisationError("The input VCF specimen has no explicit VCF sample mapping")
         toolchain = dict(((resource.metadata_json or {}).get("execution") or {}).get("toolchain") or {})
+        case = db.get(Case, analysis.case_id)
+        policy = active_policy(db, case.organization_id, PHENOTYPE_RANKING) if case else None
+        if policy is not None:
+            toolchain["phenotype_evidence"] = policy.value["mode"]
         runner = ExomiserRunner(toolchain)
         vcf_path = _materialize_artifact_for_worker(db, artifact, temporary)
         scratch = settings.worker_scratch_root if Path(settings.worker_scratch_root).is_dir() else None

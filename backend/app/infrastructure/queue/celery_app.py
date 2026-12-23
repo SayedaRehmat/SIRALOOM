@@ -2021,11 +2021,13 @@ if Celery is not None:
         from uuid import UUID as _UUID
 
         from backend.app.domain.sample_identity_qc import SampleIdentityQCError, run_for_analysis
+        from backend.app.infrastructure.db.deadlock import repeat_on_deadlock
         from backend.app.infrastructure.db.session import SessionLocal
 
         with SessionLocal() as db:
             try:
-                return run_for_analysis(db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate)
+                return repeat_on_deadlock(db, lambda: run_for_analysis(
+                    db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate))
             except Exception as exc:
                 # A failed check must be visible to the laboratory, not only in the worker log.
                 db.rollback()
@@ -2049,11 +2051,12 @@ if Celery is not None:
         from backend.app.domain.family_genotypes import (
             FamilyGenotypeError, import_family_genotypes, record_family_import_failure,
         )
+        from backend.app.infrastructure.db.deadlock import repeat_on_deadlock
         from backend.app.infrastructure.db.session import SessionLocal
 
         with SessionLocal() as db:
             try:
-                return import_family_genotypes(db, _UUID(analysis_id), actor_id=actor_id)
+                return repeat_on_deadlock(db, lambda: import_family_genotypes(db, _UUID(analysis_id), actor_id=actor_id))
             except FamilyGenotypeError as exc:
                 db.rollback()
                 record_family_import_failure(db, _UUID(analysis_id), str(exc), actor_id=actor_id)

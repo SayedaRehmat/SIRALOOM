@@ -1587,6 +1587,14 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.secondaryPolicyNeeded"
+  | "policies.ranking"
+  | "policies.rankingHelp"
+  | "policies.rankingDefault"
+  | "policies.rankingMode"
+  | "policies.rankingAll"
+  | "policies.rankingHuman"
+  | "policies.approveRanking"
   | "operations.otherRoles"
   | "resources.checkFirst"
   | "review.fStatus"
@@ -2441,6 +2449,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.secondaryPolicyNeeded": "Enter the name and version of your laboratory's secondary-findings policy to save a decision.",
+    "policies.ranking": "Gene ranking by the patient's findings (Exomiser)",
+    "policies.rankingHelp": "Which knowledge Exomiser compares with the patient. All species: fewer disease genes fell outside the first 10 in our 100 test patients. Human data only: more disease genes in first place, and the better result in a published study of 386 patients. Validate the choice with your own solved cases.",
+    "policies.rankingDefault": "All species (default).",
+    "policies.rankingMode": "Knowledge used",
+    "policies.rankingAll": "All species: human, mouse, fish",
+    "policies.rankingHuman": "Human data only",
+    "policies.approveRanking": "Approve gene ranking",
     "operations.otherRoles": "This page is for the laboratory director, the administrator, the bioinformatician and the laboratory scientist.",
     "resources.checkFirst": "Run the qualification first: this release has no successful check with this version number.",
     "review.fStatus": "Status",
@@ -4652,6 +4668,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.secondaryPolicyNeeded": "أدخل اسم وإصدار سياسة مختبركم للنتائج الثانوية لحفظ القرار.",
+    "policies.ranking": "ترتيب الجينات حسب علامات المريض (Exomiser)",
+    "policies.rankingHelp": "المعرفة التي يقارنها Exomiser بالمريض. جميع الأنواع: خرج عدد أقل من جينات المرض عن المراتب العشر الأولى لدى 100 مريض في اختبارنا. بيانات الإنسان فقط: عدد أكبر من جينات المرض في المرتبة الأولى، والنتيجة الأفضل في دراسة منشورة على 386 مريضًا. تحقق من الاختيار باستخدام حالاتكم المحلولة.",
+    "policies.rankingDefault": "جميع الأنواع (الافتراضي).",
+    "policies.rankingMode": "المعرفة المستخدمة",
+    "policies.rankingAll": "جميع الأنواع: الإنسان والفأر والسمك",
+    "policies.rankingHuman": "بيانات الإنسان فقط",
+    "policies.approveRanking": "اعتماد ترتيب الجينات",
     "operations.otherRoles": "هذه الصفحة لمدير المختبر والمسؤول وأخصائي المعلوماتية الحيوية وعالم المختبر.",
     "resources.checkFirst": "شغّل التأهيل أولاً: لا يوجد فحص ناجح لهذا الإصدار برقم النسخة هذا.",
     "review.fStatus": "الحالة",
