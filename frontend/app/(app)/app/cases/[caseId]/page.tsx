@@ -177,8 +177,15 @@ export default function CaseDossierPage() {
         throw new Error(refusalText(parsed, response.status));
       }
       const picker = (window as any).showSaveFilePicker as undefined | ((options: any) => Promise<any>);
+      let handle: any = null;
       if (response.body && picker) {
-        const handle = await picker({ suggestedName: artifact.filename });
+        try { handle = await picker({ suggestedName: artifact.filename }); }
+        catch (e) {
+          // The person closed the save window: nothing to report. Any other refusal: the normal download below.
+          if ((e as Error)?.name === "AbortError") { await response.body.cancel(); return; }
+        }
+      }
+      if (response.body && handle) {
         const writable = await handle.createWritable();
         const reader = response.body.getReader();
         try {

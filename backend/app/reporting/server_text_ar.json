@@ -789,6 +789,46 @@
    "لا يمكنك تغيير دورك بنفسك؛ اطلب ذلك من مسؤول أو مدير آخر"
   ],
   [
+   "^A complete clinical intake requires referral indication and referral question$",
+   "لإكمال البيانات السريرية سجّل سبب الإحالة وسؤال الإحالة"
+  ],
+  [
+   "^A complete clinical intake requires explicit phenotype and family-history review states$",
+   "لإكمال البيانات السريرية اختر حالة مراجعة النمط الظاهري وحالة مراجعة التاريخ العائلي"
+  ],
+  [
+   "^Phenotype NOT_ASSESSED\\/NOT_APPLICABLE requires a clinical rationale$",
+   "اختيار «لم يُقيَّم» أو «غير منطبق» للنمط الظاهري يحتاج إلى سبب سريري"
+  ],
+  [
+   "^Family-history NOT_ASSESSED\\/NOT_APPLICABLE requires a clinical rationale$",
+   "اختيار «لم يُقيَّم» أو «غير منطبق» للتاريخ العائلي يحتاج إلى سبب سريري"
+  ],
+  [
+   "^Exactly one qualified, organization-approved PubMed resource must be selected before search$",
+   "يلزم مصدر PubMed واحد مؤهل ومعتمد من المؤسسة قبل البحث. ثبّته في البيانات المرجعية."
+  ],
+  [
+   "^Search gene must match a gene symbol in this analysis's persisted annotation$",
+   "يجب أن يكون الجين من جينات هذا التحليل"
+  ],
+  [
+   "^Patient identification requires two identifiers \\(full name, date of birth or medical record number\\)$",
+   "يلزم معرّفان للمريض (الاسم الكامل أو تاريخ الميلاد أو رقم الملف الطبي)"
+  ],
+  [
+   "^No active resource satisfies (\\S+) for profile (\\S+?)\\.$",
+   "لا يوجد مورد نشط من نوع $1 لملف التحليل $2."
+  ],
+  [
+   "^No licensed active resource is available for (\\S+?)\\.$",
+   "لا يوجد مورد نشط ومرخّص من نوع $1."
+  ],
+  [
+   "^Ordering clinician is not recorded$",
+   "لم يُسجَّل الطبيب الطالب للفحص"
+  ],
+  [
    "^NOT_APPLICABLE clinical intake requires a documented reason$",
    "اختيار «غير منطبق» يحتاج إلى سبب موثق"
   ],
