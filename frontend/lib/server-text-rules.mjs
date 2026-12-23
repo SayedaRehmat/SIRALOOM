@@ -267,6 +267,7 @@ export const SERVER_TEXT_RULES = [
   // Evidence statements
   r("Gene, transcript, and consequence annotations describe .*", "بيانات الجين والنسخة والأثر تصف النتيجة الجزيئية المتوقعة للمتغير."),
   r("(?:Provider-derived p|P)opulation observation is available for (.+?); .*", "توجد بيانات تكرار سكاني لـ $1؛ لا تُسند إليها قوة معيار ACMG هنا."),
+  r("ClinVar (\\S+): no classification given", "ClinVar $1: لا يوجد تصنيف"),
   r("Direct ClinVar (\\S+) (\\S+) was retrieved .*", "سجل ClinVar $1 $2 من الإصدار المعتمد، محفوظ كدليل من قاعدة بيانات سريرية."),
   r("OMIM lists this gene-phenotype relationship \\(mapping key (.+?)\\); .*", "تذكر OMIM هذه العلاقة بين الجين والمرض (مفتاح التعيين $1)؛ هي سياق للجين ولا تصنف المتغير."),
   r("ClinGen VCEP evidence repository contains .*", "يحتوي مستودع ClinGen على تقييم من لجنة خبراء لهذا المتغير؛ محفوظ كدليل وليس تصنيف SIRALOOM النهائي."),

@@ -120,7 +120,9 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
       <label>{t("integration.testCode")}<input value={newCode.code} onChange={(e) => setNewCode((v) => ({ ...v, code: e.target.value }))} placeholder="WES-TRIO" /></label>
       <label>{t("integration.testProfile")}<select value={newCode.profile} onChange={(e) => setNewCode((v) => ({ ...v, profile: e.target.value }))}><option value="">—</option>{Object.entries(PROFILES).map(([id, key]) => <option key={id} value={id}>{t(key)}</option>)}</select></label>
       <button type="button" className="secondary" disabled={!newCode.code.trim() || !newCode.profile} onClick={addCode}>{t("integration.addCode")}</button>
-      {codes.length > 0 && <p className="muted">{codes.map((c: any) => `${c.code} → ${c.resource_profile_id in PROFILES ? t(PROFILES[c.resource_profile_id as keyof typeof PROFILES]) : c.resource_profile_id}`).join(", ")}</p>}
+      {!codes.length && codesPolicy?.value?.codes?.length > 0 && <button type="button" className="secondary" onClick={() => setCodes([...codesPolicy!.value.codes])}>{t("integration.changeCodes")}</button>}
+      {codes.length > 0 && <ul className="context-list">{codes.map((c: any, i: number) => <li key={`${c.system ?? ""}-${c.code}`} className="keyline"><span>{c.code} → {c.resource_profile_id in PROFILES ? t(PROFILES[c.resource_profile_id as keyof typeof PROFILES]) : c.resource_profile_id}</span>
+        <button type="button" className="text-button" aria-label={`${t("integration.removeCode")}: ${c.code}`} onClick={() => setCodes(codes.filter((_, n) => n !== i))}>{t("integration.removeCode")}</button></li>)}</ul>}
       <label>{t("integration.testCodesFile")}<input type="file" accept="application/json" onChange={(e) => void loadCodes(e.target.files?.[0])} /></label>
       <label>{t("policies.sop")}<input value={codesSop} onChange={(e) => setCodesSop(e.target.value)} maxLength={200} placeholder="SOP-IT-001" /></label>
       <label>{t("policies.reason")}<input value={codesReason} onChange={(e) => setCodesReason(e.target.value)} maxLength={2000} /></label>

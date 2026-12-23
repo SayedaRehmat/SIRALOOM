@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "integration.changeCodes"
+  | "integration.removeCode"
   | "dataSources.replaced"
   | "dataSources.replacedHelp"
   | "dataSources.replacedInUse"
@@ -2498,6 +2500,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "integration.changeCodes": "Change the present list",
+    "integration.removeCode": "Remove",
     "dataSources.replaced": "Replaced versions still on the disk",
     "dataSources.replacedHelp": "SIRALOOM keeps its own copy of every version. A replaced version can be removed to free disk space. Your original file and all earlier results stay. To use the version again, install it again.",
     "dataSources.replacedInUse": "An unfinished analysis of the last 30 days used this version.",
@@ -4766,6 +4770,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "integration.changeCodes": "تعديل القائمة الحالية",
+    "integration.removeCode": "إزالة",
     "dataSources.replaced": "إصدارات مستبدلة ما زالت على القرص",
     "dataSources.replacedHelp": "يحتفظ SIRALOOM بنسخته من كل إصدار. يمكن حذف إصدار مستبدل لتوفير مساحة على القرص. يبقى ملفك الأصلي وكل النتائج السابقة. لاستخدام الإصدار مرة أخرى، ثبّته من جديد.",
     "dataSources.replacedInUse": "استخدم هذا الإصدار تحليل غير مكتمل خلال آخر 30 يومًا.",

@@ -182,8 +182,8 @@ class EvidenceEngine:
                     variant_id=variant_id,
                     evidence_type="CLINICAL_DATABASE",
                     statement=(
-                        f"Direct ClinVar {record_type or 'record'} {source_record_id} was retrieved "
-                        "from the governed release and preserved as clinical database evidence."
+                        f"ClinVar {accession or source_record_id}: {classification or 'no classification given'}"
+                        + (f" ({getattr(assertion, 'review_status', None)})" if getattr(assertion, "review_status", None) else "")
                     ),
                     direction=direction,
                     source_name=resource_name,
