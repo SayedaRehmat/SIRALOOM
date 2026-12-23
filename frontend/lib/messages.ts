@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.unconfirmed"
+  | "review.unconfirmedAsk"
   | "pedigree.genotypesMerged"
   | "pedigree.genotypesNotExamined"
   | "quality.recordsSplit"
@@ -2423,6 +2425,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.unconfirmed": "Filled in but not confirmed, so not counted for the class:",
+    "review.unconfirmedAsk": "Approve the class without them?",
     "pedigree.genotypesMerged": "The family files were only put together (merged), not called together. Where a relative has no record, nobody looked at that position: SIRALOOM shows it as not tested, never as “does not carry it”. For de novo and segregation, ask for a jointly called file.",
     "pedigree.genotypesNotExamined": "Relatives’ positions not examined",
     "quality.recordsSplit": "Some records hold more than one change; each change is one variant, so there are more variants than records.",
@@ -4616,6 +4620,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.unconfirmed": "معبأة ولكن لم تُؤكَّد، لذلك لا تُحتسب في التصنيف:",
+    "review.unconfirmedAsk": "هل تعتمد التصنيف بدونها؟",
     "pedigree.genotypesMerged": "جُمعت ملفات العائلة معًا (دمج) ولم يُجرَ لها استدعاء مشترك. عندما لا يوجد سجل لأحد الأقارب فهذا يعني أن الموضع لم يُفحص: يعرضه SIRALOOM على أنه غير مفحوص، وليس على أنه «لا يحمله». لتقييم المتغيرات المستجدة والانعزال العائلي اطلب ملفًا باستدعاء مشترك.",
     "pedigree.genotypesNotExamined": "مواضع لم تُفحص لدى الأقارب",
     "quality.recordsSplit": "تحتوي بعض السجلات على أكثر من تغيير؛ كل تغيير متغير مستقل، لذلك يزيد عدد المتغيرات على عدد السجلات.",
