@@ -228,7 +228,7 @@ def test_worker_persists_caller_review_gate_without_marking_structural_vcf_inval
             detected_build=None,
             errors=[],
             warnings=[
-                "Caller semantic compatibility requires review before genotype-based clinical analysis "
+                "The caller writes a field differently from the VCF standard; "
                 "(status=MISSING_REQUIRED_FORMAT_FIELD)."
             ],
             fileformat="VCFv4.3",

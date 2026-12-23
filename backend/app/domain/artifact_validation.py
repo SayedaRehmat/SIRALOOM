@@ -65,6 +65,25 @@ def _validation_payload(result) -> dict:
     }
 
 
+def _ask_director(db: Session, case: Case, artifact: Artifact) -> None:
+    """The file waits for a laboratory director; tell each of them once."""
+    from uuid import uuid4
+
+    from backend.app.infrastructure.db.models import Notification, OrganizationMembership
+
+    for user_id in db.scalars(select(OrganizationMembership.user_id).where(
+            OrganizationMembership.organization_id == case.organization_id,
+            OrganizationMembership.status == "ACTIVE", OrganizationMembership.role == "lab_director")).all():
+        db.add(Notification(
+            id=uuid4(), organization_id=case.organization_id, user_id=user_id, status="UNREAD",
+            notification_type="CALLER_ACCEPTANCE_NEEDED", case_id=case.id,
+            title=f"{case.case_identifier}: variant file waits for your acceptance",
+            body="The caller writes a field differently from the VCF standard. Open the case and accept it, once for this file or for all files of this caller version.",
+            metadata_json={"artifact_id": str(artifact.id),
+                           "title_ar": f"{case.case_identifier}: ملف المتغيرات ينتظر قبولك",
+                           "body_ar": "تكتب أداة الاستدعاء أحد الحقول بطريقة تختلف عن معيار VCF. افتح الحالة واقبل ذلك، لهذا الملف فقط أو لكل ملفات هذا الإصدار من الأداة."}))
+
+
 def _refresh_case_intake(db: Session, case: Case) -> None:
     rows = db.execute(
         select(Artifact.validation_status, Artifact.metadata_json).where(
@@ -303,6 +322,8 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
             if case is None:
                 raise RuntimeError("Artifact case disappeared during validation.")
             _refresh_case_intake(db, case)
+            if metadata.get("workflow_eligibility") == "REVIEW_REQUIRED":
+                _ask_director(db, case, artifact)
         AuditService(db).record(
             event_type=event_type,
             case_id=artifact.case_id,

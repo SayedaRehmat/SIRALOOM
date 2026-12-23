@@ -13,6 +13,9 @@ backend.app.domain.candidate_scope). Value:
 
     {"mode": "CLINICAL_CANDIDATES" | "ALL_VARIANTS", "max_population_frequency": 0.05}
 
+CASE_ACCESS: who may open a case. ASSIGNED_ONLY (the default): the people assigned to it. ALL_MEMBERS_BY_ROLE: every
+active member, each limited to what their role allows. Value: {"mode": "ASSIGNED_ONLY" | "ALL_MEMBERS_BY_ROLE"}
+
 REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
 as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:
 
@@ -89,6 +92,8 @@ CANDIDATE_SCOPE = "CANDIDATE_SCOPE"
 REVIEW_INDEPENDENCE = "REVIEW_INDEPENDENCE"
 CLINGEN_DISEASE_CONTEXT = "CLINGEN_DISEASE_CONTEXT"
 CLINGEN_DISEASE_CONTEXT_MODES = frozenset({"REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"})
+CASE_ACCESS = "CASE_ACCESS"
+CASE_ACCESS_MODES = frozenset({"ASSIGNED_ONLY", "ALL_MEMBERS_BY_ROLE"})
 REPORT_LABORATORY_IDENTITY = "REPORT_LABORATORY_IDENTITY"
 REPORT_IDENTITY_TEXT_FIELDS = ("laboratory_name", "address", "director", "contact",
                                "methodology_statement", "negative_result_statement")
@@ -102,7 +107,7 @@ GENE_LEVEL_CRITERIA_CODES = frozenset({"PP2", "BP1", "BS2", "PM1"})
 BS2_INHERITANCE = frozenset({"AR", "AD"})
 KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
-                            ORDER_TEST_CODES, RESULT_DELIVERY})
+                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -170,6 +175,11 @@ def _validate(key: str, value: dict) -> dict:
             raise LaboratoryPolicyError("REPORT_LABORATORY_IDENTITY.accreditations must be a list of text")
         clean["accreditations"] = [a.strip() for a in accreditations if a.strip()][:10]
         return clean
+    if key == CASE_ACCESS:
+        mode = str(value.get("mode") or "").strip().upper()
+        if mode not in CASE_ACCESS_MODES:
+            raise LaboratoryPolicyError(f"CASE_ACCESS.mode must be one of {sorted(CASE_ACCESS_MODES)}")
+        return {"mode": mode}
     if key == CLINGEN_DISEASE_CONTEXT:
         mode = str(value.get("mode") or "").strip().upper()
         if mode not in CLINGEN_DISEASE_CONTEXT_MODES:
@@ -414,3 +424,22 @@ def order_test_code_entry(db, organization_id: UUID, code: str, system: str = ""
         if item.get("code") == code and (not item.get("system") or item.get("system") == system):
             return item
     return None
+
+
+def add_caller_pipeline(db, *, organization_id: UUID, caller_provenance: dict, sop_reference: str, reason: str, actor_id: UUID):
+    """Accept the deviations this file shows for its caller pipeline (this caller version), next to those accepted before."""
+    profile, version = caller_provenance.get("caller_profile_id"), caller_provenance.get("caller_version")
+    if not profile or not version:
+        raise LaboratoryPolicyError("The file does not name its caller and version, so it can only be accepted for itself")
+    deviations = [{"field_id": d["field_id"], "status": d["status"]}
+                  for d in caller_provenance.get("field_semantic_deviations") or [] if d.get("field_id") and d.get("status")]
+    current = active_policy(db, organization_id, CALLER_PIPELINES)
+    kept = []
+    for item in ((current.value or {}).get("pipelines", []) if current else []):
+        if (item["caller_profile_id"], item["caller_version"]) == (profile, version):
+            deviations += [d for d in item.get("accepted_deviations", []) if d not in deviations]
+        else:
+            kept.append(item)
+    value = {"pipelines": [*kept, {"caller_profile_id": profile, "caller_version": version, "accepted_deviations": deviations}]}
+    return set_policy(db, organization_id=organization_id, key=CALLER_PIPELINES, value=value,
+                      sop_reference=sop_reference, reason=reason, actor_id=actor_id)

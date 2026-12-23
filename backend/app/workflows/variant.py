@@ -4368,8 +4368,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         outcome=OutcomeKind.INSUFFICIENT_EVIDENCE,
                         code="POPULATION_OBSERVATIONS_MISSING",
                         message=(
-                            "Population observations are unavailable for one or more annotated variants. "
-                            "Missing frequency data must not be interpreted as zero; classification requires human review."
+                            f"{len(variants_without_population):,} of {len(annotated_variant_ids):,} variants are not in the "
+                            "population data. This is expected outside the regions it covers; a missing frequency is never read as zero."
                         ),
                         metadata={
                             **population_metadata,
@@ -5534,6 +5534,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         "Evidence collection completed with one or more source-provider limitations. "
                         "Any resulting criterion proposals require human review."
                         if provider_limitations
+                        else "No candidate variant is left after the frequency and consequence rules, so there is no evidence to collect."
+                        if candidate_scope.in_scope == 0
                         else
                         "Evidence collection completed, but no reportable evidence records were "
                         "established from the available annotation, population, phenotype, gene-disease, "
@@ -5546,6 +5548,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         code=(
                             "EVIDENCE_SOURCE_LIMITATION_REQUIRES_REVIEW"
                             if provider_limitations
+                            else "NO_CANDIDATE_VARIANT"
+                            if candidate_scope.in_scope == 0
                             else "EVIDENCE_INSUFFICIENT"
                         ),
                         message=limitation_message,
@@ -5858,7 +5862,12 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         prefix=acmg_key_prefix,
                     )
 
-                if (
+                # Without a candidate there is nothing to classify: a negative result, not missing rules. Only when every
+                # evidence source answered; otherwise the candidate list itself may be incomplete.
+                nothing_to_classify = (
+                    acmg_candidate_scope.in_scope == 0 and evidence_step_for_acmg.error_code == "NO_CANDIDATE_VARIANT"
+                )
+                if not nothing_to_classify and (
                     assessed == 0
                     or review_variants > 0
                     or blocked_variants > 0
@@ -5941,7 +5950,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             "proposed_variants": proposed_variants,
                             "classification_review_variants": 0,
                             "blocked_variants": blocked_variants,
-                            "classification_automation": "PROPOSED",
+                            "classification_automation": "NOTHING_TO_CLASSIFY" if nothing_to_classify else "PROPOSED",
                             "disease_context_present": bool(disease),
                         },
                     )

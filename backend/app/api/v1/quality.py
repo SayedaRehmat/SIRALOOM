@@ -300,8 +300,9 @@ def state_record_handling(analysis_id: UUID, body: RecordStatementInput, db=Depe
 
 @router.post("/analyses/{analysis_id}/quality/assess")
 def assess_quality(analysis_id: UUID, body: QCAssessmentInput, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
-    analysis=get_accessible_analysis(analysis_id, db, principal, "review")
-    require_role(principal, REVIEW_ROLES)
+    # The laboratory's approved limits decide pass or fail, not the person: whoever enters the values may check them.
+    analysis=get_accessible_analysis(analysis_id, db, principal, "write" if principal.role in CASE_WRITE_ROLES else "review")
+    require_role(principal, CASE_WRITE_ROLES | REVIEW_ROLES)
     _lock_analysis_for_qc_write(db, analysis)
     assay=db.get(Assay, analysis.assay_id) if analysis.assay_id else None
     if assay and assay.organization_id != principal.organization_id:

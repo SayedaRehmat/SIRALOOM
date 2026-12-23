@@ -33,6 +33,9 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const [scopeReason, setScopeReason] = useState("");
   const [independentApproval, setIndependentApproval] = useState(false);
   const [independentSignout, setIndependentSignout] = useState(false);
+  const [accessMode, setAccessMode] = useState("ASSIGNED_ONLY");
+  const [accessSop, setAccessSop] = useState("");
+  const [accessReason, setAccessReason] = useState("");
   const [indepSop, setIndepSop] = useState("");
   const [indepReason, setIndepReason] = useState("");
   const [diseaseMode, setDiseaseMode] = useState("REQUIRE_CASE_DISEASE");
@@ -57,6 +60,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const active = (key: string) => policies.find((p) => p.policy_key === key && p.status === "ACTIVE");
   const callerPolicy = active("CALLER_PIPELINES");
   const scopePolicy = active("CANDIDATE_SCOPE");
+  const accessPolicy = active("CASE_ACCESS");
   const independencePolicy = active("REVIEW_INDEPENDENCE");
   const diseasePolicy = active("CLINGEN_DISEASE_CONTEXT");
   const identityPolicy = active("REPORT_LABORATORY_IDENTITY");
@@ -106,6 +110,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   useEffect(() => {
     if (diseasePolicy) setDiseaseMode(String(diseasePolicy.value?.mode ?? "REQUIRE_CASE_DISEASE"));
   }, [diseasePolicy]);
+  useEffect(() => { if (accessPolicy) setAccessMode(String(accessPolicy.value?.mode ?? "ASSIGNED_ONLY")); }, [accessPolicy]);
   useEffect(() => {
     if (!independencePolicy) return;
     setIndependentApproval(Boolean(independencePolicy.value?.classification_approval));
@@ -154,6 +159,21 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
     <section className="panel settings-section policies-panel">
       <div className="panel-head"><h2>{t("policies.title")}</h2></div>
       {message && <p className="notice" role="status" style={{ whiteSpace: "pre-line" }}>{message}</p>}
+
+      <h3 className="settings-subhead">{t("policies.caseAccess")}</h3>
+      <p className="muted">{accessPolicy ? `v${accessPolicy.version} · ${accessPolicy.sop_reference}` : t("policies.caseAccessDefault")}</p>
+      <div className="m10-form-grid">
+        <label>{t("policies.caseAccessMode")}<select value={accessMode} disabled={!canEdit} onChange={(e) => setAccessMode(e.target.value)}>
+          <option value="ASSIGNED_ONLY">{t("policies.caseAccessAssigned")}</option>
+          <option value="ALL_MEMBERS_BY_ROLE">{t("policies.caseAccessAll")}</option>
+        </select></label>
+        {canEdit && <>
+          <label>{t("policies.sop")}<input value={accessSop} onChange={(e) => setAccessSop(e.target.value)} maxLength={200} placeholder="SOP-QA-001" /></label>
+          <label>{t("policies.reason")}<input value={accessReason} onChange={(e) => setAccessReason(e.target.value)} maxLength={2000} /></label>
+          <button type="button" className="primary" disabled={saving || !sopValid(accessSop, accessReason)}
+            onClick={() => void save("CASE_ACCESS", { mode: accessMode }, accessSop, accessReason).then((ok) => { if (ok) setAccessReason(""); })}>{t("policies.approveCaseAccess")}</button>
+        </>}
+      </div>
 
       <h3 className="settings-subhead">{t("policies.callerPipelines")}</h3>
       {callerPolicy && <p className="muted">v{callerPolicy.version} · {callerPolicy.sop_reference} · {callerPolicy.approved_at ? new Date(callerPolicy.approved_at).toLocaleString(uiLocale()) : "—"}</p>}

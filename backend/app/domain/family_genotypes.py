@@ -203,6 +203,9 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
             except OSError:
                 pass
 
+    db.flush()
+    record_family_evidence(db, analysis)
+
     from backend.app.infrastructure.audit.service import AuditService
 
     AuditService(db).record(
@@ -217,6 +220,70 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
     db.commit()
     return {"analysis_id": str(analysis.id), "samples": samples, "missing_samples": missing,
             "observations": recorded, "source": SOURCE}
+
+
+ORIGIN_SENTENCES = {
+    "DE_NOVO_CANDIDATE": "Not found in either parent.",
+    "MATERNAL": "Present in the mother, not in the father.",
+    "PATERNAL": "Present in the father, not in the mother.",
+    "AMBIGUOUS": "Present in both parents.",
+}
+
+
+def record_family_evidence(db, analysis) -> int:
+    """One evidence record per candidate variant with what each relative carries.
+
+    A reviewer who accepts PS2, PM3, PP1 or BS4 has to link the evidence: the relatives' genotypes are that evidence.
+    A signed analysis is not touched."""
+    from sqlalchemy import select
+
+    from backend.app.application.triage import parental_origin
+    from backend.app.domain.candidate_scope import compute_candidate_scope
+    from backend.app.domain.evidence import evidence_fingerprint
+    from backend.app.infrastructure.db.models import Evidence, PedigreeMember, SegregationObservation
+
+    if analysis.status == "SUCCEEDED":
+        return 0
+    candidates = compute_candidate_scope(db, analysis).variant_ids
+    query = select(SegregationObservation).where(SegregationObservation.analysis_id == analysis.id)
+    members = {m.id: m for m in db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == analysis.case_id))}
+    ids = sorted(candidates or [], key=str)
+    batches = [ids[i:i + _BATCH] for i in range(0, len(ids), _BATCH)] if candidates is not None else [None]
+    known = set(db.scalars(select(Evidence.evidence_fingerprint).where(
+        Evidence.analysis_id == analysis.id, Evidence.evidence_type == "SEGREGATION")))
+    added = 0
+    for batch in batches:
+        rows: dict[UUID, list] = {}
+        for row in db.scalars(query if batch is None else query.where(SegregationObservation.variant_id.in_(batch))):
+            rows.setdefault(row.variant_id, []).append(row)
+        for variant_id, observations in rows.items():
+            relatives, genotypes = [], {}
+            for row in sorted(observations, key=lambda r: str(r.pedigree_member_id)):
+                member = members.get(row.pedigree_member_id)
+                if member is None or member.is_proband:
+                    continue
+                relation = str(member.relationship_to_proband or "").upper().removeprefix("BIOLOGICAL_")
+                genotypes[relation] = row.genotype
+                extra = [f"{name} {row.metadata_json[name]}" for name in ("DP", "GQ") if (row.metadata_json or {}).get(name) is not None]
+                relatives.append(f"{relation.capitalize() or member.member_identifier} {row.genotype or 'no call'}"
+                                 + (f" ({', '.join(extra)})" if extra else ""))
+            if not relatives:
+                continue
+            sentence = ORIGIN_SENTENCES.get(parental_origin(genotypes.get("MOTHER"), genotypes.get("FATHER")), "")
+            statement = f"Genotypes of the relatives: {'; '.join(relatives)}. {sentence}".strip()
+            payload = {"genotypes": genotypes}
+            fingerprint = evidence_fingerprint(
+                variant_id=variant_id, analysis_id=analysis.id, evidence_type="SEGREGATION", statement=statement,
+                direction="CONTEXTUAL", source_name="Family genotypes", source_version=None, observation_ids=(), payload=payload)
+            if fingerprint in known:
+                continue
+            known.add(fingerprint)
+            db.add(Evidence(
+                id=uuid4(), variant_id=variant_id, analysis_id=analysis.id, evidence_type="SEGREGATION", statement=statement,
+                direction="CONTEXTUAL", source_name="Family genotypes", observation_ids=[],  # reading the file again replaces the rows; the genotypes themselves are in the payload
+                payload=payload, created_by_type="SYSTEM", created_by_id="family-genotypes", evidence_fingerprint=fingerprint))
+            added += 1
+    return added
 
 
 def record_family_import_failure(db, analysis_id: UUID, error: str, *, actor_id: str | None = None) -> None:

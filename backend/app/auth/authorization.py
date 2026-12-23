@@ -19,6 +19,7 @@ from backend.app.infrastructure.db.models import (
     Case,
     CaseAccessGrant,
     Classification,
+    LaboratoryPolicy,
     OrganizationMembership,
     Report,
     Specimen,
@@ -63,6 +64,18 @@ def require_role(principal: Principal, roles: frozenset[str]) -> Principal:
         raise HTTPException(status_code=403, detail="Your organization role is not authorized for this operation")
     return principal
 
+def _open_to_members():
+    """The laboratory's approved setting that its members work on every case, each within their role."""
+    return exists(
+        select(LaboratoryPolicy.id).where(
+            LaboratoryPolicy.organization_id == OrganizationMembership.organization_id,
+            LaboratoryPolicy.policy_key == "CASE_ACCESS",
+            LaboratoryPolicy.status == "ACTIVE",
+            LaboratoryPolicy.value["mode"].as_string() == "ALL_MEMBERS_BY_ROLE",
+        )
+    )
+
+
 def require_case_permission(case: Case, principal: Principal, db: Session, permission: str = "read") -> None:
     """Enforce tenant isolation and a per-case capability, bounded by org role."""
     require_case_tenant(case, principal)
@@ -101,6 +114,11 @@ def require_case_permission(case: Case, principal: Principal, db: Session, permi
     if permission != "read":
         grant_query = grant_query.with_for_update()
     granted = db.scalar(grant_query)
+    if granted is None and db.scalar(select(OrganizationMembership.id).where(
+            OrganizationMembership.organization_id == case.organization_id,
+            OrganizationMembership.user_id == principal.user_id,
+            OrganizationMembership.status == "ACTIVE", _open_to_members()).limit(1)) is not None:
+        granted = case.id
     if granted is None and permission != "read":
         # Someone who may open the case is told that this step is not theirs, not that the case is gone.
         readable = db.scalar(select(CaseAccessGrant.id).where(
@@ -142,12 +160,21 @@ def case_access_predicate(principal: Principal, permission: str = "read"):
             OrganizationMembership.role.in_(CASE_ACCESS_ADMIN_ROLES),
         )
     )
+    by_laboratory_setting = exists(
+        select(OrganizationMembership.id).where(
+            OrganizationMembership.organization_id == Case.organization_id,
+            OrganizationMembership.user_id == principal.user_id,
+            OrganizationMembership.status == "ACTIVE",
+            OrganizationMembership.role.in_(CASE_ROLE_COLUMNS[permission]),
+            _open_to_members(),
+        )
+    )
     # Determine administrative bypass from the current membership row inside
     # the query. A role change after authentication must not leave a stale
     # administrator principal able to enumerate every case in the tenant.
     return (
         (Case.organization_id == principal.organization_id)
-        & (assigned | current_admin)
+        & (assigned | current_admin | by_laboratory_setting)
     )
 
 
@@ -169,7 +196,7 @@ def case_read_recipient_user_ids(db: Session, *, case_id: UUID, organization_id:
             User.status == "ACTIVE",
             or_(
                 OrganizationMembership.role.in_(CASE_ACCESS_ADMIN_ROLES),
-                and_(OrganizationMembership.role.in_(READ_ROLES), granted_read),
+                and_(OrganizationMembership.role.in_(READ_ROLES), or_(granted_read, _open_to_members())),
             ),
         )
     ).all()

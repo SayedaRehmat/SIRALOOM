@@ -18,13 +18,11 @@ from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.domain.case_change import create_case_change_candidates
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import (
-    Analysis,
     Artifact,
     Case,
     ClinicalIntakeRevision,
     PedigreeMember,
     PhenotypeObservation,
-    WorkflowStep,
 )
 from backend.app.infrastructure.db.session import get_db
 
@@ -192,30 +190,6 @@ def _revision_payload(row: ClinicalIntakeRevision) -> dict[str, Any]:
     }
 
 
-def _assert_case_inputs_mutable(db: Session, case: Case) -> None:
-    active_analyses = db.scalars(
-        select(Analysis).where(
-            Analysis.case_id == case.id,
-            Analysis.status.in_((
-                "CREATED", "QUEUED", "PENDING", "RUNNING", "RETRYING",
-                "REQUIRES_REVIEW", "BLOCKED", "RESOURCE_FAILURE", "CANCEL_REQUESTED",
-            )),
-        )
-    ).all()
-    for analysis in active_analyses:
-        step = db.scalar(
-            select(WorkflowStep).where(
-                WorkflowStep.analysis_id == analysis.id,
-                WorkflowStep.step_id == "build_evidence",
-            )
-        )
-        if step is not None and (step.metadata_json or {}).get("clinical_input_snapshot") is not None:
-            raise HTTPException(
-                409,
-                "Clinical context is frozen for an active analysis because its evidence-stage snapshot has already been persisted. Wait for a terminal state before recording a new revision.",
-            )
-
-
 def _validate_review_evidence(db: Session, case: Case, body: ClinicalIntakeInput) -> None:
     probands = db.scalars(
         select(PedigreeMember).where(
@@ -322,7 +296,6 @@ def create_case_clinical_intake_revision(
     if existing is not None:
         return _revision_payload(existing)
 
-    _assert_case_inputs_mutable(db, case)
     _validate_review_evidence(db, case, body)
     for test in body.prior_testing:
         if test.artifact_id is not None:

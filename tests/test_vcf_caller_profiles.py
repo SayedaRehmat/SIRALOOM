@@ -414,7 +414,7 @@ def test_validate_vcf_emits_warning_for_review_required_caller_semantics(
     )
     assert result.metadata["caller_provenance"]["caller_semantic_compatibility_review_required"] is True
     assert any(
-        "requires review before genotype-based clinical analysis" in warning
+        "laboratory director accepts this before the analysis" in warning
         for warning in result.warnings
     )
 

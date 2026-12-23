@@ -176,7 +176,7 @@ def test_missing_population_observation_continues_to_acmg_human_review(monkeypat
             assert population.metadata_json["scientific_limitation"] is True
             assert population.error_code == "POPULATION_OBSERVATIONS_MISSING"
             assert population.metadata_json["variants_without_population_observations"] == [str(variant_id)]
-            assert "must not be interpreted as zero" in population.error_message
+            assert "never read as zero" in population.error_message
             assert acmg.status == StepStatus.REQUIRES_REVIEW
             assert acmg.metadata_json["population_scientific_gap"] is True
             assert acmg.metadata_json["next_step"] == "review"

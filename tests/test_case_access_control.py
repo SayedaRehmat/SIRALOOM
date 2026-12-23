@@ -246,3 +246,24 @@ def test_case_assignment_rejects_grants_outside_member_role(case_access_db, role
 def test_case_access_input_rejects_empty_or_non_read_capabilities(payload):
     with pytest.raises(ValueError):
         CaseAccessGrantInput(**payload)
+
+
+def test_laboratory_setting_opens_cases_to_members_within_their_role_and_lab(case_access_db):
+    from backend.app.infrastructure.db.models import LaboratoryPolicy
+
+    db, org, _other, users, case, foreign_case = case_access_db
+    reader = _principal(users["unassigned"], org.id)
+    with pytest.raises(HTTPException):
+        require_case_permission(case, reader, db, "read")
+    db.add(LaboratoryPolicy(id=uuid4(), organization_id=case.organization_id, policy_key="CASE_ACCESS", version=1, status="ACTIVE",
+                            value={"mode": "ALL_MEMBERS_BY_ROLE"}, sop_reference="S", reason="all work together",
+                            approved_by=users["admin"].id))
+    db.flush()
+    require_case_permission(case, reader, db, "read")
+    assert db.scalars(select(Case.id).where(case_access_predicate(reader))).all() == [case.id]
+    assert users["unassigned"].id in case_read_recipient_user_ids(db, case_id=case.id, organization_id=case.organization_id)
+    with pytest.raises(HTTPException) as refused:  # the role still limits what they may do
+        require_case_permission(case, reader, db, "write")
+    assert refused.value.status_code == 403
+    with pytest.raises(HTTPException):
+        require_case_permission(foreign_case, reader, db, "read")

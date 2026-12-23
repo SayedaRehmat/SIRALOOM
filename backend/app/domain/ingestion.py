@@ -316,8 +316,7 @@ def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
             )
         if saw_multiallelic:
             warnings.append(
-                "Multiallelic records detected. SIRALOOM will split them with bcftools "
-                "before reference-aware normalization."
+                "Some records hold more than one alternate allele. SIRALOOM splits them before the analysis."
             )
         if saw_symbolic:
             warnings.append(
@@ -335,8 +334,8 @@ def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
                 "caller_semantic_compatibility_status", "REVIEW_REQUIRED"
             )
             warnings.append(
-                "Caller semantic compatibility requires review before genotype-based "
-                f"clinical analysis (status={compatibility_status})."
+                "The caller writes a field differently from the VCF standard; "
+                f"the laboratory director accepts this before the analysis ({compatibility_status})."
             )
         unchecked_info_number_g = strict_profile["unchecked_info_number_g_fields"]
         if unchecked_info_number_g:

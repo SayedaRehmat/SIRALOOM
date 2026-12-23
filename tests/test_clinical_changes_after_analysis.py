@@ -1,0 +1,63 @@
+"""A finding can be recorded while a case is in review; the case says that the analysis did not use it.
+
+Customer walk: a scientist could not record a phenotype for a case in review (refused with 409), and a finding
+recorded by mistake could not be taken back.
+"""
+from types import SimpleNamespace
+from uuid import uuid4
+
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+
+from backend.app.api.v1 import phenotypes as api
+from backend.app.domain.clinical_input_snapshot import capture_or_reuse_case_clinical_input_snapshot, clinical_changes_since
+from backend.app.infrastructure.db.base import Base
+from backend.app.infrastructure.db.models import (
+    Analysis, AuditEvent, Case, Organization, PedigreeMember, PhenotypeObservation, User, WorkflowStep,
+)
+
+
+def _case(tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'c.db'}")
+    Base.metadata.create_all(engine)
+    db = Session(engine)
+    org = Organization(id=uuid4(), name="Lab")
+    user = User(id=uuid4(), organization_id=org.id, display_name="Scientist", role="lab_scientist", status="ACTIVE")
+    case = Case(id=uuid4(), organization_id=org.id, case_identifier="C", status="ACTIVE", clinical_context={},
+                language="en", created_by=user.id)
+    analysis = Analysis(id=uuid4(), case_id=case.id, analysis_type="VARIANT_INTERPRETATION", workflow_id="w",
+                        workflow_version="1", status="REQUIRES_REVIEW", reference_build="GRCh38", configuration={},
+                        created_by=user.id)
+    db.add_all([org, user, case]); db.flush()
+    db.add(analysis); db.flush()
+    step = WorkflowStep(id=uuid4(), analysis_id=analysis.id, step_id="build_evidence", step_order=5, status="SUCCEEDED", attempt=1,
+                        metadata_json={})
+    db.add(step); db.flush()
+    capture_or_reuse_case_clinical_input_snapshot(db, analysis, step)
+    db.commit()
+    return db, case, analysis, SimpleNamespace(user_id=user.id, organization_id=org.id, role="lab_scientist")
+
+
+def test_a_finding_is_recorded_in_review_shown_as_unused_and_can_be_removed_with_a_reason(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "require_case_permission", lambda *_a: None)
+    monkeypatch.setattr(api, "_resolution_bundle", lambda *_a: ("HP:0001250", {}))
+    db, case, analysis, principal = _case(tmp_path)
+    assert clinical_changes_since(db, analysis) == []
+    row = api.add_case_phenotype(case.id, api.PhenotypeInput(hpo_id="HP:0001250"), db, principal)
+    assert clinical_changes_since(db, analysis) == ["PHENOTYPES"]
+
+    api.remove_case_phenotype(case.id, row["phenotype_id"] if not isinstance(row["phenotype_id"], str)
+                              else db.scalar(select(PhenotypeObservation.id)), api.PhenotypeRemoval(reason="Entered by mistake"),
+                              db, principal)
+    assert db.scalar(select(PhenotypeObservation)) is None
+    assert clinical_changes_since(db, analysis) == []
+    event = db.scalar(select(AuditEvent).where(AuditEvent.event_type == "PHENOTYPE_REMOVED"))
+    assert event.reason == "Entered by mistake" and event.before_state["hpo_id"] == "HP:0001250"
+
+
+def test_a_changed_family_is_shown_as_unused(tmp_path):
+    db, case, analysis, _principal = _case(tmp_path)
+    db.add(PedigreeMember(id=uuid4(), case_id=case.id, member_identifier="M", relationship_to_proband="MOTHER",
+                          sex="FEMALE", affected_status="AFFECTED", is_proband=False, sampled=False))
+    db.commit()
+    assert clinical_changes_since(db, analysis) == ["FAMILY"]

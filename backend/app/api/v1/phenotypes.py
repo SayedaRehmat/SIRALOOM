@@ -27,7 +27,7 @@ from backend.app.domain.resource_execution_plan import build_resource_execution_
 from backend.app.adapters.phenotype.hpo_obo import HPOOntologyError
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import (
-    Analysis, Case, PedigreeMember, PhenotypeObservation, WorkflowStep,
+    Analysis, Case, PedigreeMember, PhenotypeObservation,
 )
 from backend.app.infrastructure.db.session import get_db
 from backend.app.phenotype import normalize_hpo_id
@@ -410,27 +410,8 @@ def add_case_phenotype(
     db.refresh(case, with_for_update=True)
     require_case_permission(case, principal, db, "write")
     require_role(principal, CASE_WRITE_ROLES)
-    active_analyses = db.scalars(
-        select(Analysis).where(
-            Analysis.case_id == case_id,
-            Analysis.status.in_((
-                "CREATED", "QUEUED", "PENDING", "RUNNING", "RETRYING",
-                "REQUIRES_REVIEW", "BLOCKED", "RESOURCE_FAILURE", "CANCEL_REQUESTED",
-            )),
-        )
-    ).all()
-    for active_analysis in active_analyses:
-        evidence_step = db.scalar(
-            select(WorkflowStep).where(
-                WorkflowStep.analysis_id == active_analysis.id,
-                WorkflowStep.step_id == "build_evidence",
-            )
-        )
-        if evidence_step is not None and (evidence_step.metadata_json or {}).get("clinical_input_snapshot") is not None:
-            raise HTTPException(
-                409,
-                "Clinical phenotype input is frozen for an active analysis because its evidence-stage snapshot has already been persisted. Wait for the analysis to reach a terminal state, then record the new observation and request reanalysis.",
-            )
+    # A finding can always be recorded. An analysis keeps the clinical information it read (its saved snapshot);
+    # the case page says when something newer exists that the analysis did not use.
     if body.subject_member_id is not None:
         member = db.get(PedigreeMember, body.subject_member_id)
         if member is None or member.case_id != case.id:
@@ -513,6 +494,44 @@ def add_case_phenotype(
     )
     db.commit()
     return _payload(row)
+
+
+class PhenotypeRemoval(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/cases/{case_id}/phenotypes/{phenotype_id}/remove")
+def remove_case_phenotype(
+    case_id: UUID,
+    phenotype_id: UUID,
+    body: PhenotypeRemoval,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """A finding recorded by mistake is taken off the case; the audit trail keeps it, with the reason, and every
+    analysis keeps the clinical information it read."""
+    case = db.get(Case, case_id, with_for_update=True)
+    if not case:
+        raise HTTPException(404, "Case not found")
+    require_case_permission(case, principal, db, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    row = db.get(PhenotypeObservation, phenotype_id)
+    if row is None or row.case_id != case.id or row.analysis_id is not None:
+        raise HTTPException(404, "Finding not found in this case")
+    before = _payload(row)
+    db.delete(row)
+    AuditService(db).record(
+        event_type="PHENOTYPE_REMOVED", case_id=case_id, analysis_id=None, actor_type="HUMAN",
+        actor_id=str(principal.user_id), subject_type="PHENOTYPE", subject_id=str(phenotype_id),
+        operation="DELETE", before_state=before, reason=body.reason.strip(),
+    )
+    create_case_change_candidates(
+        db, case=case, trigger_type="PHENOTYPE_UPDATE",
+        reason=f"Phenotype {row.hpo_id} was removed from case {case.case_identifier}; completed analyses may require reanalysis.",
+        metadata={"hpo_id": row.hpo_id, "phenotype_id": str(phenotype_id), "removed": True},
+    )
+    db.commit()
+    return {"removed": str(phenotype_id)}
 
 
 @router.get("/analyses/{analysis_id}/phenotypes")

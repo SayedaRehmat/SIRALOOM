@@ -28,7 +28,7 @@ export function VariantName({ v }: { v: Variant }) {
 }
 
 /** Candidates without a class yet, strongest first, and the ones a reviewer has set aside as "not reported". */
-export function AwaitingDecision({ analysisId, selected, canDecide, onChanged }: { analysisId: string; selected?: string; canDecide?: boolean; onChanged?: () => void }) {
+export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onChanged }: { analysisId: string; noneYet?: boolean; selected?: string; canDecide?: boolean; onChanged?: () => void }) {
   const { t, label } = useLanguage();
   const [data, setData] = useState<Data | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -54,9 +54,10 @@ export function AwaitingDecision({ analysisId, selected, canDecide, onChanged }:
     body: JSON.stringify({ variant_ids: ids, reason_code: reasonCode, reason: reason.trim() || null }) }), "review.asideDone");
   const bringBack = (id: string) => act(() => apiJson(`/analyses/${analysisId}/review-queue/set-aside/${id}`, { method: "DELETE" }), "review.asideUndone");
 
-  if (!data || (!data.items.length && !data.set_aside.length && !data.open_total)) return null;
+  if (!data || (!data.items.length && !data.set_aside.length && !data.open_total)) return data && noneYet ? <p>{t("review.nothingToClassify")}</p> : null;
   return (
     <section className="awaiting-decision">
+      {noneYet && data.items.length > 0 && <p className="muted">{t("review.refreshHelp")}</p>}
       {data.items.length > 0 && <>
         <h3>{t("review.awaiting")} · {data.total}</h3>
         <p className="quiet">{t("review.awaitingHelp")}</p>

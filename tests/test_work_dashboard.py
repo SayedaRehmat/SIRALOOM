@@ -19,8 +19,11 @@ class _DB:
     def __init__(self, cases, analyses, reports):
         self.batches = [cases, analyses, reports]
 
+    def execute(self, _query):
+        return []
+
     def scalars(self, _query):
-        rows = self.batches.pop(0)
+        rows = self.batches.pop(0) if self.batches else []
         return SimpleNamespace(all=lambda: rows)
 
 

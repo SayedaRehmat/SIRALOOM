@@ -92,8 +92,8 @@ type CaseWorkspace = {
   assays?: Array<{ assay_id: string; name: string; version: string; assay_type: string; has_qc_rules: boolean }>;
 };
 
-type NotificationItem = { notification_id: string; notification_type: string; status: string; title: string; body: string; case_id?: string | null; analysis_id?: string | null; candidate_id?: string | null; metadata?: Record<string, unknown>; created_at?: string; read_at?: string | null; };
-type CaseArtifact = { artifact_id: string; filename: string; artifact_type: string; size_bytes: number; sha256: string; genome_build?: string | null; validation_status?: string | null; validation_dispatch_status?: string | null; validation_dispatch_error?: string | null; metadata?: Record<string, unknown>; created_at?: string; specimen_id?: string | null; paired_artifact_id?: string | null; };
+type NotificationItem = { notification_id: string; notification_type: string; status: string; title: string; body: string; case_id?: string | null; analysis_id?: string | null; candidate_id?: string | null; candidate_status?: string | null; metadata?: Record<string, unknown>; created_at?: string; read_at?: string | null; };
+type CaseArtifact = { artifact_id: string; filename: string; artifact_type: string; size_bytes: number; sha256: string; genome_build?: string | null; validation_status?: string | null; workflow_eligibility?: string | null; validation_dispatch_status?: string | null; validation_dispatch_error?: string | null; metadata?: Record<string, unknown>; created_at?: string; specimen_id?: string | null; paired_artifact_id?: string | null; };
 type ToolchainProfile = { id: string; bcftools_version: string; htslib_version: string; platform: string; is_default: boolean };
 
 type AuditEvent = {
@@ -289,6 +289,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [specimenType, setSpecimenType] = useState("Blood");
   const [vcfSampleName, setVcfSampleName] = useState("");
   const [selectedSpecimenId, setSelectedSpecimenId] = useState("");
+  const [startAgain, setStartAgain] = useState(false);
+  useEffect(() => { setStartAgain(new URLSearchParams(window.location.search).has("start")); }, []);
   const [genomeBuild, setGenomeBuild] = useState("GRCh38");
   const [resourceProfileId, setResourceProfileId] = useState("WES_GRCh38_STANDARD");
   const [toolchainProfileId, setToolchainProfileId] = useState("");
@@ -355,7 +357,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     return last;
   }, [analysis]);
 
-  const waitingGates = useMemo(() => ((analysis?.steps as Step[] | undefined) ?? []).filter(step => step.status === "REQUIRES_REVIEW"), [analysis]);
+  const waitingGates = useMemo(() => ((analysis?.steps as Step[] | undefined) ?? []).filter(step => step.status === "REQUIRES_REVIEW" && step.step_id !== "export_provenance"), [analysis]); // that one closes by signing the report
 
   const capacityPreflight = preflightResult?.capacity_preflight ?? analysis?.capacity_preflight;
 
@@ -500,7 +502,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   useEffect(() => {
     if (artifactId) return;
     const validatedPrimary = caseArtifacts.find(
-      (artifact) => artifact.artifact_type === "VCF" && artifact.validation_status === "VALID",
+      (artifact) => artifact.artifact_type === "VCF" && artifact.validation_status === "VALID" && artifact.workflow_eligibility === "SAMPLE_LEVEL",
     );
     if (validatedPrimary) setArtifactId(validatedPrimary.artifact_id);
   }, [artifactId, caseArtifacts]);
@@ -1261,6 +1263,18 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     setArtifactId("");
   };
 
+  // Only what concerns the case on this page: a button here must never act on another patient's case.
+  const caseNotices = notifications.filter(item => item.candidate_id && item.case_id === caseId && item.candidate_status === "PENDING");
+  // What the laboratory delivered and what it signs come first; the files SIRALOOM makes on the way are folded.
+  const isWorkingFile = (a: CaseArtifact) => a.artifact_type !== "VCF" && !/report/i.test(a.artifact_type) && !a.validation_dispatch_status;
+  const fileRow = (artifact: CaseArtifact) => <article className="artifact-row" key={artifact.artifact_id}>
+    <div className="artifact-main"><strong>{artifact.filename}</strong><span>{prettyStatus(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} · {artifact.genome_build ?? "—"}</span>
+      <small>{artifact.validation_dispatch_status ? `${t("workspace.validationStatus")}: ${prettyStatus(artifact.validation_status ?? "UNKNOWN")} · ` : ""}{t("workspace.createdAt")}: {formatDate(artifact.created_at)}</small>
+      {artifact.validation_dispatch_status === "FAILED" && artifact.validation_dispatch_error && <small className="notice error-notice">{artifact.validation_dispatch_error}</small>}
+      <details><summary>{t("workspace.sha256")}</summary><code>{artifact.sha256}</code>{artifact.metadata && <pre>{JSON.stringify(artifact.metadata, null, 2)}</pre>}</details></div>
+    <div className="artifact-actions"><button type="button" className="secondary small" onClick={() => void downloadAuthenticated(`/artifacts/${artifact.artifact_id}/download`, artifact.filename)}>{t("workspace.downloadArtifact")}</button></div>
+  </article>;
+  const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
   const caseContextReady = isWorkspaceCaseReady(caseId, caseWorkspace?.case_id);
   if (caseId && !caseContextReady) {
     return (
@@ -1317,14 +1331,14 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
 
       {message && <div className="notice" role="status">{message}</div>}
 
-      {show("analysis") && notifications.length > 0 && (
+      {show("analysis") && caseNotices.length > 0 && (
         <section className="panel">
           <div className="panel-head">
             <div><div className="section-kicker">{t("workspace.reanalysisTitle")}</div><h3>{t("workspace.reanalysisNotification")}</h3></div>
-            <span className="badge neutral">{notifications.filter((item) => item.status === "UNREAD").length} {t("workspace.unread")}</span>
+            <span className="badge neutral">{caseNotices.length}</span>
           </div>
           <div className="stack">
-            {notifications.slice(0, 8).map((item) => {
+            {caseNotices.map((item) => {
               const affected = item.metadata?.earliest_affected_step;
               return (
                 <div key={item.notification_id} className="keyline">
@@ -1369,7 +1383,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       {show("clinical") && caseId && <ClinicalContextIntake caseId={caseId} apiFetch={apiFetch} />}
       {show("clinical") && caseId && <PhenotypeIntake caseId={caseId} apiFetch={apiFetch} />}
 
-      {show("analysis") && <section id="case-intake" className={view === "all" ? "workspace-grid" : "workspace-grid case-tab-grid"}>
+      {show("analysis") && <section id="case-intake" className={view === "all" ? "workspace-grid" : `workspace-grid case-tab-grid ${analysisId ? "one-column" : ""}`}>
         {view === "all" && <aside className="panel case-panel">
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.caseSection")}</div><h3>{t("workspace.startCase")}</h3></div><span className={`badge ${statusTone(caseId ? "SUCCEEDED" : "READY")}`}>{caseId ? t("workspace.created") : t("workspace.new")}</span></div>
           <form onSubmit={createCase} className="stack">
@@ -1399,8 +1413,13 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>}
         </aside>}
 
-        <details className="panel input-panel" open={!analysisId}><summary>{t(analysisId ? "workspace.anotherFile" : "workspace.vcfIntake")}</summary>
-          <div className="panel-head"><div><div className="section-kicker">{t("workspace.inputSection")}</div><h3>{t("workspace.vcfIntake")}</h3></div></div>
+        <details className="panel input-panel" open={!analysisId || startAgain}><summary>{t(analysisId ? "workspace.anotherFile" : "workspace.startHere")}</summary>
+          <label>{t("workspace.fileToAnalyse")}
+            <select value={artifactId} onChange={(e) => setArtifactId(e.target.value)}>
+              <option value="">{inputFiles.length ? t("workspace.selectFile") : t("workspace.noFileYet")}</option>
+              {inputFiles.map(item => <option key={item.artifact_id} value={item.artifact_id}>{item.filename} · {item.genome_build ?? "—"} · {formatDate(item.created_at)}</option>)}
+            </select>
+          </label>
           <label>{t("workspace.vcfSpecimenOptional")}
             <select value={selectedSpecimenId} onChange={(e) => setSelectedSpecimenId(e.target.value)}>
               <option value="">{t("workspace.selectSpecimen")}</option>
@@ -1459,6 +1478,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             </select>
             {!assayId && <small>{t("workspace.assayQcGateNotice")}</small>}
           </label>
+          <div className="actions-row">
+            <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId}>{t("workspace.startAnalysis")}</button>
+          </div>
+          <details open={!inputFiles.length}><summary>{t("workspace.addFile")}</summary>
           <div className="dropzone">
             <div className="drop-icon">VCF</div>
             <div><strong>{file?.name ?? t("workspace.chooseVcf")}</strong></div>
@@ -1466,7 +1489,6 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>
           <div className="actions-row">
             <button className="secondary" onClick={uploadFile} disabled={busy || !caseId || !file}>{t("workspace.registerInput")}</button>
-            <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId}>{t("workspace.startAnalysis")}</button>
           </div>
           {caseId && <LabStorageImport
             apiFetch={apiFetch}
@@ -1479,7 +1501,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               setMessage(`${t("workspace.inputRegisteredPrefix")}${result.sha256} · ${t("workspace.validationStatus")}: ${t("workspace.queued")}`);
             }}
           />}
-          {artifactId && <div className="keyline"><span>{t("workspace.artifactId")}</span><code>{artifactId}</code></div>}
+          </details>
         </details>
 
         <section id="analysis-workflow" className="panel workflow-panel">
@@ -1490,7 +1512,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               const status = step?.status ?? (index <= currentStepIndex ? "SUCCEEDED" : "PENDING");
               return <div key={id} className={`timeline-row ${statusTone(status)} ${index === currentStepIndex ? "current" : ""}`}>
                 <div className="timeline-mark">{status === "SUCCEEDED" ? "✓" : status === "FAILED" || status === "BLOCKED" ? "!" : index === currentStepIndex ? "•" : "○"}</div>
-                <div className="timeline-label"><strong>{t(label)}</strong><span>{prettyStatus(status)}{step?.attempt ? ` · ${t("workspace.attempt")} ${step.attempt}` : ""}{typeof step?.duration_seconds === "number" ? ` · ${formatDuration(step.duration_seconds)}` : ""}{(() => { const scope = step?.metadata?.candidate_scope as { in_scope?: number; total_variants?: number } | undefined; return scope && typeof scope.in_scope === "number" ? ` · ${scope.in_scope.toLocaleString(uiLocale())} / ${(scope.total_variants ?? 0).toLocaleString(uiLocale())} ${t("workspace.candidatesInScope")}` : ""; })()}</span>{step?.error_message && <small>{say(step.error_message)}</small>}
+                <div className="timeline-label"><strong>{t(label)}</strong><span>{id === "export_provenance" && status === "REQUIRES_REVIEW" ? t("workspace.waitsForSignature") : prettyStatus(status)}{step?.attempt ? ` · ${t("workspace.attempt")} ${step.attempt}` : ""}{typeof step?.duration_seconds === "number" ? ` · ${formatDuration(step.duration_seconds)}` : ""}{(() => { const scope = step?.metadata?.candidate_scope as { in_scope?: number; total_variants?: number } | undefined; return scope && typeof scope.in_scope === "number" ? ` · ${scope.in_scope.toLocaleString(uiLocale())} / ${(scope.total_variants ?? 0).toLocaleString(uiLocale())} ${t("workspace.candidatesInScope")}` : ""; })()}</span>{step?.error_message && <small className={["SUCCEEDED", "SKIPPED"].includes(status) ? "step-note" : undefined}>{say(step.error_message)}</small>}
                 {step?.metadata && (id === "validate_input" || id === "normalize") && Object.keys(step.metadata).length > 0 && (
                   <details className="workflow-step-details">
                     <summary>{t("workflow.stageDetails")}</summary>
@@ -1541,10 +1563,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
 
       {show("analysis") && <section id="artifacts" className="panel artifacts-panel">
         <div className="panel-head"><div><div className="section-kicker">{t("workspace.files")}</div><h3>{caseArtifacts.length} {t("workspace.files")}</h3><p className="muted">{t("workspace.filesLead")}</p></div><button type="button" className="secondary" onClick={() => void refreshCaseArtifacts()}>{t("workspace.refreshFiles")}</button></div>
-        {!caseArtifacts.length ? <div className="empty small"><strong>{t("workspace.noFiles")}</strong></div> : <div className="artifacts-list">{caseArtifacts.map(artifact => <article className="artifact-row" key={artifact.artifact_id}>
-          <div className="artifact-main"><strong>{artifact.filename}</strong><span>{prettyStatus(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} · {artifact.genome_build ?? "—"}</span><small>{t("workspace.validationStatus")}: {prettyStatus(artifact.validation_status ?? "UNKNOWN")} · {artifact.validation_dispatch_status ? prettyStatus(artifact.validation_dispatch_status) : ""} · {t("workspace.createdAt")}: {formatDate(artifact.created_at)}</small>{artifact.validation_dispatch_status === "FAILED" && artifact.validation_dispatch_error && <small className="notice error-notice">{artifact.validation_dispatch_error}</small>}<details><summary>{t("workspace.sha256")}</summary><code>{artifact.sha256}</code>{artifact.metadata && <pre>{JSON.stringify(artifact.metadata, null, 2)}</pre>}</details></div>
-          <div className="artifact-actions"><code>{artifact.artifact_id.slice(0, 12)}…</code><button type="button" className="secondary small" onClick={() => void downloadAuthenticated(`/artifacts/${artifact.artifact_id}/download`, artifact.filename)}>{t("workspace.downloadArtifact")}</button></div>
-        </article>)}</div>}
+        {!caseArtifacts.length ? <div className="empty small"><strong>{t("workspace.noFiles")}</strong></div> : <>
+          <div className="artifacts-list">{caseArtifacts.filter(a => !isWorkingFile(a)).map(fileRow)}</div>
+          {caseArtifacts.some(isWorkingFile) && <details className="working-files"><summary>{t("workspace.workingFiles")} ({caseArtifacts.filter(isWorkingFile).length})</summary><div className="artifacts-list">{caseArtifacts.filter(isWorkingFile).map(fileRow)}</div></details>}
+        </>}
       </section>}
 
       {show("variants") && <VariantTable fetchPage={fetchVariantPage}

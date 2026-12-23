@@ -88,7 +88,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
               <th>{t("variants.gnomad")}</th><th>{t("variants.clinvar")}</th><th>{t("variants.classification")}</th><th>{t("variants.review")}</th>
             </tr></thead>
             <tbody>
-              {visible.length === 0 && <tr><td colSpan={8} className="muted">{t("variants.noneMatch")}</td></tr>}
+              {visible.length === 0 && <tr><td colSpan={8} className="muted">{t(scope === "candidates" && !gene && !maxAf ? "variants.noCandidates" : "variants.noneMatch")}</td></tr>}
               {visible.map((r) => {
                 const id = String(r.variant_id);
                 return (

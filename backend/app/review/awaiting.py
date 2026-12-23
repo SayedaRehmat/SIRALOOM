@@ -78,7 +78,7 @@ def display_fields(db, analysis_id: UUID, ids: list[UUID]) -> dict[UUID, dict]:
 
 
 def described_variant(variant, fields: dict) -> dict:
-    return {"variant_id": str(variant.id), "gene": None, "consequence": None, **fields, "chromosome": variant.chromosome,
+    return {"variant_id": str(variant.id), "genome_build": variant.genome_build, "gene": None, "consequence": None, **fields, "chromosome": variant.chromosome,
             "position": variant.position, "reference": variant.reference, "alternate": variant.alternate}
 
 

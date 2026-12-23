@@ -1050,6 +1050,9 @@ def test_notification_list_omits_case_notifications_after_access_revocation(monk
         def scalars(self, _query):
             return SimpleNamespace(all=lambda: [visible, revoked])
 
+        def execute(self, _query):
+            return SimpleNamespace(all=lambda: [])
+
     monkeypatch.setattr(reanalysis_api, "_validate_notification_lineage", lambda *_args: None)
 
     def require_case_access(row, _db, _principal):

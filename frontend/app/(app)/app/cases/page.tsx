@@ -8,6 +8,9 @@ import { useLanguage } from "../../../../lib/i18n";
 import { selectCaseInputArtifacts, selectPrimaryAfterUpload, uploadValidationMessage } from "../../../../lib/case-artifacts.mjs";
 import { uiLocale } from "../../../../lib/locale";
 import { CHUNKED_UPLOAD_THRESHOLD, uploadCaseFile } from "../../../../lib/chunked-upload";
+import { CallerAcceptance } from "../../../../components/caller-acceptance";
+import { FileCheck } from "../../../../components/file-check";
+import { vcfSampleNames } from "../../../../lib/vcf-header.mjs";
 import { LabStorageImport } from "../../../../components/lab-storage-import";
 
 type CaseSummary = {
@@ -124,6 +127,24 @@ export default function Cases() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [fileSamples, setFileSamples] = useState<string[]>([]);
+
+  const startNewCase = () => {
+    setIntakeOpen(true); setStep(0); setCaseId(""); setCaseData(null);
+    setCaseIdentifier(""); setIndication(""); setSpecimenIdentifier(""); setVcfSampleName(""); setSpecimenId("");
+    setVariantFile(null); setPrimaryArtifact(null); setIndexFile(null); setIndexArtifact(null); setArtifacts([]);
+    setPickedFile(null); setFileSamples([]); setMessage(""); setError("");
+  };
+
+  const readSamples = async (file: File | null) => {
+    if (!file) return;
+    setError("");
+    const names = await vcfSampleNames(file).catch(() => []);
+    setPickedFile(file); setFileSamples(names);
+    if (names.length === 1) setVcfSampleName(names[0]);
+    if (!names.length) setError(t("cases.noSampleInFile"));
+  };
 
   const validPrimary = primaryArtifact?.validation_status === "VALID";
 
@@ -191,27 +212,6 @@ export default function Cases() {
       setMessage(`${t("cases.existing")}: ${data.case_identifier}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("cases.loadFailed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const acceptCallerDeviation = async (artifact: Artifact) => {
-    const sop = window.prompt(t("cases.callerReviewSopPrompt"));
-    if (!sop || !sop.trim()) return;
-    setBusy(true);
-    setError("");
-    try {
-      await apiFetch(`/artifacts/${artifact.artifact_id}/caller-semantic-review`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision: "ACCEPT", sop_reference: sop.trim(),
-                               reason: t("cases.callerReviewReason") }),
-      });
-      setMessage(t("cases.callerReviewRecorded"));
-      await refreshCase();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -468,7 +468,7 @@ export default function Cases() {
           <button className="secondary" onClick={loadCases} disabled={loadingCases}>
             {loadingCases ? t("cases.refreshing") : t("cases.refresh")}
           </button>
-          <button className="primary" type="button" onClick={() => { setIntakeOpen(true); setStep(0); setCaseId(""); setCaseData(null); }}>
+          <button className="primary" type="button" onClick={() => { startNewCase(); }}>
             {t("cases.newCase")}
           </button>
         </div>
@@ -613,6 +613,13 @@ export default function Cases() {
                 />
               </label>
             </div>
+            <label className="dropzone file-picker">
+              <span className="drop-icon">VCF</span>
+              <div><strong>{pickedFile?.name ?? t("cases.readSampleName")}</strong><p>{t("cases.readSampleHelp")}</p></div>
+              <input type="file" accept=".vcf,.gz,.bgz" onChange={(e) => void readSamples(e.target.files?.[0] ?? null)} />
+            </label>
+            {fileSamples.length > 1 && <p className="button-row">{t("cases.samplesInFile")} {fileSamples.map(name =>
+              <button key={name} type="button" className={name === vcfSampleName ? "primary" : "secondary"} onClick={() => setVcfSampleName(name)}>{name}</button>)}</p>}
 
             <div className="actions-row">
               <button
@@ -714,6 +721,8 @@ export default function Cases() {
                 }
               />
             </label>
+
+            {pickedFile && !primaryArtifact && <div className="button-row"><button type="button" className="primary" disabled={busy || !specimenId} onClick={() => chooseVariant(pickedFile)}>{t("cases.uploadPicked").replace("{name}", pickedFile.name)}</button></div>}
 
             <LabStorageImport
               apiFetch={apiFetch}
@@ -839,13 +848,7 @@ export default function Cases() {
             ) : null}
 
             {validPrimary && primaryArtifact?.workflow_eligibility === "REVIEW_REQUIRED" ? (
-              <div className="ready-callout warning-callout">
-                <strong>{t("cases.callerReviewRequired")}</strong>
-                <p>{t("cases.callerReviewExplain")}</p>
-                <button type="button" disabled={busy} onClick={() => acceptCallerDeviation(primaryArtifact)}>
-                  {t("cases.callerReviewAccept")}
-                </button>
-              </div>
+              <CallerAcceptance artifact={primaryArtifact} onDone={() => refreshCase()} />
             ) : null}
 
             {validPrimary && primaryArtifact?.workflow_eligibility !== "REVIEW_REQUIRED" ? (
@@ -967,13 +970,7 @@ function ArtifactCard({ artifact, t }: { artifact: Artifact; t: ReturnType<typeo
       <code>{artifact.sha256}</code>
 
       {validation !== undefined && (
-        <details>
-          <summary>{t("cases.validationDiagnostics")}</summary>
-
-          <pre>
-            {JSON.stringify(validation, null, 2)}
-          </pre>
-        </details>
+        <FileCheck validation={validation} />
       )}
     </div>
   );

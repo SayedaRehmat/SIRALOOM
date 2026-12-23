@@ -7,7 +7,7 @@ import { useLanguage } from "../lib/i18n";
 
 type Summary = {
   target_days: number; stages: Record<string, number>; open_total: number; overdue: number;
-  open_cases: Array<{ case_id: string; case_identifier: string; stage: string; age_days: number; overdue: boolean; analysis_id: string | null }>;
+  open_cases: Array<{ case_id: string; case_identifier: string; stage: string; age_days: number; overdue: boolean; waiting_for?: string | null; analysis_id: string | null }>;
   turnaround_90_days: { signed_cases: number; median_days: number | null; p90_days: number | null; within_target_pct: number | null };
 };
 const STAGES = ["NO_ANALYSIS", "ANALYSING", "NEEDS_ATTENTION", "IN_REVIEW", "AWAITING_SIGN_OUT", "SIGNED"];
@@ -39,7 +39,7 @@ export function WorkSummary() {
         <tbody>{data.open_cases.slice(0, 15).map(c => (
           <tr key={c.case_id} className={c.overdue ? "overdue-row" : ""}>
             <td><Link href={`/app/cases/${c.case_id}`}>{c.case_identifier}</Link></td>
-            <td>{t(`work.stage.${c.stage}` as never)}</td>
+            <td>{c.waiting_for === "DIRECTOR_ACCEPTANCE" ? t("work.waitingDirector") : t(`work.stage.${c.stage}` as never)}</td>
             <td>{c.age_days} {t("work.days")}{c.overdue ? ` · ${t("work.overdueOne")}` : ""}</td>
           </tr>))}</tbody>
       </table>}

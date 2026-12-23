@@ -21,11 +21,14 @@ export function EarlierDecisions({ analysisId, variantId, onUse }: { analysisId:
     return () => { live = false; };
   }, [analysisId, variantId]);
   if (!data || (!data.lab_prior_classifications.length && !data.lab_case_count)) return null;
+  // The same decision signed again for the same case (a revised report) is shown once, newest first.
+  const same = (d: EarlierDecision) => JSON.stringify([d.case_identifier, d.classification, d.reported?.condition, (d.criteria ?? []).map(c => c.criterion + c.strength).sort()]);
+  const decisions = data.lab_prior_classifications.filter((d, i, all) => all.findIndex(x => same(x) === same(d)) === i);
   return (
     <section className="clinical-card earlier-decisions">
       <h4>{t("review.earlierTitle")}</h4>
       {data.lab_case_count > 0 && <p className="quiet">{t("review.earlierCases")}: {data.lab_case_count}</p>}
-      {data.lab_prior_classifications.map(d => (
+      {decisions.map(d => (
         <div className="context-row" key={d.analysis_id}>
           <span><bdi>{d.case_identifier}</bdi>{d.same_case ? ` · ${t("review.earlierSameCase")}` : ""}{d.approved_at ? ` · ${new Date(d.approved_at).toLocaleDateString(uiLocale())}` : ""}</span>
           <strong>{label(d.classification)}{d.reported?.condition ? ` · ${d.reported.condition}` : ""}</strong>

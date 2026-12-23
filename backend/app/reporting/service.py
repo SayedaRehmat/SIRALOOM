@@ -1078,7 +1078,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         "case_identifier": case.case_identifier,
         "analysis_id": str(analysis.id),
         "analysis_type": analysis.analysis_type,
-        "test": case.clinical_context.get("test"),
+        "test": case.clinical_context.get("test") or _assay_name(db, analysis),
+        "variant_caller": _variant_caller(db, analysis),
         "patient": _report_patient(case.clinical_context),
         "order": _report_order(case.clinical_context),
         "indication": case.clinical_context.get("indication"),
@@ -1393,9 +1394,11 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 {revision_html(content.get('revision'))}
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
 <div class='result'><p><strong>{html.escape(_humanize(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
+<p><strong>{html.escape(_result_headline(content.get('findings') or []))}</strong></p>
 <p>{html.escape(_result_statement(final_result))}</p></div>
 {_result_summary_html(content.get('findings') or [])}
 {signout_details}
+{_clinical_features_html(content)}
 <h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
 <p>{product_scope_statement}</p>
 {''.join(findings_html)}
@@ -1404,6 +1407,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 {quality_html}
 <h2>{'Methodology' if not bilingual else 'Methodology / المنهجية'}</h2>
 {_laboratory_statement_html((content.get('laboratory') or {}).get('methodology_statement'))}
+{f"<p><strong>Variant caller declared in the delivered file:</strong> {html.escape(str(content['variant_caller']))}</p>" if content.get('variant_caller') else ''}
 <p>{html.escape(content['methodology'])}</p>
 {_resource_versions_html(content.get('resource_versions') or {})}
 <h2>{'Test Scope' if not bilingual else 'Test Scope / نطاق الفحص'}</h2>
@@ -1412,8 +1416,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <p>{html.escape(content['limitations'])}</p>
 <p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
 {_residual_risk_html(content)}
-<h2>{'Recommendations' if not bilingual else 'Recommendations / التوصيات'}</h2>
-<p>{html.escape(_recommendations_text(content))}</p>
+{f"<h2>{'Interpretation and recommendations' if not bilingual else 'Interpretation and recommendations / التفسير والتوصيات'}</h2><p>{html.escape(_recommendations_text(content))}</p>" if _recommendations_text(content) else ''}
 <h2>{'References' if not bilingual else 'References / المراجع'}</h2>
 <ul>{''.join(f"<li>{html.escape(str(r))}</li>" for r in content.get('references', [])) or '<li>No case-specific references recorded.</li>'}</ul>
 <div class='footer small'>
@@ -1459,10 +1462,20 @@ def patient_identification_errors(content: dict) -> list[str]:
     return errors
 
 
+METRIC_NAMES = {
+    "LAB_QC": "Laboratory QC values", "mean_target_coverage": "Mean coverage of the target (×)",
+    "mean_genome_coverage": "Mean coverage of the genome (×)", "mean_coverage": "Mean coverage (×)",
+    "contamination_pct": "Contamination (%)", "pct_duplicate_reads": "Duplicate reads (%)",
+}
+
+
 def _metric_text(value: Any) -> str:
     text = str(value or "-")
-    if text == "LAB_QC":
-        return "Laboratory QC values"
+    if text in METRIC_NAMES:
+        return METRIC_NAMES[text]
+    bases = re.fullmatch(r"pct_(target|genome)_bases_(\d+)x", text)
+    if bases:
+        return f"{bases[1].capitalize()} bases read {bases[2]}× or more (%)"
     return _humanize(text) if text.isupper() or text.islower() and "_" in text else text
 
 
@@ -1474,9 +1487,9 @@ def _rule_text(rule: dict) -> str:
 
 
 def _recommendations_text(content: dict) -> str:
-    texts = [str(content["recommendations"])] if content.get("recommendations") else []
+    texts = [str(content[key]) for key in ("comment", "recommendations") if content.get(key)]
     texts += [str(f["recommendation"]) for f in content.get("findings") or [] if f.get("recommendation")]
-    return " ".join(dict.fromkeys(texts)) or "-"
+    return " ".join(dict.fromkeys(texts))
 
 
 def _humanize(value: Any) -> str:
@@ -1616,10 +1629,53 @@ def _residual_risk_html(content: dict) -> str:
     return f"<p><strong>Residual risk:</strong> {html.escape(str(statement))}</p>"
 
 
+def _assay_name(db: Session, analysis: Analysis) -> str | None:
+    assay = db.get(Assay, analysis.assay_id) if analysis.assay_id else None
+    return f"{assay.name} (version {assay.version})" if assay else None
+
+
+def _variant_caller(db: Session, analysis: Analysis) -> str | None:
+    """The caller that wrote the delivered file, as the file itself declares it."""
+    source = (analysis.configuration or {}).get("input_artifact_id") if isinstance(analysis.configuration, dict) else None
+    artifact = db.get(Artifact, UUID(str(source))) if source else None
+    declared = (((artifact.metadata_json or {}).get("validation") or {}).get("caller_provenance") or {}) if artifact else {}
+    name = declared.get("caller_name")
+    return " ".join(str(x) for x in (name, declared.get("caller_version")) if x) if name else None
+
+
+def _clinical_features_html(content: dict) -> str:
+    """The findings the interpretation used, present and excluded, as the ordering clinician gave them."""
+    rows = [row for row in content.get("phenotype_context") or [] if isinstance(row, dict)]
+
+    def names(*statuses):
+        return ", ".join(dict.fromkeys(
+            f"{row.get('label') or row.get('hpo_id')} ({row.get('hpo_id')})" for row in rows if row.get("phenotype_status") in statuses))
+
+    lines = [(title, text) for title, text in (("Present", names("PRESENT")), ("Excluded", names("EXCLUDED", "ABSENT"))) if text]
+    question = content.get("clinical_question")
+    if question and question != content.get("indication"):
+        lines.insert(0, ("Clinical question", str(question)))
+    if not lines:
+        return ""
+    return "<h2>Clinical features</h2>" + "".join(
+        f"<p><strong>{title}:</strong> {html.escape(text)}</p>" for title, text in lines)
+
+
 def _specimen_line(specimen: Any) -> str:
     if not isinstance(specimen, dict) or not specimen.get("specimen_identifier"):
         return "-"
     return " · ".join(str(x) for x in (specimen.get("specimen_identifier"), specimen.get("specimen_type")) if x)
+
+
+def _result_headline(findings: list) -> str:
+    """The answer in one line, before the details."""
+    classes = {str(f.get("classification") or "").upper() for f in findings
+               if isinstance(f, dict) and (f.get("reportability") or {}).get("disposition") == "REPORT"}
+    if classes & {"PATHOGENIC", "LIKELY_PATHOGENIC"}:
+        return "Result: pathogenic or likely pathogenic variant found"
+    if "VUS" in classes or "UNCERTAIN_SIGNIFICANCE" in classes:
+        return "Result: variant of uncertain significance found"
+    return "Result: no pathogenic variant reported" if classes else "Result: negative, no reportable variant found"
 
 
 def _result_statement(final_result: dict) -> str:
@@ -1636,7 +1692,7 @@ def _resource_versions_html(versions: dict) -> str:
     for capability, item in sorted(versions.items()):
         item = item if isinstance(item, dict) else {"version": item}
         rows.append(
-            f"<tr><td>{html.escape(_humanize(capability))}</td><td>{html.escape(str(item.get('name') or '-'))}</td>"
+            f"<tr><td>{html.escape(_humanize(capability).replace('Acmg', 'ACMG').replace('Clingen', 'ClinGen'))}</td><td>{html.escape(str(item.get('name') or '-'))}</td>"
             f"<td>{html.escape(str(item.get('version') or '-'))}</td>"
             f"<td>{html.escape(str(item.get('qualification_version') or '-'))}</td></tr>"
         )

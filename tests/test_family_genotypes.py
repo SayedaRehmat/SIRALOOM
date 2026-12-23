@@ -119,9 +119,17 @@ def test_import_records_parent_genotypes_and_drives_parental_origin(tmp_path, mo
         assert origins[str(_vid(3000, "G", "A"))] == "PATERNAL"
         assert origins[str(_vid(4000, "T", "TA"))] == "AMBIGUOUS"
 
+        # The relatives' genotypes can be linked as evidence for PS2/PM3/PP1; they are written once.
+        from backend.app.infrastructure.db.models import Evidence
+        written = {e.variant_id: e.statement for e in db.scalars(select(Evidence).where(Evidence.evidence_type == "SEGREGATION"))}
+        assert "Mother 0/0 (DP 30, GQ 90)" in written[_vid(1000, "A", "G")]
+        assert written[_vid(1000, "A", "G")].endswith("Not found in either parent.")
+        assert written[_vid(2000, "C", "T")].endswith("Present in the mother, not in the father.")
+
         # Re-running is idempotent and still keeps the reviewer's entry.
         assert import_family_genotypes(db, analysis.id)["observations"] == 14
         assert db.scalars(select(SegregationObservation).where(SegregationObservation.source == "HUMAN_REVIEW")).one()
+        assert len(db.scalars(select(Evidence).where(Evidence.evidence_type == "SEGREGATION")).all()) == len(written)
 
 
 @needs_bcftools

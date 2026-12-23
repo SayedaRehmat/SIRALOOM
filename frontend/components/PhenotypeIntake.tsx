@@ -48,6 +48,13 @@ function toIso8601Duration(value: string, unit: string, t: (key: TranslationKey)
 }
 
 
+/** The recorded details in words, one per line. */
+function RecordFields({ value }: { value: Record<string, unknown> }) {
+  const { label } = useLanguage();
+  const say = (v: unknown): string => v && typeof v === "object" ? Object.values(v).map(say).filter(Boolean).join(" ") : typeof v === "string" && /^[A-Z_]+$/.test(v) ? label(v) : String(v ?? "");
+  return <ul>{Object.entries(value).filter(([, v]) => v !== "UNKNOWN" && say(v)).map(([k, v]) => <li key={k}>{label(k)}: {say(v)}</li>)}</ul>;
+}
+
 export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
   const { t, label: enumText } = useLanguage();
   const [rows, setRows] = useState<PhenotypeRow[]>([]);
@@ -168,6 +175,17 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
     setClinicalNote("");
   };
 
+  const remove = async (id: string) => {
+    const reason = window.prompt(t("phenotypeIntake.removeReason"));
+    if (!reason?.trim()) return;
+    setError(""); setNotice("");
+    try {
+      await apiFetch(`/cases/${caseId}/phenotypes/${id}/remove`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: reason.trim() }) });
+      setNoteAdded({}); await refresh(); setNotice(t("phenotypeIntake.removed"));
+      window.dispatchEvent(new Event("siraloom-case"));
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+  };
+
   const [noteText, setNoteText] = useState("");
   const [noteSuggestions, setNoteSuggestions] = useState<Array<{ hpo_id: string; label: string; status: string; matched_text: string; sentence: string }>>([]);
   const [noteBusy, setNoteBusy] = useState(false);
@@ -188,6 +206,7 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
         evidence: { clinical_note: item.sentence } }) });
       setNoteAdded(prev => ({ ...prev, [item.hpo_id]: true }));
       await refresh();
+      window.dispatchEvent(new Event("siraloom-case"));
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
   };
 
@@ -244,10 +263,11 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
       const resolution = saved?.ontology_resolution?.primary_term?.status ?? "UNKNOWN";
       setNotice(
         resolution === "CURRENT" || resolution === "ALTERNATE_ID"
-          ? `${t("phenotypeIntake.saved")} · ${resolution}`
-          : `${t("phenotypeIntake.savedUnresolved")} · ${resolution}`,
+          ? t("phenotypeIntake.saved")
+          : t("phenotypeIntake.savedUnresolved"),
       );
       resetForm();
+      window.dispatchEvent(new Event("siraloom-case"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("phenotypeIntake.saveFailed"));
     } finally {
@@ -262,13 +282,9 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
           <div className="section-kicker">{t("phenotypeIntake.kicker")}</div>
           <h3>{t("phenotypeIntake.title")}</h3>
         </div>
-        <span className={`badge ${ontologyAvailability === "AVAILABLE" ? "success" : "neutral"}`}>
-          {t("phenotypeIntake.ontology")}: {ontologyAvailability}
-        </span>
       </div>
 
-      {error && <p className="danger-text" role="alert">{error}</p>}
-      {notice && <p className="notice" role="status">{notice}</p>}
+      {(error || notice) && <p className={`stay-visible ${error ? "danger-text" : "notice"}`} role={error ? "alert" : "status"}>{error || notice}</p>}
 
       <div className="clinical-card">
         <h4>{t("phenotypeIntake.noteSection")}</h4>
@@ -278,7 +294,7 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
         {noteSuggestions.length > 0 && <ul className="note-suggestions">
           {noteSuggestions.map(item => (
             <li key={item.hpo_id}>
-              <span className={`badge ${item.status === "PRESENT" ? "success" : item.status === "EXCLUDED" ? "neutral" : "danger"}`}>{item.status}</span>
+              <span className={`badge ${item.status === "PRESENT" ? "success" : item.status === "EXCLUDED" ? "neutral" : "danger"}`}>{enumText(item.status)}</span>
               {" "}<strong>{item.label}</strong> <small>{item.hpo_id}</small>
               <div><small className="muted">“{item.sentence}”</small></div>
               <button className="text-button" type="button" disabled={item.status === "CONFLICTING" || noteAdded[item.hpo_id]} onClick={() => void acceptSuggestion(item)}>
@@ -329,7 +345,8 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
         {selectedMember && <p className="quiet">{t("phenotypeIntake.familyMemberSubject")}: {selectedMember.member_identifier}</p>}
       </div>
 
-      <div className="clinical-card">
+      <details className="clinical-card">
+        <summary>{t("phenotypeIntake.moreDetail")}</summary>
         <h4>{t("phenotypeIntake.characterization")}</h4>
         <div className="m10-form-grid">
           <label>{t("phenotypeIntake.onsetDescription")}
@@ -387,7 +404,7 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
             <select value={episodeUnit} onChange={event => setEpisodeUnit(event.target.value)}>{["HOURS", "DAYS", "WEEKS", "MONTHS", "YEARS"].map(unit => <option key={unit} value={unit}>{enumText(unit)}</option>)}</select>
           </label>
         </div>
-      </div>
+      </details>
 
       <div className="clinical-card">
         <h4>{t("phenotypeIntake.provenance")}</h4>
@@ -422,12 +439,13 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
                 <article className="keyline" key={row.phenotype_id}>
                   <div>
                     <strong>{row.canonical_hpo_id || row.hpo_id} · {row.label || row.ontology_resolution?.primary_term?.label || t("phenotypeIntake.unresolvedTerm")}</strong>
-                    <div>{enumText(row.phenotype_status)} · {member ? member.member_identifier : t("phenotypeIntake.subjectProband")} · HPO {resolution}</div>
+                    <div>{enumText(row.phenotype_status)} · {member ? member.member_identifier : t("phenotypeIntake.subjectProband")}</div>
                     <small>{row.observed_at ? new Date(row.observed_at).toLocaleString(uiLocale()) : t("phenotypeIntake.observedAtMissing")}{row.onset ? ` · ${t("phenotypeIntake.onset")}: ${row.onset}` : ""}{row.severity ? ` · ${t("phenotypeIntake.severity")}: ${row.severity}` : ""}{row.clinical_attributes?.severity_hpo_id ? ` · ${t("phenotypeIntake.severityTerm")}: ${row.clinical_attributes.severity_hpo_id}` : ""}</small>
                     {resolution !== "CURRENT" && resolution !== "ALTERNATE_ID" && <small className="danger-text">{t("phenotypeIntake.needsReview")}</small>}
-                    {row.clinical_attributes && Object.keys(row.clinical_attributes).length > 0 && <details><summary>{t("phenotypeIntake.attributes")}</summary><pre>{JSON.stringify(row.clinical_attributes, null, 2)}</pre></details>}
-                    {row.evidence && Object.keys(row.evidence).length > 0 && <details><summary>{t("phenotypeIntake.evidence")}</summary><pre>{JSON.stringify(row.evidence, null, 2)}</pre></details>}
+                    {Object.values(row.clinical_attributes ?? {}).some(v => v && v !== "UNKNOWN") && <details><summary>{t("phenotypeIntake.attributes")}</summary><RecordFields value={row.clinical_attributes ?? {}} /></details>}
+                    {row.evidence && Object.keys(row.evidence).length > 0 && <details><summary>{t("phenotypeIntake.evidence")}</summary><RecordFields value={row.evidence} /></details>}
                   </div>
+                  <button type="button" className="text-button" onClick={() => void remove(row.phenotype_id)}>{t("phenotypeIntake.remove")}</button>
                 </article>
               );
             })}

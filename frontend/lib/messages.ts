@@ -1587,6 +1587,69 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.technicalDetails"
+  | "reports.comment"
+  | "reports.commentHelp"
+  | "reports.messageSigned"
+  | "qcMetric.mean_genome_coverage"
+  | "workspace.waitsForSignature"
+  | "workspace.workingFiles"
+  | "phenotypeIntake.moreDetail"
+  | "phenotypeIntake.remove"
+  | "phenotypeIntake.removeReason"
+  | "phenotypeIntake.removed"
+  | "reports.negative"
+  | "reports.negativeHelp"
+  | "reports.signoutWaits"
+  | "caseTabs.changed"
+  | "caseTabs.changed.PHENOTYPES"
+  | "caseTabs.changed.FAMILY"
+  | "caseTabs.changed.REFERRAL"
+  | "caseTabs.changedHelp"
+  | "caseTabs.changedStart"
+  | "quality.sexNotKnown"
+  | "quality.changeValues"
+  | "quality.enterValues"
+  | "qcMetric.mean_target_coverage"
+  | "qcMetric.mean_coverage"
+  | "qcMetric.contamination_pct"
+  | "qcMetric.pct_duplicate_reads"
+  | "qcMetric.pct_target_bases"
+  | "qcMetric.pct_genome_bases"
+  | "variants.noCandidates"
+  | "review.nothingToClassify"
+  | "workspace.startHere"
+  | "workspace.fileToAnalyse"
+  | "workspace.selectFile"
+  | "workspace.noFileYet"
+  | "workspace.addFile"
+  | "policies.caseAccess"
+  | "policies.caseAccessDefault"
+  | "policies.caseAccessMode"
+  | "policies.caseAccessAssigned"
+  | "policies.caseAccessAll"
+  | "policies.approveCaseAccess"
+  | "caseAccess.openToMembers"
+  | "cases.noSampleInFile"
+  | "cases.readSampleName"
+  | "cases.readSampleHelp"
+  | "cases.samplesInFile"
+  | "cases.uploadPicked"
+  | "callerAcceptance.title"
+  | "callerAcceptance.waiting"
+  | "callerAcceptance.explain"
+  | "callerAcceptance.sop"
+  | "callerAcceptance.reason"
+  | "callerAcceptance.all"
+  | "callerAcceptance.accept"
+  | "callerAcceptance.reject"
+  | "fileCheck.caller"
+  | "fileCheck.samples"
+  | "fileCheck.records"
+  | "fileCheck.build"
+  | "fileCheck.format"
+  | "fileCheck.technical"
+  | "work.waitingDirector"
   | "expertPanels.completed"
   | "cutoffs.manualList"
   | "expertPanels.title"
@@ -2208,7 +2271,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.chooseIndex": "Choose .tbi or .csi",
     "cases.expectedPairing": "Expected pairing: ",
     "cases.validationPassed": "Primary VCF validated; genome build confirmed.",
-    "cases.eyebrow": "SIRALOOM VARIANT · CASE INTAKE",
+    "cases.eyebrow": "CASE INTAKE",
     "cases.title": "Cases",
     "cases.lead": "Case, specimen and VCF intake.",
     "cases.back": "Back to dashboard",
@@ -2295,7 +2358,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "audit.timeline": "TIMELINE",
     "audit.eventsNone": "No audit events",
     "audit.selectHelp": "Select a case with persisted activity.",
-    "review.eyebrow": "SIRALOOM VARIANT · CLINICAL REVIEW",
+    "review.eyebrow": "CLINICAL REVIEW",
     "review.title": "Clinical interpretation workspace",
     "review.lead": "Phenotype, family, evidence, classification and reportability per variant.",
     "review.open": "Open variant workspace",
@@ -2310,6 +2373,69 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.technicalDetails": "Technical details",
+    "reports.comment": "Interpretation and recommendations for the report",
+    "reports.commentHelp": "Printed in the report as you write it. Example: genetic counselling is recommended; reanalysis can be requested after one year.",
+    "reports.messageSigned": "The report is signed. Open the PDF to send it.",
+    "qcMetric.mean_genome_coverage": "Mean coverage of the genome (×)",
+    "workspace.waitsForSignature": "Closes when the report is signed",
+    "workspace.workingFiles": "Working files made by SIRALOOM",
+    "phenotypeIntake.moreDetail": "More detail: onset, severity, body site, frequency (optional)",
+    "phenotypeIntake.remove": "Remove",
+    "phenotypeIntake.removeReason": "Why is this finding removed? The reason is kept in the audit trail.",
+    "phenotypeIntake.removed": "Finding removed",
+    "reports.negative": "No variant to report",
+    "reports.negativeHelp": "No candidate variant needs a decision. Create the draft, read it, and sign it as a negative report.",
+    "reports.signoutWaits": "Decide every variant above first; then this report can be signed.",
+    "caseTabs.changed": "Recorded after this analysis read the case:",
+    "caseTabs.changed.PHENOTYPES": "clinical findings",
+    "caseTabs.changed.FAMILY": "family information",
+    "caseTabs.changed.REFERRAL": "the referral",
+    "caseTabs.changedHelp": "This analysis and its report do not use it.",
+    "caseTabs.changedStart": "Start a new analysis to use it",
+    "quality.sexNotKnown": "Not known",
+    "quality.changeValues": "Change the values",
+    "quality.enterValues": "Enter the values of this sample",
+    "qcMetric.mean_target_coverage": "Mean coverage of the target (×)",
+    "qcMetric.mean_coverage": "Mean coverage (×)",
+    "qcMetric.contamination_pct": "Contamination (%)",
+    "qcMetric.pct_duplicate_reads": "Duplicate reads (%)",
+    "qcMetric.pct_target_bases": "Target bases read {n}× or more (%)",
+    "qcMetric.pct_genome_bases": "Genome bases read {n}× or more (%)",
+    "variants.noCandidates": "No candidate variant is left after the frequency and consequence rules. Choose All to see every variant.",
+    "review.nothingToClassify": "No candidate variant, so no variant needs a class. The result is negative; prepare the report under Reportability.",
+    "workspace.startHere": "Start the analysis",
+    "workspace.fileToAnalyse": "File to analyse",
+    "workspace.selectFile": "Select a file…",
+    "workspace.noFileYet": "No checked file in this case yet",
+    "workspace.addFile": "Add another file to this case",
+    "policies.caseAccess": "Who may open a case",
+    "policies.caseAccessDefault": "Only the people assigned to a case can open it (default).",
+    "policies.caseAccessMode": "Case access",
+    "policies.caseAccessAssigned": "Only people assigned to the case",
+    "policies.caseAccessAll": "All laboratory members, each within their role",
+    "policies.approveCaseAccess": "Approve case access",
+    "caseAccess.openToMembers": "All laboratory members can open this case, each within their role. This is set by the laboratory:",
+    "cases.noSampleInFile": "No sample name was found in this file. Check that it is a VCF with a patient's genotypes.",
+    "cases.readSampleName": "Choose the VCF to read its sample name",
+    "cases.readSampleHelp": "The name must be the same as in the file. Nothing is uploaded yet.",
+    "cases.samplesInFile": "Samples in the file:",
+    "cases.uploadPicked": "Upload {name}",
+    "callerAcceptance.title": "This file waits for the laboratory director",
+    "callerAcceptance.waiting": "The analysis can start after a laboratory director accepts this caller. The directors have been told; they open this case and decide here.",
+    "callerAcceptance.explain": "The caller writes this field differently from the VCF standard. SIRALOOM keeps it as written and does not calculate with it. Accept it if your laboratory has validated this caller.",
+    "callerAcceptance.sop": "SOP reference",
+    "callerAcceptance.reason": "Reason (minimum 10 characters)",
+    "callerAcceptance.all": "Accept for all files of this caller version, so it is not asked again",
+    "callerAcceptance.accept": "Accept",
+    "callerAcceptance.reject": "Do not accept this file",
+    "fileCheck.caller": "Variant caller",
+    "fileCheck.samples": "Samples in the file",
+    "fileCheck.records": "Variant records",
+    "fileCheck.build": "Reference genome in the file",
+    "fileCheck.format": "Format",
+    "fileCheck.technical": "Technical details",
+    "work.waitingDirector": "Waiting for the director to accept the caller",
     "expertPanels.completed": "{n} of them were read more completely and need approval again.",
     "cutoffs.manualList": "Rules that stay with the reviewer",
     "expertPanels.title": "Expert-panel rules",
@@ -3293,7 +3419,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "candidates.part.inheritance": "inheritance",
     "candidates.part.family": "family",
     "phenotypeIntake.noteSection": "From the clinical note",
-    "phenotypeIntake.noteHelp": "Paste the referral or clinic note. SIRALOOM finds HPO terms written in it (negations and relatives' findings are recognised). Nothing is recorded until you accept a term, and the note is not stored.",
+    "phenotypeIntake.noteHelp": "Paste the referral or clinic note. SIRALOOM finds HPO terms written in it (negations and relatives' findings are recognised). Nothing is recorded until you accept a term; then only its sentence is kept, not the whole note.",
     "phenotypeIntake.noteFind": "Find HPO terms",
     "phenotypeIntake.noteAccept": "Accept",
     "phenotypeIntake.noteAdded": "Added",
@@ -3991,7 +4117,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.pipeline": "Pipeline",
     "workspace.caseSection": "CASE",
     "workspace.caseId": "Case ID",
-    "workspace.specimenSection": "SPECIMEN",
+    "workspace.specimenSection": "Specimens",
     "workspace.blood": "Blood",
     "workspace.saliva": "Saliva",
     "workspace.buccal": "Buccal",
@@ -4000,7 +4126,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.phaseOne": "Phase 1",
     "workspace.choose": "Choose",
     "workspace.artifactId": "Artifact ID",
-    "workspace.executionSection": "EXECUTION",
+    "workspace.executionSection": "Analyses",
     "workspace.interpretationSection": "INTERPRETATION",
     "workspace.position": "Position",
     "workspace.refAlt": "Ref / Alt",
@@ -4288,7 +4414,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.chooseIndex": "اختر ‎.tbi أو ‎.csi",
     "cases.expectedPairing": "الاقتران المتوقع: ",
     "cases.validationPassed": "تم التحقق من ملف VCF الأساسي وتأكيد إصدار الجينوم.",
-    "cases.eyebrow": "SIRALOOM VARIANT · إدخال الحالة",
+    "cases.eyebrow": "إدخال الحالة",
     "cases.title": "الحالات",
     "cases.lead": "استقبال الحالة والعينة وملف VCF.",
     "cases.back": "العودة إلى لوحة المعلومات",
@@ -4375,7 +4501,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "audit.timeline": "الخط الزمني",
     "audit.eventsNone": "لا توجد أحداث تدقيق",
     "audit.selectHelp": "اختر حالة تحتوي على نشاط محفوظ.",
-    "review.eyebrow": "SIRALOOM VARIANT · المراجعة السريرية",
+    "review.eyebrow": "المراجعة السريرية",
     "review.title": "مساحة التفسير السريري",
     "review.lead": "النمط الظاهري والعائلة والأدلة والتصنيف وقابلية الإبلاغ لكل متغير.",
     "review.open": "فتح مساحة المتغيرات",
@@ -4390,6 +4516,69 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.technicalDetails": "تفاصيل تقنية",
+    "reports.comment": "التفسير والتوصيات للتقرير",
+    "reports.commentHelp": "يُطبع في التقرير كما تكتبه. مثال: يُنصح بالاستشارة الوراثية؛ ويمكن طلب إعادة التحليل بعد سنة.",
+    "reports.messageSigned": "تم توقيع التقرير. افتح ملف PDF لإرساله.",
+    "qcMetric.mean_genome_coverage": "متوسط تغطية الجينوم (×)",
+    "workspace.waitsForSignature": "تُغلق عند توقيع التقرير",
+    "workspace.workingFiles": "ملفات العمل التي أنشأها SIRALOOM",
+    "phenotypeIntake.moreDetail": "تفاصيل أكثر: البداية والشدة وموضع الجسم والتكرار (اختياري)",
+    "phenotypeIntake.remove": "إزالة",
+    "phenotypeIntake.removeReason": "لماذا تُزال هذه العلامة؟ يُحفظ السبب في سجل التدقيق.",
+    "phenotypeIntake.removed": "أُزيلت العلامة",
+    "reports.negative": "لا يوجد متغير للإبلاغ عنه",
+    "reports.negativeHelp": "لا يوجد متغير مرشح يحتاج إلى قرار. أنشئ المسودة واقرأها ثم وقّعها كتقرير سلبي.",
+    "reports.signoutWaits": "قرّر بشأن كل متغير أعلاه أولًا؛ بعدها يمكن توقيع هذا التقرير.",
+    "caseTabs.changed": "سُجّل بعد أن قرأ هذا التحليل الحالة:",
+    "caseTabs.changed.PHENOTYPES": "العلامات السريرية",
+    "caseTabs.changed.FAMILY": "معلومات العائلة",
+    "caseTabs.changed.REFERRAL": "الإحالة",
+    "caseTabs.changedHelp": "هذا التحليل وتقريره لا يستخدمانه.",
+    "caseTabs.changedStart": "ابدأ تحليلًا جديدًا لاستخدامه",
+    "quality.sexNotKnown": "غير معروف",
+    "quality.changeValues": "تعديل القيم",
+    "quality.enterValues": "إدخال قيم هذه العينة",
+    "qcMetric.mean_target_coverage": "متوسط تغطية المنطقة المستهدفة (×)",
+    "qcMetric.mean_coverage": "متوسط التغطية (×)",
+    "qcMetric.contamination_pct": "التلوث (%)",
+    "qcMetric.pct_duplicate_reads": "القراءات المكررة (%)",
+    "qcMetric.pct_target_bases": "قواعد المنطقة المستهدفة المقروءة {n}× أو أكثر (%)",
+    "qcMetric.pct_genome_bases": "قواعد الجينوم المقروءة {n}× أو أكثر (%)",
+    "variants.noCandidates": "لا يبقى أي متغير مرشح بعد قواعد التكرار والتأثير. اختر «الكل» لرؤية كل المتغيرات.",
+    "review.nothingToClassify": "لا يوجد متغير مرشح، لذا لا يحتاج أي متغير إلى تصنيف. النتيجة سلبية؛ أعدّ التقرير ضمن «قابلية الإبلاغ».",
+    "workspace.startHere": "بدء التحليل",
+    "workspace.fileToAnalyse": "الملف المطلوب تحليله",
+    "workspace.selectFile": "اختر ملفًا…",
+    "workspace.noFileYet": "لا يوجد ملف مفحوص في هذه الحالة بعد",
+    "workspace.addFile": "إضافة ملف آخر إلى هذه الحالة",
+    "policies.caseAccess": "من يمكنه فتح الحالة",
+    "policies.caseAccessDefault": "يمكن للأشخاص المعيّنين للحالة فقط فتحها (الافتراضي).",
+    "policies.caseAccessMode": "الوصول إلى الحالات",
+    "policies.caseAccessAssigned": "المعيّنون للحالة فقط",
+    "policies.caseAccessAll": "جميع أعضاء المختبر، كل حسب دوره",
+    "policies.approveCaseAccess": "اعتماد الوصول إلى الحالات",
+    "caseAccess.openToMembers": "يمكن لجميع أعضاء المختبر فتح هذه الحالة، كل حسب دوره. حُدد ذلك في إعدادات المختبر:",
+    "cases.noSampleInFile": "لم يُعثر على اسم عينة في هذا الملف. تحقق من أنه ملف VCF يحتوي على أنماط المريض الجينية.",
+    "cases.readSampleName": "اختر ملف VCF لقراءة اسم العينة",
+    "cases.readSampleHelp": "يجب أن يطابق الاسم ما هو مكتوب في الملف. لا يُرفع شيء بعد.",
+    "cases.samplesInFile": "العينات في الملف:",
+    "cases.uploadPicked": "رفع {name}",
+    "callerAcceptance.title": "هذا الملف ينتظر مدير المختبر",
+    "callerAcceptance.waiting": "يمكن بدء التحليل بعد أن يقبل مدير المختبر أداة الاستدعاء هذه. تم إبلاغ المديرين؛ يفتحون هذه الحالة ويقررون هنا.",
+    "callerAcceptance.explain": "تكتب أداة الاستدعاء هذا الحقل بطريقة تختلف عن معيار VCF. يحفظه SIRALOOM كما هو ولا يستخدمه في الحساب. اقبله إذا تحقق مختبرك من صلاحية هذه الأداة.",
+    "callerAcceptance.sop": "مرجع إجراء التشغيل القياسي",
+    "callerAcceptance.reason": "السبب (10 أحرف على الأقل)",
+    "callerAcceptance.all": "القبول لكل ملفات هذا الإصدار من الأداة حتى لا يُسأل عنه مجددًا",
+    "callerAcceptance.accept": "قبول",
+    "callerAcceptance.reject": "عدم قبول هذا الملف",
+    "fileCheck.caller": "أداة استدعاء المتغيرات",
+    "fileCheck.samples": "العينات في الملف",
+    "fileCheck.records": "سجلات المتغيرات",
+    "fileCheck.build": "الجينوم المرجعي في الملف",
+    "fileCheck.format": "الصيغة",
+    "fileCheck.technical": "التفاصيل التقنية",
+    "work.waitingDirector": "بانتظار قبول المدير لأداة الاستدعاء",
     "expertPanels.completed": "{n} منها قُرئت بشكل أكمل وتحتاج إلى اعتماد من جديد.",
     "cutoffs.manualList": "قواعد تبقى للمراجع",
     "expertPanels.title": "قواعد لجان الخبراء",
@@ -5373,7 +5562,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "candidates.part.inheritance": "الوراثة",
     "candidates.part.family": "العائلة",
     "phenotypeIntake.noteSection": "من الملاحظة السريرية",
-    "phenotypeIntake.noteHelp": "الصق ملاحظة الإحالة أو العيادة. يجد SIRALOOM مصطلحات HPO المكتوبة فيها (مع تمييز النفي ونتائج الأقارب). لا يُسجل شيء حتى تقبل المصطلح، ولا تُحفظ الملاحظة.",
+    "phenotypeIntake.noteHelp": "الصق ملاحظة الإحالة أو العيادة. يجد SIRALOOM مصطلحات HPO المكتوبة فيها (مع تمييز النفي ونتائج الأقارب). لا يُسجل شيء حتى تقبل المصطلح؛ عندها تُحفظ جملته فقط، وليس الملاحظة كاملة.",
     "phenotypeIntake.noteFind": "البحث عن مصطلحات HPO",
     "phenotypeIntake.noteAccept": "قبول",
     "phenotypeIntake.noteAdded": "أُضيف",
@@ -6071,7 +6260,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.pipeline": "خط المعالجة",
     "workspace.caseSection": "الحالة",
     "workspace.caseId": "معرّف الحالة",
-    "workspace.specimenSection": "العينة",
+    "workspace.specimenSection": "العينات",
     "workspace.blood": "دم",
     "workspace.saliva": "لعاب",
     "workspace.buccal": "مسحة شدقية",
@@ -6080,7 +6269,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.phaseOne": "المرحلة 1",
     "workspace.choose": "اختيار",
     "workspace.artifactId": "معرّف الأثر",
-    "workspace.executionSection": "التنفيذ",
+    "workspace.executionSection": "التحاليل",
     "workspace.interpretationSection": "التفسير",
     "workspace.position": "الموضع",
     "workspace.refAlt": "المرجع / البديل",

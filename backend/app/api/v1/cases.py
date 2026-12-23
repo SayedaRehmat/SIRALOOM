@@ -21,6 +21,7 @@ from backend.app.auth.authorization import (
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.domain.analysis_archive import archive_public
 from backend.app.domain.case_change import create_case_change_candidates
+from backend.app.domain.clinical_input_snapshot import clinical_changes_since
 from backend.app.domain.case_workspace import CaseUpdate, SpecimenCreate, SpecimenPloidyEvidenceCreate
 from backend.app.domain.sample_ploidy_policy import PloidyPolicyValidationError, parse_sample_ploidy_evidence
 from backend.app.domain.enums import CaseStatus
@@ -34,12 +35,16 @@ router = APIRouter(prefix="/cases", tags=["cases"])
 
 def _stage(db: Session, case: Case, latest: Analysis | None) -> str:
     """Where the case is now (the stored status only follows the intake and stays at "ready for analysis")."""
-    from backend.app.application.work_dashboard import case_stage
+    from backend.app.application.work_dashboard import case_stage, ready_for_signature, waiting_for_director
     from backend.app.infrastructure.db.models import Report
 
     statuses = set(db.scalars(select(Report.status).where(Report.analysis_id == latest.id)).all()) if latest else set()
+    if "DRAFT" in statuses and latest.id not in ready_for_signature(db, [latest.id]):
+        statuses.discard("DRAFT")
     stage = case_stage(str(latest.status) if latest else None, statuses)
-    return str(case.status) if stage == "NO_ANALYSIS" else stage
+    if stage != "NO_ANALYSIS":
+        return stage
+    return "DIRECTOR_ACCEPTANCE" if waiting_for_director(db, [case.id]) else str(case.status)
 
 
 def _case_payload(db: Session, case: Case) -> dict:
@@ -68,9 +73,10 @@ def _case_payload(db: Session, case: Case) -> dict:
             "received_datetime": s.received_datetime.isoformat() if s.received_datetime else None, "metadata": s.metadata_json or {},
         } for s in specimens],
         "analyses": [{
-            "analysis_id": str(a.id), "status": a.status, "analysis_type": a.analysis_type,
+            "analysis_id": str(a.id), "status": a.status, "analysis_version": a.analysis_version, "analysis_type": a.analysis_type,
             "workflow_id": a.workflow_id, "workflow_version": a.workflow_version, "reference_build": a.reference_build,
             "created_at": a.created_at.isoformat(), "archive": archive_public(a.archive),
+            "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else [],
         } for a in analyses],
     }
 

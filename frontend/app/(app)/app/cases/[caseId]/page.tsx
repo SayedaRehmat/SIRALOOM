@@ -2,6 +2,7 @@
 
 import { refusalText } from "../../../../../lib/server-text";
 import Link from "next/link";
+import { CallerAcceptance } from "../../../../../components/caller-acceptance";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { getAccessToken } from "../../../../../lib/auth-client";
@@ -56,6 +57,7 @@ export default function CaseDossierPage() {
   const caseId = String(params.caseId ?? "");
   const { t } = useLanguage();
   const [record, setRecord] = useState<CaseRecord | null>(null);
+  const [openToMembers, setOpenToMembers] = useState(false);
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [reportError, setReportError] = useState("");
@@ -114,6 +116,7 @@ export default function CaseDossierPage() {
     if (!caseId) return;
     try {
       const session = await apiFetch("/auth/session");
+      apiFetch("/laboratory-policies").then((rows: any[]) => setOpenToMembers(rows.some(p => p.policy_key === "CASE_ACCESS" && p.status === "ACTIVE" && p.value?.mode === "ALL_MEMBERS_BY_ROLE"))).catch(() => undefined);
       const allowed = canManageCaseAccessRole(session?.role);
       setCanManageCaseAccess(allowed);
       if (!allowed) return;
@@ -240,6 +243,8 @@ export default function CaseDossierPage() {
       {error && <div className="notice error-notice" role="alert">{error}</div>}
       {message && <div className="notice" role="status">{message}</div>}
 
+      {artifacts.filter(item => (item as any).workflow_eligibility === "REVIEW_REQUIRED").map(item => <CallerAcceptance key={item.artifact_id} artifact={item} onDone={() => load(true)} />)}
+
       <section className="panel case-overview-head">
         <div>
           <h2>{String(patient.full_name ?? record.case_identifier)}</h2>
@@ -248,7 +253,7 @@ export default function CaseDossierPage() {
         </div>
         <div className="case-next">
           <span>{t("cases.stage")}</span><strong>{pretty(stage)}</strong>
-          <Link className="primary link-button" href={next[0]} onClick={() => { if (analyses[0]) selectAnalysis(analyses[0]); }}>{t(next[1] as never)}</Link>
+          {stage !== "DIRECTOR_ACCEPTANCE" && <Link className="primary link-button" href={next[0]} onClick={() => { if (analyses[0]) selectAnalysis(analyses[0]); }}>{t(next[1] as never)}</Link>}
         </div>
       </section>
 
@@ -339,7 +344,8 @@ export default function CaseDossierPage() {
 
       {canManageCaseAccess && <section className="panel case-dossier-panel">
         <div className="panel-head"><div><p className="eyebrow">{t("caseAccess.kicker")}</p><h2>{t("caseAccess.title")}</h2></div></div>
-        {caseMembers.length === 0 ? <p className="muted">{t("caseAccess.noMembers")}</p> : <table className="sl-table">
+        {openToMembers && <p>{t("caseAccess.openToMembers")} <Link href="/app/settings">{t("nav.settings" as never)}</Link></p>}
+        {openToMembers ? null : caseMembers.length === 0 ? <p className="muted">{t("caseAccess.noMembers")}</p> : <table className="sl-table">
           <thead><tr><th>{t("caseAccess.member")}</th><th>{t("caseAccess.role")}</th><th>{t("caseAccess.read")}</th><th>{t("caseAccess.write")}</th><th>{t("caseAccess.review")}</th><th /></tr></thead>
           <tbody>{caseMembers.map((member) => {
             const grant = caseGrants.find((item) => item.user_id === member.user_id);

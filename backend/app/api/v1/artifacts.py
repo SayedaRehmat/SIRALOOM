@@ -742,6 +742,8 @@ class CallerSemanticReviewRequest(BaseModel):
     decision: str = Field(pattern=r"^(ACCEPT|REJECT)$")
     reason: str = Field(min_length=10, max_length=2000)
     sop_reference: str | None = Field(default=None, max_length=200)
+    # Accept the same convention for every later file of this caller version.
+    accept_pipeline: bool = False
 
 
 CALLER_SEMANTIC_REVIEW_ROLES = frozenset({"platform_admin", "lab_director"})
@@ -779,6 +781,24 @@ def review_caller_semantics(
         "covered_deviations": reason.get("field_semantic_deviations", []),
         "compatibility_status": reason.get("compatibility_status"),
     }
+    if body.decision == "ACCEPT" and body.accept_pipeline:
+        from backend.app.domain.laboratory_policy import LaboratoryPolicyError, add_caller_pipeline
+
+        if not review["sop_reference"]:
+            raise HTTPException(status_code=422, detail="An SOP reference is required to accept a caller for all files")
+        case_row = db.get(Case, artifact.case_id)
+        try:
+            policy = add_caller_pipeline(
+                db, organization_id=case_row.organization_id, actor_id=principal.user_id,
+                caller_provenance=(metadata.get("validation") or {}).get("caller_provenance") or {},
+                sop_reference=review["sop_reference"], reason=review["reason"])
+        except LaboratoryPolicyError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        AuditService(db).record(
+            event_type="LABORATORY_POLICY_APPROVED", case_id=None, analysis_id=None, actor_type="HUMAN",
+            actor_id=str(principal.user_id), subject_type="LABORATORY_POLICY", subject_id=str(policy.id), operation="CREATE",
+            after_state={"policy_key": policy.policy_key, "version": policy.version, "value": policy.value}, reason=policy.reason)
+        review["policy_id"], review["policy_version"] = str(policy.id), policy.version
     before = metadata.get("workflow_eligibility")
     metadata["caller_semantic_review"] = review
     metadata["workflow_eligibility"] = "SAMPLE_LEVEL" if body.decision == "ACCEPT" else "INELIGIBLE"

@@ -11,6 +11,7 @@ from backend.app.infrastructure.db.models import (
     Annotation,
     Case,
     CaseAccessGrant,
+    LaboratoryPolicy,
     Evidence,
     InheritanceAssessment,
     Notification,
@@ -35,7 +36,7 @@ def test_case_change_creates_one_candidate_and_notification_per_completed_parent
     Base.metadata.create_all(
         engine,
         tables=[
-            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__,
+            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__, LaboratoryPolicy.__table__,
             Case.__table__, Analysis.__table__, ReanalysisChangeEvent.__table__,
             ReanalysisCandidate.__table__, Notification.__table__,
         ],

@@ -253,10 +253,15 @@ def notifications(
                 raise
             continue
         visible_rows.append(row)
+    candidate_ids = [row.candidate_id for row in visible_rows if row.candidate_id]
+    candidate_status = dict(db.execute(select(ReanalysisCandidate.id, ReanalysisCandidate.status).where(
+        ReanalysisCandidate.id.in_(candidate_ids))).all()) if candidate_ids else {}
     return [{
         "notification_id": str(row.id),
         "notification_type": row.notification_type,
-        "status": row.status,
+        # A change that somebody already acted on needs nobody's attention any more.
+        "status": "READ" if candidate_status.get(row.candidate_id, "PENDING") != "PENDING" else row.status,
+        "candidate_status": candidate_status.get(row.candidate_id),
         "title": row.title,
         "body": row.body,
         "case_id": str(row.case_id) if row.case_id else None,

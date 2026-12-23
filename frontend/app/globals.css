@@ -933,3 +933,25 @@ details.input-panel{align-self:start}.earlier-class{display:block;margin:4px 0;f
 
 .cutoff-list .cutoff-note { display: block; color: var(--muted); }
 .cutoff-quote { margin: 0; white-space: pre-line; }
+
+.caller-acceptance form { display: grid; gap: 12px; margin-top: 8px; }
+.caller-acceptance ul, .file-check ul { margin: 8px 0; padding-inline-start: 18px; }
+.file-check .fact-row dd { font-size: 14px; overflow-wrap: anywhere; }
+.file-check-errors { color: var(--danger, #a33); }
+
+.panels-forms > .panel { min-width: 0; }
+.panels-forms .sl-table { min-width: 0; width: 100%; }
+.panels-forms .sl-table td, .panels-forms .sl-table th { white-space: normal; }
+.qc-profile .sl-table input { width: 96px; }
+.qc-profile { display: grid; gap: 10px; }
+
+.case-bar-warning { margin: 8px 0 0; padding: 10px 14px; border: 1px solid var(--line, #d9c9bd); border-inline-start: 4px solid #b7791f; border-radius: 8px; background: #fffaf0; font-size: 13px; }
+.open-points { margin: 0 0 12px; padding-inline-start: 18px; font-size: 13px; }
+
+.stay-visible { position: sticky; top: 170px; z-index: 4; padding: 10px 14px; border-radius: 8px; background: #fffaf0; border: 1px solid #e3d3c5; }
+details.clinical-card > summary { cursor: pointer; font-weight: 600; }
+
+.siraloom-workspace .shell .workspace-grid.one-column, .workspace-grid.one-column { grid-template-columns: minmax(0, 1fr) !important; }
+.timeline-label small.step-note { color: var(--muted); }
+.working-files { margin-top: 12px; } .working-files > summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.report-comment { display:grid; gap:6px; margin:12px 0; } .report-comment textarea { width:100%; }

@@ -70,6 +70,7 @@ def _verify_report_source_snapshot(db: Session, report: Report, content: dict) -
         projection.pop("audit_summary", None)
         # Who generated the draft is recorded at generation; rebuilding has no actor.
         projection.pop("prepared_by", None)
+        projection.pop("comment", None)
         # Which report this one replaces is decided at sign-out, below.
         projection.pop("revision", None)
         projection["report_version"] = report.report_version

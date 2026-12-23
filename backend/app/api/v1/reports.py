@@ -135,6 +135,8 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
                             "does not agree with the called variant. " + "; ".join(hgvs_problems))
     # Record who prepared the draft (part of the hashed content) for the independent sign-out policy.
     content = {**content, "prepared_by": str(principal.user_id)}
+    if payload.comment and payload.comment.strip():
+        content["comment"] = payload.comment.strip()
     last = db.scalar(
         select(func.max(Report.report_version)).where(
             Report.case_id == analysis.case_id,
@@ -413,7 +415,11 @@ def list_reportability(analysis_id: UUID, db: Session = Depends(get_db), princip
         latest[row.variant_id] = row
     # The class changed after the decision: shown as outdated, so the person can evaluate again.
     outdated = {d.id for d in latest.values() if not is_current_approved_reportability_decision(db, d)}
-    return {"analysis_id": str(analysis_id), "items": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": "OUTDATED" if d.id in outdated else d.status, "disposition": d.disposition, "reasons": d.reasons, "policy_name": d.policy_name, "policy_version": d.policy_version, "review_version": d.review_version, "reviewed_by": str(d.reviewed_by) if d.reviewed_by else None, "approved_at": d.approved_at.isoformat() if d.approved_at else None, "variant": _variant_summary(db, analysis_id, d.variant_id, d.classification_id)} for d in latest.values()]}
+    # A negative analysis has nothing to decide and is still signed out: the server says when all decisions are made.
+    from backend.app.reporting.reportability import final_reportability_state
+
+    complete, open_points = final_reportability_state(db, analysis_id)
+    return {"analysis_id": str(analysis_id), "complete": complete, "open_points": name_variants(db, open_points), "items": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": "OUTDATED" if d.id in outdated else d.status, "disposition": d.disposition, "reasons": d.reasons, "policy_name": d.policy_name, "policy_version": d.policy_version, "review_version": d.review_version, "reviewed_by": str(d.reviewed_by) if d.reviewed_by else None, "approved_at": d.approved_at.isoformat() if d.approved_at else None, "variant": _variant_summary(db, analysis_id, d.variant_id, d.classification_id)} for d in latest.values()]}
 
 @router.post("/reportability/{decision_id}/finalize")
 def finalize_reportability_decision(decision_id: UUID, payload: ReportabilityDecisionRequest, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):

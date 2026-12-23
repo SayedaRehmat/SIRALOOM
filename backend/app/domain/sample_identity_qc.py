@@ -438,15 +438,18 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
     for sample, fingerprint in fingerprints.items():
         matches = fingerprint_matches_in_other_cases(db, analysis, fingerprint)
         identity_matches.extend({"sample": sample, **m} for m in matches)
+        too_few = len(fingerprint) < FINGERPRINT_MIN_SHARED
         db.add(TechnicalQCObservation(
             id=uuid4(), analysis_id=analysis.id, artifact_id=artifact.id, metric_name=FINGERPRINT_METRIC,
             metric_value=float(len(matches)), metric_unit="other cases with the same genotype",
-            status="WARN" if matches else "PASS", source="bcftools query (sampled autosomal SNVs)",
+            status="WARN" if matches else "INSUFFICIENT_DATA" if too_few else "PASS", source="bcftools query (sampled autosomal SNVs)",
             source_version=version,
             metadata_json={"sample": sample, "fingerprint": fingerprint, "sites": len(fingerprint), "matches": matches,
                            "message": (
                                "The genotype matches another case's sample: same person under two cases, or a "
                                "swapped file. Check before reporting." if matches else
+                               f"The file has only {len(fingerprint)} comparable sites, fewer than the {FINGERPRINT_MIN_SHARED} needed: "
+                               "SIRALOOM cannot tell whether this person is already in another case." if too_few else
                                "No other case of this laboratory has the same genotype.")},
         ))
     for row in balance:
