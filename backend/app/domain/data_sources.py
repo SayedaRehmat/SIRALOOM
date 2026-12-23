@@ -211,7 +211,44 @@ def find_files(source: DataSource, listing: Listing) -> list[dict[str, Any]]:
         if source.key == "exomiser" and not exomiser_parts(path, listing):
             item["problem"] = "EXOMISER_PARTS_MISSING"
         out.append(item)
+    if source.key == "gnomad":
+        out = _join_chromosomes(out)
     return sorted(out, key=lambda i: (i["release"] or "", i["file"]), reverse=True)
+
+
+_ONE_CHROMOSOME = re.compile(r"^(?P<set>.+?)\.(?P<chromosome>chr(?:[1-9]|1\d|2[0-2]|X|Y|M))\.(?P<end>vcf\.b?gz)$")
+
+
+def chromosome_set(path: Path, files: list[Path]) -> dict[str, Path]:
+    """gnomAD publishes one file for each chromosome. All files of the same set and folder, by chromosome."""
+    own = _ONE_CHROMOSOME.match(path.name)
+    if not own:
+        return {}
+    found = {}
+    for other in files:
+        match = _ONE_CHROMOSOME.match(other.name)
+        if match and other.parent == path.parent and (match["set"], match["end"]) == (own["set"], own["end"]):
+            found[match["chromosome"]] = other
+    order = [f"chr{c}" for c in [*range(1, 23), "X", "Y", "M"]]
+    return {c: found[c] for c in order if c in found}
+
+
+def _join_chromosomes(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Show the files of one set as one choice."""
+    paths, out, done = [Path(i["path"]) for i in items], [], set()
+    for item in items:
+        members = chromosome_set(Path(item["path"]), paths)
+        if len(members) < 2:
+            out.append(item)
+            continue
+        first = str(next(iter(members.values())))
+        if first in done:
+            continue
+        done.add(first)
+        rows = [i for i in items if i["path"] in {str(p) for p in members.values()}]
+        out.append({**item, "path": first, "file": f"{_ONE_CHROMOSOME.match(Path(first).name)['set']} ({len(members)} chromosomes)",
+                    "size_bytes": sum(r["size_bytes"] for r in rows), "problem": next((r["problem"] for r in rows if r["problem"]), None)})
+    return out
 
 
 def find_predictors(listing: Listing) -> list[dict[str, Any]]:
@@ -367,6 +404,16 @@ def build(source: DataSource, path: Path, *, cache: Path, listing: Listing, rele
             tools |= {"allele_number_sites": str(table), "allele_number_sites_dataset": dataset,
                       "frequency_vcf_scope": "COMPLETE_WITHIN_ALLELE_NUMBER_REGIONS"}
             derivation["allele_number_sites_sha256"] = sha256(table)
+        members = chromosome_set(path, listing.files)
+        if len(members) > 1:
+            progress("CHECKING_FILES")
+            for file in members.values():
+                if not _index(file):
+                    raise DataSourceError(f"{file.name} has no index (.tbi).")
+                if cut_off(file):
+                    raise DataSourceError(f"{file.name} is cut off: its end is missing. Copy or download it again.")
+            tools |= {"chromosome_files": {c: str(p) for c, p in members.items()},
+                      "chromosome_files_sha256": {c: sha256(p) for c, p in members.items()}}
         return registration(source, path, **common, dataset=dataset, toolchain=tools, extra_derivation=derivation)
     if source.key == "exomiser":
         parts = exomiser_parts(path, listing)

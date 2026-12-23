@@ -292,3 +292,19 @@ def test_disease_rna_genes_are_interpreted_and_other_non_coding_transcripts_are_
     assert scope_reason("CLINICAL_CANDIDATES", 0.05, inside, None, {"BPIFB5P"}) == "NON_CODING_NON_SPLICE"
     assert scope_reason("CLINICAL_CANDIDATES", 0.05, "splice_donor_variant,non_coding_transcript_variant", None,
                         {"BPIFB5P"}) == "NON_CODING_NON_SPLICE"
+
+
+def test_a_new_laboratory_policy_does_not_reopen_an_analysis_that_was_already_run(monkeypatch):
+    """Seen in practice: after a change to ALL_VARIANTS a finished case asked for decisions on 14,000 variants without evidence."""
+    from types import SimpleNamespace
+
+    from backend.app.domain import candidate_scope as cs
+
+    policy = {"mode": "CLINICAL_CANDIDATES", "max_population_frequency": 0.05}
+    monkeypatch.setattr(cs, "effective_scope_configuration", lambda db, analysis: {"candidate_scope": dict(policy)})
+    monkeypatch.setattr(cs, "_select_candidates", lambda db, analysis, mode, threshold, panel: cs.CandidateScope(mode, threshold, frozenset(), 1, 0, 0, 0, 0, 0))
+    db, analysis = SimpleNamespace(commit=lambda: None), SimpleNamespace(configuration={}, candidate_scope=None)
+    cs.compute_candidate_scope(db, analysis, refresh=True)
+    policy.update(mode="ALL_VARIANTS", max_population_frequency=0.5)
+    assert cs.compute_candidate_scope(db, analysis).mode == "CLINICAL_CANDIDATES"
+    assert cs.compute_candidate_scope(db, analysis, refresh=True).mode == "ALL_VARIANTS"

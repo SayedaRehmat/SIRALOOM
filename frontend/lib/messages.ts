@@ -1587,6 +1587,9 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.followupDone"
+  | "review.followupCancel"
+  | "review.followupChanged"
   | "triage.parentsDoNotFit"
   | "candidates.part.known"
   | "facts.classification"
@@ -2479,6 +2482,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.followupDone": "Mark as done",
+    "review.followupCancel": "Cancel plan",
+    "review.followupChanged": "The follow-up plan was updated.",
     "triage.parentsDoNotFit": "The patient's genotypes do not fit the recorded parents. A sample may be swapped, or a person in the family tree is not the biological parent. Do not use \"de novo\" or \"one variant from each parent\" until this is solved.",
     "candidates.part.known": "known variant",
     "facts.classification": "Classification",
@@ -4728,6 +4734,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.followupDone": "تمّ التنفيذ",
+    "review.followupCancel": "إلغاء الخطة",
+    "review.followupChanged": "تم تحديث خطة المتابعة.",
     "triage.parentsDoNotFit": "أنماط المريض الجينية لا تتوافق مع الوالدين المسجلين. قد تكون عينة قد بُدّلت، أو أن شخصًا في شجرة العائلة ليس الوالد البيولوجي. لا تعتمد على \"متغير جديد\" أو \"متغير من كل والد\" قبل حل ذلك.",
     "candidates.part.known": "متغير معروف",
     "facts.classification": "التصنيف",

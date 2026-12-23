@@ -436,7 +436,8 @@ class LocalGnomADTabixProvider:
     # per-dataset releases use no suffix.
     SUPPORTED_FIELD_SUFFIXES = frozenset({"", "_joint"})
 
-    def __init__(self, vcf_path: str, field_suffix: str = "", allele_number_sites_path: str | None = None):
+    def __init__(self, vcf_path: str, field_suffix: str = "", allele_number_sites_path: str | None = None,
+                 chromosome_files: dict[str, str] | None = None):
         if field_suffix not in self.SUPPORTED_FIELD_SUFFIXES:
             raise GnomADProviderError(f"Unsupported gnomAD field suffix {field_suffix!r}")
         self.vcf_path = vcf_path
@@ -447,9 +448,31 @@ class LocalGnomADTabixProvider:
         # chrom/pos/AN table for the same dataset as ``vcf_path``.
         self.allele_number_sites_path = allele_number_sites_path
         self.execution_scope = "UNSPECIFIED"
+        # gnomAD publishes one file for each chromosome; a laboratory need not join them (about 170 GB for the exomes).
+        self.chromosome_files = dict(chromosome_files or {})
         self._windows: dict[tuple[str, int], bool] = {}
 
     WINDOW = 1_000_000
+
+    def _file_of(self, chromosome: str) -> str:
+        return self.chromosome_files.get(chromosome, self.vcf_path)
+
+    def _frequency_records(self, regions: list[tuple[str, int]], timeout: int) -> str:
+        """The records at these (chromosome, position) places, each file read once."""
+        import tempfile
+
+        by_file: dict[str, list[tuple[str, int]]] = {}
+        for chromosome, position in regions:
+            by_file.setdefault(self._file_of(chromosome), []).append((chromosome, position))
+        out = []
+        for path, places in by_file.items():
+            with tempfile.NamedTemporaryFile("w", suffix=".regions", delete=False) as handle:
+                handle.writelines(f"{c}\t{p}\t{p}\n" for c, p in places)
+            try:
+                out.append(self._tabix(["-R", handle.name], timeout=timeout, path=path))
+            finally:
+                os.unlink(handle.name)
+        return "".join(out)
 
     def _file_reaches(self, chromosome: str, position: int) -> bool:
         """The frequency file has at least one variant in this megabase.
@@ -461,7 +484,7 @@ class LocalGnomADTabixProvider:
         if key not in self._windows:
             start = key[1] * self.WINDOW + 1
             try:
-                proc = subprocess.Popen(["tabix", self.vcf_path, f"{chromosome}:{start}-{start + self.WINDOW - 1}"],
+                proc = subprocess.Popen(["tabix", self._file_of(chromosome), f"{chromosome}:{start}-{start + self.WINDOW - 1}"],
                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
             except FileNotFoundError as exc:
                 raise GnomADProviderError("tabix executable is not available") from exc
@@ -512,6 +535,7 @@ class LocalGnomADTabixProvider:
             contract.location,
             field_suffix=str(toolchain.get("field_suffix") or ""),
             allele_number_sites_path=str(toolchain.get("allele_number_sites") or "") or None,
+            chromosome_files=toolchain.get("chromosome_files"),
         )
         provider.execution_scope = contract.execution_scope
         return provider
@@ -545,7 +569,8 @@ class LocalGnomADTabixProvider:
         site_an = None
         if self.allele_number_sites_path:
             site_an = self._site_allele_numbers(self._tabix([region], timeout=30, path=self.allele_number_sites_path))
-        return self._observations_or_set_aside(variant, region, self._tabix([region], timeout=30), site_an)
+        return self._observations_or_set_aside(
+            variant, region, self._tabix([region], timeout=30, path=self._file_of(variant.chromosome)), site_an)
 
     def _observations_or_set_aside(self, variant, region, stdout, site_an=None) -> list[PopulationObservationData]:
         """Observations for one variant; a source record SIRALOOM cannot read is set aside, not fatal.
@@ -599,7 +624,7 @@ class LocalGnomADTabixProvider:
                 fh.write(f"{chrom}\t{pos}\t{pos}\n")
             regions_path = fh.name
         try:
-            stdout = self._tabix(["-R", regions_path], timeout=max(60, 30 + len(positions) // 20))
+            stdout = self._frequency_records(positions, timeout=max(60, 30 + len(positions) // 20))
             site_an = None
             if self.allele_number_sites_path:
                 site_an = self._site_allele_numbers(self._tabix(

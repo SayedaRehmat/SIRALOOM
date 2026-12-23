@@ -620,6 +620,10 @@ def qualify_resource(
             from backend.app.domain.release_probe import probe_gnomad
 
             probe = probe_gnomad(execution, str(resource.genome_build or "GRCh38"))
+            from backend.app.domain.release_probe import _partial_file_notice
+
+            files = (execution.toolchain or {}).get("chromosome_files") or {}
+            _partial_file_notice(probe, "gnomAD", str(execution.location or resource.location), present=set(files) or None)
             checks["release_probe"] = probe
             blockers.extend(b for b in probe.get("blockers", []) if b not in blockers)
     if resource.provider == "VEP":

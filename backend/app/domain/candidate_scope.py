@@ -264,15 +264,21 @@ def compute_candidate_scope(db, analysis, *, refresh: bool = False) -> Candidate
     """The variants interpreted in this analysis.
 
     The workflow computes it when annotation and frequencies are complete (``refresh``) and keeps it on the
-    analysis. Later readers (review, sign-out, report) reuse it while the settings that decided it are the
-    same; after a change of the laboratory's policy it is computed again from the stored data.
+    analysis. Later readers (review, sign-out, report) use the settings the analysis was run with: a later change
+    of the laboratory's policy is for new analyses. Before, it reopened finished cases with variants for which no
+    evidence had been collected. Another gene panel of the case is still applied at once.
     """
-    mode, threshold = scope_policy(effective_scope_configuration(db, analysis))
+    kept = getattr(analysis, "candidate_scope", None)
+    kept = kept if isinstance(kept, dict) and not refresh else {}
+    used = kept.get("key") or {}
+    if used and not (analysis.configuration or {}).get("candidate_scope"):
+        mode, threshold = used["mode"], used["threshold"]
+    else:
+        mode, threshold = scope_policy(effective_scope_configuration(db, analysis))
     panel = case_scope_panel_genes(db, analysis)
     key = _scope_key(mode, threshold, panel)
     if not refresh:
-        kept = getattr(analysis, "candidate_scope", None)
-        if isinstance(kept, dict) and kept.get("key") == key:
+        if kept.get("key") == key and "variant_ids" in kept:
             ids = kept["variant_ids"]
             return CandidateScope(mode, threshold, None if ids is None else frozenset(UUID(i) for i in ids), *kept["counts"])
     scope = _select_candidates(db, analysis, mode, threshold, panel)
@@ -281,7 +287,9 @@ def compute_candidate_scope(db, analysis, *, refresh: bool = False) -> Candidate
             "key": key,
             "variant_ids": None if scope.variant_ids is None else sorted(str(i) for i in scope.variant_ids),
             "counts": [getattr(scope, f.name) for f in fields(scope)][3:],
-        } if scope.variant_ids is None or len(scope.variant_ids) <= MAX_KEPT_VARIANTS else None
+        } if scope.variant_ids is None or len(scope.variant_ids) <= MAX_KEPT_VARIANTS else {
+            "key": key,  # too many to keep: only the settings
+        }
         db.commit()
     return scope
 
