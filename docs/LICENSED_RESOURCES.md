@@ -12,6 +12,8 @@ freezes the exact version into each analysis, and prints it in the report's reso
 | CADD scores (VEP plugin) | Free for non-commercial use; commercial licence via UW CoMotion | VEP plugin `CADD` | Refused unless the licence is recorded, as for SpliceAI. |
 | AlphaMissense (VEP plugin) | CC BY 4.0 since 13 March 2024 (commercial use permitted with attribution) | VEP plugin `AlphaMissense` | Missense pathogenicity score, shown to the reviewer. |
 | REVEL 1.3 (VEP plugin) | Confirm the terms on the REVEL site before use | VEP plugin `REVEL` | Calibrated PP3/BP4 (Pejaver et al. 2022, Table 2) when the specification configures it. |
+| Exomiser program and data | Program: AGPL-3.0. The data combine several sources with their own terms. A lawyer should confirm the use inside a sold product; the laboratory installs it itself | phenotype prioritisation resource | Ranking of genes by the patient's phenotype. Never an ACMG criterion. |
+| HGNC gene names | Free to use; confirm on genenames.org | gene name table | Older gene names in panels, files and policies. |
 | NMD (VEP plugin) | Ensembl, Apache-2.0, no data file | VEP plugin `NMD` | NMD prediction for the PVS1 nonsense/frameshift branch. |
 
 ## Registering a licensed source

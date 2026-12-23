@@ -25,7 +25,7 @@ results. Every message is stored in the message log (Settings → LIMS and hospi
 Fields used: patient identifier (PID-3), name (PID-5), birth date (PID-7), sex (PID-8); placer order number
 (ORC-2/OBR-2, becomes the case identifier); test code (OBR-4); ordering provider (OBR-16); indication (OBR-31);
 diagnoses (DG1-3); phenotypes as HPO-coded OBX values; specimen identifier, type and collection time (SPM-2, -4,
--17). The order creates the case and specimen; the laboratory confirms the phenotypes and attaches the VCF
+-17). The order creates the case and specimen; the laboratory completes the ordered specimen with its VCF sample name (New case, ordered case), confirms the phenotypes and attaches the VCF
 (upload or import from laboratory storage).
 
 A message is processed once per message control ID (MSH-10): a resent message returns the original

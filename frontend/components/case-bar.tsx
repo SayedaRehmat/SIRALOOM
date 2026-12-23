@@ -26,6 +26,14 @@ export function CaseBar() {
   const [analysisId, setAnalysisId] = useState("");
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
+    // A link may name the case (?case=…): it replaces the case opened before, together with its name and analysis.
+    const linked = new URLSearchParams(window.location.search).get("case");
+    if (linked && linked !== window.localStorage.getItem("siraloom.case_id")) {
+      window.localStorage.setItem("siraloom.case_id", linked);
+      window.localStorage.removeItem("siraloom.case_identifier");
+      window.localStorage.removeItem("siraloom.analysis_id");
+      window.dispatchEvent(new Event("siraloom-case"));
+    }
     const read = () => {
       setCaseId(window.localStorage.getItem("siraloom.case_id") ?? "");
       setIdentifier(window.localStorage.getItem("siraloom.case_identifier") ?? "");
@@ -46,10 +54,13 @@ export function CaseBar() {
       const rows = (Array.isArray(data?.analyses) ? data.analyses : []).slice().sort((a: any, b: any) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
       setAnalyses(rows);
       setPriority(data?.priority ?? "ROUTINE");
+      if (data?.case_identifier) { setIdentifier(data.case_identifier); window.localStorage.setItem("siraloom.case_identifier", data.case_identifier); }
       const stored = window.localStorage.getItem("siraloom.analysis_id") ?? "";
       if (rows.length && !rows.some((r: any) => r.analysis_id === stored)) {
         window.localStorage.setItem("siraloom.analysis_id", rows[0].analysis_id);
         setAnalysisId(rows[0].analysis_id);
+        // The page below was drawn without an analysis: show the newest one now, not only after the next visit.
+        if (pathname !== `/app/cases/${caseId}`) window.location.reload();
       }
     }).catch(() => undefined);
     return () => { cancelled = true; };

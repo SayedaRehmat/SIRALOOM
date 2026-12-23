@@ -1,4 +1,9 @@
-# SIRALOOM laboratory installation and deployment
+# SIRALOOM deployment from source code (developers)
+
+> **Laboratories: do not use this page.** Install the delivered package with
+> [the Installation Guide](../product/INSTALLATION_GUIDE.md): Docker, Apptainer/Singularity or Kubernetes, built-in
+> accounts or your own single sign-on, no Firebase. This page describes the older source-code deployment with Firebase
+> sign-in and is kept for developers.
 
 This guide deploys the **full SIRALOOM application** on laboratory-controlled infrastructure: Next.js workspace/public routes, FastAPI, PostgreSQL, Redis, Celery worker and single Celery Beat scheduler, local artifact storage, read-only reference data and a persistent resource cache. It is a deployment procedure, not a statement of clinical validation.
 

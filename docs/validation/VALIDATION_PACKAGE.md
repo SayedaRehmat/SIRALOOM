@@ -119,6 +119,10 @@ reviewer sees a benign-side computational criterion on a causal variant; predict
 its score and predictor so the reviewer can weigh it.
 The remaining 64 cases are to be run on a laboratory server.
 
+**22-23 December (rc61):** the ranking of the same 32 patients, two disease variants that were missing from
+the list and their correction, and the repeated GATK whole genome (0 of 3,934,837 variants lost, 2 h 29 min) are in
+`LAB_RUN_2026-12-17.md`, sections 8 and 9. This replaces the open GATK item of section 4b.
+
 ## 4b. Validation-laboratory run, 15–16 December 2026 (rc44)
 
 Recorded as found, including what did not finish.
