@@ -1387,7 +1387,13 @@ if Celery is not None:
                         # The PENDING dispatch stays in the durable outbox; the
                         # outbox relay publishes it on its next pass.
                         pass
-            return {"inspected": inspected, "recovered": recovered}
+            from backend.app.application.case_followups import lost_followups
+
+            lost = lost_followups(db, older_than=datetime.now(timezone.utc) - stale_after)
+            db.rollback()
+            for analysis_id in lost:
+                _start_case_followups(str(analysis_id))
+            return {"inspected": inspected, "recovered": recovered, "followups_restarted": [str(i) for i in lost]}
         finally:
             db.close()
 
@@ -2049,12 +2055,14 @@ if Celery is not None:
         from uuid import UUID as _UUID
 
         from backend.app.domain.family_genotypes import (
-            FamilyGenotypeError, import_family_genotypes, record_family_import_failure,
+            FamilyGenotypeError, family_import_state, import_family_genotypes, record_family_import_failure,
         )
         from backend.app.infrastructure.db.deadlock import repeat_on_deadlock
         from backend.app.infrastructure.db.session import SessionLocal
 
         with SessionLocal() as db:
+            if actor_id is None and family_import_state(db, _UUID(analysis_id))["status"] != "NOT_RUN":
+                return {"analysis_id": analysis_id, "status": "ALREADY_READ"}  # asked for twice while the queue was full
             try:
                 return repeat_on_deadlock(db, lambda: import_family_genotypes(db, _UUID(analysis_id), actor_id=actor_id))
             except FamilyGenotypeError as exc:

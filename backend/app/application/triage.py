@@ -445,6 +445,9 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     analysed = _analysed_total(db, analysis_id) or len(rows)
     from backend.app.domain.family_genotypes import family_import_state
 
+    from backend.app.application.case_followups import family_results_pending
+
+    family_state = "PENDING" if family_results_pending(db, analysis_id) else family_import_state(db, analysis_id).get("status")
     merged_file = bool(parents) and bool(family_import_state(db, analysis_id).get("merged_file"))
     results = []
     for request in requests:
@@ -454,6 +457,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
                 v["parent_calls"] = parents[str(v["variant_id"])]
         result["family_genotypes"] = bool(parents)
         result["family_file_merged"] = merged_file
+        result["family_results"] = family_state
         result["analysed_variants"] = analysed
         results.append(_with_in_house_counts(db, analysis_id, result))
     return results

@@ -25,6 +25,39 @@ def linked_relatives(db, case_id: UUID) -> list:
     return [m for m, s in rows if str((s.metadata_json or {}).get("vcf_sample_name") or "").strip()]
 
 
+def family_results_pending(db, analysis_id: UUID) -> bool:
+    """The analysis is finished, relatives are linked to samples of the file, and their genotypes have not been read yet.
+
+    Until then the ranking and the diagnosis list do not know parental origin, "de novo" or the ill and healthy relatives.
+    """
+    from backend.app.domain.family_genotypes import SOURCE, family_import_state
+    from backend.app.infrastructure.db.models import Analysis, SegregationObservation
+
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None or str(analysis.status) not in FINISHED or not linked_relatives(db, analysis.case_id):
+        return False
+    if family_import_state(db, analysis_id)["status"] != "NOT_RUN":
+        return False
+    return db.scalar(select(SegregationObservation.id).where(SegregationObservation.analysis_id == analysis_id,
+                                                             SegregationObservation.source == SOURCE).limit(1)) is None
+
+
+def lost_followups(db, *, older_than, limit: int = 20) -> list[UUID]:
+    """Analyses waiting for review whose family results never came: the queue lost the message, or its worker stopped."""
+    from backend.app.infrastructure.db.models import Analysis, PedigreeMember
+
+    with_family = select(PedigreeMember.case_id).where(PedigreeMember.is_proband.is_(False), PedigreeMember.specimen_id.is_not(None))
+    ids = db.scalars(select(Analysis.id).where(Analysis.status == "REQUIRES_REVIEW", Analysis.started_at < older_than,
+                                               Analysis.case_id.in_(with_family)).order_by(Analysis.started_at.desc()).limit(500))
+    out: list[UUID] = []
+    for analysis_id in ids:
+        if family_results_pending(db, analysis_id):
+            out.append(analysis_id)
+            if len(out) == limit:
+                break
+    return out
+
+
 def start_followups(db, analysis_id: UUID, *, family_task, prioritisation_task, identity_task=None) -> list[str]:
     from backend.app.application.phenotype_prioritisation import PrioritisationError, request_run
     from backend.app.domain.family_genotypes import SOURCE

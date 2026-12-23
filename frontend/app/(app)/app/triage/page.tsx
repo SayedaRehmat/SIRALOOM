@@ -14,7 +14,7 @@ type TriageVariant = {
   consequence: string; protein_change: string; impact: string; zygosity: string; triage_frequency: number | null;
   triage_frequency_source: string | null; clinvar_significance: string; classification: string; tier: string; tier_reasons: string[]; parental_origin?: string; compound_heterozygous_phase?: string; parent_calls?: Partial<Record<"mother" | "father", { genotype: string | null; depth: number | null; quality: number | null }>>; phenotype_rank: number | null; phenotype_score: number | null; exomiser_combined_score: number | null; in_house_cases?: number; in_house_cases_total?: number;
 };
-type TriageResult = { family_genotypes?: boolean; parentage_doubtful?: boolean; family_file_merged?: boolean; phenotype_prioritisation?: { exomiser_version?: string; genome_data_version?: string; phenotype_data_version?: string; phenotype_evidence?: string; hpo_terms?: { present: string[] } } | null; case_panels?: { name: string; version: string }[]; analysed_variants: number; no_call_variants?: number; tier_counts: Record<string, number>; basis: Record<string, string>; request: { frequency_threshold: number }; variants: TriageVariant[] };
+type TriageResult = { family_genotypes?: boolean; family_results?: string; parentage_doubtful?: boolean; family_file_merged?: boolean; phenotype_prioritisation?: { exomiser_version?: string; genome_data_version?: string; phenotype_data_version?: string; phenotype_evidence?: string; hpo_terms?: { present: string[] } } | null; case_panels?: { name: string; version: string }[]; analysed_variants: number; no_call_variants?: number; tier_counts: Record<string, number>; basis: Record<string, string>; request: { frequency_threshold: number }; variants: TriageVariant[] };
 
 const MODELS = ["ANY", "AUTOSOMAL_DOMINANT", "AUTOSOMAL_RECESSIVE", "X_LINKED"] as const;
 const tierClass = (tier: string) => tier === "TIER_1" ? "danger" : tier === "TIER_2" ? "active" : "neutral";
@@ -55,6 +55,14 @@ export default function TriagePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (analysisId) void run(); }, [analysisId]);
 
+  // Family results come a little after the analysis: read the list again until they are there.
+  useEffect(() => {
+    if (result?.family_results !== "PENDING") return;
+    const timer = setTimeout(() => { setRankingVersion(v => v + 1); void run(undefined, true); }, 15000);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result]);
+
   const runExomiser = async () => {
     if (!analysisId) { setMessage(t("triage.noAnalysis")); return; }
     setMessage("");
@@ -92,6 +100,8 @@ export default function TriagePage() {
           <div className="queue-badges">{["TIER_1", "TIER_2", "TIER_3", "UNTIERED"].map(tier => <span key={tier} className={`badge ${tierClass(tier)}`}>{pretty(tier)}: {result.tier_counts[tier] ?? 0}</span>)}</div></div>
         {result.phenotype_prioritisation ? <p><strong>{t("triage.prioritisation")}:</strong> Exomiser {result.phenotype_prioritisation.exomiser_version} · {t("triage.dataVersion")} {result.phenotype_prioritisation.genome_data_version}/{result.phenotype_prioritisation.phenotype_data_version}{result.phenotype_prioritisation.phenotype_evidence ? ` · ${t(result.phenotype_prioritisation.phenotype_evidence === "HUMAN_ONLY" ? "policies.rankingHuman" : "policies.rankingAll")}` : ""} · HPO {result.phenotype_prioritisation.hpo_terms?.present?.join(", ")}</p> : <p><small>{t("triage.noPrioritisation")}</small></p>}{result.case_panels?.length ? <p><strong>{t("nav.panels")}:</strong> {result.case_panels.map(p => `${p.name} v${p.version}`).join(", ")}</p> : null}<small>{t("triage.basis")}: {result.basis.impact} · {result.basis.tiering} · {result.basis.frequency} ({t("triage.threshold")} {result.request.frequency_threshold})</small>
         {Boolean(result.no_call_variants) && <p className="quiet">{result.no_call_variants} {t("triage.noCall")}</p>}
+        {result.family_results === "PENDING" && <p className="notice" role="alert">{t("triage.familyPending")}</p>}
+        {result.family_results === "FAILED" && <p className="notice error-notice" role="alert">{t("triage.familyFailed")} <Link href="/app/pedigree">{t("triage.openFamily")}</Link></p>}
         {result.parentage_doubtful && <p className="notice error-notice" role="alert">{t("triage.parentsDoNotFit")}</p>}
         {result.family_file_merged && <p className="notice" role="alert">{t("pedigree.genotypesMerged")}</p>}
         <div className="table-scroll"><table className="data-table triage-table">

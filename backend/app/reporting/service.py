@@ -257,6 +257,10 @@ def final_report_eligibility(
             errors.append(f"Completed evidence stage clinical input snapshot is invalid: {exc}")
 
     if report_type == "CLINICAL_INTERPRETATION":
+        from backend.app.application.case_followups import family_results_pending
+
+        if case is not None and family_results_pending(db, analysis_id):
+            errors.append("The relatives' genotypes have not been read yet: wait a few minutes, or read them on the Family page")
         if case is not None and _settings_require_patient_identification():
             errors.extend(patient_identification_errors({
                 "patient": _report_patient(case.clinical_context), "order": _report_order(case.clinical_context),
@@ -563,10 +567,15 @@ def _annotation_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> lis
 
 
 def _finding_interpretation(classification, review_history: list[dict[str, Any]]) -> dict[str, Any]:
-    """The written interpretation for the report: the reviewer's summary, else the approval reason."""
+    """The written interpretation for the report: the reviewer's summary, else the reason given with the
+    classification, else the approval reason (a second reader often writes only "agreed")."""
     summary = ((classification.metadata_json or {}).get("interpretation_summary") or "").strip()
     if summary:
         return {"text": summary, "source": "REVIEWER_INTERPRETATION"}
+    metadata = classification.metadata_json or {}
+    rationale = str(metadata.get("rationale") or "").strip() if metadata.get("decision_mode") == "MANUAL" else ""
+    if rationale:
+        return {"text": rationale, "source": "CLASSIFICATION_REASON"}
     for action in reversed(review_history):
         if action.get("action") == "CLASSIFICATION_APPROVED" and (action.get("reason") or "").strip():
             return {"text": action["reason"].strip(), "source": "APPROVAL_REASON"}

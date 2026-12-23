@@ -436,7 +436,8 @@ def add_case_phenotype(
         hpo_id=body.hpo_id,
         canonical_hpo_id=canonical_hpo_id,
         record_fingerprint=record_fingerprint,
-        label=body.label,
+        # The report prints the name; a sender that gives only the code gets the name from the installed ontology.
+        label=body.label or (ontology_resolution.get("primary_term") or {}).get("label"),
         present=present,
         phenotype_status=body.phenotype_status,
         onset=body.onset,

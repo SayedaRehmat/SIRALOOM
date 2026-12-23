@@ -315,6 +315,7 @@ export const SERVER_TEXT_RULES = [
   r("(\\S+) of (\\S+) variants are not in the population data\\..*", "$1 من أصل $2 متغير غير موجودة في البيانات السكانية. هذا متوقع خارج المناطق التي تغطيها؛ ولا يُقرأ غياب التكرار كصفر أبدًا."),
   r("No candidate variant is left after the frequency and consequence rules.*", "لا يبقى أي متغير مرشح بعد قواعد التكرار والتأثير، لذلك لا توجد أدلة لجمعها."),
   r("The file has only (\\S+) comparable sites, fewer than the (\\S+) needed: .*", "لا يحتوي الملف إلا على $1 موقعًا قابلًا للمقارنة، أقل من $2 المطلوبة: لا يستطيع SIRALOOM معرفة ما إذا كان هذا الشخص موجودًا في حالة أخرى."),
+  r("The relatives' genotypes have not been read yet: .*", "لم تُقرأ أنماط الأقارب الجينية بعد: انتظر بضع دقائق، أو اقرأها من صفحة العائلة"),
   r("De novo candidate \\(absent from both tested parents\\)\\.", "طفرة مستجدة محتملة (غائبة لدى كلا الوالدين المفحوصين)."),
   r("Compound heterozygote confirmed in trans from parental genotypes\\.", "تغاير مركب على النسختين مثبت من أنماط الوالدين الجينية."),
 ];

@@ -440,7 +440,9 @@ def family_genotypes_state(analysis_id: UUID, db: Session = Depends(get_db), pri
     from backend.app.domain.family_genotypes import family_import_state
 
     analysis = get_accessible_analysis(analysis_id, db, principal)
-    return {"analysis_id": str(analysis.id), **family_import_state(db, analysis.id)}
+    from backend.app.application.case_followups import family_results_pending
+
+    return {"analysis_id": str(analysis.id), **family_import_state(db, analysis.id), "pending": family_results_pending(db, analysis.id)}
 
 
 @router.post("/analyses/{analysis_id}/family-genotypes", status_code=202)

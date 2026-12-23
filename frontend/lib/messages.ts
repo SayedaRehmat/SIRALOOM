@@ -1587,6 +1587,10 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.familyPending"
+  | "triage.familyPending"
+  | "triage.familyFailed"
+  | "triage.openFamily"
   | "review.followupDone"
   | "review.followupCancel"
   | "review.followupChanged"
@@ -2482,6 +2486,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.familyPending": "The relatives' results are still being read. Wait for them before you decide: inheritance is not known yet.",
+    "triage.familyPending": "The relatives' results are still being read. This list does not know yet which variants are inherited or new. It is updated by itself when they are ready.",
+    "triage.familyFailed": "The relatives' results could not be read. This list does not use the family.",
+    "triage.openFamily": "Open the Family page",
     "review.followupDone": "Mark as done",
     "review.followupCancel": "Cancel plan",
     "review.followupChanged": "The follow-up plan was updated.",
@@ -4734,6 +4742,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.familyPending": "ما زالت نتائج الأقارب قيد القراءة. انتظرها قبل اتخاذ القرار: الوراثة غير معروفة بعد.",
+    "triage.familyPending": "ما زالت نتائج الأقارب قيد القراءة. لا تعرف هذه القائمة بعد أي المتغيرات موروثة وأيها جديدة. ستُحدَّث تلقائيًا عندما تصبح جاهزة.",
+    "triage.familyFailed": "تعذرت قراءة نتائج الأقارب. لا تستخدم هذه القائمة بيانات العائلة.",
+    "triage.openFamily": "افتح صفحة العائلة",
     "review.followupDone": "تمّ التنفيذ",
     "review.followupCancel": "إلغاء الخطة",
     "review.followupChanged": "تم تحديث خطة المتابعة.",

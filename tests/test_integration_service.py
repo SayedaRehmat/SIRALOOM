@@ -189,3 +189,46 @@ def test_the_specimen_of_an_order_is_completed_and_not_registered_twice(db):
     with pytest.raises(HTTPException) as again:   # a specimen in use is not renamed
         cases.create_specimen(case.id, payload.model_copy(update={"vcf_sample_name": "OTHER"}), db, principal)
     assert again.value.status_code == 409
+
+
+def _fhir(placer, mrn, code="WES-TRIO", reason="Seizures"):
+    return {"resourceType": "Bundle", "type": "transaction", "entry": [
+        {"resource": {"resourceType": "ServiceRequest", "id": "sr1", "status": "active", "intent": "order",
+                      "identifier": [{"type": {"coding": [{"code": "PLAC"}]}, "value": placer}],
+                      "code": {"coding": [{"system": "L", "code": code}]}, "reasonCode": [{"text": reason}],
+                      "subject": {"reference": "Patient/p"}}},
+        {"resource": {"resourceType": "Patient", "id": "p", "identifier": [{"value": mrn}], "name": [{"family": mrn}]}}]}
+
+
+def test_two_fhir_orders_with_the_same_local_id_are_two_orders(db):
+    """Interface engines write the same local id in every bundle: the second patient's order was lost, answered as accepted."""
+    credential, _ = _credential(db)
+    first, status = service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-1", "MRN-1"))
+    second, status2 = service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-2", "MRN-2"))
+    assert (status, status2) == (201, 201) and "ORD-2" in second["issue"][0]["diagnostics"]
+    assert service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-2", "MRN-2")) == (second, 200)
+    assert db.scalar(select(func.count(Case.id))) == 2
+    # The same order with new content is an update, not a repeat.
+    service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-2", "MRN-2", reason="Ataxia"))
+    assert db.scalar(select(Case).where(Case.case_identifier == "ORD-2")).clinical_context["clinical_indication"] == "Ataxia"
+    assert db.scalar(select(func.count(Case.id))) == 2
+
+
+def test_an_order_number_of_another_patient_never_changes_the_case(db):
+    credential, _ = _credential(db)
+    service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-1", "MRN-1"))
+    outcome, status = service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-1", "MRN-2"))
+    assert status == 422 and "another patient" in outcome["issue"][0]["diagnostics"]
+    assert db.scalar(select(Case)).clinical_context["patient"]["medical_record_number"] == "MRN-1"
+
+
+def test_a_refused_order_is_accepted_when_sent_again_after_the_correction(db):
+    credential, _ = _credential(db)
+    text = OML.replace("WES-TRIO^Exome trio", "WGS-NEW^Genome")
+    assert service.receive_hl7_order(db, credential=credential, text=text)[1] == "AE"
+    assert service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-5", "MRN-5", code="WGS-NEW"))[1] == 422
+    set_policy(db, organization_id=db.info["org"], key="ORDER_TEST_CODES", sop_reference="SOP-IT-001", reason="Genome added",
+               actor_id=db.info["user"], value={"codes": [{"code": "WGS-NEW", "resource_profile_id": "WGS_GRCh38_STANDARD"}]})
+    db.commit()
+    assert service.receive_hl7_order(db, credential=credential, text=text)[1] == "AA"
+    assert service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-5", "MRN-5", code="WGS-NEW"))[1] == 201

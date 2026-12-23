@@ -108,3 +108,15 @@ def test_conditions_from_gene_disease_evidence_are_deduplicated():
     ]
     assert _finding_conditions(evidence) == [{"disease": "Lynch syndrome", "mondo_id": None, "omim_id": None, "relationship": None, "inheritance": "AD",
                                               "validity": "Definitive", "source": "ClinGen GDV"}]
+
+
+def test_the_second_readers_note_does_not_replace_the_geneticists_reason():
+    from types import SimpleNamespace
+
+    from backend.app.reporting.service import _finding_interpretation
+
+    history = [{"action": "CLASSIFICATION_APPROVED", "reason": "Agreed"}]
+    manual = SimpleNamespace(metadata_json={"decision_mode": "MANUAL", "rationale": "Stop codon; loss of function causes disease."})
+    assert _finding_interpretation(manual, history) == {"text": "Stop codon; loss of function causes disease.", "source": "CLASSIFICATION_REASON"}
+    manual.metadata_json["interpretation_summary"] = "Text for the report."
+    assert _finding_interpretation(manual, history)["text"] == "Text for the report."

@@ -104,6 +104,13 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
     placer = str(order.get("placer_order_number") or "").strip()
     case = db.scalar(select(Case).where(Case.organization_id == organization_id, Case.case_identifier == placer))
     patient = order.get("patient") or {}
+    if case is not None:
+        known = str((((case.clinical_context or {}).get("patient")) or {}).get("medical_record_number") or "").strip()
+        sent = str(patient.get("identifier") or "").strip()
+        if known and sent and known != sent:
+            # Never put one patient's details on another patient's case.
+            raise OrderRejected(f"Order number {placer!r} already belongs to a case of another patient; "
+                                "check the order number or the patient number")
     full_name = " ".join(p for p in (patient.get("given_name"), patient.get("family_name")) if p) or None
     context = {
         "patient": {"full_name": full_name, "date_of_birth": patient.get("date_of_birth"),
@@ -166,7 +173,11 @@ def receive_hl7_order(db: Session, *, credential, text: str) -> tuple[str, str]:
         if previous.payload != text.strip("\x0b\x1c\r\n "):
             return hl7v2.acknowledgement(message, code="AR", control_id=ack_id,
                                          text="Message control ID was already used for a different message"), "AR"
-        return previous.response or "", "AA" if previous.status == "ACCEPTED" else "AE"
+        if previous.status == "ACCEPTED":
+            return previous.response or "", "AA"
+        # Refused before: the laboratory may have corrected the reason (e.g. mapped the test code), so it is tried again.
+        db.delete(previous)
+        db.flush()
     row = IntegrationMessage(id=uuid4(), organization_id=credential.organization_id, direction="INBOUND",
                              protocol="HL7V2", message_type=message.message_type, control_id=message.control_id,
                              status="ACCEPTED", payload=text.strip("\x0b\x1c\r\n "), created_at=_now(),
@@ -276,10 +287,15 @@ def receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> tu
     except OrderRejected as exc:
         return outcome("error", str(exc)), 422
     payload = json.dumps(bundle, sort_keys=True, separators=(",", ":"))
-    control_id = f"FHIR:{order['message_control_id']}"
+    # Many systems give the request in every bundle the same local id ("sr1"): only the same content is the same order.
+    content = hashlib.sha256(payload.encode()).hexdigest()[:24]
+    control_id = f"FHIR:{order['placer_order_number']}:{content}"
     previous = _existing_message(db, credential.organization_id, "INBOUND", control_id)
     if previous is not None:
-        return json.loads(previous.response or "{}"), 200 if previous.status == "ACCEPTED" else 422
+        if previous.status == "ACCEPTED":
+            return json.loads(previous.response or "{}"), 200
+        db.delete(previous)
+        db.flush()
     row = IntegrationMessage(id=uuid4(), organization_id=credential.organization_id, direction="INBOUND",
                              protocol="FHIR", message_type="ServiceRequest", control_id=control_id, status="ACCEPTED",
                              placer_order_number=order["placer_order_number"], payload=payload, created_at=_now(),
@@ -294,7 +310,14 @@ def receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> tu
         result, status = outcome("error", str(exc)), 422
     row.response = json.dumps(result)
     db.add(row)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()  # the same order arrived twice at once; the other one won
+        previous = _existing_message(db, credential.organization_id, "INBOUND", control_id)
+        if previous is None:
+            raise
+        return json.loads(previous.response or "{}"), 200 if previous.status == "ACCEPTED" else 422
     return result, status
 
 
