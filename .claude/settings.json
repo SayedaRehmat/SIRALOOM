@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__AWS_MCP__aws___run_script",
+      "mcp__AWS_MCP__aws___get_presigned_url"
+    ]
+  }
+}
