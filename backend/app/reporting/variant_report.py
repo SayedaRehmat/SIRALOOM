@@ -80,7 +80,8 @@ def _gene_alternatives(normalized: dict, selected_gene: object | None) -> list[d
     Where genes overlap, the transcript VEP picks may belong to a gene unrelated to the case;
     laboratories report the gene of the indication. Kept for triage to choose by case panel.
     """
-    consequences = normalized.get("consequences") if isinstance(normalized, dict) else None
+    # "hgvs_consequences" is VEP's list in the stored annotation; "consequences" the provider's own name for it.
+    consequences = (normalized.get("hgvs_consequences") or normalized.get("consequences")) if isinstance(normalized, dict) else None
     if not isinstance(consequences, list):
         return []
     by_gene: dict[str, list[dict]] = {}

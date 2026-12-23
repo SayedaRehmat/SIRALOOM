@@ -204,3 +204,85 @@ def test_the_patients_genotype_in_the_second_record_of_an_allele_is_not_hidden_b
     assert [v.sample_call["genotype"] for v in out] == ["0/1", "0/1", "0/1", "0/0"]
     assert out[0].sample_call["repeated_record_genotypes"] == ["./.", "0/1"]
     assert "repeated_record_genotypes" not in out[1].sample_call and "repeated_record_genotypes" not in out[3].sample_call
+
+
+@needs_bcftools
+@pytest.mark.parametrize("options, merged", [("", True), ("-0 ", True), ("-g ref.fa ", False), (None, False)])
+def test_a_merged_family_file_is_recognised(tmp_path, options, merged):
+    from backend.app.domain.family_genotypes import is_merged_file
+
+    text = subprocess.run([BCFTOOLS, "view", _trio(tmp_path)], capture_output=True, text=True, check=True).stdout
+    if options is not None:
+        text = text.replace("#CHROM", f"##bcftools_mergeCommand=merge {options}-Oz -o f.vcf.gz a.vcf.gz b.vcf.gz; Date=Mon\n#CHROM", 1)
+    path = tmp_path / "family.vcf"
+    path.write_text(text)
+    assert is_merged_file(BCFTOOLS, str(path)) is merged
+
+
+def test_only_a_reference_call_without_any_data_counts_as_filled_in():
+    from backend.app.domain.family_genotypes import SampleGenotype, _filled_in
+
+    def call(gt, dp=None, gq=None, ad=None):
+        return SampleGenotype(uuid4(), "MOTHER", gt, dp, gq, ad)
+
+    assert _filled_in(call("0/0")) and _filled_in(call("0|0"))
+    assert not _filled_in(call("0/0", dp=30)) and not _filled_in(call("0/1")) and not _filled_in(call("./."))
+
+
+@needs_bcftools
+def test_no_de_novo_candidate_from_a_merged_file(tmp_path, monkeypatch):
+    """``bcftools merge -0`` writes 0/0 for a parent nobody looked at: the variant must not look de novo."""
+    from backend.app.application.triage import analysis_parental_origins
+    from backend.app.config import settings
+    from backend.app.domain.family_genotypes import family_import_state
+    from backend.app.infrastructure.db.base import Base
+    from backend.app.infrastructure.db.models import (
+        Analysis, Artifact, Case, Organization, PedigreeMember, SegregationObservation, Specimen, User, Variant,
+    )
+    import backend.app.workflows.variant as workflow
+
+    files = []
+    for sample, records in (("KID", [(1000, "A", "G"), (2000, "C", "T")]), ("MOM", [(2000, "C", "T")]), ("DAD", [(9000, "C", "T")])):
+        plain = tmp_path / f"{sample}.vcf"
+        plain.write_text("\n".join([
+            "##fileformat=VCFv4.2", "##contig=<ID=chr2,length=242193529>",
+            '##FORMAT=<ID=GT,Number=1,Type=String,Description="g">', '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="d">',
+            f"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t{sample}",
+            *[f"chr2\t{p}\t.\t{r}\t{a}\t50\tPASS\t.\tGT:DP\t0/1:30" for p, r, a in records]]) + "\n")
+        subprocess.run([BCFTOOLS, "view", "-Oz", "-W", "-o", f"{plain}.gz", str(plain)], check=True)
+        files.append(f"{plain}.gz")
+    vcf = tmp_path / "family.vcf.gz"
+    subprocess.run([BCFTOOLS, "merge", "-0", "-Oz", "-o", str(vcf), *files], check=True)
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'm.db'}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(settings, "bcftools_executable", BCFTOOLS)
+    monkeypatch.setattr(workflow, "_materialize_artifact_for_worker", lambda db, artifact, temporary: vcf)
+    with Session(engine) as db:
+        org = Organization(id=uuid4(), name="Lab")
+        user = User(id=uuid4(), organization_id=org.id, display_name="S", role="bioinformatician", status="ACTIVE")
+        case = Case(id=uuid4(), organization_id=org.id, case_identifier="M-1", status="ACTIVE", clinical_context={}, language="en", created_by=user.id)
+        analysis = Analysis(id=uuid4(), case_id=case.id, analysis_type="VARIANT_INTERPRETATION", workflow_id="variant-v1",
+                            workflow_version="2.1", status="REQUIRES_REVIEW", reference_build="GRCh38", configuration={})
+        db.add_all([org, user, case, analysis]); db.flush()
+        db.add(Artifact(id=uuid4(), case_id=case.id, analysis_id=analysis.id, artifact_type="NORMALIZED_VCF", filename="n.vcf.gz",
+                        media_type="application/gzip", size_bytes=1, sha256="a" * 64, storage_uri="file:///x", genome_build="GRCh38",
+                        validation_status="VALID", created_at=datetime.now(UTC)))
+        for sample, relation in (("KID", None), ("MOM", "MOTHER"), ("DAD", "FATHER")):
+            specimen = Specimen(id=uuid4(), case_id=case.id, specimen_identifier=sample, specimen_type="blood", metadata_json={"vcf_sample_name": sample})
+            db.add(specimen); db.flush()
+            db.add(PedigreeMember(id=uuid4(), case_id=case.id, member_identifier=sample, relationship_to_proband=relation, sex="UNKNOWN",
+                                  affected_status="UNKNOWN", is_proband=relation is None, sampled=True, specimen_id=specimen.id))
+        for pos, ref, alt in ((1000, "A", "G"), (2000, "C", "T"), (9000, "C", "T")):
+            db.add(Variant(id=_vid(pos, ref, alt), genome_build="GRCh38", chromosome="2", position=pos, reference=ref, alternate=alt,
+                           normalization_status="NORMALIZED", canonical_key=canonical_key("GRCh38", "chr2", pos, ref, alt), identifiers={}))
+        db.commit()
+        result = import_family_genotypes(db, analysis.id)
+        assert result["merged_file"] is True and result["not_examined"] == 4
+        origins = analysis_parental_origins(db, analysis.id)
+        assert origins[str(_vid(1000, "A", "G"))] == "UNKNOWN"
+        assert origins[str(_vid(2000, "C", "T"))] == "MATERNAL_ONE_PARENT_TESTED"
+        kept = db.scalars(select(SegregationObservation).where(SegregationObservation.variant_id == _vid(1000, "A", "G"))).all()
+        assert sorted(o.genotype for o in kept) == ["./.", "./.", "0/1"]
+        assert [o.metadata_json.get("genotype_in_file") for o in kept if o.genotype == "./."] == ["0/0", "0/0"]
+        assert family_import_state(db, analysis.id)["merged_file"] is True

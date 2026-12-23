@@ -12,6 +12,7 @@ Published bases used (no SIRALOOM-specific scoring):
   mode of inheritance, Tier 2 = other protein-altering (MODERATE impact) variants in
   panel genes consistent with the mode of inheritance, Tier 3 = rare protein-affecting
   variants outside the panel. Known pathogenic assertions are surfaced in Tier 1.
+  SIRALOOM adds variants beside a splice site (rated LOW by VEP) to Tier 2, or Tier 3 outside the panel.
 * Frequency: gnomAD filtering allele frequency (FAF95 maximum) when available,
   otherwise the group-maximum / global allele frequency, against laboratory-configured
   thresholds per mode of inheritance (defaults below are the laboratory's to change).
@@ -69,6 +70,16 @@ def consequence_impact(consequence: str | None) -> str:
         if IMPACT_ORDER[impact] > IMPACT_ORDER[best]:
             best = impact
     return best
+
+
+# VEP rates these LOW, yet they cause disease by changing splicing (BBS1 c.1110+3G>A). The polypyrimidine tract is left
+# to the splicing predictor: it is long and most changes in it do nothing.
+NEAR_SPLICE_TERMS = frozenset({"splice_donor_5th_base_variant", "splice_donor_region_variant", "splice_region_variant"})
+
+
+def near_splice_site(consequence: object) -> bool:
+    terms = {term.strip().lower() for term in str(consequence or "").replace("&", ",").split(",")}
+    return bool(terms & NEAR_SPLICE_TERMS) and not any(term.startswith("non_coding_transcript") for term in terms)
 
 
 def _is_het(zygosity: str) -> bool:
@@ -207,6 +218,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         impact = consequence_impact(str(row.get("consequence") or ""))
         if in_disease_rna(str(row.get("consequence") or ""), [row.get("gene")]):
             impact = "MODERATE"
+        near_splice = impact == "LOW" and near_splice_site(row.get("consequence"))
         call = sample_calls.get(variant_id) or {}
         zygosity = str(call.get("zygosity") or "UNKNOWN").upper()
         freq, source = _frequency(populations.get(variant_id, {}))
@@ -222,7 +234,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             reasons.append(f"{source} {freq:.2e} ≤ threshold {threshold:g}")
         if not rare and not known:
             continue
-        if IMPACT_ORDER[impact] < IMPACT_ORDER["MODERATE"] and not request.include_low_impact and not known:
+        if IMPACT_ORDER[impact] < IMPACT_ORDER["MODERATE"] and not request.include_low_impact and not known and not near_splice:
             continue
         if zygosity in {"HOMOZYGOUS_REFERENCE", "REFERENCE_CALL"}:
             continue
@@ -284,6 +296,8 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             c.tier, why = "TIER_1", "Loss-of-function (HIGH impact)" + (" in panel gene" if panel else "")
         elif c.impact == "MODERATE" and in_panel:
             c.tier, why = "TIER_2", "Protein-altering (MODERATE impact)" + (" in panel gene" if panel else "")
+        elif c.impact == "LOW" and near_splice_site(c.row.get("consequence")):
+            c.tier, why = ("TIER_2" if in_panel else "TIER_3"), "Near a splice site: it may change splicing (check a splicing prediction or RNA)"
         elif not in_panel and IMPACT_ORDER[c.impact] >= IMPACT_ORDER["MODERATE"]:
             c.tier, why = "TIER_3", "Rare protein-affecting variant outside the selected panel"
         else:
@@ -402,6 +416,9 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     parents = analysis_parent_calls(db, analysis_id)
     calls = get_analysis_sample_calls(db, analysis_id, selection)
     analysed = _analysed_total(db, analysis_id) or len(rows)
+    from backend.app.domain.family_genotypes import family_import_state
+
+    merged_file = bool(parents) and bool(family_import_state(db, analysis_id).get("merged_file"))
     results = []
     for request in requests:
         result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents))
@@ -409,6 +426,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
             if str(v["variant_id"]) in parents:
                 v["parent_calls"] = parents[str(v["variant_id"])]
         result["family_genotypes"] = bool(parents)
+        result["family_file_merged"] = merged_file
         result["analysed_variants"] = analysed
         results.append(_with_in_house_counts(db, analysis_id, result))
     return results

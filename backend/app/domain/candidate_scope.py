@@ -158,8 +158,8 @@ def variant_genes(normalized: dict) -> set[str]:
     """The gene the annotation selected for the variant (the gene ACMG and evidence use).
 
     Normalized annotations carry it as {"symbol": ...} (VEP/GeneBe normalizers) or a string.
-    Overlapping genes of other transcripts are not used for the panel scope: the variant would
-    be classified under the selected gene, not the panel gene.
+    An overlapping gene the variant changes as well counts for the panel (``overlapping_genes``): triage then shows the
+    panel's gene and says so.
     """
     genes: set[str] = set()
     gene = normalized.get("gene")
@@ -171,6 +171,7 @@ def variant_genes(normalized: dict) -> set[str]:
         for key in ("gene_symbol", "symbol"):
             if normalized.get(key):
                 genes.add(str(normalized[key]))
+    genes.update(str(g) for g in normalized.get("overlapping_genes") or [])
     return {g.strip().upper() for g in genes if g and g.strip()}
 
 
@@ -188,7 +189,23 @@ def scope_facts(normalized: dict) -> dict:
         facts["gene"] = {"symbol": gene.get("symbol")} if isinstance(gene, dict) else gene
     if normalized.get("annotation_quarantine"):
         facts["annotation_quarantine"] = True
+    overlapping = _damaged_overlapping_genes(normalized)
+    if overlapping:
+        facts["overlapping_genes"] = overlapping
     return facts
+
+
+def _damaged_overlapping_genes(normalized: dict) -> list[str]:
+    """Other genes at the position whose preferred transcript the variant changes too: a panel may name one of them."""
+    from backend.app.domain.consequence_severity import severity
+
+    selected = variant_genes(normalized)
+    return sorted({
+        symbol for item in normalized.get("hgvs_consequences") or [] if isinstance(item, dict)
+        and (item.get("mane_select") or item.get("canonical"))
+        and (symbol := str(item.get("gene_symbol") or item.get("symbol") or "").strip().upper()) and symbol not in selected
+        and severity(item.get("consequence_terms"), symbol)[0] >= 2
+    })
 
 
 KNOWN_DISEASE = "clinvar_known_disease"

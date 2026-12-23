@@ -172,3 +172,27 @@ def test_no_call_and_non_coding_splice_sites_do_not_stand_above_the_patients_var
     result = triage_rows(rows, {}, calls, TriageRequest(), parental_origins={str(ids[3]): "DE_NOVO_CANDIDATE"})
     assert [v["variant_id"] for v in result["variants"]] == [str(ids[2]), str(ids[3]), str(ids[1])]
     assert result["no_call_variants"] == 2
+
+
+def test_a_change_beside_a_splice_site_reaches_the_reviewer():
+    """Night benchmark 2026-12-23: BBS1 c.1110+3G>A, the patient's cause, was missing because VEP rates it LOW."""
+    rows = [row("BBS1", "splice_donor_region_variant,intron_variant"), row("GENE2", "splice_polypyrimidine_tract_variant,intron_variant"),
+            row("LNC", "splice_region_variant,non_coding_transcript_exon_variant")]
+    calls = ["HOMOZYGOUS_ALTERNATE"] * 3
+    result = _run(rows, [pop(None)] * 3, calls, inheritance_model="AUTOSOMAL_RECESSIVE")
+    assert [(v["gene"], v["tier"]) for v in result["variants"]] == [("BBS1", "TIER_2")]
+    assert "splice site" in result["variants"][0]["tier_reasons"][0]
+    outside = _run(rows[:1], [pop(None)], calls[:1], inheritance_model="AUTOSOMAL_RECESSIVE", panel_genes=frozenset({"OTHER"}))
+    assert [v["tier"] for v in outside["variants"]] == ["TIER_3"]
+
+
+def test_the_stored_annotation_offers_the_overlapping_gene_of_a_panel():
+    from backend.app.domain.candidate_scope import scope_facts, variant_genes
+    from backend.app.reporting.variant_report import _gene_alternatives
+
+    stored = {"gene": {"symbol": "GENE1"}, "effect": "stop_gained", "hgvs_consequences": [
+        {"gene_symbol": "GENE1", "canonical": 1, "mane_select": "NM_1", "transcript_id": "T1", "consequence_terms": ["stop_gained"]},
+        {"gene_symbol": "PANELGENE", "canonical": 1, "mane_select": "NM_2", "transcript_id": "T2", "consequence_terms": ["missense_variant"]},
+        {"gene_symbol": "FAR", "canonical": 1, "mane_select": "NM_3", "transcript_id": "T3", "consequence_terms": ["downstream_gene_variant"]}]}
+    assert [a["gene"] for a in _gene_alternatives(stored, "GENE1")] == ["FAR", "PANELGENE"]
+    assert variant_genes(scope_facts(stored)) == {"GENE1", "PANELGENE"}

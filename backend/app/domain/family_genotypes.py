@@ -12,9 +12,10 @@ member's genotype (with DP, GQ and AD as called) as a segregation observation wi
 """
 from __future__ import annotations
 
+import re
 import subprocess
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID, uuid4
 
 from backend.app.domain.variant_identity import canonical_key, stable_variant_uuid
@@ -58,13 +59,34 @@ def vcf_samples(bcftools: str, vcf_path: str) -> list[str]:
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
+def is_merged_file(bcftools: str, vcf_path: str) -> bool:
+    """True when single-sample VCFs were put side by side with ``bcftools merge`` instead of being called together.
+
+    In such a file a relative without a record at a site was not examined there; that is not a reference genotype.
+    Merging gVCFs (``-g``/``--gvcf``) keeps the reference blocks, so it is not reported.
+    """
+    result = subprocess.run([bcftools, "view", "-h", vcf_path], capture_output=True, text=True, timeout=600)
+    if result.returncode != 0:
+        raise FamilyGenotypeError(f"bcftools could not read the VCF header: {result.stderr.strip()[:300]}")
+    commands = [line.split("=", 1)[1].split("; Date=")[0].split() for line in result.stdout.splitlines()
+                if line.startswith("##bcftools_mergeCommand=")]
+    return any(not any(re.match(r"--gvcf|-[a-z0-9]*g", word) for word in command) for command in commands)
+
+
+def _filled_in(call: SampleGenotype) -> bool:
+    """A 0/0 that ``bcftools merge -0`` wrote for a sample without any data at the site."""
+    return (call.genotype or "").replace("|", "/") in {"0/0", "0"} and call.depth is None \
+        and call.genotype_quality is None and call.allele_depths is None
+
+
 def read_family_genotypes(bcftools: str, vcf_path: str, samples: list[str], genome_build: str):
     """Yield every listed sample's call at every record, keyed by SIRALOOM's canonical variant id."""
     if not samples:
         return
+    # Not every caller writes GQ or AD: a field the header does not define is read as missing.
     fmt = "%CHROM\t%POS\t%REF\t%ALT[\t%GT\t%DP\t%GQ\t%AD]\n"
     proc = subprocess.Popen(
-        [bcftools, "query", "-s", ",".join(samples), "-f", fmt, vcf_path],
+        [bcftools, "query", "--allow-undef-tags", "-s", ",".join(samples), "-f", fmt, vcf_path],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
     assert proc.stdout is not None
@@ -164,6 +186,7 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
         vcf = str(_materialize_artifact_for_worker(db, artifact, temporary))
         bcftools = settings.bcftools_executable
         present = set(vcf_samples(bcftools, vcf))
+        merged = is_merged_file(bcftools, vcf)
         missing = sorted(set(members) - present)
         missing_members = sorted(members[s].member_identifier for s in missing)
         samples = sorted(s for s in members if s in present)
@@ -173,7 +196,7 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
         db.execute(delete(SegregationObservation).where(
             SegregationObservation.analysis_id == analysis.id, SegregationObservation.source == SOURCE,
         ))
-        recorded, batch = 0, []
+        recorded, not_examined, batch = 0, 0, []
         for call, repeated in one_call_per_allele(
             read_family_genotypes(bcftools, vcf, samples, str(analysis.reference_build))
         ):
@@ -182,14 +205,19 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
             member = members[call.sample]
             if (call.variant_id, member.id) in reviewed:
                 continue
+            filled = merged and _filled_in(call)
+            genotype = "./." if filled else call.genotype
+            if merged and not member.is_proband and _informative(replace(call, genotype=genotype)) == 0:
+                not_examined += 1
             batch.append(SegregationObservation(
                 id=uuid4(), analysis_id=analysis.id, variant_id=call.variant_id, pedigree_member_id=member.id,
-                genotype=call.genotype, zygosity=_zygosity(call.genotype),
-                phase="PHASED" if call.genotype and "|" in call.genotype else "UNPHASED",
+                genotype=genotype, zygosity=_zygosity(genotype),
+                phase="PHASED" if genotype and "|" in genotype else "UNPHASED",
                 phenotype_status=member.affected_status, source=SOURCE,
                 metadata_json={"vcf_sample_name": call.sample, "DP": call.depth, "GQ": call.genotype_quality,
                                "AD": call.allele_depths, "artifact_id": str(artifact.id),
                                "artifact_sha256": artifact.sha256,
+                               **({"genotype_in_file": call.genotype} if filled else {}),
                                **({"repeated_record_genotypes": repeated} if repeated else {})},
             ))
             if len(batch) >= _BATCH:
@@ -214,12 +242,13 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
         subject_id=str(analysis.id), operation="CREATE",
         after_state={"samples": samples, "missing_samples": missing, "observations": recorded,
                      "members_without_genotypes": missing_members,
+                     "merged_file": merged, "not_examined": not_examined,
                      "scope": "ALL_VARIANTS" if selection is None else "CANDIDATE_VARIANTS",
                      "artifact_id": str(artifact.id)},
     )
     db.commit()
     return {"analysis_id": str(analysis.id), "samples": samples, "missing_samples": missing,
-            "observations": recorded, "source": SOURCE}
+            "observations": recorded, "merged_file": merged, "not_examined": not_examined, "source": SOURCE}
 
 
 ORIGIN_SENTENCES = {
@@ -319,4 +348,5 @@ def family_import_state(db, analysis_id: UUID) -> dict:
     state = event.after_state or {}
     return {"status": "SUCCEEDED", "at": event.occurred_at.isoformat(), "observations": state.get("observations"),
             "samples": state.get("samples") or [], "missing_samples": state.get("missing_samples") or [],
+            "merged_file": bool(state.get("merged_file")), "not_examined": state.get("not_examined") or 0,
             "scope": state.get("scope") or "ALL_VARIANTS"}

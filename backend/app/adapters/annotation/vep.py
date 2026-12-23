@@ -333,10 +333,9 @@ class VEPProvider(ScientificResourceProvider):
                 "--canonical",
                 "--symbol",
                 "--transcript_version",
-                # VEP's documented pick order (MANE Select, MANE Plus Clinical, canonical, APPRIS,
-                # TSL, biotype, CCDS, consequence rank, length) flags one consequence per variant;
-                # SIRALOOM uses it only to break ties between several MANE Select or canonical
-                # transcripts, e.g. where two genes overlap.
+                # VEP's documented pick order (MANE Select, MANE Plus Clinical, canonical, APPRIS, TSL,
+                # biotype, CCDS, consequence rank, length) flags one consequence per variant; SIRALOOM uses
+                # it only between genes the variant affects equally (see _select_display_transcript).
                 "--flag_pick",
             ]
             cmd.extend(["--assembly", build])
@@ -657,7 +656,7 @@ class VEPProvider(ScientificResourceProvider):
                 **({"predictors": plugin_predictions(selected, self.plugins)} if self.plugins else {}),
                 "transcript_selection": {
                     "status": selection_status,
-                    "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL_TIES_BY_VEP_PICK",
+                    "policy": "MANE_SELECT_ELSE_CANONICAL_PER_GENE_THEN_MOST_SEVERE_CONSEQUENCE",
                     "selected_transcript_id": selected.get("transcript_id"),
                 },
                 "_siraloom_annotation_provenance": {
@@ -750,25 +749,41 @@ class VEPProvider(ScientificResourceProvider):
 
     @staticmethod
     def _select_display_transcript(transcripts: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
-        """Unique MANE Select, else unique canonical; ties are broken only by VEP's own pick flag."""
-        mane_select = [item for item in transcripts if item.get("mane_select")]
-        if len(mane_select) == 1:
-            return mane_select[0], "SELECTED_MANE_SELECT"
-        if len(mane_select) > 1:
-            picked = [item for item in mane_select if item.get("pick")]
-            if len(picked) == 1:
-                return picked[0], "SELECTED_MANE_SELECT_BY_VEP_PICK"
-            return {}, "AMBIGUOUS_MANE_SELECT"
+        """The transcript the variant is shown and classified on.
 
-        canonical = [item for item in transcripts if item.get("canonical")]
-        if len(canonical) == 1:
-            return canonical[0], "SELECTED_CANONICAL"
-        if len(canonical) > 1:
-            picked = [item for item in canonical if item.get("pick")]
+        Each gene is represented by its MANE Select transcript, else by its canonical one. When several genes are
+        represented, the one the variant damages most is used. VEP's own pick orders transcripts by quality before
+        consequence, so it can name a neighbour the variant only lies beside: CDK10 c.609-1G>A was reported as
+        "downstream of SPATA2L" and never reached the reviewer. The pick only decides between equal consequences.
+        """
+        from backend.app.domain.consequence_severity import severity
+
+        mane_select = [item for item in transcripts if item.get("mane_select")]
+        mane_genes = {_gene_of(item) for item in mane_select}
+        canonical = [item for item in transcripts if item.get("canonical") and not item.get("mane_select")
+                     and (not mane_select or _gene_of(item) not in mane_genes)]
+        if not mane_select and not canonical:
+            return {}, "NO_PREFERRED_TRANSCRIPT"
+
+        def rank(item: dict[str, Any]) -> tuple[int, bool, int]:
+            impact, order = severity(item.get("consequence_terms"), item.get("gene_symbol") or item.get("symbol"))
+            return impact, bool(item.get("mane_select")), order
+
+        candidates = mane_select + canonical
+        best = max(map(rank, candidates))
+        chosen = [item for item in candidates if rank(item) == best]
+        kind = "MANE_SELECT" if best[1] else "CANONICAL"
+        if len(chosen) > 1:
+            picked = [item for item in chosen if item.get("pick")]
             if len(picked) == 1:
-                return picked[0], "SELECTED_CANONICAL_BY_VEP_PICK"
-            return {}, "AMBIGUOUS_CANONICAL"
-        return {}, "NO_PREFERRED_TRANSCRIPT"
+                return picked[0], f"SELECTED_{kind}_BY_VEP_PICK"
+            if not all(item.get("consequence_terms") for item in chosen):
+                return {}, f"AMBIGUOUS_{kind}"
+            # Equal consequences in several genes: one is shown, the others stay listed as overlapping genes.
+            return min(chosen, key=lambda item: str(item.get("transcript_id") or "")), f"SELECTED_{kind}_AMONG_EQUAL_GENES"
+        if len(candidates) == 1 or len(mane_select) == 1 and best[1] or not mane_select and len(canonical) == 1:
+            return chosen[0], f"SELECTED_{kind}"
+        return chosen[0], f"SELECTED_{kind}_BY_CONSEQUENCE"
 
     def to_evidence(
         self,
@@ -1174,6 +1189,10 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _gene_of(item: dict[str, Any]) -> str:
+    return str(item.get("gene_id") or item.get("gene_symbol") or item.get("symbol") or item.get("transcript_id") or "")
 
 
 def _non_transcript_effect(record: dict) -> str:

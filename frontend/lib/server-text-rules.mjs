@@ -245,6 +245,7 @@ export const SERVER_TEXT_RULES = [
   r("Known pathogenic/likely pathogenic assertion", "مسجل كممرض أو مرجح الإمراض"),
   r("Loss-of-function \\(HIGH impact\\)", "فقدان وظيفة (تأثير مرتفع)"),
   r("Loss-of-function \\(HIGH impact\\) in panel gene", "فقدان وظيفة (تأثير مرتفع) في جين من اللوحة"),
+  r("Near a splice site: it may change splicing \\(check a splicing prediction or RNA\\)", "قريب من موقع التضفير: قد يغيّر التضفير (راجع توقع التضفير أو فحص RNA)"),
   r("Protein-altering \\(MODERATE impact\\)", "يغيّر البروتين (تأثير متوسط)"),
   r("Protein-altering \\(MODERATE impact\\) in panel gene", "يغيّر البروتين (تأثير متوسط) في جين من اللوحة"),
   r("Rare protein-affecting variant outside the selected panel", "متغير نادر يؤثر في البروتين خارج اللوحة المختارة"),

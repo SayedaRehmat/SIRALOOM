@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "pedigree.genotypesMerged"
+  | "pedigree.genotypesNotExamined"
   | "quality.recordsSplit"
   | "phenotypeIntake.orderSection"
   | "phenotypeIntake.orderHelp"
@@ -2421,6 +2423,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "pedigree.genotypesMerged": "The family files were only put together (merged), not called together. Where a relative has no record, nobody looked at that position: SIRALOOM shows it as not tested, never as “does not carry it”. For de novo and segregation, ask for a jointly called file.",
+    "pedigree.genotypesNotExamined": "Relatives’ positions not examined",
     "quality.recordsSplit": "Some records hold more than one change; each change is one variant, so there are more variants than records.",
     "phenotypeIntake.orderSection": "From the test order",
     "phenotypeIntake.orderHelp": "Received with the order from your LIMS. Accept a finding to record it; only recorded findings are used in the analysis.",
@@ -4612,6 +4616,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "pedigree.genotypesMerged": "جُمعت ملفات العائلة معًا (دمج) ولم يُجرَ لها استدعاء مشترك. عندما لا يوجد سجل لأحد الأقارب فهذا يعني أن الموضع لم يُفحص: يعرضه SIRALOOM على أنه غير مفحوص، وليس على أنه «لا يحمله». لتقييم المتغيرات المستجدة والانعزال العائلي اطلب ملفًا باستدعاء مشترك.",
+    "pedigree.genotypesNotExamined": "مواضع لم تُفحص لدى الأقارب",
     "quality.recordsSplit": "تحتوي بعض السجلات على أكثر من تغيير؛ كل تغيير متغير مستقل، لذلك يزيد عدد المتغيرات على عدد السجلات.",
     "phenotypeIntake.orderSection": "من طلب الفحص",
     "phenotypeIntake.orderHelp": "وصلت مع الطلب من نظام المختبر. اقبل العلامة لتسجيلها؛ لا يستخدم التحليل إلا العلامات المسجّلة.",

@@ -241,9 +241,9 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
         </div>
       </div>
 
-      <div className="clinical-card">
+      <details className="clinical-card" open={priorTests.length > 0 || undefined}>
+        <summary>{t("clinicalIntake.priorTesting")} ({priorTests.length})</summary>
         <div className="panel-head">
-          <h4>{t("clinicalIntake.priorTesting")}</h4>
           <button type="button" className="secondary" onClick={() => setPriorTests(current => [...current, emptyPriorTest()])}>{t("clinicalIntake.addPriorTest")}</button>
         </div>
         {priorTests.map((item, index) => (
@@ -278,11 +278,11 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
           </div>
         ))}
         {priorTests.length === 0 && <p className="quiet">{t("clinicalIntake.noPriorTests")}</p>}
-      </div>
+      </details>
 
-      <div className="clinical-card">
+      <details className="clinical-card" open={differentials.length > 0 || undefined}>
+        <summary>{t("clinicalIntake.differentials")} ({differentials.length})</summary>
         <div className="panel-head">
-          <h4>{t("clinicalIntake.differentials")}</h4>
           <button type="button" className="secondary" onClick={() => setDifferentials(current => [...current, emptyDifferential()])}>{t("clinicalIntake.addDifferential")}</button>
         </div>
         {differentials.map((item, index) => (
@@ -306,7 +306,7 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
           </div>
         ))}
         {differentials.length === 0 && <p className="quiet">{t("clinicalIntake.noDifferentials")}</p>}
-      </div>
+      </details>
 
       <div className="clinical-card">
         <h4>{t("clinicalIntake.attestations")}</h4>
@@ -338,8 +338,8 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
         </div>
       </div>
 
-      <div className="clinical-card">
-        <h4>{t("clinicalIntake.history")} ({history.length})</h4>
+      <details className="clinical-card">
+        <summary>{t("clinicalIntake.history")} ({history.length})</summary>
         {history.length === 0 ? <p className="quiet">{t("clinicalIntake.noHistory")}</p> : (
           <div className="stack">
             {history.map(revision => (
@@ -354,7 +354,7 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
             ))}
           </div>
         )}
-      </div>
+      </details>
     </section>
   );
 }

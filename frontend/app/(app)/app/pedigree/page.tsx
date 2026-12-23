@@ -5,7 +5,7 @@ import { apiJson } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 
 type Member = { id: string; member_identifier: string; relationship_to_proband: string; sex: string | null; affected_status: string; is_proband: boolean; sampled: boolean; specimen_id: string | null };
-type GenotypeState = { status: "NOT_RUN" | "SUCCEEDED" | "FAILED" | "READING"; error?: string; at?: string; observations?: number; samples?: string[]; missing_samples?: string[]; scope?: string };
+type GenotypeState = { status: "NOT_RUN" | "SUCCEEDED" | "FAILED" | "READING"; error?: string; at?: string; observations?: number; samples?: string[]; missing_samples?: string[]; merged_file?: boolean; not_examined?: number; scope?: string };
 type Relationship = { id: string; parent_member_id: string; child_member_id: string };
 type Specimen = { specimen_id: string; specimen_identifier: string; metadata?: Record<string, unknown> };
 const RELATIONS = ["PROBAND", "MOTHER", "FATHER", "SIBLING", "BROTHER", "SISTER", "SON", "DAUGHTER", "MATERNAL_GRANDMOTHER", "MATERNAL_GRANDFATHER", "PATERNAL_GRANDMOTHER", "PATERNAL_GRANDFATHER", "AUNT", "UNCLE", "COUSIN", "OTHER"];
@@ -190,6 +190,7 @@ export default function PedigreePage() {
             {!analysisId ? <p>{t("triage.noAnalysis")}</p> : <>
               {genotypes?.status === "SUCCEEDED" && <p role="status">{t("pedigree.genotypesRead")}: {(genotypes.samples ?? []).join(", ")} · {genotypes.observations}{genotypes.scope === "CANDIDATE_VARIANTS" ? ` · ${t("pedigree.genotypesCandidates")}` : ""}</p>}
               {!!genotypes?.missing_samples?.length && <p className="form-message" role="alert">{t("pedigree.genotypesMissing")}: {genotypes.missing_samples.join(", ")}</p>}
+              {genotypes?.merged_file && <p className="form-message" role="alert">{t("pedigree.genotypesMerged")}{genotypes.not_examined ? ` ${t("pedigree.genotypesNotExamined")}: ${genotypes.not_examined}.` : ""}</p>}
               {genotypes?.status === "FAILED" && <p className="form-message" role="alert">{genotypes.error}</p>}
               {genotypes?.status === "NOT_RUN" && <p>{t("pedigree.genotypesNotRun")}</p>}
               <button className="secondary" type="button" disabled={genotypes?.status === "READING"} onClick={() => void readGenotypes()}>{genotypes?.status === "READING" ? t("pedigree.genotypesReading") : t("pedigree.genotypesReadButton")}</button>

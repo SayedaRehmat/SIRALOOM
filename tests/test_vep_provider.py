@@ -336,7 +336,7 @@ def test_vep_prefers_one_mane_select_transcript_over_canonical():
     assert consequence["transcript"] == "ENST_MANE"
     assert consequence["transcript_selection"] == {
         "status": "SELECTED_MANE_SELECT",
-        "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL_TIES_BY_VEP_PICK",
+        "policy": "MANE_SELECT_ELSE_CANONICAL_PER_GENE_THEN_MOST_SEVERE_CONSEQUENCE",
         "selected_transcript_id": "ENST_MANE",
     }
     assert normalize_annotation_payload("VEP", consequence)["transcript_selection"] == consequence[
@@ -379,13 +379,34 @@ def test_vep_does_not_select_first_or_ambiguous_transcript(transcripts, expected
     [
         ([{"transcript_id": "ENST_MANE_1", "mane_select": "NM_1", "gene_symbol": "GENE1", "consequence_terms": ["missense_variant"]},
           {"transcript_id": "ENST_MANE_2", "mane_select": "NM_2", "gene_symbol": "GENE2", "consequence_terms": ["intron_variant"], "pick": 1}],
-         "ENST_MANE_2", "SELECTED_MANE_SELECT_BY_VEP_PICK"),
+         "ENST_MANE_1", "SELECTED_MANE_SELECT_BY_CONSEQUENCE"),
+        # The rest of the patients' miss: CDK10 c.609-1G>A lies 2 kb behind SPATA2L, which VEP picks on transcript quality.
+        ([{"transcript_id": "ENST00000289805", "mane_select": "NM_152339.4", "canonical": 1, "gene_id": "G1", "gene_symbol": "SPATA2L",
+           "consequence_terms": ["downstream_gene_variant"], "pick": 1},
+          {"transcript_id": "ENST00000353379", "mane_select": "NM_052988.5", "canonical": 1, "gene_id": "G2", "gene_symbol": "CDK10",
+           "consequence_terms": ["splice_acceptor_variant"]},
+          {"transcript_id": "ENST00000505733", "gene_id": "G2", "gene_symbol": "CDK10",
+           "consequence_terms": ["splice_acceptor_variant", "non_coding_transcript_variant"]}],
+         "ENST00000353379", "SELECTED_MANE_SELECT_BY_CONSEQUENCE"),
+        # Equal consequences: VEP's pick decides.
+        ([{"transcript_id": "ENST_A", "mane_select": "NM_1", "gene_symbol": "GENE1", "consequence_terms": ["missense_variant"]},
+          {"transcript_id": "ENST_B", "mane_select": "NM_2", "gene_symbol": "GENE2", "consequence_terms": ["missense_variant"], "pick": 1}],
+         "ENST_B", "SELECTED_MANE_SELECT_BY_VEP_PICK"),
+        # An RNA gene that causes disease is used when the neighbour with a MANE transcript is only beside the variant.
+        ([{"transcript_id": "ENST_CCDC107", "mane_select": "NM_1", "gene_symbol": "CCDC107", "consequence_terms": ["upstream_gene_variant"], "pick": 1},
+          {"transcript_id": "ENST_RMRP", "canonical": 1, "gene_symbol": "RMRP", "consequence_terms": ["non_coding_transcript_exon_variant"]}],
+         "ENST_RMRP", "SELECTED_CANONICAL_BY_CONSEQUENCE"),
+        # Any other non-coding gene never takes a variant away from a protein-coding one.
+        ([{"transcript_id": "ENST_COD", "mane_select": "NM_1", "gene_symbol": "GENE1", "consequence_terms": ["intron_variant"]},
+          {"transcript_id": "ENST_AS1", "canonical": 1, "gene_symbol": "GENE1-AS1",
+           "consequence_terms": ["splice_donor_variant", "non_coding_transcript_variant"], "pick": 1}],
+         "ENST_COD", "SELECTED_MANE_SELECT"),
         ([{"transcript_id": "ENST_C1", "canonical": 1, "gene_symbol": "GENE1", "consequence_terms": ["stop_gained"], "pick": 1},
           {"transcript_id": "ENST_C2", "canonical": 1, "gene_symbol": "GENE1-AS1", "consequence_terms": ["non_coding_transcript_exon_variant"]}],
-         "ENST_C1", "SELECTED_CANONICAL_BY_VEP_PICK"),
+         "ENST_C1", "SELECTED_CANONICAL_BY_CONSEQUENCE"),
     ],
 )
-def test_overlapping_gene_ties_are_broken_only_by_vep_pick(transcripts, expected_id, expected_status):
+def test_the_gene_the_variant_damages_most_is_chosen(transcripts, expected_id, expected_status):
     """Regression for the AWS truth-set run: 138 of 1,250 variants (overlapping genes with several
     MANE Select/canonical transcripts) got no gene, transcript or consequence, so triage missed them."""
     consequence = _normalize_consequences(transcripts)
