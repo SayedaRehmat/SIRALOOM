@@ -36,6 +36,8 @@ export const SERVER_TEXT_RULES = [
   r("Genotypes of the relatives: (.+?)\\. Present in the father, not in the mother\\.", "الأنماط الجينية للأقارب: $1. موجود لدى الأب وليس لدى الأم."),
   r("Genotypes of the relatives: (.+?)\\. Present in both parents\\.", "الأنماط الجينية للأقارب: $1. موجود لدى الوالدين كليهما."),
   r("Genotypes of the relatives: (.+)\\.", "الأنماط الجينية للأقارب: $1."),
+  r("(\\d+) candidate variant\\(s\\) have no decision yet: classify each one, or close it as not reported, on the Review tab", "$1 من المتغيرات المرشحة بلا قرار بعد: صنّف كلًا منها أو أغلقه دون إدراجه في التقرير، في تبويب المراجعة"),
+  r("No open candidate was closed in an earlier analysis with the same evidence", "لم يُغلق أي متغير مرشح مفتوح في تحليل سابق بالأدلة نفسها"),
   // Automatic ACMG reasons
   r("This configured specification criterion is not executable by the current SIRALOOM ruleset and has no source assessment\\.", "هذا المعيار غير قابل للتنفيذ آلياً بقواعد SIRALOOM الحالية، ولا يوجد له تقييم من مصدر. يقرره المراجع."),
   r("Not assessed automatically: this criterion rests on functional, family, case or clinical data that a reviewer enters and judges\\.", "لا يُقيَّم آلياً: يعتمد هذا المعيار على بيانات وظيفية أو عائلية أو سريرية يدخلها المراجع ويحكم عليها."),
@@ -186,7 +188,7 @@ export const SERVER_TEXT_RULES = [
   r("Your role on this case does not allow this step", "دورك في هذه الحالة لا يسمح بهذه الخطوة"),
   r("RESOURCE_PLAN_STALE: .*", "تغيرت الموارد المعتمدة منذ إنشاء هذا التحليل. ابدأ إعادة تحليل جديدة لاستخدام الموارد الحالية."),
   // Report preparation and sign-out: what is still missing
-  r("Report generation is blocked until classification review and reportability are finalized: (.*)", "لا يمكن إعداد التقرير بعد؛ المتبقي: {1}"),
+  r("The report cannot be made yet: (.*)", "لا يمكن إعداد التقرير بعد؛ المتبقي: {1}"),
   r("The file holds (\\d+) record\\(s\\) that SIRALOOM does not interpret .*", "يحتوي الملف على $1 سجل لا يفسره SIRALOOM (مثل المتغيرات البنيوية أو عدد النسخ). يجب أن يبيّن شخص مخوّل بتوقيع التقارير كيف تُعالج (تبويب الجودة، سجلات الملف)."),
   r("Every record of this file was interpreted; no statement is needed", "جرى تفسير كل سجلات الملف؛ لا حاجة إلى بيان"),
   r("The counts changed; refresh the page and read them again", "تغيرت الأعداد؛ حدّث الصفحة وراجعها من جديد"),
@@ -194,7 +196,7 @@ export const SERVER_TEXT_RULES = [
   r("Analysis status (\\S+) is not report-eligible", "حالة التحليل ({1}) لا تسمح بإعداد تقرير"),
   r("Clinical report requires an organization-bound assay QC profile", "يحتاج التقرير السريري إلى ملف جودة للفحص معتمد في المختبر"),
   r("Clinical report requires an active assay QC profile with configured rules", "يحتاج التقرير السريري إلى ملف جودة فعّال يتضمن قواعد"),
-  r("Clinical report requires a reviewed technical QC assessment", "يحتاج التقرير السريري إلى تقييم جودة تقنية تمت مراجعته"),
+  r("The quality gate of this analysis has not been checked: open the Quality tab, enter or copy the values and check the gate", "لم تُفحص بوابة الجودة لهذا التحليل: افتح تبويب الجودة وأدخل القيم أو انسخها ثم افحص البوابة"),
   r("Clinical report requires a PASS technical QC assessment \\(current gate: (\\S+)\\)", "يحتاج التقرير السريري إلى تقييم جودة تقنية ناجح (الحالي: {1})"),
   r("Technical QC (?:observations changed after assessment.*|metrics do not match the persisted observations|assessment (?:requires reassessment|does not match) .*)", "تغيرت بيانات الجودة أو قواعدها بعد التقييم؛ أعد تقييم الجودة"),
   r("No variant classification is available for final reporting", "لا يوجد تصنيف لأي متغير يمكن إدراجه في التقرير"),

@@ -86,7 +86,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     from backend.app.application.triage import IMPACT_ORDER, consequence_impact
     from backend.app.infrastructure.db.candidate_set_asides import CandidateSetAside
     from backend.app.infrastructure.db.models import Analysis, Variant
-    from backend.app.review.set_aside import undecided
+    from backend.app.review.set_aside import set_aside_before, undecided
 
     aside = list(db.scalars(select(CandidateSetAside).where(
         CandidateSetAside.analysis_id == analysis_id, CandidateSetAside.withdrawn_at.is_(None),
@@ -104,6 +104,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
         order = _ORDER[suggestion] if suggestion else 2 if rows or impact == 3 else 3.5
         return order, -len(rows), -impact, str(vid)
 
+    before = set_aside_before(db, analysis, state["can_set_aside"])
     ranked = sorted(((vid, suggested_class(rows), rows) for vid, rows in criteria.items()), key=rank)
     shown = ranked[:limit]
     from backend.app.domain.lab_history import lab_history
@@ -118,10 +119,11 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
 
     return {
         "total": len(ranked),
-        "items": [{**described(vid), "suggested_class": suggestion, "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"],
+        "items": [{**described(vid), "suggested_class": suggestion, "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"], "set_aside_before": before.get(vid),
                    "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows]}
                   for vid, suggestion, rows in shown if vid in variants],
         "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),
+        "as_before_total": sum(1 for row in before.values() if row["evidence_unchanged"]),
         "set_aside": [{**described(row.variant_id), "reason_code": row.reason_code, "reason": row.reason,
                        "decided_at": row.decided_at.isoformat()} for row in aside if row.variant_id in variants],
     }

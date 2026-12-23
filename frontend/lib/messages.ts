@@ -1587,6 +1587,11 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "reports.stillNeeded"
+  | "review.asideBefore"
+  | "review.asideEvidenceChanged"
+  | "review.asideAsBefore"
+  | "review.asideAsBeforeHelp"
   | "review.technicalDetails"
   | "reports.comment"
   | "reports.commentHelp"
@@ -2373,6 +2378,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "reports.stillNeeded": "Still needed before this report",
+    "review.asideBefore": "Closed in the earlier analysis",
+    "review.asideEvidenceChanged": "the evidence has changed since then",
+    "review.asideAsBefore": "Close again as in the earlier analysis",
+    "review.asideAsBeforeHelp": "Only variants whose criteria and ClinVar class have not changed. Each keeps its earlier reason. If the patient's findings changed, look at them first.",
     "review.technicalDetails": "Technical details",
     "reports.comment": "Interpretation and recommendations for the report",
     "reports.commentHelp": "Printed in the report as you write it. Example: genetic counselling is recommended; reanalysis can be requested after one year.",
@@ -4516,6 +4526,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "reports.stillNeeded": "ما زال مطلوبًا قبل هذا التقرير",
+    "review.asideBefore": "أُغلق في التحليل السابق",
+    "review.asideEvidenceChanged": "تغيرت الأدلة منذ ذلك الحين",
+    "review.asideAsBefore": "أغلق مجددًا كما في التحليل السابق",
+    "review.asideAsBeforeHelp": "فقط المتغيرات التي لم تتغير معاييرها ولا تصنيفها في ClinVar، ويبقى لكل منها سببه السابق. إذا تغيرت أعراض المريض فراجعها أولًا.",
     "review.technicalDetails": "تفاصيل تقنية",
     "reports.comment": "التفسير والتوصيات للتقرير",
     "reports.commentHelp": "يُطبع في التقرير كما تكتبه. مثال: يُنصح بالاستشارة الوراثية؛ ويمكن طلب إعادة التحليل بعد سنة.",

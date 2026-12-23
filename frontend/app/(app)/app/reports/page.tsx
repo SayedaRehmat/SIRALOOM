@@ -36,7 +36,7 @@ export default function ReportsPage() {
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [complete, setComplete] = useState(false);
-  const [openPoints, setOpenPoints] = useState<string[]>([]);
+  const [blockers, setBlockers] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [reason, setReason] = useState("");
@@ -93,6 +93,13 @@ export default function ReportsPage() {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    if (!loadedAnalysisId || loadedAnalysisId !== analysisId) { setBlockers([]); return; }
+    let live = true;
+    apiFetch(`/analyses/${loadedAnalysisId}/report-readiness?report_type=${reportType}`).then(d => { if (live) setBlockers(d.open_points ?? []); }).catch(() => { if (live) setBlockers([]); });
+    return () => { live = false; };
+  }, [loadedAnalysisId, analysisId, reportType, decisions]);
+
   const load = async () => {
     const requestedAnalysisId = analysisId;
     const request = ++loadRequest.current;
@@ -106,7 +113,7 @@ export default function ReportsPage() {
     try {
       const [r, d] = await Promise.all([apiFetch(`/analyses/${requestedAnalysisId}/reports`), apiFetch(`/analyses/${requestedAnalysisId}/reportability`)]);
       if (request !== loadRequest.current || analysisIdRef.current !== requestedAnalysisId) return;
-      setReports(r.items ?? []); setDecisions(d.items ?? []); setComplete(Boolean(d.complete)); setOpenPoints(d.open_points ?? []);
+      setReports(r.items ?? []); setDecisions(d.items ?? []); setComplete(Boolean(d.complete));
       setSelected((cur) => (d.items ?? []).find((x: Decision) => x.decision_id === cur?.decision_id) ?? (d.items?.[0] ?? null));
       setLoadedAnalysisId(requestedAnalysisId);
       return true;
@@ -186,11 +193,10 @@ export default function ReportsPage() {
 
   return <div className="reports-page">
     <header className="reports-header"><div><p className="eyebrow">{t("reports.eyebrow")}</p><h1>{t("reports.title")}</h1><p className="lead compact">{t("reports.lead")}</p></div></header>
-    <section className="panel reports-controls"><div className="control-grid reports-control-grid"><label data-analysis-field>{t("reports.analysisId")}<input value={analysisId} onChange={e => setAnalysisId(e.target.value.trim())} placeholder={t("reports.analysisId")} /></label><label>{t("reports.type")}<select value={reportType} onChange={e => setReportType(e.target.value)}><option value="CLINICAL_INTERPRETATION">{t("reports.clinical")}</option><option value="ANALYTICAL">{t("reports.analytical")}</option></select></label></div><label className="report-comment">{t("reports.comment")}<textarea rows={3} maxLength={8000} value={comment} onChange={e => setComment(e.target.value)} placeholder={t("reports.commentHelp")} /></label><div className="actions-row"><button className="secondary" onClick={load} disabled={loading}>{loading ? t("reports.loading") : t("reports.refresh")}</button><button className="secondary" onClick={evaluate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.evaluate")}</button><button className="primary" onClick={generate} disabled={!roleResolved||!canEditReports||!analysisReady||!currentReportabilityReady&&reportType!=="ANALYTICAL"&&currentDecisions.length>0}>{t("reports.generate")}</button>{canSignOutReports&&<button className="secondary" onClick={() => void exportClinVar()} title={t("reports.clinvarExportHelp")}>{t("reports.clinvarExport")}</button>}</div>{!roleResolved?<p className="quiet">{t("reports.authorizationChecking")}</p>:!sessionRole?<p className="quiet">{t("reports.authorizationUnavailable")}</p>:!canEditReports?<p className="quiet">{t("reports.writeRoleHelp")}</p>:null}{message && <div className="configuration-notice">{message}</div>}{currentDecisions.some(d=>d.status==="OUTDATED")&&<div className="notice" role="status">{t("reports.outdatedHelp")}</div>}</section>
+    <section className="panel reports-controls"><div className="control-grid reports-control-grid"><label data-analysis-field>{t("reports.analysisId")}<input value={analysisId} onChange={e => setAnalysisId(e.target.value.trim())} placeholder={t("reports.analysisId")} /></label><label>{t("reports.type")}<select value={reportType} onChange={e => setReportType(e.target.value)}><option value="CLINICAL_INTERPRETATION">{t("reports.clinical")}</option><option value="ANALYTICAL">{t("reports.analytical")}</option></select></label></div><label className="report-comment">{t("reports.comment")}<textarea rows={3} maxLength={8000} value={comment} onChange={e => setComment(e.target.value)} placeholder={t("reports.commentHelp")} /></label><div className="actions-row"><button className="secondary" onClick={load} disabled={loading}>{loading ? t("reports.loading") : t("reports.refresh")}</button><button className="secondary" onClick={evaluate} disabled={!roleResolved||!canEditReports||!analysisReady}>{t("reports.evaluate")}</button><button className="primary" onClick={generate} disabled={!roleResolved||!canEditReports||!analysisReady||!currentReportabilityReady&&reportType!=="ANALYTICAL"&&currentDecisions.length>0}>{t("reports.generate")}</button>{canSignOutReports&&<button className="secondary" onClick={() => void exportClinVar()} title={t("reports.clinvarExportHelp")}>{t("reports.clinvarExport")}</button>}</div>{!roleResolved?<p className="quiet">{t("reports.authorizationChecking")}</p>:!sessionRole?<p className="quiet">{t("reports.authorizationUnavailable")}</p>:!canEditReports?<p className="quiet">{t("reports.writeRoleHelp")}</p>:null}{blockers.length > 0 && !currentReports.some(r => r.status === "FINAL") && <div className="notice" role="status"><strong>{t("reports.stillNeeded")}</strong><ul>{blockers.map(b => <li key={b}>{say(b)}</li>)}</ul></div>}{message && <div className="configuration-notice" role="status">{say(message)}</div>}{currentDecisions.some(d=>d.status==="OUTDATED")&&<div className="notice" role="status">{t("reports.outdatedHelp")}</div>}</section>
 
     <div className="reports-grid">
       <section className="panel"><div className="panel-head"><div><div className="section-kicker">{t("reports.section")}</div><h3>{currentDecisions.length} {t("reports.decisions")} · {reportableCount} {t("reports.reportable")}</h3></div><span className={`badge ${currentReportabilityReady ? "success" : "active"}`}>{currentReportabilityReady ? t("reports.finalized") : t("reports.reviewRequired")}</span></div>
-        {analysisReady && !complete && openPoints.length > 0 && <ul className="open-points">{openPoints.map((point, i) => <li key={i}>{say(point)}</li>)}</ul>}
         {!currentDecisions.length ? currentReportabilityReady ? <div className="empty"><strong>{t("reports.negative")}</strong><p>{t("reports.negativeHelp")}</p></div> : <div className="empty"><strong>{t("reports.none")}</strong><p>{t("reports.help")}</p></div> : <div className="decision-list">{currentDecisions.map(d => <button className={`decision-item ${currentSelection?.decision_id === d.decision_id ? "selected" : ""}`} key={d.decision_id} onClick={() => { setSelected(d); setDisposition(d.disposition); }}><div><strong>{variantTitle(d)}</strong><small className="muted" style={{ display: "block" }}>{d.variant?.position ?? d.variant_id}{d.variant?.classification ? ` · ${pretty(d.variant.classification)}` : ""}</small></div><div><span className={`badge ${badgeClass(d.status)}`}>{pretty(d.status)}</span><span className={`badge ${badgeClass(d.disposition)}`}>{pretty(d.disposition)}</span></div></button>)}</div>}
       </section>
 

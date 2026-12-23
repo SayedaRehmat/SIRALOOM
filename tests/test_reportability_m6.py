@@ -282,4 +282,4 @@ def test_unclassified_candidate_in_scope_blocks_the_report(monkeypatch):
                         lambda _db, _a: CandidateScope("CLINICAL_CANDIDATES", 0.02, frozenset({variant.id, candidate}), 2, 2, 0, 0))
     ready, errors = final_reportability_state(db, analysis.id)
     assert not ready
-    assert any("1 variant(s) in the interpretation scope" in e for e in errors)
+    assert any("1 candidate variant(s) have no decision yet" in e for e in errors)

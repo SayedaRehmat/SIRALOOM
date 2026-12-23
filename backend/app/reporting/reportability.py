@@ -307,9 +307,8 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
         unclassified = required - set(latest) - aside
         if unclassified:
             errors.append(
-                f"{len(unclassified)} variant(s) in the interpretation scope "
-                f"({scope.mode}, max population frequency {scope.max_population_frequency}) "
-                "have no decision: classify each one, or set it aside in Review"
+                f"{len(unclassified)} candidate variant(s) have no decision yet: "
+                "classify each one, or close it as not reported, on the Review tab"
             )
     sample_calls = get_analysis_sample_calls(db, analysis_id, set(latest))
     for variant_id in latest:

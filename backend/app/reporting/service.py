@@ -278,7 +278,7 @@ def final_report_eligibility(
                 .order_by(QCAssessment.created_at.desc(), QCAssessment.id.desc())
             )
             if qc is None:
-                errors.append("Clinical report requires a reviewed technical QC assessment")
+                errors.append("The quality gate of this analysis has not been checked: open the Quality tab, enter or copy the values and check the gate")
             else:
                 observation_lineage_valid = True
                 if qc.observation_snapshot is None:
@@ -1369,7 +1369,8 @@ h1 {{ font-size:18pt; font-weight:600; margin:0 0 4mm; }} h2 {{ font-size:12.5pt
 table {{ width:100%; border-collapse:collapse; margin:3mm 0 5mm; font-size:9pt; }}
 th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-align:left; }} th {{ background:#F2E6DF; font-weight:600; }}
 .result {{ border-left:3px solid #94605A; padding:2mm 4mm; background:#F9F5F0; }}
-.finding {{ page-break-inside:avoid; border-top:2px solid #94605A; padding-top:4mm; }}
+.finding {{ border-top:2px solid #94605A; padding-top:4mm; margin-top:7mm; }}
+h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 .small {{ color:#80695E; font-size:8.5pt; }}
 .footer {{ margin-top:8mm; padding-top:4mm; border-top:1px solid #D8CABC; }}
 </style>
@@ -1398,9 +1399,8 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <p>{html.escape(_result_statement(final_result))}</p></div>
 {_result_summary_html(content.get('findings') or [])}
 {signout_details}
+{f"<h2>{'Interpretation and recommendations' if not bilingual else 'Interpretation and recommendations / التفسير والتوصيات'}</h2><p>{html.escape(_recommendations_text(content))}</p>" if _recommendations_text(content) else ''}
 {_clinical_features_html(content)}
-<h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
-<p>{product_scope_statement}</p>
 {''.join(findings_html)}
 {family_context_html}
 <h2>{'Technical Quality Assessment' if not bilingual else 'Technical Quality Assessment / تقييم الجودة التقنية'}</h2>
@@ -1412,11 +1412,12 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 {_resource_versions_html(content.get('resource_versions') or {})}
 <h2>{'Test Scope' if not bilingual else 'Test Scope / نطاق الفحص'}</h2>
 <p>{html.escape(', '.join(f"{p.get('name')} v{p.get('version')} ({p.get('source')})" for p in (content.get('test_scope') or {}).get('gene_panels', [])) or 'No gene panel selected: all genes in the VCF were analysed.')}</p>
+<h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
+<p>{product_scope_statement}</p>
 <h2>{'Limitations' if not bilingual else 'Limitations / القيود'}</h2>
 <p>{html.escape(content['limitations'])}</p>
 <p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
 {_residual_risk_html(content)}
-{f"<h2>{'Interpretation and recommendations' if not bilingual else 'Interpretation and recommendations / التفسير والتوصيات'}</h2><p>{html.escape(_recommendations_text(content))}</p>" if _recommendations_text(content) else ''}
 <h2>{'References' if not bilingual else 'References / المراجع'}</h2>
 <ul>{''.join(f"<li>{html.escape(str(r))}</li>" for r in content.get('references', [])) or '<li>No case-specific references recorded.</li>'}</ul>
 <div class='footer small'>

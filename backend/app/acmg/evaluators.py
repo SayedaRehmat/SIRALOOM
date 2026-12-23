@@ -179,6 +179,11 @@ def _absent_at_called_site(observations: list[dict[str, Any]], *, minimum_allele
     return absent
 
 
+def _in_words(consequence: Any) -> str:
+    """'splice_region_variant, intron_variant' as a person writes it."""
+    return str(consequence or "of another kind").replace("_", " ")
+
+
 def evaluate_pm2(
     observations: list[dict[str, Any]],
     *,
@@ -687,7 +692,7 @@ def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, An
             criterion, False, None, "PATHOGENIC", "NOT_MET",
             f"{criterion} not met: it applies to "
             + ("missense (or same-splice-effect) changes" if criterion == "PS1" else "missense changes")
-            + f" and this variant is {variant.get('consequence')}.",
+            + f" and this variant is {_in_words(variant.get('consequence'))}.",
             metadata={"consequence": variant.get("consequence")},
         )
     if not protein or residue_matches is None:
@@ -775,7 +780,7 @@ def evaluate_pp2_bp1(variant: dict[str, Any], gene_entry: dict[str, Any] | None,
     if terms and "missense_variant" not in terms:
         return EvaluatorResult(criterion, False, None, direction, "NOT_MET",
                                f"{criterion} not met: it applies to missense variants and this variant is "
-                               f"{variant.get('consequence')}.", metadata={"consequence": variant.get("consequence")})
+                               f"{_in_words(variant.get('consequence'))}.", metadata={"consequence": variant.get("consequence")})
     if not terms:
         return EvaluatorResult(criterion, False, None, direction, "REQUIRES_REVIEW",
                                f"{criterion} needs the variant consequence, which is unavailable.")
@@ -849,7 +854,7 @@ def evaluate_pm1(variant: dict[str, Any], gene_entry: dict[str, Any] | None) -> 
     if terms and "missense_variant" not in terms:
         return EvaluatorResult("PM1", False, None, "PATHOGENIC", "NOT_MET",
                                f"PM1 not met: it is applied to missense changes and this variant is "
-                               f"{variant.get('consequence')}.", metadata={"consequence": variant.get("consequence")})
+                               f"{_in_words(variant.get('consequence'))}.", metadata={"consequence": variant.get("consequence")})
     regions = (gene_entry or {}).get("pm1_regions") if "PM1" in ((gene_entry or {}).get("criteria") or []) else None
     if not regions:
         return EvaluatorResult("PM1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",

@@ -218,20 +218,24 @@ def review_awaiting(analysis_id: UUID, db: Session = Depends(get_db), principal:
 class SetAsideRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     variant_ids: list[UUID] | None = Field(default=None, max_length=5000)  # None: every open candidate that may be set aside
-    reason_code: str
+    reason_code: str | None = None
     reason: str | None = Field(default=None, max_length=2000)
+    as_before: bool = False  # close again, with the same reasons, what the earlier analysis of this case closed
 
 
 @router.post("/analyses/{analysis_id}/review-queue/set-aside")
 def set_candidates_aside(analysis_id: UUID, payload: SetAsideRequest, db: Session = Depends(get_db),
                          principal: Principal = Depends(get_current_principal)):
     """Record that candidates were considered and are not reported."""
-    from backend.app.review.set_aside import SetAsideError, set_aside
+    from backend.app.review.set_aside import SetAsideError, repeat_set_aside, set_aside
 
     analysis = get_accessible_analysis(analysis_id, db, principal, "review")
     reviewer = _reviewer(db, principal)
     try:
-        result = set_aside(db, analysis, variant_ids=payload.variant_ids, reason_code=payload.reason_code, reason=payload.reason, user=reviewer)
+        if payload.as_before:
+            result = repeat_set_aside(db, analysis, user=reviewer)
+        else:
+            result = set_aside(db, analysis, variant_ids=payload.variant_ids, reason_code=payload.reason_code or "", reason=payload.reason, user=reviewer)
         # The same as approving the last class: when nothing is left to decide, the workflow goes on to the report steps.
         if analysis.status == "REQUIRES_REVIEW" and classification_gate_complete(db, analysis_id):
             result["workflow_resume_queued"] = resume_analysis(db, analysis_id) is not None

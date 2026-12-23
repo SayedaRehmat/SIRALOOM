@@ -118,7 +118,7 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
         db, analysis_id=analysis.id, report_type=payload.report_type
     )
     if not eligible:
-        raise HTTPException(status_code=409, detail="Report generation is blocked until classification review and reportability are finalized: " + "; ".join(name_variants(db, errors)))
+        raise HTTPException(status_code=409, detail="The report cannot be made yet: " + "; ".join(name_variants(db, errors)))
 
     content = build_report_content(
         db,
@@ -420,6 +420,15 @@ def list_reportability(analysis_id: UUID, db: Session = Depends(get_db), princip
 
     complete, open_points = final_reportability_state(db, analysis_id)
     return {"analysis_id": str(analysis_id), "complete": complete, "open_points": name_variants(db, open_points), "items": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": "OUTDATED" if d.id in outdated else d.status, "disposition": d.disposition, "reasons": d.reasons, "policy_name": d.policy_name, "policy_version": d.policy_version, "review_version": d.review_version, "reviewed_by": str(d.reviewed_by) if d.reviewed_by else None, "approved_at": d.approved_at.isoformat() if d.approved_at else None, "variant": _variant_summary(db, analysis_id, d.variant_id, d.classification_id)} for d in latest.values()]}
+
+@router.get("/analyses/{analysis_id}/report-readiness")
+def report_readiness(analysis_id: UUID, report_type: str = "CLINICAL_INTERPRETATION", db: Session = Depends(get_db),
+                     principal: Principal = Depends(get_current_principal)):
+    """Everything that still stops this report, so that it is known before the draft is asked for."""
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    ready, points = final_report_eligibility(db, analysis_id=analysis.id, report_type=report_type)
+    return {"analysis_id": str(analysis.id), "report_type": report_type, "ready": ready, "open_points": name_variants(db, points)}
+
 
 @router.post("/reportability/{decision_id}/finalize")
 def finalize_reportability_decision(decision_id: UUID, payload: ReportabilityDecisionRequest, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):

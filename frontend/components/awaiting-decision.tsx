@@ -8,9 +8,9 @@ import type { TranslationKey } from "../lib/messages";
 
 type Variant = { variant_id: string; gene: string | null; consequence?: string | null; coding_change?: string | null; protein_change?: string | null;
   chromosome: string; position: number; reference: string; alternate: string };
-type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
+type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; set_aside_before?: { reason_code: string; reason: string | null; evidence_unchanged: boolean } | null; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
 type Aside = Variant & { reason_code: string; reason: string | null; decided_at: string };
-type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; set_aside: Aside[] };
+type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; as_before_total?: number; set_aside: Aside[] };
 
 const REASONS = ["PHENOTYPE_DOES_NOT_FIT", "INHERITANCE_DOES_NOT_FIT", "NOT_ENOUGH_EVIDENCE", "LIKELY_NOT_DISEASE_CAUSING", "TECHNICAL_ARTEFACT", "OTHER"];
 const afterColon = (v?: string | null) => (v ?? "").split(":").pop() ?? "";
@@ -52,6 +52,8 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
   const setAside = (ids: string[] | null) => act(() => apiJson(`/analyses/${analysisId}/review-queue/set-aside`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ variant_ids: ids, reason_code: reasonCode, reason: reason.trim() || null }) }), "review.asideDone");
+  const asBefore = () => act(() => apiJson(`/analyses/${analysisId}/review-queue/set-aside`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as_before: true }) }), "review.asideDone");
   const bringBack = (id: string) => act(() => apiJson(`/analyses/${analysisId}/review-queue/set-aside/${id}`, { method: "DELETE" }), "review.asideUndone");
 
   if (!data || (!data.items.length && !data.set_aside.length && !data.open_total)) return data && noneYet ? <p>{t("review.nothingToClassify")}</p> : null;
@@ -70,6 +72,7 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
               <VariantName v={i}/>
               <div className="queue-badges"><span className="badge neutral">{i.criteria.length === 0 ? t("review.noCriterionYet") : `${t("review.suggested")}: ${i.suggested_class ? label(i.suggested_class) : t("review.suggestedNone")}`}</span></div>
               {(i.earlier ?? []).map(e => <small className="earlier-class" key={e.case_identifier + e.approved_at}>{t("review.earlier")}: <strong>{label(e.classification)}</strong> · <bdi>{e.case_identifier}</bdi>{e.approved_at ? ` · ${new Date(e.approved_at).toLocaleDateString(uiLocale())}` : ""}</small>)}
+              {i.set_aside_before && <small className="earlier-class">{t("review.asideBefore")}: {t(`review.aside.${i.set_aside_before.reason_code}` as TranslationKey)}{i.set_aside_before.reason ? ` · ${i.set_aside_before.reason}` : ""}{i.set_aside_before.evidence_unchanged ? "" : <strong> · {t("review.asideEvidenceChanged")}</strong>}</small>}
               <div className="queue-meta">{i.criteria.map(c => <span key={c.criterion}>{c.criterion} {c.strength ? label(c.strength) : ""}</span>)}</div>
             </a>
           </div>))}</div>
@@ -78,6 +81,7 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
       {canDecide && data.can_set_aside_total > 0 && <div className="set-aside-box">
         <strong>{t("review.asideTitle")}</strong>
         <p className="quiet">{t("review.asideHelp")}</p>
+        {!!data.as_before_total && <div className="actions-row"><button className="secondary" disabled={busy} onClick={asBefore}>{t("review.asideAsBefore")} ({data.as_before_total})</button><small className="quiet">{t("review.asideAsBeforeHelp")}</small></div>}
         <label>{t("review.asideReason")}<select value={reasonCode} onChange={e => setReasonCode(e.target.value)}>
           {REASONS.map(r => <option key={r} value={r}>{t(`review.aside.${r}` as TranslationKey)}</option>)}</select></label>
         <label>{t("review.asideNote")}<input value={reason} onChange={e => setReason(e.target.value)}/></label>

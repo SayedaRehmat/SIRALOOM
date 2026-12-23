@@ -275,7 +275,7 @@ def test_report_is_not_eligible_until_reportability_is_final():
 @pytest.mark.parametrize(
     ("qc_change", "expected_error"),
     [
-        ("missing", "reviewed technical QC assessment"),
+        ("missing", "quality gate of this analysis has not been checked"),
         ("failed", "requires a PASS technical QC assessment"),
         ("stale_profile", "does not match the current assay profile version"),
     ],

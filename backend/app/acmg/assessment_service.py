@@ -455,7 +455,7 @@ class ACMGSpecificationAssessmentService:
                     )
                     if predictor_score is None and predictor_name.casefold() in MISSENSE_ONLY_PREDICTORS and "missense_variant" not in str(variant_context.get("consequence")):
                         result = replace(result, reason=f"{predictor_name} scores missense changes only and this variant is "
-                                                        f"{variant_context.get('consequence') or 'of another kind'}, so the reviewer decides {criterion}.")
+                                                        f"{str(variant_context.get('consequence') or 'of another kind').replace('_', ' ')}, so the reviewer decides {criterion}.")
                     result = _splice_guard_bp4(result, variant_context, predictor_context)
                     result = _with_splicing_prediction(result, variant_context, normalized.get("splice") or {})
                     if (result.metadata or {}).get("splice_evidence") and not result.evidence_ids:

@@ -75,6 +75,49 @@ def undecided(db, analysis) -> dict:
     return {"open": open_ids, "classified": set(classes), "needs_own_decision": needs_own_decision, "can_set_aside": open_ids - set(needs_own_decision)}
 
 
+def set_aside_before(db, analysis, candidates: set[UUID]) -> dict[UUID, dict]:
+    """How open candidates were closed in the latest earlier analysis of the same case, and whether the evidence is still the same."""
+    from backend.app.infrastructure.db.models import Analysis
+    from backend.app.reporting.variant_report import clinvar_by_variant
+    from backend.app.review.awaiting import proposed_criteria
+
+    if not candidates:
+        return {}
+    earlier_id = db.scalar(select(CandidateSetAside.analysis_id).join(Analysis, Analysis.id == CandidateSetAside.analysis_id).where(
+        Analysis.case_id == analysis.case_id, Analysis.id != analysis.id, Analysis.created_at < analysis.created_at,
+        CandidateSetAside.withdrawn_at.is_(None)).order_by(Analysis.created_at.desc()).limit(1))
+    if earlier_id is None:
+        return {}
+    rows = {r.variant_id: r for r in db.scalars(select(CandidateSetAside).where(
+        CandidateSetAside.analysis_id == earlier_id, CandidateSetAside.withdrawn_at.is_(None))) if r.variant_id in candidates}
+
+    def evidence(analysis_id: UUID) -> dict[UUID, tuple]:
+        criteria = proposed_criteria(db, analysis_id)
+        clinvar = clinvar_by_variant(db, analysis_id, set(rows)) if rows else {}
+        return {vid: (sorted((c["criterion"], str(c["strength"])) for c in criteria.get(vid, [])),
+                      str((clinvar.get(vid) or ("",))[0] or "")) for vid in rows}
+
+    then, now = evidence(earlier_id), evidence(analysis.id)
+    return {vid: {"reason_code": r.reason_code, "reason": r.reason, "decided_at": r.decided_at.isoformat(),
+                  "evidence_unchanged": then[vid] == now[vid]} for vid, r in rows.items()}
+
+
+def repeat_set_aside(db, analysis, *, user) -> dict:
+    """Close again, with the earlier reasons, what was closed in the earlier analysis and has the same evidence now."""
+    state = undecided(db, analysis)
+    groups: dict[tuple, list[UUID]] = {}
+    for vid, row in set_aside_before(db, analysis, state["can_set_aside"]).items():
+        if row["evidence_unchanged"]:
+            groups.setdefault((row["reason_code"], row["reason"]), []).append(vid)
+    if not groups:
+        raise SetAsideError("No open candidate was closed in an earlier analysis with the same evidence")
+    for (code, reason), ids in groups.items():
+        set_aside(db, analysis, variant_ids=ids, reason_code=code, reason=reason, user=user)
+        db.flush()
+    count = sum(map(len, groups.values()))
+    return {"set_aside": count, "still_open": len(state["open"]) - count}
+
+
 def set_aside(db, analysis, *, variant_ids: list[UUID] | None, reason_code: str, reason: str | None, user) -> dict:
     """Set the named candidates aside; with variant_ids None, every candidate still open that may be set aside."""
     from backend.app.infrastructure.audit.service import AuditService

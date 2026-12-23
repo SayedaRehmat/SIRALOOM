@@ -85,3 +85,28 @@ def test_a_closed_candidate_can_be_brought_back_and_closed_again(case):
 def test_all_at_once_needs_a_written_reason(case):
     with pytest.raises(HTTPException):
         close(case, reason_code="PHENOTYPE_DOES_NOT_FIT")
+
+
+def test_a_reanalysis_closes_again_only_what_was_closed_before_with_the_same_evidence(case, monkeypatch):
+    """Customer walk: every reanalysis asked for the same 17 decisions again."""
+    from datetime import timedelta
+
+    from backend.app.infrastructure.db.models import Analysis
+
+    db, principal, analysis, (first, second, strong) = case
+    close(case, variant_ids=[first], reason_code="PHENOTYPE_DOES_NOT_FIT", reason="No match")
+    close(case, variant_ids=[second], reason_code="TECHNICAL_ARTEFACT")
+    newer = Analysis(id=uuid4(), case_id=analysis.case_id, analysis_type=analysis.analysis_type, workflow_id=analysis.workflow_id,
+                     workflow_version=analysis.workflow_version, status="REQUIRES_REVIEW", reference_build="GRCh38", configuration={},
+                     created_at=analysis.created_at + timedelta(days=30))
+    db.add(newer)
+    db.add(ACMGAssessment(id=uuid4(), variant_id=second, analysis_id=newer.id, framework_name="ACMG/AMP", framework_version="2015",
+                          criterion="PM2", state="PROPOSED", automated_assessment={"strength": "SUPPORTING", "direction": "PATHOGENIC"}))
+    db.commit()
+    listed = review_awaiting(newer.id, db=db, principal=principal)
+    before = {i["variant_id"]: i["set_aside_before"] for i in listed["items"]}
+    assert listed["as_before_total"] == 1 and before.get(str(second), {})["evidence_unchanged"] is False
+    result = set_candidates_aside(newer.id, SetAsideRequest(as_before=True), db=db, principal=principal)
+    assert result["set_aside"] == 1
+    row = db.scalar(select(CandidateSetAside).where(CandidateSetAside.analysis_id == newer.id))
+    assert (row.variant_id, row.reason_code, row.reason) == (first, "PHENOTYPE_DOES_NOT_FIT", "No match")
