@@ -12,6 +12,8 @@ from uuid import UUID
 
 from sqlalchemy import select
 
+from backend.app.infrastructure.db.one_at_a_time import wait_for_turn
+
 logger = logging.getLogger(__name__)
 FINISHED = {"REQUIRES_REVIEW", "SUCCEEDED", "COMPLETED"}
 
@@ -58,13 +60,21 @@ def lost_followups(db, *, older_than, limit: int = 20) -> list[UUID]:
     return out
 
 
+def identity_checked(db, analysis_id: UUID) -> bool:
+    from backend.app.infrastructure.db.models import TechnicalQCObservation
+
+    return db.scalar(select(TechnicalQCObservation.id).where(TechnicalQCObservation.analysis_id == analysis_id,
+                                                             TechnicalQCObservation.metric_name == "SAMPLE_GENETIC_SEX_CHECK").limit(1)) is not None
+
+
 def start_followups(db, analysis_id: UUID, *, family_task, prioritisation_task, identity_task=None) -> list[str]:
     from backend.app.application.phenotype_prioritisation import PrioritisationError, request_run
     from backend.app.domain.family_genotypes import SOURCE
     from backend.app.infrastructure.audit.service import AuditService
-    from backend.app.infrastructure.db.models import Analysis, Case, SegregationObservation, TechnicalQCObservation
+    from backend.app.infrastructure.db.models import Analysis, Case, SegregationObservation
     from backend.app.infrastructure.db.phenotype_prioritisation import PhenotypePrioritisationRun
 
+    wait_for_turn(db, "followups", analysis_id)
     analysis = db.get(Analysis, analysis_id)
     if analysis is None or str(analysis.status) not in FINISHED:
         return []
@@ -76,11 +86,9 @@ def start_followups(db, analysis_id: UUID, *, family_task, prioritisation_task, 
     if imported is None and linked_relatives(db, analysis.case_id):
         family_task.delay(str(analysis.id), None)
         started.append("family_genotypes")
-    checked = db.scalar(select(TechnicalQCObservation.id).where(TechnicalQCObservation.analysis_id == analysis.id,
-                                                                TechnicalQCObservation.metric_name == "SAMPLE_GENETIC_SEX_CHECK").limit(1))
-    if identity_task is not None and checked is None:  # once: a repeat after review would put the approved QC gate out of date
+    if identity_task is not None and not identity_checked(db, analysis.id):  # once: a repeat after review would put the approved QC gate out of date
         # A swapped sample must be noticed without anyone remembering to press a button.
-        identity_task.delay(str(analysis.id))
+        identity_task.delay(str(analysis.id), only_if_missing=True)
         started.append("sample_identity")
     already = db.scalar(select(PhenotypePrioritisationRun.id).where(PhenotypePrioritisationRun.analysis_id == analysis.id).limit(1))
     if already is None and analysis.created_by is not None:

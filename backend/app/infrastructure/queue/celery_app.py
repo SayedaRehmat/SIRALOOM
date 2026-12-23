@@ -31,6 +31,10 @@ _enable_stack_dump_on_signal()
 if Celery is not None:
     from celery.signals import worker_process_init
 
+    from backend.app.infrastructure.queue import busy_processes
+
+    busy_processes.install()
+
     worker_process_init.connect(_enable_stack_dump_on_signal, weak=False)
     celery_app = Celery("siraloom", broker=settings.redis_url, backend=settings.redis_url)
     celery_app.conf.update(
@@ -41,6 +45,8 @@ if Celery is not None:
         worker_concurrency=max(1, settings.celery_concurrency),
         worker_max_tasks_per_child=max(1, settings.celery_worker_max_tasks_per_child),
         task_reject_on_worker_lost=True,
+        # Otherwise a worker that lost the queue for a second takes no other job until the running one ends (a genome: hours).
+        worker_enable_prefetch_count_reduction=False,
         timezone="UTC",
         beat_schedule={
             "discover-scientific-resource-releases-daily": {
@@ -2023,17 +2029,25 @@ if Celery is not None:
             return {"run_id": run_id, "status": getattr(run, "status", None)}
 
     @celery_app.task(name="siraloom.run_sample_identity_qc", autoretry_for=(), acks_late=True)
-    def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None):
+    def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None, only_if_missing: bool = False):
         from uuid import UUID as _UUID
 
+        from backend.app.application.case_followups import identity_checked
         from backend.app.domain.sample_identity_qc import SampleIdentityQCError, run_for_analysis
         from backend.app.infrastructure.db.deadlock import repeat_on_deadlock
+        from backend.app.infrastructure.db.one_at_a_time import wait_for_turn
         from backend.app.infrastructure.db.session import SessionLocal
 
         with SessionLocal() as db:
+            def check_once():
+                wait_for_turn(db, "sample-identity", analysis_id)
+                if only_if_missing and identity_checked(db, _UUID(analysis_id)):
+                    db.rollback()
+                    return {"analysis_id": analysis_id, "status": "ALREADY_CHECKED"}  # delivered twice
+                return run_for_analysis(db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate)
+
             try:
-                return repeat_on_deadlock(db, lambda: run_for_analysis(
-                    db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate))
+                return repeat_on_deadlock(db, check_once)
             except Exception as exc:
                 # A failed check must be visible to the laboratory, not only in the worker log.
                 db.rollback()
@@ -2058,13 +2072,19 @@ if Celery is not None:
             FamilyGenotypeError, family_import_state, import_family_genotypes, record_family_import_failure,
         )
         from backend.app.infrastructure.db.deadlock import repeat_on_deadlock
+        from backend.app.infrastructure.db.one_at_a_time import wait_for_turn
         from backend.app.infrastructure.db.session import SessionLocal
 
         with SessionLocal() as db:
-            if actor_id is None and family_import_state(db, _UUID(analysis_id))["status"] != "NOT_RUN":
-                return {"analysis_id": analysis_id, "status": "ALREADY_READ"}  # asked for twice while the queue was full
+            def read_once():
+                wait_for_turn(db, "family-genotypes", analysis_id)
+                if actor_id is None and family_import_state(db, _UUID(analysis_id))["status"] != "NOT_RUN":
+                    db.rollback()
+                    return {"analysis_id": analysis_id, "status": "ALREADY_READ"}  # asked for or delivered twice
+                return import_family_genotypes(db, _UUID(analysis_id), actor_id=actor_id)
+
             try:
-                return repeat_on_deadlock(db, lambda: import_family_genotypes(db, _UUID(analysis_id), actor_id=actor_id))
+                return repeat_on_deadlock(db, read_once)
             except FamilyGenotypeError as exc:
                 db.rollback()
                 record_family_import_failure(db, _UUID(analysis_id), str(exc), actor_id=actor_id)

@@ -12,9 +12,11 @@ Checks never change anything; they only read.
 """
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import subprocess
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -22,6 +24,7 @@ from uuid import UUID
 
 from sqlalchemy import func, or_, select, text
 
+logger = logging.getLogger(__name__)
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
 # Variants of one person's whole genome, for the storage forecast.
 GENOME_VARIANTS = 5_000_000
@@ -184,16 +187,38 @@ def worker_side_checks(resource_ids: list[str]) -> dict[str, Any]:
     return out
 
 
+def _ping(celery_app, attempts: int = 3) -> bool | None:
+    """True: a worker answered; False: none did; None: the queue itself cannot be reached.
+
+    Asked more than once: after a restart of the queue the first request still uses the old, dead connection, and the
+    workers need some seconds to connect again.
+    """
+    reached = False
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(1.0)
+        try:
+            if celery_app.control.ping(timeout=2.0, limit=1):
+                return True
+            reached = True
+        except Exception:  # noqa: BLE001 - any broker error
+            logger.info("the queue did not accept a worker check (attempt %s)", attempt + 1, exc_info=True)
+    return False if reached else None
+
+
 def _worker_checks(resource_ids: list[str], timeout: float = 30.0) -> dict[str, Any] | None:
     """Ask a worker of the validated toolchain queue to run ``worker_side_checks``; None when none answers."""
     try:
         from backend.app.infrastructure.db.models import _default_toolchain_queue
         from backend.app.infrastructure.queue.celery_app import celery_app
 
-        # A quick ping first: with no worker the answer comes in two seconds, not after the full timeout.
-        if not celery_app.control.ping(timeout=2.0, limit=1):
-            return None
-    except Exception:  # broker down
+        # A quick ping first: with no worker the answer comes in seconds, not after the full timeout.
+        answered = _ping(celery_app)
+    except Exception:  # no queue software installed
+        return None
+    if answered is None:
+        return {"queue_down": True}
+    if not answered:
         return None
     try:
         result = celery_app.send_task("siraloom.worker_readiness", args=[list(resource_ids)],
@@ -234,6 +259,9 @@ def analysis_runtime_issues(db, plan) -> list[dict[str, Any]]:
     if remote is None:
         return [{"capability": "WORKER", "required": True, "code": "NO_WORKER",
                  "message": "No analysis worker answered. Start the worker service, then start again."}]
+    if remote.get("queue_down"):
+        return [{"capability": "WORKER", "required": True, "code": "QUEUE_UNREACHABLE",
+                 "message": "The job queue (Redis) did not answer. Start the queue service, then start again."}]
     issues: list[dict[str, Any]] = []
     if remote.get("busy"):
         # Workers are alive but busy; data files are checked here (shared volumes), tools on the next free check.
@@ -361,7 +389,10 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
     remote = _worker_checks([str(r.id) for r in active_for_worker])
     if remote is None:
         checks.append(_check("workers", "Platform", "Analysis workers", FAIL, "no worker answered",
-                             "Start the worker service (siraloomctl start worker)."))
+                             "Start the worker service (siraloomctl start)."))
+    elif remote.get("queue_down"):
+        checks.append(_check("workers", "Platform", "Analysis workers", FAIL, "the job queue (Redis) did not answer",
+                             "Start the queue service (siraloomctl start)."))
     elif remote.get("busy"):
         checks.append(_check("workers", "Platform", "Analysis workers", PASS,
                              "workers answered; every slot is running analyses"))

@@ -717,8 +717,20 @@
    "شغّل خدمة قاعدة البيانات."
   ],
   [
-   "^Start the worker service \\(siraloomctl start worker\\)\\.$",
-   "شغّل خدمة التحليل (siraloomctl start worker)."
+   "^Start the worker service \\(siraloomctl start\\)\\.$",
+   "شغّل خدمة التحليل (siraloomctl start)."
+  ],
+  [
+   "^The job queue \\(Redis\\) did not answer\\. Start the queue service, then start again\\.$",
+   "لم يستجب طابور المهام (Redis). شغّل خدمة الطابور ثم أعد البدء."
+  ],
+  [
+   "^the job queue \\(Redis\\) did not answer$",
+   "لم يستجب طابور المهام (Redis)"
+  ],
+  [
+   "^Start the queue service \\(siraloomctl start\\)\\.$",
+   "شغّل خدمة الطابور (siraloomctl start)."
   ],
   [
    "^No analysis worker answered\\. Start the worker service, then start again\\.$",
