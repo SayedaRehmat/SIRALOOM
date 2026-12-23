@@ -220,6 +220,7 @@ export const ENUM_AR: Record<string, string> = {
   POPULATION_UPDATE: "تحديث بيانات التكرار السكاني",
   REFERENCE_UPDATE: "تحديث المرجع الجيني",
   MANUAL: "يدوي",
+  RESOURCE_FILES_REMOVED: "حُذفت ملفات إصدار مستبدل من المرجع",
   POPULATION_COMPLETED: "اكتملت بيانات التكرار السكاني",
   POPULATION_FAILED: "فشل جمع التكرار السكاني",
   POPULATION_PERSISTENCE_RETRY_SCHEDULED: "جُدولت إعادة حفظ التكرار السكاني",
