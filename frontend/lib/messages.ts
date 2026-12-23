@@ -1587,6 +1587,13 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "dataSources.replaced"
+  | "dataSources.replacedHelp"
+  | "dataSources.replacedInUse"
+  | "dataSources.removeFiles"
+  | "dataSources.removeReason"
+  | "dataSources.removeConfirm"
+  | "dataSources.freed"
   | "reanalysis.search"
   | "reanalysis.searchButton"
   | "reanalysis.waitingCount"
@@ -2491,6 +2498,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "dataSources.replaced": "Replaced versions still on the disk",
+    "dataSources.replacedHelp": "SIRALOOM keeps its own copy of every version. A replaced version can be removed to free disk space. Your original file and all earlier results stay. To use the version again, install it again.",
+    "dataSources.replacedInUse": "An unfinished analysis of the last 30 days used this version.",
+    "dataSources.removeFiles": "Remove files",
+    "dataSources.removeReason": "Reason (at least 10 characters)",
+    "dataSources.removeConfirm": "Remove these files",
+    "dataSources.freed": "Disk space freed:",
     "reanalysis.search": "Find a case",
     "reanalysis.searchButton": "Search",
     "reanalysis.waitingCount": "waiting for a decision",
@@ -4752,6 +4766,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "dataSources.replaced": "إصدارات مستبدلة ما زالت على القرص",
+    "dataSources.replacedHelp": "يحتفظ SIRALOOM بنسخته من كل إصدار. يمكن حذف إصدار مستبدل لتوفير مساحة على القرص. يبقى ملفك الأصلي وكل النتائج السابقة. لاستخدام الإصدار مرة أخرى، ثبّته من جديد.",
+    "dataSources.replacedInUse": "استخدم هذا الإصدار تحليل غير مكتمل خلال آخر 30 يومًا.",
+    "dataSources.removeFiles": "حذف الملفات",
+    "dataSources.removeReason": "السبب (10 أحرف على الأقل)",
+    "dataSources.removeConfirm": "احذف هذه الملفات",
+    "dataSources.freed": "المساحة المحررة:",
     "reanalysis.search": "ابحث عن حالة",
     "reanalysis.searchButton": "بحث",
     "reanalysis.waitingCount": "بانتظار القرار",

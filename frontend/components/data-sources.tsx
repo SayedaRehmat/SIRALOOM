@@ -55,7 +55,40 @@ export function DataSources({ onChanged }: { onChanged?: () => void }) {
       {s.install && <InstallState source={s} install={s.install} mayApprove={data.may_approve} onDone={changed} />}
       {open === s.key && <InstallForm source={s} predictors={data.predictors} onCancel={() => setOpen(null)} onDone={changed} />}
     </li>)}</ul>
+    <ReplacedVersions />
   </section>;
+}
+
+type Replaced = { resource_id: string; name: string; version: string; size_bytes: number; in_use: boolean };
+
+/** Every installation is a full copy: replaced versions can be removed when the disk space is needed. */
+function ReplacedVersions() {
+  const { t } = useLanguage();
+  const [items, setItems] = useState<Replaced[]>([]);
+  const [may, setMay] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try { const body = await apiJson("/data-sources/replaced") as { items: Replaced[]; may_remove: boolean }; setItems(body.items); setMay(body.may_remove); } catch (e) { setMessage((e as Error).message); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  async function remove(id: string) {
+    setBusy(true); setMessage(null);
+    try { const done = await apiJson(`/data-sources/replaced/${id}/remove`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) }) as { freed_bytes: number }; setOpen(null); setReason(""); setMessage(`${t("dataSources.freed")} ${size(done.freed_bytes)}`); await load(); }
+    catch (e) { setMessage((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  if (!items.length && !message) return null;
+  return <details className="replaced-versions"><summary>{t("dataSources.replaced")} ({items.length} · {size(items.reduce((sum, i) => sum + i.size_bytes, 0)) ?? "0"})</summary>
+    <p className="muted">{t("dataSources.replacedHelp")}</p>
+    {message && <p className="notice" role="status">{message}</p>}
+    <ul className="data-source-list">{items.map(i => <li key={i.resource_id}><div className="data-source-head"><div><strong>{i.name}</strong> <small>{i.version}</small> · {size(i.size_bytes)}{i.in_use && <p className="muted">{t("dataSources.replacedInUse")}</p>}</div>
+      {may && !i.in_use && open !== i.resource_id && <button type="button" className="secondary small" onClick={() => { setOpen(i.resource_id); setReason(""); }}>{t("dataSources.removeFiles")}</button>}</div>
+      {open === i.resource_id && <div className="data-source-form"><label>{t("dataSources.removeReason")}<input value={reason} onChange={e => setReason(e.target.value)} /></label>
+        <div className="actions-row"><button type="button" className="primary" disabled={busy || reason.trim().length < 10} onClick={() => void remove(i.resource_id)}>{t("dataSources.removeConfirm")}</button> <button type="button" className="secondary" onClick={() => setOpen(null)}>{t("dataSources.cancel")}</button></div></div>}
+    </li>)}</ul></details>;
 }
 
 function InstallState({ source, install, mayApprove, onDone }: { source: Source; install: Install; mayApprove: boolean; onDone: () => void }) {

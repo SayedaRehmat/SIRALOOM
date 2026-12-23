@@ -975,6 +975,8 @@ def activate_resource(
 ):
     require_role(principal, frozenset({"platform_admin", "lab_director"}))
     row = _require_resource_lifecycle_access(db.get(Resource, resource_id), principal)
+    if (row.metadata_json or {}).get("files_removed"):
+        raise HTTPException(status_code=409, detail="The files of this version were removed to free disk space. Install it again.")
     before_state = {"resource_id": str(row.id), "version": row.version, "status": row.status}
     active_siblings = list(db.scalars(
         select(Resource).where(

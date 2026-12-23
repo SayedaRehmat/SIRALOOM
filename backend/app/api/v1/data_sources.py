@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.application import data_source_setup as setup
+from backend.app.application import replaced_data
 from backend.app.auth.authorization import READ_ROLES, require_role
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.infrastructure.db.session import get_db
@@ -56,3 +57,28 @@ def decide_data_source(install_id: UUID, payload: DecisionRequest, db: Session =
     require_role(principal, setup.APPROVE_ROLES)
     row = setup.decide(db, install_id=install_id, principal=principal, approve=payload.approve, reason=payload.reason)
     return {"install_id": str(row.id), "status": row.status}
+
+
+class RemoveRequest(BaseModel):
+    reason: str = Field(default="", max_length=1000)
+
+
+@router.get("/replaced")
+def list_replaced_versions(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Replaced versions that still take disk space."""
+    require_role(principal, READ_ROLES)
+    return {"items": [{k: v for k, v in item.items() if not k.startswith("_")}
+                      for item in replaced_data.replaced_versions(db, principal.organization_id)],
+            "may_remove": principal.role in setup.APPROVE_ROLES}
+
+
+@router.post("/replaced/{resource_id}/remove")
+def remove_replaced_version(resource_id: UUID, payload: RemoveRequest, db: Session = Depends(get_db),
+                            principal: Principal = Depends(get_current_principal)):
+    require_role(principal, setup.APPROVE_ROLES)
+    try:
+        return replaced_data.remove_replaced_version(db, organization_id=principal.organization_id, resource_id=resource_id,
+                                                     actor_id=principal.user_id, reason=payload.reason)
+    except replaced_data.ReplacedDataError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
