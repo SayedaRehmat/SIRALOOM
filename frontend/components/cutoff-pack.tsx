@@ -15,7 +15,7 @@ const plain = (text: string) => text.replace(/<sup>\s*([^<]*?)\s*<\/sup>/g, "^$1
 
 /** Expert-panel frequency cut-offs drafted from the published text; the director ticks, chooses and approves. */
 export function CutoffPack({ onApplied }: { onApplied?: () => void }) {
-  const { t } = useLanguage();
+  const { t, label } = useLanguage();
   const [specs, setSpecs] = useState<Spec[]>([]);
   const [chosen, setChosen] = useState<Record<string, number | undefined>>({});
   const [reason, setReason] = useState("");
@@ -56,9 +56,11 @@ export function CutoffPack({ onApplied }: { onApplied?: () => void }) {
   };
 
   const fmt = (params: Record<string, any>) => {
-    const value = params.max_allele_frequency ?? params.minimum_allele_frequency;
+    const raw = params.max_allele_frequency ?? params.minimum_allele_frequency;
+    // 0.0000029999999999999997 is 0.000003 written by the computer
+    const value = Number.isFinite(Number(raw)) && raw !== null && raw !== "" ? Number(Number(raw).toPrecision(8)).toLocaleString("en-US", { maximumFractionDigits: 15, useGrouping: false }) : raw;
     const sign = { LESS_THAN: "<", LESS_THAN_OR_EQUAL: "≤", GREATER_THAN: ">", GREATER_THAN_OR_EQUAL: "≥" }[String(params.comparison)] ?? "";
-    return `${sign} ${value} · ${String(params.population_level ?? "").replaceAll("_", " ").toLowerCase()} · AN ≥ ${params.minimum_allele_number}${params.strength ? ` · ${String(params.strength).toLowerCase()}` : ""}`;
+    return `${sign} ${value} · ${params.population_level ? label(String(params.population_level)) : ""} · AN ≥ ${params.minimum_allele_number}${params.strength ? ` · ${label(String(params.strength))}` : ""}`;
   };
 
   return (

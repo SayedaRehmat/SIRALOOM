@@ -335,7 +335,7 @@ def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
             )
             warnings.append(
                 "The caller writes a field differently from the VCF standard; "
-                f"the laboratory director accepts this before the analysis ({compatibility_status})."
+                f"a laboratory director accepts this once for each caller version ({compatibility_status})."
             )
         unchecked_info_number_g = strict_profile["unchecked_info_number_g_fields"]
         if unchecked_info_number_g:

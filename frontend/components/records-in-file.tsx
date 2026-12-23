@@ -48,7 +48,7 @@ export function RecordsInFile({ analysisId }: { analysisId: string }) {
         <thead><tr><th>{t("quality.recordKind")}</th><th>{t("quality.recordCount")}</th><th>{t("quality.recordHandling")}</th></tr></thead>
         <tbody>{data.groups.map(g => <tr key={g.code}><td>{t(`quality.kind_${g.code}` as TranslationKey)}
           {!!g.examples?.length && <details><summary>{t("quality.recordShow")}</summary><ul>{g.examples.map((x, i) => <li key={i}><bdi>{[x.chrom ?? x.chr, x.pos].filter(Boolean).join(":")}</bdi> {say(String(x.reason ?? x.detail ?? ""))}</li>)}</ul></details>}</td>
-          <td>{g.count.toLocaleString()}</td><td>{t(handling(g))}</td></tr>)}</tbody></table></div> : <p>{t("quality.recordsAll")}</p>}
+          <td>{g.count.toLocaleString()}</td><td>{t(handling(g))}</td></tr>)}</tbody></table></div> : <p>{t("quality.recordsAll")}{data.source_records && data.variants && data.variants > data.source_records ? ` ${t("quality.recordsSplit")}` : ""}</p>}
       {data.statement && <p><strong>{t("quality.recordStatementDone")}:</strong> {data.statement.reason}</p>}
       {data.statement_missing && (canFinalizeClinicalReports(role)
         ? <form onSubmit={save}><label>{t("quality.recordStatement")}<textarea required minLength={10} rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder={t("quality.recordStatementPlaceholder")} /></label>

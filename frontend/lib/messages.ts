@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "quality.recordsSplit"
   | "phenotypeIntake.orderSection"
   | "phenotypeIntake.orderHelp"
   | "phenotypeIntake.orderDiagnoses"
@@ -2420,6 +2421,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "quality.recordsSplit": "Some records hold more than one change; each change is one variant, so there are more variants than records.",
     "phenotypeIntake.orderSection": "From the test order",
     "phenotypeIntake.orderHelp": "Received with the order from your LIMS. Accept a finding to record it; only recorded findings are used in the analysis.",
     "phenotypeIntake.orderDiagnoses": "Diagnoses in the order",
@@ -4610,6 +4612,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "quality.recordsSplit": "تحتوي بعض السجلات على أكثر من تغيير؛ كل تغيير متغير مستقل، لذلك يزيد عدد المتغيرات على عدد السجلات.",
     "phenotypeIntake.orderSection": "من طلب الفحص",
     "phenotypeIntake.orderHelp": "وصلت مع الطلب من نظام المختبر. اقبل العلامة لتسجيلها؛ لا يستخدم التحليل إلا العلامات المسجّلة.",
     "phenotypeIntake.orderDiagnoses": "التشخيصات في الطلب",
