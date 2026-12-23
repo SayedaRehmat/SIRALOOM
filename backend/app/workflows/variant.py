@@ -1315,6 +1315,10 @@ def _annotation_trial(provider, normalized_path, reference_build, genome, provid
         status, error = "PASSED", None
     except Exception as exc:  # the trial reports any failure instead of crashing the step
         payloads, status, error = [], "FAILED", str(exc)[:1000]
+        failing = _chromosomes_that_fail(provider, sample, genome)
+        if failing:
+            error = (f"only chromosome {', '.join(failing)} fails, the others can be annotated: the installed annotation data "
+                     f"may not contain it. {error}")[:1000]
     finally:
         provider.persistent_execution_service, provider.persistent_execution_required = saved
     quarantined = sum(1 for item in payloads if isinstance(item, dict) and item.get("annotation_quarantine"))
@@ -1326,6 +1330,20 @@ def _annotation_trial(provider, normalized_path, reference_build, genome, provid
         "quarantined": quarantined,
         "seconds": round(time.monotonic() - started, 1),
     }
+
+
+def _chromosomes_that_fail(provider, sample: list, genome: str) -> list[str]:
+    """After a failed trial: one variant of each chromosome alone. Empty when all fail or none does (then it is not the chromosome)."""
+    first: dict[str, Any] = {}
+    for variant in sample:
+        first.setdefault(str(variant.chromosome), variant)
+    failing = []
+    for chromosome, variant in first.items():
+        try:
+            provider.annotate([variant], {"genome": genome})
+        except Exception:  # noqa: BLE001 - which chromosome fails is the question
+            failing.append(chromosome)
+    return failing if len(failing) < len(first) else []
 
 
 def _annotate_in_provider_batches(provider, batch: list, genome: str, provider_limit: int) -> list:

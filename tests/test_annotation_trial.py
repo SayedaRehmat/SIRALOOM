@@ -69,3 +69,14 @@ def test_trial_reads_only_the_chosen_lines_in_full(tmp_path, monkeypatch):
     monkeypatch.setattr(workflow, "_iter_variant_batches", counted)
     trial = _annotation_trial(_Provider(), path, "GRCh38", "hg38", 5000)
     assert trial["sampled"] == 7 * TRIAL_PER_STRATUM and sum(parsed) < 700
+
+
+def test_a_failed_trial_names_the_chromosome_the_data_do_not_contain(tmp_path):
+    class WithoutChr2(_Provider):
+        def annotate(self, batch, options):
+            if any(v.chromosome == "chr2" for v in batch):
+                raise VEPProviderError("VEP exited with 2")
+            return super().annotate(batch, options)
+
+    trial = _annotation_trial(WithoutChr2(), _vcf(tmp_path / "n.vcf"), "GRCh38", "hg38", 5000)
+    assert trial["status"] == "FAILED" and trial["error"].startswith("only chromosome chr2 fails")
