@@ -672,9 +672,10 @@ class EvidenceEngine:
             if isinstance(item, dict)
             and str(item.get("disease_id") or item.get("disease_identifier") or "").strip()
             and (
-                not gene
-                or not item.get("gene")
-                or official(str(item["gene"])) == official(gene)
+                not item.get("gene")
+                or (official(str(item["gene"])) == official(gene) if gene
+                    # A disease a person entered in the case stays visible; one looked up for another gene does not belong here.
+                    else item.get("found_by") != "GENE")
             )
         }
         for disease_id, disease_assertions in sorted(annotations_by_disease.items()):
@@ -704,6 +705,7 @@ class EvidenceEngine:
                     source_version=str(provenance.get("resource_version") or ""),
                     payload={
                         "disease_id": disease_id,
+                        "disease": material[0].get("disease_name"),
                         "gene": gene,
                         "assertions": material,
                         "interpretive_use": "DISEASE_PHENOTYPE_EVIDENCE_REVIEW",
@@ -743,6 +745,7 @@ class EvidenceEngine:
             "ontology_release": getattr(ontology, "release", None),
             "ontology_sha256": getattr(ontology, "sha256", None),
             "comparison_scope": "HPOA aspect P; exact or HPO is_a descendant relations only",
+            "matching_findings": [],
             "potential_discordances": [],
             "contradictory_patient_terms": [],
             "unresolved_patient_terms": [],
@@ -831,6 +834,15 @@ class EvidenceEngine:
                 negative_semantics.append(frequency_semantic)
 
             for patient_hpo_id, patient_status in patient_terms:
+                if patient_status == "PRESENT" and not negative_semantics and (
+                    patient_hpo_id == assertion_hpo_id or assertion_hpo_id in ontology.ancestors(patient_hpo_id)
+                    or patient_hpo_id in ontology.ancestors(assertion_hpo_id)
+                ):
+                    result["matching_findings"].append({
+                        "patient_hpo_id": patient_hpo_id, "patient_label": ontology.resolve(patient_hpo_id).label,
+                        "assertion_hpo_id": assertion_hpo_id, "assertion_label": resolution.label,
+                        "frequency": frequency or None, "reference": assertion.get("reference"),
+                    })
                 if patient_status == "PRESENT" and negative_semantics:
                     is_descendant = (
                         patient_hpo_id == assertion_hpo_id

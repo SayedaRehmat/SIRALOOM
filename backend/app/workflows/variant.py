@@ -5,6 +5,7 @@ import gzip
 import hashlib
 from collections import defaultdict, deque
 import json
+import re
 import os
 import shutil
 import tempfile
@@ -470,6 +471,30 @@ def _scoped_annotation_ids(db: Session, analysis_id, scope) -> tuple[list, str]:
     if scope is None or scope.variant_ids is None:
         return [row[0] for row in rows], ""
     return [row[0] for row in rows if row[1] in scope.variant_ids], SCOPED_BATCH_PREFIX
+
+
+def _installed_as(version: str, release: str) -> bool:
+    """The setup page numbers a release that is installed again: 2026-12-09, then 2026-12-09-2."""
+    return version == release or bool(re.fullmatch(re.escape(release) + r"-\d{1,3}", str(version)))
+
+
+def _hpoa_gene_diseases(db: Session, annotation_ids: list, *, hpoa_provider: Any, omim_source: dict | None) -> list[dict[str, str]]:
+    """The disease identifiers of every candidate gene: {"gene", "disease_id"}."""
+    genes: set[str] = set()
+    for start in range(0, len(annotation_ids), 1000):
+        for payload in db.scalars(select(Annotation.payload).where(Annotation.id.in_(annotation_ids[start:start + 1000]))):
+            symbol = (((payload or {}).get("normalized") or {}).get("gene") or {}).get("symbol")
+            if symbol:
+                genes.add(str(symbol))
+    out: dict[tuple[str, str], dict[str, str]] = {}
+    for gene in sorted(genes):
+        diseases = list(hpoa_provider.diseases_of_gene(gene))
+        if omim_source is not None:
+            diseases += [f"OMIM:{x.phenotype_mim}" for x in omim_source["provider"].query_gene(gene=gene)
+                         if x.phenotype_mim and x.relationship in {"DISEASE", "PROVISIONAL"}]
+        for disease in diseases:
+            out.setdefault((gene, disease), {"gene": gene, "disease_id": disease, "found_by": "GENE"})
+    return list(out.values())
 
 
 def _batch_checkpoint(step: WorkflowStep, start: int, end: int, prefix: str = "") -> dict:
@@ -4791,7 +4816,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 provider_version=hpo_execution.contract.provider_version,
                             )
                             hpo_ontology = implementation.factory(hpo_execution.contract)
-                            if hpo_resource.version != hpo_ontology.release:
+                            if not _installed_as(hpo_resource.version, hpo_ontology.release):
                                 raise ResourceExecutionError(
                                     "HPO resource version does not match the release declared by its OBO artifact."
                                 )
@@ -4915,7 +4940,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 provider_version=hpoa_execution.contract.provider_version,
                             )
                             hpoa_provider = implementation.factory(hpoa_execution.contract)
-                            if hpoa_resource.version != hpoa_provider.release:
+                            if not _installed_as(hpoa_resource.version, hpoa_provider.release):
                                 raise ResourceExecutionError(
                                     "HPOA resource version does not match the release declared by its file."
                                 )
@@ -4997,12 +5022,35 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 ]
                 gene_disease_records = clinical_input_snapshot["gene_disease_evidence"]
                 literature_records = clinical_input_snapshot["literature_evidence"]
+                created = 0
+                from backend.app.domain.candidate_scope import compute_candidate_scope, mark_known_disease_variants
+
+                if clinvar_provider is not None:
+                    mark_known_disease_variants(db, analysis, clinvar_provider.known_disease_keys())
+                candidate_scope = compute_candidate_scope(db, analysis, refresh=True)
+                batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
+                completed_batches = _completed_batch_keys(evidence_step)
+                # One ordered id list (no OFFSET re-scan per batch), restricted to the clinical candidates.
+
+                evidence_annotation_ids, evidence_key_prefix = _scoped_annotation_ids(db, analysis.id, candidate_scope)
                 hpoa_disease_annotations: dict[str, tuple] = {}
                 hpoa_provenance = None
+                hpoa_gene_diseases: list[dict[str, str]] = []
                 if hpoa_provider is not None and hpoa_resource is not None and hpoa_execution is not None:
+                    # The diseases of the candidate genes come from the HPO project's gene list, the laboratory's OMIM
+                    # and what was entered in the case. HPOA alone names diseases, never genes.
+                    hpoa_gene_diseases = _hpoa_gene_diseases(
+                        db, evidence_annotation_ids, hpoa_provider=hpoa_provider, omim_source=omim_source)
+                    if not hpoa_provider.has_gene_list and omim_source is None:
+                        provider_limitations.append({
+                            "code": "HPOA_GENE_LIST_MISSING",
+                            "message": "The HPO disease annotations name diseases, not genes. Put genes_to_disease.txt (same HPO release) "
+                                       "in the reference-data folder and install the annotations again, or install OMIM.",
+                            "resource_capability": "DISEASE_PHENOTYPE_ASSOCIATION",
+                        })
                     disease_ids = sorted({
                         str(item.get("disease_id") or item.get("disease_identifier") or "").strip()
-                        for item in gene_disease_records
+                        for item in [*gene_disease_records, *hpoa_gene_diseases]
                         if isinstance(item, dict)
                         and str(item.get("disease_id") or item.get("disease_identifier") or "").strip()
                     })
@@ -5075,17 +5123,6 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 response_sha256=hpoa_response_sha256,
                             )
 
-                created = 0
-                from backend.app.domain.candidate_scope import compute_candidate_scope, mark_known_disease_variants
-
-                if clinvar_provider is not None:
-                    mark_known_disease_variants(db, analysis, clinvar_provider.known_disease_keys())
-                candidate_scope = compute_candidate_scope(db, analysis, refresh=True)
-                batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
-                completed_batches = _completed_batch_keys(evidence_step)
-                # One ordered id list (no OFFSET re-scan per batch), restricted to the clinical candidates.
-
-                evidence_annotation_ids, evidence_key_prefix = _scoped_annotation_ids(db, analysis.id, candidate_scope)
                 for start_i, end_i in _chunk_ranges(len(evidence_annotation_ids), batch_size):
                     _raise_if_cancel_requested(db, analysis.id)
                     key = _batch_key(start_i, end_i, evidence_key_prefix)
@@ -5227,7 +5264,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             records.extend(engine.build_hpoa_disease_phenotype_evidence(
                                 variant_id=row.id,
                                 gene=gene_symbol,
-                                gene_disease_records=gene_disease_records,
+                                gene_disease_records=[*gene_disease_records, *hpoa_gene_diseases],
                                 annotations_by_disease=hpoa_disease_annotations,
                                 provenance=hpoa_provenance,
                                 patient_hpo_terms=case_hpo_terms,
@@ -5520,7 +5557,13 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 # outcome on persisted state, not this attempt's insertion count.
                 persisted_evidence_count = _count_persisted_evidence(db, analysis.id)
                 evidence_step.input_artifacts = [str(normalized_artifact.id)] if normalized_artifact else []
+                from backend.app.domain.source_use import doubtful_sources, source_use
+
+                sources_used = source_use(db, analysis)
+                if candidate_scope.in_scope != 0:
+                    provider_limitations.extend(doubtful_sources(sources_used))
                 evidence_metadata = {
+                    "source_use": sources_used,
                     "candidate_scope": candidate_scope.metadata(),
                     "engine": engine.engine_id,
                     "engine_version": engine.engine_version,

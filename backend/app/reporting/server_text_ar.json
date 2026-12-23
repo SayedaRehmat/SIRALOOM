@@ -501,6 +501,42 @@
    "يحتاج BP7 إلى توقع للتضفير؛ لا توجد نتيجة SpliceAI (مورد مرخص)."
   ],
   [
+   "^(.+?) maximum delta (\\S+) predicts a splicing impact, but PP3 and PVS1 .*$",
+   "أعلى قيمة دلتا من SpliceAI $2 تتنبأ بتأثير على التضفير، لكن لا يجوز احتساب PP3 وPVS1 معًا لفقدان البروتين نفسه. استخدم PP3 فقط إذا لم يُستخدم PVS1."
+  ],
+  [
+   "^BP4 not met: a splicing score alone is no evidence .*$",
+   "BP4 غير مستوفى: درجة التضفير وحدها ليست دليلًا ضد متغير يغيّر البروتين."
+  ],
+  [
+   "^(\\S+) is cut off: its end is missing\\. .*$",
+   "الملف $1 مقطوع: نهايته مفقودة. انسخه أو نزّله من جديد."
+  ],
+  [
+   "^genes_to_disease\\.txt was not found\\. .*$",
+   "لم يُعثر على genes_to_disease.txt. يُنشر بجانب phenotype.hpoa ويوضح أي جين يسبب أي مرض. انسخه إلى المجلد نفسه."
+  ],
+  [
+   "^Please look at: (\\S+): the file has no records for chromosome (.+?)\\. Is it complete\\?$",
+   "يرجى التحقق: $1: لا توجد سجلات للكروموسوم $2. هل الملف كامل؟"
+  ],
+  [
+   "^(\\d+) entries of the audit trail were changed or removed outside SIRALOOM$",
+   "$1 من قيود سجل التدقيق غُيّرت أو حُذفت خارج SIRALOOM"
+  ],
+  [
+   "^the newest (\\d+) entries are complete and unchanged$",
+   "أحدث $1 قيدًا كاملة ولم تتغير"
+  ],
+  [
+   "^Keep the database as it is, tell the laboratory director, .*$",
+   "اترك قاعدة البيانات كما هي، وأبلغ مدير المختبر، وقارنها بآخر نسخة احتياطية."
+  ],
+  [
+   "^Audit trail$",
+   "سجل التدقيق"
+  ],
+  [
    "^BP7: (.+?) variant with SpliceAI maximum delta (\\S+) ≤ (\\S+) .*$",
    "BP7: متغير $1 بأعلى قيمة دلتا من SpliceAI $2 ≤ $3 (ClinGen SVI، Walker et al. 2023)."
   ],

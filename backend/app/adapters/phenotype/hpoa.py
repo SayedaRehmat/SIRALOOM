@@ -67,6 +67,8 @@ class HPOAProvider:
         expected_sha256: str,
         expected_release: str,
         expected_hpo_release: str,
+        gene_list: str | None = None,
+        gene_list_sha256: str | None = None,
     ) -> None:
         self.path = Path(path)
         if not self.path.is_file():
@@ -89,6 +91,8 @@ class HPOAProvider:
                 f"HPOA ontology release mismatch: expected {expected_hpo_release}, "
                 f"file references {self.hpo_release}"
             )
+        self.has_gene_list = bool(gene_list)
+        self.gene_diseases = self._read_gene_list(Path(gene_list), str(gene_list_sha256 or "")) if gene_list else {}
 
     @classmethod
     def from_execution_contract(cls, contract: ResourceExecutionContract) -> HPOAProvider:
@@ -100,7 +104,35 @@ class HPOAProvider:
             expected_sha256=str(toolchain.get("sha256") or toolchain.get("checksum") or ""),
             expected_release=str(toolchain.get("release") or contract.dataset or ""),
             expected_hpo_release=str(toolchain.get("hpo_release") or ""),
+            gene_list=toolchain.get("gene_list"),
+            gene_list_sha256=toolchain.get("gene_list_sha256"),
         )
+
+    @classmethod
+    def _read_gene_list(cls, path: Path, expected_sha256: str) -> dict[str, tuple[str, ...]]:
+        """genes_to_disease.txt of the HPO project: which gene causes which disease."""
+        if not path.is_file():
+            raise HPOAError("The HPO gene list (genes_to_disease.txt) is unavailable")
+        if cls._sha256(path) != expected_sha256.lower():
+            raise HPOAError("The HPO gene list does not match the approved file")
+        proven: dict[str, list[str]] = {}
+        other: dict[str, list[str]] = {}
+        with path.open("rt", encoding="utf-8") as stream:
+            header = next(stream, "").rstrip("\n").split("\t")
+            if header[:4] != ["ncbi_gene_id", "gene_symbol", "association_type", "disease_id"]:
+                raise HPOAError("The HPO gene list has an unsupported header")
+            for line in stream:
+                cells = line.rstrip("\n").split("\t")
+                if len(cells) >= 4 and cells[1] and cells[3]:
+                    target = proven if cells[2] == "MENDELIAN" else other
+                    target.setdefault(cells[1].upper(), []).append(cells[3])
+        if not proven:
+            raise HPOAError("The HPO gene list names no gene with a Mendelian disease")
+        # Associations of unknown type (for example tumours with somatic changes) count only for genes without a proven one.
+        return {gene: tuple(dict.fromkeys(diseases)) for gene, diseases in {**other, **proven}.items()}
+
+    def diseases_of_gene(self, gene: str) -> tuple[str, ...]:
+        return self.gene_diseases.get(str(gene or "").strip().upper(), ())
 
     @staticmethod
     def _sha256(path: Path) -> str:

@@ -184,6 +184,11 @@ def test_hgmd_known_answer_and_unreadable_layout():
     assert probe_hgmd(Good())["status"] == "PASS"
     assert probe_hgmd(Broken())["blockers"] == ["HGMD_RELEASE_UNREADABLE"]
 
+    class Empty:
+        def query_variant(self, **_):
+            return []
+    assert probe_hgmd(Empty())["blockers"] == ["HGMD_KNOWN_VARIANT_NOT_FOUND"]
+
 
 def test_hpo_ontology_release(tmp_path):
     terms = "".join(f"[Term]\nid: HP:{i:07d}\nname: term {i}\nis_a: HP:0000118\n\n" for i in range(2000, 3200))

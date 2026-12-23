@@ -131,3 +131,47 @@ def _forget_at_end(session: Session, transaction) -> None:
     if transaction.parent is None:
         session.info.pop(_WAITING, None)
         session.info.pop(_BEFORE_SAVEPOINT, None)
+
+
+def verify_chain(db, *, last: int | None = 20000) -> dict:
+    """Recalculate the hash of each entry and its link to the one before it, newest `last` entries (None: all).
+
+    A changed, inserted or removed entry breaks its own hash or the link of the next one. Entries of version "1" are
+    decisions about reference data written before 23 December 2026 beside the chain; they are counted, not judged.
+    """
+    query = select(AuditEvent).order_by(desc(AuditEvent.occurred_at), desc(AuditEvent.id)).execution_options(yield_per=1000)
+    rows = db.scalars(query.limit(last + 1) if last else query)
+    checked = older = 0
+    problems: list[dict] = []
+    newer = None
+    for row in rows:
+        if newer is not None and newer.event_version != "1" and newer.previous_event_hash != row.event_hash:
+            problems.append({"event_id": str(newer.id), "problem": "LINK"})
+        if last and checked + older == last:
+            break  # only read to check the link of the entry after it
+        if row.event_version == "1":
+            older += 1
+        else:
+            checked += 1
+            if _recalculated_hash(row) != row.event_hash:
+                problems.append({"event_id": str(row.id), "problem": "CONTENT"})
+        newer = row
+    else:
+        if newer is not None and newer.event_version != "1" and newer.previous_event_hash is not None:
+            problems.append({"event_id": str(newer.id), "problem": "LINK"})
+    return {"checked": checked, "older_format": older, "problems": problems}
+
+
+_HASHED = ("event_type", "actor_type", "actor_id", "subject_type", "subject_id", "operation", "before_state", "after_state",
+           "reason", "input_artifacts", "output_artifacts", "software", "workflow", "resource_versions", "correlation_id", "payload")
+
+
+def _recalculated_hash(row: AuditEvent) -> str:
+    at = row.occurred_at
+    body = {
+        **{name: getattr(row, name) for name in _HASHED}, "event_id": str(row.id), "event_version": row.event_version,
+        "case_id": str(row.case_id) if row.case_id else None, "analysis_id": str(row.analysis_id) if row.analysis_id else None,
+        "occurred_at": (at.replace(tzinfo=UTC) if at.tzinfo is None else at.astimezone(UTC)).isoformat(),
+        "previous_event_hash": row.previous_event_hash,
+    }
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()

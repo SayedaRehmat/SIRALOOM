@@ -86,7 +86,7 @@ SOURCES: tuple[DataSource, ...] = (
                re.compile(r".*\.obo$"), "OBO", "HPO"),
     DataSource("hpoa", "HPOA", "DISEASE_PHENOTYPE_ASSOCIATION", "HPO disease annotations", "Human Phenotype Ontology",
                "https://hpo.jax.org/data/annotations", "https://github.com/obophenotype/human-phenotype-ontology/releases",
-               "phenotype.hpoa", "RECOMMENDED", re.compile(r".*\.hpoa(\.gz)?$"), "HPOA_TSV", "HPOA",
+               "phenotype.hpoa + genes_to_disease.txt", "RECOMMENDED", re.compile(r".*\.hpoa(\.gz)?$"), "HPOA_TSV", "HPOA",
                licence_url="https://hpo.jax.org/license", terms="HPO licence (hpo.jax.org/license)"),
     DataSource("clingen_validity", "ClinGen Gene-Disease Validity", "EVIDENCE", "ClinGen Gene-Disease Validity", "ClinGen",
                "https://search.clinicalgenome.org/kb/gene-validity", "https://search.clinicalgenome.org/kb/gene-validity/download",
@@ -256,6 +256,18 @@ def digests(path: Path) -> tuple[str, str]:
     return sha.hexdigest(), md5.hexdigest()
 
 
+_BGZF_END = bytes.fromhex("1f8b08040000000000ff0600424302001b0003000000000000000000")
+
+
+def cut_off(path: Path) -> bool:
+    """A bgzip file ends with a fixed empty block; without it the copy or download stopped before the end."""
+    if not re.search(r"\.b?gz$", path.name) or not _index(path):
+        return False
+    with path.open("rb") as handle:
+        handle.seek(max(0, path.stat().st_size - len(_BGZF_END)))
+        return handle.read() != _BGZF_END
+
+
 def published_md5(path: Path) -> str | None:
     note = Path(f"{path}.md5")
     found = re.search(r"\b([0-9a-fA-F]{32})\b", note.read_text(errors="replace")) if note.is_file() else None
@@ -310,6 +322,8 @@ def registration(source: DataSource, path: Path, *, cache: Path, release: str, l
 def build(source: DataSource, path: Path, *, cache: Path, listing: Listing, release: str | None = None, licence: str | None = None,
           predictors: list[str] = (), predictor_licences: dict[str, str] | None = None, progress=lambda _s: None) -> dict[str, Any]:
     """Everything a source needs besides its file; runs in the worker because it reads and unpacks large files."""
+    if cut_off(path):
+        raise DataSourceError(f"{path.name} is cut off: its end is missing. Copy or download it again.")
     text = "" if source.key in {"vep", "clinvar", "exomiser", "reference"} else _head(path)
     release = (read_release(source, path, text) or "").strip() or (release or "").strip()
     common: dict[str, Any] = {"cache": cache, "release": release, "licence": licence}
@@ -319,8 +333,20 @@ def build(source: DataSource, path: Path, *, cache: Path, listing: Listing, rele
         ontology = re.search(r"^#hpo-version:.*?(\d{4}-\d{2}-\d{2})", text, re.M)
         if not ontology:
             raise DataSourceError("The file does not say which HPO release it belongs to.")
-        return registration(source, path, **common, dataset=release,
-                            toolchain={"sha256": sha256(path), "release": release, "hpo_release": ontology[1]})
+        genes = next((p for p in listing.files if p.name == "genes_to_disease.txt" and p.parent == path.parent), None) \
+            or next((p for p in listing.files if p.name == "genes_to_disease.txt"), None)
+        if genes is None:
+            raise DataSourceError("genes_to_disease.txt was not found. It is published next to phenotype.hpoa and says which gene causes "
+                                  "which disease; without it the disease annotations cannot be used for a gene. Copy it to the same folder.")
+        kept = cache / "HPOA" / _segment(f"{release}-genes-{sha256(genes)[:12]}") / genes.name
+        if not kept.is_file():
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            partial = kept.with_suffix(".partial")
+            shutil.copyfile(genes, partial)
+            partial.replace(kept)
+        return registration(source, path, **common, dataset=release, toolchain={
+            "sha256": sha256(path), "release": release, "hpo_release": ontology[1],
+            "gene_list": str(kept), "gene_list_sha256": sha256(kept)})
     if source.key == "clingen_validity":
         return registration(source, path, **common, toolchain={"delimiter": ","})
     if source.key == "clingen_rules":
@@ -405,6 +431,9 @@ def _vep_toolchain(archive: Path, release: str, cache: Path, listing: Listing, p
         found = available.get(name)
         if not found or found["problem"]:
             raise DataSourceError(f"The files of {name} are missing or have no index.")
+        for file in found["files"].values():
+            if cut_off(Path(file)):
+                raise DataSourceError(f"{Path(file).name} is cut off: its end is missing. Copy or download it again.")
         if modules is None or not (modules / f"{name}.pm").is_file():
             raise DataSourceError(f"The installed annotation program cannot read {name}.")
         if found["licensed"] and not (licences.get(name) or "").strip():

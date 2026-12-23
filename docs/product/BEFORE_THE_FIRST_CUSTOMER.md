@@ -65,3 +65,5 @@ Purpose: to learn whether SIRALOOM finds and shows the same as the laboratory's 
 
 SIRALOOM reports small variants (SNV and indel) of inherited disease. It does not interpret CNVs, structural variants,
 repeat expansions, mitochondrial or tumour variants. Tell the pilot laboratory this first.
+
+The technical side of these steps was practised in every role with practice files: `docs/validation/PRACTICE_BY_ROLE_2026-12-23.md`.

@@ -151,6 +151,12 @@ def vep_plugin_arguments(dir_plugins: str | None, plugins: list[dict[str, Any]])
     return args
 
 
+def _intergenic(record: dict[str, Any]) -> dict[str, Any]:
+    """Between genes VEP writes the scores that need no gene (CADD) under intergenic_consequences."""
+    items = record.get("intergenic_consequences")
+    return items[0] if isinstance(items, list) and items and isinstance(items[0], dict) else {}
+
+
 def plugin_predictions(transcript: dict[str, Any], plugins: list[dict[str, Any]]) -> dict[str, Any]:
     """Plugin scores from the selected transcript, keyed by plugin; VEP JSON keys are matched case-insensitively."""
     lowered = {str(k).lower(): v for k, v in (transcript or {}).items()}
@@ -653,7 +659,7 @@ class VEPProvider(ScientificResourceProvider):
                 "hgvsp": selected.get("hgvsp"),
                 "canonical": bool(selected.get("canonical")),
                 "mane_select": selected.get("mane_select"),
-                **({"predictors": plugin_predictions(selected, self.plugins)} if self.plugins else {}),
+                **({"predictors": plugin_predictions(selected or _intergenic(record), self.plugins)} if self.plugins else {}),
                 "transcript_selection": {
                     "status": selection_status,
                     "policy": "MANE_SELECT_ELSE_CANONICAL_PER_GENE_THEN_MOST_SEVERE_CONSEQUENCE",

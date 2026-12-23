@@ -1297,7 +1297,13 @@ def _with_splicing_prediction(result: EvaluatorResult, variant_context: dict, sp
     if result.criterion == "PP3":
         if result.status == "PROPOSED" or splice_result is None:
             return result
-        return splice_result if splice_result.status == "PROPOSED" else result
+        if splice_result.status in {"PROPOSED", "REQUIRES_REVIEW"}:
+            return splice_result
+        if result.status == "REQUIRES_REVIEW" and score is not None:
+            # The score exists; the reviewer must see it, also when it settles nothing.
+            return replace(result, reason=f"{result.reason} {splice_result.reason}",
+                           metadata={**(result.metadata or {}), "spliceai": float(score)})
+        return result
     # BP4
     if splice_result is not None:  # not a missense: SpliceAI decides
         if result.status == "PROPOSED" and splice_result.status != "PROPOSED":

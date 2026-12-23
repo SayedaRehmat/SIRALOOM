@@ -190,6 +190,22 @@ def _tabix(path: str, args: list[str], timeout: int = 120) -> str:
     return proc.stdout
 
 
+def missing_chromosomes(path: str) -> list[str]:
+    """Chromosomes 1-22 and X without any record in a tabix-indexed file: a sign of a partial copy."""
+    names = {line.strip().removeprefix("chr") for line in _tabix(path, ["-l"]).splitlines()}
+    return [c for c in [*map(str, range(1, 23)), "X"] if c not in names]
+
+
+def _partial_file_notice(result: dict[str, Any], name: str, path: str) -> None:
+    try:
+        missing = missing_chromosomes(path)
+    except (OSError, ValueError):
+        return
+    if missing:
+        result["checks"]["missing_chromosomes"] = missing
+        result.setdefault("notices", []).append(f"{name}: the file has no records for chromosome {', '.join(missing)}. Is it complete?")
+
+
 def probe_score_file(plugin: str, key: str, path: str) -> dict[str, Any]:
     """A VEP plugin score file (SpliceAI, REVEL, AlphaMissense, CADD) of any release.
 
@@ -222,6 +238,7 @@ def probe_score_file(plugin: str, key: str, path: str) -> dict[str, Any]:
         result["blockers"].append("SCORE_FILE_COLUMN_MISSING")
         result["missing_column"] = f"INFO/{contract['info']}"
         return _finish(result)
+    _partial_file_notice(result, plugin, path)
     chrom, start, end = _SCORE_REGION
     rows: list[str] = []
     for name in (chrom, chrom.removeprefix("chr")):
@@ -297,6 +314,11 @@ def probe_hgmd(provider: Any) -> dict[str, Any]:
         result["checks"][label] = classes
         if expected not in classes:
             result["review"].append(f"HGMD {label}: class {classes or 'not found'}, expected {expected}")
+        if not classes:
+            # Every HGMD release lists the most common cystic fibrosis variant. Without it the file is for GRCh37, cut off or empty.
+            result["blockers"].append("HGMD_KNOWN_VARIANT_NOT_FOUND")
+    if getattr(provider, "vcf_path", None):
+        _partial_file_notice(result, "HGMD", str(provider.vcf_path))
     return _finish(result)
 
 

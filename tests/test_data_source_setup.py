@@ -129,6 +129,9 @@ def test_the_same_file_after_a_refusal_gets_its_own_version(folder, lab):
     assert fresh["metadata"]["execution"]["location"] == fresh["location"]
 
 
+GENES = "ncbi_gene_id\tgene_symbol\tassociation_type\tdisease_id\tsource\nNCBIGene:1\tASXL1\tMENDELIAN\tOMIM:605039\tx\nNCBIGene:1\tASXL1\tUNKNOWN\tORPHA:1\tx\n"
+
+
 @pytest.mark.parametrize("key,name,text,release", [
     ("hpo", "hp.obo", HPO, "2026-12-09"), ("hpoa", "phenotype.hpoa", HPOA, "2026-12-01"),
     ("clingen_validity", "Clingen-Gene-Disease-Summary.csv", '"CLINGEN GENE DISEASE VALIDITY CURATIONS",""\n"FILE CREATED: 2026-12-02",""\n', "2026-12-02"),
@@ -138,6 +141,8 @@ def test_contracts_written_for_the_laboratory_are_valid(tmp_path, key, name, tex
     path = tmp_path / name
     path.write_bytes(gzip.compress(text.encode()) if name.endswith(".gz") else text.encode())
     source = ds.BY_KEY[key]
+    if key == "hpoa":
+        (tmp_path / "genes_to_disease.txt").write_text(GENES)
     listing = ds.scan([tmp_path])
     assert [f["release"] for f in ds.find_files(source, listing)] == [release]
     payload = ds.build(source, path, cache=tmp_path / "cache", listing=listing)
@@ -301,3 +306,21 @@ def test_vep_archive_is_unpacked_once_with_the_scores_the_laboratory_chose(tmp_p
     assert json.loads(ds.Path(tools["cache_manifest"]).read_text())["source_artifact_sha256"] == payload["checksum"]
     with pytest.raises(ds.DataSourceError, match="CADD"):
         build(["CADD"])
+
+
+def test_a_cut_off_file_is_refused(tmp_path):
+    whole = gzip.compress(b"##fileformat=VCFv4.1\n") + ds._BGZF_END
+    path = tmp_path / "hgmd_pro_2026.4_hg38.vcf.gz"
+    (tmp_path / f"{path.name}.tbi").write_bytes(b"x")
+    path.write_bytes(whole)
+    assert not ds.cut_off(path)
+    path.write_bytes(whole[:-5])
+    with pytest.raises(ds.DataSourceError, match="cut off"):
+        ds.build(ds.BY_KEY["hgmd"], path, cache=tmp_path / "c", listing=ds.scan([tmp_path]), licence="L")
+
+
+def test_disease_annotations_need_the_gene_list(tmp_path):
+    path = tmp_path / "phenotype.hpoa"
+    path.write_text(HPOA)
+    with pytest.raises(ds.DataSourceError, match="genes_to_disease"):
+        ds.build(ds.BY_KEY["hpoa"], path, cache=tmp_path / "c", listing=ds.scan([tmp_path]))

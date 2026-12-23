@@ -899,6 +899,11 @@ def evaluate_splicing_pp3_bp4(variant_context: dict[str, Any], splice: dict[str,
     terms = {t.strip() for t in str(variant_context.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
     reference = "ClinGen SVI splicing (Walker et al. 2023): SpliceAI"
     if criterion == "PP3":
+        if score >= SPLICEAI_PP3_MIN and terms & PVS1_NULL_CANDIDATES:
+            return EvaluatorResult("PP3", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                                   f"{reference} maximum delta {score:.2f} predicts a splicing impact, but PP3 and PVS1 must not both be "
+                                   "counted for the same loss of the protein. Use PP3 only if PVS1 is not used.",
+                                   metadata={"predictor": "SpliceAI", "score": score, "splice_evidence": True})
         if score >= SPLICEAI_PP3_MIN:
             return EvaluatorResult("PP3", True, "SUPPORTING", "PATHOGENIC", "PROPOSED",
                                    f"{reference} maximum delta {score:.2f} ≥ {SPLICEAI_PP3_MIN}: predicted splicing impact.",
@@ -909,6 +914,10 @@ def evaluate_splicing_pp3_bp4(variant_context: dict[str, Any], splice: dict[str,
     if criterion == "BP4":
         if terms & MISSENSE_TERMS:
             return None  # a missense needs both the missense and the splice predictor benign; the caller combines
+        if terms & (PVS1_NULL_CANDIDATES | {"stop_lost", "inframe_insertion", "inframe_deletion"}):
+            return EvaluatorResult("BP4", False, None, "BENIGN", "NOT_MET",
+                                   "BP4 not met: a splicing score alone is no evidence against a variant that changes the protein.",
+                                   metadata={"predictor": "SpliceAI", "score": score})
         if score <= SPLICEAI_BP4_MAX:
             return EvaluatorResult("BP4", True, "SUPPORTING", "BENIGN", "PROPOSED",
                                    f"{reference} maximum delta {score:.2f} ≤ {SPLICEAI_BP4_MAX}: no predicted splicing impact.",

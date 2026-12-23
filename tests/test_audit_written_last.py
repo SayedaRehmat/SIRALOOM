@@ -3,7 +3,7 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
-from backend.app.infrastructure.audit.service import AuditService
+from backend.app.infrastructure.audit.service import AuditService, verify_chain
 from backend.app.infrastructure.db.base import Base
 from backend.app.infrastructure.db.models import AuditEvent
 
@@ -79,3 +79,19 @@ def test_later_changes_of_the_callers_data_do_not_change_the_entry(db):
     state["status"] = "CHANGED"
     db.commit()
     assert db.scalars(select(AuditEvent)).one().after_state == {"status": "NEW"}
+
+
+@pytest.mark.parametrize("change,problem", [
+    ("UPDATE audit_events SET reason='other' WHERE event_type='B'", "CONTENT"),
+    ("DELETE FROM audit_events WHERE event_type='B'", "LINK"),
+    ("DELETE FROM audit_events WHERE event_type='A'", "LINK"),
+])
+def test_a_changed_or_removed_entry_is_found(db, change, problem):
+    for name in "ABC":
+        _record(db, name, after_state={"n": 1}, reason="why")
+        db.commit()
+    assert verify_chain(db) == {"checked": 3, "older_format": 0, "problems": []}
+    assert verify_chain(db, last=2)["problems"] == []
+    db.connection().exec_driver_sql(change)
+    db.expire_all()
+    assert [p["problem"] for p in verify_chain(db)["problems"]] == [problem]

@@ -1587,6 +1587,32 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "facts.classification"
+  | "facts.reviewStatus"
+  | "facts.condition"
+  | "facts.submitter"
+  | "facts.hgmdClass"
+  | "facts.rankscore"
+  | "facts.accession"
+  | "facts.disease"
+  | "facts.inheritance"
+  | "facts.validity"
+  | "facts.diseaseId"
+  | "facts.panel"
+  | "facts.matches"
+  | "facts.noMatches"
+  | "sourceUse.title"
+  | "sourceUse.help"
+  | "sourceUse.source"
+  | "sourceUse.asked"
+  | "sourceUse.answered"
+  | "sourceUse.USED"
+  | "sourceUse.NOT_ASKED"
+  | "sourceUse.NO_ANSWER"
+  | "sourceUse.FAILED"
+  | "review.databases"
+  | "review.databasesNone"
+  | "review.singleSubmissions"
   | "review.gateNotAssessed"
   | "common.fingerprint"
   | "review.secondaryPolicyNeeded"
@@ -2451,6 +2477,32 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "facts.classification": "Classification",
+    "facts.reviewStatus": "Review status",
+    "facts.condition": "Condition",
+    "facts.submitter": "Submitted by",
+    "facts.hgmdClass": "HGMD class",
+    "facts.rankscore": "Rank score",
+    "facts.accession": "Accession",
+    "facts.disease": "Disease",
+    "facts.inheritance": "Inheritance",
+    "facts.validity": "Gene-disease validity",
+    "facts.diseaseId": "Disease number",
+    "facts.panel": "Expert panel",
+    "facts.matches": "Findings of the patient that belong to this disease",
+    "facts.noMatches": "None of the recorded findings is listed for this disease.",
+    "sourceUse.title": "What each source gave",
+    "sourceUse.help": "How many questions about the candidate variants and their genes each source received, and how many it could answer.",
+    "sourceUse.source": "Source",
+    "sourceUse.asked": "Asked",
+    "sourceUse.answered": "Answered",
+    "sourceUse.USED": "Used",
+    "sourceUse.NOT_ASKED": "Not asked",
+    "sourceUse.NO_ANSWER": "No answer",
+    "sourceUse.FAILED": "Failed",
+    "review.databases": "CLINVAR / HGMD",
+    "review.databasesNone": "This variant is not in ClinVar or in another installed variant database.",
+    "review.singleSubmissions": "Single submissions",
     "review.gateNotAssessed": "Not assessed yet",
     "common.fingerprint": "File fingerprint (proves that the file did not change)",
     "review.secondaryPolicyNeeded": "Enter the name and version of your laboratory's policy for secondary findings to save the decision.",
@@ -3916,7 +3968,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.noData": "No data",
     "review.s05": "05 · ASSAY & QUALITY",
     "review.notAssigned": "Not assigned",
-    "review.s05b": "06 · CLINVAR / CLINGEN / LITERATURE / FUNCTIONAL",
+    "review.s05b": "06 · LITERATURE / PREDICTION SCORES / FUNCTIONAL",
     "review.s06": "07 · ACMG / CLINGEN ASSESSMENT",
     "review.noAutomatedRationale": "No automated rationale.",
     "review.s07": "08 · REPORTABILITY, CONFIRMATION & FOLLOW-UP",
@@ -4672,6 +4724,32 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "facts.classification": "التصنيف",
+    "facts.reviewStatus": "حالة المراجعة",
+    "facts.condition": "الحالة المرضية",
+    "facts.submitter": "الجهة المقدِّمة",
+    "facts.hgmdClass": "فئة HGMD",
+    "facts.rankscore": "درجة الترتيب",
+    "facts.accession": "رقم السجل",
+    "facts.disease": "المرض",
+    "facts.inheritance": "نمط الوراثة",
+    "facts.validity": "صحة علاقة الجين بالمرض",
+    "facts.diseaseId": "رقم المرض",
+    "facts.panel": "لجنة الخبراء",
+    "facts.matches": "أعراض المريض التي تنتمي إلى هذا المرض",
+    "facts.noMatches": "لا يوجد أي من الأعراض المسجلة ضمن هذا المرض.",
+    "sourceUse.title": "ما قدّمه كل مصدر",
+    "sourceUse.help": "عدد الأسئلة عن المتغيرات المرشحة وجيناتها التي وُجهت إلى كل مصدر، وعدد ما أمكنه الإجابة عنه.",
+    "sourceUse.source": "المصدر",
+    "sourceUse.asked": "الأسئلة",
+    "sourceUse.answered": "الإجابات",
+    "sourceUse.USED": "مستخدم",
+    "sourceUse.NOT_ASKED": "لم يُسأل",
+    "sourceUse.NO_ANSWER": "لا إجابة",
+    "sourceUse.FAILED": "فشل",
+    "review.databases": "ClinVar / HGMD",
+    "review.databasesNone": "هذا المتغير غير موجود في ClinVar أو في أي قاعدة بيانات متغيرات أخرى مثبتة.",
+    "review.singleSubmissions": "التقديمات الفردية",
     "review.gateNotAssessed": "لم يُقيَّم بعد",
     "common.fingerprint": "بصمة الملف (تثبت أن الملف لم يتغير)",
     "review.secondaryPolicyNeeded": "أدخل اسم وإصدار سياسة مختبركم للنتائج الثانوية لحفظ القرار.",
@@ -6137,7 +6215,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.noData": "لا توجد بيانات",
     "review.s05": "05 · الفحص والجودة",
     "review.notAssigned": "غير معيّن",
-    "review.s05b": "06 · ClinVar / ClinGen / الأدبيات / الوظيفة",
+    "review.s05b": "06 · الأدبيات / درجات التنبؤ / الوظيفة",
     "review.s06": "07 · تقييم ACMG / ClinGen",
     "review.noAutomatedRationale": "لا يوجد مبرر آلي.",
     "review.s07": "08 · قابلية الإبلاغ والتأكيد والمتابعة",

@@ -521,6 +521,14 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
                              f"{undelivered} results could not be delivered" if undelivered else "all delivered",
                              "Check the result destination, then Retry in the message log." if undelivered else ""))
 
+        from backend.app.infrastructure.audit.service import verify_chain
+
+        trail = verify_chain(db)
+        broken = len(trail["problems"])
+        checks.append(_check("operations:audit", "Operations", "Audit trail", WARN if broken else PASS,
+                             f"{broken} entries of the audit trail were changed or removed outside SIRALOOM" if broken
+                             else f"the newest {trail['checked']} entries are complete and unchanged",
+                             "Keep the database as it is, tell the laboratory director, and compare with the last backup." if broken else ""))
     except Exception as exc:  # reported, never raised: the page must always render
         db.rollback()
         checks.append(_check("operations", "Operations", "Operations", WARN, str(exc)[:300],

@@ -1,4 +1,6 @@
 """PP3/BP4 with SpliceAI per ClinGen SVI splicing recommendations (Walker et al. 2023)."""
+import pytest
+
 from backend.app.acmg.assessment_service import _with_splicing_prediction
 from backend.app.acmg.evaluators import EvaluatorResult, evaluate_splicing_pp3_bp4
 
@@ -45,3 +47,21 @@ def test_non_missense_bp4_from_splicing_alone():
 def test_without_spliceai_nothing_changes():
     original = _missense("BP4", "PROPOSED")
     assert _with_splicing_prediction(original, _ctx("missense_variant"), {}) is original
+
+
+@pytest.mark.parametrize("consequence", ["stop_gained", "frameshift_variant", "splice_donor_variant,intron_variant", "start_lost", "stop_lost", "inframe_deletion"])
+def test_a_quiet_splicing_score_is_no_benign_evidence_for_a_protein_change(consequence):
+    # Seen when SpliceAI was installed for practice: a new nonsense variant with score 0.00 was given BP4.
+    assert evaluate_splicing_pp3_bp4(_ctx(consequence), {"spliceai": 0.0}, criterion="BP4").status == "NOT_MET"
+
+
+def test_pp3_is_not_added_to_pvs1():
+    result = evaluate_splicing_pp3_bp4(_ctx("splice_donor_variant"), {"spliceai": 0.97}, criterion="PP3")
+    assert result.status == "REQUIRES_REVIEW" and "PVS1" in result.reason
+    base = EvaluatorResult("PP3", False, None, "PATHOGENIC", "REQUIRES_REVIEW", "REVEL has no score.")
+    assert _with_splicing_prediction(base, _ctx("splice_donor_variant"), {"spliceai": 0.97}).status == "REQUIRES_REVIEW"
+
+
+def test_a_splicing_score_that_settles_nothing_is_still_shown():
+    base = EvaluatorResult("PP3", False, None, "PATHOGENIC", "REQUIRES_REVIEW", "REVEL has no score.")
+    assert "0.15" in _with_splicing_prediction(base, _ctx("intron_variant"), {"spliceai": 0.15}).reason

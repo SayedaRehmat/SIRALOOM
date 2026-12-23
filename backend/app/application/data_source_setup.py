@@ -135,12 +135,15 @@ def _check_summary(db, install: DataSourceInstall) -> list[str]:
     elif resource.checksum:
         out.append("The copied file is identical to the file you supplied.")
     probes = [*(checks.get("release_probes") or {}).values(), checks.get("release_probe") or {}]
-    if any(p.get("checks") for p in probes) and not any(p.get("blockers") for p in probes):
+    if any(p.get("checks") for p in probes) and not any(p.get("blockers") or p.get("review") for p in probes):
         out.append("Known answers were read from the file correctly.")
-    reviews = [*(checks.get("requires_director_review") or []), *(r for p in probes for r in p.get("review") or [])]
+    reviews = [*(checks.get("requires_director_review") or []), *(r for p in probes for r in [*(p.get("review") or []), *(p.get("notices") or [])])]
     out += [f"Please look at: {item}" for item in dict.fromkeys(str(r) for r in reviews)]
     if resource.license_text:
         out.append(f"Licence: {resource.license_text}")
+    for plugin in (((resource.metadata_json or {}).get("execution") or {}).get("toolchain") or {}).get("plugins") or []:
+        if (plugin.get("licence") or {}).get("reference"):
+            out.append(f"Licence: {plugin['name']}: {plugin['licence']['reference']}")
     return out
 
 
