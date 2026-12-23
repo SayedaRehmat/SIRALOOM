@@ -10,6 +10,8 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from backend.app.acmg import expert_panels
+from backend.app.api.v1 import clingen
 from backend.app.api.v1 import resources as api
 from backend.app.application import data_source_setup as setup
 from backend.app.auth.principal import Principal
@@ -19,7 +21,7 @@ from backend.app.domain.resource_source_contract import validate_execution_contr
 from backend.app.domain.resource_staging import stage_local_artifact
 from backend.app.infrastructure.db.base import Base
 from backend.app.infrastructure.db.data_source_installs import DataSourceInstall
-from backend.app.infrastructure.db.models import Organization, Resource, ResourceQualification, ResourceStaging, User
+from backend.app.infrastructure.db.models import ClinGenSpecification, Organization, Resource, ResourceQualification, ResourceStaging, User
 
 HPO = "format-version: 1.2\ndata-version: hp/releases/2026-12-09\nontology: hp\n\n[Term]\nid: HP:0000001\nname: All\n"
 HPOA = "#description: x\n#version: 2026-12-01\n#hpo-version: http://purl.obolibrary.org/obo/hp/releases/2026-11-30/hp.json\n"
@@ -178,6 +180,106 @@ def test_the_laboratorys_own_rule_sets_are_enough_for_the_required_rules(folder,
     assert resource.metadata_json["selection_mode"] == "PER_GENE_VALIDATED_SPECIFICATIONS"
     _copy(lab)
     assert json.loads(ds.Path(resource.location).read_text())["schema"] == ds.CSPEC_SCHEMA
+
+
+def _raw(specification_id, version, gene, text="Allele frequency < 0.0001", state="Released", **content):
+    return {"entId": specification_id, "entType": "SequenceVariantInterpretation", "entIri": f"https://x/{specification_id}", "entContent": {
+        "version": version, "title": f"Rules for {gene}", "states": [{"name": state, "current": True}], "genes": [gene], "diseases": ["MONDO:1"],
+        "criteria": {"PM2": {"criterion": "PM2", "strengths": ["Supporting"], "specification_text": [{"strength": "Supporting", "text": text}]}}, **content}}
+
+
+def _panels(*entities):
+    return {"schema": expert_panels.SCHEMA, "retrieved_at": "2026-12-20T00:00:00+00:00", "retrieved_from": "test", "entities": list(entities)}
+
+
+def test_approved_expert_panel_rules_are_the_ones_analyses_may_use(folder, lab, monkeypatch):
+    from backend.app.acmg.assessment_service import ACMGSpecificationAssessmentService
+    from backend.app.acmg.specification_selection import ClinGenSpecificationSelector
+
+    monkeypatch.setattr(clingen, "scientific_governance_roles", lambda: frozenset({"lab_director"}))
+    monkeypatch.setattr(clingen, "AuditService", lambda _db: SimpleNamespace(record=lambda **_kw: None))
+    expert_panels.write(_panels(_raw("GN1", "1.0", "GENEA"), _raw("GN2", "1.0", "GENEB")), folder / "clingen-expert-panels-new.json.gz")
+    monkeypatch.setattr(expert_panels, "DELIVERED", folder / "clingen-expert-panels-new.json.gz")
+    director = lab.person("lab_director")
+    assert clingen.import_expert_panels(clingen.ExpertPanelImport(source="COPY"), lab.db, director)["added"] == 2
+    assert clingen.import_expert_panels(clingen.ExpertPanelImport(source="COPY"), lab.db, director) == {"added": 0, "already_present": 2, "completed": 0, "not_read": []}
+    assert clingen.expert_panels(lab.db, director)["waiting"] == 2
+    approval = clingen.ExpertPanelApproval(reason="Reviewed by the director", validation_reference="SOP-1")
+    result = clingen.approve_expert_panels(approval, lab.db, director)
+    assert (result["approved"], result["being_put_in_use"]) == (2, True)
+
+    install = lab.db.scalar(select(DataSourceInstall))
+    assert setup.advance(lab.db, install.id) == "COPYING"
+    _copy(lab)
+    assert setup.advance(lab.db, install.id) == "CHECKING"
+    _qualify(lab, install, "QUALIFIED", {"passed": True})
+    assert setup.advance(lab.db, install.id) == "ACTIVE"   # the director already approved the rules
+    assert clingen.expert_panels(lab.db, director)["in_use"] == 2
+    scope = ACMGSpecificationAssessmentService().governed_scope(lab.db.get(Resource, install.resource_id))
+    chosen = ClinGenSpecificationSelector().select(lab.db, gene="GENEA", disease="MONDO:1", allowed=scope.allowed)
+    assert chosen.selected.specification_id == "GN1"
+    assert setup.put_rules_in_use(lab.db, principal=director, reason="Nothing changed") is False
+
+
+def test_a_new_version_waits_for_approval_and_then_replaces_the_old_one(folder, lab, monkeypatch):
+    monkeypatch.setattr(clingen, "scientific_governance_roles", lambda: frozenset({"lab_director"}))
+    monkeypatch.setattr(clingen, "AuditService", lambda _db: SimpleNamespace(record=lambda **_kw: None))
+    director, approval = lab.person("lab_director"), clingen.ExpertPanelApproval(reason="Reviewed by the director", validation_reference="SOP-1")
+    expert_panels.import_all(lab.db, _panels(_raw("GN1", "1.0", "GENEA")), actor="x", origin="COPY")
+    clingen.approve_expert_panels(approval, lab.db, director)
+    expert_panels.import_all(lab.db, _panels(_raw("GN1", "2.0", "GENEA")), actor="x", origin="COPY")
+    rows = lambda: {r.version: r.validation_status for r in lab.db.scalars(select(ClinGenSpecification))}  # noqa: E731
+    assert rows() == {"1.0": "APPROVED_FOR_AUTOMATION", "2.0": "UNVALIDATED"}
+    clingen.approve_expert_panels(approval, lab.db, director)
+    assert rows() == {"1.0": "SUPERSEDED", "2.0": "APPROVED_FOR_AUTOMATION"}
+
+
+def test_the_registry_is_read_for_the_released_rule_set_only():
+    raws = {"GN1": _raw("GN1", "1.0", "A"), "GN2": _raw("GN2", "2.0", "B", state="Pilot Rules In Prep"),
+            "GN3": _raw("GN3", "1.0", "C", legacyReplaced=True), "GN4": _raw("GN4", "1.0", "D", state="Pilot Rules In Prep")}
+    parse = lambda raw: expert_panels.CSpecClient._parse_entity(raw, fallback_type="SequenceVariantInterpretation")  # noqa: E731
+
+    class Registry:
+        base_url = "test"
+        list_entities = staticmethod(lambda *_a, **_k: [parse({"entId": k}) for k in raws])
+        get_entity = staticmethod(lambda _t, i, **_k: parse(raws[i]))
+        get_sequence_variant_interpretation_version = staticmethod(lambda i, v, **_k: parse(_raw(i, v, "B")))
+
+        @staticmethod
+        def _get(path, **_k):
+            if "GN4" in path:
+                raise expert_panels.CSpecClientError("error 500")
+            return {"data": [{"@id": "https://x/GN2/version/2.0"}, {"@id": "https://x/GN2/version/1.0"}]}
+
+    document = expert_panels.fetch(Registry())
+    assert [(s.specification_id, s.version) for s in expert_panels.snapshots(document)] == [("GN1", "1.0"), ("GN2", "1.0")]
+    assert document["not_read"] == []
+
+
+def test_a_rule_set_read_more_completely_waits_for_approval_again(lab):
+    document = _panels(_raw("GN1", "1.0", "GENEA"))
+    expert_panels.import_all(lab.db, document, actor="x", origin="COPY")
+    row = lab.db.scalar(select(ClinGenSpecification))
+    row.criteria = {"PM2": {**row.criteria["PM2"], "specification_text": []}}
+    row.validated_for_automation, row.validation_status = True, "APPROVED_FOR_AUTOMATION"
+    lab.db.commit()
+    assert expert_panels.import_all(lab.db, document, actor="x", origin="COPY")["completed"] == 1
+    assert row.criteria["PM2"]["specification_text"] and row.validation_status == "UNVALIDATED"
+
+
+def test_every_panel_in_the_delivered_copy_has_its_published_text():
+    """25 older rule sets (ATM, CDH1, VHL, GJB2 ...) carry no approval status; their text was dropped before."""
+    from backend.app.acmg.cutoff_proposals import propose_for_criterion
+
+    rules = {g: s.criteria for s in expert_panels.snapshots(expert_panels.read(expert_panels.DELIVERED)) for g in s.gene_scope}
+    assert all(sum(bool(e["strengths"]) for e in criteria.values()) >= 8 for criteria in rules.values())
+    value = lambda gene, code: next(iter(propose_for_criterion(code, rules[gene][code])["options"][0]["parameters"].values()))  # noqa: E731
+    assert (value("CDH1", "BA1"), value("ATM", "BA1"), value("VHL", "BA1"), value("RPE65", "BA1")) == (0.002, 0.005, 0.000156, 0.008)
+
+
+def test_the_delivered_copy_can_be_read():
+    snapshots = expert_panels.snapshots(expert_panels.read(expert_panels.DELIVERED))
+    assert len(snapshots) > 100 and any("PAH" in s.gene_scope for s in snapshots)
 
 
 def test_vep_archive_is_unpacked_once_with_the_scores_the_laboratory_chose(tmp_path, monkeypatch):

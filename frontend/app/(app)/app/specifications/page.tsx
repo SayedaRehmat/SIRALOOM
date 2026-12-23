@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 import { uiLocale } from "../../../../lib/locale";
+import { ExpertPanels } from "../../../../components/expert-panels";
 import { CutoffPack } from "../../../../components/cutoff-pack";
 import { savedMessage } from "../../../../lib/settings-findings";
 
@@ -92,6 +93,7 @@ export default function SpecificationsPage() {
   const [selected, setSelected] = useState<Detail | null>(null);
   const [approvalReason, setApprovalReason] = useState("");
   const [message, setMessage] = useState("");
+  const [changes, setChanges] = useState(0);
 
   const load = async (filter = gene) => setSpecs(await apiJson(`/clingen/specifications${filter ? `?gene=${encodeURIComponent(filter)}` : ""}`));
   const open = async (id: string) => setSelected(await apiJson(`/clingen/specifications/${id}`));
@@ -118,6 +120,7 @@ export default function SpecificationsPage() {
     <section className="page-stack">
       <header className="page-header"><div className="section-kicker">{t("specs.kicker")}</div><h1>{t("specs.title")}</h1><p>{t("specs.lead")}</p></header>
       {message && <p className="form-message" role="status" style={{ whiteSpace: "pre-line" }}>{message}</p>}
+      <ExpertPanels onChanged={() => { setChanges(n => n + 1); void load(); }} />
       <section className="panel">
       <form className="spec-filter" onSubmit={e => { e.preventDefault(); load().catch(err => setMessage(String(err))); }}>
         <label>{t("specs.gene")}<input value={gene} onChange={e => setGene(e.target.value)} placeholder="PAH" /></label>
@@ -125,7 +128,7 @@ export default function SpecificationsPage() {
       </form>
       <p className="form-hint">{t("specs.generalHelp")}</p>
       <button className="button secondary" type="button" onClick={() => void installGeneral()}>{t("specs.installGeneral")}</button>
-      <table className="sl-table">
+      <div className="spec-list"><table className="sl-table">
         <thead><tr><th>{t("specs.title")}</th><th>{t("specs.gene")}</th><th>{t("specs.status")}</th><th>{t("specs.configured")}</th><th /></tr></thead>
         <tbody>
           {specs.length === 0 && <tr><td colSpan={5}>{t("specs.none")}</td></tr>}
@@ -139,9 +142,9 @@ export default function SpecificationsPage() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       </section>
-      <CutoffPack onApplied={() => void load()} />
+      <CutoffPack key={changes} onApplied={() => void load()} />
       {selected && (
         <>
           <h2>{selected.specification_id} v{selected.version} · {selected.gene_scope.join(", ")}</h2>

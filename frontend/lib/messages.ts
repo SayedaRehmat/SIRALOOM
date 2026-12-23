@@ -1587,6 +1587,28 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "expertPanels.completed"
+  | "cutoffs.manualList"
+  | "expertPanels.title"
+  | "expertPanels.lead"
+  | "expertPanels.imported"
+  | "expertPanels.genes"
+  | "expertPanels.waiting"
+  | "expertPanels.inUse"
+  | "expertPanels.fromInternet"
+  | "expertPanels.fromCopy"
+  | "expertPanels.reading"
+  | "expertPanels.added"
+  | "expertPanels.notRead"
+  | "expertPanels.reason"
+  | "expertPanels.reference"
+  | "expertPanels.approve"
+  | "expertPanels.approving"
+  | "expertPanels.approvedNow"
+  | "expertPanels.flagged"
+  | "expertPanels.working"
+  | "expertPanels.notInUse"
+  | "expertPanels.openReference"
   | "reanalysis.case"
   | "reanalysis.analysis"
   | "reanalysis.notNeeded"
@@ -2288,6 +2310,28 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "expertPanels.completed": "{n} of them were read more completely and need approval again.",
+    "cutoffs.manualList": "Rules that stay with the reviewer",
+    "expertPanels.title": "Expert-panel rules",
+    "expertPanels.lead": "ClinGen expert panels publish their own ACMG rules for some genes. Add them, approve them once, and every new analysis uses the rules of the panel for its genes. All other genes use the general rules below.",
+    "expertPanels.imported": "Rule sets added",
+    "expertPanels.genes": "Genes",
+    "expertPanels.waiting": "Waiting for approval",
+    "expertPanels.inUse": "Used by new analyses",
+    "expertPanels.fromInternet": "Add from the ClinGen website",
+    "expertPanels.fromCopy": "Add from the copy on this server",
+    "expertPanels.reading": "Reading the rules… about half a minute",
+    "expertPanels.added": "{n} rule sets added, {old} were already here.",
+    "expertPanels.notRead": "The website did not answer for",
+    "expertPanels.reason": "Reason (minimum 10 characters)",
+    "expertPanels.reference": "SOP reference",
+    "expertPanels.approve": "Approve {n} rule sets",
+    "expertPanels.approving": "Approving…",
+    "expertPanels.approvedNow": "{n} rule sets approved.",
+    "expertPanels.flagged": "{n} finished cases were added to the reanalysis inbox.",
+    "expertPanels.working": "The approved rules are being put in use. This takes about a minute.",
+    "expertPanels.notInUse": "Some approved rules are not used by analyses yet.",
+    "expertPanels.openReference": "Open Reference data",
     "reanalysis.case": "Case",
     "reanalysis.analysis": "Analysis",
     "reanalysis.notNeeded": "Not needed",
@@ -4346,6 +4390,28 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "expertPanels.completed": "{n} منها قُرئت بشكل أكمل وتحتاج إلى اعتماد من جديد.",
+    "cutoffs.manualList": "قواعد تبقى للمراجع",
+    "expertPanels.title": "قواعد لجان الخبراء",
+    "expertPanels.lead": "تنشر لجان خبراء ClinGen قواعد ACMG خاصة ببعض الجينات. أضفها واعتمدها مرة واحدة، فيستخدم كل تحليل جديد قواعد اللجنة لجيناتها. وتستخدم بقية الجينات القواعد العامة أدناه.",
+    "expertPanels.imported": "مجموعات القواعد المضافة",
+    "expertPanels.genes": "الجينات",
+    "expertPanels.waiting": "بانتظار الاعتماد",
+    "expertPanels.inUse": "مستخدمة في التحاليل الجديدة",
+    "expertPanels.fromInternet": "إضافة من موقع ClinGen",
+    "expertPanels.fromCopy": "إضافة من النسخة الموجودة على هذا الخادم",
+    "expertPanels.reading": "جارٍ قراءة القواعد… نحو نصف دقيقة",
+    "expertPanels.added": "أُضيفت {n} مجموعة قواعد، و{old} كانت موجودة.",
+    "expertPanels.notRead": "لم يستجب الموقع لـ",
+    "expertPanels.reason": "السبب (10 أحرف على الأقل)",
+    "expertPanels.reference": "مرجع إجراء التشغيل القياسي",
+    "expertPanels.approve": "اعتماد {n} مجموعة قواعد",
+    "expertPanels.approving": "جارٍ الاعتماد…",
+    "expertPanels.approvedNow": "اعتُمدت {n} مجموعة قواعد.",
+    "expertPanels.flagged": "أُضيفت {n} حالة منتهية إلى صندوق إعادة التحليل.",
+    "expertPanels.working": "يجري وضع القواعد المعتمدة قيد الاستخدام. يستغرق ذلك نحو دقيقة.",
+    "expertPanels.notInUse": "بعض القواعد المعتمدة غير مستخدمة في التحاليل بعد.",
+    "expertPanels.openReference": "فتح البيانات المرجعية",
     "reanalysis.case": "الحالة",
     "reanalysis.analysis": "التحليل",
     "reanalysis.notNeeded": "غير مطلوبة",

@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
+from typing import Literal
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from backend.app.auth.authorization import READ_ROLES, require_role, scientific_governance_roles
 from backend.app.auth.principal import Principal, get_current_principal
@@ -221,6 +222,37 @@ def select_specification(
         "candidates": [c.__dict__ for c in result.candidates],
     }
 
+def _approve(db: Session, row: ClinGenSpecification, *, principal: Principal, reason: str, validation_reference: str | None) -> int:
+    """Approve one rule set for use; an earlier version of the same rule set is retired. Returns the cases flagged."""
+    from backend.app.acmg.rule_change import criteria_digest, flag_cases_for_rule_change, last_approved_digest
+
+    metadata = validate_snapshot_for_automation(row, approved_by=str(principal.user_id), reason=reason, validation_reference=validation_reference)
+    before = {"validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation}
+    previous_digest = last_approved_digest(db, row)
+    # One approved version of a rule set at a time: two would make every variant of the gene ambiguous.
+    for other in db.scalars(select(ClinGenSpecification).where(
+        ClinGenSpecification.specification_id == row.specification_id,
+        ClinGenSpecification.id != row.id,
+        ClinGenSpecification.validated_for_automation.is_(True),
+    )).all():
+        other.validated_for_automation = False
+        other.validation_status = "SUPERSEDED"
+        AuditService(db).record(event_type="CLINGEN_SPECIFICATION_SUPERSEDED", case_id=None, analysis_id=None,
+                                actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION",
+                                subject_id=str(other.id), operation="SUPERSEDE",
+                                before_state={"version": other.version}, after_state={"superseded_by": row.version},
+                                reason=reason)
+    row.validated_for_automation = True
+    row.validation_status = "APPROVED_FOR_AUTOMATION"
+    row.validated_by = str(principal.user_id)
+    row.validation_reason = reason
+    row.validation_reference = validation_reference
+    row.validated_at = datetime.now(timezone.utc)
+    db.add(row)
+    AuditService(db).record(event_type="CLINGEN_SPECIFICATION_VALIDATED", case_id=None, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION", subject_id=str(row.id), operation="VALIDATE", before_state=before, after_state={"validation_status": row.validation_status, "validated_for_automation": True, "criteria_digest": criteria_digest(row.criteria), **metadata}, reason=reason)
+    return flag_cases_for_rule_change(db, row, previous_status=before["validation_status"], previous_digest=previous_digest)
+
+
 @router.post("/clingen/specifications/{specification_id}/validate")
 def validate_specification(
     specification_id: UUID,
@@ -233,45 +265,89 @@ def validate_specification(
     if not row:
         raise HTTPException(status_code=404, detail="ClinGen specification not found")
     try:
-        metadata = validate_snapshot_for_automation(
-            row,
-            approved_by=str(principal.user_id),
-            reason=payload.reason,
-            validation_reference=payload.validation_reference,
-        )
+        flagged = _approve(db, row, principal=principal, reason=payload.reason, validation_reference=payload.validation_reference)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    before = {"validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation}
-    from backend.app.acmg.general_specification import is_general_specification
-    from backend.app.acmg.rule_change import criteria_digest, flag_cases_for_rule_change, last_approved_digest
-
-    previous_digest = last_approved_digest(db, row)
-
-    if is_general_specification(getattr(row, "gene_scope", None) or []):
-        # One approved general specification at a time: approving a version retires the others.
-        for other in db.scalars(select(ClinGenSpecification).where(
-            ClinGenSpecification.specification_id == row.specification_id,
-            ClinGenSpecification.id != row.id,
-            ClinGenSpecification.validated_for_automation.is_(True),
-        )).all():
-            other.validated_for_automation = False
-            other.validation_status = "SUPERSEDED"
-            AuditService(db).record(event_type="CLINGEN_SPECIFICATION_SUPERSEDED", case_id=None, analysis_id=None,
-                                    actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION",
-                                    subject_id=str(other.id), operation="SUPERSEDE",
-                                    before_state={"version": other.version}, after_state={"superseded_by": row.version},
-                                    reason=payload.reason)
-    row.validated_for_automation = True
-    row.validation_status = "APPROVED_FOR_AUTOMATION"
-    row.validated_by = str(principal.user_id)
-    row.validation_reason = payload.reason
-    row.validation_reference = payload.validation_reference
-    row.validated_at = datetime.now(timezone.utc)
-    db.add(row)
-    AuditService(db).record(event_type="CLINGEN_SPECIFICATION_VALIDATED", case_id=None, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION", subject_id=str(row.id), operation="VALIDATE", before_state=before, after_state={"validation_status": row.validation_status, "validated_for_automation": True, "criteria_digest": criteria_digest(row.criteria), **metadata}, reason=payload.reason)
-    flagged = flag_cases_for_rule_change(db, row, previous_status=before["validation_status"], previous_digest=previous_digest)
     db.commit()
+    from backend.app.application.data_source_setup import put_rules_in_use
+
+    put_rules_in_use(db, principal=principal, reason=payload.reason)
     return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version, "validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation, "validated_by": row.validated_by, "validated_at": row.validated_at.isoformat() if row.validated_at else None, "cases_flagged_for_reanalysis": flagged}
+
+
+class ExpertPanelImport(BaseModel):
+    source: Literal["INTERNET", "COPY"]
+
+
+class ExpertPanelApproval(BaseModel):
+    reason: str = Field(min_length=10, max_length=2000)
+    validation_reference: str = Field(min_length=1, max_length=300)
+
+
+def _expert_panels(db: Session) -> list[ClinGenSpecification]:
+    from backend.app.acmg.general_specification import is_general_specification
+
+    return [r for r in db.scalars(select(ClinGenSpecification).options(defer(ClinGenSpecification.raw_payload), defer(ClinGenSpecification.criteria)))
+            if r.provider == "ClinGen" and not is_general_specification(r.gene_scope or [])]
+
+
+@router.get("/clingen/expert-panels")
+def expert_panels(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """How many expert-panel rule sets are imported, approved and used by this laboratory's analyses."""
+    from backend.app.acmg.expert_panels import newest_copy, read
+    from backend.app.application.data_source_setup import OPEN, roots, rules_in_use
+    from backend.app.infrastructure.db.data_source_installs import DataSourceInstall
+
+    require_role(principal, READ_ROLES)
+    rows = _expert_panels(db)
+    copy = read(newest_copy(roots()))
+    in_use = rules_in_use(db, principal.organization_id) or set()
+    working = db.scalar(select(DataSourceInstall.id).where(DataSourceInstall.organization_id == principal.organization_id,
+                                                           DataSourceInstall.source_key == "clingen_rules", DataSourceInstall.status.in_(OPEN)))
+    return {
+        "imported": len(rows), "genes": len({g for r in rows for g in r.gene_scope or []}),
+        "waiting": sum(r.validation_status == "UNVALIDATED" for r in rows), "approved": sum(bool(r.validated_for_automation) for r in rows),
+        "in_use": sum((r.specification_id, r.version) in in_use and bool(r.validated_for_automation) for r in rows),
+        "being_put_in_use": working is not None, "copy_date": copy["retrieved_at"], "copy_count": len(copy["entities"]),
+        "can_manage": principal.role in scientific_governance_roles(),
+    }
+
+
+@router.post("/clingen/expert-panels/import")
+def import_expert_panels(payload: ExpertPanelImport, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Add every released expert-panel rule set, from the ClinGen registry or from the copy on this server."""
+    from backend.app.acmg.expert_panels import fetch, import_all, newest_copy, read
+    from backend.app.application.data_source_setup import roots
+
+    require_role(principal, scientific_governance_roles())
+    if payload.source == "INTERNET":
+        try:
+            document = fetch()
+        except CSpecClientError as exc:
+            raise HTTPException(status_code=502, detail="This server cannot reach the ClinGen registry (cspec.clinicalgenome.org). Use the copy on this server.") from exc
+    else:
+        document = read(newest_copy(roots()))
+    return {**import_all(db, document, actor=str(principal.user_id), origin=payload.source), "not_read": document.get("not_read") or []}
+
+
+@router.post("/clingen/expert-panels/approve")
+def approve_expert_panels(payload: ExpertPanelApproval, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Approve every imported rule set that waits for a decision, and let new analyses use them."""
+    from backend.app.application.data_source_setup import put_rules_in_use
+
+    require_role(principal, scientific_governance_roles())
+    approved, flagged, refused = 0, 0, []
+    for row in _expert_panels(db):
+        if row.validation_status != "UNVALIDATED":
+            continue
+        try:
+            flagged += _approve(db, row, principal=principal, reason=payload.reason, validation_reference=payload.validation_reference)
+            approved += 1
+        except ValueError as exc:
+            refused.append(f"{row.specification_id} {row.version}: {exc}")
+    db.commit()
+    started = put_rules_in_use(db, principal=principal, reason=payload.reason)
+    return {"approved": approved, "refused": refused, "cases_flagged_for_reanalysis": flagged, "being_put_in_use": started}
 
 
 @router.put("/clingen/specifications/{specification_id}/criteria/{criterion}/configuration")

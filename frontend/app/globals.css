@@ -917,3 +917,19 @@ details.clinical-section > summary, .criteria-group > summary { cursor: pointer;
 
 details.input-panel{align-self:start}.earlier-class{display:block;margin:4px 0;font-size:12px}
 .data-source-list{list-style:none;margin:12px 0 0;padding:0;display:grid}.data-source-list>li{padding:14px 0;border-top:1px solid #efe6dd;display:grid;gap:8px}.data-source-head{display:flex;gap:16px;justify-content:space-between;align-items:flex-start}.data-source-head p{margin:4px 0 0}.data-source-state{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:45%}.data-source-state small{color:#80695e;overflow-wrap:anywhere}.data-source-form{display:grid;gap:12px;padding:14px;border:1px solid #e6d9cc;border-radius:10px}.data-source-form fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}.data-source-form legend{font-weight:600;padding:0;margin-bottom:4px}.data-source-form .checkbox-row{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0}.data-source-form .checkbox-row input{width:16px;height:16px;min-height:0;margin:0;flex:none}.data-source-approval ul{margin:6px 0;padding-inline-start:18px}.data-source-approval label{display:grid;gap:4px}.data-sources .danger-text{color:#a3341f}.data-sources code{margin-inline-end:6px}details.resources-advanced>summary{cursor:pointer}details.resources-advanced[open]>summary{margin-bottom:14px}@media(max-width:700px){.data-source-head{flex-direction:column}.data-source-state{max-width:none;justify-content:flex-start}}
+
+.spec-list { max-height: 420px; overflow: auto; margin-top: 12px; }
+.fact-row { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 10px 0 14px; }
+.fact-row dt { font-size: 11px; color: var(--muted); }
+.fact-row dd { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+
+.cutoff-list { max-height: 560px; overflow: auto; margin: 12px 0; }
+.cutoff-list .sl-table { table-layout: fixed; width: 100%; min-width: 860px; }
+.cutoff-list thead th { position: sticky; top: 0; z-index: 1; }
+.cutoff-list th:nth-child(1) { width: 36px; } .cutoff-list th:nth-child(2) { width: 124px; } .cutoff-list th:nth-child(3) { width: 130px; } .cutoff-list th:nth-child(4) { width: 86px; }
+.cutoff-list td { overflow-wrap: anywhere; vertical-align: top; }
+.cutoff-list .inline-check { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+.cutoff-list .sl-table tbody td, .cutoff-list td * { white-space: normal !important; }
+
+.cutoff-list .cutoff-note { display: block; color: var(--muted); }
+.cutoff-quote { margin: 0; white-space: pre-line; }

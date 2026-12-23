@@ -145,7 +145,7 @@ def _check_summary(db, install: DataSourceInstall) -> list[str]:
 
 
 def start(db, *, principal: Principal, source_key: str, path: str, release: str | None, licence: str | None,
-          predictors: list[str], predictor_licences: dict[str, str]) -> DataSourceInstall:
+          predictors: list[str], predictor_licences: dict[str, str], decision: str | None = None) -> DataSourceInstall:
     source = ds.BY_KEY.get(source_key)
     if source is None:
         raise HTTPException(status_code=404, detail="Unknown data source")
@@ -164,7 +164,7 @@ def start(db, *, principal: Principal, source_key: str, path: str, release: str 
     row = DataSourceInstall(
         id=uuid4(), organization_id=principal.organization_id, source_key=source_key, source_path=path, status="WORKING", step="CHECKING_FILES",
         options={"release": release, "licence": licence, "predictors": predictors, "predictor_licences": predictor_licences,
-                 "role": principal.role}, requested_by=principal.user_id, created_at=now, updated_at=now)
+                 "role": principal.role, **({"decision": decision} if decision else {})}, requested_by=principal.user_id, created_at=now, updated_at=now)
     db.add(row)
     _audit(db, row, "DATA_SOURCE_INSTALL_STARTED", str(principal.user_id), {"file": path})
     db.commit()
@@ -278,12 +278,15 @@ def _free_version(db, organization_id: UUID, payload: dict[str, Any]) -> dict[st
 
 
 def _own_rules(db, cache: Path) -> Path:
+    from backend.app.acmg.general_specification import is_general_specification
     from backend.app.infrastructure.db.models import ClinGenSpecification
 
     rows = db.scalars(select(ClinGenSpecification).where(ClinGenSpecification.validated_for_automation.is_(True)))
-    names = sorted({str(getattr(r, "specification_id", None) or r.id) for r in rows})
-    document = {"schema": ds.CSPEC_SCHEMA, "retrieved_from": "https://cspec.clinicalgenome.org/cspec", "specifications": [],
-                "rule_sets_in_use": names}
+    # Only the rule sets named here may be used in an analysis; the general one is used for every other gene.
+    named = sorted({(r.specification_id, r.version) for r in rows if not is_general_specification(r.gene_scope or [])})
+    document = {"schema": ds.CSPEC_SCHEMA, "retrieved_from": "https://cspec.clinicalgenome.org/cspec",
+                "specifications": [{"specification_id": i, "version": v} for i, v in named],
+                "general_rule_sets": sorted({f"{r.specification_id} {r.version}" for r in rows if is_general_specification(r.gene_scope or [])})}
     text = json.dumps(document, indent=2, sort_keys=True) + "\n"
     path = cache / "data-source-setup" / "clingen-cspec-registry-snapshot.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -350,6 +353,8 @@ def _after_check(db, row: DataSourceInstall) -> None:
     if status == "QUALIFIED":
         api.create_resource_approval_request(row.resource_id, {"qualification_version": _qualification_version(row)}, db, _principal(row))
         _set(db, db.get(DataSourceInstall, row.id), "AWAITING_APPROVAL")
+        if (row.options or {}).get("decision"):   # the director approved the rule sets themselves a moment ago
+            decide(db, install_id=row.id, principal=_principal(row), approve=True, reason=row.options["decision"])
     elif status in {"BLOCKED", "FAILED"}:
         checks = dict(qualification.checks_json or {})
         blockers = [str(b) for b in checks.get("activation_blockers") or []]
@@ -389,6 +394,42 @@ def decide(db, *, install_id: UUID, principal: Principal, approve: bool, reason:
                                                 "reason": reason}, db, principal)
     _set(db, db.get(DataSourceInstall, install_id), "ACTIVE" if approve else "CANCELLED")
     return db.get(DataSourceInstall, install_id)
+
+
+def rules_in_use(db, organization_id: UUID) -> set[tuple[str, str]] | None:
+    """The expert-panel rule sets the laboratory's analyses may use now; None when no list was put in use yet."""
+    from backend.app.infrastructure.db.models import Resource
+
+    row = db.scalar(select(Resource).where(Resource.status == "ACTIVE", Resource.provider == "CLINGEN", Resource.organization_id == organization_id,
+                                           Resource.resource_type == "ACMG_RULE_SPECIFICATION").order_by(Resource.created_at.desc()))
+    if row is None:
+        return None
+    try:
+        return {(str(i["specification_id"]), str(i["version"])) for i in json.loads(Path(row.location).read_text())["specifications"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def put_rules_in_use(db, *, principal: Principal, reason: str) -> bool:
+    """After an approval: write the list of approved rule sets that analyses may use, if it changed."""
+    from backend.app.acmg.general_specification import is_general_specification
+    from backend.app.infrastructure.db.models import ClinGenSpecification
+
+    if getattr(principal, "organization_id", None) is None:
+        return False   # the operator of a hosted installation; every laboratory puts the rules in use itself
+    approved = {(r.specification_id, r.version) for r in db.scalars(select(ClinGenSpecification).where(
+        ClinGenSpecification.validated_for_automation.is_(True))) if not is_general_specification(r.gene_scope or [])}
+    if rules_in_use(db, principal.organization_id) == approved:
+        return False
+    waiting = db.scalar(select(DataSourceInstall).where(DataSourceInstall.organization_id == principal.organization_id,
+                                                        DataSourceInstall.source_key == "clingen_rules", DataSourceInstall.status.in_(OPEN)))
+    if waiting is not None:
+        if waiting.status == "WORKING" and waiting.resource_id is None:
+            return True   # not written yet: it will contain this approval
+        _set(db, waiting, "CANCELLED")
+    start(db, principal=principal, source_key="clingen_rules", path=OWN_RULES, release=None, licence=None, predictors=[],
+          predictor_licences={}, decision=reason if len(reason.strip()) >= 10 else f"Rule sets approved: {reason}")
+    return True
 
 
 def open_installs(db) -> list[UUID]:

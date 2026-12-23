@@ -70,10 +70,15 @@ def _normalize_text(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def plain_exponents(text: str) -> str:
+    """"8x10<sup>-3</sup>", as the registry writes it, to "8x10^-3"."""
+    return re.sub(r"<sup>\s*([-−–]?\s*\d+)\s*</sup>", lambda m: "^" + m[1].replace(" ", ""), text)
+
+
 def numbers_in(text: str) -> list[float]:
     """Every number written in a quote, as a decimal, a percentage or scientific notation."""
     found: list[float] = []
-    for match in _NUMBER.finditer(text):
+    for match in _NUMBER.finditer(plain_exponents(text)):
         mantissa = float(match.group(1).replace(",", ""))
         exponent = match.group(2) or match.group(3)
         value = mantissa * 10 ** int(exponent.replace("−", "-").replace("–", "-")) if exponent else mantissa

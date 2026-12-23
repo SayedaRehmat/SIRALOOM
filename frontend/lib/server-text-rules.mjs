@@ -3,6 +3,7 @@ const C = "([A-Z]{2,3}\\d)";
 const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 
 export const SERVER_TEXT_RULES = [
+  r("This server cannot reach the ClinGen registry \\(cspec\\.clinicalgenome\\.org\\)\\. Use the copy on this server\\.", "لا يستطيع هذا الخادم الوصول إلى سجل ClinGen (cspec.clinicalgenome.org). استخدم النسخة الموجودة على هذا الخادم."),
   // Reference data setup
   r("Unexpected error \\((.*)\\)\\. Details are in the worker log\\.", "خطأ غير متوقع ($1). التفاصيل في سجل العامل."),
   r("The index file \\(\\.tbi\\) is missing next to the file\\.", "ملف الفهرس (.tbi) مفقود بجانب الملف."),

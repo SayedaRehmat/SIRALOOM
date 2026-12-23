@@ -209,6 +209,15 @@ def _linked_diseases(linked: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(d for d in diseases if d))
 
 
+def _strength_is_published(descriptor: dict[str, Any]) -> bool:
+    """Rule sets entered before ClinGen added ``status`` have none; there the applicability alone says it."""
+    applicability = str(descriptor.get("applicability") or "").casefold()
+    if applicability.startswith("not applicable"):
+        return False
+    status = str(descriptor.get("status") or "").casefold()
+    return status == "approved" or (not status and applicability.startswith("applicable"))
+
+
 def _linked_criteria(linked: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Criterion specifications from linked CSpec CriteriaCode entities, preserved verbatim.
 
@@ -224,8 +233,7 @@ def _linked_criteria(linked: dict[str, Any]) -> dict[str, dict[str, Any]]:
         applicability = str(code.get("applicability") or "")
         approved = [
             d for d in (code.get("strengthDescriptor") or [])
-            if isinstance(d, dict) and str(d.get("status") or "").casefold() == "approved"
-            and not str(d.get("applicability") or "").casefold().startswith("not applicable")
+            if isinstance(d, dict) and _strength_is_published(d)
         ]
         result[label] = {
             "criterion": label,

@@ -29,6 +29,7 @@ from backend.app.acmg.criterion_configuration import (
     _approved_strengths,
     configure_criterion,
     numbers_in,
+    plain_exponents,
 )
 
 FREQUENCY_CRITERIA = ("PM2", "BA1", "BS1")
@@ -53,6 +54,7 @@ def _sentences(text: str) -> list[str]:
 def _frequencies(sentence: str) -> list[float]:
     """Allele frequencies written in a sentence (decimals below 1, percentages), excluding allele counts."""
     values: list[float] = []
+    sentence = plain_exponents(sentence)
     for match in re.finditer(r"(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(?:[x×]\s*10\s*\^?\s*[-−–]?\d+|[eE][-−–]?\d+)?\s*(%)?", sentence):
         token = match.group(0)
         tail = sentence[match.end():match.end() + 25]
@@ -61,7 +63,7 @@ def _frequencies(sentence: str) -> list[float]:
             continue
         value = parsed[0]
         is_percent = "%" in token
-        if not is_percent and (value >= 1 or "." not in match.group(1)):
+        if not is_percent and (value >= 1 or ("." not in match.group(1) and token.strip() == match.group(1))):
             continue  # an allele count or other integer, not a frequency
         if not is_percent and _COUNT_WORDS.match(tail.strip()):
             continue
@@ -154,6 +156,8 @@ def propose_for_criterion(criterion: str, entry: dict[str, Any]) -> dict[str, An
         if re.search(r"\b(AD|AR|XL|autosomal dominant|autosomal recessive|x-linked|dominant|recessive)\b", c["sentence"], re.I):
             notes.append("The sentence gives this cut-off for one mode of inheritance; confirm it fits the cases this "
                          "specification will be used for.")
+        if re.search(r"\b(?:in|among) males\b", c["sentence"], re.I):
+            notes.append("The sentence is about males; SIRALOOM compares the frequency of all people. Confirm it or leave it to the reviewer.")
         if _COUNT_WORDS.search(full_text) and re.search(r"\bor\b", texts[0], re.I):
             notes.append("The panel also allows a rule stated as allele counts; only the frequency part is automated, "
                          "the reviewer applies the count rule.")
