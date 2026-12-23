@@ -652,7 +652,8 @@ def evaluate_pvs1(
     elif nmd_predicted is None:
         why = "NMD prediction is unavailable (the laboratory's VEP contract does not include the NMD plugin)"
     elif nmd_predicted is False:
-        why = ("NMD is not predicted (premature stop in the 3'-most exon or the 3'-most 50 bp of the penultimate exon); "
+        why = ("NMD is not predicted (premature stop in the 3'-most exon, the 3'-most 50 bp of the penultimate exon or the first 100 coding "
+               "bases, or a gene with one exon); "
                "the tree then depends on whether the truncated region is critical to protein function")
     else:
         why = "the selected transcript is not the MANE Select transcript"

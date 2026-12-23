@@ -1299,6 +1299,9 @@ def _with_splicing_prediction(result: EvaluatorResult, variant_context: dict, sp
             return result
         if splice_result.status in {"PROPOSED", "REQUIRES_REVIEW"}:
             return splice_result
+        missense = "missense_variant" in str(variant_context.get("consequence") or "")
+        if result.status == "REQUIRES_REVIEW" and splice_result.status == "NOT_MET" and not missense and float(score) <= SPLICEAI_BP4_MAX:
+            return splice_result  # no missense score can exist, and the splicing score is clearly quiet: nothing left to decide
         if result.status == "REQUIRES_REVIEW" and score is not None:
             # The score exists; the reviewer must see it, also when it settles nothing.
             return replace(result, reason=f"{result.reason} {splice_result.reason}",

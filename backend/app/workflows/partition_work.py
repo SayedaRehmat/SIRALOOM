@@ -105,6 +105,8 @@ def population_chunk(provider, pending: list[tuple[Any, UUID]], context: dict[st
             outcome = "ABSENT_AT_CALLED_SITE"
         elif "SITE_NOT_CALLED_IN_SOURCE" in statuses:
             outcome = "SITE_NOT_CALLED_IN_SOURCE"
+        elif "FREQUENCY_FILE_DOES_NOT_REACH_HERE" in statuses:
+            outcome = "FREQUENCY_FILE_DOES_NOT_REACH_HERE"
         elif all(obs.quality_status == "NO_MATCH" or obs.availability == "NOT_FOUND" for obs in observations):
             outcome = "NO_MATCH"
         else:

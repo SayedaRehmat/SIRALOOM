@@ -457,6 +457,24 @@ def test_absent_variant_at_uncalled_site_is_not_evidence_of_rarity(tmp_path, pos
     assert glob.quality_status == "SITE_NOT_CALLED_IN_SOURCE"
 
 
+def test_a_frequency_file_for_one_part_never_makes_other_variants_absent(tmp_path):
+    """Seen with a file for 30-36 Mb and the table of called sites for the whole chromosome: PM2 for every variant outside."""
+    import subprocess
+
+    provider = _an_fixture(tmp_path)
+    table = tmp_path / "wide.tsv"
+    table.write_text("chr1\t150\t152000\nchr1\t5000000\t152000\nchr2\t100\t152000\n")
+    subprocess.run(["bgzip", "-f", str(table)], check=True)
+    subprocess.run(["tabix", "-f", "-s1", "-b2", "-e2", f"{table}.gz"], check=True)
+    provider.allele_number_sites_path = f"{table}.gz"
+    other = CanonicalVariant(genome_build="GRCh38", chromosome="chr2", position=100, reference="C", alternate="T")
+    for variant in (_v(5_000_000), other):
+        glob = next(o for o in provider.query_variant(variant) if o.population_code == "GLOBAL")
+        assert (glob.allele_frequency, glob.availability) == (None, "NOT_COVERED")
+        assert glob.quality_status == "FREQUENCY_FILE_DOES_NOT_REACH_HERE"
+    assert next(o for o in provider.query_variant(_v(150)) if o.population_code == "GLOBAL").allele_frequency == 0.0
+
+
 def test_present_variant_unchanged_and_batch_matches_single_with_allele_numbers(tmp_path):
     from dataclasses import replace
 

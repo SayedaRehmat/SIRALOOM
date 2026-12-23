@@ -447,6 +447,28 @@ class LocalGnomADTabixProvider:
         # chrom/pos/AN table for the same dataset as ``vcf_path``.
         self.allele_number_sites_path = allele_number_sites_path
         self.execution_scope = "UNSPECIFIED"
+        self._windows: dict[tuple[str, int], bool] = {}
+
+    WINDOW = 1_000_000
+
+    def _file_reaches(self, chromosome: str, position: int) -> bool:
+        """The frequency file has at least one variant in this megabase.
+
+        The table of called sites may cover more than the frequency file (one chromosome's file, a partial copy). There every
+        variant would look absent from gnomAD and get PM2. A megabase in which gnomAD called sites always holds variants.
+        """
+        key = (chromosome, position // self.WINDOW)
+        if key not in self._windows:
+            start = key[1] * self.WINDOW + 1
+            try:
+                proc = subprocess.Popen(["tabix", self.vcf_path, f"{chromosome}:{start}-{start + self.WINDOW - 1}"],
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+            except FileNotFoundError as exc:
+                raise GnomADProviderError("tabix executable is not available") from exc
+            with proc:
+                self._windows[key] = bool(proc.stdout.read(1))
+                proc.kill()  # one record is enough
+        return self._windows[key]
 
     def _field(self, base: str, group: str | None = None) -> str:
         """Return the INFO key for ``base`` (AC/AN/AF/nhomalt) and an optional ancestry group."""
@@ -801,6 +823,12 @@ class LocalGnomADTabixProvider:
             allele_count=None, allele_number=None, allele_frequency=None, homozygote_count=None,
             availability="NOT_FOUND", quality_status="NO_MATCH", **provenance,
         )
+        if site_an_line is not None and not self._file_reaches(variant.chromosome, variant.position):
+            return [PopulationObservationData(
+                population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
+                allele_count=None, allele_number=None, allele_frequency=None, homozygote_count=None,
+                availability="NOT_COVERED", quality_status="FREQUENCY_FILE_DOES_NOT_REACH_HERE", **provenance,
+            ), mid]
         if site_an_line is None:
             return [PopulationObservationData(
                 population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
@@ -916,7 +944,8 @@ def _validate_source_af_matches_counts(
     expected = Decimal(ac) / Decimal(an)
     exponent = reported.as_tuple().exponent
     rounding_tolerance = Decimal(5).scaleb(exponent - 1) if exponent < 0 else Decimal(0)
-    if abs(reported - expected) > rounding_tolerance:
+    # A file written with all digits of a computer number differs in the last one; that is no inconsistency.
+    if abs(reported - expected) > max(rounding_tolerance, expected * Decimal("1e-12")):
         raise GnomADProviderError(
             f"Local gnomAD {context} AF is inconsistent with AC/AN at the source precision"
         )
