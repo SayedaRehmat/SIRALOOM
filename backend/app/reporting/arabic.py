@@ -1,0 +1,231 @@
+"""Arabic wording of the printed report.
+
+The stored report content stays English, because it is part of the signed record; only the printed page is translated.
+A text without a translation is printed as it is, so nothing is lost. Text written by people (interpretation, indication,
+laboratory statements) is never changed. Names, positions and HGVS stay in Latin letters.
+"""
+from __future__ import annotations
+
+import html
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+CLASSES = {"PATHOGENIC": "ممرض", "LIKELY_PATHOGENIC": "مرجح الإمراض", "VUS": "متغير غير محدد الأهمية",
+           "UNCERTAIN_SIGNIFICANCE": "متغير غير محدد الأهمية", "LIKELY_BENIGN": "مرجح الحميدية", "BENIGN": "حميد"}
+_CLASS = "|".join(CLASSES)
+_CLASS_WORDS = {k.replace("_", " ").lower(): v for k, v in CLASSES.items()}
+MONTHS = dict(zip("January February March April May June July August September October November December".split(),
+                  "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر".split()))
+_TIME = rf"\d{{1,2}} (?:{'|'.join(MONTHS)}) \d{{4}}, \d\d:\d\d UTC"
+
+# Headings, column names and whole sentences.
+TEXTS = {
+    "Patient:": "المريض:", "Date of birth:": "تاريخ الميلاد:", "Sex:": "الجنس:", "MRN:": "رقم الملف الطبي:",
+    "Ordering clinician:": "الطبيب الطالب:", "Case:": "الحالة:", "Analysis:": "التحليل:", "Test:": "الفحص:",
+    "Specimen:": "العينة:", "Indication:": "دواعي الفحص:", "Reference:": "الجينوم المرجعي:", "Findings:": "النتائج:",
+    "REVISED REPORT": "تقرير معدّل", "What changed:": "ما الذي تغيّر:", "Also different:": "اختلافات أخرى:", "Reason:": "السبب:",
+    "the reported variants, their classes and conditions are the same as before.": "المتغيرات المدرجة وتصنيفاتها والأمراض المرتبطة بها كما كانت.",
+    "Final Result": "النتيجة النهائية", "Authorized signatory:": "الموقّع المخوّل:", "Report issued:": "تاريخ إصدار التقرير:",
+    "Not for clinical release": "غير صالح للاستخدام السريري", "Authorized signout": "توقيع معتمد",
+    "— This draft is not authorized for release.": "— هذه مسودة غير معتمدة للإصدار.",
+    "— Authorized sign-out is recorded. Clinical use remains subject to laboratory-specific validation and applicable quality/regulatory controls.":
+        "— سُجّل التوقيع المعتمد. يبقى الاستخدام السريري خاضعًا لتحقق المختبر ولضوابط الجودة والأنظمة المعمول بها.",
+    "Result: pathogenic or likely pathogenic variant found": "النتيجة: وُجد متغير ممرض أو مرجح الإمراض",
+    "Result: variant of uncertain significance found": "النتيجة: وُجد متغير غير محدد الأهمية",
+    "Result: no pathogenic variant reported": "النتيجة: لم يُدرج أي متغير ممرض",
+    "Result: negative, no reportable variant found": "النتيجة: سلبية، لم يوجد متغير يستوجب الإدراج",
+    "No variant in the laboratory's interpretation scope met the reporting criteria. This result does not exclude variants outside the analytical scope or in regions of insufficient coverage.":
+        "لم يستوفِ أي متغير ضمن نطاق تفسير المختبر معايير الإدراج. لا تستبعد هذه النتيجة وجود متغيرات خارج نطاق الفحص أو في مناطق تغطيتها غير كافية.",
+    "Gene": "الجين", "Variant": "المتغير", "Zygosity": "حالة الزيجوت", "Zygosity:": "حالة الزيجوت:",
+    "Associated condition": "المرض المرتبط", "Associated condition:": "المرض المرتبط:", "Classification": "التصنيف",
+    "Interpretation and recommendations": "التفسير والتوصيات", "Interpretation": "التفسير", "Clinical features": "العلامات السريرية",
+    "Clinical question:": "السؤال السريري:", "Present:": "موجودة:", "Excluded:": "مستبعدة:", "Genomic:": "الموقع الجينومي:",
+    "Transcript:": "النسخة:", "Transcript selection:": "اختيار النسخة:", "Annotation provenance": "مصدر التعليق",
+    "No annotation provenance recorded": "لم يُسجّل مصدر التعليق", "Reportability:": "قابلية الإبلاغ:", "Report": "يُدرج في التقرير",
+    "Do not report": "لا يُدرج في التقرير", "Not determined": "غير محدد", "ACMG Evidence": "أدلة ACMG", "Criterion": "المعيار",
+    "Status": "الحالة", "Strength": "القوة", "Basis": "الأساس", "Applied": "مطبّق", "Met (reviewed)": "مستوفى (بعد المراجعة)",
+    "Met (modified on review)": "مستوفى (عُدّل عند المراجعة)", "Not met (rejected on review)": "غير مستوفى (رُفض عند المراجعة)",
+    "Not evaluated": "لم يُقيَّم", "Stand-alone": "مستقل", "Not used for this classification.": "لم تُستخدم في هذا التصنيف.",
+    "No criterion records": "لا توجد معايير مسجلة", "Population Context": "التكرار السكاني", "Population": "المجموعة السكانية",
+    "Availability": "التوفر", "Source": "المصدر", "AF": "التكرار الأليلي", "GT": "النمط الجيني",
+    "No population observations": "لا توجد بيانات سكانية", "Family observations": "نتائج العائلة",
+    "These are recorded family observations for review; they do not by themselves establish inheritance, segregation, pathogenicity, or causality.":
+        "هذه نتائج مسجلة للعائلة لغرض المراجعة؛ ولا تثبت وحدها نمط الوراثة أو الانعزال العائلي أو الإمراض أو السببية.",
+    "Family member": "فرد العائلة", "Phase": "التموضع", "Allele observed": "الأليل الملاحظ", "Phenotype status": "حالة الأعراض",
+    "Family VCF": "ملف VCF العائلي", "Entered by a reviewer": "أدخله مراجع", "Family context": "بيانات العائلة",
+    "Pedigree details are provided as recorded and have not been independently verified by SIRALOOM.":
+        "بيانات شجرة العائلة كما سُجّلت، ولم يتحقق منها SIRALOOM بصورة مستقلة.",
+    "Member": "الفرد", "Relationship to proband": "صلة القرابة بالمريض", "Sex": "الجنس", "Affected status": "حالة الإصابة",
+    "Sampled": "أُخذت عينة", "Yes": "نعم", "No": "لا", "No pedigree members recorded": "لم يُسجّل أفراد في شجرة العائلة",
+    "No parent/child relationships recorded": "لم تُسجّل صلات بين الوالدين والأبناء", "Technical Quality Assessment": "تقييم الجودة التقنية",
+    "No technical QC assessment recorded for this report.": "لم يُسجّل تقييم للجودة التقنية لهذا التقرير.", "Gate:": "بوابة الجودة:",
+    "Evaluated QC rules": "قواعد الجودة المقيَّمة", "No rules evaluated": "لم تُقيَّم أي قاعدة", "Metric": "المقياس", "Value": "القيمة",
+    "Result": "النتيجة", "Rule": "القاعدة", "QC observation provenance": "مصدر قيم الجودة", "Source version": "إصدار المصدر",
+    "Artifact SHA-256": "بصمة الملف SHA-256", "No observation provenance recorded": "لم يُسجّل مصدر للقيم",
+    "Laboratory QC values": "قيم الجودة من المختبر", "Methodology": "المنهجية",
+    "Variant caller declared in the delivered file:": "برنامج استدعاء المتغيرات المذكور في الملف المسلَّم:",
+    "SIRALOOM Germline Variant Interpretation (SNV/INDEL from VCF). The product's analytical scope is fixed to SNV and INDEL; the report records the exact reference, resource, and workflow versions used.":
+        "تفسير المتغيرات الوراثية بواسطة SIRALOOM (متغيرات SNV وINDEL من ملف VCF). يقتصر نطاق المنتج على SNV وINDEL؛ ويسجل التقرير الإصدارات الدقيقة للجينوم المرجعي والمصادر وسير العمل.",
+    "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
+    "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
+    "Phenotype ontology": "مصطلحات الأعراض", "Reference package": "الجينوم المرجعي", "Toolchain": "أدوات المعالجة", "Workflow": "سير العمل",
+    "Gene disease": "علاقة الجين بالمرض", "Test Scope": "نطاق الفحص",
+    "No gene panel selected: all genes in the VCF were analysed.": "لم تُختر لوحة جينات: حُللت جميع الجينات في ملف VCF.",
+    "Variants in other genes were not interpreted.": "لم تُفسَّر المتغيرات في الجينات الأخرى.",
+    "Product Analytical Scope": "نطاق المنتج التحليلي",
+    "This report covers SNV and INDEL findings analyzed by SIRALOOM. CNV, structural variant, mitochondrial, and repeat-expansion findings are outside this product's analytical scope and were not analyzed.":
+        "يغطي هذا التقرير متغيرات SNV وINDEL التي حللها SIRALOOM. أما تغيرات عدد النسخ (CNV) والمتغيرات البنيوية ومتغيرات الميتوكوندريا وتمدد التكرارات فهي خارج نطاق المنتج ولم تُحلَّل.",
+    "Limitations": "القيود", "Residual risk:": "الخطر المتبقي:",
+    "A negative result does not exclude a genetic cause for the indication. Variants may be missed in regions of low coverage, in genes or variant classes outside the test scope, or when evidence available at the time of analysis is insufficient to classify them.":
+        "لا تستبعد النتيجة السلبية وجود سبب جيني. قد تفوت متغيرات في مناطق منخفضة التغطية، أو في جينات أو أنواع متغيرات خارج نطاق الفحص، أو عندما لا تكفي الأدلة المتاحة وقت التحليل لتصنيفها.",
+    "References": "المراجع", "No case-specific references recorded.": "لم تُسجّل مراجع خاصة بالحالة.",
+    "LABORATORY NOT CONFIGURED": "لم تُدخل بيانات المختبر", "Not recorded": "غير مسجل", "Not reported": "غير مذكور",
+    "No gene-disease association recorded for this analysis": "لم تُسجّل علاقة بين الجين ومرض في هذا التحليل",
+    "Mean coverage of the target (×)": "متوسط تغطية المنطقة المستهدفة (×)", "Mean coverage of the genome (×)": "متوسط تغطية الجينوم (×)",
+    "Mean coverage (×)": "متوسط التغطية (×)", "Contamination (%)": "التلوث (%)", "Duplicate reads (%)": "القراءات المكررة (%)",
+    "Homozygous": "متماثل الزيجوت", "Unknown": "غير معروف", "Unavailable": "غير متاح",
+}
+
+ORIGINS = {
+    "inherited from the mother": "موروث من الأم", "inherited from the father": "موروث من الأب", "present in both parents": "موجود لدى الوالدين",
+    "not found in either parent (de novo)": "لم يُعثر عليه لدى أي من الوالدين (طفرة مستجدة)",
+    "present in the mother; no genotype for the father": "موجود لدى الأم؛ لا يوجد نمط جيني للأب",
+    "present in the father; no genotype for the mother": "موجود لدى الأب؛ لا يوجد نمط جيني للأم",
+}
+_ZYGOSITY = {"Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Not recorded": "غير مسجل"}
+_INHERITANCE = {"Autosomal dominant": "وراثة جسمية سائدة", "Autosomal recessive": "وراثة جسمية متنحية", "X-linked": "مرتبط بالكروموسوم X",
+                "Mitochondrial": "وراثة ميتوكوندرية"}
+
+
+def _time(text: str) -> str:
+    return re.sub("|".join(MONTHS), lambda m: MONTHS[m[0]], text)
+
+
+def _class(code: str) -> str:
+    return f"{CLASSES[code]} ({code.replace('_', ' ')})"
+
+
+def _zygosity(match: re.Match) -> str:
+    return _ZYGOSITY[match[1]] + (match[2] or "") + (f"؛ {ORIGINS[match[3]]}" if match[3] else "")
+
+
+# Whole texts with variable parts. The function receives the match.
+PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
+    (rf"({_CLASS})", lambda m: _class(m[1])),
+    (rf"(\S+) — ({_CLASS})", lambda m: f"{m[1]} — {_class(m[2])}"),
+    (rf"({'|'.join(_ZYGOSITY)})( \([^)]*\))?(?:; ({'|'.join(re.escape(o) for o in ORIGINS)}))?", _zygosity),
+    (r"(\d+) reportable variant\(s\); see Findings\.", lambda m: f"عدد المتغيرات المدرجة: {m[1]}؛ انظر النتائج."),
+    (rf"— This report replaces report version (\d+)(?:, issued ({_TIME}))?\. Please do not use the earlier version\.",
+     lambda m: f"— يحل هذا التقرير محل الإصدار {m[1]}" + (f" الصادر في {_time(m[2])}" if m[2] else "") + ". يُرجى عدم استخدام الإصدار السابق."),
+    (r"(.+): newly reported \((.+)\)", lambda m: f"{m[1]}: أُدرج حديثًا ({_CLASS_WORDS.get(m[2].lower(), m[2])})"),
+    (r"(.+): no longer reported \(was (.+)\)", lambda m: f"{m[1]}: لم يعد مدرجًا (كان: {_CLASS_WORDS.get(m[2].lower(), m[2])})"),
+    (r"(.+): class changed from (.+) to (.+)",
+     lambda m: f"{m[1]}: تغيّر التصنيف من «{_CLASS_WORDS.get(m[2].lower(), m[2])}» إلى «{_CLASS_WORDS.get(m[3].lower(), m[3])}»"),
+    (r"(.+): associated condition changed", lambda m: f"{m[1]}: تغيّر المرض المرتبط"),
+    (r"(.+): version (\S+) \(before: (\S+)\)", lambda m: f"{m[1]}: الإصدار {m[2]} (سابقًا: {m[3]})"),
+    (rf"({_TIME})", lambda m: _time(m[1])),
+    (r"(.+) \((\S+; )?(Autosomal dominant|Autosomal recessive|X-linked|Mitochondrial)\)", lambda m: f"{m[1]} ({m[2] or ''}{_INHERITANCE[m[3]]})"),
+    (r"(.+) → (.+) \(parent → child\)", lambda m: f"{m[2]}: أحد الوالدين هو {m[1]}"),
+    (r"(Target|Genome) bases read (\d+)× or more \(%\)",
+     lambda m: f"نسبة قواعد {'المنطقة المستهدفة' if m[1] == 'Target' else 'الجينوم'} المقروءة {m[2]}× أو أكثر (%)"),
+    (r"Genes examined \((\d+)\):", lambda m: f"الجينات المفحوصة ({m[1]}):"),
+    (r"Laboratory director: (.+)", lambda m: f"مدير المختبر: {m[1]}"),
+    (rf"(.*?)Interpretation software: SIRALOOM · Report schema (\S+) · Report version (\d+) · Generated ({_TIME})",
+     lambda m: f"{m[1]}برنامج التفسير: SIRALOOM · مخطط التقرير {m[2]} · إصدار التقرير {m[3]} · أُنشئ في {_time(m[4])}"),
+)]
+
+# Sentences that stand one after another in a paragraph.
+SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"SIRALOOM starts from VCF and does not perform primary sequencing, alignment, or variant calling\.",
+     "يبدأ SIRALOOM من ملف VCF ولا يجري التسلسل أو المحاذاة أو استدعاء المتغيرات."),
+    (r"CNV, structural variant, mitochondrial, and repeat-expansion classes are outside this product's scope and are not analyzed or excluded as absent\.",
+     "تغيرات عدد النسخ والمتغيرات البنيوية ومتغيرات الميتوكوندريا وتمدد التكرارات خارج نطاق المنتج؛ لم تُحلَّل ولا يعني ذلك غيابها."),
+    (r"GVCF reference-confidence blocks and telomere coordinate sentinels are not clinical findings\.",
+     "كتل الثقة المرجعية في GVCF وعلامات أطراف الكروموسومات ليست نتائج سريرية."),
+    (r"Unresolved sample genotype encodings that could affect an SNV/INDEL call remain subject to the normal review gate\.",
+     "تخضع ترميزات النمط الجيني غير المحسومة التي قد تؤثر في متغير SNV/INDEL لبوابة المراجعة المعتادة."),
+    (r"Clinical use requires validation of the deployed product/workflow, qualified review, and applicable quality/regulatory controls\.",
+     "يتطلب الاستخدام السريري التحقق من المنتج وسير العمل المستخدمين، ومراجعة مؤهلة، وضوابط الجودة والأنظمة المعمول بها."),
+    (r"(\d+) further rare variant\(s\) that could affect a gene were considered by the reviewer and are not reported, because they did not fit the patient or the evidence was not sufficient\. They were not given a formal class; the laboratory keeps the list\.",
+     r"نظر المراجع في متغيرات نادرة أخرى عددها \1 قد تؤثر في جين ولم تُدرج لأنها لا تلائم المريض أو لأن الأدلة غير كافية. لم يُعطَ لها تصنيف رسمي؛ ويحتفظ المختبر بالقائمة."),
+    (r"(\d+) record\(s\) of the delivered VCF break the VCF specification or disagree with the reference sequence and could not be read; they were set aside, not interpreted, and are listed with their reasons in the analysis record\. A variant in such a record is not assessed by this report\.",
+     r"تعذرت قراءة سجلات عددها \1 في ملف VCF لأنها تخالف مواصفة VCF أو لا تتفق مع التسلسل المرجعي؛ وُضعت جانبًا ولم تُفسَّر، وهي مدرجة مع أسبابها في سجل التحليل. لا يقيّم هذا التقرير أي متغير في هذه السجلات."),
+    (r"(\d+) record\(s\) on sequences outside the primary assembly \(alternate loci, unplaced scaffolds, decoys, HLA or viral sequences\) were listed and not interpreted\.",
+     r"توجد سجلات عددها \1 على تسلسلات خارج التجميع الأساسي (مواقع بديلة أو أجزاء غير موضوعة أو تسلسلات خادعة أو HLA أو فيروسية)؛ أُدرجت في القائمة ولم تُفسَّر."),
+    (r"Per-gene coverage was not provided to SIRALOOM; coverage limitations must be assessed from the laboratory's own QC\.",
+     "لم تُقدَّم إلى SIRALOOM تغطية كل جين؛ يجب تقييم قيود التغطية من ضوابط الجودة في المختبر."),
+    (r"Genes below the coverage threshold \((\S+?)%\): ([^:]+?)\.(?= |$)", r"جينات تغطيتها أقل من الحد (\1%): \2."),
+    (r"No coverage reported for: ([^:]+?)\.(?= |$)", r"لا توجد تغطية مسجلة للجينات: \1."),
+    (r"All genes in scope met the coverage threshold\.", "استوفت جميع الجينات ضمن النطاق حد التغطية."),
+)]
+
+
+@lru_cache(maxsize=1)
+def _shared() -> tuple[list[tuple[re.Pattern, str]], dict[str, str]]:
+    """The sentences and words of the screens (exported by frontend/scripts/export-server-text.mjs)."""
+    data = json.loads((Path(__file__).parent / "server_text_ar.json").read_text(encoding="utf-8"))
+    return [(re.compile(p, re.S), arabic) for p, arabic in data["rules"]], data["words"]
+
+
+def _word(text: str) -> str | None:
+    """'Not met' → its Arabic. Only this spelling: MET in capitals is a gene."""
+    if text != text[:1].upper() + text[1:].lower():
+        return None
+    return _shared()[1].get(text.upper().replace(" ", "_"))
+
+
+def _by_rule(text: str) -> str | None:
+    for pattern, arabic in _shared()[0]:
+        match = pattern.match(text)
+        if match:
+            result = re.sub(r"\{(\d)\}", lambda m: translate(match[int(m[1])] or ""), arabic)
+            return re.sub(r"\$(\d)", lambda m: match[int(m[1])] or "", result).strip()
+    return None
+
+
+def translate(text: str) -> str:
+    """Arabic for a text SIRALOOM wrote itself; any other text unchanged."""
+    plain = " ".join(text.split())
+    if not plain:
+        return text
+    if plain in TEXTS:
+        return TEXTS[plain]
+    for pattern, build in PATTERNS:
+        match = pattern.match(plain)
+        if match:
+            return build(match)
+    found = _by_rule(plain) or _word(plain)
+    if found:
+        return found
+    for pattern, arabic in SENTENCES:
+        plain = pattern.sub(arabic, plain)
+    return plain
+
+
+_ARABIC = re.compile(r"[\u0600-\u06ff]")
+_SIGNED = re.compile(r"(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d[\d./+\-]*\d|(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d")
+_NODE = re.compile(r">([^<]+)<")
+
+
+def arabic_page(page: str) -> str:
+    """The report page with its own wording in Arabic. Latin values keep their left-to-right order (c.1210C>T, ≥ 80)."""
+    head, body = page.split("</head>", 1)
+
+    def node(match: re.Match) -> str:
+        raw = match[1]
+        if not raw.strip():
+            return match[0]
+        text = translate(html.unescape(raw))
+        before, after = raw[: len(raw) - len(raw.lstrip())], raw[len(raw.rstrip()):]
+        shown = html.escape(text.strip())
+        if _ARABIC.search(shown):
+            # A sign stays in front of its number: +7/-21, not 21-/7+.
+            shown = _SIGNED.sub(lambda m: f"<bdi dir='ltr'>{m[0]}</bdi>", shown)
+        elif re.search(r"[A-Za-z0-9]", shown):
+            shown = f"<bdi dir='ltr'>{shown}</bdi>"
+        return f">{before}{shown}{after}<"
+
+    head = head.replace("text-align:left", "text-align:right").replace("border-left:3px", "border-right:3px")
+    return head + "</head>" + _NODE.sub(node, body)

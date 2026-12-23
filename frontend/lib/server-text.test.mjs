@@ -24,3 +24,10 @@ test("every rule uses only parts its pattern has", () => {
     for (const [, a, b] of arabic.matchAll(/\$(\d)|\{(\d)\}/g)) assert.ok(Number(a ?? b) <= groups, `${pattern}`);
   }
 });
+
+test("the printed report uses these same sentences and words", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const script = new URL("./export-server-text.mjs", import.meta.url).pathname;
+  const run = spawnSync(process.execPath, ["--experimental-strip-types", script, "--check"]);
+  assert.equal(run.status, 0, "run: node --experimental-strip-types lib/export-server-text.mjs");
+});

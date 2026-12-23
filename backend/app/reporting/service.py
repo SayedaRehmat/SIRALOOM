@@ -1428,7 +1428,12 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 
 
 def render_html(content: dict[str, Any]) -> bytes:
-    return _html_document(content).encode("utf-8")
+    page = _html_document(content)
+    if content["language"] == "ar":
+        from backend.app.reporting.arabic import arabic_page
+
+        page = arabic_page(page)
+    return page.encode("utf-8")
 
 
 PATIENT_FIELDS = ("full_name", "date_of_birth", "sex", "medical_record_number")
