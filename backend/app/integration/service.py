@@ -212,11 +212,25 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
 def _accepted_text(order: dict[str, Any], case) -> str:
     if (order.get("order_control") or "").upper() in hl7v2.CANCEL_ORDER_CONTROLS:
         return f"Order {case.case_identifier} cancelled"
-    return f"Order accepted as case {case.case_identifier}"
+    return "; ".join([f"Order accepted as case {case.case_identifier}", *(order.get("notes") or [])])
+
+
+def _again_when_simultaneous(db: Session, receive):
+    """Two messages of one order at the same moment: the second finds the case of the first when it is read again."""
+    for _ in range(3):
+        try:
+            return receive()
+        except IntegrityError:
+            db.rollback()
+    return receive()
 
 
 def receive_hl7_order(db: Session, *, credential, text: str) -> tuple[str, str]:
     """Process one HL7 v2 order; returns (acknowledgement text, MSA code). Commits."""
+    return _again_when_simultaneous(db, lambda: _receive_hl7_order(db, credential=credential, text=text))
+
+
+def _receive_hl7_order(db: Session, *, credential, text: str) -> tuple[str, str]:
     from backend.app.infrastructure.db.models import IntegrationMessage
 
     ack_id = f"SL{uuid4().hex[:16].upper()}"
@@ -347,6 +361,10 @@ def _order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
 
 def receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> tuple[dict[str, Any], int]:
     """Process a FHIR order bundle; returns (OperationOutcome, HTTP status). Commits."""
+    return _again_when_simultaneous(db, lambda: _receive_fhir_order(db, credential=credential, bundle=bundle))
+
+
+def _receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> tuple[dict[str, Any], int]:
     from backend.app.domain.order_cancellation import cancellation
     from backend.app.infrastructure.db.models import Case, IntegrationMessage
 

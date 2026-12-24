@@ -17,8 +17,9 @@ const sopValid = (sop: string, reason: string) => sop.trim().length > 0 && reaso
 const PROFILES = { WES_GRCh38_STANDARD: "workspace.profileWes38", WGS_GRCh38_STANDARD: "workspace.profileWgs38", WES_GRCh37_STANDARD: "workspace.profileWes37" } as const;
 
 export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch; canEdit: boolean }) {
-  const { t, label } = useLanguage();
+  const { t, label, say } = useLanguage();
   const [credentials, setCredentials] = useState<Credential[]>([]);
+  const [onlyProblems, setOnlyProblems] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [policies, setPolicies] = useState<any[]>([]);
   const [notice, setNotice] = useState("");
@@ -39,13 +40,13 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
     if (!canEdit) return;
     try {
       const [c, m, p, l] = await Promise.all([
-        apiFetch("/integration/credentials"), apiFetch("/integration/messages?limit=100"), apiFetch("/laboratory-policies"),
+        apiFetch("/integration/credentials"), apiFetch(`/integration/messages?limit=100${onlyProblems ? "&status=REJECTED,FAILED" : ""}`), apiFetch("/laboratory-policies"),
         apiFetch("/integration/connection").catch(() => null),
       ]);
       setConnection(l);
       setCredentials(c ?? []); setMessages(m ?? []); setPolicies(p ?? []);
     } catch (e) { setNotice(e instanceof Error ? e.message : t("integration.loadFailed")); }
-  }, [apiFetch, canEdit, t]);
+  }, [apiFetch, canEdit, t, onlyProblems]);
   useEffect(() => { void load(); }, [load]);
 
   const [connection, setConnection] = useState<any>(null);
@@ -163,7 +164,8 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
     </div>
 
     <h3 className="settings-subhead">{t("integration.log")}</h3>
-    {messages.length === 0 ? <p className="muted">{t("integration.logEmpty")}</p> :
+    <label className="inline"><input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} />{t("integration.onlyProblems")}</label>
+    {messages.length === 0 ? <p className="muted">{t(onlyProblems ? "integration.noProblems" : "integration.logEmpty")}</p> :
       <table className="data-table"><thead><tr><th>{t("integration.time")}</th><th>{t("integration.direction")}</th><th>{t("integration.messageType")}</th><th>{t("integration.order")}</th><th>{t("integration.status")}</th><th>{t("integration.detail")}</th><th /></tr></thead>
         <tbody>{messages.map((m) => <tr key={m.message_id}>
           <td>{when(m.created_at)}</td>
@@ -171,7 +173,7 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
           <td>{m.message_type}<br /><code>{m.control_id}</code></td>
           <td>{m.placer_order_number ?? "—"}</td>
           <td><span className="badge">{label(m.status)}</span>{m.direction === "OUTBOUND" && <div className="muted">{t("integration.attempts")}: {m.attempts}</div>}</td>
-          <td>{m.error ?? ""}</td>
+          <td>{say(m.error ?? "")}</td>
           <td>{m.direction === "OUTBOUND" && m.status === "FAILED" && <button type="button" className="secondary" disabled={busy} onClick={() => void retry(m.message_id)}>{t("integration.retry")}</button>}</td>
         </tr>)}</tbody></table>}
   </section>;

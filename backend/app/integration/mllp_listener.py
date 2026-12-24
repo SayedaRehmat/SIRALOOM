@@ -192,6 +192,9 @@ def main() -> int:
     except ConfigurationError as exc:
         log.error("%s", exc)
         return 1
+    except OSError as exc:
+        log.error("Port %s cannot be opened: %s", settings.lims_mllp_port, exc.strerror or exc)
+        return 1
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     log.info("Waiting for orders on port %s (%s)", settings.lims_mllp_port, "TLS" if server.tls else "no encryption")
     with server:

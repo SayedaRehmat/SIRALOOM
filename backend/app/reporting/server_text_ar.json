@@ -749,6 +749,62 @@
    "ألغى المستشفى هذا الطلب. للمتابعة اختر «متابعة الحالة» في صفحة الحالة واذكر السبب."
   ],
   [
+   "^An order needs PID and OBR segments$",
+   "يحتاج الطلب إلى المقطعين PID وOBR"
+  ],
+  [
+   "^This message holds more than one order; send one message for each order$",
+   "تحتوي هذه الرسالة على أكثر من طلب؛ أرسل رسالة لكل طلب"
+  ],
+  [
+   "^ORC-2 or OBR-2 placer order number is required$",
+   "رقم الطلب مطلوب في ORC-2 أو OBR-2"
+  ],
+  [
+   "^PID-3 patient identifier is required$",
+   "رقم المريض مطلوب في PID-3"
+  ],
+  [
+   "^OBR-4 universal service identifier \\(test code\\) is required$",
+   "رمز الاختبار مطلوب في OBR-4"
+  ],
+  [
+   "^PID-7 birth date '(.+)' is not a date$",
+   "تاريخ الميلاد $1 في PID-7 ليس تاريخًا صحيحًا"
+  ],
+  [
+   "^Unsupported message type (.+); expected OML\\^O21 or ORM\\^O01$",
+   "نوع الرسالة $1 غير مدعوم؛ المتوقع OML^O21 أو ORM^O01"
+  ],
+  [
+   "^Test code '(.*)' is not mapped in the laboratory's test-code list \\(Settings\\)$",
+   "رمز الاختبار $1 غير مرتبط في قائمة رموز اختبارات المختبر (الإعدادات)"
+  ],
+  [
+   "^Order control '(.+)' is not supported; use NW, XO, SC or CA$",
+   "رمز التحكم بالطلب $1 غير مدعوم؛ استخدم NW أو XO أو SC أو CA"
+  ],
+  [
+   "^Order number '(.+)' already belongs to a case of another patient; check the order number or the patient number$",
+   "رقم الطلب $1 يخص حالة مريض آخر؛ تحقق من رقم الطلب أو رقم المريض"
+  ],
+  [
+   "^Order '(.+)' was cancelled; the laboratory can continue it in SIRALOOM, or send a new order number$",
+   "أُلغي الطلب $1؛ يمكن للمختبر متابعته في SIRALOOM، أو أرسل رقم طلب جديد"
+  ],
+  [
+   "^Order number '(.+)' is not known; nothing was cancelled$",
+   "رقم الطلب $1 غير معروف؛ لم يُلغَ شيء"
+  ],
+  [
+   "^Order number '(.+)' belongs to a case of another patient; nothing was cancelled$",
+   "رقم الطلب $1 يخص حالة مريض آخر؛ لم يُلغَ شيء"
+  ],
+  [
+   "^Order '(.+)' cannot be cancelled: its report is already signed$",
+   "لا يمكن إلغاء الطلب $1: تقريره موقّع بالفعل"
+  ],
+  [
    "^The order of this case is not cancelled$",
    "طلب هذه الحالة غير ملغى"
   ],

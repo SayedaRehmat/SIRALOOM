@@ -204,6 +204,17 @@ def acknowledgement(message: Message | None, *, code: str, text: str = "", contr
     return SEGMENT_SEPARATOR.join(lines) + SEGMENT_SEPARATOR
 
 
+def birth_date(value: str) -> str | None:
+    """PID-7 as YYYY-MM-DD, or None when only a year or month is given. A date that does not exist is refused."""
+    digits = value.strip()[:8]
+    if len(digits) < 8:
+        return None
+    try:
+        return datetime.strptime(digits, "%Y%m%d").date().isoformat()
+    except ValueError as exc:
+        raise HL7ParseError(f"PID-7 birth date {value!r} is not a date") from exc
+
+
 def order_from_message(message: Message) -> dict[str, Any]:
     """The laboratory order carried by an OML^O21 / ORM^O01 message, in SIRALOOM's order shape.
 
@@ -230,7 +241,10 @@ def order_from_message(message: Message) -> dict[str, Any]:
     test_code = message.component_of(obr, 4, 1)
     if not test_code and not cancels:
         raise HL7ParseError("OBR-4 universal service identifier (test code) is required")
-    birth = message.component_of(pid, 7)[:8]
+    birth_sent = message.component_of(pid, 7)
+    birth, notes = birth_date(birth_sent), []
+    if birth_sent and birth is None:   # HL7 allows a year or a month alone; the case needs the full date
+        notes.append(f"birth date {birth_sent!r} is incomplete and was not taken; enter it in the case")
     spm = message.first("SPM")
     indication = message.component_of(obr, 31, 2) or message.component_of(obr, 31, 1)
     diagnoses = [
@@ -251,6 +265,7 @@ def order_from_message(message: Message) -> dict[str, Any]:
         "placer_order_number": placer,
         "filler_order_number": message.component_of(orc, 3) or message.component_of(obr, 3),
         "order_control": control,
+        "notes": notes,
         "cancel_reason": message.component_of(orc, 16, 2) or message.component_of(orc, 16, 1),
         # HL7 v2.5.1: TQ1-9 priority, before that ORC-7.6 / OBR-27.6, and OBR-5 (S = stat, A = as soon as possible).
         "priority": next((p for p in (message.component_of(message.first("TQ1"), 9), message.component_of(orc, 7, 6),
@@ -262,7 +277,7 @@ def order_from_message(message: Message) -> dict[str, Any]:
             "identifier_authority": message.component_of(pid, 3, 4),
             "family_name": message.component_of(pid, 5, 1),
             "given_name": message.component_of(pid, 5, 2),
-            "date_of_birth": f"{birth[:4]}-{birth[4:6]}-{birth[6:8]}" if len(birth) == 8 and birth.isdigit() else None,
+            "date_of_birth": birth,
             "sex": {"M": "MALE", "F": "FEMALE", "U": "UNKNOWN", "O": "OTHER", "A": "OTHER", "N": "UNKNOWN"}.get(
                 message.component_of(pid, 8).upper()),
         },

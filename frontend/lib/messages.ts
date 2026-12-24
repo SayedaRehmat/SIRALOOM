@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "integration.onlyProblems"
+  | "integration.noProblems"
   | "order.cancelled"
   | "order.cancelledOn"
   | "order.cancelReason"
@@ -2520,6 +2522,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "integration.onlyProblems": "Only messages with a problem",
+    "integration.noProblems": "No message with a problem.",
     "order.cancelled": "Order cancelled",
     "order.cancelledOn": "The hospital cancelled this order on",
     "order.cancelReason": "Reason given:",
@@ -4810,6 +4814,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "integration.onlyProblems": "الرسائل التي بها مشكلة فقط",
+    "integration.noProblems": "لا توجد رسالة بها مشكلة.",
     "order.cancelled": "أُلغي الطلب",
     "order.cancelledOn": "ألغى المستشفى هذا الطلب في",
     "order.cancelReason": "السبب المذكور:",

@@ -249,3 +249,27 @@ def test_two_orders_in_one_message_are_refused(db):  # noqa: F811
     assert code == "AE" and "more than one order" in ack
     assert db.scalar(select(func.count(Case.id))) == 0
     assert db.scalar(select(IntegrationMessage)).status == "REJECTED"
+
+
+def test_a_birth_date_is_never_dropped_without_a_word(db):  # noqa: F811
+    credential, _ = _credential(db)
+    ack, code = service.receive_hl7_order(db, credential=credential, text=OML.replace("19900402", "1990"))
+    assert code == "AA" and "birth date '1990' is incomplete" in ack
+    wrong = OML.replace("19900402", "19901399").replace("MSG00042", "MSG70").replace("ORD-7781", "ORD-7")
+    ack, code = service.receive_hl7_order(db, credential=credential, text=wrong)
+    assert code == "AE" and "is not a date" in ack
+
+
+def test_messages_of_one_order_at_the_same_moment(db, monkeypatch):  # noqa: F811
+    credential, _ = _credential(db)
+    real, calls = service.accept_order, []
+
+    def first_loses(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            from sqlalchemy.exc import IntegrityError
+            raise IntegrityError("insert", {}, Exception("the other message made the case first"))
+        return real(*args, **kwargs)
+    monkeypatch.setattr(service, "accept_order", first_loses)
+    assert service.receive_hl7_order(db, credential=credential, text=OML)[1] == "AA"
+    assert db.scalar(select(func.count(Case.id))) == 1

@@ -171,7 +171,7 @@ def list_messages(direction: str | None = None, status: str | None = None, limit
     if direction:
         query = query.where(IntegrationMessage.direction == direction.upper())
     if status:
-        query = query.where(IntegrationMessage.status == status.upper())
+        query = query.where(IntegrationMessage.status.in_([s.strip().upper() for s in status.split(",")]))
     rows = db.scalars(query.order_by(IntegrationMessage.created_at.desc()).limit(max(1, min(limit, 500)))).all()
     return [_message_out(r) for r in rows]
 
