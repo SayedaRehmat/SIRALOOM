@@ -111,7 +111,9 @@ RESULT_DELIVERY_TRANSPORTS = frozenset({"HTTPS", "MLLP"})
 GENE_LEVEL_CRITERIA_CODES = frozenset({"PP2", "BP1", "BS2", "PM1"})
 BS2_INHERITANCE = frozenset({"AR", "AD"})
 READ_LIMITS = "READ_LIMITS"
-KNOWN_POLICIES = frozenset({READ_LIMITS, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
+SIGN_IN_SECURITY = "SIGN_IN_SECURITY"
+SIGN_IN_DEFAULTS = {"password_at_signing": True, "second_factor_required": False}
+KNOWN_POLICIES = frozenset({READ_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
                             ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING})
 
@@ -127,6 +129,11 @@ def active_policy(db, organization_id: UUID, key: str):
         LaboratoryPolicy.organization_id == organization_id, LaboratoryPolicy.policy_key == key,
         LaboratoryPolicy.status == "ACTIVE",
     ).order_by(LaboratoryPolicy.version.desc()).limit(1))
+
+
+def sign_in_security(db, organization_id: UUID) -> dict:
+    policy = active_policy(db, organization_id, SIGN_IN_SECURITY)
+    return {**SIGN_IN_DEFAULTS, **(policy.value if policy is not None else {})}
 
 
 def _validate(key: str, value: dict) -> dict:
@@ -181,6 +188,10 @@ def _validate(key: str, value: dict) -> dict:
             raise LaboratoryPolicyError("REPORT_LABORATORY_IDENTITY.accreditations must be a list of text")
         clean["accreditations"] = [a.strip() for a in accreditations if a.strip()][:10]
         return clean
+    if key == SIGN_IN_SECURITY:
+        if any(not isinstance(value.get(name), bool) for name in SIGN_IN_DEFAULTS):
+            raise LaboratoryPolicyError("SIGN_IN_SECURITY needs password_at_signing and second_factor_required (true or false)")
+        return {name: value[name] for name in SIGN_IN_DEFAULTS}
     if key == READ_LIMITS:
         from backend.app.domain.read_support import ReadLimits
 

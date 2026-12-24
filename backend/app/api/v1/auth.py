@@ -54,7 +54,24 @@ def session(principal: Principal = Depends(get_current_principal), db: Session =
         "user_id": str(principal.user_id), "organization_id": str(principal.organization_id),
         "role": principal.role, "subject": principal.subject, "email": principal.email,
         "entitlement": entitlement.as_dict() if entitlement else None,
+        "security": _session_security(db, principal),
     }
+
+
+def _session_security(db: Session, principal: Principal) -> dict:
+    """What the pages need to know: whether signing asks for the password, and whether a second step must be set up."""
+    from backend.app.auth import local_auth, second_factor
+    from backend.app.domain.laboratory_policy import sign_in_security
+    from backend.app.infrastructure.db.local_identity import LocalCredential
+
+    if not str(principal.subject).startswith(local_auth.SUBJECT_PREFIX):
+        return {"built_in_account": False, "password_at_signing": False, "second_factor": False, "second_factor_setup_required": False}
+    rules = sign_in_security(db, principal.organization_id)
+    credential = db.get(LocalCredential, local_auth.credential_id_from_subject(principal.subject))
+    active = credential is not None and second_factor.is_active(credential)
+    return {"built_in_account": True, "password_at_signing": rules["password_at_signing"], "second_factor": active,
+            "second_factor_setup_required": rules["second_factor_required"] and not active,
+            "recovery_codes_left": len(credential.recovery_codes or []) if active else 0}
 
 
 def _authenticate_bearer(authorization: str | None) -> tuple[str, dict]:

@@ -8,7 +8,7 @@ from backend.app.api.v1.auth import (
     _provision_organization,
     accept_invitation_for_identity,
 )
-from backend.app.auth import local_auth
+from backend.app.auth import local_auth, second_factor
 from backend.app.auth.principal import get_current_principal, Principal
 from backend.app.config import settings
 from backend.app.infrastructure.audit.service import AuditService
@@ -34,18 +34,82 @@ def _display_name(db: Session, credential: LocalCredential) -> str | None:
 class LocalLogin(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
+    code: str | None = Field(default=None, max_length=40)
 
 
 @router.post("/login")
 def login(payload: LocalLogin, db: Session = Depends(get_db)):
     _require_local_provider()
     try:
-        credential = local_auth.authenticate(db, email=payload.email, password=payload.password)
+        credential = local_auth.authenticate(db, email=payload.email, password=payload.password, code=payload.code)
+    except local_auth.SecondFactorNeeded as exc:
+        raise HTTPException(status_code=401, detail=str(exc), headers={"X-Siraloom-Session-State": "SECOND_FACTOR"}) from exc
     except local_auth.LocalAuthError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     token = local_auth.issue_token(credential, display_name=_display_name(db, credential))
     db.commit()
     return token
+
+
+def _own_credential(db: Session, principal: Principal) -> LocalCredential:
+    _require_local_provider()
+    if not principal.subject.startswith(local_auth.SUBJECT_PREFIX):
+        raise HTTPException(status_code=400, detail="This identity is not a built-in account")
+    credential = db.get(LocalCredential, local_auth.credential_id_from_subject(principal.subject), with_for_update=True)
+    if credential is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+    return credential
+
+
+def _confirm(db: Session, principal: Principal, password: str) -> None:
+    try:
+        local_auth.confirm_identity(db, principal.subject, password)
+    except local_auth.LocalAuthError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+def _record(db: Session, principal: Principal, event_type: str, operation: str) -> None:
+    AuditService(db).record(event_type=event_type, case_id=None, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
+                            subject_type="USER", subject_id=str(principal.user_id), operation=operation)
+
+
+class SecondFactorInput(BaseModel):
+    password: str = Field(default="", max_length=1024)
+    code: str = Field(default="", max_length=40)
+
+
+@router.post("/second-factor/begin")
+def second_factor_begin(payload: SecondFactorInput, principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """A new secret for the authenticator app. Nothing changes for signing in until a code confirms it."""
+    credential = _own_credential(db, principal)
+    if second_factor.is_active(credential):
+        raise HTTPException(status_code=409, detail="The second step is already on. Switch it off first to use another phone.")
+    _confirm(db, principal, payload.password)
+    started = second_factor.begin(credential)
+    db.commit()
+    return started
+
+
+@router.post("/second-factor/confirm")
+def second_factor_confirm(payload: SecondFactorInput, principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    codes = second_factor.confirm(_own_credential(db, principal), payload.code)
+    if codes is None:
+        raise HTTPException(status_code=400, detail="This code is not correct. Check the clock of your phone and use the newest code.")
+    _record(db, principal, "SECOND_FACTOR_SWITCHED_ON", "SWITCH_ON")
+    db.commit()
+    return {"recovery_codes": codes}
+
+
+@router.post("/second-factor/off")
+def second_factor_off(payload: SecondFactorInput, principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    credential = _own_credential(db, principal)
+    _confirm(db, principal, payload.password)
+    if second_factor.is_active(credential) and not second_factor.accept(credential, payload.code):
+        raise HTTPException(status_code=400, detail="This code is not correct or was already used. Wait for the next one")
+    second_factor.switch_off(credential)
+    _record(db, principal, "SECOND_FACTOR_SWITCHED_OFF", "SWITCH_OFF")
+    db.commit()
+    return {"second_factor": False}
 
 
 class PasswordChange(BaseModel):

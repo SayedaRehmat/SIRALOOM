@@ -1506,4 +1506,4 @@ class IntegrationMessage(Base):
 
 
 # Part of the same schema wherever the models are used.
-from backend.app.infrastructure.db import candidate_set_asides, data_source_installs  # noqa: E402,F401
+from backend.app.infrastructure.db import candidate_set_asides, data_source_installs, patient_erasures  # noqa: E402,F401

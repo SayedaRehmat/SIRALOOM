@@ -133,6 +133,28 @@ def _forget_at_end(session: Session, transaction) -> None:
         session.info.pop(_BEFORE_SAVEPOINT, None)
 
 
+# An entry whose content was removed together with a patient's data. Its hash and its place in the chain stay.
+ERASED_VERSION = "1.0-erased"
+
+
+def erased_entries_digest(ids) -> str:
+    return hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()
+
+
+def _erasure_problems(db, erasure_ids: set[str]) -> list[dict]:
+    """The emptied entries must be exactly those that the (hashed) record of each erasure names."""
+    problems = []
+    for erasure_id in sorted(erasure_ids):
+        record = db.scalar(select(AuditEvent).where(AuditEvent.event_type == "PATIENT_DATA_ERASED", AuditEvent.subject_id == erasure_id,
+                                                    AuditEvent.event_version == "1.0"))
+        ids = [str(i) for i in db.scalars(select(AuditEvent.id).where(
+            AuditEvent.event_version == ERASED_VERSION, AuditEvent.correlation_id == erasure_id))]
+        said = (record.payload or {}) if record is not None and _recalculated_hash(record) == record.event_hash else {}
+        if said.get("audit_entries_sha256") != erased_entries_digest(ids):
+            problems.append({"event_id": erasure_id, "problem": "ERASED_WITHOUT_RECORD"})
+    return problems
+
+
 def verify_chain(db, *, last: int | None = 20000) -> dict:
     """Recalculate the hash of each entry and its link to the one before it, newest `last` entries (None: all).
 
@@ -141,16 +163,20 @@ def verify_chain(db, *, last: int | None = 20000) -> dict:
     """
     query = select(AuditEvent).order_by(desc(AuditEvent.occurred_at), desc(AuditEvent.id)).execution_options(yield_per=1000)
     rows = db.scalars(query.limit(last + 1) if last else query)
-    checked = older = 0
+    checked = older = erased = 0
+    erasure_ids: set[str] = set()
     problems: list[dict] = []
     newer = None
     for row in rows:
         if newer is not None and newer.event_version != "1" and newer.previous_event_hash != row.event_hash:
             problems.append({"event_id": str(newer.id), "problem": "LINK"})
-        if last and checked + older == last:
+        if last and checked + older + erased == last:
             break  # only read to check the link of the entry after it
         if row.event_version == "1":
             older += 1
+        elif row.event_version == ERASED_VERSION:
+            erased += 1
+            erasure_ids.add(str(row.correlation_id))
         else:
             checked += 1
             if _recalculated_hash(row) != row.event_hash:
@@ -159,7 +185,8 @@ def verify_chain(db, *, last: int | None = 20000) -> dict:
     else:
         if newer is not None and newer.event_version != "1" and newer.previous_event_hash is not None:
             problems.append({"event_id": str(newer.id), "problem": "LINK"})
-    return {"checked": checked, "older_format": older, "problems": problems}
+    problems += _erasure_problems(db, erasure_ids)
+    return {"checked": checked, "older_format": older, "erased": erased, "problems": problems}
 
 
 _HASHED = ("event_type", "actor_type", "actor_id", "subject_type", "subject_id", "operation", "before_state", "after_state",

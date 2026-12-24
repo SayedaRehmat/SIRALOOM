@@ -127,7 +127,39 @@ def get_current_principal(request: Request, db: Session = Depends(get_db)) -> Pr
     ))
     if not membership or membership.role not in VALID_ROLES:
         raise HTTPException(status_code=403, detail="No active SIRALOOM organization membership")
+    if decoded.get("provider") == "local" and not request.url.path.startswith("/api/v1/auth/"):
+        _require_second_factor(db, membership.organization_id, subject)
     return Principal(user_id=user.id, organization_id=membership.organization_id, role=membership.role, subject=subject, email=decoded.get("email"))
+
+
+def _require_second_factor(db: Session, organization_id: UUID, subject: str) -> None:
+    """The laboratory asks for a second sign-in step: until this account has one, only the account page works."""
+    from backend.app.auth.local_auth import credential_id_from_subject
+    from backend.app.auth.second_factor import is_active
+    from backend.app.domain.laboratory_policy import sign_in_security
+    from backend.app.infrastructure.db.local_identity import LocalCredential
+
+    if sign_in_security(db, organization_id)["second_factor_required"]:
+        credential = db.get(LocalCredential, credential_id_from_subject(subject))
+        if credential is None or not is_active(credential):
+            raise HTTPException(status_code=403, detail="Your laboratory asks for a second sign-in step. Set it up on the account page first.",
+                                headers={"X-Siraloom-Session-State": "SECOND_FACTOR_SETUP"})
+
+
+def confirm_identity(db: Session, principal: Principal, password: str | None) -> bool:
+    """Password again before an act that counts as a signature. Accounts of the laboratory's own identity provider
+    cannot be checked here; there the provider decides how fresh a sign-in must be. Returns whether it was checked."""
+    from backend.app.auth import local_auth
+    from backend.app.domain.laboratory_policy import sign_in_security
+
+    if settings.normalized_auth_provider != "local" or not str(principal.subject).startswith(local_auth.SUBJECT_PREFIX) \
+            or not sign_in_security(db, principal.organization_id)["password_at_signing"]:
+        return False
+    try:
+        local_auth.confirm_identity(db, principal.subject, password)
+    except local_auth.LocalAuthError as exc:
+        raise HTTPException(status_code=403, detail=str(exc), headers={"X-Siraloom-Confirm": "PASSWORD"}) from exc
+    return True
 
 
 def require_case_tenant(case, principal: Principal) -> None:

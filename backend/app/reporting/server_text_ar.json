@@ -489,6 +489,78 @@
    "يغطي الملف $1 من 22 كروموسومًا فقط: تُعرض الامتدادات المتطابقة، لكنها لا تكفي لمعرفة وجود قرابة بين الوالدين."
   ],
   [
+   "^Invalid email or password$",
+   "البريد الإلكتروني أو كلمة المرور غير صحيحة"
+  ],
+  [
+   "^Account temporarily locked after repeated failed sign-in attempts$",
+   "الحساب مقفل مؤقتًا بعد محاولات دخول فاشلة متكررة"
+  ],
+  [
+   "^Current password is incorrect$",
+   "كلمة المرور الحالية غير صحيحة"
+  ],
+  [
+   "^New password must differ from the current password$",
+   "يجب أن تختلف كلمة المرور الجديدة عن الحالية"
+  ],
+  [
+   "^Password must contain at least (\\d+) characters$",
+   "يجب أن تحتوي كلمة المرور على $1 حرفًا على الأقل"
+  ],
+  [
+   "^Password must combine at least three of: lowercase, uppercase, digits, symbols$",
+   "يجب أن تجمع كلمة المرور ثلاثة على الأقل من: أحرف صغيرة، أحرف كبيرة، أرقام، رموز"
+  ],
+  [
+   "^The case identifier you typed is not the one of this case\\. Nothing was erased\\.$",
+   "المعرّف الذي كتبته ليس معرّف هذه الحالة. لم يُمحَ شيء."
+  ],
+  [
+   "^Choose why the data is erased\\.$",
+   "اختر سبب محو البيانات."
+  ],
+  [
+   "^An analysis of this case is still working\\. Cancel it first, then erase\\.$",
+   "ما زال تحليل لهذه الحالة يعمل. ألغه أولًا ثم امحُ."
+  ],
+  [
+   "^An analysis of this case was started in the meantime\\. Cancel it and ask again\\.$",
+   "بدأ تحليل لهذه الحالة في هذه الأثناء. ألغه ثم اطلب من جديد."
+  ],
+  [
+   "^The case no longer exists\\.$",
+   "لم تعد الحالة موجودة."
+  ],
+  [
+   "^\\w+: tried again automatically$",
+   "تعذّر الإكمال؛ تُعاد المحاولة تلقائيًا"
+  ],
+  [
+   "^Enter your password to confirm that it is you$",
+   "أدخل كلمة مرورك لتأكيد هويتك"
+  ],
+  [
+   "^The password is not correct\\. Nothing was signed or changed$",
+   "كلمة المرور غير صحيحة. لم يُوقَّع أو يُغيَّر شيء"
+  ],
+  [
+   "^Enter the six digits of your authenticator app$",
+   "أدخل الأرقام الستة من تطبيق المصادقة"
+  ],
+  [
+   "^This code is not correct or was already used\\. Wait for the next one$",
+   "هذا الرمز غير صحيح أو استُخدم من قبل. انتظر الرمز التالي"
+  ],
+  [
+   "^This code is not correct\\. Check the clock of your phone and use the newest code\\.$",
+   "هذا الرمز غير صحيح. تحقق من ساعة هاتفك واستخدم أحدث رمز."
+  ],
+  [
+   "^Your laboratory asks for a second sign-in step\\. .*$",
+   "يطلب مختبرك خطوة ثانية لتسجيل الدخول. أعدّها أولًا في صفحة الحساب."
+  ],
+  [
    "^Low read depth \\((\\d+)\\): check the reads$",
    "عمق القراءة منخفض ($1): افحص القراءات"
   ],
@@ -1474,6 +1546,16 @@
   ]
  ],
  "words": {
+  "PATIENT_REQUEST": "طلب المريض",
+  "CONSENT_WITHDRAWN": "سُحبت الموافقة",
+  "RETENTION_ENDED": "انتهت مدة الحفظ",
+  "TEST_OR_MISTAKE": "حالة تجريبية أو خطأ",
+  "COURT_OR_AUTHORITY": "قرار محكمة أو جهة رسمية",
+  "ERASURE_REQUESTED": "مطلوب، سيبدأ قريبًا",
+  "ERASURE_FILES": "تُزال الملفات",
+  "ERASURE_POSITIONS": "أُزيلت بيانات المريض",
+  "ERASURE_DONE": "أُزيل كل شيء",
+  "ERASURE_REFUSED": "لم يُمحَ",
   "ANALYSIS_ASSAY_PROFILE_SELECTED": "اختير ملف جودة الفحص للتحليل",
   "CANDIDATES_SET_ASIDE": "أُغلقت متغيرات مرشحة دون إدراجها",
   "CANDIDATE_BROUGHT_BACK": "أُعيد فتح متغير مرشح",

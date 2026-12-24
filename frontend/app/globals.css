@@ -979,3 +979,5 @@ details.clinical-card > summary { cursor: pointer; font-weight: 600; }
   .readiness-row { grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .resources-qualification-version, .resources-qualification-version input { min-width: 0; max-width: 100%; }
 }
+button.fit{justify-self:start;width:auto;align-self:end}
+.recovery-codes{margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;columns:2;max-width:320px;font-size:14px;text-align:left}

@@ -98,6 +98,10 @@ if Celery is not None:
                 "task": "siraloom.start_waiting_analyses",
                 "schedule": 120.0,
             },
+            "erase-patient-data": {
+                "task": "siraloom.erase_patient_data",
+                "schedule": 120.0,
+            },
             "archive-analyses": {
                 "task": "siraloom.archive_analyses",
                 "schedule": 3600.0,
@@ -1517,6 +1521,29 @@ if Celery is not None:
         elif any(r["status"] == "DONE" for r in results):
             reclaim_space(engine)
         return {"archived": results}
+
+    @celery_app.task(name="siraloom.erase_patient_data", autoretry_for=(), acks_late=True)
+    def erase_patient_data():
+        """Carry out requested erasures, one at a time, and go on with those an outage interrupted."""
+        from sqlalchemy import text
+
+        from backend.app.application.patient_erasure import advance_erasure, open_erasures
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        lock = None
+        if engine.dialect.name == "postgresql":
+            lock = engine.connect()
+            if not lock.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": _analysis_execution_lock_key("erasure")}).scalar_one():
+                lock.close()
+                return {"status": "ALREADY_RUNNING"}
+            lock.commit()
+        try:
+            with SessionLocal() as db:
+                return {"erasures": {str(i): advance_erasure(db, i) for i in open_erasures(db)}}
+        finally:
+            if lock is not None:
+                lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": _analysis_execution_lock_key("erasure")})
+                lock.close()
 
     @celery_app.task(name="siraloom.start_waiting_analyses", autoretry_for=(), acks_late=True)
     def start_waiting_analyses_task():

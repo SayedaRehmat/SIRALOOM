@@ -562,7 +562,8 @@ def _persist_pdf_artifact(
         path.unlink(missing_ok=True)
 
 
-def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: str) -> Report:
+def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: str,
+                    identity_confirmed: bool = False) -> Report:
     if not reason.strip():
         raise ReportFinalizationError("Approval reason is required")
     # Serialize concurrent sign-out attempts for the same report. PostgreSQL
@@ -733,6 +734,7 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
         "draft_artifact_id": str(report.artifact_id),
         "signed_artifact_id": str(signed_artifact.id),
         "signed_sha256": signed_artifact.sha256,
+        "signer_confirmed_with_password": identity_confirmed,
     }
     AuditService(db).record(
         event_type="REPORT_APPROVED",

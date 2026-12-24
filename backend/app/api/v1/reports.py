@@ -21,7 +21,7 @@ from backend.app.auth.authorization import (
     require_case_permission,
     require_role,
 )
-from backend.app.auth.principal import Principal, get_current_principal
+from backend.app.auth.principal import Principal, confirm_identity, get_current_principal
 from backend.app.domain.artifact_integrity import (
     ArtifactIntegrityError,
     stage_verified_cloud_artifact,
@@ -35,7 +35,7 @@ from backend.app.domain.report_integrity import (
     has_valid_signed_artifact,
     report_content_sha256,
 )
-from backend.app.domain.review import ClassificationReviewRequest
+from backend.app.domain.review import ReportSignoutRequest
 from backend.app.domain.schemas import ExportCreate, ReportabilityDecisionRequest, ReportCreate
 from backend.app.domain.storage_profiles import (
     StorageProfileError,
@@ -277,7 +277,7 @@ def report_fhir(report_id: UUID, db: Session = Depends(get_db), principal: Princ
 
 
 @router.post("/reports/{report_id}/finalize")
-def finalize(report_id: UUID, payload: ClassificationReviewRequest, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+def finalize(report_id: UUID, payload: ReportSignoutRequest, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     report = get_accessible_report(report_id, db, principal, "review"); require_role(principal, REPORT_FINALIZE_ROLES)
     if report.status == "FINAL":
         if not payload.reason.strip():
@@ -323,6 +323,7 @@ def finalize(report_id: UUID, payload: ClassificationReviewRequest, db: Session 
             status_code=409,
             detail="Report version changed. Refresh the report before signing out.",
         )
+    identity_confirmed = confirm_identity(db, principal, payload.password)
     # Locked and read again: a cancellation arriving at this moment waits, or is seen here.
     case = db.get(Case, report.case_id, with_for_update=True, populate_existing=True)
     if case is None:
@@ -341,7 +342,8 @@ def finalize(report_id: UUID, payload: ClassificationReviewRequest, db: Session 
     except StorageProfileError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     try:
-        r=finalize_report(db, report_id=report_id, approver_id=principal.user_id, reason=payload.reason)
+        r=finalize_report(db, report_id=report_id, approver_id=principal.user_id, reason=payload.reason,
+                          identity_confirmed=identity_confirmed)
         resume_queued = False
         if r.status == "FINAL":
             # A repeated sign-out must remain successful after the analysis has

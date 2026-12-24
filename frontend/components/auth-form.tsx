@@ -8,7 +8,7 @@ import { authErrorMessageKey } from "../lib/auth-errors.mjs";
 import { resolveSessionDestination } from "../lib/session";
 import { safeRedirectPath } from "../lib/safe-redirect.mjs";
 import { useLanguage } from "../lib/i18n";
-import { identityProvider, loadPlatform, localSignIn, oidcSignIn, type IdentityProvider } from "../lib/auth-client";
+import { identityProvider, loadPlatform, localSignIn, oidcSignIn, SecondStepNeeded, type IdentityProvider } from "../lib/auth-client";
 
 export function AuthForm({ mode, trial = true }: { mode: "login" | "signup"; trial?: boolean }) {
   const [provider, setProvider] = useState<IdentityProvider | null>(null);
@@ -41,7 +41,9 @@ async function continueAfterSignIn(token: string | null) {
 }
 
 function LocalAuthForm() {
-  const { t } = useLanguage();
+  const { t, say } = useLanguage();
+  const [code, setCode] = useState("");
+  const [askCode, setAskCode] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -52,11 +54,12 @@ function LocalAuthForm() {
     event.preventDefault();
     setBusy(true); setMessage("");
     try {
-      await localSignIn(email.trim(), password);
+      await localSignIn(email.trim(), password, code.trim());
       const { getAccessToken } = await import("../lib/auth-client");
       await continueAfterSignIn(await getAccessToken());
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t("auth.failed"));
+      if (error instanceof SecondStepNeeded) { setAskCode(true); setCode(""); }
+      setMessage(error instanceof Error ? say(error.message) : t("auth.failed"));
     } finally { setBusy(false); }
   };
 
@@ -67,6 +70,8 @@ function LocalAuthForm() {
       <p>{t("auth.local.body")}</p>
       <label>{t("auth.email")}<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
       <label>{t("auth.password")}<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+      {askCode && <label>{t("account.code")}<input autoComplete="one-time-code" autoFocus value={code} onChange={e => setCode(e.target.value)} required />
+        <small>{t("account.codeOrRecovery")}</small></label>}
       {message && <p className="form-message" role="status">{message}</p>}
       <button className="button" disabled={busy}>{busy ? t("auth.working") : t("auth.signIn")}</button>
       <p>{t("auth.local.help")}</p>

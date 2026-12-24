@@ -6,6 +6,7 @@
 #   ./siraloomctl start|stop|restart|status|logs [service]
 #   ./siraloomctl doctor             end-to-end health and configuration check
 #   ./siraloomctl create-admin       create the first laboratory administrator (CLI alternative to /setup)
+#   ./siraloomctl reset-password --email NAME@LAB [--unlock] [--remove-second-factor]
 #   ./siraloomctl license install <license.json>
 #   ./siraloomctl license status
 #   ./siraloomctl backup [dir]       consistent database + data backup
@@ -249,6 +250,7 @@ cmd_status() { require_env; "${COMPOSE[@]}" ps; }
 cmd_logs() { require_env; "${COMPOSE[@]}" logs --tail=200 -f "$@"; }
 cmd_doctor() { require_env; "${COMPOSE[@]}" exec -T api siraloom doctor; }
 cmd_create_admin() { require_env; "${COMPOSE[@]}" exec api siraloom create-admin "$@"; }
+cmd_reset_password() { require_env; "${COMPOSE[@]}" exec api siraloom reset-password "$@"; }
 cmd_installation_id() { require_env; echo "$INSTALLATION_ID"; }
 
 cmd_license() {
@@ -469,6 +471,7 @@ main() {
     logs) cmd_logs "$@" ;;
     doctor) cmd_doctor ;;
     create-admin) cmd_create_admin "$@" ;;
+    reset-password) cmd_reset_password "$@" ;;
     license) cmd_license "$@" ;;
     backup) cmd_backup "$@" ;;
     restore) cmd_restore "$@" ;;

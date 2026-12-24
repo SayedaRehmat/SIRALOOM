@@ -26,6 +26,15 @@ class ReopenRequest(BaseModel):
     reason: str = Field(min_length=1, max_length=5000)
 
 
+class ReportSignoutRequest(BaseModel):
+    """Signing a report: the reason, and the password of a built-in account as the person's signature."""
+
+    model_config = ConfigDict(extra="forbid")
+    expected_version: int = Field(ge=0)
+    reason: str = Field(min_length=1, max_length=5000)
+    password: str | None = Field(default=None, max_length=1024, repr=False)
+
+
 class ClassificationReviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_version: int = Field(ge=0)

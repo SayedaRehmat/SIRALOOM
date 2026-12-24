@@ -90,7 +90,7 @@ def test_a_changed_or_removed_entry_is_found(db, change, problem):
     for name in "ABC":
         _record(db, name, after_state={"n": 1}, reason="why")
         db.commit()
-    assert verify_chain(db) == {"checked": 3, "older_format": 0, "problems": []}
+    assert verify_chain(db) == {"checked": 3, "older_format": 0, "erased": 0, "problems": []}
     assert verify_chain(db, last=2)["problems"] == []
     db.connection().exec_driver_sql(change)
     db.expire_all()

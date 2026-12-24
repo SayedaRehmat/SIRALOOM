@@ -3,6 +3,16 @@
 import type { AppLanguage } from "./i18n";
 
 export const ENUM_AR: Record<string, string> = {
+  PATIENT_REQUEST: "طلب المريض",
+  CONSENT_WITHDRAWN: "سُحبت الموافقة",
+  RETENTION_ENDED: "انتهت مدة الحفظ",
+  TEST_OR_MISTAKE: "حالة تجريبية أو خطأ",
+  COURT_OR_AUTHORITY: "قرار محكمة أو جهة رسمية",
+  ERASURE_REQUESTED: "مطلوب، سيبدأ قريبًا",
+  ERASURE_FILES: "تُزال الملفات",
+  ERASURE_POSITIONS: "أُزيلت بيانات المريض",
+  ERASURE_DONE: "أُزيل كل شيء",
+  ERASURE_REFUSED: "لم يُمحَ",
   ANALYSIS_ASSAY_PROFILE_SELECTED: "اختير ملف جودة الفحص للتحليل", CANDIDATES_SET_ASIDE: "أُغلقت متغيرات مرشحة دون إدراجها", CANDIDATE_BROUGHT_BACK: "أُعيد فتح متغير مرشح", CLINGEN_SPECIFICATIONS_IMPORTED: "استُوردت قواعد لجان ClinGen", FAMILY_GENOTYPES_IMPORT_FAILED: "تعذرت قراءة الأنماط الجينية للعائلة", PEDIGREE_MEMBER_REMOVED: "أُزيل فرد من شجرة العائلة", PEDIGREE_MEMBER_UPDATED: "عُدّل فرد في شجرة العائلة", PEDIGREE_RELATIONSHIP_REMOVED: "أُزيلت صلة قرابة", REANALYSIS_NOT_NEEDED: "لا حاجة إلى إعادة التحليل", RESOURCE_JOB_GIVEN_UP: "توقفت مهمة بيانات مرجعية", TECHNICAL_QC_VALUES_COPIED: "نُسخت قيم الجودة", DATA_SOURCE_INSTALL_STARTED: "بدأ تثبيت مصدر بيانات", DATA_SOURCE_INSTALL_FAILED: "فشل تثبيت مصدر بيانات", RESOURCE_JOB_RESTARTED: "أُعيد تشغيل مهمة بيانات مرجعية", DISPOSITION: "القرار", VERSION: "الإصدار", POLICY_NAME: "السياسة", POLICY_VERSION: "إصدار السياسة", ACMG_ACCEPT: "قُبل معيار ACMG", ACMG_MODIFY: "عُدّل معيار ACMG", ACMG_REJECT: "رُفض معيار ACMG",
   ARTIFACT_STORE: "مخزن الملفات", WORKER_SCRATCH: "مساحة العمل المؤقتة", RESOURCE_CACHE: "البيانات المرجعية",
   HEADER_DECLARED_PHRED_SCALE: "يُعرّف رأس الملف القيمة بمقياس Phred",
@@ -292,6 +302,10 @@ export const ENUM_AR: Record<string, string> = {
 };
 
 const ENUM_EN: Record<string, string> = {
+  PATIENT_REQUEST: "The patient asked for it", CONSENT_WITHDRAWN: "Consent was withdrawn", RETENTION_ENDED: "The time to keep it has ended",
+  TEST_OR_MISTAKE: "Test case or a mistake", COURT_OR_AUTHORITY: "Decision of a court or authority",
+  ERASURE_REQUESTED: "Asked for, starts soon", ERASURE_FILES: "Files are being removed", ERASURE_POSITIONS: "Patient data removed",
+  ERASURE_DONE: "Everything removed", ERASURE_REFUSED: "Not erased",
   NMD_TRANSCRIPT_VARIANT: "Transcript that the cell breaks down (NMD)", NON_CODING_TRANSCRIPT_EXON_VARIANT: "Change in an RNA gene",
   MULTIPLE_ALTERNATE_ALLELES: "Two different changes, one on each copy",
   "5_PRIME_UTR_VARIANT": "Untranslated region before the protein (5′ UTR)", "3_PRIME_UTR_VARIANT": "Untranslated region after the protein (3′ UTR)",

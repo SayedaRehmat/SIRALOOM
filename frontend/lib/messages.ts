@@ -1587,6 +1587,74 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "nav.erasures"
+  | "erase.kicker"
+  | "erase.title"
+  | "erase.intro"
+  | "erase.law"
+  | "erase.elsewhere"
+  | "erase.noCase"
+  | "erase.case"
+  | "erase.analyses"
+  | "erase.files"
+  | "erase.signed"
+  | "erase.working"
+  | "erase.type"
+  | "erase.why"
+  | "erase.choose"
+  | "erase.passwordHelp"
+  | "erase.button"
+  | "erase.started"
+  | "erase.list"
+  | "erase.listHelp"
+  | "erase.check"
+  | "erase.find"
+  | "erase.none"
+  | "erase.when"
+  | "erase.who"
+  | "erase.state"
+  | "erase.removed"
+  | "erase.rows"
+  | "erase.filesWord"
+  | "erase.entries"
+  | "erase.failed"
+  | "signing.password"
+  | "signing.passwordHelp"
+  | "account.kicker"
+  | "account.title"
+  | "account.failed"
+  | "account.passwordsDiffer"
+  | "account.passwordChanged"
+  | "account.secondOn"
+  | "account.secondOffDone"
+  | "account.secondRequired"
+  | "account.external"
+  | "account.password"
+  | "account.current"
+  | "account.new"
+  | "account.again"
+  | "account.change"
+  | "account.second"
+  | "account.secondHelp"
+  | "account.isOn"
+  | "account.isOff"
+  | "account.codesLeft"
+  | "account.recovery"
+  | "account.recoveryHelp"
+  | "account.setUp"
+  | "account.scan"
+  | "account.enter"
+  | "account.qr"
+  | "account.byHand"
+  | "account.code"
+  | "account.codeOrRecovery"
+  | "account.switchOn"
+  | "account.switchOff"
+  | "policies.signIn"
+  | "policies.signInDefault"
+  | "policies.passwordAtSigning"
+  | "policies.secondRequired"
+  | "policies.approveSignIn"
   | "quality.identical"
   | "policies.scopeUtr"
   | "policies.readLimits"
@@ -2537,6 +2605,74 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "nav.erasures": "Erase patient data",
+    "erase.kicker": "Privacy",
+    "erase.title": "Erase patient data",
+    "erase.intro": "A patient may ask that their data is removed. This page removes one case completely: samples, files, analyses, decisions, reports and messages. It cannot be undone.",
+    "erase.law": "Before you erase: in many countries a laboratory must keep signed reports for several years, also when a patient asks for removal. Ask the person responsible for data protection in your laboratory.",
+    "erase.elsewhere": "SIRALOOM cannot remove copies outside it: your backups, the original sequencing files, the LIMS, and reports already sent. Remove those too.",
+    "erase.noCase": "Open the case first, then come back to this page.",
+    "erase.case": "Case to erase",
+    "erase.analyses": "Analyses",
+    "erase.files": "Files",
+    "erase.signed": "Signed reports",
+    "erase.working": "An analysis of this case is still working. Cancel it first.",
+    "erase.type": "Type the case identifier to confirm",
+    "erase.why": "Why is it erased?",
+    "erase.choose": "Choose…",
+    "erase.passwordHelp": "Enter your password again to confirm that it is you.",
+    "erase.button": "Erase this case for ever",
+    "erase.started": "Erasing has started. The list below shows when it is finished.",
+    "erase.list": "Proof of erased cases",
+    "erase.listHelp": "The list says nothing about the patient. To check one case, type its identifier.",
+    "erase.check": "Was this case erased? (identifier)",
+    "erase.find": "Check",
+    "erase.none": "No erased case found.",
+    "erase.when": "Date",
+    "erase.who": "By",
+    "erase.state": "State",
+    "erase.removed": "Removed",
+    "erase.rows": "records",
+    "erase.filesWord": "files",
+    "erase.entries": "audit entries emptied",
+    "erase.failed": "This did not work. Try again.",
+    "signing.password": "Your password",
+    "signing.passwordHelp": "Enter your password again: it is your signature under this report.",
+    "account.kicker": "Personal",
+    "account.title": "My account",
+    "account.failed": "This did not work. Try again.",
+    "account.passwordsDiffer": "The two new passwords are not the same.",
+    "account.passwordChanged": "Password changed. Other devices are signed out.",
+    "account.secondOn": "The second step is on. Keep the recovery codes in a safe place.",
+    "account.secondOffDone": "The second step is off.",
+    "account.secondRequired": "Your laboratory asks for a second sign-in step. Set it up here; the other pages open after that.",
+    "account.external": "You sign in with your laboratory's own login system. Password and second step are managed there.",
+    "account.password": "Change password",
+    "account.current": "Current password",
+    "account.new": "New password",
+    "account.again": "New password again",
+    "account.change": "Change password",
+    "account.second": "Second sign-in step",
+    "account.secondHelp": "After your password, SIRALOOM asks for six digits from an authenticator app on your phone (for example Google Authenticator, Microsoft Authenticator or Aegis). A stolen password alone is then not enough. No internet is needed.",
+    "account.isOn": "On",
+    "account.isOff": "Off",
+    "account.codesLeft": "Recovery codes left",
+    "account.recovery": "Your recovery codes",
+    "account.recoveryHelp": "Each code works once instead of the phone. They are shown only now: print or store them safely.",
+    "account.setUp": "Set up the second step",
+    "account.scan": "Scan this picture with the authenticator app.",
+    "account.enter": "Enter the six digits that the app shows.",
+    "account.qr": "QR code for the authenticator app",
+    "account.byHand": "Cannot scan? Type this key into the app:",
+    "account.code": "Code from the authenticator app",
+    "account.codeOrRecovery": "Or one of your recovery codes, if you do not have the phone.",
+    "account.switchOn": "Switch on",
+    "account.switchOff": "Switch off",
+    "policies.signIn": "Signing in and signing reports",
+    "policies.signInDefault": "Default: the password is asked again when a report is signed; the second sign-in step is each person's choice.",
+    "policies.passwordAtSigning": "Ask for the password again when a report is signed",
+    "policies.secondRequired": "Everybody needs a second sign-in step (authenticator app)",
+    "policies.approveSignIn": "Approve sign-in rules",
     "quality.identical": "Identical on both copies",
     "policies.scopeUtr": "Clinical candidates and untranslated regions (5' and 3' UTR)",
     "policies.readLimits": "Limits for weak calls",
@@ -4844,6 +4980,74 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "nav.erasures": "محو بيانات مريض",
+    "erase.kicker": "الخصوصية",
+    "erase.title": "محو بيانات مريض",
+    "erase.intro": "قد يطلب المريض إزالة بياناته. تزيل هذه الصفحة حالة واحدة بالكامل: العينات والملفات والتحاليل والقرارات والتقارير والرسائل. لا يمكن التراجع عن ذلك.",
+    "erase.law": "قبل المحو: في بلدان كثيرة يجب على المختبر حفظ التقارير الموقعة لعدة سنوات، حتى إذا طلب المريض الإزالة. اسأل المسؤول عن حماية البيانات في مختبرك.",
+    "erase.elsewhere": "لا يستطيع SIRALOOM إزالة النسخ خارجه: نسخك الاحتياطية وملفات التسلسل الأصلية ونظام LIMS والتقارير المرسلة. أزلها أيضًا.",
+    "erase.noCase": "افتح الحالة أولًا ثم عد إلى هذه الصفحة.",
+    "erase.case": "الحالة المراد محوها",
+    "erase.analyses": "التحاليل",
+    "erase.files": "الملفات",
+    "erase.signed": "التقارير الموقعة",
+    "erase.working": "ما زال تحليل لهذه الحالة يعمل. ألغه أولًا.",
+    "erase.type": "اكتب معرّف الحالة للتأكيد",
+    "erase.why": "لماذا تُمحى؟",
+    "erase.choose": "اختر…",
+    "erase.passwordHelp": "أدخل كلمة مرورك مرة أخرى لتأكيد هويتك.",
+    "erase.button": "محو هذه الحالة نهائيًا",
+    "erase.started": "بدأ المحو. تُظهر القائمة أدناه متى ينتهي.",
+    "erase.list": "إثبات الحالات الممحوة",
+    "erase.listHelp": "لا تذكر القائمة شيئًا عن المريض. للتحقق من حالة، اكتب معرّفها.",
+    "erase.check": "هل مُحيت هذه الحالة؟ (المعرّف)",
+    "erase.find": "تحقق",
+    "erase.none": "لم يُعثر على حالة ممحوة.",
+    "erase.when": "التاريخ",
+    "erase.who": "بواسطة",
+    "erase.state": "الحالة",
+    "erase.removed": "ما أُزيل",
+    "erase.rows": "سجل",
+    "erase.filesWord": "ملف",
+    "erase.entries": "قيد تدقيق أُفرغ",
+    "erase.failed": "لم ينجح ذلك. حاول مرة أخرى.",
+    "signing.password": "كلمة مرورك",
+    "signing.passwordHelp": "أدخل كلمة مرورك مرة أخرى: إنها توقيعك على هذا التقرير.",
+    "account.kicker": "شخصي",
+    "account.title": "حسابي",
+    "account.failed": "لم ينجح ذلك. حاول مرة أخرى.",
+    "account.passwordsDiffer": "كلمتا المرور الجديدتان غير متطابقتين.",
+    "account.passwordChanged": "تم تغيير كلمة المرور. سُجّل خروج الأجهزة الأخرى.",
+    "account.secondOn": "فُعّلت الخطوة الثانية. احفظ رموز الاسترداد في مكان آمن.",
+    "account.secondOffDone": "أُوقفت الخطوة الثانية.",
+    "account.secondRequired": "يطلب مختبرك خطوة ثانية لتسجيل الدخول. أعدّها هنا؛ تُفتح الصفحات الأخرى بعد ذلك.",
+    "account.external": "تسجّل الدخول عبر نظام الدخول الخاص بمختبرك. تُدار كلمة المرور والخطوة الثانية هناك.",
+    "account.password": "تغيير كلمة المرور",
+    "account.current": "كلمة المرور الحالية",
+    "account.new": "كلمة المرور الجديدة",
+    "account.again": "كلمة المرور الجديدة مرة أخرى",
+    "account.change": "تغيير كلمة المرور",
+    "account.second": "الخطوة الثانية لتسجيل الدخول",
+    "account.secondHelp": "بعد كلمة المرور يطلب SIRALOOM ستة أرقام من تطبيق مصادقة على هاتفك (مثل Google Authenticator أو Microsoft Authenticator أو Aegis). عندئذ لا تكفي كلمة مرور مسروقة وحدها. لا حاجة إلى الإنترنت.",
+    "account.isOn": "مفعّلة",
+    "account.isOff": "متوقفة",
+    "account.codesLeft": "رموز الاسترداد المتبقية",
+    "account.recovery": "رموز الاسترداد",
+    "account.recoveryHelp": "يعمل كل رمز مرة واحدة بدل الهاتف. تظهر الآن فقط: اطبعها أو احفظها في مكان آمن.",
+    "account.setUp": "إعداد الخطوة الثانية",
+    "account.scan": "امسح هذه الصورة بتطبيق المصادقة.",
+    "account.enter": "أدخل الأرقام الستة التي يعرضها التطبيق.",
+    "account.qr": "رمز QR لتطبيق المصادقة",
+    "account.byHand": "لا يمكنك المسح؟ اكتب هذا المفتاح في التطبيق:",
+    "account.code": "الرمز من تطبيق المصادقة",
+    "account.codeOrRecovery": "أو أحد رموز الاسترداد إذا لم يكن الهاتف معك.",
+    "account.switchOn": "تفعيل",
+    "account.switchOff": "إيقاف",
+    "policies.signIn": "تسجيل الدخول وتوقيع التقارير",
+    "policies.signInDefault": "الافتراضي: تُطلب كلمة المرور مرة أخرى عند توقيع التقرير، والخطوة الثانية لتسجيل الدخول اختيار شخصي.",
+    "policies.passwordAtSigning": "طلب كلمة المرور مرة أخرى عند توقيع التقرير",
+    "policies.secondRequired": "الخطوة الثانية لتسجيل الدخول مطلوبة من الجميع (تطبيق مصادقة)",
+    "policies.approveSignIn": "اعتماد قواعد الدخول",
     "quality.identical": "التطابق في النسختين",
     "policies.scopeUtr": "المرشحات السريرية والمناطق غير المترجمة (5' و3' UTR)",
     "policies.readLimits": "حدود الاستدعاءات الضعيفة",

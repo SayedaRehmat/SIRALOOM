@@ -658,7 +658,8 @@ async def ingest_artifact(
                     "toolchain_profile_id": profile["id"],
                     "toolchain_bcftools_version": profile["bcftools_version"],
                     "toolchain_htslib_version": profile["htslib_version"],
-                    "identity_warnings": identity_warnings,
+                    # Without the names of the other cases: an entry of the trail cannot be corrected when one is erased.
+                    "identity_warnings": [{"code": w["code"], "other_cases": len(w["case_identifiers"])} for w in identity_warnings],
                 },
             )
             if upload_intent is not None:
