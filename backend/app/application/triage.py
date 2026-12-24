@@ -252,10 +252,13 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         support = read_support(call)
         if support:
             row = {**row, "read_support": support}
-            reasons.extend(support["notes"])
+        checks = list(support["notes"]) if support else []
         if in_repeated_region(row.get("genome_build"), row.get("chromosome"), row.get("position"), row.get("reference")):
-            reasons.append(NOTE)
-        reasons.extend((read_together or {}).get(str(row["variant_id"]), ()))
+            checks.append(NOTE)
+        checks.extend((read_together or {}).get(str(row["variant_id"]), ()))
+        if checks:
+            row = {**row, "check_first": checks}  # also shown in the ranked list: the call itself may be wrong
+            reasons.extend(checks)
         candidates.append(TriagedVariant(row, impact, freq, source, zygosity, "", reasons))
 
     # Parental origin of each candidate when parents' genotypes were recorded (trio analysis).

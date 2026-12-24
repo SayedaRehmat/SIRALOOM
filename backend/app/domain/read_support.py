@@ -49,12 +49,15 @@ def read_support(call: dict[str, Any] | None) -> dict[str, Any] | None:
             "genotype_quality": genotype_quality, "failed_filters": failed, "notes": notes}
 
 
-def reads_at(variant, call: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The read support of a stored variant, with a note when its position exists more than once in the genome."""
+def reads_at(variant, call: dict[str, Any] | None, read_together: list[str] | tuple = ()) -> dict[str, Any] | None:
+    """The read support of a stored variant, with the notes about its position and about variants next to it."""
     from backend.app.domain.repeated_regions import NOTE, in_repeated_region
 
     support = read_support(call)
-    if variant is None or not in_repeated_region(variant.genome_build, variant.chromosome, variant.position, variant.reference):
+    extra = [NOTE] if variant is not None and in_repeated_region(
+        variant.genome_build, variant.chromosome, variant.position, variant.reference) else []
+    extra.extend(read_together)
+    if not extra:
         return support
     empty = dict.fromkeys(("depth", "variant_reads", "fraction", "genotype_quality", "failed_filters"))
-    return {**(support or {**empty, "notes": []}), "notes": [*(support or {"notes": []})["notes"], NOTE]}
+    return {**(support or {**empty, "notes": []}), "notes": [*(support or {"notes": []})["notes"], *extra]}

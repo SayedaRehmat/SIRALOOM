@@ -209,3 +209,4 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
   .case-bar-analysis { flex: 1 1 100%; max-width: 100%; margin: 0; }
   .case-bar-action { white-space: nowrap; }
 }
+.candidate-check { display: block; color: var(--warning, #8a5a00); }

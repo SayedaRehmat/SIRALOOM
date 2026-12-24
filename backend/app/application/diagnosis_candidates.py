@@ -101,7 +101,7 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
             "best_classification": best_class or None, "best_tier": best_tier,
             "fitting_models": [m for m in MODELS if m in entry["models"]],
             "variants": [{k: v.get(k) for k in ("variant_id", "chromosome", "position", "reference", "alternate", "consequence",
-                                                "protein_change", "zygosity", "classification", "tier", "parental_origin")}
+                                                "protein_change", "zygosity", "classification", "tier", "parental_origin", "read_support", "check_first")}
                          for v in variants],
             "exomiser_combined_score": max((float(v.get("exomiser_combined_score") or 0) for v in variants), default=0.0),
             "reasons": list(dict.fromkeys(reasons)),

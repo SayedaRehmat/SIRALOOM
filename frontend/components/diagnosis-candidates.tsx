@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadSupport, type Support } from "./read-support";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { apiJson } from "../lib/api-client";
@@ -8,7 +9,7 @@ import { useLanguage } from "../lib/i18n";
 type Candidate = {
   rank: number; gene: string; score: number; components: Record<string, number>; fitting_models: string[];
   best_classification: string | null; best_tier: string; reasons: string[];
-  variants: Array<{ variant_id: string; chromosome: string; position: number; reference: string; alternate: string; protein_change?: string; zygosity?: string; parental_origin?: string }>;
+  variants: Array<{ variant_id: string; chromosome: string; position: number; reference: string; alternate: string; protein_change?: string; zygosity?: string; parental_origin?: string; read_support?: Support | null; check_first?: string[] | null }>;
 };
 
 /** Genes ranked across dominant, recessive and X-linked inheritance, with each point of the score explained. */
@@ -42,7 +43,9 @@ export function DiagnosisCandidates({ analysisId, version = 0 }: { analysisId: s
             <small>{c.variants.map(v => (
               <span key={v.variant_id}><Link className="text-button" href={`/app/review?variant=${v.variant_id}`}>
                 {v.chromosome}:{v.position} {v.reference}&gt;{v.alternate}{v.protein_change ? ` (${v.protein_change})` : ""}
-              </Link>{v.zygosity ? ` · ${label(v.zygosity)}` : ""}{v.parental_origin ? ` · ${t(`triage.origin.${v.parental_origin}` as never)}` : ""}<br /></span>))}</small>
+              </Link>{v.zygosity ? ` · ${label(v.zygosity)}` : ""}{v.parental_origin ? ` · ${t(`triage.origin.${v.parental_origin}` as never)}` : ""}
+                {v.read_support && <>{" · "}<ReadSupport support={v.read_support} /></>}
+                {v.check_first?.map(n => <span key={n} className="candidate-check">⚠ {say(n)}</span>)}<br /></span>))}</small>
           </li>
         ))}
       </ol>}
