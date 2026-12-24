@@ -41,6 +41,7 @@ database:
   externalUrl: ""               # postgresql+psycopg://user:pass@host:5432/siraloom (when bundled=false)
   storageSize: 50Gi             # a whole genome needs about 45 GB until it is archived: use 500Gi+ for genomes
   storageClass: ""
+  memoryGb: 4                   # memory the bundled database may use; 8 to 32 for whole genomes
   diskTotalGb: ""               # size in GB of an external database's disk, so that its free space can be checked
 
 redis:

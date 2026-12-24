@@ -363,6 +363,46 @@ def _resources_by_ids(db: Session, resource_ids) -> dict[UUID, Resource]:
     }
 
 
+def _population_gaps_of_chunks(db: Session, analysis_id, resource_id) -> tuple[int, int, list[str]] | None:
+    """(annotated variants, how many have no frequency, examples) from the counts kept with each stored chunk.
+
+    None when a chunk has no counts (stored by an older version) or the chunks do not hold exactly the annotated
+    variants; then the stored rows are read. For a genome that is a read of the whole table, 5 to 10 minutes.
+    """
+    annotated = (_step(db, analysis_id, "annotate").metadata_json or {}).get("count")
+    chunks = {key: metadata or {} for key, metadata in db.execute(
+        select(ResourceExecutionRecord.batch_key, ResourceExecutionRecord.metadata_json).where(
+            ResourceExecutionRecord.analysis_id == analysis_id,
+            ResourceExecutionRecord.step_id == "population",
+            ResourceExecutionRecord.resource_id == UUID(str(resource_id)),
+            ResourceExecutionRecord.status == "SUCCEEDED",
+        ).order_by(ResourceExecutionRecord.started_at)).all()}
+    if not chunks or any("without_frequency" not in m or "variant_count" not in m for m in chunks.values()):
+        return None
+    if sum(int(m["variant_count"]) for m in chunks.values()) != annotated:
+        return None
+    examples = [v for m in chunks.values() for v in m.get("without_frequency_examples") or []]
+    return annotated, sum(int(m["without_frequency"]) for m in chunks.values()), examples[:MAX_LISTED_VARIANTS]
+
+
+def _population_gaps_of_database(db: Session, analysis_id) -> tuple[int, int, list[str]]:
+    annotated = set(db.scalars(
+        select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id).distinct()
+    ).all())
+    known = set(db.scalars(
+        select(PopulationObservation.variant_id)
+        .where(
+            PopulationObservation.analysis_id == analysis_id,
+            PopulationObservation.availability == "AVAILABLE",
+            PopulationObservation.allele_frequency.is_not(None),
+            PopulationObservation.allele_number.is_not(None),
+        )
+        .distinct()
+    ).all())
+    missing = sorted(str(variant_id) for variant_id in annotated - known)
+    return len(annotated), len(missing), missing[:MAX_LISTED_VARIANTS]
+
+
 def _require_population_resource_rows(
     db: Session,
     *,
@@ -4156,6 +4196,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 **(chunk_execution.metadata_json or {}),
                                 "query_outcomes": outcome_counts,
                                 "query_outcome": next(iter(outcome_counts)) if len(outcome_counts) == 1 else "MIXED",
+                                "without_frequency": len(result.without_frequency),
+                                "without_frequency_examples": result.without_frequency[:5],
                             }
 
                             def _combined(values):
@@ -4389,25 +4431,12 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             )
                             db.commit()
 
-                annotated_variant_ids = set(db.scalars(
-                    select(Annotation.variant_id)
-                    .where(Annotation.analysis_id == analysis.id)
-                    .distinct()
-                ).all())
-                population_variant_ids = set(db.scalars(
-                    select(PopulationObservation.variant_id)
-                    .where(
-                        PopulationObservation.analysis_id == analysis.id,
-                        PopulationObservation.availability == "AVAILABLE",
-                        PopulationObservation.allele_frequency.is_not(None),
-                        PopulationObservation.allele_number.is_not(None),
-                    )
-                    .distinct()
-                ).all())
-                variants_without_population = sorted(
-                    str(variant_id)
-                    for variant_id in annotated_variant_ids - population_variant_ids
-                )
+                # The chunks counted while they were stored; other sources can fill gaps, so with them the stored rows decide.
+                only_source = executed_resources[0]["resource_id"] if len(executed_resources) == 1 and not (
+                    created or secondary_count) else None
+                annotated_total, missing_total, missing_examples = (
+                    (_population_gaps_of_chunks(db, analysis.id, only_source) if only_source else None)
+                    or _population_gaps_of_database(db, analysis.id))
                 population_metadata = {
                     "executed_resources": executed_resources,
                     "profile_type": plan.profile_type,
@@ -4417,25 +4446,25 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     "optional_resources_not_selected": len(plan.unavailable_optional),
                     "secondary_population_observations": secondary_count,
                     "secondary_population_limitations": secondary_limitations,
-                    "annotated_variants": len(annotated_variant_ids),
+                    "annotated_variants": annotated_total,
                     # Counted, with examples: the full list of a genome was a 190 MB record read by every page.
-                    "variants_without_population_observation_count": len(variants_without_population),
-                    "variants_without_population_observations": variants_without_population[:MAX_LISTED_VARIANTS],
+                    "variants_without_population_observation_count": missing_total,
+                    "variants_without_population_observations": missing_examples,
                 }
-                if variants_without_population:
+                if missing_total:
                     _apply_scientific_limitation(
                         db,
                         population_step,
                         outcome=OutcomeKind.INSUFFICIENT_EVIDENCE,
                         code="POPULATION_OBSERVATIONS_MISSING",
                         message=(
-                            f"{len(variants_without_population):,} of {len(annotated_variant_ids):,} variants are not in the "
+                            f"{missing_total:,} of {annotated_total:,} variants are not in the "
                             "population data. This is expected outside the regions it covers; a missing frequency is never read as zero."
                         ),
                         metadata={
                             **population_metadata,
                             "next_step": "build_evidence",
-                            "population_data_available": bool(population_variant_ids),
+                            "population_data_available": missing_total < annotated_total,
                         },
                     )
                 else:

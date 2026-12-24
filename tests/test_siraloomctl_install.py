@@ -3,6 +3,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -80,3 +82,17 @@ def test_the_customer_package_tells_how_to_connect_a_lims():
     build = (ROOT / "deploy/build-release.sh").read_text()
     assert "LIMS_AND_HOSPITAL_INTEGRATION.md" in build and (ROOT / "docs/INTEGRATION_HL7_FHIR.md").is_file()
     assert (ROOT / "deploy/compose/siraloomctl").read_text().count("INTEGRATION_RESULT_ALLOWED_HOSTS=") == 2   # new and upgraded
+
+
+@pytest.mark.parametrize("memory,expected", [(8000, "1000 4000 15 250"), (64000, "8000 32000 64 1024"), (512000, "8192 256000 64 1024")])
+def test_the_database_is_set_for_the_size_of_the_server(memory, expected):
+    ctl = (ROOT / "deploy/compose/siraloomctl").read_text()
+    functions = ctl[ctl.index("between() {"):ctl.index("require_env() {")]
+    show = 'echo "$SIRALOOM_DB_SHARED_BUFFERS_MB $SIRALOOM_DB_CACHE_SIZE_MB $SIRALOOM_DB_WORK_MEM_MB $SIRALOOM_DB_MAINTENANCE_MEM_MB"'
+    out = subprocess.run(["bash", "-euc", f"{functions}\ndatabase_settings {memory}\n{show}"], capture_output=True, text=True, check=True)
+    assert out.stdout.split() == expected.split()
+    kept = subprocess.run(["bash", "-euc", f"{functions}\nSIRALOOM_DB_WORK_MEM_MB=7\ndatabase_settings {memory}\n{show}"],
+                          capture_output=True, text=True, check=True)
+    assert kept.stdout.split()[2] == "7"     # what the laboratory set stays
+    for part in ("docker-compose.yml", "apptainer-engine"):
+        assert "shared_buffers=${SIRALOOM_DB_SHARED_BUFFERS_MB" in (ROOT / "deploy/compose" / part).read_text()

@@ -50,7 +50,22 @@ services:
   postgres:
     image: ${SIRALOOM_POSTGRES_IMAGE:-postgres:16-alpine}
     restart: unless-stopped
-    shm_size: 1gb   # the default of 64 MB is too small for parallel queries on whole genomes
+    shm_size: 4gb   # a limit, not reserved; the default of 64 MB is too small for parallel queries on whole genomes
+    # siraloomctl sets these for the size of the server.
+    command:
+      - postgres
+      - "-c"
+      - "shared_buffers=${SIRALOOM_DB_SHARED_BUFFERS_MB:-128}MB"
+      - "-c"
+      - "effective_cache_size=${SIRALOOM_DB_CACHE_SIZE_MB:-4096}MB"
+      - "-c"
+      - "work_mem=${SIRALOOM_DB_WORK_MEM_MB:-4}MB"
+      - "-c"
+      - "maintenance_work_mem=${SIRALOOM_DB_MAINTENANCE_MEM_MB:-64}MB"
+      - "-c"
+      - "max_wal_size=${SIRALOOM_DB_MAX_WAL_MB:-1024}MB"
+      - "-c"
+      - "checkpoint_timeout=15min"
     environment:
       POSTGRES_DB: siraloom
       POSTGRES_USER: siraloom

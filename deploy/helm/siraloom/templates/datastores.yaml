@@ -14,6 +14,20 @@ spec:
       containers:
         - name: postgres
           image: postgres:16-alpine
+          {{- $mb := mul 1024 (int .Values.database.memoryGb) }}
+          args:
+            - -c
+            - shared_buffers={{ div $mb 4 }}MB
+            - -c
+            - effective_cache_size={{ div (mul $mb 3) 4 }}MB
+            - -c
+            - work_mem={{ max 4 (min 64 (div $mb 256)) }}MB
+            - -c
+            - maintenance_work_mem={{ max 64 (min 1024 (div $mb 16)) }}MB
+            - -c
+            - max_wal_size=4GB
+            - -c
+            - checkpoint_timeout=15min
           env:
             - { name: POSTGRES_DB, value: siraloom }
             - { name: POSTGRES_USER, value: siraloom }
@@ -27,7 +41,7 @@ spec:
             - { name: shm, mountPath: /dev/shm }
       volumes:
         # The default of 64 MB is too small for parallel queries on whole genomes.
-        - { name: shm, emptyDir: { medium: Memory, sizeLimit: 1Gi } }
+        - { name: shm, emptyDir: { medium: Memory, sizeLimit: 4Gi } }
   volumeClaimTemplates:
     - metadata: { name: pgdata }
       spec:

@@ -36,6 +36,7 @@ class PreparedPopulation:
     unreadable: list[dict[str, Any]] = field(default_factory=list)
     request_fingerprints: list[str] = field(default_factory=list)
     response_hashes: list[str] = field(default_factory=list)
+    without_frequency: list[str] = field(default_factory=list)   # variant ids the source has no frequency for
 
 
 def annotate_partition(provider, batch: list, start: int, context: dict[str, Any]) -> PreparedAnnotation:
@@ -94,6 +95,9 @@ def population_chunk(provider, pending: list[tuple[Any, UUID]], context: dict[st
                 "observed_at": datetime.fromisoformat(obs.observed_at) if obs.observed_at else None,
                 "created_at": context["now"],
             })
+        if not any(obs.availability == "AVAILABLE" and obs.allele_frequency is not None and obs.allele_number is not None
+                   for obs in observations):
+            out.without_frequency.append(str(variant_id))
         sample = next(iter(observations), None)
         statuses = {obs.quality_status for obs in observations}
         if sample is None:
