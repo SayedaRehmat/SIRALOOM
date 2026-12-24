@@ -60,7 +60,10 @@ def read_support(call: dict[str, Any] | None, limits: ReadLimits = ReadLimits())
     alternate = int(alleles[1]) if len(alleles) == 2 else None
     total = int(depth[0]) if len(depth) == 1 else int(sum(alleles)) if len(alleles) > 1 else None
     stated = next((n for n in (_numbers(values.get(key)) for key in ("AF", "VAF")) if len(n) == 1), None)
-    fraction = alleles[1] / sum(alleles) if len(alleles) == 2 and sum(alleles) > 0 else stated[0] if stated else None
+    # Where the patient has two different changes, the split record's AD leaves out the reads of the other change.
+    several = int(call.get("source_alt_count") or 1) > 1
+    read = total if several and total else sum(alleles)
+    fraction = alleles[1] / read if len(alleles) == 2 and read > 0 else stated[0] if stated else None
     genotype_quality = int(quality[0]) if len(quality) == 1 else None
     failed = str(call.get("failed_filters") or "") or None
     if total is None and fraction is None and genotype_quality is None and failed is None:
@@ -69,7 +72,7 @@ def read_support(call: dict[str, Any] | None, limits: ReadLimits = ReadLimits())
     notes = []
     if failed:
         notes.append(f"The variant caller marked this call as unreliable ({failed.replace(';', ', ')}): check the reads")
-    if total is not None and total < (limits.depth_one_copy if zygosity.startswith("HEMI") else limits.depth):
+    if total is not None and total < (limits.depth_one_copy if zygosity.startswith(("HEMI", "HAPLOID")) else limits.depth):
         notes.append(f"Low read depth ({total}): check the reads")
     if genotype_quality is not None and genotype_quality < limits.genotype_quality:
         notes.append(f"Low genotype quality ({genotype_quality}): check the reads")

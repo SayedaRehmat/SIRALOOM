@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.domain.gene_names import official
 from backend.app.domain.read_support import ReadLimits
-from backend.app.domain.candidate_scope import in_disease_rna
+from backend.app.domain.candidate_scope import in_disease_rna, why_candidate
 from backend.app.reporting.variant_report import is_known_pathogenic
 
 # Ensembl VEP IMPACT for SO consequence terms (https://www.ensembl.org/info/genome/variation/prediction/predicted_data.html)
@@ -227,6 +227,12 @@ def _gene_for_phenotype(row: dict, scores: dict[str, dict]) -> dict:
     }
 
 
+def _unproven_effect(row: dict) -> bool:
+    """In the list only because of an untranslated region or a transcript other than the main one."""
+    return bool(row.get("utr_chosen") or row.get("other_transcript")) and not row.get("splice_score") \
+        and IMPACT_ORDER[consequence_impact(str(row.get("consequence") or ""))] < IMPACT_ORDER["MODERATE"]
+
+
 def _also_damaged(row: dict) -> list[str]:
     """The other genes this variant changes too: a reviewer must not have to discover them."""
     from backend.app.domain.consequence_severity import severity
@@ -312,17 +318,21 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
     # Mode-of-inheritance fit (recessive needs homozygous, or >= 2 heterozygous candidates per gene).
     het_per_gene = Counter(c.row.get("gene") for c in candidates if _is_het(c.zygosity) and c.row.get("gene"))
     sides_per_gene: dict[str, set[str]] = defaultdict(set)
+    likely_sides: dict[str, set[str]] = defaultdict(set)
     for c in candidates:
         side = _origin_side(c.row.get("parental_origin"))
         if side and _is_het(c.zygosity) and c.row.get("gene"):
             sides_per_gene[str(c.row["gene"])].add(side)
+            if not _unproven_effect(c.row):
+                likely_sides[str(c.row["gene"])].add(side)
     triaged: list[TriagedVariant] = []
     for c in candidates:
         gene = str(c.row.get("gene") or "")
         chrom = str(c.row.get("chromosome") or "").removeprefix("chr").upper()
         fits = True
         if model == "AUTOSOMAL_DOMINANT":
-            fits = _is_het(c.zygosity) and chrom not in {"X", "Y"}
+            # Two different changes at one place (GT 1/2): the patient has one copy of each.
+            fits = (_is_het(c.zygosity) or c.zygosity == "MULTIPLE_ALTERNATE_ALLELES") and chrom not in {"X", "Y"}
             if fits and c.row.get("parental_origin") == "DE_NOVO_CANDIDATE" and not parentage_doubtful:
                 c.reasons.append("Absent from both tested parents: de novo candidate (confirm parentage and the variant before PS2/PM6)")
         elif model == "AUTOSOMAL_RECESSIVE":
@@ -330,7 +340,11 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             if fits and _is_het(c.zygosity):
                 sides = sides_per_gene.get(gene, set())
                 side = _origin_side(c.row.get("parental_origin"))
-                if sides == {"M", "P"} and side:
+                if sides == {"M", "P"} and side and likely_sides.get(gene) != {"M", "P"}:
+                    # Most genes carry a harmless change in an untranslated end: such a pair proves nothing by itself.
+                    c.reasons.append(f"Pair in {gene} from both parents, but one of the two has no proven effect "
+                                     "(untranslated region or another transcript)")
+                elif sides == {"M", "P"} and side:
                     c.reasons.append(f"Compound heterozygote in trans in {gene}: maternal and paternal alleles confirmed from parental genotypes")
                     c.row = {**c.row, "compound_heterozygous_phase": "IN_TRANS"}
                 elif side and len(sides) == 1 and het_per_gene[gene] >= 2 and all(
@@ -371,16 +385,15 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         elif c.impact == "MODERATE" and in_panel:
             c.tier, why = "TIER_2", "Protein-altering (MODERATE impact)" + (" in panel gene" if panel else "")
         elif c.row.get("splice_score"):
-            c.tier, why = ("TIER_2" if in_panel else "TIER_3"), f"Predicted to change splicing (score {float(c.row['splice_score']):.2f}): check RNA"
+            c.tier, why = ("TIER_2" if in_panel else "TIER_3"), why_candidate(c.row, "splice_score")
         elif IMPACT_ORDER[c.impact] < IMPACT_ORDER["MODERATE"] and str(c.row["variant_id"]) in (read_together or {}):
             c.tier, why = ("TIER_2" if in_panel else "TIER_3"), "Changes the protein together with the variant beside it"
         elif c.row.get("utr_chosen"):
             c.tier, why = "TIER_3", "In an untranslated region of the gene (your laboratory includes these)"
         elif c.row.get("rna_promoter"):
-            c.tier, why = ("TIER_2" if in_panel else "TIER_3"), f"Directly before the RNA gene {c.row['rna_promoter']}, where changes stop its transcription"
+            c.tier, why = ("TIER_2" if in_panel else "TIER_3"), why_candidate(c.row, "rna_promoter")
         elif IMPACT_ORDER[c.impact] < IMPACT_ORDER["MODERATE"] and c.row.get("other_transcript"):
-            c.tier, why = "TIER_3", (f"Harmless on the main transcript, but damages another one ({c.row['other_transcript']}): "
-                                     "check whether that transcript matters for the disease")
+            c.tier, why = "TIER_3", why_candidate(c.row, "other_transcript")
         elif c.impact == "LOW" and near_splice_site(c.row.get("consequence")):
             c.tier, why = ("TIER_2" if in_panel else "TIER_3"), "Near a splice site: it may change splicing (check a splicing prediction or RNA)"
         elif not in_panel and IMPACT_ORDER[c.impact] >= IMPACT_ORDER["MODERATE"]:

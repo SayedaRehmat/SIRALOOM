@@ -56,7 +56,7 @@ export const ENUM_AR: Record<string, string> = {
   CONFLICTING: "أدلة متعارضة",  HIGH: "مرتفع", LOW: "منخفض", MODIFIER: "معدِّل", PHASED: "محدد التموضع", UNPHASED: "غير محدد التموضع",
   BROTHER: "أخ", SISTER: "أخت", SON: "ابن", DAUGHTER: "ابنة", AUNT: "عمة/خالة", UNCLE: "عم/خال", COUSIN: "ابن/ابنة عم أو خال",
   MATERNAL_GRANDMOTHER: "الجدة لأم", MATERNAL_GRANDFATHER: "الجد لأم", PATERNAL_GRANDMOTHER: "الجدة لأب", PATERNAL_GRANDFATHER: "الجد لأب",
-  HETEROZYGOUS: "متغاير الزيجوت", HEMIZYGOUS: "نصف الزيجوت", HOMOZYGOUS_ALTERNATE: "متماثل للبديل", HOMOZYGOUS_REFERENCE: "متماثل للمرجع",
+  MULTIPLE_ALTERNATE_ALLELES: "تغيران مختلفان على النسختين", HETEROZYGOUS: "متغاير الزيجوت", HEMIZYGOUS: "نصف الزيجوت", HOMOZYGOUS_ALTERNATE: "متماثل للبديل", HOMOZYGOUS_REFERENCE: "متماثل للمرجع",
   HEALTHY: "سليم", ILL: "مريض", MOTHER: "الأم", FATHER: "الأب", SIBLING: "شقيق", CHILD: "ابن/ابنة", MATERNAL_RELATIVE: "قريب من جهة الأم",
   PATERNAL_RELATIVE: "قريب من جهة الأب", PROBAND: "المريض الأساسي", RELATIVE: "قريب",
   AFFECTED: "مصاب", UNAFFECTED: "غير مصاب", MALE: "ذكر", FEMALE: "أنثى", NO_CALL: "دون استدعاء", PARTIAL_CALL: "استدعاء جزئي",
@@ -291,6 +291,8 @@ export const ENUM_AR: Record<string, string> = {
 };
 
 const ENUM_EN: Record<string, string> = {
+  MULTIPLE_ALTERNATE_ALLELES: "Two different changes, one on each copy",
+  "5_PRIME_UTR_VARIANT": "Untranslated region before the protein (5′ UTR)", "3_PRIME_UTR_VARIANT": "Untranslated region after the protein (3′ UTR)",
   ARTIFACT_STORE: "Laboratory files", WORKER_SCRATCH: "Working space", RESOURCE_CACHE: "Reference data", ACMG_MODIFY: "ACMG criterion changed", ANNOTATION_PROVIDER_RESPONSE: "Annotation answer",
   NCBI_CLINVAR: "ClinVar",
   VUS: "VUS", PATHOGENIC: "Pathogenic", LIKELY_PATHOGENIC: "Likely pathogenic", LIKELY_BENIGN: "Likely benign",

@@ -118,7 +118,7 @@ export default function TriagePage() {
               {(["mother", "father"] as const).map(who => v.parent_calls?.[who] && <small key={who} style={{ display: "block" }}>{t(`triage.${who}` as never)} {v.parent_calls[who]!.genotype ?? "—"}{v.parent_calls[who]!.depth == null ? "" : ` · DP ${v.parent_calls[who]!.depth}`}{v.parent_calls[who]!.quality == null ? "" : ` · GQ ${v.parent_calls[who]!.quality}`}</small>)}</td>}
             <td>{v.phenotype_rank == null ? "—" : `#${v.phenotype_rank}`}<br /><small>{v.exomiser_combined_score == null ? "" : `${t("triage.combined")} ${v.exomiser_combined_score.toFixed(3)} · ${t("triage.phenotypeScore")} ${v.phenotype_score?.toFixed(3) ?? "—"}`}</small></td>
             <td>{v.triage_frequency == null ? "—" : v.triage_frequency === 0 ? "0" : v.triage_frequency.toExponential(2)}<br /><small>{v.triage_frequency_source ?? ""}</small><br /><small>{t("triage.col.inHouse")}: {v.in_house_cases == null ? "—" : `${v.in_house_cases} / ${v.in_house_cases_total}`}</small></td>
-            <td>{pretty(v.classification)}<br /><small>{t("triage.col.clinvar")}: {pretty(v.clinvar_significance) || "—"}</small></td>
+            <td>{pretty(v.classification)}<br /><small>{t("triage.col.clinvar")}: {say(pretty(v.clinvar_significance)) || "—"}</small></td>
           </tr>)}</tbody>
         </table></div>
       </section>}

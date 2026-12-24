@@ -406,7 +406,7 @@
   ],
   [
    "^Harmless on the main transcript, but damages another one \\((\\S+): (.+?)\\): .*$",
-   "غير ضار على النسخة الرئيسية، لكنه يُتلف نسخة أخرى ($1: $2): تحقق من أهمية تلك النسخة للمرض"
+   "غير ضار على النسخة الرئيسية، لكنه يُتلف نسخة أخرى ($1: {2}): تحقق من أهمية تلك النسخة للمرض"
   ],
   [
    "^Also changes (\\S+) \\((.+)\\)$",
@@ -423,6 +423,10 @@
   [
    "^In an untranslated region of the gene \\(your laboratory includes these\\)$",
    "في منطقة غير مترجمة من الجين (مختبرك يشمل هذه المناطق)"
+  ],
+  [
+   "^Pair in (\\S+) from both parents, but one of the two has no proven effect .*$",
+   "زوج في $1 من كلا الوالدين، لكن تأثير أحدهما غير مثبت (منطقة غير مترجمة أو نسخة أخرى)"
   ],
   [
    "^Low read depth \\((\\d+)\\): check the reads$",
@@ -1646,6 +1650,7 @@
   "MATERNAL_GRANDFATHER": "الجد لأم",
   "PATERNAL_GRANDMOTHER": "الجدة لأب",
   "PATERNAL_GRANDFATHER": "الجد لأب",
+  "MULTIPLE_ALTERNATE_ALLELES": "تغيران مختلفان على النسختين",
   "HETEROZYGOUS": "متغاير الزيجوت",
   "HEMIZYGOUS": "نصف الزيجوت",
   "HOMOZYGOUS_ALTERNATE": "متماثل للبديل",

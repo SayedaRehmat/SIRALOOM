@@ -1576,7 +1576,9 @@ def _criterion_row(criterion: dict, applied_ids: set[str]) -> str:
             f"<td>{html.escape(strength)}</td><td>{html.escape(basis)}</td></tr>")
 
 
-ZYGOSITY_LABELS = {"HETEROZYGOUS": "Heterozygous", "HOMOZYGOUS": "Homozygous", "HOMOZYGOUS_ALT": "Homozygous",
+ZYGOSITY_LABELS = {"HOMOZYGOUS_ALTERNATE": "Homozygous", "HAPLOID_ALTERNATE": "Hemizygous",
+                   "MULTIPLE_ALTERNATE_ALLELES": "Heterozygous, with a different change on the other copy",
+                   "HETEROZYGOUS": "Heterozygous", "HOMOZYGOUS": "Homozygous", "HOMOZYGOUS_ALT": "Homozygous",
                    "HEMIZYGOUS": "Hemizygous", "HET": "Heterozygous", "HOM": "Homozygous", "HEMI": "Hemizygous"}
 
 

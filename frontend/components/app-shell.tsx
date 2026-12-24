@@ -92,6 +92,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [sessionRetry]);
 
+  // After an outage the page comes back by itself; nobody has to press the button.
+  useEffect(() => {
+    if (backendSession !== "UNAVAILABLE") return;
+    const timer = window.setTimeout(() => setSessionRetry((attempt) => attempt + 1), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [backendSession, sessionRetry]);
+
   async function handleSignOut() {
     setSignOutError(false);
     try {

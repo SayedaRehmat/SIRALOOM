@@ -14,6 +14,9 @@ from uuid import UUID
 FRAME_DISTANCE = 100   # bases between two frameshifts that are read as one event when the frame is restored
 SOURCE = "Neighbouring variants"
 
+# Every copy the patient has carries the change (the names of backend.app.domain.vcf._zygosity first).
+SINGLE_KIND = frozenset({"HOMOZYGOUS_ALTERNATE", "HAPLOID_ALTERNATE", "HOMOZYGOUS", "HOMOZYGOUS_ALT", "HEMIZYGOUS"})
+
 _BASES = "TCAG"
 _AMINO = dict(zip((a + b + c for a in _BASES for b in _BASES for c in _BASES),
                   "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", strict=True))
@@ -74,7 +77,7 @@ def _protein(codon_before: str, codon_after: str, number: int) -> str:
 def phase_of(one: dict[str, Any] | None, two: dict[str, Any] | None) -> str:
     """Whether two calls are on the same copy, from a homozygous call or from the caller's own phasing."""
     calls = [c or {} for c in (one, two)]
-    if any(str(c.get("zygosity") or "").upper() in {"HOMOZYGOUS", "HOMOZYGOUS_ALT", "HEMIZYGOUS"} for c in calls):
+    if any(str(c.get("zygosity") or "").upper() in SINGLE_KIND for c in calls):
         return "SAME_COPY"
     genotypes = [str(c.get("genotype") or "") for c in calls]
     if all("|" in g for g in genotypes) and calls[0].get("phase_set") == calls[1].get("phase_set"):

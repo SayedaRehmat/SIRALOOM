@@ -252,6 +252,17 @@ def _damaged_overlapping_genes(normalized: dict) -> list[str]:
     })
 
 
+def why_candidate(facts: dict, name: str) -> str:
+    """The reason a reviewer reads, in triage and on the review page, for a variant whose own consequence looks harmless."""
+    value = facts[name]
+    if name == SPLICE_SCORE:
+        return f"Predicted to change splicing (score {float(value):.2f}): check RNA"
+    if name == RNA_PROMOTER:
+        return f"Directly before the RNA gene {value}, where changes stop its transcription"
+    return (f"Harmless on the main transcript, but damages another one ({value}): "
+            "check whether that transcript matters for the disease")
+
+
 def disease_rna_promoter(normalized: dict) -> str | None:
     """The RNA gene that causes disease and starts within a few bases of the variant."""
     for item in normalized.get("hgvs_consequences") or []:

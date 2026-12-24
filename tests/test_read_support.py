@@ -79,3 +79,15 @@ def test_the_laboratory_can_set_its_own_limits():
     for wrong in ({}, {**value, "depth": -1}, {**value, "heterozygous_fraction": 0.7}, {**value, "genotype_quality": "x"}):
         with pytest.raises(LaboratoryPolicyError):
             _validate("READ_LIMITS", wrong)
+
+
+def test_two_different_changes_at_one_place_share_the_reads():
+    """15 reads: 8 with one insertion, 7 with another. The split record says AD 0,8, which is not 100%."""
+    support = read_support({**call(AD="0,8", DP=15, GQ=33), "source_alt_count": 2, "zygosity": "MULTIPLE_ALTERNATE_ALLELES"})
+    assert (support["variant_reads"], support["depth"], support["fraction"]) == (8, 15, 0.533)
+
+
+def test_a_mans_x_chromosome_is_a_single_copy_for_the_vcf_reader_too():
+    from backend.app.domain.vcf import _zygosity
+
+    assert read_support(call(_zygosity("1"), AD="0,6", DP=6, GQ=30))["notes"] == []

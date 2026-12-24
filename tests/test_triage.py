@@ -263,3 +263,29 @@ def test_an_insertion_directly_before_an_rna_gene_is_a_candidate():
             {"gene_symbol": gene, "transcript_id": "ENST_R", "canonical": 1, "distance": distance, "consequence_terms": ["upstream_gene_variant"]}]})
     assert can_be_candidate(facts(5)) and facts(5)["rna_promoter"] == "RMRP"
     assert not can_be_candidate(facts(400)) and not can_be_candidate(facts(5, "CFTR"))
+
+
+def test_a_dominant_variant_beside_another_change_on_the_other_copy_is_not_lost():
+    """GT 1/2: a pathogenic insertion on one copy, a harmless one on the other. The patient is heterozygous for each."""
+    result = _run([row("SCN1A", "frameshift_variant")], [pop(None)], ["MULTIPLE_ALTERNATE_ALLELES"], inheritance_model="AUTOSOMAL_DOMINANT")
+    assert [v["tier"] for v in result["variants"]] == ["TIER_1"]
+    assert _run([row("SCN1A", "frameshift_variant")], [pop(None)], ["HOMOZYGOUS_ALTERNATE"], inheritance_model="AUTOSOMAL_DOMINANT")["variants"] == []
+
+
+def test_a_harmless_looking_utr_variant_does_not_confirm_a_compound_pair():
+    """Seen on the screen: with untranslated regions switched on, CEP250 rose to rank 4 through such pairs."""
+    from backend.app.application.diagnosis_candidates import rank_candidates
+
+    def ranked(second):
+        rows = [row("CEP250", "missense_variant"), {**row("CEP250", second), "utr_chosen": second.endswith("UTR_variant")}]
+        result = triage_rows(rows, {}, {UUID(r["variant_id"]): {"zygosity": "HETEROZYGOUS"} for r in rows},
+                             TriageRequest(inheritance_model="AUTOSOMAL_RECESSIVE"),
+                             parental_origins={rows[0]["variant_id"]: "MATERNAL", rows[1]["variant_id"]: "PATERNAL"})
+        return result["variants"], rank_candidates({"AUTOSOMAL_RECESSIVE": result})[0]["components"]["family"]
+    from uuid import UUID
+
+    variants, family = ranked("5_prime_UTR_variant")
+    assert len(variants) == 2 and family == 0 and not any(v.get("compound_heterozygous_phase") for v in variants)
+    assert any("no proven effect" in r for r in variants[0]["tier_reasons"])
+    variants, family = ranked("missense_variant")
+    assert family == 1 and {v["compound_heterozygous_phase"] for v in variants} == {"IN_TRANS"}

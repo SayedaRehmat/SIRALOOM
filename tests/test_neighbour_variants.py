@@ -63,3 +63,12 @@ def test_two_synonymous_changes_that_change_the_protein_together_are_found_while
     assert add(*v(305, "A", "T", "ctA/ctT", 10, synonymous)) == ()
     assert can_be_candidate({"effect": "synonymous_variant", SAME_CODON_CHANGE: True})
     assert not can_be_candidate({"effect": "synonymous_variant"})
+
+
+@pytest.mark.parametrize(("genotype", "same"), [("1/1", True), ("1", True), ("1/2", False), ("0/1", False)])
+def test_the_genotype_names_of_the_vcf_reader_are_understood(genotype, same):
+    from backend.app.domain.neighbour_variants import phase_of
+    from backend.app.domain.vcf import _zygosity
+
+    calls = {"genotype": genotype, "zygosity": _zygosity(genotype)}, {"genotype": "0/1", "zygosity": _zygosity("0/1")}
+    assert phase_of(*calls) == ("SAME_COPY" if same else "UNKNOWN")

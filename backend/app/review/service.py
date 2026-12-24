@@ -128,6 +128,17 @@ def _evidence_context_dict(evidence: Evidence) -> dict:
     }
 
 
+def _why_candidate(db: Session, analysis_id: UUID, variant_id: UUID) -> list[str]:
+    """Why a variant whose own consequence looks harmless is in the list, in the words of triage."""
+    from backend.app.domain.candidate_scope import OTHER_TRANSCRIPT, RNA_PROMOTER, SPLICE_SCORE, why_candidate
+
+    facts = db.scalar(select(Annotation.scope_facts).where(
+        Annotation.analysis_id == analysis_id, Annotation.variant_id == variant_id,
+    ).order_by(Annotation.created_at, Annotation.id).limit(1))
+    return [why_candidate(facts, name) for name in (SPLICE_SCORE, RNA_PROMOTER, OTHER_TRANSCRIPT)
+            if isinstance(facts, dict) and facts.get(name)]
+
+
 def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> dict:
     from backend.app.domain.neighbour_variants import read_together
     from backend.app.domain.read_support import laboratory_read_limits, reads_at
@@ -272,7 +283,8 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "variant_id": str(variant_id),
         "read_support": reads_at(
             variant, get_analysis_sample_call(db, analysis_id, variant_id),
-            [note.statement for note in read_together(db, analysis_id, variant_id).get(variant_id, ())], laboratory_read_limits(db, analysis_id)),
+            [*_why_candidate(db, analysis_id, variant_id),
+             *(note.statement for note in read_together(db, analysis_id, variant_id).get(variant_id, ()))], laboratory_read_limits(db, analysis_id)),
         "review_status": classification.review_status if classification else ReviewStatus.NOT_STARTED,
         "classification": _classification_dict(classification),
         "criteria": [_assessment_dict(x) for x in assessments],
