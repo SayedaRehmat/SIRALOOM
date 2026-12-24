@@ -52,7 +52,8 @@ from backend.app.application.analysis import validate_analysis_input_artifact
 from backend.app.auth.authorization import get_analysis_variant_ids
 from backend.app.config import settings
 from backend.app.domain.artifact_integrity import verify_artifact_file
-from backend.app.domain.candidate_scope import can_be_candidate, scope_facts
+from backend.app.domain.candidate_scope import SAME_CODON_CHANGE, can_be_candidate, scope_facts
+from backend.app.domain.neighbour_variants import CodonPairs
 from backend.app.domain.variant_manifest import outside_manifest, partition_span
 from backend.app.domain.enums import AnalysisStatus, StepStatus
 from backend.app.infrastructure.db.bulk import bulk_insert, copy_insert
@@ -1759,6 +1760,8 @@ def _annotation_rows(payloads: list[dict], *, analysis, provider, resource, batc
 
     build, now = normalize_build(analysis.reference_build), _now()
     rows: dict[str, dict] = {}
+    facts_by_key: dict[str, dict] = {}
+    codon_pairs = CodonPairs()
     for payload in payloads:
         try:
             key = canonical_key(build, str(payload.get("chr")), int(payload["pos"]), str(payload["ref"]),
@@ -1793,9 +1796,13 @@ def _annotation_rows(payloads: list[dict], *, analysis, provider, resource, batc
             ),
             "retry_count": int(provenance.get("retry_count", 0) or 0),
             "payload": json_text({"raw": raw, "normalized": normalized}),
-            "scope_facts": json_text(scope_facts(normalized)),
             "created_at": now,
         }
+        facts_by_key[key] = scope_facts(normalized)
+        for paired in codon_pairs.add(key, payload, normalized):
+            facts_by_key[paired][SAME_CODON_CHANGE] = True
+    for key, facts in facts_by_key.items():
+        rows[key]["scope_facts"] = json_text(facts)
     return rows
 
 

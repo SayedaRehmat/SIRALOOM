@@ -1587,6 +1587,13 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "policies.readLimits"
+  | "policies.readLimitsDefault"
+  | "policies.readDepth"
+  | "policies.readDepthOne"
+  | "policies.readQuality"
+  | "policies.readFraction"
+  | "policies.approveReadLimits"
   | "review.reads"
   | "review.readsOf"
   | "policies.lofClinGen"
@@ -2528,6 +2535,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "policies.readLimits": "Limits for weak calls",
+    "policies.readLimitsDefault": "No laboratory limits: gnomAD's published limits are used. A call below a limit gets a warning; it is never removed.",
+    "policies.readDepth": "Minimum reads",
+    "policies.readDepthOne": "Minimum reads on a single copy (male X and Y)",
+    "policies.readQuality": "Minimum genotype quality (GQ)",
+    "policies.readFraction": "Minimum share of reads for a heterozygous call (0 to 0.5)",
+    "policies.approveReadLimits": "Approve limits",
     "review.reads": "Reads (patient)",
     "review.readsOf": "reads with the variant",
     "policies.lofClinGen": "ClinGen publishes this list free of charge:",
@@ -4826,6 +4840,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "policies.readLimits": "حدود الاستدعاءات الضعيفة",
+    "policies.readLimitsDefault": "لا توجد حدود خاصة بالمختبر: تُستخدم حدود gnomAD المنشورة. يحصل الاستدعاء الأدنى من الحد على تنبيه ولا يُحذف أبدًا.",
+    "policies.readDepth": "أقل عدد للقراءات",
+    "policies.readDepthOne": "أقل عدد للقراءات على نسخة واحدة (X وY لدى الذكور)",
+    "policies.readQuality": "أقل جودة للنمط الجيني (GQ)",
+    "policies.readFraction": "أقل حصة من القراءات لاستدعاء متغاير الزيجوت (0 إلى 0.5)",
+    "policies.approveReadLimits": "اعتماد الحدود",
     "review.reads": "القراءات (المريض)",
     "review.readsOf": "قراءة تحمل المتغير",
     "policies.lofClinGen": "تنشر ClinGen هذه القائمة مجانًا:",

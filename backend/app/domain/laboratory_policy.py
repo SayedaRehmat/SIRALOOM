@@ -110,7 +110,8 @@ RESULT_DELIVERY_FORMATS = frozenset({"HL7V2_ORU", "FHIR_BUNDLE"})
 RESULT_DELIVERY_TRANSPORTS = frozenset({"HTTPS", "MLLP"})
 GENE_LEVEL_CRITERIA_CODES = frozenset({"PP2", "BP1", "BS2", "PM1"})
 BS2_INHERITANCE = frozenset({"AR", "AD"})
-KNOWN_POLICIES = frozenset({CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
+READ_LIMITS = "READ_LIMITS"
+KNOWN_POLICIES = frozenset({READ_LIMITS, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
                             ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING})
 
@@ -180,6 +181,13 @@ def _validate(key: str, value: dict) -> dict:
             raise LaboratoryPolicyError("REPORT_LABORATORY_IDENTITY.accreditations must be a list of text")
         clean["accreditations"] = [a.strip() for a in accreditations if a.strip()][:10]
         return clean
+    if key == READ_LIMITS:
+        from backend.app.domain.read_support import ReadLimits
+
+        try:
+            return ReadLimits.checked(value).as_dict()
+        except (TypeError, ValueError) as exc:
+            raise LaboratoryPolicyError(str(exc)) from exc
     if key == CASE_ACCESS:
         mode = str(value.get("mode") or "").strip().upper()
         if mode not in CASE_ACCESS_MODES:

@@ -111,6 +111,33 @@ def compare(variant, normalized: dict[str, Any], call: dict[str, Any] | None,
     return None
 
 
+class CodonPairs:
+    """Finds, while a file is annotated in its order, pairs that change the protein only together.
+
+    Neither may be a candidate alone (two synonymous changes that make a stop), so both are marked for the reviewer.
+    """
+
+    def __init__(self) -> None:
+        self._before: list[tuple] = []
+
+    def add(self, key: str, payload: dict[str, Any], normalized: dict[str, Any]) -> tuple[str, ...]:
+        from types import SimpleNamespace
+
+        variant = SimpleNamespace(id=key, chromosome=str(payload["chr"]), position=int(payload["pos"]),
+                                  reference=str(payload["ref"]), alternate=str(payload["alt"]))
+        if len(variant.reference) != len(variant.alternate):
+            return ()
+        self._before = [e for e in self._before if e[0].chromosome == variant.chromosome
+                        and 0 <= variant.position - e[0].position <= 2]
+        paired: list[str] = []
+        for other, other_normalized in self._before:
+            found = compare(variant, normalized, None, other, other_normalized, None)
+            if found is not None and found.kind == "SAME_CODON" and not str(found.together).endswith("="):
+                paired += [key, other.id]
+        self._before.append((variant, normalized))
+        return tuple(dict.fromkeys(paired))
+
+
 def read_together(db, analysis_id: UUID, variant_id: UUID | None = None) -> dict[UUID, list]:
     """The recorded notes (statement, payload) about neighbouring variants, by variant."""
     from sqlalchemy import select

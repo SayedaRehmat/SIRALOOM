@@ -196,3 +196,47 @@ def test_the_stored_annotation_offers_the_overlapping_gene_of_a_panel():
         {"gene_symbol": "FAR", "canonical": 1, "mane_select": "NM_3", "transcript_id": "T3", "consequence_terms": ["downstream_gene_variant"]}]}
     assert [a["gene"] for a in _gene_alternatives(stored, "GENE1")] == ["FAR", "PANELGENE"]
     assert variant_genes(scope_facts(stored)) == {"GENE1", "PANELGENE"}
+
+
+def test_a_splicing_prediction_brings_a_silent_or_deep_intronic_variant_to_the_reviewer():
+    from backend.app.domain.candidate_scope import can_be_candidate, scope_facts, scope_reason
+
+    deep = {"effect": "intron_variant", "gene": {"symbol": "ABCA4"}, "splice": {"spliceai": 0.63}}
+    assert can_be_candidate(scope_facts(deep)) and not can_be_candidate(scope_facts({**deep, "splice": {"spliceai": 0.12}}))
+    assert scope_reason("CLINICAL_CANDIDATES", 0.05, "intron_variant", 0.2, {"ABCA4"}, other_reason=True) == "COMMON"
+    rows = [{**row("ABCA4", "intron_variant"), "splice_score": 0.63}, row("ABCA4", "intron_variant")]
+    result = _run(rows, [pop(1e-5), pop(1e-5)], ["HETEROZYGOUS"] * 2)
+    assert [(v["tier"], v["tier_reasons"][0]) for v in result["variants"]] == [
+        ("TIER_2", "Predicted to change splicing (score 0.63): check RNA")]
+
+
+def test_a_variant_that_destroys_another_transcript_is_shown_with_low_priority():
+    """PAX2 10:100787013 T>C: an intron change on MANE Select, a splice donor change on another coding transcript."""
+    from backend.app.domain.candidate_scope import can_be_candidate, other_transcript_damage, scope_facts
+
+    main = {"transcript_id": "ENST_MAIN", "mane_select": "NM_1", "consequence_terms": ["intron_variant"]}
+    other = {"transcript_id": "ENST_OTHER", "consequence_terms": ["splice_donor_variant"]}
+    decayed = {"transcript_id": "ENST_NMD", "consequence_terms": ["stop_gained", "NMD_transcript_variant"]}
+    normalized = {"effect": "intron_variant", "gene": {"symbol": "PAX2"}, "hgvs_consequences": [main, decayed]}
+    assert not can_be_candidate(scope_facts(normalized))
+    normalized["hgvs_consequences"].append(other)
+    assert can_be_candidate(scope_facts(normalized)) and other_transcript_damage(normalized) == "ENST_OTHER: splice donor variant"
+    result = _run([{**row("PAX2", "intron_variant"), "other_transcript": "ENST_OTHER: splice donor variant"}], [pop(None)], ["HETEROZYGOUS"])
+    assert result["variants"][0]["tier"] == "TIER_3" and "ENST_OTHER" in result["variants"][0]["tier_reasons"][0]
+
+
+def test_a_variant_that_damages_two_genes_is_shown_with_the_gene_that_fits_the_patient():
+    """19:7630660 G>A destroys a splice site of STXBP2 and of PET100, both disease genes."""
+    from uuid import UUID
+
+    both = {**row("PET100", "splice_donor_variant"), "gene_alternatives": [
+        {"gene": "STXBP2", "transcript": "ENST_S", "consequence": "splice_donor_variant", "protein_change": None}]}
+    populations, calls = {UUID(both["variant_id"]): pop(None)}, {UUID(both["variant_id"]): {"zygosity": "HOMOZYGOUS"}}
+
+    def shown(scores):
+        return triage_rows([both], populations, calls, TriageRequest(inheritance_model="ANY"), scores)["variants"][0]
+    nothing = shown(None)
+    assert nothing["gene"] == "PET100" and "Also changes STXBP2 (splice donor variant)" in nothing["tier_reasons"]
+    fits = shown({"STXBP2": {"phenotype_score": 0.8, "rank": 1}, "PET100": {"phenotype_score": 0.3, "rank": 9}})
+    assert (fits["gene"], fits["phenotype_rank"]) == ("STXBP2", 1)
+    assert shown({"PET100": {"phenotype_score": 0.8, "rank": 1}, "STXBP2": {"phenotype_score": 0.3, "rank": 9}})["gene"] == "PET100"

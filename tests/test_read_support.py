@@ -66,3 +66,16 @@ def test_the_edges_of_a_region_are_one_based(monkeypatch):
     found = {p: repeated_regions.in_repeated_region("GRCh38", "1", p) for p in (10, 11, 20, 21)}
     assert found == {10: False, 11: True, 20: True, 21: False}
     assert repeated_regions.in_repeated_region("GRCh38", "1", 9, "ACG")
+
+
+def test_the_laboratory_can_set_its_own_limits():
+    from backend.app.domain.laboratory_policy import LaboratoryPolicyError, _validate
+    from backend.app.domain.read_support import ReadLimits
+
+    value = {"depth": 20, "depth_one_copy": 10, "genotype_quality": 30, "heterozygous_fraction": 0.3}
+    limits = ReadLimits(**_validate("READ_LIMITS", {**value, "unknown": 1}))
+    weak = call(AD="14,5", DP=19, GQ=25)
+    assert read_support(weak)["notes"] == [] and len(read_support(weak, limits)["notes"]) == 3
+    for wrong in ({}, {**value, "depth": -1}, {**value, "heterozygous_fraction": 0.7}, {**value, "genotype_quality": "x"}):
+        with pytest.raises(LaboratoryPolicyError):
+            _validate("READ_LIMITS", wrong)

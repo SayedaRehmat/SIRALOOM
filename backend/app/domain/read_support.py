@@ -7,12 +7,42 @@ analysis with a note: it can be an error, and it can be a mosaic.
 """
 from __future__ import annotations
 
+from dataclasses import asdict, dataclass
 from typing import Any
 
-MIN_DEPTH = 10
-MIN_DEPTH_ONE_COPY = 5
-MIN_GENOTYPE_QUALITY = 20
-MIN_HETEROZYGOUS_FRACTION = 0.2
+
+@dataclass(frozen=True)
+class ReadLimits:
+    """Below these a call carries a note. The laboratory's READ_LIMITS policy can replace gnomAD's values."""
+
+    depth: int = 10
+    depth_one_copy: int = 5
+    genotype_quality: int = 20
+    heterozygous_fraction: float = 0.2
+
+    @classmethod
+    def checked(cls, value: dict[str, Any]) -> "ReadLimits":
+        limits = cls(int(value["depth"]), int(value["depth_one_copy"]), int(value["genotype_quality"]), float(value["heterozygous_fraction"])) \
+            if set(value) >= {"depth", "depth_one_copy", "genotype_quality", "heterozygous_fraction"} else None
+        if limits is None:
+            raise ValueError("READ_LIMITS needs depth, depth_one_copy, genotype_quality and heterozygous_fraction")
+        if not (0 <= limits.depth <= 1000 and 0 <= limits.depth_one_copy <= 1000 and 0 <= limits.genotype_quality <= 99
+                and 0 <= limits.heterozygous_fraction < 0.5):
+            raise ValueError("Read depth must be 0 to 1000, genotype quality 0 to 99 and the share of reads 0 to below 0.5")
+        return limits
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def laboratory_read_limits(db, analysis_id) -> ReadLimits:
+    from backend.app.domain.laboratory_policy import READ_LIMITS, active_policy
+    from backend.app.infrastructure.db.models import Analysis, Case
+
+    analysis = db.get(Analysis, analysis_id)
+    case = db.get(Case, analysis.case_id) if analysis is not None else None
+    policy = active_policy(db, case.organization_id, READ_LIMITS) if case is not None else None
+    return ReadLimits(**policy.value) if policy is not None else ReadLimits()
 
 
 def _numbers(value: object) -> list[float]:
@@ -22,7 +52,7 @@ def _numbers(value: object) -> list[float]:
         return []
 
 
-def read_support(call: dict[str, Any] | None) -> dict[str, Any] | None:
+def read_support(call: dict[str, Any] | None, limits: ReadLimits = ReadLimits()) -> dict[str, Any] | None:
     """Depth, reads with the variant, fraction, genotype quality, failed filters and notes; None without any of them."""
     call = call or {}
     values = call.get("format_values") or {}
@@ -39,21 +69,22 @@ def read_support(call: dict[str, Any] | None) -> dict[str, Any] | None:
     notes = []
     if failed:
         notes.append(f"The variant caller marked this call as unreliable ({failed.replace(';', ', ')}): check the reads")
-    if total is not None and total < (MIN_DEPTH_ONE_COPY if zygosity.startswith("HEMI") else MIN_DEPTH):
+    if total is not None and total < (limits.depth_one_copy if zygosity.startswith("HEMI") else limits.depth):
         notes.append(f"Low read depth ({total}): check the reads")
-    if genotype_quality is not None and genotype_quality < MIN_GENOTYPE_QUALITY:
+    if genotype_quality is not None and genotype_quality < limits.genotype_quality:
         notes.append(f"Low genotype quality ({genotype_quality}): check the reads")
-    if fraction is not None and zygosity.startswith("HET") and fraction < MIN_HETEROZYGOUS_FRACTION:
+    if fraction is not None and zygosity.startswith("HET") and fraction < limits.heterozygous_fraction:
         notes.append(f"Only {fraction * 100:.0f}% of the reads carry the variant: a sequencing error or a mosaic is possible; check the reads")
     return {"depth": total, "variant_reads": alternate, "fraction": None if fraction is None else round(fraction, 3),
             "genotype_quality": genotype_quality, "failed_filters": failed, "notes": notes}
 
 
-def reads_at(variant, call: dict[str, Any] | None, read_together: list[str] | tuple = ()) -> dict[str, Any] | None:
+def reads_at(variant, call: dict[str, Any] | None, read_together: list[str] | tuple = (),
+             limits: ReadLimits = ReadLimits()) -> dict[str, Any] | None:
     """The read support of a stored variant, with the notes about its position and about variants next to it."""
     from backend.app.domain.repeated_regions import NOTE, in_repeated_region
 
-    support = read_support(call)
+    support = read_support(call, limits)
     extra = [NOTE] if variant is not None and in_repeated_region(
         variant.genome_build, variant.chromosome, variant.position, variant.reference) else []
     extra.extend(read_together)

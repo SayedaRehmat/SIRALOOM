@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.auth.authorization import get_analysis_variant_ids
-from backend.app.domain.candidate_scope import KNOWN_DISEASE
+from backend.app.domain.candidate_scope import KNOWN_DISEASE, OTHER_REASONS
 from backend.app.domain.population import qualified_allele_frequency
 from backend.app.infrastructure.db.models import (
     Analysis,
@@ -244,6 +244,8 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
             "clinvar": _first_value(normalized, ("clinvar", "significance"), ("clinvar_significance",)),
             "functional": normalized.get("functional") if isinstance(normalized, dict) else None,
             "splice": normalized.get("splice") if isinstance(normalized, dict) else None,
+            "other_transcript": facts.get("other_transcript") if isinstance(facts, dict) else None,
+            "other_reason": any(facts.get(name) for name in OTHER_REASONS) if isinstance(facts, dict) else False,
             "gene_alternatives": _gene_alternatives(normalized, gene),
             "genes": _variant_genes(normalized),
             "known_disease": bool(facts.get(KNOWN_DISEASE)) if isinstance(facts, dict) else False,
@@ -275,6 +277,8 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
         cls_by_variant.setdefault(row.variant_id, []).append(row)
     for row in reportability:
         rep_by_variant.setdefault(row.variant_id, []).append(row)
+
+    from backend.app.domain.candidate_scope import predicted_splicing
 
     rows: list[dict[str, object]] = []
     for variant in variants:
@@ -312,6 +316,8 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
             "gnomad_mid_exomes_af": qualified_allele_frequency(mid_exomes_pop.allele_frequency, mid_exomes_pop.allele_number) if mid_exomes_pop else None,
             "gnomad_mid_genomes_af": qualified_allele_frequency(mid_genomes_pop.allele_frequency, mid_genomes_pop.allele_number) if mid_genomes_pop else None,
             "functional_summary": _text(functional), "splice_summary": _text(splice),
+            "other_transcript": summary.get("other_transcript"),
+            "splice_score": predicted_splicing({"splice": splice}),
             "literature_evidence_count": sum(1 for e in variant_evidence if str(e.evidence_type).upper() == "LITERATURE"),
             "evidence_count": len(variant_evidence), "acmg_criteria": ",".join(sorted({a.criterion for a in criteria})),
             "classification": classification.result if classification else "NOT_ASSESSED",
@@ -337,7 +343,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
         vid = UUID(str(row["variant_id"]))
         summary = summary_by_variant.get(vid) or {}
         reason = scope_reason(mode, threshold, str(summary.get("effect") or ""), frequency.get(vid),
-                              set(summary.get("genes") or ()), panel, bool(summary.get("known_disease")))
+                              set(summary.get("genes") or ()), panel, bool(summary.get("known_disease")), bool(summary.get("other_reason")))
         row["interpretation_scope"] = "IN_SCOPE" if reason is None else f"OUT_OF_SCOPE_{reason}"
     # The laboratory's own history of each variant (prior signed classifications, other cases carrying it).
     from backend.app.domain.lab_history import lab_history

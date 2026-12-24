@@ -26,6 +26,8 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.domain.gene_names import official
+from backend.app.domain.read_support import ReadLimits
 from backend.app.domain.candidate_scope import in_disease_rna
 from backend.app.reporting.variant_report import is_known_pathogenic
 
@@ -202,10 +204,43 @@ def _gene_for_case_panel(row: dict, panel: set[str]) -> dict:
     }
 
 
+def _gene_for_phenotype(row: dict, scores: dict[str, dict]) -> dict:
+    """One variant can damage two genes equally (STXBP2 and PET100): show the one that fits the patient better."""
+    from backend.app.domain.consequence_severity import severity
+
+    def fit(gene: object) -> float:
+        value = (scores.get(official(gene)) or {}).get("phenotype_score")
+        return float(value) if value is not None else -1.0
+    if not scores or row.get("gene_selection"):
+        return row
+    own = severity(str(row.get("consequence") or "").replace("&", ",").split(","), row.get("gene"))[0]
+    equal = [a for a in row.get("gene_alternatives") or []
+             if severity(str(a.get("consequence") or "").split(","), a.get("gene"))[0] == own >= IMPACT_ORDER["MODERATE"]]
+    choice = max(equal, key=lambda a: fit(a.get("gene")), default=None)
+    if choice is None or fit(choice["gene"]) <= fit(row.get("gene")):
+        return row
+    return {
+        **row, "gene": choice["gene"], "transcript": choice.get("transcript") or "",
+        "consequence": choice.get("consequence") or "", "protein_change": choice.get("protein_change") or "",
+        "gene_selection": {"status": "SELECTED_BY_PHENOTYPE", "annotation_gene": row.get("gene"),
+                           "annotation_transcript": row.get("transcript")},
+    }
+
+
+def _also_damaged(row: dict) -> list[str]:
+    """The other genes this variant changes too: a reviewer must not have to discover them."""
+    from backend.app.domain.consequence_severity import severity
+
+    return [f"Also changes {a['gene']} ({str(a.get('consequence') or '').split(',')[0].replace('_', ' ')})"
+            for a in row.get("gene_alternatives") or []
+            if a.get("gene") != row.get("gene") and severity(str(a.get("consequence") or "").split(","), a.get("gene"))[0] >= IMPACT_ORDER["MODERATE"]]
+
+
 def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request: TriageRequest,
                 phenotype_scores: dict[str, dict] | None = None, phenotype_run: dict | None = None,
                 parental_origins: dict[str, str] | None = None, relatives: dict[str, list[dict]] | None = None,
-                parentage_doubtful: bool = False, read_together: dict[str, list[str]] | None = None) -> dict:
+                parentage_doubtful: bool = False, read_together: dict[str, list[str]] | None = None,
+                read_limits: ReadLimits = ReadLimits()) -> dict:
     """Pure triage over pre-loaded data (kept separate for testing)."""
     from backend.app.application.family_fit import compound_fit, impossible_homozygote, single_variant_fit
     from backend.app.domain.read_support import read_support
@@ -216,22 +251,29 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
     threshold = request.frequency_threshold
     panel = {g.upper() for g in request.panel_genes}
 
+    scores = {official(gene): value for gene, value in (phenotype_scores or {}).items()}
     candidates: list[TriagedVariant] = []
     no_call = 0  # no genotype for the patient here (common in a merged family file): not a finding, but counted
     for row in rows:
-        row = _gene_for_case_panel(row, panel)
+        row = _gene_for_phenotype(_gene_for_case_panel(row, panel), scores)
         variant_id = UUID(str(row["variant_id"]))
         impact = consequence_impact(str(row.get("consequence") or ""))
         if in_disease_rna(str(row.get("consequence") or ""), [row.get("gene")]):
             impact = "MODERATE"
-        near_splice = impact == "LOW" and near_splice_site(row.get("consequence"))
+        together = (read_together or {}).get(str(row["variant_id"]), ())
+        # Harmless by its own consequence, but not by a splicing prediction or together with its neighbour.
+        near_splice = (impact == "LOW" and near_splice_site(row.get("consequence"))) or bool(
+            row.get("splice_score") or together or row.get("other_transcript"))
         call = sample_calls.get(variant_id) or {}
         zygosity = str(call.get("zygosity") or "UNKNOWN").upper()
         freq, source = _frequency(populations.get(variant_id, {}))
         reasons: list[str] = []
         if row.get("gene_selection"):
-            reasons.append(f"Overlapping genes: {row['gene']} shown for the case panel "
+            for_what = "case panel" if row["gene_selection"]["status"] == "SELECTED_BY_CASE_PANEL" else "patient's findings"
+            reasons.append(f"Overlapping genes: {row['gene']} shown for the {for_what} "
                            f"(annotation's preferred transcript is in {row['gene_selection']['annotation_gene']})")
+        else:
+            reasons.extend(_also_damaged(row))
         known = is_known_pathogenic(row.get("clinvar_significance")) or str(row.get("classification") or "").upper() in KNOWN_PATHOGENIC
         rare = freq is None or freq <= threshold
         if freq is None:
@@ -249,13 +291,13 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             if not known:
                 continue
             reasons.append("The patient has no genotype call at this known disease variant: check the reads")
-        support = read_support(call)
+        support = read_support(call, read_limits)
         if support:
             row = {**row, "read_support": support}
         checks = list(support["notes"]) if support else []
         if in_repeated_region(row.get("genome_build"), row.get("chromosome"), row.get("position"), row.get("reference")):
             checks.append(NOTE)
-        checks.extend((read_together or {}).get(str(row["variant_id"]), ()))
+        checks.extend(together)
         if checks:
             row = {**row, "check_first": checks}  # also shown in the ranked list: the call itself may be wrong
             reasons.extend(checks)
@@ -328,6 +370,13 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             c.tier, why = "TIER_1", "Loss-of-function (HIGH impact)" + (" in panel gene" if panel else "")
         elif c.impact == "MODERATE" and in_panel:
             c.tier, why = "TIER_2", "Protein-altering (MODERATE impact)" + (" in panel gene" if panel else "")
+        elif c.row.get("splice_score"):
+            c.tier, why = ("TIER_2" if in_panel else "TIER_3"), f"Predicted to change splicing (score {float(c.row['splice_score']):.2f}): check RNA"
+        elif IMPACT_ORDER[c.impact] < IMPACT_ORDER["MODERATE"] and str(c.row["variant_id"]) in (read_together or {}):
+            c.tier, why = ("TIER_2" if in_panel else "TIER_3"), "Changes the protein together with the variant beside it"
+        elif IMPACT_ORDER[c.impact] < IMPACT_ORDER["MODERATE"] and c.row.get("other_transcript"):
+            c.tier, why = "TIER_3", (f"Harmless on the main transcript, but damages another one ({c.row['other_transcript']}): "
+                                     "check whether that transcript matters for the disease")
         elif c.impact == "LOW" and near_splice_site(c.row.get("consequence")):
             c.tier, why = ("TIER_2" if in_panel else "TIER_3"), "Near a splice site: it may change splicing (check a splicing prediction or RNA)"
         elif not in_panel and IMPACT_ORDER[c.impact] >= IMPACT_ORDER["MODERATE"]:
@@ -337,9 +386,6 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         c.reasons.insert(0, why)
         triaged.append(c)
 
-    from backend.app.domain.gene_names import official
-
-    scores = {official(gene): value for gene, value in (phenotype_scores or {}).items()}
     for c in triaged:
         score = scores.get(official(str(c.row.get("gene") or "")))
         c.row = {**c.row, "phenotype_rank": score.get("rank") if score else None,
@@ -455,6 +501,9 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     doubtful = parentage_doubtful(db, analysis_id)
     calls = get_analysis_sample_calls(db, analysis_id, selection)
     from backend.app.domain.neighbour_variants import read_together
+    from backend.app.domain.read_support import laboratory_read_limits
+
+    limits = laboratory_read_limits(db, analysis_id)
 
     together = {str(k): [e.statement for e in v] for k, v in read_together(db, analysis_id).items()}
     analysed = _analysed_total(db, analysis_id) or len(rows)
@@ -466,7 +515,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     merged_file = bool(parents) and bool(family_import_state(db, analysis_id).get("merged_file"))
     results = []
     for request in requests:
-        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful, together)
+        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful, together, limits)
         for v in result["variants"]:
             if str(v["variant_id"]) in parents:
                 v["parent_calls"] = parents[str(v["variant_id"])]

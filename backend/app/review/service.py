@@ -130,7 +130,7 @@ def _evidence_context_dict(evidence: Evidence) -> dict:
 
 def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> dict:
     from backend.app.domain.neighbour_variants import read_together
-    from backend.app.domain.read_support import reads_at
+    from backend.app.domain.read_support import laboratory_read_limits, reads_at
     from backend.app.domain.sample_call import get_analysis_sample_call
 
     from backend.app.review.awaiting import described_variant, display_fields
@@ -272,7 +272,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "variant_id": str(variant_id),
         "read_support": reads_at(
             variant, get_analysis_sample_call(db, analysis_id, variant_id),
-            [note.statement for note in read_together(db, analysis_id, variant_id).get(variant_id, ())]),
+            [note.statement for note in read_together(db, analysis_id, variant_id).get(variant_id, ())], laboratory_read_limits(db, analysis_id)),
         "review_status": classification.review_status if classification else ReviewStatus.NOT_STARTED,
         "classification": _classification_dict(classification),
         "criteria": [_assessment_dict(x) for x in assessments],

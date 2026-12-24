@@ -397,6 +397,26 @@
    "يوجد هذا الموضع أيضًا في مكان آخر من الجينوم (نسخة من الجين أو جين كاذب)، وقد توضع القراءات القصيرة في غير مكانها: أكّد المتغير بطريقة خاصة بهذا الجين"
   ],
   [
+   "^Predicted to change splicing \\(score (\\S+)\\): check RNA$",
+   "يُتوقع أن يغيّر التضفير (الدرجة $1): افحص RNA"
+  ],
+  [
+   "^Changes the protein together with the variant beside it$",
+   "يغيّر البروتين مع المتغير المجاور له"
+  ],
+  [
+   "^Harmless on the main transcript, but damages another one \\((\\S+): (.+?)\\): .*$",
+   "غير ضار على النسخة الرئيسية، لكنه يُتلف نسخة أخرى ($1: $2): تحقق من أهمية تلك النسخة للمرض"
+  ],
+  [
+   "^Also changes (\\S+) \\((.+)\\)$",
+   "يغيّر أيضًا الجين $1 ({2})"
+  ],
+  [
+   "^Overlapping genes: (\\S+) shown for the patient's findings \\(annotation's preferred transcript is in (\\S+)\\)$",
+   "جينات متداخلة: عُرض $1 لأنه أنسب لأعراض المريض (النسخة المفضلة في الشرح تعود إلى $2)"
+  ],
+  [
    "^Low read depth \\((\\d+)\\): check the reads$",
    "عمق القراءة منخفض ($1): افحص القراءات"
   ],

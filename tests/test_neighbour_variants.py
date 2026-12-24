@@ -42,3 +42,24 @@ def test_two_frameshifts_that_restore_the_frame():
     assert compare(*one, *v(130, "GT", "G", terms=("frameshift_variant",))) is None    # still out of frame
     record = EvidenceEngine().build_neighbour_evidence([note])[0]
     assert record.direction == "NEUTRAL" and record.payload["other_variant"] == "chr1:130 G>GT"
+
+
+def test_two_synonymous_changes_that_change_the_protein_together_are_found_while_the_file_is_annotated():
+    """CTA to TTA and to CTT: both leucine, together phenylalanine. Alone neither would ever be a candidate."""
+    from backend.app.domain.candidate_scope import SAME_CODON_CHANGE, can_be_candidate
+    from backend.app.domain.neighbour_variants import CodonPairs
+
+    pairs = CodonPairs()
+
+    def add(variant, normalized, _call):
+        return pairs.add(f"k{variant.position}", {"chr": "1", "pos": variant.position, "ref": variant.reference, "alt": variant.alternate}, normalized)
+    synonymous = ("synonymous_variant",)
+    # AGA (Arg) to CGA and to AGG are both Arg; both together CGG are Arg as well: nothing to report.
+    assert add(*v(200, "A", "C", "Aga/Cga", 5, synonymous)) == ()
+    assert add(*v(202, "A", "G", "agA/agG", 5, synonymous)) == ()
+    # CTA (Leu) to TTA and to CTT are both Leu; both together TTT are Phe.
+    assert add(*v(300, "C", "T", "Cta/Tta", 9, synonymous)) == ()
+    assert add(*v(302, "A", "T", "ctA/ctT", 9, synonymous)) == ("k302", "k300")
+    assert add(*v(305, "A", "T", "ctA/ctT", 10, synonymous)) == ()
+    assert can_be_candidate({"effect": "synonymous_variant", SAME_CODON_CHANGE: True})
+    assert not can_be_candidate({"effect": "synonymous_variant"})

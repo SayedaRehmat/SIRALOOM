@@ -20,6 +20,10 @@ A variant that the laboratory's ClinVar release lists as pathogenic or likely pa
 criteria and without conflict, is always a candidate, however common it is and wherever it lies: HFE
 p.Cys282Tyr is carried by more than 5% of some populations, and CFTR c.3718-2477C>T lies deep in an intron.
 A gene panel still limits the test to its genes.
+
+A splicing prediction of 0.2 or more (ClinGen's limit for PP3) makes any variant a candidate, also a synonymous or deep
+intronic one. So does a change that is harmless alone and changes the protein with its neighbour in the same codon, and
+one that destroys another coding transcript than the main one.
 """
 from __future__ import annotations
 
@@ -33,6 +37,21 @@ SPLICE_REGION_TERMS = frozenset({
     "splice_region_variant", "splice_donor_5th_base_variant", "splice_donor_region_variant",
     "splice_polypyrimidine_tract_variant",
 })
+
+
+SPLICE_SCORE = "splice_score"
+SAME_CODON_CHANGE = "same_codon_change"
+OTHER_TRANSCRIPT = "other_transcript"
+OTHER_REASONS = (SPLICE_SCORE, SAME_CODON_CHANGE, OTHER_TRANSCRIPT)
+
+
+def predicted_splicing(normalized: dict) -> float | None:
+    """The splicing score when it reaches ClinGen's PP3 limit (Walker et al. 2023)."""
+    from backend.app.acmg.evaluators import SPLICEAI_PP3_MIN
+
+    splice = normalized.get("splice")
+    score = splice.get("spliceai") if isinstance(splice, dict) else None
+    return float(score) if isinstance(score, (int, float)) and score >= SPLICEAI_PP3_MIN else None
 
 
 @dataclass(frozen=True)
@@ -135,17 +154,18 @@ def scope_frequencies(rows) -> dict[UUID, float]:
 
 def scope_reason(mode: str, threshold: float, effect: str, af: float | None,
                  genes: set[str] | None = None, panel_genes: set[str] | None = None,
-                 known_disease: bool = False) -> str | None:
+                 known_disease: bool = False, other_reason: bool = False) -> str | None:
     """None when the variant is in scope, otherwise why it is not.
 
     With a gene panel selected for the case (a virtual panel on exome or genome data), only
     variants in the panel's genes are interpreted; the report states the panel as the test scope.
+    other_reason: a splicing prediction, or a change together with its neighbour.
     """
     outside_panel = panel_genes is not None and not ({g.upper() for g in (genes or set())} & panel_genes)
     if mode == "ALL_VARIANTS" or known_disease:
         # A panel restricts the scope whatever the consequence/frequency mode.
         return "OUTSIDE_PANEL" if outside_panel else None
-    if not _consequence_qualifies(str(effect or ""), genes):
+    if not other_reason and not _consequence_qualifies(str(effect or ""), genes):
         return "NON_CODING_NON_SPLICE"
     if af is not None and af > threshold:
         return "COMMON"
@@ -192,6 +212,13 @@ def scope_facts(normalized: dict) -> dict:
     overlapping = _damaged_overlapping_genes(normalized)
     if overlapping:
         facts["overlapping_genes"] = overlapping
+    splicing = predicted_splicing(normalized)
+    if splicing is not None:
+        facts[SPLICE_SCORE] = splicing
+    if not can_be_candidate(facts):
+        damage = other_transcript_damage(normalized)
+        if damage:
+            facts[OTHER_TRANSCRIPT] = damage
     return facts
 
 
@@ -206,6 +233,24 @@ def _damaged_overlapping_genes(normalized: dict) -> list[str]:
         and (symbol := str(item.get("gene_symbol") or item.get("symbol") or "").strip().upper()) and symbol not in selected
         and severity(item.get("consequence_terms"), symbol)[0] >= 2
     })
+
+
+def other_transcript_damage(normalized: dict) -> str | None:
+    """A stop, frameshift or splice-site change on a coding transcript other than the one shown.
+
+    The variant is judged on the gene's main transcript, where it can be a harmless intron change while it destroys an
+    exon that another transcript uses (PAX2 NC_000010.11:g.100787013T>C, pathogenic in ClinVar, two stars).
+    """
+    from backend.app.application.triage import IMPACT_ORDER
+    from backend.app.domain.consequence_severity import severity
+
+    for item in normalized.get("hgvs_consequences") or []:
+        terms = [str(t).lower() for t in item.get("consequence_terms") or []] if isinstance(item, dict) else []
+        if any(t.startswith(("nmd_transcript", "non_coding_transcript")) for t in terms):
+            continue
+        if terms and severity(terms)[0] >= IMPACT_ORDER["HIGH"]:
+            return f"{item.get('transcript_id')}: {terms[0].replace('_', ' ')}"
+    return None
 
 
 KNOWN_DISEASE = "clinvar_known_disease"
@@ -241,6 +286,8 @@ def can_be_candidate(facts: dict | str | None) -> bool:
     facts = json.loads(facts) if isinstance(facts, str) else facts or {}
     if facts.get("annotation_quarantine"):
         return False
+    if any(facts.get(name) for name in OTHER_REASONS):
+        return True
     return _consequence_qualifies(str(
         facts.get("effect") or facts.get("consequence") or facts.get("most_severe_consequence") or ""), variant_genes(facts))
 
@@ -332,7 +379,8 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
             continue
         effect = normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or ""
         known = bool(normalized.get(KNOWN_DISEASE))
-        reason = scope_reason(mode, threshold, str(effect), None, variant_genes(normalized), panel, known)
+        reason = scope_reason(mode, threshold, str(effect), None, variant_genes(normalized), panel, known,
+                              any(normalized.get(name) for name in OTHER_REASONS))
         if reason != "NON_CODING_NON_SPLICE" and mode != "ALL_VARIANTS" and not known:
             waiting[vid] = reason   # its frequency is asked below: a few thousand of a genome's millions
             continue
