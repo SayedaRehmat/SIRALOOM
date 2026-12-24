@@ -361,6 +361,32 @@ cmd_restore() {
   log "Restore complete. Verify with: ./siraloomctl doctor"
 }
 
+# Settings that newer versions brought. An installation from before never had them, and the function they belong to
+# stayed off without a word (seen: import from laboratory storage, use of all processors). What the laboratory
+# set itself, also a line it commented out, is never changed.
+add_missing_settings() {
+  local added="" line key memory_gb processors
+  processors=$(nproc 2>/dev/null || echo 2)
+  memory_gb=$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 8)
+  while IFS= read -r line; do
+    key="${line%%=*}"
+    grep -Eq "^[#[:space:]]*${key}=" "$ENV_FILE" && continue
+    [[ -n "$added" ]] || { [[ -z "$(tail -c1 "$ENV_FILE")" ]] || echo >> "$ENV_FILE"; echo "# Added by siraloomctl upgrade on $(date -u +%Y-%m-%d)" >> "$ENV_FILE"; }
+    echo "$line" >> "$ENV_FILE"; added+=" $key"
+  done <<SETTINGS
+WORKER_SCRATCH_ROOT=/data/siraloom/scratch
+RESOURCE_STAGING_LOCAL_SOURCE_ROOTS=/data/references
+LAB_IMPORT_ROOTS=/data/lab-storage
+MAX_LARGE_ARTIFACT_BYTES=214748364800
+STORAGE_CAPACITY_PREFLIGHT_ENABLED=true
+CELERY_CONCURRENCY=$(parallel_analyses "$processors" "$memory_gb")
+PARTITION_SCHEDULER_CPU_CAPACITY=$processors
+PARTITION_SCHEDULER_MEMORY_MB=$(( memory_gb * 512 ))
+SETTINGS
+  mkdir -p "$SIRALOOM_DATA_DIR"/{lab-storage,scratch}
+  [[ -z "$added" ]] || log "New settings added to $ENV_FILE:$added"
+}
+
 cmd_upgrade() {
   require_env
   local target="${1:-}"; [[ -n "$target" ]] || die "Usage: siraloomctl upgrade <version> [--backup-dir DIR | --skip-backup REASON]"
@@ -386,6 +412,7 @@ cmd_upgrade() {
     *) die "Unknown option $1" ;;
   esac
   sed -i "s/^SIRALOOM_VERSION=.*/SIRALOOM_VERSION=$target/" "$ENV_FILE"
+  add_missing_settings
   require_env
   image_present "$SIRALOOM_REGISTRY/siraloom-api:$target" || "${COMPOSE[@]}" pull
   # Database migrations run automatically when the API starts.

@@ -51,3 +51,26 @@ def test_the_first_of_several_names_is_the_public_address(tmp_path):
     _, env_file = _install(tmp_path, tmp_path / "data", "lab.example, lab.local")
     assert "PUBLIC_BASE_URL=https://lab.example\n" in env_file.read_text()
     assert "tls=any" not in (tmp_path / "docker.log").read_text()
+
+
+def test_an_upgrade_adds_only_settings_the_installation_never_had(tmp_path):
+    ctl = (ROOT / "deploy/compose/siraloomctl").read_text()
+    upgrade = ctl[ctl.index("cmd_upgrade() {"):]
+    assert upgrade.index("add_missing_settings") < upgrade.index("cmd_start")   # before the services start with them
+    script = tmp_path / "siraloomctl"
+    script.write_text(ctl.replace('\nmain "$@"', "\nENV_FILE=$1 SIRALOOM_DATA_DIR=$2; add_missing_settings"))
+    env_file = tmp_path / ".env"
+    env_file.write_text("SIRALOOM_VERSION=1\nCELERY_CONCURRENCY=2\n# STORAGE_CAPACITY_PREFLIGHT_ENABLED=true")   # no newline at the end
+
+    def run():
+        done = subprocess.run([shutil.which("bash"), str(script), str(env_file), str(tmp_path / "data")], capture_output=True, text=True, timeout=30)
+        assert done.returncode == 0, done.stderr
+        return done.stdout + done.stderr
+
+    shown, lines = run(), env_file.read_text().splitlines()
+    assert lines[:3] == ["SIRALOOM_VERSION=1", "CELERY_CONCURRENCY=2", "# STORAGE_CAPACITY_PREFLIGHT_ENABLED=true"]
+    assert "LAB_IMPORT_ROOTS=/data/lab-storage" in lines and "LAB_IMPORT_ROOTS" in shown
+    assert sum("CELERY_CONCURRENCY" in line for line in lines) == 1 and sum("PREFLIGHT_ENABLED" in line for line in lines) == 1
+    assert (tmp_path / "data/lab-storage").is_dir()
+    before = env_file.read_text()
+    assert "New settings" not in run() and env_file.read_text() == before
