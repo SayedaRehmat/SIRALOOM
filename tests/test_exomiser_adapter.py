@@ -54,9 +54,9 @@ def test_hpo_terms_split_present_and_excluded():
     from backend.app.application import phenotype_prioritisation as pp
 
     rows = [
-        SimpleNamespace(hpo_id="HP:0001250", canonical_hpo_id=None, phenotype_status="PRESENT", present=True),
-        SimpleNamespace(hpo_id="HP:0000252", canonical_hpo_id=None, phenotype_status="EXCLUDED", present=False),
-        SimpleNamespace(hpo_id="HP:0001263", canonical_hpo_id="HP:0001263", phenotype_status="UNKNOWN", present=True),
+        SimpleNamespace(hpo_id="HP:0001250", canonical_hpo_id=None, ontology_resolution=None, phenotype_status="PRESENT", present=True),
+        SimpleNamespace(hpo_id="HP:0000252", canonical_hpo_id=None, ontology_resolution=None, phenotype_status="EXCLUDED", present=False),
+        SimpleNamespace(hpo_id="HP:0001263", canonical_hpo_id="HP:0001263", ontology_resolution=None, phenotype_status="UNKNOWN", present=True),
     ]
     db = SimpleNamespace(scalars=lambda _q: SimpleNamespace(all=lambda: rows))
     assert pp.case_hpo_terms(db, uuid4()) == {"present": ["HP:0001250"], "excluded": ["HP:0000252"]}

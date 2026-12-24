@@ -267,6 +267,29 @@ def _resolution_bundle(db: Session, case: Case, body: PhenotypeInput):
     }
 
 
+def _refuse_wrong_finding(db: Session, case_id: UUID, body: PhenotypeInput, canonical: str | None, resolution: dict) -> None:
+    """A mistyped code, or the opposite of what is already recorded, would mislead the ranking, the evidence and the report."""
+    primary, resource = resolution.get("primary_term") or {}, resolution.get("resource") or {}
+    if primary.get("status") == "UNKNOWN":
+        raise HTTPException(422, (
+            f"{body.hpo_id} does not exist in the installed Human Phenotype Ontology ({resource.get('ontology_release')}). "
+            "Check the code, or choose the finding by its name."))
+    negative = {"ABSENT", "EXCLUDED"}
+    opposite = negative if body.phenotype_status == "PRESENT" else {"PRESENT"} if body.phenotype_status in negative else set()
+    if not opposite:
+        return
+    for row in db.scalars(select(PhenotypeObservation).where(
+        PhenotypeObservation.case_id == case_id, PhenotypeObservation.analysis_id.is_(None),
+        PhenotypeObservation.phenotype_status.in_(opposite))).all():
+        if row.subject_member_id != body.subject_member_id or (row.canonical_hpo_id or row.hpo_id) != (canonical or body.hpo_id):
+            continue
+        if row.observed_at and body.observed_at and row.observed_at.date() != body.observed_at.date():
+            continue   # seen at one visit and not at another: both are true
+        now = "present" if row.phenotype_status == "PRESENT" else "not present"
+        raise HTTPException(409, (
+            f"{row.label or row.hpo_id} is already recorded as {now}. Remove that entry first, or give both entries the date of the visit."))
+
+
 def _payload(row):
     legacy_present = (
         True if row.phenotype_status == "PRESENT"
@@ -427,6 +450,7 @@ def add_case_phenotype(
     )
     if row:
         return _payload(row)
+    _refuse_wrong_finding(db, case_id, body, canonical_hpo_id, ontology_resolution)
     present = body.phenotype_status == "PRESENT"
     row = PhenotypeObservation(
         id=uuid4(),

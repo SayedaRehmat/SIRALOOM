@@ -31,7 +31,10 @@ def case_hpo_terms(db: Session, case_id: UUID) -> dict:
     )).all()
     present, excluded = set(), set()
     for row in rows:
-        term = row.canonical_hpo_id or row.hpo_id
+        primary = (row.ontology_resolution or {}).get("primary_term") or {}
+        if primary.get("status") == "UNKNOWN":
+            continue   # a code that does not exist stops the ranking tool or misleads it
+        term = row.canonical_hpo_id or primary.get("canonical_id") or row.hpo_id
         status = str(row.phenotype_status or ("PRESENT" if row.present else "ABSENT")).upper()
         if status == "PRESENT":
             present.add(term)

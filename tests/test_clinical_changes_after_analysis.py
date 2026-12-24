@@ -71,3 +71,40 @@ def test_a_changed_gene_panel_is_shown_as_unused(tmp_path):
     db.add(CaseGenePanel(id=uuid4(), case_id=case.id, gene_panel_id=uuid4(), selected_by=case.created_by))
     db.commit()
     assert clinical_changes_since(db, analysis) == ["GENE_PANEL"]
+
+
+def test_a_code_that_does_not_exist_and_a_contradiction_are_refused(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    import pytest
+    from fastapi import HTTPException
+
+    from backend.app.application.phenotype_prioritisation import case_hpo_terms
+
+    monkeypatch.setattr(api, "require_case_permission", lambda *_a: None)
+    db, case, _analysis, principal = _case(tmp_path)
+
+    def bundle(_db, _case_row, body):
+        known = body.hpo_id != "HP:9999999"
+        return (body.hpo_id if known else None), {
+            "primary_term": {"status": "CURRENT", "label": "Seizure"} if known else {"status": "UNKNOWN"}, "resource": {"ontology_release": "2026-12-09"}}
+
+    monkeypatch.setattr(api, "_resolution_bundle", bundle)
+
+    def add(code, status, **more):
+        return api.add_case_phenotype(case.id, api.PhenotypeInput(hpo_id=code, phenotype_status=status, **more), db, principal)
+
+    with pytest.raises(HTTPException) as wrong:
+        add("HP:9999999", "PRESENT")
+    assert wrong.value.status_code == 422 and "2026-12-09" in wrong.value.detail
+    add("HP:0001250", "PRESENT", observed_at=datetime(2020, 1, 1, tzinfo=UTC))
+    with pytest.raises(HTTPException) as opposite:
+        add("HP:0001250", "EXCLUDED")
+    assert opposite.value.status_code == 409 and opposite.value.detail.startswith("Seizure is already recorded as present")
+    add("HP:0001250", "EXCLUDED", observed_at=datetime(2026, 1, 1, tzinfo=UTC))  # gone at a later visit
+    add("HP:0001250", "UNKNOWN")
+    # A wrong code recorded by an earlier release does not reach the ranking tool.
+    db.add(PhenotypeObservation(id=uuid4(), case_id=case.id, hpo_id="HP:9999999", present=True, phenotype_status="PRESENT",
+                                record_fingerprint="old", source="TEST", ontology_resolution={"primary_term": {"status": "UNKNOWN"}}))
+    db.commit()
+    assert case_hpo_terms(db, case.id)["present"] == ["HP:0001250"]
