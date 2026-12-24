@@ -63,3 +63,31 @@ def test_every_automatic_acmg_reason_has_arabic():
     out = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(sentences), text=True,
                          capture_output=True, cwd=ROOT, check=True)
     assert json.loads(out.stdout) == []
+
+
+def test_every_limitation_sentence_of_the_report_has_an_arabic_text():
+    """A real report still held an English limitation (a prediction tool without scores): found by reading it, now checked."""
+    import re
+
+    from backend.app.domain.predictor_coverage import disclosure
+    from backend.app.domain.record_disposition import KINDS
+    from backend.app.reporting.arabic import translate
+
+    kinds = ", ".join(f"{n} {text}" for n, (_code, _key, text, required) in enumerate(KINDS, 3) if required or _code == "MITOCHONDRIAL")
+    sentences = [
+        disclosure({"predictor_check": {"coverage": {"failing": ["CADD", "REVEL"]}}}),
+        f"The file also holds {kinds}; these are outside this SNV/indel interpretation and were not interpreted.",
+        "7 record(s) could not be annotated by the annotation tool (reasons are listed in the analysis record) and were not interpreted.",
+        "For 7 variant(s) the population frequency source record could not be read; their frequency is treated as unknown (not absent) "
+        "and frequency-based criteria were left to the reviewer.",
+        "Pass · Exome", "Not found", "No family genotype observations recorded", "Sample genetic sex check"]
+    for english in sentences:
+        arabic = translate(english)
+        assert re.search(r"[\u0600-\u06ff]", arabic) and not re.search(r"\b(the|were|record|variant|not|for)\b", arabic), arabic
+        assert set(re.findall(r"\d+", english)) <= set(re.findall(r"\d+", arabic))
+
+
+def test_a_latin_group_keeps_its_brackets_when_the_line_breaks():
+    from backend.app.reporting.arabic import arabic_page
+    page = arabic_page("<html><head></head><body><td>LIKELY_PATHOGENIC</td></body></html>")
+    assert "(<bdi dir='ltr'>LIKELY PATHOGENIC</bdi>)" in page

@@ -274,7 +274,7 @@
   ],
   [
    "^(\\S+) scores missense changes only and this variant is (.+), so the reviewer decides ([A-Z]{2,3}\\d)\\.$",
-   "يقيّم $1 التغيرات المغلطة فقط وهذا المتغير هو {2}، لذا يقرر المراجع $3."
+   "يقيّم $1 المتغيرات مغلوطة المعنى فقط وهذا المتغير هو {2}، لذا يقرر المراجع $3."
   ],
   [
    "^Required criterion configuration is unavailable: (.*)$",
@@ -590,11 +590,11 @@
   ],
   [
    "^BP4 not met: the missense predictor is benign but SpliceAI maximum delta (\\S+) > (\\S+) .*$",
-   "BP4 غير مستوفى: متنبئ المعنى المغلوط يشير إلى الحميدية لكن أعلى قيمة دلتا من SpliceAI $1 > $2 تتوقع تأثيراً على التضفير."
+   "BP4 غير مستوفى: متنبئ المتغيرات مغلوطة المعنى يشير إلى الحميدية لكن أعلى قيمة دلتا من SpliceAI $1 > $2 تتوقع تأثيراً على التضفير."
   ],
   [
    "^BP4 not proposed: the variant is a (.+?); a missense predictor cannot .*$",
-   "لم يُقترح BP4: المتغير هو $1؛ لا يستطيع متنبئ المعنى المغلوط استبعاد تأثير على التضفير ولا توجد نتيجة لمتنبئ التضفير. يقيّم المراجع التضفير أولاً."
+   "لم يُقترح BP4: المتغير هو $1؛ لا يستطيع متنبئ المتغيرات مغلوطة المعنى استبعاد تأثير على التضفير ولا توجد نتيجة لمتنبئ التضفير. يقيّم المراجع التضفير أولاً."
   ],
   [
    "^([A-Z]{2,3}\\d) is retired for automated interpretation under ClinGen SVI guidance; .*$",
@@ -934,7 +934,7 @@
   ],
   [
    "^(\\S+) resource '(.+?)' changed from (.+?) to (.+)\\.$",
-   "تغير المورد «$2» من $3 إلى $4."
+   "تغير المورد $1 «$2» من $3 إلى $4."
   ],
   [
    "^Not enough free disk space: about (\\S+) GB needed, (\\S+) GB free\\..*$",

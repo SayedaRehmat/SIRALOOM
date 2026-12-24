@@ -85,6 +85,10 @@ TEXTS = {
     "No gene-disease association recorded for this analysis": "لم تُسجّل علاقة بين الجين ومرض في هذا التحليل",
     "Mean coverage of the target (×)": "متوسط تغطية المنطقة المستهدفة (×)", "Mean coverage of the genome (×)": "متوسط تغطية الجينوم (×)",
     "Mean coverage (×)": "متوسط التغطية (×)", "Contamination (%)": "التلوث (%)", "Duplicate reads (%)": "القراءات المكررة (%)",
+    "Not found": "غير موجود", "No family genotype observations recorded": "لم تُسجّل أنماط جينية للعائلة",
+    "Disease phenotype association": "علاقة المرض بالأعراض", "ClinGen gene disease validity": "صحة علاقة الجين بالمرض (ClinGen)",
+    "Sample genetic sex check": "فحص الجنس الوراثي للعينة", "Genotype fingerprint match": "مطابقة البصمة الجينية للعينة",
+    "Allele balance contamination screen": "فحص التلوث من توازن الأليلات",
     "Homozygous": "متماثل الزيجوت", "Unknown": "غير معروف", "Unavailable": "غير متاح",
 }
 
@@ -98,6 +102,29 @@ ORIGINS = {
 _ZYGOSITY = {"Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Not recorded": "غير مسجل"}
 _INHERITANCE = {"Autosomal dominant": "وراثة جسمية سائدة", "Autosomal recessive": "وراثة جسمية متنحية", "X-linked": "مرتبط بالكروموسوم X",
                 "Mitochondrial": "وراثة ميتوكوندرية"}
+
+
+# Kinds of records that are named in the report but not interpreted (domain.record_disposition.KINDS).
+_RECORDS = {
+    "structural variant record(s)": "سجلات متغيرات بنيوية", "copy-number record(s)": "سجلات تغير عدد النسخ",
+    "repeat-expansion record(s)": "سجلات تمدد التكرارات", "mitochondrial record(s)": "سجلات ميتوكوندريا",
+    "gVCF record(s) with an unresolved alternate allele": "سجلات gVCF بأليل بديل غير محسوم",
+    "record(s) of a deletion described elsewhere whose deletion was not found in the file": "سجلات لحذف موصوف في موضع آخر ولم يوجد الحذف نفسه في الملف",
+    "symbolic allele(s) written in the same record as an interpreted variant": "أليلات رمزية مكتوبة في السجل نفسه مع متغير مفسَّر",
+    "telomere coordinate record(s)": "سجلات عند أطراف الكروموسومات", "record(s) after the end of a chromosome": "سجلات بعد نهاية الكروموسوم",
+}
+
+
+def _records(text: str) -> str:
+    """'3 structural variant record(s), 12 mitochondrial record(s)' with the number behind each kind."""
+    shown = []
+    for part in text.split(", "):
+        count, _, kind = part.partition(" ")
+        shown.append(f"{_RECORDS[kind]} (العدد: {count})" if kind in _RECORDS else part)
+    return "، ".join(shown)
+
+
+_GATE = {"Pass with warnings": "اجتاز مع تحذيرات", "Not assessed": "لم يُقيَّم", "Pass": "اجتاز", "Warning": "تحذير", "Fail": "لم يجتز", "Not evaluated": "لم يُقيَّم", "Requires review": "يحتاج إلى مراجعة"}
 
 
 def _time(text: str) -> str:
@@ -131,6 +158,7 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (r"(.+) → (.+) \(parent → child\)", lambda m: f"{m[2]}: أحد الوالدين هو {m[1]}"),
     (r"(Target|Genome) bases read (\d+)× or more \(%\)",
      lambda m: f"نسبة قواعد {'المنطقة المستهدفة' if m[1] == 'Target' else 'الجينوم'} المقروءة {m[2]}× أو أكثر (%)"),
+    (rf"({'|'.join(_GATE)}) · (.+)", lambda m: f"{_GATE[m[1]]} · {m[2]}"),
     (r"Genes examined \((\d+)\):", lambda m: f"الجينات المفحوصة ({m[1]}):"),
     (r"Laboratory director: (.+)", lambda m: f"مدير المختبر: {m[1]}"),
     (rf"(.*?)Interpretation software: SIRALOOM · Report schema (\S+) · Report version (\d+) · Generated ({_TIME})",
@@ -155,6 +183,15 @@ SENTENCES = [(re.compile(p), a) for p, a in (
      r"تعذرت قراءة سجلات عددها \1 في ملف VCF لأنها تخالف مواصفة VCF أو لا تتفق مع التسلسل المرجعي؛ وُضعت جانبًا ولم تُفسَّر، وهي مدرجة مع أسبابها في سجل التحليل. لا يقيّم هذا التقرير أي متغير في هذه السجلات."),
     (r"(\d+) record\(s\) on sequences outside the primary assembly \(alternate loci, unplaced scaffolds, decoys, HLA or viral sequences\) were listed and not interpreted\.",
      r"توجد سجلات عددها \1 على تسلسلات خارج التجميع الأساسي (مواقع بديلة أو أجزاء غير موضوعة أو تسلسلات خادعة أو HLA أو فيروسية)؛ أُدرجت في القائمة ولم تُفسَّر."),
+    (r"The computational predictor\(s\) (.+?) did not return scores for most variants in this analysis \(the installation's predictor check failed\)\. Computational criteria \(PP3/BP4\) for unscored variants were not applied automatically and were left to the reviewer\.",
+     r"لم تُعطِ أدوات التنبؤ الحاسوبي \1 درجات لمعظم المتغيرات في هذا التحليل (فشل فحص هذه الأدوات في هذا التثبيت). لم تُطبَّق المعايير الحاسوبية (PP3/BP4) آليًا على المتغيرات التي لا درجة لها، وتُركت للمراجع."),
+    (r"(\d+) record\(s\) could not be annotated by the annotation tool \(reasons are listed in the analysis record\) and were not interpreted\.",
+     r"تعذر على برنامج التعليق معالجة سجلات عددها \1 (الأسباب مدرجة في سجل التحليل)، ولم تُفسَّر."),
+    (r"For (\d+) variant\(s\) the population frequency source record could not be read; their frequency is treated as unknown \(not absent\) and frequency-based criteria were left to the reviewer\.",
+     r"تعذرت قراءة سجل التكرار السكاني لمتغيرات عددها \1؛ يُعامل تكرارها على أنه غير معروف (وليس غائبًا)، وتُركت المعايير المعتمدة على التكرار للمراجع."),
+    (r"The file also holds (.+?); these are outside this SNV/indel interpretation and were not interpreted\.( Laboratory statement:)?",
+     lambda m: f"يحتوي الملف أيضًا على {_records(m[1])}؛ وهي خارج نطاق تفسير متغيرات SNV/indel هذا ولم تُفسَّر."
+               + (" بيان المختبر:" if m[2] else "")),
     (r"Per-gene coverage was not provided to SIRALOOM; coverage limitations must be assessed from the laboratory's own QC\.",
      "لم تُقدَّم إلى SIRALOOM تغطية كل جين؛ يجب تقييم قيود التغطية من ضوابط الجودة في المختبر."),
     (r"Genes below the coverage threshold \((\S+?)%\): ([^:]+?)\.(?= |$)", r"جينات تغطيتها أقل من الحد (\1%): \2."),
@@ -207,6 +244,7 @@ def translate(text: str) -> str:
 
 _ARABIC = re.compile(r"[\u0600-\u06ff]")
 _SIGNED = re.compile(r"(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d[\d./+\-]*\d|(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d")
+_LATIN_GROUP = re.compile(r"\(([A-Za-z][^()\u0600-\u06ff]*[A-Za-z0-9])\)")
 _NODE = re.compile(r">([^<]+)<")
 
 
@@ -223,6 +261,8 @@ def arabic_page(page: str) -> str:
         shown = html.escape(text.strip())
         if _ARABIC.search(shown):
             # A sign stays in front of its number: +7/-21, not 21-/7+.
+            # A Latin group keeps its brackets around it, also when it is broken over two lines.
+            shown = _LATIN_GROUP.sub(lambda m: f"(<bdi dir='ltr'>{m[1]}</bdi>)", shown)
             shown = _SIGNED.sub(lambda m: f"<bdi dir='ltr'>{m[0]}</bdi>", shown)
         elif re.search(r"[A-Za-z0-9]", shown):
             shown = f"<bdi dir='ltr'>{shown}</bdi>"

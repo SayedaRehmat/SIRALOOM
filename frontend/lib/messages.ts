@@ -4931,7 +4931,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "caseTabs.changed.GENE_PANEL": "لوحة الجينات",
     "policies.basis": "الأساس (تقييم المختبر)",
     "policies.criteriaForGene": "المعايير التي يمكن اقتراحها لهذا الجين",
-    "policies.code.PP2": "التغيرات المغلطة سبب شائع ونادرًا ما تكون حميدة",
+    "policies.code.PP2": "المتغيرات مغلوطة المعنى سبب شائع ونادرًا ما تكون حميدة",
     "policies.code.BP1": "تسبب المرضَ أساسًا التغيرات البتّارة",
     "policies.code.BS2": "يوجد لدى بالغين أصحاء مع أن المرض يبدأ مبكرًا",
     "policies.code.PM1": "يقع التغير في منطقة حرجة من البروتين",
