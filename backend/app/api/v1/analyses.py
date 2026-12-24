@@ -53,6 +53,7 @@ from backend.app.infrastructure.db.models import (
     Artifact,
     Assay,
     Case,
+    Report,
     Specimen,
     Variant,
     WorkflowStep,
@@ -260,7 +261,11 @@ def cancel(
     if before in {"CANCELLED", "CANCEL_REQUESTED"}:
         return {"analysis_id": str(analysis_id), "status": before}
     # BLOCKED: waiting (e.g. for disk space); it would start by itself later, so it can be stopped too.
-    if before not in {"CREATED", "QUEUED", "RUNNING", "BLOCKED"}:
+    # REQUIRES_REVIEW: a wrong sample or a superseded run; without this it could never be archived and kept its disk space.
+    if before == "REQUIRES_REVIEW" and db.scalar(select(Report.id).where(
+            Report.analysis_id == analysis.id, Report.signed_artifact_id.is_not(None)).limit(1)):
+        raise HTTPException(status_code=409, detail="A report of this analysis is signed, so it cannot be cancelled. Start a reanalysis instead.")
+    if before not in {"CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW"}:
         raise HTTPException(status_code=409, detail=f"Analysis cannot be cancelled from status {before}")
     analysis.status = "CANCEL_REQUESTED" if before == "RUNNING" else "CANCELLED"
     AuditService(db).record(

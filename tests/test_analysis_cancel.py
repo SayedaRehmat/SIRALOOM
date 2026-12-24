@@ -113,3 +113,26 @@ def test_completed_analysis_cannot_be_cancelled(monkeypatch, tmp_path):
         api.cancel(analysis_id, api.AnalysisCancelRequest(reason="too late"), db, SimpleNamespace(user_id=user))
     assert exc.value.status_code == 409
     engine.dispose()
+
+
+def test_an_analysis_waiting_for_review_can_be_cancelled_and_archived_unless_its_report_is_signed(monkeypatch, tmp_path):
+    from backend.app.api.v1 import analyses as api
+    from backend.app.domain.analysis_archive import request_archive
+    from backend.app.infrastructure.db.models import Artifact, Report
+
+    engine, local, _store, analysis_id, user, org = _setup(tmp_path, "REQUIRES_REVIEW")
+    monkeypatch.setattr(api, "get_accessible_analysis", lambda aid, db, p, mode: db.get(Analysis, aid))
+    monkeypatch.setattr(api, "require_role", lambda *_a, **_k: None)
+    principal = SimpleNamespace(user_id=user, organization_id=org, role="bioinformatician")
+    with local() as db:
+        row = db.get(Analysis, analysis_id)
+        signed = Report(id=uuid4(), case_id=row.case_id, analysis_id=analysis_id, report_version=1, language="en",
+                        report_type="CLINICAL_INTERPRETATION", status="FINAL", signed_artifact_id=db.scalar(select(Artifact.id)))
+        db.add(signed); db.commit()
+        with pytest.raises(HTTPException) as refused:
+            api.cancel(analysis_id, api.AnalysisCancelRequest(reason="Superseded"), db, principal)
+        assert refused.value.status_code == 409 and "signed" in refused.value.detail
+        db.rollback(); db.delete(signed); db.commit()
+        assert api.cancel(analysis_id, api.AnalysisCancelRequest(reason="Superseded"), db, principal)["status"] == "CANCELLED"
+        assert request_archive(db, db.get(Analysis, analysis_id), actor_type="HUMAN", actor_id=str(user))["status"] == "REQUESTED"
+    engine.dispose()

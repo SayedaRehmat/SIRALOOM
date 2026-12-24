@@ -745,6 +745,10 @@
    "$1 مسجلة بالفعل على أنها غير موجودة. احذف ذلك الإدخال أولًا، أو أضف تاريخ الزيارة إلى الإدخالين."
   ],
   [
+   "^A report of this analysis is signed, so it cannot be cancelled\\. Start a reanalysis instead\\.$",
+   "وُقّع تقرير لهذا التحليل، لذلك لا يمكن إلغاؤه. ابدأ إعادة تحليل بدلًا من ذلك."
+  ],
+  [
    "^No analysis worker answered\\. Start the worker service, then start again\\.$",
    "لم تستجب أي خدمة تحليل. شغّل خدمة التحليل ثم أعد البدء."
   ],
