@@ -1,6 +1,6 @@
 # Browser checks (Playwright)
 
-Run against a running installation (API, worker on `celery,bioinformatics.bcftools.1_25`, beat, web).
+Run against a running installation (API, worker on `celery,bioinformatics.bcftools.1_25,bioinformatics.bcftools.1_25.files`, beat, web).
 
 - `ui.cjs` — signs in, captures every application page in English and Arabic, reports console errors and untranslated English sentences in the Arabic view.
 - `flow.cjs` — administrator invites a laboratory director; the director accepts, approves a caller-pipeline and classification-scope policy, and runs case intake.

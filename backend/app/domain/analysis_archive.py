@@ -8,10 +8,11 @@ other variants, and the raw provider responses. A small record of every removed 
 """
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import delete, insert, literal, or_, select, union
+from sqlalchemy import delete, insert, literal, or_, select, tuple_, union
 
 from backend.app.infrastructure.db.models import (
     Analysis, AnalysisPartition, Annotation, ArchivedVariant, Artifact, Case, Classification, Evidence,
@@ -73,8 +74,10 @@ def _kept_variants(db, analysis) -> set[UUID] | None:
     return kept
 
 
-def remove_bulk_rows(db, analysis_id: UUID) -> dict:
-    """Remove the bulk rows of a marked analysis. Safe to repeat: an interrupted run simply continues."""
+def remove_bulk_rows(db, analysis_id: UUID, *, until: float | None = None) -> dict:
+    """Remove the bulk rows of a marked analysis. Safe to repeat: an interrupted run simply continues.
+
+    ``until`` (time.monotonic): stop between two batches after this moment and answer MORE."""
     from backend.app.domain.storage_profiles import artifact_store_for_uri
     from backend.app.infrastructure.audit.service import AuditService
 
@@ -93,22 +96,26 @@ def remove_bulk_rows(db, analysis_id: UUID) -> dict:
     removed = {"annotations": 0, "population_observations": 0, "responses": 0, "response_bytes": 0}
     last = None
     while not keep_all:
-        # In the order of the index, after the last batch: starting again at the front would pass every removed row again.
-        page = select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)
+        if until is not None and time.monotonic() > until:
+            return {"analysis_id": str(analysis_id), "status": "MORE", **removed}
+        # In the order in which the rows were written, so in the order of the disk: by variant id every row of a genome was
+        # somewhere else on the disk (measured: about 250 variants a second; a genome would have taken five hours).
+        page = select(Annotation.created_at, Annotation.id, Annotation.variant_id).where(Annotation.analysis_id == analysis_id)
         if last is not None:
-            page = page.where(Annotation.variant_id > last)
-        found = list(db.scalars(page.distinct().order_by(Annotation.variant_id).limit(VARIANTS_PER_COMMIT)))
+            page = page.where(tuple_(Annotation.created_at, Annotation.id) > tuple_(
+                literal(last[0], Annotation.created_at.type), literal(last[1], Annotation.id.type)))
+        found = db.execute(page.order_by(Annotation.created_at, Annotation.id).limit(VARIANTS_PER_COMMIT)).all()
         if not found:
             break
         last = found[-1]
-        batch = [v for v in found if v not in kept]
+        batch = list({row[2] for row in found} - kept)
         if not batch:
             continue
         known = set(db.scalars(select(ArchivedVariant.variant_id).where(
             ArchivedVariant.analysis_id == analysis_id, ArchivedVariant.variant_id.in_(batch))))
         new = [{"variant_id": v, "analysis_id": analysis_id} for v in batch if v not in known]
         if new:
-            db.execute(insert(ArchivedVariant), new)
+            db.execute(insert(ArchivedVariant).values(new))
         for name, model in (("population_observations", PopulationObservation), ("annotations", Annotation)):
             removed[name] += db.execute(delete(model).where(
                 model.analysis_id == analysis_id, model.variant_id.in_(batch)).execution_options(

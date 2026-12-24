@@ -124,6 +124,7 @@ def test_archiving_keeps_the_record_and_the_laboratory_counts(db, monkeypatch):
     assert archive.remove_bulk_rows(db, first.id)["status"] == "NOTHING_TO_DO"   # never without a request
     archive.request_archive(db, first, actor_type="HUMAN", actor_id="x")
     db.commit()
+    assert archive.remove_bulk_rows(db, first.id, until=0)["status"] == "MORE"   # the slice is over: goes on later
     done = archive.remove_bulk_rows(db, first.id)
     assert (done["status"], done["annotations"], done["population_observations"], done["kept_variants"]) == ("DONE", 4, 4, 1)
     db.expire_all()   # what is saved, not what this session remembers

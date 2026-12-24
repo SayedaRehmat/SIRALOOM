@@ -7,6 +7,14 @@ try:
 except ImportError:  # test/dev environments without queue dependencies installed
     Celery = None
 
+ARCHIVE_SLICE_SECONDS = 300
+
+
+def files_queue(toolchain_queue: str) -> str:
+    """Checks of uploaded files: the same tools as the analyses, but their own places (scripts/start_worker.sh)."""
+    return f"{toolchain_queue}.files"
+
+
 STACK_DUMP_SIGNAL_OFFSET = 7  # kill -s $((SIGRTMIN+7)), i.e. `kill -41 <pid>` on Linux
 
 
@@ -418,7 +426,7 @@ if Celery is not None:
                     task = run_artifact_validation_task.apply_async(
                         args=[str(dispatch.artifact_id)],
                         task_id=task_id,
-                        queue=dispatch.toolchain_queue,
+                        queue=files_queue(dispatch.toolchain_queue),
                     )
                     dispatch.published_at = now
                     dispatch.attempts += 1
@@ -445,7 +453,7 @@ if Celery is not None:
                 task = run_artifact_validation_task.apply_async(
                     args=[str(dispatch.artifact_id)],
                     task_id=str(dispatch.id),
-                    queue=dispatch.toolchain_queue,
+                    queue=files_queue(dispatch.toolchain_queue),
                 )
             except Exception as exc:
                 dispatch.status = "PENDING"
@@ -1406,7 +1414,9 @@ if Celery is not None:
     @celery_app.task(name="siraloom.archive_analyses", autoretry_for=(), acks_late=True)
     def archive_analyses():
         """Archive the analyses a person marked, and those older than ARCHIVE_AFTER_DAYS."""
-        from sqlalchemy import select
+        import time
+
+        from sqlalchemy import select, text
 
         from backend.app.domain.analysis_archive import (
             ArchiveError, due_analyses, reclaim_space, remove_bulk_rows, request_archive,
@@ -1414,18 +1424,35 @@ if Celery is not None:
         from backend.app.infrastructure.db.models import Analysis
         from backend.app.infrastructure.db.session import SessionLocal, engine
 
-        results = []
-        with SessionLocal() as db:
-            for analysis in due_analyses(db, settings.archive_after_days):
-                try:
-                    request_archive(db, analysis, actor_type="SYSTEM", actor_id="ARCHIVE_AFTER_DAYS")
-                    db.commit()
-                except ArchiveError:
-                    db.rollback()
-            for analysis_id in db.scalars(select(Analysis.id).where(
-                    Analysis.archive["status"].as_string() == "REQUESTED")).all():
-                results.append(remove_bulk_rows(db, analysis_id))
-        if any(r["status"] == "DONE" for r in results):
+        # One at a time, and in slices: a genome takes long, and its place is needed by reports and results of other cases.
+        lock = None
+        if engine.dialect.name == "postgresql":
+            lock = engine.connect()
+            if not lock.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": _analysis_execution_lock_key("archive")}).scalar_one():
+                lock.close()
+                return {"archived": [], "status": "ALREADY_RUNNING"}
+            lock.commit()
+        results, until = [], time.monotonic() + ARCHIVE_SLICE_SECONDS
+        try:
+            with SessionLocal() as db:
+                for analysis in due_analyses(db, settings.archive_after_days):
+                    try:
+                        request_archive(db, analysis, actor_type="SYSTEM", actor_id="ARCHIVE_AFTER_DAYS")
+                        db.commit()
+                    except ArchiveError:
+                        db.rollback()
+                for analysis_id in db.scalars(select(Analysis.id).where(
+                        Analysis.archive["status"].as_string() == "REQUESTED")).all():
+                    results.append(remove_bulk_rows(db, analysis_id, until=until))
+                    if results[-1]["status"] == "MORE":
+                        break
+        finally:
+            if lock is not None:
+                lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": _analysis_execution_lock_key("archive")})
+                lock.close()
+        if results and results[-1]["status"] == "MORE":
+            archive_analyses.apply_async(countdown=2)
+        elif any(r["status"] == "DONE" for r in results):
             reclaim_space(engine)
         return {"archived": results}
 

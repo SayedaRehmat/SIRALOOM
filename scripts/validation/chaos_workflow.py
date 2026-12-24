@@ -87,7 +87,7 @@ def spawn(args: list[str], log: Path) -> None:
 
 def start_worker():
     spawn([venv("celery"), "-A", "backend.app.infrastructure.queue.celery_app.celery_app", "worker",
-           "-Q", "celery,bioinformatics.bcftools.1_25", "-c", "2", "--loglevel=INFO"], E2E / "worker-chaos.log")
+           "-Q", "celery,bioinformatics.bcftools.1_25,bioinformatics.bcftools.1_25.files", "-c", "2", "--loglevel=INFO"], E2E / "worker-chaos.log")
 
 
 def start_beat():

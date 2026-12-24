@@ -210,7 +210,7 @@ def _worker_checks(resource_ids: list[str], timeout: float = 30.0) -> dict[str, 
     """Ask a worker of the validated toolchain queue to run ``worker_side_checks``; None when none answers."""
     try:
         from backend.app.infrastructure.db.models import _default_toolchain_queue
-        from backend.app.infrastructure.queue.celery_app import celery_app
+        from backend.app.infrastructure.queue.celery_app import celery_app, files_queue
 
         # A quick ping first: with no worker the answer comes in seconds, not after the full timeout.
         answered = _ping(celery_app)
@@ -222,7 +222,7 @@ def _worker_checks(resource_ids: list[str], timeout: float = 30.0) -> dict[str, 
         return None
     try:
         result = celery_app.send_task("siraloom.worker_readiness", args=[list(resource_ids)],
-                                      queue=_default_toolchain_queue(), expires=int(timeout) + 5)
+                                      queue=files_queue(_default_toolchain_queue()), expires=int(timeout) + 5)
         # The daily readiness task itself runs on a worker: waiting for a sibling task is intended here.
         return result.get(timeout=timeout, disable_sync_subtasks=False)
     except Exception:
