@@ -27,7 +27,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.domain.gene_names import official
+from backend.app.domain.homozygosity import stretch_note
 from backend.app.domain.read_support import ReadLimits
+from backend.app.domain.secondary_findings import note as secondary_finding_note
 from backend.app.domain.candidate_scope import in_disease_rna, why_candidate
 from backend.app.reporting.variant_report import is_known_pathogenic
 
@@ -246,7 +248,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
                 phenotype_scores: dict[str, dict] | None = None, phenotype_run: dict | None = None,
                 parental_origins: dict[str, str] | None = None, relatives: dict[str, list[dict]] | None = None,
                 parentage_doubtful: bool = False, read_together: dict[str, list[str]] | None = None,
-                read_limits: ReadLimits = ReadLimits()) -> dict:
+                read_limits: ReadLimits = ReadLimits(), identical_stretches: list[dict] | None = None) -> dict:
     """Pure triage over pre-loaded data (kept separate for testing)."""
     from backend.app.application.family_fit import compound_fit, impossible_homozygote, single_variant_fit
     from backend.app.domain.read_support import read_support
@@ -297,6 +299,9 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             if not known:
                 continue
             reasons.append("The patient has no genotype call at this known disease variant: check the reads")
+        stretch = stretch_note(identical_stretches or [], row.get("chromosome"), row.get("position")) if _is_hom(zygosity) else None
+        if stretch:
+            reasons.append(stretch)
         support = read_support(call, read_limits)
         if support:
             row = {**row, "read_support": support}
@@ -304,6 +309,9 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         if in_repeated_region(row.get("genome_build"), row.get("chromosome"), row.get("position"), row.get("reference")):
             checks.append(NOTE)
         checks.extend(together)
+        listed = secondary_finding_note(row.get("gene"), known_pathogenic=known, shortens_protein=IMPACT_ORDER[impact] >= IMPACT_ORDER["HIGH"])
+        if listed:
+            checks.append(listed)
         if checks:
             row = {**row, "check_first": checks}  # also shown in the ranked list: the call itself may be wrong
             reasons.extend(checks)
@@ -522,7 +530,9 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     from backend.app.domain.neighbour_variants import read_together
     from backend.app.domain.read_support import laboratory_read_limits
 
-    limits = laboratory_read_limits(db, analysis_id)
+    from backend.app.domain.homozygosity import patient_stretches
+
+    limits, stretches = laboratory_read_limits(db, analysis_id), patient_stretches(db, analysis_id)
 
     together = {str(k): [e.statement for e in v] for k, v in read_together(db, analysis_id).items()}
     analysed = _analysed_total(db, analysis_id) or len(rows)
@@ -534,7 +544,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     merged_file = bool(parents) and bool(family_import_state(db, analysis_id).get("merged_file"))
     results = []
     for request in requests:
-        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful, together, limits)
+        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful, together, limits, stretches)
         for v in result["variants"]:
             if str(v["variant_id"]) in parents:
                 v["parent_calls"] = parents[str(v["variant_id"])]

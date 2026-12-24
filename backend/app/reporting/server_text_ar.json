@@ -433,6 +433,62 @@
    "يغيّر الحمض النووي الريبي لجين يسبب المرض عبر هذا الحمض"
   ],
   [
+   "^(\\S+) is on the ACMG SF v(\\S+) list of secondary findings \\((.+); (.+?)\\)\\. If it is disease-causing .*$",
+   "الجين $1 مدرج في قائمة ACMG SF v$2 للنتائج الثانوية ($3؛ {4}). إذا كان المتغير مسببًا للمرض ولا يجيب عن سؤال الفحص، فلا يُبلَّغ عنه إلا بموافقة المريض على النتائج الثانوية"
+  ],
+  [
+   "^one variant is enough$",
+   "يكفي متغير واحد"
+  ],
+  [
+   "^two variants, or one on both copies, are needed$",
+   "يلزم متغيران، أو متغير واحد على النسختين"
+  ],
+  [
+   "^only p\\.Cys282Tyr on both copies is reported$",
+   "يُبلَّغ فقط عن p.Cys282Tyr على النسختين"
+  ],
+  [
+   "^one variant in a girl or woman is not reported$",
+   "لا يُبلَّغ عن متغير واحد لدى الأنثى"
+  ],
+  [
+   "^only variants that shorten the protein are reported$",
+   "يُبلَّغ فقط عن المتغيرات التي تقصّر البروتين"
+  ],
+  [
+   "^missense variants only when they have been seen with heart disease$",
+   "المتغيرات المغلوطة فقط إذا سُجلت مع مرض قلبي"
+  ],
+  [
+   "^for malignant hyperthermia, not for congenital myopathy$",
+   "لفرط الحرارة الخبيث وليس للاعتلال العضلي الخلقي"
+  ],
+  [
+   "^In a stretch of (\\d+) million bases in which both copies are identical$",
+   "في امتداد طوله $1 مليون قاعدة تتطابق فيه النسختان"
+  ],
+  [
+   "^(\\S+)% of the genome is identical on both copies: no sign that the parents are related\\.$",
+   "$1% من الجينوم متطابق في النسختين: لا علامة على قرابة بين الوالدين."
+  ],
+  [
+   "^(\\S+)% of the genome is identical on both copies \\((\\d+) million bases\\)\\. Children of first cousins .*$",
+   "$1% من الجينوم متطابق في النسختين ($2 مليون قاعدة). تبلغ النسبة نحو 6% لأبناء أولاد العم المباشرين ونحو 1.5% لأبناء أولاد العم من الدرجة الثانية: ابدأ بجينات الأمراض المتنحية في هذه الامتدادات."
+  ],
+  [
+   "^Identical stretches are almost only on chromosome (\\d+) \\((\\d+) million bases\\): both copies may come from one parent \\(uniparental disomy\\)\\.( This chromosome carries imprinted genes\\.)?$",
+   "الامتدادات المتطابقة موجودة في الكروموسوم $1 وحده تقريبًا ($2 مليون قاعدة): قد تكون النسختان من أحد الوالدين فقط (تعدد الصيغ من أحد الوالدين). تحقق مما إذا كان الكروموسوم يحمل جينات مطبوعة (6 و7 و11 و14 و15 و20)."
+  ],
+  [
+   "^The file has only (\\d+) suitable variants, fewer than the (\\d+) needed to look for identical stretches\\.$",
+   "يحتوي الملف على $1 متغيرًا مناسبًا فقط، أقل من $2 اللازمة للبحث عن الامتدادات المتطابقة."
+  ],
+  [
+   "^The file covers only (\\d+) of 22 chromosomes: identical stretches are listed, .*$",
+   "يغطي الملف $1 من 22 كروموسومًا فقط: تُعرض الامتدادات المتطابقة، لكنها لا تكفي لمعرفة وجود قرابة بين الوالدين."
+  ],
+  [
    "^Low read depth \\((\\d+)\\): check the reads$",
    "عمق القراءة منخفض ($1): افحص القراءات"
   ],

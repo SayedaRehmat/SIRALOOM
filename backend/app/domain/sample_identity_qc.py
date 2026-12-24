@@ -371,6 +371,7 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
     from backend.app.infrastructure.db.models import (
         Analysis, Artifact, PedigreeMember, Specimen, TechnicalQCObservation,
     )
+    from backend.app.domain.homozygosity import METRIC as HOMOZYGOSITY_METRIC, measure as measure_homozygosity
     from backend.app.workflows.variant import _materialize_artifact_for_worker
 
     analysis = db.get(Analysis, analysis_id)
@@ -416,6 +417,8 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         sex = [r for r in sex if r["sample"] in recorded] or sex
         balance = [run_allele_balance_screen(bcftools, vcf, sample) for sample in recorded]
         fingerprints = {sample: run_fingerprint(bcftools, vcf, sample) for sample in recorded}
+        patient = roles.get("proband") or (next(iter(recorded)) if len(recorded) == 1 else None)
+        stretches = [{**measure_homozygosity(_run, bcftools, vcf, sample), "patient": sample == patient} for sample in recorded]
         trio = None
         if {"proband", "father", "mother"} <= set(roles):
             trio = evaluate_trio(
@@ -463,6 +466,12 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
             metric_value=row.get("heterozygous_outside_0.3_0.7"), metric_unit="fraction of heterozygous SNVs",
             status=row["status"], source="bcftools query (GT, AD)", source_version=version, metadata_json=row,
         ))
+    for row in stretches:
+        db.add(TechnicalQCObservation(
+            id=uuid4(), analysis_id=analysis.id, artifact_id=artifact.id, metric_name=HOMOZYGOSITY_METRIC,
+            metric_value=row.get("percent"), metric_unit="percent of the autosomes", status=row["status"],
+            source="bcftools roh", source_version=version, metadata_json=row,
+        ))
     if trio is not None:
         db.add(TechnicalQCObservation(
             id=uuid4(), analysis_id=analysis.id, artifact_id=artifact.id, metric_name=TRIO_METRIC,
@@ -471,5 +480,5 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         ))
     db.commit()
     return {"analysis_id": str(analysis.id), "tool": version, "sex_check": sex, "trio_check": trio,
-            "allele_balance": balance, "identity_matches": identity_matches,
+            "allele_balance": balance, "identity_matches": identity_matches, "homozygosity": stretches,
             "trio_check_skipped_reason": None if trio else "Proband, father and mother samples are not all mapped to the VCF"}

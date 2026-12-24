@@ -139,6 +139,21 @@ def _why_candidate(db: Session, analysis_id: UUID, variant_id: UUID) -> list[str
             if isinstance(facts, dict) and facts.get(name)]
 
 
+def _secondary_finding(db: Session, analysis_id: UUID, variant_id: UUID, classification) -> list[str]:
+    """The gene is on ACMG's list of secondary findings and the variant is, or can be, disease-causing."""
+    from backend.app.application.triage import IMPACT_ORDER, KNOWN_PATHOGENIC, consequence_impact
+    from backend.app.domain.secondary_findings import note
+    from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
+    from backend.app.review.awaiting import display_fields
+
+    shown = display_fields(db, analysis_id, [variant_id]).get(variant_id) or {}
+    clinvar = (clinvar_by_variant(db, analysis_id, {variant_id}).get(variant_id) or ("",))[0]
+    found = note(shown.get("gene"),
+                 known_pathogenic=is_known_pathogenic(clinvar) or str(getattr(classification, "result", "")).upper() in KNOWN_PATHOGENIC,
+                 shortens_protein=IMPACT_ORDER[consequence_impact(shown.get("consequence"))] >= IMPACT_ORDER["HIGH"])
+    return [found] if found else []
+
+
 def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> dict:
     from backend.app.domain.neighbour_variants import read_together
     from backend.app.domain.read_support import laboratory_read_limits, reads_at
@@ -283,7 +298,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "variant_id": str(variant_id),
         "read_support": reads_at(
             variant, get_analysis_sample_call(db, analysis_id, variant_id),
-            [*_why_candidate(db, analysis_id, variant_id),
+            [*_why_candidate(db, analysis_id, variant_id), *_secondary_finding(db, analysis_id, variant_id, classification),
              *(note.statement for note in read_together(db, analysis_id, variant_id).get(variant_id, ()))], laboratory_read_limits(db, analysis_id)),
         "review_status": classification.review_status if classification else ReviewStatus.NOT_STARTED,
         "classification": _classification_dict(classification),
