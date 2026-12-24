@@ -81,3 +81,49 @@ def test_every_step_handler_lets_a_lost_database_through():
              and {"Exception", "SQLAlchemyError"} & {n.id for n in ast.walk(h.type) if isinstance(n, ast.Name)}]
     assert len(broad) >= 16
     assert [h.lineno for h in broad if "raise_if_database_lost" not in ast.dump(h.body[0])] == []
+
+
+class _LockConnection:
+    def __init__(self, broken=False, acquired=True):
+        self.broken, self.acquired, self.info = broken, acquired, {}
+
+    def execute(self, statement, _parameters=None):
+        if self.broken:
+            raise _db_error(state="57P01")
+        return SimpleNamespace(scalar_one=lambda: self.acquired)
+
+    commit = invalidate = close = lambda self: None
+
+
+@pytest.mark.parametrize(("acquired", "stops"), [(True, False), (False, True)])
+def test_the_execution_lock_is_taken_again_or_the_execution_stops(acquired, stops):
+    """A restart ends the lock while a tool runs for half an hour; two workers must never write one analysis."""
+    from backend.app.infrastructure.db import execution_lock
+
+    new = _LockConnection(acquired=acquired)
+    keeper = execution_lock.ExecutionLockKeeper(SimpleNamespace(connect=lambda: new), _LockConnection(), 7, interval=60).start()
+    try:
+        keeper.check()
+        assert keeper.connection is not new
+        execution_lock.raise_if_execution_lock_lost()
+        keeper.connection = _LockConnection(broken=True)
+        keeper.check()
+        assert keeper.connection is new
+        if stops:
+            with pytest.raises(DatabaseConnectionLost):
+                execution_lock.raise_if_execution_lock_lost()
+        else:
+            execution_lock.raise_if_execution_lock_lost()
+    finally:
+        assert keeper.stop() is new
+    execution_lock.raise_if_execution_lock_lost()     # nothing is watched any more
+
+
+def test_a_database_that_is_still_down_is_tried_again_and_nothing_is_given_up():
+    from backend.app.infrastructure.db.execution_lock import ExecutionLockKeeper
+
+    def refuse():
+        raise _db_error()
+    keeper = ExecutionLockKeeper(SimpleNamespace(connect=refuse), _LockConnection(broken=True), 7)
+    keeper.check()
+    assert not keeper.taken_by_another

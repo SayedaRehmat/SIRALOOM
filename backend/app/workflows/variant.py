@@ -121,6 +121,7 @@ from backend.app.infrastructure.artifacts.store import ArtifactStore
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.probe import variant_rows
 from backend.app.infrastructure.db.connection_loss import raise_if_database_lost
+from backend.app.infrastructure.db.execution_lock import raise_if_execution_lock_lost
 from backend.app.infrastructure.db.models import (
     ACMGAssessment,
     Analysis,
@@ -236,6 +237,7 @@ class AnalysisCancelled(BaseException):
 
 
 def _raise_if_cancel_requested(db: Session, analysis_id: UUID) -> None:
+    raise_if_execution_lock_lost()
     status = db.scalar(select(Analysis.status).where(Analysis.id == analysis_id))
     if status in {AnalysisStatus.CANCEL_REQUESTED, AnalysisStatus.CANCELLED}:
         raise AnalysisCancelled(str(analysis_id))

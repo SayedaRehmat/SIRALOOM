@@ -702,6 +702,7 @@ if Celery is not None:
             engine.connect() if engine.dialect.name == "postgresql" else None
         )
         claim_db = SessionLocal()
+        keeper = None
         try:
             claim_options = (
                 {"lock_connection": claim_lock_connection}
@@ -735,6 +736,11 @@ if Celery is not None:
             )
             if not claimed:
                 return {"analysis_id": analysis_id, "status": "ALREADY_CLAIMED_OR_TERMINAL"}
+            if claim_lock_connection is not None:
+                from backend.app.infrastructure.db.execution_lock import ExecutionLockKeeper
+
+                keeper = ExecutionLockKeeper(
+                    engine, claim_lock_connection, _analysis_execution_lock_key(UUID(analysis_id))).start()
             _hand_over_next_analyses()
 
             if redelivered or after_database_loss:
@@ -777,11 +783,16 @@ if Celery is not None:
             _start_case_followups(analysis_id)
             return {"analysis_id": analysis_id, "status": str(analysis.status) if analysis else "NOT_FOUND"}
         finally:
+            if keeper is not None:
+                claim_lock_connection = keeper.stop()
             claim_db.close()
             if claim_lock_connection is not None:
-                lock_key = claim_lock_connection.info.pop(
-                    "siraloom_analysis_execution_lock_key", None
-                )
+                try:
+                    lock_key = claim_lock_connection.info.pop(
+                        "siraloom_analysis_execution_lock_key", None
+                    )
+                except Exception:  # the connection is closed: PostgreSQL has released its locks
+                    lock_key = None
                 try:
                     if lock_key is not None:
                         from sqlalchemy import text
@@ -1337,6 +1348,17 @@ if Celery is not None:
         except Exception:  # broker not reachable yet: the periodic schedule still covers it
             pass
 
+    @worker_ready.connect
+    def _continue_interrupted_analyses_after_start(sender=None, **_kwargs):
+        """A worker that starts after a stop, crash or power loss continues the interrupted analyses after a minute.
+
+        The execution lock proves that no other worker has them. Without this they waited 15 to 20 minutes.
+        """
+        try:
+            celery_app.send_task("siraloom.recover_abandoned_analysis_executions", kwargs={"idle_minutes": 1}, countdown=75)
+        except Exception:  # broker not reachable yet: the periodic schedule still covers it
+            pass
+
     @celery_app.task(name="siraloom.worker_readiness", autoretry_for=(), acks_late=False)
     def worker_readiness(resource_ids):
         """Readiness checks that must run where analyses run (tools in the worker image, mounted data)."""
@@ -1381,8 +1403,10 @@ if Celery is not None:
             db.close()
 
     @celery_app.task(name="siraloom.recover_abandoned_analysis_executions", autoretry_for=(), acks_late=True)
-    def recover_abandoned_analysis_executions():
+    def recover_abandoned_analysis_executions(idle_minutes: int | None = None):
         """Resume RUNNING analyses, and finalize cancellations, that no worker executes.
+
+        After a worker start the short ``idle_minutes`` applies: what the stopped worker was doing goes on at once.
 
         Broker redelivery cannot recover a task whose message was lost in a worker
         restart. The execution advisory lock is held by a worker for the whole
@@ -1399,7 +1423,7 @@ if Celery is not None:
         if engine.dialect.name != "postgresql":
             # Liveness is proven only by the PostgreSQL execution lock.
             return {"inspected": 0, "recovered": []}
-        stale_after = timedelta(minutes=max(1, settings.analysis_execution_stale_minutes))
+        stale_after = timedelta(minutes=max(1, idle_minutes or settings.analysis_execution_stale_minutes))
         db = SessionLocal()
         recovered = []
         inspected = 0
