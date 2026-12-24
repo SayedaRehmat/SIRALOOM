@@ -195,7 +195,11 @@ jobs:
             --set database.storageSize=5Gi --set api.replicas=1 --set web.replicas=1 --set worker.replicas=1
             --set worker.resources.requests.cpu=100m --set worker.resources.requests.memory=512Mi --set api.resources.requests.cpu=100m)
           helm install lab helm/siraloom "${set_values[@]}" --wait --timeout 12m
-          forward() { kubectl port-forward svc/lab-siraloom-api 8000:8000 > /dev/null 2>&1 & sleep 4; }
+          forward() {   # an upgrade replaces the pod behind it, so each time a new one
+            [ -z "${tunnel:-}" ] || { kill "$tunnel" || true; wait "$tunnel" 2>/dev/null || true; }
+            kubectl port-forward svc/lab-siraloom-api 8000:8000 > /dev/null 2>&1 & tunnel=$!
+            curl -sf --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/api/v1/platform > /dev/null
+          }
           check="$GITHUB_WORKSPACE/scripts/release/lims_line_check.py"; base=http://127.0.0.1:8000
           forward; key="$(python3 "$check" key $base)"; echo "::add-mask::$key"
           node="$(docker inspect -f '{{.NetworkSettings.Networks.kind.IPAddress}}' kind-control-plane)"
