@@ -1358,6 +1358,8 @@ def _expert_assertion(db: Session, analysis_id: Any, variant_id: Any) -> dict[st
 
     rows = db.scalars(select(Evidence).where(Evidence.analysis_id == analysis_id, Evidence.variant_id == variant_id,
                                              Evidence.evidence_type == "CLINICAL_DATABASE")).all()
+    # A class for this variant together with others is not a class of this variant.
+    rows = [row for row in rows if not (row.payload or {}).get("combination")]
     for row in rows:
         payload = row.payload or {}
         review = str(payload.get("review_status") or "").strip().lower()

@@ -1587,6 +1587,10 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "policies.lofClinGen"
+  | "policies.lofClinGenHelp"
+  | "policies.lofRecessive"
+  | "policies.lofNone"
   | "integration.onlyProblems"
   | "integration.noProblems"
   | "order.cancelled"
@@ -2522,6 +2526,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "policies.lofClinGen": "ClinGen publishes this list free of charge:",
+    "policies.lofClinGenHelp": "Loads the genes with sufficient evidence that losing one copy causes disease (score 3). Check the list, then approve it.",
+    "policies.lofRecessive": "Also load the genes of recessive diseases (score 30). ClinGen gives this score for the inheritance, not for loss of function: check them.",
+    "policies.lofNone": "No gene with this score was found in the file.",
     "integration.onlyProblems": "Only messages with a problem",
     "integration.noProblems": "No message with a problem.",
     "order.cancelled": "Order cancelled",
@@ -3671,7 +3679,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofTitle": "Loss of function as disease mechanism (PVS1)",
     "policies.lofDefault": "No genes established: under the general specification PVS1 stays with the reviewer.",
     "policies.lofGenes": "genes",
-    "policies.lofFile": "Gene list (file)",
+    "policies.lofFile": "Gene list: ClinGen's file ClinGen_gene_curation_list_GRCh38.tsv, or your own (JSON)",
     "policies.lofLoaded": "{count} genes loaded for review.",
     "policies.approveLof": "Approve LoF gene list",
     "resources.supersedeConfirm": "Activate this resource and supersede the one currently active? Analyses already run keep the resource they used.",
@@ -4814,6 +4822,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "policies.lofClinGen": "تنشر ClinGen هذه القائمة مجانًا:",
+    "policies.lofClinGenHelp": "تُحمَّل الجينات التي تتوفر لها أدلة كافية على أن فقدان نسخة واحدة يسبب المرض (الدرجة 3). راجع القائمة ثم اعتمدها.",
+    "policies.lofRecessive": "تحميل جينات الأمراض المتنحية أيضًا (الدرجة 30). تمنح ClinGen هذه الدرجة بحسب نمط الوراثة لا بحسب فقدان الوظيفة: راجعها.",
+    "policies.lofNone": "لم يوجد في الملف أي جين بهذه الدرجة.",
     "integration.onlyProblems": "الرسائل التي بها مشكلة فقط",
     "integration.noProblems": "لا توجد رسالة بها مشكلة.",
     "order.cancelled": "أُلغي الطلب",
@@ -5963,7 +5975,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.lofTitle": "فقدان الوظيفة كآلية للمرض (PVS1)",
     "policies.lofDefault": "لا توجد جينات معتمدة: وفق المواصفة العامة يبقى PVS1 للمراجع.",
     "policies.lofGenes": "جينات",
-    "policies.lofFile": "قائمة الجينات (ملف)",
+    "policies.lofFile": "قائمة الجينات: ملف ClinGen باسم ClinGen_gene_curation_list_GRCh38.tsv أو قائمتك (JSON)",
     "policies.lofLoaded": "حُمّلت {count} جينات للمراجعة.",
     "policies.approveLof": "اعتماد قائمة جينات فقدان الوظيفة",
     "resources.supersedeConfirm": "تفعيل هذا المورد واستبدال المورد المفعّل حاليًا؟ تحتفظ التحليلات المنجزة بالمورد الذي استخدمته.",

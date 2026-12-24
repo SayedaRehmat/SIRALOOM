@@ -1121,6 +1121,14 @@
    "توجد بيانات تكرار سكاني لـ $1؛ لا تُسند إليها قوة معيار ACMG هنا."
   ],
   [
+   "^(ClinVar .+) - for this variant together with others, not for this variant alone$",
+   "{1} - لهذا المتغير مع متغيرات أخرى، وليس له وحده"
+  ],
+  [
+   "^Only together with another variant: (.+)$",
+   "مع متغير آخر فقط: {1}"
+  ],
+  [
    "^ClinVar (\\S+): no classification given$",
    "ClinVar $1: لا يوجد تصنيف"
   ],

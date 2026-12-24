@@ -1,5 +1,6 @@
 "use client";
 
+import { clinGenLofGenes } from "../lib/clingen-dosage.mjs";
 import type { TranslationKey } from "../lib/messages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../lib/i18n";
@@ -99,11 +100,15 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
   const approvedLof: GeneEntry[] = lofPolicy?.value?.genes ?? [];
   const approvedCriteria: GeneEntry[] = geneCriteriaPolicy?.value?.genes ?? [];
   const addGeneCriteria = (entry: GeneEntry) => setGeneCriteria(cur => [...(cur.length ? cur : approvedCriteria).filter(g => g.gene !== entry.gene), entry]);
+  const [lofRecessive, setLofRecessive] = useState(false);
   async function loadLofFile(file: File | undefined) {
     if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text());
-      const genes = Array.isArray(parsed?.genes) ? parsed.genes : [];
+      const text = await file.text();
+      const clinGen = clinGenLofGenes(text, { recessive: lofRecessive });
+      const parsed = clinGen ? null : JSON.parse(text);
+      const genes = clinGen ?? (Array.isArray(parsed?.genes) ? parsed.genes : []);
+      if (!genes.length) { setMessage(t("policies.lofNone")); return; }
       setLofGenes(genes);
       setMessage(t("policies.lofLoaded").replace("{count}", String(genes.length)));
     } catch { setMessage(t("specs.invalidJson")); }
@@ -300,7 +305,9 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
         <label>{t("policies.lofBasis")}<input value={newLof.basis} onChange={(e) => setNewLof((v) => ({ ...v, basis: e.target.value }))} /></label>
         <label>{t("policies.lofReference")}<input value={newLof.reference} onChange={(e) => setNewLof((v) => ({ ...v, reference: e.target.value }))} placeholder="https://" /></label>
         <button type="button" className="secondary" disabled={!canEdit || !newLof.gene.trim() || !newLof.basis.trim() || !newLof.reference.startsWith("https://")} onClick={addLofGene}>{t("policies.lofAdd")}</button>
-        <label>{t("policies.lofFile")}<input type="file" accept="application/json" onChange={(e) => void loadLofFile(e.target.files?.[0])} /></label>
+        <p className="muted">{t("policies.lofClinGen")} <a href="https://ftp.clinicalgenome.org/ClinGen_gene_curation_list_GRCh38.tsv" target="_blank" rel="noreferrer">ClinGen_gene_curation_list_GRCh38.tsv</a>. {t("policies.lofClinGenHelp")}</p>
+        <label className="inline"><input type="checkbox" checked={lofRecessive} onChange={(e) => setLofRecessive(e.target.checked)} />{t("policies.lofRecessive")}</label>
+        <label>{t("policies.lofFile")}<input type="file" accept="application/json,.tsv,.txt" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void loadLofFile(file); }} /></label>
         <label>{t("policies.sop")}<input value={lofSop} onChange={(e) => setLofSop(e.target.value)} maxLength={200} placeholder="SOP-INT-003" /></label>
         <label>{t("policies.reason")}<input value={lofReason} onChange={(e) => setLofReason(e.target.value)} maxLength={2000} /></label>
         <button type="button" className="primary" disabled={saving || !lofGenes.length || !sopValid(lofSop, lofReason)}

@@ -371,3 +371,57 @@ def test_a_waiting_builder_finds_the_index_built_and_does_not_rebuild(tmp_path, 
     monkeypatch.setattr(clinvar, "_build_index_unlocked", lambda **kw: calls.append(kw))
     clinvar._build_index(xml_path=path, index_path=index, source_sha256="s", resource_version="2026-09", genome_build="GRCh38")
     assert calls == []
+
+
+def _archive(accession, variation, alleles, review, description, hgvs=""):
+    places = "".join(
+        f'<SimpleAllele VariationID="{n}"><Location><SequenceLocation Assembly="GRCh38" Chr="{c}" Accession="x" start="{p}" stop="{p}" '
+        f'positionVCF="{p}" referenceAlleleVCF="{r}" alternateAlleleVCF="{a}" /></Location>{hgvs}</SimpleAllele>'
+        for n, (c, p, r, a) in enumerate(alleles, 1))
+    body = places if len(alleles) == 1 else f"<Haplotype>{places}</Haplotype>"
+    return (f'<VariationArchive Accession="{accession}" Version="1" VariationID="{variation}"><ClassifiedRecord>{body}'
+            f"<Classifications><GermlineClassification><ReviewStatus>{review}</ReviewStatus><Description>{description}</Description>"
+            f"</GermlineClassification></Classifications></ClassifiedRecord></VariationArchive>")
+
+
+def test_the_class_of_a_combination_is_never_read_as_the_class_of_one_variant(tmp_path):
+    """CFTR TG[13] alone is benign, together with T[5] pathogenic: found when comparing a genome with NCBI's own file."""
+    from types import SimpleNamespace
+
+    from backend.app.evidence.engine import EvidenceEngine
+    from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
+
+    protein = ('<HGVSlist><HGVS><NucleotideExpression sequenceAccession="NM_1" /><ProteinExpression change="p.Arg5Cys" /></HGVS></HGVSlist>')
+    alone, other = ("7", 117548606, "A", "ATG"), ("7", 117548628, "GTT", "G")
+    several, single = "criteria provided, multiple submitters, no conflicts", "criteria provided, single submitter"
+    path = tmp_path / "ClinVarVCVRelease_2026-09.xml.gz"
+    with gzip.open(path, "wb") as handle:
+        handle.write(('<?xml version="1.0"?><ClinVarVariationRelease>'
+                      + _archive("VCV000229652", 1, [alone], several, "Benign")
+                      + _archive("VCV000818121", 2, [alone, other], single, "Pathogenic", protein)
+                      + _archive("VCV000000009", 3, [("X", 300000, "C", "T"), ("Y", 300000, "C", "T")], single, "Pathogenic")
+                      + "</ClinVarVariationRelease>").encode())
+    provider = ClinVarVCVProvider.from_execution_contract(
+        resolved=_resolved(path),
+        resource_location=str(path),
+        genome_build="GRCh38",
+        index_root=str(path.parent / "cache"),
+    )
+    found = provider.query_variant(chromosome="7", position=117548606, reference="A", alternate="ATG")
+    assert {a.accession: bool(a.payload.get("combination")) for a in found} == {"VCV000229652": False, "VCV000818121": True}
+    on_x = provider.query_variant(chromosome="X", position=300000, reference="C", alternate="T")
+    assert [bool(a.payload.get("combination")) for a in on_x] == [False]     # one variant, listed on X and on Y
+    assert provider.query_residue(transcript="NM_1", protein_position=5) == []
+
+    records = EvidenceEngine().build_from_clinvar_assertions(
+        variant_id=uuid4(), assertions=found, resource_id=uuid4(), resource_name="ClinVar", resource_version="1",
+        request_fingerprint="f", execution_metadata={})
+    combined = next(r for r in records if "VCV000818121" in r.statement)
+    assert combined.direction == "NEUTRAL" and "not for this variant alone" in combined.statement
+
+    def table(order):
+        rows = [("v", r.payload) for r in order]
+        return clinvar_by_variant(SimpleNamespace(execute=lambda _q: rows), uuid4(), None)["v"][0]
+    assert table(records) == table(records[::-1]) == "Benign"
+    only = table([combined])
+    assert only == "Only together with another variant: Pathogenic" and not is_known_pathogenic(only)

@@ -144,7 +144,11 @@ class EvidenceEngine:
         for assertion in assertions:
             classification = _normalize_text(getattr(assertion, "classification", None))
             low = (classification or "").lower()
-            if "pathogenic" in low and "likely pathogenic" not in low:
+            # A class given to several variants together says nothing about this one alone.
+            combination = bool((getattr(assertion, "payload", {}) or {}).get("combination"))
+            if combination:
+                direction = "NEUTRAL"
+            elif "pathogenic" in low and "likely pathogenic" not in low:
                 direction = "SUPPORTS"
             elif "likely pathogenic" in low:
                 direction = "SUPPORTS"
@@ -162,6 +166,7 @@ class EvidenceEngine:
                 "accession_version": version,
                 "variation_id": getattr(assertion, "variation_id", None),
                 "vcv": (getattr(assertion, "payload", {}) or {}).get("vcv"),
+                "combination": combination,
                 "rcv_accessions": list(getattr(assertion, "rcv_accessions", ()) or ()),
                 "genome_build": getattr(assertion, "genome_build", None),
                 "chromosome": getattr(assertion, "chromosome", None),
@@ -184,6 +189,7 @@ class EvidenceEngine:
                     statement=(
                         f"ClinVar {accession or source_record_id}: {classification or 'no classification given'}"
                         + (f" ({getattr(assertion, 'review_status', None)})" if getattr(assertion, "review_status", None) else "")
+                        + (" - for this variant together with others, not for this variant alone" if combination else "")
                     ),
                     direction=direction,
                     source_name=resource_name,

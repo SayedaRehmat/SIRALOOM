@@ -146,7 +146,14 @@ class ClinVarVCVProvider:
                 """,
                 (key,),
             ).fetchall()
-        return [_row_to_assertion(row) for row in rows]
+            combined = {accession for accession in {row[1] for row in rows if row[0] == "VCV"}
+                        if _describes_a_combination(connection, accession)}
+        found = [_row_to_assertion(row) for row in rows]
+        for assertion in found:
+            vcv = (assertion.payload.get("vcv") or {}).get("accession") or assertion.accession
+            if vcv in combined:
+                assertion.payload["combination"] = True
+        return found
 
     def known_disease_keys(self) -> list[str]:
         """SIRALOOM keys of every variant this release lists as pathogenic or likely pathogenic.
@@ -181,6 +188,9 @@ class ClinVarVCVProvider:
                 """,
                 (accession, int(protein_position)),
             ).fetchall()
+            # Such a record names the changes of all its variants, and its class belongs to none of them alone.
+            combined = {row[6] for row in rows if _describes_a_combination(connection, row[6])}
+            rows = [row for row in rows if row[6] not in combined]
         keys = ("transcript", "protein_position", "reference_aa", "alternate_aa", "protein_change", "variant_key",
                 "accession", "version", "classification", "review_status")
         return [dict(zip(keys, row)) for row in rows]
@@ -234,6 +244,20 @@ class ClinVarVCVProvider:
             genome_build=self.genome_build,
         )
         self._index_verified_for = identity
+
+
+def _describes_a_combination(connection: sqlite3.Connection, accession: str) -> bool:
+    """Whether a ClinVar record is about several variants together (haplotype, genotype), not about one variant.
+
+    The class then belongs to the combination only: ClinVar calls CFTR TG[13] together with T[5] pathogenic and TG[13]
+    alone benign. The index holds one row for each variant of such a record. A variant of the pseudoautosomal region is
+    listed on X and on Y and is still one variant.
+    """
+    alleles = connection.execute(
+        "SELECT DISTINCT chromosome, position, reference, alternate FROM clinvar_records "
+        "WHERE record_type = 'VCV' AND accession = ? LIMIT 20", (accession,)).fetchall()
+    on_x_and_y = len(alleles) == 2 and {a[0] for a in alleles} == {"X", "Y"} and alleles[0][2:] == alleles[1][2:]
+    return len(alleles) > 1 and not on_x_and_y
 
 
 def _file_identity(path: Path) -> tuple[int, int, int]:

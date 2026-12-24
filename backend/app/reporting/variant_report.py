@@ -118,10 +118,13 @@ def clinvar_by_variant(db: Session, analysis_id: UUID, variant_ids) -> dict[UUID
 
     ClinVar is read as an evidence source, not by the annotation tool, so its result is not in the
     annotation. The individual submissions (SCV) stay in the evidence list of the variant.
+    A variant can be in several records. The record of the variant alone counts, the best reviewed one first; a class
+    that was given to it only together with other variants is shown as such and is never read as its own class.
     """
     from backend.app.infrastructure.db.bulk import chunks
 
     found: dict[UUID, tuple[str, str]] = {}
+    best: dict[UUID, tuple[int, int]] = {}
     batches = [None] if variant_ids is None else chunks(dict.fromkeys(variant_ids), 5_000)
     for batch in batches:
         for variant_id, payload in db.execute(
@@ -131,9 +134,24 @@ def clinvar_by_variant(db: Session, analysis_id: UUID, variant_ids) -> dict[UUID
             ).order_by(Evidence.created_at, Evidence.id)
         ):
             payload = payload if isinstance(payload, dict) else {}
-            if payload.get("classification"):
-                found[variant_id] = (str(payload["classification"]), str(payload.get("review_status") or ""))
+            if not payload.get("classification"):
+                continue
+            shown, status = str(payload["classification"]), str(payload.get("review_status") or "")
+            combination = bool(payload.get("combination"))
+            weight = (0 if combination else 1, _review_weight(status))
+            if weight > best.get(variant_id, (-1, -1)):
+                best[variant_id] = weight
+                found[variant_id] = (f"Only together with another variant: {shown}" if combination else shown, status)
     return found
+
+
+def _review_weight(status: str) -> int:
+    """ClinVar's review stars."""
+    text = status.lower()
+    for stars, words in ((4, "practice guideline"), (3, "expert panel"), (2, "multiple submitters")):
+        if words in text:
+            return stars
+    return 1 if text.startswith("criteria provided") else 0
 
 
 def is_known_pathogenic(significance: object) -> bool:

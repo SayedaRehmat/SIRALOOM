@@ -14,7 +14,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   fetchPage: (params: { view: string; gene: string; maxAf: string; offset: number; limit: number }) => Promise<VariantPage>;
   refreshKey: string; selectedId: string; onSelect: (id: string) => void; onDownload: (format: "csv" | "json") => void;
 }) {
-  const { t, label } = useLanguage();
+  const { t, label, say } = useLanguage();
   const [scope, setScope] = useState<"candidates" | "coding" | "all">("candidates");
   const [gene, setGene] = useState("");
   const [maxAf, setMaxAf] = useState("");
@@ -98,7 +98,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
                     <td>{consequence(r.consequence)}</td>
                     <td><code>{protein(r.protein_change)}</code></td>
                     <td>{af(r.global_af)}{" "}{r.population_qc === "SOURCE_QC_FAILED" && <span className="badge danger qc-flag" title={t("variants.gnomadQcFailedHelp")}>{t("variants.gnomadQcFailed")}</span>}</td>
-                    <td title={String(r.clinvar_review_status || "")}>{r.clinvar_significance ? label(String(r.clinvar_significance)) : "—"}</td>
+                    <td title={String(r.clinvar_review_status || "")}>{r.clinvar_significance ? say(label(String(r.clinvar_significance))) : "—"}</td>
                     <td>{label(String(r.classification ?? "NOT_ASSESSED"))}</td>
                     <td><span className={`badge ${r.review_status === "APPROVED" || r.review_status === "SIGNED_OFF" ? "success" : "neutral"}`}>{label(String(r.review_status ?? "NOT_REVIEWED"))}</span></td>
                   </tr>
