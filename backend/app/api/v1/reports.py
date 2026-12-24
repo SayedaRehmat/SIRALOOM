@@ -323,10 +323,10 @@ def finalize(report_id: UUID, payload: ClassificationReviewRequest, db: Session 
             status_code=409,
             detail="Report version changed. Refresh the report before signing out.",
         )
-    case = db.get(Case, report.case_id)
+    # Locked and read again: a cancellation arriving at this moment waits, or is seen here.
+    case = db.get(Case, report.case_id, with_for_update=True, populate_existing=True)
     if case is None:
         raise HTTPException(status_code=404, detail="Report case not found")
-    db.refresh(case, with_for_update=True)   # a cancellation arriving at this moment waits, or is seen here
     if cancellation(case):
         raise HTTPException(status_code=409, detail=BLOCKED_TEXT)
     signed_artifact_id = uuid5(report.id, "siraloom:signed-report-pdf")

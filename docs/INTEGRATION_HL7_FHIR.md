@@ -14,6 +14,35 @@ results. Every message is stored in the message log (Settings → LIMS and hospi
    bundle over HTTPS. The destination host must also be listed in the installation setting
    `INTEGRATION_RESULT_ALLOWED_HOSTS` (file `.env` beside `siraloomctl`; then `./siraloomctl restart`).
 
+## Direct line for HL7 v2 orders (MLLP), without an interface engine
+
+Most LIMS send HL7 v2 over MLLP. SIRALOOM can receive it directly; an interface engine is then only needed to change the
+content of messages.
+
+1. Create an integration key in Settings, named for example "LIMS direct line".
+2. In the file `.env` beside `siraloomctl` set:
+
+   ```
+   LIMS_MLLP_PORT=2575
+   LIMS_MLLP_KEY=slk_...
+   LIMS_MLLP_ALLOWED_SOURCES=10.20.0.15
+   ```
+
+   `LIMS_MLLP_ALLOWED_SOURCES` holds the addresses of the LIMS (also networks such as `10.20.0.0/24`). MLLP has no password:
+   every other computer is refused.
+3. Encryption (recommended; necessary when the line leaves the laboratory network): put the certificate and its key in the
+   folder `tls` of the data directory, readable by the user with number 10001, and set
+   `LIMS_MLLP_TLS_CERT=/etc/siraloom/tls/lims.crt` and `LIMS_MLLP_TLS_KEY=/etc/siraloom/tls/lims.key`. With
+   `LIMS_MLLP_TLS_CLIENT_CA` the LIMS must also show a certificate.
+4. `./siraloomctl restart`, and open this port in the firewall for the LIMS only.
+5. Settings, "Connection of this installation", shows whether the line works.
+
+Kubernetes: section `lims` of `values.yaml`. The line is checked by the address it sees: with Docker in rootless mode, or a
+load balancer that hides the sender, enter the address of that gateway and limit the access in the firewall.
+
+If SIRALOOM cannot store a message, it closes the connection without an answer. The LIMS must keep an unanswered message
+and send it again (the usual setting); a message that arrived after all is recognised and never makes a second case.
+
 ## Orders in
 
 | | HL7 v2 | FHIR R4 |
@@ -27,6 +56,17 @@ Fields used: patient identifier (PID-3), name (PID-5), birth date (PID-7), sex (
 diagnoses (DG1-3); phenotypes as HPO-coded OBX values; specimen identifier, type and collection time (SPM-2, -4,
 -17). The order creates the case and specimen; the laboratory completes the ordered specimen with its VCF sample name (New case, ordered case), confirms the phenotypes and attaches the VCF
 (upload or import from laboratory storage).
+
+**Cancelled orders.** ORC-1 `CA`, `OC`, `DC` or `OD`, or a FHIR `ServiceRequest.status` of `revoked` or `entered-in-error`,
+cancels the order. The case shows it, no analysis is started and no report is signed. Nothing is deleted and a running
+analysis is not stopped. A person can choose "Continue the case" with a reason. Refused (`AE`): an unknown order number,
+another patient, a report that is already signed. Later messages for a cancelled order are refused until a person
+continues the case.
+
+**One order for each message.** A message with several orders, tests or patients is refused with a reason, so that none is lost.
+
+**Letters.** UTF-8, or the character set named in MSH-18 (for example `8859/1`). A message whose letters cannot be read is
+refused (`AR`), never stored with damaged names.
 
 A message is processed once per message control ID (MSH-10): a resent message returns the original
 acknowledgement; the same control ID with different content is refused. An updated order (ORC-1 `XO`/`SC`)
