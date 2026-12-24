@@ -91,11 +91,19 @@ def remove_bulk_rows(db, analysis_id: UUID) -> dict:
     keep_all = record["kept"] == "ALL"
     kept = set() if keep_all else {UUID(v) for v in record["kept"]}
     removed = {"annotations": 0, "population_observations": 0, "responses": 0, "response_bytes": 0}
+    last = None
     while not keep_all:
-        batch = list(db.scalars(select(Annotation.variant_id).where(
-            Annotation.analysis_id == analysis_id, Annotation.variant_id.not_in(kept)).distinct().limit(VARIANTS_PER_COMMIT)))
-        if not batch:
+        # In the order of the index, after the last batch: starting again at the front would pass every removed row again.
+        page = select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id)
+        if last is not None:
+            page = page.where(Annotation.variant_id > last)
+        found = list(db.scalars(page.distinct().order_by(Annotation.variant_id).limit(VARIANTS_PER_COMMIT)))
+        if not found:
             break
+        last = found[-1]
+        batch = [v for v in found if v not in kept]
+        if not batch:
+            continue
         known = set(db.scalars(select(ArchivedVariant.variant_id).where(
             ArchivedVariant.analysis_id == analysis_id, ArchivedVariant.variant_id.in_(batch))))
         new = [{"variant_id": v, "analysis_id": analysis_id} for v in batch if v not in known]
@@ -119,8 +127,9 @@ def remove_bulk_rows(db, analysis_id: UUID) -> dict:
         # The row stays: its checksum is part of the provenance.
         artifact.metadata_json = {**(artifact.metadata_json or {}), "archived_at": datetime.now(timezone.utc).isoformat()}
         db.commit()
-    record.update(status="DONE", finished_at=datetime.now(timezone.utc).isoformat(), removed=removed, kept_variants="ALL" if keep_all else len(kept))
-    analysis.archive = record
+    # A new object: changing the saved one in place is not noticed, and the page showed "requested" for up to an hour.
+    analysis.archive = {**record, "status": "DONE", "finished_at": datetime.now(timezone.utc).isoformat(), "removed": removed,
+                        "kept_variants": "ALL" if keep_all else len(kept)}
     AuditService(db).record(
         event_type="ANALYSIS_ARCHIVED", case_id=analysis.case_id, analysis_id=analysis.id, actor_type="SYSTEM",
         actor_id="archive", subject_type="ANALYSIS", subject_id=str(analysis.id), operation="ARCHIVE",

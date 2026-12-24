@@ -108,7 +108,9 @@ def _finished(db, lab, account, variants, name):
     return analysis
 
 
-def test_archiving_keeps_the_record_and_the_laboratory_counts(db):
+def test_archiving_keeps_the_record_and_the_laboratory_counts(db, monkeypatch):
+    monkeypatch.setattr("backend.app.domain.analysis_archive.VARIANTS_PER_COMMIT", 2)   # several batches
+    db.expire_on_commit = False   # as in the installed system
     lab, account = Lab(db), uuid4()
     variants = [Variant(id=uuid4(), genome_build="GRCh38", chromosome="chr1", position=i + 1, reference="A", alternate="G",
                         normalization_status="NORMALIZED", canonical_key=f"k{i}") for i in range(5)]
@@ -124,6 +126,8 @@ def test_archiving_keeps_the_record_and_the_laboratory_counts(db):
     db.commit()
     done = archive.remove_bulk_rows(db, first.id)
     assert (done["status"], done["annotations"], done["population_observations"], done["kept_variants"]) == ("DONE", 4, 4, 1)
+    db.expire_all()   # what is saved, not what this session remembers
+    assert db.get(type(first), first.id).archive["status"] == "DONE"
     assert list(db.scalars(select(Annotation.variant_id).where(Annotation.analysis_id == first.id))) == [variants[0].id]
     assert db.scalar(select(func.count()).select_from(Annotation).where(Annotation.analysis_id == second.id)) == 3
     assert db.scalar(select(func.count()).select_from(ArchivedVariant)) == 4
