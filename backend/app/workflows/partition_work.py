@@ -25,6 +25,7 @@ class PreparedAnnotation:
     response_path: str
     rows: dict[str, dict[str, Any]]
     quarantined: list[dict[str, Any]]
+    predictor_counts: dict[str, list[int]] = field(default_factory=dict)
 
 
 @dataclass
@@ -50,7 +51,10 @@ def annotate_partition(provider, batch: list, start: int, context: dict[str, Any
     wf._ensure_annotation_request_fingerprint(payloads, **identity)
     provenance = wf._annotation_response_provenance(payloads, provider.provider_id, provider.provider_version)
     path = wf._write_annotation_response(payloads, provenance, directory=Path(context["scratch"]), **identity)
+    from backend.app.domain.predictor_coverage import batch_counts
+
     return PreparedAnnotation(
+        predictor_counts=batch_counts(payloads, wf._plugin_names(provider)),
         provenance=dict(provenance),
         response_path=str(path),
         quarantined=wf._quarantined_records(payloads),

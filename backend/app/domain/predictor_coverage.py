@@ -94,22 +94,63 @@ def known_answer_probe(annotate, plugins: list[str], genome_build: str) -> dict[
     return result
 
 
-def coverage(db, analysis_id, plugins: list[str]) -> dict[str, Any]:
-    """Share of eligible annotated variants that each configured predictor actually scored."""
-    out: dict[str, Any] = {"plugins": {}, "failing": []}
-    if db.get_bind().dialect.name != "postgresql":
-        out["status"] = "NOT_RUN"
-        return out
+def _eligible(raw: dict[str, Any], plugin: str) -> bool:
+    """The same question as ``_ELIGIBLE_SQL``, for an annotation that is still in memory."""
+    if plugin in {"REVEL", "AlphaMissense"}:
+        return "missense_variant" in str(raw.get("effect") or "")
+    if plugin == "SpliceAI":
+        return raw.get("gene_symbol") is not None and all(
+            raw.get(side) is not None and len(str(raw[side])) <= 5 for side in ("ref", "alt"))
+    return True
+
+
+def batch_counts(raws: list[dict[str, Any]], plugins: list[str]) -> dict[str, list[int]]:
+    """Per predictor: variants of one batch it should score, and those it scored."""
+    counts = {}
     for plugin in plugins:
-        condition = _ELIGIBLE_SQL.get(plugin)
-        if condition is None:
+        if plugin not in _ELIGIBLE_SQL:
             continue
-        row = db.execute(text(
-            "SELECT count(*), count(*) FILTER (WHERE (payload->'raw'->'predictors'->:plugin) IS NOT NULL "
-            "AND json_typeof(payload->'raw'->'predictors'->:plugin) = 'object') "
-            f"FROM annotations WHERE analysis_id = :analysis AND {condition}"
-        ), {"plugin": plugin, "analysis": str(analysis_id)}).one()
-        eligible, scored = int(row[0]), int(row[1])
+        eligible = [raw for raw in raws if _eligible(raw, plugin)]
+        scored = sum(isinstance((raw.get("predictors") or {}).get(plugin), dict) for raw in eligible)
+        counts[plugin] = [len(eligible), scored]
+    return counts
+
+
+def _counts_of_batches(batches: dict[str, dict], plugins: list[str]) -> dict[str, tuple[int, int]] | None:
+    """The sum over all batches, or None when one of them was annotated before the counts were kept."""
+    kept = [item.get("predictor_counts") for item in batches.values()]
+    if not kept or any(not isinstance(item, dict) or any(p not in item for p in plugins) for item in kept):
+        return None
+    return {p: (sum(item[p][0] for item in kept), sum(item[p][1] for item in kept)) for p in plugins}
+
+
+def _counts_of_database(db, analysis_id, plugins: list[str]) -> dict[str, tuple[int, int]]:
+    """Reads every stored annotation once: about 10 minutes for each predictor of a genome when done one by one."""
+    columns = []
+    for n, plugin in enumerate(plugins):
+        columns.append(f"count(*) FILTER (WHERE {_ELIGIBLE_SQL[plugin]})")
+        columns.append(f"count(*) FILTER (WHERE {_ELIGIBLE_SQL[plugin]} "
+                       f"AND json_typeof(payload->'raw'->'predictors'->:plugin{n}) = 'object')")
+    row = db.execute(text(f"SELECT {', '.join(columns)} FROM annotations WHERE analysis_id = :analysis"),
+                     {"analysis": str(analysis_id), **{f"plugin{n}": p for n, p in enumerate(plugins)}}).one()
+    return {p: (int(row[2 * n]), int(row[2 * n + 1])) for n, p in enumerate(plugins)}
+
+
+def coverage(db, analysis_id, plugins: list[str], batches: dict[str, dict] | None = None) -> dict[str, Any]:
+    """Share of eligible annotated variants that each configured predictor actually scored.
+
+    The batches count while they are annotated. Reading a whole genome back from the database for this took
+    38 minutes on the laboratory server (two genomes at once); it is only done when a batch has no counts.
+    """
+    out: dict[str, Any] = {"plugins": {}, "failing": []}
+    plugins = [p for p in plugins if p in _ELIGIBLE_SQL]
+    counts = _counts_of_batches(batches or {}, plugins) if plugins else {}
+    if counts is None:
+        if db.get_bind().dialect.name != "postgresql":
+            out["status"] = "NOT_RUN"
+            return out
+        counts = _counts_of_database(db, analysis_id, plugins)
+    for plugin, (eligible, scored) in counts.items():
         share = scored / eligible if eligible else None
         low = (eligible >= MIN_ELIGIBLE and share is not None and share < MIN_COVERAGE) or (
             0 < eligible < MIN_ELIGIBLE and scored == 0 and eligible >= 3)

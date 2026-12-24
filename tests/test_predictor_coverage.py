@@ -49,3 +49,28 @@ def test_report_discloses_a_failing_predictor(metadata, named):
 
 def test_no_disclosure_when_predictors_work():
     assert disclosure({"predictor_check": {"known_answer": {"failing": []}, "coverage": {"failing": []}}}) == ""
+
+
+def test_coverage_is_counted_while_annotating_not_read_back():
+    from backend.app.domain.predictor_coverage import batch_counts, coverage
+
+    class NoDatabase:
+        def get_bind(self):
+            raise AssertionError("the whole genome must not be read again")
+    hit, miss = {"REVEL": {"score": .9}}, {"REVEL": None}
+    raws = [{"effect": "missense_variant", "predictors": hit}] * 6 + [{"effect": "missense_variant", "predictors": miss}] * 14 \
+        + [{"effect": "intron_variant", "predictors": miss}] * 50
+    batches = {str(n): {"status": "SUCCEEDED", "predictor_counts": batch_counts(raws, ["REVEL", "NMD"])} for n in range(3)}
+    result = coverage(NoDatabase(), "a", ["REVEL", "NMD"], batches)
+    assert result["plugins"] == {"REVEL": {"eligible": 60, "scored": 18, "coverage": 0.3, "status": "LOW_COVERAGE"}}
+    assert result["failing"] == ["REVEL"]
+
+
+def test_a_batch_without_counts_is_read_from_the_database():
+    """An analysis that was started before the counts were kept and is resumed now."""
+    from types import SimpleNamespace
+
+    from backend.app.domain.predictor_coverage import coverage
+    db = SimpleNamespace(get_bind=lambda: SimpleNamespace(dialect=SimpleNamespace(name="sqlite")))
+    batches = {"a": {"predictor_counts": {"REVEL": [5, 5]}}, "b": {}}
+    assert coverage(db, "a", ["REVEL"], batches)["status"] == "NOT_RUN"

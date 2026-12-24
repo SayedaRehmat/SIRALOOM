@@ -73,6 +73,7 @@ from backend.app.domain.profile_runtime_resources import (
     resolve_profile_runtime_resources,
 )
 from backend.app.domain.provider_registry import ProviderRegistryError, register_builtin_providers
+from backend.app.domain.predictor_coverage import batch_counts
 from backend.app.domain.reanalysis import (
     STEP_ORDER,
     mark_reanalysis_completed,
@@ -1703,6 +1704,10 @@ def _persist_annotation_batch_rows(
     bulk_insert(db, Annotation, new_rows)
     db.commit()
     return len(new_rows), len(rows)
+
+
+def _plugin_names(provider) -> list[str]:
+    return [str(item.get("name")) for item in (getattr(provider, "plugins", None) or [])]
 
 
 def _annotation_rows(payloads: list[dict], *, analysis, provider, resource, batch_key: str) -> dict[str, dict]:
@@ -3383,7 +3388,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     annotation_step.metadata_json = {**(annotation_step.metadata_json or {}), "trial": trial}
                     # Known answer for every configured predictor (REVEL, AlphaMissense, CADD, SpliceAI): three
                     # well-known missense variants must come back scored on this installation.
-                    plugin_names = [str(item.get("name")) for item in (getattr(provider, "plugins", None) or [])]
+                    plugin_names = _plugin_names(provider)
                     if plugin_names:
                         from backend.app.domain.predictor_coverage import known_answer_probe
 
@@ -3658,6 +3663,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         metadata={
                             "provider": provider.provider_id, "new_annotation_rows": new_count, "returned_rows": returned_rows,
                             "quarantined_records": prepared.quarantined if prepared is not None else _quarantined_records(payloads),
+                            "predictor_counts": prepared.predictor_counts if prepared is not None
+                            else batch_counts(payloads, _plugin_names(provider)),
                         },
                         commit=False,
                     )
@@ -3697,13 +3704,14 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         f"Annotation checkpoint reconciliation failed: expected {expected_count} rows, found {persisted_count}"
                     )
                 annotation_step.input_artifacts = [str(normalized_artifact.id)] if normalized_artifact else []
-                plugin_names = [str(item.get("name")) for item in (getattr(provider, "plugins", None) or [])]
+                plugin_names = _plugin_names(provider)
                 if plugin_names:
                     # Over the whole analysis: did each predictor score the variants it should?
                     from backend.app.domain.predictor_coverage import coverage as predictor_coverage
 
                     predictor_check = dict((annotation_step.metadata_json or {}).get("predictor_check") or {})
-                    predictor_check["coverage"] = predictor_coverage(db, analysis.id, plugin_names)
+                    predictor_check["coverage"] = predictor_coverage(
+                        db, analysis.id, plugin_names, (annotation_step.metadata_json or {}).get("batches"))
                     failing = sorted(set((predictor_check.get("known_answer") or {}).get("failing") or [])
                                      | set(predictor_check["coverage"].get("failing") or []))
                     predictor_check["failing"] = failing
