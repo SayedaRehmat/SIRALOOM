@@ -1,4 +1,4 @@
-# Final check, part 1 (without a paid server), 23 December 2026
+# Final check, part 1 (without a paid server), 23 and 24 December 2026
 
 Rule: write the right answer down first, run it in the running system, compare, and break it once. "Passed" means that
 the answer was right after the corrections listed here; what was not run is called **not tested**.
@@ -16,12 +16,13 @@ scripts or other programs use. Found with it: a planned follow-up could not be c
 | Area | Known answers | Result |
 |---|---|---|
 | Inheritance | 3 families, 17 planted variants: new, dominant, recessive (one and two variants), both variants from one parent, X-linked in boys and girls, father without data, ill and healthy relatives, a stranger as father | **Passed** after N89, N90; repeated on this version |
-| Following releases on the disk | Replaced versions of a source | Removal added (N104); automatic tests passed, **not yet tried on the screen** |
+| Following releases on the disk | Replaced versions of a source | **Passed** after N104, tried on the screen in English and Arabic: a reason is needed, versions in use are protected, only the director sees the button |
 | Relatives' results arrive late or are lost | Worker killed and queue emptied at the moment the analysis ended | **Passed** after N94 |
 | ACMG, automatic | 22 planted variants, 71 expected decisions: yes, no, at the limit; two expert panels | **70 of 71**, see below; after N91 |
 | ACMG, entered by a person | 26 criteria, every strength (101 values) and 8 combinations against the published point scale | **109 of 109**. PP5 and BP6 are retired by ClinGen and cannot be used |
 | Settings | Case access, independent second person, laboratory identity, candidate rule (0.2%), test codes, result delivery, loss-of-function list, gene list for PP2/BP1/BS2/PM1, expert-panel scope, phenotype species | **Passed**, each changed and then seen in the next step, after N93 |
-| Setting "accepted caller pipelines" | | Covered by automatic tests; not repeated by hand in this check |
+| Setting "accepted caller pipelines" | One DRAGEN version removed and added again on the Settings page, the same file uploaded each time | **Passed**: accepted, then "review needed", then accepted |
+| Patient features | Exact term, more specific term, term that does not fit, feature that is absent, contradiction, code that does not exist | **Passed** after N109: matches and mismatch exactly as expected from the HPO files; the wrong entries are refused in English and Arabic |
 | Order to delivered result | HL7 order in English, FHIR order in Arabic, wrong test code, changed order, order number of another patient, receiver switched off and on again | **Passed** after N95 to N98: gene, HGVS, zygosity, class and PDF arrived in both messages |
 | Reanalysis | A new gnomAD release in which the reported variant has 1% | **Passed**: both signed cases in the inbox, PM2 "met" became "not met", signed report unchanged; after N99 |
 | Data sources present, missing, damaged, unused | | See `PRACTICE_BY_ROLE_2026-12-23.md` |
@@ -35,10 +36,18 @@ Both give no point. It is left as it is, because no score exists.
 |---|---|
 | Disk too small before the start | Refused in plain words, the case waits and starts by itself when there is room |
 | Disk full during normalisation and during annotation | **Passed** after N101: named in plain words, Resume gives exactly the result of an undisturbed run. Later steps do not write to this disk |
-| Worker killed, database restarted, queue restarted, power loss, each at 6 steps (24 runs) | **Running**; results are added when it ends |
+| Worker killed, database restarted, queue restarted, power loss, each at 6 steps (24 runs) | First round: 21 recovered by themselves with exactly the result of an undisturbed run; 3 were refused at the start with a wrong message (N107). The search also found N106 and N108. After the corrections 9 runs were repeated (queue restart at all 6 steps, power loss at 2, database restart at 1): **all passed, identical**. The other 15 were not repeated after the corrections |
+| Not enough disk space, then room again | The waiting case started by itself; another waiting case was cancelled with the button |
 | Receiver of results switched off | Kept and sent again |
 
-## 4. Not tested in this part
+## 4. Repeated on the final version (commit a259d21)
+
+ACMG automatic 70 of 71 (the same difference) and entered by a person 109 of 109; patient features; 9 failure runs; HL7 order
+in English and FHIR order in Arabic to the delivered report (through the programming interface; the pages were checked in the first round).
+The three families were repeated one version earlier; only the check of patient features changed after that.
+Not repeated: the other settings, reanalysis with a new gnomAD, disk full during an analysis.
+
+## 5. Not tested in this part
 
 * A complete genome or exome on this version, a family genome, many genomes at once, restart of the database during a genome (part 2, paid server).
 * Exomiser itself: it does not fit on this machine. Here a stand-in was used; the real program ran on the laboratory server with version rc64.
