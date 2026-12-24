@@ -101,6 +101,7 @@ from backend.app.domain.storage_profiles import (
 )
 from backend.app.domain.sample_call import combine_repeated_records
 from backend.app.domain.variant_identity import canonical_key, normalize_build, stable_variant_uuid
+from backend.app.domain.file_check import earlier_profile
 from backend.app.domain.record_sieve import sieve_summary, sieve_vcf
 from backend.app.domain.vcf_tools import (
     MULTIALLELIC_OVERLAP_POLICY,
@@ -1992,7 +1993,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             try:
                 # Records that break the specification on their own are set aside (listed, disclosed,
                 # review required); the rest of the file is analysed. File-level faults still block.
-                record_sieve = sieve_vcf(
+                earlier = earlier_profile(input_artifact, input_path)
+                record_sieve = {"profile": earlier, "path": input_path, "applied": False} if earlier else sieve_vcf(
                     input_path,
                     analysis_scratch_dir(analysis.id) / "record-sieve",
                     bcftools_executable=settings.bcftools_executable,
@@ -2011,6 +2013,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         "validation": validation_status,
                         "warning_codes": profile.get("warning_codes", []),
                         "validation_profile": profile,
+                        **({"checked_at_upload": True} if earlier else {}),
                         **({"record_sieve": sieve_summary(record_sieve)} if record_sieve["applied"] else {}),
                     },
                 )

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.config import settings
+from backend.app.domain.file_check import KEY as CHECKED_PROFILE, to_keep
 from backend.app.domain.artifact_integrity import verify_artifact_file
 from backend.app.domain.case_intake import case_status_after_vcf_upload
 from backend.app.domain.enums import ArtifactType
@@ -172,6 +173,7 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
 
             if kind == "VCF":
                 result = validate_vcf(artifact_path)
+                kept = to_keep(artifact, (result.metadata or {}).pop("_strict_profile", None))
                 specimen = db.get(Specimen, artifact.specimen_id) if artifact.specimen_id else None
                 if result.sample_names and specimen is None:
                     from backend.app.domain.ingestion import ValidationResult
@@ -196,6 +198,9 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
                         "VCF_REFERENCE_DECLARATION_MISMATCH",
                     )
                 metadata["validation"] = _validation_payload(result)
+                metadata.pop(CHECKED_PROFILE, None)
+                if result.status == "VALID" and kept:
+                    metadata[CHECKED_PROFILE] = kept
                 if result.status == "VALID" and not result.sample_names:
                     metadata["workflow_eligibility"] = "SITE_LEVEL_ONLY"
                     artifact.validation_status = "VALID_SITE_ONLY"

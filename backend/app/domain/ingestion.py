@@ -391,6 +391,8 @@ def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
             "compression": compression,
             "warning_codes": strict_profile["warning_codes"],
             **({"record_sieve": record_sieve} if record_sieve else {}),
+            # Taken out by the caller and kept beside the file, so that the analysis need not repeat the check.
+            **({} if sieve["applied"] else {"_strict_profile": strict_profile}),
         }
         return ValidationResult(
             "VALID",
