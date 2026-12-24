@@ -12,7 +12,7 @@ results. Every message is stored in the message log (Settings → LIMS and hospi
    "WES_GRCh38_STANDARD"}]}`. Orders with unmapped codes are refused.
 3. **Result delivery** (`RESULT_DELIVERY` policy). HL7 v2 ORU^R01 over HTTPS or MLLP (TLS), or the FHIR R4 Genomics
    bundle over HTTPS. The destination host must also be listed in the installation setting
-   `INTEGRATION_RESULT_ALLOWED_HOSTS`.
+   `INTEGRATION_RESULT_ALLOWED_HOSTS` (file `.env` beside `siraloomctl`; then `./siraloomctl restart`).
 
 ## Orders in
 

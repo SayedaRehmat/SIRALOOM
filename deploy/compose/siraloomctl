@@ -170,6 +170,10 @@ GENEBE_ENABLED=false
 GNOMAD_ENABLED=false
 REFERENCE_REMOTE_ENABLED=false
 
+# Computers that may receive signed results (LIMS or interface engine), names separated by commas. Empty: results are not sent.
+# See LIMS_AND_HOSPITAL_INTEGRATION.md. After a change: ./siraloomctl restart
+INTEGRATION_RESULT_ALLOWED_HOSTS=
+
 # At least two worker slots: a long resource qualification (for example parsing a ClinVar XML
 # release) must not hold up VCF validation and analyses on a small server.
 # Analyses at the same time: half the processors, and no more than one per 6 GB of memory.
@@ -379,6 +383,7 @@ RESOURCE_STAGING_LOCAL_SOURCE_ROOTS=/data/references
 LAB_IMPORT_ROOTS=/data/lab-storage
 MAX_LARGE_ARTIFACT_BYTES=214748364800
 STORAGE_CAPACITY_PREFLIGHT_ENABLED=true
+INTEGRATION_RESULT_ALLOWED_HOSTS=
 CELERY_CONCURRENCY=$(parallel_analyses "$processors" "$memory_gb")
 PARTITION_SCHEDULER_CPU_CAPACITY=$processors
 PARTITION_SCHEDULER_MEMORY_MB=$(( memory_gb * 512 ))

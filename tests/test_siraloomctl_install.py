@@ -74,3 +74,9 @@ def test_an_upgrade_adds_only_settings_the_installation_never_had(tmp_path):
     assert (tmp_path / "data/lab-storage").is_dir()
     before = env_file.read_text()
     assert "New settings" not in run() and env_file.read_text() == before
+
+
+def test_the_customer_package_tells_how_to_connect_a_lims():
+    build = (ROOT / "deploy/build-release.sh").read_text()
+    assert "LIMS_AND_HOSPITAL_INTEGRATION.md" in build and (ROOT / "docs/INTEGRATION_HL7_FHIR.md").is_file()
+    assert (ROOT / "deploy/compose/siraloomctl").read_text().count("INTEGRATION_RESULT_ALLOWED_HOSTS=") == 2   # new and upgraded

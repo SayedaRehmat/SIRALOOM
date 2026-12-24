@@ -26,8 +26,8 @@ Which form to choose:
 | Your site | Use |
 |---|---|
 | One server, Docker allowed | Docker (sections 2 to 6) |
-| Docker not allowed, university or national computing centre, Slurm cluster | Apptainer / Singularity (section 9) |
-| Hospital Kubernetes platform | Helm chart (section 8) |
+| Docker not allowed, university or national computing centre, Slurm cluster | Apptainer / Singularity (section 10) |
+| Hospital Kubernetes platform | Helm chart (section 9) |
 
 ## 2. Install
 
@@ -107,7 +107,14 @@ names any that are missing. Place reference packages under
 3. population frequencies (gnomAD release);
 4. ACMG/AMP rule specification (ClinGen SVI-aligned).
 
-## 6. Operations
+## 6. Connect the LIMS or hospital system (optional)
+
+SIRALOOM receives orders and returns signed results as HL7 v2 or FHIR R4. The steps for your LIMS supplier are in
+`LIMS_AND_HOSPITAL_INTEGRATION.md` beside this guide. In short: create an integration key in Settings, map your test codes,
+enter the address of the LIMS in Settings and in `INTEGRATION_RESULT_ALLOWED_HOSTS` (file `.env`), restart, and send one
+test order. Every LIMS uses its own codes and message variants: plan a connection test together with the supplier.
+
+## 7. Operations
 
 | Task | Command |
 |---|---|
@@ -123,7 +130,7 @@ object-storage bucket): a backup on the same disk does not survive a disk failur
 it. Schedule a daily `siraloomctl backup`. Test a
 restore at least once per quarter on a separate machine.
 
-## 7. Clinical-use boundary
+## 8. Clinical-use boundary
 
 SIRALOOM provides decision support for qualified laboratory professionals. It is
 not a regulatory-cleared diagnostic device. Classification, reportability and
@@ -132,7 +139,7 @@ for patient care, your laboratory must validate it for its assay, under its
 accreditation framework (for example CAP/CLIA, ISO 15189 or IVDR in-house
 exemption). The validation documentation in `docs/validation` supports that work.
 
-## 8. Kubernetes installation (larger laboratories and hospital clusters)
+## 9. Kubernetes installation (larger laboratories and hospital clusters)
 
 ```bash
 helm install siraloom ./helm/siraloom -n siraloom --create-namespace \
@@ -160,7 +167,7 @@ Without internet access, load `images/siraloom-images-<version>.tar.gz` into you
 
 Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure Files or EFS.
 
-## 9. Apptainer / Singularity installation (no Docker, no root)
+## 10. Apptainer / Singularity installation (no Docker, no root)
 
 Use a normal account (a service account), not root. The commands are the same as with Docker:
 
@@ -176,7 +183,7 @@ export SIRALOOM_ENGINE=apptainer     # only needed when Docker is installed too
 - Users open `https://<server>:8443`: without root, ports below 1024 are not available. Set `INSTALL_HTTPS_PORT`
   before `install` to choose another port.
 - Database, queue and API listen on the server itself only (127.0.0.1). Port 8000 must be free.
-- `backup`, `restore`, `upgrade`, `doctor`, `status` and `logs` work as described in section 6.
+- `backup`, `restore`, `upgrade`, `doctor`, `status` and `logs` work as described in section 7.
 
 `./siraloomctl supervise` starts everything and restarts any service that stops. Run it as a service so it also
 starts after a reboot (`loginctl enable-linger <account>` once, by the administrator):

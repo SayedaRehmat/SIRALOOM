@@ -6,6 +6,7 @@
 # Produces dist/siraloom-<version>.tar.gz containing:
 #   siraloom-<version>/            installation directory for the customer server
 #     docker-compose.yml Caddyfile siraloomctl VERSION license-public-key INSTALL.md
+#     LIMS_AND_HOSPITAL_INTEGRATION.md LICENSED_DATA.md
 #     images/siraloom-images-<version>.tar.gz   (offline / air-gapped installation)
 #   SHA256SUMS
 set -euo pipefail
@@ -52,6 +53,8 @@ docker save \
 
 cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/siraloomctl deploy/compose/apptainer-engine deploy/compose/smoke-test.sh "$BUNDLE/"
 cp docs/product/INSTALLATION_GUIDE.md "$BUNDLE/INSTALL.md"
+cp docs/INTEGRATION_HL7_FHIR.md "$BUNDLE/LIMS_AND_HOSPITAL_INTEGRATION.md"
+cp docs/LICENSED_RESOURCES.md "$BUNDLE/LICENSED_DATA.md"
 cp -r deploy/helm "$BUNDLE/helm"
 # The chart in the package installs exactly this release.
 sed -i -E "s/^version: .*/version: $VERSION/; s/^appVersion: .*/appVersion: \"$VERSION\"/" "$BUNDLE/helm/siraloom/Chart.yaml"
