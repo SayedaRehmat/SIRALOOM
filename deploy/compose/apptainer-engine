@@ -64,6 +64,7 @@ D="${SIRALOOM_DATA_DIR:?}"
 LISTEN="127.0.0.1${SIRALOOM_CLUSTER_ADDRESS:+,$SIRALOOM_CLUSTER_ADDRESS}"
 PG_PORT="${SIRALOOM_POSTGRES_PORT:-15432}" REDIS_PORT="${SIRALOOM_REDIS_PORT:-16379}"
 WEB_PORT="${SIRALOOM_WEB_PORT:-13000}" API_PORT=8000   # 8000: siraloomctl asks the API there
+[[ -z "${LIMS_MLLP_PORT:-}" ]] || SERVICES+=(lims)   # the direct line for HL7 v2 orders
 STATE="$D/run"; mkdir -p "$STATE" "$D/logs"
 
 image() {
@@ -73,7 +74,7 @@ image() {
     proxy) echo "${SIRALOOM_PROXY_IMAGE:-caddy:2.8-alpine}" ;;
     frontend) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-web:$SIRALOOM_VERSION" ;;
     worker) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-worker:$SIRALOOM_VERSION${SIRALOOM_WORKER_VARIANT:-}" ;;
-    api|beat) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-api:$SIRALOOM_VERSION" ;;
+    api|beat|lims) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-api:$SIRALOOM_VERSION" ;;
     *) die "Unknown service $1" ;;
   esac
 }
@@ -97,7 +98,7 @@ describe() {
       printf 'REDISCLI_AUTH=%s\n' "$REDIS_PASSWORD" | private_file "$STATE/redis.env"
       ARGS+=(--env-file "$STATE/redis.env" --bind "$D/redis:/data" --pwd /data --bind "$STATE/redis.conf:/etc/siraloom-redis.conf:ro")
       CMD=(redis-server /etc/siraloom-redis.conf --appendonly yes --bind ${LISTEN//,/ } --port "$REDIS_PORT") ;;
-    api|worker|beat)
+    api|worker|beat|lims)
       mkdir -p "$D/scratch/tmp"
       { cat "$ENV_FILE"; cat <<VALUES; } | private_file "$STATE/backend-$host.env"
 
@@ -112,9 +113,11 @@ VALUES
              --bind "$D/artifacts:/data/siraloom/artifacts" --bind "$D/references:/data/references:ro"
              --bind "${SIRALOOM_LAB_STORAGE_DIR:-$D/lab-storage}:/data/lab-storage:ro"
              --bind "$D/resource-cache:/data/siraloom/resource-cache" --bind "$D/scratch:/data/siraloom/scratch"
-             --bind "$D/license:/etc/siraloom/license:ro" --bind "$D/beat:/data/siraloom/beat")
+             --bind "$D/license:/etc/siraloom/license:ro" --bind "$D/beat:/data/siraloom/beat" --bind "$D/tls:/etc/siraloom/tls:ro")
+      mkdir -p "$D/tls"
       case "$1" in
         api) CMD=(sh /app/scripts/start_api.sh) ;;
+        lims) CMD=(python -m backend.app.integration.mllp_listener) ;;
         worker) CMD=(sh /app/scripts/start_worker.sh) ;;
         beat) CMD=(celery -A backend.app.infrastructure.queue.celery_app.celery_app beat --loglevel=INFO
                    --schedule=/data/siraloom/beat/celerybeat-schedule --pidfile=) ;;
@@ -208,7 +211,7 @@ up() {
   for service in postgres redis; do start_service "$service"; done
   for service in postgres redis; do wait_for "$service"; done
   start_service api; wait_for api
-  for service in worker beat frontend proxy; do start_service "$service"; done
+  for service in worker beat frontend proxy ${LIMS_MLLP_PORT:+lims}; do start_service "$service"; done
 }
 
 down() { local i; for ((i=${#SERVICES[@]}-1; i>=0; i--)); do stop_service "${SERVICES[i]}"; done; }

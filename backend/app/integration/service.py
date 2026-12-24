@@ -43,13 +43,17 @@ class OrderRejected(ValueError):
 
 # --------------------------------------------------------------------------- credentials
 
+def hash_key(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
 def create_credential(db: Session, *, organization_id: UUID, name: str, created_by: UUID):
     from backend.app.infrastructure.db.models import IntegrationCredential
 
     raw = KEY_PREFIX + secrets.token_urlsafe(32)
     row = IntegrationCredential(
         id=uuid4(), organization_id=organization_id, name=name.strip()[:100] or "LIMS",
-        key_sha256=hashlib.sha256(raw.encode()).hexdigest(), key_prefix=raw[:10], created_by=created_by,
+        key_sha256=hash_key(raw), key_prefix=raw[:10], created_by=created_by,
         created_at=_now(),
     )
     db.add(row)
@@ -88,19 +92,58 @@ def case_priority_of_order(value: str | None) -> str | None:
     return "URGENT" if code in {"S", "A", "STAT", "ASAP", "URGENT"} else "ROUTINE"
 
 
+def cancel_order(db: Session, *, credential, order: dict[str, Any], protocol: str):
+    """Record that the orderer withdrew an order. Returns the Case. Raises OrderRejected.
+
+    Nothing is deleted and no running analysis is stopped: from now on SIRALOOM starts no analysis and signs no report
+    of the case until a person of the laboratory decides to continue (domain.order_cancellation).
+    """
+    from backend.app.domain.order_cancellation import cancellation
+    from backend.app.infrastructure.audit.service import AuditService
+    from backend.app.infrastructure.db.models import Analysis, Case, Report
+
+    placer = str(order.get("placer_order_number") or "").strip()
+    case = db.scalar(select(Case).where(Case.organization_id == credential.organization_id,
+                                        Case.case_identifier == placer).with_for_update())
+    context = (case.clinical_context or {}) if case is not None else {}
+    if case is None or not context.get("lims_order"):
+        raise OrderRejected(f"Order number {placer!r} is not known; nothing was cancelled")
+    known = str((context.get("patient") or {}).get("medical_record_number")
+                or (context["lims_order"].get("patient") or {}).get("identifier") or "").strip()
+    sent = str((order.get("patient") or {}).get("identifier") or "").strip()
+    if known and sent != known:
+        raise OrderRejected(f"Order number {placer!r} belongs to a case of another patient; nothing was cancelled")
+    if db.scalar(select(Report.id).join(Analysis, Analysis.id == Report.analysis_id).where(
+            Analysis.case_id == case.id, Report.signed_artifact_id.is_not(None)).limit(1)):
+        raise OrderRejected(f"Order {placer!r} cannot be cancelled: its report is already signed")
+    if cancellation(case):
+        return case
+    entry = {"at": _now().isoformat(), "reason": order.get("cancel_reason") or None,
+             "sending_application": order.get("sending_application"),
+             "message_control_id": order.get("message_control_id")}
+    case.clinical_context = {**context, "lims_order": {**context["lims_order"], "cancelled": entry}}
+    AuditService(db).record(event_type="LIMS_ORDER_CANCELLED", case_id=case.id, analysis_id=None, actor_type="SYSTEM",
+                            actor_id=f"integration:{credential.name}", subject_type="CASE", subject_id=str(case.id),
+                            operation="UPDATE", after_state={"placer_order_number": placer, "protocol": protocol, **entry})
+    return case
+
+
 def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: str):
     """Create (or find) the case for an order. Returns the Case. Raises OrderRejected."""
     from backend.app.domain.laboratory_policy import order_test_code_entry
+    from backend.app.domain.order_cancellation import cancellation
     from backend.app.infrastructure.audit.service import AuditService
     from backend.app.infrastructure.db.models import Case, Specimen
 
+    if (order.get("order_control") or "").upper() in hl7v2.CANCEL_ORDER_CONTROLS:
+        return cancel_order(db, credential=credential, order=order, protocol=protocol)
     organization_id = credential.organization_id
     test = order.get("test") or {}
     mapping = order_test_code_entry(db, organization_id, test.get("code") or "", test.get("system") or "")
     if mapping is None:
         raise OrderRejected(f"Test code {test.get('code')!r} is not mapped in the laboratory's test-code list (Settings)")
     if (order.get("order_control") or "NW").upper() not in {"NW", "XO", "SC"}:
-        raise OrderRejected(f"Order control {order.get('order_control')!r} is not supported; cancel orders in SIRALOOM")
+        raise OrderRejected(f"Order control {order.get('order_control')!r} is not supported; use NW, XO, SC or CA")
     placer = str(order.get("placer_order_number") or "").strip()
     case = db.scalar(select(Case).where(Case.organization_id == organization_id, Case.case_identifier == placer))
     patient = order.get("patient") or {}
@@ -111,6 +154,10 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
             # Never put one patient's details on another patient's case.
             raise OrderRejected(f"Order number {placer!r} already belongs to a case of another patient; "
                                 "check the order number or the patient number")
+        if cancellation(case):
+            # A late or repeated order message must not quietly bring a withdrawn order back.
+            raise OrderRejected(f"Order {placer!r} was cancelled; the laboratory can continue it in SIRALOOM, "
+                                "or send a new order number")
     full_name = " ".join(p for p in (patient.get("given_name"), patient.get("family_name")) if p) or None
     context = {
         "patient": {"full_name": full_name, "date_of_birth": patient.get("date_of_birth"),
@@ -134,6 +181,9 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
         if priority is not None:
             case.priority = priority
         # An updated order (XO/SC) refreshes the order details; the laboratory's own case data is kept.
+        earlier = ((case.clinical_context or {}).get("lims_order") or {}).get("cancelled")
+        if earlier:   # cancelled once and continued by a person: that history stays
+            context["lims_order"]["cancelled"] = earlier
         case.clinical_context = {**(case.clinical_context or {}), **context}
         if context["clinical_indication"] and not case.clinical_context.get("indication"):
             case.clinical_context = {**case.clinical_context, "indication": context["clinical_indication"]}
@@ -157,6 +207,12 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
                  operation="CREATE", after_state={"placer_order_number": placer, "test": test, "protocol": protocol,
                                                   "resource_profile_id": mapping.get("resource_profile_id")})
     return case
+
+
+def _accepted_text(order: dict[str, Any], case) -> str:
+    if (order.get("order_control") or "").upper() in hl7v2.CANCEL_ORDER_CONTROLS:
+        return f"Order {case.case_identifier} cancelled"
+    return f"Order accepted as case {case.case_identifier}"
 
 
 def receive_hl7_order(db: Session, *, credential, text: str) -> tuple[str, str]:
@@ -188,7 +244,7 @@ def receive_hl7_order(db: Session, *, credential, text: str) -> tuple[str, str]:
         case = accept_order(db, credential=credential, order=order, protocol="HL7V2")
         row.case_id = case.id
         ack, code = hl7v2.acknowledgement(message, code="AA", control_id=ack_id,
-                                          text=f"Order accepted as case {case.case_identifier}"), "AA"
+                                          text=_accepted_text(order, case)), "AA"
     except (hl7v2.HL7ParseError, OrderRejected) as exc:
         db.rollback()
         row.status, row.error = "REJECTED", str(exc)
@@ -203,6 +259,17 @@ def receive_hl7_order(db: Session, *, credential, text: str) -> tuple[str, str]:
         previous = _existing_message(db, credential.organization_id, "INBOUND", message.control_id)
         return (previous.response or ack), ("AA" if previous and previous.status == "ACCEPTED" else code)
     return ack, code
+
+
+def receive_hl7_bytes(db: Session, *, credential, data: bytes) -> tuple[bytes, str]:
+    """The same for a message as it came over the line; the answer is written in the sender's character set."""
+    try:
+        text, codec = hl7v2.decode(data)
+    except hl7v2.HL7ParseError as exc:
+        return hl7v2.acknowledgement(None, code="AR", text=str(exc), raw_control_id=hl7v2.control_id_of(data),
+                                     control_id=f"SL{uuid4().hex[:16].upper()}").encode("ascii", "replace"), "AR"
+    ack, code = receive_hl7_order(db, credential=credential, text=text)
+    return ack.encode(codec, "replace"), code
 
 
 def order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
@@ -250,11 +317,16 @@ def _order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         if str(c.get("code") or "").startswith("HP:")
     ]
     requester = request.get("requester") or {}
+    status = str(request.get("status") or "active").lower()
+    if status not in {"active", "revoked", "entered-in-error"}:
+        raise OrderRejected(f"ServiceRequest.status {status!r} is not an order; send active, or revoked to cancel")
+    cancels = status != "active"
     return {
         "message_control_id": request.get("id") or placer,
         "message_type": "FHIR ServiceRequest",
         "placer_order_number": placer,
-        "order_control": "NW",
+        "order_control": "CA" if cancels else "NW",
+        "cancel_reason": ((request.get("statusReason") or {}).get("text")) or None,
         "priority": request.get("priority") or "",
         "test": {"code": coding.get("code"), "text": coding.get("display") or "", "system": coding.get("system") or ""},
         "patient": {
@@ -275,7 +347,8 @@ def _order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
 
 def receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> tuple[dict[str, Any], int]:
     """Process a FHIR order bundle; returns (OperationOutcome, HTTP status). Commits."""
-    from backend.app.infrastructure.db.models import IntegrationMessage
+    from backend.app.domain.order_cancellation import cancellation
+    from backend.app.infrastructure.db.models import Case, IntegrationMessage
 
     def outcome(severity: str, text: str) -> dict[str, Any]:
         return {"resourceType": "OperationOutcome",
@@ -293,6 +366,10 @@ def receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> tu
     previous = _existing_message(db, credential.organization_id, "INBOUND", control_id)
     if previous is not None:
         if previous.status == "ACCEPTED":
+            case = db.get(Case, previous.case_id) if previous.case_id else None
+            if order["order_control"] == "NW" and case is not None and cancellation(case):
+                return outcome("error", f"Order {order['placer_order_number']!r} was cancelled; the laboratory can continue it "
+                                        "in SIRALOOM, or send a new order number"), 422
             return json.loads(previous.response or "{}"), 200
         db.delete(previous)
         db.flush()
@@ -303,7 +380,7 @@ def receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> tu
     try:
         case = accept_order(db, credential=credential, order=order, protocol="FHIR")
         row.case_id = case.id
-        result, status = outcome("information", f"Order accepted as case {case.case_identifier}"), 201
+        result, status = outcome("information", _accepted_text(order, case)), 201
     except OrderRejected as exc:
         db.rollback()
         row.status, row.error = "REJECTED", str(exc)

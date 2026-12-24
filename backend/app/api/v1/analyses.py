@@ -31,6 +31,7 @@ from backend.app.auth.principal import (
 from backend.app.config import settings
 from backend.app.platform.license import require_module_license
 from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
+from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
 from backend.app.domain.schemas import AnalysisCreate
 from backend.app.domain.storage_capacity import (
@@ -343,6 +344,8 @@ def start_analysis_run(db: Session, analysis: Analysis, organization_id: UUID) -
             "capacity_preflight": configuration.get("capacity_preflight"),
         }
 
+    if cancellation(db.get(Case, analysis.case_id)):
+        raise HTTPException(status_code=409, detail=BLOCKED_TEXT)
     if getattr(analysis, "archive", None):
         raise HTTPException(status_code=409, detail="This analysis is archived. Start a reanalysis instead.")
     if current_status not in {"CREATED", "FAILED", "RESOURCE_FAILURE", "BLOCKED"}:

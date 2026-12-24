@@ -187,6 +187,8 @@ export const ENUM_AR: Record<string, string> = {
   INHERITANCE_ASSESSMENT_RECORDED: "سُجل تقييم الوراثة",
   LABORATORY_POLICY_APPROVED: "اعتُمدت سياسة المختبر",
   LIMS_ORDER_RECEIVED: "وصل طلب من نظام المختبر",
+  LIMS_ORDER_CANCELLED: "ألغى المستشفى الطلب",
+  CANCELLED_ORDER_CONTINUED: "تابع المختبر الحالة رغم إلغاء الطلب",
   LIMS_ORDER_UPDATED: "حُدّث طلب نظام المختبر",
   LIMS_RESULT_DELIVERED: "سُلمت النتيجة إلى نظام المختبر",
   LIMS_RESULT_DELIVERY_FAILED: "فشل تسليم النتيجة إلى نظام المختبر",

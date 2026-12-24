@@ -28,6 +28,7 @@ from backend.app.domain.artifact_integrity import (
     verify_artifact_file,
 )
 from backend.app.domain.enums import AnalysisStatus
+from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
 from backend.app.domain.report_integrity import (
     REPORT_CONTENT_INTEGRITY_VERSION,
     has_valid_draft_artifact,
@@ -325,6 +326,9 @@ def finalize(report_id: UUID, payload: ClassificationReviewRequest, db: Session 
     case = db.get(Case, report.case_id)
     if case is None:
         raise HTTPException(status_code=404, detail="Report case not found")
+    db.refresh(case, with_for_update=True)   # a cancellation arriving at this moment waits, or is seen here
+    if cancellation(case):
+        raise HTTPException(status_code=409, detail=BLOCKED_TEXT)
     signed_artifact_id = uuid5(report.id, "siraloom:signed-report-pdf")
     signed_filename = f"report_v{report.report_version}_signed.pdf"
     try:

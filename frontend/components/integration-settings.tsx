@@ -38,14 +38,17 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
   const load = useCallback(async () => {
     if (!canEdit) return;
     try {
-      const [c, m, p] = await Promise.all([
+      const [c, m, p, l] = await Promise.all([
         apiFetch("/integration/credentials"), apiFetch("/integration/messages?limit=100"), apiFetch("/laboratory-policies"),
+        apiFetch("/integration/connection").catch(() => null),
       ]);
+      setConnection(l);
       setCredentials(c ?? []); setMessages(m ?? []); setPolicies(p ?? []);
     } catch (e) { setNotice(e instanceof Error ? e.message : t("integration.loadFailed")); }
   }, [apiFetch, canEdit, t]);
   useEffect(() => { void load(); }, [load]);
 
+  const [connection, setConnection] = useState<any>(null);
   if (!canEdit) return null;
   const active = (key: string) => policies.find((p) => p.policy_key === key && p.status === "ACTIVE");
   const codesPolicy = active("ORDER_TEST_CODES");
@@ -99,6 +102,14 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
       <div className="keyline"><span>HL7 v2 (OML^O21 / ORM^O01)</span><code>POST /api/v1/integration/hl7v2</code></div>
       <div className="keyline"><span>FHIR R4 (ServiceRequest bundle)</span><code>POST /api/v1/integration/fhir/orders</code></div>
     </div>
+    {connection && <>
+      <h3 className="settings-subhead">{t("integration.connection")}</h3>
+      <div className="context-list">
+        <div className="keyline"><span>{t("integration.line")}</span><span>{!connection.mllp.enabled ? t("integration.lineOff")
+          : <>{t(connection.mllp.answers ? "integration.lineAnswers" : "integration.lineSilent")} <bdi>{connection.mllp.port}</bdi> · {t(connection.mllp.encrypted ? "integration.lineEncrypted" : "integration.linePlain")} · {t("integration.lineFrom")} <bdi>{connection.mllp.allowed_sources.join(", ") || "—"}</bdi>{!connection.mllp.key_valid && <strong> · {t("integration.lineKeyInvalid")}</strong>}</>}</span></div>
+        <div className="keyline"><span>{t("integration.resultHosts")}</span><span>{connection.result_hosts.length ? <bdi>{connection.result_hosts.join(", ")}</bdi> : t("integration.resultHostsNone")}</span></div>
+      </div>
+    </>}
     {notice && <div className="toast" role="status"><span style={{ whiteSpace: "pre-line" }}>{notice}</span><button className="ghost" type="button" aria-label={t("review.dismiss")} onClick={() => setNotice("")}>×</button></div>}
 
     <h3 className="settings-subhead">{t("integration.keys")}</h3>

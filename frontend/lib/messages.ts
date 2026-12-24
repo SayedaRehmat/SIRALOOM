@@ -1587,6 +1587,23 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "order.cancelled"
+  | "order.cancelledOn"
+  | "order.cancelReason"
+  | "order.cancelledHelp"
+  | "order.continue"
+  | "order.continueAsk"
+  | "integration.connection"
+  | "integration.line"
+  | "integration.lineOff"
+  | "integration.lineAnswers"
+  | "integration.lineSilent"
+  | "integration.lineKeyInvalid"
+  | "integration.lineFrom"
+  | "integration.lineEncrypted"
+  | "integration.linePlain"
+  | "integration.resultHosts"
+  | "integration.resultHostsNone"
   | "workspace.preparingStep"
   | "workspace.reanalysisEarlier"
   | "workspace.reanalysisCoversAll"
@@ -2503,6 +2520,23 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "order.cancelled": "Order cancelled",
+    "order.cancelledOn": "The hospital cancelled this order on",
+    "order.cancelReason": "Reason given:",
+    "order.cancelledHelp": "No analysis of this case is started and no report is signed. An analysis that is already running is not stopped; you can cancel it on the Analysis page.",
+    "order.continue": "Continue the case",
+    "order.continueAsk": "Why does the laboratory continue although the order was cancelled? The reason is kept in the audit log.",
+    "integration.connection": "Connection of this installation",
+    "integration.line": "Direct line for HL7 v2 orders (MLLP)",
+    "integration.lineOff": "Switched off. To use it, the administrator sets LIMS_MLLP_PORT, LIMS_MLLP_KEY and LIMS_MLLP_ALLOWED_SOURCES in the settings file of the server.",
+    "integration.lineAnswers": "Working, port",
+    "integration.lineSilent": "Switched on but not answering, port",
+    "integration.lineKeyInvalid": "Its integration key is missing or revoked: orders are refused.",
+    "integration.lineFrom": "Accepts orders from",
+    "integration.lineEncrypted": "encrypted (TLS)",
+    "integration.linePlain": "not encrypted: use it only inside the laboratory network",
+    "integration.resultHosts": "Signed results may be sent to",
+    "integration.resultHostsNone": "No computer yet (INTEGRATION_RESULT_ALLOWED_HOSTS is empty)",
     "workspace.preparingStep": "Being prepared: the variants are registered",
     "workspace.reanalysisEarlier": "Earlier notices of this case",
     "workspace.reanalysisCoversAll": "One reanalysis uses all present data. It answers these notices too.",
@@ -4776,6 +4810,23 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "order.cancelled": "أُلغي الطلب",
+    "order.cancelledOn": "ألغى المستشفى هذا الطلب في",
+    "order.cancelReason": "السبب المذكور:",
+    "order.cancelledHelp": "لن يبدأ أي تحليل لهذه الحالة ولن يُوقَّع أي تقرير. لا يُوقَف تحليل قيد التشغيل؛ يمكنك إلغاؤه في صفحة التحليل.",
+    "order.continue": "متابعة الحالة",
+    "order.continueAsk": "لماذا يتابع المختبر رغم إلغاء الطلب؟ يُحفظ السبب في سجل التدقيق.",
+    "integration.connection": "اتصال هذا التثبيت",
+    "integration.line": "الخط المباشر لطلبات HL7 v2 (MLLP)",
+    "integration.lineOff": "متوقف. لاستخدامه يضبط مسؤول النظام LIMS_MLLP_PORT وLIMS_MLLP_KEY وLIMS_MLLP_ALLOWED_SOURCES في ملف إعدادات الخادم.",
+    "integration.lineAnswers": "يعمل، المنفذ",
+    "integration.lineSilent": "مُشغَّل لكنه لا يستجيب، المنفذ",
+    "integration.lineKeyInvalid": "مفتاح التكامل مفقود أو ملغى: تُرفض الطلبات.",
+    "integration.lineFrom": "يقبل الطلبات من",
+    "integration.lineEncrypted": "مشفّر (TLS)",
+    "integration.linePlain": "غير مشفّر: استخدمه داخل شبكة المختبر فقط",
+    "integration.resultHosts": "يجوز إرسال النتائج الموقّعة إلى",
+    "integration.resultHostsNone": "لا يوجد جهاز بعد (INTEGRATION_RESULT_ALLOWED_HOSTS فارغ)",
     "workspace.preparingStep": "قيد التحضير: يجري تسجيل المتغيرات",
     "workspace.reanalysisEarlier": "إشعارات سابقة لهذه الحالة",
     "workspace.reanalysisCoversAll": "إعادة تحليل واحدة تستخدم كل البيانات الحالية، وتجيب عن هذه الإشعارات أيضًا.",

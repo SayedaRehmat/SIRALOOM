@@ -46,7 +46,7 @@ async def receive_hl7(request: Request, db: Session = Depends(get_db), authoriza
     body = await request.body()
     if len(body) > MAX_MESSAGE_BYTES:
         raise HTTPException(status_code=413, detail="HL7 message is too large")
-    ack, code = service.receive_hl7_order(db, credential=credential, text=body.decode("utf-8", "replace"))
+    ack, code = service.receive_hl7_bytes(db, credential=credential, data=body)
     return Response(content=ack, media_type=HL7_MEDIA_TYPE, status_code=400 if code == "AR" else 200)
 
 
@@ -132,6 +132,33 @@ def _message_out(r, *, include_payload: bool = False) -> dict:
     if include_payload:
         out.update({"payload": r.payload, "response": r.response})
     return out
+
+
+@admin_router.get("/integration/connection")
+def connection_state(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """How this installation is connected (file .env): the direct line for orders and where results may be sent."""
+    import socket
+
+    from backend.app.config import settings
+    from backend.app.infrastructure.db.models import IntegrationCredential
+
+    require_role(principal, INTEGRATION_ADMIN_ROLES)
+    port = settings.lims_mllp_port.strip()
+    line = {"enabled": bool(port), "port": port or None}
+    if port:
+        try:
+            socket.create_connection((settings.lims_mllp_host, int(port)), timeout=2).close()
+            answers = True
+        except (OSError, ValueError):
+            answers = False
+        key = db.scalar(select(IntegrationCredential).where(
+            IntegrationCredential.key_sha256 == service.hash_key(settings.lims_mllp_key.strip())))
+        mine = key is not None and key.organization_id == principal.organization_id
+        line.update({"answers": answers, "encrypted": bool(settings.lims_mllp_tls_cert),
+                     "allowed_sources": [p.strip() for p in settings.lims_mllp_allowed_sources.split(",") if p.strip()],
+                     "key_name": key.name if mine else None, "key_valid": bool(key is not None and key.revoked_at is None)})
+    return {"mllp": line, "result_hosts": [
+        h.strip() for h in settings.integration_result_allowed_hosts.split(",") if h.strip()]}
 
 
 @admin_router.get("/integration/messages")

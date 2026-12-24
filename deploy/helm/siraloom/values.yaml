@@ -77,4 +77,15 @@ web:
   replicas: 2
   resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
 
+# Direct line for HL7 v2 orders (MLLP) from the LIMS. FHIR and HTTPS orders need nothing here.
+lims:
+  enabled: false
+  port: 2575
+  allowedSources: ""            # addresses or networks of the LIMS, for example 10.20.0.15 or 10.20.0.0/24
+  keySecret: ""                 # existing Secret with LIMS_MLLP_KEY, an integration key made in Settings
+  tlsSecret: ""                 # existing TLS Secret (tls.crt, tls.key); empty: no encryption on this line
+  verifyClient: false           # true: the LIMS must show a certificate of the authority ca.crt in tlsSecret
+  serviceType: LoadBalancer     # or NodePort
+  serviceAnnotations: {}
+
 extraEnv: {}                    # additional SIRALOOM settings (KEY: value)

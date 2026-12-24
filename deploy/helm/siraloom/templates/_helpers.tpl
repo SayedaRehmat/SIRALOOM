@@ -24,6 +24,10 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
 - name: REDIS_URL
   value: "redis://:$(REDIS_PASSWORD)@{{ include "siraloom.fullname" . }}-redis:6379/0"
+{{- if .Values.lims.enabled }}
+- name: LIMS_MLLP_KEY
+  valueFrom: { secretKeyRef: { name: {{ required "lims.keySecret is required when lims.enabled=true" .Values.lims.keySecret }}, key: LIMS_MLLP_KEY } }
+{{- end }}
 {{- end -}}
 {{- define "siraloom.dataMounts" -}}
 - { name: data, mountPath: /data/siraloom/artifacts, subPath: artifacts }

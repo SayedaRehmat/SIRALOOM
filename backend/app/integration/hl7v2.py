@@ -14,6 +14,7 @@ This module only parses and builds messages; it has no database or network acces
 from __future__ import annotations
 
 import base64
+import codecs
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -21,6 +22,10 @@ from typing import Any
 SEGMENT_SEPARATOR = "\r"
 DEFAULT_ENCODING = "^~\\&"
 ORDER_MESSAGE_TYPES = frozenset({"OML^O21", "ORM^O01"})
+
+
+# ORC-1 codes that withdraw an order: cancel request, cancelled, discontinue request, discontinued.
+CANCEL_ORDER_CONTROLS = frozenset({"CA", "OC", "DC", "OD"})
 
 
 class HL7ParseError(ValueError):
@@ -115,6 +120,50 @@ def parse(text: str) -> Message:
     return message
 
 
+def _codec(charset: str) -> str | None:
+    """The Python codec for an MSH-18 character set (HL7 table 0211), or None when it names none we know."""
+    name = charset.split("~")[0].strip().upper()
+    if name in {"", "ASCII", "UNICODE", "UNICODE UTF-8", "UTF-8", "UTF8"}:
+        return "utf-8"
+    if name.startswith("8859/"):
+        name = "ISO-8859-" + name[5:]
+    try:
+        return codecs.lookup(name).name
+    except LookupError:
+        return None
+
+
+def control_id_of(data: bytes) -> str:
+    """MSH-10 of a message that cannot be read otherwise, so that the refusal names it."""
+    header = data.strip(b"\x0b\r\n ").split(b"\r")[0].split(b"\n")[0].decode("latin-1")
+    fields = header.split(header[3]) if len(header) > 3 and header.startswith("MSH") else []
+    return fields[9] if len(fields) > 9 else ""
+
+
+def decode(data: bytes) -> tuple[str, str]:
+    """The text of a received message and the character set it was written in.
+
+    A name must never be stored with damaged letters: bytes that fit neither UTF-8 nor the character set
+    the message names in MSH-18 are refused. UTF-8 is tried first because interface engines often convert
+    a message to UTF-8 and leave MSH-18 as it was; text of another character set is practically never valid UTF-8.
+    """
+    try:
+        return data.decode("utf-8"), "utf-8"
+    except UnicodeDecodeError:
+        pass
+    header = data.strip(b"\x0b\r\n ").split(b"\r")[0].split(b"\n")[0].decode("latin-1")
+    fields = header.split(header[3]) if len(header) > 3 else []
+    charset = fields[17] if len(fields) > 17 else ""
+    codec = _codec(charset)
+    if codec is None or codec == "utf-8":
+        raise HL7ParseError(f"The letters of this message cannot be read (MSH-18 character set: {charset or 'not given'}); "
+                            "send UTF-8, or name the character set in MSH-18")
+    try:
+        return data.decode(codec), codec
+    except UnicodeDecodeError as exc:
+        raise HL7ParseError(f"The message is not written in the character set of MSH-18 ({charset})") from exc
+
+
 def escape(value: Any) -> str:
     """Escape HL7 delimiters in free text (HL7 v2 section 2.7)."""
     text = "" if value is None else str(value)
@@ -130,7 +179,7 @@ def _msh(*, sending_app: str, sending_facility: str, receiving_app: str, receivi
          message_type: str, control_id: str, version: str = "2.5.1") -> str:
     return "|".join(["MSH", DEFAULT_ENCODING, escape(sending_app), escape(sending_facility),
                      escape(receiving_app), escape(receiving_facility), timestamp(), "",
-                     message_type, escape(control_id), "P", version])
+                     message_type, escape(control_id), "P", version, *[""] * 5, "UNICODE UTF-8"])
 
 
 def acknowledgement(message: Message | None, *, code: str, text: str = "", control_id: str,
@@ -163,8 +212,15 @@ def order_from_message(message: Message) -> dict[str, Any]:
     if message.message_type not in ORDER_MESSAGE_TYPES:
         raise HL7ParseError(f"Unsupported message type {message.message_type}; expected OML^O21 or ORM^O01")
     msh, pid, orc, obr = (message.first(name) for name in ("MSH", "PID", "ORC", "OBR"))
-    if pid is None or obr is None:
+    control = (message.component_of(orc, 1) or "NW").upper()
+    cancels = control in CANCEL_ORDER_CONTROLS
+    if pid is None or (obr is None and not cancels):   # a cancellation may name the order in ORC alone
         raise HL7ParseError("An order needs PID and OBR segments")
+    # Only one order fits one case: a second one in the same message must never be dropped without a word.
+    orders = {message.component_of(s, 2) for name in ("ORC", "OBR") for s in message.all(name)} - {""}
+    tests = {message.component_of(s, 4) for s in message.all("OBR")} - {""}
+    if len(message.all("PID")) > 1 or len(orders) > 1 or len(tests) > 1:
+        raise HL7ParseError("This message holds more than one order; send one message for each order")
     placer = message.component_of(orc, 2) or message.component_of(obr, 2)
     if not placer:
         raise HL7ParseError("ORC-2 or OBR-2 placer order number is required")
@@ -172,7 +228,7 @@ def order_from_message(message: Message) -> dict[str, Any]:
     if not patient_id:
         raise HL7ParseError("PID-3 patient identifier is required")
     test_code = message.component_of(obr, 4, 1)
-    if not test_code:
+    if not test_code and not cancels:
         raise HL7ParseError("OBR-4 universal service identifier (test code) is required")
     birth = message.component_of(pid, 7)[:8]
     spm = message.first("SPM")
@@ -194,7 +250,8 @@ def order_from_message(message: Message) -> dict[str, Any]:
         "sending_facility": msh.field(4) if msh else "",
         "placer_order_number": placer,
         "filler_order_number": message.component_of(orc, 3) or message.component_of(obr, 3),
-        "order_control": message.component_of(orc, 1) or "NW",
+        "order_control": control,
+        "cancel_reason": message.component_of(orc, 16, 2) or message.component_of(orc, 16, 1),
         # HL7 v2.5.1: TQ1-9 priority, before that ORC-7.6 / OBR-27.6, and OBR-5 (S = stat, A = as soon as possible).
         "priority": next((p for p in (message.component_of(message.first("TQ1"), 9), message.component_of(orc, 7, 6),
                                       message.component_of(obr, 27, 6), message.component_of(obr, 5)) if p), ""),

@@ -39,6 +39,8 @@ require_env() {
   set -a; source "$ENV_FILE"
   # ":443" names no server, so the own certificate must be made for the address that is opened (Caddyfile, tls_any).
   if [[ "${SIRALOOM_SITE_ADDRESS:-}" == :* && "${SIRALOOM_TLS:-internal}" == internal ]]; then SIRALOOM_TLS_MODE="${SIRALOOM_TLS_MODE:-any}"; fi
+  # The direct line to the LIMS runs only when a port is set.
+  COMPOSE_PROFILES="${LIMS_MLLP_PORT:+lims}"
   set +a
 }
 secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-48}"; }
@@ -174,6 +176,16 @@ REFERENCE_REMOTE_ENABLED=false
 # See LIMS_AND_HOSPITAL_INTEGRATION.md. After a change: ./siraloomctl restart
 INTEGRATION_RESULT_ALLOWED_HOSTS=
 
+# Direct line for HL7 v2 orders (MLLP), usual port 2575. Empty port: switched off. The key is an integration key made in
+# Settings; the sources are the addresses of the LIMS, separated by commas, for example 10.20.0.15 or 10.20.0.0/24.
+LIMS_MLLP_PORT=
+LIMS_MLLP_KEY=
+LIMS_MLLP_ALLOWED_SOURCES=
+# Encryption: file names in the folder tls of the data directory, for example /etc/siraloom/tls/lims.crt
+LIMS_MLLP_TLS_CERT=
+LIMS_MLLP_TLS_KEY=
+LIMS_MLLP_TLS_CLIENT_CA=
+
 # At least two worker slots: a long resource qualification (for example parsing a ClinVar XML
 # release) must not hold up VCF validation and analyses on a small server.
 # Analyses at the same time: half the processors, and no more than one per 6 GB of memory.
@@ -215,8 +227,12 @@ wait_ready() {
   die "SIRALOOM did not become ready. Inspect: ./siraloomctl logs api"
 }
 
-cmd_start() { require_env; "${COMPOSE[@]}" up -d; wait_ready; }
-cmd_stop() { require_env; "${COMPOSE[@]}" down; }
+cmd_start() {
+  require_env
+  [[ -n "${LIMS_MLLP_PORT:-}" ]] || COMPOSE_PROFILES=lims "${COMPOSE[@]}" stop lims >/dev/null 2>&1 || true   # switched off since the last start
+  "${COMPOSE[@]}" up -d; wait_ready
+}
+cmd_stop() { require_env; COMPOSE_PROFILES=lims "${COMPOSE[@]}" down; }
 cmd_status() { require_env; "${COMPOSE[@]}" ps; }
 cmd_logs() { require_env; "${COMPOSE[@]}" logs --tail=200 -f "$@"; }
 cmd_doctor() { require_env; "${COMPOSE[@]}" exec -T api siraloom doctor; }
@@ -281,7 +297,7 @@ cmd_backup() {
   # must describe the same moment. Stop api/worker/beat for the copy and restart the ones that
   # were running. Interrupted analyses resume from their last completed partition.
   local writers=() svc
-  for svc in api worker beat; do
+  for svc in lims api worker beat; do
     [[ -n "$("${COMPOSE[@]}" ps -q --status running "$svc" 2>/dev/null)" ]] && writers+=("$svc")
   done
   if (( ${#writers[@]} )); then
@@ -348,6 +364,7 @@ cmd_restore() {
   local orgs
   orgs=$("${COMPOSE[@]}" exec -T postgres psql -U siraloom -d siraloom -tAc "SELECT count(*) FROM organizations" 2>/dev/null || echo 0)
   [[ "${orgs// /}" == "0" || -z "${orgs// /}" ]] || die "Refusing to restore over an installation that already contains data."
+  [[ -z "${LIMS_MLLP_PORT:-}" ]] || "${COMPOSE[@]}" stop lims   # no order may arrive while data are replaced
   "${COMPOSE[@]}" stop api worker beat frontend proxy
   "${COMPOSE[@]}" exec -T postgres pg_restore -U siraloom -d siraloom --clean --if-exists --no-owner < "$src/database.dump"
   if [[ -d "$src/files" ]]; then
@@ -384,6 +401,9 @@ LAB_IMPORT_ROOTS=/data/lab-storage
 MAX_LARGE_ARTIFACT_BYTES=214748364800
 STORAGE_CAPACITY_PREFLIGHT_ENABLED=true
 INTEGRATION_RESULT_ALLOWED_HOSTS=
+LIMS_MLLP_PORT=
+LIMS_MLLP_KEY=
+LIMS_MLLP_ALLOWED_SOURCES=
 CELERY_CONCURRENCY=$(parallel_analyses "$processors" "$memory_gb")
 PARTITION_SCHEDULER_CPU_CAPACITY=$processors
 PARTITION_SCHEDULER_MEMORY_MB=$(( memory_gb * 512 ))

@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,6 +25,7 @@ from backend.app.domain.clinical_input_snapshot import clinical_changes_since
 from backend.app.domain.case_workspace import CaseUpdate, SpecimenCreate, SpecimenPloidyEvidenceCreate
 from backend.app.domain.sample_ploidy_policy import PloidyPolicyValidationError, parse_sample_ploidy_evidence
 from backend.app.domain.enums import CaseStatus
+from backend.app.domain.order_cancellation import cancellation, keep_lims_order
 from backend.app.domain.schemas import CaseCreate
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import Analysis, Assay, Case, CaseAccessGrant, Specimen, SpecimenPloidyEvidenceRevision
@@ -60,7 +61,7 @@ def _case_payload(db: Session, case: Case) -> dict:
     ).all()
     return {
         "case_id": str(case.id), "case_identifier": case.case_identifier, "organization_id": str(case.organization_id),
-        "status": case.status, "stage": _stage(db, case, analyses[0] if analyses else None), "priority": case.priority, "language": case.language, "clinical_context": case.clinical_context or {},
+        "status": case.status, "stage": _stage(db, case, analyses[0] if analyses else None), "priority": case.priority, "order_cancelled": cancellation(case), "language": case.language, "clinical_context": case.clinical_context or {},
         "created_by": str(case.created_by), "created_at": case.created_at.isoformat(), "updated_at": case.updated_at.isoformat(),
         "assays": [{
             "assay_id": str(assay.id), "name": assay.name,
@@ -180,6 +181,8 @@ def update_case(case_id: UUID, payload: CaseUpdate, db: Session = Depends(get_db
     # clinical question, so editing them does not propose reanalysis of completed analyses.
     def _interpretive(context):
         return {k: v for k, v in (context or {}).items() if k not in IDENTITY_CONTEXT_KEYS}
+    if payload.clinical_context is not None:
+        payload.clinical_context = keep_lims_order(payload.clinical_context, case.clinical_context)
     clinical_context_changed = payload.clinical_context is not None and _interpretive(payload.clinical_context) != _interpretive(case.clinical_context)
     if payload.language is not None:
         case.language = payload.language
@@ -198,6 +201,34 @@ def update_case(case_id: UUID, payload: CaseUpdate, db: Session = Depends(get_db
             reason=f"Clinical context for case {case.case_identifier} changed; completed analyses may require reanalysis.",
             metadata={"before": before["clinical_context"], "after": case.clinical_context or {}, "previous_updated_at": before_updated_at},
         )
+    db.commit()
+    return _case_payload(db, case)
+
+
+class ContinueCancelledOrder(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/{case_id}/continue-cancelled-order")
+def continue_cancelled_order(case_id: UUID, payload: ContinueCancelledOrder, db: Session = Depends(get_db),
+                             principal: Principal = Depends(get_current_principal)):
+    """The hospital withdrew the order, but the laboratory decides to go on (for example a mistaken cancellation)."""
+    case = db.get(Case, case_id, with_for_update=True)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    require_case_permission(case, principal, db, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    entry = cancellation(case)
+    if entry is None:
+        raise HTTPException(status_code=409, detail="The order of this case is not cancelled")
+    decision = {"at": datetime.now(UTC).isoformat(), "by": str(principal.user_id), "reason": payload.reason.strip()}
+    order = {**case.clinical_context["lims_order"], "cancelled": {**entry, "continued": decision}}
+    case.clinical_context = {**case.clinical_context, "lims_order": order}
+    AuditService(db).record(
+        event_type="CANCELLED_ORDER_CONTINUED", case_id=case.id, analysis_id=None, actor_type="HUMAN",
+        actor_id=str(principal.user_id), subject_type="CASE", subject_id=str(case.id), operation="UPDATE",
+        before_state={"cancelled": entry}, after_state={"continued": decision}, reason=decision["reason"],
+    )
     db.commit()
     return _case_payload(db, case)
 

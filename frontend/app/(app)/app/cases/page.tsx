@@ -493,7 +493,7 @@ export default function Cases() {
               const intakeIncomplete = ["DRAFT", "SPECIMEN_REGISTERED", "ARTIFACT_UPLOADED", "VALIDATING", "INVALID"].includes(String(item.status).toUpperCase()) || !(item.specimens?.length);
               return (
                 <tr key={item.case_id}>
-                  <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link>{item.priority === "URGENT" && <span className="badge-urgent">{t("caseTabs.urgent")}</span>}</td>
+                  <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link>{item.priority === "URGENT" && <span className="badge-urgent">{t("caseTabs.urgent")}</span>}{(item as any).order_cancelled && <span className="badge-urgent">{t("order.cancelled")}</span>}</td>
                   <td>{pretty((item as any).stage ?? item.status)}</td>
                   <td>{item.specimens?.length ?? 0}</td>
                   <td>{latestAnalysis ? pretty(latestAnalysis.status) : <span className="muted">—</span>}</td>

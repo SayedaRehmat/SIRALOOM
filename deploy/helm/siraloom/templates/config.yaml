@@ -46,6 +46,18 @@ data:
   PARTITION_SCHEDULER_CPU_CAPACITY: {{ .Values.worker.partitionCpuCapacity | quote }}
   PARTITION_SCHEDULER_MEMORY_MB: {{ .Values.worker.partitionMemoryMb | quote }}
   TMPDIR: /data/siraloom/scratch
+  {{- if .Values.lims.enabled }}
+  LIMS_MLLP_PORT: {{ .Values.lims.port | quote }}
+  LIMS_MLLP_HOST: {{ include "siraloom.fullname" . }}-lims
+  LIMS_MLLP_ALLOWED_SOURCES: {{ required "lims.allowedSources is required when lims.enabled=true" .Values.lims.allowedSources | quote }}
+  {{- if .Values.lims.tlsSecret }}
+  LIMS_MLLP_TLS_CERT: /etc/siraloom/tls/tls.crt
+  LIMS_MLLP_TLS_KEY: /etc/siraloom/tls/tls.key
+  {{- if .Values.lims.verifyClient }}
+  LIMS_MLLP_TLS_CLIENT_CA: /etc/siraloom/tls/ca.crt
+  {{- end }}
+  {{- end }}
+  {{- end }}
   {{- range $k, $v := .Values.extraEnv }}
   {{ $k }}: {{ $v | quote }}
   {{- end }}

@@ -193,6 +193,8 @@ export const SERVER_TEXT_RULES = [
   r("(HP:\\d+) does not exist in the installed Human Phenotype Ontology \\((.+?)\\)\\. Check the code, or choose the finding by its name\\.", "الرمز $1 غير موجود في إصدار HPO المثبت ($2). تحقق من الرمز أو اختر العلامة باسمها."),
   r("(.+?) is already recorded as present\\. Remove that entry first, or give both entries the date of the visit\\.", "$1 مسجلة بالفعل على أنها موجودة. احذف ذلك الإدخال أولًا، أو أضف تاريخ الزيارة إلى الإدخالين."),
   r("(.+?) is already recorded as not present\\. Remove that entry first, or give both entries the date of the visit\\.", "$1 مسجلة بالفعل على أنها غير موجودة. احذف ذلك الإدخال أولًا، أو أضف تاريخ الزيارة إلى الإدخالين."),
+  r("The hospital cancelled this order\\. To go on, choose \"Continue the case\" on the case page and give the reason\\.", "ألغى المستشفى هذا الطلب. للمتابعة اختر «متابعة الحالة» في صفحة الحالة واذكر السبب."),
+  r("The order of this case is not cancelled", "طلب هذه الحالة غير ملغى"),
   r("A report of this analysis is signed, so it cannot be cancelled\\. Start a reanalysis instead\\.", "وُقّع تقرير لهذا التحليل، لذلك لا يمكن إلغاؤه. ابدأ إعادة تحليل بدلًا من ذلك."),
   r("No analysis worker answered\\. Start the worker service, then start again\\.", "لم تستجب أي خدمة تحليل. شغّل خدمة التحليل ثم أعد البدء."),
   r("a worker answered and ran the checks", "استجابت خدمة التحليل ونفذت الفحوص"),

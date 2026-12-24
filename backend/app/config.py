@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     worker_scratch_root: str = "/data/siraloom/scratch"
     # Hosts the laboratory's result-delivery policy may send signed reports to (LIMS / interface engine).
     integration_result_allowed_hosts: str = ""
+    # Direct line for HL7 v2 orders (MLLP), served by backend.app.integration.mllp_listener. Empty port: switched off.
+    lims_mllp_port: str = ""
+    lims_mllp_key: str = ""                 # an integration key made in Settings; it names the laboratory
+    lims_mllp_allowed_sources: str = ""     # addresses or networks of the LIMS, separated by commas
+    lims_mllp_tls_cert: str = ""
+    lims_mllp_tls_key: str = ""
+    lims_mllp_tls_client_ca: str = ""       # when set, the LIMS must show a certificate of this authority
+    lims_mllp_host: str = "127.0.0.1"       # where the API finds the listener, to show whether it answers
     storage_capacity_preflight_enabled: bool = False
     analysis_artifact_output_multiplier: float = Field(default=1.0, gt=0)
     analysis_scratch_multiplier: float = Field(default=2.0, gt=0)

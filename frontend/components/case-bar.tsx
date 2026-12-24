@@ -21,6 +21,7 @@ export function CaseBar() {
   const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string; archive?: { status?: string } | null; clinical_changes?: string[]; gene_panel?: { names: string[]; gene_count: number } | null }>>([]);
   const [role, setRole] = useState("");
   const [priority, setPriority] = useState("ROUTINE");
+  const [cancelled, setCancelled] = useState<{ at?: string; reason?: string | null } | null>(null);
   const [place, setPlace] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [analysisId, setAnalysisId] = useState("");
@@ -54,6 +55,7 @@ export function CaseBar() {
       const rows = (Array.isArray(data?.analyses) ? data.analyses : []).slice().sort((a: any, b: any) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
       setAnalyses(rows);
       setPriority(data?.priority ?? "ROUTINE");
+      setCancelled(data?.order_cancelled ?? null);
       if (data?.case_identifier) { setIdentifier(data.case_identifier); window.localStorage.setItem("siraloom.case_identifier", data.case_identifier); }
       const stored = window.localStorage.getItem("siraloom.analysis_id") ?? "";
       if (rows.length && !rows.some((r: any) => r.analysis_id === stored)) {
@@ -88,6 +90,15 @@ export function CaseBar() {
     try {
       const result: any = await apiJson(`/cases/${caseId}/priority`, { method: "POST", body: JSON.stringify({ priority: priority === "URGENT" ? "ROUTINE" : "URGENT" }) });
       setPriority(result.priority);
+    } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
+  };
+  const continueCase = async () => {
+    setNotice("");
+    const reason = window.prompt(t("order.continueAsk"))?.trim();
+    if (!reason) return;
+    try {
+      await apiJson(`/cases/${caseId}/continue-cancelled-order`, { method: "POST", body: JSON.stringify({ reason }) });
+      setCancelled(null);
     } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
   };
   const archive = async () => {
@@ -128,6 +139,7 @@ export function CaseBar() {
           : ["SUCCEEDED", "CANCELLED", "FAILED"].includes(currentStatus ?? "") && <button type="button" className="case-bar-action" onClick={archive} title={t("caseTabs.archivedHelp")}>{t("caseTabs.archive")}</button>}
         {notice && <span className="case-bar-note" role="alert">{notice}</span>}
       </div>
+      {cancelled && <p className="case-bar-warning" role="alert"><strong>{t("order.cancelledOn")} {cancelled.at ? new Date(cancelled.at).toLocaleString(uiLocale()) : "—"}.</strong> {cancelled.reason && <>{t("order.cancelReason")} <bdi>{cancelled.reason}</bdi>. </>}{t("order.cancelledHelp")} {canGenerateOrEvaluateReports(role) && <button type="button" className="case-bar-action" onClick={() => void continueCase()}>{t("order.continue")}</button>}</p>}
       {current?.gene_panel && <p className="case-bar-panel">{t("caseTabs.onlyPanel")} <bdi>{current.gene_panel.names.join(", ")}</bdi> ({current.gene_panel.gene_count} {t("panels.genesStored")}). {t("caseTabs.onlyPanelHelp")}</p>}
       {(current?.clinical_changes ?? []).length > 0 && <p className="case-bar-warning" role="status">{t("caseTabs.changed")} {(current?.clinical_changes ?? []).map((c) => t(`caseTabs.changed.${c}` as TranslationKey)).join(", ")}. {t("caseTabs.changedHelp")} <Link href="/app/case/analysis?start=1">{t("caseTabs.changedStart")}</Link></p>}
       <nav className="case-tabs" aria-label={t("caseTabs.label")}>
