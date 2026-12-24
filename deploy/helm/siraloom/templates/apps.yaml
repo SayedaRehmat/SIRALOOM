@@ -16,7 +16,9 @@ spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
-      initContainers: {{- include "siraloom.migrate" . | nindent 8 }}
+      initContainers:
+        {{- include "siraloom.folders" . | nindent 8 }}
+        {{- include "siraloom.migrate" . | nindent 8 }}
       containers:
         - name: api
           image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
@@ -59,7 +61,9 @@ spec:
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       terminationGracePeriodSeconds: 600
-      initContainers: {{- include "siraloom.migrate" . | nindent 8 }}
+      initContainers:
+        {{- include "siraloom.folders" . | nindent 8 }}
+        {{- include "siraloom.migrate" . | nindent 8 }}
       containers:
         - name: worker
           image: "{{ .Values.image.registry }}/siraloom-worker:{{ .Values.image.tag }}{{ .Values.image.workerVariant }}"

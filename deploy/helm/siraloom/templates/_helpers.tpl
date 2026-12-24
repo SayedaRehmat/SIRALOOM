@@ -75,3 +75,21 @@ securityContext:
   env: {{- include "siraloom.backendEnv" . | nindent 4 }}
   envFrom: [{ configMapRef: { name: {{ include "siraloom.fullname" . }}-config } }]
 {{- end -}}
+
+{{- /* The folders are made by SIRALOOM's own user. Kubernetes would make them for a subPath as root, and then nothing can
+       be written on storage that ignores fsGroup (NFS, hostPath). */ -}}
+{{- define "siraloom.folders" -}}
+- name: folders
+  image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  command:
+    - sh
+    - -c
+    - |
+      cd /volume || exit 1
+      for folder in artifacts resource-cache scratch; do
+        mkdir -p "$folder" 2>/dev/null
+        [ -w "$folder" ] || { echo "The data volume ({{ include "siraloom.dataClaim" . }}) must be writable for user 10001: chown -R 10001:10001 its root folder (folder: $folder)"; exit 1; }
+      done
+  volumeMounts: [{ name: data, mountPath: /volume }]
+{{- end -}}

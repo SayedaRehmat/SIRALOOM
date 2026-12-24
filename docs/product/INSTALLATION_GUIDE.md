@@ -165,7 +165,9 @@ database is migrated once, and a changed setting restarts the services that use 
 
 Without internet access, load `images/siraloom-images-<version>.tar.gz` into your own registry and set `image.registry`.
 
-Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure Files or EFS.
+Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure Files or EFS. The root folder of the data
+volume must be writable for the user with number 10001 (on NFS: `chown 10001:10001` on the server); if it is not, the pods
+say so in the log of the container `folders`.
 
 ## 10. Apptainer / Singularity installation (no Docker, no root)
 
