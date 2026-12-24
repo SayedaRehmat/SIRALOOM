@@ -1278,7 +1278,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           <strong>{say(item.title)}</strong>
           <div>{say(item.body)}</div>
           {typeof affected === "string" && <small>{String(t("workspace.reanalysisAffected"))}: {prettyStatus(affected)}</small>}
-          <small>{formatDate(item.created_at)}</small>
+          <small>{typeof affected === "string" && " · "}{formatDate(item.created_at)}</small>
         </div>
         <div className="actions-row">
           {item.candidate_id && (
