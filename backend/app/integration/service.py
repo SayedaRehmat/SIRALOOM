@@ -173,7 +173,7 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
                        "sending_facility": order.get("sending_facility"),
                        "message_control_id": order.get("message_control_id"),
                        "filler_order_number": order.get("filler_order_number"),
-                       "patient": patient, "placer_order_number": placer},
+                       "patient": patient, "placer_order_number": placer, "processing_id": order.get("processing_id")},
     }
     audit = AuditService(db)
     priority = case_priority_of_order(order.get("priority"))

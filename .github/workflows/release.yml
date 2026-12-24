@@ -16,6 +16,7 @@ jobs:
   bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs: { version: "${{ steps.version.outputs.version }}" }
     steps:
       - uses: actions/checkout@v4
       - name: Resolve version
@@ -62,6 +63,30 @@ jobs:
           sudo ./siraloomctl restart
           curl -skf --retry 20 --retry-all-errors --retry-delay 3 https://localhost/api/v1/platform | grep -E '"setup_required": ?false'
           echo "PASS  named server; the laboratory is still there after the restart"
+          # The LIMS: another computer (its own network namespace) with its own address, on an encrypted line.
+          sudo ip netns add lims && sudo ip link add lims0 type veth peer name lims1 netns lims
+          sudo ip addr add 10.99.0.1/24 dev lims0 && sudo ip link set lims0 up
+          sudo ip netns exec lims ip addr add 10.99.0.2/24 dev lims1 && sudo ip netns exec lims ip link set lims1 up
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout line.key -out line.crt -subj "/CN=siraloom" \
+            -addext "subjectAltName=IP:10.99.0.1,IP:127.0.0.1" 2>/dev/null
+          sudo install -o 10001 -g 10001 -m 600 line.key /srv/siraloom/tls/lims.key
+          sudo install -o 10001 -g 10001 -m 644 line.crt /srv/siraloom/tls/lims.crt
+          check="$GITHUB_WORKSPACE/scripts/release/lims_line_check.py"
+          key="$(python3 "$check" key https://localhost)"; echo "::add-mask::$key"
+          sudo sed -i "s/^LIMS_MLLP_PORT=.*/LIMS_MLLP_PORT=2575/; s/^LIMS_MLLP_KEY=.*/LIMS_MLLP_KEY=$key/
+            s/^LIMS_MLLP_ALLOWED_SOURCES=.*/LIMS_MLLP_ALLOWED_SOURCES=10.99.0.2/
+            s#^LIMS_MLLP_TLS_CERT=.*#LIMS_MLLP_TLS_CERT=/etc/siraloom/tls/lims.crt#; s#^LIMS_MLLP_TLS_KEY=.*#LIMS_MLLP_TLS_KEY=/etc/siraloom/tls/lims.key#" .env
+          sudo ./siraloomctl restart; sleep 5
+          sudo docker logs --tail 5 "$(sudo docker ps -aqf name=lims)"
+          sudo ip netns exec lims python3 "$check" send 10.99.0.1 2575 --ca "$PWD/line.crt"
+          python3 "$check" send 127.0.0.1 2575 --ca "$PWD/line.crt" --refused
+          python3 "$check" verify https://localhost
+          # A backup pauses the line and starts it again.
+          sudo ./siraloomctl backup > /dev/null; sleep 8
+          sudo LIMS_RUN=2 ip netns exec lims env LIMS_RUN=2 python3 "$check" send 10.99.0.1 2575 --ca "$PWD/line.crt"
+          LIMS_RUN=2 python3 "$check" verify https://localhost
+          sudo docker exec "$(sudo docker ps -qf name=postgres)" psql -U siraloom -Atc "show shared_buffers" | grep -vx 128MB
+          echo "PASS  Docker: the LIMS line works in the installed package, also after a backup"
           sudo ./siraloomctl stop
       - name: Show the services when the installation failed
         if: failure()
@@ -83,3 +108,113 @@ jobs:
           files: |
             dist/siraloom-${{ steps.version.outputs.version }}.tar.gz
             dist/siraloom-${{ steps.version.outputs.version }}.tar.gz.sha256
+
+  # The same package without Docker and without root.
+  apptainer:
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { V: "${{ needs.bundle.outputs.version }}", SIRALOOM_ENGINE: apptainer }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: siraloom-${{ needs.bundle.outputs.version }}
+          path: ${{ runner.temp }}/package
+      - name: Unpack the package on an empty server
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune --all --force > /dev/null
+          tar -xzf "$RUNNER_TEMP"/package/siraloom-*.tar.gz -C "$RUNNER_TEMP" && rm "$RUNNER_TEMP"/package/*.tar.gz
+          df -h /
+      - name: Install with Apptainer and use the LIMS line
+        shell: bash
+        run: |
+          curl -sSfL -o /tmp/apptainer.deb https://github.com/apptainer/apptainer/releases/download/v1.4.2/apptainer_1.4.2_amd64.deb
+          sudo apt-get install -y /tmp/apptainer.deb > /dev/null
+          cd "$RUNNER_TEMP/siraloom-$V"
+          ./siraloomctl load "images/siraloom-images-$V.tar.gz" && rm "images/siraloom-images-$V.tar.gz"
+          SIRALOOM_NONINTERACTIVE=1 INSTALL_DATA_DIR="$HOME/siraloom" INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal \
+            INSTALL_AUTH_PROVIDER=local ./siraloomctl install < /dev/null
+          curl -skf --retry 10 --retry-all-errors --retry-delay 3 https://localhost:8443/api/v1/platform | grep -F "\"$V\""
+          check="$GITHUB_WORKSPACE/scripts/release/lims_line_check.py"; base=http://127.0.0.1:8000
+          key="$(python3 "$check" key $base)"; echo "::add-mask::$key"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$HOME/siraloom/tls/lims.key" -out "$HOME/siraloom/tls/lims.crt" \
+            -subj "/CN=lims" -addext "subjectAltName=IP:127.0.0.1" 2>/dev/null
+          sed -i "s/^LIMS_MLLP_PORT=.*/LIMS_MLLP_PORT=2575/; s/^LIMS_MLLP_KEY=.*/LIMS_MLLP_KEY=$key/
+            s/^LIMS_MLLP_ALLOWED_SOURCES=.*/LIMS_MLLP_ALLOWED_SOURCES=127.0.0.1/
+            s#^LIMS_MLLP_TLS_CERT=.*#LIMS_MLLP_TLS_CERT=/etc/siraloom/tls/lims.crt#; s#^LIMS_MLLP_TLS_KEY=.*#LIMS_MLLP_TLS_KEY=/etc/siraloom/tls/lims.key#
+            s#^LIMS_MLLP_TLS_CLIENT_CA=.*#LIMS_MLLP_TLS_CLIENT_CA=/etc/siraloom/tls/lims.crt#" .env
+          ./siraloomctl restart; sleep 5; ./siraloomctl status
+          tls="$HOME/siraloom/tls"
+          python3 "$check" send 127.0.0.1 2575 --ca "$tls/lims.crt" --cert "$tls/lims.crt" --key "$tls/lims.key"
+          python3 "$check" send 127.0.0.1 2575 --ca "$tls/lims.crt" --refused      # without its own certificate
+          python3 "$check" send "$(hostname -I | awk '{print $1}')" 2575 --refused  # another address
+          python3 "$check" verify $base
+          ./siraloomctl backup > /dev/null; sleep 8
+          LIMS_RUN=2 python3 "$check" send 127.0.0.1 2575 --ca "$tls/lims.crt" --cert "$tls/lims.crt" --key "$tls/lims.key"
+          echo "PASS  Apptainer: the LIMS line works in the installed package, also after a backup"
+          ./siraloomctl stop
+      - name: Show the services when it failed
+        if: failure()
+        run: tail -n 25 "$HOME"/siraloom/logs/*.log 2>/dev/null | grep -viE "password|secret|token" || true
+
+  # The same package on a Kubernetes cluster.
+  kubernetes:
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { V: "${{ needs.bundle.outputs.version }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: siraloom-${{ needs.bundle.outputs.version }}
+          path: ${{ runner.temp }}/package
+      - name: Unpack the package on an empty server
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune --all --force > /dev/null
+          tar -xzf "$RUNNER_TEMP"/package/siraloom-*.tar.gz -C "$RUNNER_TEMP" && rm "$RUNNER_TEMP"/package/*.tar.gz
+          df -h /
+      - name: Install with Helm and use the LIMS line
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/siraloom-$V"
+          kind create cluster --wait 120s
+          gunzip "images/siraloom-images-$V.tar.gz"
+          docker cp "images/siraloom-images-$V.tar" kind-control-plane:/images.tar && rm "images/siraloom-images-$V.tar"
+          docker exec kind-control-plane sh -c "ctr -n k8s.io images import /images.tar > /dev/null && rm /images.tar"
+          docker exec kind-control-plane sh -c "mkdir -p /srv/data /srv/references && chown 10001:10001 /srv/data"
+          for v in data references; do kubectl apply -f - <<YAML
+          { apiVersion: v1, kind: PersistentVolume, metadata: { name: $v }, spec: { capacity: { storage: 1Ti }, accessModes: [ReadWriteMany],
+            storageClassName: $v, hostPath: { path: /srv/$v } } }
+          YAML
+          done
+          set_values=(--set ingress.host=siraloom.example.invalid --set storage.data.storageClass=data --set storage.references.storageClass=references
+            --set database.storageSize=5Gi --set api.replicas=1 --set web.replicas=1 --set worker.replicas=1
+            --set worker.resources.requests.cpu=100m --set worker.resources.requests.memory=512Mi --set api.resources.requests.cpu=100m)
+          helm install lab helm/siraloom "${set_values[@]}" --wait --timeout 12m
+          forward() { kubectl port-forward svc/lab-siraloom-api 8000:8000 > /dev/null 2>&1 & sleep 4; }
+          check="$GITHUB_WORKSPACE/scripts/release/lims_line_check.py"; base=http://127.0.0.1:8000
+          forward; key="$(python3 "$check" key $base)"; echo "::add-mask::$key"
+          node="$(docker inspect -f '{{.NetworkSettings.Networks.kind.IPAddress}}' kind-control-plane)"
+          gateway="$(docker inspect -f '{{.NetworkSettings.Networks.kind.Gateway}}' kind-control-plane)"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout tls.key -out tls.crt -subj "/CN=lims" -addext "subjectAltName=IP:$node" 2>/dev/null
+          kubectl create secret tls lims-tls --cert=tls.crt --key=tls.key
+          kubectl create secret generic lims-key --from-literal=LIMS_MLLP_KEY="$key"
+          line=(--set lims.enabled=true --set lims.keySecret=lims-key --set lims.tlsSecret=lims-tls --set lims.serviceType=NodePort)
+          helm upgrade lab helm/siraloom "${set_values[@]}" "${line[@]}" --set lims.allowedSources="$gateway" --wait --timeout 8m
+          port="$(kubectl get svc lab-siraloom-lims -o jsonpath='{.spec.ports[0].nodePort}')"
+          python3 "$check" send "$node" "$port" --ca tls.crt
+          forward; python3 "$check" verify $base
+          helm upgrade lab helm/siraloom "${set_values[@]}" "${line[@]}" --set lims.allowedSources=192.0.2.1 --wait --timeout 8m
+          python3 "$check" send "$node" "$port" --ca tls.crt --refused
+          kubectl exec lab-siraloom-postgres-0 -- psql -U siraloom -Atc "show shared_buffers" | grep -x 1GB
+          echo "PASS  Kubernetes: the LIMS line works in the installed package"
+      - name: Show the services when it failed
+        if: failure()
+        run: |
+          kubectl get pods,pvc,svc || true
+          kubectl describe pods | tail -60 || true
+          for d in api lims worker; do kubectl logs "deploy/lab-siraloom-$d" --tail 25 2>&1 | grep -viE "password|secret|token" || true; done

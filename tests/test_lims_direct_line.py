@@ -273,3 +273,30 @@ def test_messages_of_one_order_at_the_same_moment(db, monkeypatch):  # noqa: F81
     monkeypatch.setattr(service, "accept_order", first_loses)
     assert service.receive_hl7_order(db, credential=credential, text=OML)[1] == "AA"
     assert db.scalar(select(func.count(Case.id))) == 1
+
+
+STARLIMS_ORDER = "\r".join([   # published sample of the Michigan state laboratory (Lab Orders guide 1.0, appendix F), shortened
+    "MSH|^~\\&|SENDINGAPP|SENDINGFAC|LAN^23D0650909^CLIA|MDHHS^2.16.840.1.114222.4.3.2.2.3.161.1^ISO|20240521140002||"
+    "OML^O21^OML_O21|BOLO_000_Multi_PRT_1|T|2.5.1|||AL|AL|||||LOI_NG_PRN_Profile^LOI NG PRN PROFILE^2.16.840.1.113883.9.88^ISO",
+    "PID|1||PATID0001^^^ASSIGNINGAUTHORITY^MR||Brady^Bobby^^^^^L|Brady^Carol^A^^^^M|20220501|M||2054-5^Black or African American^HL70005",
+    "NK1|1|Brady^Carol^A^^^^M|MTH^Mother^HL70063", "IN1|1|NA|00111|Medicaid - Michigan",
+    "ORC|NW|PO104227|FO104227|GO104227|||||202405211400|||0001011111^LASTNAME^FIRSTNAME^^^^^^NPI^^^^NPI",
+    "OBR|1|PO104227|FO104227|WES-TRIO^Exome^L|||202405211400|||||||||0001011111^LASTNAME^FIRSTNAME^^^^^^NPI||||||||||||"
+    "8175000004^Dorian^JD~8175000005^Turk^Christopher|||RFS01^Diagnosis^BOL_0001",
+    "NTE|1||Note Comment", "PRT|1|AD||RCT^Result Copies To^HL70912|8175000004^Dorian^JD",
+    "DG1|1||Z11.3^Screen for STD (sexually transmitted disease)^I10|||F|||||||||",
+    "OBX|1|ST|AOE25^Pregnant?^BOL_0002||No|||||||||202405211400|||||||||||||||QST",
+    "SPM|1|SID104227||119364003^Serum specimen (specimen)^SCT|||||||||||||202405211400|"]) + "\r"
+
+
+def test_an_order_in_the_layout_of_a_commercial_lims(db):  # noqa: F811
+    credential, _ = _credential(db)
+    ack, code = service.receive_hl7_order(db, credential=credential, text=STARLIMS_ORDER)
+    assert code == "AA" and hl7v2.parse(ack).first("MSH").field(11) == "T"
+    context = db.scalar(select(Case).where(Case.case_identifier == "PO104227")).clinical_context
+    assert context["patient"] == {"full_name": "Bobby Brady", "date_of_birth": "2022-05-01", "sex": "MALE",
+                                  "medical_record_number": "PATID0001"}
+    assert context["order"]["ordering_clinician"] == "FIRSTNAME LASTNAME" and context["order_diagnoses"][0]["code"] == "Z11.3"
+    assert context["lims_order"]["processing_id"] == "T"
+    cancel = STARLIMS_ORDER.replace("ORC|NW|", "ORC|CA|").replace("PRT_1|", "PRT_1_CA|")
+    assert service.receive_hl7_order(db, credential=credential, text=cancel)[1] == "AA"

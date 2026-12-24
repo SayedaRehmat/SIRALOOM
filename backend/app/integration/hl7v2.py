@@ -176,10 +176,10 @@ def timestamp(moment: datetime | None = None) -> str:
 
 
 def _msh(*, sending_app: str, sending_facility: str, receiving_app: str, receiving_facility: str,
-         message_type: str, control_id: str, version: str = "2.5.1") -> str:
+         message_type: str, control_id: str, version: str = "2.5.1", processing: str = "P") -> str:
     return "|".join(["MSH", DEFAULT_ENCODING, escape(sending_app), escape(sending_facility),
                      escape(receiving_app), escape(receiving_facility), timestamp(), "",
-                     message_type, escape(control_id), "P", version, *[""] * 5, "UNICODE UTF-8"])
+                     message_type, escape(control_id), processing, version, *[""] * 5, "UNICODE UTF-8"])
 
 
 def acknowledgement(message: Message | None, *, code: str, text: str = "", control_id: str,
@@ -196,7 +196,8 @@ def acknowledgement(message: Message | None, *, code: str, text: str = "", contr
     lines = [
         _msh(sending_app=receiver_app or "SIRALOOM", sending_facility=receiver_facility,
              receiving_app=sender_app, receiving_facility=sender_facility,
-             message_type=f"ACK^{trigger}^ACK" if trigger else "ACK", control_id=control_id),
+             message_type=f"ACK^{trigger}^ACK" if trigger else "ACK", control_id=control_id,
+             processing=(msh.field(11) if msh else "") or "P"),   # a test message (T) gets a test answer
         "|".join(["MSA", code, escape(message.control_id if message else raw_control_id), escape(text[:200])]),
     ]
     if code != "AA" and text:
@@ -266,6 +267,7 @@ def order_from_message(message: Message) -> dict[str, Any]:
         "filler_order_number": message.component_of(orc, 3) or message.component_of(obr, 3),
         "order_control": control,
         "notes": notes,
+        "processing_id": message.component_of(msh, 11) if msh else "",
         "cancel_reason": message.component_of(orc, 16, 2) or message.component_of(orc, 16, 1),
         # HL7 v2.5.1: TQ1-9 priority, before that ORC-7.6 / OBR-27.6, and OBR-5 (S = stat, A = as soon as possible).
         "priority": next((p for p in (message.component_of(message.first("TQ1"), 9), message.component_of(orc, 7, 6),
