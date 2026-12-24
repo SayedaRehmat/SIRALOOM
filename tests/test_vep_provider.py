@@ -386,6 +386,10 @@ def test_vep_does_not_select_first_or_ambiguous_transcript(transcripts, expected
           {"transcript_id": "ENST00000399603", "mane_plus_clinical": "NM_001167623.2", "gene_id": "G", "gene_symbol": "CACNA1C",
            "consequence_terms": ["missense_variant", "splice_region_variant"]}],
          "ENST00000399603", "SELECTED_MANE_PLUS_CLINICAL"),
+        # APC promoter 1B (5:112707526): only other transcripts reach it; the gene was left empty.
+        ([{"transcript_id": "ENST_Z", "gene_id": "G", "gene_symbol": "APC", "consequence_terms": ["intron_variant"]},
+          {"transcript_id": "ENST_Y", "gene_id": "G", "gene_symbol": "APC", "consequence_terms": ["5_prime_UTR_variant"]}],
+         "ENST_Y", "SELECTED_OTHER_TRANSCRIPT"),
         # Damaged equally: MANE Select stays the one that is reported.
         ([{"transcript_id": "ENST_S", "mane_select": "NM_1", "gene_id": "G", "gene_symbol": "LMNA", "consequence_terms": ["missense_variant"]},
           {"transcript_id": "ENST_P", "mane_plus_clinical": "NM_2", "gene_id": "G", "gene_symbol": "LMNA", "consequence_terms": ["missense_variant"]}],

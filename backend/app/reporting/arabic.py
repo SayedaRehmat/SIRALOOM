@@ -175,6 +175,8 @@ SENTENCES = [(re.compile(p), a) for p, a in (
      "توجد أجزاء من بعض الجينات أكثر من مرة في الجينوم (مثل PMS2 وSMN1 وGBA1 وCYP21A2 وSTRC)؛ وقد يفوّت التسلسل قصير القراءة متغيرات فيها أو ينسبها إلى موضع خاطئ."),
     (r"This position also exists elsewhere in the genome \(a gene copy or pseudogene\), where short-read sequencing can place reads wrongly\.",
      "يوجد هذا الموضع أيضًا في مكان آخر من الجينوم (نسخة من الجين أو جين كاذب)، وقد يضع التسلسل قصير القراءة القراءات فيه في غير مكانها."),
+    (r"Variants outside the coding regions and splice sites were assessed only when a splicing prediction or ClinVar points to them; other regulatory, untranslated and deep intronic variants can be missed\.",
+     "قُيّمت المتغيرات الواقعة خارج المناطق المشفرة ومواقع التضفير فقط عندما يشير إليها توقع التضفير أو ClinVar؛ وقد تفوت متغيرات أخرى تنظيمية أو في المناطق غير المترجمة أو عميقة داخل الإنترونات."),
     (r"GVCF reference-confidence blocks and telomere coordinate sentinels are not clinical findings\.",
      "كتل الثقة المرجعية في GVCF وعلامات أطراف الكروموسومات ليست نتائج سريرية."),
     (r"Unresolved sample genotype encodings that could affect an SNV/INDEL call remain subject to the normal review gate\.",

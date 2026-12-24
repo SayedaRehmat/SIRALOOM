@@ -774,13 +774,21 @@ class VEPProvider(ScientificResourceProvider):
         canonical = [item for item in transcripts if item.get("canonical") and not item.get("mane_select")
                      and not item.get("mane_plus_clinical")
                      and _gene_of(item) not in mane_genes]
-        if not mane_select and not plus_clinical and not canonical:
-            return {}, "NO_PREFERRED_TRANSCRIPT"
+        main = bool(mane_select or plus_clinical or canonical)
+        if not main:
+            # Only other transcripts reach here (APC promoter 1B): the gene must be named all the same.
+            canonical = [item for item in transcripts if _gene_name(item) and item.get("consequence_terms")]
+            if not canonical:
+                return {}, "NO_PREFERRED_TRANSCRIPT"
 
         def rank(item: dict[str, Any]) -> tuple[int, bool, int]:
             impact, order = severity(item.get("consequence_terms"), item.get("gene_symbol") or item.get("symbol"))
             return impact, bool(item.get("mane_select")), order
 
+        if not main:
+            best = max(map(rank, canonical))
+            return min((item for item in canonical if rank(item) == best),
+                       key=lambda item: str(item.get("transcript_id") or "")), "SELECTED_OTHER_TRANSCRIPT"
         candidates = mane_select + plus_clinical + canonical
         best = max(map(rank, candidates))
         chosen = [item for item in candidates if rank(item) == best]
@@ -1203,6 +1211,10 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _gene_name(item: dict[str, Any]) -> str:
+    return str(item.get("gene_symbol") or item.get("symbol") or "")
 
 
 def _gene_of(item: dict[str, Any]) -> str:

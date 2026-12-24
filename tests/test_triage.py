@@ -240,3 +240,26 @@ def test_a_variant_that_damages_two_genes_is_shown_with_the_gene_that_fits_the_p
     fits = shown({"STXBP2": {"phenotype_score": 0.8, "rank": 1}, "PET100": {"phenotype_score": 0.3, "rank": 9}})
     assert (fits["gene"], fits["phenotype_rank"]) == ("STXBP2", 1)
     assert shown({"PET100": {"phenotype_score": 0.8, "rank": 1}, "STXBP2": {"phenotype_score": 0.3, "rank": 9}})["gene"] == "PET100"
+
+
+def test_untranslated_ends_are_candidates_when_the_laboratory_chooses_them():
+    from backend.app.domain.candidate_scope import scope_policy, scope_reason
+
+    mode, threshold = scope_policy({"candidate_scope": {"mode": "CLINICAL_CANDIDATES_AND_UTR"}})
+    assert scope_reason(mode, threshold, "5_prime_UTR_variant", 1e-5, {"NF1"}) is None
+    assert scope_reason(mode, threshold, "5_prime_UTR_variant", 0.3, {"NF1"}) == "COMMON"
+    assert scope_reason(mode, threshold, "intron_variant", 1e-5, {"NF1"}) == "NON_CODING_NON_SPLICE"
+    assert scope_reason("CLINICAL_CANDIDATES", threshold, "5_prime_UTR_variant", 1e-5, {"NF1"}) == "NON_CODING_NON_SPLICE"
+    result = _run([{**row("NF1", "5_prime_UTR_variant"), "utr_chosen": True}, row("NF1", "5_prime_UTR_variant")], [pop(None)] * 2, ["HETEROZYGOUS"] * 2)
+    assert [v["tier"] for v in result["variants"]] == ["TIER_3"]
+
+
+def test_an_insertion_directly_before_an_rna_gene_is_a_candidate():
+    """Cartilage-hair hypoplasia: 9:35658023 C>CCTCAGCTTCA lies between the TATA box and the start of RMRP."""
+    from backend.app.domain.candidate_scope import can_be_candidate, scope_facts
+
+    def facts(distance, gene="RMRP"):
+        return scope_facts({"effect": "upstream_gene_variant", "gene": {"symbol": gene}, "hgvs_consequences": [
+            {"gene_symbol": gene, "transcript_id": "ENST_R", "canonical": 1, "distance": distance, "consequence_terms": ["upstream_gene_variant"]}]})
+    assert can_be_candidate(facts(5)) and facts(5)["rna_promoter"] == "RMRP"
+    assert not can_be_candidate(facts(400)) and not can_be_candidate(facts(5, "CFTR"))

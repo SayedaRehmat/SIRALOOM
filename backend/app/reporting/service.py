@@ -1163,6 +1163,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "classes are outside this product's scope and are not analyzed or excluded as absent. "
             "Parts of some genes exist more than once in the genome (for example PMS2, SMN1, GBA1, CYP21A2 and STRC); short-read "
             "sequencing can miss or misplace variants there. "
+            "Variants outside the coding regions and splice sites were assessed only when a splicing prediction or ClinVar "
+            "points to them; other regulatory, untranslated and deep intronic variants can be missed. "
             "GVCF reference-confidence blocks and telomere coordinate sentinels are not "
             "clinical findings. Unresolved sample genotype encodings that could affect an "
             "SNV/INDEL call remain subject to the normal review gate. Clinical use requires validation of the deployed product/workflow, qualified review, "

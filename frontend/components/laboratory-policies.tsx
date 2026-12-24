@@ -236,6 +236,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
       <div className="m10-form-grid">
         <label>{t("policies.scopeMode")}<select value={scopeMode} disabled={!canEdit} onChange={(e) => setScopeMode(e.target.value)}>
           <option value="CLINICAL_CANDIDATES">{t("policies.scopeClinical")}</option>
+          <option value="CLINICAL_CANDIDATES_AND_UTR">{t("policies.scopeUtr")}</option>
           <option value="ALL_VARIANTS">{t("policies.scopeAll")}</option>
         </select></label>
         <label>{t("policies.maxAf")}<input inputMode="decimal" value={scopeAf} disabled={!canEdit || scopeMode === "ALL_VARIANTS"} onChange={(e) => setScopeAf(e.target.value)} /></label>

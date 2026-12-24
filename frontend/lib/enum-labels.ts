@@ -127,6 +127,7 @@ export const ENUM_AR: Record<string, string> = {
   UNINTERPRETED_RECORDS_ACKNOWLEDGED: "سُجل بيان عن السجلات غير المفسَّرة",
   CONSISTENT_NOT_SPECIFIC_HIGH_HETEROGENEITY: "متوافق وغير نوعي مع تباين جيني كبير",
   SELECTED_MANE_SELECT: "نسخة MANE Select", SELECTED_MANE_PLUS_CLINICAL: "نسخة MANE Plus Clinical",
+  SELECTED_OTHER_TRANSCRIPT: "نسخة أخرى للجين (لا تصل نسخته الرئيسية إلى هذا الموضع)",
   SELECTED_MANE_PLUS_CLINICAL_BY_VEP_PICK: "نسخة MANE Plus Clinical التي اختارها VEP",
   SELECTED_MANE_PLUS_CLINICAL_AMONG_EQUAL_GENES: "نسخة MANE Plus Clinical، ويتأثر جين آخر بالقدر نفسه",
   SELECTED_MANE_SELECT_BY_CONSEQUENCE: "نسخة MANE Select للجين الأكثر تأثرًا بالمتغير", SELECTED_CANONICAL_BY_CONSEQUENCE: "النسخة القياسية للجين الأكثر تأثرًا بالمتغير",

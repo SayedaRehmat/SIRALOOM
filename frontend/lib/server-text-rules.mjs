@@ -110,6 +110,8 @@ export const SERVER_TEXT_RULES = [
   r("Harmless on the main transcript, but damages another one \\((\\S+): (.+?)\\): .*", "غير ضار على النسخة الرئيسية، لكنه يُتلف نسخة أخرى ($1: $2): تحقق من أهمية تلك النسخة للمرض"),
   r("Also changes (\\S+) \\((.+)\\)", "يغيّر أيضًا الجين $1 ({2})"),
   r("Overlapping genes: (\\S+) shown for the patient's findings \\(annotation's preferred transcript is in (\\S+)\\)", "جينات متداخلة: عُرض $1 لأنه أنسب لأعراض المريض (النسخة المفضلة في الشرح تعود إلى $2)"),
+  r("Directly before the RNA gene (\\S+), where changes stop its transcription", "قبل جين الحمض النووي الريبي $1 مباشرة، حيث توقف التغيرات نسخه"),
+  r("In an untranslated region of the gene \\(your laboratory includes these\\)", "في منطقة غير مترجمة من الجين (مختبرك يشمل هذه المناطق)"),
   r("Low read depth \\((\\d+)\\): check the reads", "عمق القراءة منخفض ($1): افحص القراءات"),
   r("Low genotype quality \\((\\d+)\\): check the reads", "جودة النمط الجيني منخفضة ($1): افحص القراءات"),
   r("Only (\\d+)% of the reads carry the variant: .*", "$1% فقط من القراءات تحمل المتغير: يُحتمل خطأ في التسلسل أو فسيفسائية؛ افحص القراءات"),

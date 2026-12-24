@@ -11,6 +11,7 @@ laboratory's active CANDIDATE_SCOPE policy, otherwise the defaults. It is record
 
     "candidate_scope": {"mode": "CLINICAL_CANDIDATES" | "ALL_VARIANTS",
                         "max_population_frequency": 0.05}
+    ("CLINICAL_CANDIDATES_AND_UTR" adds the untranslated ends of the genes)
 
 Defaults: CLINICAL_CANDIDATES; maximum population frequency 5% (the ACMG/AMP 2015 BA1 level:
 a variant above it is benign stand-alone and needs no evidence collection). Variants with no
@@ -31,6 +32,10 @@ from dataclasses import dataclass, fields
 from uuid import UUID
 
 DEFAULT_MAX_POPULATION_FREQUENCY = 0.05
+# Also the untranslated ends of the genes (5' and 3' UTR). Of 118 such variants that experts call disease-causing, the
+# default finds only those in ClinVar or with a splicing prediction; a laboratory that wants to look for new ones sets this.
+UTR_MODE = "CLINICAL_CANDIDATES_AND_UTR"
+UTR_TERMS = frozenset({"5_prime_utr_variant", "3_prime_utr_variant"})
 # VEP terms that affect a protein or the splice machinery (HIGH/MODERATE impact, plus the
 # splice-region terms VEP rates LOW but that labs review for splicing).
 SPLICE_REGION_TERMS = frozenset({
@@ -42,7 +47,9 @@ SPLICE_REGION_TERMS = frozenset({
 SPLICE_SCORE = "splice_score"
 SAME_CODON_CHANGE = "same_codon_change"
 OTHER_TRANSCRIPT = "other_transcript"
-OTHER_REASONS = (SPLICE_SCORE, SAME_CODON_CHANGE, OTHER_TRANSCRIPT)
+RNA_PROMOTER = "rna_promoter"
+RNA_PROMOTER_DISTANCE = 30   # RMRP: insertions between the TATA box and the start of the RNA stop its transcription
+OTHER_REASONS = (SPLICE_SCORE, SAME_CODON_CHANGE, OTHER_TRANSCRIPT, RNA_PROMOTER)
 
 
 def predicted_splicing(normalized: dict) -> float | None:
@@ -81,7 +88,7 @@ class CandidateScope:
 def scope_policy(configuration: dict | None) -> tuple[str, float]:
     raw = (configuration or {}).get("candidate_scope") or {}
     mode = str(raw.get("mode") or "CLINICAL_CANDIDATES").upper()
-    if mode not in {"CLINICAL_CANDIDATES", "ALL_VARIANTS"}:
+    if mode not in {"CLINICAL_CANDIDATES", UTR_MODE, "ALL_VARIANTS"}:
         raise ValueError(f"Unsupported candidate scope mode {mode!r}")
     threshold = float(raw.get("max_population_frequency", DEFAULT_MAX_POPULATION_FREQUENCY))
     if not 0.0 < threshold <= 1.0:
@@ -110,12 +117,17 @@ def effective_scope_configuration(db, analysis) -> dict:
 # "non_coding_transcript_exon_variant" for VEP and would otherwise never be interpreted (e.g. RNU4-2, ReNU syndrome).
 DISEASE_RNA_GENES = frozenset({
     "RNU4-2", "RNU2-2", "RNU2-2P", "RNU5B-1", "RNU4ATAC", "RNU12", "RNU7-1", "RMRP", "TERC", "SNORD118", "MIR96", "MIR184", "MIR140",
+    "MIR204", "RNU6-1", "RNU6-2", "RNU6-8", "RNU6-9",  # retinal disease
 })
 
 
 def in_disease_rna(effect: str, genes) -> bool:
     return "non_coding_transcript_exon_variant" in str(effect or "").lower() and any(
         str(g).upper() in DISEASE_RNA_GENES for g in genes or ())
+
+
+def is_utr(effect: object) -> bool:
+    return bool(UTR_TERMS & {t.strip().lower() for t in str(effect or "").replace("&", ",").split(",")})
 
 
 def _consequence_qualifies(effect: str, genes=()) -> bool:
@@ -165,6 +177,8 @@ def scope_reason(mode: str, threshold: float, effect: str, af: float | None,
     if mode == "ALL_VARIANTS" or known_disease:
         # A panel restricts the scope whatever the consequence/frequency mode.
         return "OUTSIDE_PANEL" if outside_panel else None
+    if mode == UTR_MODE and is_utr(effect):
+        other_reason = True
     if not other_reason and not _consequence_qualifies(str(effect or ""), genes):
         return "NON_CODING_NON_SPLICE"
     if af is not None and af > threshold:
@@ -216,6 +230,9 @@ def scope_facts(normalized: dict) -> dict:
     if splicing is not None:
         facts[SPLICE_SCORE] = splicing
     if not can_be_candidate(facts):
+        promoter = disease_rna_promoter(normalized)
+        if promoter:
+            facts[RNA_PROMOTER] = promoter
         damage = other_transcript_damage(normalized)
         if damage:
             facts[OTHER_TRANSCRIPT] = damage
@@ -233,6 +250,16 @@ def _damaged_overlapping_genes(normalized: dict) -> list[str]:
         and (symbol := str(item.get("gene_symbol") or item.get("symbol") or "").strip().upper()) and symbol not in selected
         and severity(item.get("consequence_terms"), symbol)[0] >= 2
     })
+
+
+def disease_rna_promoter(normalized: dict) -> str | None:
+    """The RNA gene that causes disease and starts within a few bases of the variant."""
+    for item in normalized.get("hgvs_consequences") or []:
+        if isinstance(item, dict) and "upstream_gene_variant" in (item.get("consequence_terms") or []):
+            symbol = str(item.get("gene_symbol") or item.get("symbol") or "").upper()
+            if symbol in DISEASE_RNA_GENES and 0 < int(item.get("distance") or 0) <= RNA_PROMOTER_DISTANCE:
+                return symbol
+    return None
 
 
 def other_transcript_damage(normalized: dict) -> str | None:

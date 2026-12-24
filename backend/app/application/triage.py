@@ -263,7 +263,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         together = (read_together or {}).get(str(row["variant_id"]), ())
         # Harmless by its own consequence, but not by a splicing prediction or together with its neighbour.
         near_splice = (impact == "LOW" and near_splice_site(row.get("consequence"))) or bool(
-            row.get("splice_score") or together or row.get("other_transcript"))
+            row.get("splice_score") or together or row.get("other_transcript") or row.get("rna_promoter") or row.get("utr_chosen"))
         call = sample_calls.get(variant_id) or {}
         zygosity = str(call.get("zygosity") or "UNKNOWN").upper()
         freq, source = _frequency(populations.get(variant_id, {}))
@@ -374,6 +374,10 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             c.tier, why = ("TIER_2" if in_panel else "TIER_3"), f"Predicted to change splicing (score {float(c.row['splice_score']):.2f}): check RNA"
         elif IMPACT_ORDER[c.impact] < IMPACT_ORDER["MODERATE"] and str(c.row["variant_id"]) in (read_together or {}):
             c.tier, why = ("TIER_2" if in_panel else "TIER_3"), "Changes the protein together with the variant beside it"
+        elif c.row.get("utr_chosen"):
+            c.tier, why = "TIER_3", "In an untranslated region of the gene (your laboratory includes these)"
+        elif c.row.get("rna_promoter"):
+            c.tier, why = ("TIER_2" if in_panel else "TIER_3"), f"Directly before the RNA gene {c.row['rna_promoter']}, where changes stop its transcription"
         elif IMPACT_ORDER[c.impact] < IMPACT_ORDER["MODERATE"] and c.row.get("other_transcript"):
             c.tier, why = "TIER_3", (f"Harmless on the main transcript, but damages another one ({c.row['other_transcript']}): "
                                      "check whether that transcript matters for the disease")

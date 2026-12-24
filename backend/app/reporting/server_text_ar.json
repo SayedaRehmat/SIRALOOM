@@ -417,6 +417,14 @@
    "جينات متداخلة: عُرض $1 لأنه أنسب لأعراض المريض (النسخة المفضلة في الشرح تعود إلى $2)"
   ],
   [
+   "^Directly before the RNA gene (\\S+), where changes stop its transcription$",
+   "قبل جين الحمض النووي الريبي $1 مباشرة، حيث توقف التغيرات نسخه"
+  ],
+  [
+   "^In an untranslated region of the gene \\(your laboratory includes these\\)$",
+   "في منطقة غير مترجمة من الجين (مختبرك يشمل هذه المناطق)"
+  ],
+  [
    "^Low read depth \\((\\d+)\\): check the reads$",
    "عمق القراءة منخفض ($1): افحص القراءات"
   ],
@@ -1799,6 +1807,7 @@
   "CONSISTENT_NOT_SPECIFIC_HIGH_HETEROGENEITY": "متوافق وغير نوعي مع تباين جيني كبير",
   "SELECTED_MANE_SELECT": "نسخة MANE Select",
   "SELECTED_MANE_PLUS_CLINICAL": "نسخة MANE Plus Clinical",
+  "SELECTED_OTHER_TRANSCRIPT": "نسخة أخرى للجين (لا تصل نسخته الرئيسية إلى هذا الموضع)",
   "SELECTED_MANE_PLUS_CLINICAL_BY_VEP_PICK": "نسخة MANE Plus Clinical التي اختارها VEP",
   "SELECTED_MANE_PLUS_CLINICAL_AMONG_EQUAL_GENES": "نسخة MANE Plus Clinical، ويتأثر جين آخر بالقدر نفسه",
   "SELECTED_MANE_SELECT_BY_CONSEQUENCE": "نسخة MANE Select للجين الأكثر تأثرًا بالمتغير",
