@@ -115,7 +115,7 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
     {newKey && <div className="notice"><strong>{t("integration.newKey")}</strong><code style={{ display: "block", marginTop: 8, overflowWrap: "anywhere" }}>{newKey}</code><p className="muted">{t("integration.newKeyNote")}</p></div>}
 
     <h3 className="settings-subhead">{t("integration.testCodes")}</h3>
-    <p className="muted">{codesPolicy ? `v${codesPolicy.version} · ${codesPolicy.sop_reference} · ${(codesPolicy.value?.codes ?? []).map((c: any) => `${c.code} → ${c.resource_profile_id}`).join(", ")}` : t("integration.testCodesNone")}</p>
+    <p className="muted">{codesPolicy ? `v${codesPolicy.version} · ${codesPolicy.sop_reference} · ${(codesPolicy.value?.codes ?? []).map((c: any) => `${c.code} → ${c.resource_profile_id in PROFILES ? t(PROFILES[c.resource_profile_id as keyof typeof PROFILES]) : c.resource_profile_id}`).join(", ")}` : t("integration.testCodesNone")}</p>
     <div className="m10-form-grid">
       <label>{t("integration.testCode")}<input value={newCode.code} onChange={(e) => setNewCode((v) => ({ ...v, code: e.target.value }))} placeholder="WES-TRIO" /></label>
       <label>{t("integration.testProfile")}<select value={newCode.profile} onChange={(e) => setNewCode((v) => ({ ...v, profile: e.target.value }))}><option value="">—</option>{Object.entries(PROFILES).map(([id, key]) => <option key={id} value={id}>{t(key)}</option>)}</select></label>

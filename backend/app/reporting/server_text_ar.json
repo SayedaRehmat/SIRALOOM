@@ -1278,6 +1278,7 @@
   "ARTIFACT_STORE": "مخزن الملفات",
   "WORKER_SCRATCH": "مساحة العمل المؤقتة",
   "RESOURCE_CACHE": "البيانات المرجعية",
+  "HEADER_DECLARED_PHRED_SCALE": "يُعرّف رأس الملف القيمة بمقياس Phred",
   "CREATED": "تم الإنشاء",
   "QUEUED": "في قائمة الانتظار",
   "QUEUING": "قيد الجدولة",

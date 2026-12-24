@@ -5,7 +5,7 @@ import { apiJson } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 
 type Member = { id: string; member_identifier: string; relationship_to_proband: string; sex: string | null; affected_status: string; is_proband: boolean; sampled: boolean; specimen_id: string | null };
-type GenotypeState = { status: "NOT_RUN" | "SUCCEEDED" | "FAILED" | "READING"; error?: string; at?: string; observations?: number; samples?: string[]; missing_samples?: string[]; merged_file?: boolean; not_examined?: number; scope?: string };
+type GenotypeState = { parentage_doubtful?: boolean; status: "NOT_RUN" | "SUCCEEDED" | "FAILED" | "READING"; error?: string; at?: string; observations?: number; samples?: string[]; missing_samples?: string[]; merged_file?: boolean; not_examined?: number; scope?: string };
 type Relationship = { id: string; parent_member_id: string; child_member_id: string };
 type Specimen = { specimen_id: string; specimen_identifier: string; metadata?: Record<string, unknown> };
 const RELATIONS = ["PROBAND", "MOTHER", "FATHER", "SIBLING", "BROTHER", "SISTER", "SON", "DAUGHTER", "MATERNAL_GRANDMOTHER", "MATERNAL_GRANDFATHER", "PATERNAL_GRANDMOTHER", "PATERNAL_GRANDFATHER", "AUNT", "UNCLE", "COUSIN", "OTHER"];
@@ -186,6 +186,7 @@ export default function PedigreePage() {
           {relationships.length > 0 && <ul className="pedigree-links">{relationships.map(r => <li key={r.id}>{nameOf(r.parent_member_id)} → {nameOf(r.child_member_id)} <button className="ghost danger-text" type="button" disabled={busy} onClick={() => void remove(`relationships/${r.id}`, `${t("pedigree.removeQuestion")} ${nameOf(r.parent_member_id)} → ${nameOf(r.child_member_id)}`)}>{t("pedigree.remove")}</button></li>)}</ul>}
           {members.some(m => !m.is_proband && m.specimen_id) && <div className="family-genotypes">
             <h2>{t("pedigree.genotypes")}</h2>
+            {genotypes?.parentage_doubtful && <p className="notice error-notice" role="alert">{t("triage.parentsDoNotFit")}</p>}
             <p className="muted">{t("pedigree.genotypesHelp")}</p>
             {!analysisId ? <p>{t("triage.noAnalysis")}</p> : <>
               {genotypes?.status === "SUCCEEDED" && <p role="status">{t("pedigree.genotypesRead")}: {(genotypes.samples ?? []).join(", ")} · {genotypes.observations}{genotypes.scope === "CANDIDATE_VARIANTS" ? ` · ${t("pedigree.genotypesCandidates")}` : ""}</p>}
