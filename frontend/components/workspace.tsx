@@ -1270,6 +1270,31 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
 
   // Only what concerns the case on this page: a button here must never act on another patient's case.
   const caseNotices = notifications.filter(item => item.candidate_id && item.case_id === caseId && item.candidate_status === "PENDING");
+  const noticeRow = (item: NotificationItem) => {
+    const affected = item.metadata?.earliest_affected_step;
+    return (
+      <div key={item.notification_id} className="keyline">
+        <div>
+          <strong>{say(item.title)}</strong>
+          <div>{say(item.body)}</div>
+          {typeof affected === "string" && <small>{String(t("workspace.reanalysisAffected"))}: {prettyStatus(affected)}</small>}
+          <small>{formatDate(item.created_at)}</small>
+        </div>
+        <div className="actions-row">
+          {item.candidate_id && (
+            <button className="primary" onClick={() => executeCandidateReanalysis(item)} disabled={busy}>
+              {t("workspace.reanalysisRequest")}
+            </button>
+          )}
+          {item.status === "UNREAD" && (
+            <button className="secondary" onClick={() => markNotificationRead(item.notification_id)} disabled={busy}>
+              {t("workspace.markRead")}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
   // What the laboratory delivered and what it signs come first; the files SIRALOOM makes on the way are folded.
   const isWorkingFile = (a: CaseArtifact) => a.artifact_type !== "VCF" && !/report/i.test(a.artifact_type) && !a.validation_dispatch_status;
   const fileRow = (artifact: CaseArtifact) => <article className="artifact-row" key={artifact.artifact_id}>
@@ -1342,33 +1367,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             <div><div className="section-kicker">{t("workspace.reanalysisTitle")}</div><h3>{t("workspace.reanalysisNotification")}</h3></div>
             <span className="badge neutral">{caseNotices.length}</span>
           </div>
-          <div className="stack">
-            {caseNotices.map((item) => {
-              const affected = item.metadata?.earliest_affected_step;
-              return (
-                <div key={item.notification_id} className="keyline">
-                  <div>
-                    <strong>{say(item.title)}</strong>
-                    <div>{say(item.body)}</div>
-                    {typeof affected === "string" && <small>{String(t("workspace.reanalysisAffected"))}: {prettyStatus(affected)}</small>}
-                    <small>{formatDate(item.created_at)}</small>
-                  </div>
-                  <div className="actions-row">
-                    {item.candidate_id && (
-                      <button className="primary" onClick={() => executeCandidateReanalysis(item)} disabled={busy}>
-                        {t("workspace.reanalysisRequest")}
-                      </button>
-                    )}
-                    {item.status === "UNREAD" && (
-                      <button className="secondary" onClick={() => markNotificationRead(item.notification_id)} disabled={busy}>
-                        {t("workspace.markRead")}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <div className="stack">{noticeRow(caseNotices[0])}</div>
+          {caseNotices.length > 1 && <details><summary>{t("workspace.reanalysisEarlier")} ({caseNotices.length - 1})</summary>
+            <p className="muted">{t("workspace.reanalysisCoversAll")}</p>
+            <div className="stack">{caseNotices.slice(1).map(noticeRow)}</div></details>}
         </section>
       )}
 

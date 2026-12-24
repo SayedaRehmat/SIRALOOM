@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "workspace.reanalysisEarlier"
+  | "workspace.reanalysisCoversAll"
   | "integration.changeCodes"
   | "integration.removeCode"
   | "dataSources.replaced"
@@ -2500,6 +2502,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "workspace.reanalysisEarlier": "Earlier notices of this case",
+    "workspace.reanalysisCoversAll": "One reanalysis uses all present data. It answers these notices too.",
     "integration.changeCodes": "Change the present list",
     "integration.removeCode": "Remove",
     "dataSources.replaced": "Replaced versions still on the disk",
@@ -4770,6 +4774,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "workspace.reanalysisEarlier": "إشعارات سابقة لهذه الحالة",
+    "workspace.reanalysisCoversAll": "إعادة تحليل واحدة تستخدم كل البيانات الحالية، وتجيب عن هذه الإشعارات أيضًا.",
     "integration.changeCodes": "تعديل القائمة الحالية",
     "integration.removeCode": "إزالة",
     "dataSources.replaced": "إصدارات مستبدلة ما زالت على القرص",
