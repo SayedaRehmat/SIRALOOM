@@ -429,6 +429,10 @@
    "زوج في $1 من كلا الوالدين، لكن تأثير أحدهما غير مثبت (منطقة غير مترجمة أو نسخة أخرى)"
   ],
   [
+   "^Changes the RNA of a gene that causes disease through its RNA$",
+   "يغيّر الحمض النووي الريبي لجين يسبب المرض عبر هذا الحمض"
+  ],
+  [
    "^Low read depth \\((\\d+)\\): check the reads$",
    "عمق القراءة منخفض ($1): افحص القراءات"
   ],
@@ -1812,6 +1816,7 @@
   "CONSISTENT_NOT_SPECIFIC_HIGH_HETEROGENEITY": "متوافق وغير نوعي مع تباين جيني كبير",
   "SELECTED_MANE_SELECT": "نسخة MANE Select",
   "SELECTED_MANE_PLUS_CLINICAL": "نسخة MANE Plus Clinical",
+  "SELECTED_RNA_GENE_THAT_STARTS_HERE": "جين الحمض النووي الريبي الذي يبدأ عند هذا الموضع",
   "SELECTED_OTHER_TRANSCRIPT": "نسخة أخرى للجين (لا تصل نسخته الرئيسية إلى هذا الموضع)",
   "SELECTED_MANE_PLUS_CLINICAL_BY_VEP_PICK": "نسخة MANE Plus Clinical التي اختارها VEP",
   "SELECTED_MANE_PLUS_CLINICAL_AMONG_EQUAL_GENES": "نسخة MANE Plus Clinical، ويتأثر جين آخر بالقدر نفسه",

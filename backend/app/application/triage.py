@@ -205,7 +205,7 @@ def _gene_for_case_panel(row: dict, panel: set[str]) -> dict:
 
 
 def _gene_for_phenotype(row: dict, scores: dict[str, dict]) -> dict:
-    """One variant can damage two genes equally (STXBP2 and PET100): show the one that fits the patient better."""
+    """One variant can damage two genes equally (UGT2A1 and UGT2A2, 4:69589587 G>A): show the one that fits the patient better."""
     from backend.app.domain.consequence_severity import severity
 
     def fit(gene: object) -> float:
@@ -382,6 +382,8 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             c.tier, why = "TIER_1", "Known pathogenic/likely pathogenic assertion"
         elif c.impact == "HIGH" and in_panel:
             c.tier, why = "TIER_1", "Loss-of-function (HIGH impact)" + (" in panel gene" if panel else "")
+        elif in_disease_rna(str(c.row.get("consequence") or ""), [gene]):
+            c.tier, why = ("TIER_2" if in_panel else "TIER_3"), "Changes the RNA of a gene that causes disease through its RNA"
         elif c.impact == "MODERATE" and in_panel:
             c.tier, why = "TIER_2", "Protein-altering (MODERATE impact)" + (" in panel gene" if panel else "")
         elif c.row.get("splice_score"):

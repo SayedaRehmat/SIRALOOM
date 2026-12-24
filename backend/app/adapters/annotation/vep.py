@@ -765,6 +765,7 @@ class VEPProvider(ScientificResourceProvider):
         consequence, so it can name a neighbour the variant only lies beside: CDK10 c.609-1G>A was reported as
         "downstream of SPATA2L" and never reached the reviewer. The pick only decides between equal consequences.
         """
+        from backend.app.domain.candidate_scope import disease_rna_promoter
         from backend.app.domain.consequence_severity import severity
 
         mane_select = [item for item in transcripts if item.get("mane_select")]
@@ -780,6 +781,7 @@ class VEPProvider(ScientificResourceProvider):
             canonical = [item for item in transcripts if _gene_name(item) and item.get("consequence_terms")]
             if not canonical:
                 return {}, "NO_PREFERRED_TRANSCRIPT"
+            canonical = [item for item in canonical if "NMD_transcript_variant" not in item["consequence_terms"]] or canonical
 
         def rank(item: dict[str, Any]) -> tuple[int, bool, int]:
             impact, order = severity(item.get("consequence_terms"), item.get("gene_symbol") or item.get("symbol"))
@@ -789,6 +791,16 @@ class VEPProvider(ScientificResourceProvider):
             best = max(map(rank, canonical))
             return min((item for item in canonical if rank(item) == best),
                        key=lambda item: str(item.get("transcript_id") or "")), "SELECTED_OTHER_TRANSCRIPT"
+        # Ensembl's read-through models have no gene name. Beside a named gene that contains the variant they would only
+        # hide it: CPT2 1:53210207 TGAACCC>T was shown without any gene.
+        if any(_gene_name(item) and _inside_gene(item) for item in mane_select + plus_clinical + canonical):
+            canonical = [item for item in canonical if _gene_name(item)]
+        promoter = disease_rna_promoter({"hgvs_consequences": transcripts})
+        if promoter and max(map(rank, mane_select + plus_clinical + canonical))[0] == 0:
+            # Beside every gene: the RNA gene that starts here is the one it can harm (RMRP, not its neighbour CCDC107).
+            rna = [item for item in mane_select + canonical if _gene_name(item).upper() == promoter]
+            if rna:
+                return rna[0], "SELECTED_RNA_GENE_THAT_STARTS_HERE"
         candidates = mane_select + plus_clinical + canonical
         best = max(map(rank, candidates))
         chosen = [item for item in candidates if rank(item) == best]
@@ -1211,6 +1223,10 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _inside_gene(item: dict[str, Any]) -> bool:
+    return bool(set(item.get("consequence_terms") or []) - {"upstream_gene_variant", "downstream_gene_variant", "intergenic_variant"})
 
 
 def _gene_name(item: dict[str, Any]) -> str:

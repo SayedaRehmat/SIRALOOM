@@ -386,6 +386,15 @@ def test_vep_does_not_select_first_or_ambiguous_transcript(transcripts, expected
           {"transcript_id": "ENST00000399603", "mane_plus_clinical": "NM_001167623.2", "gene_id": "G", "gene_symbol": "CACNA1C",
            "consequence_terms": ["missense_variant", "splice_region_variant"]}],
          "ENST00000399603", "SELECTED_MANE_PLUS_CLINICAL"),
+        # 9:35658023: an insertion directly before RMRP, and beside CCDC107, which it cannot harm.
+        ([{"transcript_id": "ENST_CC", "mane_select": "NM_1", "gene_id": "G1", "gene_symbol": "CCDC107", "distance": 262,
+           "consequence_terms": ["upstream_gene_variant"], "pick": 1},
+          {"transcript_id": "ENST_RM", "canonical": 1, "gene_id": "G2", "gene_symbol": "RMRP", "distance": 4, "consequence_terms": ["upstream_gene_variant"]}],
+         "ENST_RM", "SELECTED_RNA_GENE_THAT_STARTS_HERE"),
+        # CPT2 beside a read-through model without a name.
+        ([{"transcript_id": "ENST_C", "mane_select": "NM_000098.3", "gene_id": "G1", "gene_symbol": "CPT2", "consequence_terms": ["inframe_deletion"]},
+          {"transcript_id": "ENST_R", "canonical": 1, "gene_id": "G2", "consequence_terms": ["splice_acceptor_variant"]}],
+         "ENST_C", "SELECTED_MANE_SELECT"),
         # APC promoter 1B (5:112707526): only other transcripts reach it; the gene was left empty.
         ([{"transcript_id": "ENST_Z", "gene_id": "G", "gene_symbol": "APC", "consequence_terms": ["intron_variant"]},
           {"transcript_id": "ENST_Y", "gene_id": "G", "gene_symbol": "APC", "consequence_terms": ["5_prime_UTR_variant"]}],

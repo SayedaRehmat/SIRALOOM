@@ -6,7 +6,7 @@ import { SERVER_TEXT_RULES } from "./server-text-rules.mjs";
 import { translateWith } from "./server-text-rules.mjs";
 import { ENUM_AR } from "./enum-labels";
 
-const word = (code: string) => ENUM_AR[code.trim().toUpperCase()] ?? code;
+const word = (code: string) => ENUM_AR[code.trim().toUpperCase()] ?? ENUM_AR[code.trim().toUpperCase().replaceAll(" ", "_")] ?? code;
 
 export function serverText(language: AppLanguage, value: unknown): string {
   const text = value == null ? "" : String(value);

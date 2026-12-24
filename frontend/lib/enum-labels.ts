@@ -127,6 +127,7 @@ export const ENUM_AR: Record<string, string> = {
   UNINTERPRETED_RECORDS_ACKNOWLEDGED: "سُجل بيان عن السجلات غير المفسَّرة",
   CONSISTENT_NOT_SPECIFIC_HIGH_HETEROGENEITY: "متوافق وغير نوعي مع تباين جيني كبير",
   SELECTED_MANE_SELECT: "نسخة MANE Select", SELECTED_MANE_PLUS_CLINICAL: "نسخة MANE Plus Clinical",
+  SELECTED_RNA_GENE_THAT_STARTS_HERE: "جين الحمض النووي الريبي الذي يبدأ عند هذا الموضع",
   SELECTED_OTHER_TRANSCRIPT: "نسخة أخرى للجين (لا تصل نسخته الرئيسية إلى هذا الموضع)",
   SELECTED_MANE_PLUS_CLINICAL_BY_VEP_PICK: "نسخة MANE Plus Clinical التي اختارها VEP",
   SELECTED_MANE_PLUS_CLINICAL_AMONG_EQUAL_GENES: "نسخة MANE Plus Clinical، ويتأثر جين آخر بالقدر نفسه",
@@ -291,6 +292,7 @@ export const ENUM_AR: Record<string, string> = {
 };
 
 const ENUM_EN: Record<string, string> = {
+  NMD_TRANSCRIPT_VARIANT: "Transcript that the cell breaks down (NMD)", NON_CODING_TRANSCRIPT_EXON_VARIANT: "Change in an RNA gene",
   MULTIPLE_ALTERNATE_ALLELES: "Two different changes, one on each copy",
   "5_PRIME_UTR_VARIANT": "Untranslated region before the protein (5′ UTR)", "3_PRIME_UTR_VARIANT": "Untranslated region after the protein (3′ UTR)",
   ARTIFACT_STORE: "Laboratory files", WORKER_SCRATCH: "Working space", RESOURCE_CACHE: "Reference data", ACMG_MODIFY: "ACMG criterion changed", ANNOTATION_PROVIDER_RESPONSE: "Annotation answer",

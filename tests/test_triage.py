@@ -226,7 +226,7 @@ def test_a_variant_that_destroys_another_transcript_is_shown_with_low_priority()
 
 
 def test_a_variant_that_damages_two_genes_is_shown_with_the_gene_that_fits_the_patient():
-    """19:7630660 G>A destroys a splice site of STXBP2 and of PET100, both disease genes."""
+    """Example names only; 4:69589587 G>A is a real case (a stop in UGT2A1 and in UGT2A2)."""
     from uuid import UUID
 
     both = {**row("PET100", "splice_donor_variant"), "gene_alternatives": [
@@ -289,3 +289,9 @@ def test_a_harmless_looking_utr_variant_does_not_confirm_a_compound_pair():
     assert any("no proven effect" in r for r in variants[0]["tier_reasons"])
     variants, family = ranked("missense_variant")
     assert family == 1 and {v["compound_heterozygous_phase"] for v in variants} == {"IN_TRANS"}
+
+
+def test_an_rna_gene_is_not_called_protein_altering():
+    result = _run([row("RNU4-2", "non_coding_transcript_exon_variant")], [pop(None)], ["HETEROZYGOUS"])
+    assert result["variants"][0]["tier"] == "TIER_2"
+    assert result["variants"][0]["tier_reasons"][0] == "Changes the RNA of a gene that causes disease through its RNA"
