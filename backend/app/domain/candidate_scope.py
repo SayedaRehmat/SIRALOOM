@@ -298,20 +298,14 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
     """Stream the analysis' annotations and population data; never loads every payload at once."""
     from sqlalchemy import case, select
 
+    from backend.app.infrastructure.db.bulk import chunks
     from backend.app.infrastructure.db.models import Annotation, PopulationObservation
-
-    frequency = scope_frequencies(db.execute(select(
-        PopulationObservation.variant_id, PopulationObservation.population_code,
-        PopulationObservation.availability, PopulationObservation.allele_frequency,
-    ).where(
-        PopulationObservation.analysis_id == analysis.id,
-        PopulationObservation.population_code.in_(list(FREQUENCY_ORDER)),
-        PopulationObservation.availability == "AVAILABLE",
-    ).execution_options(yield_per=5000)))
+    from backend.app.infrastructure.db.probe import variant_rows
 
     seen: set[UUID] = set()
     in_scope: set[UUID] = set()
     _quarantined: set[UUID] = set()
+    waiting: dict[UUID, str | None] = {}
     common = consequence = outside_panel = 0
     stream = db.execute(
         # The full annotation is opened only for rows written before scope_facts existed.
@@ -319,8 +313,9 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
             Annotation.variant_id, Annotation.scope_facts,
             case((Annotation.scope_facts.is_(None), Annotation.payload["normalized"]), else_=None),
         ).where(Annotation.analysis_id == analysis.id)
-        # Deterministic first annotation per variant (the one the variant table displays).
-        .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
+        # The first annotation of each variant decides (the one the variant table displays). Read in the order in which
+        # they were stored: by variant id, a random number, nearly every row of a genome was its own jump on the disk.
+        .order_by(Annotation.created_at, Annotation.id)
         .execution_options(yield_per=2000)
     )
     for vid, facts, normalized in stream:
@@ -336,18 +331,33 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
         if mode == "ALL_VARIANTS" and panel is None:
             continue
         effect = normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or ""
-        reason = scope_reason(mode, threshold, str(effect), frequency.get(vid), variant_genes(normalized), panel,
-                              bool(normalized.get(KNOWN_DISEASE)))
+        known = bool(normalized.get(KNOWN_DISEASE))
+        reason = scope_reason(mode, threshold, str(effect), None, variant_genes(normalized), panel, known)
+        if reason != "NON_CODING_NON_SPLICE" and mode != "ALL_VARIANTS" and not known:
+            waiting[vid] = reason   # its frequency is asked below: a few thousand of a genome's millions
+            continue
         if reason == "NON_CODING_NON_SPLICE":
             consequence += 1
-            continue
-        if reason == "COMMON":
-            common += 1
             continue
         if reason == "OUTSIDE_PANEL":
             outside_panel += 1
             continue
         in_scope.add(vid)
+    for batch in chunks(list(waiting), 5_000):
+        frequency = scope_frequencies(variant_rows(
+            db, PopulationObservation, analysis.id, batch,
+            (PopulationObservation.variant_id, PopulationObservation.population_code,
+             PopulationObservation.availability, PopulationObservation.allele_frequency),
+            PopulationObservation.population_code.in_(list(FREQUENCY_ORDER)),
+            PopulationObservation.availability == "AVAILABLE"))
+        for vid in batch:
+            af = frequency.get(vid)
+            if af is not None and af > threshold:
+                common += 1
+            elif waiting[vid] == "OUTSIDE_PANEL":
+                outside_panel += 1
+            else:
+                in_scope.add(vid)
     if mode == "ALL_VARIANTS" and panel is None:
         if consequence:
             in_all = frozenset(seen) - frozenset(_quarantined)

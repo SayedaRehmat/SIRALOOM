@@ -212,8 +212,8 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     annotation_stream = db.execute(
         select(Annotation.variant_id, Annotation.payload, Annotation.scope_facts)
         .where(Annotation.analysis_id == analysis_id, *_only(Annotation.variant_id, variant_ids))
-        # Deterministic "first annotation" per variant, shared with the table filters.
-        .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
+        # Deterministic "first annotation" per variant, shared with the table filters; a whole analysis in stored order.
+        .order_by(*(() if variant_ids is None else (Annotation.variant_id,)), Annotation.created_at, Annotation.id)
         .execution_options(yield_per=50)
     )
     for variant_id, payload, facts in annotation_stream:
@@ -466,8 +466,9 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
             select(Annotation.variant_id, Annotation.scope_facts,
                    case((Annotation.scope_facts.is_(None), Annotation.payload), else_=None))
             .where(Annotation.analysis_id == analysis_id)
-            .order_by(Annotation.variant_id, Annotation.created_at, Annotation.id)
-            .execution_options(yield_per=200)
+            # As they were stored: by variant id, nearly every row of a genome is its own jump on the disk.
+            .order_by(Annotation.created_at, Annotation.id)
+            .execution_options(yield_per=2000)
         ):
             if vid in seen:
                 continue

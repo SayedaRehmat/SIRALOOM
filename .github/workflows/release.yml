@@ -112,7 +112,7 @@ jobs:
   # The same package without Docker and without root.
   apptainer:
     needs: bundle
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # Apptainer 1.4.2 needs its libfuse3-3
     timeout-minutes: 60
     env: { V: "${{ needs.bundle.outputs.version }}", SIRALOOM_ENGINE: apptainer }
     steps:
