@@ -5304,6 +5304,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     for obs in population_rows:
                         resource = resource_rows.get(obs.resource_id)
                         population_by_variant.setdefault(str(obs.variant_id), []).append({"observation_id": obs.id, "resource_name": resource.name if resource else None, "resource_version": resource.version if resource else None, "population_code": obs.population_code, "population_label": obs.population_label, "allele_count": obs.allele_count, "allele_number": obs.allele_number, "allele_frequency": obs.allele_frequency, "homozygote_count": obs.homozygote_count, "availability": obs.availability, "quality_status": obs.quality_status})
+                    from backend.app.domain.neighbour_variants import neighbours_of
+
+                    candidates_here = {a.variant_id: a for a in annotations if candidate_scope.includes(a.variant_id)}
+                    neighbours = neighbours_of(db, analysis.id, list(db.scalars(select(Variant).where(
+                        Variant.id.in_(list(candidates_here)))).all()) if candidates_here else [], candidates_here)
                     for ann_row in annotations:
                         if not candidate_scope.includes(ann_row.variant_id):
                             continue  # annotated and population-checked, not a clinical candidate
@@ -5319,6 +5324,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             resource_version=ann.resource_version, context=EvidenceContext(analysis_id=analysis.id),
                             population_observations=population_by_variant.get(str(row.id), []),
                         )
+                        records.extend(engine.build_neighbour_evidence(neighbours.get(row.id, ())))
                         records.extend(engine.build_case_context_evidence(
                             variant_id=row.id, case_hpo_terms=case_hpo_terms, gene=gene_symbol,
                             gene_disease_records=gene_disease_records, literature_records=literature_records,
@@ -6852,6 +6858,7 @@ def _sample_call_record(variant_id: UUID, variant: CanonicalVariant) -> dict:
         "projected_phase": call.get("projected_phase", "UNSPECIFIED"),
         "phase_set": call.get("phase_set"),
         "format_values": call.get("format_values", {}),
+        **({"failed_filters": call["failed_filters"]} if call.get("failed_filters") else {}),
         **({"repeated_record_genotypes": call["repeated_record_genotypes"]} if call.get("repeated_record_genotypes") else {}),
     }
 

@@ -102,9 +102,10 @@ def _vep_hgvs(raw: dict[str, Any]) -> dict[str, Any]:
     """
     hgvsc, hgvsp = raw.get("hgvsc"), raw.get("hgvsp")
     out: dict[str, Any] = {"c": hgvsc, "p": hgvsp}
-    mane = str(raw.get("mane_select") or "").strip()
     status = str((raw.get("transcript_selection") or {}).get("status") or "")
-    if mane.startswith("NM_") and status.startswith("SELECTED_MANE_SELECT") and isinstance(hgvsc, str) and ":" in hgvsc:
+    # MANE Plus Clinical transcripts are matched between Ensembl and RefSeq in the same way.
+    mane = str(raw.get("mane_plus_clinical" if status.startswith("SELECTED_MANE_PLUS") else "mane_select") or "").strip()
+    if mane.startswith("NM_") and status.startswith("SELECTED_MANE_") and isinstance(hgvsc, str) and ":" in hgvsc:
         out["c_mane_refseq"] = f"{mane}:{hgvsc.split(':', 1)[1]}"
     if isinstance(hgvsp, str) and ":" in hgvsp:
         out["p_change"] = hgvsp.split(":", 1)[1]
@@ -135,6 +136,7 @@ def normalize_annotation_payload(provider_id: str, raw: dict[str, Any]) -> dict[
             "hgvs_consequences": raw.get("consequences") or [],
             "hgvs": _vep_hgvs(raw),
             "mane_select": raw.get("mane_select"),
+            "mane_plus_clinical": raw.get("mane_plus_clinical"),
             "clinical": {},
             "population": {},
             **scores,

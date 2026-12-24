@@ -377,6 +377,46 @@
    "لا يُتوقع NMD؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
   ],
   [
+   "^another variant of this patient can change the effect of this one$",
+   "قد يغيّر متغير آخر لدى هذا المريض تأثير هذا المتغير"
+  ],
+  [
+   "^Another frameshift of this patient is close by \\((.+?); (on the same copy of the gene|it is not known .*?)\\)\\. Together they can restore .*$",
+   "يوجد انزياح إطار آخر قريب لدى هذا المريض ($1؛ {2}). قد يعيدان معًا إطار القراءة: افحص القراءات قبل استخدام معيار فقدان الوظيفة."
+  ],
+  [
+   "^Another variant of this patient changes the same codon \\((.+?); (on the same copy of the gene|it is not known .*?)\\)\\. Alone: (.+?); both together: (.+?)\\. Check the reads .*$",
+   "يغيّر متغير آخر لدى هذا المريض الكودون نفسه ($1؛ {2}). وحده: $3؛ الاثنان معًا: $4. افحص القراءات وصنّف التغيير المشترك إذا كانا على نسخة واحدة."
+  ],
+  [
+   "^The variant caller marked this call as unreliable \\((.*)\\): check the reads$",
+   "وسم برنامج استدعاء المتغيرات هذه النتيجة بأنها غير موثوقة ($1): افحص القراءات"
+  ],
+  [
+   "^This position also exists elsewhere in the genome \\(a gene copy or pseudogene\\), so .*$",
+   "يوجد هذا الموضع أيضًا في مكان آخر من الجينوم (نسخة من الجين أو جين كاذب)، وقد توضع القراءات القصيرة في غير مكانها: أكّد المتغير بطريقة خاصة بهذا الجين"
+  ],
+  [
+   "^Low read depth \\((\\d+)\\): check the reads$",
+   "عمق القراءة منخفض ($1): افحص القراءات"
+  ],
+  [
+   "^Low genotype quality \\((\\d+)\\): check the reads$",
+   "جودة النمط الجيني منخفضة ($1): افحص القراءات"
+  ],
+  [
+   "^Only (\\d+)% of the reads carry the variant: .*$",
+   "$1% فقط من القراءات تحمل المتغير: يُحتمل خطأ في التسلسل أو فسيفسائية؛ افحص القراءات"
+  ],
+  [
+   "^on the same copy of the gene$",
+   "على النسخة نفسها من الجين"
+  ],
+  [
+   "^it is not known whether they are on the same copy of the gene$",
+   "لا يُعرف هل هما على النسخة نفسها من الجين"
+  ],
+  [
    "^the selected transcript is not the MANE Select transcript$",
    "النسخة المختارة ليست نسخة MANE Select"
   ],
@@ -1739,6 +1779,8 @@
   "CONSISTENT_NOT_SPECIFIC_HIGH_HETEROGENEITY": "متوافق وغير نوعي مع تباين جيني كبير",
   "SELECTED_MANE_SELECT": "نسخة MANE Select",
   "SELECTED_MANE_PLUS_CLINICAL": "نسخة MANE Plus Clinical",
+  "SELECTED_MANE_PLUS_CLINICAL_BY_VEP_PICK": "نسخة MANE Plus Clinical التي اختارها VEP",
+  "SELECTED_MANE_PLUS_CLINICAL_AMONG_EQUAL_GENES": "نسخة MANE Plus Clinical، ويتأثر جين آخر بالقدر نفسه",
   "SELECTED_MANE_SELECT_BY_CONSEQUENCE": "نسخة MANE Select للجين الأكثر تأثرًا بالمتغير",
   "SELECTED_CANONICAL_BY_CONSEQUENCE": "النسخة القياسية للجين الأكثر تأثرًا بالمتغير",
   "SELECTED_MANE_SELECT_AMONG_EQUAL_GENES": "نسخة MANE Select، ويتأثر جين آخر بالقدر نفسه",

@@ -432,6 +432,17 @@ class EvidenceEngine:
                                   "request_fingerprint": request_fingerprint, "response_sha256": digest,
                                   "request_metadata": execution_metadata})]
 
+    def build_neighbour_evidence(self, neighbours) -> list[EvidenceRecord]:
+        """Another variant of the patient that must be read together with this one (domain.neighbour_variants)."""
+        from backend.app.domain.neighbour_variants import SOURCE
+
+        return [self._record(
+            variant_id=n.variant_id, evidence_type="CONSEQUENCE", statement=n.statement(), direction="NEUTRAL",
+            source_name=SOURCE, source_version=None,
+            payload={"interpretive_use": "READ_TOGETHER_REQUIRES_REVIEW", "kind": n.kind, "other_variant": n.other,
+                     "phase": n.phase, "alone": n.alone, "together": n.together},
+        ) for n in neighbours]
+
     def build_case_context_evidence(
         self, *, variant_id: UUID, case_hpo_terms: list[dict[str, Any]], gene: str | None,
         gene_disease_records: list[dict[str, Any]] = (), literature_records: list[dict[str, Any]] = (),

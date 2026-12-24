@@ -394,6 +394,7 @@ def test_pvs1_nmd_branch_is_proposed_very_strong_on_mane_select():
     (_lof(predicted=None), "NMD prediction is unavailable"),
     (_lof(selection="SELECTED_CANONICAL"), "not the MANE Select"),
     (_lof(consequence="splice_donor_variant"), "not nonsense or frameshift"),
+    (_lof(consequence="frameshift_variant") | {"read_together": ["Another frameshift ..."]}, "another variant of this patient"),
 ])
 def test_pvs1_other_branches_stay_for_review(variant, why):
     result = evaluate_pvs1(variant, profile=PVS1_PROFILE)

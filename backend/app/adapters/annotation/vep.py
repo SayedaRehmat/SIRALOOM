@@ -659,6 +659,7 @@ class VEPProvider(ScientificResourceProvider):
                 "hgvsp": selected.get("hgvsp"),
                 "canonical": bool(selected.get("canonical")),
                 "mane_select": selected.get("mane_select"),
+                "mane_plus_clinical": selected.get("mane_plus_clinical"),
                 **({"predictors": plugin_predictions(selected or _intergenic(record), self.plugins)} if self.plugins else {}),
                 "transcript_selection": {
                     "status": selection_status,
@@ -757,7 +758,9 @@ class VEPProvider(ScientificResourceProvider):
     def _select_display_transcript(transcripts: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
         """The transcript the variant is shown and classified on.
 
-        Each gene is represented by its MANE Select transcript, else by its canonical one. When several genes are
+        Each gene is represented by its MANE Select transcript, else by its canonical one. About 70 disease genes have a
+        second official transcript (MANE Plus Clinical) because known disease variants are missed on the first one
+        (CACNA1C exon 8A, SCN2A, CDKN2A p14ARF): it is used when it is damaged more. When several genes are
         represented, the one the variant damages most is used. VEP's own pick orders transcripts by quality before
         consequence, so it can name a neighbour the variant only lies beside: CDK10 c.609-1G>A was reported as
         "downstream of SPATA2L" and never reached the reviewer. The pick only decides between equal consequences.
@@ -766,19 +769,23 @@ class VEPProvider(ScientificResourceProvider):
 
         mane_select = [item for item in transcripts if item.get("mane_select")]
         mane_genes = {_gene_of(item) for item in mane_select}
+        plus_clinical = [item for item in transcripts if item.get("mane_plus_clinical") and not item.get("mane_select")]
+        mane_genes |= {_gene_of(item) for item in plus_clinical}
         canonical = [item for item in transcripts if item.get("canonical") and not item.get("mane_select")
-                     and (not mane_select or _gene_of(item) not in mane_genes)]
-        if not mane_select and not canonical:
+                     and not item.get("mane_plus_clinical")
+                     and _gene_of(item) not in mane_genes]
+        if not mane_select and not plus_clinical and not canonical:
             return {}, "NO_PREFERRED_TRANSCRIPT"
 
         def rank(item: dict[str, Any]) -> tuple[int, bool, int]:
             impact, order = severity(item.get("consequence_terms"), item.get("gene_symbol") or item.get("symbol"))
             return impact, bool(item.get("mane_select")), order
 
-        candidates = mane_select + canonical
+        candidates = mane_select + plus_clinical + canonical
         best = max(map(rank, candidates))
         chosen = [item for item in candidates if rank(item) == best]
-        kind = "MANE_SELECT" if best[1] else "CANONICAL"
+        kind = ("MANE_SELECT" if best[1] else
+                "MANE_PLUS_CLINICAL" if any(item.get("mane_plus_clinical") for item in chosen) else "CANONICAL")
         if len(chosen) > 1:
             picked = [item for item in chosen if item.get("pick")]
             if len(picked) == 1:
@@ -787,7 +794,8 @@ class VEPProvider(ScientificResourceProvider):
                 return {}, f"AMBIGUOUS_{kind}"
             # Equal consequences in several genes: one is shown, the others stay listed as overlapping genes.
             return min(chosen, key=lambda item: str(item.get("transcript_id") or "")), f"SELECTED_{kind}_AMONG_EQUAL_GENES"
-        if len(candidates) == 1 or len(mane_select) == 1 and best[1] or not mane_select and len(canonical) == 1:
+        if len(candidates) == 1 or len(mane_select) == 1 and best[1] or kind == "MANE_PLUS_CLINICAL" \
+                or not mane_select and not plus_clinical and len(canonical) == 1:
             return chosen[0], f"SELECTED_{kind}"
         return chosen[0], f"SELECTED_{kind}_BY_CONSEQUENCE"
 

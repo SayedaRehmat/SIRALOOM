@@ -22,6 +22,7 @@ from backend.app.domain.phenotype_evidence import phenotype_evidence_display_pay
 from backend.app.domain.population import qualified_allele_frequency
 from backend.app.domain.quality_provenance import qc_observation_snapshot
 from backend.app.domain.record_disposition import record_disposition
+from backend.app.domain.repeated_regions import in_repeated_region
 from backend.app.domain.sample_call import get_analysis_sample_calls
 from backend.app.domain.variant_manifest import outside_manifest
 from backend.app.infrastructure.db.models import (
@@ -613,6 +614,8 @@ def _finding_conditions(contextual_evidence: list[dict[str, Any]], reported: dic
     return out
 
 
+REPEATED_REGION_TEXT = ("This position also exists elsewhere in the genome (a gene copy or pseudogene), where short-read "
+                        "sequencing can place reads wrongly.")
 ORIGIN_TEXT = {"MATERNAL": "inherited from the mother", "PATERNAL": "inherited from the father", "AMBIGUOUS": "present in both parents",
                "DE_NOVO_CANDIDATE": "not found in either parent (de novo)",
                "DE_NOVO_PARENTS_DOUBTFUL": "not found in the recorded parents; the family check says that they do not fit the patient, so de novo is not established", "MATERNAL_ONE_PARENT_TESTED": "present in the mother; no genotype for the father",
@@ -968,6 +971,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
                 "phase_set": sample_call.get("phase_set"),
             } if sample_call else None,
             "zygosity": sample_call.get("zygosity") if sample_call else None,
+            "repeated_region": in_repeated_region(variant.genome_build, variant.chromosome, variant.position, variant.reference),
             "classification": cls.result,
             "classification_version": cls.version,
             "classification_snapshot_sha256": _classification_snapshot_sha256(cls),
@@ -1157,6 +1161,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "SIRALOOM starts from VCF and does not perform primary sequencing, alignment, "
             "or variant calling. CNV, structural variant, mitochondrial, and repeat-expansion "
             "classes are outside this product's scope and are not analyzed or excluded as absent. "
+            "Parts of some genes exist more than once in the genome (for example PMS2, SMN1, GBA1, CYP21A2 and STRC); short-read "
+            "sequencing can miss or misplace variants there. "
             "GVCF reference-confidence blocks and telomere coordinate sentinels are not "
             "clinical findings. Unresolved sample genotype encodings that could affect an "
             "SNV/INDEL call remain subject to the normal review gate. Clinical use requires validation of the deployed product/workflow, qualified review, "
@@ -1227,6 +1233,8 @@ def _html_document(content: dict[str, Any]) -> str:
         interpretation_html = (
             f"<h3>Interpretation</h3><p>{html.escape(interpretation_text)}</p>" if interpretation_text else ""
         )
+        if finding.get("repeated_region"):
+            interpretation_html += f"<p>{html.escape(REPEATED_REGION_TEXT)}</p>"
         pop_rows = "".join(
             f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(_frequency_text(p['allele_frequency']))}</td><td>{html.escape(_humanize(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
             for p in finding.get("population", [])

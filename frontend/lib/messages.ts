@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.reads"
+  | "review.readsOf"
   | "policies.lofClinGen"
   | "policies.lofClinGenHelp"
   | "policies.lofRecessive"
@@ -2526,6 +2528,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.reads": "Reads (patient)",
+    "review.readsOf": "reads with the variant",
     "policies.lofClinGen": "ClinGen publishes this list free of charge:",
     "policies.lofClinGenHelp": "Loads the genes with sufficient evidence that losing one copy causes disease (score 3). Check the list, then approve it.",
     "policies.lofRecessive": "Also load the genes of recessive diseases (score 30). ClinGen gives this score for the inheritance, not for loss of function: check them.",
@@ -4822,6 +4826,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.reads": "القراءات (المريض)",
+    "review.readsOf": "قراءة تحمل المتغير",
     "policies.lofClinGen": "تنشر ClinGen هذه القائمة مجانًا:",
     "policies.lofClinGenHelp": "تُحمَّل الجينات التي تتوفر لها أدلة كافية على أن فقدان نسخة واحدة يسبب المرض (الدرجة 3). راجع القائمة ثم اعتمدها.",
     "policies.lofRecessive": "تحميل جينات الأمراض المتنحية أيضًا (الدرجة 30). تمنح ClinGen هذه الدرجة بحسب نمط الوراثة لا بحسب فقدان الوظيفة: راجعها.",

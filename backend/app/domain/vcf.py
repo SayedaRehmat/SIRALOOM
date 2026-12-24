@@ -210,6 +210,8 @@ def parse_vcf(
                             }
                             else "MISSING_OR_PARTIAL"
                         ),
+                        # Only when the caller itself did not pass the record; most records pass.
+                        **({"failed_filters": fields[6]} if fields[6] not in {"", ".", "PASS"} else {}),
                     }
             alt_alleles = alt.split(",")
             for source_alt_index, alt_allele in enumerate(alt_alleles, start=1):

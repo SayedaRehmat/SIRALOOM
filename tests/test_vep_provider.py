@@ -380,6 +380,16 @@ def test_vep_does_not_select_first_or_ambiguous_transcript(transcripts, expected
         ([{"transcript_id": "ENST_MANE_1", "mane_select": "NM_1", "gene_symbol": "GENE1", "consequence_terms": ["missense_variant"]},
           {"transcript_id": "ENST_MANE_2", "mane_select": "NM_2", "gene_symbol": "GENE2", "consequence_terms": ["intron_variant"], "pick": 1}],
          "ENST_MANE_1", "SELECTED_MANE_SELECT_BY_CONSEQUENCE"),
+        # Timothy syndrome, CACNA1C p.Gly406Arg (Ensembl's answer for 12:2504538 G>A): only an intron on MANE Select.
+        ([{"transcript_id": "ENST00000399655", "mane_select": "NM_000719.7", "canonical": 1, "gene_id": "G", "gene_symbol": "CACNA1C",
+           "consequence_terms": ["intron_variant"], "pick": 1},
+          {"transcript_id": "ENST00000399603", "mane_plus_clinical": "NM_001167623.2", "gene_id": "G", "gene_symbol": "CACNA1C",
+           "consequence_terms": ["missense_variant", "splice_region_variant"]}],
+         "ENST00000399603", "SELECTED_MANE_PLUS_CLINICAL"),
+        # Damaged equally: MANE Select stays the one that is reported.
+        ([{"transcript_id": "ENST_S", "mane_select": "NM_1", "gene_id": "G", "gene_symbol": "LMNA", "consequence_terms": ["missense_variant"]},
+          {"transcript_id": "ENST_P", "mane_plus_clinical": "NM_2", "gene_id": "G", "gene_symbol": "LMNA", "consequence_terms": ["missense_variant"]}],
+         "ENST_S", "SELECTED_MANE_SELECT"),
         # The rest of the patients' miss: CDK10 c.609-1G>A lies 2 kb behind SPATA2L, which VEP picks on transcript quality.
         ([{"transcript_id": "ENST00000289805", "mane_select": "NM_152339.4", "canonical": 1, "gene_id": "G1", "gene_symbol": "SPATA2L",
            "consequence_terms": ["downstream_gene_variant"], "pick": 1},

@@ -636,7 +636,8 @@ def evaluate_pvs1(
         f"the laboratory has established LoF as the disease mechanism ({basis.get('basis')})"
         if basis else "the specification establishes LoF as the disease mechanism"
     )
-    if null_terms and nmd_predicted is True and mane_select:
+    neighbours = list(variant.get("read_together") or [])
+    if null_terms and nmd_predicted is True and mane_select and not neighbours:
         return EvaluatorResult(
             "PVS1", True, "VERY_STRONG", "PATHOGENIC", "PROPOSED",
             f"PVS1: {', '.join(null_terms)} on the MANE Select transcript {variant.get('transcript') or ''}".rstrip()
@@ -647,7 +648,10 @@ def evaluate_pvs1(
             "general population.",
             metadata={**facts, "automated_strength": "VERY_STRONG", "tree_branch": "NONSENSE_FRAMESHIFT_NMD_PREDICTED"},
         )
-    if not null_terms:
+    if neighbours and null_terms:
+        why = "another variant of this patient can change the effect of this one"
+        facts["read_together"] = neighbours
+    elif not null_terms:
         why = "the consequence is not nonsense or frameshift (splice, initiation codon and deletion branches need review)"
     elif nmd_predicted is None:
         why = "NMD prediction is unavailable (the laboratory's VEP contract does not include the NMD plugin)"

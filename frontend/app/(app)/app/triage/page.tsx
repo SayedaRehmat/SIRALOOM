@@ -7,12 +7,13 @@ import { getAccessToken } from "../../../../lib/auth-client";
 import { apiJson } from "../../../../lib/api-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { ReadSupport, type Support } from "../../../../components/read-support";
 import { DiagnosisCandidates } from "../../../../components/diagnosis-candidates";
 
 type TriageVariant = {
   variant_id: string; gene: string; chromosome: string; position: number; reference: string; alternate: string;
   consequence: string; protein_change: string; impact: string; zygosity: string; triage_frequency: number | null;
-  triage_frequency_source: string | null; clinvar_significance: string; classification: string; tier: string; tier_reasons: string[]; parental_origin?: string; compound_heterozygous_phase?: string; parent_calls?: Partial<Record<"mother" | "father", { genotype: string | null; depth: number | null; quality: number | null }>>; phenotype_rank: number | null; phenotype_score: number | null; exomiser_combined_score: number | null; in_house_cases?: number; in_house_cases_total?: number;
+  triage_frequency_source: string | null; clinvar_significance: string; classification: string; tier: string; tier_reasons: string[]; read_support?: Support | null; parental_origin?: string; compound_heterozygous_phase?: string; parent_calls?: Partial<Record<"mother" | "father", { genotype: string | null; depth: number | null; quality: number | null }>>; phenotype_rank: number | null; phenotype_score: number | null; exomiser_combined_score: number | null; in_house_cases?: number; in_house_cases_total?: number;
 };
 type TriageResult = { family_genotypes?: boolean; family_results?: string; parentage_doubtful?: boolean; family_file_merged?: boolean; phenotype_prioritisation?: { exomiser_version?: string; genome_data_version?: string; phenotype_data_version?: string; phenotype_evidence?: string; hpo_terms?: { present: string[] } } | null; case_panels?: { name: string; version: string }[]; analysed_variants: number; no_call_variants?: number; tier_counts: Record<string, number>; basis: Record<string, string>; request: { frequency_threshold: number }; variants: TriageVariant[] };
 
@@ -111,7 +112,7 @@ export default function TriagePage() {
             <td>{v.chromosome}:{v.position} {v.reference}&gt;{v.alternate}<br /><small>{v.protein_change || ""}</small><br /><Link className="text-button" href={`/app/review?variant=${v.variant_id}`}>{t("triage.curate")}</Link></td>
             <td>{String(v.consequence ?? "").split(",").map(c => pretty(c.trim())).join(", ")}<br /><small>{pretty(v.impact)}</small></td>
             <td className="triage-why"><small>{v.tier_reasons.map(r => say(r)).join(" · ")}</small></td>
-            <td>{pretty(v.zygosity)}</td>
+            <td>{pretty(v.zygosity)}<br /><ReadSupport support={v.read_support} /></td>
             {result.family_genotypes && <td><strong>{v.parental_origin ? t(`triage.origin.${v.parental_origin}` as never) : "—"}</strong>
               {v.compound_heterozygous_phase === "IN_TRANS" && <>{" "}<span className="badge active">{t("triage.inTrans")}</span></>}
               {(["mother", "father"] as const).map(who => v.parent_calls?.[who] && <small key={who} style={{ display: "block" }}>{t(`triage.${who}` as never)} {v.parent_calls[who]!.genotype ?? "—"}{v.parent_calls[who]!.depth == null ? "" : ` · DP ${v.parent_calls[who]!.depth}`}{v.parent_calls[who]!.quality == null ? "" : ` · GQ ${v.parent_calls[who]!.quality}`}</small>)}</td>}

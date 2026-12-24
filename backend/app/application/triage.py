@@ -205,9 +205,11 @@ def _gene_for_case_panel(row: dict, panel: set[str]) -> dict:
 def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request: TriageRequest,
                 phenotype_scores: dict[str, dict] | None = None, phenotype_run: dict | None = None,
                 parental_origins: dict[str, str] | None = None, relatives: dict[str, list[dict]] | None = None,
-                parentage_doubtful: bool = False) -> dict:
+                parentage_doubtful: bool = False, read_together: dict[str, list[str]] | None = None) -> dict:
     """Pure triage over pre-loaded data (kept separate for testing)."""
     from backend.app.application.family_fit import compound_fit, impossible_homozygote, single_variant_fit
+    from backend.app.domain.read_support import read_support
+    from backend.app.domain.repeated_regions import NOTE, in_repeated_region
 
     relatives = relatives or {}
     model = request.inheritance_model
@@ -247,6 +249,13 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             if not known:
                 continue
             reasons.append("The patient has no genotype call at this known disease variant: check the reads")
+        support = read_support(call)
+        if support:
+            row = {**row, "read_support": support}
+            reasons.extend(support["notes"])
+        if in_repeated_region(row.get("genome_build"), row.get("chromosome"), row.get("position"), row.get("reference")):
+            reasons.append(NOTE)
+        reasons.extend((read_together or {}).get(str(row["variant_id"]), ()))
         candidates.append(TriagedVariant(row, impact, freq, source, zygosity, "", reasons))
 
     # Parental origin of each candidate when parents' genotypes were recorded (trio analysis).
@@ -442,6 +451,9 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     parents = _parents_of(relatives)
     doubtful = parentage_doubtful(db, analysis_id)
     calls = get_analysis_sample_calls(db, analysis_id, selection)
+    from backend.app.domain.neighbour_variants import read_together
+
+    together = {str(k): [e.statement for e in v] for k, v in read_together(db, analysis_id).items()}
     analysed = _analysed_total(db, analysis_id) or len(rows)
     from backend.app.domain.family_genotypes import family_import_state
 
@@ -451,7 +463,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     merged_file = bool(parents) and bool(family_import_state(db, analysis_id).get("merged_file"))
     results = []
     for request in requests:
-        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful)
+        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful, together)
         for v in result["variants"]:
             if str(v["variant_id"]) in parents:
                 v["parent_calls"] = parents[str(v["variant_id"])]

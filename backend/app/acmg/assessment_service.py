@@ -463,7 +463,8 @@ class ACMGSpecificationAssessmentService:
                             db, analysis_id=analysis.id, variant_id=variant.id, annotation=annotation,
                             predictor="spliceai", score=(normalized.get("splice") or {}).get("spliceai")))
                 elif criterion == "PVS1":
-                    result = evaluate_pvs1(variant_context, profile=profile)
+                    result = evaluate_pvs1({**variant_context, "read_together": _neighbour_statements(
+                        db, analysis.id, variant.id)}, profile=profile)
                 elif criterion in {"PS1", "PM5"}:
                     result = evaluate_ps1_pm5(variant_context, residue_matches, criterion=criterion)
                 elif criterion in {"PP2", "BP1"}:
@@ -1473,6 +1474,12 @@ def protein_change(normalized: dict[str, Any]) -> dict[str, Any] | None:
 
 
 MISSENSE_ONLY_PREDICTORS = frozenset({"revel", "alphamissense", "bayesdel", "vest4", "mutpred2", "varity"})
+
+
+def _neighbour_statements(db: Session, analysis_id, variant_id) -> list[str]:
+    from backend.app.domain.neighbour_variants import read_together
+
+    return [row.statement for row in read_together(db, analysis_id, variant_id).get(variant_id, ())]
 
 
 def _variant_context(normalized: dict[str, Any]) -> dict[str, Any]:
