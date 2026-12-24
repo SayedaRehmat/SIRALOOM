@@ -120,6 +120,7 @@ from backend.app.domain.workflow_decision_persistence import record_workflow_dec
 from backend.app.infrastructure.artifacts.store import ArtifactStore
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.probe import variant_rows
+from backend.app.infrastructure.db.connection_loss import raise_if_database_lost
 from backend.app.infrastructure.db.models import (
     ACMGAssessment,
     Analysis,
@@ -2097,6 +2098,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 db.commit()
                 return
             except Exception as exc:
+                raise_if_database_lost(exc)
                 mark_step(db, validation_step, StepStatus.FAILED, error_code="VCF_VALIDATION_UNEXPECTED_ERROR", error_message=str(exc))
                 analysis.status = AnalysisStatus.FAILED if validation_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
                 db.commit()
@@ -2972,6 +2974,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     )
                     db.commit()
                 except Exception as exc:
+                    raise_if_database_lost(exc)
                     complete_resource_execution(
                         db,
                         execution_record,
@@ -3092,6 +3095,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 db.commit()
                 return
             except (SQLAlchemyError, OSError) as exc:
+                raise_if_database_lost(exc)
                 # Database and artifact-storage failures are operationally retryable.
                 # Preserve the normalization checkpoint and let the bounded Celery
                 # retry policy re-enter this stage instead of terminally failing it.
@@ -3112,6 +3116,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="NORMALIZATION_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 # Unexpected non-operational failures remain explicit terminal errors.
                 mark_step(db, normalization_step, StepStatus.FAILED, error_code="NORMALIZATION_UNEXPECTED_ERROR", error_message=str(exc))
                 analysis.status = AnalysisStatus.FAILED if normalization_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
@@ -3876,6 +3881,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 db.commit()
                 return
             except Exception as exc:
+                raise_if_database_lost(exc)
                 # Safety net -- see the matching comment on the normalization step above.
                 mark_step(db, annotation_step, StepStatus.FAILED, error_code="ANNOTATION_UNEXPECTED_ERROR", error_message=str(exc))
                 analysis.status = AnalysisStatus.FAILED if annotation_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
@@ -4581,6 +4587,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="POPULATION_STORAGE_RETRY_EXHAUSTED",
                 ) from exc
             except SQLAlchemyError as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -4598,6 +4605,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="POPULATION_PERSISTENCE_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 # Safety net -- see the matching comment on the normalization step above.
                 mark_step(db, population_step, StepStatus.FAILED, error_code="POPULATION_UNEXPECTED_ERROR", error_message=str(exc))
                 analysis.status = AnalysisStatus.FAILED if population_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
@@ -5735,6 +5743,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="EVIDENCE_INFRASTRUCTURE_RETRY_EXHAUSTED",
                 ) from exc
             except SQLAlchemyError as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -5752,6 +5761,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="EVIDENCE_PERSISTENCE_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 mark_step(db, evidence_step, StepStatus.FAILED, error_code="EVIDENCE_BUILD_FAILED", error_message=str(exc))
                 analysis.status = AnalysisStatus.FAILED
                 db.commit()
@@ -6116,6 +6126,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="ACMG_INFRASTRUCTURE_RETRY_EXHAUSTED",
                 ) from exc
             except SQLAlchemyError as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -6133,6 +6144,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="ACMG_PERSISTENCE_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 mark_step(db, acmg_step, StepStatus.FAILED, error_code="ACMG_ASSESSMENT_FAILED", error_message=str(exc))
                 analysis.status = AnalysisStatus.FAILED
                 db.commit()
@@ -6245,6 +6257,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 )
                 db.commit()
             except SQLAlchemyError as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -6262,6 +6275,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="REPORTABILITY_PERSISTENCE_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 mark_step(
                     db,
                     reportability_step,
@@ -6430,6 +6444,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 )
                 db.commit()
             except Exception as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -6497,6 +6512,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     audit=audit,
                 )
             except Exception as exc:
+                raise_if_database_lost(exc)
                 # Provenance storage/database failures are retried through the
                 # same bounded Celery retry path as other transient workflow
                 # failures. Do not terminally fail the analysis on the first
@@ -6566,6 +6582,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
         db.rollback()
         raise
     except Exception as exc:
+        raise_if_database_lost(exc)
         db.rollback()
         _record_unexpected_failure(db, analysis_id, exc)
         raise

@@ -646,6 +646,44 @@ if Celery is not None:
 
     @celery_app.task(bind=True, autoretry_for=(), acks_late=True, max_retries=3)
     def run_analysis_task(self, analysis_id: str):
+        """One execution of an analysis; it waits for a database that went away and goes on from the last saved part."""
+        import logging
+        from uuid import UUID
+
+        from celery.exceptions import Reject, Retry
+
+        from backend.app.infrastructure.db.connection_loss import (
+            MAX_LOSSES, DatabaseConnectionLost, database_was_lost, wait_for_database,
+        )
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        losses = 0
+        while True:
+            try:
+                return _run_analysis_once(self, analysis_id, after_database_loss=losses > 0)
+            except (Exception, DatabaseConnectionLost) as exc:
+                if not database_was_lost(exc) or isinstance(exc, (Retry, Reject)):
+                    raise
+                losses += 1
+                logging.getLogger(__name__).warning("The database went away while analysis %s was running (%d)", analysis_id, losses)
+                if not wait_for_database(engine):
+                    raise RuntimeError("The database did not come back; the analysis is resumed by the recovery task.") from exc
+                if losses >= MAX_LOSSES:
+                    terminal_db = SessionLocal()
+                    try:
+                        from backend.app.workflows.variant import recover_interrupted_execution
+
+                        recover_interrupted_execution(terminal_db, UUID(analysis_id))
+                        _finalize_transient_retry_exhaustion(
+                            terminal_db, UUID(analysis_id),
+                            f"The database connection was lost {losses} times during this analysis. {exc}"[:2000],
+                            error_code="DATABASE_CONNECTION_LOST", max_retries=losses, task_id=self.request.id,
+                        )
+                    finally:
+                        terminal_db.close()
+                    raise RuntimeError("The database connection was lost too often.") from exc
+
+    def _run_analysis_once(self, analysis_id: str, *, after_database_loss: bool):
         from uuid import UUID
         from backend.app.workflows.variant import (
             recover_interrupted_execution,
@@ -692,14 +730,14 @@ if Celery is not None:
                 claim_db,
                 UUID(analysis_id),
                 task_id=self.request.id,
-                allow_running=redelivered or is_retry,
+                allow_running=redelivered or is_retry or after_database_loss,
                 **claim_options,
             )
             if not claimed:
                 return {"analysis_id": analysis_id, "status": "ALREADY_CLAIMED_OR_TERMINAL"}
             _hand_over_next_analyses()
 
-            if redelivered:
+            if redelivered or after_database_loss:
                 recovery_db = SessionLocal()
                 try:
                     recover_interrupted_execution(recovery_db, UUID(analysis_id))
