@@ -26,6 +26,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Form, Header, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 
 from backend.app.auth.authorization import CASE_WRITE_ROLES, require_case_permission, require_role
@@ -143,6 +144,11 @@ def get_upload_session(session_id: UUID, principal: Principal = Depends(get_curr
             "chunk_bytes": settings.upload_chunk_bytes}
 
 
+def _to_disk(handle) -> None:
+    handle.flush()
+    os.fsync(handle.fileno())
+
+
 @router.put("/upload-sessions/{session_id}")
 async def upload_chunk(
     session_id: UUID,
@@ -164,9 +170,8 @@ async def upload_chunk(
             if written > limit:
                 out.truncate(received)
                 raise HTTPException(status_code=413, detail="Chunk exceeds the session's remaining size or the chunk limit")
-            out.write(chunk)
-        out.flush()
-        os.fsync(out.fileno())
+            await run_in_threadpool(out.write, chunk)
+        await run_in_threadpool(_to_disk, out)
     return {"session_id": str(session_id), "offset": received + written, "size_bytes": meta["size_bytes"]}
 
 
@@ -179,7 +184,7 @@ def _upload_file_for(path: Path, filename: str) -> UploadFile:
 
 
 @router.post("/upload-sessions/{session_id}/complete", status_code=201)
-async def complete_upload_session(
+def complete_upload_session(
     session_id: UUID,
     response: Response,
     specimen_id: UUID | None = Form(default=None),
@@ -198,7 +203,7 @@ async def complete_upload_session(
             "code": "UPLOAD_INCOMPLETE", "offset": received, "size_bytes": meta["size_bytes"],
         })
     part = _session_dir(session_id) / "data.part"
-    result = await ingest_artifact(
+    result = ingest_artifact(
         case_id=UUID(meta["case_id"]), response=response, file=_upload_file_for(part, meta["filename"]),
         specimen_id=specimen_id, genome_build=genome_build, paired_artifact_id=paired_artifact_id,
         idempotency_key=idempotency_key, db=db, principal=principal,
@@ -278,7 +283,7 @@ class LabImportRequest(BaseModel):
 
 
 @router.post("/cases/{case_id}/artifacts/import", status_code=201)
-async def import_from_lab_storage(
+def import_from_lab_storage(
     case_id: UUID,
     payload: LabImportRequest,
     response: Response,
@@ -294,7 +299,7 @@ async def import_from_lab_storage(
         raise HTTPException(status_code=404, detail="File not found in laboratory storage")
     if classify_filename(real.name) == "UNSUPPORTED":
         raise HTTPException(status_code=400, detail="Unsupported input. Use .vcf, .vcf.gz, .vcf.bgz, .tbi, or .csi.")
-    return await ingest_artifact(
+    return ingest_artifact(
         case_id=case_id, response=response, file=_upload_file_for(real, real.name),
         specimen_id=payload.specimen_id, genome_build=payload.genome_build,
         paired_artifact_id=payload.paired_artifact_id, idempotency_key=idempotency_key,

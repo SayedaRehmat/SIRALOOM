@@ -241,7 +241,7 @@ def list_case_artifacts(case_id: UUID, db: Session = Depends(get_db), principal:
 
 
 @router.post("/cases/{case_id}/artifacts", status_code=201)
-async def upload_artifact(
+def upload_artifact(
     case_id: UUID,
     response: Response,
     file: UploadFile = File(...),
@@ -252,14 +252,14 @@ async def upload_artifact(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
 ):
-    return await ingest_artifact(
+    return ingest_artifact(
         case_id=case_id, response=response, file=file, specimen_id=specimen_id,
         genome_build=genome_build, paired_artifact_id=paired_artifact_id,
         idempotency_key=idempotency_key, db=db, principal=principal, default_max_bytes=MAX_BYTES,
     )
 
 
-async def ingest_artifact(
+def ingest_artifact(
     *,
     case_id: UUID,
     response: Response,
@@ -276,6 +276,9 @@ async def ingest_artifact(
 
     Browser uploads, resumable upload sessions and imports from laboratory storage all
     end here, so every path gets the same checks, idempotency, storage and audit.
+
+    Never `async`: it waits for database rows. In the event loop that wait would stop the whole API, including the
+    other upload that holds the row, and neither would ever finish.
     """
     case = db.get(Case, case_id)
     if not case:
@@ -325,22 +328,22 @@ async def ingest_artifact(
     try:
         file.file.seek(0, 2)
         incoming_size = int(file.file.tell())
-        await file.seek(0)
+        file.file.seek(0)
     except Exception:
         incoming_size = int(file.size or 0)
-        await file.seek(0)
+        file.file.seek(0)
     if incoming_size <= 0:
-        await file.close()
+        file.file.close()
         raise HTTPException(status_code=400, detail="The uploaded artifact is empty.")
     if incoming_size > max_bytes:
-        await file.close()
+        file.file.close()
         raise HTTPException(status_code=413, detail=f"Artifact exceeds maximum allowed size of {max_bytes} bytes")
     try:
         storage_backend, _target_id, storage_target = artifact_storage_target_for_organization(
             db, organization_id=case.organization_id
         )
     except StorageProfileError as exc:
-        await file.close()
+        file.file.close()
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     capacity_preflight = preflight_upload_capacity(
         incoming_size,
@@ -348,7 +351,7 @@ async def ingest_artifact(
         artifact_backend_type=storage_backend,
     )
     if capacity_preflight.get("status") == "BLOCKED":
-        await file.close()
+        file.file.close()
         raise HTTPException(
             status_code=507,
             detail={
@@ -364,7 +367,7 @@ async def ingest_artifact(
             prefix="siraloom-ingest-", dir=staging_root
         )
     except OSError as exc:
-        await file.close()
+        file.file.close()
         raise HTTPException(
             status_code=507,
             detail={
@@ -378,7 +381,7 @@ async def ingest_artifact(
         digest_size = 0
         try:
             with staged.open("wb") as out:
-                while chunk := await file.read(8 * 1024 * 1024):
+                while chunk := file.file.read(8 * 1024 * 1024):
                     digest_size += len(chunk)
                     if digest_size > max_bytes:
                         raise HTTPException(status_code=413, detail=f"Artifact exceeds maximum allowed size of {max_bytes} bytes")
@@ -392,15 +395,13 @@ async def ingest_artifact(
                 },
             ) from exc
         finally:
-            await file.close()
+            file.file.close()
 
         if digest_size == 0:
             raise HTTPException(status_code=400, detail="The uploaded artifact is empty.")
 
         recompression = None
         if kind == "VCF":
-            from starlette.concurrency import run_in_threadpool
-
             from backend.app.domain.vcf_compression import (
                 VCFCompressionError,
                 compression_of,
@@ -422,7 +423,7 @@ async def ingest_artifact(
                 bgzf_name = filename if filename.lower().endswith((".gz", ".bgz")) else f"{filename}.gz"
                 bgzf_path = Path(tmp) / f"bgzf-{bgzf_name}"
                 try:
-                    recompression = await run_in_threadpool(gzip_to_bgzf, staged, bgzf_path)
+                    recompression = gzip_to_bgzf(staged, bgzf_path)
                 except VCFCompressionError as exc:
                     raise HTTPException(status_code=400, detail={"code": exc.code, "message": str(exc)}) from exc
                 staged.unlink(missing_ok=True)

@@ -40,22 +40,26 @@ def _credential(db: Session, authorization: str | None):
         raise HTTPException(status_code=401, detail=str(exc)) from exc
 
 
+async def _body(request: Request) -> bytes:
+    """Read here, so the handlers, which wait for the database, run outside the event loop."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_MESSAGE_BYTES:
+            raise HTTPException(status_code=413, detail="The message is too large")
+    return bytes(body)
+
+
 @machine_router.post("/integration/hl7v2")
-async def receive_hl7(request: Request, db: Session = Depends(get_db), authorization: str | None = Header(None)):
+def receive_hl7(body: bytes = Depends(_body), db: Session = Depends(get_db), authorization: str | None = Header(None)):
     credential = _credential(db, authorization)
-    body = await request.body()
-    if len(body) > MAX_MESSAGE_BYTES:
-        raise HTTPException(status_code=413, detail="HL7 message is too large")
     ack, code = service.receive_hl7_bytes(db, credential=credential, data=body)
     return Response(content=ack, media_type=HL7_MEDIA_TYPE, status_code=400 if code == "AR" else 200)
 
 
 @machine_router.post("/integration/fhir/orders")
-async def receive_fhir(request: Request, db: Session = Depends(get_db), authorization: str | None = Header(None)):
+def receive_fhir(body: bytes = Depends(_body), db: Session = Depends(get_db), authorization: str | None = Header(None)):
     credential = _credential(db, authorization)
-    body = await request.body()
-    if len(body) > MAX_MESSAGE_BYTES:
-        raise HTTPException(status_code=413, detail="FHIR bundle is too large")
     try:
         import json
 

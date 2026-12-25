@@ -24,6 +24,7 @@ engine = create_engine(
     database_url,
     pool_pre_ping=True,
     future=True,
+    **({"pool_size": 10, "max_overflow": 30} if database_url.startswith("postgresql") else {}),   # one for each of the API's 40 places
 )
 event.listen(engine, "commit", note_commit)
 
