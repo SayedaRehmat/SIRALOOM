@@ -104,7 +104,7 @@ port_is_free() {   # port, name of the setting
     (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || return 0
     sleep "${SIRALOOM_PORT_WAIT:-3}"   # a program that is just stopping
   done
-  who="$(ss -Hltnp "sport = :$1" 2>/dev/null | sed -n 's/.*users:((\"\([^\"]*\)\".*/\1/p' | sort -u | paste -sd, -)"
+  who="$(ss -Hltnp "sport = :$1" 2>/dev/null | sed -n 's/.*users:((\"\([^\"]*\)\".*/\1/p' | sort -u | paste -sd, - || true)"
   die "Port $1 of this computer is already used${who:+ by $who}. Stop that program, or choose another port for SIRALOOM: $2=<port> before ./siraloomctl install (users then open https://<server>:<port>)."
 }
 
