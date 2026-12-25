@@ -22,6 +22,7 @@ echo "== upgrade as in the guide"
 "${ROOT[@]}" ./siraloomctl upgrade-from "$WORK/siraloom-$OLD"
 curl -skf "$BASE/api/v1/platform" | grep -F "\"$NEW\""
 api check
+api rules
 echo "PASS  $ENGINE: $OLD with a patient became $NEW; the patient, the file and the accounts are the same"
 
 echo "== the backup on an empty installation"

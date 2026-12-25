@@ -7,7 +7,7 @@ ARG SAMTOOLS_VERSION=1.25
 ARG VEP_LOCK_FILE=configs/bioinformatics/profiles/ensembl-vep-116.3-linux-64.lock
 ARG VEP_VERSION=116.3
 ARG BCFTOOLS_BASE_IMAGE=python:3.12-slim-trixie@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30
-ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261105T000000Z
+ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261225T000000Z
 ARG UV_VERSION=0.10.0
 ARG UV_ARCHIVE_SHA256=230e328948c92dd1ebad83949c4d56e83813dfe9c6362a4c519e6a227973f1ae
 
@@ -32,7 +32,9 @@ ARG VEP_LOCK_FILE
 ENV MAMBA_ROOT_PREFIX=/opt/conda
 USER root
 COPY ${VEP_LOCK_FILE} /tmp/vep-explicit.lock
+# Download helpers of packages that VEP brings along; SIRALOOM never starts them and they carry outdated Go libraries.
 RUN micromamba create --yes --prefix /opt/vep --file /tmp/vep-explicit.lock \
+    && rm -f /opt/vep/libexec/mafft/dash_client /opt/vep/bin/xtract.* /opt/vep/bin/rchive.* /opt/vep/bin/transmute.* \
     && micromamba clean --all --yes
 
 FROM ${BCFTOOLS_BASE_IMAGE}
@@ -94,6 +96,7 @@ RUN set -eux \
         sleep "$((attempt * 10))"; \
     done \
     && test "$apt_update_succeeded" = 1 \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends ca-certificates libcairo2 libpango-1.0-0 libpangoft2-1.0-0 shared-mime-info fonts-noto-core postgresql-client openjdk-21-jre-headless \
     && test -s /etc/ssl/certs/ca-certificates.crt \
     && python -c 'import os, ssl; p=ssl.get_default_verify_paths(); expected=os.environ["SSL_CERT_FILE"]; assert p.cafile == expected, f"Python TLS CA file is {p.cafile}, expected {expected}"; assert os.path.isdir(os.environ["SSL_CERT_DIR"])' \

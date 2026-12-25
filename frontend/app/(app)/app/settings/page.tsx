@@ -138,6 +138,7 @@ export default function SettingsPage() {
       </section>}
 
       {["lab_director", "platform_admin", "organization_admin", "bioinformatician"].includes(session?.role ?? "") && <EmailSettings />}
+      {session && !["lab_director", "platform_admin"].includes(session.role) && <div className="notice">{t("policies.directorOnly")}</div>}
       {session && <LaboratoryPolicies apiFetch={apiFetch} canEdit={session.role === "lab_director" || session.role === "platform_admin"} />}
       {session && <IntegrationSettings apiFetch={apiFetch} canEdit={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} />}
 

@@ -210,3 +210,9 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
   .case-bar-action { white-space: nowrap; }
 }
 .candidate-check { display: block; color: var(--warning, #8a5a00); }
+.auth-language { margin: 0 auto 20px; width: fit-content; }
+.siraloom-workspace .pm2-fields { display: grid; gap: 8px; min-width: 150px; }
+.siraloom-workspace .general-rules { min-width: 0; }
+.siraloom-workspace .general-rules td, .siraloom-workspace .general-rules td small { white-space: normal; overflow-wrap: anywhere; }
+.siraloom-workspace .general-rules table { table-layout: fixed; width: 100%; }
+.siraloom-workspace .general-rules .policy-form { margin-top: 16px; }

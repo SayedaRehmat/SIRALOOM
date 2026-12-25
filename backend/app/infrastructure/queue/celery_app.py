@@ -1787,6 +1787,7 @@ if Celery is not None:
         from backend.app.domain.resource_staging import (
             ResourceStagingError,
             _declared_local_source_path,
+            local_staging_source_allowed,
             cleanup_staging_temporary_files,
             prepare_staging,
             recover_interrupted_staging,
@@ -1888,25 +1889,7 @@ if Celery is not None:
                 local_source_path = _declared_local_source_path(row.source_uri)
                 if local_source_path is None:
                     raise ResourceStagingError("Local staging source URI is invalid.", code="LOCAL_SOURCE_INVALID")
-                roots = [
-                    Path(item.strip()).expanduser().resolve()
-                    for item in settings.resource_staging_local_source_roots.replace(";", ",").split(",")
-                    if item.strip()
-                ]
-                resolved_source = local_source_path.expanduser().resolve(strict=False)
-                if (
-                    resource.resource_type == "REFERENCE_PACKAGE"
-                    and resolved_source == Path(row.destination_uri).expanduser().resolve(strict=False)
-                    and resource.organization_id is not None
-                ):
-                    # A full reference package may be built directly in the
-                    # organization's controlled resource root. It is verified
-                    # in place; copying only its FASTA would separate its FAI,
-                    # dictionary, or GZI sidecars from the package manifest.
-                    roots.append(
-                        (Path(settings.resource_cache_root).expanduser().resolve() / str(resource.organization_id))
-                    )
-                if not roots or not any(resolved_source == root or root in resolved_source.parents for root in roots):
+                if not local_staging_source_allowed(local_source_path, destination=row.destination_uri, resource_type=resource.resource_type, organization_id=resource.organization_id):
                     raise ResourceStagingError("Local staging source is outside RESOURCE_STAGING_LOCAL_SOURCE_ROOTS.", code="LOCAL_SOURCE_POLICY_REJECTED", outcome="RESOURCE_REJECTED")
             allowed_hosts = {
                 item.strip().lower().rstrip(".")

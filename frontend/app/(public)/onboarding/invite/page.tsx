@@ -4,6 +4,7 @@ import { refusalText } from "../../../../lib/server-text";
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, reload, sendEmailVerification, signOut, User } from "firebase/auth";
 import { Brand } from "../../../../components/brand";
+import { LanguageSwitcher } from "../../../../components/language-switcher";
 import { firebaseAuth, firebaseConfigured } from "../../../../lib/firebase";
 import { useLanguage } from "../../../../lib/i18n";
 import { attemptSignOut } from "../../../../lib/signout.mjs";
@@ -46,7 +47,7 @@ function OidcInvitationAcceptance() {
 
   if (signedIn === null) return <main className="loading">{t("invite.checking")}</main>;
   return (
-    <main className="auth-page"><Brand /><section className="auth-card">
+    <main className="auth-page"><Brand /><LanguageSwitcher className="auth-language" /><section className="auth-card">
       <p className="eyebrow">{t("invite.eyebrow")}</p><h1>{t("invite.title")}</h1>
       <p>{t("invite.description")}</p>
       {signedIn
@@ -81,12 +82,13 @@ function LocalInvitationAcceptance() {
   }
 
   return (
-    <main className="auth-page"><Brand /><form className="auth-card" onSubmit={accept}>
+    <main className="auth-page"><Brand /><LanguageSwitcher className="auth-language" /><form className="auth-card" onSubmit={accept}>
       <p className="eyebrow">{t("invite.eyebrow")}</p><h1>{t("invite.title")}</h1>
       <p>{t("invite.local.body")}</p>
       <label>{t("auth.email")}<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
       <label>{t("setup.displayName")}<input value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>
-      <label>{t("auth.password")}<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+      <label>{t("auth.password")}<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required minLength={12} /></label>
+      <p className="muted">{t("setup.passwordPolicy")}</p>
       <button className="button" disabled={busy || !token}>{busy ? t("invite.accepting") : t("invite.accept")}</button>
       {message && <p className="form-message" role="status">{message}</p>}
     </form></main>
@@ -166,10 +168,10 @@ function FirebaseInvitationAcceptance() {
   }
 
   if (checking) return <main className="loading">{t("invite.checking")}</main>;
-  if (!firebaseConfigured) return <main className="auth-page"><Brand /><section className="auth-card"><h1>{t("invite.unavailable")}</h1><p>{t("invite.firebaseMissing")}</p></section></main>;
+  if (!firebaseConfigured) return <main className="auth-page"><Brand /><LanguageSwitcher className="auth-language" /><section className="auth-card"><h1>{t("invite.unavailable")}</h1><p>{t("invite.firebaseMissing")}</p></section></main>;
 
   return (
-    <main className="auth-page"><Brand /><section className="auth-card">
+    <main className="auth-page"><Brand /><LanguageSwitcher className="auth-language" /><section className="auth-card">
       <p className="eyebrow">{t("invite.eyebrow")}</p><h1>{t("invite.title")}</h1>
       <p>{t("invite.description")}</p>
       {user ? <div className="configuration-notice"><strong>{user.displayName || user.email}</strong><br />{user.email}</div> : <a className="button" href={`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}>{t("invite.signIn")}</a>}

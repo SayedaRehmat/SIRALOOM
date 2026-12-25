@@ -251,3 +251,41 @@ def general_specification_payload() -> dict[str, Any]:
 
 def is_general_specification(gene_scope: Any) -> bool:
     return isinstance(gene_scope, (list, tuple)) and list(gene_scope) == [GENERAL_GENE_SCOPE]
+
+
+# --- The published numbers, ready to be approved -----------------------------------------------------------------------
+
+PM2_USUAL = {"max_allele_frequency": 0.0001, "minimum_allele_number": 2000}   # a common choice; ClinGen gives no number
+_CALIBRATION = {"calibration_id": "PEJAVER-2022-REVEL", "model_version": "REVEL 1.3",
+                "validation_dataset": "ClinVar/gnomAD calibration set of Pejaver et al. 2022",
+                "calibration_reference": "doi:10.1016/j.ajhg.2022.10.013, Table 2"}
+_BA1_QUOTE = "Allele frequency is >0.05 in any general continental population dataset of at least 2,000 observed alleles"
+_BP4_QUOTE, _PP3_QUOTE = (part.strip() for part in _REVEL_TABLE_2.removeprefix("REVEL | ").split("| Pathogenic (PP3)"))
+_PP3_QUOTE = f"Pathogenic (PP3) {_PP3_QUOTE}"
+
+
+def _interval(strength: str, low: float | None, high: float | None, *, low_in: bool = True, high_in: bool = True) -> dict[str, Any]:
+    return {"strength": strength, **({"minimum_score": low} if low is not None else {}), **({"maximum_score": high} if high is not None else {}),
+            "minimum_inclusive": low_in, "maximum_inclusive": high_in}
+
+
+def published_configuration(*, pm2_frequency: float, pm2_allele_number: int, sop_reference: str) -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
+    """Criterion -> (parameters, citations). Only PM2 has numbers of the laboratory: the recommendation states none."""
+    frequency = f"{pm2_frequency:.10f}".rstrip("0").rstrip(".")
+    policy = {"source_type": "LABORATORY_POLICY", "policy_reference": sop_reference,
+              "quote": f"PM2_Supporting: allele frequency at most {frequency} in every population group, with at least {pm2_allele_number} observed alleles"}
+    ba1 = {"source_type": "SPECIFICATION", "quote": _BA1_QUOTE}
+    return {
+        "BA1": ({"minimum_allele_frequency": 0.05, "minimum_allele_number": 2000, "population_level": "GROUP_MAXIMUM", "comparison": "GREATER_THAN"},
+                {"minimum_allele_frequency": ba1, "minimum_allele_number": ba1}),
+        "PM2": ({"max_allele_frequency": pm2_frequency, "minimum_allele_number": pm2_allele_number, "population_level": "GROUP_MAXIMUM",
+                 "strength": "SUPPORTING", "comparison": "LESS_THAN_OR_EQUAL"},
+                {"max_allele_frequency": policy, "minimum_allele_number": policy}),
+        "PP3": ({"predictor": "REVEL", "calibration": _CALIBRATION, "intervals": [
+                    _interval("SUPPORTING", 0.644, 0.773, high_in=False), _interval("MODERATE", 0.773, 0.932, high_in=False), _interval("STRONG", 0.932, None)]},
+                {"intervals": {"source_type": "SPECIFICATION", "quote": _PP3_QUOTE}}),
+        "BP4": ({"predictor": "REVEL", "calibration": _CALIBRATION, "intervals": [
+                    _interval("VERY_STRONG", None, 0.003), _interval("STRONG", 0.003, 0.016, low_in=False),
+                    _interval("MODERATE", 0.016, 0.183, low_in=False), _interval("SUPPORTING", 0.183, 0.29, low_in=False)]},
+                {"intervals": {"source_type": "SPECIFICATION", "quote": _BP4_QUOTE}}),
+    }

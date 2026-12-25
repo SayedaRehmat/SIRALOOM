@@ -1587,6 +1587,34 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "cases.specimenSaved"
+  | "cases.patientSpecimen"
+  | "cases.patientSpecimenHelp"
+  | "policies.directorOnly"
+  | "generalRules.title"
+  | "generalRules.lead"
+  | "generalRules.notApproved"
+  | "generalRules.rule"
+  | "generalRules.inUse"
+  | "generalRules.published"
+  | "generalRules.source"
+  | "generalRules.atLeast"
+  | "generalRules.alleles"
+  | "generalRules.about.BA1"
+  | "generalRules.about.PM2"
+  | "generalRules.about.PP3"
+  | "generalRules.about.BP4"
+  | "generalRules.pm2Frequency"
+  | "generalRules.pm2Alleles"
+  | "generalRules.pm2Own"
+  | "generalRules.others"
+  | "generalRules.approve"
+  | "generalRules.done"
+  | "specs.allTitle"
+  | "specs.from"
+  | "specs.to"
+  | "specs.addInterval"
+  | "specs.yes"
   | "nav.manual"
   | "reads.open"
   | "reads.title"
@@ -2636,6 +2664,34 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "cases.specimenSaved": "Specimen registered.",
+    "cases.patientSpecimen": "Specimen of the patient",
+    "cases.patientSpecimenHelp": "The person the report is about. Relatives in the same file are linked on the Family tab.",
+    "policies.directorOnly": "Only the laboratory director can change the following settings.",
+    "generalRules.title": "General rules",
+    "generalRules.lead": "These rules are used for every gene that has no ClinGen expert-panel rules of its own. SIRALOOM has read the numbers from the publications named beside them. Compare them with your SOP and approve them.",
+    "generalRules.notApproved": "Not approved yet",
+    "generalRules.rule": "Rule",
+    "generalRules.inUse": "In use now",
+    "generalRules.published": "Will be used after approval",
+    "generalRules.source": "Source",
+    "generalRules.atLeast": "with at least",
+    "generalRules.alleles": "observed alleles",
+    "generalRules.about.BA1": "Too common to cause a rare disease: benign",
+    "generalRules.about.PM2": "Absent or very rare in the population",
+    "generalRules.about.PP3": "Prediction score points to damage (missense)",
+    "generalRules.about.BP4": "Prediction score points to no effect (missense)",
+    "generalRules.pm2Frequency": "Highest frequency (%)",
+    "generalRules.pm2Alleles": "Fewest observed alleles",
+    "generalRules.pm2Own": "ClinGen gives no number here. The numbers shown are a common choice: replace them with those of your SOP.",
+    "generalRules.others": "PS1, PM4 and PM5 work without a number. PVS1, PP2, BP1, BS2 and PM1 use the gene lists in Workspace Settings. BS1 has no general number: it stays with the reviewer unless you enter one below. Everything else is decided by the reviewer.",
+    "generalRules.approve": "Approve the general rules",
+    "generalRules.done": "The general rules are approved. New analyses use them.",
+    "specs.allTitle": "All rule sets, and changing a single number",
+    "specs.from": "From",
+    "specs.to": "To",
+    "specs.addInterval": "Add a range",
+    "specs.yes": "Yes",
     "nav.manual": "User manual",
     "reads.open": "Open reads",
     "reads.title": "Raw reads",
@@ -2965,7 +3021,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "expertPanels.completed": "{n} of them were read more completely and need approval again.",
     "cutoffs.manualList": "Rules that stay with the reviewer",
     "expertPanels.title": "Expert-panel rules",
-    "expertPanels.lead": "ClinGen expert panels publish their own ACMG rules for some genes. Add them, approve them once, and every new analysis uses the rules of the panel for its genes. All other genes use the general rules below.",
+    "expertPanels.lead": "ClinGen expert panels publish their own ACMG rules for some genes. Add them, approve them once, and every new analysis uses the rules of the panel for its genes. All other genes use the general rules above.",
     "expertPanels.imported": "Rule sets added",
     "expertPanels.genes": "Genes",
     "expertPanels.waiting": "Waiting for approval",
@@ -3572,8 +3628,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.kicker": "TEST SCOPE",
     "nav.specifications": "ACMG specifications",
     "specs.kicker": "CLASSIFICATION RULES",
-    "specs.title": "ClinGen specifications",
-    "specs.lead": "Numeric parameters for imported ClinGen VCEP specifications, each cited from the specification or laboratory SOP.",
+    "specs.title": "Rule set",
+    "specs.lead": "The numbers and rules your laboratory classifies with, each with its published source.",
     "specs.gene": "Gene",
     "specs.filter": "Filter",
     "specs.status": "Status",
@@ -4239,7 +4295,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.created": "Case created.",
     "cases.loaded": "Case loaded.",
     "cases.createFailed": "Case creation failed.",
-    "cases.specimenRequired": "Specimen ID required.",
+    "cases.specimenRequired": "Enter the specimen identifier and the sample name used in the file.",
     "cases.specimenFailed": "Specimen registration failed.",
     "cases.uploadingIndex": "Uploading and validating index…",
     "cases.uploadingVcf": "Uploading and validating VCF…",
@@ -5042,6 +5098,34 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "cases.specimenSaved": "سُجلت العينة.",
+    "cases.patientSpecimen": "عينة المريض",
+    "cases.patientSpecimenHelp": "الشخص الذي يخصه التقرير. يُربط الأقارب الموجودون في الملف نفسه في تبويب العائلة.",
+    "policies.directorOnly": "لا يغيّر الإعدادات التالية إلا مدير المختبر.",
+    "generalRules.title": "القواعد العامة",
+    "generalRules.lead": "تُستخدم هذه القواعد لكل جين ليست له قواعد من لجنة خبراء ClinGen. قرأ SIRALOOM الأرقام من المنشورات المذكورة بجانبها. قارنها بإجراء العمل المعتمد لديكم ثم اعتمدها.",
+    "generalRules.notApproved": "غير معتمدة بعد",
+    "generalRules.rule": "القاعدة",
+    "generalRules.inUse": "المستخدم الآن",
+    "generalRules.published": "يُستخدم بعد الاعتماد",
+    "generalRules.source": "المصدر",
+    "generalRules.atLeast": "مع ما لا يقل عن",
+    "generalRules.alleles": "أليل مرصود",
+    "generalRules.about.BA1": "شائع جدًا بحيث لا يسبب مرضًا نادرًا: حميد",
+    "generalRules.about.PM2": "غائب أو نادر جدًا في السكان",
+    "generalRules.about.PP3": "درجة التنبؤ تشير إلى ضرر (تغير حمض أميني)",
+    "generalRules.about.BP4": "درجة التنبؤ تشير إلى عدم وجود أثر (تغير حمض أميني)",
+    "generalRules.pm2Frequency": "أعلى تكرار (%)",
+    "generalRules.pm2Alleles": "أقل عدد من الأليلات المرصودة",
+    "generalRules.pm2Own": "لا يذكر ClinGen رقمًا هنا. الأرقام المعروضة اختيار شائع: استبدلها بأرقام إجراء العمل لديكم.",
+    "generalRules.others": "تعمل PS1 وPM4 وPM5 دون رقم. وتستخدم PVS1 وPP2 وBP1 وBS2 وPM1 قوائم الجينات في إعدادات مساحة العمل. لا يوجد رقم عام لـ BS1، فيبقى للمراجع ما لم تُدخل رقمًا أدناه. وكل ما عدا ذلك يقرره المراجع.",
+    "generalRules.approve": "اعتماد القواعد العامة",
+    "generalRules.done": "اعتُمدت القواعد العامة، وتستخدمها التحاليل الجديدة.",
+    "specs.allTitle": "جميع مجموعات القواعد وتغيير رقم واحد",
+    "specs.from": "من",
+    "specs.to": "إلى",
+    "specs.addInterval": "إضافة نطاق",
+    "specs.yes": "نعم",
     "nav.manual": "دليل الاستخدام",
     "reads.open": "فتح القراءات",
     "reads.title": "القراءات الخام",
@@ -5371,7 +5455,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "expertPanels.completed": "{n} منها قُرئت بشكل أكمل وتحتاج إلى اعتماد من جديد.",
     "cutoffs.manualList": "قواعد تبقى للمراجع",
     "expertPanels.title": "قواعد لجان الخبراء",
-    "expertPanels.lead": "تنشر لجان خبراء ClinGen قواعد ACMG خاصة ببعض الجينات. أضفها واعتمدها مرة واحدة، فيستخدم كل تحليل جديد قواعد اللجنة لجيناتها. وتستخدم بقية الجينات القواعد العامة أدناه.",
+    "expertPanels.lead": "تنشر لجان خبراء ClinGen قواعد ACMG خاصة ببعض الجينات. أضفها واعتمدها مرة واحدة، فيستخدم كل تحليل جديد قواعد اللجنة لجيناتها. وتستخدم بقية الجينات القواعد العامة أعلاه.",
     "expertPanels.imported": "مجموعات القواعد المضافة",
     "expertPanels.genes": "الجينات",
     "expertPanels.waiting": "بانتظار الاعتماد",
@@ -5978,8 +6062,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.kicker": "نطاق الفحص",
     "nav.specifications": "مواصفات ACMG",
     "specs.kicker": "قواعد التصنيف",
-    "specs.title": "مواصفات ClinGen",
-    "specs.lead": "المعاملات الرقمية لمواصفات ClinGen VCEP المستوردة، مع اقتباس كل منها من المواصفة أو إجراء المختبر.",
+    "specs.title": "مجموعة القواعد",
+    "specs.lead": "الأرقام والقواعد التي يصنف بها مختبركم، ولكل منها مصدره المنشور.",
     "specs.gene": "الجين",
     "specs.filter": "تصفية",
     "specs.status": "الحالة",
@@ -6645,7 +6729,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.created": "تم إنشاء الحالة.",
     "cases.loaded": "تم تحميل الحالة.",
     "cases.createFailed": "فشل إنشاء الحالة.",
-    "cases.specimenRequired": "معرّف العينة مطلوب.",
+    "cases.specimenRequired": "أدخل معرّف العينة واسم العينة المستخدم في الملف.",
     "cases.specimenFailed": "فشل تسجيل العينة.",
     "cases.uploadingIndex": "جارٍ رفع الفهرس والتحقق منه…",
     "cases.uploadingVcf": "جارٍ رفع ملف VCF والتحقق منه…",

@@ -160,13 +160,20 @@ def install_general_specification(
     principal: Principal = Depends(get_current_principal),
 ):
     """Install the general ACMG/AMP + ClinGen SVI specification (unapproved until the director approves it)."""
+    require_role(principal, scientific_governance_roles())
+    row, created = _general_specification(db, principal)
+    db.commit()
+    return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version,
+            "validated_for_automation": row.validated_for_automation, "validation_status": row.validation_status, "created": created}
+
+
+def _general_specification(db: Session, principal: Principal) -> tuple[ClinGenSpecification, bool]:
     from backend.app.acmg.general_specification import (
         GENERAL_SPECIFICATION_ID,
         GENERAL_SPECIFICATION_VERSION,
         general_specification_payload,
     )
 
-    require_role(principal, scientific_governance_roles())
     payload = general_specification_payload()
     existing = db.scalar(select(ClinGenSpecification).where(
         ClinGenSpecification.specification_id == GENERAL_SPECIFICATION_ID,
@@ -174,9 +181,7 @@ def install_general_specification(
     ))
     if existing is not None:
         # Never reset a configured or approved specification by re-installing it.
-        return {"id": str(existing.id), "specification_id": existing.specification_id, "version": existing.version,
-                "validated_for_automation": existing.validated_for_automation,
-                "validation_status": existing.validation_status, "created": False}
+        return existing, False
     # A new version keeps the laboratory's criterion configuration from the latest earlier version
     # wherever the criterion's published text is unchanged; the director approves the new version.
     previous = db.scalars(select(ClinGenSpecification).where(
@@ -201,9 +206,65 @@ def install_general_specification(
                      "validated_for_automation": False, "sha256": payload["sha256"]},
         reason="Installed the general ACMG/AMP specification with ClinGen SVI recommendations",
     )
+    return row, True
+
+
+class GeneralRulesApproval(BaseModel):
+    pm2_max_allele_frequency: float = Field(ge=0, le=0.05)
+    pm2_minimum_allele_number: int = Field(ge=1, le=10_000_000)
+    reason: str = Field(min_length=10, max_length=2000)
+    sop_reference: str = Field(min_length=1, max_length=200)
+
+
+@router.get("/clingen/general-rules")
+def general_rules(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """The general rules as they are used now, and the published values that can be approved in one step."""
+    from backend.app.acmg.general_specification import GENERAL_SPECIFICATION_ID, PM2_USUAL, SOURCES, general_specification_criteria, published_configuration
+
+    require_role(principal, READ_ROLES)
+    rows = db.scalars(select(ClinGenSpecification).where(ClinGenSpecification.specification_id == GENERAL_SPECIFICATION_ID).order_by(ClinGenSpecification.retrieved_at.desc())).all()
+    row = next((r for r in rows if r.validated_for_automation), rows[0] if rows else None)
+    now = {code: (entry.get("laboratory_configuration") or {}).get("parameters") for code, entry in ((row.criteria if row else None) or {}).items()}
+    sources = general_specification_criteria()
+    drafts = published_configuration(pm2_frequency=PM2_USUAL["max_allele_frequency"], pm2_allele_number=PM2_USUAL["minimum_allele_number"], sop_reference="-")
+    return {
+        "id": str(row.id) if row else None, "approved": bool(row and row.validated_for_automation), "status": row.validation_status if row else None,
+        "can_manage": principal.role in scientific_governance_roles(),
+        "rules": [{"criterion": code, "published": parameters, "in_use": now.get(code), "quote": None if code == "PM2" else next(iter(citations.values()))["quote"],
+                   "source": " ".join(SOURCES[key]["citation"] for key in sources[code]["sources"])} for code, (parameters, citations) in drafts.items()],
+    }
+
+
+@router.post("/clingen/general-rules/approve")
+def approve_general_rules(payload: GeneralRulesApproval, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """The published values and the laboratory's PM2 limit, saved and approved together: all of it or nothing."""
+    from backend.app.acmg.criterion_configuration import CriterionConfigurationError, configure_criterion
+    from backend.app.acmg.general_specification import published_configuration
+
+    require_role(principal, scientific_governance_roles())
+    row, _created = _general_specification(db, principal)
+    before = {"validation_status": row.validation_status, "validated_for_automation": row.validated_for_automation}
+    criteria, records = dict(row.criteria or {}), {}
+    try:
+        for code, (parameters, citations) in published_configuration(
+                pm2_frequency=payload.pm2_max_allele_frequency, pm2_allele_number=payload.pm2_minimum_allele_number,
+                sop_reference=payload.sop_reference.strip()).items():
+            before[code] = criteria.get(code, {}).get("laboratory_configuration")
+            criteria, records[code] = configure_criterion(criteria, criterion=code, parameters=parameters, citations=citations,
+                                                          reason=payload.reason, configured_by=str(principal.user_id))
+        row.criteria = criteria
+        AuditService(db).record(event_type="CLINGEN_CRITERION_CONFIGURED", case_id=None, analysis_id=None, actor_type="HUMAN",
+                                actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION", subject_id=str(row.id),
+                                operation="CONFIGURE_CRITERION", before_state=before, after_state={"configuration": records}, reason=payload.reason)
+        flagged = _approve(db, row, principal=principal, reason=payload.reason, validation_reference=payload.sop_reference.strip())
+    except (CriterionConfigurationError, ValueError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     db.commit()
-    return {"id": str(row.id), "specification_id": row.specification_id, "version": row.version,
-            "validated_for_automation": False, "validation_status": row.validation_status, "created": True}
+    from backend.app.application.data_source_setup import put_rules_in_use
+
+    put_rules_in_use(db, principal=principal, reason=payload.reason)
+    return {"id": str(row.id), "approved": True, "cases_flagged_for_reanalysis": flagged}
 
 
 @router.get("/clingen/specifications/select")

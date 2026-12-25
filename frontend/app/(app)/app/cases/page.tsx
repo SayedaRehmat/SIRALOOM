@@ -213,7 +213,7 @@ export default function Cases() {
       else if (!primary) setStep(2);
       else setStep(4);
 
-      setMessage(`${t("cases.existing")}: ${data.case_identifier}`);
+      setMessage(`${t("caseTabs.label")}: ${data.case_identifier}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("cases.loadFailed"));
     } finally {
@@ -252,6 +252,9 @@ export default function Cases() {
 
   useEffect(() => {
     loadCases();
+    // "Complete the case" on the page of a case comes here with its number.
+    const wanted = new URLSearchParams(window.location.search).get("continue");
+    if (wanted) { setIntakeOpen(true); void loadExistingCase(wanted); }
   }, []);
 
   const orderedSpecimen = caseData?.specimens?.find((s) => !s.metadata?.vcf_sample_name) ?? null;
@@ -351,12 +354,14 @@ export default function Cases() {
 
       const createdSpecimenId = result.specimen_id;
 
-      setSpecimenId(createdSpecimenId);
+      // A relative registered afterwards must not become the patient of the file.
+      const patientSpecimenId = specimenId || createdSpecimenId;
       setSpecimenIdentifier("");
       setVcfSampleName("");
-      setMessage(t("cases.registered"));
+      setMessage(t("cases.specimenSaved"));
 
       await refreshCase();
+      setSpecimenId(patientSpecimenId);
       await loadCases();
 
       setStep(2);
@@ -678,7 +683,7 @@ export default function Cases() {
 
             <p className="muted">VCF · VCF.GZ · VCF.BGZ</p>
 
-            <div className="form-grid">
+            <div className="form-grid" style={{ alignItems: "start" }}>
               <label>
                 {t("cases.referenceGenome")}
                 <select
@@ -692,7 +697,7 @@ export default function Cases() {
               </label>
 
               <label>
-                {t("cases.specimenSelect")}
+                {t("cases.patientSpecimen")}
                 <select
                   value={specimenId}
                   onChange={(e) => setSpecimenId(e.target.value)}
@@ -702,10 +707,11 @@ export default function Cases() {
                       key={s.specimen_id}
                       value={s.specimen_id}
                     >
-                      {s.specimen_identifier || t("cases.specimenUnnamed")}
+                      {s.specimen_identifier || t("cases.specimenUnnamed")}{s.metadata?.vcf_sample_name ? ` · ${s.metadata.vcf_sample_name}` : ""}
                     </option>
                   ))}
                 </select>
+                {(caseData?.specimens.length ?? 0) > 1 && <small style={{ textTransform: "none", letterSpacing: 0 }}>{t("cases.patientSpecimenHelp")}</small>}
                 <button type="button" className="text-button" onClick={() => setStep(1)}>
                   {t("cases.addSpecimen")}
                 </button>

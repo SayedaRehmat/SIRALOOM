@@ -1,4 +1,4 @@
-"""A patient in a test installation: patient_probe.py create|check|forget BASE FILE (public test data only)."""
+"""A patient in a test installation: patient_probe.py create|check|rules|forget BASE FILE (public test data only)."""
 import hashlib
 import json
 import ssl
@@ -65,7 +65,19 @@ if action == "create":
 else:
     saved = json.load(open(path))
     t = call("POST", "/auth/local/login", {"email": EMAIL, "password": PASSWORD})["access_token"]
-    if action == "forget":
+    if action == "rules":      # as the director does it on the page ACMG specifications, with the folders of the real package
+        note = {"reason": "Package test: rules accepted", "sop_reference": "SOP-T", "validation_reference": "SOP-T"}
+        call("POST", "/clingen/general-rules/approve", {"pm2_max_allele_frequency": 0.0001, "pm2_minimum_allele_number": 2000, **note}, t)
+        call("POST", "/clingen/expert-panels/import", {"source": "COPY"}, t)
+        call("POST", "/clingen/expert-panels/approve", note, t)
+        for _ in range(60):
+            state = call("GET", "/clingen/expert-panels", token=t)
+            if state["in_use"] >= 100:
+                break
+            time.sleep(5)
+        assert state["in_use"] >= 100, (state, [x for x in call("GET", "/data-sources", token=t)["sources"] if x["key"] == "clingen_rules"])
+        print("PASS  the approved ClinGen rules are used by new analyses:", state["in_use"])
+    elif action == "forget":
         call("POST", "/cases", {"case_identifier": "AFTER-BACKUP", "language": "en", "clinical_context": {}}, t)
     else:
         now = seen(t, saved["case"])

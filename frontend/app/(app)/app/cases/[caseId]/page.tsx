@@ -239,7 +239,7 @@ export default function CaseDossierPage() {
     ANALYSING: ["/app/case/analysis", "cases.nextFollow"], NEEDS_ATTENTION: ["/app/case/analysis", "cases.nextProblem"],
     IN_REVIEW: ["/app/triage", "cases.nextReview"], AWAITING_SIGN_OUT: ["/app/reports", "cases.nextSign"], SIGNED: ["/app/reports", "cases.nextReport"],
   };
-  const next = steps[stage] ?? (stage === "READY_FOR_ANALYSIS" ? ["/app/case/analysis", "cases.nextStart"] : ["/app/cases", "cases.nextIntake"]);
+  const next = steps[stage] ?? (stage === "READY_FOR_ANALYSIS" ? ["/app/case/analysis", "cases.nextStart"] : [`/app/cases?continue=${caseId}`, "cases.nextIntake"]);
 
   return (
     <div className="case-dossier-page">
@@ -277,7 +277,7 @@ export default function CaseDossierPage() {
 
       <section className="panel case-dossier-panel">
         <div className="panel-head"><div><h2>{t("workspace.executionSection")}</h2></div><span className="badge neutral">{analyses.length}</span></div>
-        {!analyses.length ? <div className="empty small"><strong>{t("cases.dossierNoAnalyses")}</strong><p>{t("cases.dossierStartFromWorkspace")}</p><Link className="primary link-button" href="/app/workspace">{t("cases.openWorkspace")}</Link></div> : <div className="case-dossier-list">
+        {!analyses.length ? <div className="empty small"><strong>{t("cases.dossierNoAnalyses")}</strong><Link className="primary link-button" href={next[0]}>{t(next[1] as never)}</Link></div> : <div className="case-dossier-list">
           {analyses.map(analysis => <article key={analysis.analysis_id}>
             <div>
               <strong>{pretty(analysis.analysis_type ?? "VARIANT_INTERPRETATION")} · v{analysis.analysis_version ?? 1}</strong>

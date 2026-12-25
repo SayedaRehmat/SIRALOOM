@@ -43,8 +43,11 @@ done
 docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE=lab \
   -t "$REGISTRY/siraloom-web:$VERSION" .
 
-# The base images are fetched new for each release: they carry the security updates of their distributions.
-for image in caddy:2.11-alpine postgres:16-alpine redis:7-alpine; do docker pull "$image"; done
+# The three services are taken new for each release, with the security updates that Alpine published after their image was made.
+for image in caddy:2.11-alpine postgres:16-alpine redis:7-alpine; do
+  docker pull "$image"
+  printf 'FROM %s\nRUN apk upgrade --no-cache\n' "$image" | docker build --no-cache -t "$image" -
+done
 python3 scripts/release/third_party_notices.py --version "$VERSION" --out "$BUNDLE/THIRD_PARTY_NOTICES.md" \
   --image "$REGISTRY/siraloom-api:$VERSION" --image "$REGISTRY/siraloom-worker:$VERSION" --image "$REGISTRY/siraloom-web:$VERSION" \
   --image caddy:2.11-alpine --image postgres:16-alpine --image redis:7-alpine

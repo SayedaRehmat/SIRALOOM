@@ -329,6 +329,22 @@ def prepare_staging(db: Session, row: ResourceStaging) -> ResourceStaging:
     return transition_staging(db, row, "READY_TO_STAGE")
 
 
+def local_staging_source_allowed(source: Path, *, destination: str, resource_type: str, organization_id) -> bool:
+    """A publisher's file from the laboratory's reference folder, or a file that SIRALOOM made itself."""
+    from backend.app.config import settings
+
+    source = source.expanduser().resolve(strict=False)
+    roots = [Path(item.strip()).expanduser().resolve() for item in settings.resource_staging_local_source_roots.replace(";", ",").split(",") if item.strip()]
+    if organization_id is not None:
+        own = Path(settings.resource_cache_root).expanduser().resolve() / str(organization_id)
+        # The approved ClinGen rule sets are written here by SIRALOOM. A person cannot name this folder: the API refuses it.
+        roots.append(own / "data-source-setup")
+        if resource_type == "REFERENCE_PACKAGE" and source == Path(destination).expanduser().resolve(strict=False):
+            # Built directly in its place and checked there; copying only the FASTA would separate it from its index files.
+            roots.append(own)
+    return any(source == root or root in source.parents for root in roots)
+
+
 def _declared_local_source_path(source_uri: str) -> Path | None:
     """Resolve a registered local source URI without treating remote URLs as paths."""
     return local_path_from_uri(source_uri)

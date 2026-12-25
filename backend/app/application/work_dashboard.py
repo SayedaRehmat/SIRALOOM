@@ -138,8 +138,8 @@ def setup_steps(db, organization_id: UUID) -> list[dict[str, Any]]:
     has = lambda model, *where: db.scalar(select(model.id).where(*where).limit(1)) is not None  # noqa: E731
     reviewers = len(roles & {"lab_director", "clinical_geneticist"})
     steps = [
+        ("people", reviewers == 2, "/app/settings", []),        # first: the director approves everything that follows
         ("identity", active_policy(db, organization_id, REPORT_LABORATORY_IDENTITY) is not None, "/app/settings", []),
-        ("people", reviewers == 2, "/app/settings", []),
         ("data", not missing, "/app/resources", missing),
         ("rules", has(ClinGenSpecification, ClinGenSpecification.validated_for_automation.is_(True)), "/app/specifications", []),
         ("assay", has(Assay, Assay.organization_id == organization_id, Assay.status == "ACTIVE"), "/app/assays", []),

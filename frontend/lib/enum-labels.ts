@@ -60,7 +60,7 @@ export const ENUM_AR: Record<string, string> = {
   CODING_SEQUENCE_VARIANT: "تسلسل مرمِّز", STOP_RETAINED_VARIANT: "كودون التوقف محفوظ", START_RETAINED_VARIANT: "كودون البدء محفوظ",
   // Classification and evidence
   PATHOGENIC: "ممرض", LIKELY_PATHOGENIC: "مرجح الإمراض", VUS: "متغير غير محدد الأهمية", LIKELY_BENIGN: "مرجح الحميدية",
-  BENIGN: "حميد", STANDALONE: "مستقل", VERY_STRONG: "قوي جداً", STRONG: "قوي", MODERATE: "متوسط", SUPPORTING: "داعم", GLOBAL: "العالمي", GROUP_MAXIMUM: "الأعلى بين المجموعات", FILTERING_AF: "تكرار الترشيح (FAF)",
+  BENIGN: "حميد", STANDALONE: "مستقل", VERY_STRONG: "قوي جداً", STRONG: "قوي", MODERATE: "متوسط", SUPPORTING: "داعم", GLOBAL: "العالمي", GROUP_MAXIMUM: "الأعلى بين المجموعات", GREATER_THAN: "أكبر من", GREATER_THAN_OR_EQUAL: "أكبر من أو يساوي", LESS_THAN: "أصغر من", LESS_THAN_OR_EQUAL: "أصغر من أو يساوي", FILTERING_AF: "تكرار الترشيح (FAF)",
   SUPPORTS: "يدعم", CONTRADICTS: "يناقض", CONSISTENT: "متسق", INCONSISTENT: "غير متسق", NOT_CONSISTENT: "غير متسق",
   DISCORDANT: "متعارض", INCONCLUSIVE: "غير حاسم", POSITIVE: "إيجابي", NEGATIVE: "سلبي", UNEXPECTED: "غير متوقع",
   HIGHLY_SPECIFIC: "محدد للغاية", CONSISTENT_NOT_SPECIFIC: "متسق وغير محدد", REPORT: "إبلاغ", DO_NOT_REPORT: "عدم الإبلاغ",
