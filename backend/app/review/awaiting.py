@@ -13,8 +13,22 @@ from sqlalchemy import select
 
 from backend.app.acmg.combination_method import STANDARD_ACMG
 from backend.app.acmg.engine import ACMGEngine, CriterionAssessment
+from backend.app.acmg.points import summarize_points
 
-_ORDER = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1, "CONFLICTING": 2, "VUS": 3, "LIKELY_BENIGN": 4, "BENIGN": 5}
+_ORDER = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1}
+
+
+def net_points(criteria: list[dict]) -> int:
+    """Pathogenic minus benign points (Tavtigian 2020). Only for the order of the list.
+
+    By class alone, an exome's hundreds of rare variants with a benign prediction ("conflicting") stood above every VUS.
+    """
+    try:
+        summary = summarize_points([CriterionAssessment(criterion=c["criterion"], strength=c["strength"], direction=c["direction"])
+                                    for c in criteria])
+        return -99 if summary.standalone_benign else summary.total
+    except (KeyError, ValueError):
+        return 0
 
 
 def _latest_per_case(prior: list[dict]) -> list[dict]:
@@ -100,9 +114,10 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     def rank(item):
         vid, suggestion, rows = item
         impact = IMPACT_ORDER[consequence_impact(fields.get(vid, {}).get("consequence"))]
-        # A truncating change without a criterion yet stands above VUS: it is what a reviewer opens next.
-        order = _ORDER[suggestion] if suggestion else 2 if rows or impact == 3 else 3.5
-        return order, -len(rows), -impact, str(vid)
+        points = net_points(rows)
+        if impact == 3 and points <= 0 and not any(c["direction"] == "BENIGN" for c in rows):
+            points = 2  # a truncating change without a criterion yet stands above the many with one weak criterion
+        return min(_ORDER.get(suggestion, 2), 2), -points, -impact, str(vid)
 
     before = set_aside_before(db, analysis, state["can_set_aside"])
     ranked = sorted(((vid, suggested_class(rows), rows) for vid, rows in criteria.items()), key=rank)
