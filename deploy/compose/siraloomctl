@@ -84,6 +84,10 @@ parallel_analyses() {
   echo $(( n > 2 ? n : 2 ))
 }
 
+# short_jobs <processors> <memory GB>: checks of uploads, gene ranking, reports and reference data at the same time.
+# Gene ranking (Exomiser) may take 12 GB, so memory decides.
+short_jobs() { local by_cpu=$(( $1 / 4 )) by_mem=$(( $2 / 15 )); between $(( by_cpu < by_mem ? by_cpu : by_mem )) 2 6; }
+
 NONINTERACTIVE="${SIRALOOM_NONINTERACTIVE:-0}"
 # ask <prompt> <default> [ENV_VAR]: unattended installs (SIRALOOM_NONINTERACTIVE=1) take ENV_VAR or the default.
 ask() {
@@ -235,6 +239,7 @@ METRICS_TOKEN=$(secret 40)
 # release) must not hold up VCF validation and analyses on a small server.
 # Analyses at the same time: half the processors, and no more than one per 6 GB of memory.
 CELERY_CONCURRENCY=$(parallel_analyses "$(nproc 2>/dev/null || echo 2)" "$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 8)")
+CELERY_SHORT_JOBS=$(short_jobs "$(nproc 2>/dev/null || echo 2)" "$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 8)")
 PARTITION_SCHEDULER_CPU_CAPACITY=$(nproc 2>/dev/null || echo 2)
 PARTITION_SCHEDULER_MEMORY_MB=$(( $(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 8192) / 2 ))
 ENV
@@ -458,6 +463,7 @@ SMTP_PASSWORD=
 MAIL_FROM=
 METRICS_TOKEN=$(secret 40)
 CELERY_CONCURRENCY=$(parallel_analyses "$processors" "$memory_gb")
+CELERY_SHORT_JOBS=$(short_jobs "$processors" "$memory_gb")
 PARTITION_SCHEDULER_CPU_CAPACITY=$processors
 PARTITION_SCHEDULER_MEMORY_MB=$(( memory_gb * 512 ))
 SETTINGS
