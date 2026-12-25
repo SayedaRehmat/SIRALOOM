@@ -366,7 +366,10 @@ def test_a_waiting_builder_finds_the_index_built_and_does_not_rebuild(tmp_path, 
 
     path = _write_fixture(tmp_path)
     index = tmp_path / "cache" / "index.sqlite3"
+    index.parent.mkdir()
+    (index.parent / ".index.sqlite3.dead.tmp").write_text("a builder that was stopped")
     clinvar._build_index(xml_path=path, index_path=index, source_sha256="s", resource_version="2026-09", genome_build="GRCh38")
+    assert not list(index.parent.glob("*.tmp"))
     calls = []
     monkeypatch.setattr(clinvar, "_build_index_unlocked", lambda **kw: calls.append(kw))
     clinvar._build_index(xml_path=path, index_path=index, source_sha256="s", resource_version="2026-09", genome_build="GRCh38")

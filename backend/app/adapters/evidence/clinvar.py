@@ -365,6 +365,8 @@ def _build_index(
         try:
             if _index_is_current(index_path, source_sha256, resource_version, genome_build):
                 return
+            for left_over in index_path.parent.glob(f".{index_path.name}.*.tmp"):   # of a builder that was stopped; the lock is ours
+                left_over.unlink(missing_ok=True)
             _build_index_unlocked(xml_path=xml_path, index_path=index_path, source_sha256=source_sha256,
                                   resource_version=resource_version, genome_build=genome_build)
         finally:
@@ -403,7 +405,7 @@ def _build_index_unlocked(
     index_path.parent.mkdir(parents=True, exist_ok=True)
     # An index from an older format or release is never read again (it is not current), and a full ClinVar
     # index is about 12 GB: removing it before the rebuild avoids needing twice that space (a local rebuild
-    # after the format change filled the disk). Temporary files are left alone: another worker may be building.
+    # after the format change filled the disk). Pieces of a stopped build are removed by _build_index.
     try:
         index_path.unlink()
     except FileNotFoundError:
