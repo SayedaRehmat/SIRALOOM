@@ -1,6 +1,10 @@
 {
  "rules": [
   [
+   "^The file is not complete: it ends in the middle \\(byte (\\d+)\\)\\. Copy it again from the sequencer or the caller\\. \\(Truncated BGZF\\)$",
+   "الملف غير مكتمل: ينتهي في منتصفه (البايت {1}). انسخه مرة أخرى من جهاز التسلسل أو من برنامج استدعاء المتغيرات. (Truncated BGZF)"
+  ],
+  [
    "^Variant (.+?):? its class is not approved yet \\(Review tab, Decision\\)$",
    "المتغير {1}: لم يُعتمد تصنيفه بعد (تبويب المراجعة، القرار)"
   ],

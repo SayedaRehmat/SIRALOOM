@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "workspace.fileBeingMade"
   | "workspace.openReviewSteps"
   | "workspace.allCriteria"
   | "triage.showMore"
@@ -2707,8 +2708,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "workspace.fileBeingMade": "The file with all variants is being made. For an exome this takes one or two minutes; the download then starts by itself.",
     "workspace.openReviewSteps": "Open the review of this variant",
-    "workspace.allCriteria": "All criteria in one list",
+    "workspace.allCriteria": "All 28 criteria in one list",
     "triage.showMore": "Show 50 more",
     "common.serverNotReached": "The SIRALOOM server could not be reached. Check your network connection, then try again.",
     "storage.title": "Free space on your server",
@@ -5184,8 +5186,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "workspace.fileBeingMade": "يجري إعداد الملف الذي يضم جميع المتغيرات. يستغرق ذلك دقيقة أو دقيقتين للإكسوم، ثم يبدأ التنزيل تلقائيًا.",
     "workspace.openReviewSteps": "فتح مراجعة هذا المتغير",
-    "workspace.allCriteria": "جميع المعايير في قائمة واحدة",
+    "workspace.allCriteria": "جميع المعايير الـ28 في قائمة واحدة",
     "triage.showMore": "عرض 50 أخرى",
     "common.serverNotReached": "تعذر الوصول إلى خادم SIRALOOM. تحقق من اتصال الشبكة ثم حاول مرة أخرى.",
     "storage.title": "المساحة الحرة على خادمكم",

@@ -1001,3 +1001,13 @@ def test_vcf_intake_uses_explicit_profile_executable(tmp_path: Path, monkeypatch
     assert result.status == "VALID"
     assert resolved == [selected]
     assert result.metadata["bcftools_profile_id"] == settings.bcftools_profile_id
+
+
+@pytest.mark.parametrize("length,build", [(249250621, "GRCh37"), (248956422, "GRCh38")])
+def test_the_length_of_the_chromosomes_names_the_genome(tmp_path, length, build):
+    """GIAB's GRCh37 files call it "human_hs37d5.fasta": given as GRCh38 such a file was accepted at the upload."""
+    from backend.app.domain.ingestion import _header_info
+
+    path = tmp_path / "a.vcf"
+    path.write_text(f"##fileformat=VCFv4.2\n##contig=<ID=1,length={length},assembly=human.fasta>\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n")
+    assert _header_info(path)[1] == build

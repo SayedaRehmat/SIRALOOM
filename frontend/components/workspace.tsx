@@ -885,8 +885,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
+      return true;
     } catch (error) {
       setMessage(error instanceof Error ? `${t("workspace.downloadFailed")} ${say(error.message)}` : t("workspace.downloadFailed"));
+      return false;
     }
   };
 
@@ -1591,7 +1593,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       {show("variants") && <VariantTable fetchPage={fetchVariantPage}
         refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
         selectedId={selectedVariantId} onSelect={setSelectedVariantId}
-        onDownload={(format) => analysisId && downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`)} />}
+        onDownload={(format) => { if (!analysisId) return; setMessage(t("workspace.fileBeingMade")); void downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`).then((saved) => { if (saved) setMessage(""); }); }} />}
 
       {show("variants") && <section className="detail-grid">
         <section id="evidence" className="panel evidence-panel">
