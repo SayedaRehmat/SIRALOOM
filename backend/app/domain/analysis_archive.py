@@ -48,7 +48,7 @@ def request_archive(db, analysis, *, actor_type: str, actor_id: str) -> dict:
     if is_archived(analysis):
         return analysis.archive
     if str(analysis.status) not in FINISHED:
-        raise ArchiveError("Only a finished analysis can be archived: signed out, cancelled or failed.")
+        raise ArchiveError("Only a finished analysis can be archived: signed out, canceled or failed.")
     if db.scalar(select(Analysis.id).where(Analysis.parent_analysis_id == analysis.id, Analysis.status.in_(IN_WORK)).limit(1)):
         raise ArchiveError("A reanalysis of this analysis has not finished yet.")
     analysis.archive = {"status": "REQUESTED", "at": datetime.now(timezone.utc).isoformat(), "by": actor_id}

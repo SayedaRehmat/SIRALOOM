@@ -248,9 +248,9 @@ def cancel(
 ):
     """Stop an analysis (wrong sample, wrong configuration, superseded upload).
 
-    A queued analysis is cancelled at once; its queued task finds the status and exits. A running analysis is
+    A queued analysis is canceled at once; its queued task finds the status and exits. A running analysis is
     marked CANCEL_REQUESTED and the worker stops at its next safe point (a step or partition
-    boundary), keeping the work already done. A cancelled analysis is final; the lab creates
+    boundary), keeping the work already done. A canceled analysis is final; the lab creates
     a new analysis to run the case again.
     """
     from backend.app.infrastructure.audit.service import AuditService
@@ -265,9 +265,9 @@ def cancel(
     # REQUIRES_REVIEW: a wrong sample or a superseded run; without this it could never be archived and kept its disk space.
     if before == "REQUIRES_REVIEW" and db.scalar(select(Report.id).where(
             Report.analysis_id == analysis.id, Report.signed_artifact_id.is_not(None)).limit(1)):
-        raise HTTPException(status_code=409, detail="A report of this analysis is signed, so it cannot be cancelled. Start a reanalysis instead.")
+        raise HTTPException(status_code=409, detail="A report of this analysis is signed, so it cannot be canceled. Start a reanalysis instead.")
     if before not in {"CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW"}:
-        raise HTTPException(status_code=409, detail=f"Analysis cannot be cancelled from status {before}")
+        raise HTTPException(status_code=409, detail=f"Analysis cannot be canceled from status {before}")
     analysis.status = "CANCEL_REQUESTED" if before == "RUNNING" else "CANCELLED"
     AuditService(db).record(
         event_type="ANALYSIS_CANCEL_REQUESTED", case_id=analysis.case_id, analysis_id=analysis.id,

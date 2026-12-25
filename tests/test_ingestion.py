@@ -113,7 +113,7 @@ def test_vcf_validation_reads_real_content(tmp_path: Path):
     ],
 )
 def test_vcf_intake_sorts_records_out_of_position_order(tmp_path: Path, monkeypatch, records: str):
-    """An unsorted file is a property of the file, not of a record: a sorted working copy is analysed."""
+    """An unsorted file is a property of the file, not of a record: a sorted working copy is analyzed."""
     import backend.app.domain.ingestion as ingestion
 
     monkeypatch.setattr(ingestion, "_bcftools_validate", lambda _path: (None, f"bcftools {settings.bcftools_version}", settings.bcftools_version))

@@ -89,11 +89,11 @@ def _licence(page: Page, now: datetime) -> None:
     from backend.app.platform.license import current_license_state
 
     state = current_license_state()
-    page.add("siraloom_licence_valid", "1 when the licence of this installation is in force.", [(int(state.status == "VALID"), {})])
+    page.add("siraloom_licence_valid", "1 when the license of this installation is in force.", [(int(state.status == "VALID"), {})])
     if state.valid_until:
         until = datetime.fromisoformat(state.valid_until.replace("Z", "+00:00"))
         until = until if until.tzinfo else until.replace(tzinfo=UTC)
-        page.add("siraloom_licence_days_left", "Days until the licence ends.", [((until - now).days, {})])
+        page.add("siraloom_licence_days_left", "Days until the license ends.", [((until - now).days, {})])
 
 
 def render() -> str:

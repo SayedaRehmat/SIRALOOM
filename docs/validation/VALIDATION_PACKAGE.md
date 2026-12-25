@@ -9,7 +9,7 @@ performs its own verification on its own samples and pipeline and keeps the reco
 
 * Input: VCF from the laboratory's validated germline caller (DRAGEN, GATK, DeepVariant…), exome or genome,
   singleton or family; GRCh38 (GRCh37 supported).
-* In scope: SNVs and small indels — normalisation, annotation, population frequency, ACMG/AMP criterion
+* In scope: SNVs and small indels — normalization, annotation, population frequency, ACMG/AMP criterion
   proposals under ClinGen expert-panel or general (SVI) rules, phenotype-driven ranking, review, sign-out,
   report, reanalysis.
 * Out of scope in this release: CNV/SV, repeat expansions, mitochondrial heteroplasmy, somatic, sequencing and
@@ -22,9 +22,9 @@ performs its own verification on its own samples and pipeline and keeps the reco
 | Area | What was measured | Evidence |
 |---|---|---|
 | Software verification | 2,880+ automated tests on every change (backend), web application session tests, type checks | CI on the release branch; `pytest` output |
-| Failure behaviour | Every known failure with its detection and test; fault injection (worker kill/restart, database restart, broker restart, power loss) at each workflow step with result identical to an undisturbed run | `FAILURE_MODES.md`; chaos report `chaos-report.json` |
+| Failure behavior | Every known failure with its detection and test; fault injection (worker kill/restart, database restart, broker restart, power loss) at each workflow step with result identical to an undisturbed run | `FAILURE_MODES.md`; chaos report `chaos-report.json` |
 | Readiness | Daily and pre-analysis check of every dependency; analysis refused while not ready | `FAILURE_MODES.md` §1; System readiness page |
-| Variant representation | VCF standards conformance, normalisation, reference build checks, known answers | `VCF_STANDARDS_TRACEABILITY_2026-11-01.md`, `REFERENCE_BUILD_KNOWN_ANSWERS.md`, `VCF_QUALIFICATION_MATRIX` tests |
+| Variant representation | VCF standards conformance, normalization, reference build checks, known answers | `VCF_STANDARDS_TRACEABILITY_2026-11-01.md`, `REFERENCE_BUILD_KNOWN_ANSWERS.md`, `VCF_QUALIFICATION_MATRIX` tests |
 | Caller compatibility | Real DRAGEN, GATK and DeepVariant VCFs (GIAB HG002) | `GERMLINE_CALLER_VCF_COMPATIBILITY.md`, `REAL_DATA_RUNS_2026-12-06.md` |
 | Family analysis | GIAB trio HG002/HG003/HG004: pedigree, Mendelian consistency, sex and identity checks | `LAB_WORKFLOW_REAL_DATA_MATRIX.md` |
 | Classification concordance | ClinGen Evidence Repository (13,233 expert-classified variants) run through the laboratory installation; per-criterion precision against the expert panels' applied criteria | §3 below |
@@ -61,7 +61,7 @@ PM2 0.914, BP4 0.857, PS1 0.833, BS1 0.793, PP3 0.748, PM5 0.557). The 7 rc38 ca
   HBA2 c.*94A>G) — expert-panel conflict guard (criteria against a ClinVar expert-panel classification go to
   review). Four are resolved; **HBA2 c.*94A>G still receives BS1 (Strong) and an automated Likely benign**
   against the Hemoglobinopathy VCEP's Pathogenic. Open: the guard did not fire for this variant; to be
-  analysed before release. A reviewer sees the population evidence and the ClinVar record on the variant page.
+  analyzed before release. A reviewer sees the population evidence and the ClinVar record on the variant page.
 * 2 × BP4 on exon-edge variants (DNAH5 c.1730G>C, NF1 c.6820G>T) — splice-region guard and SpliceAI rules
   (resolved).
 
@@ -110,7 +110,7 @@ check now reports this).
 | Causal variant with a benign-side criterion proposed | 2 (CYLC1: BP4 moderate with PM2; EIF4A2: BP4 supporting) — SIRALOOM gave neither a class: both went to review as conflicting evidence. ("Likely benign" in the score file is the benchmark script's point sum, not SIRALOOM's output.) |
 | Median analysis time per exome | 37 min (ACMG assessment about 25 min of it) |
 
-Not completed: 2 cases cancelled during a release change, 2 cancelled when the run was stopped. Most of the
+Not completed: 2 cases canceled during a release change, 2 canceled when the run was stopped. Most of the
 causal genes ranked below 10 (APOLD1, BORCS5, CACHD1, CFAP57, CYLC1, DMAP1, EIF4A2, FBXO22) were described
 recently, which suggests that the phenotype data has not yet linked them to the disease. To be confirmed
 against the Exomiser data release. The two benign-side proposals are missense variants where a missense predictor
@@ -130,7 +130,7 @@ Recorded as found, including what did not finish.
 **VEP releases, one at a time** (build the release's worker image, download its GRCh38 cache, annotate the
 same 5,000 real HG002 chr20 variants, compare with VEP 116, delete cache and image):
 
-| VEP | Catalogue pairing | Annotated | Same consequence as 116 | Same c. (of 2,643 with c.) |
+| VEP | Catalog pairing | Annotated | Same consequence as 116 | Same c. (of 2,643 with c.) |
 |---|---|---|---|---|
 | 112 | accepted | 5,000 | 4,464 (89.3%) | 2,038 (77.1%) |
 | 113 | not tested: worker image build failed (dependency lock step) | – | – | – |
@@ -142,13 +142,13 @@ intergenic; 114/115: SIRPB1/SIRPD models).
 
 **Whole genomes, three callers (HG002):**
 
-- DRAGEN: the first run stopped at normalisation on contig `HLA-DRB1*03:01:01:01` (fixed in rc44, FAILURE_MODES N6).
+- DRAGEN: the first run stopped at normalization on contig `HLA-DRB1*03:01:01:01` (fixed in rc44, FAILURE_MODES N6).
   The rc44 re-run was queued behind the other genomes and had not started when the server was stopped.
-- GATK: validation, normalisation passed; annotation failed after 3 h: "VEP result set does not match the
+- GATK: validation, normalization passed; annotation failed after 3 h: "VEP result set does not match the
   requested batch; missing=1066". Open defect.
-- DeepVariant: validation, normalisation, annotation, population passed; evidence building still running after
+- DeepVariant: validation, normalization, annotation, population passed; evidence building still running after
   4.5 h when the server was stopped.
-- Whole-genome trio (HG002/HG003/HG004): normalisation, annotation, population passed; evidence building still
+- Whole-genome trio (HG002/HG003/HG004): normalization, annotation, population passed; evidence building still
   running when the server was stopped.
 
 **gnomAD v4.1 genomes (exons ±50 bp):** chr1–chr7 sliced from the public bucket (about 2 h per chromosome by

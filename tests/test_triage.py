@@ -117,7 +117,7 @@ def test_dominant_de_novo_candidate_is_flagged():
 
 @pytest.mark.parametrize("genotype", ["1/1", "1|1", "1/2"])
 def test_recessive_model_keeps_homozygous_calls_as_the_vcf_extractor_names_them(genotype):
-    """Regression: triage recognised 'HOMOZYGOUS' (the test fixtures' word) but the VCF extractor emits
+    """Regression: triage recognized 'HOMOZYGOUS' (the test fixtures' word) but the VCF extractor emits
     'HOMOZYGOUS_ALTERNATE' / 'MULTIPLE_ALTERNATE_ALLELES', so real homozygous variants were dropped
     from the autosomal recessive model."""
     from backend.app.domain.vcf import _zygosity

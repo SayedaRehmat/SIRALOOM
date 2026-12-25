@@ -1,6 +1,6 @@
 """OMIM gene-phenotype relationships from the laboratory's licensed genemap2.txt.
 
-OMIM data are licensed by Johns Hopkins University: academic registration or a commercial licence
+OMIM data are licensed by Johns Hopkins University: academic registration or a commercial license
 (https://omim.org/downloads). SIRALOOM never distributes OMIM; each laboratory registers its own
 genemap2.txt release and pins it by SHA-256.
 

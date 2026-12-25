@@ -279,7 +279,7 @@ def continue_cancelled_order(case_id: UUID, payload: ContinueCancelledOrder, db:
     require_role(principal, CASE_WRITE_ROLES)
     entry = cancellation(case)
     if entry is None:
-        raise HTTPException(status_code=409, detail="The order of this case is not cancelled")
+        raise HTTPException(status_code=409, detail="The order of this case is not canceled")
     decision = {"at": datetime.now(UTC).isoformat(), "by": str(principal.user_id), "reason": payload.reason.strip()}
     order = {**case.clinical_context["lims_order"], "cancelled": {**entry, "continued": decision}}
     case.clinical_context = {**case.clinical_context, "lims_order": order}

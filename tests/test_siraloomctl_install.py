@@ -96,3 +96,56 @@ def test_the_database_is_set_for_the_size_of_the_server(memory, expected):
     assert kept.stdout.split()[2] == "7"     # what the laboratory set stays
     for part in ("docker-compose.yml", "apptainer-engine"):
         assert "shared_buffers=${SIRALOOM_DB_SHARED_BUFFERS_MB" in (ROOT / "deploy/compose" / part).read_text()
+
+
+def test_a_folder_with_a_database_is_never_installed_over(tmp_path):
+    (tmp_path / "data/postgres").mkdir(parents=True)
+    (tmp_path / "data/postgres/PG_VERSION").write_text("16")
+    result, env_file = _install(tmp_path, tmp_path / "data")
+    assert result.returncode != 0 and not env_file.exists() and "upgrade-from" in result.stderr
+
+
+def _two_versions(tmp_path, engine="docker", fails=False):
+    """The running installation (old) and the unpacked new package; docker and apptainer only write down what is asked."""
+    data = tmp_path / "data"
+    data.mkdir()
+    old, new = tmp_path / "siraloom-1", tmp_path / "siraloom-2"
+    ctl = (ROOT / "deploy/compose/siraloomctl").read_text()
+    for folder in (old, new):
+        folder.mkdir()
+        (folder / "siraloomctl").write_text(ctl)
+        (folder / "siraloomctl").chmod(0o755)
+        (folder / "apptainer-engine").write_text(f"#!/bin/sh\necho \"engine {folder.name} $*\" >> {tmp_path}/log\n[ \"$1\" != image-present ] || exit 0\n" + ("[ \"$1\" != up ] || exit 1\n" if fails else ""))
+        (folder / "apptainer-engine").chmod(0o755)
+    (new / "VERSION").write_text("2\n")
+    (old / ".env").write_text(f"SIRALOOM_VERSION=1\nSIRALOOM_REGISTRY=siraloom\nSIRALOOM_ENGINE={engine}\nSIRALOOM_DATA_DIR={data}\nPOSTGRES_PASSWORD=keep-me\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text(f"#!/bin/sh\necho \"docker $*\" >> {tmp_path}/log\n" + ("case \"$*\" in *' up -d'*) exit 1;; esac\n" if fails else ""))
+    (bin_dir / "docker").chmod(0o755)
+    (bin_dir / "apptainer").symlink_to(bin_dir / "docker")
+    result = subprocess.run([shutil.which("bash"), str(new / "siraloomctl"), "upgrade-from", str(old), "--skip-backup", "test"], cwd=new,
+                            env={"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)}, capture_output=True, text=True, timeout=60)
+    return result, old, new, (tmp_path / "log").read_text()
+
+
+@pytest.mark.parametrize("engine", ["docker", "apptainer"])
+def test_a_new_package_takes_over_the_installation(tmp_path, engine):
+    """The new program files must run, not only the new images: before, the guide upgraded from the old folder."""
+    result, old, new, log = _two_versions(tmp_path, engine)
+    assert result.returncode == 0, result.stdout + result.stderr
+    settings = (new / ".env").read_text()
+    assert "SIRALOOM_VERSION=2" in settings and "POSTGRES_PASSWORD=keep-me" in settings and "METRICS_TOKEN=" in settings
+    assert (new / ".env").stat().st_mode & 0o077 == 0
+    assert not (old / ".env").exists() and (old / ".env.moved").exists()
+    if engine == "docker":
+        assert f"--project-directory {new}" in log and " up -d" in log
+    else:      # a running service of the old version must be stopped, or it simply stays
+        calls = [line for line in log.splitlines() if line.startswith("engine siraloom-2")]
+        assert calls.index("engine siraloom-2 down") < calls.index("engine siraloom-2 up -d")
+
+
+def test_a_failed_upgrade_leaves_the_old_installation_usable(tmp_path):
+    result, old, new, _ = _two_versions(tmp_path, fails=True)
+    assert result.returncode != 0 and (old / ".env").exists() and not (new / ".env").exists()
+    assert "SIRALOOM_VERSION=1" in (old / ".env").read_text() and "did not finish" in result.stderr

@@ -1,8 +1,8 @@
-"""Every DNA change that a caller reports for the patient must come out of normalisation.
+"""Every DNA change that a caller reports for the patient must come out of normalization.
 
 The older generated-file test only counted records ("each has one disposition"), and a set-aside record satisfied it.
 That is how variants next to "*" were lost without a failing test. Here the expected answer is computed without the
-router: each written-out allele named by a genotype, normalised by the pure-Python normaliser, must be in the result.
+router: each written-out allele named by a genotype, normalized by the pure-Python normaliser, must be in the result.
 """
 import gzip
 import os

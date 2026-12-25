@@ -2,7 +2,7 @@
 
 Counted per case (one patient), not per analysis: a reanalysis or a resumed run of the same case is not a second
 observation. The current case is excluded. A variant seen in many unrelated local cases is likely a local
-polymorphism or a recurring artefact of the laboratory's pipeline — information gnomAD cannot give.
+polymorphism or a recurring artifact of the laboratory's pipeline — information gnomAD cannot give.
 """
 from __future__ import annotations
 

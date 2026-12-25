@@ -6,7 +6,7 @@ laboratory the orders belong to (``LIMS_MLLP_KEY``). A key revoked in Settings i
 
 Every message is answered with the same acknowledgement as ``POST /integration/hl7v2``. If SIRALOOM cannot store a
 message (the database is away), the connection is closed without an answer: the sender then keeps the message and
-sends it again, and a message that was stored after all is recognised by its control ID.
+sends it again, and a message that was stored after all is recognized by its control ID.
 
     python -m backend.app.integration.mllp_listener
 """

@@ -1,7 +1,7 @@
 """Moving a VCF from the older human genome version GRCh37 (hg19) to GRCh38.
 
 Every rule, database and transcript here is for GRCh38, and expert panels publish on it, so an older file is moved once,
-at intake, and then analysed like any other. The map of positions joins two public ones, Ensembl's assembly map and
+at intake, and then analyzed like any other. The map of positions joins two public ones, Ensembl's assembly map and
 NCBI's assembly alignment: each lacks genes that the other has. Where they disagree nothing is moved.
 
 A record is moved only when its place in GRCh38 is certain: the whole REF allele lies in one unbroken stretch of the

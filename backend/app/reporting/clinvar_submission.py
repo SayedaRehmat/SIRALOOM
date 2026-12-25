@@ -2,7 +2,7 @@
 
 Produces the JSON body of NCBI's ClinVar Submission API (``clinvarSubmission`` items with the assertion
 criteria). SIRALOOM does not send it: the laboratory reviews the file and submits it with its own ClinVar
-organisation account. One item per variant (the latest signed classification), no patient identifiers.
+organization account. One item per variant (the latest signed classification), no patient identifiers.
 """
 from __future__ import annotations
 

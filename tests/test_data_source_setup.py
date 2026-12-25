@@ -1,4 +1,4 @@
-"""Setting up reference data on screen: files are recognised, the contract is written for the laboratory, the director approves."""
+"""Setting up reference data on screen: files are recognized, the contract is written for the laboratory, the director approves."""
 import gzip
 import hashlib
 import json
@@ -156,7 +156,7 @@ def test_licensed_sources_need_a_licence_and_damaged_files_are_refused(tmp_path)
     omim = tmp_path / "genemap2.txt"
     omim.write_text("# Generated: 2026-12-01\n")
     build = lambda licence: ds.build(ds.BY_KEY["omim"], omim, cache=tmp_path / "c", listing=ds.scan([tmp_path]), licence=licence)  # noqa: E731
-    with pytest.raises(ds.DataSourceError, match="licence"):
+    with pytest.raises(ds.DataSourceError, match="license"):
         build(" ")
     assert validate_source_contract(build("Contract 7")["metadata"]["source_contract"]).license_status == "VERIFIED"
     (tmp_path / "genemap2.txt.md5").write_text("0" * 32 + "  genemap2.txt\n")

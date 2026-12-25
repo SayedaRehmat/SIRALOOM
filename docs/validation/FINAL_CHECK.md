@@ -35,9 +35,9 @@ Both give no point. It is left as it is, because no score exists.
 | Fault | Result |
 |---|---|
 | Disk too small before the start | Refused in plain words, the case waits and starts by itself when there is room |
-| Disk full during normalisation and during annotation | **Passed** after N101: named in plain words, Resume gives exactly the result of an undisturbed run. Later steps do not write to this disk |
+| Disk full during normalization and during annotation | **Passed** after N101: named in plain words, Resume gives exactly the result of an undisturbed run. Later steps do not write to this disk |
 | Worker killed, database restarted, queue restarted, power loss, each at 6 steps (24 runs) | First round: 21 recovered by themselves with exactly the result of an undisturbed run; 3 were refused at the start with a wrong message (N107). The search also found N106 and N108. After the corrections 9 runs were repeated (queue restart at all 6 steps, power loss at 2, database restart at 1): **all passed, identical**. The other 15 were not repeated after the corrections |
-| Not enough disk space, then room again | The waiting case started by itself; another waiting case was cancelled with the button |
+| Not enough disk space, then room again | The waiting case started by itself; another waiting case was canceled with the button |
 | Receiver of results switched off | Kept and sent again |
 
 ## 4. Repeated on the final version (commit a259d21)

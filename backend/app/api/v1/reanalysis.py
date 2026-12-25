@@ -438,7 +438,7 @@ def request_reanalysis(
         raise HTTPException(
             status_code=409,
             detail={
-                "message": "This analysis was already reanalysed. Choose the newest analysis of the case at the top of the page and work there.",
+                "message": "This analysis was already reanalyzed. Choose the newest analysis of the case at the top of the page and work there.",
                 "analysis_id": str(child.id),
                 "status": child.status,
             },
@@ -589,7 +589,7 @@ def execute_reanalysis_candidate(
         raise HTTPException(
             status_code=409,
             detail={
-                "message": "This analysis was already reanalysed. Choose the newest analysis of the case at the top of the page and work there.",
+                "message": "This analysis was already reanalyzed. Choose the newest analysis of the case at the top of the page and work there.",
                 "analysis_id": str(child.id),
                 "candidate_id": str(candidate.id),
                 "status": child.status,

@@ -12,7 +12,7 @@ export default function Privacy() {
       effective={{ en: "Effective 11 November 2026", ar: "سارية اعتباراً من 11 نوفمبر 2026" }}
       sections={[
         { heading: { en: "Information handled by SIRALOOM", ar: "المعلومات التي تعالجها SIRALOOM" }, body: [
-          { en: "Depending on your use and deployment, SIRALOOM may process account and organisation details, user and access records, support communications, and technical activity logs. The platform may also process files and records submitted by a laboratory, including VCF files, genomic and clinical information, case records, evidence assessments and reports. Such information may include sensitive personal or health data.",
+          { en: "Depending on your use and deployment, SIRALOOM may process account and organization details, user and access records, support communications, and technical activity logs. The platform may also process files and records submitted by a laboratory, including VCF files, genomic and clinical information, case records, evidence assessments and reports. Such information may include sensitive personal or health data.",
             ar: "بحسب الاستخدام ونمط النشر، قد تعالج SIRALOOM بيانات الحساب والمؤسسة وسجلات المستخدمين والوصول ومراسلات الدعم وسجلات النشاط التقني. وقد تعالج المنصة أيضاً الملفات والسجلات التي يرسلها المختبر، بما فيها ملفات VCF والمعلومات الجينومية والسريرية وسجلات الحالات وتقييمات الأدلة والتقارير. وقد تتضمن هذه المعلومات بيانات شخصية أو صحية حساسة." },
         ] },
         { heading: { en: "How information is used", ar: "كيفية استخدام المعلومات" }, body: [
@@ -20,9 +20,9 @@ export default function Privacy() {
             ar: "تُستخدم المعلومات لتقديم البرنامج وتشغيله وإدارة الحسابات والصلاحيات ودعم سير العمل المخبري والحفاظ على الأمن وقابلية التدقيق والرد على طلبات الدعم والوفاء بالالتزامات القانونية المعمول بها." },
         ] },
         { heading: { en: "Laboratory and customer responsibilities", ar: "مسؤوليات المختبر والعميل" }, body: [
-          { en: "The organisation using SIRALOOM is responsible for having the necessary legal basis and permissions to submit personal, genomic or clinical data, and for deciding who may access it. Users should not upload information they are not authorised to share.",
+          { en: "The organization using SIRALOOM is responsible for having the necessary legal basis and permissions to submit personal, genomic or clinical data, and for deciding who may access it. Users should not upload information they are not authorized to share.",
             ar: "تتحمل المؤسسة التي تستخدم SIRALOOM مسؤولية توفر الأساس القانوني والأذونات اللازمة لإرسال البيانات الشخصية أو الجينومية أو السريرية، وتحديد من يحق له الوصول إليها. ولا ينبغي للمستخدمين رفع معلومات غير مخولين بمشاركتها." },
-          { en: "In a customer-managed deployment, the organisation is responsible for its own hosting environment, infrastructure access, backups and operational controls. Data handling in hosted deployments depends on the service arrangement and applicable agreements.",
+          { en: "In a customer-managed deployment, the organization is responsible for its own hosting environment, infrastructure access, backups and operational controls. Data handling in hosted deployments depends on the service arrangement and applicable agreements.",
             ar: "في النشر الذي يديره العميل، تكون المؤسسة مسؤولة عن بيئة الاستضافة والوصول إلى البنية التحتية والنسخ الاحتياطي وضوابط التشغيل. وتعتمد معالجة البيانات في عمليات النشر المستضافة على ترتيبات الخدمة والاتفاقيات المعمول بها." },
         ] },
         { heading: { en: "Service providers and payments", ar: "مزودو الخدمات والمدفوعات" }, body: [

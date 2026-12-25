@@ -1,4 +1,4 @@
-"""Phenotype prioritisation orchestration: run the laboratory's governed Exomiser on a case."""
+"""Phenotype prioritization orchestration: run the laboratory's governed Exomiser on a case."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -60,12 +60,12 @@ def request_run(db: Session, *, analysis: Analysis, organization_id: UUID, user_
     resource = active_prioritisation_resource(db, organization_id, build)
     if resource is None:
         raise PrioritisationError(
-            f"No approved phenotype prioritisation resource (e.g. Exomiser) is active for {build}. "
+            f"No approved phenotype prioritization resource (e.g. Exomiser) is active for {build}. "
             "Register, qualify and approve it in Resources first."
         )
     terms = case_hpo_terms(db, analysis.case_id)
     if not terms["present"]:
-        raise PrioritisationError("Record at least one observed HPO term for the proband before prioritisation")
+        raise PrioritisationError("Record at least one observed HPO term for the proband before prioritization")
     # A run left RUNNING by a worker that died (or by an earlier release's crash) is closed, not waited on.
     from datetime import timedelta
 

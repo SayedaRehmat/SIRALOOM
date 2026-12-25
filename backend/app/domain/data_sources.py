@@ -1,4 +1,4 @@
-"""The reference data a laboratory can install, how its files are recognised, and how a file becomes a registration.
+"""The reference data a laboratory can install, how its files are recognized, and how a file becomes a registration.
 
 The registry (resources, staging, qualification, approval) needs an exact contract for every source. A laboratory
 should not write that contract by hand: it copies the publisher's file to the server's references folder, picks it on
@@ -87,7 +87,7 @@ SOURCES: tuple[DataSource, ...] = (
     DataSource("hpoa", "HPOA", "DISEASE_PHENOTYPE_ASSOCIATION", "HPO disease annotations", "Human Phenotype Ontology",
                "https://hpo.jax.org/data/annotations", "https://github.com/obophenotype/human-phenotype-ontology/releases",
                "phenotype.hpoa + genes_to_disease.txt", "RECOMMENDED", re.compile(r".*\.hpoa(\.gz)?$"), "HPOA_TSV", "HPOA",
-               licence_url="https://hpo.jax.org/license", terms="HPO licence (hpo.jax.org/license)"),
+               licence_url="https://hpo.jax.org/license", terms="HPO license (hpo.jax.org/license)"),
     DataSource("clingen_validity", "ClinGen Gene-Disease Validity", "EVIDENCE", "ClinGen Gene-Disease Validity", "ClinGen",
                "https://search.clinicalgenome.org/kb/gene-validity", "https://search.clinicalgenome.org/kb/gene-validity/download",
                "Clingen-Gene-Disease-Summary-….csv", "RECOMMENDED", re.compile(r".*\.csv$", re.I), "GeneValidity",
@@ -322,7 +322,7 @@ def registration(source: DataSource, path: Path, *, cache: Path, release: str, l
     if not release:
         raise DataSourceError("The release of this file could not be read. Enter it.")
     if source.licensed and not (licence or "").strip():
-        raise DataSourceError(f"{source.name} may only be used with a licence. Enter the licence reference.")
+        raise DataSourceError(f"{source.name} may only be used with a license. Enter the license reference.")
     version = version or release
     sha, md5 = digests(path)
     expected = published_md5(path)
@@ -484,7 +484,7 @@ def _vep_toolchain(archive: Path, release: str, cache: Path, listing: Listing, p
         if modules is None or not (modules / f"{name}.pm").is_file():
             raise DataSourceError(f"The installed annotation program cannot read {name}.")
         if found["licensed"] and not (licences.get(name) or "").strip():
-            raise DataSourceError(f"{name} may only be used with a licence. Enter the licence reference.")
+            raise DataSourceError(f"{name} may only be used with a license. Enter the license reference.")
         progress("CHECKING_FILES")
         version = re.search(r"v?(\d+(?:\.\d+)+)", " ".join(Path(f).name for f in found["files"].values()))
         plugins.append({"name": name, "version": version[1] if version else {"REVEL": "1.3", "AlphaMissense": "2023"}.get(name, "as supplied"),

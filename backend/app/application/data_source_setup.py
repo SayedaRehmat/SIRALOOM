@@ -31,13 +31,13 @@ PROVIDER_ALIASES = {"gnomad": {"gnomad-local-tabix", "gnomad"}, "clinvar": {"NCB
 BLOCKER_TEXT = (
     (r"TOOL_DATA_INCOMPATIBLE", "This cache belongs to another release of the annotation program. Use the cache of the installed release."),
     (r"INDEX", "The index file (.tbi) is missing next to the file."),
-    (r"LICENSE", "The licence is not recorded."),
+    (r"LICENSE", "The license is not recorded."),
     (r"KNOWN_|TOO_FEW|_NO_|ROOT_TERM", "Well-known genes, variants or terms were not found in this file. It is incomplete, a test file, or not the file this source needs."),
     (r"UNREADABLE|STRUCTURE|COLUMN|FIELDS", "The file does not have the layout of this source, or it is damaged. Download it again."),
     (r"VEP_RUNTIME", "The annotation program could not start with this cache."),
     (r"JAVA", "Exomiser needs Java 21 or newer."),
     (r"EXOMISER_DATA|EXOMISER_CLI", "The Exomiser data folders are missing or belong to another Exomiser release."),
-    (r"BCFTOOLS|REFERENCE_PACKAGE", "The reference genome could not be read by the normalisation tool."),
+    (r"BCFTOOLS|REFERENCE_PACKAGE", "The reference genome could not be read by the normalization tool."),
     (r"CHECKSUM|DIGEST|SIZE|STAG", "The copied file differs from the original. Check the disk and install it again."),
 )
 
@@ -159,7 +159,7 @@ def start(db, *, principal: Principal, source_key: str, path: str, release: str 
         if chosen["problem"] == "INDEX_MISSING":
             raise HTTPException(status_code=422, detail="The index file (.tbi) is missing next to the file.")
     if source.licensed and not (licence or "").strip():
-        raise HTTPException(status_code=422, detail="This source may only be used with a licence. Enter the licence reference.")
+        raise HTTPException(status_code=422, detail="This source may only be used with a license. Enter the license reference.")
     if db.scalar(select(DataSourceInstall.id).where(DataSourceInstall.organization_id == principal.organization_id,
                                                     DataSourceInstall.source_key == source_key, DataSourceInstall.status.in_(OPEN))):
         raise HTTPException(status_code=409, detail="This source is already being installed.")

@@ -3,7 +3,7 @@
 Nothing has to be configured: processors and memory are read from the operating system, including the limits
 of a container (Docker, Kubernetes, Apptainer under Slurm). An analysis that runs alone uses all of them; when
 others run beside it on the worker, they share. The share is asked for again as work proceeds, so an analysis
-speeds up when its neighbour finishes. A small server simply gets a small answer, never an error.
+speeds up when its neighbor finishes. A small server simply gets a small answer, never an error.
 """
 from __future__ import annotations
 

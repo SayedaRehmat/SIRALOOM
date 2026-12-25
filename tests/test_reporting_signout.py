@@ -1153,7 +1153,7 @@ def test_approved_class_can_be_corrected_before_signing_and_the_old_draft_cannot
     approved = review.approve_classification(
         db, analysis_id=analysis.id, variant_id=row.variant_id, reviewer=reviewer, expected_version=reopened.review_version,
         reason="Checked", reported={"condition": "Bohring-Opitz syndrome", "condition_id": "omim 605039",
-                                    "inheritance": "Autosomal dominant", "recommendation": "Genetic counselling."})
+                                    "inheritance": "Autosomal dominant", "recommendation": "Genetic counseling."})
     from backend.app.reporting.service import _conditions_text, _finding_conditions
     text = _conditions_text(_finding_conditions([], approved.metadata_json["reported"]))
     assert text == "Bohring-Opitz syndrome (OMIM:605039; Autosomal dominant)"

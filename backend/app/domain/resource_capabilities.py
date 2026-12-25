@@ -317,7 +317,7 @@ _RESOURCE_PROFILE_CAPABILITIES = {
     ),
     PHENOTYPE_PRIORITISATION: ScientificResourceCapability(
         PHENOTYPE_PRIORITISATION,
-        "Phenotype-driven gene/variant prioritisation (e.g. Exomiser) with its matched data release.",
+        "Phenotype-driven gene/variant prioritization (e.g. Exomiser) with its matched data release.",
         ("vcf", "hpo_terms"), ("gene_phenotype_score", "prioritisation_rank"),
         ("LOCAL",), ("LOCAL",), True, True, True,
         (REFERENCE_PACKAGE,), (), ("PHENOTYPE_PRIORITISATION",), False, True, False,

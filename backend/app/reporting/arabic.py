@@ -72,7 +72,7 @@ TEXTS = {
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
     "Phenotype ontology": "مصطلحات الأعراض", "Reference package": "الجينوم المرجعي", "Toolchain": "أدوات المعالجة", "Workflow": "سير العمل",
     "Gene disease": "علاقة الجين بالمرض", "Test Scope": "نطاق الفحص",
-    "No gene panel selected: all genes in the VCF were analysed.": "لم تُختر لوحة جينات: حُللت جميع الجينات في ملف VCF.",
+    "No gene panel selected: all genes in the VCF were analyzed.": "لم تُختر لوحة جينات: حُللت جميع الجينات في ملف VCF.",
     "Variants in other genes were not interpreted.": "لم تُفسَّر المتغيرات في الجينات الأخرى.",
     "Product Analytical Scope": "نطاق المنتج التحليلي",
     "This report covers SNV and INDEL findings analyzed by SIRALOOM. CNV, structural variant, mitochondrial, and repeat-expansion findings are outside this product's analytical scope and were not analyzed.":
@@ -231,9 +231,23 @@ def _by_rule(text: str) -> str | None:
     return None
 
 
+# Reports and texts stored before December 2026 were written in British spelling.
+_OLD_SPELLING = [(re.compile(rf"\b(?:{old})", re.IGNORECASE), new) for old, new in (
+    (r"analys(ed|ing|e)\b", r"analyz\1"), (r"cancell(ed|ing)", r"cancel\1"), ("licence", "license"), ("neighbour", "neighbor"),
+    ("(normal|priorit|organ|author|harmon)isation", r"\1ization"), ("(priorit|recogn|author)ised", r"\1ized"), ("labelled", "labeled"),
+    ("judgement", "judgment"), ("catalogue", "catalog"), ("artefact", "artifact"))]
+
+
+def one_spelling(text: str) -> str:
+    for old, new in _OLD_SPELLING:
+        text = old.sub(lambda m, new=new, old=old: m[0] if m[0].isupper() else
+                       (lambda word: word[0].upper() + word[1:] if m[0][0].isupper() else word)(old.sub(new, m[0].lower())), text)
+    return text
+
+
 def translate(text: str) -> str:
     """Arabic for a text SIRALOOM wrote itself; any other text unchanged."""
-    plain = " ".join(text.split())
+    plain = one_spelling(" ".join(text.split()))
     if not plain:
         return text
     if plain in TEXTS:

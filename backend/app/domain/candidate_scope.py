@@ -4,7 +4,7 @@ Laboratories annotate every called variant (consequence, population frequency) b
 evidence for and classify only clinical candidates: variants that can affect a protein or
 splicing and are not common in the population. An exome has ~50-100k variants and a genome
 ~5 million; classifying every intergenic or common variant is not what laboratories do (it is
-reported as "not prioritised"), and at genome scale it is not feasible.
+reported as "not prioritized"), and at genome scale it is not feasible.
 
 The scope is laboratory policy: the analysis configuration if it sets one, otherwise the
 laboratory's active CANDIDATE_SCOPE policy, otherwise the defaults. It is recorded in step metadata:
@@ -23,7 +23,7 @@ p.Cys282Tyr is carried by more than 5% of some populations, and CFTR c.3718-2477
 A gene panel still limits the test to its genes.
 
 A splicing prediction of 0.2 or more (ClinGen's limit for PP3) makes any variant a candidate, also a synonymous or deep
-intronic one. So does a change that is harmless alone and changes the protein with its neighbour in the same codon, and
+intronic one. So does a change that is harmless alone and changes the protein with its neighbor in the same codon, and
 one that destroys another coding transcript than the main one.
 """
 from __future__ import annotations
@@ -171,7 +171,7 @@ def scope_reason(mode: str, threshold: float, effect: str, af: float | None,
 
     With a gene panel selected for the case (a virtual panel on exome or genome data), only
     variants in the panel's genes are interpreted; the report states the panel as the test scope.
-    other_reason: a splicing prediction, or a change together with its neighbour.
+    other_reason: a splicing prediction, or a change together with its neighbor.
     """
     outside_panel = panel_genes is not None and not ({g.upper() for g in (genes or set())} & panel_genes)
     if mode == "ALL_VARIANTS" or known_disease:

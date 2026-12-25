@@ -2,7 +2,7 @@
 
 AWS R1 run: after DRAGEN files were accepted at intake, analysis creation was refused
 ("requires caller semantic compatibility review") and SIRALOOM offered no way to record that
-review, so no DRAGEN case could ever be analysed.
+review, so no DRAGEN case could ever be analyzed.
 """
 from types import SimpleNamespace
 from uuid import uuid4

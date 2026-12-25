@@ -25,7 +25,7 @@ def complete_variant_report(analysis_id: UUID, db: Session = Depends(get_db), pr
 def variant_table(analysis_id: UUID, view: str = "candidates", gene: str = "", max_af: float | None = None,
                   offset: int = 0, limit: int = 50,
                   db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    """A page of the analysed variants, filtered on the server (candidates, coding/splice or all; gene prefix)."""
+    """A page of the analyzed variants, filtered on the server (candidates, coding/splice or all; gene prefix)."""
     get_accessible_analysis(analysis_id, db, principal)
     try:
         return variant_table_page(db, analysis_id, view=view, gene=gene, max_af=max_af, offset=offset, limit=limit)

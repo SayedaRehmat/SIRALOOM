@@ -107,15 +107,15 @@ def cancel_order(db: Session, *, credential, order: dict[str, Any], protocol: st
                                         Case.case_identifier == placer).with_for_update())
     context = (case.clinical_context or {}) if case is not None else {}
     if case is None or not context.get("lims_order"):
-        raise OrderRejected(f"Order number {placer!r} is not known; nothing was cancelled")
+        raise OrderRejected(f"Order number {placer!r} is not known; nothing was canceled")
     known = str((context.get("patient") or {}).get("medical_record_number")
                 or (context["lims_order"].get("patient") or {}).get("identifier") or "").strip()
     sent = str((order.get("patient") or {}).get("identifier") or "").strip()
     if known and sent != known:
-        raise OrderRejected(f"Order number {placer!r} belongs to a case of another patient; nothing was cancelled")
+        raise OrderRejected(f"Order number {placer!r} belongs to a case of another patient; nothing was canceled")
     if db.scalar(select(Report.id).join(Analysis, Analysis.id == Report.analysis_id).where(
             Analysis.case_id == case.id, Report.signed_artifact_id.is_not(None)).limit(1)):
-        raise OrderRejected(f"Order {placer!r} cannot be cancelled: its report is already signed")
+        raise OrderRejected(f"Order {placer!r} cannot be canceled: its report is already signed")
     if cancellation(case):
         return case
     entry = {"at": _now().isoformat(), "reason": order.get("cancel_reason") or None,
@@ -156,7 +156,7 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
                                 "check the order number or the patient number")
         if cancellation(case):
             # A late or repeated order message must not quietly bring a withdrawn order back.
-            raise OrderRejected(f"Order {placer!r} was cancelled; the laboratory can continue it in SIRALOOM, "
+            raise OrderRejected(f"Order {placer!r} was canceled; the laboratory can continue it in SIRALOOM, "
                                 "or send a new order number")
     full_name = " ".join(p for p in (patient.get("given_name"), patient.get("family_name")) if p) or None
     context = {
@@ -386,7 +386,7 @@ def _receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> t
         if previous.status == "ACCEPTED":
             case = db.get(Case, previous.case_id) if previous.case_id else None
             if order["order_control"] == "NW" and case is not None and cancellation(case):
-                return outcome("error", f"Order {order['placer_order_number']!r} was cancelled; the laboratory can continue it "
+                return outcome("error", f"Order {order['placer_order_number']!r} was canceled; the laboratory can continue it "
                                         "in SIRALOOM, or send a new order number"), 422
             return json.loads(previous.response or "{}"), 200
         db.delete(previous)

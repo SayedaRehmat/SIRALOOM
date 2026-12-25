@@ -333,6 +333,7 @@ const ENUM_EN: Record<string, string> = {
 const TOKENS: Record<string, string> = {
   vus: "VUS", acmg: "ACMG", vcf: "VCF", qc: "QC", hpo: "HPO", snv: "SNV", indel: "indel", id: "ID", api: "API",
   grch37: "GRCh37", grch38: "GRCh38", wes: "WES", wgs: "WGS", dna: "DNA", clinvar: "ClinVar", gnomad: "gnomAD",
+  cancelled: "canceled", prioritisation: "prioritization", analysing: "analyzing", artefact: "artifact", licence: "license", normalisation: "normalization",
   clingen: "ClinGen", vep: "VEP", tbi: "TBI", csi: "CSI", mondo: "MONDO", omim: "OMIM", hgvs: "HGVS", mane: "MANE",
 };
 

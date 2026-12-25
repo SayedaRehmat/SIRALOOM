@@ -7,7 +7,7 @@ sees why a gene is high and can disagree:
   and the triage tier (Tier 1 = 3, Tier 2 = 2, Tier 3 = 1);
 * known variant – +1 when ClinVar lists a variant of the gene as (likely) pathogenic and the patient's genotype fits the
   gene's way of inheritance: a carrier of one recessive variant gets no point;
-* phenotype – Exomiser phenotype score × 4 (0–4) when a prioritisation run exists;
+* phenotype – Exomiser phenotype score × 4 (0–4) when a prioritization run exists;
 * inheritance – the genotypes fit at least one mode of inheritance (+1), and +1 more when that is the mode
   Exomiser associates with the gene's disease;
 * family – a de novo candidate, a compound heterozygote confirmed in trans, or an ill relative with the same genotype (+1);
@@ -85,7 +85,7 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
             reasons.append(f"Phenotype match: Exomiser phenotype score {float(pheno['phenotype_score']):.2f}"
                            + (f", rank {pheno['phenotype_rank']}" if pheno.get("phenotype_rank") else "") + ".")
         else:
-            reasons.append("No phenotype match available (no prioritisation run, or the gene was not ranked).")
+            reasons.append("No phenotype match available (no prioritization run, or the gene was not ranked).")
         reasons.append("Genotypes fit " + " and ".join(MODEL_WORDS[m] for m in MODELS if m in entry["models"]) + " inheritance."
                        + (f" Exomiser links the gene's disease to {MODEL_WORDS[exomiser_moi]} inheritance." if exomiser_moi else ""))
         trusted = entry["family"][3]

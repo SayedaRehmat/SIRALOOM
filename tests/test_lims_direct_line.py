@@ -1,4 +1,4 @@
-"""The direct line to a LIMS (MLLP), cancelled orders, character sets, and messages with more than one order."""
+"""The direct line to a LIMS (MLLP), canceled orders, character sets, and messages with more than one order."""
 import datetime as dt
 import ipaddress
 import socket
@@ -150,22 +150,22 @@ def test_a_cancelled_order_stops_the_case_until_a_person_continues(db, monkeypat
     # A late or changed order message does not bring it back by itself.
     late = OML.replace("ORC|NW|", "ORC|XO|").replace("MSG00042", "MSG44")
     ack, code = service.receive_hl7_order(db, credential=credential, text=late)
-    assert code == "AE" and "was cancelled" in ack
+    assert code == "AE" and "was canceled" in ack
     # A page opened before the cancellation cannot save it away.
     assert cancellation(SimpleNamespace(clinical_context=cases_api.keep_lims_order({"x": 1}, _case(db).clinical_context)))
     with pytest.raises(HTTPException) as refused:
         analyses_api.start_analysis_run(_FakeDb(case), SimpleNamespace(
             id=uuid4(), case_id=case.id, status="CREATED", configuration={}, archive=None), db.info["org"])
-    assert refused.value.status_code == 409 and "cancelled" in refused.value.detail
+    assert refused.value.status_code == 409 and "canceled" in refused.value.detail
 
     principal = SimpleNamespace(user_id=db.info["user"], organization_id=db.info["org"], role="lab_director")
     monkeypatch.setattr(cases_api, "require_case_permission", lambda *a, **k: None)
     monkeypatch.setattr(cases_api, "require_role", lambda *a, **k: None)
-    body = cases_api.ContinueCancelledOrder(reason="Cancelled by mistake, confirmed by phone")
+    body = cases_api.ContinueCancelledOrder(reason="Canceled by mistake, confirmed by phone")
     out = cases_api.continue_cancelled_order(case.id, body, db, principal)
     assert out["order_cancelled"] is None and cancellation(_case(db)) is None
     assert service.receive_hl7_order(db, credential=credential, text=late)[1] == "AA"   # changes are taken again
-    assert _case(db).clinical_context["lims_order"]["cancelled"]["continued"]["reason"].startswith("Cancelled by mistake")
+    assert _case(db).clinical_context["lims_order"]["cancelled"]["continued"]["reason"].startswith("Canceled by mistake")
     assert service.receive_hl7_order(db, credential=credential, text=CANCEL.replace("MSG00043", "MSG45"))[1] == "AA"
     assert cancellation(_case(db))      # and it can be cancelled again
     kinds = set(db.scalars(select(AuditEvent.event_type)).all())
@@ -219,7 +219,7 @@ def test_fhir_cancellation(db):  # noqa: F811
     assert service.receive_fhir_order(db, credential=credential, bundle=bundle("revoked"))[1] == 201
     assert cancellation(db.scalar(select(Case).where(Case.case_identifier == "ORD-9")))
     outcome, status = service.receive_fhir_order(db, credential=credential, bundle=bundle("active"))   # the same order again
-    assert status == 422 and "was cancelled" in outcome["issue"][0]["diagnostics"]
+    assert status == 422 and "was canceled" in outcome["issue"][0]["diagnostics"]
     assert service.receive_fhir_order(db, credential=credential, bundle=bundle("on-hold"))[1] == 422
 
 

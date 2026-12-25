@@ -3,7 +3,7 @@
 Every clinical laboratory keeps an internal variant database. Before classifying a variant, the
 scientist checks whether the lab has already classified it (and how, when, in which case), and how
 many of the lab's cases carry it: a variant seen in many unrelated cases is either common in the
-lab's population or a recurrent technical artefact. Commercial interpretation platforms show both.
+lab's population or a recurrent technical artifact. Commercial interpretation platforms show both.
 
 SIRALOOM variant identifiers are stable across analyses (a UUID derived from the canonical
 build/chrom/pos/ref/alt key), so both questions are answered from the organization's own records.

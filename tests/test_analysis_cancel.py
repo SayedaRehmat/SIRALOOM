@@ -1,4 +1,4 @@
-"""Cancelling an analysis: wrong sample, wrong configuration or a superseded upload.
+"""Canceling an analysis: wrong sample, wrong configuration or a superseded upload.
 
 Labs stop runs that should not finish. SIRALOOM had a CANCEL_REQUESTED status but nothing set or
 honoured it: a started analysis could only run to the end.

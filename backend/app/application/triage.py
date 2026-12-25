@@ -1,7 +1,7 @@
-"""Variant triage: inheritance-aware filtering and tiering of an analysed case.
+"""Variant triage: inheritance-aware filtering and tiering of an analyzed case.
 
 Triage decides *what a scientist curates first*. It never classifies a variant and
-never removes data: every analysed variant stays available in the complete report.
+never removes data: every analyzed variant stays available in the complete report.
 
 Published bases used (no SIRALOOM-specific scoring):
 
@@ -438,7 +438,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             "impact": "Ensembl VEP IMPACT categories",
             "tiering": "Genomics England rare-disease tiering (Tier 1-3)",
             "frequency": "gnomAD FAF95 max → group max → global; threshold is laboratory policy",
-            "phenotype": "Exomiser combined score within tier (when a prioritisation run exists)",
+            "phenotype": "Exomiser combined score within tier (when a prioritization run exists)",
             "phase": "Parental origin from recorded mother/father genotypes (Mendelian transmission)",
         },
         "phenotype_prioritisation": phenotype_run,

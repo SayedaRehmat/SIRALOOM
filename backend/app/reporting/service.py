@@ -1717,7 +1717,7 @@ PANEL_SOURCES = {"PANELAPP_GE": "PanelApp, Genomics England", "PANELAPP_AU": "Pa
 def _test_scope_html(scope: dict) -> str:
     panels = scope.get("gene_panels") or []
     if not panels:
-        return "<p>No gene panel selected: all genes in the VCF were analysed.</p>"
+        return "<p>No gene panel selected: all genes in the VCF were analyzed.</p>"
     named = ", ".join(f"{p.get('name')} v{p.get('version')} ({PANEL_SOURCES.get(p.get('source'), p.get('source'))})" for p in panels)
     genes = scope.get("genes") or []
     # The clinician must be able to see whether a gene was examined.

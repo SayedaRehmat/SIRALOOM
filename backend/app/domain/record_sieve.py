@@ -3,11 +3,11 @@
 A delivered VCF can contain a record that breaks the VCF specification: a letter that is not a base,
 a genotype pointing at an allele that does not exist, a depth written as text, a byte that is not
 UTF-8, a REF that disagrees with the reference at one position. Refusing the whole file for one such
-record means the laboratory cannot analyse the patient at all. Interpreting it would mean guessing.
+record means the laboratory cannot analyze the patient at all. Interpreting it would mean guessing.
 
 So the record is set aside: it is not interpreted, it is listed (line, position, the exact reason and
 the record as delivered), the analysis is marked for review, and the report states that these records
-were not analysed. Everything else is analysed normally.
+were not analyzed. Everything else is analyzed normally.
 
 Bounded: if more than ``max(minimum_allowed, max_fraction × records)`` records are unreadable, the
 file is refused with the reasons and examples. Many unreadable records mean a systematic problem
@@ -161,7 +161,7 @@ def sieve_vcf(
 ) -> dict:
     """Return ``{"path", "set_aside", "sorted", "records", "bound", "profile"}``.
 
-    ``path`` is the file to analyse: the delivered file itself when nothing was set aside or
+    ``path`` is the file to analyze: the delivered file itself when nothing was set aside or
     sorted, otherwise a working copy in ``work_dir``. The delivered file is never modified.
     """
     source = Path(path)

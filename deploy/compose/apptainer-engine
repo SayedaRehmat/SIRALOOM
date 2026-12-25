@@ -6,6 +6,7 @@
 # pull), so install, backup, restore, upgrade and doctor are one implementation for both. Extra commands:
 #   load <images.tar.gz>   convert the images of the offline bundle to .sif files
 #   supervise              start everything and restart whatever stops (for systemd or a cluster job)
+#   fetch-references       download the public reference data into a folder
 #   worker                 run one more analysis worker here, on another node of the cluster (foreground)
 #
 # Services listen on 127.0.0.1 only. A cluster with workers on other nodes sets SIRALOOM_CLUSTER_ADDRESS to
@@ -58,6 +59,12 @@ PY
 
 [[ "${1:-}" == load ]] && { load "${2:-}"; exit 0; }
 
+if [[ "${1:-}" == fetch-references ]]; then   # image, folder, items; works before the installation
+  sif="$(sif_path "$2")"; [[ -f "$sif" ]] || die "Image $2 is not here ($sif). Run: ./siraloomctl load images/<bundle>.tar.gz"
+  exec "$BIN" exec --containall --cleanenv --no-home --writable-tmpfs --pwd /app ${HTTPS_PROXY:+--env "HTTPS_PROXY=$HTTPS_PROXY"} --env PYTHONUNBUFFERED=1 \
+    --bind "$3:/data/references" "$sif" python /app/scripts/resources/fetch_references.py "${@:4}"
+fi
+
 [[ -f "$ENV_FILE" ]] || die "Not installed yet. Run: ./siraloomctl install"
 set -a; source "$ENV_FILE"; set +a
 D="${SIRALOOM_DATA_DIR:?}"
@@ -71,7 +78,7 @@ image() {
   case "$1" in
     postgres) echo "${SIRALOOM_POSTGRES_IMAGE:-postgres:16-alpine}" ;;
     redis) echo "${SIRALOOM_REDIS_IMAGE:-redis:7-alpine}" ;;
-    proxy) echo "${SIRALOOM_PROXY_IMAGE:-caddy:2.8-alpine}" ;;
+    proxy) echo "${SIRALOOM_PROXY_IMAGE:-caddy:2.11-alpine}" ;;
     frontend) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-web:$SIRALOOM_VERSION" ;;
     worker) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-worker:$SIRALOOM_VERSION${SIRALOOM_WORKER_VARIANT:-}" ;;
     api|beat|lims) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-api:$SIRALOOM_VERSION" ;;

@@ -19,7 +19,7 @@ Every control below is enforced by code and has an automated test; the test name
 | Control | Evidence |
 |---|---|
 | Every API route requires authentication (except health and the machine-authenticated LIMS endpoints). | `test_api_route_authentication_coverage.py` |
-| Tenant isolation: a user can reach only their organisation's cases, artifacts, analyses, reports, notifications. Cross-tenant access returns 404. | `test_tenant_object_authorization.py`, `test_route_mutation_tenant_guards.py`, `test_population_route_tenant_guards.py`, `test_resource_execution_plan_tenant_scope.py`, `test_audit_tenant_authorization.py` |
+| Tenant isolation: a user can reach only their organization's cases, artifacts, analyses, reports, notifications. Cross-tenant access returns 404. | `test_tenant_object_authorization.py`, `test_route_mutation_tenant_guards.py`, `test_population_route_tenant_guards.py`, `test_resource_execution_plan_tenant_scope.py`, `test_audit_tenant_authorization.py` |
 | Role-based permissions (director, bioinformatician, scientist, read-only…) for every mutating action; per-case access lists. | `test_authorization_matrix.py`, `test_p0_mutation_authorization.py`, `test_case_access_control.py`, `test_quality_route_authorization.py` |
 | Sign-out only by reporting roles; independent second reviewer when the laboratory requires it. | `test_reporting_signout.py`, `test_review_independence_policy.py` |
 | LIMS machine credentials: random keys shown once, stored as SHA-256, revocable; result delivery only to allow-listed hosts over TLS. | `backend/app/integration/service.py`, `test_integration_service.py` |

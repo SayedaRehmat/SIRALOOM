@@ -129,7 +129,7 @@ def parse_vep_plugins(toolchain: dict) -> tuple[str | None, list[dict[str, Any]]
             str(licence.get("status") or "").upper() != "VERIFIED" or not str(licence.get("reference") or "").strip()
         ):
             raise VEPProviderError(
-                f"VEP plugin {name} uses licensed score files: record the laboratory's licence "
+                f"VEP plugin {name} uses licensed score files: record the laboratory's license "
                 "(licence.status VERIFIED and licence.reference) before it can run."
             )
         plugins.append({"name": name, "module_sha256": module_sha256,
@@ -762,7 +762,7 @@ class VEPProvider(ScientificResourceProvider):
         second official transcript (MANE Plus Clinical) because known disease variants are missed on the first one
         (CACNA1C exon 8A, SCN2A, CDKN2A p14ARF): it is used when it is damaged more. When several genes are
         represented, the one the variant damages most is used. VEP's own pick orders transcripts by quality before
-        consequence, so it can name a neighbour the variant only lies beside: CDK10 c.609-1G>A was reported as
+        consequence, so it can name a neighbor the variant only lies beside: CDK10 c.609-1G>A was reported as
         "downstream of SPATA2L" and never reached the reviewer. The pick only decides between equal consequences.
         """
         from backend.app.domain.candidate_scope import disease_rna_promoter

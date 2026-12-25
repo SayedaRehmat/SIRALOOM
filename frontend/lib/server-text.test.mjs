@@ -31,3 +31,8 @@ test("the printed report uses these same sentences and words", async () => {
   const run = spawnSync(process.execPath, ["--experimental-strip-types", script, "--check"]);
   assert.equal(run.status, 0, "run: node --experimental-strip-types lib/export-server-text.mjs");
 });
+
+test("texts stored in the old spelling are shown like the new ones", async () => {
+  const { oneSpelling } = await import("./server-text-rules.mjs");
+  assert.equal(oneSpelling("Cancelled: 3 analyses analysed; licences, prioritisation, CANCELLED"), "Canceled: 3 analyses analyzed; licenses, prioritization, CANCELLED");
+});

@@ -430,7 +430,7 @@ EXOMISER_KNOWN_ANSWER_HPO = ["HP:0002110", "HP:0001738", "HP:0012236", "HP:00065
 def probe_exomiser_known_answer(runner: Any, assembly: str, work_dir: str | Path) -> dict[str, Any]:
     """Run Exomiser on a homozygous CFTR p.Phe508del with cystic-fibrosis phenotypes: CFTR must rank top 3.
 
-    Used when a CLI/data pairing is not in the compatibility catalogue: the pairing is accepted
+    Used when a CLI/data pairing is not in the compatibility catalog: the pairing is accepted
     by what it does, with the director's approval, instead of refused by its version numbers.
     """
     result = _result("exomiser-known-answer-v1")
@@ -459,7 +459,7 @@ def probe_exomiser_known_answer(runner: Any, assembly: str, work_dir: str | Path
         result["blockers"].append("EXOMISER_KNOWN_ANSWER_WRONG")
     else:
         result["review"].append(
-            f"Exomiser pairing not in the compatibility catalogue; known answer passed (CFTR rank {rank}). "
+            f"Exomiser pairing not in the compatibility catalog; known answer passed (CFTR rank {rank}). "
             "The laboratory director approves its use."
         )
     return _finish(result)
@@ -476,7 +476,7 @@ VEP_KNOWN_ANSWERS = [
 
 
 def probe_vep_known_answers(provider: Any, genome: str = "hg38") -> dict[str, Any]:
-    """Annotate known variants with a VEP runtime and cache pair not in the catalogue.
+    """Annotate known variants with a VEP runtime and cache pair not in the catalog.
 
     The release is accepted by what it returns, with the director's approval, instead of refused by
     its number: consequence terms, gene symbol and the protein change SIRALOOM reports must be the
@@ -523,7 +523,7 @@ def probe_vep_known_answers(provider: Any, genome: str = "hg38") -> dict[str, An
         result["blockers"].append("VEP_KNOWN_ANSWER_WRONG")
     else:
         result["review"].append(
-            "VEP release not in SIRALOOM's compatibility catalogue; the known answers passed "
+            "VEP release not in SIRALOOM's compatibility catalog; the known answers passed "
             f"({found} variants). The laboratory director approves its use."
         )
     return _finish(result)

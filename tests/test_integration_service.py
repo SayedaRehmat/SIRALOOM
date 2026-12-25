@@ -165,7 +165,7 @@ def test_result_host_must_be_allowed(db, monkeypatch):
 
 
 def test_the_specimen_of_an_order_is_completed_and_not_registered_twice(db):
-    """Customer walk: the specimen a LIMS order created had no VCF sample name, so its case could never be analysed."""
+    """Customer walk: the specimen a LIMS order created had no VCF sample name, so its case could never be analyzed."""
     from fastapi import HTTPException
 
     from backend.app.api.v1 import cases

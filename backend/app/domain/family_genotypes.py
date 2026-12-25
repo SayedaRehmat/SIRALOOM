@@ -1,6 +1,6 @@
 """Family genotypes from a joint-called (multi-sample) VCF.
 
-A laboratory analysing a trio or family receives one joint-called VCF holding every relative's
+A laboratory analyzing a trio or family receives one joint-called VCF holding every relative's
 genotype. Interpretation software then shows, for each of the proband's variants, what the mother,
 father and other relatives carry, which drives de novo detection, compound-heterozygote phasing,
 segregation (PP1/BS4) and parental origin. Entering those genotypes by hand, variant by variant, is

@@ -1,4 +1,4 @@
-"""When an analysis finishes, relatives' genotypes and phenotype prioritisation start without anyone pressing a button."""
+"""When an analysis finishes, relatives' genotypes and phenotype prioritization start without anyone pressing a button."""
 from types import SimpleNamespace
 from uuid import uuid4
 

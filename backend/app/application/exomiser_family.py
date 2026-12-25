@@ -2,7 +2,7 @@
 
 Exomiser needs a pedigree for a VCF with more than one sample, and one that names the same people as the VCF. Samples
 that are not in the case's pedigree are therefore left out, and a family VCF without a recorded pedigree is
-prioritised as the patient alone. A single-sample VCF is given to Exomiser unchanged.
+prioritized as the patient alone. A single-sample VCF is given to Exomiser unchanged.
 """
 from __future__ import annotations
 

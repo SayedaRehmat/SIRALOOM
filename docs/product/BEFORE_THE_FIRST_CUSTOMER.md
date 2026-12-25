@@ -22,14 +22,14 @@ approved or changed, with name, date and signature.
 
 "SIRALOOM's choice" values change what is shown first. None of them gives a variant its class.
 
-## 2. Data licences
+## 2. Data licenses
 
-The laboratory buys or signs its own licence; SIRALOOM does not include these data
+The laboratory buys or signs its own license; SIRALOOM does not include these data
 ([list of all sources](../LICENSED_RESOURCES.md)).
 
 | Data | Ask | Question to send |
 |---|---|---|
-| OMIM | Johns Hopkins University (omim.org) | "A hospital laboratory uses its own copy of genemap2 inside software installed on its own server. Which licence does the laboratory need, and does the software company need one?" |
+| OMIM | Johns Hopkins University (omim.org) | "A hospital laboratory uses its own copy of genemap2 inside software installed on its own server. Which license does the laboratory need, and does the software company need one?" |
 | HGMD Professional | QIAGEN | The same question for the download version |
 | SpliceAI scores | Illumina | The same question for clinical use |
 | CADD | University of Washington (CoMotion) | The same question for clinical use |
@@ -64,6 +64,6 @@ Purpose: to learn whether SIRALOOM finds and shows the same as the laboratory's 
 6. The laboratory director signs the result. The number 50 is a proposal; the laboratory's accreditation rules decide.
 
 SIRALOOM reports small variants (SNV and indel) of inherited disease. It does not interpret CNVs, structural variants,
-repeat expansions, mitochondrial or tumour variants. Tell the pilot laboratory this first.
+repeat expansions, mitochondrial or tumor variants. Tell the pilot laboratory this first.
 
-The technical side of these steps was practised in every role with practice files: `docs/validation/PRACTICE_BY_ROLE_2026-12-23.md`.
+The technical side of these steps was practiced in every role with practice files: `docs/validation/PRACTICE_BY_ROLE_2026-12-23.md`.

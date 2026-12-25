@@ -68,7 +68,7 @@ def build_phenopacket(*, sample_id: str, present: Iterable[str], excluded: Itera
     if bad:
         raise ExomiserError(f"Invalid HPO identifiers: {', '.join(bad[:5])}")
     if not present:
-        raise ExomiserError("Phenotype prioritisation requires at least one observed HPO term")
+        raise ExomiserError("Phenotype prioritization requires at least one observed HPO term")
     return {
         "id": f"siraloom-{sample_id}",
         "subject": {"id": sample_id},

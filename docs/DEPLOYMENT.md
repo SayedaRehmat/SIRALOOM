@@ -135,7 +135,7 @@ Configure the reverse proxy or ingress request-body limit to the same value or l
 ## Busy laboratories: queue, archive, database disk
 
 - Urgent cases start first; after them the account, then the person, with the fewest running analyses. Nothing needs to be set.
-- `ARCHIVE_AFTER_DAYS` (default: off) archives finished analyses after that many days. Results, reports and the input file stay; an archived analysis is reanalysed from its input file.
+- `ARCHIVE_AFTER_DAYS` (default: off) archives finished analyses after that many days. Results, reports and the input file stay; an archived analysis is reanalyzed from its input file.
 - `DATABASE_DISK_TOTAL_GB` is needed only when PostgreSQL has a disk of its own: its size in GB. The space check then covers it too. The Helm chart sets it from the volume size.
 
 ## Health checks
@@ -164,7 +164,7 @@ scrape_configs:
     static_configs: [{ targets: [siraloom.hospital.example] }]
 ```
 
-Useful alarms: `siraloom_up == 0` (database, queue, workers, disks, licence); `siraloom_disk_free_bytes / siraloom_disk_size_bytes < 0.1`; `siraloom_running_last_progress_seconds > 7200`; `siraloom_oldest_queued_analysis_seconds > 14400`; `siraloom_lims_results{state="failed"} > 0`; `siraloom_licence_days_left < 30`; an increase of `siraloom_analyses{state="failed"}`.
+Useful alarms: `siraloom_up == 0` (database, queue, workers, disks, license); `siraloom_disk_free_bytes / siraloom_disk_size_bytes < 0.1`; `siraloom_running_last_progress_seconds > 7200`; `siraloom_oldest_queued_analysis_seconds > 14400`; `siraloom_lims_results{state="failed"} > 0`; `siraloom_licence_days_left < 30`; an increase of `siraloom_analyses{state="failed"}`.
 
 ## Production release order
 

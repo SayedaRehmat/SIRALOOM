@@ -775,7 +775,7 @@ def evaluate_pp2_bp1(variant: dict[str, Any], gene_entry: dict[str, Any] | None,
     """PP2 / BP1 for missense variants from the laboratory's gene-level curation (Richards et al. 2015, Table 3).
 
     Whether missense variation is a common disease mechanism with little benign missense variation (PP2), or
-    disease is caused primarily by truncating variants (BP1), is a gene-level judgement. SIRALOOM proposes the
+    disease is caused primarily by truncating variants (BP1), is a gene-level judgment. SIRALOOM proposes the
     criterion only for genes the laboratory has curated with a basis and a reference (GENE_LEVEL_CRITERIA).
     """
     if criterion not in {"PP2", "BP1"}:
@@ -792,7 +792,7 @@ def evaluate_pp2_bp1(variant: dict[str, Any], gene_entry: dict[str, Any] | None,
     if gene_entry is None or criterion not in (gene_entry.get("criteria") or []):
         return EvaluatorResult(
             criterion, False, None, direction, "REQUIRES_REVIEW",
-            f"{criterion} is a gene-level judgement; the laboratory has not curated this gene for {criterion} "
+            f"{criterion} is a gene-level judgment; the laboratory has not curated this gene for {criterion} "
             "(laboratory policy GENE_LEVEL_CRITERIA), so the reviewer decides.",
             metadata={"gene_curation": gene_entry})
     text = ("missense variants are a common mechanism of disease in this gene and benign missense variation is "

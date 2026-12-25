@@ -104,7 +104,7 @@ def _readable(path: Path) -> bool:
     """The worker (an unprivileged user) can read the file, or list and enter the directory.
 
     Found on the validation laboratory: Exomiser data copied as root with mode 0770 existed but every
-    prioritisation failed with "Permission denied"; existence alone passed the check.
+    prioritization failed with "Permission denied"; existence alone passed the check.
     """
     import os
 
@@ -316,17 +316,17 @@ def _licence_checks(active, selected_resources, today=None) -> list[dict[str, An
         try:
             end = date.fromisoformat(str(expires)[:10])
         except ValueError:
-            out.append(_check(check_id, "Licences", title, WARN, f"licence expiry {expires!r} is not a date (YYYY-MM-DD)",
-                              "Correct the licence expiry date."))
+            out.append(_check(check_id, "Licences", title, WARN, f"license expiry {expires!r} is not a date (YYYY-MM-DD)",
+                              "Correct the license expiry date."))
             return
         days = (end - today).days
         if days < 0:
             out.append(_check(check_id, "Licences", title, FAIL if critical else WARN,
-                              f"licence expired on {end.isoformat()} ({-days} days ago)",
-                              "Renew the licence and record the new expiry date, or retire the source."))
+                              f"license expired on {end.isoformat()} ({-days} days ago)",
+                              "Renew the license and record the new expiry date, or retire the source."))
         elif days <= LICENCE_WARNING_DAYS:
-            out.append(_check(check_id, "Licences", title, WARN, f"licence expires on {end.isoformat()} (in {days} days)",
-                              "Renew the licence before it expires."))
+            out.append(_check(check_id, "Licences", title, WARN, f"license expires on {end.isoformat()} (in {days} days)",
+                              "Renew the license before it expires."))
         else:
             out.append(_check(check_id, "Licences", title, PASS, f"licensed until {end.isoformat()}"))
 
@@ -339,10 +339,10 @@ def _licence_checks(active, selected_resources, today=None) -> list[dict[str, An
 
         state = current_license_state()
         if state.status == "EXPIRED":
-            out.append(_check("licence:siraloom", "Licences", "SIRALOOM licence", WARN, state.detail,
-                              "Install the renewed SIRALOOM licence (siraloomctl license install)."))
+            out.append(_check("licence:siraloom", "Licences", "SIRALOOM license", WARN, state.detail,
+                              "Install the renewed SIRALOOM license (siraloomctl license install)."))
         elif state.valid_until:
-            assess("licence:siraloom", "SIRALOOM licence", state.valid_until, critical=False)
+            assess("licence:siraloom", "SIRALOOM license", state.valid_until, critical=False)
     except Exception:  # licence evaluation must never break the readiness page
         pass
     return out
@@ -361,7 +361,7 @@ def _schema_check(db) -> dict[str, Any]:
                       "Ask your IT department to run: siraloomctl doctor.")
     if current != expected:
         return _check("schema", "Platform", title, FAIL, f"installed schema {current}, this release needs {expected}",
-                      "Run the database upgrade (siraloomctl upgrade) before analysing patients.")
+                      "Run the database upgrade (siraloomctl upgrade) before analyzing patients.")
     return _check("schema", "Platform", title, PASS, f"at {expected}")
 
 

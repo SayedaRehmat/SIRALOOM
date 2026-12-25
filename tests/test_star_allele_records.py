@@ -1,4 +1,4 @@
-"""A record with "*" beside a real variant: the variant belongs to the patient and must be analysed.
+"""A record with "*" beside a real variant: the variant belongs to the patient and must be analyzed.
 
 GATK writes ALT "*,G" with genotype 1/2 when one copy of a position is deleted and the other is changed. Setting such
 records aside removed 17,666 real variants of a GATK genome (NIST truth-set comparison, 22 December 2026).

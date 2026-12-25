@@ -2698,7 +2698,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     raise StrictVCFValidationError(
                         f"{routing['non_primary_contig_records']} of {routed_total} records are on contigs outside "
                         f"the primary assembly (limit {non_primary_limit:.0%}). Check the chromosome naming, species "
-                        "and genome build of the file before analysing it.",
+                        "and genome build of the file before analyzing it.",
                         code="NON_PRIMARY_CONTIG_FRACTION_TOO_HIGH",
                     )
                 persist_exclusion_manifest(contig_lengths_resolved=True)

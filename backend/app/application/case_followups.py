@@ -1,7 +1,7 @@
 """Work a laboratory expects to be done when an analysis has finished, without pressing a button for it.
 
 * the relatives' genotypes from the joint-called VCF (parental origin, de novo, phase, segregation);
-* phenotype prioritisation, when the patient's HPO terms and an approved prioritisation tool exist.
+* phenotype prioritization, when the patient's HPO terms and an approved prioritization tool exist.
 
 Neither can change the analysis' own result or status: a failure is recorded and shown on the page it belongs to.
 """
@@ -96,7 +96,7 @@ def start_followups(db, analysis_id: UUID, *, family_task, prioritisation_task, 
         try:
             run = request_run(db, analysis=analysis, organization_id=case.organization_id, user_id=analysis.created_by)
         except PrioritisationError as exc:  # no HPO terms, or no approved tool: a normal situation, the page explains it
-            logger.info("phenotype prioritisation not started for %s: %s", analysis.id, exc)
+            logger.info("phenotype prioritization not started for %s: %s", analysis.id, exc)
             return started
         AuditService(db).record(
             event_type="PHENOTYPE_PRIORITISATION_REQUESTED", case_id=analysis.case_id, analysis_id=analysis.id,

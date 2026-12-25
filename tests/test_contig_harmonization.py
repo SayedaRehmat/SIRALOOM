@@ -1,4 +1,4 @@
-"""Chromosome-name harmonisation: same sequence under another name is renamed, a different build is refused."""
+"""Chromosome-name harmonization: same sequence under another name is renamed, a different build is refused."""
 
 import gzip
 

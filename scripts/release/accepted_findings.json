@@ -1,0 +1,4 @@
+{
+  "CVE-2026-137940": "Pillow, ImageMath: SIRALOOM never calls ImageMath and takes no images from users; it only makes PDF pages with this library. No update exists yet.",
+  "GHSA-rr9w-vmjp-9cg9": "The same finding as CVE-2026-137940."
+}

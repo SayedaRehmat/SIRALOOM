@@ -3,13 +3,13 @@
 // A sentence without a rule is shown as it is, so nothing is hidden. tests: server-text.test.mjs
 import type { AppLanguage } from "./i18n";
 import { SERVER_TEXT_RULES } from "./server-text-rules.mjs";
-import { translateWith } from "./server-text-rules.mjs";
+import { oneSpelling, translateWith } from "./server-text-rules.mjs";
 import { ENUM_AR } from "./enum-labels";
 
 const word = (code: string) => ENUM_AR[code.trim().toUpperCase()] ?? ENUM_AR[code.trim().toUpperCase().replaceAll(" ", "_")] ?? code;
 
 export function serverText(language: AppLanguage, value: unknown): string {
-  const text = value == null ? "" : String(value);
+  const text = value == null ? "" : oneSpelling(String(value));
   return language === "ar" ? translateWith(SERVER_TEXT_RULES, text, word) : text;
 }
 

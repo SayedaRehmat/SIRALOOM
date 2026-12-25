@@ -463,7 +463,7 @@ def _expand_manifest_order(db: Session, analysis_id: UUID) -> list[UUID] | None:
 
 def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidates", gene: str = "",
                        max_af: float | None = None, offset: int = 0, limit: int = 50) -> dict[str, object]:
-    """One page of the analysed-variant table, filtered on the server.
+    """One page of the analyzed-variant table, filtered on the server.
 
     An exome holds ~60k variants and a genome ~5 million; the complete report (all rows) took
     over four minutes and 60 MB for an exome, beyond what a browser page can load. Filters are

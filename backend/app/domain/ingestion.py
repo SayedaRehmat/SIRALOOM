@@ -360,7 +360,7 @@ def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
                 "and the analysis requires review."
             )
         if record_sieve and record_sieve["sorted"]:
-            warnings.append("The records were not in position order; a sorted working copy is analysed.")
+            warnings.append("The records were not in position order; a sorted working copy is analyzed.")
         if "VCF_BGZF_EOF_MARKER_MISSING" in strict_profile["warning_codes"]:
             warnings.append(
                 "BGZF stream has no terminal empty block; the HTS specification recommends an EOF marker to help detect truncation."

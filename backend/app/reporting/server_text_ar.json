@@ -93,7 +93,7 @@
    "تعود هذه البيانات إلى إصدار آخر من برنامج التعليق. استخدم بيانات الإصدار المثبت.$1"
   ],
   [
-   "^The licence is not recorded\\.(.*)$",
+   "^The license is not recorded\\.(.*)$",
    "لم يُسجَّل الترخيص.$1"
   ],
   [
@@ -117,7 +117,7 @@
    "مجلدات بيانات Exomiser مفقودة أو تعود إلى إصدار آخر.$1"
   ],
   [
-   "^The reference genome could not be read by the normalisation tool\\.(.*)$",
+   "^The reference genome could not be read by the normalization tool\\.(.*)$",
    "تعذر على أداة التوحيد قراءة الجينوم المرجعي.$1"
   ],
   [
@@ -141,7 +141,7 @@
    "يرجى مراجعة: $1"
   ],
   [
-   "^Licence: (.*)$",
+   "^License: (.*)$",
    "الترخيص: $1"
   ],
   [
@@ -725,7 +725,7 @@
    "يحتاج $1 إلى تأثير المتغير، وهو غير متوفر."
   ],
   [
-   "^([A-Z]{2,3}\\d) is a gene-level judgement; the laboratory has not curated this gene .*$",
+   "^([A-Z]{2,3}\\d) is a gene-level judgment; the laboratory has not curated this gene .*$",
    "$1 حكم على مستوى الجين؛ لم يوثق المختبر هذا الجين بعد (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)، لذلك يقرر المراجع."
   ],
   [
@@ -1037,7 +1037,7 @@
    "$1 مسجلة بالفعل على أنها غير موجودة. احذف ذلك الإدخال أولًا، أو أضف تاريخ الزيارة إلى الإدخالين."
   ],
   [
-   "^The hospital cancelled this order\\. To go on, choose \"Continue the case\" on the case page and give the reason\\.$",
+   "^The hospital canceled this order\\. To go on, choose \"Continue the case\" on the case page and give the reason\\.$",
    "ألغى المستشفى هذا الطلب. للمتابعة اختر «متابعة الحالة» في صفحة الحالة واذكر السبب."
   ],
   [
@@ -1081,27 +1081,27 @@
    "رقم الطلب $1 يخص حالة مريض آخر؛ تحقق من رقم الطلب أو رقم المريض"
   ],
   [
-   "^Order '(.+)' was cancelled; the laboratory can continue it in SIRALOOM, or send a new order number$",
+   "^Order '(.+)' was canceled; the laboratory can continue it in SIRALOOM, or send a new order number$",
    "أُلغي الطلب $1؛ يمكن للمختبر متابعته في SIRALOOM، أو أرسل رقم طلب جديد"
   ],
   [
-   "^Order number '(.+)' is not known; nothing was cancelled$",
+   "^Order number '(.+)' is not known; nothing was canceled$",
    "رقم الطلب $1 غير معروف؛ لم يُلغَ شيء"
   ],
   [
-   "^Order number '(.+)' belongs to a case of another patient; nothing was cancelled$",
+   "^Order number '(.+)' belongs to a case of another patient; nothing was canceled$",
    "رقم الطلب $1 يخص حالة مريض آخر؛ لم يُلغَ شيء"
   ],
   [
-   "^Order '(.+)' cannot be cancelled: its report is already signed$",
+   "^Order '(.+)' cannot be canceled: its report is already signed$",
    "لا يمكن إلغاء الطلب $1: تقريره موقّع بالفعل"
   ],
   [
-   "^The order of this case is not cancelled$",
+   "^The order of this case is not canceled$",
    "طلب هذه الحالة غير ملغى"
   ],
   [
-   "^A report of this analysis is signed, so it cannot be cancelled\\. Start a reanalysis instead\\.$",
+   "^A report of this analysis is signed, so it cannot be canceled\\. Start a reanalysis instead\\.$",
    "وُقّع تقرير لهذا التحليل، لذلك لا يمكن إلغاؤه. ابدأ إعادة تحليل بدلًا من ذلك."
   ],
   [
@@ -1141,7 +1141,7 @@
    "بنية قاعدة البيانات مطابقة لهذا الإصدار"
   ],
   [
-   "^Run the database upgrade \\(siraloomctl upgrade\\) before analysing patients\\.$",
+   "^Run the database upgrade \\(siraloomctl upgrade\\) before analyzing patients\\.$",
    "نفّذ ترقية قاعدة البيانات (siraloomctl upgrade) قبل تحليل المرضى."
   ],
   [
@@ -1197,11 +1197,11 @@
    "$1 معتمدة ومهيأة"
   ],
   [
-   "^licence expires on (\\S+) \\(in (\\d+) days\\)$",
+   "^license expires on (\\S+) \\(in (\\d+) days\\)$",
    "تنتهي الرخصة في $1 (بعد $2 يوماً)"
   ],
   [
-   "^licence expired on (\\S+) \\((\\d+) days ago\\)$",
+   "^license expired on (\\S+) \\((\\d+) days ago\\)$",
    "انتهت الرخصة في $1 (منذ $2 يوماً)"
   ],
   [
@@ -1217,11 +1217,11 @@
    "تغيرت بيانات العائلة للحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
   ],
   [
-   "^This case was analysed with (.+?) (\\S+); (.+) is in use now\\.$",
+   "^This case was analyzed with (.+?) (\\S+); (.+) is in use now\\.$",
    "حُللت هذه الحالة باستخدام $1 $2؛ والإصدار المستخدم الآن هو $3."
   ],
   [
-   "^(.+) was not installed when this case was analysed\\.$",
+   "^(.+) was not installed when this case was analyzed\\.$",
    "لم يكن $1 مثبتًا عند تحليل هذه الحالة."
   ],
   [
@@ -1305,11 +1305,11 @@
    "يلزم تأهيل ناجح مطابق قبل طلب الاعتماد"
   ],
   [
-   "^No approved phenotype prioritisation resource .*$",
+   "^No approved phenotype prioritization resource .*$",
    "لا يوجد مورد معتمد لترتيب المتغيرات حسب النمط الظاهري (مثل Exomiser). سجّله وأهّله واعتمده في الموارد أولاً."
   ],
   [
-   "^This analysis was already reanalysed\\..*$",
+   "^This analysis was already reanalyzed\\..*$",
    "أُعيد تحليل هذا التحليل من قبل. اختر أحدث تحليل للحالة في أعلى الصفحة وتابع العمل هناك."
   ],
   [

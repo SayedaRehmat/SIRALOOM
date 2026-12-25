@@ -276,7 +276,7 @@ def _erase_files(db: Session, row: PatientErasure) -> None:
 # --- Variant positions ------------------------------------------------------------------------------------------------
 
 def _erase_unused_positions(db: Session, row: PatientErasure) -> bool:
-    """Positions (chromosome, position, change) that no patient has any more. Only while nothing is analysed."""
+    """Positions (chromosome, position, change) that no patient has any more. Only while nothing is analyzed."""
     variants = _tables()["variants"]
     if db.get_bind().dialect.name == "postgresql":
         db.execute(text("SET LOCAL statement_timeout = 0"))

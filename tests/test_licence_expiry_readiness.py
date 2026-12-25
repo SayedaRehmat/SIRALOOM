@@ -1,4 +1,4 @@
-"""Hazard B5: licensed data sources and the SIRALOOM licence warn before they expire."""
+"""Hazard B5: licensed data sources and the SIRALOOM license warn before they expire."""
 from datetime import date
 from types import SimpleNamespace
 from uuid import uuid4

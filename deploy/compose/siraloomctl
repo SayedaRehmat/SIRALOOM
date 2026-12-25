@@ -3,6 +3,7 @@
 #
 #   ./siraloomctl install            interactive first-time installation
 #   ./siraloomctl load <bundle.tar>  load images from an offline bundle (air-gapped sites)
+#   ./siraloomctl fetch-references [item ...] [--to FOLDER]   download the public reference data (needs internet)
 #   ./siraloomctl start|stop|restart|status|logs [service]
 #   ./siraloomctl doctor             end-to-end health and configuration check
 #   ./siraloomctl create-admin       create the first laboratory administrator (CLI alternative to /setup)
@@ -11,6 +12,7 @@
 #   ./siraloomctl license status
 #   ./siraloomctl backup [dir]       consistent database + data backup
 #   ./siraloomctl restore <backup>   restore into an EMPTY installation
+#   ./siraloomctl upgrade-from <old folder>   run in the folder of the new package: backs up, takes over the settings, upgrades
 #   ./siraloomctl upgrade <version> [--backup-dir DIR | --skip-backup REASON]
 #                                    back up, switch version, migrate, restart
 #   ./siraloomctl supervise          (Apptainer) start and keep every service running, for systemd or a cluster job
@@ -129,6 +131,10 @@ cmd_install() {
   local installation_id; installation_id=$(uuid)
   # Before .env is written: otherwise a wrong folder leaves a half installation that cannot be repeated.
   mkdir -p "$data_dir" 2>/dev/null && [[ -w "$data_dir" ]] || die "Cannot write to the data directory $data_dir. Choose another one (INSTALL_DATA_DIR) or give this user permission."
+
+  if [[ -n "$(ls -A "$data_dir/postgres" 2>/dev/null)" ]]; then
+    die "$data_dir already holds a SIRALOOM installation with its database. To move it to this version: ./siraloomctl upgrade-from <folder of the running installation>. For a second, separate installation choose another data directory."
+  fi
 
   umask 077
   cat > "$ENV_FILE" <<ENV
@@ -296,7 +302,7 @@ cmd_backup() {
   local dest="$base/siraloom-backup-$(date -u +%Y%m%dT%H%M%SZ)"
   # What is copied, and why the size stays small over time:
   #  - database: a compressed dump every time (the only thing an upgrade changes);
-  #  - artifacts and licence: content-addressed files that are never modified, so each backup is an
+  #  - artifacts and license: content-addressed files that are never modified, so each backup is an
   #    incremental snapshot (rsync --link-dest): files already in the previous backup are hard-linked,
   #    only new files take space. The first backup is full; later ones cost only what was added since.
   #  - staged scientific resources: listed in a checksummed manifest, copied only with --include-resources.
@@ -444,6 +450,50 @@ SETTINGS
   [[ -z "$added" ]] || log "New settings added to $ENV_FILE:$added"
 }
 
+# Runs inside the worker image, which has every tool it needs. --to also works on another computer, before any installation:
+# for a server without internet, download there and copy the folder to <data>/references.
+cmd_fetch_references() {
+  local folder="" items=() version image
+  while [[ $# -gt 0 ]]; do
+    case "$1" in --to) folder="${2:-}"; [[ -n "$folder" ]] || die "--to needs a folder"; shift ;; *) items+=("$1") ;; esac
+    shift
+  done
+  if [[ -f "$ENV_FILE" ]]; then require_env; folder="${folder:-$SIRALOOM_DATA_DIR/references}"; version="$SIRALOOM_VERSION"; else version="$(cat "$HERE/VERSION" 2>/dev/null)"; fi
+  [[ -n "$folder" ]] || die "Not installed here yet: say where to put the files, for example: ./siraloomctl fetch-references --to /mnt/transfer/references"
+  image="${SIRALOOM_REGISTRY:-siraloom}/siraloom-worker:$version"
+  mkdir -p "$folder"; folder="$(cd "$folder" && pwd)"
+  if [[ "$ENGINE" == apptainer ]]; then "${COMPOSE[@]}" fetch-references "$image" "$folder" "${items[@]}"; return; fi
+  image_present "$image" || die "The image $image is not here. First: ./siraloomctl load images/siraloom-images-$version.tar.gz"
+  docker run --rm --init --user 0 -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e PYTHONUNBUFFERED=1 -v "$folder:/data/references" --entrypoint python "$image" \
+    /app/scripts/resources/fetch_references.py "${items[@]}"
+}
+
+# A new version is unpacked in a folder of its own. Everything of the installation is in the data directory and in .env;
+# the program files (services, web server, this script) must be those of the new version.
+cmd_upgrade_from() {
+  local old="${1:-}" version archive
+  [[ -n "$old" && -f "$old/.env" ]] || die "Usage, in the folder of the new package: ./siraloomctl upgrade-from <folder of the running installation>"
+  old="$(cd "$old" && pwd)"; shift
+  [[ "$old" != "$HERE" ]] || die "Run this in the folder of the new package, not in the old one."
+  [[ ! -f "$ENV_FILE" ]] || die "This folder already has its own .env. Unpack the new package in a new folder."
+  version="$(cat "$HERE/VERSION" 2>/dev/null)"; [[ -n "$version" ]] || die "No VERSION file here: this is not an unpacked SIRALOOM package."
+  # The same engine as before, whatever else is installed on this server.
+  local engine; engine="$(sed -n 's/^SIRALOOM_ENGINE=//p' "$old/.env")"; engine="${engine:-docker}"
+  if [[ "$engine" != "$ENGINE" ]]; then SIRALOOM_ENGINE="$engine" exec "$HERE/siraloomctl" upgrade-from "$old" "$@"; fi
+  local registry; registry="$(sed -n 's/^SIRALOOM_REGISTRY=//p' "$old/.env")"
+  if ! image_present "${registry:-siraloom}/siraloom-api:$version" 2>/dev/null; then
+    archive="$HERE/images/siraloom-images-$version.tar.gz"
+    [[ ! -f "$archive" ]] || cmd_load "$archive"
+  fi
+  (umask 077; cp "$old/.env" "$ENV_FILE")
+  if ! "$HERE/siraloomctl" upgrade "$version" "$@"; then      # a process of its own: it stops at the first error
+    rm -f "$ENV_FILE"
+    die "The upgrade did not finish. The settings and program of the old version are untouched in $old: start it with $old/siraloomctl start. If the database was already converted, restore the dump that was made before the upgrade (folder siraloom-pre-upgrade-... in the backup directory) into an empty installation of the old version."
+  fi
+  mv "$old/.env" "$old/.env.moved"      # two folders must not steer one installation
+  log "Upgraded to $version. From now on use the commands in $HERE. The old folder $old can be kept or deleted; its settings are in .env.moved."
+}
+
 cmd_upgrade() {
   require_env
   local target="${1:-}"; [[ -n "$target" ]] || die "Usage: siraloomctl upgrade <version> [--backup-dir DIR | --skip-backup REASON]"
@@ -472,6 +522,8 @@ cmd_upgrade() {
   add_missing_settings
   require_env
   image_present "$SIRALOOM_REGISTRY/siraloom-api:$target" || "${COMPOSE[@]}" pull
+  # Docker replaces a service whose image changed; with Apptainer a running service would simply stay the old version.
+  [[ "$ENGINE" != apptainer ]] || "${COMPOSE[@]}" down
   # Database migrations run automatically when the API starts.
   cmd_start
   "${COMPOSE[@]}" exec -T api siraloom version
@@ -494,9 +546,11 @@ main() {
     backup) cmd_backup "$@" ;;
     restore) cmd_restore "$@" ;;
     upgrade) cmd_upgrade "$@" ;;
+    upgrade-from) cmd_upgrade_from "$@" ;;
+    fetch-references) cmd_fetch_references "$@" ;;
     supervise|worker) require_env; [[ "$ENGINE" == apptainer ]] || die "Only with Apptainer: Docker restarts services itself."; exec "${COMPOSE[@]}" "$command" ;;
     installation-id) cmd_installation_id ;;
-    *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) sed -n '2,/^set -euo/p' "$HERE/siraloomctl" | sed '$d' | sed 's/^# \{0,1\}//' ;;
   esac
 }
 main "$@"

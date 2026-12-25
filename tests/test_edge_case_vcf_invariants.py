@@ -1,6 +1,6 @@
 """Layer 2: generated files full of awkward-but-legal records keep SIRALOOM's counts exact.
 
-Runs the real chain up to the annotation boundary (contig harmonisation, routing, bcftools
+Runs the real chain up to the annotation boundary (contig harmonization, routing, bcftools
 normalization, the normalized-variant iterator and the whole-file tally) on files written by
 ``scripts/validation/generate_edge_case_vcf.py`` with several seeds and both naming styles, and
 compares every count with the generator's independent expectation. Needs the GRCh38 reference

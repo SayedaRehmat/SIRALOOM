@@ -12,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 FRAME_DISTANCE = 100   # bases between two frameshifts that are read as one event when the frame is restored
-SOURCE = "Neighbouring variants"
+SOURCE = "Neighboring variants"
 
 # Every copy the patient has carries the change (the names of backend.app.domain.vcf._zygosity first).
 SINGLE_KIND = frozenset({"HOMOZYGOUS_ALTERNATE", "HAPLOID_ALTERNATE", "HOMOZYGOUS", "HOMOZYGOUS_ALT", "HEMIZYGOUS"})
@@ -142,7 +142,7 @@ class CodonPairs:
 
 
 def read_together(db, analysis_id: UUID, variant_id: UUID | None = None) -> dict[UUID, list]:
-    """The recorded notes (statement, payload) about neighbouring variants, by variant."""
+    """The recorded notes (statement, payload) about neighboring variants, by variant."""
     from sqlalchemy import select
 
     from backend.app.infrastructure.db.models import Evidence

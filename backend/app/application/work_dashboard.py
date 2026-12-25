@@ -1,7 +1,7 @@
 """Laboratory work dashboard: where every open case is, how long it has waited, and turnaround.
 
 Stage of a case (from its latest analysis and reports):
-  NO_ANALYSIS → ANALYSING (created/queued/running) → NEEDS_ATTENTION (failed/blocked) → IN_REVIEW
+  NO_ANALYSIS → ANALYZING (created/queued/running) → NEEDS_ATTENTION (failed/blocked) → IN_REVIEW
   (analysis awaiting review, no draft) → AWAITING_SIGN_OUT (a draft report) → SIGNED (a signed report).
 Turnaround is case creation to first signed report.
 """

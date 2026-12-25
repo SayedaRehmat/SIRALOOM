@@ -8,12 +8,20 @@ on:
       version:
         description: "Release version (e.g. 1.0.0-rc1)"
         required: true
+      only_checks:
+        description: "The version was built before: only scan it and test the upgrade"
+        type: boolean
+        default: false
+      upgrade_from:
+        description: "Earlier version (still stored here) that is upgraded with patient data in it"
+        default: "1.0.0-rc73"
 
 permissions:
   contents: write
 
 jobs:
   bundle:
+    if: ${{ !inputs.only_checks }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs: { version: "${{ steps.version.outputs.version }}" }
@@ -108,6 +116,60 @@ jobs:
           files: |
             dist/siraloom-${{ steps.version.outputs.version }}.tar.gz
             dist/siraloom-${{ steps.version.outputs.version }}.tar.gz.sha256
+
+  # Known weaknesses (CVE) in everything that is delivered. A critical one with an update available stops the release.
+  security-scan:
+    needs: bundle
+    if: ${{ !cancelled() && needs.bundle.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: read, actions: read }
+    env: { V: "${{ needs.bundle.outputs.version || inputs.version }}", GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan every image of the package
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          python3 scripts/release/fetch_package.py "$V" "$RUNNER_TEMP" && cd "$RUNNER_TEMP/siraloom-$V"
+          gunzip -c "images/siraloom-images-$V.tar.gz" | docker load | sed 's/.*: //' > "$RUNNER_TEMP/images"; rm images/*.gz
+          mkdir -p "$RUNNER_TEMP/scan" "$RUNNER_TEMP/db"
+          while read -r image; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/db:/db" -e GRYPE_DB_CACHE_DIR=/db \
+              anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 "docker:$image" -o json -q \
+              > "$RUNNER_TEMP/scan/$(echo "$image" | tr '/:' '__').json" < /dev/null
+          done < "$RUNNER_TEMP/images"
+          python3 "$GITHUB_WORKSPACE/scripts/release/scan_summary.py" "$RUNNER_TEMP/scan" "$V" | tee "$RUNNER_TEMP/scan/SECURITY_SCAN.md" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "security-scan-${{ needs.bundle.outputs.version || inputs.version }}", path: "${{ runner.temp }}/scan/SECURITY_SCAN.md", retention-days: 90 }
+
+  # A laboratory that works with an earlier version and has patients in it: upgrade as in the guide, then restore a backup elsewhere.
+  upgrade:
+    needs: bundle
+    if: ${{ !cancelled() && needs.bundle.result != 'failure' && inputs.upgrade_from != '' }}
+    strategy: { fail-fast: false, matrix: { engine: [docker, apptainer] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions: { contents: read, actions: read }
+    env: { V: "${{ needs.bundle.outputs.version || inputs.version }}", OLD: "${{ inputs.upgrade_from }}", GH_TOKEN: "${{ github.token }}", SIRALOOM_ENGINE: "${{ matrix.engine }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upgrade an installation that holds a patient, then restore its backup on an empty one
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; docker system prune --all --force > /dev/null
+          if [ "$SIRALOOM_ENGINE" = apptainer ]; then
+            curl -sSfL -o /tmp/apptainer.deb https://github.com/apptainer/apptainer/releases/download/v1.4.2/apptainer_1.4.2_amd64.deb
+            sudo apt-get install -y /tmp/apptainer.deb > /dev/null
+          fi
+          bash scripts/release/upgrade_and_restore_test.sh "$OLD" "$V" "$RUNNER_TEMP/up"
+      - name: Show the services when it failed
+        if: failure()
+        run: |
+          for c in $(docker ps -aq); do docker logs --tail 40 "$c" 2>&1 | grep -viE "password|secret|token" || true; done
+          tail -n 25 "$HOME"/up-data*/logs/*.log 2>/dev/null | grep -viE "password|secret|token" || true
 
   # The same package without Docker and without root.
   apptainer:

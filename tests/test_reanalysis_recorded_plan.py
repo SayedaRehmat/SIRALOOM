@@ -73,7 +73,7 @@ def test_an_evidence_source_installed_later_flags_cases_analysed_without_it(lab)
     release("EXOMISER", "PHENOTYPE_PRIORITISATION")
     release("HPO", "PHENOTYPE_ONTOLOGY")
     created, rows = scan()
-    assert created == 1 and "was not installed when this case was analysed" in rows[0].reason
+    assert created == 1 and "was not installed when this case was analyzed" in rows[0].reason
 
 
 def test_the_same_release_and_the_list_of_rule_sets_flag_nothing(lab):

@@ -69,7 +69,7 @@ def test_request_run_requires_active_resource_and_hpo(monkeypatch):
 
     analysis = SimpleNamespace(id=uuid4(), case_id=uuid4(), reference_build="GRCh38")
     monkeypatch.setattr(pp, "active_prioritisation_resource", lambda *a: None)
-    with pytest.raises(pp.PrioritisationError, match="No approved phenotype prioritisation resource"):
+    with pytest.raises(pp.PrioritisationError, match="No approved phenotype prioritization resource"):
         pp.request_run(None, analysis=analysis, organization_id=uuid4(), user_id=uuid4())
     monkeypatch.setattr(pp, "active_prioritisation_resource", lambda *a: SimpleNamespace(id=uuid4()))
     monkeypatch.setattr(pp, "case_hpo_terms", lambda *a: {"present": [], "excluded": []})

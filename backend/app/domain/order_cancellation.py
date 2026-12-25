@@ -1,6 +1,6 @@
 """An order that the hospital withdrew.
 
-The cancellation is kept with the LIMS order of the case (``clinical_context["lims_order"]["cancelled"]``). While it is
+The cancellation is kept with the LIMS order of the case (in ``clinical_context``). While it is
 open, no analysis of the case is started and no report is signed. A person of the laboratory may decide to continue,
 with a reason; the orderer can cancel again afterwards.
 """
@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
-BLOCKED_TEXT = "The hospital cancelled this order. To go on, choose \"Continue the case\" on the case page and give the reason."
+BLOCKED_TEXT = "The hospital canceled this order. To go on, choose \"Continue the case\" on the case page and give the reason."
 
 
 def cancellation(case: Any) -> dict[str, Any] | None:
-    """The open cancellation of a case, or None (never cancelled, or a person decided to continue)."""
+    """The open cancellation of a case, or None (never canceled, or a person decided to continue)."""
     order = (getattr(case, "clinical_context", None) or {}).get("lims_order")
     entry = order.get("cancelled") if isinstance(order, dict) else None
     return entry if isinstance(entry, dict) and not entry.get("continued") else None

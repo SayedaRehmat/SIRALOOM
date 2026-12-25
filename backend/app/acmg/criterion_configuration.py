@@ -9,7 +9,7 @@ enters the evaluator parameters explicitly, and every threshold must be traceabl
   appear in that quote (as a decimal, a percentage or scientific notation);
 * a parameter the specification does not state (commonly the minimum allele number) may
   be set by laboratory policy (``source_type: LABORATORY_POLICY``) with a reference to the
-  laboratory SOP; it is labelled as laboratory-defined wherever it is shown.
+  laboratory SOP; it is labeled as laboratory-defined wherever it is shown.
 
 Changing a configuration withdraws the specification's automation approval: the director
 must re-approve it, and both events are audited.

@@ -33,4 +33,4 @@ def test_generated_vcf_is_accepted_with_one_disposition_per_record_or_refused_wi
         try:
             normalize_vcf_with_bcftools(routing["sequence_path"], tmp_path / "normalized.vcf.gz", reference_fasta=fasta)
         except VCFToolError as exc:
-            pytest.fail(f"accepted records were refused at normalisation: {exc}")
+            pytest.fail(f"accepted records were refused at normalization: {exc}")

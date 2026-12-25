@@ -28,19 +28,19 @@ export const SERVER_TEXT_RULES = [
   r("Unexpected error \\((.*)\\)\\. Details are in the worker log\\.", "خطأ غير متوقع ($1). التفاصيل في سجل العامل."),
   r("The index file \\(\\.tbi\\) is missing next to the file\\.", "ملف الفهرس (.tbi) مفقود بجانب الملف."),
   r("This cache belongs to another release of the annotation program\\. Use the cache of the installed release\\.(.*)", "تعود هذه البيانات إلى إصدار آخر من برنامج التعليق. استخدم بيانات الإصدار المثبت.$1"),
-  r("The licence is not recorded\\.(.*)", "لم يُسجَّل الترخيص.$1"),
+  r("The license is not recorded\\.(.*)", "لم يُسجَّل الترخيص.$1"),
   r("Well-known genes, variants or terms were not found in this file\\. It is incomplete, a test file, or not the file this source needs\\.(.*)", "لم يُعثر في هذا الملف على جينات أو متغيرات أو مصطلحات معروفة. الملف غير مكتمل أو ملف اختبار أو ليس الملف المطلوب لهذا المصدر.$1"),
   r("The file does not have the layout of this source, or it is damaged\\. Download it again\\.(.*)", "بنية الملف لا تطابق هذا المصدر أو أن الملف تالف. نزّله مجددًا.$1"),
   r("The annotation program could not start with this cache\\.(.*)", "تعذر تشغيل برنامج التعليق بهذه البيانات.$1"),
   r("Exomiser needs Java 21 or newer\\.(.*)", "يحتاج Exomiser إلى Java 21 أو أحدث.$1"),
   r("The Exomiser data folders are missing or belong to another Exomiser release\\.(.*)", "مجلدات بيانات Exomiser مفقودة أو تعود إلى إصدار آخر.$1"),
-  r("The reference genome could not be read by the normalisation tool\\.(.*)", "تعذر على أداة التوحيد قراءة الجينوم المرجعي.$1"),
+  r("The reference genome could not be read by the normalization tool\\.(.*)", "تعذر على أداة التوحيد قراءة الجينوم المرجعي.$1"),
   r("The copied file differs from the original\\. Check the disk and install it again\\.(.*)", "يختلف الملف المنسوخ عن الأصل. افحص القرص وأعد التثبيت.$1"),
   r("The file matches the checksum of the publisher\\.", "يطابق الملف المجموع الاختباري الذي نشره الناشر."),
   r("The copied file is identical to the file you supplied\\.", "الملف المنسوخ مطابق للملف الذي قدمته."),
   r("Known answers were read from the file correctly\\.", "قُرئت إجابات معروفة من الملف بشكل صحيح."),
   r("Please look at: (.*)", "يرجى مراجعة: $1"),
-  r("Licence: (.*)", "الترخيص: $1"),
+  r("License: (.*)", "الترخيص: $1"),
   r("The release of this file could not be read\\. Enter it\\.", "تعذرت قراءة إصدار هذا الملف. أدخله."),
   r("The file does not match the publisher's checksum \\(\\.md5\\)\\. It is damaged or incomplete; download it again\\.", "لا يطابق الملف المجموع الاختباري للناشر (.md5). الملف تالف أو غير مكتمل؛ نزّله مجددًا."),
   r("The server cannot reach ncbi\\.nlm\\.nih\\.gov\\. Download the two files on another computer, copy them to the references folder and install from there\\.", "لا يستطيع الخادم الوصول إلى ncbi.nlm.nih.gov. نزّل الملفين على حاسوب آخر وانسخهما إلى مجلد المراجع ثم ثبّتهما من هناك."),
@@ -187,7 +187,7 @@ export const SERVER_TEXT_RULES = [
   r("PM4 requires review: the selected transcript is not the MANE Select transcript\\.", "يحتاج PM4 إلى مراجعة: النسخة المختارة ليست نسخة MANE Select."),
   r("PM4: (.+?) on the MANE Select transcript changes the protein length .*", "PM4: يغير $1 على نسخة MANE Select طول البروتين (Richards et al. 2015). يؤكد المراجع أن المنطقة ليست متكررة."),
   r(`${C} needs the variant consequence, which is unavailable\\.`, "يحتاج $1 إلى تأثير المتغير، وهو غير متوفر."),
-  r(`${C} is a gene-level judgement; the laboratory has not curated this gene .*`, "$1 حكم على مستوى الجين؛ لم يوثق المختبر هذا الجين بعد (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)، لذلك يقرر المراجع."),
+  r(`${C} is a gene-level judgment; the laboratory has not curated this gene .*`, "$1 حكم على مستوى الجين؛ لم يوثق المختبر هذا الجين بعد (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)، لذلك يقرر المراجع."),
   r(`${C}: missense variant; the laboratory's gene curation states that (.+?) \\((.*)\\)\\.`, "$1: متغير مغلوط المعنى؛ ينص توثيق المختبر للجين على أن {2} ($3)."),
   r("missense variants are a common mechanism of disease in this gene and benign missense variation is rare", "المتغيرات مغلوطة المعنى آلية مرض شائعة في هذا الجين والحميد منها نادر"),
   r("primarily truncating variants are known to cause disease in this gene", "المتغيرات القاطعة للبروتين هي المعروفة أساساً بإحداث المرض في هذا الجين"),
@@ -266,7 +266,7 @@ export const SERVER_TEXT_RULES = [
   r("(HP:\\d+) does not exist in the installed Human Phenotype Ontology \\((.+?)\\)\\. Check the code, or choose the finding by its name\\.", "الرمز $1 غير موجود في إصدار HPO المثبت ($2). تحقق من الرمز أو اختر العلامة باسمها."),
   r("(.+?) is already recorded as present\\. Remove that entry first, or give both entries the date of the visit\\.", "$1 مسجلة بالفعل على أنها موجودة. احذف ذلك الإدخال أولًا، أو أضف تاريخ الزيارة إلى الإدخالين."),
   r("(.+?) is already recorded as not present\\. Remove that entry first, or give both entries the date of the visit\\.", "$1 مسجلة بالفعل على أنها غير موجودة. احذف ذلك الإدخال أولًا، أو أضف تاريخ الزيارة إلى الإدخالين."),
-  r("The hospital cancelled this order\\. To go on, choose \"Continue the case\" on the case page and give the reason\\.", "ألغى المستشفى هذا الطلب. للمتابعة اختر «متابعة الحالة» في صفحة الحالة واذكر السبب."),
+  r("The hospital canceled this order\\. To go on, choose \"Continue the case\" on the case page and give the reason\\.", "ألغى المستشفى هذا الطلب. للمتابعة اختر «متابعة الحالة» في صفحة الحالة واذكر السبب."),
   r("An order needs PID and OBR segments", "يحتاج الطلب إلى المقطعين PID وOBR"),
   r("This message holds more than one order; send one message for each order", "تحتوي هذه الرسالة على أكثر من طلب؛ أرسل رسالة لكل طلب"),
   r("ORC-2 or OBR-2 placer order number is required", "رقم الطلب مطلوب في ORC-2 أو OBR-2"),
@@ -277,12 +277,12 @@ export const SERVER_TEXT_RULES = [
   r("Test code '(.*)' is not mapped in the laboratory's test-code list \\(Settings\\)", "رمز الاختبار $1 غير مرتبط في قائمة رموز اختبارات المختبر (الإعدادات)"),
   r("Order control '(.+)' is not supported; use NW, XO, SC or CA", "رمز التحكم بالطلب $1 غير مدعوم؛ استخدم NW أو XO أو SC أو CA"),
   r("Order number '(.+)' already belongs to a case of another patient; check the order number or the patient number", "رقم الطلب $1 يخص حالة مريض آخر؛ تحقق من رقم الطلب أو رقم المريض"),
-  r("Order '(.+)' was cancelled; the laboratory can continue it in SIRALOOM, or send a new order number", "أُلغي الطلب $1؛ يمكن للمختبر متابعته في SIRALOOM، أو أرسل رقم طلب جديد"),
-  r("Order number '(.+)' is not known; nothing was cancelled", "رقم الطلب $1 غير معروف؛ لم يُلغَ شيء"),
-  r("Order number '(.+)' belongs to a case of another patient; nothing was cancelled", "رقم الطلب $1 يخص حالة مريض آخر؛ لم يُلغَ شيء"),
-  r("Order '(.+)' cannot be cancelled: its report is already signed", "لا يمكن إلغاء الطلب $1: تقريره موقّع بالفعل"),
-  r("The order of this case is not cancelled", "طلب هذه الحالة غير ملغى"),
-  r("A report of this analysis is signed, so it cannot be cancelled\\. Start a reanalysis instead\\.", "وُقّع تقرير لهذا التحليل، لذلك لا يمكن إلغاؤه. ابدأ إعادة تحليل بدلًا من ذلك."),
+  r("Order '(.+)' was canceled; the laboratory can continue it in SIRALOOM, or send a new order number", "أُلغي الطلب $1؛ يمكن للمختبر متابعته في SIRALOOM، أو أرسل رقم طلب جديد"),
+  r("Order number '(.+)' is not known; nothing was canceled", "رقم الطلب $1 غير معروف؛ لم يُلغَ شيء"),
+  r("Order number '(.+)' belongs to a case of another patient; nothing was canceled", "رقم الطلب $1 يخص حالة مريض آخر؛ لم يُلغَ شيء"),
+  r("Order '(.+)' cannot be canceled: its report is already signed", "لا يمكن إلغاء الطلب $1: تقريره موقّع بالفعل"),
+  r("The order of this case is not canceled", "طلب هذه الحالة غير ملغى"),
+  r("A report of this analysis is signed, so it cannot be canceled\\. Start a reanalysis instead\\.", "وُقّع تقرير لهذا التحليل، لذلك لا يمكن إلغاؤه. ابدأ إعادة تحليل بدلًا من ذلك."),
   r("No analysis worker answered\\. Start the worker service, then start again\\.", "لم تستجب أي خدمة تحليل. شغّل خدمة التحليل ثم أعد البدء."),
   r("a worker answered and ran the checks", "استجابت خدمة التحليل ونفذت الفحوص"),
   r("workers answered; every slot is running analyses", "استجابت خدمات التحليل؛ كل الأماكن مشغولة بتحليلات"),
@@ -292,7 +292,7 @@ export const SERVER_TEXT_RULES = [
   r("(\\S+) missing or not writable", "$1 غير موجود أو غير قابل للكتابة"),
   r("Mount the configured storage and fix permissions\\.", "اربط وحدة التخزين المحددة وصحح الصلاحيات."),
   r("Database schema matches this release", "بنية قاعدة البيانات مطابقة لهذا الإصدار"),
-  r("Run the database upgrade \\(siraloomctl upgrade\\) before analysing patients\\.", "نفّذ ترقية قاعدة البيانات (siraloomctl upgrade) قبل تحليل المرضى."),
+  r("Run the database upgrade \\(siraloomctl upgrade\\) before analyzing patients\\.", "نفّذ ترقية قاعدة البيانات (siraloomctl upgrade) قبل تحليل المرضى."),
   r("Register, qualify and activate the missing resource, or retire one of two active copies\\.", "سجّل المورد الناقص وأهّله وفعّله، أو أوقف إحدى النسختين المفعلتين."),
   r("ready; optional sources not available: (.*)", "جاهز؛ مصادر اختيارية غير متوفرة: $1"),
   r("Restore the files from the laboratory's resource storage, or re-stage the resource\\.", "استعد الملفات من مخزن موارد المختبر أو أعد تجهيز المورد."),
@@ -306,13 +306,13 @@ export const SERVER_TEXT_RULES = [
   r("not approved: genes without an expert panel get no automated criteria", "غير معتمدة: الجينات التي ليس لها لجنة خبراء لا تحصل على معايير آلية"),
   r("(\\d+) approved; (\\d+) with no frequency cut-off configured \\(PM2, BA1, BS1\\)", "$1 معتمدة؛ $2 دون حد تكرار محدد (PM2 و BA1 و BS1)"),
   r("(\\d+) approved and configured", "$1 معتمدة ومهيأة"),
-  r("licence expires on (\\S+) \\(in (\\d+) days\\)", "تنتهي الرخصة في $1 (بعد $2 يوماً)"),
-  r("licence expired on (\\S+) \\((\\d+) days ago\\)", "انتهت الرخصة في $1 (منذ $2 يوماً)"),
+  r("license expires on (\\S+) \\(in (\\d+) days\\)", "تنتهي الرخصة في $1 (بعد $2 يوماً)"),
+  r("license expired on (\\S+) \\((\\d+) days ago\\)", "انتهت الرخصة في $1 (منذ $2 يوماً)"),
   r("licensed until (\\S+)", "مرخص حتى $1"),
   r("Case reanalysis may be required", "قد تحتاج الحالة إلى إعادة تحليل"),
   r("Family member context for case (.+?) changed; completed analyses may require reanalysis\\.", "تغيرت بيانات العائلة للحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."),
-  r("This case was analysed with (.+?) (\\S+); (.+) is in use now\\.", "حُللت هذه الحالة باستخدام $1 $2؛ والإصدار المستخدم الآن هو $3."),
-  r("(.+) was not installed when this case was analysed\\.", "لم يكن $1 مثبتًا عند تحليل هذه الحالة."),
+  r("This case was analyzed with (.+?) (\\S+); (.+) is in use now\\.", "حُللت هذه الحالة باستخدام $1 $2؛ والإصدار المستخدم الآن هو $3."),
+  r("(.+) was not installed when this case was analyzed\\.", "لم يكن $1 مثبتًا عند تحليل هذه الحالة."),
   r("(\\S+) resource '(.+?)' changed from (.+?) to (.+)\\.", "تغير المورد $1 «$2» من $3 إلى $4."),
   r("Not enough free disk space: about (\\S+) GB needed, (\\S+) GB free\\..*", "المساحة المتاحة على القرص غير كافية: نحتاج نحو $1 غيغابايت والمتاح $2. أرشف حالات قديمة أو وسّع القرص. لم يبدأ شيء ولم يُفقد شيء؛ تنتظر هذه الحالة وتبدأ تلقائياً عند توفر المساحة."),
   r("The analysis was not queued: the system is not ready to run it\\. Nothing was changed\\.", "لم يوضع التحليل في قائمة الانتظار: النظام غير جاهز لتشغيله. لم يتغير شيء."),
@@ -334,8 +334,8 @@ export const SERVER_TEXT_RULES = [
   r("NOT_APPLICABLE clinical intake requires a documented reason", "اختيار «غير منطبق» يحتاج إلى سبب موثق"),
   r("Clinical context is frozen for an active analysis .*", "البيانات السريرية مجمدة أثناء تشغيل التحليل لأنه استخدمها بالفعل. انتظر انتهاء التحليل قبل تسجيل نسخة جديدة."),
   r("matching successful qualification is required before approval", "يلزم تأهيل ناجح مطابق قبل طلب الاعتماد"),
-  r("No approved phenotype prioritisation resource .*", "لا يوجد مورد معتمد لترتيب المتغيرات حسب النمط الظاهري (مثل Exomiser). سجّله وأهّله واعتمده في الموارد أولاً."),
-  r("This analysis was already reanalysed\\..*", "أُعيد تحليل هذا التحليل من قبل. اختر أحدث تحليل للحالة في أعلى الصفحة وتابع العمل هناك."),
+  r("No approved phenotype prioritization resource .*", "لا يوجد مورد معتمد لترتيب المتغيرات حسب النمط الظاهري (مثل Exomiser). سجّله وأهّله واعتمده في الموارد أولاً."),
+  r("This analysis was already reanalyzed\\..*", "أُعيد تحليل هذا التحليل من قبل. اختر أحدث تحليل للحالة في أعلى الصفحة وتابع العمل هناك."),
   r("Your role on this case does not allow this step", "دورك في هذه الحالة لا يسمح بهذه الخطوة"),
   r("RESOURCE_PLAN_STALE: .*", "تغيرت الموارد المعتمدة منذ إنشاء هذا التحليل. ابدأ إعادة تحليل جديدة لاستخدام الموارد الحالية."),
   // Report preparation and sign-out: what is still missing
@@ -418,6 +418,20 @@ export const SERVER_TEXT_RULES = [
   r("De novo candidate \\(absent from both tested parents\\)\\.", "طفرة مستجدة محتملة (غائبة لدى كلا الوالدين المفحوصين)."),
   r("Compound heterozygote confirmed in trans from parental genotypes\\.", "تغاير مركب على النسختين مثبت من أنماط الوالدين الجينية."),
 ];
+
+// Texts stored before December 2026 were written in British spelling; they are shown and translated like the new ones.
+const OLD_SPELLING = [["analys(ed|ing|e)(?=\\b)", "analyz$1"], ["cancell(ed|ing)", "cancel$1"], ["licence", "license"], ["neighbour", "neighbor"],
+  ["(normal|priorit|organ|author|harmon)isation", "$1ization"], ["(priorit|recogn|author)ised", "$1ized"], ["labelled", "labeled"],
+  ["judgement", "judgment"], ["catalogue", "catalog"], ["artefact", "artifact"]].map(([from, to]) => [new RegExp(`\\b(?:${from})`, "gi"), from, to]);
+
+/** @param {string} text */
+export function oneSpelling(text) {
+  return OLD_SPELLING.reduce((done, [pattern, from, to]) => done.replace(pattern, (word) => {
+    if (word === word.toUpperCase() || word.toLowerCase() === "analyses") return word;       // a code; the plural of analysis
+    const changed = word.toLowerCase().replace(new RegExp(from.replace("(?=\\b)", ""), "i"), to);
+    return word[0] === word[0].toUpperCase() ? changed[0].toUpperCase() + changed.slice(1) : changed;
+  }), text);
+}
 
 export function translateWith(rules, text, word = (code) => code) {
   for (const [pattern, arabic] of rules) {

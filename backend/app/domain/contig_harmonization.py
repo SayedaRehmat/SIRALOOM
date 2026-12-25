@@ -1,4 +1,4 @@
-"""Chromosome-name harmonisation between a delivered VCF and the analysis reference.
+"""Chromosome-name harmonization between a delivered VCF and the analysis reference.
 
 Callers and laboratories name the same chromosome differently: ``1`` (Ensembl, 1000 Genomes,
 b37/hs37d5), ``chr1`` (UCSC, GRCh38 analysis set), ``NC_000001.11`` (RefSeq), ``CM000663.2``
@@ -18,7 +18,7 @@ The renaming is only ever applied when it is provably the same sequence:
   by the normal validation, so a wrong build cannot pass.
 
 The delivered file is never modified: a renamed working copy is written to the analysis scratch
-directory, and the mapping is recorded in the normalisation step, the audit trail and the report.
+directory, and the mapping is recorded in the normalization step, the audit trail and the report.
 """
 
 from __future__ import annotations

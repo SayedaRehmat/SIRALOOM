@@ -1,7 +1,7 @@
 """The record sieve: one unreadable record never costs the patient the whole analysis.
 
 Every kind of single-record fault found by probing (32 kinds) is either read normally or set aside
-with its named reason while the rest of the file is analysed; many faults, or a file with nothing
+with its named reason while the rest of the file is analyzed; many faults, or a file with nothing
 readable, are still refused; out-of-order files are sorted; nothing raises an unnamed error.
 """
 from __future__ import annotations

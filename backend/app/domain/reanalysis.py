@@ -419,7 +419,7 @@ class _Affected:
 def _affected_by_release(db: Session, organization_id: UUID, resource: Resource, trigger_type: str) -> tuple[list[_Affected], set[UUID]]:
     """Finished analyses whose recorded resource plan used another release of this source, or did not have the source.
 
-    The plan names the exact registered releases of a run, so a source is recognised by its publisher and not by the
+    The plan names the exact registered releases of a run, so a source is recognized by its publisher and not by the
     name the laboratory gave it. Returns the affected analyses and every analysis that has such a record.
     """
     planned: set[UUID] = set()
@@ -497,8 +497,8 @@ def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, reso
         if candidate:
             continue
         candidate = ReanalysisCandidate(id=uuid4(), organization_id=organization_id, case_id=parent.case_id, parent_analysis_id=parent.id, change_event_id=event.id, trigger_type=trigger_type, earliest_affected_step=affected_step_for_trigger(trigger_type), reason=(
-            f"{resource_name} {new_version or ''} was not installed when this case was analysed." if snapshot.added else
-            f"This case was analysed with {resource_name} {snapshot.version or '(no version)'}; {new_version or 'another release'} is in use now."), status="PENDING")
+            f"{resource_name} {new_version or ''} was not installed when this case was analyzed." if snapshot.added else
+            f"This case was analyzed with {resource_name} {snapshot.version or '(no version)'}; {new_version or 'another release'} is in use now."), status="PENDING")
         created_candidate = False
         try:
             with db.begin_nested():

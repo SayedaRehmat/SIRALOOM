@@ -16,7 +16,7 @@ Each proposal has a status:
 * ``ALREADY_CONFIGURED`` – the laboratory has a configuration; nothing proposed.
 
 A minimum allele number the text does not state is proposed as a laboratory-policy value (default 2,000 alleles,
-the most common panel requirement) and is labelled as laboratory-defined; it needs the laboratory's SOP reference.
+the most common panel requirement) and is labeled as laboratory-defined; it needs the laboratory's SOP reference.
 """
 from __future__ import annotations
 

@@ -41,7 +41,7 @@ Kubernetes: section `lims` of `values.yaml`. The line is checked by the address 
 load balancer that hides the sender, enter the address of that gateway and limit the access in the firewall.
 
 If SIRALOOM cannot store a message, it closes the connection without an answer. The LIMS must keep an unanswered message
-and send it again (the usual setting); a message that arrived after all is recognised and never makes a second case.
+and send it again (the usual setting); a message that arrived after all is recognized and never makes a second case.
 
 ## Orders in
 
@@ -57,10 +57,10 @@ diagnoses (DG1-3); phenotypes as HPO-coded OBX values; specimen identifier, type
 -17). The order creates the case and specimen; the laboratory completes the ordered specimen with its VCF sample name (New case, ordered case), confirms the phenotypes and attaches the VCF
 (upload or import from laboratory storage).
 
-**Cancelled orders.** ORC-1 `CA`, `OC`, `DC` or `OD`, or a FHIR `ServiceRequest.status` of `revoked` or `entered-in-error`,
+**Canceled orders.** ORC-1 `CA`, `OC`, `DC` or `OD`, or a FHIR `ServiceRequest.status` of `revoked` or `entered-in-error`,
 cancels the order. The case shows it, no analysis is started and no report is signed. Nothing is deleted and a running
 analysis is not stopped. A person can choose "Continue the case" with a reason. Refused (`AE`): an unknown order number,
-another patient, a report that is already signed. Later messages for a cancelled order are refused until a person
+another patient, a report that is already signed. Later messages for a canceled order are refused until a person
 continues the case.
 
 **One order for each message.** A message with several orders, tests or patients is refused with a reason, so that none is lost.

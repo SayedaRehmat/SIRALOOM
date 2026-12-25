@@ -26,7 +26,7 @@ Which form to choose:
 | Your site | Use |
 |---|---|
 | One server, Docker allowed | Docker (sections 2 to 6) |
-| Docker not allowed, university or national computing centre, Slurm cluster | Apptainer / Singularity (section 10) |
+| Docker not allowed, university or national computing center, Slurm cluster | Apptainer / Singularity (section 10) |
 | Hospital Kubernetes platform | Helm chart (section 9) |
 
 ## 2. Install

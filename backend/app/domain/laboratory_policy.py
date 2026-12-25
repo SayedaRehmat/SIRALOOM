@@ -17,7 +17,7 @@ CASE_ACCESS: who may open a case. ASSIGNED_ONLY (the default): the people assign
 active member, each limited to what their role allows. Value: {"mode": "ASSIGNED_ONLY" | "ALL_MEMBERS_BY_ROLE"}
 
 PHENOTYPE_RANKING: which gene-phenotype knowledge Exomiser compares with the patient. ALL_SPECIES (the default, also
-Exomiser's own default): human, mouse, fish and protein neighbours. Value: {"mode": "ALL_SPECIES" | "HUMAN_ONLY"}
+Exomiser's own default): human, mouse, fish and protein neighbors. Value: {"mode": "ALL_SPECIES" | "HUMAN_ONLY"}
 
 REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
 as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:

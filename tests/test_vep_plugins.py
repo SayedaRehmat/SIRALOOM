@@ -29,7 +29,7 @@ def _toolchain(tmp_path: Path) -> dict:
         {"name": "SpliceAI", "module_sha256": sha256(b"package SpliceAI;").hexdigest(),
          "files": {"snv": str(tmp_path / "spliceai.snv.vcf.gz"), "indel": str(tmp_path / "spliceai.indel.vcf.gz")},
          "files_sha256": {"snv": snv, "indel": indel},
-         "licence": {"status": "VERIFIED", "reference": "Illumina commercial licence LAB-2026-01"}},
+         "licence": {"status": "VERIFIED", "reference": "Illumina commercial license LAB-2026-01"}},
         {"name": "REVEL", "module_sha256": sha256(b"package REVEL;").hexdigest(),
          "files": {"file": str(tmp_path / "revel.tsv.gz")}, "files_sha256": {"file": revel}},
     ]}
