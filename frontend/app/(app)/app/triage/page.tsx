@@ -37,6 +37,7 @@ export default function TriagePage() {
 
   useEffect(() => { setAnalysisId(window.localStorage.getItem("siraloom.analysis_id") ?? ""); }, []);
 
+  const [shown, setShown] = useState(50);   // an exome has thousands: one endless page was slow to open and to scroll
   const run = async (event?: FormEvent, keepMessage = false) => {
     event?.preventDefault();
     if (!analysisId) { setMessage(t("triage.noAnalysis")); return; }
@@ -48,7 +49,7 @@ export default function TriagePage() {
       const response = await fetch(`${API_BASE}/analyses/${analysisId}/triage?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(refusalText(body, response.status));
-      setResult(body);
+      setResult(body); if (!keepMessage) setShown(50);
     } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }
     finally { setBusy(false); }
   };
@@ -108,7 +109,7 @@ export default function TriagePage() {
         {result.family_file_merged && <p className="notice" role="alert">{t("pedigree.genotypesMerged")}</p>}
         <div className="table-scroll"><table className="data-table triage-table">
           <thead><tr><th>{t("triage.col.gene")}</th><th>{t("triage.col.variant")}</th><th>{t("triage.col.consequence")}</th><th>{t("triage.col.reasons")}</th><th>{t("triage.col.zygosity")}</th>{result.family_genotypes && <th>{t("triage.col.origin")}</th>}<th>{t("triage.col.phenotype")}</th><th>{t("triage.col.frequency")}</th><th>{t("triage.col.classification")}</th></tr></thead>
-          <tbody>{result.variants.map(v => <tr key={v.variant_id}>
+          <tbody>{result.variants.slice(0, shown).map(v => <tr key={v.variant_id}>
             <td><strong>{v.gene || "—"}</strong><br /><span className={`badge ${tierClass(v.tier)}`}>{pretty(v.tier)}</span></td>
             <td>{v.chromosome}:{v.position} {v.reference}&gt;{v.alternate}<br /><small>{v.protein_change || ""}</small><br /><Link className="text-button" href={`/app/review?variant=${v.variant_id}`}>{t("triage.curate")}</Link> <OpenReads analysisId={analysisId} variantId={v.variant_id} /></td>
             <td>{String(v.consequence ?? "").split(",").map(c => pretty(c.trim())).join(", ")}<br /><small>{pretty(v.impact)}</small></td>
@@ -122,6 +123,8 @@ export default function TriagePage() {
             <td>{pretty(v.classification)}<br /><small>{t("triage.col.clinvar")}: {say(pretty(v.clinvar_significance)) || "—"}</small></td>
           </tr>)}</tbody>
         </table></div>
+        {result.variants.length > shown && <div className="actions-row"><button type="button" className="secondary" onClick={() => setShown(n => n + 50)}>{t("triage.showMore")}</button>
+          <span className="quiet">{shown} / {result.variants.length}</span></div>}
       </section>}
     </section>
   );
