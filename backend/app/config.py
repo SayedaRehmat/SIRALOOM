@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     # Build the ClinVar derived query index during resource qualification (one-time cost at
     # onboarding) instead of inside the first analysis that uses the release.
     clinvar_index_at_qualification: bool = True
+    # VEP's answers are kept for the next patient with the same variant (adapters/annotation/vep_reuse.py). 0 = off.
+    annotation_reuse_max_gb: float = 40
     genebe_retry_attempts: int = 3
     genebe_retry_backoff_seconds: float = 2.0
     genebe_retry_max_backoff_seconds: float = 30.0

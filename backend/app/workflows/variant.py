@@ -1790,6 +1790,7 @@ def _annotation_rows(payloads: list[dict], *, analysis, provider, resource, batc
                 "provider_version": provenance.get("provider_version"),
                 "annotation_options": provenance.get("annotation_options"),
                 "runtime_check": provenance.get("runtime_check"),
+                **{k: provenance[k] for k in ("answers_reused", "answers_checked_again") if k in provenance},
             }),
             "observed_at": (
                 datetime.fromisoformat(provenance["observed_at"]) if provenance.get("observed_at") else None
