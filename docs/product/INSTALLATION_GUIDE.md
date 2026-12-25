@@ -55,6 +55,9 @@ The installer asks for:
   - `local`: built-in SIRALOOM accounts;
   - `oidc`: your single sign-on provider, such as Keycloak, Microsoft Entra ID, ADFS or Okta.
 
+SIRALOOM needs the ports 443 and 80. When another program of the server uses them, the installer says which one; stop it, or give
+SIRALOOM other ports with `INSTALL_HTTPS_PORT=8443 INSTALL_HTTP_PORT=8080`.
+
 For an installation without questions, give the answers after `sudo` (not every system passes them on with `sudo -E`):
 
 ```bash

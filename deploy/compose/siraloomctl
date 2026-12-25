@@ -97,6 +97,17 @@ ask() {
   read -r -p "$prompt${default:+ [$default]}: " reply || true; echo "${reply:-$default}"
 }
 
+# Another web server on this computer: said before anything is written, with its name when it can be seen.
+port_is_free() {   # port, name of the setting
+  local try who
+  for try in 1 2 3 4 5 6; do
+    (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || return 0
+    sleep "${SIRALOOM_PORT_WAIT:-3}"   # a program that is just stopping
+  done
+  who="$(ss -Hltnp "sport = :$1" 2>/dev/null | sed -n 's/.*users:((\"\([^\"]*\)\".*/\1/p' | sort -u | paste -sd, -)"
+  die "Port $1 of this computer is already used${who:+ by $who}. Stop that program, or choose another port for SIRALOOM: $2=<port> before ./siraloomctl install (users then open https://<server>:<port>)."
+}
+
 cmd_install() {
   [[ -f "$ENV_FILE" ]] && die ".env already exists; this installation is configured. Use start/upgrade."
   preflight
@@ -124,7 +135,8 @@ cmd_install() {
   # Users type the port unless it is 443; without root (Apptainer) ports below 1024 are not available.
   local https_port="${INSTALL_HTTPS_PORT:-}" http_port="${INSTALL_HTTP_PORT:-}" port_lines=""
   if [[ "$ENGINE" == apptainer ]]; then https_port="${https_port:-8443}"; http_port="${http_port:-8080}"; fi
-  if [[ -n "$https_port" ]]; then
+  if [[ -n "$https_port$http_port" ]]; then
+    https_port="${https_port:-443}"
     port_lines="SIRALOOM_HTTPS_PORT=$https_port"$'\n'"SIRALOOM_HTTP_PORT=${http_port:-80}"
     [[ "$https_port" == 443 ]] || scheme_host+=":$https_port"
   fi
@@ -135,6 +147,9 @@ cmd_install() {
   if [[ -n "$(ls -A "$data_dir/postgres" 2>/dev/null)" ]]; then
     die "$data_dir already holds a SIRALOOM installation with its database. To move it to this version: ./siraloomctl upgrade-from <folder of the running installation>. For a second, separate installation choose another data directory."
   fi
+
+  port_is_free "${https_port:-443}" INSTALL_HTTPS_PORT
+  port_is_free "${http_port:-80}" INSTALL_HTTP_PORT
 
   umask 077
   cat > "$ENV_FILE" <<ENV

@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _install(tmp_path, data_dir, site="lab.example"):
+def _install(tmp_path, data_dir, site="lab.example", **extra):
     package = tmp_path / "package"
     package.mkdir()
     ctl = (ROOT / "deploy/compose/siraloomctl").read_text()
@@ -21,7 +21,7 @@ def _install(tmp_path, data_dir, site="lab.example"):
     (bin_dir / "docker").write_text(f"#!/bin/sh\necho \"tls=$SIRALOOM_TLS_MODE\" >> {tmp_path}/docker.log\nexit 1\n")
     (bin_dir / "docker").chmod(0o755)
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path), "INSTALL_DATA_DIR": str(data_dir),
-           "INSTALL_SITE_ADDRESS": site}
+           "INSTALL_SITE_ADDRESS": site, **extra}
     result = subprocess.run([shutil.which("bash"), str(package / "siraloomctl"), "install"], cwd=package, env=env,
                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     return result, package / ".env"
@@ -149,3 +149,14 @@ def test_a_failed_upgrade_leaves_the_old_installation_usable(tmp_path):
     result, old, new, _ = _two_versions(tmp_path, fails=True)
     assert result.returncode != 0 and (old / ".env").exists() and not (new / ".env").exists()
     assert "SIRALOOM_VERSION=1" in (old / ".env").read_text() and "did not finish" in result.stderr
+
+
+def test_a_port_that_another_program_uses_is_said_before_anything_is_written(tmp_path):
+    """Seen in the package test: the last service could not start, and the half installation could not be repeated."""
+    import socket
+
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        port = other.getsockname()[1]
+        result, env_file = _install(tmp_path, tmp_path / "data", INSTALL_HTTPS_PORT=str(port), SIRALOOM_PORT_WAIT="0")
+    assert result.returncode != 0 and not env_file.exists()
+    assert f"Port {port}" in result.stderr and "INSTALL_HTTPS_PORT" in result.stderr
