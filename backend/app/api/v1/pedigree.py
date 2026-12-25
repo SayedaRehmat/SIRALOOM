@@ -252,7 +252,28 @@ def add_member(case_id: UUID, body: MemberInput, db: Session=Depends(get_db), pr
         reason=f"Family member context for case {case_id} changed; completed analyses may require reanalysis.",
         metadata={"change_type": "MEMBER_ADDED", "member_id": str(row.id)},
     )
+    _link_to_proband(db, row, principal)
     db.commit(); return _member(row)
+
+
+def _link_to_proband(db: Session, row: PedigreeMember, principal: Principal) -> None:
+    """"Mother" already says whose mother: the line in the family tree is drawn without a second step."""
+    others = [m for m in db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == row.case_id)).all() if m.id != row.id]
+    role = lambda m: str(m.relationship_to_proband or "").upper()  # noqa: E731
+    if row.is_proband:
+        pairs = [(m, row) if role(m) in {"MOTHER", "FATHER"} else (row, m) for m in others if role(m) in {"MOTHER", "FATHER", "SON", "DAUGHTER"}]
+    else:
+        proband = next((m for m in others if m.is_proband), None)
+        pairs = [] if proband is None else [(row, proband)] if role(row) in {"MOTHER", "FATHER"} else [(proband, row)] if role(row) in {"SON", "DAUGHTER"} else []
+    if pairs:
+        db.flush()
+    for parent, child in pairs:
+        link = PedigreeRelationship(id=uuid4(), case_id=row.case_id, parent_member_id=parent.id, child_member_id=child.id, relationship_type="PARENT_CHILD",
+                                    metadata_json={"from": "relationship_to_proband"})
+        db.add(link)
+        AuditService(db).record(event_type="PEDIGREE_RELATIONSHIP_ADDED", case_id=row.case_id, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
+                                subject_type="PEDIGREE_RELATIONSHIP", subject_id=str(link.id), operation="CREATE", after_state=_relationship(link),
+                                reason="Follows from the recorded relationship to the proband")
 
 def _editable_pedigree_case(db: Session, case_id: UUID, principal: Principal) -> Case:
     case=db.get(Case,case_id,with_for_update=True)

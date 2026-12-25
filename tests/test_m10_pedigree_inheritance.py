@@ -600,3 +600,25 @@ def test_m10_supported_models_are_explicit():
 def test_m10_assessment_request_bounds_model_count(models):
     with pytest.raises(ValidationError):
         AssessmentInput(models=models)
+
+
+def test_a_mother_or_father_is_linked_to_the_proband_without_a_second_step(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from backend.app.api.v1 import pedigree
+
+    monkeypatch.setattr(pedigree, "AuditService", lambda _db: SimpleNamespace(record=lambda **_k: None))
+    case = uuid4()
+    member = lambda role, proband=False: SimpleNamespace(id=uuid4(), case_id=case, relationship_to_proband=role, is_proband=proband)  # noqa: E731
+
+    def links(new, *others):
+        added = []
+        db = SimpleNamespace(scalars=lambda _q: SimpleNamespace(all=lambda: [*others, new]), flush=lambda: None, add=added.append)
+        pedigree._link_to_proband(db, new, SimpleNamespace(user_id=uuid4()))
+        return [(r.parent_member_id, r.child_member_id) for r in added]
+
+    child, mother, father, sister, son = member("PROBAND", True), member("MOTHER"), member("FATHER"), member("SISTER"), member("SON")
+    assert links(mother, child) == [(mother.id, child.id)] and links(son, child) == [(child.id, son.id)]
+    assert links(child, mother, father, sister) == [(mother.id, child.id), (father.id, child.id)]      # recorded in any order
+    assert links(sister, child, mother) == [] and links(mother, father) == []

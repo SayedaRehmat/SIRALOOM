@@ -45,3 +45,12 @@ def test_the_genes_of_a_panel_are_listed_in_the_report():
 
     text = _test_scope_html({"gene_panels": [{"name": "Epilepsy", "version": "2", "source": "LABORATORY"}], "genes": ["KCNQ2", "SCN1A"]})
     assert "Epilepsy v2 (laboratory panel)" in text and "Genes examined (2):</strong> KCNQ2, SCN1A" in text
+
+
+def test_a_physician_reads_the_class_in_words():
+    from backend.app.reporting.service import _classes_in_words, _unbroken
+
+    page = "<strong>LIKELY_PATHOGENIC</strong><h2>ASXL1 — VUS</h2><td>MET</td><p>A text about PATHOGENIC changes</p><td>BENIGN</td>"
+    assert _classes_in_words(page) == ("<strong>Likely pathogenic</strong><h2>ASXL1 — Variant of uncertain significance (VUS)</h2><td>MET</td>"
+                                       "<p>A text about PATHOGENIC changes</p><td>Benign</td>")
+    assert _unbroken("NM_015338.6:c.1210C>T") == "NM_015338.6:<span style='white-space:nowrap'>c.1210C&gt;T</span>"

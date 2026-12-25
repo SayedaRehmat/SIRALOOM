@@ -183,7 +183,7 @@ def test_clinvar_rejects_non_local_execution_contract(tmp_path):
             index_root=str(path.parent / "cache"),
         )
     except ClinVarProviderError as exc:
-        assert "LOCAL_ONLY" in str(exc)
+        assert "local XML file" in str(exc)
     else:
         raise AssertionError("remote ClinVar execution contract must be rejected")
 

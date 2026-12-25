@@ -324,3 +324,16 @@ def test_disease_annotations_need_the_gene_list(tmp_path):
     path.write_text(HPOA)
     with pytest.raises(ds.DataSourceError, match="genes_to_disease"):
         ds.build(ds.BY_KEY["hpoa"], path, cache=tmp_path / "c", listing=ds.scan([tmp_path]))
+
+
+@pytest.mark.parametrize("key,capability", [("clinvar", "CLINICAL_DATABASE"), ("omim", "GENE_DISEASE"), ("hgmd", "LITERATURE_VARIANT_DATABASE")])
+def test_what_the_page_installs_is_accepted_by_the_program_that_reads_it(key, capability, tmp_path):
+    """ClinVar installed on the page was approved, but every analysis refused it: it said LOCAL where the reader wanted LOCAL_ONLY."""
+    from backend.app.domain.resource_profile_resolver import runtime_adapter_accepts
+
+    file = tmp_path / "release-file.gz"
+    file.write_bytes(b"x")
+    payload = ds.registration(ds.BY_KEY[key], file, cache=tmp_path / "cache", release="2026-12", licence="L-1",
+                              toolchain={"tabix_executable": "/usr/bin/tabix"} if key == "hgmd" else None)
+    contract = SimpleNamespace(**{"toolchain": {}, **payload["metadata"]["execution"]})
+    assert runtime_adapter_accepts(capability, SimpleNamespace(contract=contract))

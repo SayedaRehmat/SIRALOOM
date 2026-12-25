@@ -1474,7 +1474,24 @@ def render_html(content: dict[str, Any]) -> bytes:
         from backend.app.reporting.arabic import arabic_page
 
         page = arabic_page(page)
+    else:
+        page = _classes_in_words(page)
     return page.encode("utf-8")
+
+
+CLASS_WORDS = {"PATHOGENIC": "Pathogenic", "LIKELY_PATHOGENIC": "Likely pathogenic", "VUS": "Variant of uncertain significance (VUS)",
+               "LIKELY_BENIGN": "Likely benign", "BENIGN": "Benign"}
+
+
+def _classes_in_words(page: str) -> str:
+    """A physician reads "Likely pathogenic", not the code; only where a class stands alone or behind "GENE — "."""
+    return re.sub(r"(>(?:[^<>]{1,40} — )?)(LIKELY_PATHOGENIC|PATHOGENIC|VUS|LIKELY_BENIGN|BENIGN)(?=<)", lambda m: m[1] + CLASS_WORDS[m[2]], page)
+
+
+def _unbroken(name: str) -> str:
+    """The change of a name such as NM_1.1:c.1210C>T stays on one line."""
+    reference, sep, change = name.rpartition(":")
+    return f"{html.escape(reference + sep)}<span style='white-space:nowrap'>{html.escape(change)}</span>" if len(change) <= 26 else html.escape(name)
 
 
 PATIENT_FIELDS = ("full_name", "date_of_birth", "sex", "medical_record_number")
@@ -1634,7 +1651,7 @@ def _result_summary_html(findings: list[dict]) -> str:
         p_text = hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p") or ""
         rows.append(
             f"<tr><td>{html.escape(str(finding.get('gene') or '-'))}</td>"
-            f"<td>{html.escape(str(c_text))}{('<br>' + html.escape(str(p_text))) if p_text else ''}</td>"
+            f"<td>{_unbroken(str(c_text))}{('<br>' + html.escape(str(p_text))) if p_text else ''}</td>"
             f"<td>{html.escape(_zygosity_and_origin(finding))}</td>"
             f"<td>{html.escape(_conditions_text(finding.get('conditions') or []))}</td>"
             f"<td><strong>{html.escape(str(finding.get('classification') or '-'))}</strong></td></tr>"

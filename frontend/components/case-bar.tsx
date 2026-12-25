@@ -79,7 +79,12 @@ export function CaseBar() {
     const timer = window.setInterval(read, 30000);
     return () => { stopped = true; window.clearInterval(timer); };
   }, [analysisId, currentStatus, priority]);
-  const active = ["QUEUED", "RUNNING"].includes(currentStatus ?? "");
+  const active = ["CREATED", "QUEUED", "RUNNING"].includes(currentStatus ?? "");
+  // Lists opened while the analysis works hold no frequency or ClinVar class yet and look finished.
+  const [seenUnfinished, setSeenUnfinished] = useState("");
+  useEffect(() => { if (active) setSeenUnfinished(analysisId); }, [active, analysisId]);
+  const showsResults = ["/app/quality", "/app/triage", "/app/case/variants", "/app/review", "/app/reports"].some((r) => pathname.startsWith(r));
+  const unfinished = !showsResults || !currentStatus ? null : active ? "caseTabs.stillRunning" : ["FAILED", "CANCELLED"].includes(currentStatus) ? "caseTabs.notFinished" : null;
   useEffect(() => {
     if (!active) return;
     const timer = window.setInterval(() => setRefresh((n) => n + 1), 15000);
@@ -142,6 +147,8 @@ export function CaseBar() {
       {cancelled && <p className="case-bar-warning" role="alert"><strong>{t("order.cancelledOn")} {cancelled.at ? new Date(cancelled.at).toLocaleString(uiLocale()) : "—"}.</strong> {cancelled.reason && <>{t("order.cancelReason")} <bdi>{cancelled.reason}</bdi>. </>}{t("order.cancelledHelp")} {canGenerateOrEvaluateReports(role) && <button type="button" className="case-bar-action" onClick={() => void continueCase()}>{t("order.continue")}</button>}</p>}
       {current?.gene_panel && <p className="case-bar-panel">{t("caseTabs.onlyPanel")} <bdi>{current.gene_panel.names.join(", ")}</bdi> ({current.gene_panel.gene_count} {t("panels.genesStored")}). {t("caseTabs.onlyPanelHelp")}</p>}
       {(current?.clinical_changes ?? []).length > 0 && <p className="case-bar-warning" role="status">{t("caseTabs.changed")} {(current?.clinical_changes ?? []).map((c) => t(`caseTabs.changed.${c}` as TranslationKey)).join(", ")}. {t("caseTabs.changedHelp")} <Link href="/app/case/analysis?start=1">{t("caseTabs.changedStart")}</Link></p>}
+      {unfinished && <p className="case-bar-warning" role="status">{t(unfinished)}</p>}
+      {showsResults && !unfinished && seenUnfinished === analysisId && !!analysisId && <p className="case-bar-warning" role="status">{t("caseTabs.nowFinished")} <button type="button" className="case-bar-action" onClick={() => window.location.reload()}>{t("caseTabs.showResults")}</button></p>}
       <nav className="case-tabs" aria-label={t("caseTabs.label")}>
         {tabs.map(([href, key]) => {
           const active = pathname === href || (href !== `/app/cases/${caseId}` && pathname.startsWith(href));

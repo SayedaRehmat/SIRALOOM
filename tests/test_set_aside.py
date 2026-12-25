@@ -110,3 +110,19 @@ def test_a_reanalysis_closes_again_only_what_was_closed_before_with_the_same_evi
     assert result["set_aside"] == 1
     row = db.scalar(select(CandidateSetAside).where(CandidateSetAside.analysis_id == newer.id))
     assert (row.variant_id, row.reason_code, row.reason) == (first, "PHENOTYPE_DOES_NOT_FIT", "No match")
+
+
+def test_a_rare_truncating_change_is_not_closed_together_with_the_rest(case):
+    """First customer walk: "Close all others" also closed a splice-site and a frameshift variant nobody had opened."""
+    from backend.app.infrastructure.db.models import Annotation
+
+    db, principal, analysis, (first, second, strong) = case
+    for vid, effect in ((first, "missense_variant"), (second, "splice_donor_variant")):
+        db.add(Annotation(id=uuid4(), variant_id=vid, analysis_id=analysis.id, provider_name="VEP", provider_version="116", payload={"normalized": {"gene": "G", "effect": effect, "consequence": effect}}))
+    db.commit()
+    listed = review_awaiting(analysis.id, db=db, principal=principal)
+    assert (listed["can_set_aside_total"], listed["choose_yourself_total"]) == (2, 1)
+    assert close(case, reason_code="PHENOTYPE_DOES_NOT_FIT", reason="No match with the findings")["set_aside"] == 1
+    with pytest.raises(HTTPException):
+        close(case, reason_code="PHENOTYPE_DOES_NOT_FIT", reason="No match with the findings")
+    assert close(case, variant_ids=[second], reason_code="NOT_ENOUGH_EVIDENCE", reason="Looked at: gene without a disease")["set_aside"] == 1

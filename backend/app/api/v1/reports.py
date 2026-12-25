@@ -376,7 +376,7 @@ def finalize(report_id: UUID, payload: ReportSignoutRequest, db: Session = Depen
         return {"report_id":str(r.id),"version":r.report_version,"status":r.status,"approved_by":str(r.approved_by),"approved_at":r.approved_at.isoformat() if r.approved_at else None,"supersedes_report_id":str(r.supersedes_report_id) if r.supersedes_report_id else None,"workflow_resume_queued":resume_queued}
     except ReportFinalizationError as exc:
         compensate_uncommitted_artifact(db, store, signed_artifact_id, signed_uri)
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        raise HTTPException(status_code=409, detail="; ".join(name_variants(db, str(exc).split("; ")))) from exc
     except Exception:
         compensate_uncommitted_artifact(db, store, signed_artifact_id, signed_uri)
         raise

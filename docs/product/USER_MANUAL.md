@@ -118,7 +118,9 @@ Choose a variant on the left. For each one you see the gene, transcript and prot
 4. SIRALOOM adds the points of the confirmed criteria (Tavtigian 2020, or the rule set of the expert panel for that gene) and shows the class. *Choose a class yourself* records another one with your reason.
 5. Press *Approve classification*. If your laboratory asks for a second person, that person approves.
 
-Variants you do not report are closed with a reason, one by one or together. The report states how many were considered.
+Variants you do not report are closed with a reason, one by one or together. The report states how many were considered. Changes that probably destroy the protein are never closed together: look at each.
+
+For a variant you report, also record under *Orthogonal confirmation* whether it was confirmed (for example by Sanger sequencing) or why this is not required. Without this decision no report can be made.
 
 When a ClinGen expert panel or several laboratories in ClinVar call the variant pathogenic and a frequency rule points to benign, SIRALOOM holds the benign rule back and asks you.
 

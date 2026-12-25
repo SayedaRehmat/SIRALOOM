@@ -5,7 +5,8 @@ record that the others were considered and are not reported. That decision is a 
 variants; it can be taken back, it is in the case history, and the report says how many there were.
 
 It is refused for a variant that points to disease: pathogenic or likely pathogenic in ClinVar or by the criteria so
-far. Those need their own decision.
+far. Those need their own decision. Closing "all others" at once also leaves out rare changes that probably destroy the
+protein (stop, frameshift, splice site, start lost): they may be closed too, but only when a person chooses them.
 """
 from __future__ import annotations
 
@@ -75,6 +76,14 @@ def undecided(db, analysis) -> dict:
     return {"open": open_ids, "classified": set(classes), "needs_own_decision": needs_own_decision, "can_set_aside": open_ids - set(needs_own_decision)}
 
 
+def protein_destroying(db, analysis_id: UUID, variant_ids: set[UUID]) -> set[UUID]:
+    """Those of the variants whose reported effect is of high impact (Ensembl), as shown on the page."""
+    from backend.app.application.triage import consequence_impact
+    from backend.app.review.awaiting import display_fields
+
+    return {vid for vid, shown in display_fields(db, analysis_id, list(variant_ids)).items() if consequence_impact(shown.get("consequence")) == "HIGH"}
+
+
 def set_aside_before(db, analysis, candidates: set[UUID]) -> dict[UUID, dict]:
     """How open candidates were closed in the latest earlier analysis of the same case, and whether the evidence is still the same."""
     from backend.app.infrastructure.db.models import Analysis
@@ -129,9 +138,9 @@ def set_aside(db, analysis, *, variant_ids: list[UUID] | None, reason_code: str,
         raise SetAsideError("Write the reason in a few words")
     state = undecided(db, analysis)
     if variant_ids is None:
-        chosen = state["can_set_aside"]
+        chosen = state["can_set_aside"] - protein_destroying(db, analysis.id, state["can_set_aside"])
         if not chosen:
-            raise SetAsideError("No open candidate can be set aside")
+            raise SetAsideError("No open candidate can be set aside together; choose the remaining ones yourself")
     else:
         chosen = set(variant_ids)
         refused = chosen & set(state["needs_own_decision"])

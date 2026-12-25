@@ -205,6 +205,9 @@ def test_sampled_pedigree_member_persists_case_specimen_link(monkeypatch):
         def scalar(self, _statement):
             return None
 
+        def scalars(self, _statement):
+            return SimpleNamespace(all=lambda: [])
+
         def add(self, row):
             self.added.append(row)
 

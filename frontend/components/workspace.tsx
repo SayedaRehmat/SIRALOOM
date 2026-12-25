@@ -1,5 +1,6 @@
 "use client";
 
+import { CasePanels } from "./case-panels";
 import { SourceUseTable } from "./evidence-facts";
 import { refusalText } from "../lib/server-text";
 import Link from "next/link";
@@ -1485,6 +1486,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             </select>
             {!assayId && <small>{t("workspace.assayQcGateNotice")}</small>}
           </label>
+          {caseId && <CasePanels caseId={caseId} />}
           <div className="actions-row">
             <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId}>{t("workspace.startAnalysis")}</button>
           </div>

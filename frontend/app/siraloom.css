@@ -216,3 +216,7 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .general-rules td, .siraloom-workspace .general-rules td small { white-space: normal; overflow-wrap: anywhere; }
 .siraloom-workspace .general-rules table { table-layout: fixed; width: 100%; }
 .siraloom-workspace .general-rules .policy-form { margin-top: 16px; }
+.siraloom-workspace .case-panels { border: 1px solid var(--line, #eadfd7); border-radius: 8px; padding: 10px 14px; margin: 8px 0 14px; display: grid; gap: 6px; }
+.siraloom-workspace .case-panels label { display: flex; gap: 8px; align-items: center; }
+.siraloom-workspace .case-panels input { width: auto; }
+.siraloom-workspace #report-identity { scroll-margin-top: 24px; }

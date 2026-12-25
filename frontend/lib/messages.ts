@@ -1587,6 +1587,14 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.asideChooseYourself"
+  | "caseTabs.stillRunning"
+  | "caseTabs.notFinished"
+  | "caseTabs.nowFinished"
+  | "caseTabs.showResults"
+  | "casePanels.title"
+  | "casePanels.help"
+  | "casePanels.none"
   | "cases.specimenSaved"
   | "cases.patientSpecimen"
   | "cases.patientSpecimenHelp"
@@ -2664,6 +2672,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.asideChooseYourself": "{n} of them probably destroy the protein (stop, frameshift, splice site). They are not closed together: look at each and tick it.",
+    "caseTabs.stillRunning": "The analysis is still running. What is shown here is not complete: frequencies, ClinVar classes and variants can be missing. Do not decide yet.",
+    "caseTabs.notFinished": "This analysis did not finish. What is shown here is not complete.",
+    "caseTabs.nowFinished": "The analysis has finished.",
+    "caseTabs.showResults": "Show the complete results",
+    "casePanels.title": "Gene panels for this case (optional)",
+    "casePanels.help": "With a panel, only its genes are interpreted. Without one, all genes are.",
+    "casePanels.none": "No panels yet. Add them on the page Gene panels.",
     "cases.specimenSaved": "Specimen registered.",
     "cases.patientSpecimen": "Specimen of the patient",
     "cases.patientSpecimenHelp": "The person the report is about. Relatives in the same file are linked on the Family tab.",
@@ -4811,7 +4827,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.toolchainUnavailable": "Unable to load deployment profiles · the configured default will be used",
     "workspace.toolchainDefault": "Deployment default",
     "workspace.pipelineName": "SIRALOOM Germline SNV/Indel Pipeline",
-    "workspace.pipelineValidated": "Validated by your laboratory · the same pipeline is used for every case",
+    "workspace.pipelineValidated": "The same pipeline is used for every case. Your laboratory validates it with samples of its own.",
     "workspace.technicalDetails": "Technical details",
     "workspace.assayProfile": "Laboratory assay QC profile",
     "workspace.noClinicalAssay": "No assay selected · analytical evaluation only",
@@ -5098,6 +5114,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.asideChooseYourself": "{n} منها يُرجح أن يُتلف البروتين (توقف أو انزياح إطار أو موقع تضفير). لا تُغلق دفعة واحدة: انظر في كل منها ثم حدده.",
+    "caseTabs.stillRunning": "التحليل ما زال جاريًا. المعروض هنا غير مكتمل: قد تنقص تكرارات أو تصنيفات ClinVar أو متغيرات. لا تتخذ قرارًا بعد.",
+    "caseTabs.notFinished": "لم يكتمل هذا التحليل. المعروض هنا غير مكتمل.",
+    "caseTabs.nowFinished": "انتهى التحليل.",
+    "caseTabs.showResults": "عرض النتائج الكاملة",
+    "casePanels.title": "لوحات الجينات لهذه الحالة (اختياري)",
+    "casePanels.help": "مع لوحة تُفسَّر جيناتها فقط، وبدونها تُفسَّر جميع الجينات.",
+    "casePanels.none": "لا توجد لوحات بعد. أضفها في صفحة لوحات الجينات.",
     "cases.specimenSaved": "سُجلت العينة.",
     "cases.patientSpecimen": "عينة المريض",
     "cases.patientSpecimenHelp": "الشخص الذي يخصه التقرير. يُربط الأقارب الموجودون في الملف نفسه في تبويب العائلة.",
@@ -7245,7 +7269,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.toolchainUnavailable": "تعذر تحميل ملفات النشر · سيتم استخدام الملف الافتراضي المهيأ",
     "workspace.toolchainDefault": "الافتراضي للنشر",
     "workspace.pipelineName": "مسار SIRALOOM للمتغيرات الجرثومية SNV/Indel",
-    "workspace.pipelineValidated": "معتمد من مختبرك · يُستخدم المسار نفسه لكل حالة",
+    "workspace.pipelineValidated": "تُستخدم خطوات التحليل نفسها لكل حالة. ويتحقق مختبركم من صلاحيتها بعيناته.",
     "workspace.technicalDetails": "التفاصيل التقنية",
     "workspace.assayProfile": "ملف ضبط جودة الفحص المخبري",
     "workspace.noClinicalAssay": "لم يتم اختيار فحص · للتقييم التحليلي فقط",

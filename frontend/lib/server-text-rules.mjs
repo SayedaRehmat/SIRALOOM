@@ -344,6 +344,7 @@ export const SERVER_TEXT_RULES = [
   r("Every record of this file was interpreted; no statement is needed", "جرى تفسير كل سجلات الملف؛ لا حاجة إلى بيان"),
   r("The counts changed; refresh the page and read them again", "تغيرت الأعداد؛ حدّث الصفحة وراجعها من جديد"),
   r("Laboratory policy requires independent sign-out: .*", "سياسة المختبر تشترط توقيعاً مستقلاً: لا يمكن لمن أعد التقرير أن يوقعه"),
+  r("No open candidate can be set aside together; choose the remaining ones yourself", "لا يمكن إغلاق أي متغير باقٍ دفعة واحدة؛ اختر الباقي بنفسك"),
   r("Analysis status (\\S+) is not report-eligible", "حالة التحليل ({1}) لا تسمح بإعداد تقرير"),
   r("Clinical report requires an organization-bound assay QC profile", "يحتاج التقرير السريري إلى ملف جودة للفحص معتمد في المختبر"),
   r("Clinical report requires an active assay QC profile with configured rules", "يحتاج التقرير السريري إلى ملف جودة فعّال يتضمن قواعد"),

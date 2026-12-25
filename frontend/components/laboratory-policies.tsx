@@ -70,6 +70,12 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
     try { setPolicies(await apiFetch("/laboratory-policies") ?? []); }
     catch (e) { setMessage(e instanceof Error ? e.message : t("policies.loadFailed")); }
   }, [apiFetch, t]);
+  // "Open" on the overview leads to one setting of this long page; it can be reached only when the page is complete.
+  const loaded = policies.length;
+  useEffect(() => {
+    const timer = window.setTimeout(() => { if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "start" }); }, 600);
+    return () => window.clearTimeout(timer);
+  }, [loaded]);
   useEffect(() => { void load(); }, [load]);
 
   const active = (key: string) => policies.find((p) => p.policy_key === key && p.status === "ACTIVE");
@@ -287,7 +293,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
         </>}
       </div>
 
-      <h3 className="settings-subhead">{t("policies.labIdentity")}</h3>
+      <h3 id="report-identity" className="settings-subhead">{t("policies.labIdentity")}</h3>
       <p className="muted">{identityPolicy ? `v${identityPolicy.version} · ${identityPolicy.sop_reference}` : t("policies.labIdentityDefault")}</p>
       <div className="m10-form-grid">
         <label>{t("policies.labName")}<input value={labIdentity.laboratory_name ?? ""} disabled={!canEdit} onChange={identityField("laboratory_name")} maxLength={300} /></label>

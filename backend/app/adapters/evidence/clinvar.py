@@ -112,9 +112,9 @@ class ClinVarVCVProvider:
             raise ClinVarProviderError(
                 f"ClinVar provider version mismatch: {contract.provider_version!r}"
             )
-        if contract.access_method != "LOCAL_ONLY":
+        if str(contract.access_method).upper() not in {"LOCAL", "FILE", "LOCAL_ONLY"}:
             raise ClinVarProviderError(
-                "ClinVar VCV execution must use LOCAL_ONLY for the staged authoritative XML artifact."
+                "ClinVar VCV execution must use the staged local XML file."
             )
         if not contract.location:
             raise ClinVarProviderError("ClinVar execution contract has no local artifact location.")
