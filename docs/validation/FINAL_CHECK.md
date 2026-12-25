@@ -54,3 +54,21 @@ Not repeated: the other settings, reanalysis with a new gnomAD, disk full during
 * The final package on a clean machine with only the customer guide (part 3).
 * Real licensed files (OMIM, HGMD, SpliceAI, CADD): only practice files in the same layout.
 * The Arabic report was not read by an Arabic-speaking geneticist.
+
+## 6. Part 2 on the laboratory server (version rc69, 24 December 2026)
+
+| Test | Result |
+|---|---|
+| Whole genome HG002 called by DRAGEN and by DeepVariant, against the published answers | 3,920,299 and 3,906,125 variants: none lost, added or changed by SIRALOOM |
+| 111 planted disease-causing variants | 111 found, none set aside or called benign |
+| Annotations compared with Ensembl's own service | 383 of 383 and 376 of 376 the same |
+| Frequencies compared with the gnomAD files | 48 of 48 and 40 of 40 the same |
+| ClinVar classes | about 1,900 compared, 12 differ: 5 checked (records for a combination of variants, fixed after this run), 3 not checked |
+| Choice of candidates on a genome | 252 seconds, the same 6,268 variants as before the change |
+| Family genome with faults made on purpose | database restart, 5 GB memory limit, queue restart, worker killed, power cut: the analysis went on after the first four and had restarted after the fifth when last seen. The waiting times of 15 minutes were a weakness of rc69, fixed afterwards. **Its end and its results are not read yet.** |
+
+## 7. Six functions added on 25 December 2026 (version rc72)
+
+Password at signing, second sign-in step, erasing a patient, email, monitoring, GRCh37 files, opening the raw reads: used by hand on the practice laboratory in English and Arabic, see rows N154 to N165 of [FAILURE_MODES.md](FAILURE_MODES.md). The package was installed by the automatic tests with Docker, Apptainer and Kubernetes.
+
+Not tested: a real mail server of a hospital, a real monitoring program, the real IGV program (a stand-in received the request), a real phone app (the codes follow the published standard and its test values), erasing a complete genome, a GRCh37 file made by a real laboratory (the published HG002 file was used).
