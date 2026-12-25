@@ -34,7 +34,7 @@ export const ENUM_AR: Record<string, string> = {
   APPROVED: "معتمد", REJECTED: "مرفوض", ACCEPTED: "مقبول", DECLINED: "مرفوض", WAIVED: "مُعفى", DEFERRED: "مؤجل",
   DRAFT: "مسودة", ANALYSING: "قيد التحليل", NEEDS_ATTENTION: "تحتاج انتباهاً", AWAITING_SIGN_OUT: "بانتظار التوقيع", SIGNED: "موقّع", CLASSIFICATION_REOPENED: "أُعيد فتح التصنيف", FINAL: "نهائي", PROPOSED: "مقترح", OUTDATED: "لم يعد صالحاً", SUPERSEDED: "مستبدل", RETIRED: "متقاعد", ARCHIVED: "مؤرشف",
   ACTIVE: "نشط", INACTIVE: "غير نشط", DISABLED: "معطل", SUSPENDED: "موقوف", EXPIRED: "منتهي الصلاحية", REVOKED: "ملغى",
-  READY: "جاهز", DIRECTOR_ACCEPTANCE: "بانتظار قبول مدير المختبر", CALLER_ACCEPTANCE_NEEDED: "قبول أداة الاستدعاء", READY_FOR_ANALYSIS: "جاهز للتحليل", READY_TO_STAGE: "جاهز للتجهيز", STAGED: "مجهّز", STAGING: "قيد التجهيز",
+  READY: "جاهز", READY_WITH_LIMITATIONS: "جاهز مع قيود", DIRECTOR_ACCEPTANCE: "بانتظار قبول مدير المختبر", CALLER_ACCEPTANCE_NEEDED: "قبول أداة الاستدعاء", READY_FOR_ANALYSIS: "جاهز للتحليل", READY_TO_STAGE: "جاهز للتجهيز", STAGED: "مجهّز", STAGING: "قيد التجهيز",
   VALID: "صالح", INVALID: "غير صالح", VALIDATED: "تم التحقق", VALIDATING: "قيد التحقق", UNVALIDATED: "غير متحقق منه",
   VERIFIED: "موثّق", QUALIFIED: "مؤهل", UNQUALIFIED: "غير مؤهل", INTEGRITY_FAILED: "فشل التحقق من السلامة",
   PUBLISHED: "منشور", PUBLISHED_AND_VERIFIED: "منشور وموثّق", DISCOVERED: "مكتشف", CANDIDATE: "مرشح",
@@ -58,6 +58,8 @@ export const ENUM_AR: Record<string, string> = {
   NMD_TRANSCRIPT_VARIANT: "نسخة تخضع لتحلل الرنا", "5_PRIME_UTR_VARIANT": "منطقة 5′ غير مترجمة", "3_PRIME_UTR_VARIANT": "منطقة 3′ غير مترجمة",
   UPSTREAM_GENE_VARIANT: "أعلى الجين", DOWNSTREAM_GENE_VARIANT: "أسفل الجين", INTERGENIC_VARIANT: "بين الجينات",
   CODING_SEQUENCE_VARIANT: "تسلسل مرمِّز", STOP_RETAINED_VARIANT: "كودون التوقف محفوظ", START_RETAINED_VARIANT: "كودون البدء محفوظ",
+  // Specimen
+  BLOOD: "دم", SALIVA: "لعاب", BUCCAL: "مسحة شدقية", TISSUE: "نسيج",
   // Classification and evidence
   PATHOGENIC: "ممرض", LIKELY_PATHOGENIC: "مرجح الإمراض", VUS: "متغير غير محدد الأهمية", LIKELY_BENIGN: "مرجح الحميدية",
   BENIGN: "حميد", STANDALONE: "مستقل", VERY_STRONG: "قوي جداً", STRONG: "قوي", MODERATE: "متوسط", SUPPORTING: "داعم", GLOBAL: "العالمي", GROUP_MAXIMUM: "الأعلى بين المجموعات", GREATER_THAN: "أكبر من", GREATER_THAN_OR_EQUAL: "أكبر من أو يساوي", LESS_THAN: "أصغر من", LESS_THAN_OR_EQUAL: "أصغر من أو يساوي", FILTERING_AF: "تكرار الترشيح (FAF)",
@@ -310,6 +312,7 @@ export const ENUM_AR: Record<string, string> = {
 };
 
 const ENUM_EN: Record<string, string> = {
+  FILTERING_AF: "Filtering allele frequency (FAF)",
   VCF_ORIGINAL_BUILD: "Original file (GRCh37)", VCF_NOT_CONVERTED: "Variants that were not moved", REPORT_READY_TO_SIGN: "Report ready to sign",
   MOVE_NO_PLACE: "no certain place in GRCh38",
   MOVE_CROSSES_CHANGE: "at a place where the versions differ in length",

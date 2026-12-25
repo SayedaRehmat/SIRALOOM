@@ -34,7 +34,7 @@ The **Overview** page shows what is still missing. Do it in this order.
 
 1. **People.** Workspace Settings → Invite staff. You need at least a laboratory director and a clinical geneticist.
 2. **Reference data.** The page Reference data lists each source. Press Install, choose the file, wait until it is checked, and let the laboratory director approve it. Needed: reference genome, VEP, gnomAD, ClinVar. Recommended: HPO, ClinGen, prediction scores.
-3. **ACMG rules.** The page ACMG specifications. *General rules* shows each published number beside its source: compare with your SOP, enter your own PM2 limit, and approve. Then add the rules of the ClinGen expert panels and approve them; they replace the general rules for their genes. A single number can be changed at the bottom of the page; it must stand in the text you quote as its source, otherwise it is refused.
+3. **ACMG rules.** The page ACMG specifications. *General rules* shows each published number beside its source: compare with your SOP, enter your own PM2 limit, and approve. Then add the rules of the ClinGen expert panels and approve them; they replace the general rules for their genes. Under *Expert-panel frequency cut-offs*, compare the numbers SIRALOOM read from the panels' sentences and approve them too; without this step the reviewer decides these frequency rules. A single number can be changed at the bottom of the page; it must stand in the text you quote as its source, otherwise it is refused.
 4. **Your test.** The page Assay QC profiles: one profile for each test, with your own limits (mean depth, percent above 20x, duplicates and so on). The values shown at the start are only examples.
 5. **Report details.** Workspace Settings → Report laboratory identity: name, address, director, accreditation, method text, and the text about what a negative result means.
 6. **Pipelines.** Workspace Settings → Validated caller pipelines: name the caller and version your laboratory has validated, for example DRAGEN 4.3.
@@ -53,7 +53,7 @@ The **Overview** page shows what is still missing. Do it in this order.
 | Bioinformatician | yes | no | no | no |
 | Laboratory scientist | yes | no | no | no |
 | Read-only | no | no | no | no |
-| Organization administrator | yes | yes | yes | people, LIMS, email |
+| Organization administrator | yes | yes | yes | people, LIMS key |
 
 By default a case can be opened only by the people assigned to it. The director can open all cases to the whole laboratory, and can require that a second person approves the class or signs the report (Workspace Settings).
 
@@ -149,7 +149,7 @@ The report is also available as a FHIR file, and is sent to the LIMS if it is co
 
 ## 11. Settings of the laboratory
 
-All of these are in **Workspace Settings**. Only the laboratory director changes them (the administrator can also set up LIMS and email). Every earlier version is kept.
+All of these are in **Workspace Settings**. Only the laboratory director changes them (the administrator can create the key for the LIMS and test the email). Every earlier version is kept.
 
 | Setting | Without a choice |
 |---|---|

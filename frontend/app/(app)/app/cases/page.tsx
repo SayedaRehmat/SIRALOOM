@@ -104,6 +104,9 @@ function formatBytes(bytes: number) {
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
+// Stored in English whatever the language of the page, so that every page and report can show it in its own language.
+const SPECIMEN_TYPES = { Blood: "cases.blood", Saliva: "cases.saliva", Buccal: "cases.buccal", Tissue: "cases.tissue", Other: "cases.other" } as const;
+
 export default function Cases() {
   const { label: pretty } = useLanguage();
   const { language, t } = useLanguage();
@@ -609,12 +612,8 @@ export default function Cases() {
                   value={specimenType}
                   onChange={(e) => setSpecimenType(e.target.value)}
                 >
-                  {![t("cases.blood"), t("cases.saliva"), t("cases.buccal"), t("cases.tissue"), t("cases.other")].includes(specimenType) && <option>{specimenType}</option>}
-                  <option>{t("cases.blood")}</option>
-                  <option>{t("cases.saliva")}</option>
-                  <option>{t("cases.buccal")}</option>
-                  <option>{t("cases.tissue")}</option>
-                  <option>{t("cases.other")}</option>
+                  {!Object.keys(SPECIMEN_TYPES).includes(specimenType) && <option value={specimenType}>{specimenType}</option>}
+                  {Object.entries(SPECIMEN_TYPES).map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
                 </select>
               </label>
               <label>
@@ -663,7 +662,7 @@ export default function Cases() {
                   >
                     <span>{s.specimen_identifier || t("cases.specimenUnnamed")}</span>
                     <small>
-                      {s.specimen_type || t("cases.specimenNotSpecified")}
+                      {s.specimen_type ? pretty(s.specimen_type) : t("cases.specimenNotSpecified")}
                     </small>
                     <small>
                       {t("cases.vcfSampleName")}: {String(s.metadata?.vcf_sample_name ?? t("workspace.sampleNameUnavailable"))}

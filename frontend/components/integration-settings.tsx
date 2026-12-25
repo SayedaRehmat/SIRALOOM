@@ -16,7 +16,7 @@ const sopValid = (sop: string, reason: string) => sop.trim().length > 0 && reaso
 
 const PROFILES = { WES_GRCh38_STANDARD: "workspace.profileWes38", WGS_GRCh38_STANDARD: "workspace.profileWgs38", WES_GRCh37_STANDARD: "workspace.profileWes37" } as const;
 
-export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch; canEdit: boolean }) {
+export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetch: ApiFetch; canEdit: boolean; canApprove: boolean }) {
   const { t, label, say } = useLanguage();
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [onlyProblems, setOnlyProblems] = useState(false);
@@ -128,6 +128,8 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
 
     <h3 className="settings-subhead">{t("integration.testCodes")}</h3>
     <p className="muted">{codesPolicy ? `v${codesPolicy.version} · ${codesPolicy.sop_reference} · ${(codesPolicy.value?.codes ?? []).map((c: any) => `${c.code} → ${c.resource_profile_id in PROFILES ? t(PROFILES[c.resource_profile_id as keyof typeof PROFILES]) : c.resource_profile_id}`).join(", ")}` : t("integration.testCodesNone")}</p>
+    {!canApprove && <p className="muted">{t("integration.directorApproves")}</p>}
+    <fieldset className="plain-fieldset" disabled={!canApprove}>
     <div className="m10-form-grid">
       <label>{t("integration.testCode")}<input value={newCode.code} onChange={(e) => setNewCode((v) => ({ ...v, code: e.target.value }))} placeholder="WES-TRIO" /></label>
       <label>{t("integration.testProfile")}<select value={newCode.profile} onChange={(e) => setNewCode((v) => ({ ...v, profile: e.target.value }))}><option value="">—</option>{Object.entries(PROFILES).map(([id, key]) => <option key={id} value={id}>{t(key)}</option>)}</select></label>
@@ -141,9 +143,12 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
       <button type="button" className="primary" disabled={busy || !codes.length || !sopValid(codesSop, codesReason)}
         onClick={() => void savePolicy("ORDER_TEST_CODES", { codes }, codesSop, codesReason).then(() => { setCodes([]); setCodesReason(""); })}>{t("integration.approveCodes")}</button>
     </div>
+    </fieldset>
 
     <h3 className="settings-subhead">{t("integration.delivery")}</h3>
     <p className="muted">{deliveryPolicy ? `v${deliveryPolicy.version} · ${deliveryPolicy.value?.format} · ${deliveryPolicy.value?.transport} · ${deliveryPolicy.value?.url ?? `${deliveryPolicy.value?.host}:${deliveryPolicy.value?.port}`}` : t("integration.deliveryNone")}</p>
+    {!canApprove && <p className="muted">{t("integration.directorApproves")}</p>}
+    <fieldset className="plain-fieldset" disabled={!canApprove}>
     <div className="m10-form-grid">
       <label>{t("integration.format")}<select value={delivery.format} onChange={field("format")}><option value="HL7V2_ORU">HL7 v2 ORU^R01</option><option value="FHIR_BUNDLE">FHIR R4 Genomics bundle</option></select></label>
       <label>{t("integration.transport")}<select value={delivery.transport} onChange={field("transport")}><option value="HTTPS">HTTPS</option>{delivery.format === "HL7V2_ORU" && <option value="MLLP">MLLP</option>}</select></label>
@@ -162,6 +167,7 @@ export function IntegrationSettings({ apiFetch, canEdit }: { apiFetch: ApiFetch;
       <button type="button" className="primary" disabled={busy || !sopValid(deliverySop, deliveryReason)}
         onClick={() => void savePolicy("RESULT_DELIVERY", deliveryValue(), deliverySop, deliveryReason).then(() => setDeliveryReason(""))}>{t("integration.approveDelivery")}</button>
     </div>
+    </fieldset>
 
     <h3 className="settings-subhead">{t("integration.log")}</h3>
     <label className="inline"><input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} />{t("integration.onlyProblems")}</label>

@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "integration.directorApproves"
   | "review.asideChooseYourself"
   | "caseTabs.stillRunning"
   | "caseTabs.notFinished"
@@ -2672,6 +2673,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "integration.directorApproves": "The laboratory director approves this part.",
     "review.asideChooseYourself": "{n} of them probably destroy the protein (stop, frameshift, splice site). They are not closed together: look at each and tick it.",
     "caseTabs.stillRunning": "The analysis is still running. What is shown here is not complete: frequencies, ClinVar classes and variants can be missing. Do not decide yet.",
     "caseTabs.notFinished": "This analysis did not finish. What is shown here is not complete.",
@@ -3051,7 +3053,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "expertPanels.reference": "SOP reference",
     "expertPanels.approve": "Approve {n} rule sets",
     "expertPanels.approving": "Approving…",
-    "expertPanels.approvedNow": "{n} rule sets approved.",
+    "expertPanels.approvedNow": "{n} rule sets approved. Next: approve their frequency cut-offs further down on this page.",
     "expertPanels.flagged": "{n} finished cases were added to the reanalysis inbox.",
     "expertPanels.working": "The approved rules are being put in use. This takes about a minute.",
     "expertPanels.notInUse": "Some approved rules are not used by analyses yet.",
@@ -5114,6 +5116,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "integration.directorApproves": "يعتمد مدير المختبر هذا الجزء.",
     "review.asideChooseYourself": "{n} منها يُرجح أن يُتلف البروتين (توقف أو انزياح إطار أو موقع تضفير). لا تُغلق دفعة واحدة: انظر في كل منها ثم حدده.",
     "caseTabs.stillRunning": "التحليل ما زال جاريًا. المعروض هنا غير مكتمل: قد تنقص تكرارات أو تصنيفات ClinVar أو متغيرات. لا تتخذ قرارًا بعد.",
     "caseTabs.notFinished": "لم يكتمل هذا التحليل. المعروض هنا غير مكتمل.",
@@ -5493,7 +5496,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "expertPanels.reference": "مرجع إجراء التشغيل القياسي",
     "expertPanels.approve": "اعتماد {n} مجموعة قواعد",
     "expertPanels.approving": "جارٍ الاعتماد…",
-    "expertPanels.approvedNow": "اعتُمدت {n} مجموعة قواعد.",
+    "expertPanels.approvedNow": "اعتُمدت {n} مجموعة قواعد. التالي: اعتمد حدود التكرار الخاصة بها في أسفل هذه الصفحة.",
     "expertPanels.flagged": "أُضيفت {n} حالة منتهية إلى صندوق إعادة التحليل.",
     "expertPanels.working": "يجري وضع القواعد المعتمدة قيد الاستخدام. يستغرق ذلك نحو دقيقة.",
     "expertPanels.notInUse": "بعض القواعد المعتمدة غير مستخدمة في التحاليل بعد.",
@@ -7268,7 +7271,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.toolchainProfile": "ملف تنفيذ الأدوات العلمية",
     "workspace.toolchainUnavailable": "تعذر تحميل ملفات النشر · سيتم استخدام الملف الافتراضي المهيأ",
     "workspace.toolchainDefault": "الافتراضي للنشر",
-    "workspace.pipelineName": "مسار SIRALOOM للمتغيرات الجرثومية SNV/Indel",
+    "workspace.pipelineName": "مسار SIRALOOM لمتغيرات الخط الإنتاشي (SNV وIndel)",
     "workspace.pipelineValidated": "تُستخدم خطوات التحليل نفسها لكل حالة. ويتحقق مختبركم من صلاحيتها بعيناته.",
     "workspace.technicalDetails": "التفاصيل التقنية",
     "workspace.assayProfile": "ملف ضبط جودة الفحص المخبري",

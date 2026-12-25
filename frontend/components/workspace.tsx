@@ -1413,7 +1413,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
                   className={`keyline specimen-row ${selected ? "selected-mini" : ""}`}
                   onClick={() => id && setSelectedSpecimenId(id)}
                 >
-                  <span>{String(specimen.specimen_type ?? "Specimen")}</span>
+                  <span>{specimen.specimen_type ? prettyStatus(String(specimen.specimen_type)) : "—"}</span>
                   <strong>{String(specimen.specimen_identifier ?? "—")}{selected ? ` · ${t("workspace.selected")}` : ""}{` · ${t("workspace.vcfSampleName")}: ${String(specimen.metadata?.vcf_sample_name ?? t("workspace.sampleNameUnavailable"))}`}</strong>
                 </button>
               );
@@ -1425,7 +1425,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           <label>{t("workspace.fileToAnalyse")}
             <select value={artifactId} onChange={(e) => setArtifactId(e.target.value)}>
               <option value="">{inputFiles.length ? t("workspace.selectFile") : t("workspace.noFileYet")}</option>
-              {inputFiles.map(item => <option key={item.artifact_id} value={item.artifact_id}>{item.filename} · {item.genome_build ?? "—"} · {formatDate(item.created_at)}</option>)}
+              {inputFiles.map(item => <option key={item.artifact_id} value={item.artifact_id}>{`\u2068${item.filename}\u2069 · ${item.genome_build ?? "—"} · \u2068${formatDate(item.created_at)}\u2069`}</option>)}
             </select>
           </label>
           <label>{t("workspace.vcfSpecimenOptional")}
@@ -1433,7 +1433,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <option value="">{t("workspace.selectSpecimen")}</option>
               {caseWorkspace?.specimens?.map((specimen, index) => (
                 <option key={String(specimen.specimen_id ?? index)} value={String(specimen.specimen_id ?? "")}>
-                  {String(specimen.specimen_identifier ?? "Specimen")} ({String(specimen.specimen_type ?? "—")}) · {String(specimen.metadata?.vcf_sample_name ?? t("workspace.sampleNameUnavailable"))}
+                  {String(specimen.specimen_identifier ?? "Specimen")} ({specimen.specimen_type ? prettyStatus(String(specimen.specimen_type)) : "—"}) · {String(specimen.metadata?.vcf_sample_name ?? t("workspace.sampleNameUnavailable"))}
                 </option>
               ))}
             </select>
@@ -1546,7 +1546,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             </div>}
           </div>}
           {(preflightResult || capacityPreflight || resourceStageReadiness.length > 0) && <div className="preflight-panel">
-            <div className="panel-head"><div><div className="section-kicker">{t("workspace.preflightTitle")}</div><h4>{preflightResult?.resource_plan_status ?? preflightResult?.status ?? (resourceStageReadiness.some(stage => stage.status === "BLOCKED") ? "BLOCKED" : "READY")}</h4></div><span className={`badge ${preflightResult?.status === "BLOCKED" || resourceStageReadiness.some(stage => stage.status === "BLOCKED") ? "danger" : "neutral"}`}>{preflightResult?.status === "BLOCKED" || resourceStageReadiness.some(stage => stage.status === "BLOCKED") ? t("workspace.preflightBlocked") : t("workspace.preflightReady")}</span></div>
+            <div className="panel-head"><div><div className="section-kicker">{t("workspace.preflightTitle")}</div><h4>{prettyStatus(preflightResult?.resource_plan_status ?? preflightResult?.status ?? (resourceStageReadiness.some(stage => stage.status === "BLOCKED") ? "BLOCKED" : "READY"))}</h4></div><span className={`badge ${preflightResult?.status === "BLOCKED" || resourceStageReadiness.some(stage => stage.status === "BLOCKED") ? "danger" : "neutral"}`}>{preflightResult?.status === "BLOCKED" || resourceStageReadiness.some(stage => stage.status === "BLOCKED") ? t("workspace.preflightBlocked") : t("workspace.preflightReady")}</span></div>
             {capacityPreflight && <div className="capacity-preflight">
               <div className="capacity-preflight-heading"><strong>{t("workspace.capacityPreflight")}</strong><span className={`badge ${capacityPreflight.status === "BLOCKED" ? "danger" : capacityPreflight.status === "READY" ? "success" : "neutral"}`}>{prettyStatus(capacityPreflight.status)}</span></div>
               <div className="capacity-preflight-summary"><span>{t("workspace.inputSize")}: <strong>{formatBytes(capacityPreflight.input_size_bytes)}</strong></span><span>{t("workspace.capacityEstimate")}: <strong>{formatBytes(capacityPreflight.estimated_required_bytes)}</strong></span></div>

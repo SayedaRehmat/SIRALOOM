@@ -83,6 +83,7 @@ TEXTS = {
     "References": "المراجع", "No case-specific references recorded.": "لم تُسجّل مراجع خاصة بالحالة.",
     "LABORATORY NOT CONFIGURED": "لم تُدخل بيانات المختبر", "Not recorded": "غير مسجل", "Not reported": "غير مذكور",
     "No gene-disease association recorded for this analysis": "لم تُسجّل علاقة بين الجين ومرض في هذا التحليل",
+    "Runs of homozygosity": "مقاطع متماثلة الزيجوت", "Trio mendelian error rate": "معدل مخالفة الوراثة المندلية في الثلاثي",
     "Mean coverage of the target (×)": "متوسط تغطية المنطقة المستهدفة (×)", "Mean coverage of the genome (×)": "متوسط تغطية الجينوم (×)",
     "Mean coverage (×)": "متوسط التغطية (×)", "Contamination (%)": "التلوث (%)", "Duplicate reads (%)": "القراءات المكررة (%)",
     "Not found": "غير موجود", "No family genotype observations recorded": "لم تُسجّل أنماط جينية للعائلة",
@@ -270,6 +271,22 @@ _LATIN_GROUP = re.compile(r"\(([A-Za-z][^()\u0600-\u06ff]*[A-Za-z0-9])\)")
 _NODE = re.compile(r">([^<]+)<")
 
 
+_SPECIMEN = re.compile(r"^(.+ · )(Blood|Saliva|Buccal|Tissue)$")
+
+
+def _list(text: str) -> str:
+    """"Contamination (%), Duplicate reads (%) (×2)": each name of a list, when every one of them is known."""
+    parts = [re.fullmatch(r"(.+?)( \(×\d+\))?", part) for part in text.split(", ")]
+    names = [translate(m[1]) if m else "" for m in parts]
+    if (len(parts) > 1 or (parts[0] and parts[0][2])) and all(_ARABIC.search(n) for n in names):
+        return "، ".join(n + (m[2] or "") for n, m in zip(names, parts))
+    return translate(text)
+
+
+# The PDF program fills a grid from the left whatever the direction of the page: the patient's name belongs on the right.
+_GRID = "".join(f".grid>div:nth-child({n}){{grid-row:{(n + 1) // 2};grid-column:{2 if n % 2 else 1}}}" for n in range(1, 13))
+
+
 def arabic_page(page: str) -> str:
     """The report page with its own wording in Arabic. Latin values keep their left-to-right order (c.1210C>T, ≥ 80)."""
     head, body = page.split("</head>", 1)
@@ -278,7 +295,7 @@ def arabic_page(page: str) -> str:
         raw = match[1]
         if not raw.strip():
             return match[0]
-        text = translate(html.unescape(raw))
+        text = _SPECIMEN.sub(lambda m: m[1] + translate(m[2]), _list(html.unescape(raw)).strip())
         before, after = raw[: len(raw) - len(raw.lstrip())], raw[len(raw.rstrip()):]
         shown = html.escape(text.strip())
         if _ARABIC.search(shown):
@@ -291,4 +308,5 @@ def arabic_page(page: str) -> str:
         return f">{before}{shown}{after}<"
 
     head = head.replace("text-align:left", "text-align:right").replace("border-left:3px", "border-right:3px")
+    head = head.replace("</style>", _GRID + "</style>", 1)
     return head + "</head>" + _NODE.sub(node, body)

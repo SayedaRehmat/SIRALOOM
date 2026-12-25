@@ -64,3 +64,13 @@ def test_every_fixed_text_of_the_report_has_arabic():
     left = {x for x in labels if re.search(r"[a-z]{4}", x) and translate(x) == x}
     assert not left
     assert "النتيجة النهائية" in render_html({**content, "language": "ar"}).decode()
+
+
+def test_the_kind_of_specimen_is_arabic_beside_its_number():
+    assert "RG-S1 · دم" in arabic_page("<html><head></head><body><p>RG-S1 · Blood</p></body></html>")
+
+
+def test_a_list_of_quality_values_is_translated_only_as_a_whole():
+    page = arabic_page("<html><head><style></style></head><body><td>Contamination (%), Duplicate reads (%)</td><td>Runs of homozygosity (×6)</td><td>Contamination (%), my own metric</td></body></html>")
+    assert "التلوث" in page and "Duplicate reads" not in page and "مقاطع متماثلة الزيجوت (×6)" in re.sub(r"</?bdi[^>]*>", "", page) and "Contamination (%), my own metric" in page
+    assert ".grid>div:nth-child(1){grid-row:1;grid-column:2}" in page

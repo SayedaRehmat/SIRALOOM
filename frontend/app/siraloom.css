@@ -220,3 +220,4 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .case-panels label { display: flex; gap: 8px; align-items: center; }
 .siraloom-workspace .case-panels input { width: auto; }
 .siraloom-workspace #report-identity { scroll-margin-top: 24px; }
+.plain-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
