@@ -85,6 +85,10 @@ def _writable_case(db: Session, principal: Principal, case_id: UUID) -> Case:
 
 def purge_expired_sessions(now: float | None = None) -> int:
     now = time.time() if now is None else now
+    # What an upload left behind when the server was stopped in the middle of it.
+    for left_over in Path(settings.worker_scratch_root).expanduser().glob("siraloom-ingest-*"):
+        if now - left_over.stat().st_mtime > SESSION_TTL_SECONDS:
+            shutil.rmtree(left_over, ignore_errors=True)
     removed = 0
     for directory in _sessions_root().iterdir():
         meta_path = directory / "meta.json"

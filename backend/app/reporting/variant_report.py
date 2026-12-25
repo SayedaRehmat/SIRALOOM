@@ -228,16 +228,17 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     # read as the few columns the report uses.
     summary_by_variant: dict[UUID, dict[str, object]] = {}
     annotation_stream = db.execute(
-        select(Annotation.variant_id, Annotation.payload, Annotation.scope_facts)
+        # Without the tool's raw output, which is as large as everything else together.
+        select(Annotation.variant_id, Annotation.payload["normalized"], Annotation.scope_facts)
         .where(Annotation.analysis_id == analysis_id, *_only(Annotation.variant_id, variant_ids))
         # Deterministic "first annotation" per variant, shared with the table filters; a whole analysis in stored order.
         .order_by(*(() if variant_ids is None else (Annotation.variant_id,)), Annotation.created_at, Annotation.id)
         .execution_options(yield_per=50)
     )
-    for variant_id, payload, facts in annotation_stream:
+    for variant_id, normalized, facts in annotation_stream:
         if variant_id in summary_by_variant:
             continue
-        normalized = (payload or {}).get("normalized") or {}
+        normalized = normalized or {}
         gene, transcript, consequence, protein_change = annotation_display_fields(normalized)
         summary_by_variant[variant_id] = {
             "gene": gene, "transcript": transcript, "consequence": consequence, "protein_change": protein_change,
