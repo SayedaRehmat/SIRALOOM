@@ -198,6 +198,8 @@ SENTENCES = [(re.compile(p), a) for p, a in (
     (r"The file also holds (.+?); these are outside this SNV/indel interpretation and were not interpreted\.( Laboratory statement:)?",
      lambda m: f"يحتوي الملف أيضًا على {_records(m[1])}؛ وهي خارج نطاق تفسير متغيرات SNV/indel هذا ولم تُفسَّر."
                + (" بيان المختبر:" if m[2] else "")),
+    (r"The variant file was made with the older genome version GRCh37 and moved to GRCh38 before the analysis: (\d+) of (\d+) records were moved, (\d+) could not be moved with certainty and were not interpreted\. A difference to GRCh38 at a position where the patient has the old reference base on both copies is not visible in such a file\.",
+     r"أُنشئ ملف المتغيرات بإصدار الجينوم الأقدم GRCh37 ونُقل إلى GRCh38 قبل التحليل: نُقل \1 من \2 سجل، وتعذّر نقل \3 بيقين فلم تُفسَّر. لا يظهر في مثل هذا الملف اختلاف عن GRCh38 في موضع يحمل فيه المريض القاعدة المرجعية القديمة على النسختين."),
     (r"Per-gene coverage was not provided to SIRALOOM; coverage limitations must be assessed from the laboratory's own QC\.",
      "لم تُقدَّم إلى SIRALOOM تغطية كل جين؛ يجب تقييم قيود التغطية من ضوابط الجودة في المختبر."),
     (r"Genes below the coverage threshold \((\S+?)%\): ([^:]+?)\.(?= |$)", r"جينات تغطيتها أقل من الحد (\1%): \2."),

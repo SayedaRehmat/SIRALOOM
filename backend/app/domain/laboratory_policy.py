@@ -113,7 +113,8 @@ BS2_INHERITANCE = frozenset({"AR", "AD"})
 READ_LIMITS = "READ_LIMITS"
 SIGN_IN_SECURITY = "SIGN_IN_SECURITY"
 SIGN_IN_DEFAULTS = {"password_at_signing": True, "second_factor_required": False}
-KNOWN_POLICIES = frozenset({READ_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
+READ_VIEWER = "READ_VIEWER"
+KNOWN_POLICIES = frozenset({READ_VIEWER, READ_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
                             ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING})
 
@@ -192,6 +193,13 @@ def _validate(key: str, value: dict) -> dict:
         if any(not isinstance(value.get(name), bool) for name in SIGN_IN_DEFAULTS):
             raise LaboratoryPolicyError("SIGN_IN_SECURITY needs password_at_signing and second_factor_required (true or false)")
         return {name: value[name] for name in SIGN_IN_DEFAULTS}
+    if key == READ_VIEWER:
+        from backend.app.domain.read_viewer import check_template
+
+        try:
+            return {"address": check_template(value.get("address")) if value.get("address") else ""}
+        except ValueError as exc:
+            raise LaboratoryPolicyError(str(exc)) from exc
     if key == READ_LIMITS:
         from backend.app.domain.read_support import ReadLimits
 

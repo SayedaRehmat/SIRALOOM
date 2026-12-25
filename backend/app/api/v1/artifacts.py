@@ -107,7 +107,7 @@ def _same_file_in_other_cases(db: Session, artifact: Artifact, case: Case) -> li
         .where(
             Artifact.sha256 == artifact.sha256,
             Artifact.case_id != case.id,
-            Artifact.artifact_type == ArtifactType.VCF,
+            Artifact.artifact_type.in_((ArtifactType.VCF.value, "VCF_ORIGINAL_BUILD")),
             Case.organization_id == case.organization_id,
         )
         .distinct()

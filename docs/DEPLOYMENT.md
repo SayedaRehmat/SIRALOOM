@@ -147,6 +147,25 @@ curl https://YOUR-API-DOMAIN/api/v1/ready
 
 `/health` is liveness. `/ready` checks required runtime dependencies/configuration.
 
+## Email messages
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls`, `tls` or `none`), `MAIL_FROM` and, when your server asks for them, `SMTP_USERNAME` and `SMTP_PASSWORD` in `.env`, then `./siraloomctl restart`. A private certificate authority: `SMTP_CA_FILE`, a file inside the containers (for example `/etc/siraloom/license/mail-ca.pem`). Helm: the block `email` in `values.yaml`. Test it on the page Workspace Settings; the answer names the cause. Without `SMTP_HOST` messages are shown in SIRALOOM only.
+
+## Monitoring
+
+`GET /api/v1/metrics` answers in the Prometheus text format, only with the token `METRICS_TOKEN` (made at installation; Helm: `monitoring.existingSecret`). It holds counts, sizes and times, no patient data.
+
+```yaml
+scrape_configs:
+  - job_name: siraloom
+    metrics_path: /api/v1/metrics
+    scheme: https
+    authorization: { credentials: METRICS_TOKEN }
+    static_configs: [{ targets: [siraloom.hospital.example] }]
+```
+
+Useful alarms: `siraloom_up == 0` (database, queue, workers, disks, licence); `siraloom_disk_free_bytes / siraloom_disk_size_bytes < 0.1`; `siraloom_running_last_progress_seconds > 7200`; `siraloom_oldest_queued_analysis_seconds > 14400`; `siraloom_lims_results{state="failed"} > 0`; `siraloom_licence_days_left < 30`; an increase of `siraloom_analyses{state="failed"}`.
+
 ## Production release order
 
 1. Generate and set the production `REDIS_PASSWORD`, then build the backend image.

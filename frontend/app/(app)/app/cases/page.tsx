@@ -9,6 +9,7 @@ import { selectCaseInputArtifacts, selectPrimaryAfterUpload, uploadValidationMes
 import { uiLocale } from "../../../../lib/locale";
 import { CHUNKED_UPLOAD_THRESHOLD, uploadCaseFile } from "../../../../lib/chunked-upload";
 import { CallerAcceptance } from "../../../../components/caller-acceptance";
+import { downloadArtifact } from "../../../../lib/download-artifact";
 import { FileCheck } from "../../../../components/file-check";
 import { vcfSampleNames } from "../../../../lib/vcf-header.mjs";
 import { LabStorageImport } from "../../../../components/lab-storage-import";
@@ -482,7 +483,7 @@ export default function Cases() {
       {!intakeOpen && <section className="panel existing-cases-panel">
         {!cases.length ? (
           <div className="empty">
-            <strong>{t("cases.none")}</strong>
+            <strong>{(loadingCases ? t("cases.refreshing") : t("cases.none"))}</strong>
           </div>
         ) : (
           <table className="sl-table">
@@ -687,6 +688,7 @@ export default function Cases() {
                   <option value="GRCh38">GRCh38</option>
                   <option value="GRCh37">GRCh37</option>
                 </select>
+                {build === "GRCh37" && <small style={{ textTransform: "none", letterSpacing: 0 }}>{t("cases.build37Help")}</small>}
               </label>
 
               <label>
@@ -946,6 +948,27 @@ function formatCaseDate(value?: string | null) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(uiLocale());
 }
 
+type Moved = { records: number; moved: number; set_aside: number; now_reference: number; reasons: Record<string, number>; original_filename: string; original_artifact_id: string; set_aside_artifact_id: string };
+
+/** A GRCh37 file was moved to GRCh38 at intake: how it went, and both files to download. */
+function MovedBuild({ moved }: { moved?: unknown }) {
+  const { t, label } = useLanguage();
+  const m = moved as Moved | undefined;
+  if (!m) return null;
+  const n = (v: number) => v.toLocaleString(uiLocale());
+  return <div className="ready-callout" role="status">
+    <strong>{t("cases.movedTitle")}</strong>
+    <p>{t("cases.movedExplain")}</p>
+    <ul><li>{t("cases.movedCount")}: {n(m.moved)} / {n(m.records)}</li>
+      {m.now_reference > 0 && <li>{t("cases.movedReference")}: {n(m.now_reference)}</li>}
+      <li>{t("cases.movedAside")}: {n(m.set_aside)}{Object.entries(m.reasons ?? {}).length > 0 && <> ({Object.entries(m.reasons).map(([k, v]) => `${label(`MOVE_${k}`)}: ${n(v)}`).join(" · ")})</>}</li></ul>
+    <p>{t("cases.movedUnseen")}</p>
+    <div className="button-row">
+      <button type="button" className="text-button" onClick={() => void downloadArtifact(m.original_artifact_id, m.original_filename)}>{t("cases.movedOriginal")}</button>
+      {m.set_aside > 0 && <button type="button" className="text-button" onClick={() => void downloadArtifact(m.set_aside_artifact_id, "not-moved.vcf.gz")}>{t("cases.movedAsideFile")}</button>}
+    </div></div>;
+}
+
 function ArtifactCard({ artifact, t }: { artifact: Artifact; t: ReturnType<typeof useLanguage>["t"] }) {
   const { label: pretty } = useLanguage();
   const valid = artifact.validation_status === "VALID";
@@ -979,6 +1002,7 @@ function ArtifactCard({ artifact, t }: { artifact: Artifact; t: ReturnType<typeo
       {validation !== undefined && (
         <FileCheck validation={validation} />
       )}
+      <MovedBuild moved={artifact.metadata?.moved_from_grch37} />
     </div>
   );
 }

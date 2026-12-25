@@ -589,6 +589,42 @@
    "استخدم الاختبار في صفحة الإعدادات: فهو يذكر السبب."
   ],
   [
+   "^A GRCh37 file is moved to GRCh38 first, and that needs the GRCh38 reference genome\\. Install it under Reference data, then upload the file again\\.$",
+   "يُنقل ملف GRCh37 إلى GRCh38 أولًا، ويحتاج ذلك إلى الجينوم المرجعي GRCh38. ثبّته في البيانات المرجعية ثم ارفع الملف من جديد."
+  ],
+  [
+   "^This file does not fit GRCh37: only (\\d+) % of its reference bases agree\\. Check the genome version with the people who made the file\\.$",
+   "لا يتوافق هذا الملف مع GRCh37: تتطابق $1 % فقط من قواعده المرجعية. تحقق من إصدار الجينوم مع من أنشأ الملف."
+  ],
+  [
+   "^No variant of this file could be moved to GRCh38\\.$",
+   "تعذّر نقل أي متغير من هذا الملف إلى GRCh38."
+  ],
+  [
+   "^This position has no certain place in GRCh37, the version of this patient's reads\\.$",
+   "لا يوجد لهذا الموضع مكان مؤكد في GRCh37، وهو إصدار قراءات هذا المريض."
+  ],
+  [
+   "^The reads of this patient are in GRCh37: (\\S+)$",
+   "قراءات هذا المريض بإصدار GRCh37: $1"
+  ],
+  [
+   "^The address must start with http:\\/\\/ or https:\\/\\/ and name a computer$",
+   "يجب أن يبدأ العنوان بـ http:// أو https:// وأن يذكر اسم حاسوب"
+  ],
+  [
+   "^The name of the computer cannot come from the variant$",
+   "لا يمكن أن يأتي اسم الحاسوب من بيانات المتغير"
+  ],
+  [
+   "^Unknown field: (\\w*)\\. Possible fields: (.*)$",
+   "حقل غير معروف: $1. الحقول الممكنة: $2"
+  ],
+  [
+   "^The address needs \\{locus\\} or \\{position\\}: otherwise the viewer does not know where to go$",
+   "يحتاج العنوان إلى {locus} أو {position}: وإلا فلن يعرف العارض أين يذهب"
+  ],
+  [
    "^Enter your password to confirm that it is you$",
    "أدخل كلمة مرورك لتأكيد هويتك"
   ],
@@ -1598,6 +1634,12 @@
   ]
  ],
  "words": {
+  "MOVE_NO_PLACE": "لا موضع مؤكد في GRCh38",
+  "MOVE_CROSSES_CHANGE": "موضع تغيّر طوله بين الإصدارين",
+  "MOVE_OTHER_BASES": "قواعد مختلفة في GRCh38",
+  "MOVE_NOT_CHROMOSOME": "ليس على كروموسوم رئيسي",
+  "MOVE_OLD_MITOCHONDRION": "تسلسل ميتوكندري قديم",
+  "MOVE_STRUCTURAL": "متغير بنيوي",
   "PATIENT_REQUEST": "طلب المريض",
   "CONSENT_WITHDRAWN": "سُحبت الموافقة",
   "RETENTION_ENDED": "انتهت مدة الحفظ",

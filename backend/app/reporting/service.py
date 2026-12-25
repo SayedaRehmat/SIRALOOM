@@ -772,6 +772,18 @@ def _hgvs_check(finding: dict[str, Any], normalized: dict[str, Any]) -> dict[str
     return check_finding(finding, strand=strand, effect=normalized.get("effect") or finding.get("consequence"))
 
 
+def _moved_build_disclosure(db, analysis) -> str:
+    """The laboratory's file was made with GRCh37 and moved: what that means for this result."""
+    input_id = (analysis.configuration or {}).get("input_artifact_id")
+    artifact = db.get(Artifact, UUID(str(input_id))) if input_id else None
+    moved = (getattr(artifact, "metadata_json", None) or {}).get("moved_from_grch37")
+    if not moved:
+        return ""
+    return (f" The variant file was made with the older genome version GRCh37 and moved to GRCh38 before the analysis: {moved['moved']} of {moved['records']} "
+            f"records were moved, {moved['set_aside']} could not be moved with certainty and were not interpreted. A difference to GRCh38 at a position "
+            "where the patient has the old reference base on both copies is not visible in such a file.")
+
+
 def _set_aside_disclosure(db: Session, analysis_id) -> str:
     """How many candidates were considered and are not reported: the report must not read as if there were none."""
     from backend.app.review.set_aside import set_aside_summary
@@ -1169,6 +1181,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "clinical findings. Unresolved sample genotype encodings that could affect an "
             "SNV/INDEL call remain subject to the normal review gate. Clinical use requires validation of the deployed product/workflow, qualified review, "
             "and applicable quality/regulatory controls."
+            + _moved_build_disclosure(db, analysis)
             + _set_aside_disclosure(db, analysis.id)
             + _excluded_record_disclosure(db, analysis.id)
         ),

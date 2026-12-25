@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadViewerPolicy } from "./read-viewer-policy";
 import { SignInPolicy } from "./sign-in-policy";
 import { ReadLimitsPolicy } from "./read-limits-policy";
 import { clinGenLofGenes } from "../lib/clingen-dosage.mjs";
@@ -22,7 +23,7 @@ const CALLER_PROFILES = ["dragen_snv_germline", "gatk_haplotypecaller", "deepvar
 const DEVIATIONS = ["HEADER_DECLARED_PHRED_SCALE"];
 
 const POLICY_NAMES: Record<string, TranslationKey> = {
-  CASE_ACCESS: "policies.caseAccess", PHENOTYPE_RANKING: "policies.ranking", CALLER_PIPELINES: "policies.callerPipelines", CANDIDATE_SCOPE: "policies.candidateScope", READ_LIMITS: "policies.readLimits", SIGN_IN_SECURITY: "policies.signIn",
+  CASE_ACCESS: "policies.caseAccess", PHENOTYPE_RANKING: "policies.ranking", CALLER_PIPELINES: "policies.callerPipelines", CANDIDATE_SCOPE: "policies.candidateScope", READ_LIMITS: "policies.readLimits", SIGN_IN_SECURITY: "policies.signIn", READ_VIEWER: "policies.readViewer",
   REVIEW_INDEPENDENCE: "policies.independence", CLINGEN_DISEASE_CONTEXT: "policies.diseaseContext", REPORT_LABORATORY_IDENTITY: "policies.labIdentity",
   LOF_DISEASE_MECHANISM: "policies.lofTitle", GENE_LEVEL_CRITERIA: "policies.geneCriteriaTitle",
 };
@@ -248,6 +249,8 @@ export function LaboratoryPolicies({ apiFetch, canEdit }: { apiFetch: ApiFetch; 
             onClick={() => void save("CANDIDATE_SCOPE", { mode: scopeMode, max_population_frequency: Number(scopeAf) }, scopeSop, scopeReason).then((ok) => { if (ok) setScopeReason(""); })}>{t("policies.approveScope")}</button>
         </>}
       </div>
+
+      <ReadViewerPolicy policy={active("READ_VIEWER")} canEdit={canEdit} saving={saving} save={save} />
 
       <SignInPolicy policy={active("SIGN_IN_SECURITY")} canEdit={canEdit} saving={saving} save={save} />
 

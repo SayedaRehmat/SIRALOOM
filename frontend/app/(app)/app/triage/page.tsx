@@ -7,6 +7,7 @@ import { getAccessToken } from "../../../../lib/auth-client";
 import { apiJson } from "../../../../lib/api-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { OpenReads } from "../../../../components/open-reads";
 import { ReadSupport, type Support } from "../../../../components/read-support";
 import { DiagnosisCandidates } from "../../../../components/diagnosis-candidates";
 
@@ -109,7 +110,7 @@ export default function TriagePage() {
           <thead><tr><th>{t("triage.col.gene")}</th><th>{t("triage.col.variant")}</th><th>{t("triage.col.consequence")}</th><th>{t("triage.col.reasons")}</th><th>{t("triage.col.zygosity")}</th>{result.family_genotypes && <th>{t("triage.col.origin")}</th>}<th>{t("triage.col.phenotype")}</th><th>{t("triage.col.frequency")}</th><th>{t("triage.col.classification")}</th></tr></thead>
           <tbody>{result.variants.map(v => <tr key={v.variant_id}>
             <td><strong>{v.gene || "—"}</strong><br /><span className={`badge ${tierClass(v.tier)}`}>{pretty(v.tier)}</span></td>
-            <td>{v.chromosome}:{v.position} {v.reference}&gt;{v.alternate}<br /><small>{v.protein_change || ""}</small><br /><Link className="text-button" href={`/app/review?variant=${v.variant_id}`}>{t("triage.curate")}</Link></td>
+            <td>{v.chromosome}:{v.position} {v.reference}&gt;{v.alternate}<br /><small>{v.protein_change || ""}</small><br /><Link className="text-button" href={`/app/review?variant=${v.variant_id}`}>{t("triage.curate")}</Link> <OpenReads analysisId={analysisId} variantId={v.variant_id} /></td>
             <td>{String(v.consequence ?? "").split(",").map(c => pretty(c.trim())).join(", ")}<br /><small>{pretty(v.impact)}</small></td>
             <td className="triage-why"><small>{v.tier_reasons.map(r => say(r)).join(" · ")}</small></td>
             <td>{pretty(v.zygosity)}<br /><ReadSupport support={v.read_support} /></td>

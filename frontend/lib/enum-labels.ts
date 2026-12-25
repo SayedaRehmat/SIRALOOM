@@ -3,6 +3,12 @@
 import type { AppLanguage } from "./i18n";
 
 export const ENUM_AR: Record<string, string> = {
+  MOVE_NO_PLACE: "لا موضع مؤكد في GRCh38",
+  MOVE_CROSSES_CHANGE: "موضع تغيّر طوله بين الإصدارين",
+  MOVE_OTHER_BASES: "قواعد مختلفة في GRCh38",
+  MOVE_NOT_CHROMOSOME: "ليس على كروموسوم رئيسي",
+  MOVE_OLD_MITOCHONDRION: "تسلسل ميتوكندري قديم",
+  MOVE_STRUCTURAL: "متغير بنيوي",
   PATIENT_REQUEST: "طلب المريض",
   CONSENT_WITHDRAWN: "سُحبت الموافقة",
   RETENTION_ENDED: "انتهت مدة الحفظ",
@@ -208,6 +214,8 @@ export const ENUM_AR: Record<string, string> = {
   LIMS_RESULT_DELIVERY_FAILED: "فشل تسليم النتيجة إلى نظام المختبر",
   LIMS_RESULT_QUEUE_FAILED: "تعذر وضع النتيجة في قائمة الإرسال",
   LOCAL_ACCOUNT_DISABLED: "عُطل الحساب",
+  PATIENT_DATA_ERASED: "مُحيت بيانات مريض", SECOND_FACTOR_SWITCHED_ON: "فُعّلت الخطوة الثانية للدخول", SECOND_FACTOR_SWITCHED_OFF: "أُوقفت الخطوة الثانية للدخول",
+  VCF_ORIGINAL_BUILD: "الملف الأصلي (GRCh37)", VCF_NOT_CONVERTED: "متغيرات لم تُنقل", ANALYSIS_READY: "تحليل جاهز", ANALYSIS_STOPPED: "تحليل توقف", REPORT_READY_TO_SIGN: "تقرير جاهز للتوقيع",
   LOCAL_PASSWORD_CHANGED: "تغيرت كلمة المرور",
   LOCAL_PASSWORD_RESET: "أُعيد تعيين كلمة المرور",
   MANUAL_CLASSIFICATION_PROPOSED: "اقتُرح تصنيف يدوي",
@@ -302,6 +310,13 @@ export const ENUM_AR: Record<string, string> = {
 };
 
 const ENUM_EN: Record<string, string> = {
+  VCF_ORIGINAL_BUILD: "Original file (GRCh37)", VCF_NOT_CONVERTED: "Variants that were not moved", REPORT_READY_TO_SIGN: "Report ready to sign",
+  MOVE_NO_PLACE: "no certain place in GRCh38",
+  MOVE_CROSSES_CHANGE: "at a place where the versions differ in length",
+  MOVE_OTHER_BASES: "other bases in GRCh38",
+  MOVE_NOT_CHROMOSOME: "not on a main chromosome",
+  MOVE_OLD_MITOCHONDRION: "old mitochondrial sequence",
+  MOVE_STRUCTURAL: "structural variant",
   PATIENT_REQUEST: "The patient asked for it", CONSENT_WITHDRAWN: "Consent was withdrawn", RETENTION_ENDED: "The time to keep it has ended",
   TEST_OR_MISTAKE: "Test case or a mistake", COURT_OR_AUTHORITY: "Decision of a court or authority",
   ERASURE_REQUESTED: "Asked for, starts soon", ERASURE_FILES: "Files are being removed", ERASURE_POSITIONS: "Patient data removed",

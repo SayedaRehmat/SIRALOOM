@@ -1587,6 +1587,25 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "reads.open"
+  | "reads.title"
+  | "reads.blocked"
+  | "reads.igv"
+  | "reads.failed"
+  | "policies.readViewer"
+  | "policies.readViewerDefault"
+  | "policies.readViewerHelp"
+  | "policies.readViewerAddress"
+  | "policies.approveReadViewer"
+  | "cases.movedTitle"
+  | "cases.movedExplain"
+  | "cases.movedCount"
+  | "cases.movedReference"
+  | "cases.movedAside"
+  | "cases.movedUnseen"
+  | "cases.movedOriginal"
+  | "cases.movedAsideFile"
+  | "cases.build37Help"
   | "account.email"
   | "account.emailHelp"
   | "account.emailNotSetUp"
@@ -2616,6 +2635,25 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "reads.open": "Open reads",
+    "reads.title": "Raw reads",
+    "reads.blocked": "The browser blocked the new window. Allow windows for this page.",
+    "reads.igv": "Sent to IGV on this computer. IGV must be open, with this patient's BAM or CRAM file loaded.",
+    "reads.failed": "The reads could not be opened.",
+    "policies.readViewer": "Opening the raw reads",
+    "policies.readViewerDefault": "Default: IGV Desktop on the user's own computer.",
+    "policies.readViewerHelp": "Give the address of your own viewer, or of IGV with the patient's file. SIRALOOM fills in these fields:",
+    "policies.readViewerAddress": "Address (empty: IGV Desktop)",
+    "policies.approveReadViewer": "Approve viewer",
+    "cases.movedTitle": "Moved from GRCh37 to GRCh38",
+    "cases.movedExplain": "This file was made with the older genome version. SIRALOOM moved it to GRCh38, because all rules and databases use GRCh38. The original file is kept.",
+    "cases.movedCount": "Moved",
+    "cases.movedReference": "Same as GRCh38, so no longer a variant",
+    "cases.movedAside": "Not moved, not interpreted",
+    "cases.movedUnseen": "For important genes ask for a GRCh38 file when you can: a few places can only be seen there.",
+    "cases.movedOriginal": "Download the original file",
+    "cases.movedAsideFile": "Download the variants that were not moved",
+    "cases.build37Help": "GRCh37 files are moved to GRCh38 automatically. This takes a few minutes for a genome.",
     "account.email": "Email messages",
     "account.emailHelp": "SIRALOOM can write to you when an analysis is ready or stopped, a report waits for a signature or something needs attention. Emails never contain patient data: only how many messages wait, and a link.",
     "account.emailNotSetUp": "Your laboratory has not set up email yet. Messages are shown in SIRALOOM only.",
@@ -5002,6 +5040,25 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "reads.open": "فتح القراءات",
+    "reads.title": "القراءات الخام",
+    "reads.blocked": "منع المتصفح النافذة الجديدة. اسمح بالنوافذ لهذه الصفحة.",
+    "reads.igv": "أُرسل إلى IGV على هذا الحاسوب. يجب أن يكون IGV مفتوحًا ومحمّلًا فيه ملف BAM أو CRAM لهذا المريض.",
+    "reads.failed": "تعذّر فتح القراءات.",
+    "policies.readViewer": "فتح القراءات الخام",
+    "policies.readViewerDefault": "الافتراضي: برنامج IGV Desktop على حاسوب المستخدم.",
+    "policies.readViewerHelp": "أدخل عنوان العارض الخاص بكم، أو عنوان IGV مع ملف المريض. يملأ SIRALOOM هذه الحقول:",
+    "policies.readViewerAddress": "العنوان (فارغ: IGV Desktop)",
+    "policies.approveReadViewer": "اعتماد العارض",
+    "cases.movedTitle": "نُقل من GRCh37 إلى GRCh38",
+    "cases.movedExplain": "أُنشئ هذا الملف بإصدار الجينوم الأقدم. نقله SIRALOOM إلى GRCh38 لأن جميع القواعد وقواعد البيانات تستخدم GRCh38. يُحتفظ بالملف الأصلي.",
+    "cases.movedCount": "نُقل",
+    "cases.movedReference": "مطابق لـ GRCh38، فلم يعد متغيرًا",
+    "cases.movedAside": "لم يُنقل ولم يُفسَّر",
+    "cases.movedUnseen": "للجينات المهمة اطلب ملف GRCh38 إن أمكن: بعض المواضع لا تُرى إلا فيه.",
+    "cases.movedOriginal": "تنزيل الملف الأصلي",
+    "cases.movedAsideFile": "تنزيل المتغيرات التي لم تُنقل",
+    "cases.build37Help": "تُنقل ملفات GRCh37 إلى GRCh38 تلقائيًا. يستغرق ذلك بضع دقائق للجينوم.",
     "account.email": "رسائل البريد الإلكتروني",
     "account.emailHelp": "يمكن لـ SIRALOOM مراسلتك عندما يجهز تحليل أو يتوقف، أو ينتظر تقرير التوقيع، أو يحتاج أمر إلى انتباه. لا تحتوي الرسائل على بيانات المرضى: فقط عدد الرسائل المنتظرة ورابط.",
     "account.emailNotSetUp": "لم يُعدّ مختبرك البريد الإلكتروني بعد. تظهر الرسائل داخل SIRALOOM فقط.",
