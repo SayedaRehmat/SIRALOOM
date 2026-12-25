@@ -121,7 +121,7 @@ def download(url: str, target: Path, *, md5: str | None = None) -> Path:
                     told = time.time()
                     say(f"  {target.name}: {100 * len(done) * PART // size} %")
 
-        with cf.ThreadPoolExecutor(8) as pool:
+        with cf.ThreadPoolExecutor(16) as pool:   # publishers limit each connection, and some refuse many
             for future in [pool.submit(one, s) for s in starts if s not in done]:
                 future.result()
     if md5 and _digest(partial, "md5") != md5:
@@ -195,7 +195,7 @@ def make_pack(folder: Path) -> str:
 
 
 def from_pack(source: str, checksum: str, folder: Path) -> None:
-    """The prepared files (15 GB) in place of the publisher's (180 GB). Every byte is compared with the checksum given by hand."""
+    """The prepared files (6 GB) in place of the publisher's (180 GB). Every byte is compared with the checksum given by hand."""
     online = source.startswith("https://")
     folder = folder / GNOMAD_FOLDER
     folder.mkdir(parents=True, exist_ok=True)
@@ -305,7 +305,7 @@ def main() -> int:
                                      epilog="Items: " + "; ".join(f"{k} = {v[0]}, about {v[1]} GB" for k, v in ITEMS.items()))
     parser.add_argument("items", nargs="*", metavar="ITEM", help="default: everything every laboratory needs")
     parser.add_argument("--folder", type=Path, default=Path("/data/references"), help=argparse.SUPPRESS)
-    parser.add_argument("--pack", metavar="FOLDER_OR_ADDRESS", help="take gnomAD from a prepared pack (15 GB in place of 180 GB)")
+    parser.add_argument("--pack", metavar="FOLDER_OR_ADDRESS", help="take gnomAD from a prepared pack (6 GB in place of 180 GB)")
     parser.add_argument("--pack-checksum", metavar="SHA256", help="checksum of the pack, given to you with it")
     parser.add_argument("--make-pack", action="store_true", help="make a pack of the gnomAD files that are here, for other laboratories")
     args = parser.parse_args()
@@ -323,7 +323,7 @@ def main() -> int:
     items = args.items or [k for k, v in ITEMS.items() if v[2]]
     done_file = args.folder / ".siraloom-fetched.json"
     done = json.loads(done_file.read_text()) if done_file.is_file() else {}
-    needed = sum(16 if i == "gnomad" and args.pack else ITEMS[i][1] for i in items if i not in done)
+    needed = sum(7 if i == "gnomad" and args.pack else ITEMS[i][1] for i in items if i not in done)
     free = shutil.disk_usage(args.folder).free / 1e9
     if free < needed:
         print(f"Not enough free disk space in the reference folder: about {needed} GB needed, {free:.0f} GB free.", file=sys.stderr)

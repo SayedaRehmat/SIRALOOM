@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "common.serverNotReached"
   | "storage.title"
   | "storage.noQuota"
   | "storage.checkOn"
@@ -2703,6 +2704,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "common.serverNotReached": "The SIRALOOM server could not be reached. Check your network connection, then try again.",
     "storage.title": "Free space on your server",
     "storage.noQuota": "This is your laboratory's own storage. SIRALOOM sets no quota on it.",
     "storage.checkOn": "Before each upload and each analysis it only checks that enough space is free, so that the disk does not fill up in the middle of the work.",
@@ -5176,6 +5178,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "common.serverNotReached": "تعذر الوصول إلى خادم SIRALOOM. تحقق من اتصال الشبكة ثم حاول مرة أخرى.",
     "storage.title": "المساحة الحرة على خادمكم",
     "storage.noQuota": "هذا تخزين مختبركم الخاص، ولا يضع SIRALOOM حصة عليه.",
     "storage.checkOn": "قبل كل رفع وكل تحليل يتحقق فقط من وجود مساحة حرة كافية، حتى لا يمتلئ القرص أثناء العمل.",

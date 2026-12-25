@@ -10,3 +10,13 @@ def test_signed_entitlement():
     sig = sign_entitlement(private, payload)
     assert verify_entitlement(public, payload, sig)
     validate_entitlement(payload, installation_id="INS-1", now=now)
+
+
+def test_the_vendor_makes_a_key_without_an_installation(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    done = subprocess.run([sys.executable, "-m", "backend.app.cli", "license", "keygen", "--private-key-out", str(tmp_path / "k")],
+                          capture_output=True, text=True, cwd=os.getcwd(), env={"PATH": os.environ["PATH"], "HOME": str(tmp_path)})
+    assert done.returncode == 0 and "LICENSE_PUBLIC_KEY=" in done.stdout, done.stderr[-300:]
