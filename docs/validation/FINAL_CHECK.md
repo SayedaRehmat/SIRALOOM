@@ -65,7 +65,12 @@ Not repeated: the other settings, reanalysis with a new gnomAD, disk full during
 | Frequencies compared with the gnomAD files | 48 of 48 and 40 of 40 the same |
 | ClinVar classes | about 1,900 compared, 12 differ: 5 checked (records for a combination of variants, fixed after this run), 3 not checked |
 | Choice of candidates on a genome | 252 seconds, the same 6,268 variants as before the change |
-| Family genome with faults made on purpose | database restart, 5 GB memory limit, queue restart, worker killed, power cut: the analysis went on after the first four and had restarted after the fifth when last seen. The waiting times of 15 minutes were a weakness of rc69, fixed afterwards. **Its end and its results are not read yet.** |
+| Family genome (child and both parents, 3,717,294 variants) with five faults made on purpose | Finished by itself after database restart, 5 GB memory limit, queue restart, worker killed and power cut: 3 hours 7 minutes. About 30 minutes of it were waiting before it went on (two times 15 minutes), a weakness of rc69 that was fixed afterwards |
+| The same result against the published answers | 0 variants lost, added or changed; 3,717,216 of 3,717,216 genotypes equal the published ones |
+| 7 planted variants in 5 family situations | 7 found, none set aside or called benign; new in the child, one from each parent, both from the mother (not shown as a pair), two copies, healthy father has it too: all described correctly |
+| Annotations and frequencies of the family genome | 369 of 369 the same as Ensembl's own service, 36 of 36 the same as the gnomAD files |
+| ClinVar classes of the family genome | 562 compared, 5 differ in the comparison; all 5 looked at: ClinVar's own class is stored each time, beside a second ClinVar record for a combination of variants (marked as such since rc71) |
+| Ranking of the published patient's gene (SPTA1) in the family | without the patient's symptoms place 3; with them place 1 (Exomiser alone: place 4) |
 
 ## 7. Six functions added on 25 December 2026 (version rc72)
 
