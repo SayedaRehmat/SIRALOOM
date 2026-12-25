@@ -77,3 +77,26 @@ Not repeated: the other settings, reanalysis with a new gnomAD, disk full during
 Password at signing, second sign-in step, erasing a patient, email, monitoring, GRCh37 files, opening the raw reads: used by hand on the practice laboratory in English and Arabic, see rows N154 to N165 of [FAILURE_MODES.md](FAILURE_MODES.md). The package was installed by the automatic tests with Docker, Apptainer and Kubernetes.
 
 Not tested: a real mail server of a hospital, a real monitoring program, the real IGV program (a stand-in received the request), a real phone app (the codes follow the published standard and its test values), erasing a complete genome, a GRCh37 file made by a real laboratory (the published HG002 file was used).
+
+## 8. First customer, on the practice computer (25 December 2026, after version rc74)
+
+A new, empty laboratory was set up only through the browser, with the user manual, the way a customer does it: first administrator,
+six people by invitation, reference data, ACMG rules, settings, quality profile, gene panel, a family case in English and a single
+case in Arabic, both to the signed report by a second person. No script and no direct request was used for the setup.
+
+Until then every test laboratory had been set up by a script. That is why the most serious faults of this walk had not been seen:
+ClinVar and the ClinGen expert-panel rules, installed on the page as a customer does, were not usable (N174, N175), and the general
+rules could only be entered as codes (N176). All faults: N174 to N183 of [FAILURE_MODES.md](FAILURE_MODES.md).
+
+| Known answer | Result |
+|---|---|
+| Planted ASXL1 c.1210C>T, new in the child | First place in Triage; PVS1 and PM2 proposed; ClinVar shown; likely pathogenic; in the signed report |
+| Planted AHCY pair, one variant from each parent | Second place, "one from each parent" |
+| Real sample HG002, region of chromosome 20, no disease variant planted | Negative report in Arabic |
+| Text file named .vcf, wrong sample name | Refused with the reason |
+| Report signed by the person who prepared it, although the laboratory requires a second one | Refused |
+| Upgrade of a laboratory with a patient from rc73 to rc74, and restore of its backup on an empty installation | Docker and Apptainer: the patient, the file and the accounts are the same (package test) |
+
+**Limits:** this computer is too small for complete reference data. ClinVar, VEP and gnomAD held only chromosome 20 and X or parts
+of them; Exomiser was not installed. Not done in this walk: a complete exome and genome through the browser, the download of all
+reference data with `fetch-references`, and the installation on a new server with only the package.
