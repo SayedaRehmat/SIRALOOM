@@ -7,6 +7,7 @@ from sqlalchemy import or_, select
 from backend.app.auth.authorization import (
     CASE_WRITE_ROLES,
     READ_ROLES,
+    REPORT_FINALIZE_ROLES,
     REVIEW_ROLES,
     get_accessible_analysis,
     require_analysis_artifact,
@@ -14,8 +15,9 @@ from backend.app.auth.authorization import (
 )
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.infrastructure.audit.service import AuditService
-from backend.app.infrastructure.db.models import Artifact, Assay, TechnicalQCObservation, QCAssessment
+from backend.app.infrastructure.db.models import Analysis, Artifact, Assay, QCAssessment, Report, TechnicalQCObservation
 from backend.app.infrastructure.db.session import get_db
+from backend.app.domain.record_disposition import EVENT as RECORD_STATEMENT_EVENT, record_disposition
 from backend.app.domain.quality_provenance import qc_observation_snapshot, validate_qc_source_artifact
 from backend.app.quality import assess_metrics, normalize_rules
 
@@ -85,6 +87,34 @@ def list_assays(db=Depends(get_db), principal: Principal=Depends(get_current_pri
     rows=list(db.scalars(select(Assay).where(Assay.organization_id==principal.organization_id).order_by(Assay.name, Assay.version)))
     return {"assays": [_assay(x) for x in rows]}
 
+class AssaySelection(BaseModel):
+    assay_id: UUID
+
+
+@router.put("/analyses/{analysis_id}/quality/assay")
+def select_assay(analysis_id: UUID, body: AssaySelection, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
+    """Attach the assay QC profile after the start. An analysis started without one could never be reported before."""
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    _lock_analysis_for_qc_write(db, analysis)
+    if db.scalar(select(Report.id).where(Report.analysis_id == analysis.id, Report.status == "FINAL").limit(1)):
+        raise HTTPException(409, "The report of this analysis is signed; its QC profile cannot change")
+    assay = db.get(Assay, body.assay_id)
+    try:
+        usable = assay is not None and assay.organization_id == principal.organization_id and assay.status == "ACTIVE" and bool(normalize_rules(assay.configuration or {}))
+    except (KeyError, TypeError, ValueError):
+        usable = False
+    if not usable:
+        raise HTTPException(422, "Choose an active assay QC profile of this laboratory that has QC rules")
+    before = str(analysis.assay_id) if analysis.assay_id else None
+    analysis.assay_id = assay.id
+    AuditService(db).record(event_type="ANALYSIS_ASSAY_PROFILE_SELECTED", case_id=analysis.case_id, analysis_id=analysis.id,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="ANALYSIS", subject_id=str(analysis.id), operation="UPDATE",
+        before_state={"assay_id": before}, after_state={"assay_id": str(assay.id), "name": assay.name, "version": assay.version})
+    db.commit()
+    return _assay(assay)
+
+
 @router.post("/analyses/{analysis_id}/quality/observations", status_code=201)
 def record_qc_observation(analysis_id: UUID, body: QCObservationInput, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
     analysis=get_accessible_analysis(analysis_id, db, principal, "write")
@@ -105,6 +135,61 @@ def record_qc_observation(analysis_id: UUID, body: QCObservationInput, db=Depend
     AuditService(db).record(event_type="TECHNICAL_QC_OBSERVATION_RECORDED", case_id=analysis.case_id, analysis_id=analysis.id,
         actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="TECHNICAL_QC", subject_id=str(row.id), operation="CREATE", after_state=_obs(row))
     db.commit(); return _obs(row)
+
+def _earlier_laboratory_values(db, analysis):
+    """The newest other analysis of the very same file and sample in this case, with the values the laboratory gave for it.
+
+    Checks that SIRALOOM computes from the file itself (sex, family, contamination screen) are not carried: they are run again.
+    """
+    settings = analysis.configuration or {}
+    file_id, sample = settings.get("input_artifact_id"), settings.get("vcf_sample_name")
+    if not file_id:
+        return None, []
+    others = db.scalars(select(Analysis).where(Analysis.case_id == analysis.case_id, Analysis.id != analysis.id,
+                                               Analysis.created_at < analysis.created_at).order_by(Analysis.created_at.desc()))
+    for other in others:
+        config = other.configuration or {}
+        if str(config.get("input_artifact_id")) != str(file_id) or config.get("vcf_sample_name") != sample:
+            continue
+        rows = [o for o in db.scalars(select(TechnicalQCObservation).where(TechnicalQCObservation.analysis_id == other.id)
+                                      .order_by(TechnicalQCObservation.created_at, TechnicalQCObservation.id))
+                if o.artifact_id is None and not str(o.source).startswith("bcftools")]
+        if rows:
+            return other, rows
+    return None, []
+
+
+@router.get("/analyses/{analysis_id}/quality/earlier")
+def get_earlier_quality(analysis_id: UUID, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    require_role(principal, READ_ROLES)
+    other, rows = _earlier_laboratory_values(db, analysis)
+    return {"analysis_id": str(other.id) if other else None, "created_at": other.created_at.isoformat() if other else None, "values": len(rows)}
+
+
+@router.post("/analyses/{analysis_id}/quality/earlier/copy", status_code=201)
+def copy_earlier_quality(analysis_id: UUID, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """A reanalysis reads the same file from the same sequencing run, so its measured values are the same. The quality gate
+    is not copied: a person assesses it again for this analysis."""
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    _lock_analysis_for_qc_write(db, analysis)
+    other, rows = _earlier_laboratory_values(db, analysis)
+    if other is None:
+        raise HTTPException(status_code=404, detail="No earlier analysis of the same file has quality values")
+    if db.scalar(select(TechnicalQCObservation.id).where(TechnicalQCObservation.analysis_id == analysis.id,
+                                                         TechnicalQCObservation.metadata_json["copied_from_analysis_id"].as_string() == str(other.id)).limit(1)):
+        raise HTTPException(status_code=409, detail="The quality values of the earlier analysis are already copied")
+    for o in rows:
+        db.add(TechnicalQCObservation(id=uuid4(), analysis_id=analysis.id, metric_name=o.metric_name, metric_value=o.metric_value,
+                                      metric_unit=o.metric_unit, status=o.status, source=o.source, source_version=o.source_version,
+                                      metadata_json={**(o.metadata_json or {}), "copied_from_analysis_id": str(other.id)}))
+    AuditService(db).record(event_type="TECHNICAL_QC_VALUES_COPIED", case_id=analysis.case_id, analysis_id=analysis.id,
+                            actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="TECHNICAL_QC", subject_id=str(analysis.id),
+                            operation="CREATE", after_state={"copied_from_analysis_id": str(other.id), "values": len(rows)})
+    db.commit()
+    return {"copied": len(rows)}
+
 
 @router.get("/analyses/{analysis_id}/quality")
 def get_quality(analysis_id: UUID, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
@@ -180,10 +265,44 @@ def get_quality(analysis_id: UUID, db=Depends(get_db), principal: Principal=Depe
                              "reviewer_note":x.reviewer_note,"reviewed_by":x.reviewed_by,"reviewed_at":x.reviewed_at.isoformat() if x.reviewed_at else None,
                              "created_at":x.created_at.isoformat()} for x in assessments]}
 
+class RecordStatementInput(BaseModel):
+    counts: dict[str, int]
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+@router.get("/analyses/{analysis_id}/quality/records")
+def get_record_disposition(analysis_id: UUID, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
+    """What happened to every record of the delivered file."""
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    require_role(principal, READ_ROLES)
+    return record_disposition(db, analysis.id)
+
+
+@router.post("/analyses/{analysis_id}/quality/records/statement")
+def state_record_handling(analysis_id: UUID, body: RecordStatementInput, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
+    """A signatory states how the records SIRALOOM does not interpret are handled. Bound to the counts that were shown."""
+    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    require_role(principal, REPORT_FINALIZE_ROLES)
+    _lock_analysis_for_qc_write(db, analysis)
+    needed = record_disposition(db, analysis.id)["statement_counts"]
+    if not needed:
+        raise HTTPException(409, "Every record of this file was interpreted; no statement is needed")
+    if body.counts != needed:
+        raise HTTPException(409, "The counts changed; refresh the page and read them again")
+    if len(body.reason.strip()) < 10:
+        raise HTTPException(422, "Write how these records are handled (at least 10 characters)")
+    AuditService(db).record(event_type=RECORD_STATEMENT_EVENT, case_id=analysis.case_id, analysis_id=analysis.id,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="ANALYSIS", subject_id=str(analysis.id),
+        operation="APPROVE", after_state={"counts": needed}, reason=body.reason.strip())
+    db.commit()
+    return record_disposition(db, analysis.id)
+
+
 @router.post("/analyses/{analysis_id}/quality/assess")
 def assess_quality(analysis_id: UUID, body: QCAssessmentInput, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
-    analysis=get_accessible_analysis(analysis_id, db, principal, "review")
-    require_role(principal, REVIEW_ROLES)
+    # The laboratory's approved limits decide pass or fail, not the person: whoever enters the values may check them.
+    analysis=get_accessible_analysis(analysis_id, db, principal, "write" if principal.role in CASE_WRITE_ROLES else "review")
+    require_role(principal, CASE_WRITE_ROLES | REVIEW_ROLES)
     _lock_analysis_for_qc_write(db, analysis)
     assay=db.get(Assay, analysis.assay_id) if analysis.assay_id else None
     if assay and assay.organization_id != principal.organization_id:
@@ -264,25 +383,53 @@ def import_gene_coverage(analysis_id: UUID, payload: GeneCoverageImport, db=Depe
     return {"analysis_id": str(analysis.id), "genes_recorded": len(payload.rows)}
 
 
+class CoverageFileImport(BaseModel):
+    min_depth: int = Field(default=20, ge=1, le=1000)
+    content_base64: str = Field(min_length=4, max_length=60_000_000)
+    file_format: str = Field(default="MOSDEPTH_THRESHOLDS")
+    source_version: str | None = Field(default=None, max_length=100)
+
+
+@router.post("/analyses/{analysis_id}/quality/gene-coverage-file", status_code=201)
+def import_gene_coverage_file(analysis_id: UUID, payload: CoverageFileImport, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Import per-gene coverage straight from the laboratory's mosdepth thresholds output."""
+    import base64
+    import binascii
+
+    from backend.app.quality_coverage import CoverageFileError, parse_mosdepth_thresholds
+
+    if payload.file_format != "MOSDEPTH_THRESHOLDS":
+        raise HTTPException(status_code=422, detail="Supported coverage format: MOSDEPTH_THRESHOLDS")
+    try:
+        rows = parse_mosdepth_thresholds(base64.b64decode(payload.content_base64, validate=True), min_depth=payload.min_depth)
+    except (CoverageFileError, binascii.Error, UnicodeDecodeError, ValueError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return import_gene_coverage(analysis_id, GeneCoverageImport(
+        min_depth=payload.min_depth, source="MOSDEPTH_THRESHOLDS", source_version=payload.source_version,
+        rows=[GeneCoverageRow(gene=r["gene"], pct_bases_at_min_depth=r["pct_bases_at_min_depth"]) for r in rows]),
+        db, principal)
+
+
 def coverage_gaps(db, analysis, *, threshold_pct: float = 100.0) -> dict:
     """Panel genes whose recorded coverage is below the laboratory threshold, or not reported at all."""
     from backend.app.api.v1.gene_panels import case_panel_genes
+    from backend.app.domain.gene_names import official
 
     rows = db.scalars(select(TechnicalQCObservation).where(
         TechnicalQCObservation.analysis_id == analysis.id, TechnicalQCObservation.metric_name == GENE_COVERAGE_METRIC,
     ).order_by(TechnicalQCObservation.created_at)).all()
     latest: dict[str, TechnicalQCObservation] = {}
     for row in rows:
-        latest[str((row.metadata_json or {}).get("gene") or "")] = row
+        latest[official(str((row.metadata_json or {}).get("gene") or ""))] = row
     snapshot = (getattr(analysis, "configuration", None) or {}).get("interpretation_panel")
     if isinstance(snapshot, dict):
         # The analysis' own test scope, fixed when it was created (an empty green set stays empty).
         panels = list(snapshot.get("panels") or [])
         restricted = bool(snapshot.get("restricted", True))
-        scope = {str(g).upper() for g in snapshot.get("genes") or []} if restricted else set(latest)
+        scope = {official(str(g)) for g in snapshot.get("genes") or []} if restricted else set(latest)
     else:
         panel_genes, panels = case_panel_genes(db, analysis.case_id)
-        scope = panel_genes or set(latest)
+        scope = {official(g) for g in panel_genes} or set(latest)
     below = sorted(
         ({"gene": g, "pct_bases_at_min_depth": latest[g].metric_value,
           "min_depth": (latest[g].metadata_json or {}).get("min_depth"),
@@ -333,17 +480,29 @@ def request_sample_identity_qc(analysis_id: UUID, payload: SampleIdentityRequest
 
 @router.get("/analyses/{analysis_id}/quality/sample-identity")
 def get_sample_identity_qc(analysis_id: UUID, db=Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    from backend.app.domain.sample_identity_qc import SEX_METRIC, TRIO_METRIC
+    from backend.app.domain.homozygosity import METRIC as HOMOZYGOSITY_METRIC
+    from backend.app.domain.sample_identity_qc import ALLELE_BALANCE_METRIC, FINGERPRINT_METRIC, SEX_METRIC, TRIO_METRIC
 
     analysis = get_accessible_analysis(analysis_id, db, principal)
     rows = db.scalars(select(TechnicalQCObservation).where(
         TechnicalQCObservation.analysis_id == analysis.id,
-        TechnicalQCObservation.metric_name.in_([SEX_METRIC, TRIO_METRIC]),
+        TechnicalQCObservation.metric_name.in_([
+            SEX_METRIC, TRIO_METRIC, ALLELE_BALANCE_METRIC, FINGERPRINT_METRIC, HOMOZYGOSITY_METRIC]),
     ).order_by(TechnicalQCObservation.created_at)).all()
     latest_sex: dict[str, dict] = {}
+    latest_balance: dict[str, dict] = {}
+    latest_identity: dict[str, dict] = {}
+    latest_stretches: dict[str, dict] = {}
     trio = None
     for row in rows:
-        if row.metric_name == SEX_METRIC:
+        if row.metric_name == FINGERPRINT_METRIC:
+            meta = {k: v for k, v in (row.metadata_json or {}).items() if k != "fingerprint"}
+            latest_identity[str(meta.get("sample"))] = {**meta, "status": row.status}
+        elif row.metric_name == HOMOZYGOSITY_METRIC:
+            latest_stretches[str((row.metadata_json or {}).get("sample"))] = {**(row.metadata_json or {}), "tool": row.source_version}
+        elif row.metric_name == ALLELE_BALANCE_METRIC:
+            latest_balance[str((row.metadata_json or {}).get("sample"))] = {**(row.metadata_json or {}), "tool": row.source_version}
+        elif row.metric_name == SEX_METRIC:
             latest_sex[str((row.metadata_json or {}).get("sample"))] = {**(row.metadata_json or {}), "tool": row.source_version}
         else:
             trio = {**(row.metadata_json or {}), "tool": row.source_version}
@@ -357,6 +516,9 @@ def get_sample_identity_qc(analysis_id: UUID, db=Depends(get_db), principal: Pri
     if failure is not None and (last_result_at is None or (failure.occurred_at and _aware(failure.occurred_at) > _aware(last_result_at))):
         last_error = {"message": failure.reason, "occurred_at": failure.occurred_at.isoformat() if failure.occurred_at else None}
     return {"analysis_id": str(analysis.id), "sex_check": list(latest_sex.values()), "trio_check": trio,
+            "allele_balance": list(latest_balance.values()),
+            "identity_matches": list(latest_identity.values()),
+            "homozygosity": list(latest_stretches.values()),
             "last_error": last_error}
 
 

@@ -1,4 +1,6 @@
 import { getAccessToken } from "./auth-client";
+import { enumText, refusalText } from "./server-text";
+import { englishLabel } from "./enum-labels";
 import { API_BASE } from "./api-base";
 
 /** Authenticated JSON request against the SIRALOOM API; throws with the server's detail on failure. */
@@ -12,13 +14,11 @@ export async function apiJson<T = any>(path: string, init?: RequestInit): Promis
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
   if (!response.ok) {
-    const detail = body?.detail;
-    const message = typeof detail === "string" ? detail
-      : Array.isArray(detail) ? detail.map((item: any) => String(item?.msg ?? "").replace(/^Value error, /, "")).filter(Boolean).join("; ")
-      : detail?.message ?? (detail ? JSON.stringify(detail) : "");
-    throw new Error(message || `HTTP ${response.status}`);
+    throw new Error(refusalText(body, response.status));
   }
   return body as T;
 }
 
-export const prettyLabel = (v: unknown) => v == null || v === "" ? "—" : String(v).toLowerCase().replaceAll("_", " ").replace(/\b\w/g, x => x.toUpperCase());
+/** A code as readable words, in the language of the page. */
+export const prettyLabel = (v: unknown) => v == null || v === "" ? "—" : enumText(v) ?? englishLabel(v);
+

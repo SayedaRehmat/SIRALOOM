@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from uuid import UUID
 from datetime import datetime
 from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
@@ -19,6 +20,8 @@ class SpecimenCreate(BaseModel):
     received_datetime: datetime | None = None
     vcf_sample_name: str | None = Field(default=None, min_length=1, max_length=200)
     metadata: dict[str, Any] = Field(default_factory=dict)
+    completes_specimen_id: UUID | None = None
+    """A specimen an order (LIMS) created without the sample name of the VCF: it is completed, not registered twice."""
 
 
 

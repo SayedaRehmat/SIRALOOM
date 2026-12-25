@@ -75,6 +75,8 @@ class ReportCreate(BaseModel):
     report_type: str = "CLINICAL_INTERPRETATION"
     language: Literal["en", "ar", "bilingual"] = "en"
     include_full_evidence: bool = False
+    # The laboratory's own interpretation and recommendations for this report, printed as written.
+    comment: str | None = Field(default=None, max_length=8000)
 
 class ReportabilityDecisionRequest(BaseModel):
     disposition: Literal["REPORT", "DO_NOT_REPORT", "REVIEW"]

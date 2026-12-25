@@ -1,9 +1,12 @@
 import json
+import shutil
 from gzip import open as gzip_open
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
+
+import pytest
 
 from backend.app.domain.resource_qualification import qualify_resource
 from backend.app.infrastructure.db.models import Resource, ResourceStaging
@@ -372,9 +375,31 @@ def test_vep_qualification_requires_staged_resource_artifact(tmp_path):
     assert result.checks["vep_runtime"]["status"] == "NOT_RUN"
 
 
+GNOMAD_FIXTURE_VCF = (
+    "##fileformat=VCFv4.2\n"
+    + "".join(f'##INFO=<ID={k}_joint,Number=A,Type=Float,Description="x">\n' for k in ("AC", "AN", "AF", "nhomalt"))
+    + "##contig=<ID=chr1,length=248956422>\n"
+    + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+    + "chr1\t11796321\t.\tG\tA\t.\tPASS\tAC_joint=300000;AN_joint=1000000;AF_joint=0.3;nhomalt_joint=0\n"
+)
+
+
+def _tabix_index(resource) -> Path:
+    """A real index next to the fixture (the release probe reads the file through tabix)."""
+    import subprocess
+
+    if not shutil.which("tabix"):
+        pytest.skip("tabix not installed")
+    subprocess.run(["tabix", "-f", "-p", "vcf", str(resource.location)], check=True)
+    return Path(str(resource.location) + ".tbi")
+
+
 def _gnomad_resource(tmp_path: Path):
+    from backend.app.domain.vcf_compression import BGZFWriter
+
     artifact = tmp_path / "gnomad.joint.v4.1.vcf.gz"
-    artifact.write_bytes(b"bgzip-vcf-bytes")
+    with BGZFWriter(artifact) as writer:
+        writer.write(GNOMAD_FIXTURE_VCF.encode())
     checksum = sha256(artifact.read_bytes()).hexdigest()
     return Resource(
         id=uuid4(), name="gnomAD v4.1 joint", provider="gnomad-local-tabix", resource_type="POPULATION",
@@ -404,11 +429,11 @@ def test_local_gnomad_qualification_requires_tabix_index(tmp_path):
 
 def test_local_gnomad_qualification_accepts_index_staged_with_artifact(tmp_path):
     resource = _gnomad_resource(tmp_path)
-    index = Path(str(resource.location) + ".tbi")
-    index.write_bytes(b"tabix-index")
+    index = _tabix_index(resource)
     staging = _staging(resource)
-    staging.metadata_json = {"index_files": [{"suffix": ".tbi", "path": str(index), "sha256": sha256(b"tabix-index").hexdigest()}]}
+    staging.metadata_json = {"index_files": [{"suffix": ".tbi", "path": str(index), "sha256": sha256(index.read_bytes()).hexdigest()}]}
     result = qualify_resource(resource, staging=staging)
+    assert result.checks["release_probe"]["status"] in {"PASS", "REVIEW"}
     assert "TABIX_INDEX_MISSING" not in result.blockers
     assert "TABIX_INDEX_NOT_STAGED_WITH_ARTIFACT" not in result.blockers
     assert result.checks["tabix_index"][0]["matches_staging_record"] is True
@@ -442,10 +467,9 @@ def _derived(resource, digest):
 def test_laboratory_derived_subset_qualifies_with_matching_derivation(tmp_path):
     resource = _gnomad_resource(tmp_path)
     _derived(resource, resource.checksum)
-    index = Path(str(resource.location) + ".tbi")
-    index.write_bytes(b"tabix-index")
+    index = _tabix_index(resource)
     staging = _staging(resource)
-    staging.metadata_json = {"index_files": [{"suffix": ".tbi", "path": str(index), "sha256": sha256(b"tabix-index").hexdigest()}]}
+    staging.metadata_json = {"index_files": [{"suffix": ".tbi", "path": str(index), "sha256": sha256(index.read_bytes()).hexdigest()}]}
     result = qualify_resource(resource, staging=staging)
     assert result.passed is True, result.blockers
     assert result.checks["laboratory_derivation"]["staged_bytes_match_derivation"] is True
@@ -469,8 +493,8 @@ def test_laboratory_derived_requires_derivation_record(tmp_path):
 def test_clinvar_qualification_builds_the_derived_index_used_by_analyses(tmp_path, monkeypatch):
     """Live lab: the first exome analysis spent hours building the ClinVar index in its evidence
     step. Qualification now builds it, and the analysis-time provider reuses it."""
-    from backend.app.config import settings
     from backend.app.adapters.evidence.clinvar import clinvar_index_path
+    from backend.app.config import settings
     from tests.test_clinvar_adapter import _write_fixture
 
     monkeypatch.setattr(settings, "resource_cache_root", str(tmp_path / "cache"))

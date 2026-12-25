@@ -37,11 +37,19 @@ PANEL_ADMIN_ROLES = frozenset({"organization_admin", "lab_director", "clinical_g
 
 
 def normalize_panelapp_panel(payload: dict) -> tuple[str, str, list[dict]]:
-    """Extract name, version and genes from a PanelApp panel JSON document."""
+    """Extract name, version and genes from a PanelApp panel JSON document.
+
+    A document in another layout is refused with a reason: stored as it is, it could become a panel
+    without usable genes and silently change what a case is filtered to.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("genes"), list):
+        raise ValueError("This is not a PanelApp panel document (no list of genes)")
     name = str(payload.get("name") or "").strip()
     version = str(payload.get("version") or "").strip()
     genes: list[dict] = []
     for item in payload.get("genes") or []:
+        if not isinstance(item, dict) or not isinstance(item.get("gene_data") or {}, dict):
+            raise ValueError("The PanelApp gene list has an unexpected layout")
         data = item.get("gene_data") or {}
         symbol = str(data.get("gene_symbol") or item.get("entity_name") or "").strip()
         if not symbol:
@@ -54,6 +62,8 @@ def normalize_panelapp_panel(payload: dict) -> tuple[str, str, list[dict]]:
         })
     if not name or not version or not genes:
         raise ValueError("PanelApp document must contain a name, version and at least one gene")
+    if not any(gene["confidence_level"] >= 3 for gene in genes):
+        raise ValueError("The panel has no green (confidence 3) gene, so it cannot be used to filter a case")
     return name, version, sorted(genes, key=lambda g: g["symbol"])
 
 
@@ -117,6 +127,8 @@ def import_panelapp(payload: PanelAppImport, db: Session = Depends(get_db), prin
             document = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             raise HTTPException(status_code=502, detail=f"PanelApp could not be reached ({exc}); upload the exported panel JSON instead") from exc
+    if not isinstance(document, dict):
+        raise HTTPException(status_code=422, detail="PanelApp answered with something other than a panel document")
     if str(document.get("id", payload.panel_id)) != str(payload.panel_id):
         raise HTTPException(status_code=422, detail="Panel document id does not match the requested PanelApp panel")
     try:
@@ -135,6 +147,7 @@ class LaboratoryPanel(BaseModel):
     name: str = Field(min_length=2, max_length=200)
     version: str = Field(min_length=1, max_length=40)
     genes: list[str] = Field(min_length=1, max_length=10000)
+    accept_unknown: bool = False  # keep names that HGNC does not know, as they are
 
 
 @router.post("/gene-panels/laboratory", status_code=201)
@@ -144,11 +157,25 @@ def create_laboratory_panel(payload: LaboratoryPanel, db: Session = Depends(get_
     invalid = [s for s in symbols if not _SYMBOL.match(s)]
     if invalid:
         raise HTTPException(status_code=422, detail=f"Invalid gene symbols: {', '.join(invalid[:10])}")
-    genes = [{"symbol": s, "hgnc_id": None, "confidence_level": 3, "mode_of_inheritance": None} for s in symbols]
+    from backend.app.domain.gene_names import look_up
+
+    found = [look_up(s) for s in symbols]
+    unknown = [g for g in found if g.status == "UNKNOWN"]
+    if unknown and not payload.accept_unknown:
+        # A misspelt gene would match no variant and nobody would notice.
+        raise HTTPException(status_code=422, detail="These are not official gene names (HGNC): " + ", ".join(
+            g.given + (f" (do you mean {' or '.join(g.options)}?)" if g.options else "") for g in unknown[:20])
+            + (f" and {len(unknown) - 20} more" if len(unknown) > 20 else ""))
+    named: dict[str, dict] = {}
+    for g in found:
+        entry = named.setdefault(g.symbol.upper(), {"symbol": g.symbol.upper(), "hgnc_id": g.hgnc_id, "confidence_level": 3, "mode_of_inheritance": None})
+        if g.status == "RENAMED":
+            entry["given_as"] = g.given
+    genes = sorted(named.values(), key=lambda g: g["symbol"])
     panel = _store(db, principal, source="LABORATORY", source_panel_id=payload.name.strip(), name=payload.name.strip(),
                    version=payload.version.strip(), genes=genes, source_url=None)
     db.commit()
-    return _panel_dict(panel)
+    return {**_panel_dict(panel), "renamed": [{"from": g["given_as"], "to": g["symbol"]} for g in genes if g.get("given_as")]}
 
 
 @router.get("/gene-panels")
@@ -167,6 +194,18 @@ def get_panel(panel_id: UUID, db: Session = Depends(get_db), principal: Principa
 
 class CasePanelSelection(BaseModel):
     panel_id: UUID
+
+
+def panel_gene_names(panels: list[dict]) -> set[str]:
+    """Every name (current and previous) under which an annotation source may give a gene of these panels."""
+    from backend.app.domain.gene_names import names_of
+
+    return {name for gene in panels for name in names_of(gene["symbol"], gene.get("hgnc_id"))}
+
+
+def case_panel_match_names(db: Session, case_id: UUID, *, minimum_confidence: int = 3) -> set[str]:
+    rows = db.scalars(select(GenePanel).join(CaseGenePanel, CaseGenePanel.gene_panel_id == GenePanel.id).where(CaseGenePanel.case_id == case_id))
+    return panel_gene_names([g for p in rows for g in p.genes if int(g.get("confidence_level") or 0) >= minimum_confidence])
 
 
 def case_panel_genes(db: Session, case_id: UUID, *, minimum_confidence: int = 3) -> tuple[set[str], list[dict]]:
@@ -209,3 +248,26 @@ def list_case_panels(case_id: UUID, db: Session = Depends(get_db), principal: Pr
     require_case_permission(case, principal, db, "read")
     genes, panels = case_panel_genes(db, case_id)
     return {"case_id": str(case_id), "panels": panels, "green_genes": sorted(genes)}
+
+
+@router.delete("/cases/{case_id}/gene-panels/{panel_id}")
+def remove_case_panel(case_id: UUID, panel_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Take a panel off the case. An analysis that has already been made keeps the panel it was made with."""
+    case = db.get(Case, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    require_case_permission(case, principal, db, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    row = db.scalar(select(CaseGenePanel).where(CaseGenePanel.case_id == case_id, CaseGenePanel.gene_panel_id == panel_id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="This panel is not selected for the case")
+    panel = db.get(GenePanel, panel_id)
+    db.delete(row)
+    AuditService(db).record(
+        event_type="CASE_GENE_PANEL_REMOVED", case_id=case_id, analysis_id=None, actor_type="HUMAN",
+        actor_id=str(principal.user_id), subject_type="GENE_PANEL", subject_id=str(panel_id), operation="DELETE",
+        before_state={"name": panel.name, "version": panel.version, "content_sha256": panel.content_sha256},
+    )
+    db.commit()
+    genes, panels = case_panel_genes(db, case_id)
+    return {"case_id": str(case_id), "panels": panels, "green_gene_count": len(genes)}

@@ -30,6 +30,7 @@ licensing:
 
 policy:
   independentSignout: true
+  archiveAfterDays: 0           # finished analyses are archived after this many days; 0 = only by hand
 
 # Secrets: provide an existing Secret (recommended, managed by your secret store) with keys
 # POSTGRES_PASSWORD, REDIS_PASSWORD, LOCAL_AUTH_SECRET; otherwise random values are generated once.
@@ -38,8 +39,10 @@ existingSecret: ""
 database:
   bundled: true                 # false = use the hospital's managed PostgreSQL 15+
   externalUrl: ""               # postgresql+psycopg://user:pass@host:5432/siraloom (when bundled=false)
-  storageSize: 50Gi
+  storageSize: 50Gi             # a whole genome needs about 45 GB until it is archived: use 500Gi+ for genomes
   storageClass: ""
+  memoryGb: 4                   # memory the bundled database may use; 8 to 32 for whole genomes
+  diskTotalGb: ""               # size in GB of an external database's disk, so that its free space can be checked
 
 redis:
   storageSize: 5Gi
@@ -57,17 +60,45 @@ storage:
     storageClass: ""
     existingClaim: ""
 
+  # The sequencer's or secondary-analysis share (read-only), so VCFs are imported in place instead of uploaded.
+  labStorage:
+    existingClaim: ""
+
 api:
   replicas: 2
   resources: { requests: { cpu: 500m, memory: 1Gi }, limits: { memory: 2Gi } }
 worker:
   replicas: 2
   concurrency: 2
-  resources: { requests: { cpu: "2", memory: 8Gi }, limits: { memory: 16Gi } }
+  # A whole genome needs up to 33 GB at its peak; panels and exomes stay below 16 GB.
+  resources: { requests: { cpu: "2", memory: 8Gi }, limits: { memory: 40Gi } }
   partitionCpuCapacity: 4
   partitionMemoryMb: 8192
 web:
   replicas: 2
   resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+
+# Email to the staff through the hospital's mail server. Emails never contain patient data.
+email:
+  host: ""                      # empty: no email is sent
+  port: 587
+  security: starttls            # starttls | tls | none
+  from: ""                      # for example siraloom@hospital.example
+  existingSecret: ""            # Secret with keys SMTP_USERNAME and SMTP_PASSWORD, when the mail server asks for them
+
+# Monitoring reads https://<host>/api/v1/metrics (Prometheus format) with a token.
+monitoring:
+  existingSecret: ""            # Secret with key METRICS_TOKEN (16 characters or more); empty: switched off
+
+# Direct line for HL7 v2 orders (MLLP) from the LIMS. FHIR and HTTPS orders need nothing here.
+lims:
+  enabled: false
+  port: 2575
+  allowedSources: ""            # addresses or networks of the LIMS, for example 10.20.0.15 or 10.20.0.0/24
+  keySecret: ""                 # existing Secret with LIMS_MLLP_KEY, an integration key made in Settings
+  tlsSecret: ""                 # existing TLS Secret (tls.crt, tls.key); empty: no encryption on this line
+  verifyClient: false           # true: the LIMS must show a certificate of the authority ca.crt in tlsSecret
+  serviceType: LoadBalancer     # or NodePort
+  serviceAnnotations: {}
 
 extraEnv: {}                    # additional SIRALOOM settings (KEY: value)

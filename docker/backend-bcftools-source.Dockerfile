@@ -6,7 +6,7 @@ ARG BCFTOOLS_WORKER_QUEUE
 ARG BCFTOOLS_PLATFORM=linux-64
 ARG BCFTOOLS_BUILDER_IMAGE=mambaorg/micromamba:2.3.1@sha256:6113627f42f39d065f116b8649e3f699ed2bbe076a58b64ae50fafb4acb8aaf3
 ARG BCFTOOLS_BASE_IMAGE=python:3.12-slim-trixie@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30
-ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261105T000000Z
+ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261225T000000Z
 ARG UV_VERSION=0.10.0
 ARG UV_ARCHIVE_SHA256_X86_64=230e328948c92dd1ebad83949c4d56e83813dfe9c6362a4c519e6a227973f1ae
 ARG UV_ARCHIVE_SHA256_AARCH64=c300afd5f2d31df039fe6a26a2d68a76b62832098c272a43e1e74ab9efd4fbd7
@@ -84,6 +84,7 @@ RUN set -eux \
         sleep "$((attempt * 10))"; \
     done \
     && test "$apt_update_succeeded" = 1 \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends ca-certificates libcairo2 libpango-1.0-0 libpangoft2-1.0-0 shared-mime-info fonts-noto-core postgresql-client \
     && test -s /etc/ssl/certs/ca-certificates.crt \
     && python -c 'import os, ssl; p=ssl.get_default_verify_paths(); expected=os.environ["SSL_CERT_FILE"]; assert p.cafile == expected, f"Python TLS CA file is {p.cafile}, expected {expected}"; assert os.path.isdir(os.environ["SSL_CERT_DIR"])' \

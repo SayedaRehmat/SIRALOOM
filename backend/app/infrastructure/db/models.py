@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -103,6 +105,7 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(Text)
     role: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text)
+    email_messages: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
@@ -166,6 +169,8 @@ class Case(Base):
     status: Mapped[str] = mapped_column(Text)
     clinical_context: Mapped[dict] = mapped_column(JSON, default=dict)
     language: Mapped[str] = mapped_column(Text, default="en")
+    # ROUTINE or URGENT (domain.analysis_queue): the order in which waiting analyses are started.
+    priority: Mapped[str] = mapped_column(Text, default="ROUTINE", server_default="ROUTINE")
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
@@ -317,6 +322,10 @@ class Analysis(Base):
     toolchain_htslib_version: Mapped[str] = mapped_column(Text, nullable=False, default=_default_toolchain_htslib_version)
     toolchain_queue: Mapped[str] = mapped_column(Text, nullable=False, default=_default_toolchain_queue)
     toolchain_snapshot: Mapped[dict] = mapped_column(JSON, default=_default_toolchain_snapshot, nullable=False)
+    # The candidate selection computed by the workflow (domain.candidate_scope); loaded only when asked for.
+    candidate_scope: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), deferred=True)
+    # Set when the bulk rows were removed (domain.analysis_archive): {status, by, at, kept, removed}.
+    archive: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (
         Index(
@@ -328,6 +337,14 @@ class Analysis(Base):
             postgresql_where=text("parent_analysis_id IS NOT NULL"),
         ),
     )
+
+class ArchivedVariant(Base):
+    """A variant of an archived analysis whose annotation was removed; keeps the laboratory's own counts right."""
+    __tablename__ = "archived_variants"
+    variant_id: Mapped[UUID] = mapped_column(ForeignKey("variants.id"), primary_key=True)
+    analysis_id: Mapped[UUID] = mapped_column(ForeignKey("analyses.id"), primary_key=True)
+    __table_args__ = (Index("ix_archived_variants_analysis", "analysis_id"),)
+
 
 class AnalysisDispatch(Base):
     """Durable publication intent for an analysis execution.
@@ -468,6 +485,10 @@ class AnalysisPartition(Base):
     status: Mapped[str] = mapped_column(Text, default="PENDING")
     input_artifact_id: Mapped[UUID | None] = mapped_column(ForeignKey("artifacts.id"))
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
+    # Genotype details of the partition's variants (megabytes); loaded only when asked for.
+    call_details: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), deferred=True)
+    # {chromosome: [lowest, highest position]}: which partition can hold a variant (domain.variant_manifest).
+    span: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     resource_class: Mapped[str] = mapped_column(Text, default="STANDARD")
     cpu_request: Mapped[float] = mapped_column(Float, default=1.0)
     memory_mb: Mapped[int] = mapped_column(Integer, default=1024)
@@ -536,13 +557,17 @@ class Annotation(Base):
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    # What candidate selection reads (domain.candidate_scope.scope_facts); NULL on rows written before it existed.
+    scope_facts: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    # The sample's genotype record, only for variants whose consequence can make them a candidate.
+    sample_call: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (
         # A governed annotation observation is unique for one analysis, canonical
         # variant, provider implementation, and exact registered resource release.
-        # The partial predicate preserves compatibility with legacy observations
-        # that predate resource provenance and have resource_id=NULL; new workflow
-        # writes always carry a governed resource_id.
+        # Legacy observations without a resource never conflict (NULLs are distinct).
+        # Not a partial index: questions that do not name the resource must be able to use it,
+        # otherwise the same variants of every earlier analysis are read.
         Index(
             "uq_annotations_observation_identity",
             "analysis_id",
@@ -552,9 +577,9 @@ class Annotation(Base):
             "resource_id",
             "resource_version",
             unique=True,
-            sqlite_where=text("resource_id IS NOT NULL"),
-            postgresql_where=text("resource_id IS NOT NULL"),
         ),
+        # Keyset pagination of one analysis's annotations (evidence building over a whole genome).
+        Index("ix_annotations_analysis_created_id", "analysis_id", "created_at", "id"),
     )
 
 class Resource(Base):
@@ -897,7 +922,11 @@ class Evidence(Base):
     created_by_id: Mapped[str] = mapped_column(Text)
     evidence_fingerprint: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    __table_args__ = (UniqueConstraint("analysis_id", "evidence_fingerprint"),)
+    __table_args__ = (
+        UniqueConstraint("analysis_id", "evidence_fingerprint"),
+        # Per-variant lookups in evidence building and ACMG assessment (migration 0071).
+        Index("ix_evidence_analysis_variant", "analysis_id", "variant_id"),
+    )
 
 
 class ACMGSourceAssertion(Base):
@@ -1289,6 +1318,7 @@ class Notification(Base):
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    emailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WorkflowDecisionRecord(Base):
@@ -1435,3 +1465,49 @@ class LaboratoryPolicy(Base):
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     approved_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class IntegrationCredential(Base):
+    """A machine credential for the laboratory's LIMS or interface engine (only its SHA-256 is stored)."""
+    __tablename__ = "integration_credentials"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    key_sha256: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    key_prefix: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class IntegrationMessage(Base):
+    """An order received from, or a result sent to, the laboratory's LIMS / hospital system.
+
+    Inbound messages are idempotent on (organization, direction, control id): a resent order returns the
+    original acknowledgement and never creates a second case. Outbound results are retried until the
+    receiver acknowledges them.
+    """
+    __tablename__ = "integration_messages"
+    __table_args__ = (UniqueConstraint("organization_id", "direction", "control_id", name="uq_integration_message"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    direction: Mapped[str] = mapped_column(Text, nullable=False)          # INBOUND | OUTBOUND
+    protocol: Mapped[str] = mapped_column(Text, nullable=False)           # HL7V2 | FHIR
+    message_type: Mapped[str] = mapped_column(Text, nullable=False)
+    control_id: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)             # ACCEPTED | REJECTED | PENDING | DELIVERED | FAILED
+    case_id: Mapped[UUID | None] = mapped_column(ForeignKey("cases.id"))
+    report_id: Mapped[UUID | None] = mapped_column(ForeignKey("reports.id"))
+    placer_order_number: Mapped[str | None] = mapped_column(Text)
+    payload: Mapped[str] = mapped_column(Text, nullable=False)
+    response: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+# Part of the same schema wherever the models are used.
+from backend.app.infrastructure.db import candidate_set_asides, data_source_installs, patient_erasures  # noqa: E402,F401

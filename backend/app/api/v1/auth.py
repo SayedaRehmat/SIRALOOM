@@ -54,7 +54,66 @@ def session(principal: Principal = Depends(get_current_principal), db: Session =
         "user_id": str(principal.user_id), "organization_id": str(principal.organization_id),
         "role": principal.role, "subject": principal.subject, "email": principal.email,
         "entitlement": entitlement.as_dict() if entitlement else None,
+        "security": _session_security(db, principal),
+        "email_messages": _email_choice(db, principal),
     }
+
+
+def _email_choice(db: Session, principal: Principal) -> dict:
+    from backend.app.application import email_messages
+
+    user = db.get(User, principal.user_id)
+    return {"set_up": email_messages.configured(), "wanted": bool(user and user.email_messages), "address": user.email if user else None}
+
+
+class EmailChoice(BaseModel):
+    wanted: bool
+
+
+@router.put("/email-messages")
+def choose_email_messages(payload: EmailChoice, principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Each person decides whether SIRALOOM also writes to them by email."""
+    user = db.get(User, principal.user_id)
+    user.email_messages = payload.wanted
+    db.commit()
+    return _email_choice(db, principal)
+
+
+@router.post("/email-messages/test")
+def test_email(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Sends a test message to the person who asks, and says in plain words what is wrong when it cannot."""
+    import smtplib
+
+    from backend.app.application import email_messages
+
+    if principal.role not in {"platform_admin", "organization_admin", "lab_director", "bioinformatician"}:
+        raise HTTPException(status_code=403, detail="Role is not permitted for this operation")
+    if not email_messages.configured():
+        raise HTTPException(status_code=409, detail="Email is not set up. Fill in SMTP_HOST and MAIL_FROM in the settings of the installation.")
+    address = db.scalar(select(User.email).where(User.id == principal.user_id))
+    if not address:
+        raise HTTPException(status_code=409, detail="Your account has no email address.")
+    try:
+        email_messages.send_test(address)
+    except (OSError, smtplib.SMTPException) as exc:
+        raise HTTPException(status_code=502, detail=email_messages.reason(exc)) from exc
+    return {"sent_to": address}
+
+
+def _session_security(db: Session, principal: Principal) -> dict:
+    """What the pages need to know: whether signing asks for the password, and whether a second step must be set up."""
+    from backend.app.auth import local_auth, second_factor
+    from backend.app.domain.laboratory_policy import sign_in_security
+    from backend.app.infrastructure.db.local_identity import LocalCredential
+
+    if not str(principal.subject).startswith(local_auth.SUBJECT_PREFIX):
+        return {"built_in_account": False, "password_at_signing": False, "second_factor": False, "second_factor_setup_required": False}
+    rules = sign_in_security(db, principal.organization_id)
+    credential = db.get(LocalCredential, local_auth.credential_id_from_subject(principal.subject))
+    active = credential is not None and second_factor.is_active(credential)
+    return {"built_in_account": True, "password_at_signing": rules["password_at_signing"], "second_factor": active,
+            "second_factor_setup_required": rules["second_factor_required"] and not active,
+            "recovery_codes_left": len(credential.recovery_codes or []) if active else 0}
 
 
 def _authenticate_bearer(authorization: str | None) -> tuple[str, dict]:
@@ -472,6 +531,19 @@ def accept_invitation_for_identity(db: Session, *, subject: str, claims: dict, t
     }
 
 
+@router.get("/invitations")
+def list_pending_invitations(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Invitations nobody has accepted yet. The secret link itself is never shown again."""
+    if principal.role not in {"organization_admin", "lab_director"}:
+        raise HTTPException(status_code=403, detail="Your organization role is not authorized to list invitations")
+    now = datetime.now(timezone.utc)
+    rows = db.scalars(select(OrganizationInvitation).where(
+        OrganizationInvitation.organization_id == principal.organization_id, OrganizationInvitation.status == "PENDING",
+    ).order_by(OrganizationInvitation.created_at.desc())).all()
+    return [{"invitation_id": str(r.id), "email": r.email, "role": r.role, "expires_at": _as_utc(r.expires_at).isoformat()}
+            for r in rows if _as_utc(r.expires_at) > now]
+
+
 @router.post("/invitations/{invitation_id}/revoke")
 def revoke_organization_invitation(
     invitation_id: str,
@@ -633,6 +705,8 @@ def update_organization_membership(
         raise HTTPException(status_code=404, detail="Membership not found")
     if target.user_id == current_principal.user_id and payload.status in {"SUSPENDED", "REVOKED"}:
         raise HTTPException(status_code=409, detail="You cannot suspend or revoke your own active membership")
+    if target.user_id == current_principal.user_id and payload.role is not None and payload.role != target.role:
+        raise HTTPException(status_code=409, detail="You cannot change your own role; ask another administrator or director")
     _ensure_membership_admin_hierarchy(current_principal.role, target.role)
 
     effective_role = payload.role if payload.role is not None else target.role

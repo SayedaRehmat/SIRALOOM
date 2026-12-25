@@ -3,7 +3,7 @@
 Every clinical laboratory keeps an internal variant database. Before classifying a variant, the
 scientist checks whether the lab has already classified it (and how, when, in which case), and how
 many of the lab's cases carry it: a variant seen in many unrelated cases is either common in the
-lab's population or a recurrent technical artefact. Commercial interpretation platforms show both.
+lab's population or a recurrent technical artifact. Commercial interpretation platforms show both.
 
 SIRALOOM variant identifiers are stable across analyses (a UUID derived from the canonical
 build/chrom/pos/ref/alt key), so both questions are answered from the organization's own records.
@@ -18,9 +18,35 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 
+def _written_reasons(db: Session, classification) -> dict[str, str]:
+    from backend.app.infrastructure.db.models import ACMGAssessment
+
+    rows = db.execute(select(ACMGAssessment.criterion, ACMGAssessment.final_assessment).where(
+        ACMGAssessment.analysis_id == classification.analysis_id, ACMGAssessment.variant_id == classification.variant_id,
+        ACMGAssessment.state.in_(("ACCEPTED", "MODIFIED"))))
+    return {criterion: str(final["reason"]) for criterion, final in rows if isinstance(final, dict) and final.get("reason")}
+
+
+def _earlier_decision(metadata: dict, *, same_case: bool, reasons: dict | None = None) -> dict:
+    """What was decided then. The text written for one patient is offered again for that patient only."""
+    reported = dict(metadata.get("reported") or {})
+    if reported.get("inheritance"):
+        reported["condition_inheritance"] = reported.pop("inheritance")  # the field name of the review form
+    if same_case:
+        reported["interpretation"] = metadata.get("interpretation_summary")
+    else:
+        reported.pop("recommendation", None)
+    return {
+        "criteria": [{"criterion": c.get("criterion"), "strength": c.get("strength"),
+                      "reason": (reasons or {}).get(c.get("criterion"))} for c in metadata.get("criterion_snapshot") or []],
+        "reported": {k: v for k, v in reported.items() if v},
+    }
+
+
 def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None = None) -> dict[str, dict]:
     """Per variant: the lab's latest signed classification elsewhere, and the number of other cases carrying it."""
     from backend.app.infrastructure.db.models import Analysis, Annotation, Case, Classification
+    from backend.app.domain.analysis_archive import variant_analysis_pairs
 
     analysis = db.get(Analysis, analysis_id)
     if analysis is None:
@@ -28,6 +54,7 @@ def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None =
     case = db.get(Case, analysis.case_id)
     if case is None:
         return {}
+    variant_ids_given = variant_ids is not None and len(variant_ids) <= 50  # one variant or a short list, not the whole table
     if variant_ids is None:
         variant_ids = list(db.scalars(
             select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id).distinct()
@@ -38,19 +65,20 @@ def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None =
 
     for start in range(0, len(variant_ids), 1000):
         chunk = variant_ids[start:start + 1000]
+        seen = variant_analysis_pairs(chunk)
         counts = db.execute(
-            select(Annotation.variant_id, func.count(func.distinct(Analysis.case_id)))
-            .join(Analysis, Analysis.id == Annotation.analysis_id)
+            select(seen.c.variant_id, func.count(func.distinct(Analysis.case_id)))
+            .join(Analysis, Analysis.id == seen.c.analysis_id)
             .join(Case, Case.id == Analysis.case_id)
-            .where(Annotation.variant_id.in_(chunk), Case.organization_id == case.organization_id,
+            .where(Case.organization_id == case.organization_id,
                    Analysis.case_id != analysis.case_id)
-            .group_by(Annotation.variant_id)
+            .group_by(seen.c.variant_id)
         ).all()
         for variant_id, n in counts:
             history[str(variant_id)]["lab_case_count"] = int(n)
 
         prior = db.execute(
-            select(Classification, Case.case_identifier)
+            select(Classification, Case.case_identifier, Case.id)
             .join(Analysis, Analysis.id == Classification.analysis_id)
             .join(Case, Case.id == Analysis.case_id)
             .where(Classification.variant_id.in_(chunk), Case.organization_id == case.organization_id,
@@ -59,7 +87,7 @@ def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None =
             .order_by(Classification.approved_at.desc().nullslast(), Classification.created_at.desc())
         ).all()
         seen: dict[str, set] = defaultdict(set)
-        for classification, case_identifier in prior:
+        for classification, case_identifier, case_id in prior:
             key = str(classification.variant_id)
             if classification.analysis_id in seen[key]:
                 continue  # latest version per analysis only
@@ -71,6 +99,9 @@ def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None =
                 "specification_id": classification.specification_id,
                 "specification_version": classification.specification_version,
                 "approved_at": classification.approved_at.isoformat() if classification.approved_at else None,
+                "same_case": case_id == analysis.case_id,
+                **_earlier_decision(classification.metadata_json or {}, same_case=case_id == analysis.case_id,
+                                    reasons=_written_reasons(db, classification) if case_id == analysis.case_id and variant_ids_given else {}),
             })
     for item in history.values():
         prior = item["lab_prior_classifications"]

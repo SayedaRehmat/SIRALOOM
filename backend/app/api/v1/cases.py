@@ -3,10 +3,13 @@ import hashlib
 import json
 from uuid import UUID, uuid4
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from backend.app.auth.authorization import (
     CASE_WRITE_ROLES,
@@ -16,16 +19,103 @@ from backend.app.auth.authorization import (
     require_role,
 )
 from backend.app.auth.principal import Principal, get_current_principal
+from backend.app.domain.analysis_archive import archive_public
 from backend.app.domain.case_change import create_case_change_candidates
+from backend.app.domain.clinical_input_snapshot import clinical_changes_since
 from backend.app.domain.case_workspace import CaseUpdate, SpecimenCreate, SpecimenPloidyEvidenceCreate
 from backend.app.domain.sample_ploidy_policy import PloidyPolicyValidationError, parse_sample_ploidy_evidence
 from backend.app.domain.enums import CaseStatus
+from backend.app.domain.order_cancellation import cancellation, keep_lims_order
 from backend.app.domain.schemas import CaseCreate
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import Analysis, Assay, Case, CaseAccessGrant, Specimen, SpecimenPloidyEvidenceRevision
 from backend.app.infrastructure.db.session import get_db
 
 router = APIRouter(prefix="/cases", tags=["cases"])
+
+
+LIST_BATCH = 1000
+# Without the configuration: it holds the whole resource plan of an analysis.
+LIST_COLUMNS = (Analysis.case_id, Analysis.status, Analysis.analysis_version, Analysis.analysis_type, Analysis.workflow_id, Analysis.workflow_version,
+                Analysis.reference_build, Analysis.created_at, Analysis.archive)
+
+
+def _case_list(db: Session, cases: list[Case]) -> list[dict]:
+    """All cases for the lists, with a few questions to the database instead of several for each case (measured: 1,000
+    cases took two seconds, so a laboratory with 10,000 would have waited twenty). What only an open case shows, the
+    assays, the gene panel and later clinical changes, is left to the page of the case."""
+    from backend.app.application.work_dashboard import case_stage, ready_for_signature, waiting_for_director
+    from backend.app.infrastructure.db.models import Report
+
+    result = []
+    for start in range(0, len(cases), LIST_BATCH):
+        batch = cases[start:start + LIST_BATCH]
+        ids = [case.id for case in batch]
+        specimens: dict[UUID, list] = {}
+        for specimen in db.scalars(select(Specimen).where(Specimen.case_id.in_(ids)).order_by(Specimen.created_at)):
+            specimens.setdefault(specimen.case_id, []).append(specimen)
+        analyses: dict[UUID, list] = {}
+        for analysis in db.scalars(select(Analysis).options(load_only(*LIST_COLUMNS, raiseload=True)).where(
+                Analysis.case_id.in_(ids)).order_by(Analysis.created_at.desc())):
+            analyses.setdefault(analysis.case_id, []).append(analysis)
+        latest = {case_id: rows[0] for case_id, rows in analyses.items()}
+        reports: dict[UUID, set] = {}
+        for analysis_id, status in db.execute(select(Report.analysis_id, Report.status).where(
+                Report.analysis_id.in_([a.id for a in latest.values()])).distinct()):
+            reports.setdefault(analysis_id, set()).add(status)
+        drafts = [analysis_id for analysis_id, statuses in reports.items() if "DRAFT" in statuses]
+        signable = ready_for_signature(db, drafts) if drafts else set()
+        director = waiting_for_director(db, ids)
+        for case in batch:
+            newest = latest.get(case.id)
+            statuses = reports.get(newest.id, set()) if newest else set()
+            if newest and newest.id not in signable:
+                statuses = statuses - {"DRAFT"}
+            stage = case_stage(str(newest.status) if newest else None, statuses)
+            if stage == "NO_ANALYSIS":
+                stage = "DIRECTOR_ACCEPTANCE" if case.id in director else str(case.status)
+            result.append({**_case_fields(case, stage), "specimens": [_specimen_fields(s) for s in specimens.get(case.id, [])],
+                           "analyses": [_analysis_fields(a) for a in analyses.get(case.id, [])]})
+    return result
+
+
+def _case_fields(case: Case, stage: str) -> dict:
+    return {
+        "case_id": str(case.id), "case_identifier": case.case_identifier, "organization_id": str(case.organization_id),
+        "status": case.status, "stage": stage, "priority": case.priority, "order_cancelled": cancellation(case), "language": case.language,
+        "clinical_context": case.clinical_context or {}, "created_by": str(case.created_by),
+        "created_at": case.created_at.isoformat(), "updated_at": case.updated_at.isoformat(),
+    }
+
+
+def _specimen_fields(s: Specimen) -> dict:
+    return {
+        "specimen_id": str(s.id), "specimen_identifier": s.specimen_identifier, "specimen_type": s.specimen_type,
+        "collection_datetime": s.collection_datetime.isoformat() if s.collection_datetime else None,
+        "received_datetime": s.received_datetime.isoformat() if s.received_datetime else None, "metadata": s.metadata_json or {},
+    }
+
+
+def _analysis_fields(a: Analysis) -> dict:
+    return {
+        "analysis_id": str(a.id), "status": a.status, "analysis_version": a.analysis_version, "analysis_type": a.analysis_type,
+        "workflow_id": a.workflow_id, "workflow_version": a.workflow_version, "reference_build": a.reference_build,
+        "created_at": a.created_at.isoformat(), "archive": archive_public(a.archive),
+    }
+
+
+def _stage(db: Session, case: Case, latest: Analysis | None) -> str:
+    """Where the case is now (the stored status only follows the intake and stays at "ready for analysis")."""
+    from backend.app.application.work_dashboard import case_stage, ready_for_signature, waiting_for_director
+    from backend.app.infrastructure.db.models import Report
+
+    statuses = set(db.scalars(select(Report.status).where(Report.analysis_id == latest.id)).all()) if latest else set()
+    if "DRAFT" in statuses and latest.id not in ready_for_signature(db, [latest.id]):
+        statuses.discard("DRAFT")
+    stage = case_stage(str(latest.status) if latest else None, statuses)
+    if stage != "NO_ANALYSIS":
+        return stage
+    return "DIRECTOR_ACCEPTANCE" if waiting_for_director(db, [case.id]) else str(case.status)
 
 
 def _case_payload(db: Session, case: Case) -> dict:
@@ -40,25 +130,23 @@ def _case_payload(db: Session, case: Case) -> dict:
         .order_by(Assay.name, Assay.version)
     ).all()
     return {
-        "case_id": str(case.id), "case_identifier": case.case_identifier, "organization_id": str(case.organization_id),
-        "status": case.status, "language": case.language, "clinical_context": case.clinical_context or {},
-        "created_by": str(case.created_by), "created_at": case.created_at.isoformat(), "updated_at": case.updated_at.isoformat(),
+        **_case_fields(case, _stage(db, case, analyses[0] if analyses else None)),
         "assays": [{
             "assay_id": str(assay.id), "name": assay.name,
             "version": assay.version, "assay_type": assay.assay_type,
             "has_qc_rules": bool((assay.configuration or {}).get("rules")),
         } for assay in assays],
-        "specimens": [{
-            "specimen_id": str(s.id), "specimen_identifier": s.specimen_identifier, "specimen_type": s.specimen_type,
-            "collection_datetime": s.collection_datetime.isoformat() if s.collection_datetime else None,
-            "received_datetime": s.received_datetime.isoformat() if s.received_datetime else None, "metadata": s.metadata_json or {},
-        } for s in specimens],
-        "analyses": [{
-            "analysis_id": str(a.id), "status": a.status, "analysis_type": a.analysis_type,
-            "workflow_id": a.workflow_id, "workflow_version": a.workflow_version, "reference_build": a.reference_build,
-            "created_at": a.created_at.isoformat(),
-        } for a in analyses],
+        "specimens": [_specimen_fields(s) for s in specimens],
+        "analyses": [{**_analysis_fields(a), "gene_panel": _analysis_panel(a), "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else []} for a in analyses],
     }
+
+
+def _analysis_panel(analysis: Analysis) -> dict | None:
+    """The gene panels an analysis was limited to, or None when every gene was interpreted."""
+    scope = (analysis.configuration or {}).get("interpretation_panel")
+    if not isinstance(scope, dict) or not scope.get("restricted"):
+        return None
+    return {"names": [f"{p.get('name')} v{p.get('version')}" for p in scope.get("panels") or []], "gene_count": len(scope.get("genes") or [])}
 
 
 def _existing_case_create_response(existing: Case, payload: CaseCreate, principal: Principal, db: Session) -> dict:
@@ -122,7 +210,7 @@ def create(payload: CaseCreate, db: Session = Depends(get_db), principal: Princi
 @router.get("")
 def list_cases(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     rows = db.scalars(select(Case).where(case_access_predicate(principal)).order_by(Case.updated_at.desc())).all()
-    return [_case_payload(db, case) for case in rows]
+    return _case_list(db, list(rows))
 
 
 @router.get("/{case_id}")
@@ -152,6 +240,8 @@ def update_case(case_id: UUID, payload: CaseUpdate, db: Session = Depends(get_db
     # clinical question, so editing them does not propose reanalysis of completed analyses.
     def _interpretive(context):
         return {k: v for k, v in (context or {}).items() if k not in IDENTITY_CONTEXT_KEYS}
+    if payload.clinical_context is not None:
+        payload.clinical_context = keep_lims_order(payload.clinical_context, case.clinical_context)
     clinical_context_changed = payload.clinical_context is not None and _interpretive(payload.clinical_context) != _interpretive(case.clinical_context)
     if payload.language is not None:
         case.language = payload.language
@@ -172,6 +262,57 @@ def update_case(case_id: UUID, payload: CaseUpdate, db: Session = Depends(get_db
         )
     db.commit()
     return _case_payload(db, case)
+
+
+class ContinueCancelledOrder(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/{case_id}/continue-cancelled-order")
+def continue_cancelled_order(case_id: UUID, payload: ContinueCancelledOrder, db: Session = Depends(get_db),
+                             principal: Principal = Depends(get_current_principal)):
+    """The hospital withdrew the order, but the laboratory decides to go on (for example a mistaken cancellation)."""
+    case = db.get(Case, case_id, with_for_update=True)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    require_case_permission(case, principal, db, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    entry = cancellation(case)
+    if entry is None:
+        raise HTTPException(status_code=409, detail="The order of this case is not canceled")
+    decision = {"at": datetime.now(UTC).isoformat(), "by": str(principal.user_id), "reason": payload.reason.strip()}
+    order = {**case.clinical_context["lims_order"], "cancelled": {**entry, "continued": decision}}
+    case.clinical_context = {**case.clinical_context, "lims_order": order}
+    AuditService(db).record(
+        event_type="CANCELLED_ORDER_CONTINUED", case_id=case.id, analysis_id=None, actor_type="HUMAN",
+        actor_id=str(principal.user_id), subject_type="CASE", subject_id=str(case.id), operation="UPDATE",
+        before_state={"cancelled": entry}, after_state={"continued": decision}, reason=decision["reason"],
+    )
+    db.commit()
+    return _case_payload(db, case)
+
+
+class CasePriority(BaseModel):
+    priority: Literal["URGENT", "ROUTINE"]
+
+
+@router.post("/{case_id}/priority")
+def set_case_priority(case_id: UUID, payload: CasePriority, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Urgent cases that wait are started before routine ones; nothing about the interpretation changes."""
+    case = db.get(Case, case_id, with_for_update=True)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    require_case_permission(case, principal, db, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    if case.priority != payload.priority:
+        before, case.priority = case.priority, payload.priority
+        AuditService(db).record(
+            event_type="CASE_PRIORITY_CHANGED", case_id=case.id, analysis_id=None, actor_type="HUMAN",
+            actor_id=str(principal.user_id), subject_type="CASE", subject_id=str(case.id), operation="UPDATE",
+            before_state={"priority": before}, after_state={"priority": case.priority},
+        )
+    db.commit()
+    return {"case_id": str(case.id), "priority": case.priority}
 
 
 @router.post("/{case_id}/specimens", status_code=201)
@@ -201,17 +342,41 @@ def create_specimen(case_id: UUID, payload: SpecimenCreate, db: Session = Depend
         if existing_sample is not None and existing_sample != declared_sample:
             raise HTTPException(status_code=422, detail="vcf_sample_name conflicts with specimen metadata")
         specimen_metadata["vcf_sample_name"] = declared_sample
-    specimen = Specimen(
+    duplicate_detail = "A specimen with this identifier already exists in the case"
+    ordered = None
+    if payload.completes_specimen_id is not None:
+        ordered = db.get(Specimen, payload.completes_specimen_id)
+        if ordered is None or ordered.case_id != case.id:
+            raise HTTPException(status_code=404, detail="Specimen not found")
+        if (ordered.metadata_json or {}).get("vcf_sample_name"):
+            raise HTTPException(status_code=409, detail="This specimen already has the sample name of its VCF")
+        if not specimen_metadata.get("vcf_sample_name"):
+            raise HTTPException(status_code=422, detail="vcf_sample_name is required")
+    if payload.specimen_identifier and db.scalar(select(Specimen.id).where(
+        Specimen.case_id == case.id, Specimen.specimen_identifier == payload.specimen_identifier,
+        *([Specimen.id != ordered.id] if ordered is not None else []),
+    )) is not None:
+        raise HTTPException(status_code=409, detail=duplicate_detail)
+    before = {"specimen_identifier": ordered.specimen_identifier, "specimen_type": ordered.specimen_type} if ordered is not None else None
+    if ordered is not None:
+        ordered.specimen_identifier = payload.specimen_identifier
+        ordered.specimen_type = payload.specimen_type or ordered.specimen_type
+        ordered.collection_datetime = payload.collection_datetime or ordered.collection_datetime
+        ordered.received_datetime = payload.received_datetime or ordered.received_datetime
+        ordered.metadata_json = {**(ordered.metadata_json or {}), **specimen_metadata}
+    specimen = ordered if ordered is not None else Specimen(
         id=uuid4(), case_id=case.id, specimen_identifier=payload.specimen_identifier, specimen_type=payload.specimen_type,
         collection_datetime=payload.collection_datetime, received_datetime=payload.received_datetime, metadata_json=specimen_metadata,
     )
-    db.add(specimen)
-    AuditService(db).record(
-        event_type="SPECIMEN_REGISTERED", case_id=case.id, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
-        subject_type="SPECIMEN", subject_id=str(specimen.id), operation="CREATE",
-        after_state={"specimen_identifier": specimen.specimen_identifier, "specimen_type": specimen.specimen_type, "vcf_sample_name": specimen_metadata.get("vcf_sample_name")},
-    )
     try:
+        # The audit record flushes the session, so a concurrent duplicate surfaces here as well as at commit.
+        db.add(specimen)
+        AuditService(db).record(
+            event_type="SPECIMEN_REGISTERED" if ordered is None else "SPECIMEN_COMPLETED",
+            case_id=case.id, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
+            subject_type="SPECIMEN", subject_id=str(specimen.id), operation="CREATE" if ordered is None else "UPDATE", before_state=before,
+            after_state={"specimen_identifier": specimen.specimen_identifier, "specimen_type": specimen.specimen_type, "vcf_sample_name": specimen_metadata.get("vcf_sample_name")},
+        )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -220,10 +385,7 @@ def create_specimen(case_id: UUID, payload: SpecimenCreate, db: Session = Depend
             Specimen.specimen_identifier == payload.specimen_identifier,
         ))
         if existing is not None:
-            raise HTTPException(
-                status_code=409,
-                detail="A specimen with this identifier already exists in the case",
-            ) from exc
+            raise HTTPException(status_code=409, detail=duplicate_detail) from exc
         raise
     return {"specimen_id": str(specimen.id), "case_id": str(case.id), "specimen_identifier": specimen.specimen_identifier, "specimen_type": specimen.specimen_type, "vcf_sample_name": specimen_metadata.get("vcf_sample_name")}
 
@@ -311,6 +473,7 @@ def record_specimen_ploidy_evidence(
     )
     version = (latest.version if latest else 0) + 1
     audit_event_id = AuditService(db).record(
+        write_now=True,
         event_type="SPECIMEN_PLOIDY_EVIDENCE_RECORDED",
         case_id=case.id,
         analysis_id=None,

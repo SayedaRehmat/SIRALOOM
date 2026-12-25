@@ -1,6 +1,6 @@
 {
   "schema": "siraloom.compatibility-catalog.v1",
-  "updated": "2026-12-04",
+  "updated": "2026-12-15",
   "notes": "Each entry pins a tool runtime to the data releases it is documented to work with. SIRALOOM refuses to qualify a resource whose tool/data pairing is not listed here. Sources: Ensembl VEP documentation (cache version must equal VEP release), Exomiser data-release announcements (compatible CLI versions), gnomAD release notes.",
   "vep": [
     {"runtime": "ensembl-vep", "package_version": "116.3", "reported_version": "116.3", "release": 116, "cache_versions": [116], "assemblies": ["GRCh38", "GRCh37"], "lock": "configs/bioinformatics/profiles/ensembl-vep-116.3-linux-64.lock", "status": "QUALIFIED_DEFAULT"},
@@ -10,8 +10,8 @@
     {"runtime": "ensembl-vep", "package_version": "112.0", "reported_version": "112.0", "release": 112, "cache_versions": [112], "assemblies": ["GRCh38", "GRCh37"], "lock": "configs/bioinformatics/profiles/ensembl-vep-112.0-linux-64.lock", "status": "BUILDABLE"}
   ],
   "exomiser": [
-    {"data_release": "2609", "cli_versions": ["15.1.0", "15.0.0", "14.1.0", "14.0.0"], "java_minimum": 21, "assemblies": ["GRCh38", "GRCh37"]},
-    {"data_release": "2602", "cli_versions": ["15.0.0", "14.1.0", "14.0.0"], "java_minimum": 21, "assemblies": ["GRCh38", "GRCh37"]}
+    {"data_release": "2512", "cli_versions": ["15.1.0"], "java_minimum": 21, "assemblies": ["GRCh38", "GRCh37"], "verified": "Exomiser 15.1.0 with 2512_hg38/2512_phenotype from data.monarchinitiative.org, run on the validation laboratory (December 2026)"},
+    {"data_release": "2406", "cli_versions": ["14.0.0"], "java_minimum": 17, "assemblies": ["GRCh38", "GRCh37"], "verified": "data.monarchinitiative.org/exomiser/latest ships 2406 data with exomiser-cli-14.0.0"}
   ],
   "gnomad": [
     {"release": "4.1", "dataset": "joint", "field_suffix": "_joint", "assemblies": ["GRCh38"], "required_fields": ["AC_joint", "AN_joint", "AF_joint", "AC_joint_mid", "AN_joint_mid", "fafmax_faf95_max_joint", "fafmax_faf95_max_gen_anc_joint"]},

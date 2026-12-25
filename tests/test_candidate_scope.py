@@ -168,3 +168,143 @@ def test_panel_restricts_scope_in_all_variants_mode(tmp_path):
         db.commit()
         scope = compute_candidate_scope(db, a)
     assert scope.includes(intronic_in_panel) and not scope.includes(coding_outside)
+
+
+def test_scope_facts_decide_exactly_like_the_full_annotation():
+    from itertools import product
+
+    from backend.app.domain.candidate_scope import scope_facts, scope_reason, variant_genes
+
+    effects = [{}, {"effect": "missense_variant"}, {"consequence": "intron_variant"},
+               {"effect": "", "most_severe_consequence": "stop_gained"}, {"effect": "splice_region_variant&intron_variant"}]
+    genes = [{}, {"gene": {"symbol": "BRCA1", "id": "ENSG1"}}, {"gene": {"symbol": None}, "gene_symbol": "tp53"},
+             {"gene": "MLH1"}, {"symbol": "PTEN"}]
+
+    def effect(n):
+        return n.get("effect") or n.get("consequence") or n.get("most_severe_consequence") or ""
+
+    for e, g, extra in product(effects, genes, ({}, {"annotation_quarantine": {"reason": "too long"}})):
+        full = {**e, **g, **extra, "transcripts": [{"id": "ENST1"}], "scores": {"revel": 0.9}}
+        facts = scope_facts(full)
+        assert variant_genes(facts) == variant_genes(full)
+        assert bool(facts.get("annotation_quarantine")) == bool(full.get("annotation_quarantine"))
+        for af in (None, 0.0001, 0.2):
+            assert (scope_reason("CLINICAL_CANDIDATES", 0.01, effect(facts), af, variant_genes(facts), {"BRCA1", "TP53"})
+                    == scope_reason("CLINICAL_CANDIDATES", 0.01, effect(full), af, variant_genes(full), {"BRCA1", "TP53"}))
+        assert "transcripts" not in facts and "scores" not in facts
+
+
+def test_kept_selection_is_reused_until_the_settings_change(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from backend.app.domain import candidate_scope as cs
+
+    calls = []
+    chosen = frozenset({uuid4(), uuid4()})
+
+    def select(db, analysis, mode, threshold, panel):
+        calls.append((mode, threshold))
+        return cs.CandidateScope(mode, threshold, chosen, 10, 2, 5, 3, 0, 0)
+
+    monkeypatch.setattr(cs, "_select_candidates", select)
+    db = SimpleNamespace(commit=lambda: None)
+    scope = {"mode": "CLINICAL_CANDIDATES", "max_population_frequency": 0.01}
+    analysis = SimpleNamespace(configuration={"candidate_scope": scope}, candidate_scope=None)
+    first = cs.compute_candidate_scope(db, analysis, refresh=True)
+    assert cs.compute_candidate_scope(db, analysis) == first and len(calls) == 1
+    analysis.configuration = {"candidate_scope": {**scope, "max_population_frequency": 0.05}}
+    cs.compute_candidate_scope(db, analysis)
+    assert calls[-1][1] == 0.05 and len(calls) == 2          # other cut-off: never the kept answer
+    analysis.configuration = {"candidate_scope": scope}
+    cs.compute_candidate_scope(db, analysis, refresh=True)   # annotated again: recomputed
+    assert len(calls) == 3
+
+
+def test_known_disease_variant_stays_a_candidate_when_common_or_intronic(tmp_path):
+    """HFE p.Cys282Tyr is above 5% in some populations; CFTR c.3718-2477C>T is deep in an intron."""
+    from backend.app.domain.candidate_scope import mark_known_disease_variants
+    from backend.app.infrastructure.db.models import Evidence, Variant
+    from backend.app.reporting.variant_report import build_variant_rows, variant_table_page
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'k.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        ids = {}
+        for name, position, effect, af in (("splice", 5, "splice_region_variant", None), ("missense", 10, "missense_variant", 0.001),
+                                           ("hfe", 20, "missense_variant", 0.06), ("cftr", 30, "intron_variant", None),
+                                           ("common", 40, "missense_variant", 0.3)):
+            ids[name] = vid = _variant(db, a, effect, af)
+            db.add(Variant(id=vid, genome_build="GRCh38", chromosome="chr6", position=position, reference="G", alternate="A",
+                           normalization_status="NORMALIZED", identifiers={}, canonical_key=f"GRCh38:6:{position}:G:A"))
+        db.add(Evidence(id=uuid4(), analysis_id=a.id, variant_id=ids["hfe"], evidence_type="CLINICAL_DATABASE", statement="s",
+                        direction="NEUTRAL", source_record_id="VCV:VCV000000009.1", observation_ids=[], created_by_type="SERVICE",
+                        created_by_id="t", request_metadata={}, evidence_fingerprint="f",
+                        payload={"classification": "Pathogenic; other", "review_status": "criteria provided, multiple submitters"}))
+        db.commit()
+        assert not compute_candidate_scope(db, a).includes(ids["hfe"])
+        assert mark_known_disease_variants(db, a, ["GRCh38:6:20:G:A", "GRCh38:6:30:G:A", "GRCh38:1:1:A:C"]) == 2
+        scope = compute_candidate_scope(db, a)
+        assert scope.variant_ids == {ids["splice"], ids["missense"], ids["hfe"], ids["cftr"]}
+        rows = {r["variant_id"]: r for r in build_variant_rows(db, a.id)}
+        assert rows[str(ids["cftr"])]["interpretation_scope"] == "IN_SCOPE"
+        assert rows[str(ids["common"])]["interpretation_scope"] == "OUT_OF_SCOPE_COMMON"
+        assert rows[str(ids["hfe"])]["clinvar_significance"] == "Pathogenic; other"
+        page = variant_table_page(db, a.id)
+        assert page["total"] == 4
+
+
+def test_reading_order_and_known_pathogenic_words(monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.app.reporting import variant_report as vr
+
+    a, b, c, d = (uuid4() for _ in range(4))
+    effects = {a: "splice_region_variant", b: "missense_variant", c: "stop_gained", d: "intron_variant"}
+    monkeypatch.setattr(vr, "clinvar_by_variant", lambda *_: {d: ("Likely pathogenic", "")})
+    db = SimpleNamespace(execute=lambda _q: [(v, {"effect": e}) for v, e in effects.items()])
+    assert vr.reading_order(db, uuid4(), [a, b, c, d]) == [d, c, b, a]
+    assert vr.is_known_pathogenic("PATHOGENIC/LIKELY_PATHOGENIC")
+    assert not vr.is_known_pathogenic("Conflicting classifications of pathogenicity") and not vr.is_known_pathogenic(None)
+
+
+def test_report_reads_population_rows_with_their_source(tmp_path):
+    """Every report with a frequency failed: the query returned the observation without its source."""
+    from backend.app.reporting.service import _population_summary
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'p.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        vid = _variant(db, a, "missense_variant", 0.001)
+        db.commit()
+        (row,) = _population_summary(db, a.id, vid)
+    assert row["resource"] == {"name": "gnomAD", "version": "4.1"} and row["population_code"] == "GLOBAL"
+
+
+def test_disease_rna_genes_are_interpreted_and_other_non_coding_transcripts_are_not():
+    from backend.app.domain.candidate_scope import scope_reason
+
+    inside = "non_coding_transcript_exon_variant"
+    assert scope_reason("CLINICAL_CANDIDATES", 0.05, inside, None, {"RNU4-2"}) is None
+    assert scope_reason("CLINICAL_CANDIDATES", 0.05, inside, 0.2, {"RNU4-2"}) == "COMMON"
+    assert scope_reason("CLINICAL_CANDIDATES", 0.05, inside, None, {"BPIFB5P"}) == "NON_CODING_NON_SPLICE"
+    assert scope_reason("CLINICAL_CANDIDATES", 0.05, "splice_donor_variant,non_coding_transcript_variant", None,
+                        {"BPIFB5P"}) == "NON_CODING_NON_SPLICE"
+
+
+def test_a_new_laboratory_policy_does_not_reopen_an_analysis_that_was_already_run(monkeypatch):
+    """Seen in practice: after a change to ALL_VARIANTS a finished case asked for decisions on 14,000 variants without evidence."""
+    from types import SimpleNamespace
+
+    from backend.app.domain import candidate_scope as cs
+
+    policy = {"mode": "CLINICAL_CANDIDATES", "max_population_frequency": 0.05}
+    monkeypatch.setattr(cs, "effective_scope_configuration", lambda db, analysis: {"candidate_scope": dict(policy)})
+    monkeypatch.setattr(cs, "_select_candidates", lambda db, analysis, mode, threshold, panel: cs.CandidateScope(mode, threshold, frozenset(), 1, 0, 0, 0, 0, 0))
+    db, analysis = SimpleNamespace(commit=lambda: None), SimpleNamespace(configuration={}, candidate_scope=None)
+    cs.compute_candidate_scope(db, analysis, refresh=True)
+    policy.update(mode="ALL_VARIANTS", max_population_frequency=0.5)
+    assert cs.compute_candidate_scope(db, analysis).mode == "CLINICAL_CANDIDATES"
+    assert cs.compute_candidate_scope(db, analysis, refresh=True).mode == "ALL_VARIANTS"

@@ -378,3 +378,48 @@ def saved_case_clinical_input_snapshot(
     if metadata.get("clinical_input_snapshot_sha256") != clinical_input_snapshot_digest(snapshot):
         raise ValueError("Persisted clinical input snapshot checksum does not match")
     return snapshot
+
+
+def clinical_changes_since(db: Session, analysis: Analysis) -> list[str]:
+    """What the laboratory recorded for the case after this analysis read it: PHENOTYPES, FAMILY, REFERRAL.
+
+    The analysis keeps the clinical information it read, so a new finding never changes a running interpretation
+    silently; the person who reviews or signs must see that it was not used."""
+    step = db.scalar(select(WorkflowStep).where(
+        WorkflowStep.analysis_id == analysis.id, WorkflowStep.step_id == "build_evidence"))
+    saved = (step.metadata_json or {}).get("clinical_input_snapshot") if step else None
+    if not isinstance(saved, dict):
+        return []
+    changes = []
+
+    def finding(hpo_id, status, subject):
+        return (hpo_id, status, str(subject) if subject else None)
+
+    now = {finding(row.hpo_id, row.phenotype_status, row.subject_member_id) for row in db.scalars(
+        select(PhenotypeObservation).where(
+            PhenotypeObservation.case_id == analysis.case_id,
+            (PhenotypeObservation.analysis_id == analysis.id) | (PhenotypeObservation.analysis_id.is_(None))))}
+    if now != {finding(row.get("hpo_id"), row.get("phenotype_status"), row.get("subject_member_id"))
+               for row in saved.get("phenotype_observations") or []}:
+        changes.append("PHENOTYPES")
+    pedigree = saved.get("pedigree_context") or {}
+    members = {(str(m.id), m.relationship_to_proband, m.sex, m.affected_status, m.is_proband) for m in db.scalars(
+        select(PedigreeMember).where(PedigreeMember.case_id == analysis.case_id))}
+    links = {(str(r.parent_member_id), str(r.child_member_id)) for r in db.scalars(
+        select(PedigreeRelationship).where(PedigreeRelationship.case_id == analysis.case_id))}
+    if (members != {(m["member_id"], m["relationship_to_proband"], m["sex"], m["affected_status"], m["is_proband"])
+                    for m in pedigree.get("members") or []}
+            or links != {(r["parent_member_id"], r["child_member_id"]) for r in pedigree.get("relationships") or []}):
+        changes.append("FAMILY")
+    newest = db.scalar(select(ClinicalIntakeRevision.version).where(
+        ClinicalIntakeRevision.case_id == analysis.case_id).order_by(ClinicalIntakeRevision.version.desc()).limit(1))
+    if (newest or 0) != ((saved.get("clinical_context_revision") or {}).get("version") or 0):
+        changes.append("REFERRAL")
+    scope = (analysis.configuration or {}).get("interpretation_panel")
+    if isinstance(scope, dict):
+        from backend.app.infrastructure.db.gene_panels import CaseGenePanel
+
+        selected = {str(p) for p in db.scalars(select(CaseGenePanel.gene_panel_id).where(CaseGenePanel.case_id == analysis.case_id))}
+        if selected != {str(p.get("panel_id")) for p in scope.get("panels") or []}:
+            changes.append("GENE_PANEL")
+    return changes

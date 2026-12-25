@@ -7,11 +7,18 @@ import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { selectCaseInputArtifacts, selectPrimaryAfterUpload, uploadValidationMessage } from "../../../../lib/case-artifacts.mjs";
 import { uiLocale } from "../../../../lib/locale";
+import { CHUNKED_UPLOAD_THRESHOLD, uploadCaseFile } from "../../../../lib/chunked-upload";
+import { CallerAcceptance } from "../../../../components/caller-acceptance";
+import { downloadArtifact } from "../../../../lib/download-artifact";
+import { FileCheck } from "../../../../components/file-check";
+import { vcfSampleNames } from "../../../../lib/vcf-header.mjs";
+import { LabStorageImport } from "../../../../components/lab-storage-import";
 
 type CaseSummary = {
   case_id: string;
   case_identifier: string;
   status: string;
+  priority?: string;
   language: string;
   clinical_context: Record<string, unknown>;
   created_at?: string;
@@ -97,6 +104,9 @@ function formatBytes(bytes: number) {
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
+// Stored in English whatever the language of the page, so that every page and report can show it in its own language.
+const SPECIMEN_TYPES = { Blood: "cases.blood", Saliva: "cases.saliva", Buccal: "cases.buccal", Tissue: "cases.tissue", Other: "cases.other" } as const;
+
 export default function Cases() {
   const { label: pretty } = useLanguage();
   const { language, t } = useLanguage();
@@ -121,6 +131,24 @@ export default function Cases() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [fileSamples, setFileSamples] = useState<string[]>([]);
+
+  const startNewCase = () => {
+    setIntakeOpen(true); setStep(0); setCaseId(""); setCaseData(null);
+    setCaseIdentifier(""); setIndication(""); setSpecimenIdentifier(""); setVcfSampleName(""); setSpecimenId("");
+    setVariantFile(null); setPrimaryArtifact(null); setIndexFile(null); setIndexArtifact(null); setArtifacts([]);
+    setPickedFile(null); setFileSamples([]); setMessage(""); setError("");
+  };
+
+  const readSamples = async (file: File | null) => {
+    if (!file) return;
+    setError("");
+    const names = await vcfSampleNames(file).catch(() => []);
+    setPickedFile(file); setFileSamples(names);
+    if (names.length === 1) setVcfSampleName(names[0]);
+    if (!names.length) setError(t("cases.noSampleInFile"));
+  };
 
   const validPrimary = primaryArtifact?.validation_status === "VALID";
 
@@ -181,34 +209,16 @@ export default function Cases() {
         window.localStorage.setItem("siraloom.analysis_id", latestAnalysis.analysis_id);
       }
 
-      if (!specimens.length) setStep(1);
+      // A LIMS order names the specimen but not the sample in the VCF: the laboratory completes it first.
+      const incomplete = specimens.find((s: any) => !s.metadata?.vcf_sample_name);
+      if (incomplete) { setSpecimenIdentifier(String(incomplete.specimen_identifier ?? "")); setSpecimenType(String(incomplete.specimen_type ?? "") || specimenType); }
+      if (!specimens.length || (incomplete && !primary)) setStep(1);
       else if (!primary) setStep(2);
       else setStep(4);
 
-      setMessage(`${t("cases.existing")}: ${data.case_identifier}`);
+      setMessage(`${t("caseTabs.label")}: ${data.case_identifier}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("cases.loadFailed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const acceptCallerDeviation = async (artifact: Artifact) => {
-    const sop = window.prompt(t("cases.callerReviewSopPrompt"));
-    if (!sop || !sop.trim()) return;
-    setBusy(true);
-    setError("");
-    try {
-      await apiFetch(`/artifacts/${artifact.artifact_id}/caller-semantic-review`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision: "ACCEPT", sop_reference: sop.trim(),
-                               reason: t("cases.callerReviewReason") }),
-      });
-      setMessage(t("cases.callerReviewRecorded"));
-      await refreshCase();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -245,8 +255,12 @@ export default function Cases() {
 
   useEffect(() => {
     loadCases();
+    // "Complete the case" on the page of a case comes here with its number.
+    const wanted = new URLSearchParams(window.location.search).get("continue");
+    if (wanted) { setIntakeOpen(true); void loadExistingCase(wanted); }
   }, []);
 
+  const orderedSpecimen = caseData?.specimens?.find((s) => !s.metadata?.vcf_sample_name) ?? null;
   const primaryStatus = primaryArtifact?.validation_status;
   useEffect(() => {
     if (!caseId || !primaryArtifact || !["PENDING", "VALIDATING", "QUEUED"].includes(String(primaryStatus))) return;
@@ -337,17 +351,20 @@ export default function Cases() {
           specimen_identifier: specimenIdentifier.trim(),
           specimen_type: specimenType,
           vcf_sample_name: vcfSampleName.trim(),
+          ...(orderedSpecimen ? { completes_specimen_id: orderedSpecimen.specimen_id } : {}),
         }),
       });
 
       const createdSpecimenId = result.specimen_id;
 
-      setSpecimenId(createdSpecimenId);
+      // A relative registered afterwards must not become the patient of the file.
+      const patientSpecimenId = specimenId || createdSpecimenId;
       setSpecimenIdentifier("");
       setVcfSampleName("");
-      setMessage(t("cases.registered"));
+      setMessage(t("cases.specimenSaved"));
 
       await refreshCase();
+      setSpecimenId(patientSpecimenId);
       await loadCases();
 
       setStep(2);
@@ -382,23 +399,12 @@ export default function Cases() {
     );
 
     try {
-      const form = new FormData();
+      const fields: Record<string, string> = isIndex
+        ? { paired_artifact_id: primaryArtifact!.artifact_id }
+        : { specimen_id: selectedSpecimenId, genome_build: build };
 
-      form.append("file", selected, selected.name);
-
-      if (isIndex) {
-        form.append(
-          "paired_artifact_id",
-          primaryArtifact!.artifact_id,
-        );
-      } else {
-        form.append("specimen_id", selectedSpecimenId);
-        form.append("genome_build", build);
-      }
-
-      const result = await apiFetch(`/cases/${caseId}/artifacts`, {
-        method: "POST",
-        body: form,
+      const result = await uploadCaseFile(apiFetch, caseId, selected, fields, {}, (sent, total) => {
+        if (total > CHUNKED_UPLOAD_THRESHOLD) setMessage(`${isIndex ? t("cases.uploadingIndex") : t("cases.uploadingVcf")} ${Math.floor((sent / total) * 100)}%`);
       });
 
       const artifact: Artifact = {
@@ -476,7 +482,7 @@ export default function Cases() {
           <button className="secondary" onClick={loadCases} disabled={loadingCases}>
             {loadingCases ? t("cases.refreshing") : t("cases.refresh")}
           </button>
-          <button className="primary" type="button" onClick={() => { setIntakeOpen(true); setStep(0); setCaseId(""); setCaseData(null); }}>
+          <button className="primary" type="button" onClick={() => { startNewCase(); }}>
             {t("cases.newCase")}
           </button>
         </div>
@@ -485,7 +491,7 @@ export default function Cases() {
       {!intakeOpen && <section className="panel existing-cases-panel">
         {!cases.length ? (
           <div className="empty">
-            <strong>{t("cases.none")}</strong>
+            <strong>{(loadingCases ? t("cases.refreshing") : t("cases.none"))}</strong>
           </div>
         ) : (
           <table className="sl-table">
@@ -496,8 +502,8 @@ export default function Cases() {
               const intakeIncomplete = ["DRAFT", "SPECIMEN_REGISTERED", "ARTIFACT_UPLOADED", "VALIDATING", "INVALID"].includes(String(item.status).toUpperCase()) || !(item.specimens?.length);
               return (
                 <tr key={item.case_id}>
-                  <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link></td>
-                  <td>{pretty(item.status)}</td>
+                  <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link>{item.priority === "URGENT" && <span className="badge-urgent">{t("caseTabs.urgent")}</span>}{(item as any).order_cancelled && <span className="badge-urgent">{t("order.cancelled")}</span>}</td>
+                  <td>{pretty((item as any).stage ?? item.status)}</td>
                   <td>{item.specimens?.length ?? 0}</td>
                   <td>{latestAnalysis ? pretty(latestAnalysis.status) : <span className="muted">—</span>}</td>
                   <td className="muted">{formatCaseDate(item.updated_at ?? item.created_at)}</td>
@@ -514,7 +520,7 @@ export default function Cases() {
       </section>}
 
       {intakeOpen && <>
-      <div className="intake-head"><button type="button" className="text-button" onClick={() => setIntakeOpen(false)}>← {t("cases.allCases")}</button></div>
+      <div className="intake-head"><button type="button" className="text-button" onClick={() => setIntakeOpen(false)}><span className="back-arrow" aria-hidden="true">←</span> {t("cases.allCases")}</button></div>
       <div className="wizard-steps">
         {stepKeys.map((key, i) => (
           <div
@@ -585,6 +591,7 @@ export default function Cases() {
             <p className="eyebrow">{t("cases.phaseTwoStep")}</p>
 
             <h2>{t("cases.specimen")}</h2>
+            {orderedSpecimen && <p className="muted">{t("cases.completeOrdered")}</p>}
 
 
             <div className="form-grid">
@@ -605,11 +612,8 @@ export default function Cases() {
                   value={specimenType}
                   onChange={(e) => setSpecimenType(e.target.value)}
                 >
-                  <option>{t("cases.blood")}</option>
-                  <option>{t("cases.saliva")}</option>
-                  <option>{t("cases.buccal")}</option>
-                  <option>{t("cases.tissue")}</option>
-                  <option>{t("cases.other")}</option>
+                  {!Object.keys(SPECIMEN_TYPES).includes(specimenType) && <option value={specimenType}>{specimenType}</option>}
+                  {Object.entries(SPECIMEN_TYPES).map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
                 </select>
               </label>
               <label>
@@ -621,6 +625,13 @@ export default function Cases() {
                 />
               </label>
             </div>
+            <label className="dropzone file-picker">
+              <span className="drop-icon">VCF</span>
+              <div><strong>{pickedFile?.name ?? t("cases.readSampleName")}</strong><p>{t("cases.readSampleHelp")}</p></div>
+              <input type="file" accept=".vcf,.gz,.bgz" onChange={(e) => void readSamples(e.target.files?.[0] ?? null)} />
+            </label>
+            {fileSamples.length > 1 && <p className="button-row">{t("cases.samplesInFile")} {fileSamples.map(name =>
+              <button key={name} type="button" className={name === vcfSampleName ? "primary" : "secondary"} onClick={() => setVcfSampleName(name)}>{name}</button>)}</p>}
 
             <div className="actions-row">
               <button
@@ -628,7 +639,7 @@ export default function Cases() {
                 onClick={createSpecimen}
                 disabled={busy}
               >
-                {busy ? t("cases.registering") : t("cases.specimen")}
+                {busy ? t("cases.registering") : t(orderedSpecimen ? "cases.completeSpecimen" : "cases.specimen")}
               </button>
             </div>
 
@@ -649,9 +660,9 @@ export default function Cases() {
                       setStep(2);
                     }}
                   >
-                    <span>{s.specimen_identifier}</span>
+                    <span>{s.specimen_identifier || t("cases.specimenUnnamed")}</span>
                     <small>
-                      {s.specimen_type || t("cases.specimenNotSpecified")}
+                      {s.specimen_type ? pretty(s.specimen_type) : t("cases.specimenNotSpecified")}
                     </small>
                     <small>
                       {t("cases.vcfSampleName")}: {String(s.metadata?.vcf_sample_name ?? t("workspace.sampleNameUnavailable"))}
@@ -671,7 +682,7 @@ export default function Cases() {
 
             <p className="muted">VCF · VCF.GZ · VCF.BGZ</p>
 
-            <div className="form-grid">
+            <div className="form-grid" style={{ alignItems: "start" }}>
               <label>
                 {t("cases.referenceGenome")}
                 <select
@@ -681,10 +692,11 @@ export default function Cases() {
                   <option value="GRCh38">GRCh38</option>
                   <option value="GRCh37">GRCh37</option>
                 </select>
+                {build === "GRCh37" && <small className="field-help">{t("cases.build37Help")}</small>}
               </label>
 
               <label>
-                {t("cases.specimenSelect")}
+                {t("cases.patientSpecimen")}
                 <select
                   value={specimenId}
                   onChange={(e) => setSpecimenId(e.target.value)}
@@ -694,10 +706,11 @@ export default function Cases() {
                       key={s.specimen_id}
                       value={s.specimen_id}
                     >
-                      {s.specimen_identifier}
+                      {s.specimen_identifier || t("cases.specimenUnnamed")}{s.metadata?.vcf_sample_name ? ` · ${s.metadata.vcf_sample_name}` : ""}
                     </option>
                   ))}
                 </select>
+                {(caseData?.specimens.length ?? 0) > 1 && <small className="field-help">{t("cases.patientSpecimenHelp")}</small>}
                 <button type="button" className="text-button" onClick={() => setStep(1)}>
                   {t("cases.addSpecimen")}
                 </button>
@@ -722,6 +735,23 @@ export default function Cases() {
                 }
               />
             </label>
+
+            {pickedFile && !primaryArtifact && <div className="button-row"><button type="button" className="primary" disabled={busy || !specimenId} onClick={() => chooseVariant(pickedFile)}>{t("cases.uploadPicked").replace("{name}", pickedFile.name)}</button></div>}
+
+            <LabStorageImport
+              apiFetch={apiFetch}
+              caseId={caseId}
+              fields={{ specimen_id: specimenId, genome_build: build }}
+              disabled={busy || !specimenId}
+              onImported={async (result, filename) => {
+                const artifact: Artifact = { ...result, filename, artifact_type: result.artifact_type, metadata: { validation: result.validation } };
+                const nextPrimary = selectPrimaryAfterUpload(primaryArtifact, artifact);
+                setPrimaryArtifact(nextPrimary);
+                if (nextPrimary?.artifact_id === artifact.artifact_id) { setIndexArtifact(null); setIndexFile(null); }
+                setMessage(`${t("cases.upload")} · ${t("cases.validationInProgress")}`);
+                await refreshCase();
+              }}
+            />
 
             {primaryArtifact && (
               <ArtifactCard artifact={primaryArtifact} t={t} />
@@ -821,14 +851,18 @@ export default function Cases() {
               </div>
             </div>
 
-            {validPrimary && primaryArtifact?.workflow_eligibility === "REVIEW_REQUIRED" ? (
-              <div className="ready-callout warning-callout">
-                <strong>{t("cases.callerReviewRequired")}</strong>
-                <p>{t("cases.callerReviewExplain")}</p>
-                <button type="button" disabled={busy} onClick={() => acceptCallerDeviation(primaryArtifact)}>
-                  {t("cases.callerReviewAccept")}
-                </button>
+            {(((primaryArtifact?.metadata?.identity_warnings as Array<{ case_identifiers?: string[] }> | undefined) ?? [])[0]) ? (
+              <div className="ready-callout warning-callout" role="alert">
+                <strong>{t("cases.sameFileTitle")}</strong>
+                <p>
+                  {t("cases.sameFileExplain")}{" "}
+                  {((primaryArtifact?.metadata?.identity_warnings as Array<{ case_identifiers?: string[] }>)[0].case_identifiers ?? []).join(", ")}
+                </p>
               </div>
+            ) : null}
+
+            {validPrimary && primaryArtifact?.workflow_eligibility === "REVIEW_REQUIRED" ? (
+              <CallerAcceptance artifact={primaryArtifact} onDone={() => refreshCase()} />
             ) : null}
 
             {validPrimary && primaryArtifact?.workflow_eligibility !== "REVIEW_REQUIRED" ? (
@@ -919,6 +953,27 @@ function formatCaseDate(value?: string | null) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(uiLocale());
 }
 
+type Moved = { records: number; moved: number; set_aside: number; now_reference: number; reasons: Record<string, number>; original_filename: string; original_artifact_id: string; set_aside_artifact_id: string };
+
+/** A GRCh37 file was moved to GRCh38 at intake: how it went, and both files to download. */
+function MovedBuild({ moved }: { moved?: unknown }) {
+  const { t, label } = useLanguage();
+  const m = moved as Moved | undefined;
+  if (!m) return null;
+  const n = (v: number) => v.toLocaleString(uiLocale());
+  return <div className="ready-callout" role="status">
+    <strong>{t("cases.movedTitle")}</strong>
+    <p>{t("cases.movedExplain")}</p>
+    <ul><li>{t("cases.movedCount")}: {n(m.moved)} / {n(m.records)}</li>
+      {m.now_reference > 0 && <li>{t("cases.movedReference")}: {n(m.now_reference)}</li>}
+      <li>{t("cases.movedAside")}: {n(m.set_aside)}{Object.entries(m.reasons ?? {}).length > 0 && <> ({Object.entries(m.reasons).map(([k, v]) => `${label(`MOVE_${k}`)}: ${n(v)}`).join(" · ")})</>}</li></ul>
+    <p>{t("cases.movedUnseen")}</p>
+    <div className="button-row">
+      <button type="button" className="text-button" onClick={() => void downloadArtifact(m.original_artifact_id, m.original_filename)}>{t("cases.movedOriginal")}</button>
+      {m.set_aside > 0 && <button type="button" className="text-button" onClick={() => void downloadArtifact(m.set_aside_artifact_id, "not-moved.vcf.gz")}>{t("cases.movedAsideFile")}</button>}
+    </div></div>;
+}
+
 function ArtifactCard({ artifact, t }: { artifact: Artifact; t: ReturnType<typeof useLanguage>["t"] }) {
   const { label: pretty } = useLanguage();
   const valid = artifact.validation_status === "VALID";
@@ -947,17 +1002,12 @@ function ArtifactCard({ artifact, t }: { artifact: Artifact; t: ReturnType<typeo
         {pretty(artifact.validation_status)}
       </span>
 
-      <code>{artifact.sha256}</code>
+      <details><summary>{t("common.fingerprint")}</summary><code>{artifact.sha256}</code></details>
 
       {validation !== undefined && (
-        <details>
-          <summary>{t("cases.validationDiagnostics")}</summary>
-
-          <pre>
-            {JSON.stringify(validation, null, 2)}
-          </pre>
-        </details>
+        <FileCheck validation={validation} />
       )}
+      <MovedBuild moved={artifact.metadata?.moved_from_grch37} />
     </div>
   );
 }

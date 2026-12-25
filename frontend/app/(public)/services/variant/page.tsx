@@ -35,7 +35,7 @@ export default function Germline() {
           <div className="facts">
             <div className="fact"><strong>{L("Inputs", "المدخلات")}</strong><span>{L("VCF, VCF.GZ, BGZF with TBI or CSI index. GRCh38 and GRCh37.", "VCF وVCF.GZ وBGZF مع فهرس TBI أو CSI. GRCh38 وGRCh37.")}</span></div>
             <div className="fact"><strong>{L("Scale", "الحجم")}</strong><span>{L("Analyses run in partitions on your servers; several cases run at once.", "تعمل التحليلات على أجزاء في خوادمك؛ وتعمل عدة حالات في الوقت نفسه.")}</span></div>
-            <div className="fact"><strong>{L("Your resources", "مواردك")}</strong><span>{L("Licensed sources such as SpliceAI or HGMD are installed under the laboratory's own licence.", "تُثبَّت المصادر المرخّصة مثل SpliceAI أو HGMD بترخيص المختبر نفسه.")}</span></div>
+            <div className="fact"><strong>{L("Your resources", "مواردك")}</strong><span>{L("Licensed sources such as SpliceAI or HGMD are installed under the laboratory's own license.", "تُثبَّت المصادر المرخّصة مثل SpliceAI أو HGMD بترخيص المختبر نفسه.")}</span></div>
             <div className="fact"><strong>{L("Exports", "التصدير")}</strong><span>{L("Signed PDF reports, complete variant tables and the full case history.", "تقارير PDF موقّعة وجداول المتغيرات الكاملة وسجل الحالة الكامل.")}</span></div>
           </div>
         </div></section>

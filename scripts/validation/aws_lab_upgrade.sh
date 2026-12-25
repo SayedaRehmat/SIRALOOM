@@ -13,8 +13,16 @@ docker builder prune -af >/dev/null 2>&1 || true
 rm -rf /tmp/bundle && mkdir -p /tmp/bundle && tar -xzf "$SRC/dist/siraloom-$V.tar.gz" -C /tmp/bundle \
   --wildcards "siraloom-$V/docker-compose.yml" "siraloom-$V/Caddyfile" "siraloom-$V/siraloomctl" "siraloom-$V/smoke-test.sh"
 cp /tmp/bundle/siraloom-$V/{docker-compose.yml,Caddyfile,siraloomctl,smoke-test.sh} "$APP/"
-(cd "$APP" && ./siraloomctl upgrade "$V" 2>&1 | tail -2)
+# The validation laboratory holds public test data only; when the disk cannot hold a full backup the upgrade
+# proceeds without one and records why (siraloomctl --skip-backup). A customer installation keeps the default.
+if [ -n "${LAB_SKIP_BACKUP_REASON:-}" ]; then
+  (cd "$APP" && ./siraloomctl upgrade "$V" --skip-backup "$LAB_SKIP_BACKUP_REASON" 2>&1 | tail -3)
+else
+  (cd "$APP" && ./siraloomctl upgrade "$V" 2>&1 | tail -3)
+fi
 [ -n "$OLD" ] && docker rmi "siraloom/siraloom-api:$OLD" "siraloom/siraloom-worker:$OLD" "siraloom/siraloom-web:$OLD" >/dev/null 2>&1 || true
-rm -rf "$SRC/dist" /tmp/bundle
+# KEEP_BUNDLE=1 keeps the customer package (dist/siraloom-<version>.tar.gz) for delivery or an installation test.
+[ -n "${KEEP_BUNDLE:-}" ] || rm -rf "$SRC/dist"
+rm -rf /tmp/bundle
 for i in $(seq 1 60); do curl -skf https://localhost/api/v1/platform >/dev/null && break; sleep 5; done
 curl -sk https://localhost/api/v1/platform | python3 -c 'import json,sys;print("platform version:",json.load(sys.stdin).get("version"))'

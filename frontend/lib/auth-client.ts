@@ -202,12 +202,16 @@ async function postJson(path: string, body: unknown, token?: string) {
     body: JSON.stringify(body),
   });
   const payload = await response.json().catch(() => null);
+  if (!response.ok && response.headers.get("X-Siraloom-Session-State") === "SECOND_FACTOR") throw new SecondStepNeeded(payload?.detail);
   if (!response.ok) throw new Error(payload?.detail || `HTTP ${response.status}`);
   return payload;
 }
 
-export async function localSignIn(email: string, password: string) {
-  const result = await postJson("/auth/local/login", { email, password });
+/** The password is right, and the account also needs the code of the authenticator app. */
+export class SecondStepNeeded extends Error {}
+
+export async function localSignIn(email: string, password: string, code = "") {
+  const result = await postJson("/auth/local/login", { email, password, ...(code ? { code } : {}) });
   storeSession(result.access_token, result.expires_in, "local");
 }
 

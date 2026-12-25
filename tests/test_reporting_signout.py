@@ -1,16 +1,23 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from backend.app.reporting.revision import readable_time
+from backend.app.api.v1.quality import RecordStatementInput, state_record_handling
+from backend.app.domain.record_disposition import record_disposition
+from backend.app.reporting.service import _excluded_record_disclosure
 from backend.app.domain.report_integrity import (
     REPORT_CONTENT_INTEGRITY_VERSION,
     report_content_sha256,
 )
 from backend.app.infrastructure.db.base import Base
 from backend.app.infrastructure.db.models import (
+    OrganizationMembership,
     ACMGAssessment,
     Analysis,
     AnalysisPartition,
@@ -268,7 +275,7 @@ def test_report_is_not_eligible_until_reportability_is_final():
 @pytest.mark.parametrize(
     ("qc_change", "expected_error"),
     [
-        ("missing", "reviewed technical QC assessment"),
+        ("missing", "quality gate of this analysis has not been checked"),
         ("failed", "requires a PASS technical QC assessment"),
         ("stale_profile", "does not match the current assay profile version"),
     ],
@@ -470,7 +477,7 @@ def test_report_preserves_and_renders_unresolved_transcript_selection():
     assert finding["transcript_selection"]["status"] == "AMBIGUOUS_CANONICAL"
     assert finding["annotations"][0]["annotation_options"] == ["--canonical", "--symbol", "--mane"]
     assert finding["annotations"][0]["response_sha256"] == "d" * 64
-    assert "Transcript selection:</strong> AMBIGUOUS_CANONICAL (-)" in rendered
+    assert "Transcript selection:</strong> Ambiguous canonical" in rendered
     assert "Annotation provenance" in rendered
     assert "--canonical, --symbol, --mane" in rendered
     assert "internal.example.invalid" not in rendered
@@ -484,8 +491,8 @@ def test_rendered_report_contains_persisted_qc_gate_and_observation_provenance()
     rendered = _html_document(content)
 
     assert "Technical Quality Assessment" in rendered
-    assert "mean_depth" in rendered
-    assert "LAB_QC" in rendered
+    assert "Mean depth" in rendered
+    assert "Laboratory QC values" in rendered
     assert "Evaluated QC rules" in rendered
     assert "QC observation provenance" in rendered
 
@@ -596,7 +603,7 @@ def test_clinical_qc_requires_reassessment_after_new_observation():
             "gvcf_reference_blocks": 2,
             "gvcf_unresolved_variant_records": 0,
             "structural_variant_records": 1,
-        }, 3),
+        }, 1),
         ({"telomere_records": 1}, 1),
         ({"telomere_after_contig_records": 1}, 1),
     ],
@@ -616,16 +623,55 @@ def test_signout_rejects_reports_when_unsupported_routed_records_were_preserved_
 
     assert not eligible
     assert any(
-        f"{expected_count} preserved GVCF/SV/telomere record(s)" in error
+        f"{expected_count} record(s) that SIRALOOM does not interpret" in error
         for error in errors
     )
-    with pytest.raises(Exception, match="preserved GVCF/SV/telomere record"):
+    with pytest.raises(Exception, match="does not interpret"):
         finalize_report(
             db, report_id=report.id, approver_id=reviewer.id,
             reason="Attempt sign-out while a routed VCF record is unreviewed",
         )
     db.refresh(report)
     assert report.status == "DRAFT"
+
+
+def _normalized(db, analysis, routing):
+    step = WorkflowStep(
+        id=uuid4(), analysis_id=analysis.id, step_id="normalize", step_order=2,
+        status="SUCCEEDED", attempt=1, input_artifacts=[], output_artifacts=[], metadata_json={"routing": routing},
+    )
+    db.add(step)
+    db.commit()
+    return step
+
+
+def test_gvcf_reference_blocks_do_not_stop_a_report():
+    db, _reviewer, analysis, _report = seed_finalizable_report()
+    _normalized(db, analysis, {"gvcf_reference_blocks": 90000, "mitochondrial_variant_records": 4, "source_record_count": 95000})
+    assert final_report_eligibility(db, analysis_id=analysis.id) == (True, [])
+    assert "4 mitochondrial record(s)" in _excluded_record_disclosure(db, analysis.id)
+
+
+def test_a_signatory_statement_opens_the_report_and_is_printed_in_it():
+    db, reviewer, analysis, _report = seed_finalizable_report()
+    step = _normalized(db, analysis, {"structural_variant_records": 3, "cnv_variant_records": 2})
+    principal = SimpleNamespace(user_id=reviewer.id, organization_id=reviewer.organization_id, role="lab_director")
+    db.add(OrganizationMembership(id=uuid4(), organization_id=reviewer.organization_id, user_id=reviewer.id,
+                                  role="lab_director", status="ACTIVE", created_at=datetime.now(UTC)))
+    db.commit()
+    shown = record_disposition(db, analysis.id)
+    assert shown["statement_missing"] and shown["statement_counts"] == {"STRUCTURAL": 3, "COPY_NUMBER": 2}
+    reason = "Structural and copy-number calls are reported by the CNV pipeline."
+    with pytest.raises(HTTPException, match="counts changed"):
+        state_record_handling(analysis.id, RecordStatementInput(counts={"STRUCTURAL": 1}, reason=reason), db, principal)
+    state_record_handling(analysis.id, RecordStatementInput(counts=shown["statement_counts"], reason=reason), db, principal)
+    assert final_report_eligibility(db, analysis_id=analysis.id) == (True, [])
+    text = _excluded_record_disclosure(db, analysis.id)
+    assert "3 structural variant record(s), 2 copy-number record(s)" in text and "reported by the CNV pipeline" in text
+    # Other counts (a new run of the step) need a new statement.
+    step.metadata_json = {"routing": {"structural_variant_records": 4, "cnv_variant_records": 2}}
+    db.commit()
+    assert record_disposition(db, analysis.id)["statement_missing"]
 
 
 def test_report_generation_and_signout_eligibility_reject_classification_outside_manifest():
@@ -1001,7 +1047,7 @@ def test_signout_creates_immutable_signed_artifact_and_provenance(monkeypatch):
     assert "Authorized sign-out is recorded." in signed_html
     assert "Authorized signatory:</strong> Sign-out &lt;Reviewer&gt;" in signed_html
     assert "Authorized signatory:</strong> Sign-out <Reviewer>" not in signed_html
-    assert f"Report issued:</strong> {finalized.content_json['final_result']['signed_out_at']}" in signed_html
+    assert f"Report issued:</strong> {readable_time(finalized.content_json['final_result']['signed_out_at'])}" in signed_html
     assert "Clinical use remains subject to laboratory-specific validation" in signed_html
     assert "not a clinical release until an authorized sign-out is recorded" not in signed_html
 
@@ -1091,3 +1137,35 @@ def test_a_later_draft_or_preparer_does_not_invalidate_an_earlier_draft():
     ))
     db.commit()
     _verify_report_source_snapshot(db, report, report.content_json)
+
+
+def test_approved_class_can_be_corrected_before_signing_and_the_old_draft_cannot_be_signed(monkeypatch):
+    from backend.app.review import service as review
+
+    db, reviewer, analysis, report = seed_finalizable_report()
+    monkeypatch.setattr(review, "_require_analysis_variant", lambda *_a: None)
+    row = db.scalar(select(Classification).where(Classification.analysis_id == analysis.id))
+    reopened = review.reopen_classification(db, analysis_id=analysis.id, variant_id=row.variant_id, reviewer=reviewer,
+                                            reason="The disease name was missing")
+    assert (reopened.version, reopened.state, row.state) == (row.version + 1, "PROPOSED", "FINAL")
+    with pytest.raises(ReportFinalizationError):
+        finalize_report(db, report_id=report.id, approver_id=reviewer.id, reason="sign")
+    approved = review.approve_classification(
+        db, analysis_id=analysis.id, variant_id=row.variant_id, reviewer=reviewer, expected_version=reopened.review_version,
+        reason="Checked", reported={"condition": "Bohring-Opitz syndrome", "condition_id": "omim 605039",
+                                    "inheritance": "Autosomal dominant", "recommendation": "Genetic counseling."})
+    from backend.app.reporting.service import _conditions_text, _finding_conditions
+    text = _conditions_text(_finding_conditions([], approved.metadata_json["reported"]))
+    assert text == "Bohring-Opitz syndrome (OMIM:605039; Autosomal dominant)"
+
+
+def test_signed_report_blocks_reopening_the_class(monkeypatch):
+    from backend.app.review import service as review
+
+    db, reviewer, analysis, report = seed_finalizable_report()
+    monkeypatch.setattr(review, "_require_analysis_variant", lambda *_a: None)
+    row = db.scalar(select(Classification).where(Classification.analysis_id == analysis.id))
+    report.status = "FINAL"
+    db.flush()
+    with pytest.raises(review.ReviewError, match="reanalysis"):
+        review.reopen_classification(db, analysis_id=analysis.id, variant_id=row.variant_id, reviewer=reviewer, reason="x")

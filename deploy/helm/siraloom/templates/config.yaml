@@ -1,7 +1,12 @@
+{{- $name := printf "%s-config" (include "siraloom.fullname" .) }}
+{{- /* The installation number belongs to the licence: it is made once and kept at every upgrade. */ -}}
+{{- $existing := lookup "v1" "ConfigMap" .Release.Namespace $name }}
+{{- $kept := "" }}
+{{- if $existing }}{{ $kept = index $existing.data "INSTALLATION_ID" | default "" }}{{ end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "siraloom.fullname" . }}-config
+  name: {{ $name }}
   labels: {{- include "siraloom.labels" . | nindent 4 }}
 data:
   APP_ENV: production
@@ -21,13 +26,19 @@ data:
   LICENSE_ENFORCEMENT: {{ .Values.licensing.enforcement | quote }}
   LICENSE_PUBLIC_KEY: {{ .Values.licensing.publicKey | quote }}
   LICENSE_FILE: /etc/siraloom/license/license.json
-  INSTALLATION_ID: {{ default (uuidv4) .Values.licensing.installationId | quote }}
+  INSTALLATION_ID: {{ .Values.licensing.installationId | default $kept | default uuidv4 | quote }}
   REPORT_INDEPENDENT_SIGNOUT_REQUIRED: {{ .Values.policy.independentSignout | quote }}
   ARTIFACT_ROOT: /data/siraloom/artifacts
   RESOURCE_CACHE_ROOT: /data/siraloom/resource-cache
   WORKER_SCRATCH_ROOT: /data/siraloom/scratch
   RESOURCE_STAGING_LOCAL_SOURCE_ROOTS: /data/references
+  # VCFs on the laboratory's own storage are imported in place; browser uploads are sent in resumable chunks.
+  LAB_IMPORT_ROOTS: /data/lab-storage
+  MAX_LARGE_ARTIFACT_BYTES: "214748364800"
   STORAGE_CAPACITY_PREFLIGHT_ENABLED: "true"
+  # The database has its own volume here; its size lets SIRALOOM check that a case fits.
+  DATABASE_DISK_TOTAL_GB: {{ .Values.database.diskTotalGb | default (ternary (ternary (mul 1024 (trimSuffix "Ti" .Values.database.storageSize | int)) (trimSuffix "Gi" .Values.database.storageSize | int) (hasSuffix "Ti" .Values.database.storageSize)) 0 .Values.database.bundled) | quote }}
+  ARCHIVE_AFTER_DAYS: {{ .Values.policy.archiveAfterDays | default 0 | quote }}
   GENEBE_ENABLED: "false"
   GNOMAD_ENABLED: "false"
   REFERENCE_REMOTE_ENABLED: "false"
@@ -35,6 +46,24 @@ data:
   PARTITION_SCHEDULER_CPU_CAPACITY: {{ .Values.worker.partitionCpuCapacity | quote }}
   PARTITION_SCHEDULER_MEMORY_MB: {{ .Values.worker.partitionMemoryMb | quote }}
   TMPDIR: /data/siraloom/scratch
+  {{- if .Values.email.host }}
+  SMTP_HOST: {{ .Values.email.host | quote }}
+  SMTP_PORT: {{ .Values.email.port | quote }}
+  SMTP_SECURITY: {{ .Values.email.security | quote }}
+  MAIL_FROM: {{ required "email.from is required when email.host is set" .Values.email.from | quote }}
+  {{- end }}
+  {{- if .Values.lims.enabled }}
+  LIMS_MLLP_PORT: {{ .Values.lims.port | quote }}
+  LIMS_MLLP_HOST: {{ include "siraloom.fullname" . }}-lims
+  LIMS_MLLP_ALLOWED_SOURCES: {{ required "lims.allowedSources is required when lims.enabled=true" .Values.lims.allowedSources | quote }}
+  {{- if .Values.lims.tlsSecret }}
+  LIMS_MLLP_TLS_CERT: /etc/siraloom/tls/tls.crt
+  LIMS_MLLP_TLS_KEY: /etc/siraloom/tls/tls.key
+  {{- if .Values.lims.verifyClient }}
+  LIMS_MLLP_TLS_CLIENT_CA: /etc/siraloom/tls/ca.crt
+  {{- end }}
+  {{- end }}
+  {{- end }}
   {{- range $k, $v := .Values.extraEnv }}
   {{ $k }}: {{ $v | quote }}
   {{- end }}

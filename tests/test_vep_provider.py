@@ -336,7 +336,7 @@ def test_vep_prefers_one_mane_select_transcript_over_canonical():
     assert consequence["transcript"] == "ENST_MANE"
     assert consequence["transcript_selection"] == {
         "status": "SELECTED_MANE_SELECT",
-        "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL_TIES_BY_VEP_PICK",
+        "policy": "MANE_SELECT_ELSE_CANONICAL_PER_GENE_THEN_MOST_SEVERE_CONSEQUENCE",
         "selected_transcript_id": "ENST_MANE",
     }
     assert normalize_annotation_payload("VEP", consequence)["transcript_selection"] == consequence[
@@ -379,13 +379,57 @@ def test_vep_does_not_select_first_or_ambiguous_transcript(transcripts, expected
     [
         ([{"transcript_id": "ENST_MANE_1", "mane_select": "NM_1", "gene_symbol": "GENE1", "consequence_terms": ["missense_variant"]},
           {"transcript_id": "ENST_MANE_2", "mane_select": "NM_2", "gene_symbol": "GENE2", "consequence_terms": ["intron_variant"], "pick": 1}],
-         "ENST_MANE_2", "SELECTED_MANE_SELECT_BY_VEP_PICK"),
+         "ENST_MANE_1", "SELECTED_MANE_SELECT_BY_CONSEQUENCE"),
+        # Timothy syndrome, CACNA1C p.Gly406Arg (Ensembl's answer for 12:2504538 G>A): only an intron on MANE Select.
+        ([{"transcript_id": "ENST00000399655", "mane_select": "NM_000719.7", "canonical": 1, "gene_id": "G", "gene_symbol": "CACNA1C",
+           "consequence_terms": ["intron_variant"], "pick": 1},
+          {"transcript_id": "ENST00000399603", "mane_plus_clinical": "NM_001167623.2", "gene_id": "G", "gene_symbol": "CACNA1C",
+           "consequence_terms": ["missense_variant", "splice_region_variant"]}],
+         "ENST00000399603", "SELECTED_MANE_PLUS_CLINICAL"),
+        # 9:35658023: an insertion directly before RMRP, and beside CCDC107, which it cannot harm.
+        ([{"transcript_id": "ENST_CC", "mane_select": "NM_1", "gene_id": "G1", "gene_symbol": "CCDC107", "distance": 262,
+           "consequence_terms": ["upstream_gene_variant"], "pick": 1},
+          {"transcript_id": "ENST_RM", "canonical": 1, "gene_id": "G2", "gene_symbol": "RMRP", "distance": 4, "consequence_terms": ["upstream_gene_variant"]}],
+         "ENST_RM", "SELECTED_RNA_GENE_THAT_STARTS_HERE"),
+        # CPT2 beside a read-through model without a name.
+        ([{"transcript_id": "ENST_C", "mane_select": "NM_000098.3", "gene_id": "G1", "gene_symbol": "CPT2", "consequence_terms": ["inframe_deletion"]},
+          {"transcript_id": "ENST_R", "canonical": 1, "gene_id": "G2", "consequence_terms": ["splice_acceptor_variant"]}],
+         "ENST_C", "SELECTED_MANE_SELECT"),
+        # APC promoter 1B (5:112707526): only other transcripts reach it; the gene was left empty.
+        ([{"transcript_id": "ENST_Z", "gene_id": "G", "gene_symbol": "APC", "consequence_terms": ["intron_variant"]},
+          {"transcript_id": "ENST_Y", "gene_id": "G", "gene_symbol": "APC", "consequence_terms": ["5_prime_UTR_variant"]}],
+         "ENST_Y", "SELECTED_OTHER_TRANSCRIPT"),
+        # Damaged equally: MANE Select stays the one that is reported.
+        ([{"transcript_id": "ENST_S", "mane_select": "NM_1", "gene_id": "G", "gene_symbol": "LMNA", "consequence_terms": ["missense_variant"]},
+          {"transcript_id": "ENST_P", "mane_plus_clinical": "NM_2", "gene_id": "G", "gene_symbol": "LMNA", "consequence_terms": ["missense_variant"]}],
+         "ENST_S", "SELECTED_MANE_SELECT"),
+        # The rest of the patients' miss: CDK10 c.609-1G>A lies 2 kb behind SPATA2L, which VEP picks on transcript quality.
+        ([{"transcript_id": "ENST00000289805", "mane_select": "NM_152339.4", "canonical": 1, "gene_id": "G1", "gene_symbol": "SPATA2L",
+           "consequence_terms": ["downstream_gene_variant"], "pick": 1},
+          {"transcript_id": "ENST00000353379", "mane_select": "NM_052988.5", "canonical": 1, "gene_id": "G2", "gene_symbol": "CDK10",
+           "consequence_terms": ["splice_acceptor_variant"]},
+          {"transcript_id": "ENST00000505733", "gene_id": "G2", "gene_symbol": "CDK10",
+           "consequence_terms": ["splice_acceptor_variant", "non_coding_transcript_variant"]}],
+         "ENST00000353379", "SELECTED_MANE_SELECT_BY_CONSEQUENCE"),
+        # Equal consequences: VEP's pick decides.
+        ([{"transcript_id": "ENST_A", "mane_select": "NM_1", "gene_symbol": "GENE1", "consequence_terms": ["missense_variant"]},
+          {"transcript_id": "ENST_B", "mane_select": "NM_2", "gene_symbol": "GENE2", "consequence_terms": ["missense_variant"], "pick": 1}],
+         "ENST_B", "SELECTED_MANE_SELECT_BY_VEP_PICK"),
+        # An RNA gene that causes disease is used when the neighbour with a MANE transcript is only beside the variant.
+        ([{"transcript_id": "ENST_CCDC107", "mane_select": "NM_1", "gene_symbol": "CCDC107", "consequence_terms": ["upstream_gene_variant"], "pick": 1},
+          {"transcript_id": "ENST_RMRP", "canonical": 1, "gene_symbol": "RMRP", "consequence_terms": ["non_coding_transcript_exon_variant"]}],
+         "ENST_RMRP", "SELECTED_CANONICAL_BY_CONSEQUENCE"),
+        # Any other non-coding gene never takes a variant away from a protein-coding one.
+        ([{"transcript_id": "ENST_COD", "mane_select": "NM_1", "gene_symbol": "GENE1", "consequence_terms": ["intron_variant"]},
+          {"transcript_id": "ENST_AS1", "canonical": 1, "gene_symbol": "GENE1-AS1",
+           "consequence_terms": ["splice_donor_variant", "non_coding_transcript_variant"], "pick": 1}],
+         "ENST_COD", "SELECTED_MANE_SELECT"),
         ([{"transcript_id": "ENST_C1", "canonical": 1, "gene_symbol": "GENE1", "consequence_terms": ["stop_gained"], "pick": 1},
           {"transcript_id": "ENST_C2", "canonical": 1, "gene_symbol": "GENE1-AS1", "consequence_terms": ["non_coding_transcript_exon_variant"]}],
-         "ENST_C1", "SELECTED_CANONICAL_BY_VEP_PICK"),
+         "ENST_C1", "SELECTED_CANONICAL_BY_CONSEQUENCE"),
     ],
 )
-def test_overlapping_gene_ties_are_broken_only_by_vep_pick(transcripts, expected_id, expected_status):
+def test_the_gene_the_variant_damages_most_is_chosen(transcripts, expected_id, expected_status):
     """Regression for the AWS truth-set run: 138 of 1,250 variants (overlapping genes with several
     MANE Select/canonical transcripts) got no gene, transcript or consequence, so triage missed them."""
     consequence = _normalize_consequences(transcripts)
@@ -781,3 +825,82 @@ def test_vep_records_intergenic_consequence_for_alleles_outside_transcripts():
     ).observations[0]
     assert observation["effect"] == "intergenic_variant"
     assert normalize_annotation_payload("VEP", observation)["effect"] == "intergenic_variant"
+
+
+def _input_record(index, variant):
+    return {
+        "id": f"SIRALOOM_{index}",
+        "input": f"{variant.chromosome}\t{variant.position}\tSIRALOOM_{index}\t{variant.reference}\t{variant.alternate}\t.\t.\t.",
+        "transcript_consequences": [],
+    }
+
+
+def _variants(count):
+    return [
+        CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100 + i, reference="A", alternate="G")
+        for i in range(count)
+    ]
+
+
+def test_records_vep_declines_with_a_reason_are_quarantined_not_fatal():
+    """Bounded quarantine: a record VEP skips with a stated reason becomes an explicit 'not annotated' row."""
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variants = _variants(10)
+    records = [_input_record(i, v) for i, v in enumerate(variants) if i != 3]
+    result = ProviderRawResult("annotate", records, "digest", {"vep_skipped_reasons": {3: "Chromosome not found"}})
+
+    normalized = provider.normalize_result(result, inputs={"variants": variants, "genome_build": "GRCh38"})
+
+    assert len(normalized.observations) == 10
+    quarantined = [r for r in normalized.observations if r.get("annotation_quarantine")]
+    assert len(quarantined) == 1
+    assert quarantined[0]["pos"] == 103
+    assert quarantined[0]["annotation_quarantine"]["reason"] == "Chromosome not found"
+
+
+def test_records_vep_leaves_out_without_a_reason_still_stop_the_batch():
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variants = _variants(10)
+    records = [_input_record(i, v) for i, v in enumerate(variants) if i != 3]
+
+    with pytest.raises(VEPProviderError, match="unexplained=1"):
+        provider.normalize_result(
+            ProviderRawResult("annotate", records, "digest", {}),
+            inputs={"variants": variants, "genome_build": "GRCh38"},
+        )
+
+
+def test_more_declined_records_than_the_bounded_share_stop_the_batch():
+    """Many skipped records mean a systematic problem (build, cache, naming), not odd records."""
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variants = _variants(20)
+    records = [_input_record(i, v) for i, v in enumerate(variants) if i >= 6]
+    reasons = {i: "Chromosome not found" for i in range(6)}
+
+    with pytest.raises(VEPProviderError, match="allowed=5"):
+        provider.normalize_result(
+            ProviderRawResult("annotate", records, "digest", {"vep_skipped_reasons": reasons}),
+            inputs={"variants": variants, "genome_build": "GRCh38"},
+        )
+
+
+def test_duplicate_alleles_in_one_batch_are_annotated_once(monkeypatch):
+    """Lab run 16 Dec: a DRAGEN whole genome failed annotation with 'VEP request contains duplicate normalized
+    alleles' (overlapping records normalizing to the same allele)."""
+    provider = VEPProvider.from_execution_contract(_portable_contract())
+    variant = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100, reference="A", alternate="G")
+    twin = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=100, reference="A", alternate="G")
+    other = CanonicalVariant(genome_build="GRCh38", chromosome="1", position=101, reference="C", alternate="T")
+    seen = {}
+
+    monkeypatch.setattr(provider, "verify_local_runtime", lambda build: {})
+
+    def fake_execute(request):
+        seen["variants"] = request.payload["variants"]
+        return ProviderRawResult("annotate", [_input_record(i, v) for i, v in enumerate(request.payload["variants"])],
+                                 "digest", {})
+
+    monkeypatch.setattr(provider, "execute", fake_execute)
+    observations = provider.annotate([variant, twin, other], {"genome_build": "GRCh38"})
+    assert len(seen["variants"]) == 2
+    assert sorted(o["pos"] for o in observations) == [100, 101]

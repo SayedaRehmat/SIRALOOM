@@ -1,5 +1,6 @@
 import gzip
 import hashlib
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +17,10 @@ from scripts.reference import build_ncbi_grch38_reference_package as builder
 from scripts.reference.register_and_qualify_reference_package import register_and_qualify
 
 
+@pytest.mark.skipif(
+    shutil.which(settings.bcftools_executable) is None,
+    reason="registry qualification executes the pinned bcftools against the built package",
+)
 def test_ncbi_builder_verifies_publisher_md5_and_emits_qualified_package_manifest(tmp_path, monkeypatch):
     fasta_payload = b">chr1\nACAAAAGT\n>chrM\nTGCA\n"
     compressed = gzip.compress(fasta_payload)
@@ -115,7 +120,7 @@ def test_ncbi_builder_verifies_publisher_md5_and_emits_qualified_package_manifes
         tmp_path / "built" / "reference-package.json",
         f"sqlite+pysqlite:///{tmp_path / 'registry.sqlite'}",
     )
-    assert registry_report["passed"] is True
+    assert registry_report["passed"] is True, registry_report
     assert registry_report["resource_status"] == "QUALIFIED"
     assert registry_report["qualification_status"] == "QUALIFIED"
     assert registry_report["checks"]["bcftools_execution"]["status"] == "VERIFIED"

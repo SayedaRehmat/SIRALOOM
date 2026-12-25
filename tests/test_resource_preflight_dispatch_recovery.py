@@ -245,6 +245,118 @@ def test_capacity_blocked_analysis_recovers_and_dispatches_once(monkeypatch):
     engine.dispose()
 
 
+
+def test_analysis_stopped_by_a_full_disk_can_be_resumed(monkeypatch):
+    """Lab run 16 Dec: two genomes stopped by a full disk were BLOCKED and could not be resumed at all."""
+    from backend.app.api.v1 import analyses as analyses_api
+    from backend.app.infrastructure.queue import celery_app
+
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    organization_id, user_id, case_id, analysis_id = (uuid4() for _ in range(4))
+    capacity_ready = {
+        "status": "READY", "enabled": True, "issues": [],
+        "reservation_supported": False, "roots": [],
+    }
+    monkeypatch.setattr(
+        analyses_api,
+        "get_accessible_analysis",
+        lambda aid, db, _p, *_args: db.get(Analysis, aid),
+    )
+    monkeypatch.setattr(analyses_api, "require_role", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        analyses_api,
+        "preflight_analysis_resources",
+        lambda *_args, **_kwargs: None,
+    )
+    monkeypatch.setattr(
+        analyses_api,
+        "preflight_analysis_capacity",
+        lambda _size, **_kwargs: capacity_ready,
+    )
+    monkeypatch.setattr(
+        analyses_api,
+        "resolve_resource_deployment_policy",
+        lambda *_args, **_kwargs: SimpleNamespace(is_laboratory=False),
+    )
+    monkeypatch.setattr(
+        analyses_api,
+        "enforce_laboratory_capacity_policy",
+        lambda capacity, **_kwargs: capacity,
+    )
+    monkeypatch.setattr(
+        analysis_application,
+        "resolve_resource_deployment_policy",
+        lambda *_args, **_kwargs: SimpleNamespace(is_laboratory=False),
+    )
+    published = []
+    monkeypatch.setattr(
+        celery_app, "publish_analysis_dispatch",
+        lambda dispatch_id: published.append(str(dispatch_id)) or str(dispatch_id),
+    )
+    principal = SimpleNamespace(organization_id=organization_id, user_id=user_id)
+
+    with Session(engine) as db:
+        db.add(Organization(
+            id=organization_id,
+            name="Capacity Recovery Lab",
+            external_identifier=None,
+        ))
+        db.add(User(
+            id=user_id, organization_id=organization_id, external_subject="capacity-user",
+            email="capacity@example.test", display_name="Capacity User",
+            role="bioinformatician", status="ACTIVE",
+        ))
+        db.flush()
+        db.add(Case(
+            id=case_id, organization_id=organization_id,
+            case_identifier="DISK-FULL-RECOVERY", status="ACTIVE",
+            clinical_context={}, language="en", created_by=user_id,
+        ))
+        db.add(Analysis(
+            id=analysis_id, case_id=case_id, parent_analysis_id=None, assay_id=None,
+            analysis_type="GERMLINE", workflow_id="variant", workflow_version="1",
+            status="BLOCKED", queue_task_id=None, reference_build="GRCh38",
+            configuration={
+                "resource_plan": {"status": "READY", "issues": []},
+                "capacity_preflight": {"status": "READY"},
+            },
+            started_at=None, completed_at=None, created_by=user_id,
+        ))
+        db.add(WorkflowStep(
+            id=uuid4(), analysis_id=analysis_id, step_id="preflight", step_order=1,
+            status="SUCCEEDED", attempt=1, input_artifacts=[], output_artifacts=[],
+            metadata_json={},
+        ))
+        db.add(WorkflowStep(
+            id=uuid4(), analysis_id=analysis_id, step_id="annotate", step_order=4,
+            status="FAILED", attempt=1, input_artifacts=[], output_artifacts=[],
+            error_code="ANNOTATION_UNEXPECTED_ERROR",
+            error_message="[Errno 28] No space left on device",
+            metadata_json={},
+        ))
+        db.commit()
+
+        result = analyses_api.start(analysis_id, db, principal)
+
+        persisted = db.get(Analysis, analysis_id)
+        preflight_step = db.scalar(select(WorkflowStep).where(
+            WorkflowStep.analysis_id == analysis_id,
+            WorkflowStep.step_id == "preflight",
+        ))
+        dispatches = db.scalars(select(AnalysisDispatch).where(
+            AnalysisDispatch.analysis_id == analysis_id,
+        )).all()
+        assert result["status"] == AnalysisStatus.QUEUED
+        assert result["task_id"] is not None
+        assert persisted.status == AnalysisStatus.QUEUED
+        assert persisted.completed_at is None
+        assert len(dispatches) == 1
+        assert len(published) == 1
+
+    engine.dispose()
+
+
 def _plan(*, status: str, plan_hash: str, issues=()):
     return AnalysisResourcePlan(
         profile_id="WES_GRCh38_STANDARD",

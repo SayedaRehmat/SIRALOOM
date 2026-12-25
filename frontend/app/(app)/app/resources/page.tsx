@@ -1,9 +1,12 @@
 "use client";
 
+import { RESOURCE_WORK_ROLES, myRole } from "../../../../lib/my-role";
+import { refusalText } from "../../../../lib/server-text";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { DataSources } from "../../../../components/data-sources";
 import { uiLocale } from "../../../../lib/locale";
 
 const RESOURCE_TYPES = [
@@ -20,6 +23,7 @@ const PROFILE_ROWS = [
 ];
 
 type Resource = {
+  passed_checks?: string[];
   resource_id: string;
   name: string;
   provider: string;
@@ -59,7 +63,7 @@ async function apiFetch(path: string, init: RequestInit = {}) {
   const text = await response.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(refusalText(body, response.status));
   return body;
 }
 
@@ -106,8 +110,17 @@ const METADATA_TEMPLATE = JSON.stringify({
   capabilities: []
 }, null, 2);
 
+// The same lists as the API (backend/app/api/v1/resources.py): a button nobody in this role may use is greyed out
+// and says who may, instead of failing after the click.
+const RESOURCE_ACTION_ROLES = {
+  qualify: ["platform_admin", "lab_director", "bioinformatician"],
+  requestApproval: ["platform_admin", "organization_admin", "lab_director", "bioinformatician"],
+  decide: ["platform_admin", "organization_admin", "lab_director"],
+  activate: ["platform_admin", "lab_director"],
+};
+
 export default function ResourcesPage() {
-  const { label: pretty } = useLanguage();
+  const { label: pretty, say } = useLanguage();
   const { t } = useLanguage();
   const [resources, setResources] = useState<Resource[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
@@ -141,11 +154,12 @@ export default function ResourcesPage() {
     setLoading(true);
     setError("");
     try {
+      const mayWork = RESOURCE_WORK_ROLES.includes(await myRole());
       const [resourceRows, approvalRows, stagingConfiguration, capacity] = await Promise.all([
         apiFetch("/resources?status="),
-        apiFetch("/resources/approvals/pending").catch(() => []),
-        apiFetch("/resources/staging/config").catch(() => null),
-        apiFetch("/storage/capacity").catch(() => null),
+        mayWork ? apiFetch("/resources/approvals/pending").catch(() => []) : [],
+        mayWork ? apiFetch("/resources/staging/config").catch(() => null) : null,
+        mayWork ? apiFetch("/storage/capacity").catch(() => null) : null,
       ]);
       setResources(Array.isArray(resourceRows) ? resourceRows : []);
       setApprovals(Array.isArray(approvalRows) ? approvalRows : []);
@@ -333,8 +347,8 @@ export default function ResourcesPage() {
       else setPendingQualification(current => { const next = { ...current }; delete next[resource.resource_id]; return next; });
       await load();
     } catch (e) {
+      await load();   // clears the error line, so the reason is shown after it
       setError(e instanceof Error ? e.message : t("resources.operationFailed"));
-      await load();
     } finally { setBusy(null); }
   }
 
@@ -364,22 +378,29 @@ export default function ResourcesPage() {
       setMessage(t("resources.approvalDecided"));
       await load();
     } catch (e) {
+      await load();   // clears the error line, so the reason is shown after it
       setError(e instanceof Error ? e.message : t("resources.operationFailed"));
-      await load();
     } finally { setBusy(null); }
   }
 
-  async function activate(resource: Resource) {
+  async function activate(resource: Resource, supersedeConflicting = false) {
     setBusy(resource.resource_id); setError(""); setMessage("");
     try {
       await apiFetch(`/resources/${resource.resource_id}/activate`, {
         method: "POST",
-        body: JSON.stringify({ qualification_version: qualificationVersion.trim() }),
+        body: JSON.stringify({ qualification_version: qualificationVersion.trim(), supersede_conflicting: supersedeConflicting }),
       });
       setMessage(t("resources.activated"));
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("resources.operationFailed"));
+      const text = e instanceof Error ? e.message : "";
+      // Another active resource of the same kind and provider: the director chooses which one analyses use.
+      if (!supersedeConflicting && text.includes("could not choose") && window.confirm(`${text}\n\n${t("resources.supersedeConfirm")}`)) {
+        setBusy(null);
+        await activate(resource, true);
+        return;
+      }
+      setError(text || t("resources.operationFailed"));
     } finally { setBusy(null); }
   }
 
@@ -399,6 +420,10 @@ export default function ResourcesPage() {
     } finally { setBusy(null); }
   }
 
+  const may = (action: keyof typeof RESOURCE_ACTION_ROLES) => !!sessionRole && RESOURCE_ACTION_ROLES[action].includes(sessionRole);
+  const why = (action: keyof typeof RESOURCE_ACTION_ROLES) => may(action) ? undefined
+    : `${t("common.allowedRoles")}: ${RESOURCE_ACTION_ROLES[action].filter(role => role !== "platform_admin").map(role => pretty(role)).join(", ")}`;
+
   return (
     <div className="resources-page">
       <header className="page-heading resources-heading">
@@ -407,16 +432,17 @@ export default function ResourcesPage() {
           <h1>{t("resources.title")}</h1>
           <p className="lead">{t("resources.lead")}</p>
         </div>
-        <div className="resources-heading-actions">
-          <button type="button" className="secondary" onClick={() => void load()} disabled={loading}>{loading ? t("cases.refreshing") : t("resources.refresh")}</button>
-          <button type="button" className="primary" onClick={() => setShowRegister(value => !value)}>{showRegister ? t("cases.back") : t("resources.register")}</button>
-        </div>
       </header>
 
       {message && <div className="notice resources-status-message" role="status">{message}</div>}
       {error && <div className="notice error-notice" role="alert">{error}</div>}
 
+      <DataSources onChanged={() => void load()} />
+
+      <details className="panel resources-advanced"><summary><strong>{t("resources.advanced")}</strong> <span className="muted">{t("resources.advancedHelp")}</span></summary>
       <section className="panel resources-governance-note">
+        <button type="button" className="secondary" onClick={() => void load()} disabled={loading}>{loading ? t("cases.refreshing") : t("resources.refresh")}</button>{" "}
+        <button type="button" className="secondary" onClick={() => setShowRegister(value => !value)}>{showRegister ? t("cases.back") : t("resources.register")}</button>
         <strong>{t("resources.lifecycleNote")}</strong>
         <p>{t("resources.stagingGap")}</p>
         <label className="resources-qualification-version">{t("resources.qualificationVersion")}<input value={qualificationVersion} onChange={e => setQualificationVersion(e.target.value)} /></label>
@@ -428,14 +454,14 @@ export default function ResourcesPage() {
           <button type="button" className="secondary" onClick={() => void loadProviderFailures()} disabled={providerFailuresLoading}>{providerFailuresLoading ? t("cases.refreshing") : t("resources.refresh")}</button>
         </div>
         <p className="muted">{t("resources.providerFailuresHelp")}</p>
-        {providerFailuresLoading ? <p className="muted" role="status">{t("resources.loadingProviderFailures")}</p> : providerFailures.length === 0 ? <p className="muted">{t("resources.noProviderFailures")}</p> : <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.provider")}</th><th>{t("resources.failureType")}</th><th>{t("resources.failureTime")}</th><th>{t("resources.auditHash")}</th></tr></thead><tbody>{providerFailures.map(failure => <tr key={failure.event_id}><td><strong>{failure.provider_id ?? "—"}</strong></td><td><span className="badge danger">{failure.error_type ?? "—"}</span></td><td>{new Date(failure.occurred_at).toLocaleString(uiLocale())}</td><td><code>{failure.event_hash ?? "—"}</code></td></tr>)}</tbody></table></div>}
+        {providerFailuresLoading ? <p className="muted" role="status">{t("resources.loadingProviderFailures")}</p> : providerFailures.length === 0 ? <p className="muted">{t("resources.noProviderFailures")}</p> : <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.provider")}</th><th>{t("resources.failureType")}</th><th>{t("resources.failureTime")}</th></tr></thead><tbody>{providerFailures.map(failure => <tr key={failure.event_id}><td><strong>{failure.provider_id ?? "—"}</strong></td><td><span className="badge danger">{failure.error_type ?? "—"}</span></td><td>{new Date(failure.occurred_at).toLocaleString(uiLocale())}</td></tr>)}</tbody></table></div>}
       </section>}
 
       {capacitySnapshot && <section className="panel resources-capacity-panel">
-        <div className="panel-head"><div><p className="eyebrow">{t("resources.storageCapacity")}</p><h2>{capacitySnapshot.capacity_preflight_enabled ? t("resources.capacityPreflightEnabled") : t("resources.capacityPreflightDisabled")}</h2></div><span className={`badge ${capacitySnapshot.status === "READY" ? "success" : "danger"}`}>{pretty(capacitySnapshot.status)}</span></div>
-        <p className="muted">{t("resources.uploadLimit")}: {formatBytes(capacitySnapshot.max_artifact_upload_bytes)} · {t("resources.stagingMax")}: {formatBytes(capacitySnapshot.resource_staging_max_bytes)}</p>
+        <div className="panel-head"><div><h2>{t("storage.title")}</h2></div><span className={`badge ${capacitySnapshot.status === "READY" ? "success" : "danger"}`}>{pretty(capacitySnapshot.status)}</span></div>
+        <p className="muted">{t("storage.noQuota")} {t(capacitySnapshot.capacity_preflight_enabled ? "storage.checkOn" : "storage.checkOff")}</p>
         <div className="resources-capacity-grid">{(capacitySnapshot.roots ?? []).map((root: any) => <div className="resources-capacity-cell" key={root.label}><strong>{pretty(root.label)}</strong><span>{t("resources.freeStorage")}: {formatBytes(root.free_bytes)}</span><span>{t("resources.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>{root.writable ? t("resources.storageWritable") : root.error_code ?? t("resources.capacityPreflightDisabled")}</small></div>)}</div>
-        {(capacitySnapshot.issues ?? []).map((issue: any, index: number) => <p className="notice error-notice" key={`${issue.code ?? "capacity"}-${index}`}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {issue.message}</p>)}
+        {(capacitySnapshot.issues ?? []).map((issue: any, index: number) => <p className="notice error-notice" key={`${issue.code ?? "capacity"}-${index}`}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {say(issue.message)}</p>)}
         {capacitySnapshot.reservation_supported === false && <p className="muted">{t("workspace.capacityReservationNotProvided")}</p>}
       </section>}
 
@@ -486,17 +512,18 @@ export default function ResourcesPage() {
               const canStageRelease = stageable && (resource.access_method === "HTTPS"
                 ? sourceChecksumReady && sourceLicenseReady
                 : LOCAL_STAGING_METHODS.has(String(resource.access_method).toUpperCase()) && resource.resource_type !== "REFERENCE_PACKAGE" && localStagingEnabled);
+              const checked = Boolean(result?.passed) || (resource.passed_checks ?? []).includes(qualificationVersion.trim());
               return <tr key={resource.resource_id}>
-                <td><strong>{resource.name}</strong><small>{resource.provider} · {resource.access_method}</small><code>{resource.resource_id}</code>{resource.location && <small className="resources-location">{resource.location}</small>}</td>
-                <td>{pretty(resource.resource_type)}</td><td>{resource.version}<small>{resource.checksum ? `SHA-256 ${resource.checksum.slice(0, 12)}…` : t("resources.noChecksum")}</small></td><td>{resource.genome_build ?? "—"}</td>
+                <td><strong>{resource.name}</strong><small>{resource.provider} · {resource.access_method}</small><details><summary>{t("workspace.technicalDetails")}</summary><small>ID</small> <code>{resource.resource_id}</code>{resource.location && <small className="resources-location">{resource.location}</small>}{resource.checksum && <small className="resources-location">{t("common.fingerprint")}: {resource.checksum}</small>}</details></td>
+                <td>{pretty(resource.resource_type)}</td><td>{resource.version}{!resource.checksum && <small>{t("resources.noChecksum")}</small>}</td><td>{resource.genome_build ?? "—"}</td>
                 <td><span className={`badge ${statusClass(resource.status)}`}>{pretty(resource.status)}</span></td>
                 <td><div className="resources-row-actions">
                   {isGlobalDiscovery ? <span className="badge neutral">{t("resources.globalDiscovery")}</span> : <>
                     {canStageRelease && <button className="secondary small" type="button" disabled={isBusy || busy === `stage-${resource.resource_id}`} onClick={() => void openStaging(resource)}>{t("resources.stageRelease")}</button>}
-                    <button className="secondary small" type="button" disabled={isBusy} onClick={() => void runQualification(resource)}>{isBusy ? t("resources.working") : t("resources.qualify")}</button>
-                    {["QUALIFIED","ACTIVE"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy} onClick={() => void requestApproval(resource)}>{t("resources.requestApproval")}</button>}
-                    {resource.status !== "ACTIVE" && ["QUALIFIED","APPROVED"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy} onClick={() => void activate(resource)}>{t("resources.activate")}</button>}
-                    {resource.status === "ACTIVE" && <button className="secondary small" type="button" disabled={isBusy} onClick={() => void retire(resource)}>{t("resources.retire")}</button>}
+                    {["CANDIDATE","QUALIFIED"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("qualify")} title={why("qualify")} onClick={() => void runQualification(resource)}>{isBusy ? t("resources.working") : t("resources.qualify")}</button>}
+                    {["QUALIFIED","ACTIVE"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("requestApproval") || !checked} title={why("requestApproval") ?? (checked ? undefined : t("resources.checkFirst"))} onClick={() => void requestApproval(resource)}>{t("resources.requestApproval")}</button>}
+                    {resource.status !== "ACTIVE" && ["QUALIFIED","APPROVED"].includes(resource.status) && <button className="secondary small" type="button" disabled={isBusy || !may("activate")} title={why("activate")} onClick={() => void activate(resource)}>{t("resources.activate")}</button>}
+                    {resource.status === "ACTIVE" && <button className="secondary small" type="button" disabled={isBusy || !may("activate")} title={why("activate")} onClick={() => void retire(resource)}>{t("resources.retire")}</button>}
                   </>}
                 </div>
                 {isGlobalDiscovery && <details className="resources-qualification-result"><summary>{t("resources.globalDiscoveryDetails")}</summary><p className="muted">{t("resources.globalDiscoveryNotice")}</p><pre>{JSON.stringify({ source_contract: sourceContract, discovery_provider: resource.metadata?.discovery_provider, release_metadata: resource.metadata }, null, 2)}</pre></details>}
@@ -544,11 +571,11 @@ export default function ResourcesPage() {
           <div className="resources-approval-list">{approvals.map(approval => {
             const resource = resourcesById.get(approval.resource_id);
             return <article className="resources-approval-row" key={approval.approval_id}>
-              <div><strong>{resource?.name ?? approval.resource_id}</strong><p>{resource ? `${resource.provider} · ${resource.version} · ${resource.resource_type}` : approval.qualification_id}</p><small>{t("resources.qualification")} {approval.qualification_id} · v{approval.version}</small></div>
+              <div><strong>{resource?.name ?? approval.resource_id}</strong><p>{resource ? `${resource.provider} · ${resource.version} · ${pretty(resource.resource_type)}` : approval.qualification_id}</p><small>{t("resources.qualification")} {approval.qualification_id} · v{approval.version}</small></div>
               <div className="resources-row-actions">
-                <button className="primary small" disabled={busy === approval.approval_id} onClick={() => void decideApproval(approval, "APPROVED")}>{t("resources.approve")}</button>
-                <button className="secondary small" disabled={busy === approval.approval_id} onClick={() => void decideApproval(approval, "DEFERRED")}>{t("resources.defer")}</button>
-                <button className="danger-button small" disabled={busy === approval.approval_id} onClick={() => void decideApproval(approval, "REJECTED")}>{t("resources.reject")}</button>
+                <button className="primary small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "APPROVED")}>{t("resources.approve")}</button>
+                <button className="secondary small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "DEFERRED")}>{t("resources.defer")}</button>
+                <button className="danger-button small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "REJECTED")}>{t("resources.reject")}</button>
               </div>
             </article>;
           })}</div>}
@@ -559,6 +586,7 @@ export default function ResourcesPage() {
         <p className="muted">{t("resources.profileHelp")}</p>
         <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.profileId")}</th><th>{t("resources.assay")}</th><th>{t("resources.build")}</th><th>{t("resources.requiredCapabilities")}</th></tr></thead><tbody>{PROFILE_ROWS.map(profile => <tr key={profile.id}><td><strong>{profile.id}</strong></td><td>{profile.scope}</td><td>{profile.build}</td><td>{profile.required.split(" · ").map(capability => <span className="resource-capability" key={capability}>{pretty(capability)}</span>)}</td></tr>)}</tbody></table></div>
       </section>
+      </details>
     </div>
   );
 }

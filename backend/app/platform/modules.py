@@ -8,7 +8,7 @@ reporting and licensing.
 
 A module declares what it is, what it is intended for, which governed resource
 kinds it needs and which capabilities it contributes. Modules are discovered
-from the built-in catalogue and from the ``siraloom.modules`` Python entry-point
+from the built-in catalog and from the ``siraloom.modules`` Python entry-point
 group, so new products can ship as separately installed, separately licensed
 packages without changing the platform core.
 """

@@ -165,17 +165,12 @@ def test_final_reportability_state_rejects_decision_linked_to_stale_classificati
             disposition="REPORT",
             reason="Do not accept a stale sign-off retry",
         )
-    from fastapi import HTTPException
     from backend.app.api.v1 import reports as reports_api
     monkeypatch.setattr(reports_api, "get_accessible_analysis", lambda *_args: analysis)
     monkeypatch.setattr(reports_api, "_require_reportability_variant", lambda *_args: None)
-    with raises(HTTPException) as exc_info:
-        reports_api.list_reportability(
-            analysis.id,
-            db,
-            type("Principal", (), {"organization_id": org.id})(),
-        )
-    assert exc_info.value.status_code == 409
+    # The page still opens, so the decision can be made again, but the old one is never shown as final.
+    listed = reports_api.list_reportability(analysis.id, db, type("Principal", (), {"organization_id": org.id})())
+    assert [item["status"] for item in listed["items"]] == ["OUTDATED"]
 
 
 @pytest.mark.parametrize(

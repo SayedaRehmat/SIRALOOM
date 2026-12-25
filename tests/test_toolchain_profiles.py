@@ -106,7 +106,7 @@ def test_generic_runtime_dockerfile_pins_both_base_images_by_digest():
     assert "ARG BCFTOOLS_BUILDER_IMAGE=mambaorg/micromamba:2.3.1@sha256:6113627f42f39d065f116b8649e3f699ed2bbe076a58b64ae50fafb4acb8aaf3" in dockerfile
     assert "FROM ${BCFTOOLS_BUILDER_IMAGE} AS bcftools-source-build" in dockerfile
     assert "ARG BCFTOOLS_BASE_IMAGE=python:3.12-slim-trixie@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30" in dockerfile
-    assert "ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261105T000000Z" in dockerfile
+    assert "ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261225T000000Z" in dockerfile
     assert "printf '%s\\n'" in dockerfile
     assert "trixie main" in dockerfile
 
@@ -138,7 +138,7 @@ def test_default_runtime_dockerfile_pins_all_inputs_and_fails_closed_outside_amd
     assert "samtools --version | head -n1" in dockerfile
     assert "x86_64:linux-64) ;;" in dockerfile
     assert "aarch64:linux-aarch64" not in dockerfile
-    assert "ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261105T000000Z" in dockerfile
+    assert "ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261225T000000Z" in dockerfile
     assert "printf" in dockerfile
     assert "trixie main" in dockerfile
     assert "trixie-updates main" in dockerfile

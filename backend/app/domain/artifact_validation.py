@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.config import settings
+from backend.app.domain.file_check import KEY as CHECKED_PROFILE, to_keep
 from backend.app.domain.artifact_integrity import verify_artifact_file
 from backend.app.domain.case_intake import case_status_after_vcf_upload
 from backend.app.domain.enums import ArtifactType
@@ -63,6 +64,49 @@ def _validation_payload(result) -> dict:
         "error_code": result.error_code,
         **(result.metadata or {}),
     }
+
+
+def _moved_to_grch38(db: Session, case: Case, artifact: Artifact, path: Path, scratch: Path, metadata: dict, specimen, result, kept):
+    """The validation of the moved file; the one of the original when this laboratory works with GRCh37 itself."""
+    from backend.app.domain.artifact_build import keep_both, move_to_grch38
+    from backend.app.domain.build_conversion import ConversionRefused
+    from backend.app.domain.ingestion import ValidationResult
+
+    try:
+        done = move_to_grch38(db, case, artifact, path, scratch)
+        if done is None:
+            return result, kept
+        moved, record = done
+        again = validate_vcf(moved)
+        profile = (again.metadata or {}).pop("_strict_profile", None)
+        again = validate_specimen_sample_identity(again, (specimen.metadata_json or {}).get("vcf_sample_name"))
+        if again.status != "VALID":
+            raise ConversionRefused("The file could be read, but not after moving it to GRCh38: " + "; ".join(again.errors[:3]))
+    except ConversionRefused as exc:
+        return ValidationResult("INVALID", result.file_kind, result.record_count, result.sample_names, result.detected_build,
+                                [*result.errors, str(exc)], result.warnings, result.fileformat, result.metadata, "BUILD_CONVERSION_REFUSED"), None
+    store = artifact_store_for_uri(db, organization_id=case.organization_id, storage_uri=artifact.storage_uri)
+    metadata["moved_from_grch37"] = keep_both(db, store, artifact, moved, record)
+    return again, to_keep(artifact, profile)
+
+
+def _ask_director(db: Session, case: Case, artifact: Artifact) -> None:
+    """The file waits for a laboratory director; tell each of them once."""
+    from uuid import uuid4
+
+    from backend.app.infrastructure.db.models import Notification, OrganizationMembership
+
+    for user_id in db.scalars(select(OrganizationMembership.user_id).where(
+            OrganizationMembership.organization_id == case.organization_id,
+            OrganizationMembership.status == "ACTIVE", OrganizationMembership.role == "lab_director")).all():
+        db.add(Notification(
+            id=uuid4(), organization_id=case.organization_id, user_id=user_id, status="UNREAD",
+            notification_type="CALLER_ACCEPTANCE_NEEDED", case_id=case.id,
+            title=f"{case.case_identifier}: variant file waits for your acceptance",
+            body="The caller writes a field differently from the VCF standard. Open the case and accept it, once for this file or for all files of this caller version.",
+            metadata_json={"artifact_id": str(artifact.id),
+                           "title_ar": f"{case.case_identifier}: ملف المتغيرات ينتظر قبولك",
+                           "body_ar": "تكتب أداة الاستدعاء أحد الحقول بطريقة تختلف عن معيار VCF. افتح الحالة واقبل ذلك، لهذا الملف فقط أو لكل ملفات هذا الإصدار من الأداة."}))
 
 
 def _refresh_case_intake(db: Session, case: Case) -> None:
@@ -153,6 +197,7 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
 
             if kind == "VCF":
                 result = validate_vcf(artifact_path)
+                kept = to_keep(artifact, (result.metadata or {}).pop("_strict_profile", None))
                 specimen = db.get(Specimen, artifact.specimen_id) if artifact.specimen_id else None
                 if result.sample_names and specimen is None:
                     from backend.app.domain.ingestion import ValidationResult
@@ -176,7 +221,12 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
                         result.warnings, result.fileformat, result.metadata,
                         "VCF_REFERENCE_DECLARATION_MISMATCH",
                     )
+                if result.status == "VALID" and result.sample_names and requested_build == "GRCh37":
+                    result, kept = _moved_to_grch38(db, case, artifact, artifact_path, root, metadata, specimen, result, kept)
                 metadata["validation"] = _validation_payload(result)
+                metadata.pop(CHECKED_PROFILE, None)
+                if result.status == "VALID" and kept:
+                    metadata[CHECKED_PROFILE] = kept
                 if result.status == "VALID" and not result.sample_names:
                     metadata["workflow_eligibility"] = "SITE_LEVEL_ONLY"
                     artifact.validation_status = "VALID_SITE_ONLY"
@@ -248,7 +298,10 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
                 if primary is None or primary.case_id != artifact.case_id or primary.artifact_type != ArtifactType.VCF:
                     raise RuntimeError("Paired primary VCF is missing or does not belong to this case.")
                 primary_path = root / Path(primary.filename).name
-                _copy_verified_artifact(db, case, primary, primary_path)
+                moved = (primary.metadata_json or {}).get("moved_from_grch37")
+                belongs_to = db.get(Artifact, UUID(moved["original_artifact_id"])) if moved else primary      # the index was made for the original file
+                primary_path = root / Path(belongs_to.filename).name
+                _copy_verified_artifact(db, case, belongs_to, primary_path)
                 suffix = ".tbi" if kind == "TBI" else ".csi"
                 index_path = Path(str(primary_path) + suffix)
                 # An index uploaded under the conventional name (<vcf>.tbi) is already in place.
@@ -256,7 +309,7 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
                     shutil.copyfile(artifact_path, index_path)
                 result = validate_index(
                     index_path,
-                    primary.filename,
+                    belongs_to.filename,
                     primary_path=primary_path,
                     expected_bcftools_version=settings.bcftools_version,
                 )
@@ -268,7 +321,7 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
                 }
                 artifact.validation_status = result.status
                 primary_metadata = dict(primary.metadata_json or {})
-                primary_metadata["index"] = {
+                primary_metadata["index" if not moved else "original_index"] = {
                     "artifact_id": str(artifact.id),
                     "status": result.status,
                     "type": kind,
@@ -303,6 +356,8 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
             if case is None:
                 raise RuntimeError("Artifact case disappeared during validation.")
             _refresh_case_intake(db, case)
+            if metadata.get("workflow_eligibility") == "REVIEW_REQUIRED":
+                _ask_director(db, case, artifact)
         AuditService(db).record(
             event_type=event_type,
             case_id=artifact.case_id,
@@ -320,6 +375,7 @@ def validate_persisted_artifact(artifact_id: UUID) -> dict:
             input_artifacts=[{"artifact_id": str(artifact.id), "sha256": artifact.sha256}],
             payload={
                 "file_kind": kind,
+                "moved_from_grch37": metadata.get("moved_from_grch37"),
                 "validation": metadata["validation"],
                 "toolchain_profile_id": settings.bcftools_profile_id,
                 "bcftools_version": settings.bcftools_version,

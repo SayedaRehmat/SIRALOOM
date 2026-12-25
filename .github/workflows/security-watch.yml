@@ -1,0 +1,33 @@
+name: Weekly check of the delivered package
+
+# New weaknesses are found in programs long after a package was built. Every Monday the inventory of the newest package is compared
+# with the public lists again. A red result (GitHub sends an email) means: build a new package. Nothing is built or sent here.
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions: { contents: read, actions: read }
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the newest inventory with the lists of today
+        shell: bash
+        run: |
+          read -r id name <<< "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select((.name | startswith("inventory-")) and (.expired | not))] | max_by(.created_at) | "\(.id) \(.name)"')"
+          [ -n "$name" ] && [ "$id" != null ] || { echo "No inventory is stored any more: build a new package."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/inventory" "$RUNNER_TEMP/scan" "$RUNNER_TEMP/db"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/i.zip" && unzip -q "$RUNNER_TEMP/i.zip" -d "$RUNNER_TEMP/inventory"
+          for file in "$RUNNER_TEMP"/inventory/*.cdx.json; do
+            docker run --rm -v "$RUNNER_TEMP/db:/db" -v "$RUNNER_TEMP/inventory:/in:ro" -e GRYPE_DB_CACHE_DIR=/db \
+              anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 "sbom:/in/$(basename "$file")" -o json -q \
+              > "$RUNNER_TEMP/scan/$(basename "$file" .cdx.json).json"
+          done
+          python3 scripts/release/scan_summary.py "$RUNNER_TEMP/scan" "${name#inventory-}" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${PIPESTATUS[0]}"

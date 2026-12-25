@@ -1,0 +1,2412 @@
+{
+ "rules": [
+  [
+   "^Global$",
+   "عالمي"
+  ],
+  [
+   "^Middle Eastern$",
+   "الشرق الأوسط"
+  ],
+  [
+   "^Family genotypes$",
+   "الأنماط الجينية للعائلة"
+  ],
+  [
+   "^criteria provided, single submitter$",
+   "معايير مقدمة، مختبر واحد"
+  ],
+  [
+   "^criteria provided, multiple submitters, no conflicts$",
+   "معايير مقدمة، عدة مختبرات، دون تعارض"
+  ],
+  [
+   "^criteria provided, conflicting classifications$",
+   "معايير مقدمة، تصنيفات متعارضة"
+  ],
+  [
+   "^no assertion criteria provided$",
+   "دون معايير للتصنيف"
+  ],
+  [
+   "^reviewed by expert panel$",
+   "راجعته لجنة خبراء"
+  ],
+  [
+   "^practice guideline$",
+   "دليل إرشادي للممارسة"
+  ],
+  [
+   "^FAF95 maximum \\((\\w+)\\)$",
+   "أعلى FAF95 ($1)"
+  ],
+  [
+   "^Group maximum \\((\\w+)\\)$",
+   "أعلى تكرار بين المجموعات ($1)"
+  ],
+  [
+   "^Ensembl VEP IMPACT categories$",
+   "فئات الأثر IMPACT من Ensembl VEP"
+  ],
+  [
+   "^Genomics England rare-disease tiering \\(Tier 1-3\\)$",
+   "مستويات Genomics England للأمراض النادرة (1-3)"
+  ],
+  [
+   "^gnomAD FAF95 max → group max → global; threshold is laboratory policy$",
+   "gnomAD: أعلى FAF95 ثم أعلى مجموعة ثم العالمي؛ والحد من سياسة المختبر"
+  ],
+  [
+   "^Platform$",
+   "المنصة"
+  ],
+  [
+   "^Interpretation rules$",
+   "قواعد التفسير"
+  ],
+  [
+   "^Reference data$",
+   "البيانات المرجعية"
+  ],
+  [
+   "^Storage: laboratory files$",
+   "التخزين: ملفات المختبر"
+  ],
+  [
+   "^Storage: working space$",
+   "التخزين: مساحة العمل"
+  ],
+  [
+   "^Storage: reference data$",
+   "التخزين: البيانات المرجعية"
+  ],
+  [
+   "^Storage: database disk$",
+   "التخزين: قرص قاعدة البيانات"
+  ],
+  [
+   "^Analysis workers$",
+   "عمليات التحليل"
+  ],
+  [
+   "^Database$",
+   "قاعدة البيانات"
+  ],
+  [
+   "^The sentence gives this cut-off for one mode of inheritance; confirm it fits the cases this specification will be used for\\.?$",
+   "يذكر النص هذا الحد لنمط وراثة واحد؛ تأكد من ملاءمته للحالات التي ستُستخدم لها هذه المواصفة."
+  ],
+  [
+   "^Minimum allele number (\\d+) is a laboratory-policy value \\(not stated by the panel\\); it needs your SOP reference\\.?$",
+   "أقل عدد أليلات $1 قيمة من سياسة المختبر (لم تذكرها اللجنة)؛ وتحتاج إلى مرجع إجراء العمل لديكم."
+  ],
+  [
+   "^The panel also allows a rule stated as allele counts; only the frequency part is automated, the reviewer applies the count rule\\.?$",
+   "تسمح اللجنة أيضًا بقاعدة مكتوبة بعدد الأليلات؛ الجزء الخاص بالتكرار فقط آلي، ويطبق المراجع قاعدة العدد."
+  ],
+  [
+   "^fraction of heterozygous SNVs$",
+   "نسبة من SNV متغايرة الزيجوت"
+  ],
+  [
+   "^fraction$",
+   "نسبة"
+  ],
+  [
+   "^log-likelihood ratio per site$",
+   "نسبة لوغاريتم الأرجحية لكل موقع"
+  ],
+  [
+   "^other cases with the same genotype$",
+   "حالات أخرى بالنمط الجيني نفسه"
+  ],
+  [
+   "^percent of the autosomes$",
+   "بالمئة من الصبغيات الجسدية"
+  ],
+  [
+   "^Artifact bytes durably stored; scientific validation dispatched asynchronously\\.$",
+   "حُفظ الملف وبدأ فحصه."
+  ],
+  [
+   "^Durable artifact intake validation$",
+   "فحص الملف عند استلامه"
+  ],
+  [
+   "^Case metadata updated$",
+   "حُدثت بيانات الحالة"
+  ],
+  [
+   "^Follows from the recorded relationship to the proband$",
+   "ناتج عن صلة القرابة المسجلة"
+  ],
+  [
+   "^All variants in the interpretation scope have final approved classifications; variants without automated ACMG criteria were explicitly reviewed and classified manually\\.$",
+   "لكل المتغيرات ضمن نطاق التفسير تصنيف نهائي معتمد؛ وراجع شخص المتغيرات التي ليست لها معايير ACMG آلية وصنفها."
+  ],
+  [
+   "^ClinVar (\\S+): (.+?) \\((.+)\\)$",
+   "ClinVar $1: {2} ({3})"
+  ],
+  [
+   "^SIRALOOM cannot reach the ClinGen website \\(cspec\\.clinicalgenome\\.org\\) from your laboratory\\. Use the copy included with SIRALOOM\\.$",
+   "لا يستطيع SIRALOOM الوصول إلى موقع ClinGen (cspec.clinicalgenome.org) من مختبرك. استخدم النسخة المرفقة مع SIRALOOM."
+  ],
+  [
+   "^Someone else saved this case at the same moment\\. Nothing was changed; press the button again\\.$",
+   "حفظ شخص آخر هذه الحالة في اللحظة نفسها. لم يتغير شيء؛ اضغط الزر مرة أخرى."
+  ],
+  [
+   "^Review and approve the drafted cut-offs in ACMG specifications > Expert-panel frequency cut-offs\\.$",
+   "راجع مسودات القيم الحدية واعتمدها في «مواصفات ACMG» > القيم الحدية للتكرار الخاصة بلجان الخبراء."
+  ],
+  [
+   "^Install and approve it on the ACMG specifications page\\.$",
+   "ثبّتها واعتمدها في صفحة «مواصفات ACMG»."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) uses (.+?), which is not installed\\. \\S+ will not be applied automatically: every variant it concerns goes to the reviewer with \"score missing\"\\.$",
+   "يستخدم $1 المتنبئ $2 وهو غير مثبت. لن يُطبَّق $1 تلقائيًا: كل متغير يخصه يُحال إلى المراجع مع عبارة «الدرجة مفقودة»."
+  ],
+  [
+   "^Install (.+?), or configure ([A-Z]{2,3}\\d) with a calibrated predictor that is installed \\(installed: (.*)\\)\\.$",
+   "ثبّت $1، أو اضبط $2 على متنبئ معاير مثبت (المثبت: $3)."
+  ],
+  [
+   "^(.+?) are configured but no population frequency source is active\\.$",
+   "ضُبطت $1 لكن لا يوجد مصدر فعّال لتكرار السكان."
+  ],
+  [
+   "^Register, qualify and activate gnomAD\\.$",
+   "سجّل gnomAD وأهّله وفعّله."
+  ],
+  [
+   "^BS1 \\((.+?)\\) is not below BA1 \\((.+?)\\): every BA1 variant would also be counted for BS1\\.$",
+   "قيمة BS1 ($1) ليست أقل من BA1 ($2): سيُحتسب كل متغير يستوفي BA1 ضمن BS1 أيضًا."
+  ],
+  [
+   "^The PM2 ceiling \\((.+?)\\) is not below BS1 \\((.+?)\\): a variant could meet a rarity criterion and a benign frequency criterion at once\\.$",
+   "حد PM2 ($1) ليس أقل من BS1 ($2): قد يستوفي متغير واحد معيار الندرة ومعيار التكرار الحميد معًا."
+  ],
+  [
+   "^Correct the cut-offs to the specification's text\\.$",
+   "صحّح القيم الحدية وفق نص المواصفة."
+  ],
+  [
+   "^(.+?) is installed; its scores are shown to reviewers but no automated criterion uses them\\.$",
+   "$1 مثبت؛ تُعرض درجاته للمراجعين لكن لا يستخدمها أي معيار آلي."
+  ],
+  [
+   "^Nothing to do unless the laboratory wants a criterion calibrated on it\\.$",
+   "لا يلزم أي إجراء إلا إذا أراد المختبر معيارًا معايرًا عليه."
+  ],
+  [
+   "^Mapped to analysis profile (.+?), which does not exist: orders with it will fail\\.$",
+   "مرتبط بملف التحليل $1 غير الموجود: ستفشل الطلبات التي تستخدمه."
+  ],
+  [
+   "^Map it to one of: (.+)\\.$",
+   "اربطه بأحد هذه الملفات: $1."
+  ],
+  [
+   "^Mapped to gene panel (.+?), which does not exist in this laboratory\\.$",
+   "مرتبط بلوحة الجينات $1 غير الموجودة في هذا المختبر."
+  ],
+  [
+   "^Import the panel, or correct the mapping\\.$",
+   "استورد اللوحة أو صحّح الربط."
+  ],
+  [
+   "^Sign-out requires a second person, but fewer than two people may sign reports: no report could be signed\\.$",
+   "يتطلب التوقيع شخصًا ثانيًا، لكن أقل من شخصين يملكان صلاحية توقيع التقارير: لن يمكن توقيع أي تقرير."
+  ],
+  [
+   "^Give a second person a sign-out role, or change the review-independence policy\\.$",
+   "امنح شخصًا ثانيًا دور التوقيع، أو غيّر سياسة استقلال المراجعة."
+  ],
+  [
+   "^Final reportability disposition is required before report generation\\.$",
+   "يلزم قرار نهائي بشأن الإبلاغ قبل إنشاء التقرير."
+  ],
+  [
+   "^Unexpected error \\((.*)\\)\\. Details are in the worker log\\.$",
+   "خطأ غير متوقع ($1). التفاصيل في سجل العامل."
+  ],
+  [
+   "^The index file \\(\\.tbi\\) is missing next to the file\\.$",
+   "ملف الفهرس (.tbi) مفقود بجانب الملف."
+  ],
+  [
+   "^This cache belongs to another release of the annotation program\\. Use the cache of the installed release\\.(.*)$",
+   "تعود هذه البيانات إلى إصدار آخر من برنامج التعليق. استخدم بيانات الإصدار المثبت.$1"
+  ],
+  [
+   "^The license is not recorded\\.(.*)$",
+   "لم يُسجَّل الترخيص.$1"
+  ],
+  [
+   "^Well-known genes, variants or terms were not found in this file\\. It is incomplete, a test file, or not the file this source needs\\.(.*)$",
+   "لم يُعثر في هذا الملف على جينات أو متغيرات أو مصطلحات معروفة. الملف غير مكتمل أو ملف اختبار أو ليس الملف المطلوب لهذا المصدر.$1"
+  ],
+  [
+   "^The file does not have the layout of this source, or it is damaged\\. Download it again\\.(.*)$",
+   "بنية الملف لا تطابق هذا المصدر أو أن الملف تالف. نزّله مجددًا.$1"
+  ],
+  [
+   "^The annotation program could not start with this cache\\.(.*)$",
+   "تعذر تشغيل برنامج التعليق بهذه البيانات.$1"
+  ],
+  [
+   "^Exomiser needs Java 21 or newer\\.(.*)$",
+   "يحتاج Exomiser إلى Java 21 أو أحدث.$1"
+  ],
+  [
+   "^The Exomiser data folders are missing or belong to another Exomiser release\\.(.*)$",
+   "مجلدات بيانات Exomiser مفقودة أو تعود إلى إصدار آخر.$1"
+  ],
+  [
+   "^The reference genome could not be read by the normalization tool\\.(.*)$",
+   "تعذر على أداة التوحيد قراءة الجينوم المرجعي.$1"
+  ],
+  [
+   "^The copied file differs from the original\\. Check the disk and install it again\\.(.*)$",
+   "يختلف الملف المنسوخ عن الأصل. افحص القرص وأعد التثبيت.$1"
+  ],
+  [
+   "^The file matches the checksum of the publisher\\.$",
+   "يطابق الملف المجموع الاختباري الذي نشره الناشر."
+  ],
+  [
+   "^The copied file is identical to the file you supplied\\.$",
+   "الملف المنسوخ مطابق للملف الذي قدمته."
+  ],
+  [
+   "^Known answers were read from the file correctly\\.$",
+   "قُرئت إجابات معروفة من الملف بشكل صحيح."
+  ],
+  [
+   "^Please look at: (.*)$",
+   "يرجى مراجعة: $1"
+  ],
+  [
+   "^License: (.*)$",
+   "الترخيص: $1"
+  ],
+  [
+   "^The release of this file could not be read\\. Enter it\\.$",
+   "تعذرت قراءة إصدار هذا الملف. أدخله."
+  ],
+  [
+   "^The file does not match the publisher's checksum \\(\\.md5\\)\\. It is damaged or incomplete; download it again\\.$",
+   "لا يطابق الملف المجموع الاختباري للناشر (.md5). الملف تالف أو غير مكتمل؛ نزّله مجددًا."
+  ],
+  [
+   "^The server cannot reach ncbi\\.nlm\\.nih\\.gov\\. Download the two files on another computer, copy them to the references folder and install from there\\.$",
+   "لا يستطيع الخادم الوصول إلى ncbi.nlm.nih.gov. نزّل الملفين على حاسوب آخر وانسخهما إلى مجلد المراجع ثم ثبّتهما من هناك."
+  ],
+  [
+   "^This source is already being installed\\.$",
+   "يجري تثبيت هذا المصدر بالفعل."
+  ],
+  [
+   "^This file is no longer in the references folder\\. Look for files again\\.$",
+   "لم يعد هذا الملف في مجلد المراجع. ابحث عن الملفات مجددًا."
+  ],
+  [
+   "^Not enough free disk space to unpack the annotation cache \\(about (\\d+) GB needed\\)\\.$",
+   "لا توجد مساحة كافية على القرص لفك ضغط بيانات التعليق (يلزم حوالي $1 غيغابايت)."
+  ],
+  [
+   "^A completed confirmation needs the method, the result, the laboratory, its accession number and the date it was done$",
+   "يحتاج التأكيد المكتمل إلى الطريقة والنتيجة والمختبر ورقم العينة لديه وتاريخ إجرائه"
+  ],
+  [
+   "^No earlier analysis of the same file has quality values$",
+   "لا يوجد تحليل سابق للملف نفسه يحتوي على قيم جودة"
+  ],
+  [
+   "^The quality values of the earlier analysis are already copied$",
+   "تم نسخ قيم جودة التحليل السابق من قبل"
+  ],
+  [
+   "^Genotypes of the relatives: (.+?)\\. Not found in either parent\\.$",
+   "الأنماط الجينية للأقارب: $1. لم يُعثر عليه لدى أي من الوالدين."
+  ],
+  [
+   "^Genotypes of the relatives: (.+?)\\. Present in the mother, not in the father\\.$",
+   "الأنماط الجينية للأقارب: $1. موجود لدى الأم وليس لدى الأب."
+  ],
+  [
+   "^Genotypes of the relatives: (.+?)\\. Present in the father, not in the mother\\.$",
+   "الأنماط الجينية للأقارب: $1. موجود لدى الأب وليس لدى الأم."
+  ],
+  [
+   "^Genotypes of the relatives: (.+?)\\. Present in both parents\\.$",
+   "الأنماط الجينية للأقارب: $1. موجود لدى الوالدين كليهما."
+  ],
+  [
+   "^Genotypes of the relatives: (.+)\\.$",
+   "الأنماط الجينية للأقارب: $1."
+  ],
+  [
+   "^(\\d+) candidate variant\\(s\\) have no decision yet: classify each one, or close it as not reported, on the Review tab$",
+   "$1 من المتغيرات المرشحة بلا قرار بعد: صنّف كلًا منها أو أغلقه دون إدراجه في التقرير، في تبويب المراجعة"
+  ],
+  [
+   "^No open candidate was closed in an earlier analysis with the same evidence$",
+   "لم يُغلق أي متغير مرشح مفتوح في تحليل سابق بالأدلة نفسها"
+  ],
+  [
+   "^These are not official gene names \\(HGNC\\): (.*)$",
+   "هذه ليست أسماء جينات رسمية (HGNC): $1"
+  ],
+  [
+   "^Global$",
+   "عالمي"
+  ],
+  [
+   "^Middle Eastern$",
+   "الشرق الأوسط"
+  ],
+  [
+   "^Group maximum(?: \\((\\w+)\\))?$",
+   "أعلى مجموعة سكانية ($1)"
+  ],
+  [
+   "^FAF95 maximum(?: \\((\\w+)\\))?$",
+   "أعلى تكرار FAF95 ($1)"
+  ],
+  [
+   "^A criterion review decision changed the aggregate classification proposal\\.$",
+   "غيّر قرار مراجعة أحد المعايير التصنيف المقترح."
+  ],
+  [
+   "^This configured specification criterion is not executable by the current SIRALOOM ruleset and has no source assessment\\.$",
+   "هذا المعيار غير قابل للتنفيذ آلياً بقواعد SIRALOOM الحالية، ولا يوجد له تقييم من مصدر. يقرره المراجع."
+  ],
+  [
+   "^Not assessed automatically: this criterion rests on functional, family, case or clinical data that a reviewer enters and judges\\.$",
+   "لا يُقيَّم آلياً: يعتمد هذا المعيار على بيانات وظيفية أو عائلية أو سريرية يدخلها المراجع ويحكم عليها."
+  ],
+  [
+   "^PM2 not met: the highest allele frequency in the population data is (\\S+?)(?: \\((.+)\\))?; the limit is (\\S+)\\.$",
+   "PM2 غير مستوفى: أعلى تكرار أليلي في البيانات السكانية هو $1 والحد هو $3."
+  ],
+  [
+   "^Rare: the highest allele frequency in the population data is (\\S+?)(?: \\((.+)\\))?; the PM2 limit is (\\S+)\\.$",
+   "نادر: أعلى تكرار أليلي في البيانات السكانية هو $1 وحد PM2 هو $3."
+  ],
+  [
+   "^Common: the highest allele frequency in the population data is (\\S+?)(?: \\((.+)\\))?; the ([A-Z]{2,3}\\d) cut-off is (\\S+)\\.$",
+   "شائع: أعلى تكرار أليلي في البيانات السكانية هو $1 وحد $3 هو $4."
+  ],
+  [
+   "^The population data for this position are incomplete \\(at least (\\S+) alleles are required\\), so the reviewer decides ([A-Z]{2,3}\\d)\\.$",
+   "البيانات السكانية لهذا الموقع غير مكتملة (المطلوب $1 أليل على الأقل)، لذا يقرر المراجع $2."
+  ],
+  [
+   "^The population data have no usable frequency for this variant, so the reviewer decides PM2\\.$",
+   "لا تحتوي البيانات السكانية على تكرار قابل للاستخدام لهذا المتغير، لذا يقرر المراجع PM2."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) not met: the allele frequency in the population data does not reach the cut-off of (\\S+)\\.$",
+   "$1 غير مستوفى: لا يبلغ التكرار الأليلي في البيانات السكانية الحد $2."
+  ],
+  [
+   "^No ([A-Z]{2,3}\\d) frequency cut-off is set for this gene\\. The cut-off depends on how common the disease is and how often carriers become ill, so the reviewer decides\\.$",
+   "لم يُحدد حد تكرار $1 لهذا الجين. يعتمد الحد على مدى شيوع المرض ونسبة إصابة الحاملين، لذا يقرر المراجع."
+  ],
+  [
+   "^(.+) is not on your laboratory's list of genes in which loss of function causes disease, so PVS1 was not applied\\. Add the gene under Workspace settings if it belongs there, or decide PVS1 here\\.$",
+   "$1 غير مدرج في قائمة مختبرك للجينات التي يسبب فقدان وظيفتها المرض، لذلك لم يُطبق PVS1. أضف الجين من إعدادات مساحة العمل إن كان ينتمي إليها، أو قرر PVS1 هنا."
+  ],
+  [
+   "^(\\S+) scores missense changes only and this variant is (.+), so the reviewer decides ([A-Z]{2,3}\\d)\\.$",
+   "يقيّم $1 المتغيرات مغلوطة المعنى فقط وهذا المتغير هو {2}، لذا يقرر المراجع $3."
+  ],
+  [
+   "^Required criterion configuration is unavailable: (.*)$",
+   "إعداد المعيار المطلوب غير متوفر: {1}"
+  ],
+  [
+   "^([A-Z]{2,3}\\d) requires minimum_allele_frequency and positive minimum_allele_number$",
+   "يحتاج $1 إلى حد تكرار أليلي وأدنى عدد أليلات يحددهما المختبر"
+  ],
+  [
+   "^Available population observations contain invalid frequency metrics; (?:PM2|this criterion) cannot be proposed\\.$",
+   "بيانات التكرار السكاني المتاحة تحتوي على قيم غير صالحة؛ لا يمكن اقتراح هذا المعيار."
+  ],
+  [
+   "^Absent from the population dataset at a site it called with an allele number of (\\S+) \\(configured minimum (\\S+)\\); absence from the whole dataset satisfies the configured PM2 rarity threshold for every group\\.$",
+   "غائب عن قاعدة البيانات السكانية في موقع تمت قراءته بعدد أليلات $1 (الحد الأدنى المحدد $2)؛ الغياب عن القاعدة كلها يحقق حد الندرة المحدد لـ PM2 في كل المجموعات."
+  ],
+  [
+   "^No eligible population observation with AF and AN was available under the configured PM2 specification\\.$",
+   "لا توجد بيانات سكانية مؤهلة تتضمن التكرار وعدد الأليلات وفق إعداد PM2."
+  ],
+  [
+   "^At least one eligible population observation exceeds the configured PM2 rarity threshold\\.$",
+   "توجد مجموعة سكانية واحدة على الأقل يتجاوز فيها التكرار حد الندرة المحدد لـ PM2."
+  ],
+  [
+   "^Population evidence is incomplete under the configured ([A-Z]{2,3}\\d) observation requirements\\.$",
+   "الأدلة السكانية غير مكتملة وفق متطلبات $1 المحددة."
+  ],
+  [
+   "^No configured population observation satisfies the PM2 rarity threshold\\.$",
+   "لا توجد بيانات سكانية تحقق حد الندرة لـ PM2."
+  ],
+  [
+   "^Eligible population observations satisfy the configured PM2 rarity threshold\\.$",
+   "البيانات السكانية المؤهلة تحقق حد الندرة المحدد لـ PM2."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) not met: the allele is absent from the population dataset at a site it called with adequate allele number\\.$",
+   "$1 غير مستوفى: الأليل غائب عن قاعدة البيانات السكانية في موقع تمت قراءته بعدد أليلات كافٍ."
+  ],
+  [
+   "^No population observations are available to evaluate ([A-Z]{2,3}\\d)\\.?$",
+   "لا توجد بيانات سكانية لتقييم $1."
+  ],
+  [
+   "^Eligible population observation\\(s\\) satisfy the configured ([A-Z]{2,3}\\d) frequency threshold\\.$",
+   "البيانات السكانية المؤهلة تحقق حد التكرار المحدد لـ $1."
+  ],
+  [
+   "^No eligible population observation satisfies the configured ([A-Z]{2,3}\\d) frequency threshold\\.$",
+   "لا توجد بيانات سكانية مؤهلة تحقق حد التكرار المحدد لـ $1."
+  ],
+  [
+   "^Required calibrated predictor '(.+?)' is unavailable\\.$",
+   "المتنبئ المعاير المطلوب «$1» غير متوفر لهذا المتغير."
+  ],
+  [
+   "^Calibrated predictor '(.+?)' returned an invalid score\\.$",
+   "أعاد المتنبئ المعاير «$1» درجة غير صالحة."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) evaluation used calibrated predictor (\\S+) with score (\\S+?)\\.$",
+   "استخدم تقييم $1 المتنبئ المعاير $2 بدرجة $3."
+  ],
+  [
+   "^(\\S+) has no score on the selected transcript; scores on other transcripts: (.*)\\. The reviewer decides whether a transcript with a score is relevant\\.$",
+   "لا توجد درجة $1 على النسخة المختارة؛ الدرجات على نسخ أخرى: $2. يقرر المراجع ما إذا كانت إحداها ذات صلة."
+  ],
+  [
+   "^([A-Z]{2,3}\\d)_(.+?): calibrated predictor (\\S+) score (\\S+) lies in the configured interval\\.$",
+   "$1 ({2}): درجة المتنبئ المعاير $3 هي $4 وتقع ضمن المجال المحدد."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) not met: calibrated predictor (\\S+) score (\\S+) is outside every configured interval\\.$",
+   "$1 غير مستوفى: درجة المتنبئ المعاير $2 هي $3 وتقع خارج كل المجالات المحددة."
+  ],
+  [
+   "^PVS1 not met: (\\S+) is not a predicted null variant .*$",
+   "PVS1 غير مستوفى: $1 ليس متغيراً يُتوقع أن يلغي وظيفة الجين، لذلك لا تنطبق شجرة قرار PVS1 من ClinGen SVI."
+  ],
+  [
+   "^(?:PVS1: )?(.+?)(?: on the MANE Select transcript ?(\\S*?))?; NMD is predicted .*$",
+   "PVS1: $1 على نسخة MANE Select $2؛ يُتوقع تحلل الرنا المرسال (NMD)، وفقدان الوظيفة آلية مرض مثبتة لهذا الجين. فرع التوقف المبكر/انزياح الإطار في شجرة قرار ClinGen SVI. يؤكد المراجع أن الإكسون موجود في كل النسخ المهمة بيولوجياً وأن متغيرات فقدان الوظيفة ليست شائعة فيه."
+  ],
+  [
+   "^PVS1 requires review by the ClinGen SVI decision tree: (.*)\\. No strength is proposed automatically\\.$",
+   "يحتاج PVS1 إلى مراجعة وفق شجرة قرار ClinGen SVI: {1}. لا تُقترح أي قوة آلياً."
+  ],
+  [
+   "^the consequence is not nonsense or frameshift \\(.*\\)$",
+   "التأثير ليس توقفاً مبكراً ولا انزياح إطار (فروع التضفير وكودون البدء والحذف تحتاج مراجعة)"
+  ],
+  [
+   "^NMD prediction is unavailable \\(.*\\)$",
+   "توقع NMD غير متوفر (إعداد VEP في المختبر لا يتضمن إضافة NMD)"
+  ],
+  [
+   "^NMD is not predicted \\(.*\\); the tree then depends on .*$",
+   "لا يُتوقع NMD؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
+  ],
+  [
+   "^another variant of this patient can change the effect of this one$",
+   "قد يغيّر متغير آخر لدى هذا المريض تأثير هذا المتغير"
+  ],
+  [
+   "^Another frameshift of this patient is close by \\((.+?); (on the same copy of the gene|it is not known .*?)\\)\\. Together they can restore .*$",
+   "يوجد انزياح إطار آخر قريب لدى هذا المريض ($1؛ {2}). قد يعيدان معًا إطار القراءة: افحص القراءات قبل استخدام معيار فقدان الوظيفة."
+  ],
+  [
+   "^Another variant of this patient changes the same codon \\((.+?); (on the same copy of the gene|it is not known .*?)\\)\\. Alone: (.+?); both together: (.+?)\\. Check the reads .*$",
+   "يغيّر متغير آخر لدى هذا المريض الكودون نفسه ($1؛ {2}). وحده: $3؛ الاثنان معًا: $4. افحص القراءات وصنّف التغيير المشترك إذا كانا على نسخة واحدة."
+  ],
+  [
+   "^The variant caller marked this call as unreliable \\((.*)\\): check the reads$",
+   "وسم برنامج استدعاء المتغيرات هذه النتيجة بأنها غير موثوقة ($1): افحص القراءات"
+  ],
+  [
+   "^This position also exists elsewhere in the genome \\(a gene copy or pseudogene\\), so .*$",
+   "يوجد هذا الموضع أيضًا في مكان آخر من الجينوم (نسخة من الجين أو جين كاذب)، وقد توضع القراءات القصيرة في غير مكانها: أكّد المتغير بطريقة خاصة بهذا الجين"
+  ],
+  [
+   "^Predicted to change splicing \\(score (\\S+)\\): check RNA$",
+   "يُتوقع أن يغيّر التضفير (الدرجة $1): افحص RNA"
+  ],
+  [
+   "^Changes the protein together with the variant beside it$",
+   "يغيّر البروتين مع المتغير المجاور له"
+  ],
+  [
+   "^Harmless on the main transcript, but damages another one \\((\\S+): (.+?)\\): .*$",
+   "غير ضار على النسخة الرئيسية، لكنه يُتلف نسخة أخرى ($1: {2}): تحقق من أهمية تلك النسخة للمرض"
+  ],
+  [
+   "^Also changes (\\S+) \\((.+)\\)$",
+   "يغيّر أيضًا الجين $1 ({2})"
+  ],
+  [
+   "^Overlapping genes: (\\S+) shown for the patient's findings \\(annotation's preferred transcript is in (\\S+)\\)$",
+   "جينات متداخلة: عُرض $1 لأنه أنسب لأعراض المريض (النسخة المفضلة في الشرح تعود إلى $2)"
+  ],
+  [
+   "^Directly before the RNA gene (\\S+), where changes stop its transcription$",
+   "قبل جين الحمض النووي الريبي $1 مباشرة، حيث توقف التغيرات نسخه"
+  ],
+  [
+   "^In an untranslated region of the gene \\(your laboratory includes these\\)$",
+   "في منطقة غير مترجمة من الجين (مختبرك يشمل هذه المناطق)"
+  ],
+  [
+   "^Pair in (\\S+) from both parents, but one of the two has no proven effect .*$",
+   "زوج في $1 من كلا الوالدين، لكن تأثير أحدهما غير مثبت (منطقة غير مترجمة أو نسخة أخرى)"
+  ],
+  [
+   "^Changes the RNA of a gene that causes disease through its RNA$",
+   "يغيّر الحمض النووي الريبي لجين يسبب المرض عبر هذا الحمض"
+  ],
+  [
+   "^(\\S+) is on the ACMG SF v(\\S+) list of secondary findings \\((.+); (.+?)\\)\\. If it is disease-causing .*$",
+   "الجين $1 مدرج في قائمة ACMG SF v$2 للنتائج الثانوية ($3؛ {4}). إذا كان المتغير مسببًا للمرض ولا يجيب عن سؤال الفحص، فلا يُبلَّغ عنه إلا بموافقة المريض على النتائج الثانوية"
+  ],
+  [
+   "^one variant is enough$",
+   "يكفي متغير واحد"
+  ],
+  [
+   "^two variants, or one on both copies, are needed$",
+   "يلزم متغيران، أو متغير واحد على النسختين"
+  ],
+  [
+   "^only p\\.Cys282Tyr on both copies is reported$",
+   "يُبلَّغ فقط عن p.Cys282Tyr على النسختين"
+  ],
+  [
+   "^one variant in a girl or woman is not reported$",
+   "لا يُبلَّغ عن متغير واحد لدى الأنثى"
+  ],
+  [
+   "^only variants that shorten the protein are reported$",
+   "يُبلَّغ فقط عن المتغيرات التي تقصّر البروتين"
+  ],
+  [
+   "^missense variants only when they have been seen with heart disease$",
+   "المتغيرات المغلوطة فقط إذا سُجلت مع مرض قلبي"
+  ],
+  [
+   "^for malignant hyperthermia, not for congenital myopathy$",
+   "لفرط الحرارة الخبيث وليس للاعتلال العضلي الخلقي"
+  ],
+  [
+   "^In a stretch of (\\d+) million bases in which both copies are identical$",
+   "في امتداد طوله $1 مليون قاعدة تتطابق فيه النسختان"
+  ],
+  [
+   "^(\\S+)% of the genome is identical on both copies: no sign that the parents are related\\.$",
+   "$1% من الجينوم متطابق في النسختين: لا علامة على قرابة بين الوالدين."
+  ],
+  [
+   "^(\\S+)% of the genome is identical on both copies \\((\\d+) million bases\\)\\. Children of first cousins .*$",
+   "$1% من الجينوم متطابق في النسختين ($2 مليون قاعدة). تبلغ النسبة نحو 6% لأبناء أولاد العم المباشرين ونحو 1.5% لأبناء أولاد العم من الدرجة الثانية: ابدأ بجينات الأمراض المتنحية في هذه الامتدادات."
+  ],
+  [
+   "^Identical stretches are almost only on chromosome (\\d+) \\((\\d+) million bases\\): both copies may come from one parent \\(uniparental disomy\\)\\.( This chromosome carries imprinted genes\\.)?$",
+   "الامتدادات المتطابقة موجودة في الكروموسوم $1 وحده تقريبًا ($2 مليون قاعدة): قد تكون النسختان من أحد الوالدين فقط (تعدد الصيغ من أحد الوالدين). تحقق مما إذا كان الكروموسوم يحمل جينات مطبوعة (6 و7 و11 و14 و15 و20)."
+  ],
+  [
+   "^The file has only (\\d+) suitable variants, fewer than the (\\d+) needed to look for identical stretches\\.$",
+   "يحتوي الملف على $1 متغيرًا مناسبًا فقط، أقل من $2 اللازمة للبحث عن الامتدادات المتطابقة."
+  ],
+  [
+   "^The file covers only (\\d+) of 22 chromosomes: identical stretches are listed, .*$",
+   "يغطي الملف $1 من 22 كروموسومًا فقط: تُعرض الامتدادات المتطابقة، لكنها لا تكفي لمعرفة وجود قرابة بين الوالدين."
+  ],
+  [
+   "^Invalid email or password$",
+   "البريد الإلكتروني أو كلمة المرور غير صحيحة"
+  ],
+  [
+   "^Account temporarily locked after repeated failed sign-in attempts$",
+   "الحساب مقفل مؤقتًا بعد محاولات دخول فاشلة متكررة"
+  ],
+  [
+   "^Current password is incorrect$",
+   "كلمة المرور الحالية غير صحيحة"
+  ],
+  [
+   "^New password must differ from the current password$",
+   "يجب أن تختلف كلمة المرور الجديدة عن الحالية"
+  ],
+  [
+   "^Password must contain at least (\\d+) characters$",
+   "يجب أن تحتوي كلمة المرور على $1 حرفًا على الأقل"
+  ],
+  [
+   "^Password must combine at least three of: lowercase, uppercase, digits, symbols$",
+   "يجب أن تجمع كلمة المرور ثلاثة على الأقل من: أحرف صغيرة، أحرف كبيرة، أرقام، رموز"
+  ],
+  [
+   "^The case identifier you typed is not the one of this case\\. Nothing was erased\\.$",
+   "المعرّف الذي كتبته ليس معرّف هذه الحالة. لم يُمحَ شيء."
+  ],
+  [
+   "^Choose why the data is erased\\.$",
+   "اختر سبب محو البيانات."
+  ],
+  [
+   "^An analysis of this case is still working\\. Cancel it first, then erase\\.$",
+   "ما زال تحليل لهذه الحالة يعمل. ألغه أولًا ثم امحُ."
+  ],
+  [
+   "^An analysis of this case was started in the meantime\\. Cancel it and ask again\\.$",
+   "بدأ تحليل لهذه الحالة في هذه الأثناء. ألغه ثم اطلب من جديد."
+  ],
+  [
+   "^The case no longer exists\\.$",
+   "لم تعد الحالة موجودة."
+  ],
+  [
+   "^\\w+: tried again automatically$",
+   "تعذّر الإكمال؛ تُعاد المحاولة تلقائيًا"
+  ],
+  [
+   "^Email is not set up\\. Fill in SMTP_HOST and MAIL_FROM in the settings of the installation\\.$",
+   "البريد الإلكتروني غير معدّ. املأ SMTP_HOST وMAIL_FROM في إعدادات التثبيت."
+  ],
+  [
+   "^Your account has no email address\\.$",
+   "لا يوجد عنوان بريد إلكتروني في حسابك."
+  ],
+  [
+   "^The mail server (\\S+) refused the user name or password \\(SMTP_USERNAME, SMTP_PASSWORD\\)\\.$",
+   "رفض خادم البريد $1 اسم المستخدم أو كلمة المرور (SMTP_USERNAME, SMTP_PASSWORD)."
+  ],
+  [
+   "^The certificate of the mail server (\\S+) is not trusted\\. Give its authority in SMTP_CA_FILE\\.$",
+   "شهادة خادم البريد $1 غير موثوقة. حدّد جهتها في SMTP_CA_FILE."
+  ],
+  [
+   "^The mail server (\\S+) does not offer the chosen encryption\\. Check SMTP_SECURITY and SMTP_PORT\\.$",
+   "لا يوفّر خادم البريد $1 التشفير المختار. تحقق من SMTP_SECURITY وSMTP_PORT."
+  ],
+  [
+   "^The mail server (\\S+) does not accept the sender \\(MAIL_FROM\\)\\.$",
+   "لا يقبل خادم البريد $1 المرسل (MAIL_FROM)."
+  ],
+  [
+   "^The mail server (\\S+) refused the address of the receiver\\.$",
+   "رفض خادم البريد $1 عنوان المستلم."
+  ],
+  [
+   "^The mail server (\\S+) cannot be reached or did not answer \\((\\w+)\\)\\.$",
+   "تعذّر الوصول إلى خادم البريد $1 أو لم يُجب ($2)."
+  ],
+  [
+   "^Email messages$",
+   "رسائل البريد الإلكتروني"
+  ],
+  [
+   "^(\\d+) messages could not be sent by email$",
+   "تعذّر إرسال $1 من الرسائل بالبريد الإلكتروني"
+  ],
+  [
+   "^emails are sent$",
+   "تُرسل الرسائل"
+  ],
+  [
+   "^not set up; messages are shown in SIRALOOM only$",
+   "غير معدّ؛ تظهر الرسائل داخل SIRALOOM فقط"
+  ],
+  [
+   "^Use the test on the page Settings: it names the cause\\.$",
+   "استخدم الاختبار في صفحة الإعدادات: فهو يذكر السبب."
+  ],
+  [
+   "^A GRCh37 file is moved to GRCh38 first, and that needs the GRCh38 reference genome\\. Install it under Reference data, then upload the file again\\.$",
+   "يُنقل ملف GRCh37 إلى GRCh38 أولًا، ويحتاج ذلك إلى الجينوم المرجعي GRCh38. ثبّته في البيانات المرجعية ثم ارفع الملف من جديد."
+  ],
+  [
+   "^This file does not fit GRCh37: only (\\d+) % of its reference bases agree\\. Check the genome version with the people who made the file\\.$",
+   "لا يتوافق هذا الملف مع GRCh37: تتطابق $1 % فقط من قواعده المرجعية. تحقق من إصدار الجينوم مع من أنشأ الملف."
+  ],
+  [
+   "^No variant of this file could be moved to GRCh38\\.$",
+   "تعذّر نقل أي متغير من هذا الملف إلى GRCh38."
+  ],
+  [
+   "^This position has no certain place in GRCh37, the version of this patient's reads\\.$",
+   "لا يوجد لهذا الموضع مكان مؤكد في GRCh37، وهو إصدار قراءات هذا المريض."
+  ],
+  [
+   "^The reads of this patient are in GRCh37: (\\S+)$",
+   "قراءات هذا المريض بإصدار GRCh37: $1"
+  ],
+  [
+   "^The address must start with http:\\/\\/ or https:\\/\\/ and name a computer$",
+   "يجب أن يبدأ العنوان بـ http:// أو https:// وأن يذكر اسم حاسوب"
+  ],
+  [
+   "^The name of the computer cannot come from the variant$",
+   "لا يمكن أن يأتي اسم الحاسوب من بيانات المتغير"
+  ],
+  [
+   "^Unknown field: (\\w*)\\. Possible fields: (.*)$",
+   "حقل غير معروف: $1. الحقول الممكنة: $2"
+  ],
+  [
+   "^The address needs \\{locus\\} or \\{position\\}: otherwise the viewer does not know where to go$",
+   "يحتاج العنوان إلى {locus} أو {position}: وإلا فلن يعرف العارض أين يذهب"
+  ],
+  [
+   "^Enter your password to confirm that it is you$",
+   "أدخل كلمة مرورك لتأكيد هويتك"
+  ],
+  [
+   "^The password is not correct\\. Nothing was signed or changed$",
+   "كلمة المرور غير صحيحة. لم يُوقَّع أو يُغيَّر شيء"
+  ],
+  [
+   "^Enter the six digits of your authenticator app$",
+   "أدخل الأرقام الستة من تطبيق المصادقة"
+  ],
+  [
+   "^This code is not correct or was already used\\. Wait for the next one$",
+   "هذا الرمز غير صحيح أو استُخدم من قبل. انتظر الرمز التالي"
+  ],
+  [
+   "^This code is not correct\\. Check the clock of your phone and use the newest code\\.$",
+   "هذا الرمز غير صحيح. تحقق من ساعة هاتفك واستخدم أحدث رمز."
+  ],
+  [
+   "^Your laboratory asks for a second sign-in step\\. .*$",
+   "يطلب مختبرك خطوة ثانية لتسجيل الدخول. أعدّها أولًا في صفحة الحساب."
+  ],
+  [
+   "^Low read depth \\((\\d+)\\): check the reads$",
+   "عمق القراءة منخفض ($1): افحص القراءات"
+  ],
+  [
+   "^Low genotype quality \\((\\d+)\\): check the reads$",
+   "جودة النمط الجيني منخفضة ($1): افحص القراءات"
+  ],
+  [
+   "^Only (\\d+)% of the reads carry the variant: .*$",
+   "$1% فقط من القراءات تحمل المتغير: يُحتمل خطأ في التسلسل أو فسيفسائية؛ افحص القراءات"
+  ],
+  [
+   "^on the same copy of the gene$",
+   "على النسخة نفسها من الجين"
+  ],
+  [
+   "^it is not known whether they are on the same copy of the gene$",
+   "لا يُعرف هل هما على النسخة نفسها من الجين"
+  ],
+  [
+   "^the selected transcript is not the MANE Select transcript$",
+   "النسخة المختارة ليست نسخة MANE Select"
+  ],
+  [
+   "^([A-Z]{2,3}\\d) not met: it (?:applies to|is applied to) missense \\(or same-splice-effect\\) changes and this variant is (.+?)\\.$",
+   "$1 غير مستوفى: ينطبق على تغييرات الحمض الأميني (أو ذات التأثير نفسه على التضفير) وهذا المتغير هو $2."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) not met: it (?:applies to|is applied to) (?:missense changes|missense variants) and this variant is (.+?)\\.$",
+   "$1 غير مستوفى: ينطبق على المتغيرات مغلوطة المعنى وهذا المتغير هو $2."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) needs a missense change on the MANE Select transcript and the laboratory's ClinVar release; .*$",
+   "يحتاج $1 إلى تغيير مغلوط المعنى على نسخة MANE Select وإلى إصدار ClinVar في المختبر؛ أحدهما غير متوفر لهذا المتغير."
+  ],
+  [
+   "^([A-Z]{2,3}\\d): ClinVar lists (.+?) on (\\S+) as established pathogenic: (.*)\\. Richards et al\\. 2015; .*$",
+   "$1: يسجل ClinVar {2} على $3 كممرض مثبت: $4. (Richards et al. 2015)؛ يؤكد المراجع أن المتغير المثبت لا يعمل عبر التضفير."
+  ],
+  [
+   "^the same amino acid change$",
+   "التغيير نفسه في الحمض الأميني"
+  ],
+  [
+   "^a different missense change at the same residue$",
+   "تغييراً آخر مغلوط المعنى في الموضع نفسه"
+  ],
+  [
+   "^PM5 not applied: the same amino acid change is established pathogenic \\(PS1 applies instead\\)\\.$",
+   "لا يُطبق PM5: التغيير نفسه في الحمض الأميني ممرض مثبت (يُطبق PS1 بدلاً منه)."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) not met: no ClinVar pathogenic or likely pathogenic variant with two or more review stars at (.+?) residue (\\S+?)\\.$",
+   "$1 غير مستوفى: لا يوجد في ClinVar متغير ممرض أو مرجح الإمراض بنجمتي مراجعة أو أكثر في $2 الموضع $3."
+  ],
+  [
+   "^PM4 not met: the consequence is not an in-frame insertion\\/deletion or stop-loss\\.$",
+   "PM4 غير مستوفى: التأثير ليس إدراجاً/حذفاً ضمن الإطار ولا فقدان كودون التوقف."
+  ],
+  [
+   "^PM4 is not applied together with PVS1 .*$",
+   "لا يُطبق PM4 مع PVS1 (Abou Tayoun et al. 2018)."
+  ],
+  [
+   "^PM4 requires review: the selected transcript is not the MANE Select transcript\\.$",
+   "يحتاج PM4 إلى مراجعة: النسخة المختارة ليست نسخة MANE Select."
+  ],
+  [
+   "^PM4: (.+?) on the MANE Select transcript changes the protein length .*$",
+   "PM4: يغير $1 على نسخة MANE Select طول البروتين (Richards et al. 2015). يؤكد المراجع أن المنطقة ليست متكررة."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) needs the variant consequence, which is unavailable\\.$",
+   "يحتاج $1 إلى تأثير المتغير، وهو غير متوفر."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) is a gene-level judgment; the laboratory has not curated this gene .*$",
+   "$1 حكم على مستوى الجين؛ لم يوثق المختبر هذا الجين بعد (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)، لذلك يقرر المراجع."
+  ],
+  [
+   "^([A-Z]{2,3}\\d): missense variant; the laboratory's gene curation states that (.+?) \\((.*)\\)\\.$",
+   "$1: متغير مغلوط المعنى؛ ينص توثيق المختبر للجين على أن {2} ($3)."
+  ],
+  [
+   "^missense variants are a common mechanism of disease in this gene and benign missense variation is rare$",
+   "المتغيرات مغلوطة المعنى آلية مرض شائعة في هذا الجين والحميد منها نادر"
+  ],
+  [
+   "^primarily truncating variants are known to cause disease in this gene$",
+   "المتغيرات القاطعة للبروتين هي المعروفة أساساً بإحداث المرض في هذا الجين"
+  ],
+  [
+   "^BS2 needs the laboratory's curation that .*$",
+   "يحتاج BS2 إلى توثيق المختبر أن المرض كامل النفاذية في سن مبكرة (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)؛ يقرر المراجع."
+  ],
+  [
+   "^BS2 needs a population allele count and homozygote count, which are unavailable\\.$",
+   "يحتاج BS2 إلى عدد الأليلات وعدد المتماثلين في القاعدة السكانية، وهما غير متوفرين."
+  ],
+  [
+   "^BS2 not met: (\\S+) (.+?) in the population dataset, below the laboratory threshold of (\\S+?)\\.$",
+   "BS2 غير مستوفى: $1 ($2) في القاعدة السكانية، أقل من حد المختبر $3."
+  ],
+  [
+   "^BS2: (\\S+) (.+?) in the population dataset for a disorder .*threshold (\\S+?); (.*?)\\)\\. .*$",
+   "BS2: $1 ($2) في القاعدة السكانية لمرض وثقه المختبر ككامل النفاذية في سن مبكرة (الحد $3؛ $4). يؤكد المراجع ملاءمة أفراد القاعدة."
+  ],
+  [
+   "^PM1 needs the laboratory's hot-spot or functional-domain curation .*$",
+   "يحتاج PM1 إلى توثيق المختبر للمناطق الساخنة أو النطاقات الوظيفية لهذا الجين (الإعدادات: قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1)؛ يقرر المراجع."
+  ],
+  [
+   "^PM1 needs the protein position on the MANE Select transcript, which is unavailable\\.$",
+   "يحتاج PM1 إلى موضع البروتين على نسخة MANE Select، وهو غير متوفر."
+  ],
+  [
+   "^PM1: (\\S+) lies in (.+?), curated by the laboratory .*\\((.*)\\)\\.$",
+   "PM1: يقع $1 في $2، وقد وثقها المختبر كمنطقة ساخنة أو نطاق وظيفي حرج دون تباين حميد ($3)."
+  ],
+  [
+   "^PM1 not met: protein position (\\S+) is outside the laboratory's curated regions\\.$",
+   "PM1 غير مستوفى: موضع البروتين $1 خارج المناطق التي وثقها المختبر."
+  ],
+  [
+   "^(.+?) maximum delta (\\S+) ([≥<≤>]) ([\\d.]+): predicted splicing impact\\.$",
+   "$1: أعلى قيمة دلتا $2 $3 $4: يُتوقع تأثير على التضفير."
+  ],
+  [
+   "^(.+?) maximum delta (\\S+) ([≥<≤>]) ([\\d.]+): no predicted splicing impact\\.$",
+   "$1: أعلى قيمة دلتا $2 $3 $4: لا يُتوقع تأثير على التضفير."
+  ],
+  [
+   "^(.+?) maximum delta (\\S+) ([≥<≤>]) ([\\d.]+?)\\.$",
+   "$1: أعلى قيمة دلتا $2 $3 $4."
+  ],
+  [
+   "^BP7 applies to synonymous variants and intronic variants at or beyond (\\S+) outside splice regions .*$",
+   "ينطبق BP7 على المتغيرات المترادفة والإنترونية عند $1 أو أبعد خارج مناطق التضفير (ClinGen SVI، Walker et al. 2023)."
+  ],
+  [
+   "^BP7 needs a splicing prediction; no SpliceAI result is available .*$",
+   "يحتاج BP7 إلى توقع للتضفير؛ لا توجد نتيجة SpliceAI (مورد مرخص)."
+  ],
+  [
+   "^(.+?) maximum delta (\\S+) predicts a splicing impact, but PP3 and PVS1 .*$",
+   "أعلى قيمة دلتا من SpliceAI $2 تتنبأ بتأثير على التضفير، لكن لا يجوز احتساب PP3 وPVS1 معًا لفقدان البروتين نفسه. استخدم PP3 فقط إذا لم يُستخدم PVS1."
+  ],
+  [
+   "^BP4 not met: a splicing score alone is no evidence .*$",
+   "BP4 غير مستوفى: درجة التضفير وحدها ليست دليلًا ضد متغير يغيّر البروتين."
+  ],
+  [
+   "^(\\S+) is cut off: its end is missing\\. .*$",
+   "الملف $1 مقطوع: نهايته مفقودة. انسخه أو نزّله من جديد."
+  ],
+  [
+   "^genes_to_disease\\.txt was not found\\. .*$",
+   "لم يُعثر على genes_to_disease.txt. يُنشر بجانب phenotype.hpoa ويوضح أي جين يسبب أي مرض. انسخه إلى المجلد نفسه."
+  ],
+  [
+   "^Please look at: (\\S+): the file has no records for chromosome (.+?)\\. Is it complete\\?$",
+   "يرجى التحقق: $1: لا توجد سجلات للكروموسوم $2. هل الملف كامل؟"
+  ],
+  [
+   "^(\\d+) entries of the audit trail were changed or removed outside SIRALOOM$",
+   "$1 من قيود سجل التدقيق غُيّرت أو حُذفت خارج SIRALOOM"
+  ],
+  [
+   "^the newest (\\d+) entries are complete and unchanged$",
+   "أحدث $1 قيدًا كاملة ولم تتغير"
+  ],
+  [
+   "^Keep the database as it is, tell the laboratory director, .*$",
+   "اترك قاعدة البيانات كما هي، وأبلغ مدير المختبر، وقارنها بآخر نسخة احتياطية."
+  ],
+  [
+   "^Audit trail$",
+   "سجل التدقيق"
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) also carries the variant\\.$",
+   "يحمل المتغير أيضًا قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) does not carry the variant\\.$",
+   "لا يحمل المتغير قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) also has two copies\\.$",
+   "لديه نسختان أيضًا قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) does not have two copies\\.$",
+   "ليس لديه نسختان قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) also has both variants\\.$",
+   "لديه كلا المتغيرين أيضًا قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) does not have both variants\\.$",
+   "ليس لديه كلا المتغيرين قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) also carries it on the only X chromosome\\.$",
+   "يحمله أيضًا على كروموسوم X الوحيد قريب: {2} ({1})."
+  ],
+  [
+   "^The (healthy|ill) (\\S+(?: \\S+)*) does not carry it on the only X chromosome\\.$",
+   "لا يحمله على كروموسوم X الوحيد قريب: {2} ({1})."
+  ],
+  [
+   "^Two copies in the patient, but the (mother|father) has none: .*$",
+   "نسختان لدى المريض، لكن {1} لا يحمل أي نسخة: تحقق من حذف النسخة الأخرى، أو نسختين من والد واحد، أو عينة خاطئة، أو نداء خاطئ."
+  ],
+  [
+   "^ClinVar lists a variant of this gene in the patient as pathogenic or likely pathogenic\\.$",
+   "يذكر ClinVar أن أحد متغيرات هذا الجين لدى المريض ممرض أو مرجح أن يكون ممرضًا."
+  ],
+  [
+   "^Not seen in the recorded parents, but the family check .*$",
+   "لم يظهر لدى الوالدين المسجلين، لكن فحص العائلة يبين أنهما لا يتوافقان مع المريض."
+  ],
+  [
+   "^BP7: (.+?) variant with SpliceAI maximum delta (\\S+) ≤ (\\S+) .*$",
+   "BP7: متغير $1 بأعلى قيمة دلتا من SpliceAI $2 ≤ $3 (ClinGen SVI، Walker et al. 2023)."
+  ],
+  [
+   "^BP7 not met: SpliceAI maximum delta (\\S+) > (\\S+?)\\.$",
+   "BP7 غير مستوفى: أعلى قيمة دلتا من SpliceAI $1 > $2."
+  ],
+  [
+   "^BP4 not met: the missense predictor is benign but SpliceAI maximum delta (\\S+) > (\\S+) .*$",
+   "BP4 غير مستوفى: متنبئ المتغيرات مغلوطة المعنى يشير إلى الحميدية لكن أعلى قيمة دلتا من SpliceAI $1 > $2 تتوقع تأثيراً على التضفير."
+  ],
+  [
+   "^BP4 not proposed: the variant is a (.+?); a missense predictor cannot .*$",
+   "لم يُقترح BP4: المتغير هو $1؛ لا يستطيع متنبئ المتغيرات مغلوطة المعنى استبعاد تأثير على التضفير ولا توجد نتيجة لمتنبئ التضفير. يقيّم المراجع التضفير أولاً."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) is retired for automated interpretation under ClinGen SVI guidance; .*$",
+   "أُوقف استخدام $1 آلياً وفق إرشادات ClinGen SVI؛ حُفظ رأي المصدر لكنه لا يدخل في التصنيف."
+  ],
+  [
+   "^The active ClinGen specification does not contain a structured rule for this criterion\\.$",
+   "لا تحتوي مواصفة ClinGen المفعلة على قاعدة منظمة لهذا المعيار."
+  ],
+  [
+   "^The active ClinGen specification explicitly marks this criterion Not Applicable\\.$",
+   "تنص مواصفة ClinGen المفعلة صراحة على أن هذا المعيار لا ينطبق."
+  ],
+  [
+   "^The source assertion did not meet the criterion; .*$",
+   "لم يعتبر المصدر المعيار مستوفى؛ ولا يُحوَّل ذلك إلى دليل."
+  ],
+  [
+   "^The source assertion has an unsupported status .*$",
+   "حالة رأي المصدر غير مدعومة ولا يمكن تحويلها إلى تقييم."
+  ],
+  [
+   "^The source assertion is MET but has no recognized evidence strength\\.$",
+   "اعتبر المصدر المعيار مستوفى لكن دون قوة دليل معروفة."
+  ],
+  [
+   "^The source assertion is MET, but the active specification does not expose .*$",
+   "اعتبر المصدر المعيار مستوفى، لكن المواصفة المفعلة لا تحدد القوة المسموحة."
+  ],
+  [
+   "^The source criterion is MET and its strength is explicitly permitted .*$",
+   "اعتبر المصدر المعيار مستوفى وقوته مسموحة صراحة في مواصفة ClinGen المفعلة."
+  ],
+  [
+   "^The source asserted (\\S+), but the active ClinGen specification restricts this criterion to (\\S+); .*$",
+   "ذكر المصدر القوة {1}، لكن مواصفة ClinGen المفعلة تقصر هذا المعيار على {2}؛ لذلك تتبع القوة المقترحة المواصفة."
+  ],
+  [
+   "^The source strength is not among the multiple strengths .*$",
+   "قوة المصدر ليست ضمن القوى المتعددة في المواصفة المفعلة؛ الاختيار الآلي غير واضح."
+  ],
+  [
+   "^No validated criterion executor is registered for the active specification rule\\.$",
+   "لا يوجد منفذ معتمد لقاعدة المواصفة المفعلة."
+  ],
+  [
+   "^The variant is on the laboratory's cited BA1 exception list; .*$",
+   "المتغير ضمن قائمة استثناءات BA1 الموثقة في المختبر؛ يجب ألا يُطبق BA1 آلياً."
+  ],
+  [
+   "^([A-Z]{2,3}\\d) not applied: the variant is on the ClinGen SVI BA1 exception list .*$",
+   "لم يُطبق $1: المتغير ضمن قائمة استثناءات BA1 من ClinGen SVI؛ تكراره لا يثبت أنه حميد. يقرر المراجع."
+  ],
+  [
+   "^The evaluator produced a proposed criterion without persisted Evidence .*$",
+   "اقتُرح المعيار دون معرّفات أدلة محفوظة؛ يحتاج إلى مراجعة بشرية."
+  ],
+  [
+   "^One or more evaluator source identifiers could not be resolved .*$",
+   "تعذر ربط بعض مصادر التقييم بأدلة محفوظة؛ لا يمكن اقتراح المعيار."
+  ],
+  [
+   "^Compatible criterion proposals were deduplicated across evidence sources\\.$",
+   "دُمجت الاقتراحات المتوافقة من عدة مصادر."
+  ],
+  [
+   "^Conflicting criterion proposals require human review: (.*)$",
+   "اقتراحات متعارضة لهذا المعيار تحتاج إلى مراجعة بشرية: $1"
+  ],
+  [
+   "^(\\S+) not proposed: ClinVar (\\S*) ?is classified (.+?) \\((.+?)\\)\\. The automated evidence points the other way; .*? Automated reason: (.*)$",
+   "لم يُقترح $1: سجل ClinVar $2 مصنف «$3» ($4). تشير الأدلة الآلية إلى الاتجاه المعاكس؛ يوفق المراجع بينها وبين تصنيف الخبراء. السبب الآلي: {5}"
+  ],
+  [
+   "^Free disk space or extend the volume; a genome needs tens of GB of working space\\.$",
+   "أفرغ مساحة على القرص أو وسّعه؛ يحتاج الجينوم إلى عشرات الغيغابايت كمساحة عمل."
+  ],
+  [
+   "^Plan more storage\\. Cases that do not fit wait and start by themselves when there is room\\.$",
+   "خطط لمساحة إضافية. الحالات التي لا تتسع تنتظر وتبدأ تلقائياً عند توفر المساحة."
+  ],
+  [
+   "^Archive old cases or extend the database disk\\.$",
+   "أرشف الحالات القديمة أو وسّع قرص قاعدة البيانات."
+  ],
+  [
+   "^(\\S+) GB free at (\\S+)$",
+   "$1 غيغابايت متاحة في $2"
+  ],
+  [
+   "^(\\S+) GB free, room for about (\\S+) more whole genomes$",
+   "$1 غيغابايت متاحة، تكفي لنحو $2 جينوم كامل إضافي"
+  ],
+  [
+   "^(\\d+) failed or blocked analyses$",
+   "$1 تحليلات فاشلة أو متوقفة"
+  ],
+  [
+   "^Analyses needing attention$",
+   "تحليلات تحتاج إلى انتباه"
+  ],
+  [
+   "^Open each analysis, fix the named cause, and press Resume\\.$",
+   "افتح كل تحليل، وعالج السبب المذكور، ثم اضغط استئناف."
+  ],
+  [
+   "^Results sent to the LIMS$",
+   "النتائج المرسلة إلى نظام المختبر"
+  ],
+  [
+   "^(\\d+) results could not be delivered$",
+   "تعذر تسليم $1 نتائج"
+  ],
+  [
+   "^Check the result destination, then Retry in the message log\\.$",
+   "تحقق من وجهة النتائج ثم أعد المحاولة من سجل الرسائل."
+  ],
+  [
+   "^Start the database service\\.$",
+   "شغّل خدمة قاعدة البيانات."
+  ],
+  [
+   "^Start the worker service \\(siraloomctl start\\)\\.$",
+   "شغّل خدمة التحليل (siraloomctl start)."
+  ],
+  [
+   "^The job queue \\(Redis\\) did not answer\\. Start the queue service, then start again\\.$",
+   "لم يستجب طابور المهام (Redis). شغّل خدمة الطابور ثم أعد البدء."
+  ],
+  [
+   "^the job queue \\(Redis\\) did not answer$",
+   "لم يستجب طابور المهام (Redis)"
+  ],
+  [
+   "^Start the queue service \\(siraloomctl start\\)\\.$",
+   "شغّل خدمة الطابور (siraloomctl start)."
+  ],
+  [
+   "^(HP:\\d+) does not exist in the installed Human Phenotype Ontology \\((.+?)\\)\\. Check the code, or choose the finding by its name\\.$",
+   "الرمز $1 غير موجود في إصدار HPO المثبت ($2). تحقق من الرمز أو اختر العلامة باسمها."
+  ],
+  [
+   "^(.+?) is already recorded as present\\. Remove that entry first, or give both entries the date of the visit\\.$",
+   "$1 مسجلة بالفعل على أنها موجودة. احذف ذلك الإدخال أولًا، أو أضف تاريخ الزيارة إلى الإدخالين."
+  ],
+  [
+   "^(.+?) is already recorded as not present\\. Remove that entry first, or give both entries the date of the visit\\.$",
+   "$1 مسجلة بالفعل على أنها غير موجودة. احذف ذلك الإدخال أولًا، أو أضف تاريخ الزيارة إلى الإدخالين."
+  ],
+  [
+   "^The hospital canceled this order\\. To go on, choose \"Continue the case\" on the case page and give the reason\\.$",
+   "ألغى المستشفى هذا الطلب. للمتابعة اختر «متابعة الحالة» في صفحة الحالة واذكر السبب."
+  ],
+  [
+   "^An order needs PID and OBR segments$",
+   "يحتاج الطلب إلى المقطعين PID وOBR"
+  ],
+  [
+   "^This message holds more than one order; send one message for each order$",
+   "تحتوي هذه الرسالة على أكثر من طلب؛ أرسل رسالة لكل طلب"
+  ],
+  [
+   "^ORC-2 or OBR-2 placer order number is required$",
+   "رقم الطلب مطلوب في ORC-2 أو OBR-2"
+  ],
+  [
+   "^PID-3 patient identifier is required$",
+   "رقم المريض مطلوب في PID-3"
+  ],
+  [
+   "^OBR-4 universal service identifier \\(test code\\) is required$",
+   "رمز الاختبار مطلوب في OBR-4"
+  ],
+  [
+   "^PID-7 birth date '(.+)' is not a date$",
+   "تاريخ الميلاد $1 في PID-7 ليس تاريخًا صحيحًا"
+  ],
+  [
+   "^Unsupported message type (.+); expected OML\\^O21 or ORM\\^O01$",
+   "نوع الرسالة $1 غير مدعوم؛ المتوقع OML^O21 أو ORM^O01"
+  ],
+  [
+   "^Test code '(.*)' is not mapped in the laboratory's test-code list \\(Settings\\)$",
+   "رمز الاختبار $1 غير مرتبط في قائمة رموز اختبارات المختبر (الإعدادات)"
+  ],
+  [
+   "^Order control '(.+)' is not supported; use NW, XO, SC or CA$",
+   "رمز التحكم بالطلب $1 غير مدعوم؛ استخدم NW أو XO أو SC أو CA"
+  ],
+  [
+   "^Order number '(.+)' already belongs to a case of another patient; check the order number or the patient number$",
+   "رقم الطلب $1 يخص حالة مريض آخر؛ تحقق من رقم الطلب أو رقم المريض"
+  ],
+  [
+   "^Order '(.+)' was canceled; the laboratory can continue it in SIRALOOM, or send a new order number$",
+   "أُلغي الطلب $1؛ يمكن للمختبر متابعته في SIRALOOM، أو أرسل رقم طلب جديد"
+  ],
+  [
+   "^Order number '(.+)' is not known; nothing was canceled$",
+   "رقم الطلب $1 غير معروف؛ لم يُلغَ شيء"
+  ],
+  [
+   "^Order number '(.+)' belongs to a case of another patient; nothing was canceled$",
+   "رقم الطلب $1 يخص حالة مريض آخر؛ لم يُلغَ شيء"
+  ],
+  [
+   "^Order '(.+)' cannot be canceled: its report is already signed$",
+   "لا يمكن إلغاء الطلب $1: تقريره موقّع بالفعل"
+  ],
+  [
+   "^The order of this case is not canceled$",
+   "طلب هذه الحالة غير ملغى"
+  ],
+  [
+   "^A report of this analysis is signed, so it cannot be canceled\\. Start a reanalysis instead\\.$",
+   "وُقّع تقرير لهذا التحليل، لذلك لا يمكن إلغاؤه. ابدأ إعادة تحليل بدلًا من ذلك."
+  ],
+  [
+   "^No analysis worker answered\\. Start the worker service, then start again\\.$",
+   "لم تستجب أي خدمة تحليل. شغّل خدمة التحليل ثم أعد البدء."
+  ],
+  [
+   "^a worker answered and ran the checks$",
+   "استجابت خدمة التحليل ونفذت الفحوص"
+  ],
+  [
+   "^workers answered; every slot is running analyses$",
+   "استجابت خدمات التحليل؛ كل الأماكن مشغولة بتحليلات"
+  ],
+  [
+   "^not re-checked now: all worker slots are busy \\(.*\\)$",
+   "لم يُعد الفحص الآن: كل أماكن التحليل مشغولة (يُعاد الفحص عند توفر مكان)"
+  ],
+  [
+   "^Run the check again later, or add worker capacity if analyses wait long\\.$",
+   "أعد الفحص لاحقاً، أو أضف سعة تحليل إذا طال انتظار التحليلات."
+  ],
+  [
+   "^Reinstall the SIRALOOM worker image of this release\\.$",
+   "أعد تثبيت صورة خدمة التحليل لهذا الإصدار."
+  ],
+  [
+   "^(\\S+) missing or not writable$",
+   "$1 غير موجود أو غير قابل للكتابة"
+  ],
+  [
+   "^Mount the configured storage and fix permissions\\.$",
+   "اربط وحدة التخزين المحددة وصحح الصلاحيات."
+  ],
+  [
+   "^Database schema matches this release$",
+   "بنية قاعدة البيانات مطابقة لهذا الإصدار"
+  ],
+  [
+   "^Run the database upgrade \\(siraloomctl upgrade\\) before analyzing patients\\.$",
+   "نفّذ ترقية قاعدة البيانات (siraloomctl upgrade) قبل تحليل المرضى."
+  ],
+  [
+   "^Register, qualify and activate the missing resource, or retire one of two active copies\\.$",
+   "سجّل المورد الناقص وأهّله وفعّله، أو أوقف إحدى النسختين المفعلتين."
+  ],
+  [
+   "^ready; optional sources not available: (.*)$",
+   "جاهز؛ مصادر اختيارية غير متوفرة: $1"
+  ],
+  [
+   "^Restore the files from the laboratory's resource storage, or re-stage the resource\\.$",
+   "استعد الملفات من مخزن موارد المختبر أو أعد تجهيز المورد."
+  ],
+  [
+   "^active for (\\d+) days \\(release cycle (\\d+) days\\)\\. ?(.*)$",
+   "مفعّل منذ $1 يوماً (دورة الإصدار $2 يوماً). {3}"
+  ],
+  [
+   "^Register the newer release; activation raises reanalysis candidates\\.$",
+   "سجّل الإصدار الأحدث؛ تفعيله يقترح حالات لإعادة التحليل."
+  ],
+  [
+   "^ClinVar publishes a full VCV XML release monthly\\.$",
+   "ينشر ClinVar إصداراً كاملاً كل شهر."
+  ],
+  [
+   "^OMIM is updated continuously; .*$",
+   "يُحدَّث OMIM باستمرار؛ تجدده المختبرات عادة كل شهر."
+  ],
+  [
+   "^HGMD Professional releases quarterly\\.$",
+   "يصدر HGMD Professional كل ثلاثة أشهر."
+  ],
+  [
+   "^Ensembl releases two to three times a year; .*$",
+   "يصدر Ensembl مرتين إلى ثلاث سنوياً؛ يجب أن تطابق الذاكرة إصدار VEP."
+  ],
+  [
+   "^ClinGen CSpec specifications are revised continuously\\.$",
+   "تُراجع مواصفات ClinGen باستمرار."
+  ],
+  [
+   "^not approved: genes without an expert panel get no automated criteria$",
+   "غير معتمدة: الجينات التي ليس لها لجنة خبراء لا تحصل على معايير آلية"
+  ],
+  [
+   "^(\\d+) approved; (\\d+) with no frequency cut-off configured \\(PM2, BA1, BS1\\)$",
+   "$1 معتمدة؛ $2 دون حد تكرار محدد (PM2 و BA1 و BS1)"
+  ],
+  [
+   "^(\\d+) approved and configured$",
+   "$1 معتمدة ومهيأة"
+  ],
+  [
+   "^license expires on (\\S+) \\(in (\\d+) days\\)$",
+   "تنتهي الرخصة في $1 (بعد $2 يوماً)"
+  ],
+  [
+   "^license expired on (\\S+) \\((\\d+) days ago\\)$",
+   "انتهت الرخصة في $1 (منذ $2 يوماً)"
+  ],
+  [
+   "^licensed until (\\S+)$",
+   "مرخص حتى $1"
+  ],
+  [
+   "^Case reanalysis may be required$",
+   "قد تحتاج الحالة إلى إعادة تحليل"
+  ],
+  [
+   "^Family member context for case (.+?) changed; completed analyses may require reanalysis\\.$",
+   "تغيرت بيانات العائلة للحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
+  ],
+  [
+   "^This case was analyzed with (.+?) (\\S+); (.+) is in use now\\.$",
+   "حُللت هذه الحالة باستخدام $1 $2؛ والإصدار المستخدم الآن هو $3."
+  ],
+  [
+   "^(.+) was not installed when this case was analyzed\\.$",
+   "لم يكن $1 مثبتًا عند تحليل هذه الحالة."
+  ],
+  [
+   "^(\\S+) resource '(.+?)' changed from (.+?) to (.+)\\.$",
+   "تغير المورد $1 «$2» من $3 إلى $4."
+  ],
+  [
+   "^Not enough free disk space: about (\\S+) GB needed, (\\S+) GB free\\..*$",
+   "المساحة المتاحة على القرص غير كافية: نحتاج نحو $1 غيغابايت والمتاح $2. أرشف حالات قديمة أو وسّع القرص. لم يبدأ شيء ولم يُفقد شيء؛ تنتظر هذه الحالة وتبدأ تلقائياً عند توفر المساحة."
+  ],
+  [
+   "^The analysis was not queued: the system is not ready to run it\\. Nothing was changed\\.$",
+   "لم يوضع التحليل في قائمة الانتظار: النظام غير جاهز لتشغيله. لم يتغير شيء."
+  ],
+  [
+   "^Population or evidence collection recorded a scientific limitation\\..*$",
+   "سُجل قيد علمي عند جمع بيانات التكرار أو الأدلة. تبقى المعايير المقترحة آلياً مؤقتة؛ يجب أن يفحص مراجع مخوّل المصادر الناقصة قبل اعتماد التصنيف."
+  ],
+  [
+   "^No worker was executing the running analysis; .*$",
+   "لم تكن أي خدمة تنفذ هذا التحليل؛ أُعيد إلى الانتظار ليستأنف من آخر حالة محفوظة."
+  ],
+  [
+   "^Your organization role is not authorized for this operation$",
+   "دورك في المؤسسة لا يسمح بهذه العملية"
+  ],
+  [
+   "^You cannot change your own role; ask another administrator or director$",
+   "لا يمكنك تغيير دورك بنفسك؛ اطلب ذلك من مسؤول أو مدير آخر"
+  ],
+  [
+   "^A complete clinical intake requires referral indication and referral question$",
+   "لإكمال البيانات السريرية سجّل سبب الإحالة وسؤال الإحالة"
+  ],
+  [
+   "^A complete clinical intake requires explicit phenotype and family-history review states$",
+   "لإكمال البيانات السريرية اختر حالة مراجعة النمط الظاهري وحالة مراجعة التاريخ العائلي"
+  ],
+  [
+   "^Phenotype NOT_ASSESSED\\/NOT_APPLICABLE requires a clinical rationale$",
+   "اختيار «لم يُقيَّم» أو «غير منطبق» للنمط الظاهري يحتاج إلى سبب سريري"
+  ],
+  [
+   "^Family-history NOT_ASSESSED\\/NOT_APPLICABLE requires a clinical rationale$",
+   "اختيار «لم يُقيَّم» أو «غير منطبق» للتاريخ العائلي يحتاج إلى سبب سريري"
+  ],
+  [
+   "^Exactly one qualified, organization-approved PubMed resource must be selected before search$",
+   "يلزم مصدر PubMed واحد مؤهل ومعتمد من المؤسسة قبل البحث. ثبّته في البيانات المرجعية."
+  ],
+  [
+   "^Search gene must match a gene symbol in this analysis's persisted annotation$",
+   "يجب أن يكون الجين من جينات هذا التحليل"
+  ],
+  [
+   "^Patient identification requires two identifiers \\(full name, date of birth or medical record number\\)$",
+   "يلزم معرّفان للمريض (الاسم الكامل أو تاريخ الميلاد أو رقم الملف الطبي)"
+  ],
+  [
+   "^No active resource satisfies (\\S+) for profile (\\S+?)\\.$",
+   "لا يوجد مورد نشط من نوع $1 لملف التحليل $2."
+  ],
+  [
+   "^No licensed active resource is available for (\\S+?)\\.$",
+   "لا يوجد مورد نشط ومرخّص من نوع $1."
+  ],
+  [
+   "^Ordering clinician is not recorded$",
+   "لم يُسجَّل الطبيب الطالب للفحص"
+  ],
+  [
+   "^NOT_APPLICABLE clinical intake requires a documented reason$",
+   "اختيار «غير منطبق» يحتاج إلى سبب موثق"
+  ],
+  [
+   "^Clinical context is frozen for an active analysis .*$",
+   "البيانات السريرية مجمدة أثناء تشغيل التحليل لأنه استخدمها بالفعل. انتظر انتهاء التحليل قبل تسجيل نسخة جديدة."
+  ],
+  [
+   "^matching successful qualification is required before approval$",
+   "يلزم تأهيل ناجح مطابق قبل طلب الاعتماد"
+  ],
+  [
+   "^No approved phenotype prioritization resource .*$",
+   "لا يوجد مورد معتمد لترتيب المتغيرات حسب النمط الظاهري (مثل Exomiser). سجّله وأهّله واعتمده في الموارد أولاً."
+  ],
+  [
+   "^This analysis was already reanalyzed\\..*$",
+   "أُعيد تحليل هذا التحليل من قبل. اختر أحدث تحليل للحالة في أعلى الصفحة وتابع العمل هناك."
+  ],
+  [
+   "^Your role on this case does not allow this step$",
+   "دورك في هذه الحالة لا يسمح بهذه الخطوة"
+  ],
+  [
+   "^RESOURCE_PLAN_STALE: .*$",
+   "تغيرت الموارد المعتمدة منذ إنشاء هذا التحليل. ابدأ إعادة تحليل جديدة لاستخدام الموارد الحالية."
+  ],
+  [
+   "^The report cannot be made yet: (.*)$",
+   "لا يمكن إعداد التقرير بعد؛ المتبقي: {1}"
+  ],
+  [
+   "^The file holds (\\d+) record\\(s\\) that SIRALOOM does not interpret .*$",
+   "يحتوي الملف على $1 سجل لا يفسره SIRALOOM (مثل المتغيرات البنيوية أو عدد النسخ). يجب أن يبيّن شخص مخوّل بتوقيع التقارير كيف تُعالج (تبويب الجودة، سجلات الملف)."
+  ],
+  [
+   "^Every record of this file was interpreted; no statement is needed$",
+   "جرى تفسير كل سجلات الملف؛ لا حاجة إلى بيان"
+  ],
+  [
+   "^The counts changed; refresh the page and read them again$",
+   "تغيرت الأعداد؛ حدّث الصفحة وراجعها من جديد"
+  ],
+  [
+   "^Laboratory policy requires independent sign-out: .*$",
+   "سياسة المختبر تشترط توقيعاً مستقلاً: لا يمكن لمن أعد التقرير أن يوقعه"
+  ],
+  [
+   "^No open candidate can be set aside together; choose the remaining ones yourself$",
+   "لا يمكن إغلاق أي متغير باقٍ دفعة واحدة؛ اختر الباقي بنفسك"
+  ],
+  [
+   "^Analysis status (\\S+) is not report-eligible$",
+   "حالة التحليل ({1}) لا تسمح بإعداد تقرير"
+  ],
+  [
+   "^Clinical report requires an organization-bound assay QC profile$",
+   "يحتاج التقرير السريري إلى ملف جودة للفحص معتمد في المختبر"
+  ],
+  [
+   "^Clinical report requires an active assay QC profile with configured rules$",
+   "يحتاج التقرير السريري إلى ملف جودة فعّال يتضمن قواعد"
+  ],
+  [
+   "^The quality gate of this analysis has not been checked: open the Quality tab, enter or copy the values and check the gate$",
+   "لم تُفحص بوابة الجودة لهذا التحليل: افتح تبويب الجودة وأدخل القيم أو انسخها ثم افحص البوابة"
+  ],
+  [
+   "^Clinical report requires a PASS technical QC assessment \\(current gate: (\\S+)\\)$",
+   "يحتاج التقرير السريري إلى تقييم جودة تقنية ناجح (الحالي: {1})"
+  ],
+  [
+   "^Technical QC (?:observations changed after assessment.*|metrics do not match the persisted observations|assessment (?:requires reassessment|does not match) .*)$",
+   "تغيرت بيانات الجودة أو قواعدها بعد التقييم؛ أعد تقييم الجودة"
+  ],
+  [
+   "^No variant classification is available$",
+   "لا يوجد تصنيف لأي متغير بعد"
+  ],
+  [
+   "^No variant classification is available for final reporting$",
+   "لا يوجد تصنيف لأي متغير يمكن إدراجه في التقرير"
+  ],
+  [
+   "^Variant (.+?) classification is not FINAL \\+ APPROVED$",
+   "تصنيف المتغير $1 لم يُعتمد نهائياً بعد"
+  ],
+  [
+   "^Variant (.+?) (?:has no reviewed confirmation or not-required decision|has an? (?:unreviewed|unresolved|completed|waived) .*|requires confirmation before .*)$",
+   "المتغير $1 يحتاج إلى قرار تأكيد مُراجَع (تبويب المراجعة، التأكيد)"
+  ],
+  [
+   "^Variant (.+?) reportability (?:is|decision is) not .*$",
+   "قرار إدراج المتغير $1 في التقرير لم يُعتمد نهائياً بعد"
+  ],
+  [
+   "^Apply the laboratory's approved reporting policy to the test scope .*$",
+   "طبّق سياسة المختبر المعتمدة للإبلاغ على نطاق الفحص وسياق الحالة؛ التصنيف وحده لا يحدد ما يُدرج في التقرير."
+  ],
+  [
+   "^Reviewer: (.*)$",
+   "المراجع: $1"
+  ],
+  [
+   "^Reviewer opened interpretation for review$",
+   "فتح المراجع التفسير للمراجعة"
+  ],
+  [
+   "^A newer report version was finalized\\.$",
+   "اعتُمدت نسخة أحدث من التقرير."
+  ],
+  [
+   "^Case export failed\\..*$",
+   "تعذر تصدير الحالة. تواصل مع مسؤول المختبر."
+  ],
+  [
+   "^Case export failed after the configured number of attempts\\..*$",
+   "تعذر تصدير الحالة بعد عدة محاولات. تواصل مع مسؤول المختبر."
+  ],
+  [
+   "^Gene, transcript, and consequence annotations describe .*$",
+   "بيانات الجين والنسخة والأثر تصف النتيجة الجزيئية المتوقعة للمتغير."
+  ],
+  [
+   "^(?:Provider-derived p|P)opulation observation is available for (.+?); .*$",
+   "توجد بيانات تكرار سكاني لـ $1؛ لا تُسند إليها قوة معيار ACMG هنا."
+  ],
+  [
+   "^(ClinVar .+) - for this variant together with others, not for this variant alone$",
+   "{1} - لهذا المتغير مع متغيرات أخرى، وليس له وحده"
+  ],
+  [
+   "^Only together with another variant: (.+)$",
+   "مع متغير آخر فقط: {1}"
+  ],
+  [
+   "^ClinVar (\\S+): no classification given$",
+   "ClinVar $1: لا يوجد تصنيف"
+  ],
+  [
+   "^Direct ClinVar (\\S+) (\\S+) was retrieved .*$",
+   "سجل ClinVar $1 $2 من الإصدار المعتمد، محفوظ كدليل من قاعدة بيانات سريرية."
+  ],
+  [
+   "^OMIM lists this gene-phenotype relationship \\(mapping key (.+?)\\); .*$",
+   "تذكر OMIM هذه العلاقة بين الجين والمرض (مفتاح التعيين $1)؛ هي سياق للجين ولا تصنف المتغير."
+  ],
+  [
+   "^ClinGen VCEP evidence repository contains .*$",
+   "يحتوي مستودع ClinGen على تقييم من لجنة خبراء لهذا المتغير؛ محفوظ كدليل وليس تصنيف SIRALOOM النهائي."
+  ],
+  [
+   "^ClinGen Gene-Disease Validity provides .*$",
+   "تقدم ClinGen تقييماً لصحة العلاقة بين الجين والمرض؛ هو دليل سياقي ولا يصنف المتغير."
+  ],
+  [
+   "^Structured HPO phenotype context is available .*$",
+   "توجد أعراض HPO للحالة تساعد في الترتيب والصلة؛ وليست وحدها دليلاً على الإمراض."
+  ],
+  [
+   "^A structured gene-disease association is recorded .*$",
+   "سُجلت علاقة بين الجين والمرض كدليل سياقي؛ تحتاج صحتها وقوتها إلى مراجعة المصدر."
+  ],
+  [
+   "^The annotation provider returned a ClinVar-derived .*$",
+   "أعادت أداة الشرح تقييماً من ClinVar لهذا المتغير؛ يحتاج إلى مراجعة المصدر قبل الاستخدام السريري."
+  ],
+  [
+   "^Computational predictor observations are available; .*$",
+   "توجد درجات من أدوات التنبؤ الحاسوبية؛ تحتاج إلى تفسير وفق المعيار والجين قبل الاستخدام السريري."
+  ],
+  [
+   "^Splicing prediction observations are available; .*$",
+   "توجد درجات للتنبؤ بالتضفير؛ لا تكفي وحدها لإثبات معيار سريري."
+  ],
+  [
+   "^The annotation provider returned an ACMG-oriented assertion\\..*$",
+   "أعادت أداة الشرح تقييماً على نمط ACMG؛ محفوظ كما ورد ولا يعادل تصنيفاً نهائياً مُراجَعاً."
+  ],
+  [
+   "^ClinVar lists (\\S+) variant record\\(s\\) at (\\S+) residue (\\S+); used for PS1\\/PM5 review\\.$",
+   "تذكر ClinVar $1 سجل متغير عند الموضع $3 على $2؛ تُستخدم لمراجعة PS1/PM5."
+  ],
+  [
+   "^HGMD Professional lists this variant as (.+?)\\. The reviewer assesses .*$",
+   "تذكر HGMD Professional هذا المتغير بالفئة $1. يقيّم المراجع المنشورات المذكورة؛ فئة HGMD وحدها ليست دليل ACMG."
+  ],
+  [
+   "^Versioned HPO disease-phenotype assertions are available .*$",
+   "توجد علاقات HPO موثقة الإصدار بين الأمراض والأعراض للمراجعة؛ وليست دليلاً تشخيصياً أو تصنيفياً مثبتاً."
+  ],
+  [
+   "^Population observations are unavailable for one or more annotated variants\\..*$",
+   "لا تتوفر بيانات تكرار سكاني لمتغير واحد أو أكثر. غياب البيانات لا يعني أن التكرار صفر؛ يلزم مراجعة بشرية للتصنيف."
+  ],
+  [
+   "^Overlapping genes: (\\S+) shown for the case panel \\(annotation's preferred transcript is in (\\S+)\\)$",
+   "جينات متداخلة: عُرض $1 لأنه في لوحة الحالة (النسخة المفضلة في الشرح تعود إلى $2)"
+  ],
+  [
+   "^No population frequency available \\(treated as rare; verify coverage\\)$",
+   "لا يوجد تكرار سكاني (عومل كنادر؛ تحقق من التغطية)"
+  ],
+  [
+   "^reference genome$",
+   "الجينوم المرجعي"
+  ],
+  [
+   "^annotation \\(VEP\\)$",
+   "التعليق التوضيحي (VEP)"
+  ],
+  [
+   "^population frequencies \\(gnomAD\\)$",
+   "التكرارات السكانية (gnomAD)"
+  ],
+  [
+   "^gnomAD (FAF95 max|group max AF|global AF) (\\S+) ≤ threshold (\\S+)$",
+   "تكرار gnomAD ($1) هو $2 ولا يتجاوز الحد $3"
+  ],
+  [
+   "^The patient has no genotype call at this known disease variant: check the reads$",
+   "لا يوجد نمط جيني للمريض عند هذا المتغير المعروف بالإمراض: افحص القراءات"
+  ],
+  [
+   "^Absent from both tested parents: de novo candidate \\(.*\\)$",
+   "غائب لدى كلا الوالدين المفحوصين: طفرة مستجدة محتملة (أكد البنوّة والمتغير قبل تطبيق PS2/PM6)"
+  ],
+  [
+   "^Compound heterozygote in trans in (\\S+): .*$",
+   "متغاير مركب على نسختي $1: أليل من الأم وأليل من الأب، مثبت من أنماط الوالدين الجينية"
+  ],
+  [
+   "^Possible compound heterozygote: (\\d+) rare candidates in (\\S+) \\(phase not established\\)$",
+   "احتمال تغاير مركب: $1 متغيرات نادرة في $2 (لم يُحدد هل هي على النسخة نفسها)"
+  ],
+  [
+   "^Known pathogenic\\/likely pathogenic assertion$",
+   "مسجل كممرض أو مرجح الإمراض"
+  ],
+  [
+   "^Loss-of-function \\(HIGH impact\\)$",
+   "فقدان وظيفة (تأثير مرتفع)"
+  ],
+  [
+   "^Loss-of-function \\(HIGH impact\\) in panel gene$",
+   "فقدان وظيفة (تأثير مرتفع) في جين من اللوحة"
+  ],
+  [
+   "^Near a splice site: it may change splicing \\(check a splicing prediction or RNA\\)$",
+   "قريب من موقع التضفير: قد يغيّر التضفير (راجع توقع التضفير أو فحص RNA)"
+  ],
+  [
+   "^Protein-altering \\(MODERATE impact\\)$",
+   "يغيّر البروتين (تأثير متوسط)"
+  ],
+  [
+   "^Protein-altering \\(MODERATE impact\\) in panel gene$",
+   "يغيّر البروتين (تأثير متوسط) في جين من اللوحة"
+  ],
+  [
+   "^Rare protein-affecting variant outside the selected panel$",
+   "متغير نادر يؤثر في البروتين خارج اللوحة المختارة"
+  ],
+  [
+   "^Low impact \\(included on request\\)$",
+   "تأثير منخفض (أُدرج بناءً على الطلب)"
+  ],
+  [
+   "^Tier (\\d): (.*)$",
+   "المستوى $1: {2}"
+  ],
+  [
+   "^Best classification in (\\S+): (.+)\\.$",
+   "أفضل تصنيف في $1: {2}."
+  ],
+  [
+   "^Phenotype match: Exomiser phenotype score (\\S+), rank (\\d+)\\.$",
+   "توافق الأعراض: درجة Exomiser هي $1 والترتيب $2."
+  ],
+  [
+   "^Phenotype match: Exomiser phenotype score (\\S+)\\.$",
+   "توافق الأعراض: درجة Exomiser هي $1."
+  ],
+  [
+   "^No phenotype match available \\(.*\\)\\.$",
+   "لا يوجد توافق أعراض (لم يُشغَّل الترتيب أو لم يُرتَّب الجين)."
+  ],
+  [
+   "^Genotypes fit (.+?) inheritance\\. Exomiser links the gene's disease to (.+?) inheritance\\.$",
+   "تتوافق الأنماط الجينية مع الوراثة: {1}. يربط Exomiser مرض الجين بالوراثة: {2}."
+  ],
+  [
+   "^Genotypes fit (.+?) inheritance\\.$",
+   "تتوافق الأنماط الجينية مع الوراثة: {1}."
+  ],
+  [
+   "^(autosomal dominant|autosomal recessive|X-linked) and (.+)$",
+   "{1} و{2}"
+  ],
+  [
+   "^autosomal dominant$",
+   "جسمية سائدة"
+  ],
+  [
+   "^autosomal recessive$",
+   "جسمية متنحية"
+  ],
+  [
+   "^X-linked$",
+   "مرتبطة بالكروموسوم X"
+  ],
+  [
+   "^Some records hold more than one alternate allele\\..*$",
+   "تحتوي بعض السجلات على أكثر من أليل بديل. يفصلها SIRALOOM قبل التحليل."
+  ],
+  [
+   "^The caller writes a field differently from the VCF standard; .*$",
+   "تكتب أداة الاستدعاء حقلًا بطريقة تختلف عن معيار VCF؛ يقبل مدير المختبر ذلك مرة واحدة لكل إصدار من الأداة."
+  ],
+  [
+   "^(\\S+) header Description declares Phred scale$",
+   "يذكر رأس الملف أن الحقل $1 مكتوب بمقياس Phred"
+  ],
+  [
+   "^(\\S+) of (\\S+) variants are not in the population data\\..*$",
+   "$1 من أصل $2 متغير غير موجودة في البيانات السكانية. هذا متوقع خارج المناطق التي تغطيها؛ ولا يُقرأ غياب التكرار كصفر أبدًا."
+  ],
+  [
+   "^No candidate variant is left after the frequency and consequence rules.*$",
+   "لا يبقى أي متغير مرشح بعد قواعد التكرار والتأثير، لذلك لا توجد أدلة لجمعها."
+  ],
+  [
+   "^The file has only (\\S+) comparable sites, fewer than the (\\S+) needed: .*$",
+   "لا يحتوي الملف إلا على $1 موقعًا قابلًا للمقارنة، أقل من $2 المطلوبة: لا يستطيع SIRALOOM معرفة ما إذا كان هذا الشخص موجودًا في حالة أخرى."
+  ],
+  [
+   "^The relatives' genotypes have not been read yet: .*$",
+   "لم تُقرأ أنماط الأقارب الجينية بعد: انتظر بضع دقائق، أو اقرأها من صفحة العائلة"
+  ],
+  [
+   "^De novo candidate \\(absent from both tested parents\\)\\.$",
+   "طفرة مستجدة محتملة (غائبة لدى كلا الوالدين المفحوصين)."
+  ],
+  [
+   "^Compound heterozygote confirmed in trans from parental genotypes\\.$",
+   "تغاير مركب على النسختين مثبت من أنماط الوالدين الجينية."
+  ]
+ ],
+ "words": {
+  "MOVE_NO_PLACE": "لا موضع مؤكد في GRCh38",
+  "MOVE_CROSSES_CHANGE": "موضع تغيّر طوله بين الإصدارين",
+  "MOVE_OTHER_BASES": "قواعد مختلفة في GRCh38",
+  "MOVE_NOT_CHROMOSOME": "ليس على كروموسوم رئيسي",
+  "MOVE_OLD_MITOCHONDRION": "تسلسل ميتوكندري قديم",
+  "MOVE_STRUCTURAL": "متغير بنيوي",
+  "PATIENT_REQUEST": "طلب المريض",
+  "CONSENT_WITHDRAWN": "سُحبت الموافقة",
+  "RETENTION_ENDED": "انتهت مدة الحفظ",
+  "TEST_OR_MISTAKE": "حالة تجريبية أو خطأ",
+  "COURT_OR_AUTHORITY": "قرار محكمة أو جهة رسمية",
+  "ERASURE_REQUESTED": "مطلوب، سيبدأ قريبًا",
+  "ERASURE_FILES": "تُزال الملفات",
+  "ERASURE_POSITIONS": "أُزيلت بيانات المريض",
+  "ERASURE_DONE": "أُزيل كل شيء",
+  "ERASURE_REFUSED": "لم يُمحَ",
+  "ANALYSIS_ASSAY_PROFILE_SELECTED": "اختير ملف جودة الفحص للتحليل",
+  "CANDIDATES_SET_ASIDE": "أُغلقت متغيرات مرشحة دون إدراجها",
+  "CANDIDATE_BROUGHT_BACK": "أُعيد فتح متغير مرشح",
+  "CLINGEN_SPECIFICATIONS_IMPORTED": "استُوردت قواعد لجان ClinGen",
+  "FAMILY_GENOTYPES_IMPORT_FAILED": "تعذرت قراءة الأنماط الجينية للعائلة",
+  "PEDIGREE_MEMBER_REMOVED": "أُزيل فرد من شجرة العائلة",
+  "PEDIGREE_MEMBER_UPDATED": "عُدّل فرد في شجرة العائلة",
+  "PEDIGREE_RELATIONSHIP_REMOVED": "أُزيلت صلة قرابة",
+  "REANALYSIS_NOT_NEEDED": "لا حاجة إلى إعادة التحليل",
+  "RESOURCE_JOB_GIVEN_UP": "توقفت مهمة بيانات مرجعية",
+  "TECHNICAL_QC_VALUES_COPIED": "نُسخت قيم الجودة",
+  "DATA_SOURCE_INSTALL_STARTED": "بدأ تثبيت مصدر بيانات",
+  "DATA_SOURCE_INSTALL_FAILED": "فشل تثبيت مصدر بيانات",
+  "RESOURCE_JOB_RESTARTED": "أُعيد تشغيل مهمة بيانات مرجعية",
+  "DISPOSITION": "القرار",
+  "VERSION": "الإصدار",
+  "POLICY_NAME": "السياسة",
+  "POLICY_VERSION": "إصدار السياسة",
+  "ACMG_ACCEPT": "قُبل معيار ACMG",
+  "ACMG_MODIFY": "عُدّل معيار ACMG",
+  "ACMG_REJECT": "رُفض معيار ACMG",
+  "ARTIFACT_STORE": "مخزن الملفات",
+  "WORKER_SCRATCH": "مساحة العمل المؤقتة",
+  "RESOURCE_CACHE": "البيانات المرجعية",
+  "HEADER_DECLARED_PHRED_SCALE": "يُعرّف رأس الملف القيمة بمقياس Phred",
+  "CREATED": "تم الإنشاء",
+  "QUEUED": "في قائمة الانتظار",
+  "QUEUING": "قيد الجدولة",
+  "RUNNING": "قيد التشغيل",
+  "STARTED": "بدأ",
+  "SUCCEEDED": "نجح",
+  "SUCCESS": "نجح",
+  "FAILED": "فشل",
+  "FAIL": "فشل",
+  "PASS": "اجتاز",
+  "WARN": "تحذير",
+  "PASS_WITH_WARNINGS": "اجتاز مع تحذيرات",
+  "CANCELLED": "أُلغي",
+  "CANCEL_REQUESTED": "طُلب الإلغاء",
+  "BLOCKED": "محظور",
+  "PENDING": "معلّق",
+  "NOT_NEEDED": "غير مطلوبة",
+  "COMPLETED": "مكتمل",
+  "COMPLETE": "مكتمل",
+  "IN_PROGRESS": "قيد التنفيذ",
+  "NOT_STARTED": "لم يبدأ",
+  "RETRYING": "إعادة المحاولة",
+  "RETRY": "إعادة المحاولة",
+  "RETRYABLE_FAILURE": "فشل قابل لإعادة المحاولة",
+  "TERMINAL_FAILURE": "فشل نهائي",
+  "RESOURCE_FAILURE": "فشل المورد",
+  "INTERRUPTED": "متوقف",
+  "RECOVERY_REQUIRED": "يتطلب الاستعادة",
+  "DISPATCH_FAILED": "فشل الإرسال",
+  "PREFLIGHT_FAILED": "فشل الفحص المسبق",
+  "REQUIRES_REVIEW": "يتطلب مراجعة",
+  "REVIEW_REQUIRED": "يتطلب مراجعة",
+  "NEEDS_REVIEW": "يحتاج مراجعة",
+  "HUMAN_REVIEW": "مراجعة بشرية",
+  "HUMAN_REVIEW_REQUIRED": "تتطلب مراجعة بشرية",
+  "REQUIRE_HUMAN_REVIEW": "تتطلب مراجعة بشرية",
+  "IN_REVIEW": "قيد المراجعة",
+  "APPROVED": "معتمد",
+  "REJECTED": "مرفوض",
+  "ACCEPTED": "مقبول",
+  "DECLINED": "مرفوض",
+  "WAIVED": "مُعفى",
+  "DEFERRED": "مؤجل",
+  "DRAFT": "مسودة",
+  "ANALYSING": "قيد التحليل",
+  "NEEDS_ATTENTION": "تحتاج انتباهاً",
+  "AWAITING_SIGN_OUT": "بانتظار التوقيع",
+  "SIGNED": "موقّع",
+  "CLASSIFICATION_REOPENED": "أُعيد فتح التصنيف",
+  "FINAL": "نهائي",
+  "PROPOSED": "مقترح",
+  "OUTDATED": "لم يعد صالحاً",
+  "SUPERSEDED": "مستبدل",
+  "RETIRED": "متقاعد",
+  "ARCHIVED": "مؤرشف",
+  "ACTIVE": "نشط",
+  "INACTIVE": "غير نشط",
+  "DISABLED": "معطل",
+  "SUSPENDED": "موقوف",
+  "EXPIRED": "منتهي الصلاحية",
+  "REVOKED": "ملغى",
+  "READY": "جاهز",
+  "READY_WITH_LIMITATIONS": "جاهز مع قيود",
+  "DIRECTOR_ACCEPTANCE": "بانتظار قبول مدير المختبر",
+  "CALLER_ACCEPTANCE_NEEDED": "قبول أداة الاستدعاء",
+  "READY_FOR_ANALYSIS": "جاهز للتحليل",
+  "READY_TO_STAGE": "جاهز للتجهيز",
+  "STAGED": "مجهّز",
+  "STAGING": "قيد التجهيز",
+  "VALID": "صالح",
+  "INVALID": "غير صالح",
+  "VALIDATED": "تم التحقق",
+  "VALIDATING": "قيد التحقق",
+  "UNVALIDATED": "غير متحقق منه",
+  "VERIFIED": "موثّق",
+  "QUALIFIED": "مؤهل",
+  "UNQUALIFIED": "غير مؤهل",
+  "INTEGRITY_FAILED": "فشل التحقق من السلامة",
+  "PUBLISHED": "منشور",
+  "PUBLISHED_AND_VERIFIED": "منشور وموثّق",
+  "DISCOVERED": "مكتشف",
+  "CANDIDATE": "مرشح",
+  "AVAILABLE": "متاح",
+  "UNAVAILABLE": "غير متاح",
+  "NOT_AVAILABLE": "غير متاح",
+  "NOT_CONFIGURED": "غير مهيأ",
+  "CHECKING": "جارٍ الفحص",
+  "NOT_CHECKED": "لم يُفحص",
+  "NOT_APPLICABLE": "غير منطبق",
+  "NOT_REQUIRED": "غير مطلوب",
+  "NOT_ASSESSED": "لم يُقيَّم",
+  "NOT_RECORDED": "غير مسجل",
+  "NOT_DOCUMENTED": "غير موثّق",
+  "NOT_DETERMINED": "غير محدد",
+  "NO_DATA": "لا توجد بيانات",
+  "UNKNOWN": "غير معروف",
+  "UNREAD": "غير مقروء",
+  "READ": "مقروء",
+  "RESOLVED": "تم الحل",
+  "PLANNED": "مخطط",
+  "RECORDED": "مسجل",
+  "MISSING": "مفقود",
+  "PARTIAL": "جزئي",
+  "NORMALIZED": "مُطبّع",
+  "COMMITTED": "معتمد",
+  "RESERVED": "محجوز",
+  "CONFLICTED": "متعارض",
+  "SELECTED": "محدد",
+  "UNRESOLVED": "غير محلول",
+  "CURRENT": "حالي",
+  "ALTERNATE_ID": "معرّف بديل",
+  "MET": "مستوفى",
+  "NOT_MET": "غير مستوفى",
+  "INSUFFICIENT_DATA": "بيانات غير كافية",
+  "INSUFFICIENT_EVIDENCE": "أدلة غير كافية",
+  "SUCCESS_NO_MATCH": "لا توجد نتائج",
+  "NO_MATCH": "لا يوجد تطابق",
+  "QUERY_FAILED": "فشل الاستعلام",
+  "EXHAUSTED": "مستنفد",
+  "ARTIFACT_UPLOADED": "تم رفع الملف",
+  "SPECIMEN_REGISTERED": "تم تسجيل العينة",
+  "SPECIMEN_COMPLETED": "استُكملت بيانات العينة",
+  "CONVERTED": "محوّل",
+  "PAID": "مدفوع",
+  "TRIAL": "تجريبي",
+  "STOP_GAINED": "كودون توقف مبكر",
+  "FRAMESHIFT_VARIANT": "انزياح إطار القراءة",
+  "SPLICE_ACCEPTOR_VARIANT": "موقع تضفير متقبِّل",
+  "SPLICE_DONOR_VARIANT": "موقع تضفير مانح",
+  "START_LOST": "فقدان كودون البدء",
+  "STOP_LOST": "فقدان كودون التوقف",
+  "MISSENSE_VARIANT": "مغلوط المعنى",
+  "INFRAME_INSERTION": "إدخال ضمن الإطار",
+  "INFRAME_DELETION": "حذف ضمن الإطار",
+  "PROTEIN_ALTERING_VARIANT": "يغيّر البروتين",
+  "SYNONYMOUS_VARIANT": "مرادف",
+  "SPLICE_REGION_VARIANT": "منطقة التضفير",
+  "SPLICE_DONOR_5TH_BASE_VARIANT": "القاعدة الخامسة للموقع المانح",
+  "SPLICE_DONOR_REGION_VARIANT": "منطقة الموقع المانح",
+  "SPLICE_POLYPYRIMIDINE_TRACT_VARIANT": "السلسلة متعددة البيريميدين",
+  "INTRON_VARIANT": "داخل إنترون",
+  "NON_CODING_TRANSCRIPT_VARIANT": "نسخة غير مرمِّزة",
+  "NON_CODING_TRANSCRIPT_EXON_VARIANT": "إكسون نسخة غير مرمِّزة",
+  "NMD_TRANSCRIPT_VARIANT": "نسخة تخضع لتحلل الرنا",
+  "5_PRIME_UTR_VARIANT": "منطقة 5′ غير مترجمة",
+  "3_PRIME_UTR_VARIANT": "منطقة 3′ غير مترجمة",
+  "UPSTREAM_GENE_VARIANT": "أعلى الجين",
+  "DOWNSTREAM_GENE_VARIANT": "أسفل الجين",
+  "INTERGENIC_VARIANT": "بين الجينات",
+  "CODING_SEQUENCE_VARIANT": "تسلسل مرمِّز",
+  "STOP_RETAINED_VARIANT": "كودون التوقف محفوظ",
+  "START_RETAINED_VARIANT": "كودون البدء محفوظ",
+  "BLOOD": "دم",
+  "SALIVA": "لعاب",
+  "BUCCAL": "مسحة شدقية",
+  "TISSUE": "نسيج",
+  "NEUTRAL": "محايد",
+  "NOT_REVIEWED": "لم يُراجع",
+  "REVIEW": "المراجعة",
+  "CONSEQUENCE": "العاقبة",
+  "DEFINITIVE": "قاطع",
+  "LIMITED": "محدود",
+  "DISPUTED": "متنازع عليه",
+  "REFUTED": "مدحوض",
+  "CLINICAL_INTERPRETATION": "التفسير السريري",
+  "VARIANT_INTERPRETATION": "تفسير المتغيرات",
+  "COMPARISON_COMPLETE": "اكتملت المقارنة",
+  "FAMILY_GENOTYPES": "الأنماط الجينية للعائلة",
+  "SAMPLE_GENETIC_SEX_CHECK": "فحص الجنس الوراثي للعينة",
+  "TRIO_MENDELIAN_ERROR_RATE": "معدل مخالفة الوراثة المندلية في الثلاثي",
+  "ALLELE_BALANCE_CONTAMINATION_SCREEN": "فحص التلوث من توازن الأليلات",
+  "GENOTYPE_FINGERPRINT_MATCH": "مطابقة البصمة الجينية",
+  "RUNS_OF_HOMOZYGOSITY": "مقاطع متماثلة الزيجوت",
+  "MIDDLE_EASTERN": "الشرق الأوسط",
+  "PATHOGENIC": "ممرض",
+  "LIKELY_PATHOGENIC": "مرجح الإمراض",
+  "VUS": "متغير غير محدد الأهمية",
+  "LIKELY_BENIGN": "مرجح الحميدية",
+  "BENIGN": "حميد",
+  "STANDALONE": "مستقل",
+  "VERY_STRONG": "قوي جداً",
+  "STRONG": "قوي",
+  "MODERATE": "متوسط",
+  "SUPPORTING": "داعم",
+  "GLOBAL": "العالمي",
+  "GROUP_MAXIMUM": "الأعلى بين المجموعات",
+  "GREATER_THAN": "أكبر من",
+  "GREATER_THAN_OR_EQUAL": "أكبر من أو يساوي",
+  "LESS_THAN": "أصغر من",
+  "LESS_THAN_OR_EQUAL": "أصغر من أو يساوي",
+  "FILTERING_AF": "تكرار الترشيح (FAF)",
+  "SUPPORTS": "يدعم",
+  "CONTRADICTS": "يناقض",
+  "CONSISTENT": "متسق",
+  "INCONSISTENT": "غير متسق",
+  "NOT_CONSISTENT": "غير متسق",
+  "DISCORDANT": "متعارض",
+  "INCONCLUSIVE": "غير حاسم",
+  "POSITIVE": "إيجابي",
+  "NEGATIVE": "سلبي",
+  "UNEXPECTED": "غير متوقع",
+  "HIGHLY_SPECIFIC": "محدد للغاية",
+  "CONSISTENT_NOT_SPECIFIC": "متسق وغير محدد",
+  "REPORT": "إبلاغ",
+  "DO_NOT_REPORT": "عدم الإبلاغ",
+  "TIER_1": "المستوى 1",
+  "TIER_2": "المستوى 2",
+  "TIER_3": "المستوى 3",
+  "UNTIERED": "دون مستوى",
+  "AUTOSOMAL_DOMINANT": "جسمي سائد",
+  "AUTOSOMAL_RECESSIVE": "جسمي متنحٍ",
+  "X_LINKED": "مرتبط بالكروموسوم X",
+  "MITOCHONDRIAL": "ميتوكوندري",
+  "DE_NOVO": "مستجد",
+  "HOMOZYGOUS": "متماثل الزيجوت",
+  "HET": "متغاير الزيجوت",
+  "HOM_ALT": "متماثل للبديل",
+  "HOM_REF": "متماثل للمرجع",
+  "HEMI": "نصف الزيجوت",
+  "CIS": "على نفس الكروموسوم",
+  "TRANS": "على كروموسومين",
+  "CONFLICTING": "أدلة متعارضة",
+  "HIGH": "مرتفع",
+  "LOW": "منخفض",
+  "MODIFIER": "معدِّل",
+  "PHASED": "محدد التموضع",
+  "UNPHASED": "غير محدد التموضع",
+  "BROTHER": "أخ",
+  "SISTER": "أخت",
+  "SON": "ابن",
+  "DAUGHTER": "ابنة",
+  "AUNT": "عمة/خالة",
+  "UNCLE": "عم/خال",
+  "COUSIN": "ابن/ابنة عم أو خال",
+  "MATERNAL_GRANDMOTHER": "الجدة لأم",
+  "MATERNAL_GRANDFATHER": "الجد لأم",
+  "PATERNAL_GRANDMOTHER": "الجدة لأب",
+  "PATERNAL_GRANDFATHER": "الجد لأب",
+  "MULTIPLE_ALTERNATE_ALLELES": "تغيران مختلفان على النسختين",
+  "HETEROZYGOUS": "متغاير الزيجوت",
+  "HEMIZYGOUS": "نصف الزيجوت",
+  "HOMOZYGOUS_ALTERNATE": "متماثل للبديل",
+  "HOMOZYGOUS_REFERENCE": "متماثل للمرجع",
+  "HEALTHY": "سليم",
+  "ILL": "مريض",
+  "MOTHER": "الأم",
+  "FATHER": "الأب",
+  "SIBLING": "شقيق",
+  "CHILD": "ابن/ابنة",
+  "MATERNAL_RELATIVE": "قريب من جهة الأم",
+  "PATERNAL_RELATIVE": "قريب من جهة الأب",
+  "PROBAND": "المريض الأساسي",
+  "RELATIVE": "قريب",
+  "AFFECTED": "مصاب",
+  "UNAFFECTED": "غير مصاب",
+  "MALE": "ذكر",
+  "FEMALE": "أنثى",
+  "NO_CALL": "دون استدعاء",
+  "PARTIAL_CALL": "استدعاء جزئي",
+  "PRESENT": "موجود",
+  "ABSENT": "غائب",
+  "EXCLUDED": "مستبعد",
+  "CONSIDERED": "قيد النظر",
+  "SUSPECTED": "مشتبه",
+  "CONFIRMED": "مؤكد",
+  "RULED_OUT": "مستبعد",
+  "LEFT": "أيسر",
+  "RIGHT": "أيمن",
+  "BILATERAL": "ثنائي الجانب",
+  "UNILATERAL": "أحادي الجانب",
+  "MIDLINE": "خط الوسط",
+  "CONTINUOUS": "مستمر",
+  "EPISODIC": "نوبي",
+  "RECURRENT": "متكرر",
+  "PROGRESSIVE": "مترقٍ",
+  "REGRESSIVE": "متراجع",
+  "STATIC": "ثابت",
+  "HOURS": "ساعات",
+  "DAYS": "أيام",
+  "WEEKS": "أسابيع",
+  "MONTHS": "أشهر",
+  "YEARS": "سنوات",
+  "TEST_ORDER": "طلب الفحص",
+  "CLINICAL_NOTE": "ملاحظة سريرية",
+  "CLINICAL_INPUT": "إدخال سريري",
+  "CLINICIAN_EXAMINATION": "فحص الطبيب",
+  "MEDICAL_RECORD": "السجل الطبي",
+  "FAMILY_HISTORY": "التاريخ العائلي",
+  "LABORATORY_REPORT": "تقرير مختبر",
+  "PATIENT_REPORTED": "أبلغ عنه المريض",
+  "OTHER": "أخرى",
+  "ADMIN": "مسؤول",
+  "ORGANIZATION_ADMIN": "مسؤول المؤسسة",
+  "CLINICAL_GENETICIST": "أخصائي الوراثة السريرية",
+  "BIOINFORMATICIAN": "أخصائي المعلوماتية الحيوية",
+  "LAB_SCIENTIST": "عالم مختبر",
+  "READ_ONLY": "قراءة فقط",
+  "OK": "يعمل",
+  "PLATFORM_ADMIN": "مسؤول المنصة",
+  "LAB_DIRECTOR": "مدير المختبر",
+  "LAB_MANAGER": "مدير المختبر",
+  "ANALYST": "محلل",
+  "REVIEWER": "مراجع",
+  "MEDICAL_REVIEWER": "مراجع طبي",
+  "AUDITOR": "مدقق",
+  "CLINICAL_REVIEWER": "مراجع سريري",
+  "NORMALIZE": "التطبيع",
+  "NORMALIZATION": "التطبيع",
+  "ANNOTATE": "التوصيف",
+  "ANNOTATION": "التوصيف",
+  "POPULATION": "التكرار السكاني",
+  "BUILD_EVIDENCE": "بناء الأدلة",
+  "ACMG_ASSESSMENT": "تقييم ACMG",
+  "REPORTABILITY": "قابلية الإبلاغ",
+  "EVIDENCE": "الأدلة",
+  "POPULATION_FREQUENCY": "التكرار السكاني",
+  "LITERATURE": "الأدبيات",
+  "FUNCTIONAL": "وظيفي",
+  "FUNCTIONAL_EVIDENCE": "أدلة وظيفية",
+  "COMPUTATIONAL": "حسابي",
+  "COMPUTATIONAL_PREDICTOR": "متنبئ حسابي",
+  "SPLICING": "التضفير",
+  "SPLICING_PREDICTOR": "متنبئ التضفير",
+  "CLINICAL_DATABASE": "قاعدة بيانات سريرية",
+  "GENE_DISEASE": "جين ومرض",
+  "GENE_PANEL": "لوحة جينات",
+  "PHENOTYPE": "النمط الظاهري",
+  "PHENOTYPE_ONTOLOGY": "أنطولوجيا النمط الظاهري",
+  "DISEASE_ONTOLOGY": "أنطولوجيا الأمراض",
+  "DOSAGE_SENSITIVITY": "حساسية الجرعة",
+  "SEGREGATION": "الانعزال العائلي",
+  "FAMILY_SEGREGATION": "الانعزال العائلي",
+  "REFERENCE": "المرجع",
+  "REFERENCE_PACKAGE": "حزمة مرجعية",
+  "ANNOTATION_ENGINE": "محرك التوصيف",
+  "ANNOTATION_CACHE": "ذاكرة التوصيف",
+  "LABORATORY_POLICY": "سياسة المختبر",
+  "SPECIFICATION": "المواصفة",
+  "ACMG_SPECIFICATION": "مواصفة ACMG",
+  "ACMG_RULE_SPECIFICATION": "مواصفة قواعد ACMG",
+  "INTERNAL_LAB_EVIDENCE": "أدلة المختبر الداخلية",
+  "CLINICAL_REVIEW": "مراجعة سريرية",
+  "VCF": "VCF",
+  "ANNOTATED_VCF": "VCF موصّف",
+  "NORMALIZED_VCF": "VCF مُطبّع",
+  "REPORT_PDF": "تقرير PDF",
+  "AUDIT_PACKAGE": "حزمة التدقيق",
+  "VCF_INDEX_TBI": "فهرس TBI",
+  "VCF_INDEX_CSI": "فهرس CSI",
+  "JSON": "JSON",
+  "ACCEPT": "قبول",
+  "REJECT": "رفض",
+  "OVERRIDE": "تجاوز",
+  "CONTINUE": "متابعة",
+  "CONTINUE_WITH_LIMITATION": "متابعة مع قيود",
+  "REQUEST_MORE_EVIDENCE": "طلب أدلة إضافية",
+  "MORE_EVIDENCE": "أدلة إضافية",
+  "REQUEST_LAB_ACTION": "طلب إجراء من المختبر",
+  "REJECT_AND_RETRY": "رفض وإعادة المحاولة",
+  "WAIT_FOR_RESOURCE": "انتظار المورد",
+  "BLOCK": "حظر",
+  "ABSENT_AT_CALLED_SITE": "غائب في موقع مُستدعى",
+  "SITE_NOT_CALLED_IN_SOURCE": "الموقع غير مُستدعى في المصدر",
+  "NOT_COVERED": "غير مغطى",
+  "SITE_LEVEL_ONLY": "على مستوى الموقع فقط",
+  "ACMG_ASSESSMENT_COMPLETED": "اكتمل تقييم ACMG",
+  "ACMG_ASSESSMENT_CREATED": "أُنشئ تقييم ACMG",
+  "ACMG_ASSESSMENT_FAILED": "فشل تقييم ACMG",
+  "ACMG_ASSESSMENT_REQUIRES_MANUAL_REVIEW": "تقييم ACMG يحتاج مراجعة يدوية",
+  "ACMG_CRITERION_MODIFIED": "عُدّل معيار ACMG",
+  "ACMG_INFRASTRUCTURE_RETRY_SCHEDULED": "جُدولت إعادة محاولة تقييم ACMG",
+  "ACMG_MANUAL_CLASSIFICATION_RECONCILED": "وُفّق التصنيف اليدوي",
+  "ACMG_PERSISTENCE_RETRY_SCHEDULED": "جُدولت إعادة حفظ تقييم ACMG",
+  "ACMG_RESOURCE_REQUIRES_REVIEW": "مورد ACMG يحتاج مراجعة",
+  "ACMG_SPECIFICATION_ASSESSMENT_COMPLETED": "اكتمل التقييم وفق المواصفة",
+  "FULL_NAME": "الاسم الكامل",
+  "SEX": "الجنس",
+  "MEDICAL_RECORD_NUMBER": "رقم الملف الطبي",
+  "DATE_OF_BIRTH": "تاريخ الميلاد",
+  "PATIENT": "المريض",
+  "ORDER": "الطلب",
+  "INDICATION": "سبب الفحص",
+  "ORDERING_CLINICIAN": "الطبيب الطالب",
+  "ORDERING_INSTITUTION": "الجهة الطالبة",
+  "REQUISITION_ID": "رقم الطلب",
+  "REFERRAL_INDICATION": "سبب الإحالة",
+  "REFERRAL_QUESTION": "سؤال الإحالة",
+  "CLINICAL_SUMMARY": "الملخص السريري",
+  "AGE_AT_ASSESSMENT": "العمر عند التقييم",
+  "PRIOR_TESTING": "فحوص سابقة",
+  "DIFFERENTIAL_DIAGNOSES": "التشخيصات التفريقية",
+  "SOURCE_DOCUMENT_REFERENCES": "المستندات المرجعية",
+  "CLINICAL_INTAKE": "البيانات السريرية",
+  "CLINICAL_INTAKE_REVISION": "نسخة البيانات السريرية",
+  "REVISION_ID": "رقم النسخة",
+  "INTAKE_STATUS": "حالة البيانات",
+  "UNINTERPRETED_RECORDS_ACKNOWLEDGED": "سُجل بيان عن السجلات غير المفسَّرة",
+  "CONSISTENT_NOT_SPECIFIC_HIGH_HETEROGENEITY": "متوافق وغير نوعي مع تباين جيني كبير",
+  "SELECTED_MANE_SELECT": "نسخة MANE Select",
+  "SELECTED_MANE_PLUS_CLINICAL": "نسخة MANE Plus Clinical",
+  "SELECTED_RNA_GENE_THAT_STARTS_HERE": "جين الحمض النووي الريبي الذي يبدأ عند هذا الموضع",
+  "SELECTED_OTHER_TRANSCRIPT": "نسخة أخرى للجين (لا تصل نسخته الرئيسية إلى هذا الموضع)",
+  "SELECTED_MANE_PLUS_CLINICAL_BY_VEP_PICK": "نسخة MANE Plus Clinical التي اختارها VEP",
+  "SELECTED_MANE_PLUS_CLINICAL_AMONG_EQUAL_GENES": "نسخة MANE Plus Clinical، ويتأثر جين آخر بالقدر نفسه",
+  "SELECTED_MANE_SELECT_BY_CONSEQUENCE": "نسخة MANE Select للجين الأكثر تأثرًا بالمتغير",
+  "SELECTED_CANONICAL_BY_CONSEQUENCE": "النسخة القياسية للجين الأكثر تأثرًا بالمتغير",
+  "SELECTED_MANE_SELECT_AMONG_EQUAL_GENES": "نسخة MANE Select، ويتأثر جين آخر بالقدر نفسه",
+  "SELECTED_CANONICAL_AMONG_EQUAL_GENES": "النسخة القياسية، ويتأثر جين آخر بالقدر نفسه",
+  "SELECTED_CANONICAL_BY_VEP_PICK": "النسخة القياسية التي اختارها VEP",
+  "SELECTED_MANE_SELECT_BY_VEP_PICK": "نسخة MANE Select التي اختارها VEP",
+  "ANALYSIS_ARCHIVED": "أُرشف التحليل",
+  "ANALYSIS_ARCHIVE_REQUESTED": "طُلبت أرشفة التحليل",
+  "ANALYSIS_CANCEL_REQUESTED": "طُلب إلغاء التحليل",
+  "ANALYSIS_DISPATCH_RECOVERED": "استُعيد إرسال التحليل",
+  "ANALYSIS_DISPATCH_RECOVERY_FAILURE": "تعذرت استعادة إرسال التحليل",
+  "ANALYSIS_EXECUTION_RECOVERED": "استُعيد تنفيذ التحليل",
+  "ANALYSIS_RESOURCE_PROVENANCE_SNAPSHOTTED": "حُفظت مصادر موارد التحليل",
+  "ANALYSIS_RETRY_EXHAUSTED": "استُنفدت محاولات التحليل",
+  "ANNOTATION_BATCH_COMPLETED": "اكتملت دفعة توصيف",
+  "ANNOTATION_COMPLETED": "اكتمل التوصيف",
+  "ANNOTATION_FAILED": "فشل التوصيف",
+  "ANNOTATION_RESOURCE_DECISION": "قرار بشأن مورد التوصيف",
+  "ANNOTATION_RESOURCE_FALLBACK": "استُخدم مورد توصيف بديل",
+  "ANNOTATION_WAITING_FOR_CAPACITY": "التوصيف ينتظر سعة متاحة",
+  "ANNOTATION_PROVIDER_RESPONSE": "استجابة مزود التوصيف",
+  "ARTIFACT_VALIDATED": "تم التحقق من الملف",
+  "ARTIFACT_VALIDATION_COMPLETED": "اكتمل التحقق من الملف",
+  "ARTIFACT_VALIDATION_FAILED": "فشل التحقق من الملف",
+  "ARTIFACT_VALIDATION_QUEUED": "التحقق من الملف في الانتظار",
+  "ASSAY_PROFILE_CREATED": "أُنشئ ملف الفحص",
+  "CALLER_PLOIDY_POLICY_RECORDED": "سُجلت سياسة الصيغة الصبغية للمستدعي",
+  "CALLER_SEMANTIC_REVIEW_RECORDED": "سُجلت مراجعة مستدعي المتغيرات",
+  "CASE_ACCESS_CAPABILITIES_REVOKED_ROLE_CHANGE": "أُلغيت صلاحيات الحالة بعد تغيير الدور",
+  "CASE_ACCESS_GRANT_CHANGED": "تغيرت صلاحية الوصول إلى الحالة",
+  "CASE_ACCESS_GRANT_REVOKED": "أُلغيت صلاحية الوصول إلى الحالة",
+  "CASE_CREATED": "أُنشئت الحالة",
+  "CASE_EXPORT_COMPLETED": "اكتمل تصدير الحالة",
+  "CASE_EXPORT_DISPATCH_RECOVERED": "استُعيد إرسال تصدير الحالة",
+  "CASE_EXPORT_FAILED": "فشل تصدير الحالة",
+  "CASE_EXPORT_REQUESTED": "طُلب تصدير الحالة",
+  "CASE_GENE_PANEL_REMOVED": "أُزيلت لوحة الجينات من الحالة",
+  "CASE_GENE_PANEL_SELECTED": "اختيرت لوحة الجينات",
+  "CASE_METADATA_UPDATED": "حُدّثت بيانات الحالة",
+  "CASE_PRIORITY_CHANGED": "تغيرت أولوية الحالة",
+  "CASE_UPDATED": "حُدّثت الحالة",
+  "CLASSIFICATION_APPROVED": "اعتُمد التصنيف",
+  "CLASSIFICATION_RECOMPUTED_AFTER_CRITERION_REVIEW": "أُعيد حساب التصنيف بعد مراجعة معيار",
+  "CLINGEN_CRITERION_CONFIGURED": "هُيّئ معيار ClinGen",
+  "CLINGEN_SPECIFICATION_IMPORTED": "استوردت مواصفة ClinGen",
+  "CLINGEN_SPECIFICATION_SUPERSEDED": "استُبدلت مواصفة ClinGen",
+  "CLINGEN_SPECIFICATION_VALIDATED": "اعتُمدت مواصفة ClinGen",
+  "CLINICAL_INTAKE_REVISION_CREATED": "سُجلت نسخة من البيانات السريرية",
+  "CONFIRMATION_RECORDED": "سُجل التأكيد المخبري",
+  "CONTEXT_EVIDENCE_ADDED": "أُضيف دليل سياقي",
+  "EVIDENCE_COMPLETED": "اكتمل جمع الأدلة",
+  "EVIDENCE_FAILED": "فشل جمع الأدلة",
+  "EVIDENCE_INFRASTRUCTURE_RETRY_SCHEDULED": "جُدولت إعادة محاولة جمع الأدلة",
+  "EVIDENCE_PERSISTENCE_RETRY_SCHEDULED": "جُدولت إعادة حفظ الأدلة",
+  "EVIDENCE_RESOURCE_LIMITATION": "قيد في موارد الأدلة",
+  "FAMILY_GENOTYPES_IMPORTED": "استوردت الأنماط الجينية للعائلة",
+  "FOLLOW_UP_PLAN_CREATED": "أُنشئت خطة متابعة",
+  "FOLLOW_UP_PLAN_UPDATED": "حُدّثت خطة المتابعة",
+  "GENE_COVERAGE_IMPORTED": "استوردت تغطية الجينات",
+  "GENE_PANEL_IMPORTED": "استوردت لوحة جينات",
+  "INHERITANCE_ASSESSMENT_RECORDED": "سُجل تقييم الوراثة",
+  "LABORATORY_POLICY_APPROVED": "اعتُمدت سياسة المختبر",
+  "LIMS_ORDER_RECEIVED": "وصل طلب من نظام المختبر",
+  "LIMS_ORDER_CANCELLED": "ألغى المستشفى الطلب",
+  "CANCELLED_ORDER_CONTINUED": "تابع المختبر الحالة رغم إلغاء الطلب",
+  "LIMS_ORDER_UPDATED": "حُدّث طلب نظام المختبر",
+  "LIMS_RESULT_DELIVERED": "سُلمت النتيجة إلى نظام المختبر",
+  "LIMS_RESULT_DELIVERY_FAILED": "فشل تسليم النتيجة إلى نظام المختبر",
+  "LIMS_RESULT_QUEUE_FAILED": "تعذر وضع النتيجة في قائمة الإرسال",
+  "LOCAL_ACCOUNT_DISABLED": "عُطل الحساب",
+  "PATIENT_DATA_ERASED": "مُحيت بيانات مريض",
+  "SECOND_FACTOR_SWITCHED_ON": "فُعّلت الخطوة الثانية للدخول",
+  "SECOND_FACTOR_SWITCHED_OFF": "أُوقفت الخطوة الثانية للدخول",
+  "VCF_ORIGINAL_BUILD": "الملف الأصلي (GRCh37)",
+  "VCF_NOT_CONVERTED": "متغيرات لم تُنقل",
+  "ANALYSIS_READY": "تحليل جاهز",
+  "ANALYSIS_STOPPED": "تحليل توقف",
+  "REPORT_READY_TO_SIGN": "تقرير جاهز للتوقيع",
+  "LOCAL_PASSWORD_CHANGED": "تغيرت كلمة المرور",
+  "LOCAL_PASSWORD_RESET": "أُعيد تعيين كلمة المرور",
+  "MANUAL_CLASSIFICATION_PROPOSED": "اقتُرح تصنيف يدوي",
+  "NORMALIZATION_BLOCKED": "توقف التطبيع",
+  "NORMALIZATION_COMPLETED": "اكتمل التطبيع",
+  "NORMALIZATION_FAILED": "فشل التطبيع",
+  "NORMALIZATION_RESOURCE_DECISION": "قرار بشأن مورد التطبيع",
+  "NORMALIZATION_RESOURCE_EXECUTION_INVALID": "تنفيذ مورد التطبيع غير صالح",
+  "NORMALIZATION_RETRY_SCHEDULED": "جُدولت إعادة محاولة التطبيع",
+  "ORGANIZATION_INVITATION_ACCEPTED": "قُبلت الدعوة",
+  "ORGANIZATION_INVITATION_CREATED": "أُنشئت دعوة",
+  "ORGANIZATION_INVITATION_REVOKED": "أُلغيت الدعوة",
+  "ORGANIZATION_MEMBERSHIP_UPDATED": "حُدّثت عضوية المؤسسة",
+  "ORGANIZATION_PROVISIONED": "أُنشئت المؤسسة",
+  "PEDIGREE_MEMBER_ADDED": "أُضيف فرد إلى شجرة العائلة",
+  "PEDIGREE_RELATIONSHIP_ADDED": "أُضيفت علاقة عائلية",
+  "PHENOTYPE_ADDED": "أُضيف نمط ظاهري",
+  "PHENOTYPE_REMOVED": "أُزيل نمط ظاهري",
+  "PHENOTYPE_PRIORITISATION_REQUESTED": "طُلب ترتيب المتغيرات حسب النمط الظاهري",
+  "ACMG_RULE_UPDATE": "تحديث قواعد ACMG",
+  "ANNOTATION_UPDATE": "تحديث التوصيف",
+  "BIOINFORMATICS_UPDATE": "تحديث المعلوماتية الحيوية",
+  "CLINICAL_CONTEXT_UPDATE": "تحديث المعلومات السريرية",
+  "EVIDENCE_UPDATE": "تحديث الأدلة",
+  "PEDIGREE_UPDATE": "تحديث شجرة العائلة",
+  "PHENOTYPE_UPDATE": "تحديث الأعراض",
+  "POPULATION_UPDATE": "تحديث بيانات التكرار السكاني",
+  "REFERENCE_UPDATE": "تحديث المرجع الجيني",
+  "MANUAL": "يدوي",
+  "RESOURCE_FILES_REMOVED": "حُذفت ملفات إصدار مستبدل من المرجع",
+  "POPULATION_COMPLETED": "اكتملت بيانات التكرار السكاني",
+  "POPULATION_FAILED": "فشل جمع التكرار السكاني",
+  "POPULATION_PERSISTENCE_RETRY_SCHEDULED": "جُدولت إعادة حفظ التكرار السكاني",
+  "POPULATION_PROVIDER_LIMITATION": "قيد في مزود التكرار السكاني",
+  "POPULATION_RESOURCE_LIMITATION": "قيد في مورد التكرار السكاني",
+  "POPULATION_RETRY_SCHEDULED": "جُدولت إعادة محاولة التكرار السكاني",
+  "POPULATION_STORAGE_RETRY_SCHEDULED": "جُدولت إعادة تخزين التكرار السكاني",
+  "PREDICTOR_NOT_RETURNING_SCORES": "متنبئ لا يعيد درجات",
+  "PROVENANCE_EXPORT_COMPLETED": "اكتمل تصدير سجل المصدر",
+  "PROVENANCE_EXPORT_RETRY_SCHEDULED": "جُدولت إعادة تصدير سجل المصدر",
+  "PUBMED_LITERATURE_CANDIDATES_RETRIEVED": "جُلبت مقالات PubMed المرشحة",
+  "PUBMED_LITERATURE_SEARCH_FAILED": "فشل البحث في PubMed",
+  "PUBMED_LITERATURE_SEARCH_RECOVERED": "استُعيد البحث في PubMed",
+  "REANALYSIS_COMPLETED": "اكتملت إعادة التحليل",
+  "REANALYSIS_QUEUE_FAILURE": "تعذر وضع إعادة التحليل في الانتظار",
+  "REANALYSIS_REQUESTED": "طُلبت إعادة التحليل",
+  "REANALYSIS_RESOURCE_CHANGE_REGISTERED": "سُجل تغير مورد يستدعي إعادة التحليل",
+  "REPORTABILITY_FAILED": "فشلت مرحلة قابلية الإبلاغ",
+  "REPORTABILITY_FINALIZED": "أُنهيت قابلية الإبلاغ",
+  "REPORTABILITY_GATE_COMPLETED": "اكتملت بوابة قابلية الإبلاغ",
+  "REPORTABILITY_PERSISTENCE_RETRY_SCHEDULED": "جُدولت إعادة حفظ قابلية الإبلاغ",
+  "REPORTABILITY_PROPOSED": "اقتُرحت قابلية الإبلاغ",
+  "REPORT_APPROVED": "اعتُمد التقرير",
+  "REPORT_EXPORTED_FHIR": "صُدّر التقرير بصيغة FHIR",
+  "REPORT_GENERATED": "أُنشئ التقرير",
+  "REPORT_GENERATION_RETRY_SCHEDULED": "جُدولت إعادة إنشاء التقرير",
+  "REPORT_SUPERSEDED": "استُبدل التقرير",
+  "RESOURCE_ADOPTION_DECISION": "قرار اعتماد مورد",
+  "RESOURCE_ADOPTION_REQUESTED": "طُلب اعتماد مورد",
+  "RESOURCE_DERIVED_INDEX_PREPARED": "جُهز فهرس المورد",
+  "RESOURCE_DISCOVERY_PROVIDER_FAILED": "فشل مزود اكتشاف الموارد",
+  "RESOURCE_QUALIFICATION_QUEUED": "تأهيل المورد في الانتظار",
+  "RESOURCE_QUALIFICATION_RECORDED": "سُجل تأهيل المورد",
+  "RESOURCE_VERSION_ACTIVATED": "فُعّل إصدار مورد",
+  "RESOURCE_VERSION_REGISTERED": "سُجل إصدار مورد",
+  "RESOURCE_VERSION_RETIRED": "أُوقف إصدار مورد",
+  "REVIEW_DECISION_RECORDED": "سُجل قرار المراجعة",
+  "REVIEW_GATE_COMPLETED": "اكتملت بوابة المراجعة",
+  "REVIEW_MORE_EVIDENCE_REQUESTED": "طُلبت أدلة إضافية",
+  "REVIEW_STARTED": "بدأت المراجعة",
+  "SAMPLE_IDENTITY_QC_FAILED": "فشل فحص هوية العينة",
+  "SAMPLE_IDENTITY_QC_REQUESTED": "طُلب فحص هوية العينة",
+  "SECONDARY_FINDING_DECISION_RECORDED": "سُجل قرار النتائج الثانوية",
+  "SEGREGATION_OBSERVATION_RECORDED": "سُجلت ملاحظة انعزال",
+  "SPECIMEN_PLOIDY_EVIDENCE_RECORDED": "سُجل دليل الصيغة الصبغية للعينة",
+  "TECHNICAL_QC_ASSESSMENT_RECORDED": "سُجل تقييم الجودة التقنية",
+  "TECHNICAL_QC_OBSERVATION_RECORDED": "سُجل قياس جودة تقنية",
+  "VCF_CONTIG_NAMES_HARMONIZED": "وُحّدت أسماء الكروموسومات",
+  "VCF_RECORDS_ROUTED_TO_REVIEW": "حُولت سجلات VCF إلى المراجعة",
+  "WORKFLOW_AWAITING_REPORTABILITY": "بانتظار قابلية الإبلاغ",
+  "WORKFLOW_AWAITING_REPORT_SIGNOUT": "بانتظار اعتماد التقرير",
+  "WORKFLOW_BLOCKED": "توقف سير العمل",
+  "WORKFLOW_CANCELLED": "أُلغي سير العمل",
+  "WORKFLOW_FAILED": "فشل سير العمل",
+  "WORKFLOW_HUMAN_GATE_RESOLVED": "حُلت بوابة القرار البشري",
+  "WORKFLOW_REQUIRES_REVIEW": "سير العمل يحتاج مراجعة",
+  "WORKFLOW_STARTED": "بدأ سير العمل",
+  "WORKFLOW_STORAGE_FULL": "امتلأت مساحة التخزين",
+  "WORKFLOW_WORKER_RECOVERY": "استُعيد سير العمل بعد توقف الخدمة",
+  "LITERATURE_VARIANT_DATABASE": "قاعدة بيانات متغيرات من الأدبيات",
+  "SAMPLE_LEVEL": "على مستوى العينة",
+  "INELIGIBLE": "غير مؤهل",
+  "RESTRICTED": "مقيّد",
+  "LOCAL": "محلي",
+  "PUBLIC": "عام"
+ }
+}

@@ -424,3 +424,30 @@ def in_trans_points(payload: InTransPointsRequest, principal: Principal = Depend
         return score_pm3([InTransObservation(**o.model_dump()) for o in payload.observations]).as_dict()
     except FamilyEvidenceError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class _SegregationObservationIn(BaseModel):
+    member_id: str = Field(min_length=1, max_length=100)
+    affected: bool
+    carrier: bool
+    is_proband: bool = False
+    obligate_carrier: bool = False
+
+
+class SegregationRequest(BaseModel):
+    observations: list[_SegregationObservationIn] = Field(min_length=1, max_length=500)
+    inheritance: str = "AUTOSOMAL_DOMINANT"
+
+
+@router.post("/acmg/family-evidence/segregation")
+def segregation_points(payload: SegregationRequest, principal: Principal = Depends(get_current_principal)):
+    """PP1/BS4 calculator (Jarvik & Browning 2016). Suggests a strength; the reviewer applies the criterion."""
+    from backend.app.acmg.family_evidence import FamilyEvidenceError, SegregationObservation, score_segregation
+    from backend.app.auth.authorization import READ_ROLES, require_role
+
+    require_role(principal, READ_ROLES)
+    try:
+        return score_segregation([SegregationObservation(**o.model_dump()) for o in payload.observations],
+                                 inheritance=payload.inheritance.strip().upper())
+    except FamilyEvidenceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

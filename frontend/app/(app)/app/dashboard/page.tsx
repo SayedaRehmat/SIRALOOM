@@ -1,6 +1,10 @@
 "use client";
 
+import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
+import { LAB_OPERATIONS_ROLES, myRole } from "../../../../lib/my-role";
+import { SetupSteps } from "../../../../components/setup-steps";
+import { WorkSummary } from "../../../../components/work-summary";
 import { useCallback, useEffect, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
@@ -24,7 +28,7 @@ async function apiFetch(path: string, init?: RequestInit) {
   const text = await response.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(refusalText(body, response.status));
   return body;
 }
 
@@ -59,11 +63,12 @@ function statusTone(value?: string | null) {
 }
 
 export default function Dashboard() {
-  const { label: pretty } = useLanguage();
+  const { label: pretty, say } = useLanguage();
   const { t, language } = useLanguage();
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [capacity, setCapacity] = useState<Capacity | null>(null);
+  const [mayReadCapacity, setMayReadCapacity] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -78,7 +83,7 @@ export default function Dashboard() {
     const results = await Promise.allSettled([
       apiFetch("/cases"),
       apiFetch("/notifications"),
-      apiFetch("/storage/capacity"),
+      myRole().then(role => { const may = LAB_OPERATIONS_ROLES.includes(role); setMayReadCapacity(may); return may ? apiFetch("/storage/capacity") : null; }),
     ]);
     const nextErrors: string[] = [];
     if (results[0].status === "fulfilled") { setCases(Array.isArray(results[0].value) ? results[0].value : []); setCasesUnavailable(false); }
@@ -108,10 +113,6 @@ export default function Dashboard() {
   };
 
   const latestAnalysis = (item: CaseRow) => (item.analyses ?? [])[0] ?? null;
-  const activeStatuses = ["CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW", "IN_PROGRESS"];
-  const attentionStatuses = ["BLOCKED", "REQUIRES_REVIEW", "FAILED", "NEEDS_REVIEW"];
-  const activeAnalysisCount = cases.reduce((count, item) => count + (item.analyses ?? []).filter(analysis => activeStatuses.includes(String(analysis.status).toUpperCase())).length, 0);
-  const attentionCount = cases.reduce((count, item) => count + (item.analyses ?? []).filter(analysis => attentionStatuses.includes(String(analysis.status).toUpperCase())).length, 0);
   const unreadCount = notifications.filter(item => String(item.status).toUpperCase() === "UNREAD").length;
   const recentCases = [...cases].sort((a, b) => new Date(b.updated_at ?? b.created_at ?? 0).getTime() - new Date(a.updated_at ?? a.created_at ?? 0).getTime()).slice(0, 8);
 
@@ -127,13 +128,13 @@ export default function Dashboard() {
 
   const notificationTitle = (notification: NotificationRow) => {
     const arabic = String(notification.metadata?.title_ar ?? "");
-    if (language === "ar") return arabic || notification.title;
+    if (language === "ar") return arabic || say(notification.title);
     return notification.title;
   };
 
   const notificationBody = (notification: NotificationRow) => {
     const arabic = String(notification.metadata?.body_ar ?? "");
-    if (language === "ar") return arabic || notification.body;
+    if (language === "ar") return arabic || say(notification.body);
     return notification.body;
   };
 
@@ -154,12 +155,9 @@ export default function Dashboard() {
       {errors.map((error, index) => <div className="notice error-notice" role="status" key={index}>{error}</div>)}
       {actionMessage && <div className="notice error-notice" role="status">{actionMessage}</div>}
 
-      <section className="operations-metrics" aria-label={t("dashboard.operationalView")}>
-        <article><span>{t("dashboard.totalCases")}</span><strong>{casesUnavailable ? "—" : cases.length}</strong></article>
-        <article><span>{t("dashboard.activeAnalyses")}</span><strong>{casesUnavailable ? "—" : activeAnalysisCount}</strong></article>
-        <article><span>{t("dashboard.needsAttention")}</span><strong>{casesUnavailable ? "—" : attentionCount}</strong></article>
-        <article><span>{t("dashboard.unreadNotifications")}</span><strong>{notificationsUnavailable ? "—" : unreadCount}</strong></article>
-      </section>
+      <SetupSteps />
+      <WorkSummary />
+
 
       <div className="operations-main-grid">
         <section className="panel operations-worklist">
@@ -168,15 +166,14 @@ export default function Dashboard() {
             <Link className="secondary link-button" href="/app/cases">{t("dashboard.viewAllCases")}</Link>
           </div>
           {casesUnavailable ? <div className="empty small"><strong>{t("dashboard.caseDataUnavailable")}</strong></div> : !recentCases.length ? <div className="empty small"><strong>{t("cases.none")}</strong><Link className="primary link-button" href="/app/cases">{t("dashboard.createCase")}</Link></div> : <table className="sl-table">
-            <thead><tr><th>{t("dashboard.colCase")}</th><th>{t("dashboard.colStatus")}</th><th>{t("dashboard.colAnalysis")}</th><th>{t("dashboard.lastUpdated")}</th><th /></tr></thead>
+            <thead><tr><th>{t("dashboard.colCase")}</th><th>{t("dashboard.colStatus")}</th><th>{t("dashboard.colAnalysis")}</th><th>{t("dashboard.lastUpdated")}</th></tr></thead>
             <tbody>{recentCases.map(item => {
               const analysis = latestAnalysis(item);
               return <tr key={item.case_id}>
                 <td><Link href={`/app/cases/${item.case_id}`}><strong>{item.case_identifier}</strong></Link></td>
-                <td>{pretty(item.status)}</td>
+                <td>{pretty((item as any).stage ?? item.status)}</td>
                 <td>{analysis ? <><span className={`badge ${statusTone(analysis.status)}`}>{pretty(analysis.status)}</span> <small className="muted">{analysis.reference_build ?? "—"} · v{analysis.analysis_version ?? 1}</small></> : <span className="muted">—</span>}</td>
                 <td className="muted">{formatShortDate(item.updated_at ?? item.created_at)}</td>
-                <td><Link className="operations-open-link" href={`/app/cases/${item.case_id}`}>{t("dashboard.open")}</Link></td>
               </tr>;
             })}</tbody>
           </table>}
@@ -208,17 +205,13 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <section className="panel operations-capacity">
+      {mayReadCapacity && <section className="panel operations-capacity">
         <div className="panel-head">
-          <div><p className="eyebrow">{t("dashboard.infrastructure")}</p><h2>{t("resources.storageCapacity")}</h2></div>
+          <div><p className="eyebrow">{t("dashboard.infrastructure")}</p><h2>{t("storage.title")}</h2></div>
           <Link className="secondary link-button" href="/app/resources">{t("nav.resources")}</Link>
         </div>
         {!capacity ? <div className="empty small"><strong>{t("dashboard.capacityUnavailable")}</strong><p>{t("dashboard.capacityUnavailableHint")}</p></div> : <>
-          <div className="operations-capacity-summary">
-            <span>{capacity.capacity_preflight_enabled ? t("resources.capacityPreflightEnabled") : t("resources.capacityPreflightDisabled")}</span>
-            <span>{t("resources.uploadLimit")}: <strong>{formatBytes(capacity.max_artifact_upload_bytes)}</strong></span>
-            {capacity.reservation_supported === false && <span>{t("workspace.capacityReservationNotProvided")}</span>}
-          </div>
+          <p className="muted">{t("storage.noQuota")} {t(capacity.capacity_preflight_enabled ? "storage.checkOn" : "storage.checkOff")}</p>
           <div className="operations-capacity-roots">
             {(capacity.roots ?? []).map(root => <article key={root.label}>
               <strong>{pretty(root.label)}</strong>
@@ -227,9 +220,9 @@ export default function Dashboard() {
               {typeof root.writable === "boolean" && <small>{root.writable ? t("resources.storageWritable") : t("dashboard.storageNotWritable")}</small>}
             </article>)}
           </div>
-          {(capacity.issues ?? []).map((issue, index) => <div className="notice error-notice" key={index}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {issue.message}</div>)}
+          {(capacity.issues ?? []).map((issue, index) => <div className="notice error-notice" key={index}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {say(issue.message)}</div>)}
         </>}
-      </section>
+      </section>}
     </div>
   );
 }

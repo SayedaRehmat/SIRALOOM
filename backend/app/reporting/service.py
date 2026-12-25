@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import hashlib
 import html
 import json
@@ -13,14 +14,19 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.auth.authorization import get_analysis_variant, get_analysis_variant_ids
+from backend.app.reporting.revision import readable_time, report_revision, revision_html
+from backend.app.auth.authorization import get_analysis_variant
 from backend.app.domain.annotation_provenance import annotation_provenance_snapshot
 from backend.app.domain.clinical_input_snapshot import saved_case_clinical_input_snapshot
 from backend.app.domain.phenotype_evidence import phenotype_evidence_display_payload
 from backend.app.domain.population import qualified_allele_frequency
 from backend.app.domain.quality_provenance import qc_observation_snapshot
+from backend.app.domain.record_disposition import record_disposition
+from backend.app.domain.repeated_regions import in_repeated_region
 from backend.app.domain.sample_call import get_analysis_sample_calls
+from backend.app.domain.variant_manifest import outside_manifest
 from backend.app.infrastructure.db.models import (
+    Organization,
     ACMGAssessment,
     Analysis,
     Annotation,
@@ -196,9 +202,9 @@ def _variants_outside_analysis(
     validate_legacy_lineage: bool = True,
 ) -> set[UUID]:
     """Identify downstream variant references absent from this analysis input."""
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if manifest_variant_ids is not None:
-        return variant_ids - manifest_variant_ids
+    outside = outside_manifest(db, analysis, variant_ids)
+    if outside is not None:
+        return outside
     if not validate_legacy_lineage:
         # The caller's analysis-scoped Classification query is itself the
         # historical lineage accepted by the legacy compatibility contract.
@@ -252,6 +258,10 @@ def final_report_eligibility(
             errors.append(f"Completed evidence stage clinical input snapshot is invalid: {exc}")
 
     if report_type == "CLINICAL_INTERPRETATION":
+        from backend.app.application.case_followups import family_results_pending
+
+        if case is not None and family_results_pending(db, analysis_id):
+            errors.append("The relatives' genotypes have not been read yet: wait a few minutes, or read them on the Family page")
         if case is not None and _settings_require_patient_identification():
             errors.extend(patient_identification_errors({
                 "patient": _report_patient(case.clinical_context), "order": _report_order(case.clinical_context),
@@ -273,7 +283,7 @@ def final_report_eligibility(
                 .order_by(QCAssessment.created_at.desc(), QCAssessment.id.desc())
             )
             if qc is None:
-                errors.append("Clinical report requires a reviewed technical QC assessment")
+                errors.append("The quality gate of this analysis has not been checked: open the Quality tab, enter or copy the values and check the gate")
             else:
                 observation_lineage_valid = True
                 if qc.observation_snapshot is None:
@@ -287,7 +297,7 @@ def final_report_eligibility(
                         observation_lineage_valid = False
                     else:
                         if qc.observation_snapshot != current_observations:
-                            errors.append("Technical QC observations changed after assessment")
+                            errors.append("Technical QC observations changed after assessment: open Quality and check the QC gate again")
                             observation_lineage_valid = False
                 if (
                     qc.assay_id != assay.id
@@ -324,28 +334,12 @@ def final_report_eligibility(
                             "Technical QC assessment does not match the current assay QC rules"
                         )
 
-    normalization_step = db.scalar(
-        select(WorkflowStep).where(
-            WorkflowStep.analysis_id == analysis_id,
-            WorkflowStep.step_id == "normalize",
-        )
-    )
-    routing = (normalization_step.metadata_json or {}).get("routing", {}) if normalization_step else {}
-    unprocessed_count = sum(
-        int(routing.get(key, 0) or 0)
-        for key in (
-            "gvcf_reference_blocks",
-            "gvcf_unresolved_variant_records",
-            "structural_variant_records",
-            "spanning_deletion_records",
-            "telomere_records",
-            "telomere_after_contig_records",
-        )
-    )
-    if unprocessed_count:
+    disposition = record_disposition(db, analysis_id)
+    if disposition["statement_missing"]:
         errors.append(
-            f"Analysis contains {unprocessed_count} preserved GVCF/SV/telomere record(s) that were not interpreted; "
-            "a report cannot imply complete analysis until a qualified workflow addresses them."
+            f"The file holds {sum(disposition['statement_counts'].values())} record(s) that SIRALOOM does not interpret "
+            "(for example structural, copy-number or mitochondrial). A person who may sign reports must first state how "
+            "they are handled (Quality tab, Records in the file)."
         )
 
     classifications = list(db.scalars(select(Classification).where(Classification.analysis_id == analysis_id)))
@@ -361,8 +355,11 @@ def final_report_eligibility(
             "Classification records reference variants absent from the analysis input: "
             + ", ".join(sorted(str(value) for value in unlinked_variants))
         )
-    if not latest:
-        errors.append("No variant classification is available for final reporting")
+    from backend.app.review.set_aside import set_aside_ids
+
+    for variant_id in set_aside_ids(db, analysis_id):  # considered and not reported: needs no class
+        if variant_id in latest and latest[variant_id].review_status != "APPROVED":
+            latest.pop(variant_id)
     for variant_id, row in latest.items():
         if row.review_status != "APPROVED" or row.state != "FINAL":
             errors.append(f"Variant {variant_id} classification is not FINAL + APPROVED")
@@ -493,7 +490,7 @@ def _criterion_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> list
 
 def _population_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> list[dict[str, Any]]:
     rows = list(
-        db.scalars(
+        db.execute(
             select(PopulationObservation, Resource)
             .join(Resource, PopulationObservation.resource_id == Resource.id)
             .where(
@@ -568,6 +565,79 @@ def _annotation_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> lis
         }
         for row in rows
     ]
+
+
+def _finding_interpretation(classification, review_history: list[dict[str, Any]]) -> dict[str, Any]:
+    """The written interpretation for the report: the reviewer's summary, else the reason given with the
+    classification, else the approval reason (a second reader often writes only "agreed")."""
+    summary = ((classification.metadata_json or {}).get("interpretation_summary") or "").strip()
+    if summary:
+        return {"text": summary, "source": "REVIEWER_INTERPRETATION"}
+    metadata = classification.metadata_json or {}
+    rationale = str(metadata.get("rationale") or "").strip() if metadata.get("decision_mode") == "MANUAL" else ""
+    if rationale:
+        return {"text": rationale, "source": "CLASSIFICATION_REASON"}
+    for action in reversed(review_history):
+        if action.get("action") == "CLASSIFICATION_APPROVED" and (action.get("reason") or "").strip():
+            return {"text": action["reason"].strip(), "source": "APPROVAL_REASON"}
+    return {"text": None, "source": None}
+
+
+def _finding_conditions(contextual_evidence: list[dict[str, Any]], reported: dict | None = None) -> list[dict[str, Any]]:
+    """The condition the signatory reports the variant for; without one, the recorded gene-disease associations."""
+    if (reported or {}).get("condition"):
+        identifier = re.sub(r"^([A-Z]+):?", r"\1:", str(reported.get("condition_id") or "").upper().replace(" ", ""))
+        return [{"disease": reported["condition"], "mondo_id": identifier if identifier.startswith("MONDO") else None,
+                 "omim_id": identifier if identifier and not identifier.startswith("MONDO") else None, "relationship": None,
+                 "inheritance": reported.get("inheritance"), "validity": None, "source": "REVIEWER"}]
+    seen, out = set(), []
+    for item in contextual_evidence:
+        if item.get("type") != "GENE_DISEASE":
+            continue
+        payload = item.get("payload") or {}
+        disease = payload.get("disease") or payload.get("disease_label") or payload.get("condition")
+        if not disease:
+            continue
+        key = (str(disease), str(payload.get("moi") or ""))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append({
+            "disease": disease,
+            "mondo_id": payload.get("mondo_id"),
+            "omim_id": f"OMIM:{payload['omim_phenotype_mim']}" if payload.get("omim_phenotype_mim") else None,
+            "relationship": payload.get("relationship"),
+            "inheritance": payload.get("moi") or payload.get("mode_of_inheritance"),
+            "validity": payload.get("classification"),
+            "source": (item.get("source") or {}).get("name"),
+        })
+    return out
+
+
+REPEATED_REGION_TEXT = ("This position also exists elsewhere in the genome (a gene copy or pseudogene), where short-read "
+                        "sequencing can place reads wrongly.")
+ORIGIN_TEXT = {"MATERNAL": "inherited from the mother", "PATERNAL": "inherited from the father", "AMBIGUOUS": "present in both parents",
+               "DE_NOVO_CANDIDATE": "not found in either parent (de novo)",
+               "DE_NOVO_PARENTS_DOUBTFUL": "not found in the recorded parents; the family check says that they do not fit the patient, so de novo is not established", "MATERNAL_ONE_PARENT_TESTED": "present in the mother; no genotype for the father",
+               "PATERNAL_ONE_PARENT_TESTED": "present in the father; no genotype for the mother"}
+
+
+def _parentage_doubtful(db: Session, analysis_id: UUID) -> bool:
+    from backend.app.application.triage import parentage_doubtful
+
+    return parentage_doubtful(db, analysis_id)
+
+
+def _finding_origin(segregation_rows, members: dict) -> str | None:
+    from backend.app.application.triage import parental_origin
+
+    genotypes = {}
+    for row in segregation_rows:
+        relation = str(getattr(members.get(row.pedigree_member_id), "relationship_to_proband", "") or "").upper().removeprefix("BIOLOGICAL_")
+        if relation in {"MOTHER", "FATHER"}:
+            genotypes[relation] = row.genotype
+    origin = parental_origin(genotypes.get("MOTHER"), genotypes.get("FATHER")) if genotypes else None
+    return origin if origin in ORIGIN_TEXT else None
 
 
 def _review_summary(db: Session, analysis_id: UUID, variant_id: UUID) -> list[dict[str, Any]]:
@@ -690,6 +760,97 @@ def _evidence_snapshot(db: Session, analysis_id: UUID, variant_id: UUID, automat
     return snapshots
 
 
+def _hgvs_check(finding: dict[str, Any], normalized: dict[str, Any]) -> dict[str, Any]:
+    from backend.app.reporting.hgvs_check import check_finding
+
+    selected = str((normalized.get("transcript_selection") or {}).get("selected_transcript_id") or normalized.get("transcript") or "")
+    strand = None
+    for item in normalized.get("hgvs_consequences") or []:
+        if isinstance(item, dict) and str(item.get("transcript_id") or "") == selected and item.get("strand") in (1, -1):
+            strand = int(item["strand"])
+            break
+    return check_finding(finding, strand=strand, effect=normalized.get("effect") or finding.get("consequence"))
+
+
+def _moved_build_disclosure(db, analysis) -> str:
+    """The laboratory's file was made with GRCh37 and moved: what that means for this result."""
+    input_id = (analysis.configuration or {}).get("input_artifact_id")
+    artifact = db.get(Artifact, UUID(str(input_id))) if input_id else None
+    moved = (getattr(artifact, "metadata_json", None) or {}).get("moved_from_grch37")
+    if not moved:
+        return ""
+    return (f" The variant file was made with the older genome version GRCh37 and moved to GRCh38 before the analysis: {moved['moved']} of {moved['records']} "
+            f"records were moved, {moved['set_aside']} could not be moved with certainty and were not interpreted. A difference to GRCh38 at a position "
+            "where the patient has the old reference base on both copies is not visible in such a file.")
+
+
+def _set_aside_disclosure(db: Session, analysis_id) -> str:
+    """How many candidates were considered and are not reported: the report must not read as if there were none."""
+    from backend.app.review.set_aside import set_aside_summary
+
+    count = sum(set_aside_summary(db, analysis_id).values())
+    if not count:
+        return ""
+    return (f" {count} further rare variant(s) that could affect a gene were considered by the reviewer and are not reported, because "
+            "they did not fit the patient or the evidence was not sufficient. They were not given a formal class; the laboratory keeps the list.")
+
+
+def _excluded_record_disclosure(db: Session, analysis_id) -> str:
+    """Records set aside rather than interpreted: named in the report so absence is never implied."""
+    steps = {
+        step.step_id: step.metadata_json or {}
+        for step in db.scalars(
+            select(WorkflowStep).where(
+                WorkflowStep.analysis_id == analysis_id,
+                WorkflowStep.step_id.in_(("validate_input", "normalize", "annotate", "population")),
+            )
+        )
+    }
+    parts = []
+    unreadable_records = sum(
+        int(((steps.get(step) or {}).get(key) or {}).get("set_aside_count") or 0)
+        for step, key in (("validate_input", "record_sieve"), ("normalize", "record_sieve_reference"))
+    )
+    if unreadable_records:
+        parts.append(
+            f" {unreadable_records} record(s) of the delivered VCF break the VCF specification or disagree with "
+            "the reference sequence and could not be read; they were set aside, not interpreted, and are listed "
+            "with their reasons in the analysis record. A variant in such a record is not assessed by this report."
+        )
+    non_primary = int(((steps.get("normalize") or {}).get("routing") or {}).get("non_primary_contig_records") or 0)
+    if non_primary:
+        parts.append(
+            f" {non_primary} record(s) on sequences outside the primary assembly (alternate loci, unplaced "
+            "scaffolds, decoys, HLA or viral sequences) were listed and not interpreted."
+        )
+    from backend.app.domain.predictor_coverage import disclosure as predictor_disclosure
+
+    disposition = record_disposition(db, analysis_id)
+    outside = [g for g in disposition["groups"] if g.get("named_in_report")]
+    if outside:
+        parts.append(
+            " The file also holds " + ", ".join(f"{g['count']} {g['text']}" for g in outside)
+            + "; these are outside this SNV/indel interpretation and were not interpreted."
+            + (f" Laboratory statement: {disposition['statement']['reason'].rstrip('.')}." if disposition["statement"] else "")
+        )
+    predictor_text = predictor_disclosure(steps.get("annotate") or {})
+    if predictor_text:
+        parts.append(predictor_text)
+    quarantined = int((steps.get("annotate") or {}).get("quarantined_record_count") or 0)
+    if quarantined:
+        parts.append(
+            f" {quarantined} record(s) could not be annotated by the annotation tool (reasons are listed in the "
+            "analysis record) and were not interpreted."
+        )
+    unreadable = int(((steps.get("population") or {}).get("unreadable_source_records") or {}).get("count") or 0)
+    if unreadable:
+        parts.append(
+            f" For {unreadable} variant(s) the population frequency source record could not be read; their "
+            "frequency is treated as unknown (not absent) and frequency-based criteria were left to the reviewer."
+        )
+    return "".join(parts)
+
+
 def build_report_content(db: Session, analysis: Analysis, language: str, *, report_type: str = "CLINICAL_INTERPRETATION", include_full_evidence: bool = False) -> dict[str, Any]:
     if language not in {"en", "ar", "bilingual"}:
         raise ValueError("Unsupported report language")
@@ -766,7 +927,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         "relationships": [{"parent_member_id": str(r.parent_member_id), "child_member_id": str(r.child_member_id), "parent_member_identifier": pedigree_member_by_id[r.parent_member_id].member_identifier if r.parent_member_id in pedigree_member_by_id else None, "child_member_identifier": pedigree_member_by_id[r.child_member_id].member_identifier if r.child_member_id in pedigree_member_by_id else None, "relationship_type": r.relationship_type} for r in pedigree_relationships],
     }
     reportability_complete, reportability_errors = final_reportability_state(db, analysis.id)
-    sample_calls = get_analysis_sample_calls(db, analysis.id)
+    sample_calls = get_analysis_sample_calls(db, analysis.id, [cls.variant_id for cls in latest_rows])
     for cls in latest_rows:
         decision = latest_decision(db, analysis.id, cls.variant_id)
         # Analytical reports retain the full reviewed variant set. Clinical reports
@@ -822,6 +983,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
                 "phase_set": sample_call.get("phase_set"),
             } if sample_call else None,
             "zygosity": sample_call.get("zygosity") if sample_call else None,
+            "repeated_region": in_repeated_region(variant.genome_build, variant.chromosome, variant.position, variant.reference),
             "classification": cls.result,
             "classification_version": cls.version,
             "classification_snapshot_sha256": _classification_snapshot_sha256(cls),
@@ -876,8 +1038,17 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "follow_up": [{"action_type": x.action_type, "status": x.status, "due_date": x.due_date.isoformat() if x.due_date else None, "responsible_role": x.responsible_role, "outcome": x.outcome, "notes": x.notes} for x in followups],
         }
         finding["annotations"] = annotations
+        finding["acmg_applied_criteria"] = [a.get("criterion") for a in finding["acmg_assessment_snapshot"] if a.get("criterion")]
+        finding["interpretation"] = _finding_interpretation(cls, finding["review_history"])
+        reported = (cls.metadata_json or {}).get("reported") or {}
+        finding["conditions"] = _finding_conditions(contextual_evidence, reported)
+        finding["recommendation"] = reported.get("recommendation")
+        finding["parental_origin"] = _finding_origin(segregation_rows, pedigree_member_by_id)
+        if finding["parental_origin"] == "DE_NOVO_CANDIDATE" and _parentage_doubtful(db, analysis.id):
+            finding["parental_origin"] = "DE_NOVO_PARENTS_DOUBTFUL"
         if include_full_evidence:
             finding["evidence"] = _evidence_summary(db, analysis.id, variant.id)
+        finding["hgvs_check"] = _hgvs_check(finding, normalized)
         findings.append(finding)
 
     secondary_rows = list(db.scalars(select(SecondaryFindingDecision).where(SecondaryFindingDecision.analysis_id == analysis.id).order_by(SecondaryFindingDecision.variant_id, SecondaryFindingDecision.version)))
@@ -922,9 +1093,17 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         panels, panel_gene_count = [], 0
     gaps = coverage_gaps(db, analysis)
 
-    return {
-        "report_schema_version": "1.4.0",
-        "test_scope": {"gene_panels": panels, "panel_gene_count": panel_gene_count},
+    from backend.app.domain.laboratory_policy import report_laboratory_identity
+    organization = db.get(Organization, case.organization_id) if getattr(case, "organization_id", None) else None
+    laboratory = report_laboratory_identity(
+        db, getattr(case, "organization_id", None), organization.name if organization else None
+    )
+
+    content = {
+        "report_schema_version": "1.5.0",
+        "laboratory": laboratory,
+        "test_scope": {"gene_panels": panels, "panel_gene_count": panel_gene_count,
+                       "genes": sorted(snapshot.get("genes") or []) if panels else []},
         "coverage_gaps": gaps,
         "report_version": 1,
         "report_status": "DRAFT",
@@ -934,7 +1113,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         "case_identifier": case.case_identifier,
         "analysis_id": str(analysis.id),
         "analysis_type": analysis.analysis_type,
-        "test": case.clinical_context.get("test"),
+        "test": case.clinical_context.get("test") or _assay_name(db, analysis),
+        "variant_caller": _variant_caller(db, analysis),
         "patient": _report_patient(case.clinical_context),
         "order": _report_order(case.clinical_context),
         "indication": case.clinical_context.get("indication"),
@@ -966,6 +1146,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
                 "GVCF_REFERENCE_BLOCKS",
                 "TELOMERE_COORDINATE_RECORDS",
                 "TELOMERE_AFTER_CONTIG_RECORDS",
+                "NON_PRIMARY_CONTIG_RECORDS",
             ],
             "scope_statement": (
                 "This report covers SNV and INDEL findings analyzed by SIRALOOM. "
@@ -992,10 +1173,17 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "SIRALOOM starts from VCF and does not perform primary sequencing, alignment, "
             "or variant calling. CNV, structural variant, mitochondrial, and repeat-expansion "
             "classes are outside this product's scope and are not analyzed or excluded as absent. "
+            "Parts of some genes exist more than once in the genome (for example PMS2, SMN1, GBA1, CYP21A2 and STRC); short-read "
+            "sequencing can miss or misplace variants there. "
+            "Variants outside the coding regions and splice sites were assessed only when a splicing prediction or ClinVar "
+            "points to them; other regulatory, untranslated and deep intronic variants can be missed. "
             "GVCF reference-confidence blocks and telomere coordinate sentinels are not "
             "clinical findings. Unresolved sample genotype encodings that could affect an "
             "SNV/INDEL call remain subject to the normal review gate. Clinical use requires validation of the deployed product/workflow, qualified review, "
             "and applicable quality/regulatory controls."
+            + _moved_build_disclosure(db, analysis)
+            + _set_aside_disclosure(db, analysis.id)
+            + _excluded_record_disclosure(db, analysis.id)
         ),
         "recommendations": case.clinical_context.get("recommendations"),
         "references": case.clinical_context.get("references", []),
@@ -1017,6 +1205,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         },
         "generated_at": _utc_now().isoformat(),
     }
+    revision = report_revision(db, case_id=case.id, report_type=report_type, content=content)
+    return {**content, "revision": revision} if revision else content
 
 
 def _html_document(content: dict[str, Any]) -> str:
@@ -1036,10 +1226,8 @@ def _html_document(content: dict[str, Any]) -> str:
         tx = html.escape(str(finding.get("transcript") or "-"))
         transcript_selection = finding.get("transcript_selection") or {}
         transcript_selection_status = html.escape(
-            str(transcript_selection.get("status") or "NOT_REPORTED")
-        )
-        selected_transcript_id = html.escape(
-            str(transcript_selection.get("selected_transcript_id") or "-")
+            {"SELECTED_MANE_SELECT": "MANE Select", "SELECTED_MANE_PLUS_CLINICAL": "MANE Plus Clinical"}.get(
+                str(transcript_selection.get("status") or ""), _humanize(transcript_selection.get("status")) or "Not reported")
         )
         hgvs = finding.get("hgvs") or {}
         # Laboratories report the MANE Select RefSeq form (NM_) when available; the
@@ -1052,12 +1240,18 @@ def _html_document(content: dict[str, Any]) -> str:
         genomic = finding["genomic"]
         genomic_text = f"{genomic['build']}:{genomic['chromosome']}:{genomic['position']} {genomic['reference']}>{genomic['alternate']}"
         criteria = finding.get("acmg_criteria", [])
-        criterion_rows = "".join(
-            f"<tr><td>{html.escape(str(c['criterion']))}</td><td>{html.escape(json.dumps(c.get('assessment'), ensure_ascii=False))}</td></tr>"
-            for c in criteria
+        applied_ids = {str(x).upper() for x in (finding.get("acmg_applied_criteria") or [])}
+        criterion_rows = _criterion_rows(criteria, applied_ids)
+        zygosity_text = html.escape(_zygosity_and_origin(finding))
+        conditions_text = html.escape(_conditions_text(finding.get("conditions") or []))
+        interpretation_text = (finding.get("interpretation") or {}).get("text")
+        interpretation_html = (
+            f"<h3>Interpretation</h3><p>{html.escape(interpretation_text)}</p>" if interpretation_text else ""
         )
+        if finding.get("repeated_region"):
+            interpretation_html += f"<p>{html.escape(REPEATED_REGION_TEXT)}</p>"
         pop_rows = "".join(
-            f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(str(p['allele_frequency']))}</td><td>{html.escape(str(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
+            f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(_frequency_text(p['allele_frequency']))}</td><td>{html.escape(_humanize(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
             for p in finding.get("population", [])
         )
         annotation_rows = "".join(
@@ -1077,11 +1271,11 @@ def _html_document(content: dict[str, Any]) -> str:
             "<tr>"
             f"<td>{html.escape(str(row.get('member_identifier') or row.get('pedigree_member_id') or '-'))}</td>"
             f"<td>{html.escape(str(row.get('genotype') or '-'))}</td>"
-            f"<td>{html.escape(str(row.get('zygosity') or '-'))}</td>"
-            f"<td>{html.escape(str(row.get('phase') or '-'))}</td>"
+            f"<td>{html.escape(_humanize(row.get('zygosity')) or '-')}</td>"
+            f"<td>{html.escape(_humanize(row.get('phase')) or '-')}</td>"
             f"<td>{html.escape(str(row.get('allele_observed') or '-'))}</td>"
-            f"<td>{html.escape(str(row.get('phenotype_status') or '-'))}</td>"
-            f"<td>{html.escape(str(row.get('source') or '-'))}</td>"
+            f"<td>{html.escape(_humanize(row.get('phenotype_status')) or '-')}</td>"
+            f"<td>{html.escape({'VCF_JOINT_CALL': 'Family VCF', 'HUMAN_REVIEW': 'Entered by a reviewer'}.get(str(row.get('source')), _humanize(row.get('source'))) or '-')}</td>"
             "</tr>"
             for row in segregation_observations if isinstance(row, dict)
         )
@@ -1097,22 +1291,24 @@ def _html_document(content: dict[str, Any]) -> str:
             f"""
             <section class='finding'>
               <h2>{g} — {cls}</h2>
+              <p><strong>Zygosity:</strong> {zygosity_text}<br><strong>Associated condition:</strong> {conditions_text}</p>
+              {interpretation_html}
               <p><strong>Genomic:</strong> {html.escape(genomic_text)}</p>
               <p><strong>Transcript:</strong> {tx}</p>
-              <p><strong>Transcript selection:</strong> {transcript_selection_status} ({selected_transcript_id})</p>
+              <p><strong>Transcript selection:</strong> {transcript_selection_status}</p>
               <p><strong>HGVS c.:</strong> {c_hgvs}<br><strong>HGVS p.:</strong> {p_hgvs}</p>
               <h3>Annotation provenance</h3><ul>{annotation_rows or '<li>No annotation provenance recorded</li>'}</ul>
-              <p><strong>Reportability:</strong> {html.escape(str((finding.get("reportability") or {}).get("disposition", "NOT_DETERMINED")))}</p>
+              <p><strong>Reportability:</strong> {html.escape(_humanize((finding.get("reportability") or {}).get("disposition") or "NOT_DETERMINED"))}</p>
               <h3>ACMG Evidence</h3>
-              <table><thead><tr><th>Criterion</th><th>Assessment</th></tr></thead><tbody>{criterion_rows or '<tr><td colspan="2">No criterion records</td></tr>'}</tbody></table>
+              <table><thead><tr><th>Criterion</th><th>Status</th><th>Strength</th><th>Basis</th></tr></thead><tbody>{criterion_rows or '<tr><td colspan="4">No criterion records</td></tr>'}</tbody></table>
               <h3>Population Context</h3>
               <table><thead><tr><th>Population</th><th>AF</th><th>Availability</th><th>Source</th></tr></thead><tbody>{pop_rows or '<tr><td colspan="4">No population observations</td></tr>'}</tbody></table>
               {segregation_html}
             </section>
             """
         )
-    title_en = "SIRALOOM Variant Interpretation Report"
-    title_ar = "تقرير تفسير المتغيرات الجينية - SIRALOOM"
+    title_en = "Germline Variant Interpretation Report"
+    title_ar = "تقرير تفسير المتغيرات الجينية الوراثية"
     title = f"{title_ar} / {title_en}" if bilingual else (title_ar if lang == "ar" else title_en)
     case_identifier = content.get("case_identifier", content.get("case_id", "-"))
     reference_build = content.get("reference_build", "-")
@@ -1121,9 +1317,9 @@ def _html_document(content: dict[str, Any]) -> str:
     pedigree_member_rows = "".join(
         "<tr>"
         f"<td>{html.escape(str(member.get('member_identifier') or member.get('id') or '-'))}</td>"
-        f"<td>{html.escape(str(member.get('relationship_to_proband') or '-'))}</td>"
-        f"<td>{html.escape(str(member.get('sex') or '-'))}</td>"
-        f"<td>{html.escape(str(member.get('affected_status') or 'UNKNOWN'))}</td>"
+        f"<td>{html.escape(_humanize(member.get('relationship_to_proband')) or '-')}</td>"
+        f"<td>{html.escape(_humanize(member.get('sex')) or '-')}</td>"
+        f"<td>{html.escape(_humanize(member.get('affected_status') or 'UNKNOWN'))}</td>"
         f"<td>{'Yes' if member.get('sampled') else 'No'}</td>"
         "</tr>"
         for member in pedigree.get("members", []) if isinstance(member, dict)
@@ -1133,7 +1329,7 @@ def _html_document(content: dict[str, Any]) -> str:
         "<li>"
         f"{html.escape(str(relationship.get('parent_member_identifier') or relationship.get('parent_member_id') or '-'))} → "
         f"{html.escape(str(relationship.get('child_member_identifier') or relationship.get('child_member_id') or '-'))} "
-        f"({html.escape(str(relationship.get('relationship_type') or 'relationship not specified'))})"
+        f"({html.escape(_humanize(relationship.get('relationship_type') or 'relationship not specified').replace('Parent child', 'parent → child'))})"
         "</li>"
         for relationship in pedigree.get("relationships", []) if isinstance(relationship, dict)
     )
@@ -1150,27 +1346,30 @@ def _html_document(content: dict[str, Any]) -> str:
         no_observation_row = "<tr><td colspan='4'>No observation provenance recorded</td></tr>"
         rule_rows = "".join(
             "<tr>"
-            f"<td>{html.escape(str(rule.get('metric') or '-'))}</td>"
+            f"<td>{html.escape(_metric_text(rule.get('metric')))}</td>"
             f"<td>{html.escape(str(rule.get('value') if rule.get('value') is not None else 'Unavailable'))}</td>"
-            f"<td>{html.escape(str(rule.get('status') or 'NOT_ASSESSED'))}</td>"
-            f"<td>{html.escape(str(rule.get('direction') or '-'))} "
-            f"{html.escape(str(rule.get('threshold') if rule.get('threshold') is not None else ''))}</td>"
+            f"<td>{html.escape(_humanize(rule.get('status') or 'NOT_ASSESSED'))}</td>"
+            f"<td>{html.escape(_rule_text(rule))}</td>"
             "</tr>"
             for rule in quality.get("evaluated_rules", [])
             if isinstance(rule, dict)
         )
+        # One line per source: a trio with per-gene coverage otherwise filled pages with the same text.
+        provenance: dict[tuple[str, str, str], dict[str, int]] = {}
+        for observation in quality.get("observation_snapshot", []):
+            if isinstance(observation, dict):
+                key = (str(observation.get("source") or "Unspecified"), str(observation.get("source_version") or "-"),
+                       str((observation.get("artifact") or {}).get("sha256") or "-"))
+                names = provenance.setdefault(key, {})
+                name = str(observation.get("metric_name") or "-")
+                names[name] = names.get(name, 0) + 1
         observation_rows = "".join(
-            "<tr>"
-            f"<td>{html.escape(str(observation.get('metric_name') or '-'))}</td>"
-            f"<td>{html.escape(str(observation.get('source') or 'Unspecified'))}</td>"
-            f"<td>{html.escape(str(observation.get('source_version') or '-'))}</td>"
-            f"<td>{html.escape(str((observation.get('artifact') or {}).get('sha256') or '-'))}</td>"
-            "</tr>"
-            for observation in quality.get("observation_snapshot", [])
-            if isinstance(observation, dict)
+            f"<tr><td>{html.escape(', '.join(_metric_text(n) + (f' (×{c})' if c > 1 else '') for n, c in names.items()))}</td>"
+            f"<td>{html.escape(_metric_text(source))}</td><td>{html.escape(version)}</td><td style='word-break:break-all'>{html.escape(sha)}</td></tr>"
+            for (source, version, sha), names in provenance.items()
         )
         quality_html = (
-            f"<p><strong>Gate:</strong> {html.escape(str(quality.get('gate_status') or 'NOT_ASSESSED'))} "
+            f"<p><strong>Gate:</strong> {html.escape(_humanize(quality.get('gate_status') or 'NOT_ASSESSED'))} "
             f"· {html.escape(str(quality.get('profile_name') or 'No assay profile'))} "
             f"{html.escape(str(quality.get('profile_version') or ''))}</p>"
             "<h3>Evaluated QC rules</h3><table><thead><tr><th>Metric</th><th>Value</th><th>Result</th><th>Rule</th></tr></thead>"
@@ -1186,7 +1385,7 @@ def _html_document(content: dict[str, Any]) -> str:
             "laboratory-specific validation and applicable quality/regulatory controls."
         )
         signatory = html.escape(str(final_result.get("signed_out_by_display_name") or "Not recorded"))
-        signed_out_at = html.escape(str(final_result["signed_out_at"]))
+        signed_out_at = html.escape(readable_time(final_result["signed_out_at"]))
         signout_details = (
             f"<p><strong>Authorized signatory:</strong> {signatory}</p>"
             f"<p><strong>Report issued:</strong> {signed_out_at}</p>"
@@ -1205,19 +1404,21 @@ def _html_document(content: dict[str, Any]) -> str:
 @page {{ size:A4; margin:18mm 16mm 18mm 16mm; }}
 body {{ font-family: Arial, 'Noto Sans Arabic', sans-serif; color:#3E2A20; font-size:10pt; line-height:1.45; }}
 .brand {{ letter-spacing:.24em; font-size:9pt; color:#94605A; margin-bottom:2mm; }}
+.lab {{ border-bottom:2px solid #94605A; padding-bottom:3mm; margin-bottom:4mm; }} .lab-name {{ font-size:13pt; font-weight:600; }}
 h1 {{ font-size:18pt; font-weight:600; margin:0 0 4mm; }} h2 {{ font-size:12.5pt; font-weight:600; margin:7mm 0 2.5mm; padding-bottom:1mm; border-bottom:1px solid #E9E0D6; }} h3 {{ font-size:10.5pt; margin:5mm 0 2mm; }}
 .meta {{ border:1px solid #D8CABC; padding:8px 10px; border-radius:4px; background:#F9F5F0; }}
 .grid {{ display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; }}
 table {{ width:100%; border-collapse:collapse; margin:3mm 0 5mm; font-size:9pt; }}
 th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-align:left; }} th {{ background:#F2E6DF; font-weight:600; }}
 .result {{ border-left:3px solid #94605A; padding:2mm 4mm; background:#F9F5F0; }}
-.finding {{ page-break-inside:avoid; border-top:2px solid #94605A; padding-top:4mm; }}
+.finding {{ border-top:2px solid #94605A; padding-top:4mm; margin-top:7mm; }}
+h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 .small {{ color:#80695E; font-size:8.5pt; }}
 .footer {{ margin-top:8mm; padding-top:4mm; border-top:1px solid #D8CABC; }}
 </style>
 </head>
 <body>
-<div class='brand'>SIRALOOM</div>
+{_laboratory_header_html(content.get('laboratory') or {})}
 <h1>{html.escape(title)}</h1>
 <div class='meta'>
 <div class='grid'>
@@ -1233,36 +1434,64 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 <div><strong>Reference:</strong> {html.escape(str(reference_build))}</div>
 <div><strong>Findings:</strong> {final_result.get('findings_count', 0)}</div>
 </div></div>
+{revision_html(content.get('revision'))}
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
 <div class='result'><p><strong>{html.escape(_humanize(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
+<p><strong>{html.escape(_result_headline(content.get('findings') or []))}</strong></p>
 <p>{html.escape(_result_statement(final_result))}</p></div>
+{_result_summary_html(content.get('findings') or [])}
 {signout_details}
-<h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
-<p>{product_scope_statement}</p>
+{f"<h2>{'Interpretation and recommendations' if not bilingual else 'Interpretation and recommendations / التفسير والتوصيات'}</h2><p>{html.escape(_recommendations_text(content))}</p>" if _recommendations_text(content) else ''}
+{_clinical_features_html(content)}
 {''.join(findings_html)}
 {family_context_html}
 <h2>{'Technical Quality Assessment' if not bilingual else 'Technical Quality Assessment / تقييم الجودة التقنية'}</h2>
 {quality_html}
 <h2>{'Methodology' if not bilingual else 'Methodology / المنهجية'}</h2>
+{_laboratory_statement_html((content.get('laboratory') or {}).get('methodology_statement'))}
+{f"<p><strong>Variant caller declared in the delivered file:</strong> {html.escape(str(content['variant_caller']))}</p>" if content.get('variant_caller') else ''}
 <p>{html.escape(content['methodology'])}</p>
 {_resource_versions_html(content.get('resource_versions') or {})}
 <h2>{'Test Scope' if not bilingual else 'Test Scope / نطاق الفحص'}</h2>
-<p>{html.escape(', '.join(f"{p.get('name')} v{p.get('version')} ({p.get('source')})" for p in (content.get('test_scope') or {}).get('gene_panels', [])) or 'No gene panel selected: all genes in the VCF were analysed.')}</p>
+{_test_scope_html(content.get('test_scope') or {})}
+<h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
+<p>{product_scope_statement}</p>
 <h2>{'Limitations' if not bilingual else 'Limitations / القيود'}</h2>
 <p>{html.escape(content['limitations'])}</p>
 <p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
-<h2>{'Recommendations' if not bilingual else 'Recommendations / التوصيات'}</h2>
-<p>{html.escape(str(content.get('recommendations') or '-'))}</p>
+{_residual_risk_html(content)}
 <h2>{'References' if not bilingual else 'References / المراجع'}</h2>
 <ul>{''.join(f"<li>{html.escape(str(r))}</li>" for r in content.get('references', [])) or '<li>No case-specific references recorded.</li>'}</ul>
 <div class='footer small'>
-Report schema {html.escape(str(report_schema_version))} · Report version {report_version} · Generated {html.escape(str(generated_at))}
+{html.escape(_laboratory_footer_text(content.get('laboratory') or {}))}Interpretation software: SIRALOOM · Report schema {html.escape(str(report_schema_version))} · Report version {report_version} · Generated {html.escape(readable_time(generated_at))}
 </div>
 </body></html>"""
 
 
 def render_html(content: dict[str, Any]) -> bytes:
-    return _html_document(content).encode("utf-8")
+    page = _html_document(content)
+    if content["language"] == "ar":
+        from backend.app.reporting.arabic import arabic_page
+
+        page = arabic_page(page)
+    else:
+        page = _classes_in_words(page)
+    return page.encode("utf-8")
+
+
+CLASS_WORDS = {"PATHOGENIC": "Pathogenic", "LIKELY_PATHOGENIC": "Likely pathogenic", "VUS": "Variant of uncertain significance (VUS)",
+               "LIKELY_BENIGN": "Likely benign", "BENIGN": "Benign"}
+
+
+def _classes_in_words(page: str) -> str:
+    """A physician reads "Likely pathogenic", not the code; only where a class stands alone or behind "GENE — "."""
+    return re.sub(r"(>(?:[^<>]{1,40} — )?)(LIKELY_PATHOGENIC|PATHOGENIC|VUS|LIKELY_BENIGN|BENIGN)(?=<)", lambda m: m[1] + CLASS_WORDS[m[2]], page)
+
+
+def _unbroken(name: str) -> str:
+    """The change of a name such as NM_1.1:c.1210C>T stays on one line."""
+    reference, sep, change = name.rpartition(":")
+    return f"{html.escape(reference + sep)}<span style='white-space:nowrap'>{html.escape(change)}</span>" if len(change) <= 26 else html.escape(name)
 
 
 PATIENT_FIELDS = ("full_name", "date_of_birth", "sex", "medical_record_number")
@@ -1298,16 +1527,236 @@ def patient_identification_errors(content: dict) -> list[str]:
     return errors
 
 
+METRIC_NAMES = {
+    "LAB_QC": "Laboratory QC values", "mean_target_coverage": "Mean coverage of the target (×)",
+    "mean_genome_coverage": "Mean coverage of the genome (×)", "mean_coverage": "Mean coverage (×)",
+    "contamination_pct": "Contamination (%)", "pct_duplicate_reads": "Duplicate reads (%)",
+}
+
+
+def _metric_text(value: Any) -> str:
+    text = str(value or "-")
+    if text in METRIC_NAMES:
+        return METRIC_NAMES[text]
+    bases = re.fullmatch(r"pct_(target|genome)_bases_(\d+)x", text)
+    if bases:
+        return f"{bases[1].capitalize()} bases read {bases[2]}× or more (%)"
+    return _humanize(text) if text.isupper() or text.islower() and "_" in text else text
+
+
+def _rule_text(rule: dict) -> str:
+    direction = str(rule.get("direction") or "")
+    if direction == "RANGE":
+        return f"{rule.get('minimum')} – {rule.get('maximum')}"
+    return f"{ {'MIN': '≥', 'MAX': '≤', 'EXACT': '='}.get(direction, direction) } {rule.get('threshold') if rule.get('threshold') is not None else ''}".strip()
+
+
+def _recommendations_text(content: dict) -> str:
+    texts = [str(content[key]) for key in ("comment", "recommendations") if content.get(key)]
+    texts += [str(f["recommendation"]) for f in content.get("findings") or [] if f.get("recommendation")]
+    return " ".join(dict.fromkeys(texts))
+
+
 def _humanize(value: Any) -> str:
     """NOT_FOR_CLINICAL_RELEASE -> Not for clinical release."""
     text = str(value or "").replace("_", " ").strip().lower()
     return text[:1].upper() + text[1:] if text else ""
 
 
+STRENGTH_LABELS = {"VERY_STRONG": "Very strong", "STRONG": "Strong", "MODERATE": "Moderate", "SUPPORTING": "Supporting",
+                   "STAND_ALONE": "Stand-alone"}
+STATUS_LABELS = {"MET": "Met", "NOT_MET": "Not met", "PROPOSED": "Met", "ACCEPTED": "Met (reviewed)",
+                 "MODIFIED": "Met (modified on review)", "REJECTED": "Not met (rejected on review)",
+                 "REQUIRES_REVIEW": "Not evaluated", "NOT_APPLICABLE": "Not applicable",
+                 "INSUFFICIENT_EVIDENCE": "Insufficient evidence"}
+
+
+def _frequency_text(value: Any) -> str:
+    if value is None:
+        return "-"
+    return f"{value:.3g}" if isinstance(value, (int, float)) else str(value)
+
+
+def _criterion_rows(criteria: list[dict], applied_ids: set[str]) -> str:
+    """Applied criteria first, then those not met; criteria nobody evaluated share one line."""
+    def code(item: dict) -> str:
+        return str(item.get("criterion") or "-").upper()
+
+    applied = [c for c in criteria if code(c) in applied_ids]
+    others = [c for c in criteria if code(c) not in applied_ids]
+    open_ones = [c for c in others if applied_ids and str(c.get("state") or "").upper() == "REQUIRES_REVIEW"]
+    rows = "".join(_criterion_row(c, applied_ids) for c in [*applied, *(c for c in others if c not in open_ones)])
+    if open_ones:
+        rows += (f"<tr><td>{html.escape(', '.join(code(c) for c in open_ones))}</td><td>Not evaluated</td><td>-</td>"
+                 "<td>Not used for this classification.</td></tr>")
+    return rows
+
+
+def _criterion_row(criterion: dict, applied_ids: set[str]) -> str:
+    assessment = criterion.get("assessment") if isinstance(criterion.get("assessment"), dict) else {}
+    code = str(criterion.get("criterion") or "-")
+    state = str(criterion.get("state") or assessment.get("status") or "").upper()
+    if applied_ids and code.upper() in applied_ids:
+        status = "Applied"
+    else:
+        status = STATUS_LABELS.get(state, _humanize(state) or "-")
+    strength = STRENGTH_LABELS.get(str(assessment.get("strength") or "").upper(), _humanize(assessment.get("strength")) or "-")
+    basis = str(assessment.get("reason") or assessment.get("rationale") or "-")
+    return (f"<tr><td>{html.escape(code)}</td><td>{html.escape(status)}</td>"
+            f"<td>{html.escape(strength)}</td><td>{html.escape(basis)}</td></tr>")
+
+
+ZYGOSITY_LABELS = {"HOMOZYGOUS_ALTERNATE": "Homozygous", "HAPLOID_ALTERNATE": "Hemizygous",
+                   "MULTIPLE_ALTERNATE_ALLELES": "Heterozygous, with a different change on the other copy",
+                   "HETEROZYGOUS": "Heterozygous", "HOMOZYGOUS": "Homozygous", "HOMOZYGOUS_ALT": "Homozygous",
+                   "HEMIZYGOUS": "Hemizygous", "HET": "Heterozygous", "HOM": "Homozygous", "HEMI": "Hemizygous"}
+
+
+def _zygosity_text(finding: dict) -> str:
+    genotype = finding.get("genotype") or {}
+    raw = str(genotype.get("zygosity") or finding.get("zygosity") or "").upper()
+    label = ZYGOSITY_LABELS.get(raw, _humanize(raw) or "Not recorded")
+    gt = genotype.get("gt")
+    return f"{label} ({gt})" if gt else label
+
+
+def _conditions_text(conditions: list[dict]) -> str:
+    parts = []
+    for item in conditions:
+        text = str(item.get("disease"))
+        if item.get("relationship") == "SUSCEPTIBILITY":
+            text = f"Susceptibility to {text}"
+        elif item.get("relationship") == "PROVISIONAL":
+            text = f"{text} (provisional)"
+        extras = [str(x) for x in (item.get("mondo_id"), item.get("omim_id"), item.get("inheritance")) if x]
+        if item.get("validity"):
+            extras.append(f"ClinGen validity: {item['validity']}")
+        parts.append(text + (f" ({'; '.join(extras)})" if extras else ""))
+    return "; ".join(parts) or "No gene-disease association recorded for this analysis"
+
+
+def _zygosity_and_origin(finding: dict) -> str:
+    origin = ORIGIN_TEXT.get(str(finding.get("parental_origin") or ""))
+    return _zygosity_text(finding) + (f"; {origin}" if origin else "")
+
+
+def _result_summary_html(findings: list[dict]) -> str:
+    reportable = [f for f in findings if (f.get("reportability") or {}).get("disposition") == "REPORT"]
+    if not reportable:
+        return ""
+    rows = []
+    for finding in reportable:
+        hgvs = finding.get("hgvs") or {}
+        c_text = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c") or "-"
+        p_text = hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p") or ""
+        rows.append(
+            f"<tr><td>{html.escape(str(finding.get('gene') or '-'))}</td>"
+            f"<td>{_unbroken(str(c_text))}{('<br>' + html.escape(str(p_text))) if p_text else ''}</td>"
+            f"<td>{html.escape(_zygosity_and_origin(finding))}</td>"
+            f"<td>{html.escape(_conditions_text(finding.get('conditions') or []))}</td>"
+            f"<td><strong>{html.escape(str(finding.get('classification') or '-'))}</strong></td></tr>"
+        )
+    return ("<table><thead><tr><th>Gene</th><th>Variant</th><th>Zygosity</th><th>Associated condition</th>"
+            "<th>Classification</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>")
+
+
+def _laboratory_header_html(laboratory: dict) -> str:
+    name = laboratory.get("laboratory_name")
+    if not name:
+        return "<div class='brand'>LABORATORY NOT CONFIGURED</div>"
+    lines = [f"<div class='lab-name'>{html.escape(str(name))}</div>"]
+    for field in ("address", "contact"):
+        if laboratory.get(field):
+            lines.append(f"<div class='small'>{html.escape(str(laboratory[field]))}</div>")
+    accreditations = laboratory.get("accreditations") or []
+    if accreditations:
+        lines.append(f"<div class='small'>{html.escape(' · '.join(str(a) for a in accreditations))}</div>")
+    if laboratory.get("director"):
+        lines.append(f"<div class='small'>Laboratory director: {html.escape(str(laboratory['director']))}</div>")
+    return "<div class='lab'>" + "".join(lines) + "</div>"
+
+
+def _laboratory_statement_html(statement: Any) -> str:
+    return f"<p>{html.escape(str(statement))}</p>" if statement else ""
+
+
+def _laboratory_footer_text(laboratory: dict) -> str:
+    return f"{laboratory['laboratory_name']} · " if laboratory.get("laboratory_name") else ""
+
+
+def _residual_risk_html(content: dict) -> str:
+    final_result = content.get("final_result") or {}
+    if int(final_result.get("reportable_findings_count") or 0) > 0:
+        return ""
+    statement = (content.get("laboratory") or {}).get("negative_result_statement")
+    if not statement:
+        statement = ("A negative result does not exclude a genetic cause for the indication. Variants may be "
+                     "missed in regions of low coverage, in genes or variant classes outside the test scope, or "
+                     "when evidence available at the time of analysis is insufficient to classify them.")
+    return f"<p><strong>Residual risk:</strong> {html.escape(str(statement))}</p>"
+
+
+def _assay_name(db: Session, analysis: Analysis) -> str | None:
+    assay = db.get(Assay, analysis.assay_id) if analysis.assay_id else None
+    return f"{assay.name} (version {assay.version})" if assay else None
+
+
+def _variant_caller(db: Session, analysis: Analysis) -> str | None:
+    """The caller that wrote the delivered file, as the file itself declares it."""
+    source = (analysis.configuration or {}).get("input_artifact_id") if isinstance(analysis.configuration, dict) else None
+    artifact = db.get(Artifact, UUID(str(source))) if source else None
+    declared = (((artifact.metadata_json or {}).get("validation") or {}).get("caller_provenance") or {}) if artifact else {}
+    name = declared.get("caller_name")
+    return " ".join(str(x) for x in (name, declared.get("caller_version")) if x) if name else None
+
+
+def _clinical_features_html(content: dict) -> str:
+    """The findings the interpretation used, present and excluded, as the ordering clinician gave them."""
+    rows = [row for row in content.get("phenotype_context") or [] if isinstance(row, dict)]
+
+    def names(*statuses):
+        return ", ".join(dict.fromkeys(
+            f"{row.get('label') or row.get('hpo_id')} ({row.get('hpo_id')})" for row in rows if row.get("phenotype_status") in statuses))
+
+    lines = [(title, text) for title, text in (("Present", names("PRESENT")), ("Excluded", names("EXCLUDED", "ABSENT"))) if text]
+    question = content.get("clinical_question")
+    if question and question != content.get("indication"):
+        lines.insert(0, ("Clinical question", str(question)))
+    if not lines:
+        return ""
+    return "<h2>Clinical features</h2>" + "".join(
+        f"<p><strong>{title}:</strong> {html.escape(text)}</p>" for title, text in lines)
+
+
+PANEL_SOURCES = {"PANELAPP_GE": "PanelApp, Genomics England", "PANELAPP_AU": "PanelApp Australia", "LABORATORY": "laboratory panel"}
+
+
+def _test_scope_html(scope: dict) -> str:
+    panels = scope.get("gene_panels") or []
+    if not panels:
+        return "<p>No gene panel selected: all genes in the VCF were analyzed.</p>"
+    named = ", ".join(f"{p.get('name')} v{p.get('version')} ({PANEL_SOURCES.get(p.get('source'), p.get('source'))})" for p in panels)
+    genes = scope.get("genes") or []
+    # The clinician must be able to see whether a gene was examined.
+    listed = f"<p class='small'><strong>Genes examined ({len(genes)}):</strong> {html.escape(', '.join(genes))}</p>" if genes else ""
+    return f"<p>{html.escape(named)}</p>{listed}<p>Variants in other genes were not interpreted.</p>"
+
+
 def _specimen_line(specimen: Any) -> str:
     if not isinstance(specimen, dict) or not specimen.get("specimen_identifier"):
         return "-"
     return " · ".join(str(x) for x in (specimen.get("specimen_identifier"), specimen.get("specimen_type")) if x)
+
+
+def _result_headline(findings: list) -> str:
+    """The answer in one line, before the details."""
+    classes = {str(f.get("classification") or "").upper() for f in findings
+               if isinstance(f, dict) and (f.get("reportability") or {}).get("disposition") == "REPORT"}
+    if classes & {"PATHOGENIC", "LIKELY_PATHOGENIC"}:
+        return "Result: pathogenic or likely pathogenic variant found"
+    if "VUS" in classes or "UNCERTAIN_SIGNIFICANCE" in classes:
+        return "Result: variant of uncertain significance found"
+    return "Result: no pathogenic variant reported" if classes else "Result: negative, no reportable variant found"
 
 
 def _result_statement(final_result: dict) -> str:
@@ -1324,7 +1773,7 @@ def _resource_versions_html(versions: dict) -> str:
     for capability, item in sorted(versions.items()):
         item = item if isinstance(item, dict) else {"version": item}
         rows.append(
-            f"<tr><td>{html.escape(_humanize(capability))}</td><td>{html.escape(str(item.get('name') or '-'))}</td>"
+            f"<tr><td>{html.escape(_humanize(capability).replace('Acmg', 'ACMG').replace('Clingen', 'ClinGen'))}</td><td>{html.escape(str(item.get('name') or '-'))}</td>"
             f"<td>{html.escape(str(item.get('version') or '-'))}</td>"
             f"<td>{html.escape(str(item.get('qualification_version') or '-'))}</td></tr>"
         )
@@ -1347,7 +1796,7 @@ def report_resource_versions(analysis: Analysis) -> dict[str, Any]:
             "checksum": item.get("checksum"), "qualification_version": execution.get("qualification_version"),
         }
     if analysis.toolchain_profile_id:
-        versions.setdefault("TOOLCHAIN", {"name": "Scientific execution profile", "version": analysis.toolchain_profile_id})
+        versions.setdefault("TOOLCHAIN", {"name": "Variant-processing toolchain (BCFtools/HTSlib build)", "version": analysis.toolchain_profile_id})
     if analysis.workflow_id:
         versions.setdefault("WORKFLOW", {"name": analysis.workflow_id, "version": analysis.workflow_version})
     return versions

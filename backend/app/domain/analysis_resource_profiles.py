@@ -19,6 +19,7 @@ from backend.app.domain.resource_capabilities import (
     DISEASE_PHENOTYPE_ASSOCIATION,
     GENE_DISEASE,
     INTERNAL_LAB_EVIDENCE,
+    LITERATURE_VARIANT_DATABASE,
     LITERATURE_PROVIDER,
     PHENOTYPE_ONTOLOGY,
     POPULATION,
@@ -58,6 +59,7 @@ class AnalysisResourceProfile:
 _COMMON_OPTIONAL = (
     ProfileResourceRequirement(CLINICAL_DATABASE, False, ("CLINVAR",)),
     ProfileResourceRequirement(GENE_DISEASE, False, ("OMIM",), genome_build_required=False, license_required=True),
+    ProfileResourceRequirement(LITERATURE_VARIANT_DATABASE, False, ("HGMD",), license_required=True),
     ProfileResourceRequirement(PHENOTYPE_ONTOLOGY, False, ("HPO",), genome_build_required=False),
     ProfileResourceRequirement(
         DISEASE_PHENOTYPE_ASSOCIATION,

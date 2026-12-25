@@ -1,4 +1,4 @@
-"""Recorded phenotype prioritisation runs (e.g. Exomiser) for an analysis."""
+"""Recorded phenotype prioritization runs (e.g. Exomiser) for an analysis."""
 from datetime import datetime, timezone
 from uuid import UUID
 

@@ -183,7 +183,7 @@ def test_clinvar_rejects_non_local_execution_contract(tmp_path):
             index_root=str(path.parent / "cache"),
         )
     except ClinVarProviderError as exc:
-        assert "LOCAL_ONLY" in str(exc)
+        assert "local XML file" in str(exc)
     else:
         raise AssertionError("remote ClinVar execution contract must be rejected")
 
@@ -280,3 +280,148 @@ def test_clinvar_indexes_duplications_that_carry_only_vcf_location_attributes(tm
     assert vcv[0].review_status == "reviewed by expert panel"
     # The gene-level location (no alleles) must not create a record.
     assert provider.query_variant(chromosome="2", position=47783145, reference="A", alternate="AT") == []
+
+
+def test_submitted_records_use_the_real_release_layout(tmp_path):
+    """Layout copied from ClinVarVCVRelease_2026-12 (SCV000020633): class and review status sit directly under
+    <Classification>, the submitter is an attribute of <ClinVarAccession>, the condition is an ElementValue.
+    The earlier fixture used the aggregate record's layout for submissions, so every SCV class read as empty."""
+    path = tmp_path / "ClinVarVCVRelease_2026-12.xml.gz"
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<ClinVarVariationRelease ReleaseDate="2026-12-01">
+  <VariationArchive Accession="VCV000000025" Version="5" VariationID="25">
+    <ClassifiedRecord>
+      <SimpleAllele VariationID="25">
+        <Location>
+          <SequenceLocation Assembly="GRCh38" Chr="3" start="98593745" stop="98593745" positionVCF="98593745"
+              referenceAlleleVCF="C" alternateAlleleVCF="T" referenceAllele="C" alternateAllele="T"/>
+        </Location>
+      </SimpleAllele>
+      <RCVList><RCVAccession Accession="RCV000000025" Version="3"/></RCVList>
+      <Classifications>
+        <GermlineClassification>
+          <ReviewStatus>reviewed by expert panel</ReviewStatus>
+          <Description>Pathogenic</Description>
+        </GermlineClassification>
+      </Classifications>
+      <ClinicalAssertionList>
+        <ClinicalAssertion ID="20633" ContributesToAggregateClassification="true">
+          <ClinVarAccession Accession="SCV000020633" Type="SCV" Version="4" SubmitterName="Example Expert Panel" OrgID="3"/>
+          <RecordStatus>current</RecordStatus>
+          <Classification DateLastEvaluated="1997-01-01">
+            <ReviewStatus>reviewed by expert panel</ReviewStatus>
+            <GermlineClassification>Pathogenic</GermlineClassification>
+          </Classification>
+          <Assertion>variation to disease</Assertion>
+          <TraitSet Type="Disease">
+            <Trait Type="Disease">
+              <Name><ElementValue Type="Preferred">COPROPORPHYRIA</ElementValue></Name>
+            </Trait>
+          </TraitSet>
+        </ClinicalAssertion>
+      </ClinicalAssertionList>
+    </ClassifiedRecord>
+  </VariationArchive>
+</ClinVarVariationRelease>
+"""
+    with gzip.open(path, "wb") as handle:
+        handle.write(xml.encode())
+    provider = ClinVarVCVProvider.from_execution_contract(
+        resolved=_resolved(path), resource_location=str(path), genome_build="GRCh38",
+        index_root=str(tmp_path / "cache"))
+    records = {r.record_type: r for r in provider.query_variant(chromosome="3", position=98593745, reference="C", alternate="T")}
+    scv = records["SCV"]
+    assert scv.payload["classification"] == "Pathogenic"
+    assert scv.payload["review_status"] == "reviewed by expert panel"
+    assert scv.payload["submitter"] == "Example Expert Panel"
+    assert scv.payload["condition"] == "COPROPORPHYRIA"
+    assert records["VCV"].payload["classification"] == "Pathogenic"
+
+
+def test_rebuild_removes_the_outdated_index_first(tmp_path, monkeypatch):
+    from backend.app.adapters.evidence import clinvar
+
+    path = _write_fixture(tmp_path)
+    provider = ClinVarVCVProvider.from_execution_contract(
+        resolved=_resolved(path), resource_location=str(path), genome_build="GRCh38", index_root=str(tmp_path / "cache"))
+    provider.query_variant(chromosome="1", position=100, reference="A", alternate="G")
+    index = provider.index_path
+    seen = []
+    original = clinvar.sqlite3.connect
+
+    def spy(target, *a, **k):
+        if str(target).endswith(".tmp"):
+            seen.append(index.exists())
+        return original(target, *a, **k)
+
+    monkeypatch.setattr(clinvar, "CLINVAR_INDEX_SCHEMA_VERSION", "older-test")
+    monkeypatch.setattr(clinvar.sqlite3, "connect", spy)
+    clinvar._build_index_unlocked(xml_path=path, index_path=index, source_sha256="x", resource_version="2026-09", genome_build="GRCh38")
+    assert seen and seen[0] is False  # the old index was gone before the new one was written
+    assert index.exists()
+
+
+def test_a_waiting_builder_finds_the_index_built_and_does_not_rebuild(tmp_path, monkeypatch):
+    from backend.app.adapters.evidence import clinvar
+
+    path = _write_fixture(tmp_path)
+    index = tmp_path / "cache" / "index.sqlite3"
+    clinvar._build_index(xml_path=path, index_path=index, source_sha256="s", resource_version="2026-09", genome_build="GRCh38")
+    calls = []
+    monkeypatch.setattr(clinvar, "_build_index_unlocked", lambda **kw: calls.append(kw))
+    clinvar._build_index(xml_path=path, index_path=index, source_sha256="s", resource_version="2026-09", genome_build="GRCh38")
+    assert calls == []
+
+
+def _archive(accession, variation, alleles, review, description, hgvs=""):
+    places = "".join(
+        f'<SimpleAllele VariationID="{n}"><Location><SequenceLocation Assembly="GRCh38" Chr="{c}" Accession="x" start="{p}" stop="{p}" '
+        f'positionVCF="{p}" referenceAlleleVCF="{r}" alternateAlleleVCF="{a}" /></Location>{hgvs}</SimpleAllele>'
+        for n, (c, p, r, a) in enumerate(alleles, 1))
+    body = places if len(alleles) == 1 else f"<Haplotype>{places}</Haplotype>"
+    return (f'<VariationArchive Accession="{accession}" Version="1" VariationID="{variation}"><ClassifiedRecord>{body}'
+            f"<Classifications><GermlineClassification><ReviewStatus>{review}</ReviewStatus><Description>{description}</Description>"
+            f"</GermlineClassification></Classifications></ClassifiedRecord></VariationArchive>")
+
+
+def test_the_class_of_a_combination_is_never_read_as_the_class_of_one_variant(tmp_path):
+    """CFTR TG[13] alone is benign, together with T[5] pathogenic: found when comparing a genome with NCBI's own file."""
+    from types import SimpleNamespace
+
+    from backend.app.evidence.engine import EvidenceEngine
+    from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
+
+    protein = ('<HGVSlist><HGVS><NucleotideExpression sequenceAccession="NM_1" /><ProteinExpression change="p.Arg5Cys" /></HGVS></HGVSlist>')
+    alone, other = ("7", 117548606, "A", "ATG"), ("7", 117548628, "GTT", "G")
+    several, single = "criteria provided, multiple submitters, no conflicts", "criteria provided, single submitter"
+    path = tmp_path / "ClinVarVCVRelease_2026-09.xml.gz"
+    with gzip.open(path, "wb") as handle:
+        handle.write(('<?xml version="1.0"?><ClinVarVariationRelease>'
+                      + _archive("VCV000229652", 1, [alone], several, "Benign")
+                      + _archive("VCV000818121", 2, [alone, other], single, "Pathogenic", protein)
+                      + _archive("VCV000000009", 3, [("X", 300000, "C", "T"), ("Y", 300000, "C", "T")], single, "Pathogenic")
+                      + "</ClinVarVariationRelease>").encode())
+    provider = ClinVarVCVProvider.from_execution_contract(
+        resolved=_resolved(path),
+        resource_location=str(path),
+        genome_build="GRCh38",
+        index_root=str(path.parent / "cache"),
+    )
+    found = provider.query_variant(chromosome="7", position=117548606, reference="A", alternate="ATG")
+    assert {a.accession: bool(a.payload.get("combination")) for a in found} == {"VCV000229652": False, "VCV000818121": True}
+    on_x = provider.query_variant(chromosome="X", position=300000, reference="C", alternate="T")
+    assert [bool(a.payload.get("combination")) for a in on_x] == [False]     # one variant, listed on X and on Y
+    assert provider.query_residue(transcript="NM_1", protein_position=5) == []
+
+    records = EvidenceEngine().build_from_clinvar_assertions(
+        variant_id=uuid4(), assertions=found, resource_id=uuid4(), resource_name="ClinVar", resource_version="1",
+        request_fingerprint="f", execution_metadata={})
+    combined = next(r for r in records if "VCV000818121" in r.statement)
+    assert combined.direction == "NEUTRAL" and "not for this variant alone" in combined.statement
+
+    def table(order):
+        rows = [("v", r.payload) for r in order]
+        return clinvar_by_variant(SimpleNamespace(execute=lambda _q: rows), uuid4(), None)["v"][0]
+    assert table(records) == table(records[::-1]) == "Benign"
+    only = table([combined])
+    assert only == "Only together with another variant: Pathogenic" and not is_known_pathogenic(only)

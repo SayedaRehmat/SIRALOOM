@@ -436,7 +436,8 @@ class LocalGnomADTabixProvider:
     # per-dataset releases use no suffix.
     SUPPORTED_FIELD_SUFFIXES = frozenset({"", "_joint"})
 
-    def __init__(self, vcf_path: str, field_suffix: str = "", allele_number_sites_path: str | None = None):
+    def __init__(self, vcf_path: str, field_suffix: str = "", allele_number_sites_path: str | None = None,
+                 chromosome_files: dict[str, str] | None = None):
         if field_suffix not in self.SUPPORTED_FIELD_SUFFIXES:
             raise GnomADProviderError(f"Unsupported gnomAD field suffix {field_suffix!r}")
         self.vcf_path = vcf_path
@@ -447,6 +448,50 @@ class LocalGnomADTabixProvider:
         # chrom/pos/AN table for the same dataset as ``vcf_path``.
         self.allele_number_sites_path = allele_number_sites_path
         self.execution_scope = "UNSPECIFIED"
+        # gnomAD publishes one file for each chromosome; a laboratory need not join them (about 170 GB for the exomes).
+        self.chromosome_files = dict(chromosome_files or {})
+        self._windows: dict[tuple[str, int], bool] = {}
+
+    WINDOW = 1_000_000
+
+    def _file_of(self, chromosome: str) -> str:
+        return self.chromosome_files.get(chromosome, self.vcf_path)
+
+    def _frequency_records(self, regions: list[tuple[str, int]], timeout: int) -> str:
+        """The records at these (chromosome, position) places, each file read once."""
+        import tempfile
+
+        by_file: dict[str, list[tuple[str, int]]] = {}
+        for chromosome, position in regions:
+            by_file.setdefault(self._file_of(chromosome), []).append((chromosome, position))
+        out = []
+        for path, places in by_file.items():
+            with tempfile.NamedTemporaryFile("w", suffix=".regions", delete=False) as handle:
+                handle.writelines(f"{c}\t{p}\t{p}\n" for c, p in places)
+            try:
+                out.append(self._tabix(["-R", handle.name], timeout=timeout, path=path))
+            finally:
+                os.unlink(handle.name)
+        return "".join(out)
+
+    def _file_reaches(self, chromosome: str, position: int) -> bool:
+        """The frequency file has at least one variant in this megabase.
+
+        The table of called sites may cover more than the frequency file (one chromosome's file, a partial copy). There every
+        variant would look absent from gnomAD and get PM2. A megabase in which gnomAD called sites always holds variants.
+        """
+        key = (chromosome, position // self.WINDOW)
+        if key not in self._windows:
+            start = key[1] * self.WINDOW + 1
+            try:
+                proc = subprocess.Popen(["tabix", self._file_of(chromosome), f"{chromosome}:{start}-{start + self.WINDOW - 1}"],
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+            except FileNotFoundError as exc:
+                raise GnomADProviderError("tabix executable is not available") from exc
+            with proc:
+                self._windows[key] = bool(proc.stdout.read(1))
+                proc.kill()  # one record is enough
+        return self._windows[key]
 
     def _field(self, base: str, group: str | None = None) -> str:
         """Return the INFO key for ``base`` (AC/AN/AF/nhomalt) and an optional ancestry group."""
@@ -476,7 +521,12 @@ class LocalGnomADTabixProvider:
                 raise GnomADProviderError(
                     "gnomAD allele-number sites table must declare the same dataset as the frequency VCF."
                 )
-            if str(toolchain.get("frequency_vcf_scope") or "") != "COMPLETE_RELEASE":
+            # COMPLETE_WITHIN_ALLELE_NUMBER_REGIONS: a regional extract that keeps every record of
+            # the release inside the regions the allele-number table covers (the table is cut to the
+            # same regions, so a position outside them has no row and is reported as not called).
+            if str(toolchain.get("frequency_vcf_scope") or "") not in {
+                "COMPLETE_RELEASE", "COMPLETE_WITHIN_ALLELE_NUMBER_REGIONS",
+            }:
                 raise GnomADProviderError(
                     "gnomAD allele-number sites require frequency_vcf_scope=COMPLETE_RELEASE "
                     "(the frequency VCF must hold every variant of the release in the covered regions)."
@@ -485,6 +535,7 @@ class LocalGnomADTabixProvider:
             contract.location,
             field_suffix=str(toolchain.get("field_suffix") or ""),
             allele_number_sites_path=str(toolchain.get("allele_number_sites") or "") or None,
+            chromosome_files=toolchain.get("chromosome_files"),
         )
         provider.execution_scope = contract.execution_scope
         return provider
@@ -518,7 +569,28 @@ class LocalGnomADTabixProvider:
         site_an = None
         if self.allele_number_sites_path:
             site_an = self._site_allele_numbers(self._tabix([region], timeout=30, path=self.allele_number_sites_path))
-        return self._observations(variant, region, self._tabix([region], timeout=30), site_an)
+        return self._observations_or_set_aside(
+            variant, region, self._tabix([region], timeout=30, path=self._file_of(variant.chromosome)), site_an)
+
+    def _observations_or_set_aside(self, variant, region, stdout, site_an=None) -> list[PopulationObservationData]:
+        """Observations for one variant; a source record SIRALOOM cannot read is set aside, not fatal.
+
+        One unreadable gnomAD record (a new INFO layout, a damaged value) used to stop the population step of a
+        whole genome. The variant now gets one GLOBAL observation with availability SOURCE_ERROR and the reason;
+        frequency criteria treat it as missing data (review, never "absent"), and the workflow counts these and
+        refuses the step when more than a small fraction of variants are affected (a damaged release).
+        """
+        try:
+            return self._observations(variant, region, stdout, site_an)
+        except GnomADProviderError as exc:
+            return [PopulationObservationData(
+                population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
+                allele_count=None, allele_number=None, allele_frequency=None, homozygote_count=None,
+                availability="SOURCE_ERROR", quality_status="SOURCE_RECORD_UNREADABLE",
+                source_record_id=None,
+                request_metadata={"provider": self.provider_id, "resource_location": self.vcf_path,
+                                  "region": region, "error": str(exc)[:500]},
+            )]
 
     @staticmethod
     def _site_allele_numbers(stdout: str) -> dict[tuple[str, int], str]:
@@ -552,7 +624,7 @@ class LocalGnomADTabixProvider:
                 fh.write(f"{chrom}\t{pos}\t{pos}\n")
             regions_path = fh.name
         try:
-            stdout = self._tabix(["-R", regions_path], timeout=max(60, 30 + len(positions) // 20))
+            stdout = self._frequency_records(positions, timeout=max(60, 30 + len(positions) // 20))
             site_an = None
             if self.allele_number_sites_path:
                 site_an = self._site_allele_numbers(self._tabix(
@@ -588,7 +660,7 @@ class LocalGnomADTabixProvider:
             region = f"{variant.chromosome}:{variant.position}-{variant.position}"
             lines = [line for begin, end, line in by_chrom.get(variant.chromosome, ())
                      if begin <= variant.position <= end]
-            results.append(self._observations(variant, region, "".join(f"{x}\n" for x in lines), site_an))
+            results.append(self._observations_or_set_aside(variant, region, "".join(f"{x}\n" for x in lines), site_an))
         return results
 
     def _observations(
@@ -745,6 +817,13 @@ class LocalGnomADTabixProvider:
             response_sha256=response_sha256, request_metadata=request_metadata,
             observed_at=observed_at,
         ))
+        total = next((o for o in observations if o.population_level == "GLOBAL"), None)
+        if (best["filter"] not in {"PASS", "."} and total is not None and total.allele_count == 0
+                and (total.allele_number or 0) > 0):
+            # Listed, but no person in gnomAD has a confident genotype with it (gnomAD filter AC0): the same
+            # knowledge as a variant that is not listed at a called site, so it counts as absent.
+            from dataclasses import replace
+            return [replace(obs, quality_status=f"NO_CONFIDENT_CARRIER:{best['filter']}") for obs in observations]
         if best["filter"] not in {"PASS", "."}:
             # gnomAD marks sites that failed its own QC (e.g. AC0, AS_VQSR,
             # InbreedingCoeff) in FILTER. Their frequencies are kept for the
@@ -769,6 +848,12 @@ class LocalGnomADTabixProvider:
             allele_count=None, allele_number=None, allele_frequency=None, homozygote_count=None,
             availability="NOT_FOUND", quality_status="NO_MATCH", **provenance,
         )
+        if site_an_line is not None and not self._file_reaches(variant.chromosome, variant.position):
+            return [PopulationObservationData(
+                population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
+                allele_count=None, allele_number=None, allele_frequency=None, homozygote_count=None,
+                availability="NOT_COVERED", quality_status="FREQUENCY_FILE_DOES_NOT_REACH_HERE", **provenance,
+            ), mid]
         if site_an_line is None:
             return [PopulationObservationData(
                 population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
@@ -884,7 +969,8 @@ def _validate_source_af_matches_counts(
     expected = Decimal(ac) / Decimal(an)
     exponent = reported.as_tuple().exponent
     rounding_tolerance = Decimal(5).scaleb(exponent - 1) if exponent < 0 else Decimal(0)
-    if abs(reported - expected) > rounding_tolerance:
+    # A file written with all digits of a computer number differs in the last one; that is no inconsistency.
+    if abs(reported - expected) > max(rounding_tolerance, expected * Decimal("1e-12")):
         raise GnomADProviderError(
             f"Local gnomAD {context} AF is inconsistent with AC/AN at the source precision"
         )

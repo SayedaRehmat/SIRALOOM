@@ -7,18 +7,18 @@ spec:
   replicas: {{ .Values.api.replicas }}
   selector: { matchLabels: { app: {{ include "siraloom.fullname" . }}-api } }
   template:
-    metadata: { labels: { app: {{ include "siraloom.fullname" . }}-api } }
+    metadata:
+      labels: { app: {{ include "siraloom.fullname" . }}-api }
+      # changed settings restart the pods; without this an upgrade would keep the old settings running
+      annotations: { siraloom/settings: {{ .Values | toJson | sha256sum }} }
     spec:
       {{- include "siraloom.securityContext" . | nindent 6 }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-        - name: migrate
-          image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
-          command: [alembic, upgrade, head]
-          env: {{- include "siraloom.backendEnv" . | nindent 12 }}
-          envFrom: [{ configMapRef: { name: {{ include "siraloom.fullname" . }}-config } }]
+        {{- include "siraloom.folders" . | nindent 8 }}
+        {{- include "siraloom.migrate" . | nindent 8 }}
       containers:
         - name: api
           image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
@@ -51,10 +51,19 @@ spec:
   replicas: {{ .Values.worker.replicas }}
   selector: { matchLabels: { app: {{ include "siraloom.fullname" . }}-worker } }
   template:
-    metadata: { labels: { app: {{ include "siraloom.fullname" . }}-worker } }
+    metadata:
+      labels: { app: {{ include "siraloom.fullname" . }}-worker }
+      # changed settings restart the pods; without this an upgrade would keep the old settings running
+      annotations: { siraloom/settings: {{ .Values | toJson | sha256sum }} }
     spec:
       {{- include "siraloom.securityContext" . | nindent 6 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: 600
+      initContainers:
+        {{- include "siraloom.folders" . | nindent 8 }}
+        {{- include "siraloom.migrate" . | nindent 8 }}
       containers:
         - name: worker
           image: "{{ .Values.image.registry }}/siraloom-worker:{{ .Values.image.tag }}{{ .Values.image.workerVariant }}"
@@ -76,9 +85,16 @@ spec:
   strategy: { type: Recreate }
   selector: { matchLabels: { app: {{ include "siraloom.fullname" . }}-beat } }
   template:
-    metadata: { labels: { app: {{ include "siraloom.fullname" . }}-beat } }
+    metadata:
+      labels: { app: {{ include "siraloom.fullname" . }}-beat }
+      # changed settings restart the pods; without this an upgrade would keep the old settings running
+      annotations: { siraloom/settings: {{ .Values | toJson | sha256sum }} }
     spec:
       {{- include "siraloom.securityContext" . | nindent 6 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers: {{- include "siraloom.migrate" . | nindent 8 }}
       containers:
         - name: beat
           image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
@@ -98,6 +114,9 @@ spec:
     metadata: { labels: { app: {{ include "siraloom.fullname" . }}-web } }
     spec:
       {{- include "siraloom.securityContext" . | nindent 6 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: web
           image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-web") }}

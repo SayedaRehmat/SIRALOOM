@@ -224,7 +224,7 @@ def test_clinical_report_contains_only_final_report_findings():
     assert content["findings"][0]["reportability"]["disposition"] == "REPORT"
     assert "priority_score" not in content["findings"][0]["reportability"]
     assert "priority_band" not in content["findings"][0]["reportability"]
-    assert content["report_schema_version"] == "1.4.0"
+    assert content["report_schema_version"] == "1.5.0"
     assert content["final_result"]["release_state"] == "NOT_FOR_CLINICAL_RELEASE"
     assert content["final_result"]["clinical_use_status"] == "LABORATORY_VALIDATION_REQUIRED"
     from backend.app.reporting.service import render_html
@@ -282,4 +282,4 @@ def test_unclassified_candidate_in_scope_blocks_the_report(monkeypatch):
                         lambda _db, _a: CandidateScope("CLINICAL_CANDIDATES", 0.02, frozenset({variant.id, candidate}), 2, 2, 0, 0))
     ready, errors = final_reportability_state(db, analysis.id)
     assert not ready
-    assert any("1 variant(s) in the interpretation scope" in e for e in errors)
+    assert any("1 candidate variant(s) have no decision yet" in e for e in errors)

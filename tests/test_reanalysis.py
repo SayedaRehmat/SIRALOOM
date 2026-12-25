@@ -22,6 +22,7 @@ from backend.app.infrastructure.db.models import (
     AuditEvent,
     Case,
     CaseAccessGrant,
+    LaboratoryPolicy,
     Notification,
     Organization,
     OrganizationMembership,
@@ -317,7 +318,7 @@ def test_change_detector_creates_durable_candidate_and_notifications_idempotentl
     Base.metadata.create_all(
         engine,
         tables=[
-            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__,
+            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__, LaboratoryPolicy.__table__,
             Case.__table__, Analysis.__table__, AnalysisResourceSnapshot.__table__,
             ReanalysisChangeEvent.__table__, ReanalysisCandidate.__table__, Notification.__table__, AuditEvent.__table__,
         ],
@@ -400,7 +401,7 @@ def test_active_resource_scanner_detects_registered_resource_changes():
     Base.metadata.create_all(
         engine,
         tables=[
-            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__,
+            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__, LaboratoryPolicy.__table__,
             Case.__table__, Analysis.__table__, AnalysisResourceSnapshot.__table__,
             ReanalysisChangeEvent.__table__, ReanalysisCandidate.__table__, Notification.__table__,
             Resource.__table__,
@@ -465,7 +466,7 @@ def test_tenant_resource_release_does_not_create_candidates_for_same_named_other
     Base.metadata.create_all(
         engine,
         tables=[
-            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__,
+            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__, LaboratoryPolicy.__table__,
             Case.__table__, Analysis.__table__, AnalysisResourceSnapshot.__table__,
             ReanalysisChangeEvent.__table__, ReanalysisCandidate.__table__, Notification.__table__,
             Resource.__table__,
@@ -568,7 +569,7 @@ def test_tenant_scoped_scan_of_shared_resource_creates_candidates_only_for_reque
         engine,
         tables=[
             Organization.__table__, User.__table__, OrganizationMembership.__table__,
-            CaseAccessGrant.__table__, Case.__table__, Analysis.__table__,
+            CaseAccessGrant.__table__, LaboratoryPolicy.__table__, Case.__table__, Analysis.__table__,
             AnalysisResourceSnapshot.__table__, ReanalysisChangeEvent.__table__,
             ReanalysisCandidate.__table__, Notification.__table__, Resource.__table__,
         ],
@@ -694,7 +695,7 @@ def test_reanalysis_child_reuses_only_upstream_outputs_and_preserves_parent():
     Base.metadata.create_all(
         engine,
         tables=[
-            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__,
+            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__, LaboratoryPolicy.__table__,
             Case.__table__, Analysis.__table__, WorkflowStep.__table__,
             Artifact.__table__, AnalysisPartition.__table__, Variant.__table__,
             Annotation.__table__, AnalysisResourceSnapshot.__table__,
@@ -965,7 +966,7 @@ def test_registered_resource_release_drives_change_aware_candidate():
     Base.metadata.create_all(
         engine,
         tables=[
-            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__,
+            Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__, LaboratoryPolicy.__table__,
             Case.__table__, Analysis.__table__, AnalysisResourceSnapshot.__table__,
             ReanalysisChangeEvent.__table__, ReanalysisCandidate.__table__, Notification.__table__,
             Resource.__table__,

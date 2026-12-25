@@ -1,7 +1,9 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.review.gate import classification_gate_complete
@@ -9,7 +11,6 @@ from backend.app.application.analysis import resume_analysis
 from backend.app.auth.authorization import (
     REVIEW_ROLES,
     get_accessible_analysis,
-    get_analysis_variant_ids,
     require_role,
 )
 from backend.app.auth.principal import Principal, get_current_principal
@@ -17,6 +18,7 @@ from backend.app.domain.review import (
     ClassificationReviewRequest,
     CriterionReviewRequest,
     ManualClassificationRequest,
+    ReopenRequest,
     ReviewResponse,
 )
 from backend.app.infrastructure.db.models import (
@@ -38,6 +40,7 @@ from backend.app.review.service import (
     approve_classification,
     get_review_bundle,
     propose_manual_classification,
+    reopen_classification,
     request_more_evidence,
     review_criterion,
     start_review,
@@ -75,7 +78,7 @@ def review_queue(
     if not isinstance(reportability, str): reportability = None
     if not isinstance(limit, int): limit = 100
     if not isinstance(offset, int): offset = 0
-    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    analysis = get_accessible_analysis(analysis_id, db, principal)  # everyone who works on the case may read it; decisions need a review role
     latest_version = (
         select(Classification.variant_id, func.max(Classification.version).label("max_version"))
         .where(Classification.analysis_id == analysis_id)
@@ -146,6 +149,12 @@ def review_queue(
     rows = list(db.execute(page_stmt).all())
     _require_manifest_membership(analysis, rows, db)
 
+    from backend.app.reporting.variant_report import clinvar_by_variant
+
+    clinvar_records = clinvar_by_variant(db, analysis_id, [variant.id for variant, _ in rows]) if rows else {}
+    from backend.app.review.awaiting import display_fields
+
+    names = display_fields(db, analysis_id, [variant.id for variant, _ in rows])
     items = []
     for variant, cls in rows:
         criteria_count = int(db.scalar(select(func.count(ACMGAssessment.id)).where(ACMGAssessment.analysis_id == analysis_id, ACMGAssessment.variant_id == variant.id)) or 0)
@@ -164,7 +173,7 @@ def review_queue(
             gene = normalized["gene"]
         gene = gene or normalized.get("symbol")
         clinvar = normalized.get("clinvar") if isinstance(normalized.get("clinvar"), dict) else None
-        clinvar_significance = normalized.get("clinvar_significance") or (clinvar or {}).get("significance")
+        clinvar_significance = (clinvar_records.get(variant.id) or ("",))[0] or normalized.get("clinvar_significance") or (clinvar or {}).get("significance")
         decision = db.scalar(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == analysis_id, ReportabilityDecision.variant_id == variant.id).order_by(ReportabilityDecision.version.desc()))
         reportability_value = decision.disposition if decision else "NOT_DETERMINED"
         items.append({
@@ -179,6 +188,8 @@ def review_queue(
             "identifiers": variant.identifiers or {},
             "gene": str(gene) if gene is not None else None,
             "consequence": str(consequence) if consequence is not None else None,
+            "coding_change": names.get(variant.id, {}).get("coding_change"),
+            "protein_change": names.get(variant.id, {}).get("protein_change"),
             "clinvar_significance": str(clinvar_significance) if clinvar_significance is not None else None,
             "classification": cls.result,
             "classification_state": cls.state,
@@ -195,20 +206,78 @@ def review_queue(
     return {"analysis_id": str(analysis.id), "case_id": str(analysis.case_id), "count": len(items), "total": total, "offset": offset, "limit": limit, "items": items}
 
 
+@router.get("/analyses/{analysis_id}/review-queue/awaiting")
+def review_awaiting(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Variants with proposed criteria but no class yet, strongest first. Read-only; the shown class is a suggestion."""
+    from backend.app.review.awaiting import awaiting_decision
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)  # everyone who works on the case may read it; decisions need a review role
+    return {"analysis_id": str(analysis.id), **awaiting_decision(db, analysis.id)}
+
+
+class SetAsideRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    variant_ids: list[UUID] | None = Field(default=None, max_length=5000)  # None: every open candidate that may be set aside
+    reason_code: str | None = None
+    reason: str | None = Field(default=None, max_length=2000)
+    as_before: bool = False  # close again, with the same reasons, what the earlier analysis of this case closed
+
+
+@router.post("/analyses/{analysis_id}/review-queue/set-aside")
+def set_candidates_aside(analysis_id: UUID, payload: SetAsideRequest, db: Session = Depends(get_db),
+                         principal: Principal = Depends(get_current_principal)):
+    """Record that candidates were considered and are not reported."""
+    from backend.app.review.set_aside import SetAsideError, repeat_set_aside, set_aside
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    reviewer = _reviewer(db, principal)
+    try:
+        if payload.as_before:
+            result = repeat_set_aside(db, analysis, user=reviewer)
+        else:
+            result = set_aside(db, analysis, variant_ids=payload.variant_ids, reason_code=payload.reason_code or "", reason=payload.reason, user=reviewer)
+        # The same as approving the last class: when nothing is left to decide, the workflow goes on to the report steps.
+        if analysis.status == "REQUIRES_REVIEW" and classification_gate_complete(db, analysis_id):
+            result["workflow_resume_queued"] = resume_analysis(db, analysis_id) is not None
+        db.commit()
+    except SetAsideError as exc:
+        db.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Someone else has just decided on these candidates; open the list again") from exc
+    return result
+
+
+@router.delete("/analyses/{analysis_id}/review-queue/set-aside/{variant_id}")
+def bring_candidate_back(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db),
+                         principal: Principal = Depends(get_current_principal)):
+    from backend.app.review.set_aside import SetAsideError, bring_back
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "review")
+    reviewer = _reviewer(db, principal)
+    try:
+        bring_back(db, analysis, variant_id, user=reviewer)
+        db.commit()
+    except SetAsideError as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"variant_id": str(variant_id), "state": "OPEN"}
+
+
 def _require_manifest_membership(analysis, rows, db):
     """Fail closed if downstream review rows claim variants absent from input."""
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    # Legacy rows already satisfy the analysis-scoped Annotation and
+    from backend.app.domain.variant_manifest import outside_manifest
+
+    # Legacy rows (None) already satisfy the analysis-scoped Annotation and
     # Classification joins in review_queue; no per-row lookup is needed.
-    if manifest_variant_ids is None:
-        return
-    if any(variant.id not in manifest_variant_ids for variant, _classification in rows):
+    if outside_manifest(db, analysis, {variant.id for variant, _classification in rows}):
         raise HTTPException(status_code=409, detail="Review data references a variant absent from the analysis input")
 
 
 @router.get("/analyses/{analysis_id}/variants/{variant_id}/review", response_model=ReviewResponse)
 def get_review(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    get_accessible_analysis(analysis_id, db, principal, "review")
+    get_accessible_analysis(analysis_id, db, principal)  # everyone who works on the case may read it; decisions need a review role
     try:
         return get_review_bundle(db, analysis_id=analysis_id, variant_id=variant_id)
     except ReviewError as exc:
@@ -252,6 +321,24 @@ def propose_manual(
     except (ReviewConflictError, ReviewError, ValueError) as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/analyses/{analysis_id}/variants/{variant_id}/review/reopen")
+def reopen(analysis_id: UUID, variant_id: UUID, payload: ReopenRequest, db: Session = Depends(get_db),
+           principal: Principal = Depends(get_current_principal)):
+    """Correct an approved class before the report is signed."""
+    get_accessible_analysis(analysis_id, db, principal, "review")
+    reviewer = _reviewer(db, principal)
+    try:
+        row = reopen_classification(db, analysis_id=analysis_id, variant_id=variant_id, reviewer=reviewer, reason=payload.reason)
+        db.commit()
+    except ReviewAuthorizationError as exc:
+        db.rollback()
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except (ReviewConflictError, ReviewError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"classification_id": str(row.id), "version": row.version, "review_status": row.review_status, "review_version": row.review_version}
 
 
 @router.post("/analyses/{analysis_id}/variants/{variant_id}/review/start")
@@ -332,6 +419,9 @@ def approve(
             reviewer=reviewer,
             expected_version=payload.expected_version,
             reason=payload.reason,
+            interpretation=getattr(payload, "interpretation", None),
+            reported={"condition": payload.condition, "condition_id": payload.condition_id,
+                      "inheritance": payload.condition_inheritance, "recommendation": payload.recommendation},
         )
         resume_queued = False
         if (

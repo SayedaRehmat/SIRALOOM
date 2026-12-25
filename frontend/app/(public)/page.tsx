@@ -23,7 +23,7 @@ export default function Home() {
     ["gnomAD", "Population frequency, allele number", "التكرار السكاني وعدد الأليلات"],
     ["ClinVar · ClinGen", "Assertions, dosage, gene–disease", "التأكيدات والجرعة وعلاقة الجين بالمرض"],
     ["ACMG/AMP 2015", "Criteria with ClinGen SVI points", "المعايير مع نقاط ClinGen SVI"],
-    ["HPO · Exomiser", "Phenotype-driven prioritisation", "الترتيب حسب النمط الظاهري"],
+    ["HPO · Exomiser", "Phenotype-driven prioritization", "الترتيب حسب النمط الظاهري"],
   ];
   return (
     <SiteShell showLanguageSwitcher>
@@ -86,7 +86,7 @@ export default function Home() {
           <div className="sl-wrap">
             <div className="section-head">
               <div><p className="kicker">{L("Established methods", "منهجيات راسخة")}</p><h2 style={{ marginTop: 14 }}>{L("Built on the standards laboratories already use.", "مبني على المعايير التي تستخدمها المختبرات.")}</h2></div>
-              <p className="body">{L("SIRALOOM runs recognised tools and reference releases, records their versions, and applies published interpretation guidelines.", "يشغّل SIRALOOM أدوات ومراجع معتمدة، ويسجّل إصداراتها، ويطبّق إرشادات التفسير المنشورة.")}</p>
+              <p className="body">{L("SIRALOOM runs recognized tools and reference releases, records their versions, and applies published interpretation guidelines.", "يشغّل SIRALOOM أدوات ومراجع معتمدة، ويسجّل إصداراتها، ويطبّق إرشادات التفسير المنشورة.")}</p>
             </div>
             <div className="methods">{methods.map(([n, en, ar]) => <div key={n}><strong dir="ltr">{n}</strong><span>{L(en, ar)}</span></div>)}</div>
           </div>

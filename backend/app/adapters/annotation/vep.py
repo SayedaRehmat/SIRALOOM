@@ -32,6 +32,12 @@ from backend.app.domain.tool_execution import (
 )
 
 
+# Bounded quarantine: at most this share of a batch (and never fewer than QUARANTINE_MIN_RECORDS) may be declined
+# by VEP with a stated reason before the batch is treated as a systematic failure.
+QUARANTINE_MAX_FRACTION = 0.001
+QUARANTINE_MIN_RECORDS = 5
+
+
 def _vep_fork_count() -> int:
     import os
 
@@ -67,7 +73,19 @@ VEP_PLUGIN_SPECS: dict[str, dict[str, Any]] = {
     "REVEL": {"files": ("file",), "output_fields": ("revel",)},
     "AlphaMissense": {"files": ("file",), "output_fields": ("am_pathogenicity", "am_class")},
     "CADD": {"files": ("snv", "indels"), "output_fields": ("cadd_phred", "cadd_raw")},
+    # NMD (Ensembl, Apache-2.0, no data file): flags stop_gained/frameshift/splice variants that escape
+    # nonsense-mediated decay; an absent flag on such a variant means NMD is predicted.
+    "NMD": {"files": (), "output_fields": ("nmd",)},
 }
+
+
+# Plugins whose score files are licensed for commercial/clinical use: SpliceAI (Illumina, CC BY-NC 4.0
+# without a commercial licence) and CADD (free for non-commercial use; commercial licence via UW
+# CoMotion). The laboratory records its own licence before SIRALOOM will run them.
+LICENSED_PLUGINS = frozenset({"SpliceAI", "CADD"})
+
+
+NESTED_PLUGIN_OUTPUT = {"alphamissense": "", "spliceai": "spliceai_pred_", "cadd": "cadd_"}
 
 
 def parse_vep_plugins(toolchain: dict) -> tuple[str | None, list[dict[str, Any]]]:
@@ -106,7 +124,17 @@ def parse_vep_plugins(toolchain: dict) -> tuple[str | None, list[dict[str, Any]]
         unexpected = set(files) - set(spec["files"])
         if unexpected:
             raise VEPProviderError(f"VEP plugin {name} has unsupported file keys: {', '.join(sorted(unexpected))}.")
+        licence = dict(item.get("licence") or {})
+        if name in LICENSED_PLUGINS and (
+            str(licence.get("status") or "").upper() != "VERIFIED" or not str(licence.get("reference") or "").strip()
+        ):
+            raise VEPProviderError(
+                f"VEP plugin {name} uses licensed score files: record the laboratory's license "
+                "(licence.status VERIFIED and licence.reference) before it can run."
+            )
         plugins.append({"name": name, "module_sha256": module_sha256,
+                        **({"licence": {"status": "VERIFIED", "reference": str(licence["reference"]).strip()}}
+                           if name in LICENSED_PLUGINS else {}),
                         "files": {k: str(files[k]) for k in spec["files"]},
                         "files_sha256": {k: digests[k] for k in spec["files"]},
                         "version": str(item.get("version") or "")})
@@ -119,13 +147,28 @@ def vep_plugin_arguments(dir_plugins: str | None, plugins: list[dict[str, Any]])
     args = ["--dir_plugins", str(dir_plugins)]
     for plugin in plugins:
         params = ",".join(f"{key}={plugin['files'][key]}" for key in VEP_PLUGIN_SPECS[plugin["name"]]["files"])
-        args += ["--plugin", f"{plugin['name']},{params}"]
+        args += ["--plugin", f"{plugin['name']},{params}" if params else plugin["name"]]
     return args
+
+
+def _intergenic(record: dict[str, Any]) -> dict[str, Any]:
+    """Between genes VEP writes the scores that need no gene (CADD) under intergenic_consequences."""
+    items = record.get("intergenic_consequences")
+    return items[0] if isinstance(items, list) and items and isinstance(items[0], dict) else {}
 
 
 def plugin_predictions(transcript: dict[str, Any], plugins: list[dict[str, Any]]) -> dict[str, Any]:
     """Plugin scores from the selected transcript, keyed by plugin; VEP JSON keys are matched case-insensitively."""
     lowered = {str(k).lower(): v for k, v in (transcript or {}).items()}
+    # VEP's JSON output nests some plugin results under the plugin's name, e.g.
+    # "alphamissense": {"am_class": ..., "am_pathogenicity": ...} and
+    # "spliceai": {"DS_AG": ..., "DP_AG": ..., "SYMBOL": ...}; tab/VCF output uses flat names
+    # ("am_pathogenicity", "SpliceAI_pred_DS_AG"). Both forms are read.
+    for name, prefix in NESTED_PLUGIN_OUTPUT.items():
+        nested = lowered.get(name)
+        if isinstance(nested, dict):
+            for key, value in nested.items():
+                lowered.setdefault(f"{prefix}{str(key).lower()}", value)
     out: dict[str, Any] = {}
     for plugin in plugins:
         values = {f: lowered[f] for f in VEP_PLUGIN_SPECS[plugin["name"]]["output_fields"] if f in lowered}
@@ -174,6 +217,8 @@ class VEPProvider(ScientificResourceProvider):
         self.binary = str(toolchain.get("vep_binary") or contract.location or "vep")
         self.cache_dir = str(toolchain.get("cache_dir") or "").strip()
         self.fasta = str(toolchain.get("fasta") or "").strip()
+        # Set when the FASTA comes from the analysis's pinned reference package (its digest is already verified).
+        self.fasta_sha256: str | None = None
         self.species = str(toolchain.get("species") or "homo_sapiens")
         self.cache_version = str(toolchain.get("cache_version") or "").strip()
         self.assembly = str(toolchain.get("assembly") or "").strip()
@@ -185,6 +230,8 @@ class VEPProvider(ScientificResourceProvider):
         self.dir_plugins, self.plugins = parse_vep_plugins(toolchain)
         self._runtime_checks: dict[str, dict[str, Any]] = {}
         self.persistent_execution_service = None
+        # Set when the workflow runs several VEP processes side by side (one per partition), so each uses one CPU.
+        self.fork_override: int | None = None
         self.persistent_artifact_publisher = None
         self.persistent_execution_required = False
         self._validate_toolchain()
@@ -292,14 +339,13 @@ class VEPProvider(ScientificResourceProvider):
                 "--canonical",
                 "--symbol",
                 "--transcript_version",
-                # VEP's documented pick order (MANE Select, MANE Plus Clinical, canonical, APPRIS,
-                # TSL, biotype, CCDS, consequence rank, length) flags one consequence per variant;
-                # SIRALOOM uses it only to break ties between several MANE Select or canonical
-                # transcripts, e.g. where two genes overlap.
+                # VEP's documented pick order (MANE Select, MANE Plus Clinical, canonical, APPRIS, TSL,
+                # biotype, CCDS, consequence rank, length) flags one consequence per variant; SIRALOOM uses
+                # it only between genes the variant affects equally (see _select_display_transcript).
                 "--flag_pick",
             ]
             cmd.extend(["--assembly", build])
-            forks = _vep_fork_count()
+            forks = self.fork_override or _vep_fork_count()
             if forks > 1 and len(variants) >= 2 * forks:
                 cmd.extend(["--fork", str(forks)])
             annotation_options = ["--canonical", "--symbol", "--transcript_version", "--flag_pick"]
@@ -382,7 +428,7 @@ class VEPProvider(ScientificResourceProvider):
                         ScientificResourceBinding(
                             resource_id=f"reference-fasta:{build}",
                             version=build,
-                            sha256=tool_sha256_file(Path(self.fasta)),
+                            sha256=self.fasta_sha256 or tool_sha256_file(Path(self.fasta)),
                             assembly=build,
                             path=self.fasta,
                         ),
@@ -488,11 +534,22 @@ class VEPProvider(ScientificResourceProvider):
                 except json.JSONDecodeError as exc:
                     raise VEPProviderError("VEP returned a non-JSON record in JSON mode.") from exc
 
+            # VEP lists the records it could not annotate in <output>_warnings.txt ("line N skipped (...
+            # SIRALOOM_k ...): reason"). Keep the reason per submitted record for the quarantine decision.
+            skipped_reasons: dict[int, str] = {}
+            warnings_file = Path(f"{output_json}_warnings.txt")
+            if warnings_file.exists():
+                for warning in warnings_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                    found = re.search(r"skipped \(.*?\bSIRALOOM_(\d+)\b.*?\):\s*(.*)$", warning)
+                    if found:
+                        skipped_reasons[int(found.group(1))] = found.group(2).strip()[:300]
+
             return ProviderRawResult(
                 operation="annotate",
                 payload=records,
                 response_sha256=response_sha256,
                 metadata={
+                    "vep_skipped_reasons": skipped_reasons,
                     "observed_at": datetime.now(timezone.utc).isoformat(),
                     "command_provider": self.provider_id,
                     "assembly": build,
@@ -602,10 +659,11 @@ class VEPProvider(ScientificResourceProvider):
                 "hgvsp": selected.get("hgvsp"),
                 "canonical": bool(selected.get("canonical")),
                 "mane_select": selected.get("mane_select"),
-                **({"predictors": plugin_predictions(selected, self.plugins)} if self.plugins else {}),
+                "mane_plus_clinical": selected.get("mane_plus_clinical"),
+                **({"predictors": plugin_predictions(selected or _intergenic(record), self.plugins)} if self.plugins else {}),
                 "transcript_selection": {
                     "status": selection_status,
-                    "policy": "UNIQUE_MANE_SELECT_THEN_UNIQUE_CANONICAL_TIES_BY_VEP_PICK",
+                    "policy": "MANE_SELECT_ELSE_CANONICAL_PER_GENE_THEN_MOST_SEVERE_CONSEQUENCE",
                     "selected_transcript_id": selected.get("transcript_id"),
                 },
                 "_siraloom_annotation_provenance": {
@@ -624,11 +682,53 @@ class VEPProvider(ScientificResourceProvider):
             })
 
         expected = set(by_input_index)
-        if observed_indices != expected:
+        missing = sorted(expected - observed_indices)
+        extra = observed_indices - expected
+        skipped_reasons = result.metadata.get("vep_skipped_reasons") or {}
+        allowed = max(QUARANTINE_MIN_RECORDS, int(len(expected) * QUARANTINE_MAX_FRACTION))
+        unexplained = [index for index in missing if index not in skipped_reasons]
+        if extra or unexplained or len(missing) > allowed:
+            # Records VEP left out without saying why, or more than the bounded share, mean something systematic
+            # (wrong build, cache or input): stop instead of quietly losing variants.
             raise VEPProviderError(
                 f"VEP result set does not match the requested batch; "
-                f"missing={len(expected - observed_indices)}, extra={len(observed_indices - expected)}"
+                f"missing={len(missing)} (unexplained={len(unexplained)}, allowed={allowed}), extra={len(extra)}"
             )
+        for index in missing:
+            # Bounded quarantine: a record VEP declined, with its stated reason, is kept as an explicit
+            # "not annotated" row so it is counted, shown and reported, and the rest of the genome goes on.
+            original = by_input_index[index]
+            normalized.append({
+                "chr": original.chromosome,
+                "pos": original.position,
+                "ref": original.reference,
+                "alt": original.alternate,
+                "genome": original.genome_build,
+                "gene_symbol": None,
+                "gene": None,
+                "transcript": None,
+                "effect": "annotation_not_available",
+                "consequences": [],
+                "hgvsc": None,
+                "hgvsp": None,
+                "canonical": False,
+                "mane_select": None,
+                "annotation_quarantine": {
+                    "status": "TOOL_SKIPPED",
+                    "tool": "ensembl-vep",
+                    "reason": skipped_reasons[index],
+                },
+                "transcript_selection": {"status": "NOT_ANNOTATED", "policy": None, "selected_transcript_id": None},
+                "_siraloom_annotation_provenance": {
+                    "provider": self.provider_id,
+                    "provider_version": self.contract.provider_version,
+                    "observed_at": result.metadata.get("observed_at"),
+                    "response_sha256": result.response_sha256,
+                    "assembly": inputs.get("genome_build"),
+                    "cache_version": self.cache_version,
+                    "tool_execution_record_id": result.metadata.get("tool_execution_record_id"),
+                },
+            })
         return ProviderNormalizedResult("annotate", tuple(normalized), result.metadata)
 
     def verify_plugins(self) -> dict[str, Any]:
@@ -656,25 +756,68 @@ class VEPProvider(ScientificResourceProvider):
 
     @staticmethod
     def _select_display_transcript(transcripts: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
-        """Unique MANE Select, else unique canonical; ties are broken only by VEP's own pick flag."""
-        mane_select = [item for item in transcripts if item.get("mane_select")]
-        if len(mane_select) == 1:
-            return mane_select[0], "SELECTED_MANE_SELECT"
-        if len(mane_select) > 1:
-            picked = [item for item in mane_select if item.get("pick")]
-            if len(picked) == 1:
-                return picked[0], "SELECTED_MANE_SELECT_BY_VEP_PICK"
-            return {}, "AMBIGUOUS_MANE_SELECT"
+        """The transcript the variant is shown and classified on.
 
-        canonical = [item for item in transcripts if item.get("canonical")]
-        if len(canonical) == 1:
-            return canonical[0], "SELECTED_CANONICAL"
-        if len(canonical) > 1:
-            picked = [item for item in canonical if item.get("pick")]
+        Each gene is represented by its MANE Select transcript, else by its canonical one. About 70 disease genes have a
+        second official transcript (MANE Plus Clinical) because known disease variants are missed on the first one
+        (CACNA1C exon 8A, SCN2A, CDKN2A p14ARF): it is used when it is damaged more. When several genes are
+        represented, the one the variant damages most is used. VEP's own pick orders transcripts by quality before
+        consequence, so it can name a neighbor the variant only lies beside: CDK10 c.609-1G>A was reported as
+        "downstream of SPATA2L" and never reached the reviewer. The pick only decides between equal consequences.
+        """
+        from backend.app.domain.candidate_scope import disease_rna_promoter
+        from backend.app.domain.consequence_severity import severity
+
+        mane_select = [item for item in transcripts if item.get("mane_select")]
+        mane_genes = {_gene_of(item) for item in mane_select}
+        plus_clinical = [item for item in transcripts if item.get("mane_plus_clinical") and not item.get("mane_select")]
+        mane_genes |= {_gene_of(item) for item in plus_clinical}
+        canonical = [item for item in transcripts if item.get("canonical") and not item.get("mane_select")
+                     and not item.get("mane_plus_clinical")
+                     and _gene_of(item) not in mane_genes]
+        main = bool(mane_select or plus_clinical or canonical)
+        if not main:
+            # Only other transcripts reach here (APC promoter 1B): the gene must be named all the same.
+            canonical = [item for item in transcripts if _gene_name(item) and item.get("consequence_terms")]
+            if not canonical:
+                return {}, "NO_PREFERRED_TRANSCRIPT"
+            canonical = [item for item in canonical if "NMD_transcript_variant" not in item["consequence_terms"]] or canonical
+
+        def rank(item: dict[str, Any]) -> tuple[int, bool, int]:
+            impact, order = severity(item.get("consequence_terms"), item.get("gene_symbol") or item.get("symbol"))
+            return impact, bool(item.get("mane_select")), order
+
+        if not main:
+            best = max(map(rank, canonical))
+            return min((item for item in canonical if rank(item) == best),
+                       key=lambda item: str(item.get("transcript_id") or "")), "SELECTED_OTHER_TRANSCRIPT"
+        # Ensembl's read-through models have no gene name. Beside a named gene that contains the variant they would only
+        # hide it: CPT2 1:53210207 TGAACCC>T was shown without any gene.
+        if any(_gene_name(item) and _inside_gene(item) for item in mane_select + plus_clinical + canonical):
+            canonical = [item for item in canonical if _gene_name(item)]
+        promoter = disease_rna_promoter({"hgvs_consequences": transcripts})
+        if promoter and max(map(rank, mane_select + plus_clinical + canonical))[0] == 0:
+            # Beside every gene: the RNA gene that starts here is the one it can harm (RMRP, not its neighbour CCDC107).
+            rna = [item for item in mane_select + canonical if _gene_name(item).upper() == promoter]
+            if rna:
+                return rna[0], "SELECTED_RNA_GENE_THAT_STARTS_HERE"
+        candidates = mane_select + plus_clinical + canonical
+        best = max(map(rank, candidates))
+        chosen = [item for item in candidates if rank(item) == best]
+        kind = ("MANE_SELECT" if best[1] else
+                "MANE_PLUS_CLINICAL" if any(item.get("mane_plus_clinical") for item in chosen) else "CANONICAL")
+        if len(chosen) > 1:
+            picked = [item for item in chosen if item.get("pick")]
             if len(picked) == 1:
-                return picked[0], "SELECTED_CANONICAL_BY_VEP_PICK"
-            return {}, "AMBIGUOUS_CANONICAL"
-        return {}, "NO_PREFERRED_TRANSCRIPT"
+                return picked[0], f"SELECTED_{kind}_BY_VEP_PICK"
+            if not all(item.get("consequence_terms") for item in chosen):
+                return {}, f"AMBIGUOUS_{kind}"
+            # Equal consequences in several genes: one is shown, the others stay listed as overlapping genes.
+            return min(chosen, key=lambda item: str(item.get("transcript_id") or "")), f"SELECTED_{kind}_AMONG_EQUAL_GENES"
+        if len(candidates) == 1 or len(mane_select) == 1 and best[1] or kind == "MANE_PLUS_CLINICAL" \
+                or not mane_select and not plus_clinical and len(canonical) == 1:
+            return chosen[0], f"SELECTED_{kind}"
+        return chosen[0], f"SELECTED_{kind}_BY_CONSEQUENCE"
 
     def to_evidence(
         self,
@@ -696,9 +839,15 @@ class VEPProvider(ScientificResourceProvider):
         if not genome_build:
             raise VEPProviderError("VEP annotation requires an explicit GRCh37/GRCh38 assembly.")
         runtime_check = self.verify_local_runtime(genome_build)
+        # The same normalized allele can occur twice in one batch (found on a DRAGEN whole genome: overlapping
+        # records that normalize to one allele). Annotation depends only on the allele, so it is annotated once;
+        # the workflow stores one annotation per canonical variant.
+        unique: dict[str, CanonicalVariant] = {}
+        for variant in variants:
+            unique.setdefault(f"{variant.chromosome}:{variant.position}:{variant.reference}:{variant.alternate}", variant)
         request = self.prepare_request(
             "annotate",
-            {"variants": variants, "genome_build": context.get("genome_build") or context.get("genome")},
+            {"variants": list(unique.values()), "genome_build": context.get("genome_build") or context.get("genome")},
         )
         raw = self.execute(request)
         raw.metadata["runtime_check"] = runtime_check
@@ -1074,6 +1223,18 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _inside_gene(item: dict[str, Any]) -> bool:
+    return bool(set(item.get("consequence_terms") or []) - {"upstream_gene_variant", "downstream_gene_variant", "intergenic_variant"})
+
+
+def _gene_name(item: dict[str, Any]) -> str:
+    return str(item.get("gene_symbol") or item.get("symbol") or "")
+
+
+def _gene_of(item: dict[str, Any]) -> str:
+    return str(item.get("gene_id") or item.get("gene_symbol") or item.get("symbol") or item.get("transcript_id") or "")
 
 
 def _non_transcript_effect(record: dict) -> str:

@@ -1,4 +1,4 @@
-"""Run and read phenotype prioritisation (Exomiser) for an analysis."""
+"""Run and read phenotype prioritization (Exomiser) for an analysis."""
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -43,7 +43,7 @@ def start(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal
     try:
         run_phenotype_prioritisation_task.delay(str(run.id))
     except Exception as exc:  # broker outage: the durable run stays QUEUED for retry
-        raise HTTPException(status_code=503, detail="Prioritisation could not be queued; the request is preserved") from exc
+        raise HTTPException(status_code=503, detail="Prioritization could not be queued; the request is preserved") from exc
     return _run_dict(run)
 
 

@@ -244,7 +244,7 @@ def test_review_gate_rejects_classifications_missing_from_normalized_input_manif
 
 
 def test_reportability_gate_rejects_final_decision_for_superseded_classification():
-    from backend.app.api.v1 import workflow as workflow_api
+    from backend.app.workflows.variant import _reportability_gate_ready
 
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
@@ -276,16 +276,18 @@ def test_reportability_gate_rejects_final_decision_for_superseded_classification
         db.add(decision)
         db.commit()
 
-        assert workflow_api._reportability_gate_ready(db, seeded.analysis_id) is False
+        assert _reportability_gate_ready(db, seeded.analysis_id) is False
         decision.classification_id = latest.id
         db.commit()
-        assert workflow_api._reportability_gate_ready(db, seeded.analysis_id) is True
+        from backend.app.reporting.reportability import final_reportability_state
+
+        assert not any("reportability" in error for error in final_reportability_state(db, seeded.analysis_id)[1])
 
     engine.dispose()
 
 
 def test_reportability_gate_rejects_missing_classification_from_input_manifest():
-    from backend.app.api.v1 import workflow as workflow_api
+    from backend.app.workflows.variant import _reportability_gate_ready
 
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
@@ -308,7 +310,7 @@ def test_reportability_gate_rejects_missing_classification_from_input_manifest()
         ))
         db.commit()
 
-        assert workflow_api._reportability_gate_ready(db, seeded.analysis_id) is False
+        assert _reportability_gate_ready(db, seeded.analysis_id) is False
 
     engine.dispose()
 

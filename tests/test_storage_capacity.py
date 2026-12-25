@@ -194,3 +194,87 @@ def test_laboratory_capacity_policy_does_not_duplicate_required_issue():
 
     assert result["status"] == "BLOCKED"
     assert result["issues"].count(existing_issue) == 1
+
+
+def test_a_genome_is_refused_when_only_a_few_gigabytes_are_free(monkeypatch, tmp_path):
+    for name in ("artifact_root", "worker_scratch_root"):
+        (tmp_path / name).mkdir()
+        monkeypatch.setattr(settings, name, str(tmp_path / name))
+    monkeypatch.setattr(settings, "storage_capacity_preflight_enabled", True)
+    free = 20 * 10**9
+    monkeypatch.setattr(storage_capacity.shutil, "disk_usage", lambda _path: Usage(10**12, 10**12 - free, free))
+    genome = storage_capacity.remaining_result_bytes(4_700_000)
+    exome = storage_capacity.remaining_result_bytes(60_000)
+    assert 40e9 < genome < 60e9
+
+    refused = storage_capacity.preflight_analysis_capacity(277_000_000, result_bytes=genome)
+    assert refused["status"] == "BLOCKED"
+    assert "GB free" in refused["issues"][0]["message"]
+    assert storage_capacity.preflight_analysis_capacity(5_000_000, result_bytes=exome)["status"] == "READY"
+    # The space is already promised to a genome that is running.
+    assert storage_capacity.preflight_analysis_capacity(
+        5_000_000, result_bytes=exome, reserved_bytes=genome)["status"] == "BLOCKED"
+
+
+def test_a_resumed_analysis_only_needs_what_is_still_missing():
+    full = storage_capacity.remaining_result_bytes(1_000_000)
+    assert storage_capacity.remaining_result_bytes(1_000_000, annotated=1_000_000) < full / 3
+    assert storage_capacity.remaining_result_bytes(1_000_000, annotated=500_000) < full
+    assert storage_capacity.remaining_result_bytes(1_000_000, 1_000_000, population_done=True) == 0
+
+
+def test_reference_blocks_of_a_gvcf_are_not_counted_as_variants():
+    def records(**counts):
+        return storage_capacity.expected_variant_records({"validation": {"record_count": 90_000_000, **counts}})
+    assert records(reference_only_record_count=85_000_000, gvcf_marker_count=1) == 5_000_000
+    assert records(gvcf_marker_count=1) == storage_capacity.MAX_VARIANTS_PER_SAMPLE_GVCF
+    assert records() == 90_000_000
+    assert storage_capacity.expected_variant_records({}) == 0
+
+
+def test_cases_refused_for_space_start_by_themselves_oldest_first(monkeypatch):
+    """Found by a live check: a case refused for lack of space stayed blocked for ever."""
+    from datetime import datetime, timedelta, timezone
+    from uuid import uuid4
+
+    from fastapi import HTTPException
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.api.v1 import analyses
+    from backend.app.infrastructure.db.models import Analysis, Base, Case, Organization
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    org, case_id, begin = uuid4(), uuid4(), datetime(2026, 1, 1, tzinfo=timezone.utc)
+    no_space = {"capacity_preflight": {"status": "BLOCKED"}}
+    rows = {
+        "newer": ("BLOCKED", no_space, 3), "older": ("BLOCKED", no_space, 1), "refused": ("BLOCKED", no_space, 2),
+        "scientific": ("BLOCKED", {"capacity_preflight": {"status": "READY"}}, 0), "cancelled": ("CANCELLED", no_space, 0),
+    }
+    ids = {name: uuid4() for name in rows}
+    with Session(engine) as db:
+        db.add(Organization(id=org, name="Lab"))
+        db.add(Case(id=case_id, organization_id=org, case_identifier="C", status="OPEN", created_by=uuid4()))
+        for name, (status, configuration, day) in rows.items():
+            db.add(Analysis(id=ids[name], case_id=case_id, reference_build="GRCh38", status=status, workflow_id="w",
+                            workflow_version="1", analysis_type="SNV_INDEL", configuration=configuration,
+                            created_at=begin + timedelta(days=day)))
+        db.commit()
+        tried = []
+
+        def start(_db, analysis, organization_id):
+            tried.append(analysis.id)
+            assert organization_id == org
+            if analysis.id == ids["refused"]:
+                raise HTTPException(status_code=409, detail="another check")
+            return {"status": "QUEUED"}
+
+        monkeypatch.setattr(analyses, "start_analysis_run", start)
+        assert analyses.start_waiting_analyses(db) == [str(ids["older"]), str(ids["newer"])]
+        assert tried == [ids["older"], ids["refused"], ids["newer"]]
+
+
+def test_the_real_reason_is_not_hidden_behind_a_settings_message():
+    capacity = {"status": "BLOCKED", "issues": [{"code": "INSUFFICIENT_STORAGE_CAPACITY", "message": "x"}]}
+    assert storage_capacity.enforce_laboratory_capacity_policy(capacity, is_laboratory=True) is capacity

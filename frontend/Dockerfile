@@ -32,10 +32,12 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
+# npm is only needed to build; what is not there cannot be attacked and needs no update.
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn*
 RUN addgroup -S -g 10001 siraloom && adduser -S -u 10001 -G siraloom siraloom
 COPY --from=builder --chown=10001:10001 /app/frontend/.next/standalone ./
 COPY --from=builder --chown=10001:10001 /app/frontend/.next/static ./.next/static
-RUN mkdir -p public && chown 10001:10001 public
+COPY --from=builder --chown=10001:10001 /app/frontend/public ./public
 USER 10001:10001
 EXPOSE 3000
 CMD ["node", "server.js"]

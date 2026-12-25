@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import contextlib
+import gzip
 import hashlib
-from collections import defaultdict
+from collections import defaultdict, deque
 import json
+import re
+import os
 import shutil
 import tempfile
+import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
-from uuid import UUID, uuid5
+from typing import Any
+from uuid import UUID, uuid4, uuid5
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,7 +26,7 @@ from backend.app.acmg.source_assertions import persist_clingen_source_assertions
 from backend.app.adapters.annotation.genebe import GeneBeError, GeneBeProvider
 from backend.app.adapters.annotation.genebe_normalizer import normalize_gene_be_variant
 from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
-from backend.app.adapters.annotation.vep import VEPProviderError
+from backend.app.adapters.annotation.vep import VEPProvider, VEPProviderError
 from backend.app.adapters.clingen.gene_disease_validity import (
     ClinGenGeneDiseaseValidityError,
     ClinGenGeneDiseaseValidityProvider,
@@ -33,6 +39,7 @@ from backend.app.adapters.evidence.clinvar import ClinVarProviderError, ClinVarV
 from backend.app.adapters.phenotype.hpo_obo import HPOOntologyError
 from backend.app.adapters.phenotype.hpoa import HPOAError
 from backend.app.adapters.population.gnomad import (
+    LocalGnomADTabixProvider,
     GnomADGraphQLProvider,
     GnomADProviderError,
     PopulationObservationData,
@@ -45,7 +52,12 @@ from backend.app.application.analysis import validate_analysis_input_artifact
 from backend.app.auth.authorization import get_analysis_variant_ids
 from backend.app.config import settings
 from backend.app.domain.artifact_integrity import verify_artifact_file
+from backend.app.domain.candidate_scope import SAME_CODON_CHANGE, can_be_candidate, scope_facts
+from backend.app.domain.neighbour_variants import CodonPairs
+from backend.app.domain.variant_manifest import outside_manifest, partition_span
 from backend.app.domain.enums import AnalysisStatus, StepStatus
+from backend.app.infrastructure.db.bulk import bulk_insert, copy_insert
+from backend.app.workflows.partition_work import PreparedAnnotation, population_chunk
 from backend.app.domain.local_uri import local_path_from_uri
 from backend.app.domain.normalization import (
     NormalizationError,
@@ -53,12 +65,16 @@ from backend.app.domain.normalization import (
     iter_normalized_vcf,
 )
 from backend.app.domain.persistent_tool_executor import PersistentToolExecutionService
+from backend.app.acmg.assessment_service import protein_change
+from backend.app.adapters.evidence.hgmd import HGMDProfessionalVCFProvider, HGMDProviderError
+from backend.app.adapters.evidence.omim import OMIMGeneMap2Provider, OMIMProviderError
 from backend.app.domain.profile_runtime_resources import (
     ProfileRuntimeResourceError,
     resolve_profile_runtime_resource,
     resolve_profile_runtime_resources,
 )
 from backend.app.domain.provider_registry import ProviderRegistryError, register_builtin_providers
+from backend.app.domain.predictor_coverage import batch_counts
 from backend.app.domain.reanalysis import (
     STEP_ORDER,
     mark_reanalysis_completed,
@@ -85,7 +101,10 @@ from backend.app.domain.storage_profiles import (
     artifact_store_for_organization,
     artifact_store_for_uri,
 )
+from backend.app.domain.sample_call import combine_repeated_records
 from backend.app.domain.variant_identity import canonical_key, normalize_build, stable_variant_uuid
+from backend.app.domain.file_check import earlier_profile
+from backend.app.domain.record_sieve import sieve_summary, sieve_vcf
 from backend.app.domain.vcf_tools import (
     MULTIALLELIC_OVERLAP_POLICY,
     VCFToolError,
@@ -96,12 +115,14 @@ from backend.app.domain.vcf_tools import (
 from backend.app.domain.vcf_validation import (
     StrictVCFValidationError,
     validate_vcf_reference_alleles,
-    validate_vcf_strict,
 )
 from backend.app.domain.workflow_decision import OutcomeKind, WorkflowAction, decide_step_outcome
 from backend.app.domain.workflow_decision_persistence import record_workflow_decision
 from backend.app.infrastructure.artifacts.store import ArtifactStore
 from backend.app.infrastructure.audit.service import AuditService
+from backend.app.infrastructure.db.probe import variant_rows
+from backend.app.infrastructure.db.connection_loss import raise_if_database_lost
+from backend.app.infrastructure.db.execution_lock import raise_if_execution_lock_lost
 from backend.app.infrastructure.db.models import (
     ACMGAssessment,
     Analysis,
@@ -217,6 +238,7 @@ class AnalysisCancelled(BaseException):
 
 
 def _raise_if_cancel_requested(db: Session, analysis_id: UUID) -> None:
+    raise_if_execution_lock_lost()
     status = db.scalar(select(Analysis.status).where(Analysis.id == analysis_id))
     if status in {AnalysisStatus.CANCEL_REQUESTED, AnalysisStatus.CANCELLED}:
         raise AnalysisCancelled(str(analysis_id))
@@ -345,6 +367,46 @@ def _resources_by_ids(db: Session, resource_ids) -> dict[UUID, Resource]:
     }
 
 
+def _population_gaps_of_chunks(db: Session, analysis_id, resource_id) -> tuple[int, int, list[str]] | None:
+    """(annotated variants, how many have no frequency, examples) from the counts kept with each stored chunk.
+
+    None when a chunk has no counts (stored by an older version) or the chunks do not hold exactly the annotated
+    variants; then the stored rows are read. For a genome that is a read of the whole table, 5 to 10 minutes.
+    """
+    annotated = (_step(db, analysis_id, "annotate").metadata_json or {}).get("count")
+    chunks = {key: metadata or {} for key, metadata in db.execute(
+        select(ResourceExecutionRecord.batch_key, ResourceExecutionRecord.metadata_json).where(
+            ResourceExecutionRecord.analysis_id == analysis_id,
+            ResourceExecutionRecord.step_id == "population",
+            ResourceExecutionRecord.resource_id == UUID(str(resource_id)),
+            ResourceExecutionRecord.status == "SUCCEEDED",
+        ).order_by(ResourceExecutionRecord.started_at)).all()}
+    if not chunks or any("without_frequency" not in m or "variant_count" not in m for m in chunks.values()):
+        return None
+    if sum(int(m["variant_count"]) for m in chunks.values()) != annotated:
+        return None
+    examples = [v for m in chunks.values() for v in m.get("without_frequency_examples") or []]
+    return annotated, sum(int(m["without_frequency"]) for m in chunks.values()), examples[:MAX_LISTED_VARIANTS]
+
+
+def _population_gaps_of_database(db: Session, analysis_id) -> tuple[int, int, list[str]]:
+    annotated = set(db.scalars(
+        select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id).distinct()
+    ).all())
+    known = set(db.scalars(
+        select(PopulationObservation.variant_id)
+        .where(
+            PopulationObservation.analysis_id == analysis_id,
+            PopulationObservation.availability == "AVAILABLE",
+            PopulationObservation.allele_frequency.is_not(None),
+            PopulationObservation.allele_number.is_not(None),
+        )
+        .distinct()
+    ).all())
+    missing = sorted(str(variant_id) for variant_id in annotated - known)
+    return len(annotated), len(missing), missing[:MAX_LISTED_VARIANTS]
+
+
 def _require_population_resource_rows(
     db: Session,
     *,
@@ -428,13 +490,62 @@ def _succeeded_evidence_execution(
     )
 
 
-def _batch_key(start: int, end: int) -> str:
-    return f"{start}:{end}"
+def _batch_key(start: int, end: int, prefix: str = "") -> str:
+    return f"{prefix}{start}:{end}"
 
 
-def _batch_checkpoint(step: WorkflowStep, start: int, end: int) -> dict:
+SCOPED_BATCH_PREFIX = "scoped:"
+MAX_LISTED_VARIANTS = 100
+
+
+def _scoped_annotation_ids(db: Session, analysis_id, scope) -> tuple[list, str]:
+    """Annotation ids to process, in (created_at, id) order, and the batch-key prefix for them.
+
+    Evidence building and ACMG assessment only act on clinical candidates. Iterating every annotation of a
+    genome in batches of 250 loaded about 19,000 batches of full rows and rewrote the step's checkpoint JSON
+    (growing with every batch) twice per batch: hours of work and gigabytes of database churn for a few
+    thousand candidates. With a candidate set only the candidates' annotations are batched; their batch keys
+    carry their own prefix so a checkpoint written for all-annotation positions is never taken for them.
+    Without a candidate set (all variants in scope) the list and keys are exactly as before.
+    """
+    rows = db.execute(
+        select(Annotation.id, Annotation.variant_id)
+        .where(Annotation.analysis_id == analysis_id)
+        .order_by(Annotation.created_at, Annotation.id)
+        .execution_options(yield_per=5000)
+    )
+    if scope is None or scope.variant_ids is None:
+        return [row[0] for row in rows], ""
+    return [row[0] for row in rows if row[1] in scope.variant_ids], SCOPED_BATCH_PREFIX
+
+
+def _installed_as(version: str, release: str) -> bool:
+    """The setup page numbers a release that is installed again: 2026-12-09, then 2026-12-09-2."""
+    return version == release or bool(re.fullmatch(re.escape(release) + r"-\d{1,3}", str(version)))
+
+
+def _hpoa_gene_diseases(db: Session, annotation_ids: list, *, hpoa_provider: Any, omim_source: dict | None) -> list[dict[str, str]]:
+    """The disease identifiers of every candidate gene: {"gene", "disease_id"}."""
+    genes: set[str] = set()
+    for start in range(0, len(annotation_ids), 1000):
+        for payload in db.scalars(select(Annotation.payload).where(Annotation.id.in_(annotation_ids[start:start + 1000]))):
+            symbol = (((payload or {}).get("normalized") or {}).get("gene") or {}).get("symbol")
+            if symbol:
+                genes.add(str(symbol))
+    out: dict[tuple[str, str], dict[str, str]] = {}
+    for gene in sorted(genes):
+        diseases = list(hpoa_provider.diseases_of_gene(gene))
+        if omim_source is not None:
+            diseases += [f"OMIM:{x.phenotype_mim}" for x in omim_source["provider"].query_gene(gene=gene)
+                         if x.phenotype_mim and x.relationship in {"DISEASE", "PROVISIONAL"}]
+        for disease in diseases:
+            out.setdefault((gene, disease), {"gene": gene, "disease_id": disease, "found_by": "GENE"})
+    return list(out.values())
+
+
+def _batch_checkpoint(step: WorkflowStep, start: int, end: int, prefix: str = "") -> dict:
     batches = (step.metadata_json or {}).get("batches") or {}
-    return dict(batches.get(_batch_key(start, end)) or {})
+    return dict(batches.get(_batch_key(start, end, prefix)) or {})
 
 
 def _save_batch_checkpoint(
@@ -447,10 +558,11 @@ def _save_batch_checkpoint(
     attempt: int | None = None,
     metadata: dict | None = None,
     commit: bool = True,
+    prefix: str = "",
 ) -> None:
     current = dict(step.metadata_json or {})
     batches = dict(current.get("batches") or {})
-    key = _batch_key(start, end)
+    key = _batch_key(start, end, prefix)
     item = dict(batches.get(key) or {})
     item["start"] = start
     item["end"] = end
@@ -474,9 +586,9 @@ def _completed_batch_keys(step: WorkflowStep) -> set[str]:
     batches = (step.metadata_json or {}).get("batches") or {}
     return {k for k, v in batches.items() if (v or {}).get("status") == "SUCCEEDED"}
 
-def _completed_acmg_batch_outcome_counts(step: WorkflowStep, start: int, end: int) -> tuple[int, int]:
+def _completed_acmg_batch_outcome_counts(step: WorkflowStep, start: int, end: int, prefix: str = "") -> tuple[int, int]:
     """Restore human-review/blocking counters from a durable successful batch checkpoint."""
-    checkpoint = _batch_checkpoint(step, start, end)
+    checkpoint = _batch_checkpoint(step, start, end, prefix)
     return (
         int(checkpoint.get("requires_review", 0) or 0),
         int(checkpoint.get("blocked", 0) or 0),
@@ -553,47 +665,33 @@ def _ensure_annotation_request_fingerprint(
     return fingerprint
 
 
-def _persist_annotation_response_checkpoint(
-    db: Session,
-    artifacts: ArtifactStore,
-    *,
-    analysis: Analysis,
-    step: WorkflowStep,
-    start: int,
-    end: int,
-    payloads: list[dict],
-    resource: Resource,
-    provider_id: str,
-    provider_version: str,
-) -> Artifact:
-    """Durably store a provider response before attempting annotation-row persistence.
-
-    The artifact reference and batch checkpoint are committed together. On retry,
-    the workflow can replay the exact received payload instead of issuing a second
-    provider request after a crash between response receipt and annotation writes.
-    """
+def _annotation_response_provenance(payloads: list[dict], provider_id: str, provider_version: str) -> dict:
+    """The provenance shared by every record of one provider response; inconsistent records are refused."""
     if not isinstance(payloads, list) or not payloads or not all(isinstance(x, dict) for x in payloads):
         raise ValueError("Annotation provider response must be a non-empty list of objects.")
-    provenances = [
-        item.get("_siraloom_annotation_provenance")
-        for item in payloads
-    ]
+    provenances = [item.get("_siraloom_annotation_provenance") for item in payloads]
     if any(not isinstance(item, dict) for item in provenances):
         raise ValueError("Annotation response record is missing provider provenance.")
     provenance = provenances[0]
-    request_fingerprint = provenance.get("request_fingerprint")
-    response_sha256 = provenance.get("response_sha256")
     if any(
         item.get("provider") != provider_id
         or item.get("provider_version") != provider_version
-        or item.get("request_fingerprint") != request_fingerprint
-        or item.get("response_sha256") != response_sha256
+        or item.get("request_fingerprint") != provenance.get("request_fingerprint")
+        or item.get("response_sha256") != provenance.get("response_sha256")
         for item in provenances
     ):
         raise ValueError("Annotation response records have inconsistent provider provenance.")
-    if not request_fingerprint or not response_sha256:
+    if not provenance.get("request_fingerprint") or not provenance.get("response_sha256"):
         raise ValueError("Annotation response is missing its request/response fingerprint.")
-    response_material = {
+    return provenance
+
+
+def _write_annotation_response(
+    payloads: list[dict], provenance: dict, *, directory: Path, analysis, start: int, end: int, resource,
+    provider_id: str, provider_version: str,
+) -> Path:
+    """The provider response as the (gzip) file the replay checkpoint stores: plain JSON was 40 GB for a genome."""
+    text = json.dumps({
         "schema_version": 1,
         "analysis_id": str(analysis.id),
         "batch_key": _batch_key(start, end),
@@ -604,25 +702,58 @@ def _persist_annotation_response_checkpoint(
         "request_fingerprint": provenance["request_fingerprint"],
         "response_sha256": provenance["response_sha256"],
         "payloads": payloads,
-    }
-    with NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        prefix="siraloom-annotation-response-",
-        suffix=".json",
-        delete=False,
-    ) as handle:
-        temp_path = Path(handle.name)
-        json.dump(response_material, handle, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    with NamedTemporaryFile(prefix="siraloom-annotation-response-", dir=directory, suffix=".json.gz",
+                            delete=False) as handle:
+        handle.write(gzip.compress(text.encode("utf-8"), compresslevel=1, mtime=0))
+        return Path(handle.name)
+
+
+def _quarantined_records(payloads: list) -> list[dict]:
+    return [
+        {"chr": item.get("chr"), "pos": item.get("pos"), "ref": item.get("ref"), "alt": item.get("alt"),
+         "reason": (item.get("annotation_quarantine") or {}).get("reason")}
+        for item in payloads if isinstance(item, dict) and item.get("annotation_quarantine")
+    ][:200]
+
+
+def _persist_annotation_response_checkpoint(
+    db: Session,
+    artifacts: ArtifactStore,
+    *,
+    analysis: Analysis,
+    step: WorkflowStep,
+    start: int,
+    end: int,
+    payloads: list[dict] | None,
+    resource: Resource,
+    provider_id: str,
+    provider_version: str,
+    prepared=None,
+) -> Artifact:
+    """Durably store a provider response before attempting annotation-row persistence.
+
+    The artifact reference and batch checkpoint are committed together. On retry,
+    the workflow can replay the exact received payload instead of issuing a second
+    provider request after a crash between response receipt and annotation writes.
+    """
+    if prepared is not None:
+        provenance, temp_path = prepared.provenance, Path(prepared.response_path)
+    else:
+        provenance = _annotation_response_provenance(payloads, provider_id, provider_version)
+        temp_path = _write_annotation_response(
+            payloads, provenance, directory=analysis_scratch_dir(analysis.id), analysis=analysis, start=start, end=end,
+            resource=resource, provider_id=provider_id, provider_version=provider_version,
+        )
     try:
         artifact = artifacts.put_file(
             db=db,
             case_id=analysis.case_id,
             analysis_id=analysis.id,
             source_path=temp_path,
-            filename=f"annotation-response-{start}-{end}.json",
+            filename=f"annotation-response-{start}-{end}.json.gz",
             artifact_type="ANNOTATION_PROVIDER_RESPONSE",
-            media_type="application/json",
+            media_type="application/gzip",
             genome_build=analysis.reference_build,
             validation_status="VALIDATED",
             metadata={
@@ -699,8 +830,9 @@ def _load_annotation_response_checkpoint(
     path = _materialize_artifact_for_worker(db, artifact, temporary_paths)
     if sha256_file(path) != artifact.sha256:
         raise RuntimeError("Persisted annotation response artifact failed SHA-256 verification.")
-    with path.open("r", encoding="utf-8") as handle:
-        response = json.load(handle)
+    stored = path.read_bytes()
+    # Responses stored before compression are plain JSON.
+    response = json.loads(gzip.decompress(stored) if stored[:2] == b"\x1f\x8b" else stored)
     if (
         response.get("schema_version") != 1
         or response.get("analysis_id") != str(analysis.id)
@@ -824,14 +956,13 @@ def _apply_reanalysis_reuse(db: Session, analysis: Analysis) -> None:
                         referenced_ids.add(UUID(str(raw_id)))
                     except (TypeError, ValueError):
                         continue
-        for partition in db.scalars(select(AnalysisPartition).where(
+        referenced_ids.update(db.scalars(select(AnalysisPartition.input_artifact_id).where(
             AnalysisPartition.analysis_id == parent_id,
+            AnalysisPartition.input_artifact_id.is_not(None),
             AnalysisPartition.step_id.in_([
                 name for name, order in WORKFLOW_STEPS if order <= max_order
             ]),
-        )).all():
-            if partition.input_artifact_id is not None:
-                referenced_ids.add(partition.input_artifact_id)
+        ).distinct()).all())
 
         pending_artifact_ids = list(referenced_ids)
         while pending_artifact_ids:
@@ -944,17 +1075,19 @@ def _apply_reanalysis_reuse(db: Session, analysis: Analysis) -> None:
                     partition.input_artifact_id = UUID(mapped)
                     db.add(partition)
 
-        for src in db.scalars(select(AnalysisPartition).where(
+        for src_id in db.scalars(select(AnalysisPartition.id).where(
             AnalysisPartition.analysis_id == parent_id,
             AnalysisPartition.step_id == "normalize",
         ).order_by(AnalysisPartition.ordinal)).all():
+            # One at a time and forgotten again: the partitions of a genome are gigabytes.
+            src = db.get(AnalysisPartition, src_id)
             exists = db.scalar(select(AnalysisPartition.id).where(
                 AnalysisPartition.analysis_id == analysis.id,
                 AnalysisPartition.step_id == "normalize",
                 AnalysisPartition.partition_key == src.partition_key,
             ))
             if not exists:
-                db.add(AnalysisPartition(
+                copied = AnalysisPartition(
                     id=uuid4(), analysis_id=analysis.id, step_id="normalize",
                     partition_key=src.partition_key, ordinal=src.ordinal,
                     record_start=src.record_start, record_end=src.record_end,
@@ -964,9 +1097,14 @@ def _apply_reanalysis_reuse(db: Session, analysis: Analysis) -> None:
                     and str(src.input_artifact_id) in artifact_id_map
                     else src.input_artifact_id,
                     metadata_json={**(src.metadata_json or {}), "reused_from_analysis_id": str(parent_id)},
+                    call_details=src.call_details, span=src.span,
                     resource_class=src.resource_class, cpu_request=src.cpu_request,
                     memory_mb=src.memory_mb, attempt=src.attempt,
-                ))
+                )
+                db.add(copied)
+                db.flush()
+                db.expunge(copied)
+            db.expunge(src)
 
     reanalysis["reuse_applied"] = True
     config["reanalysis"] = reanalysis
@@ -1007,6 +1145,13 @@ def mark_step(
 ) -> None:
     if status == StepStatus.RUNNING:
         _raise_if_cancel_requested(db, step.analysis_id)
+    if status == StepStatus.FAILED and error_message and _is_storage_full(RuntimeError(error_message)):
+        # Hazard D4, whichever tool reported it: the laboratory reads what to do, not an error number.
+        status, error_code, error_message = StepStatus.RESOURCE_FAILURE, "STORAGE_FULL", storage_full_message("disk", error_message)
+    if status in {StepStatus.FAILED, StepStatus.RESOURCE_FAILURE}:
+        # A part that was running keeps its share of the machine for the length of its lease (15 minutes):
+        # after a failure every other analysis of the laboratory would wait for it.
+        release_running_partitions(db, step.analysis_id)
     now = _now()
     previous = step.status
     step.status = status
@@ -1071,6 +1216,182 @@ def _apply_scientific_limitation(
     )
 
 
+def _annotation_parallelism(analysis, db=None) -> int:
+    """How many heavy processes this analysis may run side by side right now: its share of this machine."""
+    configured = (analysis.configuration or {}).get("annotation_parallelism")
+    if configured:
+        return max(1, int(configured))
+    from backend.app.infrastructure.cpu_budget import analysis_share
+
+    running = settings.celery_concurrency
+    if db is not None:
+        running = db.scalar(select(func.count(Analysis.id)).where(Analysis.status == AnalysisStatus.RUNNING)) or 1
+    return analysis_share(running, settings.celery_concurrency)
+
+
+def _annotation_prefetcher(db, analysis, provider, genome, batch_limit, batch_iterator, resource=None):
+    """Yield (start, batch, future) with the VEP work of the next partitions already running in parallel.
+
+    Annotation of a genome is thousands of independent partitions, each one VEP process; run one after another
+    they used one CPU (4 h 16 min for a DeepVariant HG002 genome on the lab). Up to N partitions are annotated
+    ahead in worker threads (each a separate VEP process with one fork), while the main loop keeps persisting,
+    checkpointing and leasing partitions strictly in order exactly as before. Partitions already complete (a
+    resumed analysis) are not re-annotated. Governed persistent execution (an assigned execution environment)
+    keeps the sequential path: its execution records are written through the database session.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    workers = _annotation_parallelism(analysis, db)
+    configuration = analysis.configuration or {}
+    governed = bool(configuration.get("execution_environment_registration_id")
+                    or configuration.get("require_persistent_tool_execution"))
+    if workers <= 1 or governed or getattr(provider, "provider_id", "") != "VEP":
+        for start, batch in batch_iterator:
+            yield start, batch, None
+        return
+    done = {
+        key for key, status in db.execute(
+            select(AnalysisPartition.partition_key, AnalysisPartition.status).where(
+                AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "annotate",
+            )
+        ).all() if status == "SUCCEEDED"
+    }
+    pending: deque = deque()
+    if resource is not None and type(provider) is VEPProvider:
+        # The tool, the reading of its output and the building of rows all run in helper processes; this
+        # process only stores. The share is asked for again per partition: it grows when a neighbour finishes.
+        from backend.app.infrastructure.cpu_budget import machine_processes
+        from backend.app.infrastructure.helper_pool import HelperPool
+
+        context = {
+            "analysis_id": analysis.id, "reference_build": analysis.reference_build, "genome": genome,
+            "batch_limit": batch_limit, "scratch": str(analysis_scratch_dir(analysis.id)),
+            "resource": {name: getattr(resource, name) for name in ("id", "name", "version", "checksum")},
+        }
+        with HelperPool(max(workers, machine_processes()), shared=provider) as pool:
+            for start, batch in batch_iterator:
+                future = None if _batch_key(start, start + len(batch)) in done else pool.submit(
+                    "backend.app.workflows.partition_work:annotate_partition", batch, start, context)
+                pending.append((start, batch, future))
+                while len(pending) > _annotation_parallelism(analysis, db) + 1:
+                    yield pending.popleft()
+            while pending:
+                yield pending.popleft()
+        return
+    provider.fork_override = 1
+    try:
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="siraloom-vep") as pool:
+            try:
+                for start, batch in batch_iterator:
+                    key = _batch_key(start, start + len(batch))
+                    future = None if key in done else pool.submit(
+                        _annotate_in_provider_batches, provider, batch, genome, batch_limit,
+                    )
+                    pending.append((start, batch, future))
+                    if len(pending) > workers:
+                        yield pending.popleft()
+                while pending:
+                    yield pending.popleft()
+            finally:
+                for _, _, future in pending:
+                    if future is not None:
+                        future.cancel()
+    finally:
+        provider.fork_override = None   # after the pool has finished: running calls keep one fork
+
+
+TRIAL_PER_STRATUM = 20
+TRIAL_MAX_RECORDS = 2000
+
+
+def _variant_class(variant) -> str:
+    ref, alt = len(variant.reference), len(variant.alternate)
+    if ref == 1 and alt == 1:
+        return "SNV"
+    if ref < alt:
+        return "INSERTION"
+    if ref > alt:
+        return "DELETION"
+    return "COMPLEX"
+
+
+def _trial_extract(source, target: Path) -> Path:
+    """Header and the first lines of every chromosome x variant class; some spare, as calls without the allele drop out."""
+    kept: dict[tuple, int] = {}
+    opener = gzip.open if str(source).endswith((".gz", ".bgz")) else open
+    with opener(source, "rb") as lines, open(target, "wb") as out:
+        for line in lines:
+            if line.startswith(b"#"):
+                out.write(line)
+                continue
+            fields = line.split(b"\t", 5)
+            if len(fields) < 5:
+                continue
+            ref, alt = len(fields[3]), len(fields[4])
+            stratum = (fields[0], ref == 1 and alt == 1, ref < alt, ref > alt)
+            if kept.get(stratum, 0) < 10 * TRIAL_PER_STRATUM:
+                kept[stratum] = kept.get(stratum, 0) + 1
+                out.write(line)
+    return target
+
+
+def _annotation_trial(provider, normalized_path, reference_build, genome, provider_limit, *, sample_name=None) -> dict:
+    """Annotate a stratified sample (every chromosome x variant class) before the full run; never raises."""
+    started = time.monotonic()
+    sample: list = []
+    per_stratum: dict[tuple[str, str], int] = {}
+    with tempfile.TemporaryDirectory(prefix="siraloom-trial-") as scratch:
+        # Only the chosen lines are read in full: parsing a whole genome for 1,440 records took 8 minutes.
+        extract = _trial_extract(normalized_path, Path(scratch) / "trial.vcf")
+        for _, batch in _iter_variant_batches(extract, reference_build, 5000, sample_name=sample_name):
+            for variant in batch:
+                stratum = (str(variant.chromosome), _variant_class(variant))
+                if per_stratum.get(stratum, 0) >= TRIAL_PER_STRATUM:
+                    continue
+                per_stratum[stratum] = per_stratum.get(stratum, 0) + 1
+                sample.append(variant)
+    sample = sample[:TRIAL_MAX_RECORDS]
+    saved = (getattr(provider, "persistent_execution_service", None),
+             getattr(provider, "persistent_execution_required", False))
+    try:
+        # The trial's output is discarded, so it runs as a plain tool call, not a governed execution record.
+        provider.persistent_execution_service = None
+        provider.persistent_execution_required = False
+        payloads = _annotate_in_provider_batches(provider, sample, genome, provider_limit) if sample else []
+        status, error = "PASSED", None
+    except Exception as exc:  # the trial reports any failure instead of crashing the step
+        payloads, status, error = [], "FAILED", str(exc)[:1000]
+        failing = _chromosomes_that_fail(provider, sample, genome)
+        if failing:
+            error = (f"only chromosome {', '.join(failing)} fails, the others can be annotated: the installed annotation data "
+                     f"may not contain it. {error}")[:1000]
+    finally:
+        provider.persistent_execution_service, provider.persistent_execution_required = saved
+    quarantined = sum(1 for item in payloads if isinstance(item, dict) and item.get("annotation_quarantine"))
+    return {
+        "status": status,
+        "error": error,
+        "sampled": len(sample),
+        "strata": len(per_stratum),
+        "quarantined": quarantined,
+        "seconds": round(time.monotonic() - started, 1),
+    }
+
+
+def _chromosomes_that_fail(provider, sample: list, genome: str) -> list[str]:
+    """After a failed trial: one variant of each chromosome alone. Empty when all fail or none does (then it is not the chromosome)."""
+    first: dict[str, Any] = {}
+    for variant in sample:
+        first.setdefault(str(variant.chromosome), variant)
+    failing = []
+    for chromosome, variant in first.items():
+        try:
+            provider.annotate([variant], {"genome": genome})
+        except Exception:  # noqa: BLE001 - which chromosome fails is the question
+            failing.append(chromosome)
+    return failing if len(failing) < len(first) else []
+
+
 def _annotate_in_provider_batches(provider, batch: list, genome: str, provider_limit: int) -> list:
     """Annotate one partition, splitting it into provider-sized requests when needed."""
     limit = max(1, int(provider_limit))
@@ -1128,12 +1449,18 @@ def _bind_composite_annotation_response(payloads: list, parts: list[dict]) -> st
 
 def _ensure_execution_partitions(db: Session, analysis_id: UUID, source_step: str, target_step: str) -> None:
     """Clone the normalized manifest into an independently leased execution plan."""
-    source = db.scalars(
-        select(AnalysisPartition).where(
+    # Never the partitions' contents: those of a genome are gigabytes, and this runs on every start and resume.
+    source = db.execute(
+        select(
+            AnalysisPartition.id, AnalysisPartition.partition_key, AnalysisPartition.ordinal,
+            AnalysisPartition.record_start, AnalysisPartition.record_end, AnalysisPartition.variant_count,
+            AnalysisPartition.input_artifact_id,
+        ).where(
             AnalysisPartition.analysis_id == analysis_id,
             AnalysisPartition.step_id == source_step,
         ).order_by(AnalysisPartition.ordinal)
     ).all()
+    genome_build = db.scalar(select(Analysis.reference_build).where(Analysis.id == analysis_id))
     existing = db.scalar(
         select(func.count(AnalysisPartition.id)).where(
             AnalysisPartition.analysis_id == analysis_id,
@@ -1155,11 +1482,60 @@ def _ensure_execution_partitions(db: Session, analysis_id: UUID, source_step: st
             record_start=src.record_start, record_end=src.record_end,
             variant_count=src.variant_count, status="READY",
             input_artifact_id=src.input_artifact_id,
-            metadata_json={"source_partition": str(src.id), "genome_build": (src.metadata_json or {}).get("genome_build")},
+            metadata_json={"source_partition": str(src.id), "genome_build": genome_build},
         )
         configure_partition(part, settings.partition_default_resource_class)
         db.add(part)
     db.commit()
+
+
+def _persist_canonical_variants(db: Session, batch: list, reference_build: str) -> list[UUID]:
+    """Canonical Variant ids for one partition, in batch order, creating missing rows in bulk.
+
+    One lookup and (on PostgreSQL) one INSERT ... ON CONFLICT DO NOTHING per partition instead of a
+    query and flush per variant: a whole genome has millions of records. Concurrent analyses that
+    insert the same variant are safe because the canonical key is unique and existing ids are kept.
+    """
+    import hashlib
+
+    keys = [canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate) for v in batch]
+    unique_keys = list(dict.fromkeys(keys))
+    ids: dict[str, UUID] = {}
+    for chunk_start in range(0, len(unique_keys), 1000):
+        chunk = unique_keys[chunk_start:chunk_start + 1000]
+        ids.update(db.execute(select(Variant.canonical_key, Variant.id).where(Variant.canonical_key.in_(chunk))).all())
+    by_key = {}
+    for v, key in zip(batch, keys):
+        if key not in ids and key not in by_key:
+            by_key[key] = {
+                "id": stable_variant_uuid(key), "genome_build": reference_build, "chromosome": v.chromosome,
+                "position": v.position, "reference": v.reference, "alternate": v.alternate,
+                "normalization_status": "NORMALIZED", "canonical_key": key,
+                "identifiers": {"canonical_key_sha256": hashlib.sha256(key.encode()).hexdigest()},
+            }
+    if by_key:
+        if db.get_bind().dialect.name == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+            now = _now()
+            db.execute(pg_insert(Variant).values([{**row, "created_at": now} for row in by_key.values()])
+                       .on_conflict_do_nothing())
+            missing = list(by_key)
+            for chunk_start in range(0, len(missing), 1000):
+                chunk = missing[chunk_start:chunk_start + 1000]
+                ids.update(db.execute(select(Variant.canonical_key, Variant.id).where(Variant.canonical_key.in_(chunk))).all())
+        else:
+            for key, row in by_key.items():
+                db.add(Variant(**row))
+                ids[key] = row["id"]
+            db.flush()
+    unresolved = [key for key in unique_keys if key not in ids]
+    if unresolved:
+        raise RuntimeError(
+            f"{len(unresolved)} variant(s) conflict with an existing variant of a different canonical key "
+            f"(first: {unresolved[0]})"
+        )
+    return [ids[key] for key in keys]
 
 
 def recover_interrupted_execution(db: Session, analysis_id: UUID) -> bool:
@@ -1294,6 +1670,7 @@ def _materialize_artifact_for_worker(
             prefix="siraloom-artifact-",
             suffix=suffix,
             delete=False,
+            dir=analysis_scratch_dir(artifact.analysis_id) if getattr(artifact, "analysis_id", None) else None,
         ) as handle:
             local_path = Path(handle.name)
         try:
@@ -1337,8 +1714,10 @@ def _persist_annotation_batch_rows(
     annotation_resource: Resource,
     variant_ids: dict[str, UUID],
     existing_rows: list[Annotation],
-    payloads: list[dict],
+    payloads: list[dict] | None,
     batch_key: str,
+    prepared=None,
+    calls: dict[str, dict] | None = None,
 ) -> tuple[int, int]:
     """Validate and idempotently persist one provider batch's annotation rows.
 
@@ -1348,67 +1727,83 @@ def _persist_annotation_batch_rows(
     before the batch success checkpoint, so retries must recognize existing
     observations and avoid duplicates.
     """
-    payloads_by_key: dict[str, dict] = {}
-    for payload in payloads:
-        try:
-            payload_key = canonical_key(
-                normalize_build(analysis.reference_build),
-                str(payload.get("chr")),
-                int(payload["pos"]),
-                str(payload["ref"]),
-                str(payload["alt"]),
-            )
-        except (KeyError, TypeError, ValueError) as exc:
-            raise GeneBeError(f"Invalid annotation response record in batch {batch_key}") from exc
-        if payload_key in payloads_by_key:
-            raise GeneBeError(f"Duplicate provider result for canonical variant {payload_key}")
-        payloads_by_key[payload_key] = payload
-
+    rows = prepared.rows if prepared is not None else _annotation_rows(
+        payloads, analysis=analysis, provider=provider, resource=annotation_resource, batch_key=batch_key)
     expected_batch = set(variant_ids)
-    if payloads_by_key.keys() != expected_batch:
-        missing = expected_batch - payloads_by_key.keys()
-        extra = payloads_by_key.keys() - expected_batch
+    if rows.keys() != expected_batch:
+        missing = expected_batch - rows.keys()
+        extra = rows.keys() - expected_batch
         raise GeneBeError(
             f"Provider result set does not match batch {batch_key}; missing={len(missing)}, extra={len(extra)}"
         )
+    existing = {str(row.variant_id) for row in existing_rows}
+    from backend.app.infrastructure.db.bulk import json_text
 
-    existing_by_variant = {str(row.variant_id): row for row in existing_rows}
-    new_count = 0
-    for canonical, row_id in variant_ids.items():
-        if str(row_id) in existing_by_variant:
-            continue
-        payload = payloads_by_key[canonical]
-        provenance = dict(payload.pop("_siraloom_annotation_provenance", {}) or {})
-        normalized = normalize_annotation_payload(provider.provider_id, payload)
-        db.add(Annotation(
-            id=__import__("uuid").uuid4(),
-            variant_id=row_id,
-            analysis_id=analysis.id,
-            provider_name=provider.provider_id,
-            provider_version=provider.provider_version,
-            resource_id=annotation_resource.id,
-            resource_name=annotation_resource.name,
-            resource_version=annotation_resource.version,
-            request_fingerprint=provenance.get("request_fingerprint"),
-            response_sha256=provenance.get("response_sha256"),
-            request_metadata={
+    new_rows = [
+        {**rows[canonical], "variant_id": row_id,
+         "sample_call": json_text({**calls[canonical], "variant_id": str(row_id)})
+         if calls and canonical in calls and can_be_candidate(rows[canonical]["scope_facts"]) else None}
+        for canonical, row_id in variant_ids.items() if str(row_id) not in existing
+    ]
+    bulk_insert(db, Annotation, new_rows)
+    db.commit()
+    return len(new_rows), len(rows)
+
+
+def _plugin_names(provider) -> list[str]:
+    return [str(item.get("name")) for item in (getattr(provider, "plugins", None) or [])]
+
+
+def _annotation_rows(payloads: list[dict], *, analysis, provider, resource, batch_key: str) -> dict[str, dict]:
+    """Annotation rows by canonical variant key (``variant_id`` is added where they are stored)."""
+    from backend.app.infrastructure.db.bulk import json_text
+
+    build, now = normalize_build(analysis.reference_build), _now()
+    rows: dict[str, dict] = {}
+    facts_by_key: dict[str, dict] = {}
+    codon_pairs = CodonPairs()
+    for payload in payloads:
+        try:
+            key = canonical_key(build, str(payload.get("chr")), int(payload["pos"]), str(payload["ref"]),
+                                str(payload["alt"]))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise GeneBeError(f"Invalid annotation response record in batch {batch_key}") from exc
+        if key in rows:
+            raise GeneBeError(f"Duplicate provider result for canonical variant {key}")
+        provenance = dict(payload.get("_siraloom_annotation_provenance") or {})
+        raw = {name: value for name, value in payload.items() if name != "_siraloom_annotation_provenance"}
+        normalized = normalize_annotation_payload(provider.provider_id, raw)
+        rows[key] = {
+            "id": uuid4(),
+            "analysis_id": analysis.id,
+            "provider_name": provider.provider_id,
+            "provider_version": provider.provider_version,
+            "resource_id": resource.id,
+            "resource_name": resource.name,
+            "resource_version": resource.version,
+            "request_fingerprint": provenance.get("request_fingerprint"),
+            "response_sha256": provenance.get("response_sha256"),
+            "request_metadata": json_text({
                 "endpoint": provenance.get("endpoint"),
                 "genome": provenance.get("genome"),
                 "provider": provenance.get("provider"),
                 "provider_version": provenance.get("provider_version"),
                 "annotation_options": provenance.get("annotation_options"),
                 "runtime_check": provenance.get("runtime_check"),
-            },
-            observed_at=(
-                datetime.fromisoformat(provenance["observed_at"])
-                if provenance.get("observed_at") else None
+            }),
+            "observed_at": (
+                datetime.fromisoformat(provenance["observed_at"]) if provenance.get("observed_at") else None
             ),
-            retry_count=int(provenance.get("retry_count", 0) or 0),
-            payload={"raw": payload, "normalized": normalized},
-        ))
-        new_count += 1
-    db.commit()
-    return new_count, len(payloads_by_key)
+            "retry_count": int(provenance.get("retry_count", 0) or 0),
+            "payload": json_text({"raw": raw, "normalized": normalized}),
+            "created_at": now,
+        }
+        facts_by_key[key] = scope_facts(normalized)
+        for paired in codon_pairs.add(key, payload, normalized):
+            facts_by_key[paired][SAME_CODON_CHANGE] = True
+    for key, facts in facts_by_key.items():
+        rows[key]["scope_facts"] = json_text(facts)
+    return rows
 
 
 def _persist_terminal_provenance(
@@ -1449,7 +1844,8 @@ def _persist_terminal_provenance(
     db.add(provenance_step)
 
     with NamedTemporaryFile(
-        prefix="siraloom-provenance-", suffix=".json", mode="w", encoding="utf-8", delete=False
+        prefix="siraloom-provenance-", suffix=".json", mode="w", encoding="utf-8", delete=False,
+        dir=analysis_scratch_dir(analysis.id),
     ) as provenance_tmp:
         provenance_tmp.write(json.dumps({
             "schema_version": "1.0.0",
@@ -1524,11 +1920,68 @@ def _persist_terminal_provenance(
     return provenance_artifact
 
 
+def analysis_scratch_dir(analysis_id: UUID) -> Path:
+    """The per-analysis working directory under the laboratory's configured worker scratch root.
+
+    Every intermediate file of an analysis (routed VCF records, normalized output before it is stored,
+    downloaded artifacts, report and provenance drafts) is written here, so the capacity preflight that
+    checks WORKER_SCRATCH_ROOT covers it and a genome never fills the operating-system temporary
+    directory. Falls back to the system temporary directory only when the scratch root is unusable.
+    """
+    root = Path(settings.worker_scratch_root).expanduser()
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        if not os.access(root, os.W_OK):
+            raise PermissionError(str(root))
+    except OSError:
+        root = Path(tempfile.gettempdir()) / "siraloom-scratch"
+    path = root / "analyses" / str(analysis_id)
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return path
+
+
+def release_analysis_scratch(analysis_id: UUID) -> None:
+    """Remove an analysis's working directory, including files an interrupted execution left behind."""
+    for root in (Path(settings.worker_scratch_root).expanduser(), Path(tempfile.gettempdir()) / "siraloom-scratch"):
+        shutil.rmtree(root / "analyses" / str(analysis_id), ignore_errors=True)
+
+
+def _bind_reference_fasta_for_hgvs(db, analysis, provider) -> None:
+    """VEP writes HGVS (c./p./g.) offline only with a reference FASTA.
+
+    A VEP resource registered without one produced no HGVS at all: reports showed genomic positions only (found
+    on the validation laboratory). The analysis's pinned reference package is the same build and already
+    verified, so it is used when the VEP toolchain names no FASTA of its own.
+    """
+    if getattr(provider, "provider_id", None) != "VEP" or getattr(provider, "fasta", None):
+        return
+    plan = (analysis.configuration or {}).get("resource_plan") or {}
+    reference = next((item for item in plan.get("selected") or []
+                      if isinstance(item, dict) and item.get("capability") == "REFERENCE_PACKAGE"), None)
+    if not reference or not reference.get("resource_id"):
+        return
+    resource = db.get(Resource, UUID(str(reference["resource_id"])))
+    metadata = dict(getattr(resource, "metadata_json", None) or {})
+    fasta = str(metadata.get("fasta_path") or "")
+    if fasta and Path(fasta).is_file() and (Path(fasta + ".fai").is_file()):
+        provider.fasta = fasta
+        provider.fasta_sha256 = metadata.get("fasta_sha256") or None
+
+
 def run_variant_analysis(analysis_id: UUID) -> None:
     from backend.app.infrastructure.db.session import SessionLocal
 
+    from backend.app.infrastructure.memory_trace import start_memory_housekeeping, start_memory_trace
+
     db = SessionLocal()
+    memory_trace_stop = start_memory_trace(str(analysis_id))
+    memory_housekeeping_stop = start_memory_housekeeping()
     temporary_artifact_paths: list[Path] = []
+    # The caller holds the analysis execution lock, so no other execution uses this directory:
+    # anything in it was left by an interrupted attempt (worker loss) and is removed before resuming.
+    release_analysis_scratch(analysis_id)
+    scratch = analysis_scratch_dir(analysis_id)
+    temporary_artifact_paths.append(scratch)
     try:
         analysis = db.get(Analysis, analysis_id)
         if not analysis:
@@ -1593,7 +2046,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
         if validation_step.status != StepStatus.SUCCEEDED:
             mark_step(db, validation_step, StepStatus.RUNNING)
             try:
-                profile = validate_vcf_strict(str(input_path))
+                # Records that break the specification on their own are set aside (listed, disclosed,
+                # review required); the rest of the file is analysed. File-level faults still block.
+                earlier = earlier_profile(input_artifact, input_path)
+                record_sieve = {"profile": earlier, "path": input_path, "applied": False} if earlier else sieve_vcf(
+                    input_path,
+                    analysis_scratch_dir(analysis.id) / "record-sieve",
+                    bcftools_executable=settings.bcftools_executable,
+                )
+                profile = record_sieve["profile"]
+                input_path = Path(record_sieve["path"])
                 validation_step.input_artifacts = [str(input_artifact.id)]
                 validation_step.output_artifacts = [str(input_artifact.id)]
                 validation_status = "PASS_WITH_WARNINGS" if profile.get("warning_codes") else "PASS"
@@ -1606,6 +2068,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         "validation": validation_status,
                         "warning_codes": profile.get("warning_codes", []),
                         "validation_profile": profile,
+                        **({"checked_at_upload": True} if earlier else {}),
+                        **({"record_sieve": sieve_summary(record_sieve)} if record_sieve["applied"] else {}),
                     },
                 )
                 audit.record(
@@ -1643,8 +2107,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 db.commit()
                 return
             except Exception as exc:
+                raise_if_database_lost(exc)
                 mark_step(db, validation_step, StepStatus.FAILED, error_code="VCF_VALIDATION_UNEXPECTED_ERROR", error_message=str(exc))
-                analysis.status = AnalysisStatus.FAILED
+                analysis.status = AnalysisStatus.FAILED if validation_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
                 db.commit()
                 audit.record(
                     event_type="WORKFLOW_FAILED",
@@ -1656,6 +2121,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 )
                 db.commit()
                 return
+
+        elif ((validation_step.metadata_json or {}).get("record_sieve") or {}).get("applied") and (
+            _step(db, analysis.id, "normalize").status != StepStatus.SUCCEEDED
+        ):
+            # Resumed before normalization finished: rebuild the same working copy (deterministic).
+            input_path = Path(sieve_vcf(
+                input_path,
+                analysis_scratch_dir(analysis.id) / "record-sieve",
+                bcftools_executable=settings.bcftools_executable,
+            )["path"])
 
         validation_profile = (validation_step.metadata_json or {}).get("validation_profile", {})
         unresolved_spanning_deletion_record_indexes = {
@@ -1780,7 +2255,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     + routing["telomere_records"]
                     + routing["telomere_after_contig_records"]
                 )
-                routed_count = specialized_review_count + routing["reference_only_records"]
+                routed_count = (
+                    specialized_review_count
+                    + routing["reference_only_records"]
+                    + routing.get("non_primary_contig_records", 0)
+                )
                 if specialized_review_count:
                     reason = (
                         "The source contains preserved GVCF, mitochondrial, repeat-expansion, CNV, "
@@ -1868,7 +2347,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
 
             try:
                 profile = classify_records(input_path)
-                routing_dir = Path(tempfile.mkdtemp(prefix=f"siraloom-vcf-routing-{analysis.id}-"))
+                routing_dir = Path(tempfile.mkdtemp(prefix="vcf-routing-", dir=analysis_scratch_dir(analysis.id)))
                 temporary_artifact_paths.append(routing_dir)
                 routing = route_vcf_records(
                     input_path,
@@ -1931,6 +2410,12 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         "telomere-after-contig-records.vcf",
                         "VCF_TELOMERE_COORDINATE_UNSUPPORTED",
                     ),
+                    (
+                        "non_primary_contig_path",
+                        "NON_PRIMARY_CONTIG_RECORDS",
+                        "non-primary-contig-records.vcf",
+                        "NON_PRIMARY_ASSEMBLY_CONTIG",
+                    ),
                 )
                 for path_key, artifact_type, filename, review_reason_code in routed_artifact_specs:
                     routed_path = routing.get(path_key)
@@ -1961,6 +2446,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 "SPANNING_DELETION_RECORDS": "spanning_deletion_records",
                                 "TELOMERE_COORDINATE_RECORDS": "telomere_records",
                                 "TELOMERE_AFTER_CONTIG_RECORDS": "telomere_after_contig_records",
+                                "NON_PRIMARY_CONTIG_RECORDS": "non_primary_contig_records",
                             }[artifact_type]],
                             "interpretation_status": "NOT_ANALYZED",
                             "review_status": "REQUIRES_SPECIALIZED_REVIEW",
@@ -2134,6 +2620,66 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     for item in reference_package["contigs"]
                 }
 
+                # Chromosome names: "1", "chr1", "NC_000001.11", "CM000663.2", "MT"/"chrM" are names of the
+                # same sequence. A provable renaming to the reference's names is applied to a working copy
+                # (the delivered file is untouched) and recorded; a different build is still refused.
+                from backend.app.domain.contig_harmonization import (
+                    ContigHarmonizationError,
+                    harmonize_contig_names,
+                )
+
+                try:
+                    contig_plan = harmonize_contig_names(
+                        input_path,
+                        reference_contig_lengths,
+                        normalize_build(reference_build) or str(reference_build),
+                        analysis_scratch_dir(analysis.id) / "contig-harmonization",
+                        bcftools_executable=settings.bcftools_executable,
+                    )
+                except ContigHarmonizationError as exc:
+                    raise StrictVCFValidationError(str(exc), code=exc.code) from exc
+                if contig_plan.applied:
+                    input_path = contig_plan.output_path
+                    normalization_step.metadata_json = {
+                        **(normalization_step.metadata_json or {}),
+                        "contig_harmonization": contig_plan.as_metadata(),
+                    }
+                    db.add(normalization_step)
+                    db.commit()
+                    audit.record(
+                        event_type="VCF_CONTIG_NAMES_HARMONIZED",
+                        case_id=analysis.case_id,
+                        analysis_id=analysis.id,
+                        actor_type="SYSTEM",
+                        actor_id="siraloom-normalizer",
+                        input_artifacts=[{"artifact_id": str(input_artifact.id), "sha256": input_artifact.sha256}],
+                        reason="Chromosome names converted to the reference package's names",
+                        payload=contig_plan.as_metadata(),
+                    )
+                    db.commit()
+
+                # Records whose REF disagrees with the reference sequence (or lies outside it) are set
+                # aside like other unreadable records, within the same bound; a wrong build disagrees
+                # almost everywhere and is still refused.
+                reference_sieve = sieve_vcf(
+                    input_path,
+                    analysis_scratch_dir(analysis.id) / "record-sieve-reference",
+                    reference_contigs=reference_contigs,
+                    reference_fasta=reference_fasta_path,
+                    bcftools_executable=settings.bcftools_executable,
+                    prior_set_aside=int(
+                        ((validation_step.metadata_json or {}).get("record_sieve") or {}).get("set_aside_count") or 0
+                    ),
+                )
+                input_path = Path(reference_sieve["path"])
+                if reference_sieve["applied"]:
+                    normalization_step.metadata_json = {
+                        **(normalization_step.metadata_json or {}),
+                        "record_sieve_reference": sieve_summary(reference_sieve),
+                    }
+                    db.add(normalization_step)
+                    db.commit()
+
                 # The header may omit contig lengths. Re-route once the
                 # organization-approved reference is resolved so POS=N+1 is
                 # recognized from the selected FASTA and cannot reach BCFtools.
@@ -2144,36 +2690,58 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     unresolved_spanning_deletion_record_indexes=unresolved_spanning_deletion_record_indexes,
                 )
                 routing_contig_lengths_resolved = True
-                persist_exclusion_manifest(contig_lengths_resolved=True)
-                telomere_after_path = routing.get("telomere_after_contig_path")
-                if telomere_after_path:
-                    telomere_after_id = uuid5(
-                        analysis.id,
-                        "siraloom:normalization:routed:telomere_after_contig_records:v1",
+                non_primary_limit = float(
+                    (analysis.configuration or {}).get("max_non_primary_contig_fraction", 0.2) or 0.2
+                )
+                routed_total = int(routing.get("records_total") or 0)
+                if routed_total and routing.get("non_primary_contig_records", 0) > non_primary_limit * routed_total:
+                    raise StrictVCFValidationError(
+                        f"{routing['non_primary_contig_records']} of {routed_total} records are on contigs outside "
+                        f"the primary assembly (limit {non_primary_limit:.0%}). Check the chromosome naming, species "
+                        "and genome build of the file before analyzing it.",
+                        code="NON_PRIMARY_CONTIG_FRACTION_TOO_HIGH",
                     )
-                    if not any(item.id == telomere_after_id for item in routed_artifacts):
-                        routed_artifacts.append(_put_idempotent_stage_artifact(
-                            artifacts,
-                            artifact_id=telomere_after_id,
-                            db=db,
-                            case_id=analysis.case_id,
-                            analysis_id=analysis.id,
-                            source_path=Path(telomere_after_path),
-                            filename="telomere-after-contig-records.vcf",
-                            artifact_type="TELOMERE_AFTER_CONTIG_RECORDS",
-                            media_type="text/vcf",
-                            genome_build=reference_build,
-                            metadata={
-                                "routing_version": routing["routing_version"],
-                                "source_artifact_id": str(input_artifact.id),
-                                "source_sha256": input_artifact.sha256,
-                                "record_count": routing["telomere_after_contig_records"],
-                                "interpretation_status": "NOT_ANALYZED",
-                                "review_status": "REQUIRES_SPECIALIZED_REVIEW",
-                                "review_reason_code": "VCF_TELOMERE_COORDINATE_UNSUPPORTED",
-                                "reference_validation_status": "PENDING",
-                            },
-                        ))
+                persist_exclusion_manifest(contig_lengths_resolved=True)
+                reference_routed_specs = (
+                    ("telomere_after_contig_path", "telomere_after_contig_records", "TELOMERE_AFTER_CONTIG_RECORDS",
+                     "telomere-after-contig-records.vcf", "VCF_TELOMERE_COORDINATE_UNSUPPORTED",
+                     "REQUIRES_SPECIALIZED_REVIEW"),
+                    ("non_primary_contig_path", "non_primary_contig_records", "NON_PRIMARY_CONTIG_RECORDS",
+                     "non-primary-contig-records.vcf", "NON_PRIMARY_ASSEMBLY_CONTIG",
+                     "EXCLUDED_NON_PRIMARY_CONTIG"),
+                )
+                routed_added = False
+                for path_key, count_key, routed_type, routed_name, routed_reason, routed_review in reference_routed_specs:
+                    routed_path = routing.get(path_key)
+                    if not routed_path:
+                        continue
+                    routed_id = uuid5(analysis.id, f"siraloom:normalization:routed:{count_key}:v1")
+                    if any(item.id == routed_id for item in routed_artifacts):
+                        continue
+                    routed_artifacts.append(_put_idempotent_stage_artifact(
+                        artifacts,
+                        artifact_id=routed_id,
+                        db=db,
+                        case_id=analysis.case_id,
+                        analysis_id=analysis.id,
+                        source_path=Path(routed_path),
+                        filename=routed_name,
+                        artifact_type=routed_type,
+                        media_type="text/vcf",
+                        genome_build=reference_build,
+                        metadata={
+                            "routing_version": routing["routing_version"],
+                            "source_artifact_id": str(input_artifact.id),
+                            "source_sha256": input_artifact.sha256,
+                            "record_count": routing[count_key],
+                            "interpretation_status": "NOT_ANALYZED",
+                            "review_status": routed_review,
+                            "review_reason_code": routed_reason,
+                            "reference_validation_status": "PENDING",
+                        },
+                    ))
+                    routed_added = True
+                if routed_added:
                     normalization_step.output_artifacts = [
                         *(str(item.id) for item in routed_artifacts),
                         *(str(item.id) for item in exclusion_manifest_artifacts),
@@ -2183,11 +2751,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
 
                 # Re-validate against the selected package so build/contig compatibility
                 # is established before bcftools is allowed to transform the VCF.
-                package_profile = validate_vcf_strict(
-                    str(input_path),
-                    reference_contigs=reference_contigs,
-                )
-                reference_allele_profile = validate_vcf_reference_alleles(
+                # Already established by the reference sieve's final (clean) pass on this same file.
+                package_profile = reference_sieve["profile"]
+                reference_allele_profile = reference_sieve["reference_profile"] or validate_vcf_reference_alleles(
                     str(input_path),
                     reference_fasta_path,
                 )
@@ -2340,7 +2906,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             temp_path: Path | None = None
             try:
                 suffix = ".vcf.gz"
-                with NamedTemporaryFile(prefix="siraloom-normalized-", suffix=suffix, delete=False) as temp:
+                with NamedTemporaryFile(prefix="siraloom-normalized-", suffix=suffix, delete=False,
+                                        dir=analysis_scratch_dir(analysis.id)) as temp:
                     temp_path = Path(temp.name)
 
                 request_material = {
@@ -2360,6 +2927,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         key: value for key, value in routing.items() if not key.endswith("_path")
                     },
                 }
+                if (normalization_step.metadata_json or {}).get("contig_harmonization"):
+                    # Present only when names were converted, so earlier fingerprints stay unchanged.
+                    request_material["contig_harmonization"] = normalization_step.metadata_json["contig_harmonization"]
                 request_fingerprint = hashlib.sha256(
                     json.dumps(request_material, sort_keys=True, separators=(",", ":")).encode("utf-8")
                 ).hexdigest()
@@ -2413,6 +2983,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     )
                     db.commit()
                 except Exception as exc:
+                    raise_if_database_lost(exc)
                     complete_resource_execution(
                         db,
                         execution_record,
@@ -2533,6 +3104,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 db.commit()
                 return
             except (SQLAlchemyError, OSError) as exc:
+                raise_if_database_lost(exc)
                 # Database and artifact-storage failures are operationally retryable.
                 # Preserve the normalization checkpoint and let the bounded Celery
                 # retry policy re-enter this stage instead of terminally failing it.
@@ -2553,9 +3125,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="NORMALIZATION_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 # Unexpected non-operational failures remain explicit terminal errors.
                 mark_step(db, normalization_step, StepStatus.FAILED, error_code="NORMALIZATION_UNEXPECTED_ERROR", error_message=str(exc))
-                analysis.status = AnalysisStatus.FAILED
+                analysis.status = AnalysisStatus.FAILED if normalization_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
                 db.commit()
                 audit.record(event_type="NORMALIZATION_FAILED", case_id=analysis.case_id, analysis_id=analysis.id, actor_type="SYSTEM", actor_id="siraloom-normalizer", reason=str(exc))
                 db.commit()
@@ -2575,66 +3148,91 @@ def run_variant_analysis(analysis_id: UUID) -> None:
         # Build/rebuild a durable logical partition manifest and persist canonical
         # Variant identities batch-by-batch. This is the memory boundary for all
         # downstream steps; only one bounded partition is resident at a time.
-        existing_partitions = db.scalars(select(AnalysisPartition).where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize").order_by(AnalysisPartition.ordinal)).all()
-        if not existing_partitions or sum(p.variant_count for p in existing_partitions) != int((normalization_step.metadata_json or {}).get("record_count", 0) or 0):
+        # Counts only: loading every partition row (each carries its partition's per-variant calls) held the
+        # whole genome's calls in memory on every resume (18-40 GB on the validation laboratory).
+        recorded_count = int((normalization_step.metadata_json or {}).get("record_count", 0) or 0)
+        normalize_partition_count, normalize_variant_total = db.execute(
+            select(func.count(AnalysisPartition.id), func.coalesce(func.sum(AnalysisPartition.variant_count), 0))
+            .where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize")
+        ).one()
+        annotate_partition_count = db.scalar(
+            select(func.count(AnalysisPartition.id))
+            .where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "annotate")
+        ) or 0
+        # The annotate partitions are created only after the normalize manifest (partitions, canonical variants and
+        # per-variant calls) was completely written, so a matching set proves it is complete. A resumed analysis
+        # then reuses it instead of re-reading the whole normalized file and rewriting every partition (35 minutes
+        # per resume for a genome).
+        manifest_complete = (
+            normalize_partition_count > 0
+            and int(normalize_variant_total) == recorded_count
+            and annotate_partition_count == normalize_partition_count
+            and int((normalization_step.metadata_json or {}).get("partition_count", -1) or -1) == normalize_partition_count
+        )
+        if not manifest_complete and (normalize_partition_count == 0 or int(normalize_variant_total) != recorded_count):
             db.query(AnalysisPartition).filter(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize").delete(synchronize_session=False)
             db.commit()
-            existing_partitions = []
+        if not manifest_complete:
 
-        ordinal = 0
-        total_variants = 0
-        normalization_exclusions: dict[str, int] = {}
-        for start, batch in _iter_variant_batches(
-            normalized_path,
-            reference_build,
-            partition_size,
-            exclusion_stats=normalization_exclusions,
-            sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
-        ):
-            end = start + len(batch)
-            partition_key = _batch_key(start, end)
-            part = db.scalar(select(AnalysisPartition).where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize", AnalysisPartition.partition_key == partition_key))
-            if part is None:
-                part = AnalysisPartition(id=__import__("uuid").uuid4(), analysis_id=analysis.id, step_id="normalize", partition_key=partition_key, ordinal=ordinal, record_start=start, record_end=end, variant_count=len(batch), status="READY", input_artifact_id=normalized_artifact.id, metadata_json={"genome_build": reference_build})
-                db.add(part)
-            else:
-                # A resumed workflow reparses the immutable normalized artifact
-                # to rebuild its in-memory batch cursor, but completed durable
-                # partitions must remain terminal and must not become schedulable
-                # again after a human review gate.
-                if part.status != "SUCCEEDED":
-                    part.status = "READY"
-                part.variant_count = len(batch)
-                part.input_artifact_id = normalized_artifact.id
-            rows = []
-            for v in batch:
-                key = canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate)
-                row = db.scalar(select(Variant).where(Variant.canonical_key == key))
-                if row is None:
-                    row = Variant(id=stable_variant_uuid(key), genome_build=reference_build, chromosome=v.chromosome, position=v.position, reference=v.reference, alternate=v.alternate, normalization_status="NORMALIZED", canonical_key=key, identifiers={"canonical_key_sha256": __import__("hashlib").sha256(key.encode()).hexdigest()})
-                    db.add(row)
-                    db.flush()
-                rows.append(row.id)
-            part.metadata_json = _normalized_partition_metadata(rows, batch)
-            total_variants += len(batch)
-            ordinal += 1
+            ordinal = 0
+            total_variants = 0
+            normalization_exclusions: dict[str, int] = {}
+            from backend.app.domain.whole_file_check import WholeFileTally
+
+            whole_file = WholeFileTally()
+            for start, batch in _iter_variant_batches(
+                normalized_path,
+                reference_build,
+                partition_size,
+                exclusion_stats=normalization_exclusions,
+                sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
+            ):
+                end = start + len(batch)
+                partition_key = _batch_key(start, end)
+                part = db.scalar(select(AnalysisPartition).where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize", AnalysisPartition.partition_key == partition_key))
+                if part is None:
+                    part = AnalysisPartition(id=__import__("uuid").uuid4(), analysis_id=analysis.id, step_id="normalize", partition_key=partition_key, ordinal=ordinal, record_start=start, record_end=end, variant_count=len(batch), status="READY", input_artifact_id=normalized_artifact.id, metadata_json={"genome_build": reference_build})
+                    db.add(part)
+                else:
+                    # A resumed workflow reparses the immutable normalized artifact
+                    # to rebuild its in-memory batch cursor, but completed durable
+                    # partitions must remain terminal and must not become schedulable
+                    # again after a human review gate.
+                    if part.status != "SUCCEEDED":
+                        part.status = "READY"
+                    part.variant_count = len(batch)
+                    part.input_artifact_id = normalized_artifact.id
+                for variant in batch:
+                    whole_file.add(reference_build, variant.chromosome, variant.position, variant.reference, variant.alternate)
+                if whole_file.unsorted_examples or whole_file.invalid_alleles:
+                    # Found in the first minutes instead of hours into annotation.
+                    whole_file.raise_for_unusable()
+                rows = _persist_canonical_variants(db, batch, reference_build)
+                metadata = _normalized_partition_metadata(rows, batch)
+                part.call_details = {name: metadata.pop(name) for name in ("sample_calls", "source_record_mappings")}
+                part.span = partition_span(batch)
+                part.metadata_json = metadata
+                total_variants += len(batch)
+                ordinal += 1
+                db.commit()
+
+            normalization_step.metadata_json = {
+                **(normalization_step.metadata_json or {}),
+                "partition_count": ordinal,
+                "record_count": total_variants,
+                "partition_size": partition_size,
+                "streaming": True,
+                "normalized_allele_record_count": normalization_exclusions.get(
+                    "normalized_allele_records", 0
+                ),
+                "excluded_reference_only_genotype_allele_count": normalization_exclusions.get(
+                    "reference_only_genotype_alleles", 0
+                ),
+                # Exact whole-file counts: later steps reconcile against distinct variants, not records.
+                "whole_file_check": whole_file.result(),
+            }
+            normalization_step.last_heartbeat = _now()
             db.commit()
-
-        normalization_step.metadata_json = {
-            **(normalization_step.metadata_json or {}),
-            "partition_count": ordinal,
-            "record_count": total_variants,
-            "partition_size": partition_size,
-            "streaming": True,
-            "normalized_allele_record_count": normalization_exclusions.get(
-                "normalized_allele_records", 0
-            ),
-            "excluded_reference_only_genotype_allele_count": normalization_exclusions.get(
-                "reference_only_genotype_alleles", 0
-            ),
-        }
-        normalization_step.last_heartbeat = _now()
-        db.commit()
         _ensure_execution_partitions(db, analysis.id, "normalize", "annotate")
 
         # 3. Annotation is selected from the governed execution plan.
@@ -2720,6 +3318,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     provider_version=annotation_execution.contract.provider_version,
                 )
                 provider = implementation.factory(annotation_execution.contract)
+                _bind_reference_fasta_for_hgvs(db, analysis, provider)
 
                 if not hasattr(provider, "annotate"):
                     raise ResourceConsumptionError(
@@ -2798,6 +3397,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         provider_version=annotation_execution.contract.provider_version,
                     )
                     provider = implementation.factory(annotation_execution.contract)
+                    _bind_reference_fasta_for_hgvs(db, analysis, provider)
                 if resolution.used_fallback:
                     annotation_step.metadata_json = {
                         **(annotation_step.metadata_json or {}),
@@ -2827,7 +3427,51 @@ def run_variant_analysis(analysis_id: UUID) -> None:
 
                 # One streamed iterator drives all annotation batches; no repeated file scans.
                 genome = "hg38" if normalize_build(analysis.reference_build) == "GRCh38" else "hg19"
+                if provider.provider_id == "VEP" and not (annotation_step.metadata_json or {}).get("trial"):
+                    # Rule 3, quick trial: a sample from every chromosome and variant class goes through the
+                    # annotation tool first, so a systematic problem stops the analysis in minutes instead of
+                    # failing hours into a genome.
+                    trial = _annotation_trial(
+                        provider,
+                        normalized_path,
+                        reference_build,
+                        genome,
+                        batch_limit,
+                        sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
+                    )
+                    annotation_step.metadata_json = {**(annotation_step.metadata_json or {}), "trial": trial}
+                    # Known answer for every configured predictor (REVEL, AlphaMissense, CADD, SpliceAI): three
+                    # well-known missense variants must come back scored on this installation.
+                    plugin_names = _plugin_names(provider)
+                    if plugin_names:
+                        from backend.app.domain.predictor_coverage import known_answer_probe
+
+                        saved_execution = (getattr(provider, "persistent_execution_service", None),
+                                           getattr(provider, "persistent_execution_required", False))
+                        try:
+                            provider.persistent_execution_service = None
+                            provider.persistent_execution_required = False
+                            predictor_probe = known_answer_probe(
+                                lambda variants: _annotate_in_provider_batches(provider, variants, genome, batch_limit),
+                                plugin_names, normalize_build(reference_build) or str(reference_build),
+                            )
+                        finally:
+                            provider.persistent_execution_service, provider.persistent_execution_required = saved_execution
+                        annotation_step.metadata_json = {
+                            **annotation_step.metadata_json,
+                            "predictor_check": {"known_answer": predictor_probe},
+                        }
+                    db.add(annotation_step)
+                    db.commit()
+                    if trial["status"] != "PASSED":
+                        raise ResourceConsumptionError(
+                            "ANNOTATION_TRIAL_FAILED",
+                            f"The quick annotation trial on {trial['sampled']} sampled records failed before the "
+                            f"full run: {trial['error']}",
+                        )
                 expected_count = int((normalization_step.metadata_json or {}).get("record_count", 0) or 0)
+                duplicate_records = 0
+                recent_partition_keys: tuple[set, set] = (set(), set())
                 scheduler = PartitionScheduler(db)
                 worker_id = f"workflow:{analysis.id}"
                 # Annotation partitions mirror the normalization manifest exactly (same
@@ -2836,12 +3480,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 annotation_partition_size = int(
                     (normalization_step.metadata_json or {}).get("partition_size") or batch_limit
                 )
-                for start, batch in _iter_variant_batches(
+                batch_iterator = _iter_variant_batches(
                     normalized_path,
                     reference_build,
                     annotation_partition_size,
                     sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
-                ):
+                )
+                prefetch = _annotation_prefetcher(
+                    db, analysis, provider, genome, batch_limit, batch_iterator, resource=annotation_resource,
+                )
+                for start, batch, prefetched in prefetch:
                     _raise_if_cancel_requested(db, analysis.id)
                     end = start + len(batch)
                     partition = db.scalar(select(AnalysisPartition).where(
@@ -2865,62 +3513,48 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate): stable_variant_uuid(canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate))
                         for v in batch
                     }
+                    # Records that normalize to a variant already counted (in this partition or one of the two
+                    # before it: normalized duplicates sit next to each other in position order) have one
+                    # annotation row between them, so the final reconciliation expects distinct variants, not
+                    # records. Found on the DRAGEN genome: 38 of 5,007,578 records were such duplicates.
+                    duplicate_records += len(batch) - len(variant_ids)
+                    duplicate_records += sum(1 for k in variant_ids if k in recent_partition_keys[0] or k in recent_partition_keys[1])
+                    recent_partition_keys = (recent_partition_keys[1], set(variant_ids))
                     key = _batch_key(start, end)
                     # Reuse is allowed only for the exact governed observation
                     # identity. A row from another resource release must never be
                     # mistaken for the current annotation result.
-                    existing_rows = db.scalars(
-                        select(Annotation).where(
-                            Annotation.analysis_id == analysis.id,
-                            Annotation.provider_name == provider.provider_id,
-                            Annotation.provider_version == provider.provider_version,
-                            Annotation.resource_id == annotation_resource.id,
-                            Annotation.resource_version == annotation_resource.version,
-                            Annotation.variant_id.in_(list(variant_ids.values())),
-                        )
-                    ).all()
+                    # Which variants of this partition already have the exact governed observation. Only ids are
+                    # read here: loading every completed partition's full payloads to check existence made resuming
+                    # a whole genome take tens of minutes and tens of GB of memory (validation laboratory).
+                    existing_filter = (
+                        Annotation.analysis_id == analysis.id,
+                        Annotation.provider_name == provider.provider_id,
+                        Annotation.provider_version == provider.provider_version,
+                        Annotation.resource_id == annotation_resource.id,
+                        Annotation.resource_version == annotation_resource.version,
+                        Annotation.variant_id.in_(list(variant_ids.values())),
+                    )
+                    present = variant_rows(
+                        db, Annotation, analysis.id, variant_ids.values(),
+                        (Annotation.variant_id, Annotation.provider_version, Annotation.resource_id, Annotation.resource_version),
+                        Annotation.provider_name == provider.provider_id,
+                    )
+                    governed_identity = (provider.provider_version, annotation_resource.id, annotation_resource.version)
+                    existing_variant_ids = {row[0] for row in present if tuple(row[1:]) == governed_identity}
 
                     # Legacy/unbound or resource-drifted observations are unsafe to
                     # merge into the current governed result set. Fail closed rather
                     # than allowing the same analysis to contain scientifically
                     # ambiguous annotation releases.
-                    conflicting_rows = db.scalars(
-                        select(Annotation).where(
-                            Annotation.analysis_id == analysis.id,
-                            Annotation.provider_name == provider.provider_id,
-                            Annotation.variant_id.in_(list(variant_ids.values())),
-                            or_(
-                                Annotation.provider_version != provider.provider_version,
-                                Annotation.resource_id.is_(None),
-                                Annotation.resource_id != annotation_resource.id,
-                                Annotation.resource_version.is_(None),
-                                Annotation.resource_version != annotation_resource.version,
-                            ),
-                        )
-                    ).all()
-                    if conflicting_rows:
+                    if any(tuple(row[1:]) != governed_identity for row in present):
                         raise ResourceConsumptionError(
                             "ANNOTATION_OBSERVATION_IDENTITY_CONFLICT",
                             "Existing annotation observations for this analysis use a different "
                             "provider/resource identity; the analysis cannot silently mix annotation releases.",
                         )
 
-                    existing_variant_rows = {
-                        row.id: row for row in db.scalars(
-                            select(Variant).where(Variant.id.in_(list(variant_ids.values())))
-                        ).all()
-                    }
-                    existing_keys = {
-                        canonical_key(
-                            normalize_build(analysis.reference_build),
-                            existing_variant_rows[ann.variant_id].chromosome,
-                            existing_variant_rows[ann.variant_id].position,
-                            existing_variant_rows[ann.variant_id].reference,
-                            existing_variant_rows[ann.variant_id].alternate,
-                        )
-                        for ann in existing_rows
-                        if ann.variant_id in existing_variant_rows
-                    }
+                    existing_keys = {key for key, vid in variant_ids.items() if vid in existing_variant_ids}
                     checkpoint = _batch_checkpoint(annotation_step, start, end)
                     if checkpoint.get("status") == "SUCCEEDED" and all(k in existing_keys for k in variant_ids):
                         if partition.status == "RUNNING" and partition.lease_owner == worker_id:
@@ -2944,6 +3578,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     )
                     execution_record = start_resource_execution(db, analysis_id=analysis.id, step_id="annotate", attempt=attempt, resolved=annotation_execution, requested_resource_id=resolution.requested_resource_id, fallback_resource_id=resolution.fallback_resource_id, batch_key=key, metadata={"provider": provider.provider_id, "genome": genome})
                     db.commit()
+                    prepared = None
                     try:
                         scheduler.heartbeat(partition.id, worker_id, lease_token)
                         payloads = _load_annotation_response_checkpoint(
@@ -2997,18 +3632,24 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                         return published
 
                                     provider.persistent_artifact_publisher = publish_vep_tool_outputs
-                            payloads = _annotate_in_provider_batches(provider, batch, genome, batch_limit)
-                            scheduler.heartbeat(partition.id, worker_id, lease_token)
-                            _ensure_annotation_request_fingerprint(
-                                payloads,
-                                analysis=analysis,
-                                start=start,
-                                end=end,
-                                resource=annotation_resource,
-                                provider_id=provider.provider_id,
-                                provider_version=provider.provider_version,
+                            payloads = (
+                                prefetched.result() if prefetched is not None
+                                else _annotate_in_provider_batches(provider, batch, genome, batch_limit)
                             )
-                            sample = next((item.get("_siraloom_annotation_provenance", {}) for item in payloads if isinstance(item, dict)), {})
+                            scheduler.heartbeat(partition.id, worker_id, lease_token)
+                            if isinstance(payloads, PreparedAnnotation):
+                                prepared, payloads = payloads, []
+                            else:
+                                _ensure_annotation_request_fingerprint(
+                                    payloads,
+                                    analysis=analysis,
+                                    start=start,
+                                    end=end,
+                                    resource=annotation_resource,
+                                    provider_id=provider.provider_id,
+                                    provider_version=provider.provider_version,
+                                )
+                            sample = prepared.provenance if prepared is not None else next((item.get("_siraloom_annotation_provenance", {}) for item in payloads if isinstance(item, dict)), {})
                             _persist_annotation_response_checkpoint(
                                 db,
                                 artifacts,
@@ -3020,6 +3661,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 resource=annotation_resource,
                                 provider_id=provider.provider_id,
                                 provider_version=provider.provider_version,
+                                prepared=prepared,
                             )
                             # The response artifact and replay checkpoint are the
                             # durable evidence that the provider execution completed.
@@ -3057,6 +3699,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         )
                         raise
 
+                    existing_rows = db.scalars(select(Annotation).where(*existing_filter)).all() if existing_variant_ids else []
                     new_count, returned_rows = _persist_annotation_batch_rows(
                         db,
                         analysis=analysis,
@@ -3066,10 +3709,17 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         existing_rows=existing_rows,
                         payloads=payloads,
                         batch_key=key,
+                        prepared=prepared,
+                        calls=_first_call_records(batch),
                     )
                     _save_batch_checkpoint(
                         db, annotation_step, start, end, status="SUCCEEDED", attempt=attempt,
-                        metadata={"provider": provider.provider_id, "new_annotation_rows": new_count, "returned_rows": returned_rows},
+                        metadata={
+                            "provider": provider.provider_id, "new_annotation_rows": new_count, "returned_rows": returned_rows,
+                            "quarantined_records": prepared.quarantined if prepared is not None else _quarantined_records(payloads),
+                            "predictor_counts": prepared.predictor_counts if prepared is not None
+                            else batch_counts(payloads, _plugin_names(provider)),
+                        },
                         commit=False,
                     )
                     if partition.status == "RUNNING" and partition.lease_owner == worker_id:
@@ -3096,15 +3746,55 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         Annotation.provider_name == provider.provider_id,
                     )
                 ) or 0
+                whole_file_check = (normalization_step.metadata_json or {}).get("whole_file_check") or {}
+                if "distinct_variants" in whole_file_check:
+                    # Exact: counted over the whole normalized file before annotation started.
+                    expected_count = int(whole_file_check["distinct_variants"])
+                else:
+                    # Analyses normalized before the whole-file check: neighbouring-partition estimate.
+                    expected_count -= duplicate_records
                 if persisted_count < expected_count:
                     raise GeneBeError(
                         f"Annotation checkpoint reconciliation failed: expected {expected_count} rows, found {persisted_count}"
                     )
                 annotation_step.input_artifacts = [str(normalized_artifact.id)] if normalized_artifact else []
+                plugin_names = _plugin_names(provider)
+                if plugin_names:
+                    # Over the whole analysis: did each predictor score the variants it should?
+                    from backend.app.domain.predictor_coverage import coverage as predictor_coverage
+
+                    predictor_check = dict((annotation_step.metadata_json or {}).get("predictor_check") or {})
+                    predictor_check["coverage"] = predictor_coverage(
+                        db, analysis.id, plugin_names, (annotation_step.metadata_json or {}).get("batches"))
+                    failing = sorted(set((predictor_check.get("known_answer") or {}).get("failing") or [])
+                                     | set(predictor_check["coverage"].get("failing") or []))
+                    predictor_check["failing"] = failing
+                    annotation_step.metadata_json = {**(annotation_step.metadata_json or {}),
+                                                     "predictor_check": predictor_check}
+                    if failing:
+                        audit.record(
+                            event_type="PREDICTOR_NOT_RETURNING_SCORES",
+                            case_id=analysis.case_id,
+                            analysis_id=analysis.id,
+                            actor_type="SYSTEM",
+                            actor_id=provider.provider_id,
+                            reason=f"Predictor(s) {', '.join(failing)} returned no or few scores on this installation; "
+                                   "PP3/BP4 for unscored variants are left to the reviewer.",
+                            payload=predictor_check,
+                        )
+                quarantined_records = [
+                    record
+                    for batch_item in ((annotation_step.metadata_json or {}).get("batches") or {}).values()
+                    for record in (batch_item.get("quarantined_records") or [])
+                ]
                 mark_step(db, annotation_step, StepStatus.SUCCEEDED, metadata={
                     "provider": provider.provider_id,
                     "provider_version": provider.provider_version,
                     "count": persisted_count,
+                    # Records the annotation tool declined with a stated reason (bounded quarantine): not
+                    # interpreted, listed for the reviewer and disclosed in the report.
+                    "quarantined_record_count": len(quarantined_records),
+                    "quarantined_records": quarantined_records[:1000],
                     "batch_limit": batch_limit,
                     "checkpointed": True,
                 })
@@ -3200,9 +3890,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 db.commit()
                 return
             except Exception as exc:
+                raise_if_database_lost(exc)
                 # Safety net -- see the matching comment on the normalization step above.
                 mark_step(db, annotation_step, StepStatus.FAILED, error_code="ANNOTATION_UNEXPECTED_ERROR", error_message=str(exc))
-                analysis.status = AnalysisStatus.FAILED
+                analysis.status = AnalysisStatus.FAILED if annotation_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
                 db.commit()
                 audit.record(
                     event_type="ANNOTATION_FAILED",
@@ -3404,6 +4095,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         )
                     ).all())
 
+                    # One execution record per chunk, not per variant: 4.7 million per-variant records
+                    # made a whole genome's population step slow and its table 23 GB on the lab. The
+                    # chunk key (provider, ordinal, first and last allele) is deterministic, so a resumed
+                    # analysis skips completed chunks; per-variant fingerprints stay on each observation.
                     def _population_chunks():
                         chunk = []
                         for item in iter_normalized_vcf(
@@ -3418,42 +4113,60 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         if chunk:
                             yield chunk
 
-                    for variant_chunk in _population_chunks():
-                        _raise_if_cancel_requested(db, analysis.id)
-                        pending = []
-                        for variant in variant_chunk:
-                            batch_key = (
-                                f"{provider.provider_id}:{variant.chromosome}:"
-                                f"{variant.position}:{variant.reference}:{variant.alternate}"
+                    unreadable_population_records: list[dict] = []
+                    population_variant_total = 0
+                    population_context = {"analysis_id": analysis.id, "resource_id": resource.id, "now": _now(),
+                                          "as_copy_text": db.get_bind().dialect.name == "postgresql"}
+                    # Reading the frequency file and building rows runs in helper processes when the provider
+                    # is the local file; this process stores the chunks in order.
+                    use_helpers = type(provider) is LocalGnomADTabixProvider and _annotation_parallelism(analysis, db) > 1
+
+                    def _prepared_chunks(pool):
+                        ahead: deque = deque()
+                        for ordinal, chunk in enumerate(_population_chunks()):
+                            first, last = chunk[0], chunk[-1]
+                            key = (
+                                f"{provider.provider_id}:chunk:{ordinal}:"
+                                f"{first.chromosome}:{first.position}:{first.reference}:{first.alternate}-"
+                                f"{last.chromosome}:{last.position}:{last.reference}:{last.alternate}"
                             )
-                            if batch_key in succeeded_population_keys:
+                            if key in succeeded_population_keys:
+                                ahead.append((key, len(chunk), None, None))
+                            else:
+                                unique = {
+                                    stable_variant_uuid(canonical_key(
+                                        v.genome_build, v.chromosome, v.position, v.reference, v.alternate)): v
+                                    for v in reversed(chunk)
+                                }
+                                pairs = [(v, variant_id) for variant_id, v in reversed(unique.items())]
+                                ahead.append((key, len(chunk), pairs, pool.submit(
+                                    "backend.app.workflows.partition_work:population_chunk", pairs, population_context,
+                                ) if pool is not None else None))
+                            while len(ahead) > (_annotation_parallelism(analysis, db) + 1 if pool is not None else 0):
+                                yield ahead.popleft()
+                        yield from ahead
+
+                    pool_context = contextlib.nullcontext(None)
+                    if use_helpers:
+                        from backend.app.infrastructure.cpu_budget import machine_processes
+                        from backend.app.infrastructure.helper_pool import HelperPool
+
+                        pool_context = HelperPool(machine_processes(), shared=provider)
+                    with pool_context as population_pool:
+                        for chunk_key, chunk_size, pending, future in _prepared_chunks(population_pool):
+                            population_variant_total += chunk_size
+                            _raise_if_cancel_requested(db, analysis.id)
+                            if not pending:
                                 continue
-                            succeeded_population_keys.add(batch_key)  # also skips a repeat in this chunk
-                            variant_uuid = stable_variant_uuid(canonical_key(
-                                variant.genome_build, variant.chromosome, variant.position,
-                                variant.reference, variant.alternate,
-                            ))
-                            pending.append((variant, batch_key, variant_uuid))
-                        if not pending:
-                            continue
-                        rows_by_id = {
-                            item.id: item for item in db.scalars(
-                                select(Variant).where(Variant.id.in_([v for _, _, v in pending]))
-                            ).all()
-                        }
-                        if any(v not in rows_by_id for _, _, v in pending):
-                            raise RuntimeError(
-                                "Canonical variant row missing during population processing"
-                            )
-                        existing_codes = set(db.execute(
-                            select(PopulationObservation.variant_id, PopulationObservation.population_code).where(
-                                PopulationObservation.analysis_id == analysis.id,
+                            chunk_ids = [variant_id for _, variant_id in pending]
+                            if len(db.scalars(select(Variant.id).where(Variant.id.in_(chunk_ids))).all()) != len(chunk_ids):
+                                raise RuntimeError("Canonical variant row missing during population processing")
+                            existing_codes = set(variant_rows(
+                                db, PopulationObservation, analysis.id, chunk_ids,
+                                (PopulationObservation.variant_id, PopulationObservation.population_code),
                                 PopulationObservation.resource_id == resource.id,
-                                PopulationObservation.variant_id.in_([v for _, _, v in pending]),
-                            )
-                        ).all())
-                        execution_records = [
-                            start_resource_execution(
+                            ))
+                            chunk_execution = start_resource_execution(
                                 db,
                                 analysis_id=analysis.id,
                                 step_id="population",
@@ -3461,103 +4174,81 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 resolved=execution,
                                 requested_resource_id=resource.id,
                                 fallback_resource_id=None,
-                                batch_key=batch_key,
+                                batch_key=chunk_key,
                                 metadata={
                                     "provider": provider.provider_id,
                                     "resource_id": str(resource.id),
                                     "query_mode": "BATCH" if query_variants is not None else "SINGLE",
+                                    "variant_count": len(pending),
                                 },
                             )
-                            for _, batch_key, _ in pending
-                        ]
-                        db.commit()
-                        try:
-                            if query_variants is not None:
-                                results = query_variants([v for v, _, _ in pending])
-                                if len(results) != len(pending):
-                                    raise GnomADProviderError(
-                                        "Population provider returned a result count that differs from the request"
-                                    )
-                            else:
-                                results = [query_variant(v) for v, _, _ in pending]
-                        except GnomADProviderError as exc:
-                            for execution_record in execution_records:
+                            db.commit()
+                            try:
+                                result = future.result() if future is not None else population_chunk(
+                                    provider, pending, population_context)
+                            except GnomADProviderError as exc:
                                 complete_resource_execution(
                                     db,
-                                    execution_record,
+                                    chunk_execution,
                                     status="FAILED",
                                     error_code="POPULATION_PROVIDER_ERROR",
                                     error_message=str(exc),
                                 )
-                            db.commit()
-                            raise
-
-                        for (variant, batch_key, variant_uuid), obs_list, execution_record in zip(
-                            pending, results, execution_records
-                        ):
-                            row = rows_by_id[variant_uuid]
-                            for obs in obs_list:
-                                if (row.id, obs.population_code) in existing_codes:
-                                    continue
-                                existing_codes.add((row.id, obs.population_code))
-                                db.add(
-                                    PopulationObservation(
-                                        id=__import__("uuid").uuid4(),
-                                        analysis_id=analysis.id,
-                                        variant_id=row.id,
-                                        resource_id=resource.id,
-                                        population_level=obs.population_level,
-                                        population_code=obs.population_code,
-                                        population_label=obs.population_label,
-                                        allele_count=obs.allele_count,
-                                        allele_number=obs.allele_number,
-                                        allele_frequency=obs.allele_frequency,
-                                        homozygote_count=obs.homozygote_count,
-                                        availability=obs.availability,
-                                        quality_status=obs.quality_status,
-                                        source_record_id=obs.source_record_id,
-                                        request_fingerprint=obs.request_fingerprint,
-                                        response_sha256=obs.response_sha256,
-                                        request_metadata=obs.request_metadata or {},
-                                        observed_at=(
-                                            datetime.fromisoformat(obs.observed_at)
-                                            if obs.observed_at
-                                            else None
-                                        ),
-                                    )
-                                )
-                                direct_count += 1
-                            sample = next(iter(obs_list), None)
-                            if not obs_list:
-                                query_outcome = "NO_OBSERVATIONS"
-                            elif any(obs.quality_status == "ABSENT_AT_CALLED_SITE" for obs in obs_list):
-                                query_outcome = "ABSENT_AT_CALLED_SITE"
-                            elif any(obs.quality_status == "SITE_NOT_CALLED_IN_SOURCE" for obs in obs_list):
-                                query_outcome = "SITE_NOT_CALLED_IN_SOURCE"
-                            elif all(
-                                obs.quality_status == "NO_MATCH"
-                                or obs.availability == "NOT_FOUND"
-                                for obs in obs_list
-                            ):
-                                query_outcome = "NO_MATCH"
+                                db.commit()
+                                raise
+                            if result.copy is not None:
+                                prepared_rows = result.copy if not existing_codes else result.copy.without(
+                                    ("variant_id", "population_code"), {(str(v), code) for v, code in existing_codes})
+                                direct_count += copy_insert(db, PopulationObservation, prepared_rows)
                             else:
-                                query_outcome = "MATCHED"
-                            execution_record.metadata_json = {
-                                **(execution_record.metadata_json or {}),
-                                "query_outcome": query_outcome,
+                                direct_count += bulk_insert(db, PopulationObservation, [
+                                    row for row in result.rows
+                                    if (row["variant_id"], row["population_code"]) not in existing_codes
+                                ])
+                            unreadable_population_records.extend(result.unreadable)
+                            outcome_counts = dict(result.outcomes)
+                            chunk_execution.metadata_json = {
+                                **(chunk_execution.metadata_json or {}),
+                                "query_outcomes": outcome_counts,
+                                "query_outcome": next(iter(outcome_counts)) if len(outcome_counts) == 1 else "MIXED",
+                                "without_frequency": len(result.without_frequency),
+                                "without_frequency_examples": result.without_frequency[:5],
                             }
+
+                            def _combined(values):
+                                # One query: its own hash; several: a hash over the per-variant hashes, in order.
+                                values = [v for v in values if v]
+                                if not values:
+                                    return None
+                                return values[0] if len(values) == 1 else hashlib.sha256("\n".join(values).encode()).hexdigest()
+
                             complete_resource_execution(
-                                db,
-                                execution_record,
-                                status="SUCCEEDED",
-                                request_fingerprint=(
-                                    sample.request_fingerprint if sample else None
-                                ),
-                                response_sha256=(
-                                    sample.response_sha256 if sample else None
-                                ),
+                                db, chunk_execution, status="SUCCEEDED",
+                                request_fingerprint=_combined(result.request_fingerprints),
+                                response_sha256=_combined(result.response_hashes),
                             )
+                            db.commit()
+                    if unreadable_population_records:
+                        allowed = max(5, int(population_variant_total * 0.001))
+                        population_step.metadata_json = {
+                            **(population_step.metadata_json or {}),
+                            "unreadable_source_records": {
+                                "provider": provider.provider_id,
+                                "count": len(unreadable_population_records),
+                                "allowed": allowed,
+                                "examples": unreadable_population_records[:20],
+                            },
+                        }
+                        db.add(population_step)
                         db.commit()
+                        if len(unreadable_population_records) > allowed:
+                            raise ResourceConsumptionError(
+                                "POPULATION_SOURCE_RECORDS_UNREADABLE",
+                                f"{len(unreadable_population_records)} of {population_variant_total} variants had a "
+                                f"{provider.provider_id} record SIRALOOM could not read (more than {allowed}): the "
+                                "release looks damaged or of an unsupported layout. Example: "
+                                f"{unreadable_population_records[0]['reason']}",
+                            )
                 secondary_count = 0
                 secondary_limitations: list[dict] = []
                 if (analysis.configuration or {}).get("resource_profile_id"):
@@ -3755,25 +4446,12 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             )
                             db.commit()
 
-                annotated_variant_ids = set(db.scalars(
-                    select(Annotation.variant_id)
-                    .where(Annotation.analysis_id == analysis.id)
-                    .distinct()
-                ).all())
-                population_variant_ids = set(db.scalars(
-                    select(PopulationObservation.variant_id)
-                    .where(
-                        PopulationObservation.analysis_id == analysis.id,
-                        PopulationObservation.availability == "AVAILABLE",
-                        PopulationObservation.allele_frequency.is_not(None),
-                        PopulationObservation.allele_number.is_not(None),
-                    )
-                    .distinct()
-                ).all())
-                variants_without_population = sorted(
-                    str(variant_id)
-                    for variant_id in annotated_variant_ids - population_variant_ids
-                )
+                # The chunks counted while they were stored; other sources can fill gaps, so with them the stored rows decide.
+                only_source = executed_resources[0]["resource_id"] if len(executed_resources) == 1 and not (
+                    created or secondary_count) else None
+                annotated_total, missing_total, missing_examples = (
+                    (_population_gaps_of_chunks(db, analysis.id, only_source) if only_source else None)
+                    or _population_gaps_of_database(db, analysis.id))
                 population_metadata = {
                     "executed_resources": executed_resources,
                     "profile_type": plan.profile_type,
@@ -3783,23 +4461,25 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     "optional_resources_not_selected": len(plan.unavailable_optional),
                     "secondary_population_observations": secondary_count,
                     "secondary_population_limitations": secondary_limitations,
-                    "annotated_variants": len(annotated_variant_ids),
-                    "variants_without_population_observations": variants_without_population,
+                    "annotated_variants": annotated_total,
+                    # Counted, with examples: the full list of a genome was a 190 MB record read by every page.
+                    "variants_without_population_observation_count": missing_total,
+                    "variants_without_population_observations": missing_examples,
                 }
-                if variants_without_population:
+                if missing_total:
                     _apply_scientific_limitation(
                         db,
                         population_step,
                         outcome=OutcomeKind.INSUFFICIENT_EVIDENCE,
                         code="POPULATION_OBSERVATIONS_MISSING",
                         message=(
-                            "Population observations are unavailable for one or more annotated variants. "
-                            "Missing frequency data must not be interpreted as zero; classification requires human review."
+                            f"{missing_total:,} of {annotated_total:,} variants are not in the "
+                            "population data. This is expected outside the regions it covers; a missing frequency is never read as zero."
                         ),
                         metadata={
                             **population_metadata,
                             "next_step": "build_evidence",
-                            "population_data_available": bool(population_variant_ids),
+                            "population_data_available": missing_total < annotated_total,
                         },
                     )
                 else:
@@ -3916,6 +4596,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="POPULATION_STORAGE_RETRY_EXHAUSTED",
                 ) from exc
             except SQLAlchemyError as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -3933,9 +4614,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="POPULATION_PERSISTENCE_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 # Safety net -- see the matching comment on the normalization step above.
                 mark_step(db, population_step, StepStatus.FAILED, error_code="POPULATION_UNEXPECTED_ERROR", error_message=str(exc))
-                analysis.status = AnalysisStatus.FAILED
+                analysis.status = AnalysisStatus.FAILED if population_step.status == StepStatus.FAILED else AnalysisStatus.RESOURCE_FAILURE
                 db.commit()
                 audit.record(
                     event_type="POPULATION_FAILED",
@@ -4076,6 +4758,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 hpoa_execution = None
                 hpoa_provider = None
                 hpoa_resource_metadata = None
+                omim_source = None
+                hgmd_source = None
                 case_for_clingen = db.get(Case, analysis.case_id)
                 if case_for_clingen is not None:
                     if profile_bound_analysis:
@@ -4145,6 +4829,18 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         clingen_gdv_resource, clingen_gdv_execution = gdv_candidates[0]
                         clingen_gdv_provider = ClinGenGeneDiseaseValidityProvider.from_execution_contract(resolved=clingen_gdv_execution)
                         clingen_gdv_metadata = {**clingen_gdv_execution.snapshot, "resource_name": clingen_gdv_resource.name, "resource_checksum": clingen_gdv_resource.checksum}
+                    omim_source = _resolve_licensed_evidence_source(
+                        db, analysis_id=analysis.id, organization_id=case_for_clingen.organization_id,
+                        profile_bound=profile_bound_analysis, profile_capability="GENE_DISEASE",
+                        plan_capability=ResourceCapability.GENE_DISEASE, provider_cls=OMIMGeneMap2Provider,
+                        error_cls=OMIMProviderError, provider_limitations=provider_limitations,
+                    )
+                    hgmd_source = _resolve_licensed_evidence_source(
+                        db, analysis_id=analysis.id, organization_id=case_for_clingen.organization_id,
+                        profile_bound=profile_bound_analysis, profile_capability="LITERATURE_VARIANT_DATABASE",
+                        plan_capability=ResourceCapability.CLINICAL_VARIANT, provider_cls=HGMDProfessionalVCFProvider,
+                        error_cls=HGMDProviderError, provider_limitations=provider_limitations,
+                    )
                     try:
                         if profile_bound_analysis:
                             hpo_runtime = resolve_profile_runtime_resources(
@@ -4202,7 +4898,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 provider_version=hpo_execution.contract.provider_version,
                             )
                             hpo_ontology = implementation.factory(hpo_execution.contract)
-                            if hpo_resource.version != hpo_ontology.release:
+                            if not _installed_as(hpo_resource.version, hpo_ontology.release):
                                 raise ResourceExecutionError(
                                     "HPO resource version does not match the release declared by its OBO artifact."
                                 )
@@ -4326,7 +5022,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 provider_version=hpoa_execution.contract.provider_version,
                             )
                             hpoa_provider = implementation.factory(hpoa_execution.contract)
-                            if hpoa_resource.version != hpoa_provider.release:
+                            if not _installed_as(hpoa_resource.version, hpoa_provider.release):
                                 raise ResourceExecutionError(
                                     "HPOA resource version does not match the release declared by its file."
                                 )
@@ -4408,12 +5104,35 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 ]
                 gene_disease_records = clinical_input_snapshot["gene_disease_evidence"]
                 literature_records = clinical_input_snapshot["literature_evidence"]
+                created = 0
+                from backend.app.domain.candidate_scope import compute_candidate_scope, mark_known_disease_variants
+
+                if clinvar_provider is not None:
+                    mark_known_disease_variants(db, analysis, clinvar_provider.known_disease_keys())
+                candidate_scope = compute_candidate_scope(db, analysis, refresh=True)
+                batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
+                completed_batches = _completed_batch_keys(evidence_step)
+                # One ordered id list (no OFFSET re-scan per batch), restricted to the clinical candidates.
+
+                evidence_annotation_ids, evidence_key_prefix = _scoped_annotation_ids(db, analysis.id, candidate_scope)
                 hpoa_disease_annotations: dict[str, tuple] = {}
                 hpoa_provenance = None
+                hpoa_gene_diseases: list[dict[str, str]] = []
                 if hpoa_provider is not None and hpoa_resource is not None and hpoa_execution is not None:
+                    # The diseases of the candidate genes come from the HPO project's gene list, the laboratory's OMIM
+                    # and what was entered in the case. HPOA alone names diseases, never genes.
+                    hpoa_gene_diseases = _hpoa_gene_diseases(
+                        db, evidence_annotation_ids, hpoa_provider=hpoa_provider, omim_source=omim_source)
+                    if not hpoa_provider.has_gene_list and omim_source is None:
+                        provider_limitations.append({
+                            "code": "HPOA_GENE_LIST_MISSING",
+                            "message": "The HPO disease annotations name diseases, not genes. Put genes_to_disease.txt (same HPO release) "
+                                       "in the reference-data folder and install the annotations again, or install OMIM.",
+                            "resource_capability": "DISEASE_PHENOTYPE_ASSOCIATION",
+                        })
                     disease_ids = sorted({
                         str(item.get("disease_id") or item.get("disease_identifier") or "").strip()
-                        for item in gene_disease_records
+                        for item in [*gene_disease_records, *hpoa_gene_diseases]
                         if isinstance(item, dict)
                         and str(item.get("disease_id") or item.get("disease_identifier") or "").strip()
                     })
@@ -4486,19 +5205,14 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 response_sha256=hpoa_response_sha256,
                             )
 
-                created = 0
-                from backend.app.domain.candidate_scope import compute_candidate_scope
-
-                candidate_scope = compute_candidate_scope(db, analysis)
-                batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
-                completed_batches = _completed_batch_keys(evidence_step)
-                for start_i, end_i in _chunk_ranges(total_annotation_rows, batch_size):
+                for start_i, end_i in _chunk_ranges(len(evidence_annotation_ids), batch_size):
                     _raise_if_cancel_requested(db, analysis.id)
-                    key = _batch_key(start_i, end_i)
+                    key = _batch_key(start_i, end_i, evidence_key_prefix)
                     if key in completed_batches:
                         continue
-                    attempt = int((_batch_checkpoint(evidence_step, start_i, end_i).get("attempt") or 0)) + 1
-                    _save_batch_checkpoint(db, evidence_step, start_i, end_i, status="RUNNING", attempt=attempt)
+                    attempt = int((_batch_checkpoint(evidence_step, start_i, end_i, evidence_key_prefix).get("attempt") or 0)) + 1
+                    _save_batch_checkpoint(db, evidence_step, start_i, end_i, status="RUNNING", attempt=attempt,
+                                           prefix=evidence_key_prefix)
                     batch_created = 0
                     hpo_provenance = None
                     if hpo_resource is not None and hpo_execution is not None and hpo_ontology is not None:
@@ -4590,7 +5304,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             "request_fingerprint": hpo_request_fingerprint,
                             "response_sha256": hpo_response_sha256,
                         }
-                    annotations = db.scalars(select(Annotation).where(Annotation.analysis_id == analysis.id).order_by(Annotation.created_at, Annotation.id).offset(start_i).limit(end_i - start_i)).all()
+                    evidence_batch_ids = evidence_annotation_ids[start_i:end_i]
+                    evidence_rows_by_id = {
+                        row.id: row for row in db.scalars(select(Annotation).where(Annotation.id.in_(evidence_batch_ids))).all()
+                    }
+                    annotations = [evidence_rows_by_id[item] for item in evidence_batch_ids if item in evidence_rows_by_id]
                     variant_ids_for_batch = [a.variant_id for a in annotations]
                     population_rows = db.scalars(select(PopulationObservation).where(PopulationObservation.analysis_id == analysis.id, PopulationObservation.variant_id.in_(variant_ids_for_batch))).all() if variant_ids_for_batch else []
                     resource_rows = _require_population_resource_rows(
@@ -4603,6 +5321,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     for obs in population_rows:
                         resource = resource_rows.get(obs.resource_id)
                         population_by_variant.setdefault(str(obs.variant_id), []).append({"observation_id": obs.id, "resource_name": resource.name if resource else None, "resource_version": resource.version if resource else None, "population_code": obs.population_code, "population_label": obs.population_label, "allele_count": obs.allele_count, "allele_number": obs.allele_number, "allele_frequency": obs.allele_frequency, "homozygote_count": obs.homozygote_count, "availability": obs.availability, "quality_status": obs.quality_status})
+                    from backend.app.domain.neighbour_variants import neighbours_of
+
+                    candidates_here = {a.variant_id: a for a in annotations if candidate_scope.includes(a.variant_id)}
+                    neighbours = neighbours_of(db, analysis.id, list(db.scalars(select(Variant).where(
+                        Variant.id.in_(list(candidates_here)))).all()) if candidates_here else [], candidates_here)
                     for ann_row in annotations:
                         if not candidate_scope.includes(ann_row.variant_id):
                             continue  # annotated and population-checked, not a clinical candidate
@@ -4618,6 +5341,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             resource_version=ann.resource_version, context=EvidenceContext(analysis_id=analysis.id),
                             population_observations=population_by_variant.get(str(row.id), []),
                         )
+                        records.extend(engine.build_neighbour_evidence(neighbours.get(row.id, ())))
                         records.extend(engine.build_case_context_evidence(
                             variant_id=row.id, case_hpo_terms=case_hpo_terms, gene=gene_symbol,
                             gene_disease_records=gene_disease_records, literature_records=literature_records,
@@ -4628,7 +5352,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             records.extend(engine.build_hpoa_disease_phenotype_evidence(
                                 variant_id=row.id,
                                 gene=gene_symbol,
-                                gene_disease_records=gene_disease_records,
+                                gene_disease_records=[*gene_disease_records, *hpoa_gene_diseases],
                                 annotations_by_disease=hpoa_disease_annotations,
                                 provenance=hpoa_provenance,
                                 patient_hpo_terms=case_hpo_terms,
@@ -4711,6 +5435,31 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                         "resource_capability": "CLINGEN_GENE_DISEASE_VALIDITY",
                                         "variant_id": str(row.id),
                                     })
+                        if omim_source is not None and gene:
+                            records.extend(_query_licensed_evidence_source(
+                                db, source=omim_source, analysis=analysis, variant=row, batch_key=key, attempt=attempt,
+                                execution_kind="OMIM_GENE_PHENOTYPE_QUERY", query={"gene": gene},
+                                run=lambda src=omim_source, g=gene: src["provider"].query_gene(gene=g),
+                                build=lambda items, fp, meta, src=omim_source, v=row: engine.build_from_omim_phenotypes(
+                                    variant_id=v.id, phenotypes=items, resource_id=src["execution"].resource_id,
+                                    resource_name=src["resource"].name, resource_version=src["execution"].resource_version,
+                                    request_fingerprint=fp, execution_metadata=meta),
+                                provider_limitations=provider_limitations,
+                            ))
+                        if hgmd_source is not None:
+                            records.extend(_query_licensed_evidence_source(
+                                db, source=hgmd_source, analysis=analysis, variant=row, batch_key=key, attempt=attempt,
+                                execution_kind="HGMD_VARIANT_QUERY",
+                                query={"chromosome": row.chromosome, "position": row.position,
+                                       "reference": row.reference, "alternate": row.alternate},
+                                run=lambda src=hgmd_source, v=row: src["provider"].query_variant(
+                                    chromosome=v.chromosome, position=v.position, reference=v.reference, alternate=v.alternate),
+                                build=lambda items, fp, meta, src=hgmd_source, v=row: engine.build_from_hgmd_variants(
+                                    variant_id=v.id, variants=items, resource_id=src["execution"].resource_id,
+                                    resource_name=src["resource"].name, resource_version=src["execution"].resource_version,
+                                    request_fingerprint=fp, execution_metadata=meta),
+                                provider_limitations=provider_limitations,
+                            ))
                         if clinvar_provider is not None and clinvar_resource is not None and clinvar_execution is not None:
                             query_material = {
                                 "analysis_id": str(analysis.id),
@@ -4790,6 +5539,19 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                             },
                                         )
                                     )
+                                    protein = protein_change(normalized)
+                                    if protein is not None and hasattr(clinvar_provider, "query_residue"):
+                                        residue = clinvar_provider.query_residue(
+                                            transcript=protein["transcript"], protein_position=protein["position"])
+                                        records.extend(engine.build_clinvar_residue_evidence(
+                                            variant_id=row.id, protein=protein, matches=residue,
+                                            resource_id=clinvar_execution.resource_id,
+                                            resource_name=clinvar_resource.name,
+                                            resource_version=clinvar_execution.resource_version,
+                                            request_fingerprint=request_fingerprint,
+                                            execution_metadata={**clinvar_execution_metadata, "query": {
+                                                **query_material, "residue": protein}},
+                                        ))
                                 except ClinVarProviderError as exc:
                                     complete_resource_execution(
                                         db,
@@ -4873,7 +5635,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             persist_clingen_source_assertions(db, evidence=evidence_row)
                             created += 1; batch_created += 1
                     db.commit()
-                    _save_batch_checkpoint(db, evidence_step, start_i, end_i, status="SUCCEEDED", attempt=attempt, metadata={"created_evidence": batch_created})
+                    _save_batch_checkpoint(db, evidence_step, start_i, end_i, status="SUCCEEDED", attempt=attempt,
+                                           metadata={"created_evidence": batch_created}, prefix=evidence_key_prefix)
                 db.commit()
                 # A prior attempt may have committed evidence rows and then died
                 # before checkpointing the batch as SUCCEEDED. On retry, those
@@ -4882,7 +5645,13 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 # outcome on persisted state, not this attempt's insertion count.
                 persisted_evidence_count = _count_persisted_evidence(db, analysis.id)
                 evidence_step.input_artifacts = [str(normalized_artifact.id)] if normalized_artifact else []
+                from backend.app.domain.source_use import doubtful_sources, source_use
+
+                sources_used = source_use(db, analysis)
+                if candidate_scope.in_scope != 0:
+                    provider_limitations.extend(doubtful_sources(sources_used))
                 evidence_metadata = {
+                    "source_use": sources_used,
                     "candidate_scope": candidate_scope.metadata(),
                     "engine": engine.engine_id,
                     "engine_version": engine.engine_version,
@@ -4896,6 +5665,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         "Evidence collection completed with one or more source-provider limitations. "
                         "Any resulting criterion proposals require human review."
                         if provider_limitations
+                        else "No candidate variant is left after the frequency and consequence rules, so there is no evidence to collect."
+                        if candidate_scope.in_scope == 0
                         else
                         "Evidence collection completed, but no reportable evidence records were "
                         "established from the available annotation, population, phenotype, gene-disease, "
@@ -4908,6 +5679,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         code=(
                             "EVIDENCE_SOURCE_LIMITATION_REQUIRES_REVIEW"
                             if provider_limitations
+                            else "NO_CANDIDATE_VARIANT"
+                            if candidate_scope.in_scope == 0
                             else "EVIDENCE_INSUFFICIENT"
                         ),
                         message=limitation_message,
@@ -4979,6 +5752,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="EVIDENCE_INFRASTRUCTURE_RETRY_EXHAUSTED",
                 ) from exc
             except SQLAlchemyError as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -4996,6 +5770,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="EVIDENCE_PERSISTENCE_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 mark_step(db, evidence_step, StepStatus.FAILED, error_code="EVIDENCE_BUILD_FAILED", error_message=str(exc))
                 analysis.status = AnalysisStatus.FAILED
                 db.commit()
@@ -5052,7 +5827,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 analysis_id=analysis.id,
                 actor_type="SYSTEM",
                 actor_id="siraloom-acmg-specification-engine",
-                reason="All annotated variants have final approved classifications; variants without automated ACMG criteria were explicitly reviewed and classified manually.",
+                reason="All variants in the interpretation scope have final approved classifications; variants without automated ACMG criteria were explicitly reviewed and classified manually.",
                 payload={
                     "annotated_variants": len(annotated_variant_ids),
                     "manual_classification_count": manual_classification_count,
@@ -5081,8 +5856,14 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 # Laboratory policy for cases that name no disease (e.g. exome without a
                 # working diagnosis): apply the gene's single disease-scoped ClinGen
                 # specification, recorded as assumed, or (default) require a case disease.
+                disease_context_mode = analysis.configuration.get("clingen_disease_context")
+                if not disease_context_mode and case is not None:
+                    from backend.app.domain.laboratory_policy import CLINGEN_DISEASE_CONTEXT, active_policy
+
+                    disease_policy = active_policy(db, case.organization_id, CLINGEN_DISEASE_CONTEXT)
+                    disease_context_mode = (disease_policy.value or {}).get("mode") if disease_policy else None
                 assume_disease_scope = not disease and str(
-                    analysis.configuration.get("clingen_disease_context") or "REQUIRE_CASE_DISEASE"
+                    disease_context_mode or "REQUIRE_CASE_DISEASE"
                 ).upper() == "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"
                 assessment_service = ACMGSpecificationAssessmentService()
                 acmg_runtime_resource = None
@@ -5123,29 +5904,26 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 completed_batches = _completed_batch_keys(acmg_step)
                 # One ordered id list instead of OFFSET pagination (which rescans every earlier
                 # row for each batch); batch keys keep the same positional meaning.
-                acmg_annotation_ids = list(db.scalars(
-                    select(Annotation.id).where(Annotation.analysis_id == analysis.id)
-                    .order_by(Annotation.created_at, Annotation.id)
-                ).all())
+                acmg_annotation_ids, acmg_key_prefix = _scoped_annotation_ids(db, analysis.id, acmg_candidate_scope)
                 total_annotation_rows = len(acmg_annotation_ids)
                 for start_i, end_i in _chunk_ranges(total_annotation_rows, batch_size):
                     _raise_if_cancel_requested(db, analysis.id)
                     batch_ids = acmg_annotation_ids[start_i:end_i]
                     rows_by_id = {row.id: row for row in db.scalars(select(Annotation).where(Annotation.id.in_(batch_ids))).all()}
                     rows = [rows_by_id[item] for item in batch_ids if item in rows_by_id]
-                    key = _batch_key(start_i, end_i)
+                    key = _batch_key(start_i, end_i, acmg_key_prefix)
                     if key in completed_batches:
                         # Assessments persist across retries, but local counters do not.
                         # Restore review/blocking outcomes from the durable checkpoint so
                         # a partial manual review cannot incorrectly mark ACMG succeeded.
                         batch_review, batch_blocked = _completed_acmg_batch_outcome_counts(
-                            acmg_step, start_i, end_i
+                            acmg_step, start_i, end_i, acmg_key_prefix
                         )
                         review_variants += batch_review
                         blocked_variants += batch_blocked
                         continue
-                    attempt = int((_batch_checkpoint(acmg_step, start_i, end_i).get("attempt") or 0)) + 1
-                    _save_batch_checkpoint(db, acmg_step, start_i, end_i, status="RUNNING", attempt=attempt)
+                    attempt = int((_batch_checkpoint(acmg_step, start_i, end_i, acmg_key_prefix).get("attempt") or 0)) + 1
+                    _save_batch_checkpoint(db, acmg_step, start_i, end_i, status="RUNNING", attempt=attempt, prefix=acmg_key_prefix)
                     batch_assessed = 0
                     batch_proposed = 0
                     batch_review = 0
@@ -5214,9 +5992,15 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             "requires_review": batch_review,
                             "blocked": batch_blocked,
                         },
+                        prefix=acmg_key_prefix,
                     )
 
-                if (
+                # Without a candidate there is nothing to classify: a negative result, not missing rules. Only when every
+                # evidence source answered; otherwise the candidate list itself may be incomplete.
+                nothing_to_classify = (
+                    acmg_candidate_scope.in_scope == 0 and evidence_step_for_acmg.error_code == "NO_CANDIDATE_VARIANT"
+                )
+                if not nothing_to_classify and (
                     assessed == 0
                     or review_variants > 0
                     or blocked_variants > 0
@@ -5299,7 +6083,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             "proposed_variants": proposed_variants,
                             "classification_review_variants": 0,
                             "blocked_variants": blocked_variants,
-                            "classification_automation": "PROPOSED",
+                            "classification_automation": "NOTHING_TO_CLASSIFY" if nothing_to_classify else "PROPOSED",
                             "disease_context_present": bool(disease),
                         },
                     )
@@ -5351,6 +6135,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="ACMG_INFRASTRUCTURE_RETRY_EXHAUSTED",
                 ) from exc
             except SQLAlchemyError as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -5368,6 +6153,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="ACMG_PERSISTENCE_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 mark_step(db, acmg_step, StepStatus.FAILED, error_code="ACMG_ASSESSMENT_FAILED", error_message=str(exc))
                 analysis.status = AnalysisStatus.FAILED
                 db.commit()
@@ -5480,6 +6266,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 )
                 db.commit()
             except SQLAlchemyError as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -5497,6 +6284,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     error_code="REPORTABILITY_PERSISTENCE_RETRY_EXHAUSTED",
                 ) from exc
             except Exception as exc:
+                raise_if_database_lost(exc)
                 mark_step(
                     db,
                     reportability_step,
@@ -5585,7 +6373,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     content["report_version"] = version
                     pdf = render_pdf(content)
                     with NamedTemporaryFile(
-                        prefix="siraloom-report-", suffix=".pdf", delete=False
+                        prefix="siraloom-report-", suffix=".pdf", delete=False,
+                        dir=analysis_scratch_dir(analysis.id),
                     ) as report_tmp:
                         report_tmp.write(pdf)
                         report_tmp_path = Path(report_tmp.name)
@@ -5664,6 +6453,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 )
                 db.commit()
             except Exception as exc:
+                raise_if_database_lost(exc)
                 _schedule_transient_step_retry(
                     db,
                     analysis_id=analysis.id,
@@ -5731,6 +6521,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     audit=audit,
                 )
             except Exception as exc:
+                raise_if_database_lost(exc)
                 # Provenance storage/database failures are retried through the
                 # same bounded Celery retry path as other transient workflow
                 # failures. Do not terminally fail the analysis on the first
@@ -5799,16 +6590,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
     except TransientWorkflowError:
         db.rollback()
         raise
-    except Exception:
+    except Exception as exc:
+        raise_if_database_lost(exc)
         db.rollback()
-        analysis = db.get(Analysis, analysis_id)
-        if analysis:
-            analysis.status = AnalysisStatus.FAILED
-            analysis.completed_at = _now()
-            db.commit()
+        _record_unexpected_failure(db, analysis_id, exc)
         raise
     finally:
         db.close()
+        for stop_event in (memory_trace_stop, memory_housekeeping_stop):
+            if stop_event is not None:
+                stop_event.set()
         for temporary_path in temporary_artifact_paths:
             try:
                 if temporary_path.is_dir():
@@ -5818,6 +6609,153 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             except OSError:
                 # Cleanup failure must not mask the scientific workflow outcome.
                 pass
+
+
+def _resolve_licensed_evidence_source(
+    db: Session, *, analysis_id: UUID, organization_id: UUID, profile_bound: bool, profile_capability: str,
+    plan_capability: Any, provider_cls: Any, error_cls: type[Exception], provider_limitations: list[dict],
+) -> dict[str, Any] | None:
+    """The laboratory's licensed local source (OMIM, HGMD) selected for this analysis, if any."""
+    try:
+        if profile_bound:
+            candidates = [(item.resource, item.execution) for item in resolve_profile_runtime_resources(
+                db, analysis_id=analysis_id, capability=profile_capability, provider_id=provider_cls.provider_id)]
+        else:
+            plan = build_resource_execution_plan(db, organization_id=organization_id,
+                                                 requirements=(CapabilityRequirement(plan_capability),))
+            candidates = [(item.resource, resolve_resource_execution(db, resource=item.resource))
+                          for item in plan.for_capability(plan_capability)
+                          if str(item.resource.provider).upper() == provider_cls.provider_id.upper()]
+        if not candidates:
+            return None
+        if len(candidates) != 1:
+            raise ResourceExecutionError(f"The analysis plan selected multiple {provider_cls.provider_id} resources.")
+        resource, execution = candidates[0]
+        provider = provider_cls.from_execution_contract(execution)
+    except (ProfileRuntimeResourceError, ResourceExecutionError, error_cls) as exc:
+        provider_limitations.append({"code": f"{provider_cls.provider_id.upper()}_RESOURCE_UNAVAILABLE",
+                                     "message": str(exc), "resource_capability": profile_capability})
+        return None
+    return {"resource": resource, "execution": execution, "provider": provider, "error_cls": error_cls,
+            "metadata": {**execution.snapshot, "resource_name": resource.name, "resource_checksum": resource.checksum},
+            "capability": profile_capability}
+
+
+def _query_licensed_evidence_source(
+    db: Session, *, source: dict[str, Any], analysis: Analysis, variant: Variant, batch_key: str, attempt: int,
+    execution_kind: str, query: dict[str, Any], run: Any, build: Any, provider_limitations: list[dict],
+) -> list:
+    """One recorded query against a licensed source; the result becomes evidence for the variant."""
+    execution = source["execution"]
+    query_material = {"analysis_id": str(analysis.id), "variant_id": str(variant.id), **query,
+                      "resource_id": str(execution.resource_id), "resource_version": execution.resource_version,
+                      "contract_hash": execution.contract_hash}
+    fingerprint = hashlib.sha256(json.dumps(query_material, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    if _succeeded_evidence_execution(db, analysis_id=analysis.id, resource_id=execution.resource_id,
+                                     batch_key=batch_key, request_fingerprint=fingerprint,
+                                     execution_kind=execution_kind):
+        return []
+    try:
+        row = start_resource_execution(db, analysis_id=analysis.id, step_id="build_evidence", attempt=attempt,
+                                       batch_key=batch_key, resolved=execution,
+                                       requested_resource_id=source["resource"].id, fallback_resource_id=None,
+                                       metadata={"execution_kind": execution_kind, "query": query_material})
+    except (ResourceExecutionError, ResourceConsumptionError) as exc:
+        # One unusable licensed source must not discard the evidence of every other source.
+        provider_limitations.append({"code": f"{execution_kind}_NOT_EXECUTABLE", "message": str(exc),
+                                     "resource_capability": source["capability"], "variant_id": str(variant.id)})
+        return []
+    try:
+        items = run()
+    except source["error_cls"] as exc:
+        complete_resource_execution(db, row, status="FAILED", request_fingerprint=fingerprint,
+                                    error_code=f"{execution_kind}_FAILED", error_message=str(exc))
+        provider_limitations.append({"code": f"{execution_kind}_FAILED", "message": str(exc),
+                                     "resource_capability": source["capability"], "variant_id": str(variant.id)})
+        return []
+    response = [{"source_record_id": x.source_record_id, "record_sha256": x.record_sha256} for x in items]
+    response_sha256 = hashlib.sha256(json.dumps(response, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    complete_resource_execution(db, row, status="SUCCESS" if items else "NO_DATA",
+                                request_fingerprint=fingerprint, response_sha256=response_sha256)
+    return build(items, fingerprint, {**source["metadata"], "query": query_material, "response_sha256": response_sha256})
+
+
+def _is_storage_full(exc: BaseException) -> str | None:
+    """The path (or 'disk') when ``exc`` or its cause chain is an out-of-space error, else None."""
+    import errno
+
+    seen = 0
+    current: BaseException | None = exc
+    while current is not None and seen < 10:
+        if isinstance(current, OSError) and current.errno in {errno.ENOSPC, errno.EDQUOT}:
+            return str(current.filename or "disk")
+        text = str(current)
+        if "No space left on device" in text or "Disk quota exceeded" in text:
+            return "disk"
+        current = current.__cause__ or current.__context__
+        seen += 1
+    return None
+
+
+def storage_full_message(where: str, detail: str) -> str:
+    return f"Storage is full ({where}). Completed work is kept: free disk space, then press Resume. [{detail}]"[:2000]
+
+
+def release_running_partitions(db: Session, analysis_id: UUID) -> None:
+    """Give the machine capacity of unfinished parts back; finished parts are kept. The caller commits."""
+    now = _now()
+    for partition in db.scalars(select(AnalysisPartition).where(
+        AnalysisPartition.analysis_id == analysis_id, AnalysisPartition.status == "RUNNING",
+    )).all():
+        partition.status = "READY"
+        partition.lease_owner = None
+        partition.lease_token = None
+        partition.lease_expires_at = None
+        partition.updated_at = now
+
+
+def _record_unexpected_failure(db: Session, analysis_id: UUID, exc: BaseException) -> None:
+    """Fail the analysis with the step that was running and the error, so the laboratory sees why.
+
+    Without this an unexpected error left the analysis FAILED while its step still read RUNNING,
+    with no recorded cause.
+    """
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
+        return
+    now = _now()
+    message = f"{type(exc).__name__}: {exc}"[:2000]
+    storage_full = _is_storage_full(exc)
+    if storage_full:
+        # Hazard D4: the disk filled during the analysis. Completed batches are kept; the laboratory frees space
+        # and presses Resume, which continues from the last completed partition.
+        message = storage_full_message(storage_full, f"{type(exc).__name__}: {exc}")
+    failed_steps = []
+    for step in db.scalars(select(WorkflowStep).where(
+        WorkflowStep.analysis_id == analysis_id,
+        WorkflowStep.status.in_([StepStatus.RUNNING, StepStatus.RETRYING]),
+    )).all():
+        step.status = StepStatus.RESOURCE_FAILURE if storage_full else StepStatus.FAILED
+        step.error_code = (
+            "STORAGE_FULL" if storage_full else
+            step.error_code if step.error_code and step.error_code != "WORKER_INTERRUPTED" else "UNEXPECTED_ERROR"
+        )
+        step.error_message = message
+        step.updated_at = now
+        failed_steps.append(step.step_id)
+    release_running_partitions(db, analysis_id)
+    analysis.status = AnalysisStatus.RESOURCE_FAILURE if storage_full else AnalysisStatus.FAILED
+    analysis.completed_at = None if storage_full else now
+    AuditService(db).record(
+        event_type="WORKFLOW_STORAGE_FULL" if storage_full else "WORKFLOW_FAILED",
+        case_id=analysis.case_id,
+        analysis_id=analysis.id,
+        actor_type="SYSTEM",
+        actor_id="workflow",
+        reason=message,
+        payload={"failed_steps": failed_steps, "error_type": type(exc).__name__},
+    )
+    db.commit()
 
 
 def _latest_classifications_by_variant(db: Session, analysis_id: UUID) -> dict[UUID, Classification]:
@@ -5841,40 +6779,23 @@ def _manifest_variant_membership(db: Session, analysis_id: UUID) -> set[UUID] | 
 
 
 def _manual_acmg_review_complete(db: Session, analysis_id: UUID) -> bool:
-    """Whether every annotated variant has a final, approved classification and any
+    """Whether every variant in the interpretation scope has a final, approved classification and any
     variant without persisted ACMG criteria was explicitly classified manually.
+
+    The scope is the one of the review and report gates: asking for a class for all annotated variants
+    left the step waiting for ever although the report was already signed.
     """
-    annotated_variant_ids = set(db.scalars(
-        select(Annotation.variant_id)
-        .where(Annotation.analysis_id == analysis_id)
-        .distinct()
-    ).all())
-    manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
-    if manifest_variant_ids is not None:
-        if annotated_variant_ids != manifest_variant_ids:
-            return False
-        annotated_variant_ids = manifest_variant_ids
-    if not annotated_variant_ids:
+    if not _classification_review_gate_ready(db, analysis_id):
         return False
-
-    latest = _latest_classifications_by_variant(db, analysis_id)
-    if not annotated_variant_ids.issubset(latest):
-        return False
-
     variants_with_criteria = set(db.scalars(
         select(ACMGAssessment.variant_id)
         .where(ACMGAssessment.analysis_id == analysis_id)
         .distinct()
     ).all())
-
-    for variant_id in annotated_variant_ids:
-        classification = latest[variant_id]
-        if classification.state != "FINAL" or classification.review_status != "APPROVED":
-            return False
-        if variant_id not in variants_with_criteria:
-            if (classification.metadata_json or {}).get("decision_mode") != "MANUAL":
-                return False
-    return True
+    return all(
+        variant_id in variants_with_criteria or (row.metadata_json or {}).get("decision_mode") == "MANUAL"
+        for variant_id, row in _latest_classifications_by_variant(db, analysis_id).items()
+    )
 
 
 def _classification_review_gate_ready(db: Session, analysis_id: UUID) -> bool:
@@ -5884,57 +6805,30 @@ def _classification_review_gate_ready(db: Session, analysis_id: UUID) -> bool:
     the policy population frequency) decides which are clinically classified. The same scope
     drives the ACMG step and the report gate.
     """
+    from backend.app.review.gate import classification_gate_complete
+
+    # First the question that needs the candidates only. While reviews are open (every time the workflow
+    # reaches this point before sign-out) the lists of the whole genome below are not read.
+    if not classification_gate_complete(db, analysis_id):
+        return False
     annotated_variant_ids = set(db.scalars(
         select(Annotation.variant_id)
         .where(Annotation.analysis_id == analysis_id)
         .distinct()
     ).all())
-    manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
-    if manifest_variant_ids is not None and annotated_variant_ids != manifest_variant_ids:
-        return False
     if not annotated_variant_ids:
         return False
-    from backend.app.review.gate import classification_gate_complete
-
-    return classification_gate_complete(db, analysis_id)
+    manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
+    return manifest_variant_ids is None or annotated_variant_ids == manifest_variant_ids
 
 
 def _reportability_gate_ready(db: Session, analysis_id: UUID) -> bool:
-    """Return True only when every latest reportability decision is FINAL."""
-    classifications = list(
-        db.scalars(
-            select(Classification)
-            .where(Classification.analysis_id == analysis_id)
-            .order_by(Classification.variant_id, Classification.version.desc())
-        )
-    )
-    latest: dict[UUID, Classification] = {}
-    for row in classifications:
-        latest.setdefault(row.variant_id, row)
-
-    manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
-    if manifest_variant_ids is not None and not set(latest) <= manifest_variant_ids:
-        return False
-    if not latest:
-        return False
+    """The same answer the report itself gives, so the workflow and the report never disagree."""
+    from backend.app.reporting.reportability import final_reportability_state
     from backend.app.review.gate import classification_gate_complete
 
-    if not classification_gate_complete(db, analysis_id):
-        return False
+    return classification_gate_complete(db, analysis_id) and final_reportability_state(db, analysis_id)[0]
 
-    for variant_id in latest:
-        decision = db.scalar(
-            select(ReportabilityDecision)
-            .where(
-                ReportabilityDecision.analysis_id == analysis_id,
-                ReportabilityDecision.variant_id == variant_id,
-            )
-            .order_by(ReportabilityDecision.version.desc())
-        )
-        if decision is None or decision.status != "FINAL":
-            return False
-
-    return True
 
 def _iter_variant_batches(
     path: Path,
@@ -5947,9 +6841,9 @@ def _iter_variant_batches(
     """Yield (zero-based record start, bounded list) from a normalized VCF."""
     batch: list[CanonicalVariant] = []
     start = 0
-    for variant in iter_normalized_vcf(
+    for variant in combine_repeated_records(iter_normalized_vcf(
         path, genome_build, sample_name=sample_name, exclusion_stats=exclusion_stats
-    ):
+    )):
         batch.append(variant)
         if len(batch) >= batch_size:
             yield start, batch
@@ -5957,6 +6851,52 @@ def _iter_variant_batches(
             batch = []
     if batch:
         yield start, batch
+
+
+def _sample_call_record(variant_id: UUID, variant: CanonicalVariant) -> dict:
+    call = dict(variant.sample_call or {})
+    return {
+        "variant_id": str(variant_id),
+        "status": call.get("status", "GENOTYPE_UNAVAILABLE"),
+        "sample_name": call.get("sample_name"),
+        "genotype": call.get("genotype"),
+        "zygosity": call.get("zygosity", "UNKNOWN"),
+        "normalized_genotype": call.get("normalized_genotype"),
+        "normalized_zygosity": call.get("normalized_zygosity"),
+        "normalized_phase": call.get("normalized_phase"),
+        "source_genotype": call.get("source_genotype"),
+        "source_genotype_stage": call.get("source_genotype_stage"),
+        "source_zygosity": call.get("source_zygosity"),
+        "source_alt_index": call.get("source_alt_index"),
+        "source_alt_count": call.get("source_alt_count"),
+        "original_source_alt_index": call.get("original_source_alt_index"),
+        "original_source_alt_count": call.get("original_source_alt_count"),
+        "source_record_index": call.get("source_record_index"),
+        "source_record_sha256": call.get("source_record_sha256"),
+        "projection_status": call.get("projection_status", "GENOTYPE_UNAVAILABLE"),
+        "projected_genotype": call.get("projected_genotype"),
+        "projected_zygosity": call.get("projected_zygosity"),
+        "reference_allele_dosage": call.get("reference_allele_dosage", 0),
+        "selected_alt_dosage": call.get("selected_alt_dosage", 0),
+        "other_alt_dosage": call.get("other_alt_dosage", 0),
+        "missing_allele_count": call.get("missing_allele_count", 0),
+        "phase": call.get("phase", "UNSPECIFIED"),
+        "projected_phase": call.get("projected_phase", "UNSPECIFIED"),
+        "phase_set": call.get("phase_set"),
+        "format_values": call.get("format_values", {}),
+        **({"failed_filters": call["failed_filters"]} if call.get("failed_filters") else {}),
+        **({"repeated_record_genotypes": call["repeated_record_genotypes"]} if call.get("repeated_record_genotypes") else {}),
+    }
+
+
+def _first_call_records(batch: list[CanonicalVariant]) -> dict[str, dict]:
+    """Genotype record by canonical variant key; records of one allele already share one call."""
+    records: dict[str, dict] = {}
+    for v in batch:
+        key = canonical_key(v.genome_build, v.chromosome, v.position, v.reference, v.alternate)
+        if key not in records:
+            records[key] = _sample_call_record(stable_variant_uuid(key), v)
+    return records
 
 
 def _normalized_partition_metadata(
@@ -5968,37 +6908,7 @@ def _normalized_partition_metadata(
         raise ValueError("Normalized partition variant IDs and calls must have equal lengths")
     sample_calls = []
     for variant_id, variant in zip(variant_ids, variants):
-        call = dict(variant.sample_call or {})
-        sample_calls.append({
-            "variant_id": str(variant_id),
-            "status": call.get("status", "GENOTYPE_UNAVAILABLE"),
-            "sample_name": call.get("sample_name"),
-            "genotype": call.get("genotype"),
-            "zygosity": call.get("zygosity", "UNKNOWN"),
-            "normalized_genotype": call.get("normalized_genotype"),
-            "normalized_zygosity": call.get("normalized_zygosity"),
-            "normalized_phase": call.get("normalized_phase"),
-            "source_genotype": call.get("source_genotype"),
-            "source_genotype_stage": call.get("source_genotype_stage"),
-            "source_zygosity": call.get("source_zygosity"),
-            "source_alt_index": call.get("source_alt_index"),
-            "source_alt_count": call.get("source_alt_count"),
-            "original_source_alt_index": call.get("original_source_alt_index"),
-            "original_source_alt_count": call.get("original_source_alt_count"),
-            "source_record_index": call.get("source_record_index"),
-            "source_record_sha256": call.get("source_record_sha256"),
-            "projection_status": call.get("projection_status", "GENOTYPE_UNAVAILABLE"),
-            "projected_genotype": call.get("projected_genotype"),
-            "projected_zygosity": call.get("projected_zygosity"),
-            "reference_allele_dosage": call.get("reference_allele_dosage", 0),
-            "selected_alt_dosage": call.get("selected_alt_dosage", 0),
-            "other_alt_dosage": call.get("other_alt_dosage", 0),
-            "missing_allele_count": call.get("missing_allele_count", 0),
-            "phase": call.get("phase", "UNSPECIFIED"),
-            "projected_phase": call.get("projected_phase", "UNSPECIFIED"),
-            "phase_set": call.get("phase_set"),
-            "format_values": call.get("format_values", {}),
-        })
+        sample_calls.append(_sample_call_record(variant_id, variant))
     return {
         "schema_version": 4,
         "genotype_projection_contract": "SOURCE_GT_AND_PER_ALT_DOSAGE_V1",
@@ -6189,6 +7099,23 @@ def _check_routed_artifact_validation_replay(
     return status in {"PENDING", "NOT_RUN"}
 
 
+# Every artifact type the VCF router writes. Normalization adds reference-validation provenance to these
+# rows after they are stored, so a replay after worker loss compares them without those fields. CNV,
+# repeat-expansion and mitochondrial records were missing here: every genome has chrM calls, so a
+# resumed genome analysis failed with "already bound to different workflow provenance".
+ROUTED_RECORD_ARTIFACT_TYPES = frozenset({
+    "GVCF_REFERENCE_BLOCKS",
+    "UNRESOLVED_GVCF_VARIANTS",
+    "STRUCTURAL_VARIANT_RECORDS",
+    "CNV_VARIANT_RECORDS",
+    "REPEAT_EXPANSION_RECORDS",
+    "MITOCHONDRIAL_VARIANT_RECORDS",
+    "SPANNING_DELETION_RECORDS",
+    "TELOMERE_COORDINATE_RECORDS",
+    "TELOMERE_AFTER_CONTIG_RECORDS",
+    "NON_PRIMARY_CONTIG_RECORDS",
+})
+
 def _put_idempotent_stage_artifact(
     store,
     *,
@@ -6233,14 +7160,7 @@ def _put_idempotent_stage_artifact(
             "reference_fasta_sha256",
             "source_reference_allele_profile",
         }
-        if expected_type in {
-            "GVCF_REFERENCE_BLOCKS",
-            "UNRESOLVED_GVCF_VARIANTS",
-            "STRUCTURAL_VARIANT_RECORDS",
-            "SPANNING_DELETION_RECORDS",
-            "TELOMERE_COORDINATE_RECORDS",
-            "TELOMERE_AFTER_CONTIG_RECORDS",
-        }:
+        if expected_type in ROUTED_RECORD_ARTIFACT_TYPES:
             existing_validation = {
                 key: existing_metadata.pop(key)
                 for key in routed_validation_keys

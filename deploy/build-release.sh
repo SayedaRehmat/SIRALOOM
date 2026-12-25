@@ -6,6 +6,8 @@
 # Produces dist/siraloom-<version>.tar.gz containing:
 #   siraloom-<version>/            installation directory for the customer server
 #     docker-compose.yml Caddyfile siraloomctl VERSION license-public-key INSTALL.md
+#     user-manual/en.html user-manual/ar.html LIMS_AND_HOSPITAL_INTEGRATION.md LICENSED_DATA.md THIRD_PARTY_NOTICES.md
+#     validation/                               (for the laboratory director)
 #     images/siraloom-images-<version>.tar.gz   (offline / air-gapped installation)
 #   SHA256SUMS
 set -euo pipefail
@@ -41,22 +43,34 @@ done
 docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE=lab \
   -t "$REGISTRY/siraloom-web:$VERSION" .
 
+# Web server, database and queue are taken new for each release, with the security updates that Alpine published after their image was made.
+docker build --pull -f docker/proxy.Dockerfile -t "$REGISTRY/siraloom-proxy:$VERSION" docker
+for image in postgres:16-alpine redis:7-alpine; do
+  docker pull "$image"
+  printf 'FROM %s\nRUN apk upgrade --no-cache\n' "$image" | docker build --no-cache -t "$image" -
+done
+python3 scripts/release/third_party_notices.py --version "$VERSION" --out "$BUNDLE/THIRD_PARTY_NOTICES.md" \
+  --image "$REGISTRY/siraloom-api:$VERSION" --image "$REGISTRY/siraloom-worker:$VERSION" --image "$REGISTRY/siraloom-web:$VERSION" \
+  --image "$REGISTRY/siraloom-proxy:$VERSION" --image postgres:16-alpine --image redis:7-alpine
 docker save \
   "$REGISTRY/siraloom-api:$VERSION" "$REGISTRY/siraloom-worker:$VERSION" "$REGISTRY/siraloom-web:$VERSION" "${EXTRA_IMAGES[@]}" \
-  caddy:2.8-alpine postgres:16-alpine redis:7-alpine 2>/dev/null \
-  | gzip -6 > "$BUNDLE/images/siraloom-images-$VERSION.tar.gz" || {
-    for image in caddy:2.8-alpine postgres:16-alpine redis:7-alpine; do docker pull "$image"; done
-    docker save "$REGISTRY/siraloom-api:$VERSION" "$REGISTRY/siraloom-worker:$VERSION" "$REGISTRY/siraloom-web:$VERSION" "${EXTRA_IMAGES[@]}" \
-      caddy:2.8-alpine postgres:16-alpine redis:7-alpine | gzip -6 > "$BUNDLE/images/siraloom-images-$VERSION.tar.gz"
-  }
+  "$REGISTRY/siraloom-proxy:$VERSION" postgres:16-alpine redis:7-alpine | gzip -6 > "$BUNDLE/images/siraloom-images-$VERSION.tar.gz"
 
-cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/siraloomctl deploy/compose/smoke-test.sh "$BUNDLE/"
+cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/siraloomctl deploy/compose/apptainer-engine deploy/compose/smoke-test.sh "$BUNDLE/"
 cp docs/product/INSTALLATION_GUIDE.md "$BUNDLE/INSTALL.md"
+cp docs/INTEGRATION_HL7_FHIR.md "$BUNDLE/LIMS_AND_HOSPITAL_INTEGRATION.md"
+cp docs/LICENSED_RESOURCES.md "$BUNDLE/LICENSED_DATA.md"
+cp -r frontend/public/manual "$BUNDLE/user-manual"
+mkdir -p "$BUNDLE/validation"
+cp docs/validation/{VALIDATION_PACKAGE,FINAL_CHECK,FAILURE_MODES,GRCH37_CONVERSION,KNOWN_VARIANT_COVERAGE,SECURITY_PRIVACY_EVIDENCE}.md docs/security.md "$BUNDLE/validation/"
 cp -r deploy/helm "$BUNDLE/helm"
+# The chart in the package installs exactly this release.
+sed -i -E "s/^version: .*/version: $VERSION/; s/^appVersion: .*/appVersion: \"$VERSION\"/" "$BUNDLE/helm/siraloom/Chart.yaml"
+sed -i -E "s/^  tag: .*/  tag: \"$VERSION\"/" "$BUNDLE/helm/siraloom/values.yaml"
 echo "$VERSION" > "$BUNDLE/VERSION"
 # The vendor license verification key (public). Never place the private key here.
 if [[ -n "${SIRALOOM_LICENSE_PUBLIC_KEY:-}" ]]; then echo "$SIRALOOM_LICENSE_PUBLIC_KEY" > "$BUNDLE/license-public-key"; fi
-chmod +x "$BUNDLE/siraloomctl" "$BUNDLE/smoke-test.sh"
+chmod +x "$BUNDLE/siraloomctl" "$BUNDLE/apptainer-engine" "$BUNDLE/smoke-test.sh"
 
 (cd "$DIST" && tar -czf "siraloom-$VERSION.tar.gz" "siraloom-$VERSION" && sha256sum "siraloom-$VERSION.tar.gz" > "siraloom-$VERSION.tar.gz.sha256")
 echo "Release bundle: $DIST/siraloom-$VERSION.tar.gz"

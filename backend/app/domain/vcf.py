@@ -3,6 +3,7 @@ import gzip
 import json
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Iterator
 
 from backend.app.domain.schemas import CanonicalVariant
@@ -209,6 +210,8 @@ def parse_vcf(
                             }
                             else "MISSING_OR_PARTIAL"
                         ),
+                        # Only when the caller itself did not pass the record; most records pass.
+                        **({"failed_filters": fields[6]} if fields[6] not in {"", ".", "PASS"} else {}),
                     }
             alt_alleles = alt.split(",")
             for source_alt_index, alt_allele in enumerate(alt_alleles, start=1):
@@ -464,6 +467,7 @@ def _sample_calls_for_alt(
     return projected
 
 
+@lru_cache(maxsize=4096)
 def _zygosity(genotype: str | None) -> str:
     if not genotype or genotype == ".":
         return "NO_CALL"

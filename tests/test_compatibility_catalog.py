@@ -24,9 +24,9 @@ def test_vep_cache_selects_matching_runtime_and_blocks_mismatch():
 
 
 def test_exomiser_and_gnomad_pairings():
-    assert c.check_exomiser_pairing(cli_version="15.1.0", data_release="2609", assembly="GRCh38")
+    assert c.check_exomiser_pairing(cli_version="15.1.0", data_release="2512", assembly="GRCh38")
     with pytest.raises(c.CompatibilityError):
-        c.check_exomiser_pairing(cli_version="13.3.0", data_release="2609", assembly="GRCh38")
+        c.check_exomiser_pairing(cli_version="13.3.0", data_release="2512", assembly="GRCh38")
     fields = {"AC_joint", "AN_joint", "AF_joint", "AC_joint_mid", "AN_joint_mid", "fafmax_faf95_max_joint", "fafmax_faf95_max_gen_anc_joint"}
     assert c.check_gnomad_fields(release="4.1", dataset="joint", header_info_ids=fields)["field_suffix"] == "_joint"
     with pytest.raises(c.CompatibilityError, match="lacks required fields"):

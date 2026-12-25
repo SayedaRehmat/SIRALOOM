@@ -30,8 +30,10 @@ class DuplicateSpecimenSession:
         self.added.append(item)
 
     def scalar(self, statement):
+        # First call: the pre-insert duplicate check (a concurrent request has not committed yet);
+        # second call: the lookup after the unique constraint rejects the insert.
         self.scalar_calls += 1
-        return self.existing
+        return None if self.scalar_calls == 1 else self.existing
 
     def commit(self):
         raise IntegrityError("INSERT INTO specimens", {}, RuntimeError("unique violation"))
@@ -77,7 +79,7 @@ def test_duplicate_specimen_identity_is_a_conflict_not_a_server_error(monkeypatc
     assert error.value.status_code == 409
     assert error.value.detail == "A specimen with this identifier already exists in the case"
     assert db.rolled_back is True
-    assert db.scalar_calls == 1
+    assert db.scalar_calls == 2
     assert db.added[0].metadata_json["vcf_sample_name"] == "VCF-PROBAND-01"
 
 
@@ -148,6 +150,9 @@ def test_specimen_registration_canonicalizes_whitespace_around_metadata_sample_n
 
         def add(self, item):
             self.added.append(item)
+
+        def scalar(self, statement):
+            return None
 
         def commit(self):
             pass

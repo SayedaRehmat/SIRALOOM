@@ -788,9 +788,9 @@ def test_declared_info_payload_type_is_enforced(tmp_path: Path, field_type: str,
         f"1\t2\t.\tA\tG\t.\tPASS\tX={value}\n",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 @pytest.mark.parametrize("value", ["1.25e-3", "-INF", "nan", "."])
@@ -1303,10 +1303,9 @@ def test_vcf45_number_m_rejects_wrong_cardinality(tmp_path: Path):
         version="VCFv4.5",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_CARDINALITY_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_CARDINALITY_INVALID"]
 
 
 @pytest.mark.parametrize(
@@ -1427,10 +1426,9 @@ def test_vcf45_reserved_base_modification_fraction_must_be_between_zero_and_one(
         version="VCFv4.5",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 def test_vcf45_reserved_base_modification_depth_must_be_nonnegative(tmp_path: Path):
@@ -1443,10 +1441,9 @@ def test_vcf45_reserved_base_modification_depth_must_be_nonnegative(tmp_path: Pa
         version="VCFv4.5",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 def test_vcf45_reserved_base_modification_header_cannot_override_builtin_type_or_number(
@@ -1912,10 +1909,16 @@ def test_vcf45_implicit_reserved_info_definitions_validate_record_values(
     path = tmp_path / "vcf45-implicit-info.vcf"
     write_vcf(path, f"1\t2\t.\tA\tC\t.\tPASS\t{info}\n", version="VCFv4.5")
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
+    from backend.app.domain.vcf_validation import CONSUMED_FIELDS
 
-    assert exc.value.code == expected_code
+    if ("INFO", info.split("=")[0]) in CONSUMED_FIELDS:
+        with pytest.raises(StrictVCFValidationError) as exc:
+            validate_vcf_strict(path)
+        assert exc.value.code == expected_code
+        return
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == [expected_code]
 
 
 def test_vcf45_ps_must_be_nonnegative(tmp_path: Path):
@@ -2010,10 +2013,9 @@ def test_variable_number_info_fields_still_validate_declared_value_type(tmp_path
         "1\t2\t.\tA\tC\t.\tPASS\tCUSTOM=1,not-an-integer\n",
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 def test_variable_number_format_fields_still_validate_declared_value_type(tmp_path: Path):
@@ -2025,10 +2027,9 @@ def test_variable_number_format_fields_still_validate_declared_value_type(tmp_pa
         sample=True,
     )
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
-
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 def test_number_g_fields_without_gt_still_validate_declared_value_type(tmp_path: Path):
@@ -2145,10 +2146,16 @@ def test_vcf45_reserved_info_numeric_domains_are_enforced(tmp_path: Path, info: 
     path = tmp_path / "vcf45-invalid-info-domain.vcf"
     write_vcf(path, f"1\t2\t.\tA\tC\t.\tPASS\t{info}\n", version="VCFv4.5")
 
-    with pytest.raises(StrictVCFValidationError) as exc:
-        validate_vcf_strict(path)
+    from backend.app.domain.vcf_validation import CONSUMED_FIELDS
 
-    assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+    if ("INFO", info.split("=")[0]) in CONSUMED_FIELDS:
+        with pytest.raises(StrictVCFValidationError) as exc:
+            validate_vcf_strict(path)
+        assert exc.value.code == "VCF_FIELD_TYPE_INVALID"
+        return
+    # Not a field SIRALOOM reads: tolerated, counted and disclosed instead of refusing the file.
+    tolerated = validate_vcf_strict(path)["tolerated_field_issues"]
+    assert [issue["code"] for issue in tolerated.values()] == ["VCF_FIELD_TYPE_INVALID"]
 
 
 @pytest.mark.parametrize(
@@ -2504,18 +2511,83 @@ def test_header_only_decoy_contig_absent_from_reference_is_disclosed_not_fatal(t
     assert profile["declared_contigs_not_in_reference"] == ["hs38d1"]
 
 
-def test_record_on_contig_absent_from_reference_still_fails(tmp_path):
+def test_record_on_primary_chromosome_absent_from_reference_still_fails(tmp_path):
     fasta = _one_contig_reference(tmp_path)
-    source = tmp_path / "decoy-call.vcf"
+    source = tmp_path / "missing-chromosome.vcf"
     source.write_text(
-        "##fileformat=VCFv4.2\n##contig=<ID=1,length=30>\n##contig=<ID=hs38d1,length=38228>\n"
+        "##fileformat=VCFv4.2\n##contig=<ID=1,length=30>\n##contig=<ID=2,length=30>\n"
         "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
-        "hs38d1\t5\t.\tA\tG\t50\tPASS\t.\n",
+        "2\t5\t.\tA\tG\t50\tPASS\t.\n",
         encoding="ascii",
     )
     with pytest.raises(StrictVCFValidationError) as exc:
         validate_vcf_reference_alleles(source, fasta)
     assert exc.value.code == "REFERENCE_CONTIG_MISMATCH"
+    with pytest.raises(StrictVCFValidationError) as strict_exc:
+        validate_vcf_strict(source, reference_contigs={"1"})
+    assert strict_exc.value.code == "REFERENCE_CONTIG_MISMATCH"
+
+
+@pytest.mark.parametrize("contig", ["hs38d1", "HLA-DRB1*03:01:01:01", "chrUn_KI270742v1", "chr6_GL000256v2_alt", "a_contig_never_seen_before"])
+def test_record_on_non_primary_contig_absent_from_reference_is_excluded_not_fatal(tmp_path, contig):
+    """AWS lab run: a DRAGEN whole genome was blocked at normalize by a call on
+    'HLA-DRB1*03:01:01:01'. Such records are listed and excluded; the analysis continues."""
+    from backend.app.domain.vcf_tools import route_vcf_records
+
+    fasta = _one_contig_reference(tmp_path)
+    source = tmp_path / "dragen-hla.vcf"
+    source.write_text(
+        "##fileformat=VCFv4.2\n##contig=<ID=1,length=30>\n"
+        f"##contig=<ID={contig},length=38228>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "1\t5\t.\tA\tG\t50\tPASS\t.\n"
+        f"{contig}\t5\t.\tA\tG\t50\tPASS\t.\n",
+        encoding="ascii",
+    )
+    assert validate_vcf_strict(source, reference_contigs={"1"})["records"] == 2
+    profile = validate_vcf_reference_alleles(source, fasta)
+    assert profile["result"] == "PASS"
+    assert profile["off_reference_contig_record_count"] == 1
+    routing = route_vcf_records(source, tmp_path / "routed", reference_contig_lengths={"1": 30})
+    assert routing["sequence_records"] == 1
+    assert routing["non_primary_contig_records"] == 1
+    assert routing["non_primary_contig_path"]
+    assert contig in Path(routing["non_primary_contig_path"]).read_text()
+    manifest = Path(routing["exclusion_manifest_path"]).read_text()
+    assert "CONTIG_NOT_IN_SELECTED_REFERENCE" in manifest
+
+
+@pytest.mark.parametrize("contig", ["chr1_KI270762v1_alt", "chrUn_KI270302v1", "chrEBV", "chr6_GL000256v2_alt"])
+def test_record_on_non_primary_contig_in_the_reference_is_excluded_before_annotation(tmp_path, contig):
+    """AWS lab run: a GATK genome called on the full analysis set (alts, chrUn, EBV in the reference) failed
+    annotation: VEP 116 skips such records ("not found in annotation sources"), 1,066 in one batch."""
+    from backend.app.domain.vcf_tools import route_vcf_records
+
+    source = tmp_path / "gatk-full-analysis-set.vcf"
+    source.write_text(
+        "##fileformat=VCFv4.2\n##contig=<ID=chr20,length=64444167>\n"
+        f"##contig=<ID={contig},length=100000>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "chr20\t5\t.\tA\tG\t50\tPASS\t.\n"
+        f"{contig}\t1000\t.\tC\tA\t50\tPASS\t.\n",
+        encoding="ascii",
+    )
+    routing = route_vcf_records(
+        source, tmp_path / "routed", reference_contig_lengths={"chr20": 64444167, contig: 100000}
+    )
+    assert routing["sequence_records"] == 1
+    assert routing["non_primary_contig_records"] == 1
+    manifest = Path(routing["exclusion_manifest_path"]).read_text()
+    assert "NON_PRIMARY_ASSEMBLY_CONTIG" in manifest
+    records = [line for line in gzip.open(routing["sequence_path"], "rt") if not line.startswith("#")]
+    assert [line.split("\t")[0] for line in records] == ["chr20"]
+
+
+@pytest.mark.parametrize("contig", ["chr1", "chrX", "chrY", "chrM", "1", "MT"])
+def test_primary_chromosomes_are_not_treated_as_non_primary(contig):
+    from backend.app.domain.vcf_tools import is_non_primary_contig
+
+    assert not is_non_primary_contig(contig)
 
 
 def test_declared_length_mismatch_on_resolvable_contig_still_fails(tmp_path):

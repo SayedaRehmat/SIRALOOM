@@ -232,8 +232,18 @@ def list_resources(
             (Resource.organization_id == principal.organization_id)
         )
     rows = db.scalars(query.limit(500)).all()
+    # Approval can be asked for only after a successful check; the screen needs to know which ones passed.
+    passed: dict[UUID, list[str]] = {}
+    for resource_id, version in db.execute(
+        select(ResourceQualification.resource_id, ResourceQualification.qualification_version).where(
+            ResourceQualification.resource_id.in_([row.id for row in rows]),
+            ResourceQualification.status == "QUALIFIED",
+        )
+    ):
+        passed.setdefault(resource_id, []).append(version)
     return [{
         "resource_id": str(row.id),
+        "passed_checks": passed.get(row.id, []),
         "name": row.name,
         "provider": row.provider,
         "resource_type": row.resource_type,
@@ -965,6 +975,8 @@ def activate_resource(
 ):
     require_role(principal, frozenset({"platform_admin", "lab_director"}))
     row = _require_resource_lifecycle_access(db.get(Resource, resource_id), principal)
+    if (row.metadata_json or {}).get("files_removed"):
+        raise HTTPException(status_code=409, detail="The files of this version were removed to free disk space. Install it again.")
     before_state = {"resource_id": str(row.id), "version": row.version, "status": row.status}
     active_siblings = list(db.scalars(
         select(Resource).where(
@@ -980,6 +992,26 @@ def activate_resource(
         {"resource_id": str(item.id), "version": item.version, "status": item.status}
         for item in active_siblings
     ]
+    # Another active resource of the same kind from the same provider under a different name would leave
+    # analyses unable to choose (they stop with RESOURCE_AMBIGUOUS). The director decides here, at activation:
+    # supersede the other resource(s), or keep this one inactive.
+    sibling_ids = {item.id for item in active_siblings}
+    conflicts = [
+        item for item in db.scalars(select(Resource).where(
+            Resource.organization_id == row.organization_id,
+            Resource.resource_type == row.resource_type,
+            Resource.genome_build == row.genome_build,
+            Resource.status == "ACTIVE",
+            Resource.id != row.id,
+        )).all()
+        if item.id not in sibling_ids and str(item.provider or "").upper() == str(row.provider or "").upper()
+    ]
+    if conflicts and payload.get("supersede_conflicting") is not True:
+        names = "; ".join(f"{item.name} {item.version}" for item in conflicts)
+        raise HTTPException(status_code=409, detail=(
+            f"Activating this resource would leave two active {row.resource_type} resources from {row.provider} "
+            f"({names}); analyses could not choose between them and would stop. Confirm that this resource "
+            "supersedes the active one, or retire one of them first."))
     try:
         from backend.app.domain.resources import activate_resource_version
         row = activate_resource_version(
@@ -989,6 +1021,9 @@ def activate_resource(
         )
     except ResourceRegistryError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    for item in conflicts:
+        item.status = "SUPERSEDED"
+        active_siblings.append(item)
     AuditService(db).record(
         event_type="RESOURCE_VERSION_ACTIVATED",
         case_id=None,
@@ -1007,7 +1042,8 @@ def activate_resource(
             ],
         },
         workflow={"domain": "resource_registry", "organization_id": str(row.organization_id) if row.organization_id else None},
-        payload={"qualification_version": str(payload.get("qualification_version") or "")},
+        payload={"qualification_version": str(payload.get("qualification_version") or ""),
+                 "superseded_conflicting": [str(item.id) for item in conflicts]},
     )
     db.commit()
     scan_queued = _queue_reanalysis_scan(row.organization_id)

@@ -75,7 +75,7 @@ def test_final_report_signout_creates_durable_workflow_resume(monkeypatch, tmp_p
 
     result = reports_api.finalize(
         report.id,
-        reports_api.ClassificationReviewRequest(
+        reports_api.ReportSignoutRequest(
             expected_version=1,
             reason="Final clinical report reviewed and authorized for sign-out."
         ),
@@ -244,7 +244,7 @@ def test_repeated_signout_after_analysis_succeeded_is_idempotent(monkeypatch, tm
     )()
     result = reports_api.finalize(
         report.id,
-        reports_api.ClassificationReviewRequest(
+        reports_api.ReportSignoutRequest(
             expected_version=1,
             reason="Retry after a lost response",
         ),
@@ -292,7 +292,7 @@ def test_stale_report_version_cannot_be_signed_out(monkeypatch):
     with pytest.raises(HTTPException) as error:
         reports_api.finalize(
             report.id,
-            reports_api.ClassificationReviewRequest(
+            reports_api.ReportSignoutRequest(
                 expected_version=report.report_version + 1,
                 reason="Stale approval must not sign out this report version.",
             ),

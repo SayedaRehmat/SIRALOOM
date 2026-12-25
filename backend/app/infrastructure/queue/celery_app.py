@@ -7,7 +7,43 @@ try:
 except ImportError:  # test/dev environments without queue dependencies installed
     Celery = None
 
+ARCHIVE_SLICE_SECONDS = 300
+
+
+def files_queue(toolchain_queue: str) -> str:
+    """Checks of uploaded files: the same tools as the analyses, but their own places (scripts/start_worker.sh)."""
+    return f"{toolchain_queue}.files"
+
+
+STACK_DUMP_SIGNAL_OFFSET = 7  # kill -s $((SIGRTMIN+7)), i.e. `kill -41 <pid>` on Linux
+
+
+def _enable_stack_dump_on_signal(*_args, **_kwargs) -> None:
+    """`kill -41 <worker pid>` (SIGRTMIN+7) writes every thread's Python stack to the worker log.
+
+    Support aid for a laboratory: shows what a long-running analysis is doing (which step, which query)
+    without stopping it and without installing a profiler. A real-time signal is used because Celery's pool
+    uses SIGUSR1 for the soft time limit, which would stop the task.
+    """
+    import faulthandler
+    import signal
+
+    try:
+        faulthandler.register(signal.SIGRTMIN + STACK_DUMP_SIGNAL_OFFSET, all_threads=True, chain=False)
+    except (AttributeError, ValueError, RuntimeError):  # not available on this platform/thread
+        pass
+
+
+_enable_stack_dump_on_signal()
+
 if Celery is not None:
+    from celery.signals import worker_process_init
+
+    from backend.app.infrastructure.queue import busy_processes
+
+    busy_processes.install()
+
+    worker_process_init.connect(_enable_stack_dump_on_signal, weak=False)
     celery_app = Celery("siraloom", broker=settings.redis_url, backend=settings.redis_url)
     celery_app.conf.update(
         task_track_started=True,
@@ -17,10 +53,33 @@ if Celery is not None:
         worker_concurrency=max(1, settings.celery_concurrency),
         worker_max_tasks_per_child=max(1, settings.celery_worker_max_tasks_per_child),
         task_reject_on_worker_lost=True,
+        # Otherwise a worker that lost the queue for a second takes no other job until the running one ends (a genome: hours).
+        worker_enable_prefetch_count_reduction=False,
         timezone="UTC",
         beat_schedule={
             "discover-scientific-resource-releases-daily": {
                 "task": "siraloom.discover_scientific_resources",
+                "schedule": 86400.0,
+            },
+            "advance-data-source-installs": {
+                "task": "siraloom.advance_data_source_installs",
+                "schedule": 10.0,
+                "options": {"expires": 10},
+            },
+            "prepare-derived-resource-indexes": {
+                "task": "siraloom.prepare_derived_resource_indexes",
+                "schedule": 21600.0,
+            },
+            "deliver-integration-messages": {
+                "task": "siraloom.deliver_integration_messages",
+                "schedule": 60.0,
+            },
+            "check-system-readiness-daily": {
+                "task": "siraloom.check_system_readiness",
+                "schedule": 86400.0,
+            },
+            "check-resource-currency-daily": {
+                "task": "siraloom.check_resource_currency",
                 "schedule": 86400.0,
             },
             "scan-reanalysis-resources-daily": {
@@ -35,12 +94,32 @@ if Celery is not None:
                 "task": "siraloom.dispatch_pending_analysis_outbox",
                 "schedule": 30.0,
             },
+            "start-analyses-waiting-for-disk-space": {
+                "task": "siraloom.start_waiting_analyses",
+                "schedule": 120.0,
+            },
+            "tell-the-staff": {
+                "task": "siraloom.tell_the_staff",
+                "schedule": 120.0,
+            },
+            "erase-patient-data": {
+                "task": "siraloom.erase_patient_data",
+                "schedule": 120.0,
+            },
+            "archive-analyses": {
+                "task": "siraloom.archive_analyses",
+                "schedule": 3600.0,
+            },
             "recover-abandoned-analysis-executions": {
                 "task": "siraloom.recover_abandoned_analysis_executions",
                 "schedule": 300.0,
             },
             "recover-orphaned-analysis-dispatches": {
                 "task": "siraloom.recover_orphaned_analysis_dispatches",
+                "schedule": 300.0,
+            },
+            "recover-interrupted-resource-jobs": {
+                "task": "siraloom.recover_interrupted_resource_jobs",
                 "schedule": 300.0,
             },
             "dispatch-pending-case-export-outbox": {
@@ -355,7 +434,7 @@ if Celery is not None:
                     task = run_artifact_validation_task.apply_async(
                         args=[str(dispatch.artifact_id)],
                         task_id=task_id,
-                        queue=dispatch.toolchain_queue,
+                        queue=files_queue(dispatch.toolchain_queue),
                     )
                     dispatch.published_at = now
                     dispatch.attempts += 1
@@ -382,7 +461,7 @@ if Celery is not None:
                 task = run_artifact_validation_task.apply_async(
                     args=[str(dispatch.artifact_id)],
                     task_id=str(dispatch.id),
-                    queue=dispatch.toolchain_queue,
+                    queue=files_queue(dispatch.toolchain_queue),
                 )
             except Exception as exc:
                 dispatch.status = "PENDING"
@@ -558,8 +637,61 @@ if Celery is not None:
         return result
 
 
+    def _hand_over_next_analyses() -> None:
+        """Called when an analysis starts or ends; a failure is repaired by the periodic relay."""
+        from backend.app.domain.analysis_queue import next_dispatches
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        try:
+            with SessionLocal() as db:
+                dispatch_ids = next_dispatches(db)
+            for dispatch_id in dispatch_ids:
+                publish_analysis_dispatch(dispatch_id)
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).warning("The next analysis could not be handed over now", exc_info=True)
+
     @celery_app.task(bind=True, autoretry_for=(), acks_late=True, max_retries=3)
     def run_analysis_task(self, analysis_id: str):
+        """One execution of an analysis; it waits for a database that went away and goes on from the last saved part."""
+        import logging
+        from uuid import UUID
+
+        from celery.exceptions import Reject, Retry
+
+        from backend.app.infrastructure.db.connection_loss import (
+            MAX_LOSSES, DatabaseConnectionLost, database_was_lost, wait_for_database,
+        )
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        losses = 0
+        while True:
+            try:
+                return _run_analysis_once(self, analysis_id, after_database_loss=losses > 0)
+            except (Exception, DatabaseConnectionLost) as exc:
+                if not database_was_lost(exc) or isinstance(exc, (Retry, Reject)):
+                    raise
+                losses += 1
+                logging.getLogger(__name__).warning("The database went away while analysis %s was running (%d)", analysis_id, losses)
+                if not wait_for_database(engine):
+                    raise RuntimeError("The database did not come back; the analysis is resumed by the recovery task.") from exc
+                if losses >= MAX_LOSSES:
+                    terminal_db = SessionLocal()
+                    try:
+                        from backend.app.workflows.variant import recover_interrupted_execution
+
+                        recover_interrupted_execution(terminal_db, UUID(analysis_id))
+                        _finalize_transient_retry_exhaustion(
+                            terminal_db, UUID(analysis_id),
+                            f"The database connection was lost {losses} times during this analysis. {exc}"[:2000],
+                            error_code="DATABASE_CONNECTION_LOST", max_retries=losses, task_id=self.request.id,
+                        )
+                    finally:
+                        terminal_db.close()
+                    raise RuntimeError("The database connection was lost too often.") from exc
+
+    def _run_analysis_once(self, analysis_id: str, *, after_database_loss: bool):
         from uuid import UUID
         from backend.app.workflows.variant import (
             recover_interrupted_execution,
@@ -578,6 +710,7 @@ if Celery is not None:
             engine.connect() if engine.dialect.name == "postgresql" else None
         )
         claim_db = SessionLocal()
+        keeper = None
         try:
             claim_options = (
                 {"lock_connection": claim_lock_connection}
@@ -606,13 +739,19 @@ if Celery is not None:
                 claim_db,
                 UUID(analysis_id),
                 task_id=self.request.id,
-                allow_running=redelivered or is_retry,
+                allow_running=redelivered or is_retry or after_database_loss,
                 **claim_options,
             )
             if not claimed:
                 return {"analysis_id": analysis_id, "status": "ALREADY_CLAIMED_OR_TERMINAL"}
+            if claim_lock_connection is not None:
+                from backend.app.infrastructure.db.execution_lock import ExecutionLockKeeper
 
-            if redelivered:
+                keeper = ExecutionLockKeeper(
+                    engine, claim_lock_connection, _analysis_execution_lock_key(UUID(analysis_id))).start()
+            _hand_over_next_analyses()
+
+            if redelivered or after_database_loss:
                 recovery_db = SessionLocal()
                 try:
                     recover_interrupted_execution(recovery_db, UUID(analysis_id))
@@ -649,13 +788,19 @@ if Celery is not None:
                 refresh = getattr(claim_db, "refresh", None)
                 if callable(refresh):
                     refresh(analysis)
+            _start_case_followups(analysis_id)
             return {"analysis_id": analysis_id, "status": str(analysis.status) if analysis else "NOT_FOUND"}
         finally:
+            if keeper is not None:
+                claim_lock_connection = keeper.stop()
             claim_db.close()
             if claim_lock_connection is not None:
-                lock_key = claim_lock_connection.info.pop(
-                    "siraloom_analysis_execution_lock_key", None
-                )
+                try:
+                    lock_key = claim_lock_connection.info.pop(
+                        "siraloom_analysis_execution_lock_key", None
+                    )
+                except Exception:  # the connection is closed: PostgreSQL has released its locks
+                    lock_key = None
                 try:
                     if lock_key is not None:
                         from sqlalchemy import text
@@ -1128,9 +1273,12 @@ if Celery is not None:
                 .join(Analysis, Analysis.id == AnalysisDispatch.analysis_id)
                 .where(
                     Analysis.status == AnalysisStatus.QUEUED,
-                    AnalysisDispatch.status.in_(("PENDING", "PUBLISHED")),
+                    AnalysisDispatch.status == "PUBLISHED",
                 )
             ))
+            from backend.app.domain.analysis_queue import next_dispatches
+
+            pending_ids.extend(next_dispatches(db))
         finally:
             db.close()
 
@@ -1141,9 +1289,132 @@ if Celery is not None:
         return {"inspected": len(pending_ids), "dispatched": dispatched}
 
 
+    @celery_app.task(name="siraloom.prepare_derived_resource_indexes", autoretry_for=(), acks_late=True)
+    def prepare_derived_resource_indexes():
+        """Rebuild derived query indexes of active resources whose index is missing or from an older schema.
+
+        After an upgrade that changes a derived index format (for example the ClinVar index), active
+        resources are re-indexed here, outside patient analyses, instead of during the first
+        analysis's evidence step. Already-current indexes are confirmed without rebuilding.
+        """
+        from pathlib import Path
+
+        from sqlalchemy import select
+
+        from backend.app.adapters.evidence.clinvar import ClinVarProviderError, build_release_index
+        from backend.app.infrastructure.audit.service import AuditService
+        from backend.app.infrastructure.db.models import Resource
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        import redis as redis_lib
+
+        # One build at a time across all workers: a full ClinVar index is hours of CPU and about 12 GB.
+        lock = redis_lib.Redis.from_url(settings.redis_url).lock("siraloom:derived-index-build", timeout=6 * 3600,
+                                                                  blocking=False)
+        if not lock.acquire(blocking=False):
+            return {"skipped": "another worker is preparing derived indexes"}
+        db = SessionLocal()
+        prepared = []
+        try:
+            for resource in db.scalars(select(Resource).where(
+                Resource.status == "ACTIVE", Resource.provider == "NCBI ClinVar")).all():
+                path = Path(str(resource.location or ""))
+                if not path.is_file():
+                    continue
+                for build in ([resource.genome_build] if resource.genome_build else ["GRCh38", "GRCh37"]):
+                    try:
+                        result = build_release_index(xml_path=path, resource_id=resource.id,
+                                                     resource_version=resource.version, genome_build=build,
+                                                     index_root=settings.resource_cache_root)
+                    except (ClinVarProviderError, OSError) as exc:
+                        result = {"error": str(exc)[:500]}
+                    prepared.append({"resource_id": str(resource.id), "build": build,
+                                     **{k: result.get(k) for k in ("reused_existing_index", "distinct_variants", "error")}})
+                    if not result.get("reused_existing_index"):
+                        AuditService(db).record(
+                            event_type="RESOURCE_DERIVED_INDEX_PREPARED", case_id=None, analysis_id=None,
+                            actor_type="SYSTEM", actor_id="resource-maintenance", subject_type="RESOURCE",
+                            subject_id=str(resource.id), operation="INDEX", reason="Derived index missing or outdated",
+                            payload=prepared[-1])
+                        db.commit()
+            return {"prepared": prepared}
+        finally:
+            db.close()
+            try:
+                lock.release()
+            except Exception:  # expired or already released
+                pass
+
+    from celery.signals import worker_ready
+
+    @worker_ready.connect
+    def _prepare_indexes_after_start(sender=None, **_kwargs):
+        """After an install or upgrade, rebuild outdated derived indexes now rather than at the next 6-hour run
+        or inside the first patient's analysis."""
+        try:
+            celery_app.send_task("siraloom.prepare_derived_resource_indexes", countdown=30)
+        except Exception:  # broker not reachable yet: the periodic schedule still covers it
+            pass
+
+    @worker_ready.connect
+    def _continue_interrupted_analyses_after_start(sender=None, **_kwargs):
+        """A worker that starts after a stop, crash or power loss continues the interrupted analyses after a minute.
+
+        The execution lock proves that no other worker has them. Without this they waited 15 to 20 minutes.
+        """
+        try:
+            celery_app.send_task("siraloom.recover_abandoned_analysis_executions", kwargs={"idle_minutes": 1}, countdown=75)
+        except Exception:  # broker not reachable yet: the periodic schedule still covers it
+            pass
+
+    @celery_app.task(name="siraloom.worker_readiness", autoretry_for=(), acks_late=False)
+    def worker_readiness(resource_ids):
+        """Readiness checks that must run where analyses run (tools in the worker image, mounted data)."""
+        from backend.app.domain.system_readiness import worker_side_checks
+
+        return worker_side_checks(list(resource_ids or []))
+
+    @celery_app.task(name="siraloom.check_system_readiness", autoretry_for=(), acks_late=True)
+    def check_system_readiness():
+        """Run the laboratory readiness check and notify stewards of anything that would stop an analysis."""
+        from backend.app.domain.system_readiness import notify_readiness_failures
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            return {"notifications": notify_readiness_failures(db)}
+        finally:
+            db.close()
+
+    @celery_app.task(name="siraloom.check_resource_currency", autoretry_for=(), acks_late=True)
+    def check_resource_currency():
+        """Notify resource stewards when an active resource is older than its publisher's release cycle."""
+        from backend.app.domain.resource_currency import notify_stale_resources
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            return {"notifications": notify_stale_resources(db)}
+        finally:
+            db.close()
+
+    @celery_app.task(name="siraloom.deliver_integration_messages", autoretry_for=(), acks_late=True)
+    def deliver_integration_messages():
+        """Send signed results to the laboratory's LIMS / interface engine, with retries."""
+        from backend.app.infrastructure.db.session import SessionLocal
+        from backend.app.integration.service import deliver_pending
+
+        db = SessionLocal()
+        try:
+            return deliver_pending(db)
+        finally:
+            db.close()
+
     @celery_app.task(name="siraloom.recover_abandoned_analysis_executions", autoretry_for=(), acks_late=True)
-    def recover_abandoned_analysis_executions():
+    def recover_abandoned_analysis_executions(idle_minutes: int | None = None):
         """Resume RUNNING analyses, and finalize cancellations, that no worker executes.
+
+        After a worker start the short ``idle_minutes`` applies: what the stopped worker was doing goes on at once.
 
         Broker redelivery cannot recover a task whose message was lost in a worker
         restart. The execution advisory lock is held by a worker for the whole
@@ -1160,7 +1431,7 @@ if Celery is not None:
         if engine.dialect.name != "postgresql":
             # Liveness is proven only by the PostgreSQL execution lock.
             return {"inspected": 0, "recovered": []}
-        stale_after = timedelta(minutes=max(1, settings.analysis_execution_stale_minutes))
+        stale_after = timedelta(minutes=max(1, idle_minutes or settings.analysis_execution_stale_minutes))
         db = SessionLocal()
         recovered = []
         inspected = 0
@@ -1200,9 +1471,115 @@ if Celery is not None:
                         # The PENDING dispatch stays in the durable outbox; the
                         # outbox relay publishes it on its next pass.
                         pass
-            return {"inspected": inspected, "recovered": recovered}
+            from backend.app.application.case_followups import lost_followups
+
+            lost = lost_followups(db, older_than=datetime.now(timezone.utc) - stale_after)
+            db.rollback()
+            for analysis_id in lost:
+                _start_case_followups(str(analysis_id))
+            return {"inspected": inspected, "recovered": recovered, "followups_restarted": [str(i) for i in lost]}
         finally:
             db.close()
+
+    @celery_app.task(name="siraloom.archive_analyses", autoretry_for=(), acks_late=True)
+    def archive_analyses():
+        """Archive the analyses a person marked, and those older than ARCHIVE_AFTER_DAYS."""
+        import time
+
+        from sqlalchemy import select, text
+
+        from backend.app.domain.analysis_archive import (
+            ArchiveError, due_analyses, reclaim_space, remove_bulk_rows, request_archive,
+        )
+        from backend.app.infrastructure.db.models import Analysis
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        # One at a time, and in slices: a genome takes long, and its place is needed by reports and results of other cases.
+        lock = None
+        if engine.dialect.name == "postgresql":
+            lock = engine.connect()
+            if not lock.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": _analysis_execution_lock_key("archive")}).scalar_one():
+                lock.close()
+                return {"archived": [], "status": "ALREADY_RUNNING"}
+            lock.commit()
+        results, until = [], time.monotonic() + ARCHIVE_SLICE_SECONDS
+        try:
+            with SessionLocal() as db:
+                for analysis in due_analyses(db, settings.archive_after_days):
+                    try:
+                        request_archive(db, analysis, actor_type="SYSTEM", actor_id="ARCHIVE_AFTER_DAYS")
+                        db.commit()
+                    except ArchiveError:
+                        db.rollback()
+                for analysis_id in db.scalars(select(Analysis.id).where(
+                        Analysis.archive["status"].as_string() == "REQUESTED")).all():
+                    results.append(remove_bulk_rows(db, analysis_id, until=until))
+                    if results[-1]["status"] == "MORE":
+                        break
+        finally:
+            if lock is not None:
+                lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": _analysis_execution_lock_key("archive")})
+                lock.close()
+        if results and results[-1]["status"] == "MORE":
+            archive_analyses.apply_async(countdown=2)
+        elif any(r["status"] == "DONE" for r in results):
+            reclaim_space(engine)
+        return {"archived": results}
+
+    @celery_app.task(name="siraloom.tell_the_staff", autoretry_for=(), acks_late=True)
+    def tell_the_staff():
+        """New messages about finished and stopped analyses; then the emails that wait. One run at a time."""
+        from sqlalchemy import text
+
+        from backend.app.application.email_messages import announce_analyses, send_waiting
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        lock = None
+        if engine.dialect.name == "postgresql":
+            lock = engine.connect()
+            if not lock.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": _analysis_execution_lock_key("staff-messages")}).scalar_one():
+                lock.close()
+                return {"status": "ALREADY_RUNNING"}
+            lock.commit()
+        try:
+            with SessionLocal() as db:
+                return {"new_messages": announce_analyses(db), "email": send_waiting(db)}
+        finally:
+            if lock is not None:
+                lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": _analysis_execution_lock_key("staff-messages")})
+                lock.close()
+
+    @celery_app.task(name="siraloom.erase_patient_data", autoretry_for=(), acks_late=True)
+    def erase_patient_data():
+        """Carry out requested erasures, one at a time, and go on with those an outage interrupted."""
+        from sqlalchemy import text
+
+        from backend.app.application.patient_erasure import advance_erasure, open_erasures
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        lock = None
+        if engine.dialect.name == "postgresql":
+            lock = engine.connect()
+            if not lock.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": _analysis_execution_lock_key("erasure")}).scalar_one():
+                lock.close()
+                return {"status": "ALREADY_RUNNING"}
+            lock.commit()
+        try:
+            with SessionLocal() as db:
+                return {"erasures": {str(i): advance_erasure(db, i) for i in open_erasures(db)}}
+        finally:
+            if lock is not None:
+                lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": _analysis_execution_lock_key("erasure")})
+                lock.close()
+
+    @celery_app.task(name="siraloom.start_waiting_analyses", autoretry_for=(), acks_late=True)
+    def start_waiting_analyses_task():
+        """Start analyses that were refused only for lack of disk space, once there is room."""
+        from backend.app.api.v1.analyses import start_waiting_analyses
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        with SessionLocal() as db:
+            return {"started": start_waiting_analyses(db)}
 
     @celery_app.task(name="siraloom.recover_orphaned_analysis_dispatches", autoretry_for=(), acks_late=True)
     def recover_orphaned_analysis_dispatches():
@@ -1410,6 +1787,7 @@ if Celery is not None:
         from backend.app.domain.resource_staging import (
             ResourceStagingError,
             _declared_local_source_path,
+            local_staging_source_allowed,
             cleanup_staging_temporary_files,
             prepare_staging,
             recover_interrupted_staging,
@@ -1511,25 +1889,7 @@ if Celery is not None:
                 local_source_path = _declared_local_source_path(row.source_uri)
                 if local_source_path is None:
                     raise ResourceStagingError("Local staging source URI is invalid.", code="LOCAL_SOURCE_INVALID")
-                roots = [
-                    Path(item.strip()).expanduser().resolve()
-                    for item in settings.resource_staging_local_source_roots.replace(";", ",").split(",")
-                    if item.strip()
-                ]
-                resolved_source = local_source_path.expanduser().resolve(strict=False)
-                if (
-                    resource.resource_type == "REFERENCE_PACKAGE"
-                    and resolved_source == Path(row.destination_uri).expanduser().resolve(strict=False)
-                    and resource.organization_id is not None
-                ):
-                    # A full reference package may be built directly in the
-                    # organization's controlled resource root. It is verified
-                    # in place; copying only its FASTA would separate its FAI,
-                    # dictionary, or GZI sidecars from the package manifest.
-                    roots.append(
-                        (Path(settings.resource_cache_root).expanduser().resolve() / str(resource.organization_id))
-                    )
-                if not roots or not any(resolved_source == root or root in resolved_source.parents for root in roots):
+                if not local_staging_source_allowed(local_source_path, destination=row.destination_uri, resource_type=resource.resource_type, organization_id=resource.organization_id):
                     raise ResourceStagingError("Local staging source is outside RESOURCE_STAGING_LOCAL_SOURCE_ROOTS.", code="LOCAL_SOURCE_POLICY_REJECTED", outcome="RESOURCE_REJECTED")
             allowed_hosts = {
                 item.strip().lower().rstrip(".")
@@ -1729,6 +2089,60 @@ if Celery is not None:
                     lock.close()
 
 
+    @celery_app.task(name="siraloom.recover_interrupted_resource_jobs", autoretry_for=(), acks_late=True)
+    def recover_interrupted_resource_jobs():
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+        from backend.app.infrastructure.queue.resource_job_recovery import recover_resource_jobs
+
+        if engine.dialect.name != "postgresql":
+            return {"restarted": 0, "given_up": 0}
+        tasks = {"resource-qualification": run_resource_qualification_task, "resource-staging": run_resource_staging_task}
+        with SessionLocal() as db:
+            return recover_resource_jobs(
+                db, send=lambda kind, record_id, task_id: tasks[kind].apply_async(args=[record_id], task_id=task_id))
+
+    @celery_app.task(name="siraloom.advance_data_source_install", autoretry_for=(), acks_late=True)
+    def advance_data_source_install_task(install_id: str):
+        from uuid import UUID as _UUID
+
+        from sqlalchemy import text
+
+        from backend.app.application.data_source_setup import advance
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        # Reading and unpacking a source takes minutes to hours; the session lock keeps a second worker out and is
+        # released by the database when this one is stopped, so the next run starts that step again.
+        lock = engine.connect() if engine.dialect.name == "postgresql" else None
+        key = int.from_bytes(hashlib.sha256(f"data-source-install:{install_id}".encode()).digest()[:8], "big", signed=True)
+        try:
+            if lock is not None:
+                acquired = lock.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": key}).scalar_one()
+                lock.commit()
+                if not acquired:
+                    return {"install_id": install_id, "status": "ALREADY_CLAIMED"}
+            with SessionLocal() as db:
+                return {"install_id": install_id, "status": advance(db, _UUID(install_id))}
+        finally:
+            if lock is not None:
+                try:
+                    lock.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
+                    lock.commit()
+                except Exception:  # noqa: BLE001 - a lost connection has released the lock already
+                    lock.invalidate()
+                finally:
+                    lock.close()
+
+    @celery_app.task(name="siraloom.advance_data_source_installs", autoretry_for=(), acks_late=True)
+    def advance_data_source_installs():
+        from backend.app.application.data_source_setup import open_installs
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        with SessionLocal() as db:
+            waiting = open_installs(db)
+        for install_id in waiting:
+            advance_data_source_install_task.apply_async(args=[str(install_id)], expires=30)
+        return {"open": len(waiting)}
+
     @celery_app.task(name="siraloom.run_phenotype_prioritisation", autoretry_for=(), acks_late=True)
     def run_phenotype_prioritisation_task(run_id: str):
         from uuid import UUID as _UUID
@@ -1741,15 +2155,25 @@ if Celery is not None:
             return {"run_id": run_id, "status": getattr(run, "status", None)}
 
     @celery_app.task(name="siraloom.run_sample_identity_qc", autoretry_for=(), acks_late=True)
-    def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None):
+    def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None, only_if_missing: bool = False):
         from uuid import UUID as _UUID
 
+        from backend.app.application.case_followups import identity_checked
         from backend.app.domain.sample_identity_qc import SampleIdentityQCError, run_for_analysis
+        from backend.app.infrastructure.db.deadlock import repeat_on_deadlock
+        from backend.app.infrastructure.db.one_at_a_time import wait_for_turn
         from backend.app.infrastructure.db.session import SessionLocal
 
         with SessionLocal() as db:
-            try:
+            def check_once():
+                wait_for_turn(db, "sample-identity", analysis_id)
+                if only_if_missing and identity_checked(db, _UUID(analysis_id)):
+                    db.rollback()
+                    return {"analysis_id": analysis_id, "status": "ALREADY_CHECKED"}  # delivered twice
                 return run_for_analysis(db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate)
+
+            try:
+                return repeat_on_deadlock(db, check_once)
             except Exception as exc:
                 # A failed check must be visible to the laboratory, not only in the worker log.
                 db.rollback()
@@ -1770,14 +2194,46 @@ if Celery is not None:
     def import_family_genotypes_task(analysis_id: str, actor_id: str | None = None):
         from uuid import UUID as _UUID
 
-        from backend.app.domain.family_genotypes import FamilyGenotypeError, import_family_genotypes
+        from backend.app.domain.family_genotypes import (
+            FamilyGenotypeError, family_import_state, import_family_genotypes, record_family_import_failure,
+        )
+        from backend.app.infrastructure.db.deadlock import repeat_on_deadlock
+        from backend.app.infrastructure.db.one_at_a_time import wait_for_turn
         from backend.app.infrastructure.db.session import SessionLocal
 
         with SessionLocal() as db:
-            try:
+            def read_once():
+                wait_for_turn(db, "family-genotypes", analysis_id)
+                if actor_id is None and family_import_state(db, _UUID(analysis_id))["status"] != "NOT_RUN":
+                    db.rollback()
+                    return {"analysis_id": analysis_id, "status": "ALREADY_READ"}  # asked for or delivered twice
                 return import_family_genotypes(db, _UUID(analysis_id), actor_id=actor_id)
+
+            try:
+                return repeat_on_deadlock(db, read_once)
             except FamilyGenotypeError as exc:
+                db.rollback()
+                record_family_import_failure(db, _UUID(analysis_id), str(exc), actor_id=actor_id)
                 return {"analysis_id": analysis_id, "status": "FAILED", "error": str(exc)}
+            except Exception as exc:  # noqa: BLE001 - the page must say it failed, not wait for ever
+                db.rollback()
+                record_family_import_failure(db, _UUID(analysis_id), f"Unexpected error ({type(exc).__name__})", actor_id=actor_id)
+                raise
+
+    def _start_case_followups(analysis_id: str) -> None:
+        """Never lets a follow-up touch the finished analysis: its own session, every error only logged."""
+        import logging
+        from uuid import UUID as _UUID
+
+        from backend.app.application.case_followups import start_followups
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        try:
+            with SessionLocal() as db:
+                start_followups(db, _UUID(analysis_id), family_task=import_family_genotypes_task, identity_task=run_sample_identity_qc_task,
+                                prioritisation_task=run_phenotype_prioritisation_task)
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).exception("follow-up work of analysis %s could not be started", analysis_id)
 
 else:
     class _UnavailableTask:
@@ -1791,6 +2247,7 @@ else:
     run_resource_staging_task = _UnavailableTask()
     run_resource_qualification_task = _UnavailableTask()
     run_phenotype_prioritisation_task = _UnavailableTask()
+    advance_data_source_install_task = _UnavailableTask()
     run_sample_identity_qc_task = _UnavailableTask()
     import_family_genotypes_task = _UnavailableTask()
     discover_scientific_resources = _UnavailableTask()

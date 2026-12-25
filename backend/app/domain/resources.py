@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -11,7 +9,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.models import (
-    AuditEvent,
     OrganizationResourceBinding,
     Resource,
     ResourceApproval,
@@ -34,7 +31,8 @@ _ALLOWED_TYPES = frozenset({
     "COMPUTATIONAL_PREDICTOR", "SPLICING_PREDICTOR",
     "FUNCTIONAL_EVIDENCE", "LITERATURE_PROVIDER", "ACMG_RULE_SPECIFICATION",
     "VARIANT_IDENTITY", "INTERNAL_LAB_EVIDENCE", "DISEASE_ONTOLOGY",
-    "GENE_PANEL", "DOSAGE_SENSITIVITY",
+    "GENE_PANEL", "DOSAGE_SENSITIVITY", "LITERATURE_VARIANT_DATABASE",
+    "PHENOTYPE_PRIORITISATION",
 })
 RESOURCE_STATUSES = frozenset({
     "CANDIDATE", "QUALIFIED", "ACTIVE", "SUPERSEDED", "REJECTED", "QUARANTINED",
@@ -495,7 +493,7 @@ def _record_resource_adoption_audit(
     previous_resource: Resource | None,
     binding: OrganizationResourceBinding | None,
     previous_binding_version: int | None,
-) -> AuditEvent:
+) -> None:
     """Persist immutable provenance for one organization release decision."""
     before_binding = None
     if previous_resource is not None:
@@ -524,13 +522,13 @@ def _record_resource_adoption_audit(
         "previous_binding": before_binding,
         "resulting_binding": after_binding,
     }
-    event_hash = hashlib.sha256(
-        json.dumps(payload, sort_keys=True, default=str, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
-    event = AuditEvent(
-        id=uuid4(),
-        event_version="1",
+    # Through the audit service, so that the decision is part of the laboratory's hash chain.
+    from backend.app.infrastructure.audit.service import AuditService
+
+    AuditService(db).record(
         event_type="RESOURCE_ADOPTION_DECISION",
+        case_id=None,
+        analysis_id=None,
         actor_type="USER",
         actor_id=str(actor_id),
         subject_type="RESOURCE",
@@ -557,10 +555,7 @@ def _record_resource_adoption_audit(
             "resulting": after_binding,
         },
         payload=payload,
-        event_hash=event_hash,
     )
-    db.add(event)
-    return event
 
 def get_active_resource_for_organization(
     db: Session, *, organization_id: UUID, name: str, provider: str,

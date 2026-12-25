@@ -5,7 +5,17 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.domain.gene_names import official
+from backend.app.acmg.general_specification import is_general_specification
 from backend.app.infrastructure.db.models import ClinGenSpecification
+
+# Choosing a specification needs its identity and scope only. The rule documents are large (7 MB for the 106
+# specifications of the ClinGen registry); reading them for every gene took most of the ACMG step of a genome.
+_SCOPE_COLUMNS = (
+    ClinGenSpecification.id, ClinGenSpecification.specification_id, ClinGenSpecification.version,
+    ClinGenSpecification.gene_scope, ClinGenSpecification.disease_scope,
+)
+
 
 @dataclass(frozen=True)
 class SpecificationCandidate:
@@ -57,8 +67,8 @@ class ClinGenSpecificationSelector:
             conditions.append(ClinGenSpecification.specification_id == specification_id)
         if specification_version:
             conditions.append(ClinGenSpecification.version == specification_version)
-        rows = db.scalars(select(ClinGenSpecification).where(*conditions)).all()
-        ngene = self._norm(gene)
+        rows = db.execute(select(*_SCOPE_COLUMNS).where(*conditions)).all()
+        ngene = official(gene)
         ndisease = self._norm(disease) if disease else None
         results: list[SpecificationCandidate] = []
         for row in rows:
@@ -66,9 +76,13 @@ class ClinGenSpecificationSelector:
                 # Only specifications listed in the laboratory's governed registry
                 # snapshot may be used; a later import is not silently adopted.
                 continue
+            if is_general_specification(row.gene_scope):
+                # The general specification is never a gene-specific candidate; it is
+                # used only when no gene-specific specification applies (see select).
+                continue
             genes = tuple(str(x) for x in (row.gene_scope or []) if isinstance(x, str))
             diseases = tuple(str(x) for x in (row.disease_scope or []) if isinstance(x, str))
-            gene_match = ngene in {self._norm(x) for x in genes}
+            gene_match = ngene in {official(x) for x in genes}
             if not gene_match:
                 continue
             disease_match = bool(ndisease and ndisease in {self._norm(x) for x in diseases})
@@ -109,6 +123,15 @@ class ClinGenSpecificationSelector:
             assume_disease_scope=assume_disease_scope,
         )
         if not candidates:
+            general = self._general_specification(
+                db, specification_id=specification_id, specification_version=specification_version,
+            )
+            if general is not None:
+                return SelectionResult(
+                    "SELECTED", general, (general,),
+                    "No gene-specific ClinGen expert-panel specification applies to this gene; the laboratory's "
+                    "approved general ACMG/AMP specification with ClinGen SVI recommendations was applied.",
+                )
             return SelectionResult("NOT_FOUND", None, (), "No validated ClinGen specification is applicable to the supplied gene/disease context.")
         top = candidates[0]
         tied = tuple(c for c in candidates if c.score == top.score)
@@ -122,6 +145,35 @@ class ClinGenSpecificationSelector:
                 "A reviewer must confirm the patient's phenotype fits that scope.",
             )
         return SelectionResult("SELECTED", top, tuple(candidates), "A single validated ClinGen specification matched the supplied context.")
+
+
+    def _general_specification(
+        self,
+        db: Session,
+        *,
+        specification_id: str | None,
+        specification_version: str | None,
+    ) -> SpecificationCandidate | None:
+        """The single automation-approved general specification, if the laboratory approved one.
+
+        A resource pinned to another specification never falls back to it. It is not
+        restricted by the CSpec registry snapshot: it is not a registry record, and its
+        use is governed by the director's explicit automation approval.
+        """
+        rows = [
+            row for row in db.execute(select(*_SCOPE_COLUMNS).where(
+                ClinGenSpecification.provider == "ClinGen",
+                ClinGenSpecification.validated_for_automation.is_(True),
+            )).all()
+            if is_general_specification(row.gene_scope)
+        ]
+        if specification_id:
+            rows = [r for r in rows if r.specification_id == specification_id
+                    and (not specification_version or r.version == specification_version)]
+        if len(rows) != 1:
+            return None
+        row = rows[0]
+        return SpecificationCandidate(str(row.id), row.specification_id, row.version, ("*",), (), 0)
 
 
 def validate_snapshot_for_automation(row: ClinGenSpecification, *, approved_by: str, reason: str, validation_reference: str | None = None) -> dict[str, Any]:

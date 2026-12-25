@@ -1,10 +1,12 @@
 "use client";
 
+import { useSessionSecurity } from "./signing-password";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { currentSessionUser, signOutSession, subscribeSession, type SessionUser } from "../lib/auth-client";
 import { useLanguage } from "../lib/i18n";
+import { LAB_OPERATIONS_ROLES, useMyRole } from "../lib/my-role";
 import { apiBase } from "../lib/session";
 import { canShowProtectedContent, verifyBackendSession } from "../lib/backend-session.mjs";
 import { syncWorkspaceContext, workspaceIdentityKey } from "../lib/workspace-context.mjs";
@@ -20,7 +22,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [authUid, setAuthUid] = useState<string | null>(null);
   const [signOutError, setSignOutError] = useState(false);
   const pathname = usePathname();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const role = useMyRole(backendSession === "ACTIVE");
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   useEffect(() => {
@@ -90,6 +93,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [sessionRetry]);
 
+  // The laboratory asks for a second sign-in step and this account has none yet: nothing else works before that.
+  const [security] = useSessionSecurity();
+  useEffect(() => {
+    if (security?.second_factor_setup_required && window.location.pathname !== "/app/account") window.location.assign("/app/account");
+  }, [security]);
+
+  // After an outage the page comes back by itself; nobody has to press the button.
+  useEffect(() => {
+    if (backendSession !== "UNAVAILABLE") return;
+    const timer = window.setTimeout(() => setSessionRetry((attempt) => attempt + 1), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [backendSession, sessionRetry]);
+
   async function handleSignOut() {
     setSignOutError(false);
     try {
@@ -122,13 +138,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <nav className="app-nav-links" aria-label={t("app.workspace")}>
           <span className="nav-label">{t("navGroups.work")}</span>
-          {([["/app/dashboard","nav.dashboard"],["/app/cases","nav.cases"],["/app/review","nav.reviewQueue"],["/app/reports","nav.reports"],["/app/reanalysis","nav.reanalysis"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
+          {([["/app/dashboard","nav.dashboard"],["/app/cases","nav.cases"],["/app/waiting/review","nav.reviewQueue"],["/app/waiting/reports","nav.reports"],["/app/reanalysis","nav.reanalysis"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
           <span className="nav-label">{t("navGroups.laboratory")}</span>
-          {([["/app/panels","nav.panels"],["/app/assays","nav.assays"],["/app/resources","nav.resources"],["/app/specifications","nav.specifications"],["/app/operations","nav.operations"],["/app/audit","nav.audit"],["/app/settings","nav.settings"]] as const).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
+          {([["/app/panels","nav.panels"],["/app/assays","nav.assays"],["/app/resources","nav.resources"],["/app/specifications","nav.specifications"],["/app/operations","nav.operations"],["/app/audit","nav.audit"],["/app/erasures","nav.erasures"],["/app/settings","nav.settings"]] as const).filter(([href]) => href !== "/app/erasures" || ["platform_admin", "organization_admin", "lab_director"].includes(role ?? "")).filter(([href]) => href !== "/app/operations" || !role || LAB_OPERATIONS_ROLES.includes(role)).map(([href,key]) => <Link key={href} href={href} className={isActive(href) ? "active" : undefined} aria-current={isActive(href) ? "page" : undefined}>{t(key)}</Link>)}
         </nav>
         <div className="app-nav-footer">
           <LanguageSwitcher className="workspace-language-switcher" />
           {signOutError && <p role="alert">{t("nav.signOutFailed")}</p>}
+          <Link href="/app/account" className={isActive("/app/account") ? "text-button active" : "text-button"}>{t("account.title")}</Link>
+          <a className="text-button" href={`/manual/${language}.html`} target="_blank" rel="noreferrer">{t("nav.manual")}</a>
           <button className="text-button" onClick={handleSignOut}>{t("nav.signOut")}</button>
         </div>
       </aside>

@@ -42,6 +42,56 @@ def _vep_plugin_scores(predictors: Any) -> dict[str, dict[str, Any]]:
     return {"computational": computational, "splice": splice}
 
 
+# Transcript-specific predictor scores (REVEL v1.3 and AlphaMissense are reported per transcript).
+TRANSCRIPT_SPECIFIC_SCORES = {"revel": "revel", "alphamissense": "am_pathogenicity"}
+
+
+def _scores_on_other_transcripts(raw: dict[str, Any], computational: dict[str, Any]) -> dict[str, Any]:
+    """When the selected transcript has no score, record the scores VEP gave on other transcripts.
+
+    They are never used as the selected transcript's score; the reviewer sees them when the
+    criterion is left for review.
+    """
+    out: dict[str, Any] = {}
+    for name, field in TRANSCRIPT_SPECIFIC_SCORES.items():
+        if name in computational:
+            continue
+        others = {}
+        for consequence in raw.get("consequences") or []:
+            if not isinstance(consequence, dict):
+                continue
+            flat = {str(k).lower(): v for k, v in consequence.items()}
+            if isinstance(flat.get(name), dict):  # VEP --json nests some plugins under their name
+                flat.update({str(k).lower(): v for k, v in flat[name].items()})
+            score = _number(flat.get(field))
+            if score is not None and consequence.get("transcript_id"):
+                others[str(consequence["transcript_id"])] = score
+        if others:
+            out[f"{name}_other_transcripts"] = dict(sorted(others.items()))
+    return out
+
+
+NMD_PLUGIN_TERMS = {"stop_gained", "frameshift_variant", "splice_donor_variant", "splice_acceptor_variant"}
+
+
+def _vep_nmd(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """NMD prediction for the selected transcript from the VEP NMD plugin, when the plugin ran.
+
+    The plugin evaluates only stop_gained, frameshift and canonical splice variants and adds
+    NMD_escaping_variant when a rule matches; on those consequences an absent flag means NMD is
+    predicted. Without the plugin no prediction is made.
+    """
+    predictors = raw.get("predictors") if isinstance(raw.get("predictors"), dict) else {}
+    if "NMD" not in predictors:
+        return None
+    terms = {t.strip() for t in str(raw.get("effect") or "").split(",") if t.strip()}
+    if not terms & NMD_PLUGIN_TERMS:
+        return {"predicted": None, "method": "VEP NMD plugin", "reason": "consequence not evaluated by the plugin"}
+    flag = str((predictors.get("NMD") or {}).get("nmd") or "")
+    escaping = "NMD_escaping_variant" in flag
+    return {"predicted": not escaping, "escaping": escaping, "method": "VEP NMD plugin"}
+
+
 def _vep_hgvs(raw: dict[str, Any]) -> dict[str, Any]:
     """HGVS as VEP reports it, plus the MANE Select RefSeq form laboratories report.
 
@@ -52,9 +102,10 @@ def _vep_hgvs(raw: dict[str, Any]) -> dict[str, Any]:
     """
     hgvsc, hgvsp = raw.get("hgvsc"), raw.get("hgvsp")
     out: dict[str, Any] = {"c": hgvsc, "p": hgvsp}
-    mane = str(raw.get("mane_select") or "").strip()
     status = str((raw.get("transcript_selection") or {}).get("status") or "")
-    if mane.startswith("NM_") and status.startswith("SELECTED_MANE_SELECT") and isinstance(hgvsc, str) and ":" in hgvsc:
+    # MANE Plus Clinical transcripts are matched between Ensembl and RefSeq in the same way.
+    mane = str(raw.get("mane_plus_clinical" if status.startswith("SELECTED_MANE_PLUS") else "mane_select") or "").strip()
+    if mane.startswith("NM_") and status.startswith("SELECTED_MANE_") and isinstance(hgvsc, str) and ":" in hgvsc:
         out["c_mane_refseq"] = f"{mane}:{hgvsc.split(':', 1)[1]}"
     if isinstance(hgvsp, str) and ":" in hgvsp:
         out["p_change"] = hgvsp.split(":", 1)[1]
@@ -67,6 +118,9 @@ def normalize_annotation_payload(provider_id: str, raw: dict[str, Any]) -> dict[
         from backend.app.adapters.annotation.genebe_normalizer import normalize_gene_be_variant
         return normalize_gene_be_variant(raw)
     if provider == "VEP":
+        scores = _vep_plugin_scores(raw.get("predictors"))
+        scores["computational"].update(_scores_on_other_transcripts(raw, scores["computational"]))
+        nmd = _vep_nmd(raw)
         return {
             "genomic": {
                 "genome": raw.get("genome"),
@@ -82,9 +136,11 @@ def normalize_annotation_payload(provider_id: str, raw: dict[str, Any]) -> dict[
             "hgvs_consequences": raw.get("consequences") or [],
             "hgvs": _vep_hgvs(raw),
             "mane_select": raw.get("mane_select"),
+            "mane_plus_clinical": raw.get("mane_plus_clinical"),
             "clinical": {},
             "population": {},
-            **_vep_plugin_scores(raw.get("predictors")),
+            **scores,
+            **({"nmd": nmd} if nmd else {}),
             "provenance": {
                 "provider": "VEP",
                 "provider_field_schema": "vep-json-transcript-consequence-v1",

@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.application.analysis import (
@@ -17,6 +17,7 @@ from backend.app.application.entitlements import (
     reserve_analysis_quota,
 )
 from backend.app.auth.authorization import (
+    CASE_ACCESS_ADMIN_ROLES,
     CASE_WRITE_ROLES,
     get_accessible_analysis,
     get_analysis_variant_ids,
@@ -30,11 +31,14 @@ from backend.app.auth.principal import (
 from backend.app.config import settings
 from backend.app.platform.license import require_module_license
 from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
+from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
 from backend.app.domain.schemas import AnalysisCreate
 from backend.app.domain.storage_capacity import (
     enforce_laboratory_capacity_policy,
+    database_space,
     preflight_analysis_capacity,
+    result_bytes_of_analyses,
 )
 from backend.app.domain.storage_profiles import (
     StorageProfileError,
@@ -45,10 +49,12 @@ from backend.app.domain.toolchain_profiles import (
     resolve_registered_toolchain_profile,
 )
 from backend.app.infrastructure.db.models import (
+    Analysis,
     Annotation,
     Artifact,
     Assay,
     Case,
+    Report,
     Specimen,
     Variant,
     WorkflowStep,
@@ -58,6 +64,17 @@ from backend.app.quality import normalize_rules
 
 router = APIRouter(tags=["analyses"])
 
+
+RESUMABLE_INFRASTRUCTURE_CODES = frozenset({
+    "STORAGE_FULL",
+    "UNEXPECTED_ERROR",
+    "VCF_VALIDATION_UNEXPECTED_ERROR",
+    "NORMALIZATION_UNEXPECTED_ERROR",
+    "ANNOTATION_UNEXPECTED_ERROR",
+    "POPULATION_UNEXPECTED_ERROR",
+    "ANNOTATION_PROVIDER_TRANSIENT",
+    "WORKER_INTERRUPTED",
+})
 
 @router.get("/toolchain-profiles")
 def list_toolchain_profiles(principal: Principal = Depends(get_current_principal)):
@@ -154,7 +171,7 @@ def create(
 
     # The test scope ordered for the case is fixed when the analysis is created: the green genes
     # of the case's selected panels at that time decide which variants are interpreted.
-    from backend.app.api.v1.gene_panels import case_panel_genes
+    from backend.app.api.v1.gene_panels import case_panel_genes, case_panel_match_names
 
     configuration = dict(payload.configuration or {})
     # Never taken from the client: the scope must be the panels actually selected for the case.
@@ -163,6 +180,8 @@ def create(
     # Recorded even without a panel, so a panel selected later does not change this analysis.
     configuration["interpretation_panel"] = {
         "restricted": bool(panels), "panels": panels, "genes": sorted(g.upper() for g in panel_genes),
+        # Current and previous names: PanelApp still says AARS where VEP says AARS1.
+        "gene_names": sorted(case_panel_match_names(db, cid)) if panels else [],
     }
     try:
         analysis = create_analysis(
@@ -229,9 +248,9 @@ def cancel(
 ):
     """Stop an analysis (wrong sample, wrong configuration, superseded upload).
 
-    A queued analysis is cancelled at once; its queued task finds the status and exits. A running analysis is
+    A queued analysis is canceled at once; its queued task finds the status and exits. A running analysis is
     marked CANCEL_REQUESTED and the worker stops at its next safe point (a step or partition
-    boundary), keeping the work already done. A cancelled analysis is final; the lab creates
+    boundary), keeping the work already done. A canceled analysis is final; the lab creates
     a new analysis to run the case again.
     """
     from backend.app.infrastructure.audit.service import AuditService
@@ -242,8 +261,13 @@ def cancel(
     before = str(analysis.status)
     if before in {"CANCELLED", "CANCEL_REQUESTED"}:
         return {"analysis_id": str(analysis_id), "status": before}
-    if before not in {"CREATED", "QUEUED", "RUNNING"}:
-        raise HTTPException(status_code=409, detail=f"Analysis cannot be cancelled from status {before}")
+    # BLOCKED: waiting (e.g. for disk space); it would start by itself later, so it can be stopped too.
+    # REQUIRES_REVIEW: a wrong sample or a superseded run; without this it could never be archived and kept its disk space.
+    if before == "REQUIRES_REVIEW" and db.scalar(select(Report.id).where(
+            Report.analysis_id == analysis.id, Report.signed_artifact_id.is_not(None)).limit(1)):
+        raise HTTPException(status_code=409, detail="A report of this analysis is signed, so it cannot be canceled. Start a reanalysis instead.")
+    if before not in {"CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW"}:
+        raise HTTPException(status_code=409, detail=f"Analysis cannot be canceled from status {before}")
     analysis.status = "CANCEL_REQUESTED" if before == "RUNNING" else "CANCELLED"
     AuditService(db).record(
         event_type="ANALYSIS_CANCEL_REQUESTED", case_id=analysis.case_id, analysis_id=analysis.id,
@@ -273,6 +297,35 @@ def start(
         CASE_WRITE_ROLES,
     )
 
+    return start_analysis_run(db, analysis, principal.organization_id)
+
+
+def start_waiting_analyses(db: Session, limit: int = 50) -> list[str]:
+    """Start the analyses that were stopped only for lack of disk space and now have room, oldest first.
+
+    A person already asked for each of them to start; nobody has to watch the disk and ask again. Every
+    normal check of a start is repeated, and each started analysis reserves its space before the next is tried.
+    """
+    waiting = list(db.execute(select(Analysis.id, Case.organization_id).join(Case, Case.id == Analysis.case_id).where(
+        Analysis.status == "BLOCKED",
+        Analysis.configuration["capacity_preflight"]["status"].as_string() == "BLOCKED",
+    ).order_by(
+        Case.priority != "URGENT", Analysis.created_at, Analysis.id).limit(limit)).all())
+    started = []
+    for analysis_id, organization_id in waiting:
+        try:
+            result = start_analysis_run(db, db.get(Analysis, analysis_id), organization_id)
+        except HTTPException:
+            db.rollback()   # another check refuses it; the reason is shown when a person starts it
+            continue
+        if result["status"] == "QUEUED":
+            started.append(str(analysis_id))
+    return started
+
+
+def start_analysis_run(db: Session, analysis: Analysis, organization_id: UUID) -> dict:
+    """Check and queue one analysis; the caller has verified who asks for it."""
+    analysis_id = analysis.id
     # Preflight can persist BLOCKED and capacity state without dispatching a
     # task. Serialize that branch against duplicate starts and worker claims,
     # then make the lifecycle decision from the current database row.
@@ -291,6 +344,8 @@ def start(
             "capacity_preflight": configuration.get("capacity_preflight"),
         }
 
+    if getattr(analysis, "archive", None):
+        raise HTTPException(status_code=409, detail="This analysis is archived. Start a reanalysis instead.")
     if current_status not in {"CREATED", "FAILED", "RESOURCE_FAILURE", "BLOCKED"}:
         raise HTTPException(
             status_code=409,
@@ -298,6 +353,7 @@ def start(
         )
 
     blocked_for_capacity = False
+    blocked_by_infrastructure = False
     if current_status == "BLOCKED":
         previous_plan = configuration.get("resource_plan")
         previous_plan = previous_plan if isinstance(previous_plan, dict) else {}
@@ -307,13 +363,31 @@ def start(
                 WorkflowStep.step_id == "preflight",
             )
         )
+        # The saved check itself decides: the workflow has no "preflight" step row, so relying on one left a
+        # case refused for lack of space blocked for ever, also after the space was freed.
+        saved_capacity = configuration.get("capacity_preflight")
         blocked_for_capacity = bool(
-            preflight_step
-            and preflight_step.error_code == "STORAGE_CAPACITY_PREFLIGHT_BLOCKED"
+            (isinstance(saved_capacity, dict) and saved_capacity.get("status") == "BLOCKED")
+            or (preflight_step and preflight_step.error_code == "STORAGE_CAPACITY_PREFLIGHT_BLOCKED")
         )
+        # An analysis stopped by the infrastructure (disk full, a crashed or interrupted worker, an
+        # unexpected error) keeps its completed partitions and can be resumed once the cause is fixed.
+        # Found on the lab: two genomes stopped by a full disk could not be resumed at all.
+        infrastructure_markers = ("No space left on device", "DiskFull", "Disk quota exceeded")
+        blocked_by_infrastructure = bool(db.scalar(
+            select(WorkflowStep.id).where(
+                WorkflowStep.analysis_id == analysis.id,
+                WorkflowStep.status.in_(("FAILED", "RESOURCE_FAILURE", "BLOCKED")),
+                or_(
+                    WorkflowStep.error_code.in_(RESUMABLE_INFRASTRUCTURE_CODES),
+                    *(WorkflowStep.error_message.contains(marker) for marker in infrastructure_markers),
+                ),
+            ).limit(1)
+        ))
         if (
             str(previous_plan.get("status") or "").upper() != "BLOCKED"
             and not blocked_for_capacity
+            and not blocked_by_infrastructure
         ):
             raise HTTPException(
                 status_code=409,
@@ -323,11 +397,14 @@ def start(
                 ),
             )
 
+    if cancellation(db.get(Case, analysis.case_id)):
+        raise HTTPException(status_code=409, detail=BLOCKED_TEXT)
+
     try:
         plan = preflight_analysis_resources(
             db,
             analysis=analysis,
-            organization_id=principal.organization_id,
+            organization_id=organization_id,
         )
     except (ValueError, KeyError) as exc:
         db.rollback()
@@ -364,24 +441,34 @@ def start(
             raise HTTPException(status_code=409, detail=str(exc)) from exc
     try:
         storage_backend, _target_id, storage_target = artifact_storage_target_for_organization(
-            db, organization_id=principal.organization_id
+            db, organization_id=organization_id
         )
     except StorageProfileError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    result_bytes, reserved_bytes = (
+        result_bytes_of_analyses(db, analysis)
+        if settings.storage_capacity_preflight_enabled and input_artifact is not None else (0, 0)
+    )
     capacity = preflight_analysis_capacity(
         int(input_artifact.size_bytes or 0) if input_artifact else 0,
+        result_bytes=result_bytes,
+        reserved_bytes=reserved_bytes,
+        database=database_space(db) if result_bytes else None,
         artifact_root=(storage_target if storage_backend == "LOCAL_FILESYSTEM" else None),
         artifact_backend_type=storage_backend,
     )
     deployment_policy = resolve_resource_deployment_policy(
         db,
-        organization_id=principal.organization_id,
+        organization_id=organization_id,
     )
     capacity = enforce_laboratory_capacity_policy(
         capacity,
         is_laboratory=deployment_policy.is_laboratory,
     )
+    for issue in capacity.get("issues") or []:
+        if issue.get("code") == "INSUFFICIENT_STORAGE_CAPACITY":
+            issue["message"] += " This case waits and starts by itself as soon as there is room."
     configuration["capacity_preflight"] = capacity
     analysis.configuration = configuration
 
@@ -399,7 +486,9 @@ def start(
             if not (preflight_step.error_code and str(preflight_step.error_code).startswith("RESOURCE_")):
                 preflight_step.status = "BLOCKED"
                 preflight_step.error_code = "STORAGE_CAPACITY_PREFLIGHT_BLOCKED"
-                preflight_step.error_message = "Storage-capacity preflight is not ready. Resolve the reported capacity issues before starting analysis."
+                preflight_step.error_message = " ".join(
+                    str(issue.get("message") or "") for issue in capacity.get("issues") or []).strip() or (
+                    "Storage-capacity preflight is not ready. Resolve the reported capacity issues before starting analysis.")
         elif preflight_step.error_code == "STORAGE_CAPACITY_PREFLIGHT_BLOCKED" and (plan is None or plan.is_ready):
             preflight_step.status = "SUCCEEDED"
             preflight_step.error_code = None
@@ -415,6 +504,10 @@ def start(
         # Capacity is an operational preflight blocker, not a scientific result.
         # Restore only this explicitly identified state before durable dispatch.
         analysis.status = "CREATED"
+        analysis.completed_at = None
+    elif current_status == "BLOCKED" and blocked_by_infrastructure and not resource_blocked:
+        # Stopped by the infrastructure, not by a scientific finding: resume from the last completed partition.
+        analysis.status = "RESOURCE_FAILURE"
         analysis.completed_at = None
     db.add(analysis)
 
@@ -439,6 +532,13 @@ def start(
             "capacity_preflight": capacity,
         }
 
+    from backend.app.domain.system_readiness import runtime_gate_detail
+
+    gate = runtime_gate_detail(db, plan)
+    if gate is not None:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=gate)
+
     # Persist preflight recovery inside this transaction before enqueue_analysis
     # refreshes the locked row to fence concurrent starts.
     db.flush()
@@ -452,6 +552,28 @@ def start(
         "resource_issues": resource_issues,
         "capacity_preflight": capacity,
     }
+
+
+@router.post("/analyses/{analysis_id}/archive", status_code=202)
+def archive(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Free the disk space of a finished analysis; the medical record is kept (domain.analysis_archive)."""
+    from backend.app.domain.analysis_archive import ArchiveError, archive_public, request_archive
+
+    analysis = get_accessible_analysis(analysis_id, db, principal, "write")
+    require_role(principal, CASE_ACCESS_ADMIN_ROLES)
+    try:
+        record = request_archive(db, analysis, actor_type="HUMAN", actor_id=str(principal.user_id))
+    except ArchiveError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    db.commit()
+    from backend.app.infrastructure.queue.celery_app import celery_app
+
+    try:
+        celery_app.send_task("siraloom.archive_analyses")
+    except Exception:
+        pass   # the mark is saved; the periodic task does the work
+    return {"analysis_id": str(analysis_id), "archive": archive_public(record)}
 
 
 @router.get("/analyses/{analysis_id}")
@@ -503,8 +625,17 @@ def get(
 
     workflow_next_step = _resolve_workflow_next_step(step_payloads)
 
+    from backend.app.domain.analysis_archive import archive_public
+
+    place = None
+    if str(analysis.status) == "QUEUED":
+        from backend.app.domain.analysis_queue import waiting_in_order
+
+        place = next((n for n, row in enumerate(waiting_in_order(db), 1) if row[1] == analysis.id), None)
     return {
         "analysis_id": str(analysis.id),
+        "archive": archive_public(analysis.archive),
+        "queue_place": place,
         "case_id": str(analysis.case_id),
         "status": analysis.status,
         "analysis_version": analysis.analysis_version,

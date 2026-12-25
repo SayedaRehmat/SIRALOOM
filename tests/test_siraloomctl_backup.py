@@ -38,9 +38,8 @@ def test_backup_excludes_staged_resources_by_default_and_lists_them(tmp_path):
     result = _run(app, tmp_path)
     assert result.returncode == 0, result.stderr
     backup = next((data / "backups").glob("siraloom-backup-*"))
-    names = tarfile.open(backup / "data.tar.gz").getnames()
-    assert any(n.startswith("artifacts") for n in names)
-    assert not any(n.startswith("resource-cache") for n in names)
+    assert (backup / "files" / "artifacts" / "case.vcf").is_file()
+    assert not (backup / "files" / "resource-cache").exists()
     assert "org/VEP/cache.tar.gz\t4096" in (backup / "resource-cache-manifest.tsv").read_text()
     assert (backup / "SCOPE").read_text().strip() == "patient-data-and-configuration"
 
@@ -53,7 +52,7 @@ def test_full_backup_on_request_and_retention(tmp_path):
         subprocess.run(["sleep", "1.1"])
     backups = sorted((data / "backups").glob("siraloom-backup-*"))
     assert len(backups) == 2
-    assert any(n.startswith("resource-cache") for n in tarfile.open(backups[-1] / "data.tar.gz").getnames())
+    assert (backups[-1] / "files" / "resource-cache" / "org" / "VEP" / "cache.tar.gz").is_file()
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
@@ -75,3 +74,33 @@ def test_backup_pauses_running_writers_and_restarts_them(tmp_path):
     start = next(i for i, c in enumerate(calls) if c.split()[-3:] == ["start", "api", "worker"])
     assert stop < dump < start
     assert calls[stop].split()[-2:] == ["api", "worker"]  # beat was not running: not touched
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
+def test_later_backups_only_take_space_for_new_files(tmp_path):
+    """Found on the lab upgrade of 16 Dec: every upgrade copied all patient data again (201 GiB), so the upgrade
+    stopped. Backups are now incremental: unchanged files are hard links to the previous backup."""
+    app, data = _install(tmp_path)
+    assert _run(app, tmp_path).returncode == 0
+    subprocess.run(["sleep", "1.1"])
+    (data / "artifacts" / "new.vcf").write_text("##fileformat=VCFv4.2\n")
+    assert _run(app, tmp_path).returncode == 0
+    first, second = sorted((data / "backups").glob("siraloom-backup-*"))
+    old = second / "files" / "artifacts" / "case.vcf"
+    assert old.stat().st_ino == (first / "files" / "artifacts" / "case.vcf").stat().st_ino   # shared, not copied
+    assert (second / "files" / "artifacts" / "new.vcf").is_file()
+    assert "artifacts/new.vcf" in (second / "FILES.SHA256").read_text()
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
+def test_upgrade_dumps_the_database_even_when_the_data_backup_cannot_fit(tmp_path):
+    app, data = _install(tmp_path)
+    (app / "docker-compose.yml").write_text("services: {}\n")
+    environment = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"}
+    # A fake 'df' reports little free space for full copies but enough for the small database dump.
+    (tmp_path / "bin" / "df").write_text("#!/bin/sh\necho 'Filesystem 1K-blocks Used Available Use% Mounted'\necho '/dev/x 100 50 1100000 1% /'\n")
+    (tmp_path / "bin" / "df").chmod(0o755)
+    (data / "artifacts" / "big.bin").write_bytes(b"x" * 2_000_000)
+    result = subprocess.run(["bash", str(app / "siraloomctl"), "upgrade", "1.0.1"], capture_output=True, text=True, env=environment)
+    assert list((data / "backups").glob("siraloom-pre-upgrade-*/database.dump")), result.stderr
+    assert "incremental data backup did not run" in result.stderr

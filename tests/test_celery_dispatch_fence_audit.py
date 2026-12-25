@@ -44,6 +44,7 @@ def test_every_periodic_beat_entry_references_a_registered_task():
 def test_every_registered_application_task_has_an_explicit_scope_classification():
     app = queue.celery_app
     workload_tasks = {
+        "siraloom.advance_data_source_install",
         "backend.app.infrastructure.queue.celery_app.run_analysis_task",
         "backend.app.infrastructure.queue.celery_app.run_case_export_task",
         "siraloom.run_artifact_validation",
@@ -56,12 +57,22 @@ def test_every_registered_application_task_has_an_explicit_scope_classification(
     system_tasks = {
         "siraloom.discover_scientific_resources",
         "siraloom.scan_reanalysis_resources",
+        "siraloom.check_resource_currency",
+        "siraloom.check_system_readiness",
+        "siraloom.deliver_integration_messages",
+        "siraloom.prepare_derived_resource_indexes",
         "siraloom.dispatch_pending_analysis_outbox",
         "siraloom.dispatch_pending_artifact_validation_outbox",
         "siraloom.recover_orphaned_analysis_dispatches",
         "siraloom.recover_abandoned_analysis_executions",
+        "siraloom.start_waiting_analyses",
+        "siraloom.archive_analyses",
+        "siraloom.erase_patient_data",
+        "siraloom.tell_the_staff",
         "siraloom.dispatch_pending_case_export_outbox",
         "siraloom.recover_orphaned_case_export_dispatches",
+        "siraloom.recover_interrupted_resource_jobs",
+        "siraloom.advance_data_source_installs",
     }
 
     # Enumerate the full application-owned namespace before comparing against
@@ -76,7 +87,10 @@ def test_every_registered_application_task_has_an_explicit_scope_classification(
         entry["task"] for entry in app.conf.beat_schedule.values()
     }
 
-    assert registered == workload_tasks | system_tasks
+    # Read-only, request/response probes: not scheduled and not fenced (they change nothing).
+    probe_tasks = {"siraloom.worker_readiness"}
+
+    assert registered == workload_tasks | system_tasks | probe_tasks
     assert scheduled == system_tasks
     assert not scheduled & workload_tasks
 

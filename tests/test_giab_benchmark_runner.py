@@ -433,7 +433,7 @@ def test_benchmark_lineage_reproduces_production_normalized_records(tmp_path):
     assert any("--multi-overlaps ." in command for command in lineage["commands"])
     assert any("--old-rec-tag SIRALOOM_ORIG" in command for command in lineage["commands"])
     assert lineage["input_routing"] == {
-        "routing_version": "3",
+        "routing_version": "4",
         "source_record_count": 5,
         "records_total": 5,
         "record_reconciliation": {
@@ -453,6 +453,7 @@ def test_benchmark_lineage_reproduces_production_normalized_records(tmp_path):
                 "spanning_deletions": 0,
                 "telomere_coordinates": 0,
                 "after_contig_coordinates": 0,
+                "non_primary_contigs": 0,
                 "reference_only": 0,
             },
         },

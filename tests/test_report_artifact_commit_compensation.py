@@ -181,7 +181,7 @@ def test_signout_route_compensates_signed_pdf_when_finalization_fails(monkeypatc
     report_id = uuid4()
     organization_id = uuid4()
     case = SimpleNamespace(id=case_id, organization_id=organization_id)
-    report = SimpleNamespace(id=report_id, case_id=case_id, report_version=3, status="DRAFT")
+    report = SimpleNamespace(analysis_id=uuid4(), report_type="CLINICAL_INTERPRETATION", id=report_id, case_id=case_id, report_version=3, status="DRAFT")
 
     class Database:
         def __init__(self):
@@ -189,6 +189,9 @@ def test_signout_route_compensates_signed_pdf_when_finalization_fails(monkeypatc
 
         def get(self, model, *_args, **_kwargs):
             return case if model is reports_api.Case else None
+
+        def scalar(self, *_args):
+            return None
 
         def rollback(self):
             self.rollbacks += 1
@@ -208,7 +211,7 @@ def test_signout_route_compensates_signed_pdf_when_finalization_fails(monkeypatc
     with pytest.raises(RuntimeError, match="audit flush failed"):
         reports_api.finalize(
             report_id,
-            SimpleNamespace(expected_version=report.report_version, reason="Reviewed"),
+            SimpleNamespace(expected_version=report.report_version, reason="Reviewed", password=None),
             db,
             Principal(user_id=uuid4(), organization_id=organization_id, role="lab_director", subject="test"),
         )

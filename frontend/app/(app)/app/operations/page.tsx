@@ -1,11 +1,14 @@
 "use client";
 
+import { LAB_OPERATIONS_ROLES, useMyRole } from "../../../../lib/my-role";
+import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { reanalysisActionState } from "../../../../lib/reanalysis-status.mjs";
+import { SystemReadiness } from "../../../../components/system-readiness";
 
 
 
@@ -82,7 +85,7 @@ async function apiFetch(path: string, init?: RequestInit) {
   const text = await response.text();
   let body: any = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-  if (!response.ok) throw new Error(body?.detail ? String(body.detail) : `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(refusalText(body, response.status));
   return body;
 }
 
@@ -95,15 +98,15 @@ function bytes(value?: number) {
 }
 
 export default function OperationsPage() {
-  const { label: pretty } = useLanguage();
+  const { t, label: pretty, say } = useLanguage();
   const { language } = useLanguage();
   const englishCopy = {
     eyebrow: "", title: "Storage and capacity", lead: "",
     refresh: "Refresh", notifications: "Notifications", reanalysis: "Reanalysis candidates", capacity: "Storage capacity", storage: "Storage profiles",
     unread: "Unread", markRead: "Mark read", openCase: "Open case", execute: "Execute reanalysis", retry: "Retry reanalysis", queuedState: "Queued", runningState: "Running", analysisComplete: "Analysis complete", unavailable: "Action unavailable", childStatus: "Child analysis", staleCandidates: "Reanalysis status could not be refreshed.", pending: "Pending", noNotifications: "No notifications.", noCandidates: "No reanalysis candidates.",
-    capacityNote: "Measured by the deployment capacity probe.", active: "Active", activate: "Activate", activeProfile: "Active profile", noProfiles: "No storage profiles registered.",
+    capacityNote: "Measured on your laboratory's own disks.", active: "Active", activate: "Activate", activeProfile: "Active profile", noProfiles: "No storage profiles registered.",
     queued: "Reanalysis dispatched", failed: "Action failed", source: "Source", affected: "Earliest affected stage", reason: "Reason", status: "Status", version: "Version",
-    uploadLimit: "Upload limit", stagingLimit: "Resource staging limit", preflight: "Capacity preflight", enabled: "Enabled", disabled: "Disabled",
+    uploadLimit: "Upload limit", stagingLimit: "Largest reference file", preflight: "Free-space check", enabled: "Enabled", disabled: "Disabled",
     free: "Free", used: "Used", total: "Total", writable: "Writable", notWritable: "Not writable", capacityIssues: "Capacity issues", loadFailed: "Unable to load laboratory operations.", updateFailed: "Unable to update notification.",
     storageName: "Profile name", storageBackend: "Storage backend", registerStorage: "Register storage profile", localFilesystem: "Lab-managed filesystem",
     cloudStorage: "Firebase Cloud Storage", deploymentTarget: "Deployment target", chooseDeploymentTarget: "Select approved target", noMatchingTarget: "No deployment target configured for this backend.", storageNote: "Selects storage provisioned by the deployment administrator."
@@ -161,7 +164,9 @@ export default function OperationsPage() {
     } finally { setBusy(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  const role = useMyRole();
+  const allowed = role !== null && LAB_OPERATIONS_ROLES.includes(role);
+  useEffect(() => { if (allowed) void load(); }, [load, allowed]);
 
   const refreshCandidates = useCallback(async () => {
     try {
@@ -228,6 +233,9 @@ export default function OperationsPage() {
     finally { setBusy(false); }
   }
 
+  if (role === null) return null;
+  if (!allowed) return <div className="lab-page"><header className="page-header"><h1>{copy.title}</h1></header><section className="panel"><p>{t("operations.otherRoles")}</p></section></div>;
+
   return (
     <div className="lab-page">
       <header className="page-header">
@@ -236,34 +244,31 @@ export default function OperationsPage() {
       </header>
       {message && <div className="notice" role="status">{message}</div>}
 
+      <SystemReadiness apiFetch={apiFetch} />
+
       <div className="operations-grid">
         <section className="panel">
-          <div className="section-heading"><div><h2>{copy.capacity}</h2><p className="muted">{copy.capacityNote}</p></div></div>
+          <div className="section-heading"><div><h2>{t("storage.title")}</h2></div></div>
           {capacity ? <>
-            <div className="operations-capacity-summary">
-              <div><span>{copy.uploadLimit}</span><strong>{bytes(capacity.max_artifact_upload_bytes)}</strong></div>
-              <div><span>{copy.stagingLimit}</span><strong>{bytes(capacity.resource_staging_max_bytes)}</strong></div>
-              <div><span>{copy.preflight}</span><strong>{capacity.capacity_preflight_enabled ? copy.enabled : copy.disabled}</strong></div>
-              <div><span>{copy.status}</span><strong>{pretty(String(capacity.status ?? "UNKNOWN"))}</strong></div>
-            </div>
+            <p className="muted">{t("storage.noQuota")} {t(capacity.capacity_preflight_enabled ? "storage.checkOn" : "storage.checkOff")}</p>
             <div className="operations-capacity-roots">{(capacity.roots ?? []).map(root => <article key={root.label}>
               <strong>{pretty(root.label)}</strong><span>{copy.free}</span><b>{bytes(root.free_bytes ?? undefined)}</b>
               <span>{copy.used}</span><b>{bytes(root.used_bytes ?? undefined)}</b>
               <span>{copy.total}</span><b>{bytes(root.total_bytes ?? undefined)}</b>
-              <small>{root.path ?? "—"} · {root.writable ? copy.writable : copy.notWritable}</small>
+              <small title={root.path ?? undefined}>{root.writable ? copy.writable : copy.notWritable}</small>
               {root.error_message && <small>{root.error_message}</small>}
             </article>)}</div>
-            {(capacity.issues ?? []).map((issue, index) => <p className="preflight-stage-issue" key={`${issue.code}-${index}`}>{issue.code}: {issue.message}</p>)}
+            {(capacity.issues ?? []).map((issue, index) => <p className="preflight-stage-issue" key={`${issue.code}-${index}`}>{issue.code}: {say(issue.message)}</p>)}
           </> : <p className="muted">—</p>}
         </section>
 
-        <section className="panel">
-          <div className="section-heading"><div><h2>{copy.storage}</h2><p className="muted">{copy.activeProfile}: {profiles.find(p => p.status === "ACTIVE")?.name ?? "—"}</p></div></div>
+        {(profiles.length > 0 || storageTargets.length > 0) && <details className="panel" open={profiles.length > 0}><summary><strong>{copy.storage}</strong></summary>
+          <div className="section-heading"><div><p className="muted">{copy.activeProfile}: {profiles.find(p => p.status === "ACTIVE")?.name ?? "—"}</p></div></div>
           {profiles.length === 0 ? <p className="muted">{copy.noProfiles}</p> : <div className="operation-list compact">{profiles.map(profile => <div className="operation-row" key={profile.storage_profile_id}><div className="operation-main"><strong>{profile.name}</strong><small>{profile.backend_type} · {profile.storage_key}</small>{profile.deployment_target_id && <span className="metadata-line">{copy.deploymentTarget}: {profile.deployment_target_id}</span>}<span className="metadata-line">{copy.version}: {profile.version}</span></div><div className="operation-actions">{profile.status === "ACTIVE" ? <span className="badge success">{copy.active}</span> : <button className="text-button" disabled={busy} onClick={() => void activate(profile.storage_profile_id)}>{copy.activate}</button>}</div></div>)}</div>}
           <form className="manual-classification-form" onSubmit={registerStorage}>
             <label>{copy.storageName}<input value={storageProfileName} onChange={event => setStorageProfileName(event.target.value)} required maxLength={120} /></label>
             <label>{copy.storageBackend}<select value={storageBackend} onChange={event => { setStorageBackend(event.target.value as "LOCAL_FILESYSTEM" | "FIREBASE_GCS"); setStorageTargetId(""); }}>
-              <option value="LOCAL_FILESYSTEM">{copy.localFilesystem}</option><option value="FIREBASE_GCS">{copy.cloudStorage}</option>
+              <option value="LOCAL_FILESYSTEM">{copy.localFilesystem}</option>{storageTargets.some(target => target.backend_type === "FIREBASE_GCS") && <option value="FIREBASE_GCS">{copy.cloudStorage}</option>}
             </select></label>
             {storageTargets.length > 0 && <label>{copy.deploymentTarget}<select value={storageTargetId} required onChange={event => setStorageTargetId(event.target.value)}>
               <option value="">{copy.chooseDeploymentTarget}</option>
@@ -272,7 +277,7 @@ export default function OperationsPage() {
             <p>{copy.storageNote}</p>
             <button className="secondary" type="submit" disabled={busy || !storageProfileName.trim() || (storageTargets.length > 0 && !storageTargetId)}>{copy.registerStorage}</button>
           </form>
-        </section>
+        </details>}
       </div>
     </div>
   );

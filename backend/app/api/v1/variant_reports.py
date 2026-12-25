@@ -25,7 +25,7 @@ def complete_variant_report(analysis_id: UUID, db: Session = Depends(get_db), pr
 def variant_table(analysis_id: UUID, view: str = "candidates", gene: str = "", max_af: float | None = None,
                   offset: int = 0, limit: int = 50,
                   db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    """A page of the analysed variants, filtered on the server (candidates, coding/splice or all; gene prefix)."""
+    """A page of the analyzed variants, filtered on the server (candidates, coding/splice or all; gene prefix)."""
     get_accessible_analysis(analysis_id, db, principal)
     try:
         return variant_table_page(db, analysis_id, view=view, gene=gene, max_af=max_af, offset=offset, limit=limit)
@@ -60,14 +60,15 @@ def triage(
     """Inheritance-aware triage tiers for curation order. Never removes variants from the record."""
     from backend.app.application.triage import TriageRequest, triage_analysis
 
-    from backend.app.api.v1.gene_panels import case_panel_genes
+    from backend.app.api.v1.gene_panels import case_panel_genes, case_panel_match_names
+    from backend.app.domain.gene_names import names_of
 
     analysis = get_accessible_analysis(analysis_id, db, principal)
-    genes = {g.strip().upper() for g in panel_genes.split(",") if g.strip()}
+    genes = {name for g in panel_genes.split(",") if g.strip() for name in names_of(g)}
     panels: list[dict] = []
     if not genes:
         # Default to the green (diagnostic-grade) genes of the panels selected for the case.
-        genes, panels = case_panel_genes(db, analysis.case_id)
+        genes, panels = case_panel_match_names(db, analysis.case_id), case_panel_genes(db, analysis.case_id)[1]
     try:
         request = TriageRequest(
             inheritance_model=inheritance_model.strip().upper(),
@@ -78,3 +79,20 @@ def triage(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"analysis_id": str(analysis_id), "case_panels": panels, **triage_analysis(db, analysis_id, request)}
+
+
+@router.get("/analyses/{analysis_id}/diagnosis-candidates")
+def diagnosis_candidate_list(
+    analysis_id: UUID,
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Genes ranked for curation across dominant, recessive and X-linked inheritance, with every reason shown."""
+    from backend.app.api.v1.gene_panels import case_panel_genes, case_panel_match_names
+    from backend.app.application.diagnosis_candidates import diagnosis_candidates
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    genes, panels = case_panel_match_names(db, analysis.case_id), case_panel_genes(db, analysis.case_id)[1]
+    return {"analysis_id": str(analysis_id), "case_panels": panels,
+            **diagnosis_candidates(db, analysis_id, panel_genes=frozenset(genes), limit=max(1, min(limit, 100)))}

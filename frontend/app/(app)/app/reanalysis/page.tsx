@@ -1,18 +1,30 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 import { uiLocale } from "../../../../lib/locale";
 
-type Candidate = { candidate_id: string; case_id: string; parent_analysis_id: string; child_analysis_id: string | null; trigger_type: string; earliest_affected_step: string; reason: string; status: string; child_analysis_status: string | null; created_at: string };
+type Candidate = { candidate_id: string; case_id: string; case_identifier: string; analysis_version: number; parent_analysis_id: string; child_analysis_id: string | null; trigger_type: string; earliest_affected_step: string; reason: string; status: string; child_analysis_status: string | null; created_at: string };
 
 export default function ReanalysisInbox() {
-  const { t } = useLanguage();
+  const { t, say } = useLanguage();
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [message, setMessage] = useState("");
-  const load = async () => {
-    try { const body = await apiJson("/reanalysis/candidates"); setCandidates(Array.isArray(body) ? body : body.items ?? body.candidates ?? []); }
+  const [declining, setDeclining] = useState("");
+  const [reason, setReason] = useState("");
+  const [total, setTotal] = useState(0);
+  const [waitingTotal, setWaitingTotal] = useState(0);
+  const [search, setSearch] = useState("");
+  const [shown, setShown] = useState(100);
+  const load = async (count = shown, text = search) => {
+    try {
+      const pages = [];
+      // The server gives at most 500 at once.
+      for (let offset = 0; offset < count; offset += 500) pages.push(await apiJson(`/reanalysis/candidates?page=true&offset=${offset}&limit=${Math.min(500, count - offset)}&case=${encodeURIComponent(text)}`));
+      setCandidates(pages.flatMap(p => p.items ?? [])); setTotal(pages[0]?.total ?? 0); setWaitingTotal(pages[0]?.waiting ?? 0); setShown(count);
+    }
     catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
   useEffect(() => { void load(); }, []);
@@ -21,19 +33,36 @@ export default function ReanalysisInbox() {
     try { await apiJson(`/reanalysis/candidates/${id}/execute`, { method: "POST" }); setMessage(t("reanalysis.started")); await load(); }
     catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
+  const decline = async (id: string) => {
+    setMessage("");
+    try { await apiJson(`/reanalysis/candidates/${id}/dismiss`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) }); setDeclining(""); setReason(""); setMessage(t("reanalysis.declined")); await load(); }
+    catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+  };
+  const waiting = (c: Candidate) => c.status === "PENDING" && !c.child_analysis_id;
   return (
     <section className="page-stack">
       <header className="page-header"><div className="section-kicker">{t("reanalysis.kicker")}</div><h1>{t("reanalysis.title")}</h1><p>{t("reanalysis.lead")}</p></header>
       {message && <p className="form-message" role="status">{message}</p>}
       <section className="panel">
+        <form className="compact-form" onSubmit={e => { e.preventDefault(); void load(100, search); }}>
+          <label>{t("reanalysis.search")}<input value={search} onChange={e => setSearch(e.target.value)} /></label> <button className="secondary" type="submit">{t("reanalysis.searchButton")}</button>
+        </form>
+        <p><strong>{waitingTotal}</strong> {t("reanalysis.waitingCount")} · {candidates.length} / {total} {t("reanalysis.shownCount")}</p>
         {candidates.length ? <div className="table-scroll"><table className="data-table">
-          <thead><tr><th>{t("reanalysis.trigger")}</th><th>{t("reanalysis.reason")}</th><th>{t("reanalysis.fromStep")}</th><th>{t("reanalysis.status")}</th><th>{t("reanalysis.created")}</th><th /></tr></thead>
+          <thead><tr><th>{t("reanalysis.case")}</th><th>{t("reanalysis.trigger")}</th><th>{t("reanalysis.reason")}</th><th>{t("reanalysis.fromStep")}</th><th>{t("reanalysis.status")}</th><th>{t("reanalysis.created")}</th><th /></tr></thead>
           <tbody>{candidates.map(c => <tr key={c.candidate_id}>
-            <td><span className="badge neutral">{prettyLabel(c.trigger_type)}</span></td><td>{c.reason}</td><td>{prettyLabel(c.earliest_affected_step)}</td>
+            <td><Link href={`/app/cases/${c.case_id}`}><strong>{c.case_identifier}</strong></Link><br /><small>{t("reanalysis.analysis")} {c.analysis_version}</small></td>
+            <td><span className="badge neutral">{prettyLabel(c.trigger_type)}</span></td><td>{say(c.reason)}</td><td>{prettyLabel(c.earliest_affected_step)}</td>
             <td>{prettyLabel(c.status)}{c.child_analysis_status ? <><br /><small>{prettyLabel(c.child_analysis_status)}</small></> : null}</td>
             <td><small>{new Date(c.created_at).toLocaleString(uiLocale())}</small></td>
-            <td>{["PENDING", "STARTED"].includes(c.status) && !c.child_analysis_id ? <button className="text-button" onClick={() => void execute(c.candidate_id)}>{t("reanalysis.execute")}</button> : null}</td>
+            <td>{["PENDING", "STARTED"].includes(c.status) && !c.child_analysis_id ? <button className="secondary" onClick={() => void execute(c.candidate_id)}>{t("reanalysis.execute")}</button> : null}
+              {waiting(c) && declining !== c.candidate_id ? <button className="text-button" onClick={() => { setDeclining(c.candidate_id); setReason(""); }}>{t("reanalysis.notNeeded")}</button> : null}
+              {declining === c.candidate_id && <form className="compact-form" onSubmit={e => { e.preventDefault(); void decline(c.candidate_id); }}>
+                <label>{t("reanalysis.notNeededReason")}<input value={reason} minLength={10} required onChange={e => setReason(e.target.value)} /></label>
+                <button className="secondary" type="submit">{t("reanalysis.confirmNotNeeded")}</button> <button className="text-button" type="button" onClick={() => setDeclining("")}>{t("reanalysis.cancel")}</button>
+              </form>}</td>
           </tr>)}</tbody></table></div> : <p>{t("reanalysis.none")}</p>}
+        {candidates.length < total && <button className="secondary" type="button" onClick={() => void load(shown + 100)}>{t("reanalysis.more")}</button>}
       </section>
     </section>
   );

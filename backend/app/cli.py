@@ -209,6 +209,10 @@ def cmd_reset_password(args) -> int:
             raise SystemExit(str(exc)) from exc
         if args.unlock:
             credential.status = "ACTIVE"
+        if args.remove_second_factor:
+            from backend.app.auth.second_factor import switch_off
+
+            switch_off(credential)
         AuditService(db).record(
             event_type="LOCAL_PASSWORD_RESET", case_id=None, analysis_id=None, actor_type="SYSTEM",
             actor_id="siraloom-cli", subject_type="LOCAL_CREDENTIAL", subject_id=str(credential.id),
@@ -330,6 +334,7 @@ def build_parser() -> argparse.ArgumentParser:
     reset.add_argument("--email", required=True)
     reset.add_argument("--password-env")
     reset.add_argument("--unlock", action="store_true", help="Also re-enable a disabled account")
+    reset.add_argument("--remove-second-factor", action="store_true", help="The phone and the recovery codes are lost")
     reset.set_defaults(func=cmd_reset_password)
 
     disable = sub.add_parser("disable-account", help="Disable a built-in account")

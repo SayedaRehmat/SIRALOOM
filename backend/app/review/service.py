@@ -128,7 +128,39 @@ def _evidence_context_dict(evidence: Evidence) -> dict:
     }
 
 
+def _why_candidate(db: Session, analysis_id: UUID, variant_id: UUID) -> list[str]:
+    """Why a variant whose own consequence looks harmless is in the list, in the words of triage."""
+    from backend.app.domain.candidate_scope import OTHER_TRANSCRIPT, RNA_PROMOTER, SPLICE_SCORE, why_candidate
+
+    facts = db.scalar(select(Annotation.scope_facts).where(
+        Annotation.analysis_id == analysis_id, Annotation.variant_id == variant_id,
+    ).order_by(Annotation.created_at, Annotation.id).limit(1))
+    return [why_candidate(facts, name) for name in (SPLICE_SCORE, RNA_PROMOTER, OTHER_TRANSCRIPT)
+            if isinstance(facts, dict) and facts.get(name)]
+
+
+def _secondary_finding(db: Session, analysis_id: UUID, variant_id: UUID, classification) -> list[str]:
+    """The gene is on ACMG's list of secondary findings and the variant is, or can be, disease-causing."""
+    from backend.app.application.triage import IMPACT_ORDER, KNOWN_PATHOGENIC, consequence_impact
+    from backend.app.domain.secondary_findings import note
+    from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
+    from backend.app.review.awaiting import display_fields
+
+    shown = display_fields(db, analysis_id, [variant_id]).get(variant_id) or {}
+    clinvar = (clinvar_by_variant(db, analysis_id, {variant_id}).get(variant_id) or ("",))[0]
+    found = note(shown.get("gene"),
+                 known_pathogenic=is_known_pathogenic(clinvar) or str(getattr(classification, "result", "")).upper() in KNOWN_PATHOGENIC,
+                 shortens_protein=IMPACT_ORDER[consequence_impact(shown.get("consequence"))] >= IMPACT_ORDER["HIGH"])
+    return [found] if found else []
+
+
 def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> dict:
+    from backend.app.domain.neighbour_variants import read_together
+    from backend.app.domain.read_support import laboratory_read_limits, reads_at
+    from backend.app.domain.sample_call import get_analysis_sample_call
+
+    from backend.app.review.awaiting import described_variant, display_fields
+
     analysis = db.get(Analysis, analysis_id)
     if not analysis:
         raise ReviewError("Analysis not found")
@@ -149,6 +181,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         .where(ReviewAction.analysis_id == analysis_id, ReviewAction.variant_id == variant_id)
         .order_by(ReviewAction.sequence_number)
     ))
+    variant = db.get(Variant, variant_id)
     case = db.get(Case, analysis.case_id)
     phenotypes = list(db.scalars(
         select(PhenotypeObservation)
@@ -263,6 +296,10 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "case_id": str(analysis.case_id),
         "case_identifier": case.case_identifier if case else None,
         "variant_id": str(variant_id),
+        "read_support": reads_at(
+            variant, get_analysis_sample_call(db, analysis_id, variant_id),
+            [*_why_candidate(db, analysis_id, variant_id), *_secondary_finding(db, analysis_id, variant_id, classification),
+             *(note.statement for note in read_together(db, analysis_id, variant_id).get(variant_id, ()))], laboratory_read_limits(db, analysis_id)),
         "review_status": classification.review_status if classification else ReviewStatus.NOT_STARTED,
         "classification": _classification_dict(classification),
         "criteria": [_assessment_dict(x) for x in assessments],
@@ -289,8 +326,10 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
             "observations": [{"id": str(q.id), "artifact_id": str(q.artifact_id) if q.artifact_id else None, "metric_name": q.metric_name, "metric_value": q.metric_value, "metric_unit": q.metric_unit, "status": q.status, "source": q.source, "source_version": q.source_version, "metadata": q.metadata_json or {}, "created_at": q.created_at.isoformat()} for q in qc_observations],
             "latest_assessment": {"id": str(qc_assessments[0].id), "status": qc_assessments[0].status, "gate_status": qc_assessments[0].gate_status, "profile_name": qc_assessments[0].profile_name, "profile_version": qc_assessments[0].profile_version, "metrics": qc_assessments[0].metrics_json or {}, "evaluated_rules": qc_assessments[0].evaluated_rules or [], "reviewer_note": qc_assessments[0].reviewer_note, "reviewed_by": qc_assessments[0].reviewed_by, "reviewed_at": qc_assessments[0].reviewed_at.isoformat() if qc_assessments[0].reviewed_at else None} if qc_assessments else None,
         },
+        "variant": described_variant(variant, display_fields(db, analysis_id, [variant_id]).get(variant_id, {})) if variant else None,
         "variant_context": {
-            "gene": gene,
+            # VEP annotations carry {"symbol", "gene_id"}; the page and other readers expect the symbol.
+            "gene": (gene.get("symbol") if isinstance(gene, dict) else gene) or None,
             "annotations": [{**annotation_provenance_snapshot(a), "payload": gene_be_display_payload(a.payload or {}) if a.provider_name == "GeneBe" else (a.payload or {})} for a in annotations],
             "population": [{"population": p.population_code, "level": p.population_level, "label": p.population_label, "availability": p.availability, "af": qualified_allele_frequency(p.allele_frequency, p.allele_number), "ac": p.allele_count, "an": p.allele_number, "resource_id": str(p.resource_id), "quality_status": p.quality_status} for p in population],
             "gene_disease": [_evidence_context_dict(e) for e in gene_context],
@@ -357,7 +396,7 @@ def propose_manual_classification(
     )
     if acmg_step is None or str(acmg_step.status).upper() != StepStatus.REQUIRES_REVIEW.value:
         raise ReviewError("The ACMG assessment stage is not waiting for manual review")
-    if acmg_step.error_code not in {"NO_AUTOMATABLE_CLINGEN_CONTEXT", "ACMG_VARIANTS_REQUIRE_REVIEW", "CLASSIFICATION_COMBINATION_REQUIRES_REVIEW"}:
+    if acmg_step.error_code not in {"NO_AUTOMATABLE_CLINGEN_CONTEXT", "ACMG_VARIANTS_REQUIRE_REVIEW", "CLASSIFICATION_COMBINATION_REQUIRES_REVIEW", "SCIENTIFIC_EVIDENCE_GAP_REQUIRES_REVIEW"}:
         raise ReviewError("Manual classification is not enabled for this ACMG review state")
 
     _require_analysis_variant(db, analysis, variant_id)
@@ -518,6 +557,57 @@ def start_review(
     return current
 
 
+def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, reviewer: User, reason: str) -> Classification:
+    """Take an approved class back into review before the report is signed.
+
+    The approved record stays as it was; a new version is opened. The reportability decision and any draft
+    report point to the old version, so both must be made again and cannot be signed by accident.
+    """
+    from backend.app.infrastructure.db.models import Report
+
+    require_reviewer(reviewer)
+    if not reason.strip():
+        raise ReviewError("Write why the approved class is opened again")
+    analysis = db.get(Analysis, analysis_id, with_for_update=True)
+    if analysis is None:
+        raise ReviewError("Analysis not found")
+    _require_analysis_variant(db, analysis, variant_id)
+    if db.scalar(select(Report.id).where(Report.analysis_id == analysis_id, Report.status == "FINAL").limit(1)):
+        raise ReviewError("The report is signed. Start a reanalysis to change the class; it will replace the signed report.")
+    current = db.scalar(
+        select(Classification)
+        .where(Classification.analysis_id == analysis_id, Classification.variant_id == variant_id)
+        .order_by(Classification.version.desc()).with_for_update()
+    )
+    if current is None or current.review_status != ReviewStatus.APPROVED:
+        raise ReviewError("Only an approved classification can be opened again")
+    before = _classification_dict(current)
+    new = Classification(
+        id=uuid4(), variant_id=variant_id, analysis_id=analysis_id, version=current.version + 1,
+        supersedes_classification_id=current.id, framework_name=current.framework_name,
+        framework_version=current.framework_version, specification_provider=current.specification_provider,
+        specification_id=current.specification_id, specification_version=current.specification_version,
+        result=current.result, criterion_ids=list(current.criterion_ids or []),
+        metadata_json={**(current.metadata_json or {}), "proposed_by": str(reviewer.id)},
+        state="PROPOSED", review_status=ReviewStatus.IN_REVIEW, review_version=current.review_version + 1,
+    )
+    db.add(new)
+    after = _classification_dict(new)
+    db.add(ReviewAction(
+        id=uuid4(), case_id=analysis.case_id, analysis_id=analysis_id, variant_id=variant_id, reviewer_id=reviewer.id,
+        action_type="CLASSIFICATION_REOPENED", sequence_number=_next_review_sequence(db, analysis_id, variant_id),
+        reason=reason.strip(), before_state=before, after_state=after,
+        expected_version=current.review_version, resulting_version=new.review_version,
+    ))
+    AuditService(db).record(
+        event_type="CLASSIFICATION_REOPENED", case_id=analysis.case_id, analysis_id=analysis_id, actor_type="HUMAN",
+        actor_id=str(reviewer.id), subject_type="CLASSIFICATION", subject_id=str(new.id), operation="UPDATE",
+        before_state=before, after_state=after, reason=reason.strip(),
+    )
+    db.flush()
+    return new
+
+
 def review_criterion(
     db: Session,
     *,
@@ -670,50 +760,54 @@ def _refresh_classification_after_criterion_review(
             Classification.variant_id == variant_id,
         ).order_by(Classification.version.desc()).with_for_update()
     )
-    if current is None or current.review_status != ReviewStatus.IN_REVIEW:
+    if current is not None and current.review_status == ReviewStatus.APPROVED:
+        return
+    base = dict(current.metadata_json or {}) if current is not None else {}
+    if current is not None and base.get("decision_mode") == "MANUAL" and current.review_status != ReviewStatus.IN_REVIEW:
         return
 
-    snapshot = list((current.metadata_json or {}).get("criterion_snapshot") or [])
-    if not snapshot:
-        current.metadata_json = {
-            **(current.metadata_json or {}),
-            "criterion_review_requires_reassessment": True,
-            "criterion_review_reassessment_reason": "The source classification has no persisted criterion combination snapshot.",
-        }
-        return
+    def needs_reassessment(reason: str) -> None:
+        if current is not None:
+            current.metadata_json = {**base, "criterion_review_requires_reassessment": True,
+                                     "criterion_review_reassessment_reason": reason}
 
-    method = (current.metadata_json or {}).get("combination_method")
+    if current is not None and not base.get("criterion_snapshot"):
+        needs_reassessment("The source classification has no persisted criterion combination snapshot.")
+        return
+    # Without an automated class (a criterion waited for a person) the method recorded with the criteria is used.
+    methods = {(row.automated_assessment or {}).get("combination_method") for row in assessment_rows}
+    method = base.get("combination_method") if current is not None else (methods.pop() if len(methods) == 1 else None)
     if method != STANDARD_ACMG:
-        current.metadata_json = {
-            **(current.metadata_json or {}),
-            "criterion_review_requires_reassessment": True,
-            "criterion_review_reassessment_reason": "The classification method has no registered reviewed-criterion recombination engine.",
-        }
+        needs_reassessment("The classification method has no registered reviewed-criterion recombination engine.")
         return
 
     by_criterion = {row.criterion: row for row in assessment_rows}
+    snapshot = {str(item.get("criterion")): item for item in base.get("criterion_snapshot") or []}
+    if set(snapshot) - set(by_criterion):
+        needs_reassessment("A classification criterion record is missing.")
+        return
+    # Every criterion that counts now: accepted or changed by the reviewer, and proposals not rejected.
+    # A criterion the software left open (PVS1 in the last exon, PS3, PP1 ...) counts once it is accepted.
     combined: list[CriterionAssessment] = []
-    for item in snapshot:
-        row = by_criterion.get(str(item.get("criterion")))
-        if row is None:
-            current.metadata_json = {
-                **(current.metadata_json or {}),
-                "criterion_review_requires_reassessment": True,
-                "criterion_review_reassessment_reason": "A classification criterion record is missing.",
-            }
-            return
+    undecided: list[str] = []
+    for row in assessment_rows:
+        decided = row.state in {"ACCEPTED", "MODIFIED"}
+        if not decided and row.state != "PROPOSED" and row.criterion not in snapshot:
+            if row.state == "REQUIRES_REVIEW":
+                undecided.append(row.criterion)
+            continue
         if row.state == "REJECTED":
             continue
-        final = row.final_assessment if row.state in {"ACCEPTED", "MODIFIED"} else None
-        source = final or row.automated_assessment or {}
+        automated = row.automated_assessment or {}
+        source = (row.final_assessment if decided else None) or automated
+        item = snapshot.get(row.criterion) or {}
         strength = source.get("strength") or item.get("strength")
-        direction = source.get("direction") or item.get("direction")
-        if not strength or not direction:
-            current.metadata_json = {
-                **(current.metadata_json or {}),
-                "criterion_review_requires_reassessment": True,
-                "criterion_review_reassessment_reason": f"Reviewed criterion {row.criterion} lacks a supported strength or direction.",
-            }
+        direction = (source.get("direction") or automated.get("direction") or item.get("direction")
+                     or ("BENIGN" if row.criterion.startswith("B") else "PATHOGENIC"))
+        if direction == "UNKNOWN":  # the rule could not run (configuration missing); the reviewer decided it
+            direction = "BENIGN" if row.criterion.startswith("B") else "PATHOGENIC"
+        if not strength:
+            needs_reassessment(f"Reviewed criterion {row.criterion} lacks a supported strength.")
             return
         evidence_ids = source.get("evidence_ids") or item.get("evidence_ids") or []
         combined.append(CriterionAssessment(
@@ -722,50 +816,72 @@ def _refresh_classification_after_criterion_review(
             reason=(source.get("reason") or "Reviewer accepted the persisted criterion evidence."),
             metadata={"review_state": row.state, "review_version": row.review_version},
         ))
+    if current is None and not combined:
+        return
 
     try:
         result = ACMGEngine().classify(combined)
     except ValueError as exc:
-        current.metadata_json = {
-            **(current.metadata_json or {}),
-            "criterion_review_requires_reassessment": True,
-            "criterion_review_reassessment_reason": str(exc),
-        }
+        needs_reassessment(str(exc))
         return
 
+    first = assessment_rows[0]
+    source_row = current if current is not None else first
+    in_review = current is not None and current.review_status == ReviewStatus.IN_REVIEW
+    metadata = {
+        **{key: value for key, value in base.items() if not key.startswith("criterion_review_")},
+        "combination_method": STANDARD_ACMG,
+        "classification_rationale": list(result.rationale),
+        "criterion_snapshot": [
+            {"criterion": item.criterion, "strength": item.strength,
+             "direction": item.direction, "evidence_ids": list(item.evidence_ids)}
+            for item in result.criteria
+        ],
+        "reviewed_criterion_recombination": True,
+        "criteria_left_undecided": undecided,
+        "recombined_by": str(reviewer.id),
+        # The class now rests on this person's decisions: an independent-review policy asks for someone else.
+        "proposed_by": str(reviewer.id),
+        "recombination_source_classification_id": str(current.id) if current is not None else None,
+    }
+    if str(result.state).upper() == "REQUIRES_REVIEW":
+        metadata.update(criterion_review_requires_reassessment=True,
+                        criterion_review_reassessment_reason=" ".join(result.rationale))
     new = Classification(
         id=uuid4(), variant_id=variant_id, analysis_id=analysis.id,
-        framework_name=current.framework_name, framework_version=current.framework_version,
-        specification_provider=current.specification_provider,
-        specification_id=current.specification_id,
-        specification_version=current.specification_version,
+        framework_name=source_row.framework_name, framework_version=source_row.framework_version,
+        specification_provider=source_row.specification_provider,
+        specification_id=source_row.specification_id,
+        specification_version=source_row.specification_version,
         result=result.classification,
         criterion_ids=[str(by_criterion[item.criterion].id) for item in result.criteria],
-        metadata_json={
-            **(current.metadata_json or {}),
-            "combination_method": STANDARD_ACMG,
-            "classification_rationale": list(result.rationale),
-            "criterion_snapshot": [
-                {"criterion": item.criterion, "strength": item.strength,
-                 "direction": item.direction, "evidence_ids": list(item.evidence_ids)}
-                for item in result.criteria
-            ],
-            "reviewed_criterion_recombination": True,
-            "recombined_by": str(reviewer.id),
-            "recombination_source_classification_id": str(current.id),
-        },
-        state=result.state, review_status=ReviewStatus.NOT_STARTED,
-        version=current.version + 1, supersedes_classification_id=current.id,
+        metadata_json=metadata,
+        # The reviewer who is working on the variant keeps it open; the next criterion counts as well.
+        state=result.state, review_status=ReviewStatus.IN_REVIEW if in_review else ReviewStatus.NOT_STARTED,
+        review_version=(current.review_version + 1) if in_review else 0,
+        version=(current.version + 1) if current is not None else 1,
+        supersedes_classification_id=current.id if current is not None else None,
     )
     db.add(new)
     AuditService(db).record(
         event_type="CLASSIFICATION_RECOMPUTED_AFTER_CRITERION_REVIEW",
         case_id=analysis.case_id, analysis_id=analysis.id, actor_type="HUMAN",
         actor_id=str(reviewer.id), subject_type="CLASSIFICATION", subject_id=str(new.id),
-        operation="RECOMPUTE", before_state=_classification_dict(current),
+        operation="RECOMPUTE", before_state=_classification_dict(current) if current is not None else None,
         after_state=_classification_dict(new),
         reason="A criterion review decision changed the aggregate classification proposal.",
     )
+
+
+def _approved_metadata(metadata: dict | None, interpretation: str | None, reported: dict | None = None) -> dict:
+    clean = dict(metadata or {})
+    text = (interpretation or "").strip()
+    if text:
+        clean["interpretation_summary"] = text
+    given = {k: str(v).strip() for k, v in (reported or {}).items() if str(v or "").strip()}
+    if given:
+        clean["reported"] = given
+    return clean
 
 
 def approve_classification(
@@ -776,6 +892,8 @@ def approve_classification(
     reviewer: User,
     expected_version: int,
     reason: str,
+    interpretation: str | None = None,
+    reported: dict | None = None,
 ) -> Classification:
     require_reviewer(reviewer)
     if not reason.strip():
@@ -841,7 +959,7 @@ def approve_classification(
         specification_version=current.specification_version,
         result=current.result,
         criterion_ids=list(current.criterion_ids or []),
-        metadata_json=dict(current.metadata_json or {}),
+        metadata_json=_approved_metadata(current.metadata_json, interpretation, reported),
         state="FINAL",
         review_status=ReviewStatus.APPROVED,
         review_version=current.review_version + 1,
@@ -977,10 +1095,15 @@ def _review_points(rows) -> dict:
         reviewed = row.state in {"ACCEPTED", "MODIFIED"}
         source = (row.final_assessment if reviewed else row.automated_assessment) or {}
         met = reviewed or bool(source.get("applicable")) or str(source.get("status") or "").upper() in {"PROPOSED", "MET"}
-        if not met or not source.get("strength") or not source.get("direction"):
+        # A reviewer decides strength, not direction: the direction is the criterion's own.
+        direction = (source.get("direction") or (row.automated_assessment or {}).get("direction")
+                     or ("BENIGN" if row.criterion.startswith("B") else "PATHOGENIC"))
+        if direction not in {"PATHOGENIC", "BENIGN"}:
+            direction = "BENIGN" if row.criterion.startswith("B") else "PATHOGENIC"
+        if not met or not source.get("strength"):
             continue
         counted.append(CriterionAssessment(
-            criterion=row.criterion, strength=str(source["strength"]), direction=str(source["direction"]),
+            criterion=row.criterion, strength=str(source["strength"]), direction=direction,
             status="PROPOSED",
         ))
     try:

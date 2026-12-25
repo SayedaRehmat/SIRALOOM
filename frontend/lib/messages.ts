@@ -172,6 +172,9 @@ export type TranslationKey =
   | "workspace.toolchainProfile"
   | "workspace.toolchainUnavailable"
   | "workspace.toolchainDefault"
+  | "workspace.pipelineName"
+  | "workspace.pipelineValidated"
+  | "workspace.technicalDetails"
   | "workspace.assayProfile"
   | "workspace.noClinicalAssay"
   | "workspace.assayQcGateNotice"
@@ -368,6 +371,38 @@ export type TranslationKey =
   | "quality.minDepth"
   | "quality.coverageFile"
   | "quality.genesRecorded"
+  | "quality.records"
+  | "quality.recordsHelp"
+  | "quality.recordsTotal"
+  | "quality.recordsVariants"
+  | "quality.recordsAll"
+  | "quality.recordKind"
+  | "quality.recordCount"
+  | "quality.recordHandling"
+  | "quality.recordStated"
+  | "quality.recordNamed"
+  | "quality.recordInfo"
+  | "quality.recordStatement"
+  | "quality.recordStatementPlaceholder"
+  | "quality.recordStatementSave"
+  | "quality.recordStatementSaved"
+  | "quality.recordStatementRole"
+  | "quality.recordStatementDone"
+  | "quality.recordShow"
+  | "quality.kind_STRUCTURAL"
+  | "quality.kind_COPY_NUMBER"
+  | "quality.kind_REPEAT_EXPANSION"
+  | "quality.kind_MITOCHONDRIAL"
+  | "quality.kind_GVCF_UNRESOLVED"
+  | "quality.kind_SPANNING_UNRESOLVED"
+  | "quality.kind_SYMBOLIC_BESIDE"
+  | "quality.kind_TELOMERE"
+  | "quality.kind_TELOMERE_AFTER"
+  | "quality.kind_NON_PRIMARY"
+  | "quality.kind_REFERENCE_ONLY"
+  | "quality.kind_GVCF_REFERENCE_BLOCKS"
+  | "quality.kind_UNREADABLE"
+  | "quality.kind_NOT_ANNOTATED"
   | "quality.coverageGaps"
   | "quality.threshold"
   | "quality.noPanel"
@@ -375,6 +410,43 @@ export type TranslationKey =
   | "family.title"
   | "family.denovoHelp"
   | "family.pm3Help"
+  | "pedigree.edit"
+  | "pedigree.remove"
+  | "pedigree.removed"
+  | "pedigree.removeQuestion"
+  | "pedigree.saveMember"
+  | "pedigree.cancelEdit"
+  | "pedigree.genotypes"
+  | "pedigree.genotypesHelp"
+  | "pedigree.genotypesRead"
+  | "pedigree.genotypesCandidates"
+  | "pedigree.genotypesMissing"
+  | "pedigree.genotypesNotRun"
+  | "pedigree.genotypesReading"
+  | "pedigree.genotypesReadButton"
+  | "pedigree.genotypesSlow"
+  | "triage.prioritisationDone"
+  | "triage.prioritisationFailed"
+  | "triage.prioritisationRunning"
+  | "triage.col.origin"
+  | "triage.inTrans"
+  | "triage.mother"
+  | "triage.noCall"
+  | "triage.father"
+  | "triage.origin.MATERNAL"
+  | "triage.origin.PATERNAL"
+  | "triage.origin.DE_NOVO_CANDIDATE"
+  | "triage.origin.AMBIGUOUS"
+  | "triage.origin.UNKNOWN"
+  | "triage.origin.MATERNAL_ONE_PARENT_TESTED"
+  | "triage.origin.PATERNAL_ONE_PARENT_TESTED"
+  | "family.segTitle"
+  | "family.segHelp"
+  | "family.segNone"
+  | "family.segAffected"
+  | "family.segCarrier"
+  | "family.segObligate"
+  | "family.segMeioses"
   | "family.proband"
   | "family.phenotype"
   | "family.parentageConfirmed"
@@ -398,6 +470,10 @@ export type TranslationKey =
   | "quality.status"
   | "quality.noIdentity"
   | "quality.trio"
+  | "quality.alleleBalance"
+  | "quality.identityMatch"
+  | "quality.identityMatchWarn"
+  | "quality.alleleBalanceWarn"
   | "quality.mendelianErrors"
   | "quality.genesWithCoverage"
   | "quality.meanDepth"
@@ -450,6 +526,12 @@ export type TranslationKey =
   | "specs.save"
   | "specs.saved"
   | "specs.reapprove"
+  | "specs.invalidJson"
+  | "specs.generalInstalled"
+  | "specs.generalExists"
+  | "specs.generalHelp"
+  | "specs.installGeneral"
+  | "specs.allOtherGenes"
   | "specs.reapproveReason"
   | "specs.reapprovalRequired"
   | "specs.approved"
@@ -619,6 +701,145 @@ export type TranslationKey =
   | "policies.independentApproval"
   | "policies.independentSignout"
   | "policies.approveIndependence"
+  | "policies.diseaseContext"
+  | "policies.diseaseContextDefault"
+  | "policies.diseaseContextMode"
+  | "policies.diseaseRequire"
+  | "policies.diseaseAssume"
+  | "policies.approveDiseaseContext"
+  | "policies.lofTitle"
+  | "policies.lofDefault"
+  | "policies.lofGenes"
+  | "policies.lofFile"
+  | "policies.lofLoaded"
+  | "policies.approveLof"
+  | "resources.supersedeConfirm"
+  | "readiness.title"
+  | "readiness.intro"
+  | "readiness.run"
+  | "readiness.running"
+  | "readiness.loadFailed"
+  | "readiness.status.READY"
+  | "readiness.status.READY_WITH_WARNINGS"
+  | "readiness.status.NOT_READY"
+  | "readiness.counts"
+  | "readiness.checkedAt"
+  | "readiness.showPassing"
+  | "readiness.allPass"
+  | "readiness.check.PASS"
+  | "readiness.check.WARN"
+  | "readiness.check.FAIL"
+  | "readiness.fix"
+  | "cutoffs.title"
+  | "cutoffs.intro"
+  | "cutoffs.counts"
+  | "cutoffs.selectProposed"
+  | "cutoffs.criterion"
+  | "cutoffs.value"
+  | "cutoffs.source"
+  | "cutoffs.notFrequency"
+  | "cutoffs.cannotCite"
+  | "cutoffs.reason"
+  | "cutoffs.reference"
+  | "cutoffs.policyReference"
+  | "cutoffs.apply"
+  | "cutoffs.applied"
+  | "cutoffs.notApplied"
+  | "candidates.title"
+  | "candidates.intro"
+  | "candidates.run"
+  | "candidates.none"
+  | "candidates.score"
+  | "candidates.part.classification"
+  | "candidates.part.tier"
+  | "candidates.part.phenotype"
+  | "candidates.part.inheritance"
+  | "candidates.part.family"
+  | "phenotypeIntake.noteSection"
+  | "phenotypeIntake.noteHelp"
+  | "phenotypeIntake.noteFind"
+  | "phenotypeIntake.noteAccept"
+  | "phenotypeIntake.noteAdded"
+  | "phenotypeIntake.noteUnavailable"
+  | "triage.col.inHouse"
+  | "reports.clinvarExport"
+  | "reports.clinvarExportHelp"
+  | "reports.clinvarExported"
+  | "reports.clinvarSkipped"
+  | "work.title"
+  | "work.unavailable"
+  | "work.target"
+  | "work.stage.NO_ANALYSIS"
+  | "work.stage.ANALYSING"
+  | "work.stage.NEEDS_ATTENTION"
+  | "work.stage.IN_REVIEW"
+  | "work.stage.AWAITING_SIGN_OUT"
+  | "work.stage.SIGNED"
+  | "work.tat"
+  | "work.overdue"
+  | "work.overdueOne"
+  | "work.case"
+  | "work.stage"
+  | "work.age"
+  | "work.days"
+  | "reports.signingOut"
+  | "integration.title"
+  | "integration.intro"
+  | "integration.loadFailed"
+  | "integration.actionFailed"
+  | "integration.keys"
+  | "integration.keyName"
+  | "integration.keyPrefix"
+  | "integration.lastUsed"
+  | "integration.status"
+  | "integration.revoke"
+  | "integration.createKey"
+  | "integration.newKey"
+  | "integration.newKeyNote"
+  | "integration.testCodes"
+  | "integration.testCodesNone"
+  | "integration.testCodesFile"
+  | "integration.codesLoaded"
+  | "integration.approveCodes"
+  | "integration.delivery"
+  | "integration.deliveryNone"
+  | "integration.format"
+  | "integration.transport"
+  | "integration.url"
+  | "integration.host"
+  | "integration.port"
+  | "integration.receivingApp"
+  | "integration.receivingFacility"
+  | "integration.includePdf"
+  | "integration.approveDelivery"
+  | "integration.log"
+  | "integration.logEmpty"
+  | "integration.time"
+  | "integration.direction"
+  | "integration.messageType"
+  | "integration.order"
+  | "integration.detail"
+  | "integration.inbound"
+  | "integration.outbound"
+  | "integration.attempts"
+  | "integration.retry"
+  | "integration.retryQueued"
+  | "policies.geneCriteriaTitle"
+  | "policies.geneCriteriaDefault"
+  | "policies.geneCriteriaFile"
+  | "policies.approveGeneCriteria"
+  | "workspace.interpretationSummary"
+  | "workspace.interpretationPlaceholder"
+  | "policies.labIdentity"
+  | "policies.labIdentityDefault"
+  | "policies.labName"
+  | "policies.labAddress"
+  | "policies.labContact"
+  | "policies.labDirector"
+  | "policies.labAccreditations"
+  | "policies.labMethodology"
+  | "policies.labNegative"
+  | "policies.approveLabIdentity"
   | "reports.signoutReason"
   | "reports.signoutReasonPlaceholder"
   | "variants.scopeCandidates"
@@ -688,6 +909,9 @@ export type TranslationKey =
   | "pedigree.memberSaved"
   | "pedigree.relationshipSaved"
   | "settings.you"
+  | "settings.ownRole"
+  | "settings.confirmMemberChange"
+  | "common.allowedRoles"
   | "cases.newCase"
   | "cases.continueIntake"
   | "cases.allCases"
@@ -712,6 +936,14 @@ export type TranslationKey =
   | "caseTabs.audit"
   | "caseTabs.allCases"
   | "caseTabs.label"
+  | "caseTabs.urgent"
+  | "caseTabs.markUrgent"
+  | "caseTabs.priorityHelp"
+  | "caseTabs.queuePlace"
+  | "caseTabs.archive"
+  | "caseTabs.archived"
+  | "caseTabs.archivedHelp"
+  | "caseTabs.archiveConfirm"
   | "navGroups.work"
   | "navGroups.laboratory"
   | "workspace.productName"
@@ -918,6 +1150,16 @@ export type TranslationKey =
   | "workspace.noGeneSymbol"
   | "workspace.openPubmed"
   | "workspace.criterionReasonPlaceholder"
+  | "workspace.pageError"
+  | "workspace.pageErrorHelp"
+  | "workspace.pageErrorRetry"
+  | "workspace.ownEvidence"
+  | "workspace.ownEvidenceHelp"
+  | "workspace.ownEvidenceType"
+  | "workspace.ownEvidenceSource"
+  | "workspace.ownEvidenceStatement"
+  | "workspace.ownEvidenceSave"
+  | "workspace.ownEvidenceSaved"
   | "workspace.approvalReasonPlaceholder"
   | "clinicalIntake.revision"
   | "clinicalIntake.noRevision"
@@ -1063,11 +1305,17 @@ export type TranslationKey =
   | "phenotypeIntake.attributes"
   | "phenotypeIntake.evidence"
   | "cases.callerReviewRequired"
+  | "cases.sameFileTitle"
+  | "cases.sameFileExplain"
   | "cases.callerReviewExplain"
   | "cases.callerReviewAccept"
   | "cases.callerReviewSopPrompt"
   | "cases.callerReviewRecorded"
   | "workspace.cancelAnalysis"
+  | "workspace.downloadFhir"
+  | "workspace.resumeAnalysis"
+  | "workspace.resumeAnalysisHelp"
+  | "workspace.analysisResumed"
   | "workspace.cancelReasonPrompt"
   | "workspace.cancelRequested"
   | "workspace.analysisCancelled"
@@ -1092,6 +1340,16 @@ export type TranslationKey =
   | "workspace.noEvidence"
   | "workspace.humanDecisionWorkspace"
   | "workspace.reviewPending"
+  | "workspace.uploading"
+  | "labImport.open"
+  | "labImport.title"
+  | "labImport.help"
+  | "labImport.notConfigured"
+  | "labImport.importing"
+  | "labImport.close"
+  | "labImport.up"
+  | "labImport.empty"
+  | "labImport.import"
   | "workspace.reviewNoAccess"
   | "workspace.reviewNoAccessHint"
   | "workspace.automatedOutputProposed"
@@ -1324,6 +1582,611 @@ export type TranslationKey =
   | "review.refresh"
   | "review.queue"
   | "review.none"
+  | "review.awaiting"
+  | "review.awaitingHelp"
+  | "review.suggested"
+  | "review.suggestedNone"
+  | "review.awaitingMore"
+  | "storage.title"
+  | "storage.noQuota"
+  | "storage.checkOn"
+  | "storage.checkOff"
+  | "review.steps"
+  | "review.step.patient"
+  | "review.step.evidence"
+  | "review.step.criteria"
+  | "review.step.decision"
+  | "review.step.all"
+  | "review.stepBack"
+  | "review.stepNext"
+  | "review.filterList"
+  | "dataSources.installAll"
+  | "dataSources.installAllHelp"
+  | "dataSources.approveAll"
+  | "dataSources.approveAllHelp"
+  | "dataSources.lookAtFirst"
+  | "settings.set"
+  | "settings.default"
+  | "settings.tab.people"
+  | "settings.tab.interpretation"
+  | "settings.tab.files"
+  | "settings.tab.security"
+  | "settings.tab.reports"
+  | "settings.tab.connections"
+  | "settings.tab.about"
+  | "common.comma"
+  | "workspace.fromFile"
+  | "workspace.fileMadeWith"
+  | "integration.directorApproves"
+  | "review.asideChooseYourself"
+  | "caseTabs.stillRunning"
+  | "caseTabs.notFinished"
+  | "caseTabs.nowFinished"
+  | "caseTabs.showResults"
+  | "casePanels.title"
+  | "casePanels.help"
+  | "casePanels.none"
+  | "cases.specimenSaved"
+  | "cases.patientSpecimen"
+  | "cases.patientSpecimenHelp"
+  | "policies.directorOnly"
+  | "generalRules.title"
+  | "generalRules.lead"
+  | "generalRules.notApproved"
+  | "generalRules.rule"
+  | "generalRules.inUse"
+  | "generalRules.published"
+  | "generalRules.source"
+  | "generalRules.atLeast"
+  | "generalRules.alleles"
+  | "generalRules.about.BA1"
+  | "generalRules.about.PM2"
+  | "generalRules.about.PP3"
+  | "generalRules.about.BP4"
+  | "generalRules.pm2Frequency"
+  | "generalRules.pm2Alleles"
+  | "generalRules.pm2Own"
+  | "generalRules.others"
+  | "generalRules.approve"
+  | "generalRules.done"
+  | "specs.allTitle"
+  | "specs.from"
+  | "specs.to"
+  | "specs.addInterval"
+  | "specs.yes"
+  | "nav.manual"
+  | "reads.open"
+  | "reads.title"
+  | "reads.blocked"
+  | "reads.igv"
+  | "reads.failed"
+  | "policies.readViewer"
+  | "policies.readViewerDefault"
+  | "policies.readViewerHelp"
+  | "policies.readViewerAddress"
+  | "policies.approveReadViewer"
+  | "cases.movedTitle"
+  | "cases.movedExplain"
+  | "cases.movedCount"
+  | "cases.movedReference"
+  | "cases.movedAside"
+  | "cases.movedUnseen"
+  | "cases.movedOriginal"
+  | "cases.movedAsideFile"
+  | "cases.build37Help"
+  | "account.email"
+  | "account.emailHelp"
+  | "account.emailNotSetUp"
+  | "account.emailWanted"
+  | "account.emailOn"
+  | "account.emailOff"
+  | "settings.emailTitle"
+  | "settings.emailState"
+  | "settings.emailMissing"
+  | "settings.emailTest"
+  | "settings.emailSent"
+  | "nav.erasures"
+  | "erase.kicker"
+  | "erase.title"
+  | "erase.intro"
+  | "erase.law"
+  | "erase.elsewhere"
+  | "erase.noCase"
+  | "erase.case"
+  | "erase.analyses"
+  | "erase.files"
+  | "erase.signed"
+  | "erase.working"
+  | "erase.type"
+  | "erase.why"
+  | "erase.choose"
+  | "erase.passwordHelp"
+  | "erase.button"
+  | "erase.started"
+  | "erase.list"
+  | "erase.listHelp"
+  | "erase.check"
+  | "erase.find"
+  | "erase.none"
+  | "erase.when"
+  | "erase.who"
+  | "erase.state"
+  | "erase.removed"
+  | "erase.rows"
+  | "erase.filesWord"
+  | "erase.entries"
+  | "erase.failed"
+  | "signing.password"
+  | "signing.passwordHelp"
+  | "account.kicker"
+  | "account.title"
+  | "account.failed"
+  | "account.passwordsDiffer"
+  | "account.passwordChanged"
+  | "account.secondOn"
+  | "account.secondOffDone"
+  | "account.secondRequired"
+  | "account.external"
+  | "account.password"
+  | "account.current"
+  | "account.new"
+  | "account.again"
+  | "account.change"
+  | "account.second"
+  | "account.secondHelp"
+  | "account.isOn"
+  | "account.isOff"
+  | "account.codesLeft"
+  | "account.recovery"
+  | "account.recoveryHelp"
+  | "account.setUp"
+  | "account.scan"
+  | "account.enter"
+  | "account.qr"
+  | "account.byHand"
+  | "account.code"
+  | "account.codeOrRecovery"
+  | "account.switchOn"
+  | "account.switchOff"
+  | "policies.signIn"
+  | "policies.signInDefault"
+  | "policies.passwordAtSigning"
+  | "policies.secondRequired"
+  | "policies.approveSignIn"
+  | "quality.identical"
+  | "policies.scopeUtr"
+  | "policies.readLimits"
+  | "policies.readLimitsDefault"
+  | "policies.readDepth"
+  | "policies.readDepthOne"
+  | "policies.readQuality"
+  | "policies.readFraction"
+  | "policies.approveReadLimits"
+  | "review.reads"
+  | "review.readsOf"
+  | "policies.lofClinGen"
+  | "policies.lofClinGenHelp"
+  | "policies.lofRecessive"
+  | "policies.lofNone"
+  | "integration.onlyProblems"
+  | "integration.noProblems"
+  | "order.cancelled"
+  | "order.cancelledOn"
+  | "order.cancelReason"
+  | "order.cancelledHelp"
+  | "order.continue"
+  | "order.continueAsk"
+  | "integration.connection"
+  | "integration.line"
+  | "integration.lineOff"
+  | "integration.lineAnswers"
+  | "integration.lineSilent"
+  | "integration.lineKeyInvalid"
+  | "integration.lineFrom"
+  | "integration.lineEncrypted"
+  | "integration.linePlain"
+  | "integration.resultHosts"
+  | "integration.resultHostsNone"
+  | "workspace.preparingStep"
+  | "workspace.reanalysisEarlier"
+  | "workspace.reanalysisCoversAll"
+  | "integration.changeCodes"
+  | "integration.removeCode"
+  | "dataSources.replaced"
+  | "dataSources.replacedHelp"
+  | "dataSources.replacedInUse"
+  | "dataSources.removeFiles"
+  | "dataSources.removeReason"
+  | "dataSources.removeConfirm"
+  | "dataSources.freed"
+  | "reanalysis.search"
+  | "reanalysis.searchButton"
+  | "reanalysis.waitingCount"
+  | "reanalysis.shownCount"
+  | "reanalysis.more"
+  | "review.familyPending"
+  | "triage.familyPending"
+  | "triage.familyFailed"
+  | "triage.openFamily"
+  | "review.followupDone"
+  | "review.followupCancel"
+  | "review.followupChanged"
+  | "triage.parentsDoNotFit"
+  | "candidates.part.known"
+  | "facts.classification"
+  | "facts.reviewStatus"
+  | "facts.condition"
+  | "facts.submitter"
+  | "facts.hgmdClass"
+  | "facts.rankscore"
+  | "facts.accession"
+  | "facts.disease"
+  | "facts.inheritance"
+  | "facts.validity"
+  | "facts.diseaseId"
+  | "facts.panel"
+  | "facts.matches"
+  | "facts.noMatches"
+  | "sourceUse.title"
+  | "sourceUse.help"
+  | "sourceUse.source"
+  | "sourceUse.asked"
+  | "sourceUse.answered"
+  | "sourceUse.USED"
+  | "sourceUse.NOT_ASKED"
+  | "sourceUse.NO_ANSWER"
+  | "sourceUse.FAILED"
+  | "review.databases"
+  | "review.databasesNone"
+  | "review.singleSubmissions"
+  | "review.gateNotAssessed"
+  | "common.fingerprint"
+  | "review.secondaryPolicyNeeded"
+  | "policies.ranking"
+  | "policies.rankingHelp"
+  | "policies.rankingDefault"
+  | "policies.rankingMode"
+  | "policies.rankingAll"
+  | "policies.rankingHuman"
+  | "policies.approveRanking"
+  | "operations.otherRoles"
+  | "resources.checkFirst"
+  | "review.fStatus"
+  | "review.fMethod"
+  | "review.fResult"
+  | "review.fLaboratory"
+  | "review.fAccession"
+  | "review.fAction"
+  | "review.fDue"
+  | "review.fPolicy"
+  | "review.fPolicyVersion"
+  | "review.fConsent"
+  | "review.fDisposition"
+  | "review.fStrength"
+  | "reports.decisionCount"
+  | "reports.reportableCount"
+  | "review.unconfirmed"
+  | "review.unconfirmedAsk"
+  | "pedigree.genotypesMerged"
+  | "pedigree.genotypesNotExamined"
+  | "quality.recordsSplit"
+  | "phenotypeIntake.orderSection"
+  | "phenotypeIntake.orderHelp"
+  | "phenotypeIntake.orderDiagnoses"
+  | "cases.specimenUnnamed"
+  | "cases.completeOrdered"
+  | "cases.completeSpecimen"
+  | "review.openLofList"
+  | "quality.checkGate"
+  | "workspace.signElsewhere"
+  | "workspace.openReportability"
+  | "caseTabs.onlyPanel"
+  | "caseTabs.onlyPanelHelp"
+  | "caseTabs.changed.GENE_PANEL"
+  | "policies.basis"
+  | "policies.criteriaForGene"
+  | "policies.code.PP2"
+  | "policies.code.BP1"
+  | "policies.code.BS2"
+  | "policies.code.PM1"
+  | "policies.pp2bp1"
+  | "policies.bs2Inheritance"
+  | "policies.bs2AR"
+  | "policies.bs2AD"
+  | "policies.bs2Minimum"
+  | "policies.pm1Regions"
+  | "policies.listWaiting"
+  | "policies.listApproved"
+  | "policies.findGene"
+  | "policies.findMore"
+  | "panels.genesStored"
+  | "panels.renamed"
+  | "panels.removedFromCase"
+  | "panels.currentCase"
+  | "panels.greenOfAll"
+  | "panels.ownPanel"
+  | "panels.removeFromCase"
+  | "panels.showGenes"
+  | "panels.level3"
+  | "panels.level2"
+  | "panels.level1"
+  | "panels.level0"
+  | "panels.keepUnknown"
+  | "reports.stillNeeded"
+  | "review.asideBefore"
+  | "review.asideEvidenceChanged"
+  | "review.asideAsBefore"
+  | "review.asideAsBeforeHelp"
+  | "review.technicalDetails"
+  | "reports.comment"
+  | "reports.commentHelp"
+  | "reports.messageSigned"
+  | "qcMetric.mean_genome_coverage"
+  | "workspace.waitsForSignature"
+  | "workspace.workingFiles"
+  | "phenotypeIntake.moreDetail"
+  | "phenotypeIntake.remove"
+  | "phenotypeIntake.removeReason"
+  | "phenotypeIntake.removed"
+  | "reports.negative"
+  | "reports.negativeHelp"
+  | "reports.signoutWaits"
+  | "caseTabs.changed"
+  | "caseTabs.changed.PHENOTYPES"
+  | "caseTabs.changed.FAMILY"
+  | "caseTabs.changed.REFERRAL"
+  | "caseTabs.changedHelp"
+  | "caseTabs.changedStart"
+  | "quality.sexNotKnown"
+  | "quality.changeValues"
+  | "quality.enterValues"
+  | "qcMetric.mean_target_coverage"
+  | "qcMetric.mean_coverage"
+  | "qcMetric.contamination_pct"
+  | "qcMetric.pct_duplicate_reads"
+  | "qcMetric.pct_target_bases"
+  | "qcMetric.pct_genome_bases"
+  | "variants.noCandidates"
+  | "review.nothingToClassify"
+  | "workspace.startHere"
+  | "workspace.fileToAnalyse"
+  | "workspace.selectFile"
+  | "workspace.noFileYet"
+  | "workspace.addFile"
+  | "policies.caseAccess"
+  | "policies.caseAccessDefault"
+  | "policies.caseAccessMode"
+  | "policies.caseAccessAssigned"
+  | "policies.caseAccessAll"
+  | "policies.approveCaseAccess"
+  | "caseAccess.openToMembers"
+  | "cases.noSampleInFile"
+  | "cases.readSampleName"
+  | "cases.readSampleHelp"
+  | "cases.samplesInFile"
+  | "cases.uploadPicked"
+  | "callerAcceptance.title"
+  | "callerAcceptance.waiting"
+  | "callerAcceptance.explain"
+  | "callerAcceptance.sop"
+  | "callerAcceptance.reason"
+  | "callerAcceptance.all"
+  | "callerAcceptance.accept"
+  | "callerAcceptance.reject"
+  | "fileCheck.caller"
+  | "fileCheck.samples"
+  | "fileCheck.records"
+  | "fileCheck.build"
+  | "fileCheck.format"
+  | "fileCheck.technical"
+  | "work.waitingDirector"
+  | "expertPanels.completed"
+  | "cutoffs.manualList"
+  | "expertPanels.title"
+  | "expertPanels.lead"
+  | "expertPanels.imported"
+  | "expertPanels.genes"
+  | "expertPanels.waiting"
+  | "expertPanels.inUse"
+  | "expertPanels.fromInternet"
+  | "expertPanels.fromCopy"
+  | "expertPanels.reading"
+  | "expertPanels.added"
+  | "expertPanels.notRead"
+  | "expertPanels.reason"
+  | "expertPanels.reference"
+  | "expertPanels.approve"
+  | "expertPanels.approving"
+  | "expertPanels.approvedNow"
+  | "expertPanels.flagged"
+  | "expertPanels.working"
+  | "expertPanels.notInUse"
+  | "expertPanels.openReference"
+  | "reanalysis.case"
+  | "reanalysis.analysis"
+  | "reanalysis.notNeeded"
+  | "reanalysis.notNeededReason"
+  | "reanalysis.confirmNotNeeded"
+  | "reanalysis.cancel"
+  | "reanalysis.declined"
+  | "resources.advanced"
+  | "resources.advancedHelp"
+  | "dataSources.title"
+  | "dataSources.help"
+  | "dataSources.folder"
+  | "dataSources.noFolder"
+  | "dataSources.truncated"
+  | "dataSources.loading"
+  | "dataSources.lookAgain"
+  | "dataSources.need.REQUIRED"
+  | "dataSources.need.RECOMMENDED"
+  | "dataSources.need.OPTIONAL"
+  | "dataSources.licence"
+  | "dataSources.inUse"
+  | "dataSources.notInstalled"
+  | "dataSources.newRelease"
+  | "dataSources.install"
+  | "dataSources.cancel"
+  | "dataSources.scoresRead"
+  | "dataSources.use.reference"
+  | "dataSources.use.vep"
+  | "dataSources.use.gnomad"
+  | "dataSources.use.clingen_rules"
+  | "dataSources.use.clinvar"
+  | "dataSources.use.hpo"
+  | "dataSources.use.hpoa"
+  | "dataSources.use.clingen_validity"
+  | "dataSources.use.omim"
+  | "dataSources.use.hgmd"
+  | "dataSources.use.exomiser"
+  | "dataSources.chooseFile"
+  | "dataSources.noFile"
+  | "dataSources.getFile"
+  | "dataSources.fromInternet"
+  | "dataSources.ownRules"
+  | "dataSources.release"
+  | "dataSources.licenceReference"
+  | "dataSources.licenceExample"
+  | "dataSources.scores"
+  | "dataSources.noScores"
+  | "dataSources.problem.INDEX_MISSING"
+  | "dataSources.problem.FILE_MISSING"
+  | "dataSources.problem.CHECKSUM_FILE_MISSING"
+  | "dataSources.problem.EXOMISER_PARTS_MISSING"
+  | "dataSources.step.CHECKING_FILES"
+  | "dataSources.step.UNPACKING"
+  | "dataSources.step.DOWNLOADING"
+  | "dataSources.step.BUILDING_REFERENCE"
+  | "dataSources.step.COPYING"
+  | "dataSources.step.CHECKING"
+  | "dataSources.startedAt"
+  | "dataSources.mayLeave"
+  | "dataSources.failed"
+  | "dataSources.readyToApprove"
+  | "dataSources.installedBy"
+  | "dataSources.replaces"
+  | "dataSources.replacesHelp"
+  | "dataSources.reason"
+  | "dataSources.reasonExample"
+  | "dataSources.approve"
+  | "dataSources.refuse"
+  | "dataSources.directorApproves"
+  | "workspace.reanalysisWhy"
+  | "workspace.reanalysisWhyPlaceholder"
+  | "quality.earlierHelp"
+  | "quality.earlierCopy"
+  | "quality.earlierCopied"
+  | "review.saved.ACCEPT"
+  | "review.saved.MODIFY"
+  | "review.saved.REJECT"
+  | "review.earlierTitle"
+  | "review.earlierCases"
+  | "review.earlierSameCase"
+  | "review.earlierUse"
+  | "review.earlierUsed"
+  | "review.earlierReason"
+  | "review.earlier"
+  | "workspace.anotherFile"
+  | "settings.invitationRevoked"
+  | "settings.pendingInvitations"
+  | "settings.validUntil"
+  | "policies.lofGene"
+  | "policies.lofBasis"
+  | "policies.lofReference"
+  | "policies.lofAdd"
+  | "integration.testCode"
+  | "integration.testProfile"
+  | "integration.addCode"
+  | "cases.stage"
+  | "cases.noPatientDetails"
+  | "cases.vcfSample"
+  | "workspace.noReportedFinding"
+  | "cases.nextFollow"
+  | "cases.nextProblem"
+  | "cases.nextReview"
+  | "cases.nextSign"
+  | "cases.nextReport"
+  | "cases.nextStart"
+  | "cases.nextIntake"
+  | "reports.outdatedHelp"
+  | "reports.olderDraft"
+  | "review.reopen"
+  | "review.reopenHelp"
+  | "review.reopened"
+  | "audit.automatic"
+  | "setup.stepsTitle"
+  | "setup.done"
+  | "setup.toDo"
+  | "setup.stillMissing"
+  | "setup.step.identity"
+  | "setup.stepHelp.identity"
+  | "setup.step.people"
+  | "setup.stepHelp.people"
+  | "setup.step.data"
+  | "setup.stepHelp.data"
+  | "setup.step.rules"
+  | "setup.stepHelp.rules"
+  | "setup.step.assay"
+  | "setup.stepHelp.assay"
+  | "setup.step.case"
+  | "setup.stepHelp.case"
+  | "setup.step.report"
+  | "setup.stepHelp.report"
+  | "waiting.review"
+  | "waiting.reviewHelp"
+  | "waiting.reports"
+  | "waiting.reportsHelp"
+  | "waiting.none"
+  | "review.ownClass"
+  | "review.recordClass"
+  | "review.noEvidenceForClass"
+  | "review.classRecorded"
+  | "review.condition"
+  | "review.conditionPlaceholder"
+  | "review.conditionId"
+  | "review.conditionInheritance"
+  | "review.reportText"
+  | "review.reportTextPlaceholder"
+  | "review.recommendation"
+  | "review.recommendationPlaceholder"
+  | "review.conditionMissing"
+  | "quality.checkAgain"
+  | "quality.identityDone"
+  | "quality.assayAttached"
+  | "quality.numbersOnly"
+  | "quality.chooseAssay"
+  | "quality.attachAssay"
+  | "quality.createAssay"
+  | "quality.saveAndAssess"
+  | "quality.otherMetric"
+  | "quality.noCoverageYet"
+  | "assays.whoMayEdit"
+  | "assays.startHelp"
+  | "review.noCriterionYet"
+  | "review.asideChoose"
+  | "review.asideRefused"
+  | "review.asideTitle"
+  | "review.asideHelp"
+  | "review.asideReason"
+  | "review.asideNote"
+  | "review.asideChosen"
+  | "review.asideAll"
+  | "review.asideAllNeedsReason"
+  | "review.asideList"
+  | "review.asideBack"
+  | "review.asideDone"
+  | "review.asideUndone"
+  | "review.aside.PHENOTYPE_DOES_NOT_FIT"
+  | "review.aside.INHERITANCE_DOES_NOT_FIT"
+  | "review.aside.NOT_ENOUGH_EVIDENCE"
+  | "review.aside.LIKELY_NOT_DISEASE_CAUSING"
+  | "review.aside.TECHNICAL_ARTEFACT"
+  | "review.aside.OTHER"
+  | "review.dismiss"
+  | "review.editFamily"
+  | "review.criteria.counting"
+  | "review.criteria.judgement"
+  | "review.criteria.notMet"
   | "review.refreshHelp"
   | "review.select"
   | "review.dossier"
@@ -1621,19 +2484,19 @@ export type TranslationKey =
 
 export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> = {
   en: {
-    "review.pending": "PENDING",
-    "review.inReview": "IN_REVIEW",
-    "review.moreEvidence": "MORE_EVIDENCE",
-    "review.approved": "APPROVED",
-    "review.pathogenic": "PATHOGENIC",
-    "review.likelyPathogenic": "LIKELY_PATHOGENIC",
+    "review.pending": "Pending",
+    "review.inReview": "In review",
+    "review.moreEvidence": "More evidence",
+    "review.approved": "Approved",
+    "review.pathogenic": "Pathogenic",
+    "review.likelyPathogenic": "Likely pathogenic",
     "review.vus": "VUS",
-    "review.likelyBenign": "LIKELY_BENIGN",
-    "review.benign": "BENIGN",
-    "review.report": "REPORT",
-    "review.reviewDisposition": "REVIEW",
-    "review.doNotReport": "DO_NOT_REPORT",
-    "review.notDetermined": "NOT_DETERMINED",
+    "review.likelyBenign": "Likely benign",
+    "review.benign": "Benign",
+    "review.report": "Report",
+    "review.reviewDisposition": "Review",
+    "review.doNotReport": "Do not report",
+    "review.notDetermined": "Not determined",
     "review.all": "All",
     "review.loading": "Loading…",
     "review.refreshQueue": "Refresh clinical queue",
@@ -1674,7 +2537,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.referenceGenome": "Reference genome",
     "cases.validationUploadHelp": "Validated against the uploaded file.",
     "cases.supportedFiles": "Supported:",
-    "cases.originalArtifact": "Original file preserved; SHA-256 recorded.",
+    "cases.originalArtifact": "The original file is kept unchanged.",
     "cases.indexPairing": "Expected pairing:",
     "cases.indexExtension": ".tbi or .csi",
     "cases.readyCheckHelp": "Review the case before analysis.",
@@ -1697,14 +2560,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.messageEvaluate": "Reportability evaluated. Final dispositions require authorized review.",
     "reports.messageReason": "A reportability review reason is required.",
     "reports.messageFinalized": "Reportability disposition finalized and audited.",
-    "reports.messageGenerate": "Immutable report artifact generated as a draft.",
+    "reports.messageGenerate": "Draft created. Open the PDF, check it, then sign it below.",
     "reports.messageFinalize": "Sign-out recorded. The new final report supersedes the previous version.",
     "reports.messageSignoutReason": "Use the review reason field for report sign-out.",
     "reports.messageErrorEvaluate": "Unable to evaluate reportability.",
     "reports.messageErrorGenerate": "Unable to generate report.",
     "reports.messageErrorFinalize": "Report finalization failed.",
     "reports.messageRefreshFailed": "Action completed; status refresh failed.",
-    "cases.refresh": "Refresh cases",
+    "cases.refresh": "Refresh",
     "cases.orgHelp": "Created in your organization.",
     "cases.specimenHelp": "Register the specimen for this VCF.",
     "cases.uploadHelp": "VCF · VCF.GZ · VCF.BGZ",
@@ -1738,7 +2601,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.chooseIndex": "Choose .tbi or .csi",
     "cases.expectedPairing": "Expected pairing: ",
     "cases.validationPassed": "Primary VCF validated; genome build confirmed.",
-    "cases.eyebrow": "SIRALOOM VARIANT · CASE INTAKE",
+    "cases.eyebrow": "CASE INTAKE",
     "cases.title": "Cases",
     "cases.lead": "Case, specimen and VCF intake.",
     "cases.back": "Back to dashboard",
@@ -1761,7 +2624,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.typeUnspecified": "Type not specified",
     "cases.upload": "Upload variant dataset",
     "cases.reference": "Reference genome",
-    "cases.index": "Add a tabix/CSI index",
+    "cases.index": "Add an index file (.tbi or .csi)",
     "cases.ready": "Review ingestion",
     "cases.caseState": "Case state",
     "cases.readyAnalysis": "Ready for analysis",
@@ -1773,7 +2636,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.other": "Other",
     "cases.case": "Case",
     "cases.specimenLabel": "Specimen",
-    "cases.build": "Build",
+    "cases.build": "Genome version",
     "cases.primaryValidation": "Primary validation",
     "cases.indexLabel": "Index",
     "cases.validatedSuccessfully": "validated successfully.",
@@ -1804,7 +2667,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.rationale": "Reviewer rationale",
     "reports.finalize": "Finalize reportability",
     "reports.versions": "REPORT VERSIONS",
-    "reports.lineage": "Immutable report lineage",
+    "reports.lineage": "Drafts and signed reports",
     "reports.noReports": "No reports generated",
     "reports.reportHelp": "Generate a clinical or analytical draft.",
     "reports.pdf": "PDF",
@@ -1824,8 +2687,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "audit.openCases": "Open cases",
     "audit.timeline": "TIMELINE",
     "audit.eventsNone": "No audit events",
-    "audit.selectHelp": "Select a case with persisted activity.",
-    "review.eyebrow": "SIRALOOM VARIANT · CLINICAL REVIEW",
+    "audit.selectHelp": "Select a case that has recorded activity.",
+    "review.eyebrow": "CLINICAL REVIEW",
     "review.title": "Clinical interpretation workspace",
     "review.lead": "Phenotype, family, evidence, classification and reportability per variant.",
     "review.open": "Open variant workspace",
@@ -1835,12 +2698,617 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.reportability": "Reportability",
     "review.refresh": "Refresh clinical queue",
     "review.queue": "CLINICAL QUEUE",
+    "review.awaiting": "Waiting for your class",
+    "review.awaitingHelp": "No class was recorded for these, because a person must decide. The class shown is what the criteria point to so far; it is not stored.",
+    "review.suggested": "Suggested",
+    "review.suggestedNone": "cannot be combined automatically",
+    "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "storage.title": "Free space on your server",
+    "storage.noQuota": "This is your laboratory's own storage. SIRALOOM sets no quota on it.",
+    "storage.checkOn": "Before each upload and each analysis it only checks that enough space is free, so that the disk does not fill up in the middle of the work.",
+    "storage.checkOff": "The check of the free space before an upload or analysis is switched off.",
+    "review.steps": "Steps of the review",
+    "review.step.patient": "Patient and family",
+    "review.step.evidence": "Evidence",
+    "review.step.criteria": "Criteria and class",
+    "review.step.decision": "Decision",
+    "review.step.all": "Everything on one page",
+    "review.stepBack": "Back",
+    "review.stepNext": "Next:",
+    "review.filterList": "Filter the list",
+    "dataSources.installAll": "Install all files found",
+    "dataSources.installAllHelp": "Files found and ready to install:",
+    "dataSources.approveAll": "Approve all and use",
+    "dataSources.approveAllHelp": "Checked and waiting for the laboratory director. Read the results of each check below, then approve them together:",
+    "dataSources.lookAtFirst": "These need a separate decision, because the check left a question:",
+    "settings.set": "Set by your laboratory",
+    "settings.default": "Standard value",
+    "settings.tab.people": "People",
+    "settings.tab.interpretation": "Interpretation",
+    "settings.tab.files": "Files and reads",
+    "settings.tab.security": "Access and approval",
+    "settings.tab.reports": "Report",
+    "settings.tab.connections": "Email and LIMS",
+    "settings.tab.about": "About this installation",
+    "common.comma": ",",
+    "workspace.fromFile": "as in the file",
+    "workspace.fileMadeWith": "Genome version of the file",
+    "integration.directorApproves": "The laboratory director approves this part.",
+    "review.asideChooseYourself": "{n} of them probably destroy the protein (stop, frameshift, splice site). They are not closed together: look at each and tick it.",
+    "caseTabs.stillRunning": "The analysis is still running. What is shown here is not complete: frequencies, ClinVar classes and variants can be missing. Do not decide yet.",
+    "caseTabs.notFinished": "This analysis did not finish. What is shown here is not complete.",
+    "caseTabs.nowFinished": "The analysis has finished.",
+    "caseTabs.showResults": "Show the complete results",
+    "casePanels.title": "Gene panels for this case (optional)",
+    "casePanels.help": "With a panel, only its genes are interpreted. Without one, all genes are.",
+    "casePanels.none": "No panels yet. Add them on the page Gene panels.",
+    "cases.specimenSaved": "Specimen registered.",
+    "cases.patientSpecimen": "Specimen of the patient",
+    "cases.patientSpecimenHelp": "The person the report is about. Relatives in the same file are linked on the Family tab.",
+    "policies.directorOnly": "Only the laboratory director can change the following settings.",
+    "generalRules.title": "General rules",
+    "generalRules.lead": "These rules are used for every gene that has no ClinGen expert-panel rules of its own. SIRALOOM has read the numbers from the publications named beside them. Compare them with your SOP and approve them.",
+    "generalRules.notApproved": "Not approved yet",
+    "generalRules.rule": "Rule",
+    "generalRules.inUse": "In use now",
+    "generalRules.published": "Will be used after approval",
+    "generalRules.source": "Source",
+    "generalRules.atLeast": "with at least",
+    "generalRules.alleles": "observed alleles",
+    "generalRules.about.BA1": "Too common to cause a rare disease: benign",
+    "generalRules.about.PM2": "Absent or very rare in the population",
+    "generalRules.about.PP3": "Prediction score points to damage (missense)",
+    "generalRules.about.BP4": "Prediction score points to no effect (missense)",
+    "generalRules.pm2Frequency": "Highest frequency (%)",
+    "generalRules.pm2Alleles": "Fewest observed alleles",
+    "generalRules.pm2Own": "ClinGen gives no number here. The numbers shown are a common choice: replace them with those of your SOP.",
+    "generalRules.others": "PS1, PM4 and PM5 work without a number. PVS1, PP2, BP1, BS2 and PM1 use the gene lists in Workspace Settings. BS1 has no general number: it stays with the reviewer unless you enter one below. Everything else is decided by the reviewer.",
+    "generalRules.approve": "Approve the general rules",
+    "generalRules.done": "The general rules are approved. New analyses use them.",
+    "specs.allTitle": "All rule sets, and changing a single number",
+    "specs.from": "From",
+    "specs.to": "To",
+    "specs.addInterval": "Add a range",
+    "specs.yes": "Yes",
+    "nav.manual": "User manual",
+    "reads.open": "Open reads",
+    "reads.title": "Raw reads",
+    "reads.blocked": "The browser blocked the new window. Allow windows for this page.",
+    "reads.igv": "Sent to IGV on this computer. IGV must be open, with this patient's BAM or CRAM file loaded.",
+    "reads.failed": "The reads could not be opened.",
+    "policies.readViewer": "Opening the raw reads",
+    "policies.readViewerDefault": "Default: IGV Desktop on the user's own computer.",
+    "policies.readViewerHelp": "Give the address of your own viewer, or of IGV with the patient's file. SIRALOOM fills in these fields:",
+    "policies.readViewerAddress": "Address (empty: IGV Desktop)",
+    "policies.approveReadViewer": "Approve viewer",
+    "cases.movedTitle": "Moved from GRCh37 to GRCh38",
+    "cases.movedExplain": "This file was made with the older genome version. SIRALOOM moved it to GRCh38, because all rules and databases use GRCh38. The original file is kept.",
+    "cases.movedCount": "Moved",
+    "cases.movedReference": "Same as GRCh38, so no longer a variant",
+    "cases.movedAside": "Not moved, not interpreted",
+    "cases.movedUnseen": "For important genes ask for a GRCh38 file when you can: a few places can only be seen there.",
+    "cases.movedOriginal": "Download the original file",
+    "cases.movedAsideFile": "Download the variants that were not moved",
+    "cases.build37Help": "GRCh37 files are moved to GRCh38 automatically. This takes a few minutes for a genome.",
+    "account.email": "Email messages",
+    "account.emailHelp": "SIRALOOM can write to you when an analysis is ready or stopped, a report waits for a signature or something needs attention. Emails never contain patient data: only how many messages wait, and a link.",
+    "account.emailNotSetUp": "Your laboratory has not set up email yet. Messages are shown in SIRALOOM only.",
+    "account.emailWanted": "Write to me by email",
+    "account.emailOn": "You will get emails.",
+    "account.emailOff": "You will not get emails any more.",
+    "settings.emailTitle": "Email messages",
+    "settings.emailState": "Email is set up. Send a test to your own address.",
+    "settings.emailMissing": "Email is not set up. Your IT team fills in SMTP_HOST and MAIL_FROM in the settings file of the installation.",
+    "settings.emailTest": "Send me a test message",
+    "settings.emailSent": "The mail server accepted the test message for",
+    "nav.erasures": "Erase patient data",
+    "erase.kicker": "Privacy",
+    "erase.title": "Erase patient data",
+    "erase.intro": "A patient may ask that their data is removed. This page removes one case completely: samples, files, analyses, decisions, reports and messages. It cannot be undone.",
+    "erase.law": "Before you erase: in many countries a laboratory must keep signed reports for several years, also when a patient asks for removal. Ask the person responsible for data protection in your laboratory.",
+    "erase.elsewhere": "SIRALOOM cannot remove copies outside it: your backups, the original sequencing files, the LIMS, and reports already sent. Remove those too.",
+    "erase.noCase": "Open the case first, then come back to this page.",
+    "erase.case": "Case to erase",
+    "erase.analyses": "Analyses",
+    "erase.files": "Files",
+    "erase.signed": "Signed reports",
+    "erase.working": "An analysis of this case is still working. Cancel it first.",
+    "erase.type": "Type the case identifier to confirm",
+    "erase.why": "Why is it erased?",
+    "erase.choose": "Choose…",
+    "erase.passwordHelp": "Enter your password again to confirm that it is you.",
+    "erase.button": "Erase this case for ever",
+    "erase.started": "Erasing has started. The list below shows when it is finished.",
+    "erase.list": "Proof of erased cases",
+    "erase.listHelp": "The list says nothing about the patient. To check one case, type its identifier.",
+    "erase.check": "Was this case erased? (identifier)",
+    "erase.find": "Check",
+    "erase.none": "No erased case found.",
+    "erase.when": "Date",
+    "erase.who": "By",
+    "erase.state": "State",
+    "erase.removed": "Removed",
+    "erase.rows": "records",
+    "erase.filesWord": "files",
+    "erase.entries": "audit entries emptied",
+    "erase.failed": "This did not work. Try again.",
+    "signing.password": "Your password",
+    "signing.passwordHelp": "Enter your password again: it is your signature under this report.",
+    "account.kicker": "Personal",
+    "account.title": "My account",
+    "account.failed": "This did not work. Try again.",
+    "account.passwordsDiffer": "The two new passwords are not the same.",
+    "account.passwordChanged": "Password changed. Other devices are signed out.",
+    "account.secondOn": "The second step is on. Keep the recovery codes in a safe place.",
+    "account.secondOffDone": "The second step is off.",
+    "account.secondRequired": "Your laboratory asks for a second sign-in step. Set it up here; the other pages open after that.",
+    "account.external": "You sign in with your laboratory's own login system. Password and second step are managed there.",
+    "account.password": "Change password",
+    "account.current": "Current password",
+    "account.new": "New password",
+    "account.again": "New password again",
+    "account.change": "Change password",
+    "account.second": "Second sign-in step",
+    "account.secondHelp": "After your password, SIRALOOM asks for six digits from an authenticator app on your phone (for example Google Authenticator, Microsoft Authenticator or Aegis). A stolen password alone is then not enough. No internet is needed.",
+    "account.isOn": "On",
+    "account.isOff": "Off",
+    "account.codesLeft": "Recovery codes left",
+    "account.recovery": "Your recovery codes",
+    "account.recoveryHelp": "Each code works once instead of the phone. They are shown only now: print or store them safely.",
+    "account.setUp": "Set up the second step",
+    "account.scan": "Scan this picture with the authenticator app.",
+    "account.enter": "Enter the six digits that the app shows.",
+    "account.qr": "QR code for the authenticator app",
+    "account.byHand": "Cannot scan? Type this key into the app:",
+    "account.code": "Code from the authenticator app",
+    "account.codeOrRecovery": "Or one of your recovery codes, if you do not have the phone.",
+    "account.switchOn": "Switch on",
+    "account.switchOff": "Switch off",
+    "policies.signIn": "Signing in and signing reports",
+    "policies.signInDefault": "Default: the password is asked again when a report is signed; the second sign-in step is each person's choice.",
+    "policies.passwordAtSigning": "Ask for the password again when a report is signed",
+    "policies.secondRequired": "Everybody needs a second sign-in step (authenticator app)",
+    "policies.approveSignIn": "Approve sign-in rules",
+    "quality.identical": "Identical on both copies",
+    "policies.scopeUtr": "Clinical candidates and untranslated regions (5' and 3' UTR)",
+    "policies.readLimits": "Limits for weak calls",
+    "policies.readLimitsDefault": "No laboratory limits: gnomAD's published limits are used. A call below a limit gets a warning; it is never removed.",
+    "policies.readDepth": "Minimum reads",
+    "policies.readDepthOne": "Minimum reads on a single copy (male X and Y)",
+    "policies.readQuality": "Minimum genotype quality (GQ)",
+    "policies.readFraction": "Minimum share of reads for a heterozygous call (0 to 0.5)",
+    "policies.approveReadLimits": "Approve limits",
+    "review.reads": "Reads (patient)",
+    "review.readsOf": "reads with the variant",
+    "policies.lofClinGen": "ClinGen publishes this list free of charge:",
+    "policies.lofClinGenHelp": "Loads the genes with sufficient evidence that losing one copy causes disease (score 3). Check the list, then approve it.",
+    "policies.lofRecessive": "Also load the genes of recessive diseases (score 30). ClinGen gives this score for the inheritance, not for loss of function: check them.",
+    "policies.lofNone": "No gene with this score was found in the file.",
+    "integration.onlyProblems": "Only messages with a problem",
+    "integration.noProblems": "No message with a problem.",
+    "order.cancelled": "Order canceled",
+    "order.cancelledOn": "The hospital canceled this order on",
+    "order.cancelReason": "Reason given:",
+    "order.cancelledHelp": "No analysis of this case is started and no report is signed. An analysis that is already running is not stopped; you can cancel it on the Analysis page.",
+    "order.continue": "Continue the case",
+    "order.continueAsk": "Why does the laboratory continue although the order was canceled? The reason is kept in the audit log.",
+    "integration.connection": "Connection of this installation",
+    "integration.line": "Direct line for HL7 v2 orders (MLLP)",
+    "integration.lineOff": "Switched off. To use it, the administrator sets LIMS_MLLP_PORT, LIMS_MLLP_KEY and LIMS_MLLP_ALLOWED_SOURCES in the settings file of the server.",
+    "integration.lineAnswers": "Working, port",
+    "integration.lineSilent": "Switched on but not answering, port",
+    "integration.lineKeyInvalid": "Its integration key is missing or revoked: orders are refused.",
+    "integration.lineFrom": "Accepts orders from",
+    "integration.lineEncrypted": "encrypted (TLS)",
+    "integration.linePlain": "not encrypted: use it only inside the laboratory network",
+    "integration.resultHosts": "Signed results may be sent to",
+    "integration.resultHostsNone": "No computer yet (INTEGRATION_RESULT_ALLOWED_HOSTS is empty)",
+    "workspace.preparingStep": "Being prepared: the variants are registered",
+    "workspace.reanalysisEarlier": "Earlier notices of this case",
+    "workspace.reanalysisCoversAll": "One reanalysis uses all present data. It answers these notices too.",
+    "integration.changeCodes": "Change the present list",
+    "integration.removeCode": "Remove",
+    "dataSources.replaced": "Replaced versions still on the disk",
+    "dataSources.replacedHelp": "SIRALOOM keeps its own copy of every version. A replaced version can be removed to free disk space. Your original file and all earlier results stay. To use the version again, install it again.",
+    "dataSources.replacedInUse": "An unfinished analysis of the last 30 days used this version.",
+    "dataSources.removeFiles": "Remove files",
+    "dataSources.removeReason": "Reason (at least 10 characters)",
+    "dataSources.removeConfirm": "Remove these files",
+    "dataSources.freed": "Disk space freed:",
+    "reanalysis.search": "Find a case",
+    "reanalysis.searchButton": "Search",
+    "reanalysis.waitingCount": "waiting for a decision",
+    "reanalysis.shownCount": "shown",
+    "reanalysis.more": "Show more",
+    "review.familyPending": "The relatives' results are still being read. Wait for them before you decide: inheritance is not known yet.",
+    "triage.familyPending": "The relatives' results are still being read. This list does not know yet which variants are inherited or new. It is updated by itself when they are ready.",
+    "triage.familyFailed": "The relatives' results could not be read. This list does not use the family.",
+    "triage.openFamily": "Open the Family page",
+    "review.followupDone": "Mark as done",
+    "review.followupCancel": "Cancel plan",
+    "review.followupChanged": "The follow-up plan was updated.",
+    "triage.parentsDoNotFit": "The patient's genotypes do not fit the recorded parents. A sample may be swapped, or a person in the family tree is not the biological parent. Do not use \"de novo\" or \"one variant from each parent\" until this is solved.",
+    "candidates.part.known": "known variant",
+    "facts.classification": "Classification",
+    "facts.reviewStatus": "Review status",
+    "facts.condition": "Condition",
+    "facts.submitter": "Submitted by",
+    "facts.hgmdClass": "HGMD class",
+    "facts.rankscore": "Rank score",
+    "facts.accession": "Accession",
+    "facts.disease": "Disease",
+    "facts.inheritance": "Inheritance",
+    "facts.validity": "Gene-disease validity",
+    "facts.diseaseId": "Disease number",
+    "facts.panel": "Expert panel",
+    "facts.matches": "Findings of the patient that belong to this disease",
+    "facts.noMatches": "None of the recorded findings is listed for this disease.",
+    "sourceUse.title": "What each source gave",
+    "sourceUse.help": "How many questions about the candidate variants and their genes each source received, and how many it could answer.",
+    "sourceUse.source": "Source",
+    "sourceUse.asked": "Asked",
+    "sourceUse.answered": "Answered",
+    "sourceUse.USED": "Used",
+    "sourceUse.NOT_ASKED": "Not asked",
+    "sourceUse.NO_ANSWER": "No answer",
+    "sourceUse.FAILED": "Failed",
+    "review.databases": "CLINVAR / HGMD",
+    "review.databasesNone": "This variant is not in ClinVar or in another installed variant database.",
+    "review.singleSubmissions": "Single submissions",
+    "review.gateNotAssessed": "Not assessed yet",
+    "common.fingerprint": "File fingerprint (proves that the file did not change)",
+    "review.secondaryPolicyNeeded": "Enter the name and version of your laboratory's policy for secondary findings to save the decision.",
+    "policies.ranking": "Gene ranking by the patient's findings (Exomiser)",
+    "policies.rankingHelp": "Which knowledge Exomiser compares with the patient. All species: fewer disease genes fell outside the first 10 in our 100 test patients. Human data only: more disease genes in first place, and the better result in a published study of 386 patients. Validate the choice with your own solved cases.",
+    "policies.rankingDefault": "All species (default).",
+    "policies.rankingMode": "Knowledge used",
+    "policies.rankingAll": "All species: human, mouse, fish",
+    "policies.rankingHuman": "Human data only",
+    "policies.approveRanking": "Approve gene ranking",
+    "operations.otherRoles": "This page is for the laboratory director, the administrator, the bioinformatician and the laboratory scientist.",
+    "resources.checkFirst": "Run the qualification first: this release has no successful check with this version number.",
+    "review.fStatus": "Status",
+    "review.fMethod": "Method",
+    "review.fResult": "Result",
+    "review.fLaboratory": "Laboratory",
+    "review.fAccession": "Accession number",
+    "review.fAction": "Action",
+    "review.fDue": "Due date",
+    "review.fPolicy": "Laboratory policy",
+    "review.fPolicyVersion": "Policy version",
+    "review.fConsent": "Patient consent",
+    "review.fDisposition": "Decision",
+    "review.fStrength": "Criterion strength",
+    "reports.decisionCount": "Decisions",
+    "reports.reportableCount": "To be reported",
+    "review.unconfirmed": "Filled in but not confirmed, so not counted for the class:",
+    "review.unconfirmedAsk": "Approve the class without them?",
+    "pedigree.genotypesMerged": "The family files were only put together (merged), not called together. Where a relative has no record, nobody looked at that position: SIRALOOM shows it as not tested, never as “does not carry it”. For de novo and segregation, ask for a jointly called file.",
+    "pedigree.genotypesNotExamined": "Relatives’ positions not examined",
+    "quality.recordsSplit": "Some records hold more than one change; each change is one variant, so there are more variants than records.",
+    "phenotypeIntake.orderSection": "From the test order",
+    "phenotypeIntake.orderHelp": "Received with the order from your LIMS. Accept a finding to record it; only recorded findings are used in the analysis.",
+    "phenotypeIntake.orderDiagnoses": "Diagnoses in the order",
+    "cases.specimenUnnamed": "Specimen of the order (no identifier)",
+    "cases.completeOrdered": "The order from your LIMS registered this specimen. Enter its identifier and the sample name used in the VCF file.",
+    "cases.completeSpecimen": "Save specimen",
+    "review.openLofList": "Open the gene list",
+    "quality.checkGate": "Check the gate",
+    "workspace.signElsewhere": "This report is a draft. It is read and signed on the Reportability tab.",
+    "workspace.openReportability": "Open the Reportability tab",
+    "caseTabs.onlyPanel": "This analysis interprets only the genes of",
+    "caseTabs.onlyPanelHelp": "Variants in other genes are in the Variants tab, marked as outside the panel.",
+    "caseTabs.changed.GENE_PANEL": "the gene panel",
+    "policies.basis": "Basis (your curation)",
+    "policies.criteriaForGene": "Criteria that may be proposed for this gene",
+    "policies.code.PP2": "missense changes are a common cause and rarely benign",
+    "policies.code.BP1": "mainly truncating changes cause the disease",
+    "policies.code.BS2": "seen in healthy adults although the disease starts early",
+    "policies.code.PM1": "the change lies in a critical region of the protein",
+    "policies.pp2bp1": "PP2 and BP1 contradict each other.",
+    "policies.bs2Inheritance": "Inheritance for BS2",
+    "policies.bs2AR": "Recessive: count homozygotes",
+    "policies.bs2AD": "Dominant: count heterozygotes",
+    "policies.bs2Minimum": "Healthy carriers needed",
+    "policies.pm1Regions": "Protein regions of the MANE Select transcript, one per line: start-end name",
+    "policies.listWaiting": "New list, waits for approval below",
+    "policies.listApproved": "Approved list",
+    "policies.findGene": "Find a gene",
+    "policies.findMore": "Type a gene name to find the others.",
+    "panels.genesStored": "genes",
+    "panels.renamed": "Old names replaced",
+    "panels.removedFromCase": "Panel taken off the case. Analyses already made keep the panel they were made with.",
+    "panels.currentCase": "Open case",
+    "panels.greenOfAll": "Genes used / in the panel",
+    "panels.ownPanel": "Own panel",
+    "panels.removeFromCase": "Take off this case",
+    "panels.showGenes": "Show genes",
+    "panels.level3": "Used (green)",
+    "panels.level2": "Not used: moderate evidence (amber)",
+    "panels.level1": "Not used: low evidence (red)",
+    "panels.level0": "Not used: not rated",
+    "panels.keepUnknown": "I checked these names. Keep them as they are; they match only an annotation with exactly this name.",
+    "reports.stillNeeded": "Still needed before this report",
+    "review.asideBefore": "Closed in the earlier analysis",
+    "review.asideEvidenceChanged": "the evidence has changed since then",
+    "review.asideAsBefore": "Close again as in the earlier analysis",
+    "review.asideAsBeforeHelp": "Only variants whose criteria and ClinVar class have not changed. Each keeps its earlier reason. If the patient's findings changed, look at them first.",
+    "review.technicalDetails": "Technical details",
+    "reports.comment": "Interpretation and recommendations for the report",
+    "reports.commentHelp": "Printed in the report as you write it. Example: genetic counseling is recommended; reanalysis can be requested after one year.",
+    "reports.messageSigned": "The report is signed. Open the PDF to send it.",
+    "qcMetric.mean_genome_coverage": "Mean coverage of the genome (×)",
+    "workspace.waitsForSignature": "Closes when the report is signed",
+    "workspace.workingFiles": "Working files made by SIRALOOM",
+    "phenotypeIntake.moreDetail": "More detail: onset, severity, body site, frequency (optional)",
+    "phenotypeIntake.remove": "Remove",
+    "phenotypeIntake.removeReason": "Why is this finding removed? The reason is kept in the audit trail.",
+    "phenotypeIntake.removed": "Finding removed",
+    "reports.negative": "No variant to report",
+    "reports.negativeHelp": "No candidate variant needs a decision. Create the draft, read it, and sign it as a negative report.",
+    "reports.signoutWaits": "Decide every variant above first; then this report can be signed.",
+    "caseTabs.changed": "Recorded after this analysis read the case:",
+    "caseTabs.changed.PHENOTYPES": "clinical findings",
+    "caseTabs.changed.FAMILY": "family information",
+    "caseTabs.changed.REFERRAL": "the referral",
+    "caseTabs.changedHelp": "This analysis and its report do not use it.",
+    "caseTabs.changedStart": "Start a new analysis to use it",
+    "quality.sexNotKnown": "Not known",
+    "quality.changeValues": "Change the values",
+    "quality.enterValues": "Enter the values of this sample",
+    "qcMetric.mean_target_coverage": "Mean coverage of the target (×)",
+    "qcMetric.mean_coverage": "Mean coverage (×)",
+    "qcMetric.contamination_pct": "Contamination (%)",
+    "qcMetric.pct_duplicate_reads": "Duplicate reads (%)",
+    "qcMetric.pct_target_bases": "Target bases read {n}× or more (%)",
+    "qcMetric.pct_genome_bases": "Genome bases read {n}× or more (%)",
+    "variants.noCandidates": "No candidate variant is left after the frequency and consequence rules. Choose All to see every variant.",
+    "review.nothingToClassify": "No candidate variant, so no variant needs a class. The result is negative; prepare the report under Reportability.",
+    "workspace.startHere": "Start the analysis",
+    "workspace.fileToAnalyse": "File to analyze",
+    "workspace.selectFile": "Select a file…",
+    "workspace.noFileYet": "No checked file in this case yet",
+    "workspace.addFile": "Add another file to this case",
+    "policies.caseAccess": "Who may open a case",
+    "policies.caseAccessDefault": "Only the people assigned to a case can open it (default).",
+    "policies.caseAccessMode": "Case access",
+    "policies.caseAccessAssigned": "Only people assigned to the case",
+    "policies.caseAccessAll": "All laboratory members, each within their role",
+    "policies.approveCaseAccess": "Approve case access",
+    "caseAccess.openToMembers": "All laboratory members can open this case, each within their role. This is set by the laboratory:",
+    "cases.noSampleInFile": "No sample name was found in this file. Check that it is a VCF with a patient's genotypes.",
+    "cases.readSampleName": "Choose the VCF to read its sample name",
+    "cases.readSampleHelp": "The name must be the same as in the file. Nothing is uploaded yet.",
+    "cases.samplesInFile": "Samples in the file:",
+    "cases.uploadPicked": "Upload {name}",
+    "callerAcceptance.title": "This file waits for the laboratory director",
+    "callerAcceptance.waiting": "The analysis can start after a laboratory director accepts this caller. The directors have been told; they open this case and decide here.",
+    "callerAcceptance.explain": "The caller writes this field differently from the VCF standard. SIRALOOM keeps it as written and does not calculate with it. Accept it if your laboratory has validated this caller.",
+    "callerAcceptance.sop": "SOP reference",
+    "callerAcceptance.reason": "Reason (minimum 10 characters)",
+    "callerAcceptance.all": "Accept for all files of this caller version, so it is not asked again",
+    "callerAcceptance.accept": "Accept",
+    "callerAcceptance.reject": "Do not accept this file",
+    "fileCheck.caller": "Variant caller",
+    "fileCheck.samples": "Samples in the file",
+    "fileCheck.records": "Variant records",
+    "fileCheck.build": "Reference genome in the file",
+    "fileCheck.format": "Format",
+    "fileCheck.technical": "Technical details",
+    "work.waitingDirector": "Waiting for the director to accept the caller",
+    "expertPanels.completed": "{n} of them were read more completely and need approval again.",
+    "cutoffs.manualList": "Rules that stay with the reviewer",
+    "expertPanels.title": "Expert-panel rules",
+    "expertPanels.lead": "ClinGen expert panels publish their own ACMG rules for some genes. Add them, approve them once, and every new analysis uses the rules of the panel for its genes. All other genes use the general rules above.",
+    "expertPanels.imported": "Rule sets added",
+    "expertPanels.genes": "Genes",
+    "expertPanels.waiting": "Waiting for approval",
+    "expertPanels.inUse": "Used by new analyses",
+    "expertPanels.fromInternet": "Add from the ClinGen website",
+    "expertPanels.fromCopy": "Add from the copy included with SIRALOOM ({n} rule sets, ClinGen data of {date})",
+    "expertPanels.reading": "Reading the rules… about half a minute",
+    "expertPanels.added": "{n} rule sets added, {old} were already here.",
+    "expertPanels.notRead": "The website did not answer for",
+    "expertPanels.reason": "Reason (minimum 10 characters)",
+    "expertPanels.reference": "SOP reference",
+    "expertPanels.approve": "Approve {n} rule sets",
+    "expertPanels.approving": "Approving…",
+    "expertPanels.approvedNow": "{n} rule sets approved. Next: approve their frequency cut-offs further down on this page.",
+    "expertPanels.flagged": "{n} finished cases were added to the reanalysis inbox.",
+    "expertPanels.working": "The approved rules are being put in use. This takes about a minute.",
+    "expertPanels.notInUse": "Some approved rules are not used by analyses yet.",
+    "expertPanels.openReference": "Open Reference data",
+    "reanalysis.case": "Case",
+    "reanalysis.analysis": "Analysis",
+    "reanalysis.notNeeded": "Not needed",
+    "reanalysis.notNeededReason": "Why this case does not need to be repeated",
+    "reanalysis.confirmNotNeeded": "Record decision",
+    "reanalysis.cancel": "Cancel",
+    "reanalysis.declined": "Recorded: reanalysis not needed.",
+    "resources.advanced": "All registered releases and manual registration",
+    "resources.advancedHelp": "For special cases: other sources, details of every check, storage.",
+    "dataSources.title": "Reference data",
+    "dataSources.help": "Copy the publisher's file to the reference-data folder on your laboratory's own SIRALOOM computer, choose it here, and SIRALOOM checks and installs it. The laboratory director then approves it. Analyses use only approved releases.",
+    "dataSources.folder": "Folder on the server: “references” in SIRALOOM's data directory. SIRALOOM sees it as",
+    "dataSources.noFolder": "No folder for reference files is set on your laboratory's SIRALOOM computer. Your IT department sets RESOURCE_STAGING_LOCAL_SOURCE_ROOTS in the SIRALOOM settings file and restarts it.",
+    "dataSources.truncated": "The folder holds too many files to look through completely. Move the reference files to the top of the folder.",
+    "dataSources.loading": "Looking for reference files…",
+    "dataSources.lookAgain": "Look for files again",
+    "dataSources.need.REQUIRED": "Required",
+    "dataSources.need.RECOMMENDED": "Recommended",
+    "dataSources.need.OPTIONAL": "Optional",
+    "dataSources.licence": "Needs a license",
+    "dataSources.inUse": "In use",
+    "dataSources.notInstalled": "Not installed",
+    "dataSources.newRelease": "Install a new release",
+    "dataSources.install": "Install",
+    "dataSources.cancel": "Cancel",
+    "dataSources.scoresRead": "Prediction scores read with it:",
+    "dataSources.use.reference": "The genome sequence every variant is checked against.",
+    "dataSources.use.vep": "Works out the gene, transcript and protein change of every variant.",
+    "dataSources.use.gnomad": "How often a variant is seen in the general population.",
+    "dataSources.use.clingen_rules": "The rule sets used to classify variants. Import and approve them on the ACMG specifications page first.",
+    "dataSources.use.clinvar": "Classifications that other laboratories have published.",
+    "dataSources.use.hpo": "The dictionary of clinical features, used to record what the patient has.",
+    "dataSources.use.hpoa": "Which clinical features belong to which disease; used to match the patient to a disease.",
+    "dataSources.use.clingen_validity": "How well the link between a gene and a disease is proven.",
+    "dataSources.use.omim": "Genes and the diseases they cause, with inheritance.",
+    "dataSources.use.hgmd": "Disease-causing variants reported in the literature.",
+    "dataSources.use.exomiser": "Ranks variants by how well they match the patient's clinical features.",
+    "dataSources.chooseFile": "Choose the file",
+    "dataSources.noFile": "No suitable file was found in the folder above.",
+    "dataSources.getFile": "File to download:",
+    "dataSources.fromInternet": "Download it from NCBI now (about 1 GB; needs internet access)",
+    "dataSources.ownRules": "The rule sets approved in this installation",
+    "dataSources.release": "Release (not written in the file)",
+    "dataSources.licenceReference": "License reference of your laboratory",
+    "dataSources.licenceExample": "Contract number, date",
+    "dataSources.scores": "Prediction scores to read with it",
+    "dataSources.noScores": "No score files (REVEL, AlphaMissense, SpliceAI, CADD) were found in the folder.",
+    "dataSources.problem.INDEX_MISSING": "The index file (.tbi) is missing.",
+    "dataSources.problem.FILE_MISSING": "One of its two files is missing.",
+    "dataSources.problem.CHECKSUM_FILE_MISSING": "md5checksums.txt is missing next to it.",
+    "dataSources.problem.EXOMISER_PARTS_MISSING": "The data folders (…_hg38, …_phenotype) were not found.",
+    "dataSources.step.CHECKING_FILES": "Reading the file…",
+    "dataSources.step.UNPACKING": "Unpacking the annotation cache…",
+    "dataSources.step.DOWNLOADING": "Downloading and preparing the reference genome…",
+    "dataSources.step.BUILDING_REFERENCE": "Preparing the reference genome…",
+    "dataSources.step.COPYING": "Copying the file…",
+    "dataSources.step.CHECKING": "Checking the release with known answers…",
+    "dataSources.startedAt": "Started at",
+    "dataSources.mayLeave": "You can leave this page; large files take up to a few hours.",
+    "dataSources.failed": "Not installed.",
+    "dataSources.readyToApprove": "Checked and ready for approval:",
+    "dataSources.installedBy": "Installed by",
+    "dataSources.replaces": "It replaces",
+    "dataSources.replacesHelp": "Finished cases that could be affected are listed under Reanalysis.",
+    "dataSources.reason": "Reason for the decision",
+    "dataSources.reasonExample": "Example: Release reviewed according to SOP-BI-004",
+    "dataSources.approve": "Approve and use",
+    "dataSources.refuse": "Refuse",
+    "dataSources.directorApproves": "The laboratory director approves it on this page.",
+    "workspace.reanalysisWhy": "Why is it analyzed again?",
+    "workspace.reanalysisWhyPlaceholder": "New ClinVar release; new findings in the patient; request of the clinician",
+    "quality.earlierHelp": "An earlier analysis of the same file has quality values from your laboratory. The measurement is the same, so you can copy them and only assess the gate again.",
+    "quality.earlierCopy": "Copy the earlier values",
+    "quality.earlierCopied": "Values copied. Now check the gate",
+    "review.saved.ACCEPT": "accepted and saved",
+    "review.saved.MODIFY": "changed and saved",
+    "review.saved.REJECT": "rejected and saved",
+    "review.earlierTitle": "Earlier decisions of your laboratory on this variant",
+    "review.earlierCases": "Other cases that carry it",
+    "review.earlierSameCase": "this patient",
+    "review.earlierUse": "Use it as a starting point",
+    "review.earlierUsed": "The disease, texts and criterion strengths are filled in below. Check each criterion and confirm it.",
+    "review.earlierReason": "As decided earlier in case",
+    "review.earlier": "Your laboratory signed it before as",
+    "workspace.anotherFile": "Start an analysis with another file or profile",
+    "settings.invitationRevoked": "Invitation withdrawn.",
+    "settings.pendingInvitations": "Invitations waiting",
+    "settings.validUntil": "Valid until",
+    "policies.lofGene": "Add one gene",
+    "policies.lofBasis": "Why loss of function causes disease",
+    "policies.lofReference": "Source link",
+    "policies.lofAdd": "Add gene to the list",
+    "integration.testCode": "Test code in your LIMS",
+    "integration.testProfile": "Analysis to run",
+    "integration.addCode": "Add code",
+    "cases.stage": "Where the case is",
+    "cases.noPatientDetails": "No patient details recorded yet",
+    "cases.vcfSample": "VCF sample",
+    "workspace.noReportedFinding": "No variant is reported.",
+    "cases.nextFollow": "Follow the analysis",
+    "cases.nextProblem": "See what stopped it",
+    "cases.nextReview": "Review the variants",
+    "cases.nextSign": "Check and sign the report",
+    "cases.nextReport": "Open the signed report",
+    "cases.nextStart": "Start the analysis",
+    "cases.nextIntake": "Complete the case",
+    "reports.outdatedHelp": "A class changed after its reportability decision. Press “Evaluate reportability”, then decide again.",
+    "reports.olderDraft": "Replaced by a newer draft",
+    "review.reopen": "Open again to correct",
+    "review.reopenHelp": "Before the report is signed. Write the reason first. The reportability decision and the draft report must be made again.",
+    "review.reopened": "Opened again. Correct it, approve it, then decide reportability again and create a new draft.",
+    "audit.automatic": "SIRALOOM (automatic)",
+    "setup.stepsTitle": "Before your first patient",
+    "setup.done": "Done",
+    "setup.toDo": "To do",
+    "setup.stillMissing": "Still missing:",
+    "setup.step.identity": "Laboratory details for the report",
+    "setup.stepHelp.identity": "Name, address, accreditation and director printed on every report. The laboratory director approves them.",
+    "setup.step.people": "Invite your staff",
+    "setup.stepHelp.people": "At least a laboratory director and a clinical geneticist.",
+    "setup.step.data": "Reference data",
+    "setup.stepHelp.data": "Reference genome, VEP, gnomAD and ClinVar are installed and approved.",
+    "setup.step.rules": "Approve the ACMG rules",
+    "setup.stepHelp.rules": "The rule set and cut-offs your laboratory classifies with.",
+    "setup.step.assay": "Add your test and its quality limits",
+    "setup.stepHelp.assay": "One profile per test: panel, exome or genome.",
+    "setup.step.case": "Create the first case",
+    "setup.stepHelp.case": "Start with a sample whose answer you already know.",
+    "setup.step.report": "Sign the first report",
+    "setup.stepHelp.report": "Review the variants, check the report and sign it out.",
+    "waiting.review": "Waiting for variant review",
+    "waiting.reviewHelp": "Cases whose analysis is finished and whose variants need a person's decision. Oldest first.",
+    "waiting.reports": "Waiting for sign-out",
+    "waiting.reportsHelp": "Cases with a draft report to check and sign. Oldest first.",
+    "waiting.none": "Nothing is waiting.",
+    "review.ownClass": "Choose a class yourself",
+    "review.recordClass": "Record this class",
+    "review.noEvidenceForClass": "This variant has no recorded evidence to base a class on.",
+    "review.classRecorded": "Class recorded. Approve it below when you are ready.",
+    "review.condition": "Condition the variant is reported for",
+    "review.conditionPlaceholder": "e.g. Bohring-Opitz syndrome",
+    "review.conditionId": "OMIM or MONDO number",
+    "review.conditionInheritance": "Inheritance of the condition",
+    "review.reportText": "Interpretation printed on the report",
+    "review.reportTextPlaceholder": "What the variant does, how it fits this patient, and the conclusion. Without it the approval reason is printed.",
+    "review.recommendation": "Recommendation printed on the report",
+    "review.recommendationPlaceholder": "e.g. genetic counseling; test the parents",
+    "review.conditionMissing": "Write the condition: a report of a pathogenic variant should name the disease.",
+    "quality.checkAgain": "New quality values were recorded after the last check. Check the gate again with the button under \"Change the values\".",
+    "quality.identityDone": "Sample identity checks finished. Check the QC gate again.",
+    "quality.assayAttached": "QC profile attached.",
+    "quality.numbersOnly": "Write numbers only.",
+    "quality.chooseAssay": "Choose a QC profile",
+    "quality.attachAssay": "Use this profile",
+    "quality.createAssay": "Create an assay QC profile first",
+    "quality.saveAndAssess": "Save values and check the gate",
+    "quality.otherMetric": "Record another metric",
+    "quality.noCoverageYet": "No coverage imported yet: gaps are not known",
+    "assays.whoMayEdit": "Only the laboratory director or an administrator can add a profile.",
+    "assays.startHelp": "These are common starting values. Replace them with the limits from your own validation.",
+    "review.noCriterionYet": "No criterion met yet",
+    "review.asideChoose": "Choose",
+    "review.asideRefused": "This one points to disease or is being reviewed. It needs its own decision.",
+    "review.asideTitle": "Considered, not reported",
+    "review.asideHelp": "Every candidate needs a decision before the report. Give a class to the ones that may explain the patient. The others can be closed here with a reason; the report says how many were considered.",
+    "review.asideReason": "Reason",
+    "review.asideNote": "Note (needed to close all at once)",
+    "review.asideChosen": "Close chosen",
+    "review.asideAll": "Close all others",
+    "review.asideAllNeedsReason": "Write a note first",
+    "review.asideList": "Closed, not reported",
+    "review.asideBack": "Bring back",
+    "review.asideDone": "Closed as not reported.",
+    "review.asideUndone": "The variant is open again.",
+    "review.aside.PHENOTYPE_DOES_NOT_FIT": "Does not fit the patient's findings",
+    "review.aside.INHERITANCE_DOES_NOT_FIT": "Does not fit the inheritance",
+    "review.aside.NOT_ENOUGH_EVIDENCE": "Not enough evidence",
+    "review.aside.LIKELY_NOT_DISEASE_CAUSING": "Unlikely to cause disease",
+    "review.aside.TECHNICAL_ARTEFACT": "Technical artifact",
+    "review.aside.OTHER": "Other",
+    "review.dismiss": "Close message",
+    "review.editFamily": "Change family members in the Family tab",
+    "review.criteria.counting": "Counting now",
+    "review.criteria.judgement": "Needs your judgment",
+    "review.criteria.notMet": "Not met or not applicable",
     "review.none": "No review candidates",
-    "review.refreshHelp": "Run a completed interpretation and refresh.",
+    "review.refreshHelp": "No variant has a class yet. Choose one of the variants below to decide its criteria and class.",
     "review.select": "Select a variant",
     "review.dossier": "The clinical review dossier will appear here.",
     "review.clinicalClassification": "Clinical classification",
-    "review.build": "Build",
+    "review.build": "Genome version",
     "review.noIndication": "No clinical indication recorded.",
     "review.hpo": "Observed HPO phenotype",
     "review.hpoNone": "No HPO observations recorded for this case.",
@@ -1885,10 +3353,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.hpoaUnresolvedPatientTerms": "Patient HPO terms not resolved by the pinned ontology",
     "review.hpoaUnresolvedSourceTerms": "Source HPO terms not resolved by the pinned ontology",
     "review.hpoaNonPhenotypicSkipped": "Non-phenotypic HPOA assertions skipped",
-    "review.provenance": "Resource and query provenance",
+    "review.provenance": "Where this comes from",
     "review.resourceId": "Resource ID",
-    "review.requestDigest": "Request SHA-256",
-    "review.responseDigest": "Response SHA-256",
+    "review.requestDigest": "Fingerprint of the question sent",
+    "review.responseDigest": "Fingerprint of the answer received",
     "review.sourceRecord": "Source record",
     "review.geneDiseaseNone": "No gene–disease context evidence attached.",
     "review.inheritance": "INHERITANCE, PEDIGREE & SEGREGATION",
@@ -1915,11 +3383,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.transcriptSelection": "Transcript selection",
     "review.transcriptConsequences": "Transcript consequences",
     "review.annotationOptions": "Annotation options",
-    "review.annotationResponseHash": "Annotation response SHA-256",
+    "review.annotationResponseHash": "Fingerprint of the annotation",
     "review.population": "Population observations",
     "review.populationNone": "No population observations.",
     "review.qc": "Technical QC",
-    "review.qcNone": "No variant-level QC fields were exposed by the annotation provider.",
+    "review.qcNone": "The caller gave no quality values for this variant.",
     "review.assay": "ASSAY & TECHNICAL QUALITY GATE",
     "review.assayProfile": "Assay profile",
     "review.assayHelp": "QC thresholds come from the assigned assay profile.",
@@ -1934,8 +3402,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.qcValueUnavailable": "Unavailable",
     "review.qcUnit": "Unit",
     "review.qcSourceVersion": "Source or policy version",
-    "review.qcSourceArtifact": "Source artifact (optional)",
-    "review.qcNoArtifact": "No source artifact linked",
+    "review.qcSourceArtifact": "File it comes from (optional)",
+    "review.qcNoArtifact": "No file chosen",
     "review.qcSaveObservation": "Record QC observation",
     "review.qcObservations": "Technical QC observations",
     "review.qcReviewerNote": "Reviewer note",
@@ -1964,7 +3432,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.accept": "Accept",
     "review.modify": "Modify",
     "review.reject": "Reject",
-    "review.criteriaNone": "No ACMG criteria persisted.",
+    "review.criteriaNone": "No ACMG criteria recorded.",
     "review.relevance": "CLINICAL RELEVANCE, CONFIRMATION & FOLLOW-UP",
     "review.reportabilityNone": "No reportability decision has been generated.",
     "review.confirmation": "Orthogonal confirmation",
@@ -2004,7 +3472,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.accessionPlaceholder": "Accession / case ID",
     "review.performedAtPlaceholder": "Confirmation performed date and time",
     "review.confirmationNotesPlaceholder": "Confirmation notes",
-    "review.followActionPlaceholder": "Action e.g. genetic counselling",
+    "review.followActionPlaceholder": "Action e.g. genetic counseling",
     "review.followNotesPlaceholder": "Follow-up notes / outcome",
     "review.policyNamePlaceholder": "Policy name",
     "review.policyVersionPlaceholder": "Policy version",
@@ -2087,7 +3555,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "settings.backendConnection": "Backend connection",
     "settings.api": "API",
     "settings.health": "Health",
-    "settings.serverControlled": "Resources and workflow configuration are managed on the server.",
+    "settings.serverControlled": "Reference data and analysis steps are managed on the page Reference data.",
     "settings.activeContext": "ACTIVE CONTEXT",
     "settings.browserContext": "Browser workflow context",
     "settings.caseId": "Case ID",
@@ -2205,7 +3673,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.ruleSet": "Rule set",
     "review.ruleSetBaseline": "ACMG/AMP 2015 + ClinGen SVI",
     "nav.triage": "Variant triage",
-    "triage.kicker": "PRIORITISATION",
+    "triage.kicker": "PRIORITIZATION",
     "triage.title": "Variant triage",
     "triage.lead": "Inheritance-aware filters and tiers. Triage does not classify or remove variants.",
     "triage.noAnalysis": "No analysis has been run for this case.",
@@ -2221,7 +3689,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.lowImpact": "Include low-impact consequences",
     "triage.run": "Run triage",
     "triage.candidates": "candidates",
-    "triage.analysed": "variants analysed",
+    "triage.analysed": "variants analyzed",
     "triage.basis": "Basis",
     "triage.threshold": "threshold",
     "triage.col.tier": "Tier",
@@ -2238,8 +3706,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.kicker": "TEST SCOPE",
     "nav.specifications": "ACMG specifications",
     "specs.kicker": "CLASSIFICATION RULES",
-    "specs.title": "ClinGen specifications",
-    "specs.lead": "Numeric parameters for imported ClinGen VCEP specifications, each cited from the specification or laboratory SOP.",
+    "specs.title": "Rule set",
+    "specs.lead": "The numbers and rules your laboratory classifies with, each with its published source.",
     "specs.gene": "Gene",
     "specs.filter": "Filter",
     "specs.status": "Status",
@@ -2255,6 +3723,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "specs.save": "Save configuration",
     "specs.saved": "configuration saved; re-approval required",
     "specs.reapprove": "Approve for automation",
+    "specs.invalidJson": "Intervals and calibration must be valid JSON.",
+    "specs.generalInstalled": "General ACMG/AMP specification installed. Configure its criteria with citations, then approve it for automation.",
+    "specs.generalExists": "The general ACMG/AMP specification is already installed.",
+    "specs.generalHelp": "Genes without a ClinGen expert-panel specification can be assessed with the general ACMG/AMP criteria as refined by the ClinGen SVI Working Group (BA1, PM2_Supporting, calibrated REVEL intervals for PP3/BP4). It is used only after the director configures and approves it.",
+    "specs.installGeneral": "Install general ACMG/AMP + ClinGen SVI specification",
+    "specs.allOtherGenes": "All genes without a specific specification",
     "specs.reapproveReason": "Approval reason",
     "specs.reapprovalRequired": "Not approved for automated assessment.",
     "specs.approved": "Approved for automation",
@@ -2267,7 +3741,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.panelId": "PanelApp panel ID",
     "panels.version": "Version",
     "panels.latest": "Latest",
-    "panels.offlineFile": "Offline: exported PanelApp JSON (optional)",
+    "panels.offlineFile": "Without internet: file exported from PanelApp (optional)",
     "panels.import": "Import panel",
     "panels.labTitle": "Laboratory panel",
     "panels.name": "Name",
@@ -2279,9 +3753,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.useForCase": "Use for current case",
     "triage.panelOverride": "Gene list override",
     "triage.runPrioritisation": "Run Exomiser",
-    "triage.prioritisationQueued": "Phenotype prioritisation queued. Run triage again when it completes.",
-    "triage.prioritisation": "Phenotype prioritisation",
-    "triage.noPrioritisation": "No phenotype prioritisation; ordered by tier, impact and rarity.",
+    "triage.prioritisationQueued": "Phenotype prioritization is running. The list is updated when it finishes; you can also leave this page.",
+    "triage.prioritisation": "Phenotype prioritization",
+    "triage.noPrioritisation": "No phenotype prioritization; ordered by tier, impact and rarity.",
     "triage.col.phenotype": "Phenotype rank",
     "triage.combined": "combined",
     "triage.phenotypeScore": "phenotype",
@@ -2295,16 +3769,85 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.noAssessment": "No QC assessment recorded yet.",
     "quality.observations": "Observations",
     "quality.coverageImport": "Import per-gene coverage",
-    "quality.coverageHelp": "gene, % bases ≥ minimum depth, mean depth (optional); tab- or comma-separated.",
+    "quality.coverageHelp": "Your mosdepth --thresholds output (PREFIX.thresholds.bed.gz, regions named by gene), or a table: gene, % bases ≥ minimum depth, mean depth (optional); tab- or comma-separated.",
     "quality.minDepth": "Minimum depth",
     "quality.coverageFile": "Coverage file",
     "quality.genesRecorded": "genes recorded",
+    "quality.records": "Records in the file",
+    "quality.recordsHelp": "Every record of the delivered file, and what SIRALOOM did with it. Nothing is dropped silently.",
+    "quality.recordsTotal": "records in the file",
+    "quality.recordsVariants": "variants interpreted",
+    "quality.recordsAll": "Every record was interpreted.",
+    "quality.recordKind": "Kind of record",
+    "quality.recordCount": "Number",
+    "quality.recordHandling": "What happens",
+    "quality.recordStated": "Not interpreted here; a statement is needed before the report",
+    "quality.recordNamed": "Not interpreted; listed and named in the report",
+    "quality.recordInfo": "No variant to interpret; counted only",
+    "quality.recordStatement": "How does the laboratory handle these records?",
+    "quality.recordStatementPlaceholder": "For example: structural and copy-number calls are assessed by the CNV pipeline under a separate report.",
+    "quality.recordStatementSave": "Record statement",
+    "quality.recordStatementSaved": "Statement recorded. The report will name these records.",
+    "quality.recordStatementRole": "A person who may sign reports must write this statement.",
+    "quality.recordStatementDone": "Laboratory statement",
+    "quality.recordShow": "Show the records",
+    "quality.kind_STRUCTURAL": "Structural variants",
+    "quality.kind_COPY_NUMBER": "Copy-number changes",
+    "quality.kind_REPEAT_EXPANSION": "Repeat expansions",
+    "quality.kind_MITOCHONDRIAL": "Mitochondrial variants",
+    "quality.kind_GVCF_UNRESOLVED": "gVCF sites without a clear alternate allele",
+    "quality.kind_SPANNING_UNRESOLVED": "Star (*) records whose deletion is not in the file",
+    "quality.kind_SYMBOLIC_BESIDE": "Symbolic alleles written beside a variant (the variant itself was interpreted)",
+    "quality.kind_TELOMERE": "Telomere coordinates",
+    "quality.kind_TELOMERE_AFTER": "Positions after the end of a chromosome",
+    "quality.kind_NON_PRIMARY": "Sequences outside the main chromosomes",
+    "quality.kind_REFERENCE_ONLY": "Positions equal to the reference",
+    "quality.kind_GVCF_REFERENCE_BLOCKS": "gVCF blocks equal to the reference",
+    "quality.kind_UNREADABLE": "Unreadable records",
+    "quality.kind_NOT_ANNOTATED": "Records the annotation tool declined",
     "quality.coverageGaps": "Coverage gaps in genes in scope",
     "quality.threshold": "Threshold",
     "quality.noPanel": "No panel selected: all reported genes are in scope",
-    "family.kicker": "06b · CLINGEN FAMILY EVIDENCE",
+    "family.kicker": "CLINGEN FAMILY EVIDENCE",
     "family.title": "De novo and in trans points calculator",
     "family.denovoHelp": "ClinGen SVI PS2/PM6 v1.1 points. 0.5 Supporting · 1 Moderate · 2 Strong · 4 Very strong.",
+    "pedigree.edit": "Correct",
+    "pedigree.remove": "Remove",
+    "pedigree.removed": "Removed.",
+    "pedigree.removeQuestion": "Remove from this family?",
+    "pedigree.saveMember": "Save changes",
+    "pedigree.cancelEdit": "Cancel",
+    "pedigree.genotypes": "Relatives' genotypes",
+    "pedigree.genotypesHelp": "Read from the family VCF when an analysis finishes. Read them again after changing family members or their specimens.",
+    "pedigree.genotypesRead": "Genotypes recorded for",
+    "pedigree.genotypesCandidates": "candidate variants only",
+    "pedigree.genotypesMissing": "Not in this VCF",
+    "pedigree.genotypesNotRun": "Not read yet.",
+    "pedigree.genotypesReading": "Reading…",
+    "pedigree.genotypesReadButton": "Read genotypes from the VCF",
+    "pedigree.genotypesSlow": "Still reading. Open this page again in a few minutes.",
+    "triage.prioritisationDone": "Phenotype prioritization finished; the list below is updated.",
+    "triage.prioritisationFailed": "Phenotype prioritization failed",
+    "triage.prioritisationRunning": "Exomiser is running…",
+    "triage.col.origin": "Inherited from",
+    "triage.inTrans": "In trans",
+    "triage.mother": "Mother",
+    "triage.noCall": "rare variants of the family have no genotype for the patient. They are not listed as findings.",
+    "triage.father": "Father",
+    "triage.origin.MATERNAL": "Mother",
+    "triage.origin.PATERNAL": "Father",
+    "triage.origin.DE_NOVO_CANDIDATE": "De novo candidate",
+    "triage.origin.AMBIGUOUS": "Both parents",
+    "triage.origin.UNKNOWN": "Unknown",
+    "triage.origin.MATERNAL_ONE_PARENT_TESTED": "Mother (no genotype for the father)",
+    "triage.origin.PATERNAL_ONE_PARENT_TESTED": "Father (no genotype for the mother)",
+    "family.segTitle": "Co-segregation calculator (PP1 / BS4)",
+    "family.segHelp": "Dominant inheritance, Jarvik & Browning 2016: 3 informative meioses Supporting · 5 Moderate · 7 Strong. Filled from the recorded genotypes; check against the pedigree.",
+    "family.segNone": "No relative has both a genotype for this variant and a known affected status.",
+    "family.segAffected": "Affected",
+    "family.segCarrier": "Carries the variant",
+    "family.segObligate": "Obligate carrier",
+    "family.segMeioses": "informative meioses",
     "family.pm3Help": "ClinGen SVI PM3 v1.0 points. 0.5 Supporting · 1 Moderate · 2 Strong · 4 Very strong.",
     "family.proband": "Proband",
     "family.phenotype": "Phenotypic consistency",
@@ -2318,10 +3861,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "family.notMet": "Threshold not met",
     "family.use": "Use as suggested strength",
     "quality.identity": "Sample identity (sex and trio checks)",
-    "quality.identityHelp": "Genetic sex (bcftools +guess-ploidy) and trio Mendelian consistency (bcftools +mendelian2).",
+    "quality.identityHelp": "Checks the genetic sex against the recorded sex and, for a family, whether the child's genotypes fit the parents.",
     "quality.maxTrioError": "Max trio error rate",
     "quality.runIdentity": "Run checks",
-    "quality.identityQueued": "Sample identity checks queued; reload in a moment.",
+    "quality.identityQueued": "Sample identity checks are running.",
     "quality.sample": "Sample",
     "quality.recordedSex": "Recorded sex",
     "quality.inferredSex": "Genetic sex",
@@ -2329,6 +3872,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.status": "Status",
     "quality.noIdentity": "No sample identity checks have been run for this analysis.",
     "quality.trio": "Trio",
+    "quality.alleleBalance": "Contamination screen (heterozygous outside 0.3–0.7 / homozygous below 0.9)",
+    "quality.identityMatch": "Genotype fingerprint against the laboratory's other cases",
+    "quality.identityMatchWarn": "same genotype as the sample in:",
+    "quality.alleleBalanceWarn": "allele balance is skewed; the sample may be contaminated or mixed. Confirm with the laboratory's read-level estimate before reporting.",
     "quality.mendelianErrors": "Mendelian errors",
     "quality.genesWithCoverage": "genes with coverage",
     "quality.meanDepth": "Mean depth",
@@ -2454,7 +4001,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.vcfIntake": "VCF intake",
     "workspace.selectSpecimen": "Select a registered specimen…",
     "workspace.vcfSpecimenOptional": "Specimen for this VCF (optional for sites-only files)",
-    "workspace.inputPersisted": "Input is persisted before analysis begins.",
+    "workspace.inputPersisted": "The file is saved before the analysis begins.",
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Workflow",
@@ -2477,10 +4024,149 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.independentApproval": "Classification approval by a person other than the proposer",
     "policies.independentSignout": "Report sign-out by a person other than the preparer",
     "policies.approveIndependence": "Approve review policy",
+    "policies.diseaseContext": "ClinGen specification when the case names no disease",
+    "policies.diseaseContextDefault": "Default: a disease-scoped expert-panel specification is used only when the case names that disease.",
+    "policies.diseaseContextMode": "Policy",
+    "policies.diseaseRequire": "Require the case to name the disease",
+    "policies.diseaseAssume": "Use the gene's single expert-panel specification and its disease scope (recorded as assumed; reviewer confirms)",
+    "policies.approveDiseaseContext": "Approve disease-context policy",
+    "policies.lofTitle": "Loss of function as disease mechanism (PVS1)",
+    "policies.lofDefault": "No genes established: under the general specification PVS1 stays with the reviewer.",
+    "policies.lofGenes": "genes",
+    "policies.lofFile": "Gene list: ClinGen's file ClinGen_gene_curation_list_GRCh38.tsv, or your own (JSON)",
+    "policies.lofLoaded": "{count} genes loaded for review.",
+    "policies.approveLof": "Approve LoF gene list",
+    "resources.supersedeConfirm": "Activate this resource and supersede the one currently active? Analyses already run keep the resource they used.",
+    "readiness.title": "System readiness",
+    "readiness.intro": "Everything an analysis depends on, checked daily and before every analysis and reanalysis. An analysis is not queued while a required item fails.",
+    "readiness.run": "Run check now",
+    "readiness.running": "Checking…",
+    "readiness.loadFailed": "Readiness check could not run",
+    "readiness.status.READY": "Ready",
+    "readiness.status.READY_WITH_WARNINGS": "Ready, with warnings",
+    "readiness.status.NOT_READY": "Not ready",
+    "readiness.counts": "{pass} passed · {warn} warnings · {fail} failed",
+    "readiness.checkedAt": "Checked",
+    "readiness.showPassing": "Show passing checks",
+    "readiness.allPass": "Every check passed.",
+    "readiness.check.PASS": "Pass",
+    "readiness.check.WARN": "Warning",
+    "readiness.check.FAIL": "Fail",
+    "readiness.fix": "How to fix",
+    "cutoffs.title": "Expert-panel frequency cut-offs",
+    "cutoffs.intro": "SIRALOOM drafted each panel's PM2, BA1 and BS1 cut-off from the published sentence shown beside it. Nothing is used until you tick it and approve. Rules written as allele counts stay with the reviewer.",
+    "cutoffs.counts": "{proposed} ready to approve · {choose} need you to choose · {manual} stay manual",
+    "cutoffs.selectProposed": "Select all ready proposals",
+    "cutoffs.criterion": "Criterion",
+    "cutoffs.value": "Proposed cut-off",
+    "cutoffs.source": "Published sentence",
+    "cutoffs.notFrequency": "Stated as allele counts or absence: applied by the reviewer",
+    "cutoffs.cannotCite": "Cannot be cited exactly",
+    "cutoffs.reason": "Approval reason",
+    "cutoffs.reference": "Validation reference",
+    "cutoffs.policyReference": "SOP for laboratory-defined minimum allele number",
+    "cutoffs.apply": "Approve {n} cut-offs",
+    "cutoffs.applied": "{n} cut-offs configured and approved",
+    "cutoffs.notApplied": "Not applied",
+    "candidates.title": "Most likely diagnosis",
+    "candidates.intro": "Genes ranked for curation across dominant, recessive and X-linked inheritance. Every point of the score is shown with its reason. This orders your review; it is not a diagnosis.",
+    "candidates.run": "Rank candidate genes",
+    "candidates.none": "No candidate passed triage.",
+    "candidates.score": "Score",
+    "candidates.part.classification": "classification",
+    "candidates.part.tier": "tier",
+    "candidates.part.phenotype": "phenotype",
+    "candidates.part.inheritance": "inheritance",
+    "candidates.part.family": "family",
+    "phenotypeIntake.noteSection": "From the clinical note",
+    "phenotypeIntake.noteHelp": "Paste the referral or clinic note. SIRALOOM finds HPO terms written in it (negations and relatives' findings are recognized). Nothing is recorded until you accept a term; then only its sentence is kept, not the whole note.",
+    "phenotypeIntake.noteFind": "Find HPO terms",
+    "phenotypeIntake.noteAccept": "Accept",
+    "phenotypeIntake.noteAdded": "Added",
+    "phenotypeIntake.noteUnavailable": "No approved HPO release is available for this laboratory.",
+    "triage.col.inHouse": "Other cases in this lab",
+    "reports.clinvarExport": "ClinVar submission file",
+    "reports.clinvarExportHelp": "Your laboratory's signed classifications in the ClinVar Submission API format; review it and submit with your ClinVar organization account. No patient data is included.",
+    "reports.clinvarExported": "{n} variants written to the ClinVar submission file",
+    "reports.clinvarSkipped": "skipped (no final class or no HGVS)",
+    "work.title": "Work in progress",
+    "work.unavailable": "Work summary unavailable",
+    "work.target": "Turnaround target (days)",
+    "work.stage.NO_ANALYSIS": "No analysis yet",
+    "work.stage.ANALYSING": "Analyzing",
+    "work.stage.NEEDS_ATTENTION": "Needs attention",
+    "work.stage.IN_REVIEW": "In review",
+    "work.stage.AWAITING_SIGN_OUT": "Awaiting sign-out",
+    "work.stage.SIGNED": "Signed",
+    "work.tat": "Last 90 days: {n} cases signed · median {median} days · 90th percentile {p90} days · {within}% within target",
+    "work.overdue": "open cases past the target",
+    "work.overdueOne": "past target",
+    "work.case": "Case",
+    "work.stage": "Stage",
+    "work.age": "Waiting",
+    "work.days": "days",
+    "reports.signingOut": "Signing out: the signed PDF is being produced and recorded. This can take a minute while analyses are running.",
+    "integration.title": "LIMS and hospital integration",
+    "integration.intro": "Orders from the laboratory's LIMS or hospital interface engine create cases automatically; signed reports are sent back. The interface engine authenticates with an integration key.",
+    "integration.loadFailed": "Integration settings could not be loaded.",
+    "integration.actionFailed": "The action did not complete.",
+    "integration.keys": "Integration keys",
+    "integration.keyName": "Name",
+    "integration.keyPrefix": "Key",
+    "integration.lastUsed": "Last used",
+    "integration.status": "Status",
+    "integration.revoke": "Revoke",
+    "integration.createKey": "Create integration key",
+    "integration.newKey": "New integration key",
+    "integration.newKeyNote": "Copy it into the interface engine now. SIRALOOM keeps only its fingerprint and cannot show it again.",
+    "integration.testCodes": "Test codes",
+    "integration.testCodesNone": "No test codes mapped: orders are refused until the laboratory maps its test codes to analysis profiles.",
+    "integration.testCodesFile": "Test-code list (file from your IT department or SIRALOOM support)",
+    "integration.codesLoaded": "{count} test codes loaded for review.",
+    "integration.approveCodes": "Approve test-code mapping",
+    "integration.delivery": "Result delivery",
+    "integration.deliveryNone": "No result destination: signed reports are not sent to the LIMS.",
+    "integration.format": "Format",
+    "integration.transport": "Transport",
+    "integration.url": "Destination URL",
+    "integration.host": "Host",
+    "integration.port": "Port",
+    "integration.receivingApp": "Receiving application",
+    "integration.receivingFacility": "Receiving facility",
+    "integration.includePdf": "Include the signed PDF",
+    "integration.approveDelivery": "Approve result delivery",
+    "integration.log": "Message log",
+    "integration.logEmpty": "No messages yet.",
+    "integration.time": "Time",
+    "integration.direction": "Direction",
+    "integration.messageType": "Message",
+    "integration.order": "Order",
+    "integration.detail": "Detail",
+    "integration.inbound": "Order received",
+    "integration.outbound": "Result sent",
+    "integration.attempts": "Attempts",
+    "integration.retry": "Retry",
+    "integration.retryQueued": "The result is queued for delivery again.",
+    "policies.geneCriteriaTitle": "Gene-level criteria (PP2, BP1, BS2, PM1)",
+    "policies.geneCriteriaDefault": "No genes curated: under the general specification PP2, BP1, BS2 and PM1 stay with the reviewer.",
+    "policies.geneCriteriaFile": "Gene list for PP2, BP1, BS2 and PM1 (file)",
+    "policies.approveGeneCriteria": "Approve gene-level criteria",
+    "workspace.interpretationSummary": "Variant interpretation for the report (optional)",
+    "workspace.interpretationPlaceholder": "Summary of the evidence and conclusion, as it should appear on the report. If left empty, the approval reason is printed.",
+    "policies.labIdentity": "Report laboratory identity and statements",
+    "policies.labIdentityDefault": "Not configured: reports show the organization name only, with the standard residual-risk statement.",
+    "policies.labName": "Laboratory name",
+    "policies.labAddress": "Address",
+    "policies.labContact": "Contact (telephone, email)",
+    "policies.labDirector": "Laboratory director",
+    "policies.labAccreditations": "Accreditations (one per line, e.g. CAP number, ISO 15189)",
+    "policies.labMethodology": "Assay methodology statement (laboratory-validated wording)",
+    "policies.labNegative": "Negative-result and residual-risk statement",
+    "policies.approveLabIdentity": "Approve report identity",
     "reports.signoutReason": "Sign-out statement",
     "reports.signoutReasonPlaceholder": "Basis for releasing this report",
     "variants.scopeCandidates": "Candidates to classify",
-    "variants.title": "Analysed variants",
+    "variants.title": "Analyzed variants",
     "variants.scope": "Scope",
     "variants.scopeCoding": "Coding and splice",
     "variants.scopeAll": "All",
@@ -2546,6 +4232,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.memberSaved": "Family member recorded.",
     "pedigree.relationshipSaved": "Parent-child link recorded.",
     "settings.you": "you",
+    "settings.ownRole": "You cannot change your own role. Ask another administrator or director.",
+    "settings.confirmMemberChange": "Change this person's access now?",
+    "common.allowedRoles": "Allowed for",
     "cases.newCase": "New case",
     "cases.continueIntake": "Continue intake",
     "cases.allCases": "All cases",
@@ -2570,6 +4259,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "caseTabs.audit": "Audit",
     "caseTabs.allCases": "Cases",
     "caseTabs.label": "Case",
+    "caseTabs.urgent": "Urgent",
+    "caseTabs.markUrgent": "Mark as urgent",
+    "caseTabs.priorityHelp": "Urgent cases that are waiting start before routine ones.",
+    "caseTabs.queuePlace": "Place in queue:",
+    "caseTabs.archive": "Archive",
+    "caseTabs.archived": "Archived",
+    "caseTabs.archivedHelp": "Frees disk space. Files, reviewed and candidate variants, evidence, reports and the audit trail are kept.",
+    "caseTabs.archiveConfirm": "Archive this analysis? The full list of ordinary variants is removed and can be made again only by a reanalysis. The report, reviewed and candidate variants, evidence and files are kept.",
     "navGroups.work": "WORK",
     "navGroups.laboratory": "LABORATORY",
     "workspace.productName": "Variant",
@@ -2610,7 +4307,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "audit.eventsCount": "events",
     "audit.casesLoadFailed": "Unable to load cases.",
     "audit.historyLoadFailed": "Unable to load audit history.",
-    "reports.signedSha": "Signed SHA-256",
+    "reports.signedSha": "Fingerprint of the signed report",
     "reports.finalizeFailed": "Unable to finalize reportability.",
     "caseAccess.read": "Read",
     "caseAccess.write": "Write",
@@ -2676,7 +4373,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.created": "Case created.",
     "cases.loaded": "Case loaded.",
     "cases.createFailed": "Case creation failed.",
-    "cases.specimenRequired": "Specimen ID required.",
+    "cases.specimenRequired": "Enter the specimen identifier and the sample name used in the file.",
     "cases.specimenFailed": "Specimen registration failed.",
     "cases.uploadingIndex": "Uploading and validating index…",
     "cases.uploadingVcf": "Uploading and validating VCF…",
@@ -2723,7 +4420,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.noData": "No data",
     "review.s05": "05 · ASSAY & QUALITY",
     "review.notAssigned": "Not assigned",
-    "review.s05b": "06 · CLINVAR / CLINGEN / LITERATURE / FUNCTIONAL",
+    "review.s05b": "06 · LITERATURE / PREDICTION SCORES / FUNCTIONAL",
     "review.s06": "07 · ACMG / CLINGEN ASSESSMENT",
     "review.noAutomatedRationale": "No automated rationale.",
     "review.s07": "08 · REPORTABILITY, CONFIRMATION & FOLLOW-UP",
@@ -2776,6 +4473,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noGeneSymbol": "No annotated gene.",
     "workspace.openPubmed": "PubMed",
     "workspace.criterionReasonPlaceholder": "Rationale",
+    "workspace.pageError": "This page could not be shown",
+    "workspace.pageErrorHelp": "Your saved work is not affected. Try again; if it happens again, tell your administrator and give this text:",
+    "workspace.pageErrorRetry": "Try again",
+    "workspace.ownEvidence": "Add your own evidence",
+    "workspace.ownEvidenceHelp": "A paper, a family result or a laboratory result. It can then be linked to a criterion.",
+    "workspace.ownEvidenceType": "Kind of evidence",
+    "workspace.ownEvidenceSource": "Source (for example a PMID)",
+    "workspace.ownEvidenceStatement": "What it shows",
+    "workspace.ownEvidenceSave": "Save evidence",
+    "workspace.ownEvidenceSaved": "Evidence saved. You can link it to a criterion.",
     "workspace.approvalReasonPlaceholder": "Basis for decision",
     "clinicalIntake.revision": "Revision",
     "clinicalIntake.noRevision": "No revision",
@@ -2921,16 +4628,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.attributes": "Clinical attributes",
     "phenotypeIntake.evidence": "Source evidence",
     "cases.callerReviewRequired": "Caller review required before analysis",
+    "cases.sameFileTitle": "This exact file is already used in another case",
+    "cases.sameFileExplain": "Expected when one family VCF is shared by relatives' cases; otherwise check that this is the right patient's file. Other cases:",
     "cases.callerReviewExplain": "Caller-specific field convention (e.g. DRAGEN Phred-scaled GP). Requires laboratory director acceptance under the pipeline SOP.",
     "cases.callerReviewAccept": "Accept as laboratory director",
     "cases.callerReviewSopPrompt": "SOP reference for the validated caller pipeline:",
-    "cases.callerReviewRecorded": "Caller review recorded. The file can now be analysed.",
+    "cases.callerReviewRecorded": "Caller review recorded. The file can now be analyzed.",
     "workspace.cancelAnalysis": "Cancel analysis",
-    "workspace.cancelReasonPrompt": "Reason for cancelling this analysis (recorded in the audit trail):",
+    "workspace.downloadFhir": "Download FHIR (EHR/LIS)",
+    "workspace.resumeAnalysis": "Resume analysis",
+    "workspace.resumeAnalysisHelp": "Runs the analysis again from the step that stopped; completed steps are kept.",
+    "workspace.analysisResumed": "Analysis queued to resume from the step that stopped.",
+    "workspace.cancelReasonPrompt": "Reason for canceling this analysis (recorded in the audit trail):",
     "workspace.cancelRequested": "Cancellation requested. The analysis stops at the next safe point.",
-    "workspace.analysisCancelled": "Analysis cancelled.",
+    "workspace.analysisCancelled": "Analysis canceled.",
     "workspace.analysisCancelFailed": "Unable to cancel the analysis.",
-    "workspace.checkpointPersisted": "Checkpoint state is persisted server-side",
+    "workspace.checkpointPersisted": "Progress is saved; a restart continues from here",
     "workspace.analyzedVariants": "Analyzed variants",
     "workspace.waitingAnalysis": "Waiting for a completed analysis",
     "workspace.variantsWillPopulate": "Populated after annotation.",
@@ -2950,6 +4663,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noEvidence": "No evidence records yet",
     "workspace.humanDecisionWorkspace": "Clinical review workspace",
     "workspace.reviewPending": "Review becomes available after interpretation",
+    "workspace.uploading": "Uploading",
+    "labImport.open": "Import from laboratory storage",
+    "labImport.title": "Laboratory storage",
+    "labImport.help": "VCFs written by your sequencing pipeline to the laboratory share. The file is read in place and never moved or changed.",
+    "labImport.notConfigured": "No laboratory storage is configured for this installation (LAB_IMPORT_ROOTS).",
+    "labImport.importing": "Importing… large files take a few minutes.",
+    "labImport.close": "Close",
+    "labImport.up": "Up",
+    "labImport.empty": "No folders or VCF files here.",
+    "labImport.import": "Import",
     "workspace.reviewNoAccess": "You do not have variant review access on this case",
     "workspace.reviewNoAccessHint": "Classification proposals and approvals need a reviewer role and a review grant on the case team. Ask the lab director.",
     "workspace.automatedOutputProposed": "Computational output is proposed until reviewed.",
@@ -2965,7 +4688,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noReviewActions": "No review actions yet.",
     "workspace.finalReport": "Final report",
     "workspace.noReportGenerated": "No report generated",
-    "workspace.reportPending": "Available after reviewer-approved interpretation.",
+    "workspace.reportPending": "Create the draft on the Reportability tab when the review is finished.",
     "workspace.reportSignoutReason": "Report sign-out rationale",
     "workspace.reportSignoutReasonRequired": "Enter the rationale for authorizing this report version.",
     "workspace.reportSignoutRoleHelp": "Your laboratory role cannot authorize report sign-out.",
@@ -3039,7 +4762,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.exportFailed": "Case export failed.",
     "workspace.backendReconnectingPrefix": "Backend reconnecting: ",
     "workspace.connectionUnavailable": "connection unavailable",
-    "workspace.inputRegisteredPrefix": "Input validated and registered. SHA-256: ",
+    "workspace.inputRegisteredPrefix": "File received and saved.",
     "workspace.inputValidationFailedPrefix": "Input was stored but failed VCF validation; analysis cannot start. ",
     "workspace.downloadFailedPrefix": "Download failed: ",
     "workspace.variantsCount": "variants",
@@ -3054,7 +4777,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.pipeline": "Pipeline",
     "workspace.caseSection": "CASE",
     "workspace.caseId": "Case ID",
-    "workspace.specimenSection": "SPECIMEN",
+    "workspace.specimenSection": "Specimens",
     "workspace.blood": "Blood",
     "workspace.saliva": "Saliva",
     "workspace.buccal": "Buccal",
@@ -3063,18 +4786,18 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.phaseOne": "Phase 1",
     "workspace.choose": "Choose",
     "workspace.artifactId": "Artifact ID",
-    "workspace.executionSection": "EXECUTION",
+    "workspace.executionSection": "Analyses",
     "workspace.interpretationSection": "INTERPRETATION",
     "workspace.position": "Position",
     "workspace.refAlt": "Ref / Alt",
-    "workspace.build": "Build",
+    "workspace.build": "Genome version",
     "workspace.review": "Review",
     "workspace.selected": "Selected",
     "workspace.open": "Open",
     "workspace.evidenceSection": "EVIDENCE",
-    "workspace.reviewSection": "REVIEW",
+    "workspace.reviewSection": "Review",
     "workspace.decisionHistory": "DECISION HISTORY",
-    "workspace.reportSection": "REPORT",
+    "workspace.reportSection": "Report",
     "workspace.auditSection": "AUDIT & PROVENANCE",
     "workspace.auditLead": "Workflow, resource, evidence, review and report events.",
     "workspace.footer": "Results are subject to laboratory review and validation.",
@@ -3085,10 +4808,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.reanalysisAffected": "Earliest affected stage",
     "workspace.markRead": "Mark read",
     "reports.validationDisclaimer": "Software validation does not replace laboratory validation, accreditation or regulatory authorization.",
-    "nav.resources": "Resources",
+    "nav.resources": "Reference data",
     "resources.eyebrow": "Laboratory configuration",
-    "resources.title": "Resources & analysis profiles",
-    "resources.lead": "Scientific resources: registration, qualification, approval and activation.",
+    "resources.title": "Reference data",
+    "resources.lead": "The published data every analysis relies on: which release is in use, and how to install a new one.",
     "resources.refresh": "Refresh",
     "resources.catalog": "Resource registry",
     "resources.register": "Register a resource",
@@ -3123,13 +4846,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.registered": "Resource candidate registered.",
     "resources.qualificationResult": "Qualification result",
     "resources.qualificationBlocked": "Qualification failed. Resolve the listed blockers.",
-    "resources.qualificationRunning": "Qualification is running on the analysis worker. This page checks it every 15 seconds.",
+    "resources.qualificationRunning": "The check is running. This page looks for the result every 15 seconds.",
     "resources.approvalRequested": "Approval request created.",
     "resources.approvalDecided": "Approval decision recorded.",
     "resources.activated": "Resource activation requested.",
     "resources.apiUnavailable": "The resource API could not be reached.",
     "resources.lifecycleNote": "Register → stage → qualify → approve → activate",
-    "resources.stagingGap": "HTTPS staging requires an allowlisted publisher, SHA-256 and release size.",
+    "resources.stagingGap": "A download needs three things from the publisher: an allowed address, the file fingerprint (SHA-256) and the file size.",
     "resources.profiles": "Built-in analysis profiles",
     "resources.profileHelp": "Profiles define the capabilities each analysis requires.",
     "resources.requiredCapabilities": "Required capabilities",
@@ -3165,20 +4888,23 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.toolchainProfile": "Scientific execution profile",
     "workspace.toolchainUnavailable": "Unable to load deployment profiles · the configured default will be used",
     "workspace.toolchainDefault": "Deployment default",
+    "workspace.pipelineName": "SIRALOOM Germline SNV/Indel Pipeline",
+    "workspace.pipelineValidated": "The same pipeline is used for every case. Your laboratory validates it with samples of its own.",
+    "workspace.technicalDetails": "Technical details",
     "workspace.assayProfile": "Laboratory assay QC profile",
     "workspace.noClinicalAssay": "No assay selected · analytical evaluation only",
     "workspace.assayQcGateNotice": "Report sign-out requires an active assay profile and a PASS QC assessment.",
-    "workspace.preflightTitle": "Resource preflight",
-    "workspace.preflightBlocked": "Blocked before dispatch",
+    "workspace.preflightTitle": "Check of the reference data",
+    "workspace.preflightBlocked": "Not started: something is missing",
     "workspace.preflightReady": "Resource plan ready",
     "workspace.preflightDetails": "Inspect stage readiness and selected resources",
     "workspace.preflightIssues": "Resource issues",
-    "workspace.preflightNoIssues": "No resource issues were returned by preflight.",
+    "workspace.preflightNoIssues": "All reference data needed is ready.",
     "workspace.profileWes38": "Standard WES · GRCh38",
     "workspace.profileWgs38": "Standard WGS · GRCh38",
     "workspace.profileWes37": "Standard WES · GRCh37",
     "workspace.files": "Case files",
-    "workspace.filesLead": "Input and generated files with build, validation status, size and SHA-256.",
+    "workspace.filesLead": "The files you gave and the files SIRALOOM made.",
     "workspace.refreshFiles": "Refresh files",
     "workspace.noFiles": "No files are registered for this case yet.",
     "workspace.downloadArtifact": "Download",
@@ -3214,17 +4940,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.stagingPolicy": "Remote staging: approved public HTTPS releases only.",
     "resources.observedSize": "Observed size",
     "resources.observedSha256": "Observed SHA-256",
-    "workspace.capacityPreflight": "Storage capacity preflight",
+    "workspace.capacityPreflight": "Check of the free disk space",
     "workspace.capacityEstimate": "Estimated capacity needed",
-    "workspace.capacityNotConfigured": "Capacity preflight not configured.",
+    "workspace.capacityNotConfigured": "The check of the free disk space is off.",
     "workspace.capacityReservationNotProvided": "Estimate only; space is not reserved.",
     "workspace.availableStorage": "Available",
     "workspace.totalStorage": "Total",
     "workspace.storageCapacityIssue": "Capacity issue",
     "resources.storageCapacity": "Deployment storage capacity",
     "resources.uploadLimit": "Configured upload limit",
-    "resources.capacityPreflightEnabled": "Analysis capacity preflight enabled",
-    "resources.capacityPreflightDisabled": "Analysis capacity preflight is disabled",
+    "resources.capacityPreflightEnabled": "Disk space is checked before each analysis",
+    "resources.capacityPreflightDisabled": "Disk space is not checked before an analysis",
     "resources.totalStorage": "Total",
     "resources.usedStorage": "Used",
     "resources.freeStorage": "Free",
@@ -3284,7 +5010,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.referenceGenome": "الجينوم المرجعي",
     "cases.validationUploadHelp": "يتم التحقق مقابل الملف المرفوع.",
     "cases.supportedFiles": "المدعوم:",
-    "cases.originalArtifact": "يُحفظ الملف الأصلي ويُسجَّل SHA-256.",
+    "cases.originalArtifact": "يُحفظ الملف الأصلي دون تغيير.",
     "cases.indexPairing": "الاقتران المتوقع:",
     "cases.indexExtension": ".tbi أو .csi",
     "cases.readyCheckHelp": "راجع الحالة قبل التحليل.",
@@ -3307,14 +5033,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.messageEvaluate": "تم تقييم قابلية الإبلاغ. القرارات النهائية تتطلب مراجعة معتمدة.",
     "reports.messageReason": "سبب مراجعة قابلية الإبلاغ مطلوب.",
     "reports.messageFinalized": "تم اعتماد قرار قابلية الإبلاغ وتسجيله في سجل التدقيق.",
-    "reports.messageGenerate": "تم إنشاء أثر تقرير غير قابل للتغيير كمسودة.",
+    "reports.messageGenerate": "أُنشئت المسودة. افتح ملف PDF وراجعه ثم وقّعه أدناه.",
     "reports.messageFinalize": "تم تسجيل الاعتماد. يحل التقرير النهائي الجديد محل النسخة السابقة.",
     "reports.messageSignoutReason": "استخدم حقل سبب المراجعة لتوقيع التقرير.",
     "reports.messageErrorEvaluate": "تعذر تقييم قابلية الإبلاغ.",
     "reports.messageErrorGenerate": "تعذر إنشاء التقرير.",
     "reports.messageErrorFinalize": "فشل اعتماد التقرير النهائي.",
     "reports.messageRefreshFailed": "اكتمل الإجراء؛ تعذر تحديث الحالة.",
-    "cases.refresh": "تحديث الحالات",
+    "cases.refresh": "تحديث",
     "cases.orgHelp": "تُنشأ ضمن مؤسستك.",
     "cases.specimenHelp": "سجّل العينة الخاصة بملف VCF هذا.",
     "cases.uploadHelp": "VCF · VCF.GZ · VCF.BGZ",
@@ -3348,7 +5074,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.chooseIndex": "اختر ‎.tbi أو ‎.csi",
     "cases.expectedPairing": "الاقتران المتوقع: ",
     "cases.validationPassed": "تم التحقق من ملف VCF الأساسي وتأكيد إصدار الجينوم.",
-    "cases.eyebrow": "SIRALOOM VARIANT · إدخال الحالة",
+    "cases.eyebrow": "إدخال الحالة",
     "cases.title": "الحالات",
     "cases.lead": "استقبال الحالة والعينة وملف VCF.",
     "cases.back": "العودة إلى لوحة المعلومات",
@@ -3371,7 +5097,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.typeUnspecified": "النوع غير محدد",
     "cases.upload": "رفع مجموعة بيانات المتغيرات",
     "cases.reference": "الجينوم المرجعي",
-    "cases.index": "إضافة فهرس tabix/CSI",
+    "cases.index": "إضافة ملف الفهرس (.tbi أو .csi)",
     "cases.ready": "مراجعة الإدخال",
     "cases.caseState": "حالة الحالة",
     "cases.readyAnalysis": "جاهز للتحليل",
@@ -3383,7 +5109,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.other": "أخرى",
     "cases.case": "الحالة",
     "cases.specimenLabel": "العينة",
-    "cases.build": "البناء",
+    "cases.build": "إصدار الجينوم",
     "cases.primaryValidation": "التحقق الأساسي",
     "cases.indexLabel": "الفهرس",
     "cases.validatedSuccessfully": "تم التحقق بنجاح.",
@@ -3414,7 +5140,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.rationale": "مبررات المراجع",
     "reports.finalize": "اعتماد قابلية الإبلاغ نهائيًا",
     "reports.versions": "إصدارات التقرير",
-    "reports.lineage": "سلسلة نسب التقرير غير القابلة للتغيير",
+    "reports.lineage": "المسودات والتقارير الموقعة",
     "reports.noReports": "لم يتم إنشاء تقارير",
     "reports.reportHelp": "أنشئ مسودة سريرية أو تحليلية.",
     "reports.pdf": "PDF",
@@ -3434,8 +5160,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "audit.openCases": "فتح الحالات",
     "audit.timeline": "الخط الزمني",
     "audit.eventsNone": "لا توجد أحداث تدقيق",
-    "audit.selectHelp": "اختر حالة تحتوي على نشاط محفوظ.",
-    "review.eyebrow": "SIRALOOM VARIANT · المراجعة السريرية",
+    "audit.selectHelp": "اختر حالة لها نشاط مسجل.",
+    "review.eyebrow": "المراجعة السريرية",
     "review.title": "مساحة التفسير السريري",
     "review.lead": "النمط الظاهري والعائلة والأدلة والتصنيف وقابلية الإبلاغ لكل متغير.",
     "review.open": "فتح مساحة المتغيرات",
@@ -3445,12 +5171,617 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.reportability": "قابلية الإبلاغ",
     "review.refresh": "تحديث قائمة المراجعة السريرية",
     "review.queue": "قائمة المراجعة السريرية",
+    "review.awaiting": "بانتظار تصنيفك",
+    "review.awaitingHelp": "لم يُسجَّل تصنيف لهذه المتغيرات لأن القرار يحتاج إلى شخص. التصنيف المعروض هو ما تشير إليه المعايير حتى الآن ولا يُحفظ.",
+    "review.suggested": "مقترح",
+    "review.suggestedNone": "لا يمكن الجمع آلياً",
+    "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "storage.title": "المساحة الحرة على خادمكم",
+    "storage.noQuota": "هذا تخزين مختبركم الخاص، ولا يضع SIRALOOM حصة عليه.",
+    "storage.checkOn": "قبل كل رفع وكل تحليل يتحقق فقط من وجود مساحة حرة كافية، حتى لا يمتلئ القرص أثناء العمل.",
+    "storage.checkOff": "فحص المساحة الحرة قبل الرفع أو التحليل متوقف.",
+    "review.steps": "خطوات المراجعة",
+    "review.step.patient": "المريض والعائلة",
+    "review.step.evidence": "الأدلة",
+    "review.step.criteria": "المعايير والتصنيف",
+    "review.step.decision": "القرار",
+    "review.step.all": "الكل في صفحة واحدة",
+    "review.stepBack": "رجوع",
+    "review.stepNext": "التالي:",
+    "review.filterList": "تصفية القائمة",
+    "dataSources.installAll": "تثبيت كل الملفات الموجودة",
+    "dataSources.installAllHelp": "ملفات موجودة وجاهزة للتثبيت:",
+    "dataSources.approveAll": "اعتماد الكل واستخدامه",
+    "dataSources.approveAllHelp": "فُحصت وتنتظر مدير المختبر. اقرأ نتائج كل فحص أدناه، ثم اعتمدها معًا:",
+    "dataSources.lookAtFirst": "هذه تحتاج إلى قرار منفصل لأن الفحص ترك سؤالًا:",
+    "settings.set": "حدده مختبركم",
+    "settings.default": "القيمة القياسية",
+    "settings.tab.people": "الأشخاص",
+    "settings.tab.interpretation": "التفسير",
+    "settings.tab.files": "الملفات والقراءات",
+    "settings.tab.security": "الوصول والاعتماد",
+    "settings.tab.reports": "التقرير",
+    "settings.tab.connections": "البريد وLIMS",
+    "settings.tab.about": "عن هذا التثبيت",
+    "common.comma": "،",
+    "workspace.fromFile": "كما في الملف",
+    "workspace.fileMadeWith": "إصدار الجينوم في الملف",
+    "integration.directorApproves": "يعتمد مدير المختبر هذا الجزء.",
+    "review.asideChooseYourself": "{n} منها يُرجح أن يُتلف البروتين (توقف أو انزياح إطار أو موقع تضفير). لا تُغلق دفعة واحدة: انظر في كل منها ثم حدده.",
+    "caseTabs.stillRunning": "التحليل ما زال جاريًا. المعروض هنا غير مكتمل: قد تنقص تكرارات أو تصنيفات ClinVar أو متغيرات. لا تتخذ قرارًا بعد.",
+    "caseTabs.notFinished": "لم يكتمل هذا التحليل. المعروض هنا غير مكتمل.",
+    "caseTabs.nowFinished": "انتهى التحليل.",
+    "caseTabs.showResults": "عرض النتائج الكاملة",
+    "casePanels.title": "لوحات الجينات لهذه الحالة (اختياري)",
+    "casePanels.help": "مع لوحة تُفسَّر جيناتها فقط، وبدونها تُفسَّر جميع الجينات.",
+    "casePanels.none": "لا توجد لوحات بعد. أضفها في صفحة لوحات الجينات.",
+    "cases.specimenSaved": "سُجلت العينة.",
+    "cases.patientSpecimen": "عينة المريض",
+    "cases.patientSpecimenHelp": "الشخص الذي يخصه التقرير. يُربط الأقارب الموجودون في الملف نفسه في تبويب العائلة.",
+    "policies.directorOnly": "لا يغيّر الإعدادات التالية إلا مدير المختبر.",
+    "generalRules.title": "القواعد العامة",
+    "generalRules.lead": "تُستخدم هذه القواعد لكل جين ليست له قواعد من لجنة خبراء ClinGen. قرأ SIRALOOM الأرقام من المنشورات المذكورة بجانبها. قارنها بإجراء العمل المعتمد لديكم ثم اعتمدها.",
+    "generalRules.notApproved": "غير معتمدة بعد",
+    "generalRules.rule": "القاعدة",
+    "generalRules.inUse": "المستخدم الآن",
+    "generalRules.published": "يُستخدم بعد الاعتماد",
+    "generalRules.source": "المصدر",
+    "generalRules.atLeast": "مع ما لا يقل عن",
+    "generalRules.alleles": "أليل مرصود",
+    "generalRules.about.BA1": "شائع جدًا بحيث لا يسبب مرضًا نادرًا: حميد",
+    "generalRules.about.PM2": "غائب أو نادر جدًا في السكان",
+    "generalRules.about.PP3": "درجة التنبؤ تشير إلى ضرر (تغير حمض أميني)",
+    "generalRules.about.BP4": "درجة التنبؤ تشير إلى عدم وجود أثر (تغير حمض أميني)",
+    "generalRules.pm2Frequency": "أعلى تكرار (%)",
+    "generalRules.pm2Alleles": "أقل عدد من الأليلات المرصودة",
+    "generalRules.pm2Own": "لا يذكر ClinGen رقمًا هنا. الأرقام المعروضة اختيار شائع: استبدلها بأرقام إجراء العمل لديكم.",
+    "generalRules.others": "تعمل PS1 وPM4 وPM5 دون رقم. وتستخدم PVS1 وPP2 وBP1 وBS2 وPM1 قوائم الجينات في إعدادات مساحة العمل. لا يوجد رقم عام لـ BS1، فيبقى للمراجع ما لم تُدخل رقمًا أدناه. وكل ما عدا ذلك يقرره المراجع.",
+    "generalRules.approve": "اعتماد القواعد العامة",
+    "generalRules.done": "اعتُمدت القواعد العامة، وتستخدمها التحاليل الجديدة.",
+    "specs.allTitle": "جميع مجموعات القواعد وتغيير رقم واحد",
+    "specs.from": "من",
+    "specs.to": "إلى",
+    "specs.addInterval": "إضافة نطاق",
+    "specs.yes": "نعم",
+    "nav.manual": "دليل الاستخدام",
+    "reads.open": "فتح القراءات",
+    "reads.title": "القراءات الخام",
+    "reads.blocked": "منع المتصفح النافذة الجديدة. اسمح بالنوافذ لهذه الصفحة.",
+    "reads.igv": "أُرسل إلى IGV على هذا الحاسوب. يجب أن يكون IGV مفتوحًا ومحمّلًا فيه ملف BAM أو CRAM لهذا المريض.",
+    "reads.failed": "تعذّر فتح القراءات.",
+    "policies.readViewer": "فتح القراءات الخام",
+    "policies.readViewerDefault": "الافتراضي: برنامج IGV Desktop على حاسوب المستخدم.",
+    "policies.readViewerHelp": "أدخل عنوان العارض الخاص بكم، أو عنوان IGV مع ملف المريض. يملأ SIRALOOM هذه الحقول:",
+    "policies.readViewerAddress": "العنوان (فارغ: IGV Desktop)",
+    "policies.approveReadViewer": "اعتماد العارض",
+    "cases.movedTitle": "نُقل من GRCh37 إلى GRCh38",
+    "cases.movedExplain": "أُنشئ هذا الملف بإصدار الجينوم الأقدم. نقله SIRALOOM إلى GRCh38 لأن جميع القواعد وقواعد البيانات تستخدم GRCh38. يُحتفظ بالملف الأصلي.",
+    "cases.movedCount": "نُقل",
+    "cases.movedReference": "مطابق لـ GRCh38، فلم يعد متغيرًا",
+    "cases.movedAside": "لم يُنقل ولم يُفسَّر",
+    "cases.movedUnseen": "للجينات المهمة اطلب ملف GRCh38 إن أمكن: بعض المواضع لا تُرى إلا فيه.",
+    "cases.movedOriginal": "تنزيل الملف الأصلي",
+    "cases.movedAsideFile": "تنزيل المتغيرات التي لم تُنقل",
+    "cases.build37Help": "تُنقل ملفات GRCh37 إلى GRCh38 تلقائيًا. يستغرق ذلك بضع دقائق للجينوم.",
+    "account.email": "رسائل البريد الإلكتروني",
+    "account.emailHelp": "يمكن لـ SIRALOOM مراسلتك عندما يجهز تحليل أو يتوقف، أو ينتظر تقرير التوقيع، أو يحتاج أمر إلى انتباه. لا تحتوي الرسائل على بيانات المرضى: فقط عدد الرسائل المنتظرة ورابط.",
+    "account.emailNotSetUp": "لم يُعدّ مختبرك البريد الإلكتروني بعد. تظهر الرسائل داخل SIRALOOM فقط.",
+    "account.emailWanted": "راسلني بالبريد الإلكتروني",
+    "account.emailOn": "ستصلك رسائل بريد إلكتروني.",
+    "account.emailOff": "لن تصلك رسائل بريد إلكتروني بعد الآن.",
+    "settings.emailTitle": "رسائل البريد الإلكتروني",
+    "settings.emailState": "البريد الإلكتروني معدّ. أرسل رسالة تجريبية إلى عنوانك.",
+    "settings.emailMissing": "البريد الإلكتروني غير معدّ. يملأ فريق تقنية المعلومات SMTP_HOST وMAIL_FROM في ملف إعدادات التثبيت.",
+    "settings.emailTest": "أرسل إليّ رسالة تجريبية",
+    "settings.emailSent": "قبل خادم البريد الرسالة التجريبية إلى",
+    "nav.erasures": "محو بيانات مريض",
+    "erase.kicker": "الخصوصية",
+    "erase.title": "محو بيانات مريض",
+    "erase.intro": "قد يطلب المريض إزالة بياناته. تزيل هذه الصفحة حالة واحدة بالكامل: العينات والملفات والتحاليل والقرارات والتقارير والرسائل. لا يمكن التراجع عن ذلك.",
+    "erase.law": "قبل المحو: في بلدان كثيرة يجب على المختبر حفظ التقارير الموقعة لعدة سنوات، حتى إذا طلب المريض الإزالة. اسأل المسؤول عن حماية البيانات في مختبرك.",
+    "erase.elsewhere": "لا يستطيع SIRALOOM إزالة النسخ خارجه: نسخك الاحتياطية وملفات التسلسل الأصلية ونظام LIMS والتقارير المرسلة. أزلها أيضًا.",
+    "erase.noCase": "افتح الحالة أولًا ثم عد إلى هذه الصفحة.",
+    "erase.case": "الحالة المراد محوها",
+    "erase.analyses": "التحاليل",
+    "erase.files": "الملفات",
+    "erase.signed": "التقارير الموقعة",
+    "erase.working": "ما زال تحليل لهذه الحالة يعمل. ألغه أولًا.",
+    "erase.type": "اكتب معرّف الحالة للتأكيد",
+    "erase.why": "لماذا تُمحى؟",
+    "erase.choose": "اختر…",
+    "erase.passwordHelp": "أدخل كلمة مرورك مرة أخرى لتأكيد هويتك.",
+    "erase.button": "محو هذه الحالة نهائيًا",
+    "erase.started": "بدأ المحو. تُظهر القائمة أدناه متى ينتهي.",
+    "erase.list": "إثبات الحالات الممحوة",
+    "erase.listHelp": "لا تذكر القائمة شيئًا عن المريض. للتحقق من حالة، اكتب معرّفها.",
+    "erase.check": "هل مُحيت هذه الحالة؟ (المعرّف)",
+    "erase.find": "تحقق",
+    "erase.none": "لم يُعثر على حالة ممحوة.",
+    "erase.when": "التاريخ",
+    "erase.who": "بواسطة",
+    "erase.state": "الحالة",
+    "erase.removed": "ما أُزيل",
+    "erase.rows": "سجل",
+    "erase.filesWord": "ملف",
+    "erase.entries": "قيد تدقيق أُفرغ",
+    "erase.failed": "لم ينجح ذلك. حاول مرة أخرى.",
+    "signing.password": "كلمة مرورك",
+    "signing.passwordHelp": "أدخل كلمة مرورك مرة أخرى: إنها توقيعك على هذا التقرير.",
+    "account.kicker": "شخصي",
+    "account.title": "حسابي",
+    "account.failed": "لم ينجح ذلك. حاول مرة أخرى.",
+    "account.passwordsDiffer": "كلمتا المرور الجديدتان غير متطابقتين.",
+    "account.passwordChanged": "تم تغيير كلمة المرور. سُجّل خروج الأجهزة الأخرى.",
+    "account.secondOn": "فُعّلت الخطوة الثانية. احفظ رموز الاسترداد في مكان آمن.",
+    "account.secondOffDone": "أُوقفت الخطوة الثانية.",
+    "account.secondRequired": "يطلب مختبرك خطوة ثانية لتسجيل الدخول. أعدّها هنا؛ تُفتح الصفحات الأخرى بعد ذلك.",
+    "account.external": "تسجّل الدخول عبر نظام الدخول الخاص بمختبرك. تُدار كلمة المرور والخطوة الثانية هناك.",
+    "account.password": "تغيير كلمة المرور",
+    "account.current": "كلمة المرور الحالية",
+    "account.new": "كلمة المرور الجديدة",
+    "account.again": "كلمة المرور الجديدة مرة أخرى",
+    "account.change": "تغيير كلمة المرور",
+    "account.second": "الخطوة الثانية لتسجيل الدخول",
+    "account.secondHelp": "بعد كلمة المرور يطلب SIRALOOM ستة أرقام من تطبيق مصادقة على هاتفك (مثل Google Authenticator أو Microsoft Authenticator أو Aegis). عندئذ لا تكفي كلمة مرور مسروقة وحدها. لا حاجة إلى الإنترنت.",
+    "account.isOn": "مفعّلة",
+    "account.isOff": "متوقفة",
+    "account.codesLeft": "رموز الاسترداد المتبقية",
+    "account.recovery": "رموز الاسترداد",
+    "account.recoveryHelp": "يعمل كل رمز مرة واحدة بدل الهاتف. تظهر الآن فقط: اطبعها أو احفظها في مكان آمن.",
+    "account.setUp": "إعداد الخطوة الثانية",
+    "account.scan": "امسح هذه الصورة بتطبيق المصادقة.",
+    "account.enter": "أدخل الأرقام الستة التي يعرضها التطبيق.",
+    "account.qr": "رمز QR لتطبيق المصادقة",
+    "account.byHand": "لا يمكنك المسح؟ اكتب هذا المفتاح في التطبيق:",
+    "account.code": "الرمز من تطبيق المصادقة",
+    "account.codeOrRecovery": "أو أحد رموز الاسترداد إذا لم يكن الهاتف معك.",
+    "account.switchOn": "تفعيل",
+    "account.switchOff": "إيقاف",
+    "policies.signIn": "تسجيل الدخول وتوقيع التقارير",
+    "policies.signInDefault": "الافتراضي: تُطلب كلمة المرور مرة أخرى عند توقيع التقرير، والخطوة الثانية لتسجيل الدخول اختيار شخصي.",
+    "policies.passwordAtSigning": "طلب كلمة المرور مرة أخرى عند توقيع التقرير",
+    "policies.secondRequired": "الخطوة الثانية لتسجيل الدخول مطلوبة من الجميع (تطبيق مصادقة)",
+    "policies.approveSignIn": "اعتماد قواعد الدخول",
+    "quality.identical": "التطابق في النسختين",
+    "policies.scopeUtr": "المرشحات السريرية والمناطق غير المترجمة (5' و3' UTR)",
+    "policies.readLimits": "حدود الاستدعاءات الضعيفة",
+    "policies.readLimitsDefault": "لا توجد حدود خاصة بالمختبر: تُستخدم حدود gnomAD المنشورة. يحصل الاستدعاء الأدنى من الحد على تنبيه ولا يُحذف أبدًا.",
+    "policies.readDepth": "أقل عدد للقراءات",
+    "policies.readDepthOne": "أقل عدد للقراءات على نسخة واحدة (X وY لدى الذكور)",
+    "policies.readQuality": "أقل جودة للنمط الجيني (GQ)",
+    "policies.readFraction": "أقل حصة من القراءات لاستدعاء متغاير الزيجوت (0 إلى 0.5)",
+    "policies.approveReadLimits": "اعتماد الحدود",
+    "review.reads": "القراءات (المريض)",
+    "review.readsOf": "قراءة تحمل المتغير",
+    "policies.lofClinGen": "تنشر ClinGen هذه القائمة مجانًا:",
+    "policies.lofClinGenHelp": "تُحمَّل الجينات التي تتوفر لها أدلة كافية على أن فقدان نسخة واحدة يسبب المرض (الدرجة 3). راجع القائمة ثم اعتمدها.",
+    "policies.lofRecessive": "تحميل جينات الأمراض المتنحية أيضًا (الدرجة 30). تمنح ClinGen هذه الدرجة بحسب نمط الوراثة لا بحسب فقدان الوظيفة: راجعها.",
+    "policies.lofNone": "لم يوجد في الملف أي جين بهذه الدرجة.",
+    "integration.onlyProblems": "الرسائل التي بها مشكلة فقط",
+    "integration.noProblems": "لا توجد رسالة بها مشكلة.",
+    "order.cancelled": "أُلغي الطلب",
+    "order.cancelledOn": "ألغى المستشفى هذا الطلب في",
+    "order.cancelReason": "السبب المذكور:",
+    "order.cancelledHelp": "لن يبدأ أي تحليل لهذه الحالة ولن يُوقَّع أي تقرير. لا يُوقَف تحليل قيد التشغيل؛ يمكنك إلغاؤه في صفحة التحليل.",
+    "order.continue": "متابعة الحالة",
+    "order.continueAsk": "لماذا يتابع المختبر رغم إلغاء الطلب؟ يُحفظ السبب في سجل التدقيق.",
+    "integration.connection": "اتصال هذا التثبيت",
+    "integration.line": "الخط المباشر لطلبات HL7 v2 (MLLP)",
+    "integration.lineOff": "متوقف. لاستخدامه يضبط مسؤول النظام LIMS_MLLP_PORT وLIMS_MLLP_KEY وLIMS_MLLP_ALLOWED_SOURCES في ملف إعدادات الخادم.",
+    "integration.lineAnswers": "يعمل، المنفذ",
+    "integration.lineSilent": "مُشغَّل لكنه لا يستجيب، المنفذ",
+    "integration.lineKeyInvalid": "مفتاح التكامل مفقود أو ملغى: تُرفض الطلبات.",
+    "integration.lineFrom": "يقبل الطلبات من",
+    "integration.lineEncrypted": "مشفّر (TLS)",
+    "integration.linePlain": "غير مشفّر: استخدمه داخل شبكة المختبر فقط",
+    "integration.resultHosts": "يجوز إرسال النتائج الموقّعة إلى",
+    "integration.resultHostsNone": "لا يوجد جهاز بعد (INTEGRATION_RESULT_ALLOWED_HOSTS فارغ)",
+    "workspace.preparingStep": "قيد التحضير: يجري تسجيل المتغيرات",
+    "workspace.reanalysisEarlier": "إشعارات سابقة لهذه الحالة",
+    "workspace.reanalysisCoversAll": "إعادة تحليل واحدة تستخدم كل البيانات الحالية، وتجيب عن هذه الإشعارات أيضًا.",
+    "integration.changeCodes": "تعديل القائمة الحالية",
+    "integration.removeCode": "إزالة",
+    "dataSources.replaced": "إصدارات مستبدلة ما زالت على القرص",
+    "dataSources.replacedHelp": "يحتفظ SIRALOOM بنسخته من كل إصدار. يمكن حذف إصدار مستبدل لتوفير مساحة على القرص. يبقى ملفك الأصلي وكل النتائج السابقة. لاستخدام الإصدار مرة أخرى، ثبّته من جديد.",
+    "dataSources.replacedInUse": "استخدم هذا الإصدار تحليل غير مكتمل خلال آخر 30 يومًا.",
+    "dataSources.removeFiles": "حذف الملفات",
+    "dataSources.removeReason": "السبب (10 أحرف على الأقل)",
+    "dataSources.removeConfirm": "احذف هذه الملفات",
+    "dataSources.freed": "المساحة المحررة:",
+    "reanalysis.search": "ابحث عن حالة",
+    "reanalysis.searchButton": "بحث",
+    "reanalysis.waitingCount": "بانتظار القرار",
+    "reanalysis.shownCount": "معروضة",
+    "reanalysis.more": "عرض المزيد",
+    "review.familyPending": "ما زالت نتائج الأقارب قيد القراءة. انتظرها قبل اتخاذ القرار: الوراثة غير معروفة بعد.",
+    "triage.familyPending": "ما زالت نتائج الأقارب قيد القراءة. لا تعرف هذه القائمة بعد أي المتغيرات موروثة وأيها جديدة. ستُحدَّث تلقائيًا عندما تصبح جاهزة.",
+    "triage.familyFailed": "تعذرت قراءة نتائج الأقارب. لا تستخدم هذه القائمة بيانات العائلة.",
+    "triage.openFamily": "افتح صفحة العائلة",
+    "review.followupDone": "تمّ التنفيذ",
+    "review.followupCancel": "إلغاء الخطة",
+    "review.followupChanged": "تم تحديث خطة المتابعة.",
+    "triage.parentsDoNotFit": "أنماط المريض الجينية لا تتوافق مع الوالدين المسجلين. قد تكون عينة قد بُدّلت، أو أن شخصًا في شجرة العائلة ليس الوالد البيولوجي. لا تعتمد على \"متغير جديد\" أو \"متغير من كل والد\" قبل حل ذلك.",
+    "candidates.part.known": "متغير معروف",
+    "facts.classification": "التصنيف",
+    "facts.reviewStatus": "حالة المراجعة",
+    "facts.condition": "الحالة المرضية",
+    "facts.submitter": "الجهة المقدِّمة",
+    "facts.hgmdClass": "فئة HGMD",
+    "facts.rankscore": "درجة الترتيب",
+    "facts.accession": "رقم السجل",
+    "facts.disease": "المرض",
+    "facts.inheritance": "نمط الوراثة",
+    "facts.validity": "صحة علاقة الجين بالمرض",
+    "facts.diseaseId": "رقم المرض",
+    "facts.panel": "لجنة الخبراء",
+    "facts.matches": "أعراض المريض التي تنتمي إلى هذا المرض",
+    "facts.noMatches": "لا يوجد أي من الأعراض المسجلة ضمن هذا المرض.",
+    "sourceUse.title": "ما قدّمه كل مصدر",
+    "sourceUse.help": "عدد الأسئلة عن المتغيرات المرشحة وجيناتها التي وُجهت إلى كل مصدر، وعدد ما أمكنه الإجابة عنه.",
+    "sourceUse.source": "المصدر",
+    "sourceUse.asked": "الأسئلة",
+    "sourceUse.answered": "الإجابات",
+    "sourceUse.USED": "مستخدم",
+    "sourceUse.NOT_ASKED": "لم يُسأل",
+    "sourceUse.NO_ANSWER": "لا إجابة",
+    "sourceUse.FAILED": "فشل",
+    "review.databases": "ClinVar / HGMD",
+    "review.databasesNone": "هذا المتغير غير موجود في ClinVar أو في أي قاعدة بيانات متغيرات أخرى مثبتة.",
+    "review.singleSubmissions": "التقديمات الفردية",
+    "review.gateNotAssessed": "لم يُقيَّم بعد",
+    "common.fingerprint": "بصمة الملف (تثبت أن الملف لم يتغير)",
+    "review.secondaryPolicyNeeded": "أدخل اسم وإصدار سياسة مختبركم للنتائج الثانوية لحفظ القرار.",
+    "policies.ranking": "ترتيب الجينات حسب علامات المريض (Exomiser)",
+    "policies.rankingHelp": "المعرفة التي يقارنها Exomiser بالمريض. جميع الأنواع: خرج عدد أقل من جينات المرض عن المراتب العشر الأولى لدى 100 مريض في اختبارنا. بيانات الإنسان فقط: عدد أكبر من جينات المرض في المرتبة الأولى، والنتيجة الأفضل في دراسة منشورة على 386 مريضًا. تحقق من الاختيار باستخدام حالاتكم المحلولة.",
+    "policies.rankingDefault": "جميع الأنواع (الافتراضي).",
+    "policies.rankingMode": "المعرفة المستخدمة",
+    "policies.rankingAll": "جميع الأنواع: الإنسان والفأر والسمك",
+    "policies.rankingHuman": "بيانات الإنسان فقط",
+    "policies.approveRanking": "اعتماد ترتيب الجينات",
+    "operations.otherRoles": "هذه الصفحة لمدير المختبر والمسؤول وأخصائي المعلوماتية الحيوية وعالم المختبر.",
+    "resources.checkFirst": "شغّل التأهيل أولاً: لا يوجد فحص ناجح لهذا الإصدار برقم النسخة هذا.",
+    "review.fStatus": "الحالة",
+    "review.fMethod": "الطريقة",
+    "review.fResult": "النتيجة",
+    "review.fLaboratory": "المختبر",
+    "review.fAccession": "رقم القيد",
+    "review.fAction": "الإجراء",
+    "review.fDue": "تاريخ الاستحقاق",
+    "review.fPolicy": "سياسة المختبر",
+    "review.fPolicyVersion": "إصدار السياسة",
+    "review.fConsent": "موافقة المريض",
+    "review.fDisposition": "القرار",
+    "review.fStrength": "قوة المعيار",
+    "reports.decisionCount": "القرارات",
+    "reports.reportableCount": "للإبلاغ",
+    "review.unconfirmed": "معبأة ولكن لم تُؤكَّد، لذلك لا تُحتسب في التصنيف:",
+    "review.unconfirmedAsk": "هل تعتمد التصنيف بدونها؟",
+    "pedigree.genotypesMerged": "جُمعت ملفات العائلة معًا (دمج) ولم يُجرَ لها استدعاء مشترك. عندما لا يوجد سجل لأحد الأقارب فهذا يعني أن الموضع لم يُفحص: يعرضه SIRALOOM على أنه غير مفحوص، وليس على أنه «لا يحمله». لتقييم المتغيرات المستجدة والانعزال العائلي اطلب ملفًا باستدعاء مشترك.",
+    "pedigree.genotypesNotExamined": "مواضع لم تُفحص لدى الأقارب",
+    "quality.recordsSplit": "تحتوي بعض السجلات على أكثر من تغيير؛ كل تغيير متغير مستقل، لذلك يزيد عدد المتغيرات على عدد السجلات.",
+    "phenotypeIntake.orderSection": "من طلب الفحص",
+    "phenotypeIntake.orderHelp": "وصلت مع الطلب من نظام المختبر. اقبل العلامة لتسجيلها؛ لا يستخدم التحليل إلا العلامات المسجّلة.",
+    "phenotypeIntake.orderDiagnoses": "التشخيصات في الطلب",
+    "cases.specimenUnnamed": "عينة الطلب (بلا معرّف)",
+    "cases.completeOrdered": "سجّل الطلب القادم من نظام المختبر هذه العينة. أدخل معرّفها واسم العينة المستخدم في ملف VCF.",
+    "cases.completeSpecimen": "احفظ العينة",
+    "review.openLofList": "افتح قائمة الجينات",
+    "quality.checkGate": "تحقق من بوابة الجودة",
+    "workspace.signElsewhere": "هذا التقرير مسودة. تُقرأ وتُوقّع في تبويب قابلية الإبلاغ.",
+    "workspace.openReportability": "افتح تبويب قابلية الإبلاغ",
+    "caseTabs.onlyPanel": "يفسر هذا التحليل جينات هذه اللوحة فقط:",
+    "caseTabs.onlyPanelHelp": "توجد المتغيرات في الجينات الأخرى في تبويب المتغيرات مع الإشارة إلى أنها خارج اللوحة.",
+    "caseTabs.changed.GENE_PANEL": "لوحة الجينات",
+    "policies.basis": "الأساس (تقييم المختبر)",
+    "policies.criteriaForGene": "المعايير التي يمكن اقتراحها لهذا الجين",
+    "policies.code.PP2": "المتغيرات مغلوطة المعنى سبب شائع ونادرًا ما تكون حميدة",
+    "policies.code.BP1": "تسبب المرضَ أساسًا التغيرات البتّارة",
+    "policies.code.BS2": "يوجد لدى بالغين أصحاء مع أن المرض يبدأ مبكرًا",
+    "policies.code.PM1": "يقع التغير في منطقة حرجة من البروتين",
+    "policies.pp2bp1": "يتعارض PP2 مع BP1.",
+    "policies.bs2Inheritance": "نمط الوراثة لـ BS2",
+    "policies.bs2AR": "متنحٍ: تُحسب الحالات متماثلة الزيجوت",
+    "policies.bs2AD": "سائد: تُحسب الحالات متغايرة الزيجوت",
+    "policies.bs2Minimum": "عدد الحاملين الأصحاء المطلوب",
+    "policies.pm1Regions": "مناطق البروتين في نسخة MANE Select، واحدة في كل سطر: البداية-النهاية الاسم",
+    "policies.listWaiting": "قائمة جديدة تنتظر الاعتماد أدناه",
+    "policies.listApproved": "القائمة المعتمدة",
+    "policies.findGene": "ابحث عن جين",
+    "policies.findMore": "اكتب اسم الجين للعثور على البقية.",
+    "panels.genesStored": "جينًا",
+    "panels.renamed": "أسماء قديمة استُبدلت",
+    "panels.removedFromCase": "أُزيلت اللوحة من الحالة. تحتفظ التحليلات السابقة باللوحة التي أُجريت بها.",
+    "panels.currentCase": "الحالة المفتوحة",
+    "panels.greenOfAll": "الجينات المستخدمة / في اللوحة",
+    "panels.ownPanel": "لوحة المختبر",
+    "panels.removeFromCase": "إزالة من هذه الحالة",
+    "panels.showGenes": "عرض الجينات",
+    "panels.level3": "مستخدمة (أخضر)",
+    "panels.level2": "غير مستخدمة: أدلة متوسطة (كهرماني)",
+    "panels.level1": "غير مستخدمة: أدلة ضعيفة (أحمر)",
+    "panels.level0": "غير مستخدمة: بلا تقييم",
+    "panels.keepUnknown": "راجعت هذه الأسماء. أبقها كما هي؛ لن تطابق إلا توصيفًا يحمل الاسم نفسه تمامًا.",
+    "reports.stillNeeded": "ما زال مطلوبًا قبل هذا التقرير",
+    "review.asideBefore": "أُغلق في التحليل السابق",
+    "review.asideEvidenceChanged": "تغيرت الأدلة منذ ذلك الحين",
+    "review.asideAsBefore": "أغلق مجددًا كما في التحليل السابق",
+    "review.asideAsBeforeHelp": "فقط المتغيرات التي لم تتغير معاييرها ولا تصنيفها في ClinVar، ويبقى لكل منها سببه السابق. إذا تغيرت أعراض المريض فراجعها أولًا.",
+    "review.technicalDetails": "تفاصيل تقنية",
+    "reports.comment": "التفسير والتوصيات للتقرير",
+    "reports.commentHelp": "يُطبع في التقرير كما تكتبه. مثال: يُنصح بالاستشارة الوراثية؛ ويمكن طلب إعادة التحليل بعد سنة.",
+    "reports.messageSigned": "تم توقيع التقرير. افتح ملف PDF لإرساله.",
+    "qcMetric.mean_genome_coverage": "متوسط تغطية الجينوم (×)",
+    "workspace.waitsForSignature": "تُغلق عند توقيع التقرير",
+    "workspace.workingFiles": "ملفات العمل التي أنشأها SIRALOOM",
+    "phenotypeIntake.moreDetail": "تفاصيل أكثر: البداية والشدة وموضع الجسم والتكرار (اختياري)",
+    "phenotypeIntake.remove": "إزالة",
+    "phenotypeIntake.removeReason": "لماذا تُزال هذه العلامة؟ يُحفظ السبب في سجل التدقيق.",
+    "phenotypeIntake.removed": "أُزيلت العلامة",
+    "reports.negative": "لا يوجد متغير للإبلاغ عنه",
+    "reports.negativeHelp": "لا يوجد متغير مرشح يحتاج إلى قرار. أنشئ المسودة واقرأها ثم وقّعها كتقرير سلبي.",
+    "reports.signoutWaits": "قرّر بشأن كل متغير أعلاه أولًا؛ بعدها يمكن توقيع هذا التقرير.",
+    "caseTabs.changed": "سُجّل بعد أن قرأ هذا التحليل الحالة:",
+    "caseTabs.changed.PHENOTYPES": "العلامات السريرية",
+    "caseTabs.changed.FAMILY": "معلومات العائلة",
+    "caseTabs.changed.REFERRAL": "الإحالة",
+    "caseTabs.changedHelp": "هذا التحليل وتقريره لا يستخدمانه.",
+    "caseTabs.changedStart": "ابدأ تحليلًا جديدًا لاستخدامه",
+    "quality.sexNotKnown": "غير معروف",
+    "quality.changeValues": "تعديل القيم",
+    "quality.enterValues": "إدخال قيم هذه العينة",
+    "qcMetric.mean_target_coverage": "متوسط تغطية المنطقة المستهدفة (×)",
+    "qcMetric.mean_coverage": "متوسط التغطية (×)",
+    "qcMetric.contamination_pct": "التلوث (%)",
+    "qcMetric.pct_duplicate_reads": "القراءات المكررة (%)",
+    "qcMetric.pct_target_bases": "قواعد المنطقة المستهدفة المقروءة {n}× أو أكثر (%)",
+    "qcMetric.pct_genome_bases": "قواعد الجينوم المقروءة {n}× أو أكثر (%)",
+    "variants.noCandidates": "لا يبقى أي متغير مرشح بعد قواعد التكرار والتأثير. اختر «الكل» لرؤية كل المتغيرات.",
+    "review.nothingToClassify": "لا يوجد متغير مرشح، لذا لا يحتاج أي متغير إلى تصنيف. النتيجة سلبية؛ أعدّ التقرير ضمن «قابلية الإبلاغ».",
+    "workspace.startHere": "بدء التحليل",
+    "workspace.fileToAnalyse": "الملف المطلوب تحليله",
+    "workspace.selectFile": "اختر ملفًا…",
+    "workspace.noFileYet": "لا يوجد ملف مفحوص في هذه الحالة بعد",
+    "workspace.addFile": "إضافة ملف آخر إلى هذه الحالة",
+    "policies.caseAccess": "من يمكنه فتح الحالة",
+    "policies.caseAccessDefault": "يمكن للأشخاص المعيّنين للحالة فقط فتحها (الافتراضي).",
+    "policies.caseAccessMode": "الوصول إلى الحالات",
+    "policies.caseAccessAssigned": "المعيّنون للحالة فقط",
+    "policies.caseAccessAll": "جميع أعضاء المختبر، كل حسب دوره",
+    "policies.approveCaseAccess": "اعتماد الوصول إلى الحالات",
+    "caseAccess.openToMembers": "يمكن لجميع أعضاء المختبر فتح هذه الحالة، كل حسب دوره. حُدد ذلك في إعدادات المختبر:",
+    "cases.noSampleInFile": "لم يُعثر على اسم عينة في هذا الملف. تحقق من أنه ملف VCF يحتوي على أنماط المريض الجينية.",
+    "cases.readSampleName": "اختر ملف VCF لقراءة اسم العينة",
+    "cases.readSampleHelp": "يجب أن يطابق الاسم ما هو مكتوب في الملف. لا يُرفع شيء بعد.",
+    "cases.samplesInFile": "العينات في الملف:",
+    "cases.uploadPicked": "رفع {name}",
+    "callerAcceptance.title": "هذا الملف ينتظر مدير المختبر",
+    "callerAcceptance.waiting": "يمكن بدء التحليل بعد أن يقبل مدير المختبر أداة الاستدعاء هذه. تم إبلاغ المديرين؛ يفتحون هذه الحالة ويقررون هنا.",
+    "callerAcceptance.explain": "تكتب أداة الاستدعاء هذا الحقل بطريقة تختلف عن معيار VCF. يحفظه SIRALOOM كما هو ولا يستخدمه في الحساب. اقبله إذا تحقق مختبرك من صلاحية هذه الأداة.",
+    "callerAcceptance.sop": "مرجع إجراء التشغيل القياسي",
+    "callerAcceptance.reason": "السبب (10 أحرف على الأقل)",
+    "callerAcceptance.all": "القبول لكل ملفات هذا الإصدار من الأداة حتى لا يُسأل عنه مجددًا",
+    "callerAcceptance.accept": "قبول",
+    "callerAcceptance.reject": "عدم قبول هذا الملف",
+    "fileCheck.caller": "أداة استدعاء المتغيرات",
+    "fileCheck.samples": "العينات في الملف",
+    "fileCheck.records": "سجلات المتغيرات",
+    "fileCheck.build": "الجينوم المرجعي في الملف",
+    "fileCheck.format": "الصيغة",
+    "fileCheck.technical": "التفاصيل التقنية",
+    "work.waitingDirector": "بانتظار قبول المدير لأداة الاستدعاء",
+    "expertPanels.completed": "{n} منها قُرئت بشكل أكمل وتحتاج إلى اعتماد من جديد.",
+    "cutoffs.manualList": "قواعد تبقى للمراجع",
+    "expertPanels.title": "قواعد لجان الخبراء",
+    "expertPanels.lead": "تنشر لجان خبراء ClinGen قواعد ACMG خاصة ببعض الجينات. أضفها واعتمدها مرة واحدة، فيستخدم كل تحليل جديد قواعد اللجنة لجيناتها. وتستخدم بقية الجينات القواعد العامة أعلاه.",
+    "expertPanels.imported": "مجموعات القواعد المضافة",
+    "expertPanels.genes": "الجينات",
+    "expertPanels.waiting": "بانتظار الاعتماد",
+    "expertPanels.inUse": "مستخدمة في التحاليل الجديدة",
+    "expertPanels.fromInternet": "إضافة من موقع ClinGen",
+    "expertPanels.fromCopy": "إضافة من النسخة المرفقة مع SIRALOOM ({n} مجموعة قواعد، بيانات ClinGen بتاريخ {date})",
+    "expertPanels.reading": "جارٍ قراءة القواعد… نحو نصف دقيقة",
+    "expertPanels.added": "أُضيفت {n} مجموعة قواعد، و{old} كانت موجودة.",
+    "expertPanels.notRead": "لم يستجب الموقع لـ",
+    "expertPanels.reason": "السبب (10 أحرف على الأقل)",
+    "expertPanels.reference": "مرجع إجراء التشغيل القياسي",
+    "expertPanels.approve": "اعتماد {n} مجموعة قواعد",
+    "expertPanels.approving": "جارٍ الاعتماد…",
+    "expertPanels.approvedNow": "اعتُمدت {n} مجموعة قواعد. التالي: اعتمد حدود التكرار الخاصة بها في أسفل هذه الصفحة.",
+    "expertPanels.flagged": "أُضيفت {n} حالة منتهية إلى صندوق إعادة التحليل.",
+    "expertPanels.working": "يجري وضع القواعد المعتمدة قيد الاستخدام. يستغرق ذلك نحو دقيقة.",
+    "expertPanels.notInUse": "بعض القواعد المعتمدة غير مستخدمة في التحاليل بعد.",
+    "expertPanels.openReference": "فتح البيانات المرجعية",
+    "reanalysis.case": "الحالة",
+    "reanalysis.analysis": "التحليل",
+    "reanalysis.notNeeded": "غير مطلوبة",
+    "reanalysis.notNeededReason": "سبب عدم الحاجة إلى إعادة هذه الحالة",
+    "reanalysis.confirmNotNeeded": "تسجيل القرار",
+    "reanalysis.cancel": "إلغاء",
+    "reanalysis.declined": "تم التسجيل: لا حاجة إلى إعادة التحليل.",
+    "resources.advanced": "جميع الإصدارات المسجلة والتسجيل اليدوي",
+    "resources.advancedHelp": "للحالات الخاصة: مصادر أخرى وتفاصيل كل فحص والتخزين.",
+    "dataSources.title": "البيانات المرجعية",
+    "dataSources.help": "انسخ ملف الناشر إلى مجلد البيانات المرجعية على جهاز SIRALOOM الخاص بمختبرك ثم اختره هنا، وسيقوم SIRALOOM بفحصه وتثبيته. بعد ذلك يعتمده مدير المختبر. لا تستخدم التحاليل إلا الإصدارات المعتمدة.",
+    "dataSources.folder": "المجلد على الخادم: «references» في مجلد بيانات SIRALOOM، ويراه SIRALOOM باسم",
+    "dataSources.noFolder": "لم يُحدَّد مجلد للملفات المرجعية على جهاز SIRALOOM في مختبرك. يضبط قسم تقنية المعلومات RESOURCE_STAGING_LOCAL_SOURCE_ROOTS في ملف إعدادات SIRALOOM ثم يعيد تشغيله.",
+    "dataSources.truncated": "يحتوي المجلد على ملفات كثيرة جدًا لا يمكن فحصها كلها. انقل الملفات المرجعية إلى أعلى المجلد.",
+    "dataSources.loading": "جارٍ البحث عن الملفات المرجعية…",
+    "dataSources.lookAgain": "ابحث عن الملفات مجددًا",
+    "dataSources.need.REQUIRED": "مطلوب",
+    "dataSources.need.RECOMMENDED": "موصى به",
+    "dataSources.need.OPTIONAL": "اختياري",
+    "dataSources.licence": "يحتاج إلى ترخيص",
+    "dataSources.inUse": "قيد الاستخدام",
+    "dataSources.notInstalled": "غير مثبت",
+    "dataSources.newRelease": "تثبيت إصدار جديد",
+    "dataSources.install": "تثبيت",
+    "dataSources.cancel": "إلغاء",
+    "dataSources.scoresRead": "درجات التنبؤ المقروءة معه:",
+    "dataSources.use.reference": "تسلسل الجينوم الذي يُفحص كل متغير مقابله.",
+    "dataSources.use.vep": "يحدد الجين والنسخة وتغير البروتين لكل متغير.",
+    "dataSources.use.gnomad": "مدى تكرار المتغير في عموم السكان.",
+    "dataSources.use.clingen_rules": "مجموعات القواعد المستخدمة لتصنيف المتغيرات. استوردها واعتمدها أولًا في صفحة مواصفات ACMG.",
+    "dataSources.use.clinvar": "تصنيفات نشرتها مختبرات أخرى.",
+    "dataSources.use.hpo": "قاموس السمات السريرية المستخدم لتسجيل ما لدى المريض.",
+    "dataSources.use.hpoa": "السمات السريرية لكل مرض؛ تُستخدم لمطابقة المريض مع مرض.",
+    "dataSources.use.clingen_validity": "مدى ثبوت العلاقة بين الجين والمرض.",
+    "dataSources.use.omim": "الجينات والأمراض التي تسببها مع نمط الوراثة.",
+    "dataSources.use.hgmd": "المتغيرات المسببة للأمراض المنشورة في الأدبيات.",
+    "dataSources.use.exomiser": "يرتب المتغيرات حسب مطابقتها للسمات السريرية للمريض.",
+    "dataSources.chooseFile": "اختر الملف",
+    "dataSources.noFile": "لم يُعثر على ملف مناسب في المجلد أعلاه.",
+    "dataSources.getFile": "الملف المطلوب تنزيله:",
+    "dataSources.fromInternet": "نزّله الآن من NCBI (حوالي 1 غيغابايت؛ يحتاج إلى الإنترنت)",
+    "dataSources.ownRules": "مجموعات القواعد المعتمدة في هذا التثبيت",
+    "dataSources.release": "الإصدار (غير مكتوب في الملف)",
+    "dataSources.licenceReference": "مرجع ترخيص مختبرك",
+    "dataSources.licenceExample": "رقم العقد والتاريخ",
+    "dataSources.scores": "درجات التنبؤ التي تُقرأ معه",
+    "dataSources.noScores": "لم يُعثر على ملفات درجات (REVEL وAlphaMissense وSpliceAI وCADD) في المجلد.",
+    "dataSources.problem.INDEX_MISSING": "ملف الفهرس (.tbi) مفقود.",
+    "dataSources.problem.FILE_MISSING": "أحد الملفين مفقود.",
+    "dataSources.problem.CHECKSUM_FILE_MISSING": "الملف md5checksums.txt مفقود بجانبه.",
+    "dataSources.problem.EXOMISER_PARTS_MISSING": "لم يُعثر على مجلدات البيانات (…_hg38، …_phenotype).",
+    "dataSources.step.CHECKING_FILES": "جارٍ قراءة الملف…",
+    "dataSources.step.UNPACKING": "جارٍ فك ضغط ذاكرة التعليقات…",
+    "dataSources.step.DOWNLOADING": "جارٍ تنزيل الجينوم المرجعي وتجهيزه…",
+    "dataSources.step.BUILDING_REFERENCE": "جارٍ تجهيز الجينوم المرجعي…",
+    "dataSources.step.COPYING": "جارٍ نسخ الملف…",
+    "dataSources.step.CHECKING": "جارٍ فحص الإصدار بإجابات معروفة…",
+    "dataSources.startedAt": "بدأ في",
+    "dataSources.mayLeave": "يمكنك مغادرة هذه الصفحة؛ قد تستغرق الملفات الكبيرة عدة ساعات.",
+    "dataSources.failed": "لم يتم التثبيت.",
+    "dataSources.readyToApprove": "تم الفحص وهو جاهز للاعتماد:",
+    "dataSources.installedBy": "ثبّته",
+    "dataSources.replaces": "سيحل محل",
+    "dataSources.replacesHelp": "تظهر الحالات المكتملة التي قد تتأثر ضمن إعادة التحليل.",
+    "dataSources.reason": "سبب القرار",
+    "dataSources.reasonExample": "مثال: تمت مراجعة الإصدار وفق SOP-BI-004",
+    "dataSources.approve": "اعتماد واستخدام",
+    "dataSources.refuse": "رفض",
+    "dataSources.directorApproves": "يعتمده مدير المختبر في هذه الصفحة.",
+    "workspace.reanalysisWhy": "لماذا يُعاد التحليل؟",
+    "workspace.reanalysisWhyPlaceholder": "إصدار جديد من ClinVar؛ أعراض جديدة لدى المريض؛ طلب من الطبيب",
+    "quality.earlierHelp": "يوجد تحليل سابق للملف نفسه مع قيم جودة من مختبركم. القياس هو نفسه، فيمكنكم نسخها وإعادة تقييم البوابة فقط.",
+    "quality.earlierCopy": "نسخ القيم السابقة",
+    "quality.earlierCopied": "تم نسخ القيم. افحصوا البوابة الآن",
+    "review.saved.ACCEPT": "تم القبول والحفظ",
+    "review.saved.MODIFY": "تم التعديل والحفظ",
+    "review.saved.REJECT": "تم الرفض والحفظ",
+    "review.earlierTitle": "قرارات مختبركم السابقة بشأن هذا المتغير",
+    "review.earlierCases": "حالات أخرى تحمله",
+    "review.earlierSameCase": "هذا المريض",
+    "review.earlierUse": "استخدامه كنقطة بداية",
+    "review.earlierUsed": "تمت تعبئة المرض والنصوص وقوة المعايير أدناه. راجعوا كل معيار وأكدوه.",
+    "review.earlierReason": "وفق القرار السابق في الحالة",
+    "review.earlier": "وقّعه مختبركم سابقاً بتصنيف",
+    "workspace.anotherFile": "بدء تحليل بملف أو إعداد آخر",
+    "settings.invitationRevoked": "سُحبت الدعوة.",
+    "settings.pendingInvitations": "دعوات بانتظار القبول",
+    "settings.validUntil": "صالحة حتى",
+    "policies.lofGene": "إضافة جين",
+    "policies.lofBasis": "لماذا يسبب فقدان الوظيفة المرض",
+    "policies.lofReference": "رابط المصدر",
+    "policies.lofAdd": "إضافة الجين إلى القائمة",
+    "integration.testCode": "رمز الفحص في نظام المختبر",
+    "integration.testProfile": "التحليل المطلوب",
+    "integration.addCode": "إضافة الرمز",
+    "cases.stage": "مرحلة الحالة",
+    "cases.noPatientDetails": "لم تُسجل بيانات المريض بعد",
+    "cases.vcfSample": "عينة VCF",
+    "workspace.noReportedFinding": "لا يوجد متغير مُبلَّغ عنه.",
+    "cases.nextFollow": "متابعة التحليل",
+    "cases.nextProblem": "معرفة سبب التوقف",
+    "cases.nextReview": "مراجعة المتغيرات",
+    "cases.nextSign": "فحص التقرير وتوقيعه",
+    "cases.nextReport": "فتح التقرير الموقع",
+    "cases.nextStart": "بدء التحليل",
+    "cases.nextIntake": "إكمال بيانات الحالة",
+    "reports.outdatedHelp": "تغيّر تصنيف بعد قرار الإبلاغ. اضغط «تقييم قابلية الإبلاغ» ثم اتخذ القرار من جديد.",
+    "reports.olderDraft": "استُبدلت بمسودة أحدث",
+    "review.reopen": "إعادة الفتح للتصحيح",
+    "review.reopenHelp": "قبل توقيع التقرير. اكتب السبب أولاً. يجب إعادة قرار الإبلاغ ومسودة التقرير.",
+    "review.reopened": "أُعيد الفتح. صحّحه واعتمده، ثم أعد قرار الإبلاغ وأنشئ مسودة جديدة.",
+    "audit.automatic": "SIRALOOM (تلقائي)",
+    "setup.stepsTitle": "قبل أول مريض",
+    "setup.done": "تم",
+    "setup.toDo": "مطلوب",
+    "setup.stillMissing": "لا يزال ناقصاً:",
+    "setup.step.identity": "بيانات المختبر في التقرير",
+    "setup.stepHelp.identity": "الاسم والعنوان والاعتماد والمدير، تُطبع في كل تقرير. يعتمدها مدير المختبر.",
+    "setup.step.people": "دعوة العاملين",
+    "setup.stepHelp.people": "على الأقل مدير المختبر وأخصائي وراثة سريرية.",
+    "setup.step.data": "البيانات المرجعية",
+    "setup.stepHelp.data": "الجينوم المرجعي وVEP وgnomAD وClinVar مثبتة ومعتمدة.",
+    "setup.step.rules": "اعتماد قواعد ACMG",
+    "setup.stepHelp.rules": "القواعد والحدود التي يصنف بها مختبركم.",
+    "setup.step.assay": "إضافة الفحص وحدود الجودة",
+    "setup.stepHelp.assay": "ملف لكل فحص: لوحة جينات أو إكسوم أو جينوم.",
+    "setup.step.case": "إنشاء أول حالة",
+    "setup.stepHelp.case": "ابدأ بعينة تعرف نتيجتها مسبقاً.",
+    "setup.step.report": "توقيع أول تقرير",
+    "setup.stepHelp.report": "راجع المتغيرات وافحص التقرير ثم وقّعه.",
+    "waiting.review": "بانتظار مراجعة المتغيرات",
+    "waiting.reviewHelp": "حالات انتهى تحليلها وتحتاج متغيراتها إلى قرار. الأقدم أولاً.",
+    "waiting.reports": "بانتظار التوقيع",
+    "waiting.reportsHelp": "حالات لها مسودة تقرير للفحص والتوقيع. الأقدم أولاً.",
+    "waiting.none": "لا يوجد شيء بالانتظار.",
+    "review.ownClass": "اختر التصنيف بنفسك",
+    "review.recordClass": "سجّل هذا التصنيف",
+    "review.noEvidenceForClass": "لا توجد أدلة مسجلة لهذا المتغير يُبنى عليها التصنيف.",
+    "review.classRecorded": "سُجل التصنيف. اعتمده أدناه عندما تكون جاهزاً.",
+    "review.condition": "المرض الذي يُبلَّغ عن المتغير بسببه",
+    "review.conditionPlaceholder": "مثال: متلازمة بوهرينغ-أوبيتز",
+    "review.conditionId": "رقم OMIM أو MONDO",
+    "review.conditionInheritance": "نمط وراثة المرض",
+    "review.reportText": "التفسير المطبوع في التقرير",
+    "review.reportTextPlaceholder": "تأثير المتغير وملاءمته للمريض والاستنتاج. عند تركه فارغاً يُطبع سبب الاعتماد.",
+    "review.recommendation": "التوصية المطبوعة في التقرير",
+    "review.recommendationPlaceholder": "مثال: استشارة وراثية؛ فحص الوالدين",
+    "review.conditionMissing": "اكتب المرض: يجب أن يذكر تقرير المتغير الممرض اسم المرض.",
+    "quality.checkAgain": "سُجلت قيم جودة جديدة بعد آخر فحص. تحقق من البوابة مرة أخرى بالزر الموجود تحت «تغيير القيم».",
+    "quality.identityDone": "اكتمل فحص هوية العينات. افحص بوابة الجودة مرة أخرى.",
+    "quality.assayAttached": "أُرفق ملف جودة الفحص.",
+    "quality.numbersOnly": "اكتب أرقاماً فقط.",
+    "quality.chooseAssay": "اختر ملف جودة",
+    "quality.attachAssay": "استخدم هذا الملف",
+    "quality.createAssay": "أنشئ ملف جودة الفحص أولاً",
+    "quality.saveAndAssess": "احفظ القيم وافحص بوابة الجودة",
+    "quality.otherMetric": "تسجيل قياس آخر",
+    "quality.noCoverageYet": "لم تُستورد التغطية بعد: الفجوات غير معروفة",
+    "assays.whoMayEdit": "يمكن لمدير المختبر أو المسؤول فقط إضافة ملف.",
+    "assays.startHelp": "هذه قيم بداية شائعة. استبدلها بالحدود الواردة في تحقق مختبرك.",
+    "review.noCriterionYet": "لا يوجد معيار مستوفى بعد",
+    "review.asideChoose": "اختيار",
+    "review.asideRefused": "يشير هذا المتغير إلى مرض أو هو قيد المراجعة، ويحتاج إلى قرار خاص به.",
+    "review.asideTitle": "نُظر فيه ولن يُدرج في التقرير",
+    "review.asideHelp": "يحتاج كل متغير مرشح إلى قرار قبل التقرير. صنّف ما قد يفسّر حالة المريض، وأغلق البقية هنا مع ذكر السبب. يذكر التقرير عدد المتغيرات التي نُظر فيها.",
+    "review.asideReason": "السبب",
+    "review.asideNote": "ملاحظة (مطلوبة لإغلاق الكل دفعة واحدة)",
+    "review.asideChosen": "إغلاق المختار",
+    "review.asideAll": "إغلاق كل البقية",
+    "review.asideAllNeedsReason": "اكتب ملاحظة أولاً",
+    "review.asideList": "مغلق ولن يُدرج في التقرير",
+    "review.asideBack": "إعادة الفتح",
+    "review.asideDone": "أُغلق دون إدراجه في التقرير.",
+    "review.asideUndone": "أُعيد فتح المتغير.",
+    "review.aside.PHENOTYPE_DOES_NOT_FIT": "لا يوافق علامات المريض",
+    "review.aside.INHERITANCE_DOES_NOT_FIT": "لا يوافق نمط الوراثة",
+    "review.aside.NOT_ENOUGH_EVIDENCE": "أدلة غير كافية",
+    "review.aside.LIKELY_NOT_DISEASE_CAUSING": "من غير المرجح أن يسبب مرضاً",
+    "review.aside.TECHNICAL_ARTEFACT": "خطأ تقني",
+    "review.aside.OTHER": "أخرى",
+    "review.dismiss": "إغلاق الرسالة",
+    "review.editFamily": "تعديل أفراد العائلة في تبويب العائلة",
+    "review.criteria.counting": "محسوب الآن",
+    "review.criteria.judgement": "يحتاج إلى حكمك",
+    "review.criteria.notMet": "غير مستوفى أو غير منطبق",
     "review.none": "لا توجد متغيرات مرشحة للمراجعة",
-    "review.refreshHelp": "شغّل تفسيرًا مكتملًا ثم حدّث القائمة.",
+    "review.refreshHelp": "لا يوجد متغير مصنف بعد. اختر أحد المتغيرات أدناه لتقرر معاييره وتصنيفه.",
     "review.select": "اختر متغيرًا",
     "review.dossier": "سيظهر ملف المراجعة السريرية هنا.",
     "review.clinicalClassification": "التصنيف السريري",
-    "review.build": "البناء",
+    "review.build": "إصدار الجينوم",
     "review.noIndication": "لم يتم تسجيل داعٍ سريري.",
     "review.hpo": "النمط الظاهري المرصود وفق HPO",
     "review.hpoNone": "لم تُسجل ملاحظات HPO لهذه الحالة.",
@@ -3495,10 +5826,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.hpoaUnresolvedPatientTerms": "مصطلحات HPO للمريض التي لم يحلها إصدار الأنطولوجيا المثبت",
     "review.hpoaUnresolvedSourceTerms": "مصطلحات HPO المصدر التي لم يحلها إصدار الأنطولوجيا المثبت",
     "review.hpoaNonPhenotypicSkipped": "تأكيدات HPOA غير الظاهرية التي تم تجاوزها",
-    "review.provenance": "مصدر المورد والاستعلام",
+    "review.provenance": "مصدر هذه المعلومة",
     "review.resourceId": "معرّف المورد",
-    "review.requestDigest": "SHA-256 للطلب",
-    "review.responseDigest": "SHA-256 للاستجابة",
+    "review.requestDigest": "بصمة الطلب المرسل",
+    "review.responseDigest": "بصمة الإجابة المستلمة",
     "review.sourceRecord": "سجل المصدر",
     "review.geneDiseaseNone": "لا توجد أدلة سياقية مرفقة لعلاقة الجين بالمرض.",
     "review.inheritance": "الوراثة، شجرة النسب، والتشارك",
@@ -3525,11 +5856,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.transcriptSelection": "اختيار النسخة الجينية",
     "review.transcriptConsequences": "تأثيرات النسخ الجينية",
     "review.annotationOptions": "خيارات التعليق الجيني",
-    "review.annotationResponseHash": "بصمة SHA-256 لاستجابة التعليق",
+    "review.annotationResponseHash": "بصمة التعليق الجينومي",
     "review.population": "ملاحظات السكان",
     "review.populationNone": "لا توجد ملاحظات سكانية.",
     "review.qc": "ضبط الجودة التقني",
-    "review.qcNone": "لم يوفر مزود التعليق الجينومي حقول ضبط جودة على مستوى المتغير.",
+    "review.qcNone": "لم يقدم برنامج استدعاء المتغيرات قيم جودة لهذا المتغير.",
     "review.assay": "بوابة الفحص والجودة التقنية",
     "review.assayProfile": "ملف الفحص",
     "review.assayHelp": "تأتي عتبات الجودة من ملف الفحص المعيّن.",
@@ -3544,8 +5875,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.qcValueUnavailable": "غير متاح",
     "review.qcUnit": "الوحدة",
     "review.qcSourceVersion": "إصدار المصدر أو السياسة",
-    "review.qcSourceArtifact": "ملف المصدر (اختياري)",
-    "review.qcNoArtifact": "لا يوجد ملف مصدر مرتبط",
+    "review.qcSourceArtifact": "الملف المصدر (اختياري)",
+    "review.qcNoArtifact": "لم يُختر ملف",
     "review.qcSaveObservation": "تسجيل ملاحظة ضبط الجودة",
     "review.qcObservations": "ملاحظات ضبط الجودة التقنية",
     "review.qcReviewerNote": "ملاحظة المراجع",
@@ -3574,7 +5905,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.accept": "قبول",
     "review.modify": "تعديل",
     "review.reject": "رفض",
-    "review.criteriaNone": "لم يتم حفظ معايير ACMG.",
+    "review.criteriaNone": "لا توجد معايير ACMG مسجلة.",
     "review.relevance": "الصلة السريرية، التأكيد، والمتابعة",
     "review.reportabilityNone": "لم يتم إنشاء قرار لقابلية الإبلاغ.",
     "review.confirmation": "التأكيد بوسيلة مستقلة",
@@ -3697,7 +6028,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "settings.backendConnection": "اتصال الخادم",
     "settings.api": "واجهة API",
     "settings.health": "الحالة",
-    "settings.serverControlled": "تُدار الموارد وإعدادات سير العمل على الخادم.",
+    "settings.serverControlled": "تُدار البيانات المرجعية وخطوات التحليل في صفحة البيانات المرجعية.",
     "settings.activeContext": "السياق النشط",
     "settings.browserContext": "سياق سير العمل في المتصفح",
     "settings.caseId": "معرّف الحالة",
@@ -3848,8 +6179,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.kicker": "نطاق الفحص",
     "nav.specifications": "مواصفات ACMG",
     "specs.kicker": "قواعد التصنيف",
-    "specs.title": "مواصفات ClinGen",
-    "specs.lead": "المعاملات الرقمية لمواصفات ClinGen VCEP المستوردة، مع اقتباس كل منها من المواصفة أو إجراء المختبر.",
+    "specs.title": "مجموعة القواعد",
+    "specs.lead": "الأرقام والقواعد التي يصنف بها مختبركم، ولكل منها مصدره المنشور.",
     "specs.gene": "الجين",
     "specs.filter": "تصفية",
     "specs.status": "الحالة",
@@ -3865,6 +6196,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "specs.save": "حفظ التهيئة",
     "specs.saved": "تم حفظ التهيئة؛ يلزم إعادة الاعتماد",
     "specs.reapprove": "اعتماد للأتمتة",
+    "specs.invalidJson": "يجب أن تكون الفترات وبيانات المعايرة بصيغة JSON صحيحة.",
+    "specs.generalInstalled": "تم تثبيت مواصفة ACMG/AMP العامة. اضبط معاييرها مع الاستشهادات ثم اعتمدها للأتمتة.",
+    "specs.generalExists": "مواصفة ACMG/AMP العامة مثبتة بالفعل.",
+    "specs.generalHelp": "يمكن تقييم الجينات التي لا توجد لها مواصفة من لجنة خبراء ClinGen بمعايير ACMG/AMP العامة كما حدّثها فريق ClinGen SVI (BA1 وPM2_Supporting وفترات REVEL المعايرة لـ PP3/BP4). لا تُستخدم إلا بعد أن يضبطها مدير المختبر ويعتمدها.",
+    "specs.installGeneral": "تثبيت مواصفة ACMG/AMP العامة مع توصيات ClinGen SVI",
+    "specs.allOtherGenes": "جميع الجينات التي لا توجد لها مواصفة خاصة",
     "specs.reapproveReason": "سبب الاعتماد",
     "specs.reapprovalRequired": "غير معتمدة للتقييم الآلي.",
     "specs.approved": "معتمدة للأتمتة",
@@ -3877,7 +6214,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.panelId": "معرّف لوحة PanelApp",
     "panels.version": "الإصدار",
     "panels.latest": "الأحدث",
-    "panels.offlineFile": "دون اتصال: ملف JSON مُصدَّر من PanelApp (اختياري)",
+    "panels.offlineFile": "دون إنترنت: ملف مُصدَّر من PanelApp (اختياري)",
     "panels.import": "استيراد اللوحة",
     "panels.labTitle": "لوحة المختبر",
     "panels.name": "الاسم",
@@ -3889,7 +6226,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.useForCase": "استخدام للحالة الحالية",
     "triage.panelOverride": "قائمة جينات بديلة",
     "triage.runPrioritisation": "تشغيل Exomiser",
-    "triage.prioritisationQueued": "تمت جدولة ترتيب الأولويات. شغّل الفرز مرة أخرى عند اكتماله.",
+    "triage.prioritisationQueued": "ترتيب الأولويات قيد التشغيل. تُحدَّث القائمة عند انتهائه، ويمكنك مغادرة هذه الصفحة.",
     "triage.prioritisation": "ترتيب الأولويات حسب النمط الظاهري",
     "triage.noPrioritisation": "لا توجد أولوية حسب النمط الظاهري؛ الترتيب حسب المستوى والتأثير والندرة.",
     "triage.col.phenotype": "ترتيب النمط الظاهري",
@@ -3905,16 +6242,85 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.noAssessment": "لا يوجد تقييم جودة مسجل بعد.",
     "quality.observations": "الملاحظات",
     "quality.coverageImport": "استيراد التغطية لكل جين",
-    "quality.coverageHelp": "الجين، نسبة القواعد ≥ الحد الأدنى للعمق، متوسط العمق (اختياري)؛ مفصولة بعلامة جدولة أو فاصلة.",
+    "quality.coverageHelp": "ملف mosdepth --thresholds (PREFIX.thresholds.bed.gz، المناطق مسماة بالجين)، أو جدول: الجين، نسبة القواعد ≥ الحد الأدنى للعمق، متوسط العمق (اختياري)؛ مفصولة بعلامة جدولة أو فاصلة.",
     "quality.minDepth": "الحد الأدنى للعمق",
     "quality.coverageFile": "ملف التغطية",
     "quality.genesRecorded": "جين مسجل",
+    "quality.records": "سجلات الملف",
+    "quality.recordsHelp": "كل سجل في الملف المُسلَّم وما فعله SIRALOOM به. لا يُحذف شيء دون إظهاره.",
+    "quality.recordsTotal": "سجل في الملف",
+    "quality.recordsVariants": "متغير جرى تفسيره",
+    "quality.recordsAll": "جرى تفسير كل السجلات.",
+    "quality.recordKind": "نوع السجل",
+    "quality.recordCount": "العدد",
+    "quality.recordHandling": "ما الذي يحدث",
+    "quality.recordStated": "لا يُفسَّر هنا؛ يلزم بيان قبل التقرير",
+    "quality.recordNamed": "لم يُفسَّر؛ مدرج ومذكور في التقرير",
+    "quality.recordInfo": "لا يوجد متغير للتفسير؛ يُحسب فقط",
+    "quality.recordStatement": "كيف يتعامل المختبر مع هذه السجلات؟",
+    "quality.recordStatementPlaceholder": "مثال: تُقيَّم المتغيرات البنيوية وتغيرات عدد النسخ في مسار CNV ضمن تقرير منفصل.",
+    "quality.recordStatementSave": "تسجيل البيان",
+    "quality.recordStatementSaved": "سُجل البيان. سيذكر التقرير هذه السجلات.",
+    "quality.recordStatementRole": "يجب أن يكتب هذا البيان شخص مخوّل بتوقيع التقارير.",
+    "quality.recordStatementDone": "بيان المختبر",
+    "quality.recordShow": "عرض السجلات",
+    "quality.kind_STRUCTURAL": "متغيرات بنيوية",
+    "quality.kind_COPY_NUMBER": "تغيرات عدد النسخ",
+    "quality.kind_REPEAT_EXPANSION": "توسعات التكرار",
+    "quality.kind_MITOCHONDRIAL": "متغيرات الميتوكوندريا",
+    "quality.kind_GVCF_UNRESOLVED": "مواقع gVCF دون أليل بديل واضح",
+    "quality.kind_SPANNING_UNRESOLVED": "سجلات النجمة (*) التي لا يوجد حذفها في الملف",
+    "quality.kind_SYMBOLIC_BESIDE": "أليلات رمزية مكتوبة بجانب متغير (جرى تفسير المتغير نفسه)",
+    "quality.kind_TELOMERE": "إحداثيات التيلومير",
+    "quality.kind_TELOMERE_AFTER": "مواقع بعد نهاية الكروموسوم",
+    "quality.kind_NON_PRIMARY": "تسلسلات خارج الكروموسومات الرئيسية",
+    "quality.kind_REFERENCE_ONLY": "مواقع مطابقة للمرجع",
+    "quality.kind_GVCF_REFERENCE_BLOCKS": "كتل gVCF مطابقة للمرجع",
+    "quality.kind_UNREADABLE": "سجلات غير قابلة للقراءة",
+    "quality.kind_NOT_ANNOTATED": "سجلات رفضتها أداة الشرح",
     "quality.coverageGaps": "فجوات التغطية في الجينات ضمن النطاق",
     "quality.threshold": "الحد",
     "quality.noPanel": "لم تُختر لوحة: كل الجينات المبلغ عنها ضمن النطاق",
     "family.kicker": "06ب · أدلة العائلة وفق ClinGen",
     "family.title": "حاسبة نقاط الطفرات المستجدة والتموضع المتقابل",
     "family.denovoHelp": "نقاط ClinGen SVI PS2/PM6 v1.1. 0.5 داعم · 1 متوسط · 2 قوي · 4 قوي جداً.",
+    "pedigree.edit": "تصحيح",
+    "pedigree.remove": "إزالة",
+    "pedigree.removed": "تمت الإزالة.",
+    "pedigree.removeQuestion": "هل تريد الإزالة من هذه العائلة؟",
+    "pedigree.saveMember": "حفظ التغييرات",
+    "pedigree.cancelEdit": "إلغاء",
+    "pedigree.genotypes": "الأنماط الجينية للأقارب",
+    "pedigree.genotypesHelp": "تُقرأ من ملف VCF العائلي عند انتهاء التحليل. أعد قراءتها بعد تغيير أفراد العائلة أو عيناتهم.",
+    "pedigree.genotypesRead": "الأنماط الجينية مسجلة لـ",
+    "pedigree.genotypesCandidates": "المتغيرات المرشحة فقط",
+    "pedigree.genotypesMissing": "غير موجود في ملف VCF",
+    "pedigree.genotypesNotRun": "لم تُقرأ بعد.",
+    "pedigree.genotypesReading": "جارٍ القراءة…",
+    "pedigree.genotypesReadButton": "قراءة الأنماط الجينية من ملف VCF",
+    "pedigree.genotypesSlow": "ما زالت القراءة جارية. افتح هذه الصفحة مجدداً بعد دقائق.",
+    "triage.prioritisationDone": "اكتمل ترتيب الأولويات حسب النمط الظاهري وتم تحديث القائمة أدناه.",
+    "triage.prioritisationFailed": "فشل ترتيب الأولويات حسب النمط الظاهري",
+    "triage.prioritisationRunning": "Exomiser قيد التشغيل…",
+    "triage.col.origin": "مصدر الوراثة",
+    "triage.inTrans": "متقابل",
+    "triage.mother": "الأم",
+    "triage.noCall": "متغيرات نادرة في العائلة ليس للمريض نمط جيني فيها، ولا تُعرض كنتائج.",
+    "triage.father": "الأب",
+    "triage.origin.MATERNAL": "الأم",
+    "triage.origin.PATERNAL": "الأب",
+    "triage.origin.DE_NOVO_CANDIDATE": "طفرة مستجدة محتملة",
+    "triage.origin.AMBIGUOUS": "كلا الوالدين",
+    "triage.origin.UNKNOWN": "غير معروف",
+    "triage.origin.MATERNAL_ONE_PARENT_TESTED": "الأم (لا يوجد نمط جيني للأب)",
+    "triage.origin.PATERNAL_ONE_PARENT_TESTED": "الأب (لا يوجد نمط جيني للأم)",
+    "family.segTitle": "حاسبة التشارك العائلي (PP1 / BS4)",
+    "family.segHelp": "وراثة سائدة وفق Jarvik & Browning 2016: ثلاثة انقسامات داعم · خمسة متوسط · سبعة قوي. تُملأ من الأنماط الجينية المسجلة؛ راجعها مع شجرة النسب.",
+    "family.segNone": "لا يوجد قريب له نمط جيني لهذا المتغير وحالة إصابة معروفة.",
+    "family.segAffected": "مصاب",
+    "family.segCarrier": "يحمل المتغير",
+    "family.segObligate": "حامل حتمي",
+    "family.segMeioses": "انقسامات مفيدة",
     "family.pm3Help": "نقاط ClinGen SVI PM3 v1.0. 0.5 داعم · 1 متوسط · 2 قوي · 4 قوي جداً.",
     "family.proband": "المريض",
     "family.phenotype": "اتساق النمط الظاهري",
@@ -3928,10 +6334,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "family.notMet": "لم يُبلغ الحد",
     "family.use": "استخدم كقوة مقترحة",
     "quality.identity": "هوية العينة (فحص الجنس والثلاثي)",
-    "quality.identityHelp": "الجنس الجيني (bcftools +guess-ploidy) واتساق مندل للثلاثي (bcftools +mendelian2).",
+    "quality.identityHelp": "يتحقق من تطابق الجنس الجيني مع الجنس المسجل، وفي حالة العائلة من توافق أنماط الطفل الجينية مع الوالدين.",
     "quality.maxTrioError": "أقصى معدل خطأ للثلاثي",
     "quality.runIdentity": "تشغيل الفحوص",
-    "quality.identityQueued": "تمت جدولة فحوص هوية العينة؛ أعد التحميل بعد قليل.",
+    "quality.identityQueued": "جارٍ فحص هوية العينات.",
     "quality.sample": "العينة",
     "quality.recordedSex": "الجنس المسجل",
     "quality.inferredSex": "الجنس الوراثي",
@@ -3939,6 +6345,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.status": "الحالة",
     "quality.noIdentity": "لم تُجرَ فحوص هوية العينة لهذا التحليل.",
     "quality.trio": "الثلاثي",
+    "quality.alleleBalance": "فحص التلوث (المتغايرة خارج 0.3–0.7 / المتماثلة أقل من 0.9)",
+    "quality.identityMatch": "بصمة الطراز الجيني مقارنة بحالات المختبر الأخرى",
+    "quality.identityMatchWarn": "الطراز الجيني نفسه لعينة في:",
+    "quality.alleleBalanceWarn": "توازن الأليلات منحرف؛ قد تكون العينة ملوثة أو مختلطة. أكّد ذلك بتقدير المختبر على مستوى القراءات قبل إصدار التقرير.",
     "quality.mendelianErrors": "أخطاء مندلية",
     "quality.genesWithCoverage": "جين بتغطية",
     "quality.meanDepth": "متوسط العمق",
@@ -4064,7 +6474,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.vcfIntake": "إدخال VCF",
     "workspace.selectSpecimen": "اختر عينة مسجلة…",
     "workspace.vcfSpecimenOptional": "العينة لهذا الملف (اختيارية لملفات المواقع فقط)",
-    "workspace.inputPersisted": "يتم حفظ الإدخال قبل بدء التحليل.",
+    "workspace.inputPersisted": "يُحفظ الملف قبل بدء التحليل.",
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير العمل",
@@ -4087,6 +6497,145 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.independentApproval": "اعتماد التصنيف من شخص غير مقترحه",
     "policies.independentSignout": "اعتماد التقرير من شخص غير معدّه",
     "policies.approveIndependence": "اعتماد سياسة المراجعة",
+    "policies.diseaseContext": "مواصفة ClinGen عندما لا تحدد الحالة مرضًا",
+    "policies.diseaseContextDefault": "الافتراضي: لا تُستخدم مواصفة لجنة الخبراء المحددة بمرض إلا عندما تحدد الحالة ذلك المرض.",
+    "policies.diseaseContextMode": "السياسة",
+    "policies.diseaseRequire": "يجب أن تحدد الحالة المرض",
+    "policies.diseaseAssume": "استخدام مواصفة لجنة الخبراء الوحيدة للجين ونطاقها المرضي (تُسجَّل كافتراض ويؤكدها المراجع)",
+    "policies.approveDiseaseContext": "اعتماد سياسة سياق المرض",
+    "policies.lofTitle": "فقدان الوظيفة كآلية للمرض (PVS1)",
+    "policies.lofDefault": "لا توجد جينات معتمدة: وفق المواصفة العامة يبقى PVS1 للمراجع.",
+    "policies.lofGenes": "جينات",
+    "policies.lofFile": "قائمة الجينات: ملف ClinGen باسم ClinGen_gene_curation_list_GRCh38.tsv أو قائمتك (JSON)",
+    "policies.lofLoaded": "حُمّلت {count} جينات للمراجعة.",
+    "policies.approveLof": "اعتماد قائمة جينات فقدان الوظيفة",
+    "resources.supersedeConfirm": "تفعيل هذا المورد واستبدال المورد المفعّل حاليًا؟ تحتفظ التحليلات المنجزة بالمورد الذي استخدمته.",
+    "readiness.title": "جاهزية النظام",
+    "readiness.intro": "كل ما يعتمد عليه التحليل، يُفحص يومياً وقبل كل تحليل وإعادة تحليل. لا يُدرج أي تحليل في قائمة الانتظار ما دام عنصر مطلوب غير جاهز.",
+    "readiness.run": "تشغيل الفحص الآن",
+    "readiness.running": "جارٍ الفحص…",
+    "readiness.loadFailed": "تعذر تشغيل فحص الجاهزية",
+    "readiness.status.READY": "جاهز",
+    "readiness.status.READY_WITH_WARNINGS": "جاهز مع تنبيهات",
+    "readiness.status.NOT_READY": "غير جاهز",
+    "readiness.counts": "{pass} ناجح · {warn} تنبيهات · {fail} فاشل",
+    "readiness.checkedAt": "آخر فحص",
+    "readiness.showPassing": "إظهار الفحوص الناجحة",
+    "readiness.allPass": "نجحت جميع الفحوص.",
+    "readiness.check.PASS": "ناجح",
+    "readiness.check.WARN": "تنبيه",
+    "readiness.check.FAIL": "فاشل",
+    "readiness.fix": "طريقة الإصلاح",
+    "cutoffs.title": "حدود التكرار لدى لجان الخبراء",
+    "cutoffs.intro": "استخرج SIRALOOM حد PM2 وBA1 وBS1 لكل لجنة من الجملة المنشورة المعروضة بجانبه. لا يُستخدم أي حد حتى تحدده وتعتمده. القواعد المكتوبة كعدد أليلات تبقى للمراجع.",
+    "cutoffs.counts": "{proposed} جاهزة للاعتماد · {choose} تحتاج اختيارك · {manual} تبقى يدوية",
+    "cutoffs.selectProposed": "تحديد كل المقترحات الجاهزة",
+    "cutoffs.criterion": "المعيار",
+    "cutoffs.value": "الحد المقترح",
+    "cutoffs.source": "الجملة المنشورة",
+    "cutoffs.notFrequency": "مذكور كعدد أليلات أو غياب: يطبقه المراجع",
+    "cutoffs.cannotCite": "لا يمكن الاستشهاد به حرفياً",
+    "cutoffs.reason": "سبب الاعتماد",
+    "cutoffs.reference": "مرجع التحقق",
+    "cutoffs.policyReference": "إجراء التشغيل للحد الأدنى لعدد الأليلات المحدد من المختبر",
+    "cutoffs.apply": "اعتماد {n} حدود",
+    "cutoffs.applied": "تم ضبط {n} حدود واعتمادها",
+    "cutoffs.notApplied": "لم تُطبق",
+    "candidates.title": "التشخيص الأكثر احتمالاً",
+    "candidates.intro": "الجينات مرتبة للمراجعة عبر الوراثة السائدة والمتنحية والمرتبطة بالكروموسوم X. تظهر كل نقطة من الدرجة مع سببها. هذا يرتب مراجعتك وليس تشخيصاً.",
+    "candidates.run": "ترتيب الجينات المرشحة",
+    "candidates.none": "لم يجتز أي مرشح الفرز.",
+    "candidates.score": "الدرجة",
+    "candidates.part.classification": "التصنيف",
+    "candidates.part.tier": "المستوى",
+    "candidates.part.phenotype": "النمط الظاهري",
+    "candidates.part.inheritance": "الوراثة",
+    "candidates.part.family": "العائلة",
+    "phenotypeIntake.noteSection": "من الملاحظة السريرية",
+    "phenotypeIntake.noteHelp": "الصق ملاحظة الإحالة أو العيادة. يجد SIRALOOM مصطلحات HPO المكتوبة فيها (مع تمييز النفي ونتائج الأقارب). لا يُسجل شيء حتى تقبل المصطلح؛ عندها تُحفظ جملته فقط، وليس الملاحظة كاملة.",
+    "phenotypeIntake.noteFind": "البحث عن مصطلحات HPO",
+    "phenotypeIntake.noteAccept": "قبول",
+    "phenotypeIntake.noteAdded": "أُضيف",
+    "phenotypeIntake.noteUnavailable": "لا يتوفر إصدار HPO معتمد لهذا المختبر.",
+    "triage.col.inHouse": "حالات أخرى في هذا المختبر",
+    "reports.clinvarExport": "ملف إرسال ClinVar",
+    "reports.clinvarExportHelp": "تصنيفات مختبرك الموقعة بصيغة واجهة إرسال ClinVar؛ راجعها وأرسلها بحساب مؤسستك في ClinVar. لا تتضمن بيانات المرضى.",
+    "reports.clinvarExported": "تمت كتابة {n} متغيرات في ملف إرسال ClinVar",
+    "reports.clinvarSkipped": "مُستبعدة (دون تصنيف نهائي أو دون HGVS)",
+    "work.title": "العمل الجاري",
+    "work.unavailable": "ملخص العمل غير متاح",
+    "work.target": "الهدف الزمني (أيام)",
+    "work.stage.NO_ANALYSIS": "دون تحليل بعد",
+    "work.stage.ANALYSING": "قيد التحليل",
+    "work.stage.NEEDS_ATTENTION": "يحتاج متابعة",
+    "work.stage.IN_REVIEW": "قيد المراجعة",
+    "work.stage.AWAITING_SIGN_OUT": "بانتظار التوقيع",
+    "work.stage.SIGNED": "موقّع",
+    "work.tat": "آخر 90 يوماً: {n} حالات موقعة · الوسيط {median} يوماً · المئين 90 {p90} يوماً · {within}% ضمن الهدف",
+    "work.overdue": "حالات مفتوحة تجاوزت الهدف",
+    "work.overdueOne": "تجاوز الهدف",
+    "work.case": "الحالة",
+    "work.stage": "المرحلة",
+    "work.age": "مدة الانتظار",
+    "work.days": "أيام",
+    "reports.signingOut": "جارٍ التوقيع: يتم إنشاء ملف PDF الموقّع وتسجيله. قد يستغرق ذلك دقيقة أثناء تشغيل التحليلات.",
+    "integration.title": "التكامل مع نظام المختبر والمستشفى",
+    "integration.intro": "تُنشئ الطلبات الواردة من نظام إدارة المختبر أو محرك واجهات المستشفى الحالات تلقائيًا، وتُرسل التقارير الموقّعة إليه. يصادق محرك الواجهات بمفتاح تكامل.",
+    "integration.loadFailed": "تعذّر تحميل إعدادات التكامل.",
+    "integration.actionFailed": "لم يكتمل الإجراء.",
+    "integration.keys": "مفاتيح التكامل",
+    "integration.keyName": "الاسم",
+    "integration.keyPrefix": "المفتاح",
+    "integration.lastUsed": "آخر استخدام",
+    "integration.status": "الحالة",
+    "integration.revoke": "إلغاء",
+    "integration.createKey": "إنشاء مفتاح تكامل",
+    "integration.newKey": "مفتاح تكامل جديد",
+    "integration.newKeyNote": "انسخه الآن إلى محرك الواجهات. يحتفظ SIRALOOM ببصمته فقط ولا يمكنه عرضه مجددًا.",
+    "integration.testCodes": "رموز الفحوص",
+    "integration.testCodesNone": "لا توجد رموز فحوص مربوطة: تُرفض الطلبات حتى يربط المختبر رموز فحوصه بملفات التحليل.",
+    "integration.testCodesFile": "قائمة رموز الفحوص (ملف من قسم تقنية المعلومات أو دعم SIRALOOM)",
+    "integration.codesLoaded": "حُمّلت {count} رموز فحوص للمراجعة.",
+    "integration.approveCodes": "اعتماد ربط رموز الفحوص",
+    "integration.delivery": "إرسال النتائج",
+    "integration.deliveryNone": "لا توجد وجهة للنتائج: لا تُرسل التقارير الموقّعة إلى نظام المختبر.",
+    "integration.format": "الصيغة",
+    "integration.transport": "طريقة النقل",
+    "integration.url": "عنوان الوجهة",
+    "integration.host": "المضيف",
+    "integration.port": "المنفذ",
+    "integration.receivingApp": "التطبيق المستقبِل",
+    "integration.receivingFacility": "المنشأة المستقبِلة",
+    "integration.includePdf": "إرفاق ملف PDF الموقّع",
+    "integration.approveDelivery": "اعتماد إرسال النتائج",
+    "integration.log": "سجل الرسائل",
+    "integration.logEmpty": "لا توجد رسائل بعد.",
+    "integration.time": "الوقت",
+    "integration.direction": "الاتجاه",
+    "integration.messageType": "الرسالة",
+    "integration.order": "الطلب",
+    "integration.detail": "التفاصيل",
+    "integration.inbound": "طلب مستلم",
+    "integration.outbound": "نتيجة مرسلة",
+    "integration.attempts": "المحاولات",
+    "integration.retry": "إعادة المحاولة",
+    "integration.retryQueued": "أُعيدت النتيجة إلى قائمة الإرسال.",
+    "policies.geneCriteriaTitle": "معايير على مستوى الجين (PP2 وBP1 وBS2 وPM1)",
+    "policies.geneCriteriaDefault": "لا توجد جينات منسّقة: وفق المواصفة العامة تبقى PP2 وBP1 وBS2 وPM1 للمراجع.",
+    "policies.geneCriteriaFile": "قائمة الجينات للمعايير PP2 وBP1 وBS2 وPM1 (ملف)",
+    "policies.approveGeneCriteria": "اعتماد المعايير على مستوى الجين",
+    "workspace.interpretationSummary": "تفسير المتغير للتقرير (اختياري)",
+    "workspace.interpretationPlaceholder": "ملخص الأدلة والاستنتاج كما يجب أن يظهر في التقرير. إذا تُرك فارغًا، يُطبع سبب الاعتماد.",
+    "policies.labIdentity": "هوية المختبر وعبارات التقرير",
+    "policies.labIdentityDefault": "غير مُعدّة: تُظهر التقارير اسم المؤسسة فقط مع عبارة المخاطر المتبقية القياسية.",
+    "policies.labName": "اسم المختبر",
+    "policies.labAddress": "العنوان",
+    "policies.labContact": "التواصل (الهاتف، البريد الإلكتروني)",
+    "policies.labDirector": "مدير المختبر",
+    "policies.labAccreditations": "الاعتمادات (واحد في كل سطر، مثل رقم CAP أو ISO 15189)",
+    "policies.labMethodology": "عبارة منهجية الفحص (بصياغة المختبر المعتمدة)",
+    "policies.labNegative": "عبارة النتيجة السلبية والمخاطر المتبقية",
+    "policies.approveLabIdentity": "اعتماد هوية التقرير",
     "reports.signoutReason": "بيان الاعتماد",
     "reports.signoutReasonPlaceholder": "أساس إصدار هذا التقرير",
     "variants.scopeCandidates": "مرشحة للتصنيف",
@@ -4156,6 +6705,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.memberSaved": "سُجّل فرد العائلة.",
     "pedigree.relationshipSaved": "سُجّلت العلاقة بين الوالد والابن.",
     "settings.you": "أنت",
+    "settings.ownRole": "لا يمكنك تغيير دورك بنفسك. اطلب ذلك من مسؤول أو مدير آخر.",
+    "settings.confirmMemberChange": "هل تريد تغيير صلاحيات هذا الشخص الآن؟",
+    "common.allowedRoles": "مسموح لـ",
     "cases.newCase": "حالة جديدة",
     "cases.continueIntake": "متابعة الاستقبال",
     "cases.allCases": "كل الحالات",
@@ -4180,6 +6732,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "caseTabs.audit": "التدقيق",
     "caseTabs.allCases": "الحالات",
     "caseTabs.label": "الحالة",
+    "caseTabs.urgent": "عاجل",
+    "caseTabs.markUrgent": "وضع علامة عاجل",
+    "caseTabs.priorityHelp": "تبدأ الحالات العاجلة المنتظرة قبل الحالات الاعتيادية.",
+    "caseTabs.queuePlace": "الترتيب في قائمة الانتظار:",
+    "caseTabs.archive": "أرشفة",
+    "caseTabs.archived": "مؤرشف",
+    "caseTabs.archivedHelp": "يحرر مساحة القرص. تُحفظ الملفات والمتغيرات المراجَعة والمرشحة والأدلة والتقارير وسجل التدقيق.",
+    "caseTabs.archiveConfirm": "هل تريد أرشفة هذا التحليل؟ تُزال القائمة الكاملة للمتغيرات العادية ولا يمكن إنشاؤها مجددًا إلا بإعادة التحليل. يُحفظ التقرير والمتغيرات المراجَعة والمرشحة والأدلة والملفات.",
     "navGroups.work": "العمل",
     "navGroups.laboratory": "المختبر",
     "workspace.productName": "Variant",
@@ -4220,7 +6780,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "audit.eventsCount": "أحداث",
     "audit.casesLoadFailed": "تعذر تحميل الحالات.",
     "audit.historyLoadFailed": "تعذر تحميل سجل التدقيق.",
-    "reports.signedSha": "SHA-256 الموقّع",
+    "reports.signedSha": "بصمة التقرير الموقّع",
     "reports.finalizeFailed": "تعذر إنهاء قابلية الإبلاغ.",
     "caseAccess.read": "قراءة",
     "caseAccess.write": "كتابة",
@@ -4286,7 +6846,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.created": "تم إنشاء الحالة.",
     "cases.loaded": "تم تحميل الحالة.",
     "cases.createFailed": "فشل إنشاء الحالة.",
-    "cases.specimenRequired": "معرّف العينة مطلوب.",
+    "cases.specimenRequired": "أدخل معرّف العينة واسم العينة المستخدم في الملف.",
     "cases.specimenFailed": "فشل تسجيل العينة.",
     "cases.uploadingIndex": "جارٍ رفع الفهرس والتحقق منه…",
     "cases.uploadingVcf": "جارٍ رفع ملف VCF والتحقق منه…",
@@ -4333,7 +6893,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.noData": "لا توجد بيانات",
     "review.s05": "05 · الفحص والجودة",
     "review.notAssigned": "غير معيّن",
-    "review.s05b": "06 · ClinVar / ClinGen / الأدبيات / الوظيفة",
+    "review.s05b": "06 · الأدبيات / درجات التنبؤ / الوظيفة",
     "review.s06": "07 · تقييم ACMG / ClinGen",
     "review.noAutomatedRationale": "لا يوجد مبرر آلي.",
     "review.s07": "08 · قابلية الإبلاغ والتأكيد والمتابعة",
@@ -4386,6 +6946,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noGeneSymbol": "لا يوجد جين موصّف.",
     "workspace.openPubmed": "PubMed",
     "workspace.criterionReasonPlaceholder": "المبرر",
+    "workspace.pageError": "تعذّر عرض هذه الصفحة",
+    "workspace.pageErrorHelp": "لم يتأثر عملك المحفوظ. حاول مرة أخرى، وإذا تكرر ذلك فأبلغ مسؤول النظام بهذا النص:",
+    "workspace.pageErrorRetry": "حاول مرة أخرى",
+    "workspace.ownEvidence": "أضف دليلك",
+    "workspace.ownEvidenceHelp": "ورقة علمية أو نتيجة عائلية أو نتيجة مختبرية. يمكن بعد ذلك ربطه بمعيار.",
+    "workspace.ownEvidenceType": "نوع الدليل",
+    "workspace.ownEvidenceSource": "المصدر (مثل رقم PMID)",
+    "workspace.ownEvidenceStatement": "ما الذي يثبته",
+    "workspace.ownEvidenceSave": "حفظ الدليل",
+    "workspace.ownEvidenceSaved": "تم حفظ الدليل. يمكنك ربطه بمعيار.",
     "workspace.approvalReasonPlaceholder": "أساس القرار",
     "clinicalIntake.revision": "المراجعة",
     "clinicalIntake.noRevision": "لا توجد مراجعة",
@@ -4531,16 +7101,22 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.attributes": "السمات السريرية",
     "phenotypeIntake.evidence": "دليل المصدر",
     "cases.callerReviewRequired": "مطلوب مراجعة أداة الاستدعاء قبل التحليل",
+    "cases.sameFileTitle": "هذا الملف نفسه مستخدم بالفعل في حالة أخرى",
+    "cases.sameFileExplain": "هذا متوقع عندما يُستخدم ملف VCF عائلي واحد لحالات الأقارب؛ وإلا فتحقق من أن هذا ملف المريض الصحيح. الحالات الأخرى:",
     "cases.callerReviewExplain": "اصطلاح حقول خاص بأداة الاستدعاء (مثل GP بمقياس Phred في DRAGEN). يتطلب قبول مدير المختبر وفق إجراء خط المعالجة.",
     "cases.callerReviewAccept": "القبول بصفة مدير المختبر",
     "cases.callerReviewSopPrompt": "مرجع إجراء التشغيل القياسي لمسار أداة الاستدعاء المعتمد:",
     "cases.callerReviewRecorded": "سُجلت مراجعة أداة الاستدعاء. يمكن الآن تحليل الملف.",
     "workspace.cancelAnalysis": "إلغاء التحليل",
+    "workspace.downloadFhir": "تنزيل FHIR (السجل الصحي/نظام المختبر)",
+    "workspace.resumeAnalysis": "استئناف التحليل",
+    "workspace.resumeAnalysisHelp": "يعيد تشغيل التحليل من الخطوة التي توقف عندها مع الاحتفاظ بالخطوات المكتملة.",
+    "workspace.analysisResumed": "أُدرج التحليل في قائمة الانتظار للاستئناف من الخطوة التي توقف عندها.",
     "workspace.cancelReasonPrompt": "سبب إلغاء هذا التحليل (يُسجَّل في سجل التدقيق):",
     "workspace.cancelRequested": "طُلب الإلغاء. سيتوقف التحليل عند أقرب نقطة آمنة.",
     "workspace.analysisCancelled": "أُلغي التحليل.",
     "workspace.analysisCancelFailed": "تعذّر إلغاء التحليل.",
-    "workspace.checkpointPersisted": "تُحفظ حالة نقاط التحقق على الخادم.",
+    "workspace.checkpointPersisted": "التقدم محفوظ؛ تُستأنف العملية من هنا بعد إعادة التشغيل",
     "workspace.analyzedVariants": "المتغيرات التي تم تحليلها",
     "workspace.waitingAnalysis": "بانتظار اكتمال التحليل",
     "workspace.variantsWillPopulate": "تُملأ بعد التوصيف.",
@@ -4560,6 +7136,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noEvidence": "لا توجد سجلات أدلة بعد",
     "workspace.humanDecisionWorkspace": "مساحة المراجعة السريرية",
     "workspace.reviewPending": "تتوفر المراجعة بعد اكتمال التفسير",
+    "workspace.uploading": "جارٍ الرفع",
+    "labImport.open": "استيراد من تخزين المختبر",
+    "labImport.title": "تخزين المختبر",
+    "labImport.help": "ملفات VCF التي كتبها خط التسلسل لديكم في مساحة المختبر المشتركة. يُقرأ الملف في مكانه ولا يُنقل أو يُعدَّل.",
+    "labImport.notConfigured": "لم يُضبط تخزين المختبر لهذا التثبيت (LAB_IMPORT_ROOTS).",
+    "labImport.importing": "جارٍ الاستيراد… تستغرق الملفات الكبيرة بضع دقائق.",
+    "labImport.close": "إغلاق",
+    "labImport.up": "للأعلى",
+    "labImport.empty": "لا توجد مجلدات أو ملفات VCF هنا.",
+    "labImport.import": "استيراد",
     "workspace.reviewNoAccess": "ليست لديك صلاحية مراجعة المتغيرات في هذه الحالة",
     "workspace.reviewNoAccessHint": "تتطلب مقترحات التصنيف واعتماده دور مراجع وصلاحية مراجعة ضمن فريق الحالة. تواصل مع مدير المختبر.",
     "workspace.automatedOutputProposed": "المخرجات الحسابية مقترحة حتى تتم مراجعتها.",
@@ -4575,7 +7161,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.noReviewActions": "لا توجد إجراءات مراجعة بعد.",
     "workspace.finalReport": "التقرير النهائي",
     "workspace.noReportGenerated": "لم يتم إنشاء تقرير",
-    "workspace.reportPending": "متاح بعد اعتماد التفسير من المراجع.",
+    "workspace.reportPending": "أنشئ المسودة في تبويب قابلية الإبلاغ عند انتهاء المراجعة.",
     "workspace.reportSignoutReason": "مبرر اعتماد التقرير",
     "workspace.reportSignoutReasonRequired": "أدخل مبرر اعتماد إصدار هذا التقرير.",
     "workspace.reportSignoutRoleHelp": "دورك في المختبر لا يملك صلاحية اعتماد التقرير.",
@@ -4649,7 +7235,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.exportFailed": "فشل تصدير الحالة.",
     "workspace.backendReconnectingPrefix": "جارٍ إعادة اتصال الخادم الخلفي: ",
     "workspace.connectionUnavailable": "الاتصال غير متاح",
-    "workspace.inputRegisteredPrefix": "تم التحقق من الإدخال وتسجيله. SHA-256: ",
+    "workspace.inputRegisteredPrefix": "تم استلام الملف وحفظه.",
     "workspace.inputValidationFailedPrefix": "تم حفظ الملف لكن فشل التحقق من VCF؛ لا يمكن بدء التحليل. ",
     "workspace.downloadFailedPrefix": "فشل التنزيل: ",
     "workspace.variantsCount": "متغيرات",
@@ -4664,7 +7250,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.pipeline": "خط المعالجة",
     "workspace.caseSection": "الحالة",
     "workspace.caseId": "معرّف الحالة",
-    "workspace.specimenSection": "العينة",
+    "workspace.specimenSection": "العينات",
     "workspace.blood": "دم",
     "workspace.saliva": "لعاب",
     "workspace.buccal": "مسحة شدقية",
@@ -4673,11 +7259,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.phaseOne": "المرحلة 1",
     "workspace.choose": "اختيار",
     "workspace.artifactId": "معرّف الأثر",
-    "workspace.executionSection": "التنفيذ",
+    "workspace.executionSection": "التحاليل",
     "workspace.interpretationSection": "التفسير",
     "workspace.position": "الموضع",
     "workspace.refAlt": "المرجع / البديل",
-    "workspace.build": "البناء",
+    "workspace.build": "إصدار الجينوم",
     "workspace.review": "المراجعة",
     "workspace.selected": "محدد",
     "workspace.open": "فتح",
@@ -4695,10 +7281,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.reanalysisAffected": "أول مرحلة متأثرة",
     "workspace.markRead": "تحديد كمقروء",
     "reports.validationDisclaimer": "التحقق من البرنامج لا يغني عن تحقق المختبر أو الاعتماد أو الترخيص التنظيمي.",
-    "nav.resources": "الموارد",
+    "nav.resources": "البيانات المرجعية",
     "resources.eyebrow": "تهيئة المختبر",
-    "resources.title": "الموارد وملفات التحليل",
-    "resources.lead": "الموارد العلمية: التسجيل والتأهيل والاعتماد والتفعيل.",
+    "resources.title": "البيانات المرجعية",
+    "resources.lead": "البيانات المنشورة التي يعتمد عليها كل تحليل: الإصدار المستخدم وكيفية تثبيت إصدار جديد.",
     "resources.refresh": "تحديث",
     "resources.catalog": "سجل الموارد",
     "resources.register": "تسجيل مورد",
@@ -4733,13 +7319,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.registered": "تم تسجيل المورد المرشّح.",
     "resources.qualificationResult": "نتيجة التأهيل",
     "resources.qualificationBlocked": "فشل التأهيل. عالج العوائق المذكورة.",
-    "resources.qualificationRunning": "يجري التأهيل على عامل التحليل. تتحقق هذه الصفحة منه كل 15 ثانية.",
+    "resources.qualificationRunning": "الفحص جارٍ. تبحث هذه الصفحة عن النتيجة كل 15 ثانية.",
     "resources.approvalRequested": "تم إنشاء طلب الموافقة.",
     "resources.approvalDecided": "تم تسجيل قرار الموافقة.",
     "resources.activated": "تم طلب تفعيل المورد.",
     "resources.apiUnavailable": "تعذر الوصول إلى واجهة الموارد.",
     "resources.lifecycleNote": "تسجيل ← تجهيز ← تأهيل ← اعتماد ← تفعيل",
-    "resources.stagingGap": "يتطلب التجهيز عبر HTTPS ناشراً مسموحاً ومجموع SHA-256 وحجم الإصدار.",
+    "resources.stagingGap": "يتطلب التنزيل ثلاثة أشياء من الناشر: عنوانًا مسموحًا به وبصمة الملف (SHA-256) وحجم الملف.",
     "resources.profiles": "ملفات التحليل المضمنة",
     "resources.profileHelp": "تحدد الملفات القدرات المطلوبة لكل تحليل.",
     "resources.requiredCapabilities": "القدرات المطلوبة",
@@ -4775,20 +7361,23 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.toolchainProfile": "ملف تنفيذ الأدوات العلمية",
     "workspace.toolchainUnavailable": "تعذر تحميل ملفات النشر · سيتم استخدام الملف الافتراضي المهيأ",
     "workspace.toolchainDefault": "الافتراضي للنشر",
+    "workspace.pipelineName": "مسار SIRALOOM لمتغيرات الخط الإنتاشي (SNV وIndel)",
+    "workspace.pipelineValidated": "تُستخدم خطوات التحليل نفسها لكل حالة. ويتحقق مختبركم من صلاحيتها بعيناته.",
+    "workspace.technicalDetails": "التفاصيل التقنية",
     "workspace.assayProfile": "ملف ضبط جودة الفحص المخبري",
     "workspace.noClinicalAssay": "لم يتم اختيار فحص · للتقييم التحليلي فقط",
     "workspace.assayQcGateNotice": "يتطلب اعتماد التقرير ملف فحص نشطاً وتقييم جودة ناجحاً.",
-    "workspace.preflightTitle": "فحص جاهزية الموارد",
-    "workspace.preflightBlocked": "تم الحظر قبل الإرسال للتنفيذ",
+    "workspace.preflightTitle": "فحص البيانات المرجعية",
+    "workspace.preflightBlocked": "لم يبدأ: هناك شيء ناقص",
     "workspace.preflightReady": "خطة الموارد جاهزة",
     "workspace.preflightDetails": "افحص جاهزية المراحل والموارد المحددة",
     "workspace.preflightIssues": "مشكلات الموارد",
-    "workspace.preflightNoIssues": "لم يُرجع فحص الجاهزية مشكلات موارد.",
+    "workspace.preflightNoIssues": "جميع البيانات المرجعية المطلوبة جاهزة.",
     "workspace.profileWes38": "تسلسل الإكسوم القياسي · GRCh38",
     "workspace.profileWgs38": "تسلسل الجينوم القياسي · GRCh38",
     "workspace.profileWes37": "تسلسل الإكسوم القياسي · GRCh37",
     "workspace.files": "ملفات الحالة",
-    "workspace.filesLead": "الملفات المدخلة والمنتجة مع الإصدار وحالة التحقق والحجم وSHA-256.",
+    "workspace.filesLead": "الملفات التي قدمتها والملفات التي أنشأها SIRALOOM.",
     "workspace.refreshFiles": "تحديث الملفات",
     "workspace.noFiles": "لم تُسجّل ملفات لهذه الحالة بعد.",
     "workspace.downloadArtifact": "تنزيل",
@@ -4824,17 +7413,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.stagingPolicy": "التجهيز عن بُعد: إصدارات HTTPS العامة المعتمدة فقط.",
     "resources.observedSize": "الحجم الفعلي",
     "resources.observedSha256": "بصمة SHA-256 الفعلية",
-    "workspace.capacityPreflight": "فحص سعة التخزين قبل التحليل",
+    "workspace.capacityPreflight": "فحص المساحة الحرة على القرص",
     "workspace.capacityEstimate": "السعة المقدرة المطلوبة",
-    "workspace.capacityNotConfigured": "فحص السعة غير مهيأ.",
+    "workspace.capacityNotConfigured": "فحص المساحة الحرة على القرص متوقف.",
     "workspace.capacityReservationNotProvided": "تقدير فقط؛ المساحة غير محجوزة.",
     "workspace.availableStorage": "المتاح",
     "workspace.totalStorage": "الإجمالي",
     "workspace.storageCapacityIssue": "مشكلة في السعة",
     "resources.storageCapacity": "سعة تخزين النشر",
     "resources.uploadLimit": "حد الرفع المضبوط",
-    "resources.capacityPreflightEnabled": "فحص سعة التحليل مفعّل",
-    "resources.capacityPreflightDisabled": "فحص سعة التحليل معطّل",
+    "resources.capacityPreflightEnabled": "تُفحص مساحة القرص قبل كل تحليل",
+    "resources.capacityPreflightDisabled": "لا تُفحص مساحة القرص قبل التحليل",
     "resources.totalStorage": "الإجمالي",
     "resources.usedStorage": "المستخدم",
     "resources.freeStorage": "المتاح",

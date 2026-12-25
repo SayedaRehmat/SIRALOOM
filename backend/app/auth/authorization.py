@@ -19,6 +19,7 @@ from backend.app.infrastructure.db.models import (
     Case,
     CaseAccessGrant,
     Classification,
+    LaboratoryPolicy,
     OrganizationMembership,
     Report,
     Specimen,
@@ -63,6 +64,18 @@ def require_role(principal: Principal, roles: frozenset[str]) -> Principal:
         raise HTTPException(status_code=403, detail="Your organization role is not authorized for this operation")
     return principal
 
+def _open_to_members():
+    """The laboratory's approved setting that its members work on every case, each within their role."""
+    return exists(
+        select(LaboratoryPolicy.id).where(
+            LaboratoryPolicy.organization_id == OrganizationMembership.organization_id,
+            LaboratoryPolicy.policy_key == "CASE_ACCESS",
+            LaboratoryPolicy.status == "ACTIVE",
+            LaboratoryPolicy.value["mode"].as_string() == "ALL_MEMBERS_BY_ROLE",
+        )
+    )
+
+
 def require_case_permission(case: Case, principal: Principal, db: Session, permission: str = "read") -> None:
     """Enforce tenant isolation and a per-case capability, bounded by org role."""
     require_case_tenant(case, principal)
@@ -101,6 +114,18 @@ def require_case_permission(case: Case, principal: Principal, db: Session, permi
     if permission != "read":
         grant_query = grant_query.with_for_update()
     granted = db.scalar(grant_query)
+    if granted is None and db.scalar(select(OrganizationMembership.id).where(
+            OrganizationMembership.organization_id == case.organization_id,
+            OrganizationMembership.user_id == principal.user_id,
+            OrganizationMembership.status == "ACTIVE", _open_to_members()).limit(1)) is not None:
+        granted = case.id
+    if granted is None and permission != "read":
+        # Someone who may open the case is told that this step is not theirs, not that the case is gone.
+        readable = db.scalar(select(CaseAccessGrant.id).where(
+            CaseAccessGrant.case_id == case.id, CaseAccessGrant.user_id == principal.user_id,
+            CaseAccessGrant.can_read.is_(True)).limit(1))
+        if readable is not None:
+            raise HTTPException(status_code=403, detail="Your role on this case does not allow this step")
     if granted is None:
         # Hide both foreign-tenant and unassigned cases behind the same response.
         raise HTTPException(status_code=404, detail="Case not found")
@@ -135,12 +160,21 @@ def case_access_predicate(principal: Principal, permission: str = "read"):
             OrganizationMembership.role.in_(CASE_ACCESS_ADMIN_ROLES),
         )
     )
+    by_laboratory_setting = exists(
+        select(OrganizationMembership.id).where(
+            OrganizationMembership.organization_id == Case.organization_id,
+            OrganizationMembership.user_id == principal.user_id,
+            OrganizationMembership.status == "ACTIVE",
+            OrganizationMembership.role.in_(CASE_ROLE_COLUMNS[permission]),
+            _open_to_members(),
+        )
+    )
     # Determine administrative bypass from the current membership row inside
     # the query. A role change after authentication must not leave a stale
     # administrator principal able to enumerate every case in the tenant.
     return (
         (Case.organization_id == principal.organization_id)
-        & (assigned | current_admin)
+        & (assigned | current_admin | by_laboratory_setting)
     )
 
 
@@ -162,7 +196,7 @@ def case_read_recipient_user_ids(db: Session, *, case_id: UUID, organization_id:
             User.status == "ACTIVE",
             or_(
                 OrganizationMembership.role.in_(CASE_ACCESS_ADMIN_ROLES),
-                and_(OrganizationMembership.role.in_(READ_ROLES), granted_read),
+                and_(OrganizationMembership.role.in_(READ_ROLES), or_(granted_read, _open_to_members())),
             ),
         )
     ).all()
@@ -185,9 +219,10 @@ def get_accessible_analysis(analysis_id: UUID, db: Session = Depends(get_db), pr
 
 def get_analysis_variant_ids(analysis: Analysis, db: Session) -> set[UUID] | None:
     """Return manifest membership, or None for legacy analyses without a manifest."""
-    # The normalization partition manifest is authoritative before annotation.
+    # The normalization partition manifest is authoritative before annotation. Only the id lists are read, a few
+    # partitions at a time: the complete partition records of a genome took 27 GB of memory (laboratory test).
     partitions = db.scalars(
-        select(AnalysisPartition.metadata_json).where(
+        select(AnalysisPartition.id).where(
             AnalysisPartition.analysis_id == analysis.id,
             AnalysisPartition.step_id == "normalize",
         )
@@ -219,17 +254,15 @@ def get_analysis_variant_ids(analysis: Analysis, db: Session) -> set[UUID] | Non
         # downstream annotation rows must not activate the legacy fallback.
         return set()
 
+    from backend.app.domain.variant_manifest import listed_ids
+
     variant_ids: set[UUID] = set()
-    for metadata in partitions:
-        raw_variant_ids = metadata.get("variant_ids", []) if isinstance(metadata, dict) else []
-        if not isinstance(raw_variant_ids, (list, tuple)):
+    for item in listed_ids(db, partitions):
+        try:
+            variant_ids.add(UUID(str(item)))
+        except (TypeError, ValueError):
+            # Ignore malformed manifest entries; they cannot establish membership.
             continue
-        for item in raw_variant_ids:
-            try:
-                variant_ids.add(UUID(str(item)))
-            except (TypeError, ValueError):
-                # Ignore malformed manifest entries; they cannot establish membership.
-                continue
     return variant_ids
 
 
@@ -239,9 +272,11 @@ def get_analysis_variant(analysis: Analysis, variant_id: UUID, db: Session) -> V
     if variant is None:
         raise HTTPException(status_code=404, detail="Variant not found")
 
-    manifest_variant_ids = get_analysis_variant_ids(analysis, db)
-    if manifest_variant_ids is not None:
-        if variant_id in manifest_variant_ids:
+    from backend.app.domain.variant_manifest import outside_manifest
+
+    outside = outside_manifest(db, analysis, [variant_id])
+    if outside is not None:
+        if not outside:
             return variant
         # A present normalization manifest is the durable input-membership
         # record. Downstream rows cannot add variants that were absent from it.

@@ -205,6 +205,9 @@ def test_sampled_pedigree_member_persists_case_specimen_link(monkeypatch):
         def scalar(self, _statement):
             return None
 
+        def scalars(self, _statement):
+            return SimpleNamespace(all=lambda: [])
+
         def add(self, row):
             self.added.append(row)
 
@@ -1049,6 +1052,9 @@ def test_notification_list_omits_case_notifications_after_access_revocation(monk
     class _NotificationDb:
         def scalars(self, _query):
             return SimpleNamespace(all=lambda: [visible, revoked])
+
+        def execute(self, _query):
+            return SimpleNamespace(all=lambda: [])
 
     monkeypatch.setattr(reanalysis_api, "_validate_notification_lineage", lambda *_args: None)
 

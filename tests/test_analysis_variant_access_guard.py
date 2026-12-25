@@ -16,7 +16,7 @@ class _Rows:
 class _DB:
     def __init__(self, variant, partition_metadata=(), downstream_member=False, normalization_step=None):
         self.variant = variant
-        self.partition_metadata = list(partition_metadata)
+        self.partitions = {uuid4(): metadata for metadata in partition_metadata}
         self.downstream_member = downstream_member
         self.normalization_step = normalization_step
         self.scalar_calls = 0
@@ -28,7 +28,13 @@ class _DB:
         return self.variant
 
     def scalars(self, _statement):
-        return _Rows(self.partition_metadata)
+        return _Rows(list(self.partitions))
+
+    def execute(self, _statement):
+        # Two columns either way: the partition's id with no span, or with its variant id list.
+        wants_ids = "metadata" in str(_statement)
+        return _Rows([(key, value.get("variant_ids") if wants_ids and isinstance(value, dict) else None)
+                      for key, value in self.partitions.items()])
 
     def scalar(self, _statement):
         self.scalar_calls += 1

@@ -70,6 +70,9 @@ def _verify_report_source_snapshot(db: Session, report: Report, content: dict) -
         projection.pop("audit_summary", None)
         # Who generated the draft is recorded at generation; rebuilding has no actor.
         projection.pop("prepared_by", None)
+        projection.pop("comment", None)
+        # Which report this one replaces is decided at sign-out, below.
+        projection.pop("revision", None)
         projection["report_version"] = report.report_version
         # The report is rendered before its own draft PDF is stored. Seeded and
         # migrated drafts can include it, so omit only this report's own artifact.
@@ -559,7 +562,8 @@ def _persist_pdf_artifact(
         path.unlink(missing_ok=True)
 
 
-def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: str) -> Report:
+def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: str,
+                    identity_confirmed: bool = False) -> Report:
     if not reason.strip():
         raise ReportFinalizationError("Approval reason is required")
     # Serialize concurrent sign-out attempts for the same report. PostgreSQL
@@ -655,7 +659,7 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
 
     case = db.get(Case, report.case_id)
     signed_content = {
-        "report_schema_version": "1.4.0",
+        "report_schema_version": "1.5.0",
         "report_version": report.report_version,
         "report_status": "DRAFT",
         "report_type": report.report_type,
@@ -682,6 +686,12 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
     signed_result["signed_out_at"] = signed_out_at.isoformat()
     signed_result["signout_reason"] = reason.strip()
     signed_content["report_status"] = "FINAL"
+    from backend.app.reporting.revision import report_revision
+
+    signed_content.pop("revision", None)
+    revision = report_revision(db, case_id=report.case_id, report_type=report.report_type, content=signed_content)
+    if revision:
+        signed_content["revision"] = {**revision, "reason": reason.strip()}
     signed_content["final_result"] = signed_result
 
     signed_artifact = _persist_pdf_artifact(
@@ -724,6 +734,7 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
         "draft_artifact_id": str(report.artifact_id),
         "signed_artifact_id": str(signed_artifact.id),
         "signed_sha256": signed_artifact.sha256,
+        "signer_confirmed_with_password": identity_confirmed,
     }
     AuditService(db).record(
         event_type="REPORT_APPROVED",
@@ -747,5 +758,20 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
             "signed_sha256": signed_artifact.sha256,
         },
     )
+    _queue_lims_result(db, report, approver_id)
     db.flush()
     return report
+
+
+def _queue_lims_result(db: Session, report: Report, approver_id: UUID) -> None:
+    """Queue the result for the ordering LIMS in the sign-out transaction (outbox); never blocks sign-out."""
+    from backend.app.integration.service import queue_result
+
+    try:
+        queue_result(db, report)
+    except Exception as exc:  # the report stays signed; the message log shows the problem
+        AuditService(db).record(
+            event_type="LIMS_RESULT_QUEUE_FAILED", case_id=report.case_id, analysis_id=report.analysis_id,
+            actor_type="SYSTEM", actor_id="integration-delivery", subject_type="REPORT", subject_id=str(report.id),
+            operation="EXPORT", reason=str(exc)[:500],
+        )

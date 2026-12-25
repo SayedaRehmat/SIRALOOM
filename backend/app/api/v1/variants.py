@@ -80,3 +80,25 @@ def get_variant(
         "acmg": [{"id": str(a.id), "criterion": a.criterion, "automated": a.automated_assessment, "reviewed": a.reviewed_assessment, "final": a.final_assessment, "state": a.state} for a in acmg],
         "classifications": [{"id": str(c.id), "result": c.result, "state": c.state, "review_status": c.review_status} for c in cls],
     }
+
+
+@router.get("/analyses/{analysis_id}/variants/{variant_id}/reads-address")
+def reads_address_view(analysis_id: UUID, variant_id: UUID, db: Annotated[Session, Depends(get_db)], principal: Annotated[Principal, Depends(get_current_principal)]):
+    """Where the browser opens this patient's reads at the variant (IGV, or the viewer the laboratory chose)."""
+    from backend.app.domain.laboratory_policy import READ_VIEWER, active_policy
+    from backend.app.domain.read_viewer import reads_address
+    from backend.app.infrastructure.db.models import Artifact, Specimen
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    variant = get_analysis_variant(analysis, variant_id, db)
+    case = db.get(Case, analysis.case_id)
+    input_id = (analysis.configuration or {}).get("input_artifact_id")
+    artifact = db.get(Artifact, UUID(str(input_id))) if input_id else None
+    specimen = db.get(Specimen, artifact.specimen_id) if artifact is not None and artifact.specimen_id else None
+    policy = active_policy(db, case.organization_id, READ_VIEWER)
+    template = (policy.value.get("address") if policy is not None else "") or None
+    found = reads_address(
+        template, chromosome=variant.chromosome, position=variant.position, length=len(variant.reference or "N"), case=case.case_identifier,
+        sample=str(((specimen.metadata_json or {}) if specimen else {}).get("vcf_sample_name") or ""),
+        moved=bool(((artifact.metadata_json or {}) if artifact is not None else {}).get("moved_from_grch37")))
+    return {**found, "own_viewer": template is not None}

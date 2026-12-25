@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import hashlib
+import json
+
 import re
 from dataclasses import dataclass
 from numbers import Integral
 from typing import Any, Iterable
 from uuid import UUID, uuid4
 
+from backend.app.domain.gene_names import official
 from backend.app.domain.evidence import EvidenceRecord
 from backend.app.domain.population import qualified_allele_frequency
 
@@ -140,7 +144,11 @@ class EvidenceEngine:
         for assertion in assertions:
             classification = _normalize_text(getattr(assertion, "classification", None))
             low = (classification or "").lower()
-            if "pathogenic" in low and "likely pathogenic" not in low:
+            # A class given to several variants together says nothing about this one alone.
+            combination = bool((getattr(assertion, "payload", {}) or {}).get("combination"))
+            if combination:
+                direction = "NEUTRAL"
+            elif "pathogenic" in low and "likely pathogenic" not in low:
                 direction = "SUPPORTS"
             elif "likely pathogenic" in low:
                 direction = "SUPPORTS"
@@ -158,6 +166,7 @@ class EvidenceEngine:
                 "accession_version": version,
                 "variation_id": getattr(assertion, "variation_id", None),
                 "vcv": (getattr(assertion, "payload", {}) or {}).get("vcv"),
+                "combination": combination,
                 "rcv_accessions": list(getattr(assertion, "rcv_accessions", ()) or ()),
                 "genome_build": getattr(assertion, "genome_build", None),
                 "chromosome": getattr(assertion, "chromosome", None),
@@ -178,8 +187,9 @@ class EvidenceEngine:
                     variant_id=variant_id,
                     evidence_type="CLINICAL_DATABASE",
                     statement=(
-                        f"Direct ClinVar {record_type or 'record'} {source_record_id} was retrieved "
-                        "from the governed release and preserved as clinical database evidence."
+                        f"ClinVar {accession or source_record_id}: {classification or 'no classification given'}"
+                        + (f" ({getattr(assertion, 'review_status', None)})" if getattr(assertion, "review_status", None) else "")
+                        + (" - for this variant together with others, not for this variant alone" if combination else "")
                     ),
                     direction=direction,
                     source_name=resource_name,
@@ -332,6 +342,107 @@ class EvidenceEngine:
             ))
         return out
 
+    def build_from_omim_phenotypes(
+        self, *, variant_id: UUID, phenotypes: Iterable[Any], resource_id: UUID, resource_name: str,
+        resource_version: str, request_fingerprint: str, execution_metadata: dict[str, Any],
+    ) -> list[EvidenceRecord]:
+        """OMIM gene-phenotype relationships: gene-level context, never variant pathogenicity."""
+        out: list[EvidenceRecord] = []
+        for item in phenotypes:
+            if item.relationship in {"NON_DISEASE", "UNPARSED"}:
+                continue
+            payload = {
+                "gene": item.gene,
+                "disease": item.phenotype,
+                "omim_phenotype_mim": item.phenotype_mim,
+                "omim_gene_mim": item.gene_mim,
+                "moi": "; ".join(item.inheritance) or None,
+                "mapping_key": item.mapping_key,
+                "relationship": item.relationship,
+                "classification": None,
+                "interpretive_use": "GENE_PHENOTYPE_CONTEXT_NOT_VARIANT_PATHOGENICITY",
+                "release_provenance": execution_metadata,
+            }
+            record = self._record(
+                variant_id=variant_id,
+                evidence_type="GENE_DISEASE",
+                statement=(
+                    "OMIM lists this gene-phenotype relationship (mapping key "
+                    f"{item.mapping_key}); it is gene-level context and does not classify the variant."
+                ),
+                direction="NEUTRAL",
+                source_name=resource_name,
+                source_version=resource_version,
+                payload=payload,
+            )
+            out.append(EvidenceRecord(**{**record.__dict__, "resource_id": resource_id,
+                                         "source_record_id": item.source_record_id,
+                                         "request_fingerprint": request_fingerprint,
+                                         "response_sha256": item.record_sha256,
+                                         "request_metadata": execution_metadata}))
+        return out
+
+    def build_from_hgmd_variants(
+        self, *, variant_id: UUID, variants: Iterable[Any], resource_id: UUID, resource_name: str,
+        resource_version: str, request_fingerprint: str, execution_metadata: dict[str, Any],
+    ) -> list[EvidenceRecord]:
+        """HGMD Professional entries: literature-reported variants for the reviewer; no criterion."""
+        out: list[EvidenceRecord] = []
+        for item in variants:
+            payload = {**item.payload, "interpretive_use": "LITERATURE_REPORTED_VARIANT_REVIEW_ONLY",
+                       "release_provenance": execution_metadata}
+            record = self._record(
+                variant_id=variant_id,
+                evidence_type="CLINICAL_DATABASE",
+                statement=(
+                    f"HGMD Professional lists this variant as {item.variant_class}"
+                    f"{' (' + item.class_meaning + ')' if item.class_meaning else ''}"
+                    f"{' for ' + item.phenotype if item.phenotype else ''}. The reviewer assesses the cited "
+                    "publications; an HGMD class is not ACMG evidence by itself."
+                ),
+                direction="NEUTRAL",
+                source_name=resource_name,
+                source_version=resource_version,
+                payload=payload,
+            )
+            out.append(EvidenceRecord(**{**record.__dict__, "resource_id": resource_id,
+                                         "source_record_id": item.source_record_id,
+                                         "request_fingerprint": request_fingerprint,
+                                         "response_sha256": item.record_sha256,
+                                         "request_metadata": execution_metadata}))
+        return out
+
+    def build_clinvar_residue_evidence(
+        self, *, variant_id: UUID, protein: dict[str, Any], matches: list[dict[str, Any]], resource_id: UUID,
+        resource_name: str, resource_version: str, request_fingerprint: str, execution_metadata: dict[str, Any],
+    ) -> list[EvidenceRecord]:
+        """ClinVar variants at the same amino acid (for PS1/PM5); recorded even when there are none."""
+        payload = {"interpretive_use": "CLINVAR_SAME_RESIDUE", "transcript": protein.get("transcript"),
+                   "protein_change": protein.get("protein_change"), "matches": matches,
+                   "release_provenance": execution_metadata}
+        record = self._record(
+            variant_id=variant_id, evidence_type="CLINICAL_DATABASE",
+            statement=(f"ClinVar lists {len(matches)} variant record(s) at {protein.get('transcript')} residue "
+                       f"{protein.get('reference_aa')}{protein.get('position')}; used for PS1/PM5 review."),
+            direction="NEUTRAL", source_name=resource_name, source_version=resource_version, payload=payload,
+        )
+        digest = hashlib.sha256(json.dumps(matches, sort_keys=True, default=str).encode()).hexdigest()
+        return [EvidenceRecord(**{**record.__dict__, "resource_id": resource_id,
+                                  "source_record_id": f"ClinVar-residue:{protein.get('transcript')}:{protein.get('position')}",
+                                  "request_fingerprint": request_fingerprint, "response_sha256": digest,
+                                  "request_metadata": execution_metadata})]
+
+    def build_neighbour_evidence(self, neighbours) -> list[EvidenceRecord]:
+        """Another variant of the patient that must be read together with this one (domain.neighbour_variants)."""
+        from backend.app.domain.neighbour_variants import SOURCE
+
+        return [self._record(
+            variant_id=n.variant_id, evidence_type="CONSEQUENCE", statement=n.statement(), direction="NEUTRAL",
+            source_name=SOURCE, source_version=None,
+            payload={"interpretive_use": "READ_TOGETHER_REQUIRES_REVIEW", "kind": n.kind, "other_variant": n.other,
+                     "phase": n.phase, "alone": n.alone, "together": n.together},
+        ) for n in neighbours]
+
     def build_case_context_evidence(
         self, *, variant_id: UUID, case_hpo_terms: list[dict[str, Any]], gene: str | None,
         gene_disease_records: list[dict[str, Any]] = (), literature_records: list[dict[str, Any]] = (),
@@ -412,7 +523,7 @@ class EvidenceEngine:
             )
             out.append(case_record)
         for item in gene_disease_records:
-            if gene and item.get("gene") and str(item.get("gene")).upper() != gene.upper():
+            if gene and item.get("gene") and official(str(item.get("gene"))) != official(gene):
                 continue
             disease = str(item.get("disease") or "").strip()
             if not disease: continue
@@ -538,7 +649,7 @@ class EvidenceEngine:
                 payload=payload,
             ))
         for item in literature_records:
-            if gene and item.get("gene") and str(item.get("gene")).upper() != gene.upper():
+            if gene and item.get("gene") and official(str(item.get("gene"))) != official(gene):
                 continue
             title = str(item.get("title") or "").strip(); summary = str(item.get("evidence_summary") or item.get("summary") or "").strip()
             if not title or not summary: continue
@@ -578,9 +689,10 @@ class EvidenceEngine:
             if isinstance(item, dict)
             and str(item.get("disease_id") or item.get("disease_identifier") or "").strip()
             and (
-                not gene
-                or not item.get("gene")
-                or str(item["gene"]).upper() == gene.upper()
+                not item.get("gene")
+                or (official(str(item["gene"])) == official(gene) if gene
+                    # A disease a person entered in the case stays visible; one looked up for another gene does not belong here.
+                    else item.get("found_by") != "GENE")
             )
         }
         for disease_id, disease_assertions in sorted(annotations_by_disease.items()):
@@ -610,6 +722,7 @@ class EvidenceEngine:
                     source_version=str(provenance.get("resource_version") or ""),
                     payload={
                         "disease_id": disease_id,
+                        "disease": material[0].get("disease_name"),
                         "gene": gene,
                         "assertions": material,
                         "interpretive_use": "DISEASE_PHENOTYPE_EVIDENCE_REVIEW",
@@ -649,6 +762,7 @@ class EvidenceEngine:
             "ontology_release": getattr(ontology, "release", None),
             "ontology_sha256": getattr(ontology, "sha256", None),
             "comparison_scope": "HPOA aspect P; exact or HPO is_a descendant relations only",
+            "matching_findings": [],
             "potential_discordances": [],
             "contradictory_patient_terms": [],
             "unresolved_patient_terms": [],
@@ -737,6 +851,15 @@ class EvidenceEngine:
                 negative_semantics.append(frequency_semantic)
 
             for patient_hpo_id, patient_status in patient_terms:
+                if patient_status == "PRESENT" and not negative_semantics and (
+                    patient_hpo_id == assertion_hpo_id or assertion_hpo_id in ontology.ancestors(patient_hpo_id)
+                    or patient_hpo_id in ontology.ancestors(assertion_hpo_id)
+                ):
+                    result["matching_findings"].append({
+                        "patient_hpo_id": patient_hpo_id, "patient_label": ontology.resolve(patient_hpo_id).label,
+                        "assertion_hpo_id": assertion_hpo_id, "assertion_label": resolution.label,
+                        "frequency": frequency or None, "reference": assertion.get("reference"),
+                    })
                 if patient_status == "PRESENT" and negative_semantics:
                     is_descendant = (
                         patient_hpo_id == assertion_hpo_id

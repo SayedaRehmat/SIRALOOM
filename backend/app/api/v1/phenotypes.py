@@ -27,7 +27,7 @@ from backend.app.domain.resource_execution_plan import build_resource_execution_
 from backend.app.adapters.phenotype.hpo_obo import HPOOntologyError
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import (
-    Analysis, Case, PedigreeMember, PhenotypeObservation, WorkflowStep,
+    Analysis, Case, PedigreeMember, PhenotypeObservation,
 )
 from backend.app.infrastructure.db.session import get_db
 from backend.app.phenotype import normalize_hpo_id
@@ -267,6 +267,29 @@ def _resolution_bundle(db: Session, case: Case, body: PhenotypeInput):
     }
 
 
+def _refuse_wrong_finding(db: Session, case_id: UUID, body: PhenotypeInput, canonical: str | None, resolution: dict) -> None:
+    """A mistyped code, or the opposite of what is already recorded, would mislead the ranking, the evidence and the report."""
+    primary, resource = resolution.get("primary_term") or {}, resolution.get("resource") or {}
+    if primary.get("status") == "UNKNOWN":
+        raise HTTPException(422, (
+            f"{body.hpo_id} does not exist in the installed Human Phenotype Ontology ({resource.get('ontology_release')}). "
+            "Check the code, or choose the finding by its name."))
+    negative = {"ABSENT", "EXCLUDED"}
+    opposite = negative if body.phenotype_status == "PRESENT" else {"PRESENT"} if body.phenotype_status in negative else set()
+    if not opposite:
+        return
+    for row in db.scalars(select(PhenotypeObservation).where(
+        PhenotypeObservation.case_id == case_id, PhenotypeObservation.analysis_id.is_(None),
+        PhenotypeObservation.phenotype_status.in_(opposite))).all():
+        if row.subject_member_id != body.subject_member_id or (row.canonical_hpo_id or row.hpo_id) != (canonical or body.hpo_id):
+            continue
+        if row.observed_at and body.observed_at and row.observed_at.date() != body.observed_at.date():
+            continue   # seen at one visit and not at another: both are true
+        now = "present" if row.phenotype_status == "PRESENT" else "not present"
+        raise HTTPException(409, (
+            f"{row.label or row.hpo_id} is already recorded as {now}. Remove that entry first, or give both entries the date of the visit."))
+
+
 def _payload(row):
     legacy_present = (
         True if row.phenotype_status == "PRESENT"
@@ -330,6 +353,45 @@ def search_case_phenotype_terms(
     }
 
 
+class NoteSuggestionRequest(BaseModel):
+    note: str = Field(min_length=3, max_length=20000)
+
+
+@router.post("/cases/{case_id}/phenotype-suggestions")
+def suggest_phenotypes_from_note(
+    case_id: UUID,
+    body: NoteSuggestionRequest,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """HPO terms found in a clinical note (exact HPO wording, negation-aware) for a person to accept or reject.
+
+    Nothing is recorded: accepted terms are added through the normal phenotype entry, so each keeps its own
+    audit record. The note itself is not stored.
+    """
+    from backend.app.domain.note_phenotypes import build_phrase_index, suggest_terms
+
+    case = db.get(Case, case_id)
+    if not case:
+        raise HTTPException(404, "Case not found")
+    require_case_permission(case, principal, db, "read")
+    try:
+        resource, _execution, ontology = _hpo_runtime(db, case)
+    except (ResourceExecutionError, ProviderRegistryError, HPOOntologyError, ValueError):
+        ontology = None
+    if ontology is None:
+        return {"availability": "UNAVAILABLE", "reason": "NO_SINGLE_APPROVED_AND_QUALIFIED_HPO_RESOURCE", "suggestions": []}
+    index = getattr(ontology, "_note_phrase_index", None)
+    if index is None:
+        index = build_phrase_index(ontology.terms)
+        try:
+            ontology._note_phrase_index = index
+        except AttributeError:
+            pass
+    return {"availability": "AVAILABLE", "ontology_release": ontology.release,
+            "suggestions": suggest_terms(body.note, index)}
+
+
 @router.get("/cases/{case_id}/phenotypes")
 def list_case_phenotypes(
     case_id: UUID,
@@ -371,27 +433,8 @@ def add_case_phenotype(
     db.refresh(case, with_for_update=True)
     require_case_permission(case, principal, db, "write")
     require_role(principal, CASE_WRITE_ROLES)
-    active_analyses = db.scalars(
-        select(Analysis).where(
-            Analysis.case_id == case_id,
-            Analysis.status.in_((
-                "CREATED", "QUEUED", "PENDING", "RUNNING", "RETRYING",
-                "REQUIRES_REVIEW", "BLOCKED", "RESOURCE_FAILURE", "CANCEL_REQUESTED",
-            )),
-        )
-    ).all()
-    for active_analysis in active_analyses:
-        evidence_step = db.scalar(
-            select(WorkflowStep).where(
-                WorkflowStep.analysis_id == active_analysis.id,
-                WorkflowStep.step_id == "build_evidence",
-            )
-        )
-        if evidence_step is not None and (evidence_step.metadata_json or {}).get("clinical_input_snapshot") is not None:
-            raise HTTPException(
-                409,
-                "Clinical phenotype input is frozen for an active analysis because its evidence-stage snapshot has already been persisted. Wait for the analysis to reach a terminal state, then record the new observation and request reanalysis.",
-            )
+    # A finding can always be recorded. An analysis keeps the clinical information it read (its saved snapshot);
+    # the case page says when something newer exists that the analysis did not use.
     if body.subject_member_id is not None:
         member = db.get(PedigreeMember, body.subject_member_id)
         if member is None or member.case_id != case.id:
@@ -407,6 +450,7 @@ def add_case_phenotype(
     )
     if row:
         return _payload(row)
+    _refuse_wrong_finding(db, case_id, body, canonical_hpo_id, ontology_resolution)
     present = body.phenotype_status == "PRESENT"
     row = PhenotypeObservation(
         id=uuid4(),
@@ -416,7 +460,8 @@ def add_case_phenotype(
         hpo_id=body.hpo_id,
         canonical_hpo_id=canonical_hpo_id,
         record_fingerprint=record_fingerprint,
-        label=body.label,
+        # The report prints the name; a sender that gives only the code gets the name from the installed ontology.
+        label=body.label or (ontology_resolution.get("primary_term") or {}).get("label"),
         present=present,
         phenotype_status=body.phenotype_status,
         onset=body.onset,
@@ -474,6 +519,44 @@ def add_case_phenotype(
     )
     db.commit()
     return _payload(row)
+
+
+class PhenotypeRemoval(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/cases/{case_id}/phenotypes/{phenotype_id}/remove")
+def remove_case_phenotype(
+    case_id: UUID,
+    phenotype_id: UUID,
+    body: PhenotypeRemoval,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """A finding recorded by mistake is taken off the case; the audit trail keeps it, with the reason, and every
+    analysis keeps the clinical information it read."""
+    case = db.get(Case, case_id, with_for_update=True)
+    if not case:
+        raise HTTPException(404, "Case not found")
+    require_case_permission(case, principal, db, "write")
+    require_role(principal, CASE_WRITE_ROLES)
+    row = db.get(PhenotypeObservation, phenotype_id)
+    if row is None or row.case_id != case.id or row.analysis_id is not None:
+        raise HTTPException(404, "Finding not found in this case")
+    before = _payload(row)
+    db.delete(row)
+    AuditService(db).record(
+        event_type="PHENOTYPE_REMOVED", case_id=case_id, analysis_id=None, actor_type="HUMAN",
+        actor_id=str(principal.user_id), subject_type="PHENOTYPE", subject_id=str(phenotype_id),
+        operation="DELETE", before_state=before, reason=body.reason.strip(),
+    )
+    create_case_change_candidates(
+        db, case=case, trigger_type="PHENOTYPE_UPDATE",
+        reason=f"Phenotype {row.hpo_id} was removed from case {case.case_identifier}; completed analyses may require reanalysis.",
+        metadata={"hpo_id": row.hpo_id, "phenotype_id": str(phenotype_id), "removed": True},
+    )
+    db.commit()
+    return {"removed": str(phenotype_id)}
 
 
 @router.get("/analyses/{analysis_id}/phenotypes")

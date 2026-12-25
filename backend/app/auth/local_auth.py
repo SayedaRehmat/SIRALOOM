@@ -190,8 +190,38 @@ def create_credential(db: Session, *, email: str, password: str) -> LocalCredent
     return credential
 
 
-def authenticate(db: Session, *, email: str, password: str) -> LocalCredential:
-    """Verifies a password with lockout. Raises LocalAuthError with a generic message."""
+class SecondFactorNeeded(LocalAuthError):
+    """The password is right; the account also needs the code of the authenticator app."""
+
+
+def _failed(db: Session, credential: LocalCredential, now: datetime) -> None:
+    credential.failed_attempts = (credential.failed_attempts or 0) + 1
+    if credential.failed_attempts >= settings.local_auth_max_failed_attempts:
+        credential.locked_until = now + timedelta(minutes=settings.local_auth_lockout_minutes)
+        credential.failed_attempts = 0
+    db.commit()
+
+
+def confirm_identity(db: Session, subject: str, password: str | None) -> None:
+    """The signed-in person proves again who they are (signing a report, erasing a patient). Wrong attempts lock."""
+    if not password:
+        raise LocalAuthError("Enter your password to confirm that it is you")
+    credential = db.get(LocalCredential, credential_id_from_subject(subject))
+    if credential is None or credential.status != "ACTIVE":
+        raise LocalAuthError("This account is disabled")
+    now = datetime.now(timezone.utc)
+    if credential.locked_until is not None and _as_utc(credential.locked_until) > now:
+        raise LocalAuthError("Account temporarily locked after repeated failed sign-in attempts")
+    if not verify_password(password, credential.password_hash):
+        _failed(db, credential, now)
+        raise LocalAuthError("The password is not correct. Nothing was signed or changed")
+    credential.failed_attempts = 0
+
+
+def authenticate(db: Session, *, email: str, password: str, code: str | None = None) -> LocalCredential:
+    """Verifies a password (and the second step) with lockout. Raises LocalAuthError with a generic message."""
+    from backend.app.auth import second_factor
+
     generic = LocalAuthError("Invalid email or password")
     try:
         normalized = normalize_email(email)
@@ -207,12 +237,14 @@ def authenticate(db: Session, *, email: str, password: str) -> LocalCredential:
     if credential.locked_until is not None and _as_utc(credential.locked_until) > now:
         raise LocalAuthError("Account temporarily locked after repeated failed sign-in attempts")
     if not verify_password(password, credential.password_hash) or credential.status != "ACTIVE":
-        credential.failed_attempts = (credential.failed_attempts or 0) + 1
-        if credential.failed_attempts >= settings.local_auth_max_failed_attempts:
-            credential.locked_until = now + timedelta(minutes=settings.local_auth_lockout_minutes)
-            credential.failed_attempts = 0
-        db.commit()
+        _failed(db, credential, now)
         raise generic
+    if second_factor.is_active(credential):
+        if not code:
+            raise SecondFactorNeeded("Enter the six digits of your authenticator app")
+        if not second_factor.accept(credential, code):
+            _failed(db, credential, now)
+            raise SecondFactorNeeded("This code is not correct or was already used. Wait for the next one")
     credential.failed_attempts = 0
     credential.locked_until = None
     credential.last_login_at = now

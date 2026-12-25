@@ -7,8 +7,11 @@ results ordered in Python where the caller needs an order.
 """
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
+
+from sqlalchemy import JSON, insert
 
 CHUNK_SIZE = 10_000
 
@@ -37,3 +40,91 @@ def rows_by_ids(db, model, column, ids: Iterable[Any], *, size: int = CHUNK_SIZE
 def variant_sort_key(variant) -> Sequence[Any]:
     """The ORDER BY chromosome, position, reference, alternate the reports used in SQL."""
     return (variant.chromosome, variant.position, variant.reference, variant.alternate)
+
+
+class JsonText(str):
+    """JSON already written as text, so it is encoded once, in a helper process."""
+
+    __slots__ = ()
+
+
+def json_text(value: Any) -> JsonText:
+    return JsonText(json.dumps(value, separators=(",", ":"), ensure_ascii=False))
+
+
+_COPY_ESCAPES = str.maketrans({"\\": "\\\\", "\t": "\\t", "\n": "\\n", "\r": "\\r"})
+
+
+class CopyRows:
+    """Rows already written in PostgreSQL's COPY text format, one line each.
+
+    Prepared in a helper process: turning 50 million population rows into text, and passing them between
+    processes as Python objects, otherwise falls on the one process that stores them.
+    """
+
+    __slots__ = ("columns", "count", "data")
+
+    def __init__(self, columns: list[str], data: bytes, count: int):
+        self.columns, self.data, self.count = columns, data, count
+
+    @classmethod
+    def encode(cls, model, rows: list[dict[str, Any]]) -> CopyRows:
+        columns = list(rows[0]) if rows else []
+        as_json = {name for name in columns if isinstance(model.__table__.c[name].type, JSON)}
+
+        def text(name: str, value: Any) -> str:
+            if value is None:
+                return "\\N"
+            if name in as_json and not isinstance(value, JsonText):
+                value = json.dumps(value, separators=(",", ":"))
+            if isinstance(value, str):
+                return value.translate(_COPY_ESCAPES)
+            return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+        lines = ["\t".join([text(name, row[name]) for name in columns]) for row in rows]
+        return cls(columns, "".join(line + "\n" for line in lines).encode(), len(lines))
+
+    def without(self, names: tuple[str, ...], known: set[tuple[str, ...]]) -> CopyRows:
+        """The rows whose values of ``names`` (as text) are not in ``known``."""
+        where = [self.columns.index(name) for name in names]
+        kept = []
+        for line in self.data.decode().split("\n")[:-1]:
+            fields = line.split("\t")
+            if tuple(fields[i] for i in where) not in known:
+                kept.append(line)
+        return CopyRows(self.columns, "".join(line + "\n" for line in kept).encode(), len(kept))
+
+
+def copy_insert(db, model, rows: CopyRows) -> int:
+    """Store prepared rows (PostgreSQL only). Nothing is committed."""
+    if not rows.count:
+        return 0
+    db.flush()
+    columns = ", ".join(f'"{name}"' for name in rows.columns)
+    with db.connection().connection.cursor() as cursor, \
+            cursor.copy(f'COPY "{model.__table__.name}" ({columns}) FROM STDIN') as copy:
+        copy.write(rows.data)
+    return rows.count
+
+
+def bulk_insert(db, model, rows: list[dict[str, Any]]) -> int:
+    """All rows must have the same keys, named as the table's columns. Nothing is committed."""
+    if not rows:
+        return 0
+    table = model.__table__
+    names = list(rows[0])
+    db.flush()  # keep the order of anything already pending
+    if db.get_bind().dialect.name != "postgresql":
+        db.execute(insert(table), [
+            {k: json.loads(v) if isinstance(v, JsonText) else v for k, v in row.items()} for row in rows])
+        return len(rows)
+    as_json = {name for name in names if isinstance(table.c[name].type, JSON)}
+    columns = ", ".join(f'"{name}"' for name in names)
+    with db.connection().connection.cursor() as cursor, \
+            cursor.copy(f'COPY "{table.name}" ({columns}) FROM STDIN') as copy:
+        for row in rows:
+            copy.write_row([
+                (str(row[n]) if isinstance(row[n], JsonText) else json.dumps(row[n], separators=(",", ":")))
+                if n in as_json and row[n] is not None else row[n]
+                for n in names])
+    return len(rows)

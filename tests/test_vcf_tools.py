@@ -19,6 +19,12 @@ from backend.app.domain.vcf_tools import (
 )
 
 
+
+def _routed_text(path) -> str:
+    """The routed sequence records are gzip-compressed (a genome's are gigabytes as text)."""
+    import gzip
+    return gzip.open(path, "rt", encoding="utf-8").read()
+
 def require_bcftools() -> None:
     if shutil.which("bcftools") is None:
         pytest.skip("bcftools is required for production normalization tests")
@@ -57,7 +63,7 @@ def test_router_preserves_multisample_sequence_records_for_every_supported_vcf_v
 
     routed = route_vcf_records(source, tmp_path / f"routed-{version}")
     routed_path = Path(routed["sequence_path"])
-    output_lines = routed_path.read_text(encoding="utf-8").splitlines()
+    output_lines = _routed_text(routed_path).splitlines()
     output_header = next(line for line in output_lines if line.startswith("#CHROM\t"))
     output_record = next(line for line in output_lines if not line.startswith("#"))
 
@@ -453,7 +459,7 @@ def test_router_preserves_telomere_records_outside_small_variant_stream(tmp_path
     assert routed["telomere_after_contig_records"] == 0
     assert routed["sequence_records"] == 1
     assert "1\t0\ttelo" in Path(routed["telomere_path"]).read_text(encoding="utf-8")
-    assert "1\t0\ttelo" not in Path(routed["sequence_path"]).read_text(encoding="utf-8")
+    assert "1\t0\ttelo" not in _routed_text(routed["sequence_path"])
 
 
 @pytest.mark.parametrize("reference_lengths", [None, {"1": 100}])
@@ -481,7 +487,7 @@ def test_router_preserves_n_plus_one_telomere_records(tmp_path: Path, reference_
     assert routed["telomere_after_contig_records"] == 1
     assert routed["sequence_records"] == 1
     assert "1\t101\ttelo-after" in Path(routed["telomere_after_contig_path"]).read_text(encoding="utf-8")
-    assert "1\t101\ttelo-after" not in Path(routed["sequence_path"]).read_text(encoding="utf-8")
+    assert "1\t101\ttelo-after" not in _routed_text(routed["sequence_path"])
 
 
 def test_gvcf_router_preserves_blocks_and_routes_only_provably_called_variants(tmp_path: Path):
@@ -524,6 +530,7 @@ def test_gvcf_router_preserves_blocks_and_routes_only_provably_called_variants(t
             "spanning_deletions": 0,
             "telomere_coordinates": 0,
             "after_contig_coordinates": 0,
+            "non_primary_contigs": 0,
             "reference_only": 1,
         },
     }
@@ -534,7 +541,7 @@ def test_gvcf_router_preserves_blocks_and_routes_only_provably_called_variants(t
     assert routed["structural_variant_records"] == 0
     assert routed["telomere_records"] == 0
     assert routed["telomere_after_contig_records"] == 0
-    assert "0/1:15,9,0" in Path(routed["sequence_path"]).read_text(encoding="utf-8")
+    assert "0/1:15,9,0" in _routed_text(routed["sequence_path"])
     assert "0/0:30,0" in Path(routed["gvcf_blocks_path"]).read_text(encoding="utf-8")
     assert "0/2:10,0,11" in Path(routed["gvcf_unresolved_path"]).read_text(encoding="utf-8")
 
@@ -580,21 +587,15 @@ def test_vcf45_router_uses_sample_specific_reference_blocks_for_mixed_variant_re
     validate_vcf_strict(source)
     routed = route_vcf_records(source, tmp_path / "routed")
 
-    assert routed["sequence_records"] == 1
+    # rs2 lies outside the reference block, so the other sample is a no-call; the variant itself is called.
+    assert routed["sequence_records"] == 2
     assert routed["gvcf_reference_blocks"] == 1
-    assert routed["gvcf_unresolved_variant_records"] == 1
+    assert routed["gvcf_unresolved_variant_records"] == 0
     sequence_records = [
-        line for line in Path(routed["sequence_path"]).read_text(encoding="utf-8").splitlines()
+        line for line in _routed_text(routed["sequence_path"]).splitlines()
         if line and not line.startswith("#")
     ]
-    assert len(sequence_records) == 1
-    assert sequence_records[0].split("\t")[9:] == [".:.", "0/1:30"]
-    unresolved_records = [
-        line for line in Path(routed["gvcf_unresolved_path"]).read_text(encoding="utf-8").splitlines()
-        if line and not line.startswith("#")
-    ]
-    assert len(unresolved_records) == 1
-    assert unresolved_records[0].split("\t")[2] == "rs2"
+    assert [record.split("\t")[9:] for record in sequence_records] == [[".:.", "0/1:30"], [".:.", "0/1:28"]]
 
 
 def test_router_exclusion_manifest_is_absent_when_no_source_records_are_excluded(tmp_path: Path):
@@ -1098,11 +1099,11 @@ def test_router_separates_mitochondrial_contigs_from_nuclear_sequence_normalizat
     ]
     sequence_lines = [
         line
-        for line in Path(routed["sequence_path"]).read_text(encoding="utf-8").splitlines()
+        for line in _routed_text(routed["sequence_path"]).splitlines()
         if not line.startswith("#")
     ]
 
-    assert routed["routing_version"] == "3"
+    assert routed["routing_version"] == "4"
     assert routed["mitochondrial_variant_records"] == 4
     assert routed["sequence_records"] == 1
     assert len(mitochondrial_lines) == 4

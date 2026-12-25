@@ -4,9 +4,12 @@
 # SIRALOOM_TLS           "internal" (self-signed CA, intranet), an email address
 #                        (automatic public certificate), or a "cert key" file pair
 # SIRALOOM_TLS_MODE      "directive" (default: use SIRALOOM_TLS) or "automatic" (public
-#                        certificate from Let's Encrypt/ZeroSSL with no contact address)
+#                        certificate from Let's Encrypt/ZeroSSL with no contact address), or "any" (own
+#                        certificate for whatever address is opened; siraloomctl sets it for ":443" with "internal")
 {
 	admin off
+	http_port {$SIRALOOM_LISTEN_HTTP:80}
+	https_port {$SIRALOOM_LISTEN_HTTPS:443}
 }
 
 (tls_directive) {
@@ -14,6 +17,14 @@
 }
 
 (tls_automatic) {
+}
+
+# Site address ":443": there is no name to make a certificate for beforehand, so the installation's own
+# authority makes one for the name or IP address the user opens.
+(tls_any) {
+	tls internal {
+		on_demand
+	}
 }
 
 {$SIRALOOM_SITE_ADDRESS} {
@@ -34,7 +45,7 @@
 	}
 
 	handle /api/* {
-		reverse_proxy api:8000 {
+		reverse_proxy {$SIRALOOM_API_UPSTREAM:api:8000} {
 			transport http {
 				read_timeout 30m
 				write_timeout 30m
@@ -43,6 +54,6 @@
 	}
 
 	handle {
-		reverse_proxy frontend:3000
+		reverse_proxy {$SIRALOOM_WEB_UPSTREAM:frontend:3000}
 	}
 }

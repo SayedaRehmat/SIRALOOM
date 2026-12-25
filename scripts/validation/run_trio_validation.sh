@@ -13,11 +13,14 @@
 #   * family genotypes are imported for all three samples;
 #   * parental origin is assigned to triaged variants.
 #
-#     bash scripts/validation/run_trio_validation.sh <release-version>
+#     bash scripts/validation/run_trio_validation.sh <release-version> [run-key] [chr20|genome]
+#
+# "genome" runs the whole autosomal genome (chr1-22, the GIAB v4.2.1 benchmark scope) as one trio case.
 set -euo pipefail
-V="${1:?release version}"; RUN_KEY="${2:-trio_run}"
+V="${1:?release version}"; RUN_KEY="${2:-trio_run}"; SCOPE="${3:-chr20}"
+export SCOPE
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
-D=/srv/trio; OUT=/root/trio-results; mkdir -p "$D" "$OUT"; cd "$D"
+D=/srv/trio; OUT=/root/trio-results-$SCOPE; mkdir -p "$D" "$OUT"; cd "$D"
 W="siraloom/siraloom-worker:$V"
 G=https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/AshkenazimTrio
 declare -A DIR=([HG002]=HG002_NA24385_son [HG003]=HG003_NA24149_father [HG004]=HG004_NA24143_mother)
@@ -28,10 +31,16 @@ for s in HG002 HG003 HG004; do
   [ -s "$s.bed" ] || curl -fsSL --retry 4 -o "$s.bed" "${base}_noinconsistent.bed"
 done
 python3 - <<'PY'
-# Intersection of the three chr20 benchmark-region sets.
+# Intersection of the three benchmark-region sets in the chosen scope.
+import os
+from collections import defaultdict
+SCOPE = os.environ.get("SCOPE", "chr20")
 def load(path):
-    rows = sorted((int(a), int(b)) for c, a, b, *_ in (l.split("\t") for l in open(path)) if c == "chr20")
-    return rows
+    rows = defaultdict(list)
+    for c, a, b, *_ in (l.split("\t") for l in open(path)):
+        if SCOPE == "genome" or c == SCOPE:
+            rows[c].append((int(a), int(b)))
+    return {c: sorted(v) for c, v in rows.items()}
 def intersect(x, y):
     out, i, j = [], 0, 0
     while i < len(x) and j < len(y):
@@ -40,27 +49,32 @@ def intersect(x, y):
         if x[i][1] < y[j][1]: i += 1
         else: j += 1
     return out
-regions = intersect(intersect(load("HG002.bed"), load("HG003.bed")), load("HG004.bed"))
-with open("trio.chr20.bed", "w") as fh:
-    for s, e in regions: fh.write(f"chr20\t{s}\t{e}\n")
-print("chr20 trio benchmark intersection:", len(regions), "regions,", sum(e - s for s, e in regions), "bp")
+a, b, c = load("HG002.bed"), load("HG003.bed"), load("HG004.bed")
+total_regions = total_bp = 0
+with open(f"trio.{SCOPE}.bed", "w") as fh:
+    for chrom in sorted(set(a) & set(b) & set(c), key=lambda x: (len(x), x)):
+        regions = intersect(intersect(a[chrom], b[chrom]), c[chrom])
+        for s, e in regions:
+            fh.write(f"{chrom}\t{s}\t{e}\n")
+        total_regions += len(regions); total_bp += sum(e - s for s, e in regions)
+print(SCOPE, "trio benchmark intersection:", total_regions, "regions,", total_bp, "bp")
 PY
-docker run --rm --user 0 -v "$D:/d" -w /d --entrypoint bash "$W" -c '
+docker run --rm --user 0 -e SCOPE="$SCOPE" -v "$D:/d" -w /d --entrypoint bash "$W" -c '
   set -e
   for s in HG002 HG003 HG004; do
     printf "%s\n" "$(bcftools query -l $s.vcf.gz | head -1) $s" > $s.rename
-    bcftools view -R trio.chr20.bed -Oz $s.vcf.gz | bcftools reheader -s $s.rename - > $s.chr20.vcf.gz
-    tabix -f -p vcf $s.chr20.vcf.gz
+    bcftools view -R trio.$SCOPE.bed -Oz $s.vcf.gz | bcftools reheader -s $s.rename - > $s.$SCOPE.vcf.gz
+    tabix -f -p vcf $s.$SCOPE.vcf.gz
   done
-  bcftools merge --missing-to-ref -Oz -o trio.chr20.vcf.gz HG002.chr20.vcf.gz HG003.chr20.vcf.gz HG004.chr20.vcf.gz
-  tabix -f -p vcf trio.chr20.vcf.gz
-  echo trio samples: $(bcftools query -l trio.chr20.vcf.gz | tr "\n" " ")
-  echo trio records: $(bcftools view -H trio.chr20.vcf.gz | wc -l)
+  bcftools merge --missing-to-ref -Oz -o trio.$SCOPE.vcf.gz HG002.$SCOPE.vcf.gz HG003.$SCOPE.vcf.gz HG004.$SCOPE.vcf.gz
+  tabix -f -p vcf trio.$SCOPE.vcf.gz
+  echo trio samples: $(bcftools query -l trio.$SCOPE.vcf.gz | tr "\n" " ")
+  echo trio records: $(bcftools view -H trio.$SCOPE.vcf.gz | wc -l)
   export BCFTOOLS_PLUGINS=${BCFTOOLS_PLUGINS:-/opt/conda/libexec/bcftools}
   # Mendelian-inconsistent sites, counted independently of SIRALOOM (-m e prints the error sites).
-  echo independent mendelian2 error sites: $(bcftools +mendelian2 trio.chr20.vcf.gz -p HG002,HG003,HG004 -m e -Ou | bcftools view -H | wc -l)
+  echo independent mendelian2 error sites: $(bcftools +mendelian2 trio.$SCOPE.vcf.gz -p HG002,HG003,HG004 -m e -Ou | bcftools view -H | wc -l)
 ' | tee "$OUT/trio-prep.txt"
 cd "$SRC"
-python3 scripts/validation/run_trio_case.py --run-key "$RUN_KEY" --vcf "$D/trio.chr20.vcf.gz" --out "$OUT" 2>&1 | tail -40 | tee "$OUT/trio-case.txt"
-tar -czf /root/trio-results.tgz -C /root trio-results
-python3 -c "import boto3; boto3.client('s3', region_name='ap-southeast-2').upload_file('/root/trio-results.tgz','siraloom-devbox-58c2c454c2','v3/results/trio-results.tgz'); print('results uploaded')"
+python3 scripts/validation/run_trio_case.py --run-key "$RUN_KEY" --vcf "$D/trio.$SCOPE.vcf.gz" --out "$OUT" 2>&1 | tail -40 | tee "$OUT/trio-case.txt"
+tar -czf /root/trio-results-$SCOPE.tgz -C /root trio-results-$SCOPE
+python3 -c "import boto3,sys; boto3.client('s3', region_name='ap-southeast-2').upload_file(sys.argv[1],'siraloom-devbox-58c2c454c2','v3/results/'+sys.argv[1].split('/')[-1]); print('results uploaded')" "/root/trio-results-$SCOPE.tgz"

@@ -124,6 +124,9 @@ def infer_capabilities(
         ("ClinGen Gene-Disease Validity", "EVIDENCE"): {
             ResourceCapability.GENE_DISEASE,
         },
+        ("OMIM", "GENE_DISEASE"): {
+            ResourceCapability.GENE_DISEASE,
+        },
         ("ClinGen CSpec", "ACMG_SPECIFICATION"): {
             ResourceCapability.ACMG_SPECIFICATION,
         },
@@ -196,6 +199,8 @@ DOSAGE_SENSITIVITY = "DOSAGE_SENSITIVITY"
 PHENOTYPE_PRIORITISATION = "PHENOTYPE_PRIORITISATION"
 GENE_DISEASE = ResourceCapability.GENE_DISEASE.value
 CLINGEN_VARIANT_ASSERTION = "CLINGEN_VARIANT_ASSERTION"
+# Literature-curated variant databases (HGMD Professional): reviewer context, never ACMG evidence alone.
+LITERATURE_VARIANT_DATABASE = "LITERATURE_VARIANT_DATABASE"
 CLINGEN_GENE_DISEASE_VALIDITY = "CLINGEN_GENE_DISEASE_VALIDITY"
 
 
@@ -312,10 +317,17 @@ _RESOURCE_PROFILE_CAPABILITIES = {
     ),
     PHENOTYPE_PRIORITISATION: ScientificResourceCapability(
         PHENOTYPE_PRIORITISATION,
-        "Phenotype-driven gene/variant prioritisation (e.g. Exomiser) with its matched data release.",
+        "Phenotype-driven gene/variant prioritization (e.g. Exomiser) with its matched data release.",
         ("vcf", "hpo_terms"), ("gene_phenotype_score", "prioritisation_rank"),
         ("LOCAL",), ("LOCAL",), True, True, True,
         (REFERENCE_PACKAGE,), (), ("PHENOTYPE_PRIORITISATION",), False, True, False,
+    ),
+    LITERATURE_VARIANT_DATABASE: ScientificResourceCapability(
+        LITERATURE_VARIANT_DATABASE,
+        "Literature-curated variant database (e.g. HGMD Professional), shown to the reviewer.",
+        ("normalized_variant",), ("literature_variant_record", "variant_class", "phenotype"),
+        ("LOCAL", "FILE", "LOCAL_ONLY"), ("LOCAL",), True, True, True,
+        (), (), ("CLINICAL_DATABASE",), True, True, False,
     ),
     INTERNAL_LAB_EVIDENCE: ScientificResourceCapability(
         INTERNAL_LAB_EVIDENCE, "Organization-controlled evidence.",
@@ -350,7 +362,8 @@ _SCIENTIFIC_PROVIDERS = {
     ),
     "PUBMED": ScientificProvider("PUBMED", LITERATURE_PROVIDER, ("API", "HTTPS")),
     "PMC": ScientificProvider("PMC", LITERATURE_PROVIDER, ("API", "HTTPS")),
-    "OMIM": ScientificProvider("OMIM", GENE_DISEASE, ("LOCAL", "API", "HTTPS"), True),
+    "OMIM": ScientificProvider("OMIM", GENE_DISEASE, ("LOCAL", "FILE", "LOCAL_ONLY"), True),
+    "HGMD": ScientificProvider("HGMD", LITERATURE_VARIANT_DATABASE, ("LOCAL", "FILE", "LOCAL_ONLY"), True),
     "SPLICEAI": ScientificProvider("SPLICEAI", SPLICING_PREDICTOR, ("LOCAL", "API", "HTTPS"), True),
     "DBNSFP": ScientificProvider("DBNSFP", COMPUTATIONAL_PREDICTOR, ("LOCAL", "FILE")),
     "CADD": ScientificProvider("CADD", COMPUTATIONAL_PREDICTOR, ("LOCAL", "API", "HTTPS")),
@@ -402,5 +415,5 @@ def supported_resource_types() -> tuple[str, ...]:
         COMPUTATIONAL_PREDICTOR, SPLICING_PREDICTOR, FUNCTIONAL_EVIDENCE,
         LITERATURE_PROVIDER, ACMG_RULE_SPECIFICATION, VARIANT_IDENTITY,
         INTERNAL_LAB_EVIDENCE, DISEASE_ONTOLOGY, GENE_PANEL, DOSAGE_SENSITIVITY,
-        PHENOTYPE_PRIORITISATION,
+        PHENOTYPE_PRIORITISATION, LITERATURE_VARIANT_DATABASE,
     }))

@@ -343,6 +343,9 @@ def test_duplicate_annotation_row_cannot_hide_foreign_resource_reference():
             }.get(self.scalars_calls, [])
             return SimpleNamespace(all=lambda: rows)
 
+        def execute(self, _query):
+            return SimpleNamespace(all=lambda: duplicate_annotations)
+
         def add(self, row):
             self.added.append(row)
 

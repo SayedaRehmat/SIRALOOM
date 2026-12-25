@@ -19,6 +19,15 @@ class Settings(BaseSettings):
     artifact_storage_targets_json: str = "{}"
     # Hard application-level upper bound; labs can raise it per deployment via MAX_ARTIFACT_UPLOAD_BYTES.
     max_artifact_upload_bytes: int = Field(default=512 * 1024 * 1024, gt=0)
+    # Laboratory storage the instrument/secondary-analysis pipeline writes VCFs to (NAS mount,
+    # sequencer output share). Comma-separated absolute paths; VCFs under them can be imported
+    # into a case without a browser upload. Empty disables import.
+    lab_import_roots: str = ""
+    # Limit for files imported from laboratory storage or uploaded in resumable chunks (gVCFs
+    # and multi-sample genome VCFs reach tens of GB). Bounded by the capacity preflight.
+    max_large_artifact_bytes: int = Field(default=200 * 1024 * 1024 * 1024, gt=0)
+    # Bytes per chunk of a resumable browser upload (each request stays under proxy limits).
+    upload_chunk_bytes: int = Field(default=32 * 1024 * 1024, gt=0)
     resource_cache_root: str = "/data/siraloom/resource-cache"
     resource_staging_allowed_hosts: str = ""
     resource_staging_local_source_roots: str = "/data/references"
@@ -26,9 +35,28 @@ class Settings(BaseSettings):
     resource_staging_max_bytes: int = Field(default=64 * 1024 * 1024 * 1024, gt=0)
     resource_staging_timeout_seconds: float = Field(default=30.0, gt=0)
     worker_scratch_root: str = "/data/siraloom/scratch"
+    # Hosts the laboratory's result-delivery policy may send signed reports to (LIMS / interface engine).
+    integration_result_allowed_hosts: str = ""
+    # Direct line for HL7 v2 orders (MLLP), served by backend.app.integration.mllp_listener. Empty port: switched off.
+    lims_mllp_port: str = ""
+    lims_mllp_key: str = ""                 # an integration key made in Settings; it names the laboratory
+    lims_mllp_allowed_sources: str = ""     # addresses or networks of the LIMS, separated by commas
+    lims_mllp_tls_cert: str = ""
+    lims_mllp_tls_key: str = ""
+    lims_mllp_tls_client_ca: str = ""       # when set, the LIMS must show a certificate of this authority
+    lims_mllp_host: str = "127.0.0.1"       # where the API finds the listener, to show whether it answers
     storage_capacity_preflight_enabled: bool = False
     analysis_artifact_output_multiplier: float = Field(default=1.0, gt=0)
     analysis_scratch_multiplier: float = Field(default=2.0, gt=0)
+    # Database and stored responses written per variant of the file (annotation, frequencies, evidence, indexes).
+    # Measured 6-8 KB; a whole genome of 4.7 million variants therefore needs about 45 GB. 0 leaves this part out,
+    # for an installation whose database is on another disk.
+    analysis_bytes_per_variant: int = Field(default=10_000, ge=0)
+    # Size of the disk that holds the database when it is NOT the disk of the data folder (another server, a managed
+    # database, its own volume). 0 = same disk. Used space is measured; only the size must be told.
+    database_disk_total_gb: float = Field(default=0, ge=0)
+    # Finished analyses are archived automatically after this many days (domain.analysis_archive). 0 = only by hand.
+    archive_after_days: int = Field(default=0, ge=0)
     analysis_storage_headroom_bytes: int = Field(default=1024 * 1024 * 1024, ge=0)
     # One immutable scientific execution profile per process/container. Different
     # profiles run in separate worker images; never rely on PATH selecting a random tool.
@@ -36,6 +64,8 @@ class Settings(BaseSettings):
     # Additional immutable scientific worker profiles enabled by the operator.
     bcftools_enabled_profile_ids: str = ""
     bcftools_executable: str = "bcftools"
+    # Before an analysis or reanalysis is queued, confirm the worker answers and the selected resources' files exist.
+    analysis_runtime_gate: bool = True
     bcftools_version: str = "1.25"
     htslib_version: str = "1.25"
 
@@ -95,6 +125,16 @@ class Settings(BaseSettings):
     # Require bearer authentication even in development/test environments.
     auth_required: bool = False
 
+    # Email to the laboratory's own mail server; empty: no email is sent. Emails never contain patient data.
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: str = "starttls"          # starttls | tls | none
+    smtp_username: str | None = None
+    smtp_password: str | None = Field(default=None, repr=False)
+    smtp_ca_file: str | None = None
+    mail_from: str | None = None
+    # Monitoring (GET /api/v1/metrics) answers only to a program that shows this token; empty: switched off.
+    metrics_token: str | None = Field(default=None, repr=False)
     local_auth_secret: str | None = None
     local_auth_token_ttl_minutes: int = Field(default=480, ge=5, le=7 * 24 * 60)
     local_auth_min_password_length: int = Field(default=12, ge=8, le=256)
@@ -172,6 +212,12 @@ class Settings(BaseSettings):
         provider = self.normalized_auth_provider
         if self.license_enforcement.strip().lower() not in {"off", "warn", "enforce"}:
             raise ValueError("LICENSE_ENFORCEMENT must be one of: off, warn, enforce")
+        if self.smtp_security.strip().lower() not in {"starttls", "tls", "none"}:
+            raise ValueError("SMTP_SECURITY must be one of: starttls, tls, none")
+        if self.smtp_host and not self.mail_from:
+            raise ValueError("SMTP_HOST needs MAIL_FROM, the sender address of the messages")
+        if self.metrics_token and len(self.metrics_token) < 16:
+            raise ValueError("METRICS_TOKEN must contain at least 16 characters")
         if provider not in {"firebase", "oidc", "local"}:
             raise ValueError("AUTH_PROVIDER must be one of: firebase, oidc, local")
         if provider == "local" and self.app_env.strip().lower() == "production":

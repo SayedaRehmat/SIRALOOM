@@ -302,3 +302,24 @@ def test_artifact_upload_fails_closed_when_scratch_volume_write_fails(
         assert db.scalar(
             select(func.count(Artifact.id)).where(Artifact.case_id == upload_api["case_id"])
         ) == 0
+
+
+def test_same_vcf_uploaded_to_a_second_case_carries_an_identity_warning(upload_api):
+    """Hazard A9: the identical file in another patient's case is flagged at upload (a warning, not a refusal:
+    one family VCF can be shared by relatives' cases)."""
+    client = upload_api["client"]
+    content = b"##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\nchr1\t10\t.\tA\tG\t50\tPASS\t.\n"
+    first = _post_vcf(client, upload_api["case_id"], content, "duplicate-file-upload-0001")
+    assert first.status_code in (200, 201), first.text
+    assert first.json()["identity_warnings"] == []
+
+    second_case = uuid4()
+    with upload_api["session_factory"]() as db:
+        db.add(Case(id=second_case, organization_id=upload_api["organization_id"], case_identifier="SECOND-PATIENT",
+                    status="OPEN", clinical_context={}, language="en", created_by=upload_api["user_id"]))
+        db.commit()
+    second = _post_vcf(client, second_case, content, "duplicate-file-upload-0002")
+    assert second.status_code in (200, 201), second.text
+    warnings = second.json()["identity_warnings"]
+    assert [w["code"] for w in warnings] == ["SAME_FILE_IN_OTHER_CASE"]
+    assert warnings[0]["case_identifiers"] == [f"UPLOAD-API-{upload_api['case_id']}"]

@@ -24,12 +24,29 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
 - name: REDIS_URL
   value: "redis://:$(REDIS_PASSWORD)@{{ include "siraloom.fullname" . }}-redis:6379/0"
+{{- if and .Values.email.host .Values.email.existingSecret }}
+- name: SMTP_USERNAME
+  valueFrom: { secretKeyRef: { name: {{ .Values.email.existingSecret }}, key: SMTP_USERNAME } }
+- name: SMTP_PASSWORD
+  valueFrom: { secretKeyRef: { name: {{ .Values.email.existingSecret }}, key: SMTP_PASSWORD } }
+{{- end }}
+{{- if .Values.monitoring.existingSecret }}
+- name: METRICS_TOKEN
+  valueFrom: { secretKeyRef: { name: {{ .Values.monitoring.existingSecret }}, key: METRICS_TOKEN } }
+{{- end }}
+{{- if .Values.lims.enabled }}
+- name: LIMS_MLLP_KEY
+  valueFrom: { secretKeyRef: { name: {{ required "lims.keySecret is required when lims.enabled=true" .Values.lims.keySecret }}, key: LIMS_MLLP_KEY } }
+{{- end }}
 {{- end -}}
 {{- define "siraloom.dataMounts" -}}
 - { name: data, mountPath: /data/siraloom/artifacts, subPath: artifacts }
 - { name: data, mountPath: /data/siraloom/resource-cache, subPath: resource-cache }
 - { name: data, mountPath: /data/siraloom/scratch, subPath: scratch }
 - { name: references, mountPath: /data/references, readOnly: true }
+{{- if .Values.storage.labStorage.existingClaim }}
+- { name: lab-storage, mountPath: /data/lab-storage, readOnly: true }
+{{- end }}
 {{- if .Values.licensing.existingLicenseSecret }}
 - { name: license, mountPath: /etc/siraloom/license, readOnly: true }
 {{- end }}
@@ -39,6 +56,10 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
   persistentVolumeClaim: { claimName: {{ include "siraloom.dataClaim" . }} }
 - name: references
   persistentVolumeClaim: { claimName: {{ include "siraloom.refClaim" . }}, readOnly: true }
+{{- with .Values.storage.labStorage.existingClaim }}
+- name: lab-storage
+  persistentVolumeClaim: { claimName: {{ . }}, readOnly: true }
+{{- end }}
 {{- if .Values.licensing.existingLicenseSecret }}
 - name: license
   secret: { secretName: {{ .Values.licensing.existingLicenseSecret }} }
@@ -50,5 +71,35 @@ securityContext:
   runAsUser: 10001
   runAsGroup: 10001
   fsGroup: 10001
+  # Changing the owner of every file of a large volume at each start would take hours.
+  fsGroupChangePolicy: OnRootMismatch
   seccompProfile: { type: RuntimeDefault }
+{{- end -}}
+{{- /* Every pod that uses the database first brings it to this release. A lock in the database lets one pod do it
+       while the others wait (migrations/env.py). */ -}}
+{{- define "siraloom.migrate" -}}
+- name: migrate
+  image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  command: [alembic, upgrade, head]
+  env: {{- include "siraloom.backendEnv" . | nindent 4 }}
+  envFrom: [{ configMapRef: { name: {{ include "siraloom.fullname" . }}-config } }]
+{{- end -}}
+
+{{- /* The folders are made by SIRALOOM's own user. Kubernetes would make them for a subPath as root, and then nothing can
+       be written on storage that ignores fsGroup (NFS, hostPath). */ -}}
+{{- define "siraloom.folders" -}}
+- name: folders
+  image: {{ include "siraloom.image" (dict "root" . "name" "siraloom-api") }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  command:
+    - sh
+    - -c
+    - |
+      cd /volume || exit 1
+      for folder in artifacts resource-cache scratch; do
+        mkdir -p "$folder" 2>/dev/null
+        [ -w "$folder" ] || { echo "The data volume ({{ include "siraloom.dataClaim" . }}) must be writable for user 10001: chown -R 10001:10001 its root folder (folder: $folder)"; exit 1; }
+      done
+  volumeMounts: [{ name: data, mountPath: /volume }]
 {{- end -}}

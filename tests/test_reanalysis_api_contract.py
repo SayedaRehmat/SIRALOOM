@@ -579,6 +579,10 @@ def test_candidate_list_excludes_cross_case_and_cross_parent_lineage():
 
         assert [row["candidate_id"] for row in result] == [str(valid_candidate_id)]
         assert result[0]["child_analysis_status"] == "QUEUED"
+        page = lambda **k: reanalysis_api.list_candidates(  # noqa: E731
+            db, SimpleNamespace(organization_id=organization_id, role="reviewer", user_id=actor_id), page=True, **k)
+        assert (page()["total"], page()["waiting"], len(page()["items"]), page(offset=1)["items"]) == (1, 0, 1, [])
+        assert page(case="no such case") == {"items": [], "total": 0, "waiting": 0}
 
 
 @pytest.mark.parametrize(
@@ -714,3 +718,37 @@ def test_change_candidate_endpoint_preserves_non_retryable_child_state(monkeypat
     assert child.status == status
     assert candidate.status == "STARTED"
     assert candidate.acted_at is None
+
+
+def test_waiting_cases_come_before_finished_ones_and_none_is_hidden(tmp_path):
+    """128 cases were waiting, 100 were shown, and nothing said that there were more."""
+    from types import SimpleNamespace
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.infrastructure.db.base import Base
+    from backend.app.infrastructure.db.models import Analysis, Case, Organization, OrganizationMembership, ReanalysisCandidate, User
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'inbox.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        org, user, case, parent = uuid4(), uuid4(), uuid4(), uuid4()
+        db.add(Organization(id=org, name="Lab"))
+        db.flush()
+        db.add(User(id=user, organization_id=org, display_name="R", role="organization_admin", status="ACTIVE"))
+        db.flush()
+        db.add(OrganizationMembership(id=uuid4(), organization_id=org, user_id=user, role="organization_admin", status="ACTIVE"))
+        db.add(Case(id=case, organization_id=org, case_identifier="C-1", status="ACTIVE", clinical_context={}, language="en", created_by=user))
+        db.flush()
+        db.add(Analysis(id=parent, case_id=case, analysis_type="GENOME", workflow_id="t", workflow_version="1", status="SUCCEEDED",
+                        reference_build="GRCh38", configuration={}, created_by=user))
+        db.flush()
+        for n in range(7):
+            db.add(ReanalysisCandidate(id=uuid4(), organization_id=org, case_id=case, parent_analysis_id=parent, trigger_type="POPULATION_UPDATE",
+                                       earliest_affected_step="population", reason=f"r{n}", status="PENDING" if n < 3 else "DISMISSED"))
+            db.flush()
+        page = reanalysis_api.list_candidates(db, SimpleNamespace(organization_id=org, role="organization_admin", user_id=user), limit=4, page=True)
+        assert (page["total"], page["waiting"]) == (7, 3)
+        assert [i["status"] for i in page["items"]] == ["PENDING"] * 3 + ["DISMISSED"]
+    engine.dispose()

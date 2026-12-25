@@ -102,7 +102,7 @@ def inspect_fasta_sequence_identity(fasta_path: str | Path) -> dict[str, Any]:
                     ).decode("ascii").rstrip("="),
                 })
 
-            valid_dna_iupac = frozenset(b"ACGTRYSWKMBDHVN")
+            valid_dna_iupac = b"ACGTRYSWKMBDHVN"
             for raw in handle:
                 if raw.startswith(b">"):
                     finish()
@@ -119,7 +119,10 @@ def inspect_fasta_sequence_identity(fasta_path: str | Path) -> dict[str, Any]:
                 sequence = b"".join(raw.split()).upper()
                 if not sequence:
                     continue
-                invalid_base = next((byte for byte in sequence if byte not in valid_dna_iupac), None)
+                # bytes.translate deletes every valid base in C; whatever remains is invalid. A per-byte Python
+                # scan of a 3-Gbase genome took most of every analysis's normalization time.
+                leftover = sequence.translate(None, valid_dna_iupac)
+                invalid_base = leftover[0] if leftover else None
                 if invalid_base is not None:
                     raise ReferenceIdentityError(
                         f"invalid DNA IUPAC base 0x{invalid_base:02x} in FASTA sequence {name}"

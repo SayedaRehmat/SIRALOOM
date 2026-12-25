@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "npm run validate:i18n && next build",
-    "test:session": "node --test lib/safe-redirect.test.mjs lib/session-destination.test.mjs lib/backend-session.test.mjs lib/case-artifacts.test.mjs lib/workspace-context.test.mjs lib/validated-upload.test.mjs lib/signout.test.mjs lib/auth-errors.test.mjs lib/quality-review.test.mjs lib/case-access.test.mjs lib/report-permissions.test.mjs lib/reanalysis-status.test.mjs lib/phenotype-context.test.mjs lib/upload-idempotency.test.mjs lib/literature-search-idempotency.test.mjs",
+    "test:session": "node --test lib/safe-redirect.test.mjs lib/session-destination.test.mjs lib/backend-session.test.mjs lib/case-artifacts.test.mjs lib/workspace-context.test.mjs lib/validated-upload.test.mjs lib/signout.test.mjs lib/auth-errors.test.mjs lib/quality-review.test.mjs lib/case-access.test.mjs lib/report-permissions.test.mjs lib/reanalysis-status.test.mjs lib/phenotype-context.test.mjs lib/upload-idempotency.test.mjs lib/literature-search-idempotency.test.mjs lib/server-text.test.mjs",
     "start": "next start",
     "validate:i18n": "node ../scripts/validate-i18n.mjs"
   },
@@ -15,6 +15,7 @@
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "firebase": "11.0.2",
     "next": "^15.5.24",
+    "qrcode-generator": "2.0.4",
     "react": "19.1.1",
     "react-dom": "19.1.1"
   },
@@ -28,5 +29,9 @@
     "node": "22.x",
     "npm": "10.x"
   },
-  "packageManager": "npm@10.9.2"
+  "packageManager": "npm@10.9.2",
+  "overrides": {
+    "postcss": "8.5.35",
+    "@grpc/grpc-js": "1.14.7"
+  }
 }

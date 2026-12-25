@@ -115,6 +115,9 @@ def test_dispatch_outbox_relay_only_scans_queued_analyses(monkeypatch):
         def scalars(self, _stmt):
             return iter(["queued-dispatch"])
 
+        def execute(self, _stmt):
+            return SimpleNamespace(all=lambda: [])   # nothing else is waiting
+
         def close(self):
             self.closed = True
 

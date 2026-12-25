@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { Brand } from "../../../components/brand";
+import { LanguageSwitcher } from "../../../components/language-switcher";
 import { loadPlatform, localBootstrap } from "../../../lib/auth-client";
 import { useLanguage } from "../../../lib/i18n";
 
@@ -39,14 +40,14 @@ export default function InstallationSetup() {
 
   if (available === null) return <main className="loading">{t("session.checking")}</main>;
   if (!available) return (
-    <main className="auth-page"><Brand /><section className="auth-card">
+    <main className="auth-page"><Brand /><LanguageSwitcher className="auth-language" /><section className="auth-card">
       <h1>{t("setup.completeTitle")}</h1><p>{t("setup.completeBody")}</p>
       <a className="button" href="/login">{t("onboarding.returnSignIn")}</a>
     </section></main>
   );
 
   return (
-    <main className="auth-page"><Brand />
+    <main className="auth-page"><Brand /><LanguageSwitcher className="auth-language" />
       <form className="auth-card" onSubmit={submit}>
         <p className="eyebrow">{t("setup.eyebrow")}</p>
         <h1>{t("setup.title")}</h1>

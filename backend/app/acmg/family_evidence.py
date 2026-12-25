@@ -14,6 +14,7 @@ These points are NOT the Tavtigian et al. 2020 classification points.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Iterable, Literal
 
@@ -177,3 +178,54 @@ def score_pm3(observations: Iterable[InTransObservation]) -> FamilyEvidenceSugge
     notes.append("Classify the other allele without using evidence from the variant being assessed (avoid circularity)")
     return FamilyEvidenceSuggestion("PM3", round(total, 4), _strength(total), PM3_RECOMMENDATION,
                                     tuple(dict.fromkeys(notes)), tuple(rows))
+
+
+# --- PP1 / BS4: co-segregation (Jarvik & Browning, Am J Hum Genet 2016;98:1077-1081) ----------------------
+# Each informative meiosis in which the variant co-segregates halves the odds of chance co-segregation.
+# Dominant: LOD = meioses x log10(2). Supporting LOD >= 0.9 (3 meioses, 1/8), moderate >= 1.5 (5 meioses,
+# 1/32), strong >= 2.1 (7 meioses, 1/128).
+SEGREGATION_THRESHOLDS = ((7, "STRONG"), (5, "MODERATE"), (3, "SUPPORTING"))
+
+
+@dataclass(frozen=True)
+class SegregationObservation:
+    member_id: str
+    affected: bool
+    carrier: bool
+    is_proband: bool = False
+    obligate_carrier: bool = False
+
+
+def score_segregation(observations: Iterable[SegregationObservation], *, inheritance: str = "AUTOSOMAL_DOMINANT") -> dict:
+    """Suggest PP1 (co-segregation) or BS4 (non-segregation) from tested relatives. The reviewer applies it.
+
+    Counting is the simple dominant count: each affected relative who carries the variant, beyond the proband, is
+    one informative meiosis; unaffected carriers are not counted (reduced penetrance) and reported. An affected
+    relative without the variant suggests BS4 — but phenocopies and genetic heterogeneity must be excluded first.
+    """
+    obs = list(observations)
+    if not obs:
+        raise FamilyEvidenceError("At least one tested relative is required")
+    if inheritance != "AUTOSOMAL_DOMINANT":
+        raise FamilyEvidenceError("This calculator counts dominant segregation; recessive and X-linked pedigrees need manual counting")
+    relatives = [o for o in obs if not o.is_proband]
+    co = [o for o in relatives if o.affected and (o.carrier or o.obligate_carrier)]
+    non = [o for o in relatives if o.affected and not o.carrier and not o.obligate_carrier]
+    unaffected_carriers = [o for o in relatives if not o.affected and o.carrier]
+    notes = ["Jarvik & Browning 2016: each co-segregating affected relative is one informative meiosis "
+             "(confirm with the pedigree; relatives in one sibship are counted correctly only if each is a separate meiosis)."]
+    if unaffected_carriers:
+        notes.append(f"{len(unaffected_carriers)} unaffected carrier(s): consider penetrance and age before applying PP1.")
+    if non:
+        return {"criterion": "BS4", "meioses": len(co), "suggested_strength": "STRONG", "requires_reviewer_confirmation": True,
+                "recommendation": f"{len(non)} affected relative(s) do not carry the variant: BS4 may apply after phenocopies, "
+                                  "genetic heterogeneity and sample identity are excluded.",
+                "notes": notes, "non_segregating": [o.member_id for o in non]}
+    meioses = len(co)
+    strength = next((level for n, level in SEGREGATION_THRESHOLDS if meioses >= n), None)
+    lod = round(meioses * math.log10(2), 2)
+    return {"criterion": "PP1", "meioses": meioses, "lod": lod, "suggested_strength": strength,
+            "requires_reviewer_confirmation": True,
+            "recommendation": (f"{meioses} informative meioses (LOD {lod}): PP1 at {strength.lower()} strength."
+                               if strength else f"{meioses} informative meioses (LOD {lod}): below the 3 needed for PP1."),
+            "notes": notes}

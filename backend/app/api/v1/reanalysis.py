@@ -1,13 +1,15 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case as sa_case, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from backend.app.application.analysis import enqueue_analysis, preflight_analysis_resources
 from backend.app.auth.authorization import (
     CASE_WRITE_ROLES,
+    REVIEW_ROLES,
     case_access_predicate,
     get_accessible_analysis,
     require_case_permission,
@@ -252,10 +254,15 @@ def notifications(
                 raise
             continue
         visible_rows.append(row)
+    candidate_ids = [row.candidate_id for row in visible_rows if row.candidate_id]
+    candidate_status = dict(db.execute(select(ReanalysisCandidate.id, ReanalysisCandidate.status).where(
+        ReanalysisCandidate.id.in_(candidate_ids))).all()) if candidate_ids else {}
     return [{
         "notification_id": str(row.id),
         "notification_type": row.notification_type,
-        "status": row.status,
+        # A change that somebody already acted on needs nobody's attention any more.
+        "status": "READ" if candidate_status.get(row.candidate_id, "PENDING") != "PENDING" else row.status,
+        "candidate_status": candidate_status.get(row.candidate_id),
         "title": row.title,
         "body": row.body,
         "case_id": str(row.case_id) if row.case_id else None,
@@ -290,12 +297,20 @@ def mark_notification_read(
 def list_candidates(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    case: Annotated[str, Query(max_length=200)] = "",
+    page: Annotated[bool, Query(description="Return {items, total, waiting}: one new release can concern thousands of cases")] = False,
 ):
+    """Cases a new release or new clinical information concerns; those still waiting for a decision come first."""
     child_analysis = aliased(Analysis)
-    rows = db.execute(
+    waiting = and_(ReanalysisCandidate.status == "PENDING", ReanalysisCandidate.child_analysis_id.is_(None))
+    query = (
         select(
             ReanalysisCandidate,
             child_analysis.status.label("child_analysis_status"),
+            Case.case_identifier,
+            Analysis.analysis_version,
         )
         .join(Analysis, Analysis.id == ReanalysisCandidate.parent_analysis_id)
         .join(Case, Case.id == ReanalysisCandidate.case_id)
@@ -312,14 +327,19 @@ def list_candidates(
                 ),
             ),
         )
-        .order_by(ReanalysisCandidate.created_at.desc())
-        .limit(100)
-    ).all()
-    for row, _child_analysis_status in rows:
+    )
+    if case.strip():
+        query = query.where(Case.case_identifier.icontains(case.strip(), autoescape=True))
+    rows = db.execute(query.order_by(
+        sa_case((waiting, 0), else_=1), ReanalysisCandidate.created_at.desc(), ReanalysisCandidate.id,
+    ).offset(offset).limit(limit)).all()
+    for row, *_rest in rows:
         _validate_candidate_event_lineage(row, db)
-    return [{
+    items = [{
         "candidate_id": str(row.id),
         "case_id": str(row.case_id),
+        "case_identifier": case_identifier,
+        "analysis_version": version,
         "parent_analysis_id": str(row.parent_analysis_id),
         "child_analysis_id": str(row.child_analysis_id) if row.child_analysis_id else None,
         "change_event_id": str(row.change_event_id) if row.change_event_id else None,
@@ -330,7 +350,11 @@ def list_candidates(
         "child_analysis_status": child_status,
         "created_at": row.created_at,
         "acted_at": row.acted_at,
-    } for row, child_status in rows]
+    } for row, child_status, case_identifier, version in rows]
+    if not page:
+        return items
+    count = lambda q: db.scalar(select(func.count()).select_from(q.order_by(None).subquery())) or 0  # noqa: E731
+    return {"items": items, "total": count(query), "waiting": count(query.where(waiting))}
 
 
 @router.post("/analyses/{analysis_id}/reanalysis")
@@ -400,13 +424,21 @@ def request_reanalysis(
             "candidate_id": str(candidate.id) if candidate else None,
         }
 
+    from backend.app.domain.storage_capacity import capacity_gate_detail
+    from backend.app.domain.system_readiness import runtime_gate_detail
+
+    gate = runtime_gate_detail(db, plan) or capacity_gate_detail(db, child, principal.organization_id)
+    if gate is not None:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=gate)
+
     try:
         task_id = enqueue_analysis(db, child)
     except ValueError as exc:
         raise HTTPException(
             status_code=409,
             detail={
-                "message": "This reanalysis child is not in a retryable execution state.",
+                "message": "This analysis was already reanalyzed. Choose the newest analysis of the case at the top of the page and work there.",
                 "analysis_id": str(child.id),
                 "status": child.status,
             },
@@ -543,13 +575,21 @@ def execute_reanalysis_candidate(
             "earliest_affected_step": candidate.earliest_affected_step,
         }
 
+    from backend.app.domain.storage_capacity import capacity_gate_detail
+    from backend.app.domain.system_readiness import runtime_gate_detail
+
+    gate = runtime_gate_detail(db, plan) or capacity_gate_detail(db, child, principal.organization_id)
+    if gate is not None:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=gate)
+
     try:
         task_id = enqueue_analysis(db, child)
     except ValueError as exc:
         raise HTTPException(
             status_code=409,
             detail={
-                "message": "This reanalysis child is not in a retryable execution state.",
+                "message": "This analysis was already reanalyzed. Choose the newest analysis of the case at the top of the page and work there.",
                 "analysis_id": str(child.id),
                 "candidate_id": str(candidate.id),
                 "status": child.status,
@@ -592,6 +632,42 @@ def execute_reanalysis_candidate(
         "candidate_id": str(candidate.id),
         "earliest_affected_step": candidate.earliest_affected_step,
     }
+
+
+class CandidateDismissal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+@router.post("/reanalysis/candidates/{candidate_id}/dismiss")
+def dismiss_reanalysis_candidate(
+    candidate_id: UUID,
+    payload: CandidateDismissal,
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
+):
+    """Record that the laboratory decided against repeating the case for this change, with the reason."""
+    require_role(principal, REVIEW_ROLES)
+    candidate = db.get(ReanalysisCandidate, candidate_id)
+    if not candidate or candidate.organization_id != principal.organization_id:
+        raise HTTPException(status_code=404, detail="Reanalysis candidate not found")
+    get_accessible_analysis(candidate.parent_analysis_id, db, principal, "write")
+    if candidate.status != "PENDING" or candidate.child_analysis_id is not None:
+        raise HTTPException(status_code=409, detail="Only a waiting reanalysis can be set to not needed.")
+    reason = payload.reason.strip()
+    if len(reason) < 10:
+        raise HTTPException(status_code=422, detail="Write the reason in at least 10 characters.")
+    candidate.status = "NOT_NEEDED"
+    candidate.acted_at = func.now()
+    AuditService(db).record(
+        event_type="REANALYSIS_NOT_NEEDED", case_id=candidate.case_id, analysis_id=candidate.parent_analysis_id,
+        actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="REANALYSIS_CANDIDATE",
+        subject_id=str(candidate.id), operation="DISMISS_REANALYSIS", reason=reason,
+        before_state={"status": "PENDING"}, after_state={"status": "NOT_NEEDED"},
+        payload={"change": candidate.reason, "trigger_type": candidate.trigger_type},
+    )
+    db.commit()
+    return {"candidate_id": str(candidate.id), "status": candidate.status}
 
 
 @router.post("/reanalysis/change-events")

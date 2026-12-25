@@ -6,6 +6,7 @@ plan as executable.
 """
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -81,14 +82,24 @@ def provider_implementation_exists(provider_id: str, provider_version: str) -> b
     return registry.resolve(provider_id=provider_id, provider_version=provider_version) is not None or provider_id in SPECIALIZED_PROVIDER_IMPLEMENTATIONS
 
 
+_registration_lock = threading.Lock()
+
+
 def register_builtin_providers() -> ProviderRegistry:
     """Register providers that are actually implemented in this repository.
 
     This function deliberately does not fabricate implementations for the
     future 50+ resource catalog.
     """
-    if registry.list():
-        return registry
+    # One thread registers. Without the lock, two requests right after a start ran into each other: one failed with
+    # "already registered", or read a half-filled list and took an installed source for missing.
+    with _registration_lock:
+        if not registry.list():
+            _register_builtin_providers()
+    return registry
+
+
+def _register_builtin_providers() -> None:
 
     from backend.app.adapters.annotation.genebe import GeneBeProvider
     from backend.app.adapters.annotation.vep import VEPProvider
@@ -209,4 +220,3 @@ def register_builtin_providers() -> ProviderRegistry:
             capabilities=frozenset({ResourceCapability.LITERATURE}),
         ),
     )
-    return registry
