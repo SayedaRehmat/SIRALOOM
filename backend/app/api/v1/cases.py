@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from backend.app.auth.authorization import (
     CASE_WRITE_ROLES,
@@ -32,6 +32,76 @@ from backend.app.infrastructure.db.models import Analysis, Assay, Case, CaseAcce
 from backend.app.infrastructure.db.session import get_db
 
 router = APIRouter(prefix="/cases", tags=["cases"])
+
+
+LIST_BATCH = 1000
+# Without the configuration: it holds the whole resource plan of an analysis.
+LIST_COLUMNS = (Analysis.case_id, Analysis.status, Analysis.analysis_version, Analysis.analysis_type, Analysis.workflow_id, Analysis.workflow_version,
+                Analysis.reference_build, Analysis.created_at, Analysis.archive)
+
+
+def _case_list(db: Session, cases: list[Case]) -> list[dict]:
+    """All cases for the lists, with a few questions to the database instead of several for each case (measured: 1,000
+    cases took two seconds, so a laboratory with 10,000 would have waited twenty). What only an open case shows, the
+    assays, the gene panel and later clinical changes, is left to the page of the case."""
+    from backend.app.application.work_dashboard import case_stage, ready_for_signature, waiting_for_director
+    from backend.app.infrastructure.db.models import Report
+
+    result = []
+    for start in range(0, len(cases), LIST_BATCH):
+        batch = cases[start:start + LIST_BATCH]
+        ids = [case.id for case in batch]
+        specimens: dict[UUID, list] = {}
+        for specimen in db.scalars(select(Specimen).where(Specimen.case_id.in_(ids)).order_by(Specimen.created_at)):
+            specimens.setdefault(specimen.case_id, []).append(specimen)
+        analyses: dict[UUID, list] = {}
+        for analysis in db.scalars(select(Analysis).options(load_only(*LIST_COLUMNS, raiseload=True)).where(
+                Analysis.case_id.in_(ids)).order_by(Analysis.created_at.desc())):
+            analyses.setdefault(analysis.case_id, []).append(analysis)
+        latest = {case_id: rows[0] for case_id, rows in analyses.items()}
+        reports: dict[UUID, set] = {}
+        for analysis_id, status in db.execute(select(Report.analysis_id, Report.status).where(
+                Report.analysis_id.in_([a.id for a in latest.values()])).distinct()):
+            reports.setdefault(analysis_id, set()).add(status)
+        drafts = [analysis_id for analysis_id, statuses in reports.items() if "DRAFT" in statuses]
+        signable = ready_for_signature(db, drafts) if drafts else set()
+        director = waiting_for_director(db, ids)
+        for case in batch:
+            newest = latest.get(case.id)
+            statuses = reports.get(newest.id, set()) if newest else set()
+            if newest and newest.id not in signable:
+                statuses = statuses - {"DRAFT"}
+            stage = case_stage(str(newest.status) if newest else None, statuses)
+            if stage == "NO_ANALYSIS":
+                stage = "DIRECTOR_ACCEPTANCE" if case.id in director else str(case.status)
+            result.append({**_case_fields(case, stage), "specimens": [_specimen_fields(s) for s in specimens.get(case.id, [])],
+                           "analyses": [_analysis_fields(a) for a in analyses.get(case.id, [])]})
+    return result
+
+
+def _case_fields(case: Case, stage: str) -> dict:
+    return {
+        "case_id": str(case.id), "case_identifier": case.case_identifier, "organization_id": str(case.organization_id),
+        "status": case.status, "stage": stage, "priority": case.priority, "order_cancelled": cancellation(case), "language": case.language,
+        "clinical_context": case.clinical_context or {}, "created_by": str(case.created_by),
+        "created_at": case.created_at.isoformat(), "updated_at": case.updated_at.isoformat(),
+    }
+
+
+def _specimen_fields(s: Specimen) -> dict:
+    return {
+        "specimen_id": str(s.id), "specimen_identifier": s.specimen_identifier, "specimen_type": s.specimen_type,
+        "collection_datetime": s.collection_datetime.isoformat() if s.collection_datetime else None,
+        "received_datetime": s.received_datetime.isoformat() if s.received_datetime else None, "metadata": s.metadata_json or {},
+    }
+
+
+def _analysis_fields(a: Analysis) -> dict:
+    return {
+        "analysis_id": str(a.id), "status": a.status, "analysis_version": a.analysis_version, "analysis_type": a.analysis_type,
+        "workflow_id": a.workflow_id, "workflow_version": a.workflow_version, "reference_build": a.reference_build,
+        "created_at": a.created_at.isoformat(), "archive": archive_public(a.archive),
+    }
 
 
 def _stage(db: Session, case: Case, latest: Analysis | None) -> str:
@@ -60,25 +130,14 @@ def _case_payload(db: Session, case: Case) -> dict:
         .order_by(Assay.name, Assay.version)
     ).all()
     return {
-        "case_id": str(case.id), "case_identifier": case.case_identifier, "organization_id": str(case.organization_id),
-        "status": case.status, "stage": _stage(db, case, analyses[0] if analyses else None), "priority": case.priority, "order_cancelled": cancellation(case), "language": case.language, "clinical_context": case.clinical_context or {},
-        "created_by": str(case.created_by), "created_at": case.created_at.isoformat(), "updated_at": case.updated_at.isoformat(),
+        **_case_fields(case, _stage(db, case, analyses[0] if analyses else None)),
         "assays": [{
             "assay_id": str(assay.id), "name": assay.name,
             "version": assay.version, "assay_type": assay.assay_type,
             "has_qc_rules": bool((assay.configuration or {}).get("rules")),
         } for assay in assays],
-        "specimens": [{
-            "specimen_id": str(s.id), "specimen_identifier": s.specimen_identifier, "specimen_type": s.specimen_type,
-            "collection_datetime": s.collection_datetime.isoformat() if s.collection_datetime else None,
-            "received_datetime": s.received_datetime.isoformat() if s.received_datetime else None, "metadata": s.metadata_json or {},
-        } for s in specimens],
-        "analyses": [{
-            "analysis_id": str(a.id), "status": a.status, "analysis_version": a.analysis_version, "analysis_type": a.analysis_type,
-            "workflow_id": a.workflow_id, "workflow_version": a.workflow_version, "reference_build": a.reference_build,
-            "created_at": a.created_at.isoformat(), "archive": archive_public(a.archive),
-            "gene_panel": _analysis_panel(a), "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else [],
-        } for a in analyses],
+        "specimens": [_specimen_fields(s) for s in specimens],
+        "analyses": [{**_analysis_fields(a), "gene_panel": _analysis_panel(a), "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else []} for a in analyses],
     }
 
 
@@ -151,7 +210,7 @@ def create(payload: CaseCreate, db: Session = Depends(get_db), principal: Princi
 @router.get("")
 def list_cases(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     rows = db.scalars(select(Case).where(case_access_predicate(principal)).order_by(Case.updated_at.desc())).all()
-    return [_case_payload(db, case) for case in rows]
+    return _case_list(db, list(rows))
 
 
 @router.get("/{case_id}")
