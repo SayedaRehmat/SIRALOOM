@@ -921,7 +921,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       setAnalysis(current);
       setPollingEpoch(epoch => epoch + 1);
       if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
-        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${say(issue.message)}`).join(" · ");
+        const issueText = (started.resource_issues ?? []).map((issue: any) => say(issue.message)).join(" · ");
         setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
       } else {
         setMessage(t("workspace.analysisQueued"));
@@ -942,7 +942,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       setAnalysis(await apiFetch(`/analyses/${analysisId}`));
       setPollingEpoch(epoch => epoch + 1);
       if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
-        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${say(issue.message)}`).join(" · ");
+        const issueText = (started.resource_issues ?? []).map((issue: any) => say(issue.message)).join(" · ");
         setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
       } else {
         setMessage(t("workspace.analysisResumed"));

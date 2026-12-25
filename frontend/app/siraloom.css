@@ -261,7 +261,7 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .clinical-evidence-card :is(small, summary, p) { overflow-wrap: anywhere; }
 .siraloom-workspace .evidence-card-head { flex-wrap: wrap; }
 .siraloom-workspace .ready-callout > p { flex-basis: 100%; margin: 0; }
-.siraloom-workspace .shell .panel label + label { margin-top: 10px; }
+.siraloom-workspace .criteria-grid ~ label + label { margin-top: 10px; }
 .siraloom-workspace .hpo-add { grid-template-columns: 1fr 1fr; }
 .siraloom-workspace .operations-grid { grid-template-columns: minmax(0, 1fr); }
 .siraloom-workspace .set-aside-box .actions-row { flex-wrap: wrap; }

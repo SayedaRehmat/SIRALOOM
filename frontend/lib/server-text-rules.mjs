@@ -3,6 +3,8 @@ const C = "([A-Z]{2,3}\\d)";
 const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 
 export const SERVER_TEXT_RULES = [
+  r("Not installed or not yet approved: (.+?)\\. Open Reference data; the laboratory director approves each source there\\.", "غير مثبت أو لم يُعتمد بعد: {1}. افتح صفحة البيانات المرجعية؛ يعتمد مدير المختبر كل مصدر هناك."),
+  r("Human Phenotype Ontology", "أنطولوجيا النمط الظاهري البشري (HPO)"),
   // Words of SIRALOOM in lists and tables
   r("Global","عالمي"),
   r("Middle Eastern","الشرق الأوسط"),
