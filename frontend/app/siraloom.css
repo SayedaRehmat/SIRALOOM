@@ -306,3 +306,5 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .all-at-once label { width: 100%; }
 /* Inside a case the tab already says where one is. */
 .siraloom-workspace .case-bar ~ * .review-header, .siraloom-workspace .case-bar + .review-page > .review-header { display: none; }
+.siraloom-workspace label.inline { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.siraloom-workspace label.inline input[type=checkbox] { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; }
