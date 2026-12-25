@@ -25,6 +25,9 @@ A gene panel still limits the test to its genes.
 A splicing prediction of 0.2 or more (ClinGen's limit for PP3) makes any variant a candidate, also a synonymous or deep
 intronic one. So does a change that is harmless alone and changes the protein with its neighbor in the same codon, and
 one that destroys another coding transcript than the main one.
+
+A position without a called genotype (./.) is not a candidate, unless ClinVar knows the variant as disease-causing: the
+caller looked there and did not find the variant. It stays in the list of all variants.
 """
 from __future__ import annotations
 
@@ -72,6 +75,7 @@ class CandidateScope:
     excluded_consequence: int
     excluded_outside_panel: int = 0
     panel_gene_count: int = 0
+    excluded_no_call: int = 0   # the caller lists the position and says that it found no genotype there
 
     def includes(self, variant_id: UUID) -> bool:
         return self.variant_ids is None or variant_id in self.variant_ids
@@ -82,7 +86,7 @@ class CandidateScope:
                 "excluded_common": self.excluded_common,
                 "excluded_non_coding_non_splice": self.excluded_consequence,
                 "excluded_outside_panel": self.excluded_outside_panel,
-                "panel_gene_count": self.panel_gene_count}
+                "panel_gene_count": self.panel_gene_count, "excluded_no_call": self.excluded_no_call}
 
 
 def scope_policy(configuration: dict | None) -> tuple[str, float]:
@@ -391,19 +395,20 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
     in_scope: set[UUID] = set()
     _quarantined: set[UUID] = set()
     waiting: dict[UUID, str | None] = {}
-    common = consequence = outside_panel = 0
+    common = consequence = outside_panel = no_call = 0
     stream = db.execute(
         # The full annotation is opened only for rows written before scope_facts existed.
         select(
             Annotation.variant_id, Annotation.scope_facts,
             case((Annotation.scope_facts.is_(None), Annotation.payload["normalized"]), else_=None),
+            Annotation.sample_call["zygosity"].as_string(),
         ).where(Annotation.analysis_id == analysis.id)
         # The first annotation of each variant decides (the one the variant table displays). Read in the order in which
         # they were stored: by variant id, a random number, nearly every row of a genome was its own jump on the disk.
         .order_by(Annotation.created_at, Annotation.id)
         .execution_options(yield_per=2000)
     )
-    for vid, facts, normalized in stream:
+    for vid, facts, normalized, zygosity in stream:
         if vid in seen:
             continue
         seen.add(vid)
@@ -417,6 +422,10 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
             continue
         effect = normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or ""
         known = bool(normalized.get(KNOWN_DISEASE))
+        if zygosity == "NO_CALL" and not known and mode != "ALL_VARIANTS":
+            # DeepVariant writes each place it looked at and rejected (RefCall, ./.): half of its candidates in an exome.
+            no_call += 1
+            continue
         reason = scope_reason(mode, threshold, str(effect), None, variant_genes(normalized), panel, known,
                               any(normalized.get(name) for name in OTHER_REASONS))
         if reason != "NON_CODING_NON_SPLICE" and mode != "ALL_VARIANTS" and not known:
@@ -450,4 +459,4 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
             return CandidateScope(mode, threshold, in_all, len(seen), len(in_all), 0, consequence)
         return CandidateScope(mode, threshold, None, len(seen), len(seen), 0, 0)
     return CandidateScope(mode, threshold, frozenset(in_scope), len(seen), len(in_scope), common, consequence,
-                          outside_panel, len(panel or ()))
+                          outside_panel, len(panel or ()), no_call)

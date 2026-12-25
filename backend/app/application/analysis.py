@@ -468,4 +468,4 @@ def resume_analysis(
         )
 
     dispatch = _create_dispatch_locked(db, locked)
-    return _publish_dispatch_after_commit(db, dispatch, analysis)
+    return _publish_dispatch_after_commit(db, dispatch, locked)

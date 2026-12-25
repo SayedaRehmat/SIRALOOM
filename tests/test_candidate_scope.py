@@ -4,7 +4,7 @@ from uuid import uuid4
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from backend.app.domain.candidate_scope import compute_candidate_scope, scope_policy
+from backend.app.domain.candidate_scope import KNOWN_DISEASE, compute_candidate_scope, scope_policy
 from backend.app.infrastructure.db.base import Base
 from backend.app.infrastructure.db.models import Analysis, Annotation, Case, Organization, PopulationObservation, Resource, User
 
@@ -308,3 +308,21 @@ def test_a_new_laboratory_policy_does_not_reopen_an_analysis_that_was_already_ru
     policy.update(mode="ALL_VARIANTS", max_population_frequency=0.5)
     assert cs.compute_candidate_scope(db, analysis).mode == "CLINICAL_CANDIDATES"
     assert cs.compute_candidate_scope(db, analysis, refresh=True).mode == "ALL_VARIANTS"
+
+
+def test_a_position_where_the_caller_found_no_genotype_needs_no_decision(tmp_path):
+    """DeepVariant lists each place it looked at and rejected (RefCall, ./.): half of an exome's review list."""
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'n.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        a = _case(db)
+        ids = {}
+        for name, call, facts in (("found", {"zygosity": "HETEROZYGOUS"}, {}), ("not found", {"zygosity": "NO_CALL"}, {}),
+                                  ("known", {"zygosity": "NO_CALL"}, {"known_disease_variant": True}), ("sites only", None, {})):
+            ids[name] = _variant(db, a, "missense_variant", 0.0001)
+            row = db.query(Annotation).filter_by(variant_id=ids[name]).one()
+            row.sample_call, row.scope_facts = call, {"effect": "missense_variant", **({KNOWN_DISEASE: True} if facts else {})}
+        db.commit()
+        scope = compute_candidate_scope(db, a)
+    assert {n for n, v in ids.items() if scope.includes(v)} == {"found", "known", "sites only"}
+    assert scope.metadata()["excluded_no_call"] == 1

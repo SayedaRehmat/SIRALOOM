@@ -310,17 +310,6 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
                 f"{len(unclassified)} candidate variant(s) have no decision yet: "
                 "classify each one, or close it as not reported, on the Review tab"
             )
-    sample_calls = get_analysis_sample_calls(db, analysis_id, set(latest))
-    for variant_id in latest:
-        call = sample_calls.get(variant_id)
-        if not call or call.get("status") != "AVAILABLE" or not call.get("genotype"):
-            errors.append(
-                f"Variant {variant_id} has no complete sample genotype from the normalized input"
-            )
-        elif call.get("zygosity") == "HOMOZYGOUS_REFERENCE":
-            errors.append(
-                f"Variant {variant_id} is homozygous reference in the analyzed sample"
-            )
     decision_rows = list(
         db.scalars(
             select(ReportabilityDecision)
@@ -332,6 +321,19 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
     for row in decision_rows:
         latest_decisions.setdefault(row.variant_id, row)
     latest_decisions = {vid: row for vid, row in latest_decisions.items() if vid not in aside}
+    # Only what is reported must have been found in the patient: "looked at, not reported" is a complete decision.
+    reported = {vid for vid in latest if getattr(latest_decisions.get(vid), "disposition", None) != "DO_NOT_REPORT"}
+    sample_calls = get_analysis_sample_calls(db, analysis_id, reported)
+    for variant_id in reported:
+        call = sample_calls.get(variant_id)
+        if not call or call.get("status") != "AVAILABLE" or not call.get("genotype"):
+            errors.append(
+                f"Variant {variant_id} has no complete sample genotype from the normalized input"
+            )
+        elif call.get("zygosity") == "HOMOZYGOUS_REFERENCE":
+            errors.append(
+                f"Variant {variant_id} is homozygous reference in the analyzed sample"
+            )
     orphan_decision_variants = set(latest_decisions) - set(latest)
     if orphan_decision_variants:
         errors.append(
