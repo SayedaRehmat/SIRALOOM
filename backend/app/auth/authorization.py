@@ -89,7 +89,9 @@ def require_case_permission(case: Case, principal: Principal, db: Session, permi
         OrganizationMembership.status == "ACTIVE",
     )
     if permission != "read":
-        membership_query = membership_query.with_for_update()
+        # Shared: the role cannot change under this request, and the same person's other work does not wait for it
+        # (an exclusive lock was held for the whole upload of a genome).
+        membership_query = membership_query.with_for_update(read=True)
     membership = db.scalar(membership_query)
     if membership is None:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -112,7 +114,7 @@ def require_case_permission(case: Case, principal: Principal, db: Session, permi
         .limit(1)
     )
     if permission != "read":
-        grant_query = grant_query.with_for_update()
+        grant_query = grant_query.with_for_update(read=True)
     granted = db.scalar(grant_query)
     if granted is None and db.scalar(select(OrganizationMembership.id).where(
             OrganizationMembership.organization_id == case.organization_id,
