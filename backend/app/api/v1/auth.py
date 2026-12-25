@@ -55,7 +55,49 @@ def session(principal: Principal = Depends(get_current_principal), db: Session =
         "role": principal.role, "subject": principal.subject, "email": principal.email,
         "entitlement": entitlement.as_dict() if entitlement else None,
         "security": _session_security(db, principal),
+        "email_messages": _email_choice(db, principal),
     }
+
+
+def _email_choice(db: Session, principal: Principal) -> dict:
+    from backend.app.application import email_messages
+
+    user = db.get(User, principal.user_id)
+    return {"set_up": email_messages.configured(), "wanted": bool(user and user.email_messages), "address": user.email if user else None}
+
+
+class EmailChoice(BaseModel):
+    wanted: bool
+
+
+@router.put("/email-messages")
+def choose_email_messages(payload: EmailChoice, principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Each person decides whether SIRALOOM also writes to them by email."""
+    user = db.get(User, principal.user_id)
+    user.email_messages = payload.wanted
+    db.commit()
+    return _email_choice(db, principal)
+
+
+@router.post("/email-messages/test")
+def test_email(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """Sends a test message to the person who asks, and says in plain words what is wrong when it cannot."""
+    import smtplib
+
+    from backend.app.application import email_messages
+
+    if principal.role not in {"platform_admin", "organization_admin", "lab_director", "bioinformatician"}:
+        raise HTTPException(status_code=403, detail="Role is not permitted for this operation")
+    if not email_messages.configured():
+        raise HTTPException(status_code=409, detail="Email is not set up. Fill in SMTP_HOST and MAIL_FROM in the settings of the installation.")
+    address = db.scalar(select(User.email).where(User.id == principal.user_id))
+    if not address:
+        raise HTTPException(status_code=409, detail="Your account has no email address.")
+    try:
+        email_messages.send_test(address)
+    except (OSError, smtplib.SMTPException) as exc:
+        raise HTTPException(status_code=502, detail=email_messages.reason(exc)) from exc
+    return {"sent_to": address}
 
 
 def _session_security(db: Session, principal: Principal) -> dict:

@@ -552,7 +552,16 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
                              f"{undelivered} results could not be delivered" if undelivered else "all delivered",
                              "Check the result destination, then Retry in the message log." if undelivered else ""))
 
+        from datetime import timedelta
+
+        from backend.app.application import email_messages
         from backend.app.infrastructure.audit.service import verify_chain
+
+        late = email_messages.waiting_count(db, organization_id, older_than=timedelta(minutes=30)) if email_messages.configured() else 0
+        checks.append(_check("operations:email", "Operations", "Email messages", WARN if late else PASS,
+                             f"{late} messages could not be sent by email" if late else
+                             "emails are sent" if email_messages.configured() else "not set up; messages are shown in SIRALOOM only",
+                             "Use the test on the page Settings: it names the cause." if late else ""))
 
         trail = verify_chain(db)
         broken = len(trail["problems"])

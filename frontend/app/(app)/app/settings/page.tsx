@@ -6,6 +6,7 @@ import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { uiLocale } from "../../../../lib/locale";
 import { useLanguage } from "../../../../lib/i18n";
+import { EmailSettings } from "../../../../components/email-settings";
 import { LaboratoryPolicies } from "../../../../components/laboratory-policies";
 import { IntegrationSettings } from "../../../../components/integration-settings";
 
@@ -136,6 +137,7 @@ export default function SettingsPage() {
         {invitationLink && <div className="notice"><strong>{t("settings.invitationLink")}</strong><code style={{ display: "block", marginTop: 8, overflowWrap: "anywhere" }}>{invitationLink}</code><p className="muted">{t("settings.invitationLinkNote")}</p></div>}
       </section>}
 
+      {["lab_director", "platform_admin", "organization_admin", "bioinformatician"].includes(session?.role ?? "") && <EmailSettings />}
       {session && <LaboratoryPolicies apiFetch={apiFetch} canEdit={session.role === "lab_director" || session.role === "platform_admin"} />}
       {session && <IntegrationSettings apiFetch={apiFetch} canEdit={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} />}
 

@@ -78,6 +78,18 @@ web:
   replicas: 2
   resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
 
+# Email to the staff through the hospital's mail server. Emails never contain patient data.
+email:
+  host: ""                      # empty: no email is sent
+  port: 587
+  security: starttls            # starttls | tls | none
+  from: ""                      # for example siraloom@hospital.example
+  existingSecret: ""            # Secret with keys SMTP_USERNAME and SMTP_PASSWORD, when the mail server asks for them
+
+# Monitoring reads https://<host>/api/v1/metrics (Prometheus format) with a token.
+monitoring:
+  existingSecret: ""            # Secret with key METRICS_TOKEN (16 characters or more); empty: switched off
+
 # Direct line for HL7 v2 orders (MLLP) from the LIMS. FHIR and HTTPS orders need nothing here.
 lims:
   enabled: false

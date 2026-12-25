@@ -125,6 +125,16 @@ class Settings(BaseSettings):
     # Require bearer authentication even in development/test environments.
     auth_required: bool = False
 
+    # Email to the laboratory's own mail server; empty: no email is sent. Emails never contain patient data.
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: str = "starttls"          # starttls | tls | none
+    smtp_username: str | None = None
+    smtp_password: str | None = Field(default=None, repr=False)
+    smtp_ca_file: str | None = None
+    mail_from: str | None = None
+    # Monitoring (GET /api/v1/metrics) answers only to a program that shows this token; empty: switched off.
+    metrics_token: str | None = Field(default=None, repr=False)
     local_auth_secret: str | None = None
     local_auth_token_ttl_minutes: int = Field(default=480, ge=5, le=7 * 24 * 60)
     local_auth_min_password_length: int = Field(default=12, ge=8, le=256)
@@ -202,6 +212,12 @@ class Settings(BaseSettings):
         provider = self.normalized_auth_provider
         if self.license_enforcement.strip().lower() not in {"off", "warn", "enforce"}:
             raise ValueError("LICENSE_ENFORCEMENT must be one of: off, warn, enforce")
+        if self.smtp_security.strip().lower() not in {"starttls", "tls", "none"}:
+            raise ValueError("SMTP_SECURITY must be one of: starttls, tls, none")
+        if self.smtp_host and not self.mail_from:
+            raise ValueError("SMTP_HOST needs MAIL_FROM, the sender address of the messages")
+        if self.metrics_token and len(self.metrics_token) < 16:
+            raise ValueError("METRICS_TOKEN must contain at least 16 characters")
         if provider not in {"firebase", "oidc", "local"}:
             raise ValueError("AUTH_PROVIDER must be one of: firebase, oidc, local")
         if provider == "local" and self.app_env.strip().lower() == "production":

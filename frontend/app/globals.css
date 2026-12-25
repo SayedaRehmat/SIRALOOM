@@ -981,3 +981,5 @@ details.clinical-card > summary { cursor: pointer; font-weight: 600; }
 }
 button.fit{justify-self:start;width:auto;align-self:end}
 .recovery-codes{margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;columns:2;max-width:320px;font-size:14px;text-align:left}
+label.check-line{display:flex;flex-direction:row;align-items:center;gap:8px;grid-column:1/-1}
+label.check-line input{width:16px;height:16px;min-height:0;margin:0;flex:none}

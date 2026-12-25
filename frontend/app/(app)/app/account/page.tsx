@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import qrcode from "qrcode-generator";
 import { useSessionSecurity } from "../../../../components/signing-password";
 import { apiJson } from "../../../../lib/api-client";
@@ -30,6 +30,12 @@ export default function AccountPage() {
     setBusy(true); setMessage("");
     try { await work(); } catch (e) { setMessage(e instanceof Error ? say(e.message) : t("account.failed")); } finally { setBusy(false); }
   };
+  const [email, setEmail] = useState<{ set_up: boolean; wanted: boolean; address: string | null } | null>(null);
+  useEffect(() => { apiJson("/auth/session").then(s => setEmail(s.email_messages ?? null)).catch(() => undefined); }, []);
+  const chooseEmail = (wanted: boolean) => void attempt(async () => {
+    setEmail(await apiJson("/auth/email-messages", { method: "PUT", body: JSON.stringify({ wanted }) }));
+    setMessage(t(wanted ? "account.emailOn" : "account.emailOff"));
+  });
   const post = (path: string, body: object) => apiJson(`/auth/local${path}`, { method: "POST", body: JSON.stringify(body) });
 
   const changePassword = (event: FormEvent) => { event.preventDefault(); void attempt(async () => {
@@ -82,5 +88,10 @@ export default function AccountPage() {
           <label>{t("account.code")}<input autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} required /></label>
           <button className="secondary fit" disabled={busy}>{t("account.switchOff")}</button></form>}
       </section></>}
+    {email && <section className="panel"><h3>{t("account.email")}</h3>
+      <p>{t("account.emailHelp")}</p>
+      {!email.set_up && <p className="notice">{t("account.emailNotSetUp")}</p>}
+      <label className="check-line"><input type="checkbox" checked={email.wanted} disabled={busy} onChange={e => chooseEmail(e.target.checked)} />{t("account.emailWanted")} {email.address && <span dir="ltr">({email.address})</span>}</label>
+    </section>}
   </div>;
 }

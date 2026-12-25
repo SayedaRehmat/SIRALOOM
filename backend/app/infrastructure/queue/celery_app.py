@@ -98,6 +98,10 @@ if Celery is not None:
                 "task": "siraloom.start_waiting_analyses",
                 "schedule": 120.0,
             },
+            "tell-the-staff": {
+                "task": "siraloom.tell_the_staff",
+                "schedule": 120.0,
+            },
             "erase-patient-data": {
                 "task": "siraloom.erase_patient_data",
                 "schedule": 120.0,
@@ -1521,6 +1525,29 @@ if Celery is not None:
         elif any(r["status"] == "DONE" for r in results):
             reclaim_space(engine)
         return {"archived": results}
+
+    @celery_app.task(name="siraloom.tell_the_staff", autoretry_for=(), acks_late=True)
+    def tell_the_staff():
+        """New messages about finished and stopped analyses; then the emails that wait. One run at a time."""
+        from sqlalchemy import text
+
+        from backend.app.application.email_messages import announce_analyses, send_waiting
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+
+        lock = None
+        if engine.dialect.name == "postgresql":
+            lock = engine.connect()
+            if not lock.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": _analysis_execution_lock_key("staff-messages")}).scalar_one():
+                lock.close()
+                return {"status": "ALREADY_RUNNING"}
+            lock.commit()
+        try:
+            with SessionLocal() as db:
+                return {"new_messages": announce_analyses(db), "email": send_waiting(db)}
+        finally:
+            if lock is not None:
+                lock.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": _analysis_execution_lock_key("staff-messages")})
+                lock.close()
 
     @celery_app.task(name="siraloom.erase_patient_data", autoretry_for=(), acks_late=True)
     def erase_patient_data():

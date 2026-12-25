@@ -19,9 +19,9 @@ export function SignInPolicy({ policy, canEdit, saving, save }: {
     <h3 className="settings-subhead" id="sign-in-security">{t("policies.signIn")}</h3>
     <p className="muted">{policy ? `v${policy.version} · ${policy.sop_reference}` : t("policies.signInDefault")}</p>
     <div className="m10-form-grid">
-      <label className="inline"><input type="checkbox" checked={value.password_at_signing} disabled={!canEdit} onChange={e => setValue({ ...value, password_at_signing: e.target.checked })} />{t("policies.passwordAtSigning")}</label>
-      <label className="inline"><input type="checkbox" checked={value.second_factor_required} disabled={!canEdit} onChange={e => setValue({ ...value, second_factor_required: e.target.checked })} />{t("policies.secondRequired")}</label>
-      <span />
+      <label className="check-line"><input type="checkbox" checked={value.password_at_signing} disabled={!canEdit} onChange={e => setValue({ ...value, password_at_signing: e.target.checked })} />{t("policies.passwordAtSigning")}</label>
+      <label className="check-line"><input type="checkbox" checked={value.second_factor_required} disabled={!canEdit} onChange={e => setValue({ ...value, second_factor_required: e.target.checked })} />{t("policies.secondRequired")}</label>
+
       {canEdit && <>
         <label>{t("policies.sop")}<input value={sop} onChange={e => setSop(e.target.value)} maxLength={200} placeholder="SOP-IT-001" /></label>
         <label>{t("policies.reason")}<input value={reason} onChange={e => setReason(e.target.value)} maxLength={2000} /></label>

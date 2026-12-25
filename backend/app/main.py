@@ -29,6 +29,7 @@ from backend.app.api.v1.local_auth import router as local_auth_router
 from backend.app.api.v1.platform import router as platform_router
 from backend.app.api.v1.system import router as system_router
 from backend.app.api.v1.data_sources import router as data_sources_router
+from backend.app.api.v1.metrics import router as metrics_router
 from backend.app.api.v1.patient_erasures import router as patient_erasures_router
 from backend.app.api.v1.gene_panels import router as gene_panels_router
 from backend.app.api.v1.phenotype_prioritisation import router as phenotype_prioritisation_router
@@ -53,6 +54,7 @@ app.add_middleware(
 )
 
 app.include_router(health_router, prefix="/api/v1")
+app.include_router(metrics_router, prefix="/api/v1")      # guarded by its own token
 secured = [Depends(get_current_principal)]
 app.include_router(cases_router, prefix="/api/v1", dependencies=secured)
 app.include_router(case_access_router, prefix="/api/v1", dependencies=secured)

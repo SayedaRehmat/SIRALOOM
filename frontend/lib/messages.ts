@@ -1587,6 +1587,17 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "account.email"
+  | "account.emailHelp"
+  | "account.emailNotSetUp"
+  | "account.emailWanted"
+  | "account.emailOn"
+  | "account.emailOff"
+  | "settings.emailTitle"
+  | "settings.emailState"
+  | "settings.emailMissing"
+  | "settings.emailTest"
+  | "settings.emailSent"
   | "nav.erasures"
   | "erase.kicker"
   | "erase.title"
@@ -2605,6 +2616,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "account.email": "Email messages",
+    "account.emailHelp": "SIRALOOM can write to you when an analysis is ready or stopped, a report waits for a signature or something needs attention. Emails never contain patient data: only how many messages wait, and a link.",
+    "account.emailNotSetUp": "Your laboratory has not set up email yet. Messages are shown in SIRALOOM only.",
+    "account.emailWanted": "Write to me by email",
+    "account.emailOn": "You will get emails.",
+    "account.emailOff": "You will not get emails any more.",
+    "settings.emailTitle": "Email messages",
+    "settings.emailState": "Email is set up. Send a test to your own address.",
+    "settings.emailMissing": "Email is not set up. Your IT team fills in SMTP_HOST and MAIL_FROM in the settings file of the installation.",
+    "settings.emailTest": "Send me a test message",
+    "settings.emailSent": "The mail server accepted the test message for",
     "nav.erasures": "Erase patient data",
     "erase.kicker": "Privacy",
     "erase.title": "Erase patient data",
@@ -4980,6 +5002,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "account.email": "رسائل البريد الإلكتروني",
+    "account.emailHelp": "يمكن لـ SIRALOOM مراسلتك عندما يجهز تحليل أو يتوقف، أو ينتظر تقرير التوقيع، أو يحتاج أمر إلى انتباه. لا تحتوي الرسائل على بيانات المرضى: فقط عدد الرسائل المنتظرة ورابط.",
+    "account.emailNotSetUp": "لم يُعدّ مختبرك البريد الإلكتروني بعد. تظهر الرسائل داخل SIRALOOM فقط.",
+    "account.emailWanted": "راسلني بالبريد الإلكتروني",
+    "account.emailOn": "ستصلك رسائل بريد إلكتروني.",
+    "account.emailOff": "لن تصلك رسائل بريد إلكتروني بعد الآن.",
+    "settings.emailTitle": "رسائل البريد الإلكتروني",
+    "settings.emailState": "البريد الإلكتروني معدّ. أرسل رسالة تجريبية إلى عنوانك.",
+    "settings.emailMissing": "البريد الإلكتروني غير معدّ. يملأ فريق تقنية المعلومات SMTP_HOST وMAIL_FROM في ملف إعدادات التثبيت.",
+    "settings.emailTest": "أرسل إليّ رسالة تجريبية",
+    "settings.emailSent": "قبل خادم البريد الرسالة التجريبية إلى",
     "nav.erasures": "محو بيانات مريض",
     "erase.kicker": "الخصوصية",
     "erase.title": "محو بيانات مريض",

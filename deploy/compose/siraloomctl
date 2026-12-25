@@ -199,6 +199,17 @@ LIMS_MLLP_TLS_CERT=
 LIMS_MLLP_TLS_KEY=
 LIMS_MLLP_TLS_CLIENT_CA=
 
+# Email to the staff through your own mail server. Empty SMTP_HOST: no email. Emails never contain patient data.
+# SMTP_SECURITY: starttls (port 587), tls (port 465) or none (port 25). After a change: ./siraloomctl restart
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=
+SMTP_PASSWORD=
+MAIL_FROM=
+# Monitoring (Prometheus and others) reads https://SERVER/api/v1/metrics with this token.
+METRICS_TOKEN=$(secret 40)
+
 # At least two worker slots: a long resource qualification (for example parsing a ClinVar XML
 # release) must not hold up VCF validation and analyses on a small server.
 # Analyses at the same time: half the processors, and no more than one per 6 GB of memory.
@@ -418,6 +429,13 @@ INTEGRATION_RESULT_ALLOWED_HOSTS=
 LIMS_MLLP_PORT=
 LIMS_MLLP_KEY=
 LIMS_MLLP_ALLOWED_SOURCES=
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=
+SMTP_PASSWORD=
+MAIL_FROM=
+METRICS_TOKEN=$(secret 40)
 CELERY_CONCURRENCY=$(parallel_analyses "$processors" "$memory_gb")
 PARTITION_SCHEDULER_CPU_CAPACITY=$processors
 PARTITION_SCHEDULER_MEMORY_MB=$(( memory_gb * 512 ))

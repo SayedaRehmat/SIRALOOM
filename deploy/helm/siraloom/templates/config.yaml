@@ -46,6 +46,12 @@ data:
   PARTITION_SCHEDULER_CPU_CAPACITY: {{ .Values.worker.partitionCpuCapacity | quote }}
   PARTITION_SCHEDULER_MEMORY_MB: {{ .Values.worker.partitionMemoryMb | quote }}
   TMPDIR: /data/siraloom/scratch
+  {{- if .Values.email.host }}
+  SMTP_HOST: {{ .Values.email.host | quote }}
+  SMTP_PORT: {{ .Values.email.port | quote }}
+  SMTP_SECURITY: {{ .Values.email.security | quote }}
+  MAIL_FROM: {{ required "email.from is required when email.host is set" .Values.email.from | quote }}
+  {{- end }}
   {{- if .Values.lims.enabled }}
   LIMS_MLLP_PORT: {{ .Values.lims.port | quote }}
   LIMS_MLLP_HOST: {{ include "siraloom.fullname" . }}-lims
