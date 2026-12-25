@@ -107,3 +107,33 @@ def test_unknown_items_and_a_full_disk_are_named(tmp_path):
     run = lambda *a: subprocess.run([os.sys.executable, str(ROOT / "scripts/resources/fetch_references.py"), "--folder", str(tmp_path), *a], capture_output=True, text=True)      # noqa: E731
     done = run("gnomda")
     assert done.returncode == 2 and "gnomad" in done.stderr
+
+
+def test_a_pack_replaces_the_large_download_and_a_changed_file_is_refused(tmp_path, monkeypatch):
+    made, lab = tmp_path / "vendor" / fetch.GNOMAD_FOLDER, tmp_path / "lab"
+    made.mkdir(parents=True)
+    lab.mkdir()
+    for name in [f"gnomad.exomes.v4.1.slim.{c}.vcf.gz" for c in fetch.CHROMOSOMES] + ["gnomad.exomes.v4.1.allele_number_sites.tsv.gz"]:
+        (made / name).write_bytes(name.encode() * 50)
+        (made / f"{name}.tbi").write_bytes(b"index")
+    checksum = fetch.make_pack(made)
+    fetch.from_pack(str(made), checksum, lab)
+    assert len(list((lab / fetch.GNOMAD_FOLDER).glob("*.vcf.gz"))) == 24
+    with pytest.raises(RuntimeError, match="checksum"):
+        fetch.from_pack(str(made), "0" * 64, tmp_path / "other")
+    damaged = made / "gnomad.exomes.v4.1.slim.chr7.vcf.gz"
+    damaged.write_bytes(b"x" * damaged.stat().st_size)
+    with pytest.raises(OSError, match="chr7"):
+        fetch.from_pack(str(made), checksum, tmp_path / "third")
+    assert not (tmp_path / "third" / fetch.GNOMAD_FOLDER / damaged.name).exists()
+    (made / "gnomad.exomes.v4.1.slim.chrY.vcf.gz").unlink()
+    with pytest.raises(RuntimeError, match="chrY"):
+        fetch.make_pack(made)
+
+
+def test_versions_of_perl_modules_are_compared_as_perl_does():
+    from scripts.release.perl_weaknesses import affected
+
+    assert affected("0.34", ["<0.40"]) and not affected("0.40", ["<0.40"])
+    assert affected("5.32.1", [">=5.30.0,<=5.38.0"]) and not affected("5.40.1", [">=5.30.0,<5.38.2"])
+    assert not affected("2.170000", ["<2.17"]) and affected("1.60", [">=1.5,<1.603"])

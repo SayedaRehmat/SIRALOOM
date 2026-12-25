@@ -43,17 +43,18 @@ done
 docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE=lab \
   -t "$REGISTRY/siraloom-web:$VERSION" .
 
-# The three services are taken new for each release, with the security updates that Alpine published after their image was made.
-for image in caddy:2.11-alpine postgres:16-alpine redis:7-alpine; do
+# Web server, database and queue are taken new for each release, with the security updates that Alpine published after their image was made.
+docker build --pull -f docker/proxy.Dockerfile -t "$REGISTRY/siraloom-proxy:$VERSION" docker
+for image in postgres:16-alpine redis:7-alpine; do
   docker pull "$image"
   printf 'FROM %s\nRUN apk upgrade --no-cache\n' "$image" | docker build --no-cache -t "$image" -
 done
 python3 scripts/release/third_party_notices.py --version "$VERSION" --out "$BUNDLE/THIRD_PARTY_NOTICES.md" \
   --image "$REGISTRY/siraloom-api:$VERSION" --image "$REGISTRY/siraloom-worker:$VERSION" --image "$REGISTRY/siraloom-web:$VERSION" \
-  --image caddy:2.11-alpine --image postgres:16-alpine --image redis:7-alpine
+  --image "$REGISTRY/siraloom-proxy:$VERSION" --image postgres:16-alpine --image redis:7-alpine
 docker save \
   "$REGISTRY/siraloom-api:$VERSION" "$REGISTRY/siraloom-worker:$VERSION" "$REGISTRY/siraloom-web:$VERSION" "${EXTRA_IMAGES[@]}" \
-  caddy:2.11-alpine postgres:16-alpine redis:7-alpine | gzip -6 > "$BUNDLE/images/siraloom-images-$VERSION.tar.gz"
+  "$REGISTRY/siraloom-proxy:$VERSION" postgres:16-alpine redis:7-alpine | gzip -6 > "$BUNDLE/images/siraloom-images-$VERSION.tar.gz"
 
 cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/siraloomctl deploy/compose/apptainer-engine deploy/compose/smoke-test.sh "$BUNDLE/"
 cp docs/product/INSTALLATION_GUIDE.md "$BUNDLE/INSTALL.md"

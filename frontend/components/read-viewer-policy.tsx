@@ -15,7 +15,6 @@ export function ReadViewerPolicy({ policy, canEdit, saving, save }: {
   const [reason, setReason] = useState("");
   const address = draft ?? policy?.value.address ?? "";
   return <>
-    <h3 className="settings-subhead" id="read-viewer">{t("policies.readViewer")}</h3>
     <p className="muted">{policy ? `v${policy.version} · ${policy.sop_reference}` : t("policies.readViewerDefault")}</p>
     <p className="muted">{t("policies.readViewerHelp")} <code dir="ltr">{"{locus} {chromosome} {position} {start} {end} {genome} {build} {sample} {case}"}</code></p>
     <div className="m10-form-grid">

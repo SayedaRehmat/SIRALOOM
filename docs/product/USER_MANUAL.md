@@ -33,7 +33,7 @@ The **Overview** page shows what is still missing. Do it in this order.
 ![The page Overview](dashboard)
 
 1. **People.** Workspace Settings → Invite staff. You need at least a laboratory director and a clinical geneticist.
-2. **Reference data.** The page Reference data lists each source. Press Install, choose the file, wait until it is checked, and let the laboratory director approve it. Needed: reference genome, VEP, gnomAD, ClinVar. Recommended: HPO, ClinGen, prediction scores.
+2. **Reference data.** The page Reference data lists each source. Press *Install all files found*, wait until they are checked, and let the laboratory director approve them together. A single source can be installed by itself. Needed: reference genome, VEP, gnomAD, ClinVar. Recommended: HPO, ClinGen, prediction scores.
 3. **ACMG rules.** The page ACMG specifications. *General rules* shows each published number beside its source: compare with your SOP, enter your own PM2 limit, and approve. Then add the rules of the ClinGen expert panels and approve them; they replace the general rules for their genes. Under *Expert-panel frequency cut-offs*, compare the numbers SIRALOOM read from the panels' sentences and approve them too; without this step the reviewer decides these frequency rules. A single number can be changed at the bottom of the page; it must stand in the text you quote as its source, otherwise it is refused.
 4. **Your test.** The page Assay QC profiles: one profile for each test, with your own limits (mean depth, percent above 20x, duplicates and so on). The values shown at the start are only examples.
 5. **Report details.** Workspace Settings → Report laboratory identity: name, address, director, accreditation, method text, and the text about what a negative result means.
@@ -110,6 +110,8 @@ Open the **Quality** tab before you look at variants.
 
 ![The Review tab](review)
 
+The review of a variant has four steps: *Patient and family*, *Evidence*, *Criteria and class*, *Decision*. The chosen step stays open when you go to the next variant. *Everything on one page* shows all steps together.
+
 Choose a variant on the left. For each one you see the gene, transcript and protein change, frequency in gnomAD, ClinVar and HGMD records, prediction scores, the patient's reads, the relatives, literature, and earlier decisions of your laboratory.
 
 1. Go through the ACMG criteria. **Met** was proposed from the data; **Needs your judgment** is for you: read, decide, choose the strength and write the reason.
@@ -149,7 +151,7 @@ The report is also available as a FHIR file, and is sent to the LIMS if it is co
 
 ## 11. Settings of the laboratory
 
-All of these are in **Workspace Settings**. Only the laboratory director changes them (the administrator can create the key for the LIMS and test the email). Every earlier version is kept.
+All of these are in **Workspace Settings**, in parts: People, Interpretation, Files and reads, Access and approval, Report, Email and LIMS. A setting opens with a click; beside its name you see whether your laboratory has set it or the standard value is used. Only the laboratory director changes them (the administrator can create the key for the LIMS and test the email). Every earlier version is kept.
 
 | Setting | Without a choice |
 |---|---|

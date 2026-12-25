@@ -22,7 +22,6 @@ export function ReadLimitsPolicy({ policy, canEdit, saving, save }: {
   const field = (key: keyof Limits, text: string) => (
     <label>{text}<input inputMode="decimal" value={shown(key)} disabled={!canEdit} onChange={e => setDraft({ ...draft, [key]: e.target.value })} /></label>);
   return <>
-    <h3 className="settings-subhead" id="read-limits">{t("policies.readLimits")}</h3>
     <p className="muted">{policy ? `v${policy.version} · ${policy.sop_reference}` : t("policies.readLimitsDefault")}</p>
     <div className="m10-form-grid">
       {field("depth", t("policies.readDepth"))}

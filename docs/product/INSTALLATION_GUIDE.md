@@ -116,12 +116,23 @@ sudo ./siraloomctl fetch-references
 
 The command can be stopped and started again: it goes on where it was. Only some items: `./siraloomctl fetch-references clinvar hpo`.
 
+*Smaller download with a pack:* most of the download is gnomAD, and only a tenth of it is needed. A prepared pack holds that part (about 15 GB),
+so the whole download is about 50 GB in place of 215 GB. You receive the pack on a disk or as an https address, together with its checksum:
+
+```bash
+sudo ./siraloomctl fetch-references --pack /mnt/usb/gnomad-v4.1-exomes --pack-checksum <64 characters>
+```
+
+Every file is compared with the checksum; a changed file is refused. A laboratory that has already downloaded gnomAD can make a pack for its
+other sites: `./siraloomctl fetch-references --make-pack`.
+
 *Server without internet:* unpack SIRALOOM on another Linux computer with Docker or Apptainer, `load` the images, run
 `./siraloomctl fetch-references --to /mnt/transfer/references`, and copy the folder to `<data>/references` of the server.
 Behind a proxy: set `HTTPS_PROXY` first.
 
-**Step 2: install and approve.** Open **Reference data** in SIRALOOM. For each source press *Install*, choose the file, and wait
-until it is checked (VEP takes the longest: it is unpacked). The laboratory director then presses *Approve and use*. SIRALOOM
+**Step 2: install and approve.** Open **Reference data** in SIRALOOM and press *Install all files found*, or install each source by itself.
+Wait until the files are checked (VEP takes the longest: it is unpacked). The laboratory director reads the results of the checks and
+presses *Approve all and use*; a source whose check left a question is decided by itself. SIRALOOM
 sees the folder `<data>/references` as `/data/references`.
 
 **Step 3: rules.** Open **ACMG specifications**, install the general rule set or the ClinGen expert-panel rules, compare the

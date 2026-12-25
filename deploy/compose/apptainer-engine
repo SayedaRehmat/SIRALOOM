@@ -62,7 +62,7 @@ PY
 if [[ "${1:-}" == fetch-references ]]; then   # image, folder, items; works before the installation
   sif="$(sif_path "$2")"; [[ -f "$sif" ]] || die "Image $2 is not here ($sif). Run: ./siraloomctl load images/<bundle>.tar.gz"
   exec "$BIN" exec --containall --cleanenv --no-home --writable-tmpfs --pwd /app ${HTTPS_PROXY:+--env "HTTPS_PROXY=$HTTPS_PROXY"} --env PYTHONUNBUFFERED=1 \
-    --bind "$3:/data/references" "$sif" python /app/scripts/resources/fetch_references.py "${@:4}"
+    --bind "$3:/data/references" ${SIRALOOM_PACK_DIR:+--bind "$SIRALOOM_PACK_DIR:/data/pack:ro"} "$sif" python /app/scripts/resources/fetch_references.py "${@:4}"
 fi
 
 [[ -f "$ENV_FILE" ]] || die "Not installed yet. Run: ./siraloomctl install"
@@ -78,7 +78,7 @@ image() {
   case "$1" in
     postgres) echo "${SIRALOOM_POSTGRES_IMAGE:-postgres:16-alpine}" ;;
     redis) echo "${SIRALOOM_REDIS_IMAGE:-redis:7-alpine}" ;;
-    proxy) echo "${SIRALOOM_PROXY_IMAGE:-caddy:2.11-alpine}" ;;
+    proxy) echo "${SIRALOOM_PROXY_IMAGE:-${SIRALOOM_REGISTRY:-siraloom}/siraloom-proxy:$SIRALOOM_VERSION}" ;;
     frontend) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-web:$SIRALOOM_VERSION" ;;
     worker) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-worker:$SIRALOOM_VERSION${SIRALOOM_WORKER_VARIANT:-}" ;;
     api|beat|lims) echo "${SIRALOOM_REGISTRY:-siraloom}/siraloom-api:$SIRALOOM_VERSION" ;;

@@ -468,9 +468,15 @@ SETTINGS
 # Runs inside the worker image, which has every tool it needs. --to also works on another computer, before any installation:
 # for a server without internet, download there and copy the folder to <data>/references.
 cmd_fetch_references() {
-  local folder="" items=() version image
+  local folder="" items=() version image pack=()
   while [[ $# -gt 0 ]]; do
-    case "$1" in --to) folder="${2:-}"; [[ -n "$folder" ]] || die "--to needs a folder"; shift ;; *) items+=("$1") ;; esac
+    case "$1" in --to) folder="${2:-}"; [[ -n "$folder" ]] || die "--to needs a folder"; shift ;;
+      # A prepared pack on a disk is shown to the program as a folder of its own.
+      --pack) [[ -n "${2:-}" ]] || die "--pack needs a folder or an https address"
+        if [[ "$2" == https://* ]]; then items+=(--pack "$2"); else
+          [[ -f "$2/pack.json" ]] || die "There is no pack.json in $2"
+          SIRALOOM_PACK_DIR="$(cd "$2" && pwd)"; export SIRALOOM_PACK_DIR; pack=(-v "$SIRALOOM_PACK_DIR:/data/pack:ro"); items+=(--pack /data/pack); fi; shift ;;
+      *) items+=("$1") ;; esac
     shift
   done
   if [[ -f "$ENV_FILE" ]]; then require_env; folder="${folder:-$SIRALOOM_DATA_DIR/references}"; version="$SIRALOOM_VERSION"; else version="$(cat "$HERE/VERSION" 2>/dev/null)"; fi
@@ -479,7 +485,7 @@ cmd_fetch_references() {
   mkdir -p "$folder"; folder="$(cd "$folder" && pwd)"
   if [[ "$ENGINE" == apptainer ]]; then "${COMPOSE[@]}" fetch-references "$image" "$folder" "${items[@]}"; return; fi
   image_present "$image" || die "The image $image is not here. First: ./siraloomctl load images/siraloom-images-$version.tar.gz"
-  docker run --rm --init --user 0 -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e PYTHONUNBUFFERED=1 -v "$folder:/data/references" --entrypoint python "$image" \
+  docker run --rm --init --user 0 -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e PYTHONUNBUFFERED=1 -v "$folder:/data/references" ${pack[@]+"${pack[@]}"} --entrypoint python "$image" \
     /app/scripts/resources/fetch_references.py "${items[@]}"
 }
 

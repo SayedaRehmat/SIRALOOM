@@ -75,10 +75,25 @@ To repeat before each release: the same two commands; results go into this table
 The result, `SECURITY_SCAN.md`, is stored with the build. A critical weakness for which an update exists stops the release.
 Accepted findings and their reason are in `scripts/release/accepted_findings.json`.
 
-Scan of version rc76 (25 December 2026): no critical weakness with an available update. Three critical ones have no update from
-Debian yet: Perl (CVE-2026-151128, CVE-2026-151129) and libxml2 (CVE-2026-6653). Whether SIRALOOM's use of these programs is
-affected has not been examined. Nine high ones have an update that its publisher has not yet built in (seven in the web server
-Caddy, two in the worker). Every new package is built with the newest updates.
+Scan of version rc76 (25 December 2026): no critical weakness with an available update, and three critical ones without an update from
+Debian. They were examined one by one:
+
+| Number | What it needs | Judgment and action |
+|---|---|---|
+| CVE-2026-151128, CVE-2026-151129 (Perl, `Module::Load`) | An attacker who chooses the name of a Perl module that a program loads | SIRALOOM never takes such a name from a user or a file. Perl of the operating system is not used and is **removed** from the images. Ensembl VEP brings a Perl of its own, which the general scan does not report; its `Module::Load` is **replaced** by the corrected version 0.40 (same annotations before and after) |
+| CVE-2026-6653 (libxml2, XML with an internal DTD) | A program that reads a prepared XML file with libxml2 | SIRALOOM reads XML with another library (expat, in Python). libxml2 was only there for a file-type list that is not needed; it is **removed** |
+
+The web server (Caddy) is built from its source with the newest Go and libraries, because it is the program the network reaches directly and
+its ready-made image had seven high findings with an update. `curl` is removed from it.
+
+**Perl modules of Ensembl VEP** are compared with the list of the CPAN Security Group in each release (`scripts/release/perl_weaknesses.py`).
+Findings on 25 December 2026: 22 entries. Six concern Perl 5.32 itself (prepared regular expressions, Windows, 32-bit builds, threads); the others are in
+modules that VEP did not load in the run examined. VEP runs with `--offline`, fixed options and a file that SIRALOOM has written itself, so a user cannot supply a
+regular expression or a module name. They are accepted and listed again in each release.
+
+**After delivery.** The inventory of each package is stored. A weekly job (`security-watch.yml`) compares it with the lists of that day and
+reports a new critical weakness that has an update. SIRALOOM never updates itself at the laboratory: a correction comes as a new package,
+tested by an upgrade of an installation with a patient in it and by restoring a backup, and the laboratory decides when to install it.
 
 ## 7. What the laboratory still owns
 

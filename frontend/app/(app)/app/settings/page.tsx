@@ -27,7 +27,18 @@ async function apiFetch(path: string, init: RequestInit = {}) {
   return body;
 }
 
+const TABS = ["people", "interpretation", "files", "security", "reports", "connections", "about"] as const;
+type Tab = (typeof TABS)[number];
+const POLICY_TABS: Tab[] = ["interpretation", "files", "security", "reports"];
+/** Links from other pages name one setting; this says in which part it is. */
+const PLACE: Record<string, Tab> = { "report-identity": "reports", "lof-genes": "interpretation", "read-viewer": "files", "read-limits": "files", "sign-in-security": "security" };
+
 export default function SettingsPage() {
+  const [tab, setTab] = useState<Tab>("interpretation");
+  useEffect(() => {
+    const read = () => { const name = window.location.hash.slice(1); const found = PLACE[name] ?? TABS.find(x => x === name); if (found) setTab(found); };
+    read(); window.addEventListener("hashchange", read); return () => window.removeEventListener("hashchange", read);
+  }, []);
   const { t, label } = useLanguage();
   const [session, setSession] = useState<any>(null);
   const [health, setHealth] = useState<any>(null);
@@ -110,8 +121,9 @@ export default function SettingsPage() {
     <div className="settings-page">
       <header className="page-heading"><div><h1>{t("settings.title")}</h1></div></header>
       {message && <div className={`notice ${succeeded ? "" : "error-notice"}`} role={succeeded ? "status" : "alert"}>{message}</div>}
+      <nav className="case-tabs page-tabs" aria-label={t("settings.title")}>{TABS.filter(x => x !== "people" || canManageMembers).map(x => <a key={x} href={`#${x}`} className={tab === x ? "active" : ""} aria-current={tab === x ? "page" : undefined}>{t(`settings.tab.${x}` as never)}</a>)}</nav>
 
-      {canManageMembers && <section className="panel settings-section">
+      {canManageMembers && tab === "people" && <section className="panel settings-section">
         <div className="panel-head"><h2>{t("settings.labMembers")}</h2></div>
         {members.length === 0 ? <p className="muted">{t("settings.noMembers")}</p> : <table className="sl-table">
           <thead><tr><th>{t("caseAccess.member")}</th><th>{t("settings.memberRole")}</th><th>{t("settings.memberStatus")}</th></tr></thead>
@@ -137,12 +149,12 @@ export default function SettingsPage() {
         {invitationLink && <div className="notice"><strong>{t("settings.invitationLink")}</strong><code style={{ display: "block", marginTop: 8, overflowWrap: "anywhere" }}>{invitationLink}</code><p className="muted">{t("settings.invitationLinkNote")}</p></div>}
       </section>}
 
-      {["lab_director", "platform_admin", "organization_admin", "bioinformatician"].includes(session?.role ?? "") && <EmailSettings />}
-      {session && !["lab_director", "platform_admin"].includes(session.role) && <div className="notice">{t("policies.directorOnly")}</div>}
-      {session && <LaboratoryPolicies apiFetch={apiFetch} canEdit={session.role === "lab_director" || session.role === "platform_admin"} />}
-      {session && <IntegrationSettings apiFetch={apiFetch} canEdit={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} canApprove={["lab_director", "platform_admin"].includes(session.role)} />}
+      {tab === "connections" && ["lab_director", "platform_admin", "organization_admin", "bioinformatician"].includes(session?.role ?? "") && <EmailSettings />}
+      {session && POLICY_TABS.includes(tab) && !["lab_director", "platform_admin"].includes(session.role) && <div className="notice">{t("policies.directorOnly")}</div>}
+      {session && <div hidden={!POLICY_TABS.includes(tab)}><LaboratoryPolicies group={tab} apiFetch={apiFetch} canEdit={session.role === "lab_director" || session.role === "platform_admin"} /></div>}
+      {session && tab === "connections" && <IntegrationSettings apiFetch={apiFetch} canEdit={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} canApprove={["lab_director", "platform_admin"].includes(session.role)} />}
 
-      <div className="settings-meta">
+      <div className="settings-meta" hidden={tab !== "about"}>
         <section className="panel">
           <h2>{t("settings.currentSession")}</h2>
           {session ? <div className="context-list">

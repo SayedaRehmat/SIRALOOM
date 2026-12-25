@@ -133,14 +133,22 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           python3 scripts/release/fetch_package.py "$V" "$RUNNER_TEMP" && cd "$RUNNER_TEMP/siraloom-$V"
           gunzip -c "images/siraloom-images-$V.tar.gz" | docker load | sed 's/.*: //' > "$RUNNER_TEMP/images"; rm images/*.gz
-          mkdir -p "$RUNNER_TEMP/scan" "$RUNNER_TEMP/db"
+          mkdir -p "$RUNNER_TEMP/scan" "$RUNNER_TEMP/db" "$RUNNER_TEMP/inventory"
           while read -r image; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/db:/db" -e GRYPE_DB_CACHE_DIR=/db \
-              anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 "docker:$image" -o json -q \
-              > "$RUNNER_TEMP/scan/$(echo "$image" | tr '/:' '__').json" < /dev/null
+            name="$(echo "$image" | tr '/:' '__')"
+            # The inventory (which programs are in the image) is kept: the weekly check compares it with new findings.
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/db:/db" -v "$RUNNER_TEMP/inventory:/out" -e GRYPE_DB_CACHE_DIR=/db \
+              anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 "docker:$image" -q \
+              -o "json=/out/$name.scan" -o "cyclonedx-json=/out/$name.cdx.json" < /dev/null
+            sudo mv "$RUNNER_TEMP/inventory/$name.scan" "$RUNNER_TEMP/scan/$name.json"
           done < "$RUNNER_TEMP/images"
-          python3 "$GITHUB_WORKSPACE/scripts/release/scan_summary.py" "$RUNNER_TEMP/scan" "$V" | tee "$RUNNER_TEMP/scan/SECURITY_SCAN.md" | tee -a "$GITHUB_STEP_SUMMARY"
-          exit "${PIPESTATUS[0]}"
+          status=0; python3 "$GITHUB_WORKSPACE/scripts/release/scan_summary.py" "$RUNNER_TEMP/scan" "$V" > "$RUNNER_TEMP/scan/SECURITY_SCAN.md" || status=$?
+          python3 "$GITHUB_WORKSPACE/scripts/release/perl_weaknesses.py" "siraloom/siraloom-worker:$V" >> "$RUNNER_TEMP/scan/SECURITY_SCAN.md"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/scan/SECURITY_SCAN.md"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "inventory-${{ needs.bundle.outputs.version || inputs.version }}", path: "${{ runner.temp }}/inventory/*.cdx.json", retention-days: 90 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "security-scan-${{ needs.bundle.outputs.version || inputs.version }}", path: "${{ runner.temp }}/scan/SECURITY_SCAN.md", retention-days: 90 }

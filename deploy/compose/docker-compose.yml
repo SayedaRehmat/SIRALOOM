@@ -26,7 +26,7 @@ x-data-volumes: &data-volumes
 
 services:
   proxy:
-    image: ${SIRALOOM_PROXY_IMAGE:-caddy:2.11-alpine}
+    image: ${SIRALOOM_PROXY_IMAGE:-${SIRALOOM_REGISTRY:-siraloom}/siraloom-proxy:${SIRALOOM_VERSION:-latest}}
     restart: unless-stopped
     ports:
       - "${SIRALOOM_HTTP_PORT:-80}:80"

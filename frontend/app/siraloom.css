@@ -282,3 +282,27 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .clinical-review-v2 .two-column { align-items: start; }
 .siraloom-workspace .lab-page > :is(.notice, .form-message, .muted), .siraloom-workspace .form-message { max-width: none; }
 .siraloom-workspace .app-content summary { white-space: normal; overflow-wrap: anywhere; }
+
+/* Long pages in parts: settings by subject, the review of a variant by step */
+.siraloom-workspace [hidden] { display: none !important; }
+.siraloom-workspace .page-tabs { margin: 0; border-bottom: 1px solid var(--sl-line); }
+.siraloom-workspace .setting-block { border-top: 1px solid var(--sl-line); scroll-margin-top: 24px; }
+.siraloom-workspace .setting-block > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 2px; cursor: pointer; }
+.siraloom-workspace .setting-block > summary::before { content: "›"; color: var(--sl-muted); font-size: 18px; line-height: 1; transition: transform .15s; }
+[dir="rtl"] .siraloom-workspace .setting-block > summary::before { transform: scaleX(-1); }
+.siraloom-workspace .setting-block[open] > summary::before, [dir="rtl"] .siraloom-workspace .setting-block[open] > summary::before { transform: rotate(90deg); }
+.siraloom-workspace .setting-block > summary strong { flex: 1; font-weight: 500; font-size: 14.5px; }
+.siraloom-workspace .setting-body { padding: 0 2px 18px; }
+.siraloom-workspace .review-steps { display: flex; flex-wrap: wrap; gap: 6px; position: sticky; top: 0; z-index: 5; background: var(--sl-surface); padding: 10px 0; margin-bottom: 6px; border-bottom: 1px solid var(--sl-line); }
+.siraloom-workspace .review-steps button { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--sl-line-strong); border-radius: 99px; background: var(--sl-surface); color: var(--sl-text); font: 450 13px var(--sl-font); cursor: pointer; }
+.siraloom-workspace .review-steps button.active { background: var(--sl-lilac-100); border-color: var(--sl-lilac-600); color: var(--sl-lilac-800); font-weight: 500; }
+.siraloom-workspace .review-steps button span { font-size: 11.5px; opacity: .75; }
+.siraloom-workspace .review-steps button:last-child { margin-inline-start: auto; border-style: dashed; }
+.siraloom-workspace .review-next { margin-top: 18px; }
+.siraloom-workspace details.review-controls > summary { cursor: pointer; display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
+.siraloom-workspace details.review-controls[open] > summary { margin-bottom: 12px; }
+.siraloom-workspace .all-at-once { display: grid; gap: 14px; max-width: none; }
+.siraloom-workspace .all-at-once > div { display: grid; gap: 10px; justify-items: start; }
+.siraloom-workspace .all-at-once label { width: 100%; }
+/* Inside a case the tab already says where one is. */
+.siraloom-workspace .case-bar ~ * .review-header, .siraloom-workspace .case-bar + .review-page > .review-header { display: none; }

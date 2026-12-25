@@ -33,6 +33,7 @@ HPO = "https://github.com/obophenotype/human-phenotype-ontology/releases/latest/
 MONARCH = "https://data.monarchinitiative.org/exomiser/data/"
 EXOMISER = ("15.1.0", "2512")
 PART = 64 * 1024 * 1024
+GNOMAD_FOLDER = "gnomad-v4.1-exomes"
 
 # name: (what it is, disk space needed in GB, needed for every laboratory)
 ITEMS = {
@@ -179,8 +180,56 @@ def _gnomad_chromosome(folder: Path, chromosome: str) -> None:
     say(f"gnomAD {chromosome} is ready")
 
 
+def make_pack(folder: Path) -> str:
+    """Writes pack.json beside the prepared gnomAD files. The folder can then be given to other laboratories on a disk or a server."""
+    files = sorted(p for p in folder.glob("gnomad.*") if p.is_file())
+    wanted = {f"gnomad.exomes.v4.1.slim.{c}.vcf.gz{end}" for c in CHROMOSOMES for end in ("", ".tbi")}
+    wanted |= {f"gnomad.exomes.v4.1.allele_number_sites.tsv.gz{end}" for end in ("", ".tbi")}
+    if {p.name for p in files} != wanted:
+        raise RuntimeError(f"The gnomAD folder is not complete: {', '.join(sorted(wanted - {p.name for p in files})) or 'unknown files in it'}")
+    pack = {"content": "gnomAD v4.1 exomes, all sites, reduced to the values that SIRALOOM reads", "source": GNOMAD, "fields": KEEP,
+            "files": [{"name": p.name, "size": p.stat().st_size, "sha256": _digest(p, "sha256")} for p in files]}
+    target = folder / "pack.json"
+    target.write_text(json.dumps(pack, indent=1))
+    return _digest(target, "sha256")
+
+
+def from_pack(source: str, checksum: str, folder: Path) -> None:
+    """The prepared files (15 GB) in place of the publisher's (180 GB). Every byte is compared with the checksum given by hand."""
+    online = source.startswith("https://")
+    folder = folder / GNOMAD_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def get(name: str) -> Path:
+        target = folder / name
+        if online:
+            return download(f"{source.rstrip('/')}/{name}", target)
+        if not target.is_file():
+            partial = target.with_name(name + ".partial")
+            shutil.copyfile(Path(source) / name, partial)
+            partial.replace(target)
+        return target
+
+    (folder / "pack.json").unlink(missing_ok=True)
+    listing = get("pack.json")
+    if _digest(listing, "sha256") != checksum.strip().lower():
+        listing.unlink()
+        raise RuntimeError("The checksum of the pack is not the one you gave. Nothing was installed; ask the sender.")
+    pack = json.loads(listing.read_text())
+    if not set(KEEP) <= set(pack["fields"]):
+        raise RuntimeError("This pack was made for another version of SIRALOOM. Ask for a new one, or download from the publisher.")
+    for item in pack["files"]:
+        if Path(item["name"]).name != item["name"]:
+            raise RuntimeError("The pack names a file outside its folder.")
+        target = get(item["name"])
+        if target.stat().st_size != item["size"] or _digest(target, "sha256") != item["sha256"]:
+            target.unlink()
+            raise OSError(f"{item['name']} was damaged on the way and removed. Start the command again.")
+        say(f"  {item['name']} is correct")
+
+
 def gnomad(folder: Path) -> None:
-    folder = folder / "gnomad-v4.1-exomes"
+    folder = folder / GNOMAD_FOLDER
     (folder / "work").mkdir(parents=True, exist_ok=True)
     table = folder / "gnomad.exomes.v4.1.allele_number_sites.tsv.gz"
     if not Path(f"{table}.tbi").is_file():
@@ -256,14 +305,25 @@ def main() -> int:
                                      epilog="Items: " + "; ".join(f"{k} = {v[0]}, about {v[1]} GB" for k, v in ITEMS.items()))
     parser.add_argument("items", nargs="*", metavar="ITEM", help="default: everything every laboratory needs")
     parser.add_argument("--folder", type=Path, default=Path("/data/references"), help=argparse.SUPPRESS)
+    parser.add_argument("--pack", metavar="FOLDER_OR_ADDRESS", help="take gnomAD from a prepared pack (15 GB in place of 180 GB)")
+    parser.add_argument("--pack-checksum", metavar="SHA256", help="checksum of the pack, given to you with it")
+    parser.add_argument("--make-pack", action="store_true", help="make a pack of the gnomAD files that are here, for other laboratories")
     args = parser.parse_args()
+    if args.make_pack:
+        say("Reading the gnomAD files")
+        print(f"The pack is the folder {GNOMAD_FOLDER}. Its checksum: {make_pack(args.folder / GNOMAD_FOLDER)}")
+        return 0
+    if args.pack and not re.fullmatch(r"[0-9a-fA-F]{64}", (args.pack_checksum or "").strip()):
+        parser.error("--pack needs --pack-checksum with the 64 characters given to you with the pack")
+    if args.pack and "://" in args.pack and not args.pack.startswith("https://"):
+        parser.error("--pack needs a folder or an https address")
     wrong = [i for i in args.items if i not in ITEMS]
     if wrong:
         parser.error(f"unknown item {wrong[0]}. Possible: {', '.join(ITEMS)}")
     items = args.items or [k for k, v in ITEMS.items() if v[2]]
     done_file = args.folder / ".siraloom-fetched.json"
     done = json.loads(done_file.read_text()) if done_file.is_file() else {}
-    needed = sum(ITEMS[i][1] for i in items if i not in done)
+    needed = sum(16 if i == "gnomad" and args.pack else ITEMS[i][1] for i in items if i not in done)
     free = shutil.disk_usage(args.folder).free / 1e9
     if free < needed:
         print(f"Not enough free disk space in the reference folder: about {needed} GB needed, {free:.0f} GB free.", file=sys.stderr)
@@ -272,7 +332,7 @@ def main() -> int:
     for item in items:
         say(f"== {ITEMS[item][0]}")
         try:
-            globals()[item](args.folder)
+            from_pack(args.pack, args.pack_checksum, args.folder) if item == "gnomad" and args.pack else globals()[item](args.folder)
             done[item] = datetime.datetime.now().isoformat(timespec="seconds")
             done_file.write_text(json.dumps(done, indent=1))
         except (OSError, RuntimeError, zipfile.BadZipFile) as error:

@@ -1587,6 +1587,29 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.steps"
+  | "review.step.patient"
+  | "review.step.evidence"
+  | "review.step.criteria"
+  | "review.step.decision"
+  | "review.step.all"
+  | "review.stepBack"
+  | "review.stepNext"
+  | "review.filterList"
+  | "dataSources.installAll"
+  | "dataSources.installAllHelp"
+  | "dataSources.approveAll"
+  | "dataSources.approveAllHelp"
+  | "dataSources.lookAtFirst"
+  | "settings.set"
+  | "settings.default"
+  | "settings.tab.people"
+  | "settings.tab.interpretation"
+  | "settings.tab.files"
+  | "settings.tab.security"
+  | "settings.tab.reports"
+  | "settings.tab.connections"
+  | "settings.tab.about"
   | "common.comma"
   | "workspace.fromFile"
   | "workspace.fileMadeWith"
@@ -2676,6 +2699,29 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.steps": "Steps of the review",
+    "review.step.patient": "Patient and family",
+    "review.step.evidence": "Evidence",
+    "review.step.criteria": "Criteria and class",
+    "review.step.decision": "Decision",
+    "review.step.all": "Everything on one page",
+    "review.stepBack": "Back",
+    "review.stepNext": "Next:",
+    "review.filterList": "Filter the list",
+    "dataSources.installAll": "Install all files found",
+    "dataSources.installAllHelp": "Files found and ready to install:",
+    "dataSources.approveAll": "Approve all and use",
+    "dataSources.approveAllHelp": "Checked and waiting for the laboratory director. Read the results of each check below, then approve them together:",
+    "dataSources.lookAtFirst": "These need a separate decision, because the check left a question:",
+    "settings.set": "Set by your laboratory",
+    "settings.default": "Standard value",
+    "settings.tab.people": "People",
+    "settings.tab.interpretation": "Interpretation",
+    "settings.tab.files": "Files and reads",
+    "settings.tab.security": "Access and approval",
+    "settings.tab.reports": "Report",
+    "settings.tab.connections": "Email and LIMS",
+    "settings.tab.about": "About this installation",
     "common.comma": ",",
     "workspace.fromFile": "as in the file",
     "workspace.fileMadeWith": "Genome version of the file",
@@ -5122,6 +5168,29 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.steps": "خطوات المراجعة",
+    "review.step.patient": "المريض والعائلة",
+    "review.step.evidence": "الأدلة",
+    "review.step.criteria": "المعايير والتصنيف",
+    "review.step.decision": "القرار",
+    "review.step.all": "الكل في صفحة واحدة",
+    "review.stepBack": "رجوع",
+    "review.stepNext": "التالي:",
+    "review.filterList": "تصفية القائمة",
+    "dataSources.installAll": "تثبيت كل الملفات الموجودة",
+    "dataSources.installAllHelp": "ملفات موجودة وجاهزة للتثبيت:",
+    "dataSources.approveAll": "اعتماد الكل واستخدامه",
+    "dataSources.approveAllHelp": "فُحصت وتنتظر مدير المختبر. اقرأ نتائج كل فحص أدناه، ثم اعتمدها معًا:",
+    "dataSources.lookAtFirst": "هذه تحتاج إلى قرار منفصل لأن الفحص ترك سؤالًا:",
+    "settings.set": "حدده مختبركم",
+    "settings.default": "القيمة القياسية",
+    "settings.tab.people": "الأشخاص",
+    "settings.tab.interpretation": "التفسير",
+    "settings.tab.files": "الملفات والقراءات",
+    "settings.tab.security": "الوصول والاعتماد",
+    "settings.tab.reports": "التقرير",
+    "settings.tab.connections": "البريد وLIMS",
+    "settings.tab.about": "عن هذا التثبيت",
     "common.comma": "،",
     "workspace.fromFile": "كما في الملف",
     "workspace.fileMadeWith": "إصدار الجينوم في الملف",

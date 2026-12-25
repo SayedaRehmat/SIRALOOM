@@ -41,6 +41,7 @@ export function DataSources({ onChanged }: { onChanged?: () => void }) {
     {!data.folders.length && <div className="notice error-notice" role="alert">{t("dataSources.noFolder")}</div>}
     {data.truncated && <div className="notice">{t("dataSources.truncated")}</div>}
     {error && <div className="notice error-notice" role="alert">{error}</div>}
+    <AllAtOnce data={data} onDone={changed} />
     <ul className="data-source-list">{data.sources.map(s => <li key={s.key} data-state={s.install?.status ?? (s.active ? "ACTIVE" : "NONE")}>
       <div className="data-source-head">
         <div><strong>{s.name}</strong> <span className={`badge ${s.need === "REQUIRED" ? "warning" : "neutral"}`}>{t(`dataSources.need.${s.need}` as never)}</span>{s.licensed && <> <span className="badge neutral">{t("dataSources.licence")}</span></>}
@@ -57,6 +58,40 @@ export function DataSources({ onChanged }: { onChanged?: () => void }) {
     </li>)}</ul>
     <ReplacedVersions />
   </section>;
+}
+
+/** A new laboratory installs seven or more sources: one click for all files that need no further answer, one approval for all clean checks. */
+function AllAtOnce({ data, onDone }: { data: Overview; onDone: () => void }) {
+  const { t, say } = useLanguage();
+  const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
+  const ready = data.sources.filter(s => !s.active && !s.licensed && (!s.install || s.install.status === "FAILED")).flatMap(s => {
+    const file = s.files.find(f => !f.problem && (f.release || f.path === "own-rules" && (f.rules ?? 0) > 0 || s.key === "clingen_rules"));
+    return file && !(file.path === "own-rules" && !file.rules) ? [{ source: s, path: file.path }] : [];
+  });
+  const waiting = data.sources.filter(s => s.install?.status === "AWAITING_APPROVAL");
+  const question = (s: Source) => s.install!.checks.some(c => c.startsWith("Please look at:"));
+  const clean = waiting.filter(s => !question(s)), open = waiting.filter(question);
+  async function each<X>(items: X[], name: (x: X) => string, work: (x: X) => Promise<unknown>) {
+    setBusy(true); const wrong: string[] = [];
+    for (const item of items) try { await work(item); } catch (e) { wrong.push(`${name(item)}: ${(e as Error).message}`); }
+    setErrors(wrong); setBusy(false); setReason(""); onDone();
+  }
+  const installAll = () => each(ready, x => x.source.name, x => apiJson("/data-sources/install", { method: "POST", body: JSON.stringify({ source: x.source.key, path: x.path, release: null, licence: null,
+    predictors: x.source.key === "vep" ? data.predictors.filter(p => !p.licensed && !p.problem).map(p => p.name) : [], predictor_licences: {} }) }));
+  const approveAll = () => each(clean, s => s.name, s => apiJson(`/data-sources/installs/${s.install!.install_id}/decision`, { method: "POST", body: JSON.stringify({ approve: true, reason }) }));
+  if (!errors.length && !(data.may_install && ready.length > 1) && !(data.may_approve && clean.length > 1)) return null;
+  return <div className="notice all-at-once">
+    {data.may_install && ready.length > 1 && <div><p>{t("dataSources.installAllHelp")} {ready.map(x => x.source.name).join(", ")}.</p>
+      <button type="button" className="primary" disabled={busy} onClick={() => void installAll()}>{t("dataSources.installAll")} ({ready.length})</button></div>}
+    {data.may_approve && clean.length > 1 && <div><p>{t("dataSources.approveAllHelp")}</p>
+      <ul>{clean.map(s => <li key={s.key}><strong>{s.name} {s.install!.version}</strong>: {s.install!.checks.map(c => say(c)).join(" ")}</li>)}</ul>
+      {open.length > 0 && <p>{t("dataSources.lookAtFirst")} {open.map(s => s.name).join(", ")}.</p>}
+      <label>{t("dataSources.reason")}<input value={reason} onChange={e => setReason(e.target.value)} placeholder={t("dataSources.reasonExample")} /></label>
+      <button type="button" className="primary" disabled={busy || reason.trim().length < 10} onClick={() => void approveAll()}>{t("dataSources.approveAll")} ({clean.length})</button></div>}
+    {errors.length > 0 && <ul role="alert" className="danger-text">{errors.map(e => <li key={e}>{say(e)}</li>)}</ul>}
+  </div>;
 }
 
 type Replaced = { resource_id: string; name: string; version: string; size_bytes: number; in_use: boolean };

@@ -37,7 +37,7 @@ def site(tmp_path):
         'SIRALOOM_SITE_ADDRESS="localhost"\nPOSTGRES_PASSWORD=pgsecret\nREDIS_PASSWORD=redissecret\n')
     sif = app / "images" / "sif"
     sif.mkdir(parents=True)
-    for image in ("postgres_16-alpine", "redis_7-alpine", "caddy_2.11-alpine", "siraloom_siraloom-api_1",
+    for image in ("postgres_16-alpine", "redis_7-alpine", "siraloom_siraloom-proxy_1", "siraloom_siraloom-api_1",
                   "siraloom_siraloom-worker_1", "siraloom_siraloom-web_1"):
         (sif / f"{image}.sif").touch()
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_LOG": str(tmp_path / "calls"), "SIRALOOM_STOP_SECONDS": "1"}

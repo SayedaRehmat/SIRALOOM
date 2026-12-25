@@ -22,19 +22,27 @@ RUN case "$(uname -m):${BCFTOOLS_PLATFORM}" in \
         *) echo "No locked BCFtools profile for build architecture $(uname -m) and platform ${BCFTOOLS_PLATFORM}" >&2; exit 1 ;; \
     esac \
     && micromamba install --yes --name base --file /tmp/bcftools-explicit.lock \
-    && micromamba clean --all --yes
+    && micromamba clean --all --yes \
+    && rm -rf /opt/conda/lib/perl5 /opt/conda/bin/perl* /opt/conda/conda-meta/perl-*.json   # only for scripts that SIRALOOM does not use
 
 # Ensembl VEP lives in its own locked prefix: its Bio::DB::HTS binding pins an
 # older htslib than the BCFtools profile, and the two must never share libraries.
 FROM mambaorg/micromamba:2.3.1@sha256:6113627f42f39d065f116b8649e3f699ed2bbe076a58b64ae50fafb4acb8aaf3 AS vep
 
 ARG VEP_LOCK_FILE
+# CVE-2026-151128 and CVE-2026-151129 in the Perl that VEP brings along: the corrected module of its publisher.
+ARG MODULE_LOAD_VERSION=0.40
+ARG MODULE_LOAD_SHA256=07aa8d6b8ceeac098e82f6537646e2a39c4cfce051ae43b4c0e9ca5d598a2d45
+ADD --checksum=sha256:${MODULE_LOAD_SHA256} https://cpan.metacpan.org/authors/id/B/BI/BINGOS/Module-Load-${MODULE_LOAD_VERSION}.tar.gz /tmp/module-load.tar.gz
 ENV MAMBA_ROOT_PREFIX=/opt/conda
 USER root
 COPY ${VEP_LOCK_FILE} /tmp/vep-explicit.lock
 # Download helpers of packages that VEP brings along; SIRALOOM never starts them and they carry outdated Go libraries.
 RUN micromamba create --yes --prefix /opt/vep --file /tmp/vep-explicit.lock \
     && rm -f /opt/vep/libexec/mafft/dash_client /opt/vep/bin/xtract.* /opt/vep/bin/rchive.* /opt/vep/bin/transmute.* \
+    && tar -xzf /tmp/module-load.tar.gz -C /tmp \
+    && cp "/tmp/Module-Load-${MODULE_LOAD_VERSION}/lib/Module/Load.pm" /opt/vep/lib/perl5/core_perl/Module/Load.pm \
+    && test "$(/opt/vep/bin/perl -MModule::Load -e 'print $Module::Load::VERSION')" = "${MODULE_LOAD_VERSION}" \
     && micromamba clean --all --yes
 
 FROM ${BCFTOOLS_BASE_IMAGE}
@@ -82,6 +90,7 @@ ENV PATH="/opt/venv/bin:/opt/conda/bin:${PATH}" LD_LIBRARY_PATH="/opt/conda/lib"
 # Resolve the application dependency graph only from the committed uv lock.
 # The lock manager itself is pinned and removed from the final runtime image.
 COPY pyproject.toml uv.lock ./
+# Perl of the operating system is removed after the last installation: nothing in SIRALOOM uses it, and its weaknesses go with it.
 RUN set -eux \
     && printf '%s\n' "deb [check-valid-until=no] https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT_TIMESTAMP}/ trixie main" > /etc/apt/sources.list \
     && printf '%s\n' "deb [check-valid-until=no] https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT_TIMESTAMP}/ trixie-updates main" >> /etc/apt/sources.list \
@@ -97,10 +106,12 @@ RUN set -eux \
     done \
     && test "$apt_update_succeeded" = 1 \
     && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends ca-certificates libcairo2 libpango-1.0-0 libpangoft2-1.0-0 shared-mime-info fonts-noto-core postgresql-client openjdk-21-jre-headless \
+    && apt-get install -y --no-install-recommends ca-certificates libcairo2 libpango-1.0-0 libpangoft2-1.0-0 fonts-noto-core openjdk-21-jre-headless \
     && test -s /etc/ssl/certs/ca-certificates.crt \
     && python -c 'import os, ssl; p=ssl.get_default_verify_paths(); expected=os.environ["SSL_CERT_FILE"]; assert p.cafile == expected, f"Python TLS CA file is {p.cafile}, expected {expected}"; assert os.path.isdir(os.environ["SSL_CERT_DIR"])' \
     && rm -rf /var/lib/apt/lists/* \
+    && dpkg --purge --force-remove-essential --force-depends perl-base \
+    && ! command -v perl \
     && python -c 'import hashlib, os, urllib.request; version=os.environ["UV_VERSION"]; expected=os.environ["UV_ARCHIVE_SHA256"]; url=f"https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-gnu.tar.gz"; data=urllib.request.urlopen(url, timeout=60).read(); actual=hashlib.sha256(data).hexdigest(); print("uv archive SHA-256:", actual); assert actual == expected, f"uv archive SHA-256 mismatch: {actual}"; open("/tmp/uv.tar.gz","wb").write(data)' \
     && tar -xzf /tmp/uv.tar.gz -C /tmp \
     && install -m 0755 /tmp/uv-x86_64-unknown-linux-gnu/uv /usr/local/bin/uv \
