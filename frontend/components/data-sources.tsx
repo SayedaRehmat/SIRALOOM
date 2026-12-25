@@ -70,6 +70,9 @@ function AllAtOnce({ data, onDone }: { data: Overview; onDone: () => void }) {
     const file = s.files.find(f => !f.problem && (f.release || f.path === "own-rules" && (f.rules ?? 0) > 0 || s.key === "clingen_rules"));
     return file && !(file.path === "own-rules" && !file.rules) ? [{ source: s, path: file.path }] : [];
   });
+  // The large ones last: they keep the server busy for a long time, and the small ones would wait behind them.
+  const LARGE = ["exomiser", "reference", "gnomad", "vep", "clinvar"];
+  ready.sort((x, y) => LARGE.indexOf(x.source.key) - LARGE.indexOf(y.source.key));
   const waiting = data.sources.filter(s => s.install?.status === "AWAITING_APPROVAL");
   const question = (s: Source) => s.install!.checks.some(c => c.startsWith("Please look at:"));
   const clean = waiting.filter(s => !question(s)), open = waiting.filter(question);
