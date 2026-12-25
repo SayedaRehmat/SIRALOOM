@@ -44,6 +44,8 @@ class ClinGenGeneDiseaseValidityProvider:
     def __init__(self, *, resource_path: str, delimiter: str | None = None) -> None:
         self.path = Path(resource_path)
         self.delimiter = delimiter
+        self._by_gene: dict[str, list[dict[str, str]]] = {}
+        self._read_as: tuple[int, int, int] | None = None
 
     @classmethod
     def from_execution_contract(cls, resolved: Any):
@@ -59,14 +61,7 @@ class ClinGenGeneDiseaseValidityProvider:
             raise ClinGenGeneDiseaseValidityError("delimiter must be ',' or '\\t'")
         return cls(resource_path=contract.location, delimiter="\t" if delimiter == "\t" else delimiter)
 
-    def query_gene(self, *, gene: str) -> list[GeneDiseaseAssertion]:
-        wanted = str(gene or "").strip().upper()
-        if not wanted:
-            return []
-        if not self.path.is_file():
-            raise ClinGenGeneDiseaseValidityError(f"ClinGen Gene-Disease Validity file not found: {self.path}")
-
-        out: list[GeneDiseaseAssertion] = []
+    def _rows_by_gene(self) -> dict[str, list[dict[str, str]]]:
         raw_text = self.path.read_text(encoding="utf-8-sig")
         # Some governed transfers preserve newline characters as the literal two-character sequence \\n        # Normalize that transport artifact before CSV parsing.
         raw_text = raw_text.replace("\\n", "\n")
@@ -96,6 +91,7 @@ class ClinGenGeneDiseaseValidityProvider:
         if header_index is None:
             raise ClinGenGeneDiseaseValidityError("ClinGen Gene-Disease Validity header not found")
 
+        by_gene: dict[str, list[dict[str, str]]] = {}
         headers = [x.strip() for x in rows[header_index]]
         for row in rows[header_index + 1:]:
             if not row or row[0].startswith("+"):
@@ -103,8 +99,23 @@ class ClinGenGeneDiseaseValidityProvider:
             if len(row) < len(headers):
                 row = row + [""] * (len(headers) - len(row))
             data = {headers[i]: row[i].strip() for i in range(len(headers))}
-            if data.get("GENE SYMBOL", "").upper() != wanted:
-                continue
+            by_gene.setdefault(data.get("GENE SYMBOL", "").upper(), []).append(data)
+        return by_gene
+
+    def query_gene(self, *, gene: str) -> list[GeneDiseaseAssertion]:
+        wanted = str(gene or "").strip().upper()
+        if not wanted:
+            return []
+        if not self.path.is_file():
+            raise ClinGenGeneDiseaseValidityError(f"ClinGen Gene-Disease Validity file not found: {self.path}")
+
+        # The file is read once and again only when it changes: reading it for each of an exome's genes took minutes.
+        state = self.path.stat()
+        identity = (state.st_ino, state.st_size, state.st_mtime_ns)
+        if self._read_as != identity:
+            self._by_gene, self._read_as = self._rows_by_gene(), identity
+        out: list[GeneDiseaseAssertion] = []
+        for data in self._by_gene.get(wanted, []):
             canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
             digest = hashlib.sha256(canonical).hexdigest()
             report = data.get("ONLINE REPORT") or None
