@@ -349,7 +349,7 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
             )
     for variant_id, cls in latest.items():
         if cls.state != "FINAL" or cls.review_status != "APPROVED":
-            errors.append(f"Variant {variant_id} classification is not FINAL + APPROVED")
+            errors.append(f"Variant {variant_id}: its class is not approved yet (Review tab, Decision)")
             continue
         decision = latest_decisions.get(variant_id)
         if decision is None:

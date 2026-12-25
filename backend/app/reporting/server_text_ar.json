@@ -1,6 +1,14 @@
 {
  "rules": [
   [
+   "^Variant (.+?):? its class is not approved yet \\(Review tab, Decision\\)$",
+   "المتغير {1}: لم يُعتمد تصنيفه بعد (تبويب المراجعة، القرار)"
+  ],
+  [
+   "^The analysis is still running or was not finished: the report can be made when it has ended$",
+   "التحليل ما زال جاريًا أو لم يكتمل: يمكن إعداد التقرير بعد انتهائه"
+  ],
+  [
    "^Some lines stand for a large change or for a deletion next to them \\(such as <DEL> or \\*\\)\\. SIRALOOM interprets small changes; these lines stay in the file and are counted on the Quality page\\.$",
    "تمثل بعض الأسطر تغيرًا كبيرًا أو حذفًا مجاورًا (مثل <DEL> أو *). يفسر SIRALOOM التغيرات الصغيرة؛ تبقى هذه الأسطر في الملف وتُحصى في صفحة الجودة."
   ],

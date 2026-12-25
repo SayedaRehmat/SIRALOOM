@@ -433,7 +433,7 @@ def report_readiness(analysis_id: UUID, report_type: str = "CLINICAL_INTERPRETAT
     """Everything that still stops this report, so that it is known before the draft is asked for."""
     analysis = get_accessible_analysis(analysis_id, db, principal)
     ready, points = final_report_eligibility(db, analysis_id=analysis.id, report_type=report_type)
-    return {"analysis_id": str(analysis.id), "report_type": report_type, "ready": ready, "open_points": name_variants(db, points)}
+    return {"analysis_id": str(analysis.id), "report_type": report_type, "ready": ready, "open_points": list(dict.fromkeys(name_variants(db, points)))}
 
 
 @router.post("/reportability/{decision_id}/finalize")
