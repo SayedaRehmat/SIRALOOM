@@ -125,11 +125,10 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
       const result = await apiFetch(`/cases/${caseId}/clinical-intake`);
       setHistory(result.revisions ?? []);
       applyRevision(result.latest ?? null, result.legacy_clinical_context ?? {});
-      setLoaded(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("clinicalIntake.loadFailed"));
     } finally {
-      setLoading(false);
+      setLoading(false); setLoaded(true);
     }
   }, [apiFetch, caseId, applyRevision]);
 

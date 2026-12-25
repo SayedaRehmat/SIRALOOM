@@ -320,13 +320,13 @@ def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
             )
         if saw_symbolic:
             warnings.append(
-                "Symbolic/breakend alleles detected. These records require a structural-"
-                "variant workflow and are not processed by the Phase 1 small-variant normalizer."
+                "Some lines stand for a large change or for a deletion next to them (such as <DEL> or *). SIRALOOM interprets "
+                "small changes; these lines stay in the file and are counted on the Quality page."
             )
         if saw_gvcf_marker:
             warnings.append(
-                "GVCF markers detected. GVCF reference blocks require a genotyping/joint-"
-                "genotyping workflow and are not treated as ordinary Phase 1 variant records."
+                "The file carries the marks of a gVCF. Lines that only say that a region was read are not variants; "
+                "they are used for the coverage."
             )
         caller_provenance = strict_profile["caller_provenance"]
         if caller_provenance.get("caller_semantic_compatibility_review_required"):

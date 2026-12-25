@@ -1,6 +1,14 @@
 {
  "rules": [
   [
+   "^Some lines stand for a large change or for a deletion next to them \\(such as <DEL> or \\*\\)\\. SIRALOOM interprets small changes; these lines stay in the file and are counted on the Quality page\\.$",
+   "تمثل بعض الأسطر تغيرًا كبيرًا أو حذفًا مجاورًا (مثل <DEL> أو *). يفسر SIRALOOM التغيرات الصغيرة؛ تبقى هذه الأسطر في الملف وتُحصى في صفحة الجودة."
+  ],
+  [
+   "^The file carries the marks of a gVCF\\. Lines that only say that a region was read are not variants; they are used for the coverage\\.$",
+   "يحمل الملف علامات gVCF. الأسطر التي تذكر فقط أن منطقة قُرئت ليست متغيرات، وتُستخدم لحساب التغطية."
+  ],
+  [
    "^Not installed or not yet approved: (.+?)\\. Open Reference data; the laboratory director approves each source there\\.$",
    "غير مثبت أو لم يُعتمد بعد: {1}. افتح صفحة البيانات المرجعية؛ يعتمد مدير المختبر كل مصدر هناك."
   ],
