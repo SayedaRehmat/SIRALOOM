@@ -363,11 +363,14 @@ if Celery is not None:
             # if publication and the following DB update are not atomic.
             analysis.queue_task_id = str(dispatch.id)
             db.add(analysis)
+            from backend.app.domain.analysis_queue import only_short_steps_left
+
+            queue = str(getattr(analysis, "toolchain_queue", "bioinformatics.bcftools.1_25"))
             try:
                 task = run_analysis_task.apply_async(
                     args=[str(analysis.id)],
                     task_id=str(dispatch.id),
-                    queue=str(getattr(analysis, "toolchain_queue", "bioinformatics.bcftools.1_25")),
+                    queue=files_queue(queue) if only_short_steps_left(db, analysis.id) else queue,
                 )
             except Exception as exc:
                 dispatch.last_error = str(exc)

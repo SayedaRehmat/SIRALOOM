@@ -59,6 +59,9 @@ def test_orphaned_dispatch_recovery_does_not_duplicate_unknown_pending(monkeypat
     analysis = type("Analysis", (), {"id": uuid4(), "case_id": uuid4(), "status": "QUEUED", "queue_task_id": "unknown-task"})()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def scalars(self, stmt):
             assert getattr(stmt, "_for_update_arg", None) is None
             self.scalar_calls = getattr(self, "scalar_calls", 0) + 1
@@ -91,6 +94,9 @@ def test_analysis_execution_claim_fences_duplicate_worker():
     from backend.app.domain.enums import AnalysisStatus
     analysis = type("Analysis", (), {"id": uuid4(), "status": AnalysisStatus.QUEUED, "queue_task_id": "claim-test-dispatch"})()
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def __init__(self): self.commits = 0
         def get(self, model, analysis_id, **kwargs):
             assert kwargs == {"with_for_update": True}
@@ -121,6 +127,9 @@ def test_analysis_execution_claim_rejects_stale_dispatch_generation():
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def get(self, model, analysis_id, **kwargs):
             assert kwargs == {"with_for_update": True}
             return analysis
@@ -155,6 +164,9 @@ def test_analysis_execution_claim_allows_continuation_of_running_work():
     from backend.app.domain.enums import AnalysisStatus
     analysis = type("Analysis", (), {"id": uuid4(), "status": AnalysisStatus.RUNNING, "queue_task_id": "running-test-dispatch"})()
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def __init__(self):
             self.commits = 0
         def get(self, model, analysis_id, **kwargs):
@@ -201,6 +213,9 @@ def test_publish_analysis_dispatch_persists_task_id_after_publication(monkeypatc
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def __init__(self):
             self.commits = 0
         def get(self, model, row_id, **kwargs):
@@ -262,6 +277,9 @@ def test_publish_analysis_dispatch_keeps_intent_pending_when_broker_publish_fail
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def get(self, model, row_id, **kwargs):
             assert kwargs == {"with_for_update": True}
             return dispatch if row_id == dispatch_id else analysis
@@ -308,6 +326,9 @@ def test_published_dispatch_is_retried_only_after_definitive_celery_failure(monk
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def get(self, model, row_id, **kwargs):
             assert kwargs == {"with_for_update": True}
             return dispatch if row_id == dispatch_id else analysis
@@ -355,6 +376,9 @@ def test_published_dispatch_is_not_replaced_while_celery_state_is_unknown(monkey
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def get(self, model, row_id, **kwargs):
             assert kwargs == {"with_for_update": True}
             return dispatch if row_id == dispatch_id else analysis
@@ -392,6 +416,9 @@ def test_published_dispatch_definitive_failure_does_not_recurse_on_immediate_rep
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def __init__(self):
             self.commits = 0
         def get(self, model, row_id, **kwargs):
@@ -454,6 +481,9 @@ def test_published_dispatch_is_idempotent_when_relay_runs_again(monkeypatch):
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def __init__(self):
             self.commits = 0
 
@@ -530,6 +560,9 @@ def test_published_task_survives_dispatch_commit_failure_and_relay_reuses_execut
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         commit_calls = 0
 
         def get(self, model, row_id, **kwargs):
@@ -634,6 +667,9 @@ def test_concurrent_relay_workers_serialize_on_dispatch_row_lock(monkeypatch):
     row_lock = threading.RLock()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def get(self, model, row_id, **kwargs):
             assert kwargs == {"with_for_update": True}
             row_lock.acquire()
@@ -856,6 +892,9 @@ def test_stale_pending_dispatch_is_superseded_without_reclaiming_analysis(monkey
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def get(self, model, row_id, **kwargs):
             assert kwargs == {"with_for_update": True}
             return dispatch if row_id == old_dispatch_id else analysis
@@ -916,6 +955,9 @@ def test_stale_published_dispatch_cannot_reclaim_analysis_after_retry(monkeypatc
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def get(self, model, row_id, **kwargs):
             assert kwargs == {"with_for_update": True}
             return dispatch if row_id == old_dispatch_id else analysis
@@ -1031,6 +1073,9 @@ def test_redelivered_analysis_recovers_after_claim_before_workflow_starts(monkey
     events = []
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def __init__(self, name):
             self.name = name
             self.closed = False
@@ -1129,6 +1174,9 @@ def test_wrong_toolchain_worker_requeues_before_claim_or_execution(monkeypatch):
     )()
 
     class FakeDB:
+        def scalar(self, _statement):   # no finished steps
+            return None
+
         def get(self, _model, analysis_id):
             assert analysis_id == analysis.id
             return analysis
