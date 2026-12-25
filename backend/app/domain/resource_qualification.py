@@ -9,6 +9,7 @@ import gzip
 import hashlib
 import sqlite3
 import xml.etree.ElementTree as ET
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -58,24 +59,9 @@ def _local_path(resource: Resource) -> Path | None:
     return path if path.is_absolute() else None
 
 
-def _qualify_clinvar(resource: Resource, path: Path | None, checks: dict[str, Any]) -> None:
-    expected_name = f"ClinVarVCVRelease_{resource.version}.xml.gz"
-    artifact_url = str(checks["source_contract"].get("artifact_url") or "")
-    checks["provider"] = "ClinVarReleaseProvider"
-    checks["release_filename"] = expected_name
-    checks["artifact_filename_match"] = artifact_url.endswith(expected_name)
-    if path is None:
-        checks["artifact_validation"] = "STAGING_REQUIRED"
-        return
-    if not path.is_file() or path.stat().st_size <= 0:
-        checks["artifact_validation"] = "MISSING_OR_EMPTY"
-        return
+def _well_formed(path: Path, checks: dict[str, Any]) -> None:
     try:
-        # Validate the complete decompressed XML stream without materializing a
-        # large ClinVar release in memory. This proves XML well-formedness only;
-        # it is not XSD validation or scientific-content validation.
-        element_count = 0
-        root_tag: str | None = None
+        element_count, root_tag = 0, None
         with gzip.open(path, "rb") as handle:
             for event, element in ET.iterparse(handle, events=("start", "end")):
                 if event == "start" and root_tag is None:
@@ -90,27 +76,54 @@ def _qualify_clinvar(resource: Resource, path: Path | None, checks: dict[str, An
         checks["xml_element_count"] = element_count
     except (OSError, EOFError, ET.ParseError, ValueError) as exc:
         checks["artifact_validation"] = f"INVALID: {exc}"
+
+
+def _builds_in_use(resource: Resource) -> list[str]:
+    """GRCh37 files are moved to GRCh38 first; only a laboratory with its own GRCh37 genome needs that index too."""
+    from sqlalchemy.orm import object_session
+
+    from backend.app.domain.artifact_build import active_reference
+
+    db = object_session(resource)
+    if db is not None and active_reference(db, resource.organization_id, "GRCh37") is None:
+        return ["GRCh38"]
+    return ["GRCh38", "GRCh37"]
+
+
+def _qualify_clinvar(resource: Resource, path: Path | None, checks: dict[str, Any]) -> None:
+    expected_name = f"ClinVarVCVRelease_{resource.version}.xml.gz"
+    artifact_url = str(checks["source_contract"].get("artifact_url") or "")
+    checks["provider"] = "ClinVarReleaseProvider"
+    checks["release_filename"] = expected_name
+    checks["artifact_filename_match"] = artifact_url.endswith(expected_name)
+    if path is None:
+        checks["artifact_validation"] = "STAGING_REQUIRED"
+        return
+    if not path.is_file() or path.stat().st_size <= 0:
+        checks["artifact_validation"] = "MISSING_OR_EMPTY"
         return
     if not settings.clinvar_index_at_qualification:
+        _well_formed(path, checks)
         return
-    # Build the derived query index now, so the first analysis using this release does not
-    # spend its evidence step parsing it. A release registered without a build (the VCV XML
-    # carries GRCh37 and GRCh38 locations) is indexed for every build analyses can use.
+    # Build the derived query index now, so the first analysis using this release does not spend its evidence step
+    # parsing it. Building reads the whole release as XML, so it is also the proof that the file is well formed
+    # (not XSD validation, not a check of the content).
     from backend.app.adapters.evidence.clinvar import ClinVarProviderError, build_release_index
 
-    builds = [resource.genome_build] if resource.genome_build else ["GRCh38", "GRCh37"]
     indexes: dict[str, Any] = {}
     try:
-        for build in builds:
-            indexes[build] = build_release_index(
-                xml_path=path,
-                resource_id=resource.id,
-                resource_version=resource.version,
-                genome_build=build,
-                index_root=settings.resource_cache_root,
-            )
+        for build in [resource.genome_build] if resource.genome_build else _builds_in_use(resource):
+            indexes[build] = build_release_index(xml_path=path, resource_id=resource.id, resource_version=resource.version,
+                                                 genome_build=build, index_root=settings.resource_cache_root)
+        elements = next((i["xml_elements"] for i in indexes.values() if i.get("xml_elements")), None)
+        if elements is None:   # built before the count was kept
+            _well_formed(path, checks)
+        else:
+            checks["artifact_validation"] = "GZIP_XML_WELL_FORMED"
+            checks["xml_element_count"] = elements
     except (ClinVarProviderError, OSError, sqlite3.Error) as exc:
-        checks["artifact_validation"] = f"INDEX_BUILD_FAILED: {exc}"
+        broken = isinstance(exc.__cause__, (ET.ParseError, EOFError, gzip.BadGzipFile, zlib.error))
+        checks["artifact_validation"] = f"INVALID: {exc.__cause__}" if broken else f"INDEX_BUILD_FAILED: {exc}"
     checks["derived_indexes"] = indexes
     # Read the new release the way analyses will and check known answers (release_probe): a
     # layout the parser cannot read blocks activation; a changed known answer goes to the director.

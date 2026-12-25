@@ -304,6 +304,7 @@ def build_release_index(
     with closing(sqlite3.connect(index_path)) as connection:
         records = int(connection.execute("SELECT COUNT(*) FROM clinvar_records").fetchone()[0])
         variants = int(connection.execute("SELECT COUNT(DISTINCT variant_key) FROM clinvar_records").fetchone()[0])
+        elements = connection.execute("SELECT value FROM metadata WHERE key = 'xml_elements'").fetchone()
     return {
         "index_path": str(index_path),
         "index_schema_version": CLINVAR_INDEX_SCHEMA_VERSION,
@@ -312,6 +313,7 @@ def build_release_index(
         "genome_build": genome_build,
         "records": records,
         "distinct_variants": variants,
+        "xml_elements": int(elements[0]) if elements else None,
         "reused_existing_index": reused,
     }
 
@@ -490,20 +492,17 @@ def _build_index_unlocked(
             insert_missense = "INSERT INTO clinvar_missense VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             batch: list[tuple[Any, ...]] = []
             missense: list[tuple[Any, ...]] = []
-            with gzip.open(xml_path, "rb") as handle:
-                for _event, element in ET.iterparse(handle, events=("end",)):
-                    if _local_name(element.tag) != "VariationArchive":
-                        continue
-                    rows = _rows_from_variation_archive(element, genome_build)
-                    batch.extend(rows)
-                    if rows:
-                        missense.extend(_missense_rows(element, rows[0]))
-                    element.clear()
-                    if len(batch) >= 5000:
-                        connection.executemany(insert, batch)
-                        connection.executemany(insert_missense, missense)
-                        batch.clear()
-                        missense.clear()
+            elements = 0
+            for rows, missense_rows, count in _parsed_release(xml_path, genome_build):
+                elements += count
+                batch.extend(rows)
+                missense.extend(missense_rows)
+                if len(batch) >= 5000:
+                    connection.executemany(insert, batch)
+                    connection.executemany(insert_missense, missense)
+                    batch.clear()
+                    missense.clear()
+            connection.execute("INSERT INTO metadata(key, value) VALUES ('xml_elements', ?)", (str(elements),))
             if batch:
                 connection.executemany(insert, batch)
             if missense:
@@ -518,6 +517,76 @@ def _build_index_unlocked(
     except Exception as exc:
         temporary_path.unlink(missing_ok=True)
         raise ClinVarProviderError(f"Failed to build ClinVar derived index: {exc}") from exc
+
+
+_ARCHIVE_START, _ARCHIVE_END = b"<VariationArchive", b"</VariationArchive>"
+_BATCH_BYTES = 16 * 1024 * 1024
+_ALONE_BELOW_BYTES = 32 * 1024 * 1024
+
+
+def _wrapper(head: bytes) -> tuple[bytes, bytes]:
+    """The release's own opening (declaration, root element with its namespaces) and closing, to put around a batch."""
+    root = re.search(rb"<([A-Za-z_][^\s/>]*)[^>]*>", head)
+    if root is None:
+        raise ET.ParseError("no root element")
+    return head[:root.end()], b"</" + root.group(1) + b">"
+
+
+def _archive_batches(handle, size: int = _BATCH_BYTES):
+    """Cut the decompressed release into pieces that hold whole records; the last piece is everything around them.
+
+    Every byte is in exactly one piece and every piece is read as XML, so damage anywhere is still found.
+    """
+    skeleton, rest, opening, closing_tag = b"", b"", None, b""
+    while data := handle.read(size):
+        rest += data
+        if opening is None:
+            first = rest.find(_ARCHIVE_START)
+            if first < 0:
+                continue
+            opening, closing_tag = _wrapper(rest[:first])
+            skeleton, rest = rest[:first], rest[first:]
+        last = rest.rfind(_ARCHIVE_END)
+        if last >= 0:
+            last += len(_ARCHIVE_END)
+            yield opening + rest[:last] + closing_tag
+            rest = rest[last:]
+    yield skeleton + rest
+
+
+def parse_archives(_shared: Any, data: bytes, genome_build: str) -> tuple[list, list, int]:
+    """Rows of one piece of the release (runs in a helper process)."""
+    root = ET.fromstring(data)
+    rows, missense = [], []
+    for element in root.iter():
+        if _local_name(element.tag) == "VariationArchive":
+            found = _rows_from_variation_archive(element, genome_build)
+            rows.extend(found)
+            if found:
+                missense.extend(_missense_rows(element, found[0]))
+    return rows, missense, sum(1 for _ in root.iter())
+
+
+def _parsed_release(xml_path: Path, genome_build: str):
+    """Every piece's rows in the order of the file. A full release is read by several processes at the same time."""
+    with gzip.open(xml_path, "rb") as handle:
+        if xml_path.stat().st_size < _ALONE_BELOW_BYTES:
+            for piece in _archive_batches(handle):
+                yield parse_archives(None, piece, genome_build)
+            return
+        from collections import deque
+
+        from backend.app.infrastructure.helper_pool import HelperPool
+
+        size = min(8, max(1, (os.cpu_count() or 2) - 2))
+        pending: deque = deque()
+        with HelperPool(size) as pool:
+            for piece in _archive_batches(handle):
+                pending.append(pool.submit("backend.app.adapters.evidence.clinvar:parse_archives", piece, genome_build))
+                if len(pending) > size + 2:
+                    yield pending.popleft().result()
+            while pending:
+                yield pending.popleft().result()
 
 
 def _rows_from_variation_archive(

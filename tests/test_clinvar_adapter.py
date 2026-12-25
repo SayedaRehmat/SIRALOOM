@@ -425,3 +425,59 @@ def test_the_class_of_a_combination_is_never_read_as_the_class_of_one_variant(tm
     assert table(records) == table(records[::-1]) == "Benign"
     only = table([combined])
     assert only == "Only together with another variant: Pathogenic" and not is_known_pathogenic(only)
+
+
+def _release(tmp_path, body, name="r.xml.gz"):
+    path = tmp_path / name
+    path.write_bytes(gzip.compress(('<?xml version="1.0" encoding="UTF-8"?>\n<ClinVarVariationRelease xmlns:xsi="x" ReleaseDate="2026">\n'
+                                    + body + "\n</ClinVarVariationRelease>\n").encode()))
+    return path
+
+
+def _content(path):
+    import sqlite3
+
+    with sqlite3.connect(path) as db:
+        return (db.execute("SELECT * FROM clinvar_records ORDER BY id").fetchall(),
+                db.execute("SELECT value FROM metadata WHERE key='xml_elements'").fetchone())
+
+
+def test_a_release_read_in_pieces_and_by_several_processes_gives_the_same_index(tmp_path, monkeypatch):
+    from backend.app.adapters.evidence import clinvar
+
+    body = "\n".join(_archive(f"VCV{n:09d}", n, [("1", n, "A", "G")], "criteria provided, single submitter", "Pathogenic &amp; é")
+                     for n in range(1, 300))
+    path = _release(tmp_path, body)
+    real, contents = clinvar._archive_batches, []
+    for size, alone in ((1 << 24, 1 << 30), (700, 1 << 30), (5000, 0)):
+        monkeypatch.setattr(clinvar, "_archive_batches", lambda handle, size=size: real(handle, size))
+        monkeypatch.setattr(clinvar, "_ALONE_BELOW_BYTES", alone)
+        index = tmp_path / f"{size}.sqlite3"
+        clinvar._build_index(xml_path=path, index_path=index, source_sha256="s", resource_version="v", genome_build="GRCh38")
+        contents.append(_content(index)[0])
+    assert len(contents[0]) == 299 and contents[0] == contents[1] == contents[2]
+
+
+def test_damage_anywhere_in_the_release_is_found(tmp_path, monkeypatch):
+    import pytest
+
+    from backend.app.adapters.evidence import clinvar
+
+    good = [_archive(f"VCV{n:09d}", n, [("1", n, "A", "G")], "x", "Benign") for n in range(1, 60)]
+    real = clinvar._archive_batches
+    monkeypatch.setattr(clinvar, "_archive_batches", lambda handle: real(handle, 900))
+    broken = {
+        "inside": [*good[:30], good[30].replace("</ClassifiedRecord>", ""), *good[31:]],
+        "between": [*good[:30], "<Loose>", *good[30:]],
+        "last record cut": [*good[:-1], good[-1][:-20]],
+    }
+    for name, records in broken.items():
+        path = _release(tmp_path, "\n".join(records), f"{name}.xml.gz")
+        with pytest.raises(ClinVarProviderError):
+            clinvar._build_index(xml_path=path, index_path=tmp_path / name / "i.sqlite3", source_sha256="s",
+                                 resource_version="v", genome_build="GRCh38")
+    whole = _release(tmp_path, "\n".join(good)).read_bytes()
+    (tmp_path / "cut.xml.gz").write_bytes(whole[:-40])
+    with pytest.raises(ClinVarProviderError):
+        clinvar._build_index(xml_path=tmp_path / "cut.xml.gz", index_path=tmp_path / "cut" / "i.sqlite3", source_sha256="s",
+                             resource_version="v", genome_build="GRCh38")

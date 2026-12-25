@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { getAccessToken } from "../../../../lib/auth-client";
-import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
 import { selectCaseInputArtifacts, selectPrimaryAfterUpload, uploadValidationMessage } from "../../../../lib/case-artifacts.mjs";
 import { uiLocale } from "../../../../lib/locale";
+import { apiJson as apiFetch } from "../../../../lib/api-client";
 import { CHUNKED_UPLOAD_THRESHOLD, uploadCaseFile } from "../../../../lib/chunked-upload";
 import { CallerAcceptance } from "../../../../components/caller-acceptance";
 import { downloadArtifact } from "../../../../lib/download-artifact";
@@ -57,38 +56,6 @@ type Artifact = {
 
 
 const stepKeys = ["workflow.case", "workflow.specimen", "workflow.variantFile", "workflow.index", "workflow.review"] as const;
-
-async function apiFetch(path: string, init?: RequestInit) {
-  const token = await getAccessToken();
-
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      ...(init?.headers ?? {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
-
-  const text = await response.text();
-
-  let body: any = null;
-
-  try {
-    body = text ? JSON.parse(text) : null;
-  } catch {
-    body = text;
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      typeof body === "object" && body?.detail
-        ? String(body.detail)
-        : `HTTP ${response.status}`,
-    );
-  }
-
-  return body;
-}
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

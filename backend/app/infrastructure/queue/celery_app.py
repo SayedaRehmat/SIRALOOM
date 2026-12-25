@@ -1302,6 +1302,7 @@ if Celery is not None:
         from sqlalchemy import select
 
         from backend.app.adapters.evidence.clinvar import ClinVarProviderError, build_release_index
+        from backend.app.domain.artifact_build import active_reference
         from backend.app.infrastructure.audit.service import AuditService
         from backend.app.infrastructure.db.models import Resource
         from backend.app.infrastructure.db.session import SessionLocal
@@ -1321,7 +1322,9 @@ if Celery is not None:
                 path = Path(str(resource.location or ""))
                 if not path.is_file():
                     continue
-                for build in ([resource.genome_build] if resource.genome_build else ["GRCh38", "GRCh37"]):
+                works_with_37 = active_reference(db, resource.organization_id, "GRCh37") is not None
+                for build in ([resource.genome_build] if resource.genome_build
+                              else ["GRCh38", "GRCh37"] if works_with_37 else ["GRCh38"]):
                     try:
                         result = build_release_index(xml_path=path, resource_id=resource.id,
                                                      resource_version=resource.version, genome_build=build,
