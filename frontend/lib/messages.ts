@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.classNeedsPerson"
   | "workspace.fileBeingMade"
   | "workspace.openReviewSteps"
   | "workspace.allCriteria"
@@ -2708,6 +2709,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.classNeedsPerson": "The accepted criteria do not give one class. Choose the class yourself and give the reason; then it can be approved.",
     "workspace.fileBeingMade": "The file with all variants is being made. For an exome this takes one or two minutes; the download then starts by itself.",
     "workspace.openReviewSteps": "Open the review of this variant",
     "workspace.allCriteria": "All 28 criteria in one list",
@@ -5186,6 +5188,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.classNeedsPerson": "المعايير المقبولة لا تعطي تصنيفًا واحدًا. اختر التصنيف بنفسك واذكر السبب؛ بعد ذلك يمكن اعتماده.",
     "workspace.fileBeingMade": "يجري إعداد الملف الذي يضم جميع المتغيرات. يستغرق ذلك دقيقة أو دقيقتين للإكسوم، ثم يبدأ التنزيل تلقائيًا.",
     "workspace.openReviewSteps": "فتح مراجعة هذا المتغير",
     "workspace.allCriteria": "جميع المعايير الـ28 في قائمة واحدة",

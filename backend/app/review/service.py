@@ -417,7 +417,8 @@ def propose_manual_classification(
     )
     reassessing = bool(
         existing
-        and (existing.metadata_json or {}).get("criterion_review_requires_reassessment")
+        and ((existing.metadata_json or {}).get("criterion_review_requires_reassessment")
+             or str(existing.state).upper() == "REQUIRES_REVIEW")
         and existing.review_status != ReviewStatus.APPROVED
     )
     if existing is not None and not reassessing:
