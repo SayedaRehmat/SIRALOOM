@@ -75,6 +75,11 @@ To repeat before each release: the same two commands; results go into this table
 The result, `SECURITY_SCAN.md`, is stored with the build. A critical weakness for which an update exists stops the release.
 Accepted findings and their reason are in `scripts/release/accepted_findings.json`.
 
+Scan of version rc76 (25 December 2026): no critical weakness with an available update. Three critical ones have no update from
+Debian yet: Perl (CVE-2026-151128, CVE-2026-151129) and libxml2 (CVE-2026-6653). Whether SIRALOOM's use of these programs is
+affected has not been examined. Nine high ones have an update that its publisher has not yet built in (seven in the web server
+Caddy, two in the worker). Every new package is built with the newest updates.
+
 ## 7. What the laboratory still owns
 
 * Its identity provider's policies (MFA, joiner/leaver process).
