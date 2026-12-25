@@ -265,6 +265,10 @@ def find_predictors(listing: Listing) -> list[dict[str, Any]]:
     return out
 
 
+# Exomiser runs on the worker, whose image has Java; the API that looks for the files has none.
+WORKER_JAVA = "/usr/bin/java"
+
+
 def exomiser_parts(jar: Path, listing: Listing) -> dict[str, str] | None:
     releases = {}
     for folder in listing.dirs:
@@ -272,8 +276,8 @@ def exomiser_parts(jar: Path, listing: Listing) -> dict[str, str] | None:
         if found:
             releases.setdefault((str(folder.parent), found[1]), set()).add(found[2])
     complete = sorted((k for k, v in releases.items() if v == {"hg38", "phenotype"}), key=lambda k: k[1])
-    java = next((str(d / "bin/java") for d in listing.dirs if (d / "bin/java").is_file()), None) or shutil.which("java")
-    return {"data_directory": complete[-1][0], "release": complete[-1][1], "java": java} if complete and java else None
+    java = next((str(d / "bin/java") for d in listing.dirs if (d / "bin/java").is_file()), None) or shutil.which("java") or WORKER_JAVA
+    return {"data_directory": complete[-1][0], "release": complete[-1][1], "java": java} if complete else None
 
 
 def sha256(path: Path) -> str:
