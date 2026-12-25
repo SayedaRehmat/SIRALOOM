@@ -907,8 +907,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           analysis_type: "VARIANT_INTERPRETATION",
           workflow_id: "variant-v1",
           workflow_version: "2.1",
-          reference_build: genomeBuild,
-          resource_profile_id: resourceProfileId,
+          reference_build: fileBuild,
+          resource_profile_id: fileProfile,
           ...(toolchainProfileId ? { toolchain_profile_id: toolchainProfileId } : {}),
         }),
       });
@@ -1306,6 +1306,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     <div className="artifact-actions"><button type="button" className="secondary small" onClick={() => void downloadAuthenticated(`/artifacts/${artifact.artifact_id}/download`, artifact.filename)}>{t("workspace.downloadArtifact")}</button></div>
   </article>;
   const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
+  // The file says which genome version it holds (GRCh37 uploads are moved to GRCh38); a person cannot choose another one here.
+  const fileBuild = String(inputFiles.find(item => item.artifact_id === artifactId)?.genome_build ?? "GRCh38");
+  const fileProfile = fileBuild === "GRCh37" ? "WES_GRCh37_STANDARD" : resourceProfileId === "WGS_GRCh38_STANDARD" ? resourceProfileId : "WES_GRCh38_STANDARD";
   const caseContextReady = isWorkspaceCaseReady(caseId, caseWorkspace?.case_id);
   if (caseId && !caseContextReady) {
     return (
@@ -1439,10 +1442,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             </select>
           </label>
           <label>{t("workspace.analysisProfile")}
-            <select value={resourceProfileId} onChange={(e) => { const profile = e.target.value; setResourceProfileId(profile); setGenomeBuild(profile === "WES_GRCh37_STANDARD" ? "GRCh37" : "GRCh38"); }}>
-              <option value="WES_GRCh38_STANDARD">{t("workspace.profileWes38")}</option>
-              <option value="WGS_GRCh38_STANDARD">{t("workspace.profileWgs38")}</option>
-              <option value="WES_GRCh37_STANDARD">{t("workspace.profileWes37")}</option>
+            <select value={fileProfile} onChange={(e) => setResourceProfileId(e.target.value)}>
+              {fileBuild === "GRCh37" ? <option value="WES_GRCh37_STANDARD">{t("workspace.profileWes37")}</option> : <>
+                <option value="WES_GRCh38_STANDARD">{t("workspace.profileWes38")}</option>
+                <option value="WGS_GRCh38_STANDARD">{t("workspace.profileWgs38")}</option></>}
             </select>
           </label>
           <div className="pipeline-summary">
@@ -1469,12 +1472,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               {toolchainProfilesUnavailable && <small>{t("workspace.toolchainUnavailable")}</small>}
             </details>
           </div>
-          <label>{t("workspace.referenceGenome")}
-            <select value={genomeBuild} onChange={(e) => { const build = e.target.value; setGenomeBuild(build); setResourceProfileId(build === "GRCh37" ? "WES_GRCh37_STANDARD" : resourceProfileId === "WGS_GRCh38_STANDARD" ? "WGS_GRCh38_STANDARD" : "WES_GRCh38_STANDARD"); }}>
-              <option value="GRCh38">GRCh38</option>
-              <option value="GRCh37">GRCh37</option>
-            </select>
-          </label>
+          <p className="field-fact"><span>{t("workspace.referenceGenome")}</span> <strong><bdi>{fileBuild}</bdi></strong> <small>{t("workspace.fromFile")}</small></p>
           <label>{t("workspace.assayProfile")}
             <select value={assayId} onChange={(event) => setAssayId(event.target.value)}>
               <option value="">{t("workspace.noClinicalAssay")}</option>
@@ -1491,6 +1489,13 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId}>{t("workspace.startAnalysis")}</button>
           </div>
           <details open={!inputFiles.length}><summary>{t("workspace.addFile")}</summary>
+          <label>{t("workspace.fileMadeWith")}
+            <select value={genomeBuild} onChange={(e) => setGenomeBuild(e.target.value)}>
+              <option value="GRCh38">GRCh38</option>
+              <option value="GRCh37">GRCh37</option>
+            </select>
+            {genomeBuild === "GRCh37" && <small>{t("cases.build37Help")}</small>}
+          </label>
           <div className="dropzone">
             <div className="drop-icon">VCF</div>
             <div><strong>{file?.name ?? t("workspace.chooseVcf")}</strong></div>
@@ -1618,8 +1623,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           {!variantDetail ? <div className="empty"><strong>{t("workspace.noVariantSelected")}</strong><p>{t("workspace.selectVariantAfterAnalysis")}</p></div> : <div className="evidence-stack">
             <div className="identity-card"><div><span>{t("workspace.canonical")}</span><strong>{String(variantDetail.variant.canonical_key ?? "—")}</strong></div><div><span>{t("workspace.normalization")}</span><strong>{String(variantDetail.variant.normalization_status ?? "—")}</strong></div></div>
             <div className="evidence-list">
-              {variantDetail.population.map((item, index) => <div className="evidence-item" key={`pop-${index}`}><div><strong>{t("workspace.population")} · {String(item.label ?? item.population ?? t("workspace.unknown"))}</strong><span>{String(item.availability ?? "—")}</span></div><code>{item.af == null ? t("workspace.noData") : String(item.af)}</code></div>)}
-              {variantDetail.evidence.map((item, index) => { const key = `ev-${index}`; const open = expandedEvidence === key; return <div className="evidence-item evidence-click" key={key} onClick={() => setExpandedEvidence(open ? null : key)}><div><strong>{String(item.type ?? t("workspace.evidence"))}</strong><span>{String(item.source ?? t("workspace.unknownSource"))} · {String(item.source_version ?? t("workspace.unversioned"))}</span></div><span>{open ? "−" : "+"}</span>{open && !!item.statement && <p>{say(String(item.statement))}</p>}{open && <pre className="evidence-json">{JSON.stringify(item.payload ?? item.statement ?? {}, null, 2)}</pre>}</div>; })}
+              {variantDetail.population.map((item, index) => <div className="evidence-item" key={`pop-${index}`}><div><strong>{t("workspace.population")} · {say(String(item.label ?? item.population ?? t("workspace.unknown")))}</strong><span>{prettyStatus(item.availability ?? "—")}</span></div><code>{item.af == null ? t("workspace.noData") : Number(item.af) === 0 ? "0" : Number(item.af).toExponential(2)}</code></div>)}
+              {variantDetail.evidence.map((item, index) => { const key = `ev-${index}`; const open = expandedEvidence === key; return <div className="evidence-item evidence-click" key={key} onClick={() => setExpandedEvidence(open ? null : key)}><div><strong>{item.type ? prettyStatus(item.type) : t("workspace.evidence")}</strong><span>{say(String(item.source ?? t("workspace.unknownSource")))} · {String(item.source_version ?? t("workspace.unversioned"))}</span></div><span>{open ? "−" : "+"}</span>{open && !!item.statement && <p>{say(String(item.statement))}</p>}{open && <pre className="evidence-json">{JSON.stringify(item.payload ?? item.statement ?? {}, null, 2)}</pre>}</div>; })}
               {variantDetail.evidence.length === 0 && variantDetail.population.length === 0 && <div className="empty small"><strong>{t("workspace.noEvidence")}</strong></div>}
             </div>
           </div>}

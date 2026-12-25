@@ -256,7 +256,7 @@ export default function CaseDossierPage() {
         <div>
           <h2>{String(patient.full_name ?? record.case_identifier)}</h2>
           <p className="quiet">{[patient.date_of_birth, patient.sex ? pretty(String(patient.sex)) : "", patient.medical_record_number ? `MRN ${patient.medical_record_number}` : ""].filter(Boolean).join(" · ") || t("cases.noPatientDetails")}</p>
-          <p>{String(clinicalContext.indication ?? "—")}</p>
+          <p><bdi>{String(clinicalContext.indication ?? "—")}</bdi></p>
         </div>
         <div className="case-next">
           <span>{t("cases.stage")}</span><strong>{pretty(stage)}</strong>

@@ -58,7 +58,6 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   const af = (value: unknown) => (typeof value === "number" ? (value === 0 ? "0" : value < 0.001 ? value.toExponential(1) : value.toFixed(4)) : "—");
   const protein = (value: unknown) => String(value ?? "").split(":").pop() || "—";
   const short = (value: unknown) => { const v = String(value ?? ""); return v.length > 8 ? `${v.slice(0, 6)}…(${v.length})` : v; };
-  const consequence = (value: unknown) => String(value ?? "").split(",")[0].replaceAll("_", " ") || "—";
 
   return (
     <section id="variants" className="panel variants-panel">
@@ -95,7 +94,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
                   <tr key={id} className={selectedId === id ? "selected" : ""} onClick={() => onSelect(id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onSelect(id); }}>
                     <td><strong>{String(r.gene || "—")}</strong></td>
                     <td><code title={`${r.reference}>${r.alternate}`}>{String(r.chromosome)}:{Number(r.position).toLocaleString("en-US")} {short(r.reference)}&gt;{short(r.alternate)}</code></td>
-                    <td>{consequence(r.consequence)}</td>
+                    <td>{r.consequence ? label(String(r.consequence).split(",")[0]) : "—"}</td>
                     <td><code>{protein(r.protein_change)}</code></td>
                     <td>{af(r.global_af)}{" "}{r.population_qc === "SOURCE_QC_FAILED" && <span className="badge danger qc-flag" title={t("variants.gnomadQcFailedHelp")}>{t("variants.gnomadQcFailed")}</span>}</td>
                     <td title={String(r.clinvar_review_status || "")}>{r.clinvar_significance ? say(label(String(r.clinvar_significance))) : "—"}</td>

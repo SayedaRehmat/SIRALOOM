@@ -1,6 +1,154 @@
 {
  "rules": [
   [
+   "^Global$",
+   "عالمي"
+  ],
+  [
+   "^Middle Eastern$",
+   "الشرق الأوسط"
+  ],
+  [
+   "^Family genotypes$",
+   "الأنماط الجينية للعائلة"
+  ],
+  [
+   "^criteria provided, single submitter$",
+   "معايير مقدمة، مختبر واحد"
+  ],
+  [
+   "^criteria provided, multiple submitters, no conflicts$",
+   "معايير مقدمة، عدة مختبرات، دون تعارض"
+  ],
+  [
+   "^criteria provided, conflicting classifications$",
+   "معايير مقدمة، تصنيفات متعارضة"
+  ],
+  [
+   "^no assertion criteria provided$",
+   "دون معايير للتصنيف"
+  ],
+  [
+   "^reviewed by expert panel$",
+   "راجعته لجنة خبراء"
+  ],
+  [
+   "^practice guideline$",
+   "دليل إرشادي للممارسة"
+  ],
+  [
+   "^FAF95 maximum \\((\\w+)\\)$",
+   "أعلى FAF95 ($1)"
+  ],
+  [
+   "^Group maximum \\((\\w+)\\)$",
+   "أعلى تكرار بين المجموعات ($1)"
+  ],
+  [
+   "^Ensembl VEP IMPACT categories$",
+   "فئات الأثر IMPACT من Ensembl VEP"
+  ],
+  [
+   "^Genomics England rare-disease tiering \\(Tier 1-3\\)$",
+   "مستويات Genomics England للأمراض النادرة (1-3)"
+  ],
+  [
+   "^gnomAD FAF95 max → group max → global; threshold is laboratory policy$",
+   "gnomAD: أعلى FAF95 ثم أعلى مجموعة ثم العالمي؛ والحد من سياسة المختبر"
+  ],
+  [
+   "^Platform$",
+   "المنصة"
+  ],
+  [
+   "^Interpretation rules$",
+   "قواعد التفسير"
+  ],
+  [
+   "^Reference data$",
+   "البيانات المرجعية"
+  ],
+  [
+   "^Storage: laboratory files$",
+   "التخزين: ملفات المختبر"
+  ],
+  [
+   "^Storage: working space$",
+   "التخزين: مساحة العمل"
+  ],
+  [
+   "^Storage: reference data$",
+   "التخزين: البيانات المرجعية"
+  ],
+  [
+   "^Storage: database disk$",
+   "التخزين: قرص قاعدة البيانات"
+  ],
+  [
+   "^Analysis workers$",
+   "عمليات التحليل"
+  ],
+  [
+   "^Database$",
+   "قاعدة البيانات"
+  ],
+  [
+   "^The sentence gives this cut-off for one mode of inheritance; confirm it fits the cases this specification will be used for\\.?$",
+   "يذكر النص هذا الحد لنمط وراثة واحد؛ تأكد من ملاءمته للحالات التي ستُستخدم لها هذه المواصفة."
+  ],
+  [
+   "^Minimum allele number (\\d+) is a laboratory-policy value \\(not stated by the panel\\); it needs your SOP reference\\.?$",
+   "أقل عدد أليلات $1 قيمة من سياسة المختبر (لم تذكرها اللجنة)؛ وتحتاج إلى مرجع إجراء العمل لديكم."
+  ],
+  [
+   "^The panel also allows a rule stated as allele counts; only the frequency part is automated, the reviewer applies the count rule\\.?$",
+   "تسمح اللجنة أيضًا بقاعدة مكتوبة بعدد الأليلات؛ الجزء الخاص بالتكرار فقط آلي، ويطبق المراجع قاعدة العدد."
+  ],
+  [
+   "^fraction of heterozygous SNVs$",
+   "نسبة من SNV متغايرة الزيجوت"
+  ],
+  [
+   "^fraction$",
+   "نسبة"
+  ],
+  [
+   "^log-likelihood ratio per site$",
+   "نسبة لوغاريتم الأرجحية لكل موقع"
+  ],
+  [
+   "^other cases with the same genotype$",
+   "حالات أخرى بالنمط الجيني نفسه"
+  ],
+  [
+   "^percent of the autosomes$",
+   "بالمئة من الصبغيات الجسدية"
+  ],
+  [
+   "^Artifact bytes durably stored; scientific validation dispatched asynchronously\\.$",
+   "حُفظ الملف وبدأ فحصه."
+  ],
+  [
+   "^Durable artifact intake validation$",
+   "فحص الملف عند استلامه"
+  ],
+  [
+   "^Case metadata updated$",
+   "حُدثت بيانات الحالة"
+  ],
+  [
+   "^Follows from the recorded relationship to the proband$",
+   "ناتج عن صلة القرابة المسجلة"
+  ],
+  [
+   "^All variants in the interpretation scope have final approved classifications; variants without automated ACMG criteria were explicitly reviewed and classified manually\\.$",
+   "لكل المتغيرات ضمن نطاق التفسير تصنيف نهائي معتمد؛ وراجع شخص المتغيرات التي ليست لها معايير ACMG آلية وصنفها."
+  ],
+  [
+   "^ClinVar (\\S+): (.+?) \\((.+)\\)$",
+   "ClinVar $1: {2} ({3})"
+  ],
+  [
    "^SIRALOOM cannot reach the ClinGen website \\(cspec\\.clinicalgenome\\.org\\) from your laboratory\\. Use the copy included with SIRALOOM\\.$",
    "لا يستطيع SIRALOOM الوصول إلى موقع ClinGen (cspec.clinicalgenome.org) من مختبرك. استخدم النسخة المرفقة مع SIRALOOM."
   ],
@@ -1839,6 +1987,24 @@
   "SALIVA": "لعاب",
   "BUCCAL": "مسحة شدقية",
   "TISSUE": "نسيج",
+  "NEUTRAL": "محايد",
+  "NOT_REVIEWED": "لم يُراجع",
+  "REVIEW": "المراجعة",
+  "CONSEQUENCE": "العاقبة",
+  "DEFINITIVE": "قاطع",
+  "LIMITED": "محدود",
+  "DISPUTED": "متنازع عليه",
+  "REFUTED": "مدحوض",
+  "CLINICAL_INTERPRETATION": "التفسير السريري",
+  "VARIANT_INTERPRETATION": "تفسير المتغيرات",
+  "COMPARISON_COMPLETE": "اكتملت المقارنة",
+  "FAMILY_GENOTYPES": "الأنماط الجينية للعائلة",
+  "SAMPLE_GENETIC_SEX_CHECK": "فحص الجنس الوراثي للعينة",
+  "TRIO_MENDELIAN_ERROR_RATE": "معدل مخالفة الوراثة المندلية في الثلاثي",
+  "ALLELE_BALANCE_CONTAMINATION_SCREEN": "فحص التلوث من توازن الأليلات",
+  "GENOTYPE_FINGERPRINT_MATCH": "مطابقة البصمة الجينية",
+  "RUNS_OF_HOMOZYGOSITY": "مقاطع متماثلة الزيجوت",
+  "MIDDLE_EASTERN": "الشرق الأوسط",
   "PATHOGENIC": "ممرض",
   "LIKELY_PATHOGENIC": "مرجح الإمراض",
   "VUS": "متغير غير محدد الأهمية",

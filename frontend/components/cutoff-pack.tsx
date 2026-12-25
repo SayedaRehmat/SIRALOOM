@@ -15,7 +15,7 @@ const plain = (text: string) => text.replace(/<sup>\s*([^<]*?)\s*<\/sup>/g, "^$1
 
 /** Expert-panel frequency cut-offs drafted from the published text; the director ticks, chooses and approves. */
 export function CutoffPack({ onApplied }: { onApplied?: () => void }) {
-  const { t, label } = useLanguage();
+  const { t, label, say } = useLanguage();
   const [specs, setSpecs] = useState<Spec[]>([]);
   const [chosen, setChosen] = useState<Record<string, number | undefined>>({});
   const [reason, setReason] = useState("");
@@ -88,7 +88,7 @@ export function CutoffPack({ onApplied }: { onApplied?: () => void }) {
                     <label key={i} className="inline-check"><input type="radio" name={k} checked={chosen[k] === i} disabled={!!o.check}
                       onChange={() => setChosen(prev => ({ ...prev, [k]: i }))} /> {fmt(o.parameters)}</label>
                   ))}
-                  {(p.options ?? []).flatMap(o => o.notes).filter((n, i, all) => all.indexOf(n) === i).map(n => <small key={n} className="cutoff-note">{n}</small>)}
+                  {(p.options ?? []).flatMap(o => o.notes).filter((n, i, all) => all.indexOf(n) === i).map(n => <small key={n} className="cutoff-note">{say(n)}</small>)}
                 </td>
                 <td><blockquote className="cutoff-quote">{plain(p.options?.[chosen[k] ?? 0]?.citations ? Object.values(p.options[chosen[k] ?? 0].citations)[0]?.quote ?? "" : (p.text?.[0] ?? ""))}</blockquote></td>
               </tr>

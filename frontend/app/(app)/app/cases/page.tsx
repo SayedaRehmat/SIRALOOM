@@ -520,7 +520,7 @@ export default function Cases() {
       </section>}
 
       {intakeOpen && <>
-      <div className="intake-head"><button type="button" className="text-button" onClick={() => setIntakeOpen(false)}>← {t("cases.allCases")}</button></div>
+      <div className="intake-head"><button type="button" className="text-button" onClick={() => setIntakeOpen(false)}><span className="back-arrow" aria-hidden="true">←</span> {t("cases.allCases")}</button></div>
       <div className="wizard-steps">
         {stepKeys.map((key, i) => (
           <div
@@ -692,7 +692,7 @@ export default function Cases() {
                   <option value="GRCh38">GRCh38</option>
                   <option value="GRCh37">GRCh37</option>
                 </select>
-                {build === "GRCh37" && <small style={{ textTransform: "none", letterSpacing: 0 }}>{t("cases.build37Help")}</small>}
+                {build === "GRCh37" && <small className="field-help">{t("cases.build37Help")}</small>}
               </label>
 
               <label>
@@ -710,7 +710,7 @@ export default function Cases() {
                     </option>
                   ))}
                 </select>
-                {(caseData?.specimens.length ?? 0) > 1 && <small style={{ textTransform: "none", letterSpacing: 0 }}>{t("cases.patientSpecimenHelp")}</small>}
+                {(caseData?.specimens.length ?? 0) > 1 && <small className="field-help">{t("cases.patientSpecimenHelp")}</small>}
                 <button type="button" className="text-button" onClick={() => setStep(1)}>
                   {t("cases.addSpecimen")}
                 </button>

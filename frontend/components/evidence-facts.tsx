@@ -7,22 +7,22 @@ type Payload = Record<string, any> | null | undefined;
 const SCORES: [string, string][] = [["spliceai", "SpliceAI"], ["revel", "REVEL"], ["alphamissense", "AlphaMissense"], ["cadd_phred", "CADD (PHRED)"]];
 
 /** One line that names what a source says: "Pathogenic · criteria provided, single submitter · GeneDx". */
-export function evidenceHeadline(payload: Payload, label: (v: unknown) => string): string {
+export function evidenceHeadline(payload: Payload, label: (v: unknown) => string, say: (v: string) => string): string {
   const p = payload ?? {};
-  if (p.record_type) return [p.classification && label(p.classification), p.condition].filter(Boolean).join(" · ");
+  if (p.record_type) return [p.classification && label(p.classification), p.condition, p.submitter ?? p.accession].filter(Boolean).join(" · ");
   if (p.class) return [p.class, p.phenotype].filter(Boolean).join(" · ");
   if (p.disease) return [p.disease, p.classification && label(p.classification)].filter(Boolean).join(" · ");
   if (p.predictors) return SCORES.filter(([k]) => p.predictors[k] != null).map(([k, name]) => `${name} ${p.predictors[k]}`).join(" · ");
-  if (p.population_code) return [p.population_label ?? p.population_code, p.allele_frequency == null ? null : Number(p.allele_frequency).toExponential(2)].filter(Boolean).join(" · ");
+  if (p.population_code) return [say(String(p.population_label ?? p.population_code)), p.allele_frequency == null ? null : Number(p.allele_frequency).toExponential(2)].filter(Boolean).join(" · ");
   return "";
 }
 
 /** What the source really says about the variant or its gene; without this a card only says that a record exists. */
 export function EvidenceFacts({ payload }: { payload: Payload }) {
-  const { t, label } = useLanguage();
+  const { t, label, say } = useLanguage();
   const p = payload ?? {};
   const rows: [TranslationKey, unknown][] = [];
-  if (p.record_type) rows.push(["facts.classification", p.classification && label(p.classification)], ["facts.reviewStatus", p.review_status], ["facts.condition", p.condition], ["facts.submitter", p.submitter]);
+  if (p.record_type) rows.push(["facts.classification", p.classification && label(p.classification)], ["facts.reviewStatus", p.review_status && say(String(p.review_status))], ["facts.condition", p.condition], ["facts.submitter", p.submitter]);
   else if (p.class) rows.push(["facts.hgmdClass", `${p.class}${p.class_meaning ? ` (${label(p.class_meaning)})` : ""}`], ["facts.condition", p.phenotype], ["facts.rankscore", p.rankscore], ["facts.accession", p.accession]);
   else if (p.disease) rows.push(["facts.disease", p.disease], ["facts.inheritance", p.moi], ["facts.validity", p.classification && label(p.classification)],
     ["facts.diseaseId", p.disease_id ?? (p.omim_phenotype_mim ? `OMIM:${p.omim_phenotype_mim}` : p.mondo_id)], ["facts.panel", p.expert_panel]);

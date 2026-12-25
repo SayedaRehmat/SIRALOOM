@@ -221,3 +221,64 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .case-panels input { width: auto; }
 .siraloom-workspace #report-identity { scroll-margin-top: 24px; }
 .plain-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* One line for all fields of a row, and room between things that follow each other */
+.siraloom-workspace .app-content select, .siraloom-workspace .app-content input:not([type=checkbox]):not([type=radio]):not([type=file]) { box-sizing: border-box; min-height: 38px; }
+.siraloom-workspace .app-content textarea, .siraloom-workspace .app-content input:not([type]), .siraloom-workspace .app-content input[type=text] { unicode-bidi: plaintext; text-align: start; }
+.siraloom-workspace .app-content :is(.compact-form, .policy-form) { display: grid; gap: 12px; justify-items: start; }
+.siraloom-workspace .app-content :is(.compact-form, .policy-form) > label { width: 100%; }
+.siraloom-workspace .input-panel > :is(label, .pipeline-summary, .field-fact), .siraloom-workspace .input-panel > details > * + * { margin-top: 14px; }
+.siraloom-workspace .input-panel > details { margin-top: 14px; }
+.siraloom-workspace .assay-form > p, .siraloom-workspace .panels-forms > form > p { margin: 0; }
+.siraloom-workspace .panels-forms > section { display: grid; gap: 12px; align-content: start; }
+.siraloom-workspace .panels-forms > section > :is(h3, p, h4) { margin: 0; }
+.siraloom-workspace .qc-profile { display: grid; gap: 12px; margin-top: 10px; }
+.siraloom-workspace .app-content .clinical-evidence-card + .clinical-evidence-card { margin-top: 10px; }
+.siraloom-workspace .app-content .clinical-section label + :is(label, button) { margin-top: 10px; }
+.siraloom-workspace .app-content :is(.two-column, .three-column, .form-grid, .m10-form-grid, .hpo-add, .points-row) > label + :is(label, button) { margin-top: 0; }
+.siraloom-workspace .badge + .badge { margin-inline-start: 4px; }
+.siraloom-workspace .badge + button { margin-inline-start: 8px; }
+.siraloom-workspace .shell > :is(.panel, .workspace-grid) + *, .siraloom-workspace .shell > * + .panel { margin-top: 14px; }
+.siraloom-workspace .operations-worklist .sl-table :is(th, td) { padding-inline: 8px; }
+.siraloom-workspace .operations-worklist .sl-table td, .siraloom-workspace .panels-forms > section .sl-table :is(td, th) { white-space: normal; }
+.siraloom-workspace .identity-run { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.siraloom-workspace .app-content select:is(.case-bar-analysis, .compact-select) { min-height: 32px; }
+.siraloom-workspace .field-help { font: 400 12px/1.45 var(--sl-font); text-transform: none; letter-spacing: 0; color: var(--sl-muted); }
+.siraloom-workspace .field-fact { margin-bottom: 0; font-size: 13px; }
+.siraloom-workspace .field-fact :is(span, small) { color: var(--sl-muted); }
+.siraloom-workspace .dropzone { margin-bottom: 12px; }
+.siraloom-workspace .button-row + *, .siraloom-workspace .dropzone + :is(.button-row, button) { margin-top: 12px; }
+[dir="rtl"] .back-arrow { display: inline-block; transform: scaleX(-1); }
+[dir="rtl"] .siraloom-workspace .general-rules [dir="ltr"]:is(blockquote, small) { text-align: left; display: block; }
+[dir="rtl"] .siraloom-workspace .queue-item small[dir="ltr"] { text-align: right; }
+.siraloom-workspace .ready-callout { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.siraloom-workspace .artifact-card { grid-template-columns: minmax(0, 1fr) auto; }
+.siraloom-workspace .artifact-card > * { min-width: 0; }
+.siraloom-workspace .wizard-card { min-width: 0; overflow-wrap: anywhere; }
+.siraloom-workspace .button-row { flex-wrap: wrap; }
+.siraloom-workspace .sl-table td > button + button { margin-inline-start: 12px; }
+.siraloom-workspace .shell textarea { margin-bottom: 10px; }
+.siraloom-workspace .clinical-evidence-card :is(small, summary, p) { overflow-wrap: anywhere; }
+.siraloom-workspace .evidence-card-head { flex-wrap: wrap; }
+.siraloom-workspace .ready-callout > p { flex-basis: 100%; margin: 0; }
+.siraloom-workspace .shell .panel label + label { margin-top: 10px; }
+.siraloom-workspace .hpo-add { grid-template-columns: 1fr 1fr; }
+.siraloom-workspace .operations-grid { grid-template-columns: minmax(0, 1fr); }
+.siraloom-workspace .set-aside-box .actions-row { flex-wrap: wrap; }
+.siraloom-workspace .set-aside-box .actions-row button { min-height: 39px; }
+.siraloom-workspace .empty > :is(a, button) { margin-top: 12px; }
+@media (max-width: 860px) {
+  .siraloom-workspace .app-nav { grid-template-columns: minmax(0, 1fr) !important; }
+  .siraloom-workspace .app-nav-footer { grid-row: 2; grid-column: 1; flex-wrap: wrap; justify-content: space-between; }
+  .siraloom-workspace .app-nav-links { grid-row: 3; }
+  .siraloom-workspace :is(.page-header, .page-heading, .operations-heading) { flex-direction: row !important; flex-wrap: wrap; justify-content: space-between; align-items: center !important; }
+  .siraloom-workspace :is(.workspace-grid, .case-tab-grid) { grid-template-columns: minmax(0, 1fr) !important; }
+  .siraloom-workspace .general-rules :is(table, tbody, tr, td) { display: block; width: 100%; }
+  .siraloom-workspace .general-rules thead { display: none; }
+  .siraloom-workspace .general-rules tr { padding: 10px 0; border-bottom: 1px solid var(--sl-line); }
+  .siraloom-workspace .general-rules td { border: 0; padding: 4px 0; }
+  .siraloom-workspace .general-rules td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--sl-muted); }
+}
+.siraloom-workspace .clinical-review-v2 .two-column { align-items: start; }
+.siraloom-workspace .lab-page > :is(.notice, .form-message, .muted), .siraloom-workspace .form-message { max-width: none; }
+.siraloom-workspace .app-content summary { white-space: normal; overflow-wrap: anywhere; }

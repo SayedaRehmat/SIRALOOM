@@ -167,7 +167,7 @@ export default function QualityPage() {
       </div>
       <section className="panel">
         <div className="panel-head"><h3>{t("quality.identity")}</h3>
-          <span><label className="inline">{t("quality.maxTrioError")} <input style={{ width: 80 }} value={maxTrioError} onChange={e => setMaxTrioError(e.target.value)} placeholder="0.02" /></label>
+          <span className="identity-run"><label className="inline">{t("quality.maxTrioError")} <input style={{ width: 80 }} value={maxTrioError} onChange={e => setMaxTrioError(e.target.value)} placeholder="0.02" /></label>
           <button className="button" type="button" onClick={() => void runIdentity()}>{t("quality.runIdentity")}</button></span></div>
         <p><small>{t("quality.identityHelp")}</small></p>
         {identity?.sex_check?.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("quality.sample")}</th><th>{t("quality.recordedSex")}</th><th>{t("quality.inferredSex")}</th><th>{t("quality.xSites")}</th><th>{t("quality.status")}</th></tr></thead>

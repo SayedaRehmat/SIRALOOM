@@ -60,6 +60,11 @@ export const ENUM_AR: Record<string, string> = {
   CODING_SEQUENCE_VARIANT: "تسلسل مرمِّز", STOP_RETAINED_VARIANT: "كودون التوقف محفوظ", START_RETAINED_VARIANT: "كودون البدء محفوظ",
   // Specimen
   BLOOD: "دم", SALIVA: "لعاب", BUCCAL: "مسحة شدقية", TISSUE: "نسيج",
+  // Values of SIRALOOM itself seen in English on Arabic pages
+  NEUTRAL: "محايد", NOT_REVIEWED: "لم يُراجع", REVIEW: "المراجعة", CONSEQUENCE: "العاقبة", DEFINITIVE: "قاطع", LIMITED: "محدود", DISPUTED: "متنازع عليه", REFUTED: "مدحوض",
+  CLINICAL_INTERPRETATION: "التفسير السريري", VARIANT_INTERPRETATION: "تفسير المتغيرات", COMPARISON_COMPLETE: "اكتملت المقارنة", FAMILY_GENOTYPES: "الأنماط الجينية للعائلة",
+  SAMPLE_GENETIC_SEX_CHECK: "فحص الجنس الوراثي للعينة", TRIO_MENDELIAN_ERROR_RATE: "معدل مخالفة الوراثة المندلية في الثلاثي", ALLELE_BALANCE_CONTAMINATION_SCREEN: "فحص التلوث من توازن الأليلات",
+  GENOTYPE_FINGERPRINT_MATCH: "مطابقة البصمة الجينية", RUNS_OF_HOMOZYGOSITY: "مقاطع متماثلة الزيجوت", MIDDLE_EASTERN: "الشرق الأوسط",
   // Classification and evidence
   PATHOGENIC: "ممرض", LIKELY_PATHOGENIC: "مرجح الإمراض", VUS: "متغير غير محدد الأهمية", LIKELY_BENIGN: "مرجح الحميدية",
   BENIGN: "حميد", STANDALONE: "مستقل", VERY_STRONG: "قوي جداً", STRONG: "قوي", MODERATE: "متوسط", SUPPORTING: "داعم", GLOBAL: "العالمي", GROUP_MAXIMUM: "الأعلى بين المجموعات", GREATER_THAN: "أكبر من", GREATER_THAN_OR_EQUAL: "أكبر من أو يساوي", LESS_THAN: "أصغر من", LESS_THAN_OR_EQUAL: "أصغر من أو يساوي", FILTERING_AF: "تكرار الترشيح (FAF)",
@@ -356,6 +361,6 @@ export function englishLabel(value: unknown): string {
 export function enumLabel(language: AppLanguage, value: unknown): string {
   if (value == null || value === "") return "—";
   const english = englishLabel(value);
-  const arabic = ENUM_AR[String(value).toUpperCase()];
+  const arabic = ENUM_AR[String(value).trim().toUpperCase().replaceAll(" ", "_")];
   return language === "ar" && arabic ? arabic : english;
 }

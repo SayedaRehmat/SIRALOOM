@@ -1587,6 +1587,9 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "common.comma"
+  | "workspace.fromFile"
+  | "workspace.fileMadeWith"
   | "integration.directorApproves"
   | "review.asideChooseYourself"
   | "caseTabs.stillRunning"
@@ -2673,6 +2676,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "common.comma": ",",
+    "workspace.fromFile": "as in the file",
+    "workspace.fileMadeWith": "Genome version of the file",
     "integration.directorApproves": "The laboratory director approves this part.",
     "review.asideChooseYourself": "{n} of them probably destroy the protein (stop, frameshift, splice site). They are not closed together: look at each and tick it.",
     "caseTabs.stillRunning": "The analysis is still running. What is shown here is not complete: frequencies, ClinVar classes and variants can be missing. Do not decide yet.",
@@ -5116,6 +5122,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "common.comma": "،",
+    "workspace.fromFile": "كما في الملف",
+    "workspace.fileMadeWith": "إصدار الجينوم في الملف",
     "integration.directorApproves": "يعتمد مدير المختبر هذا الجزء.",
     "review.asideChooseYourself": "{n} منها يُرجح أن يُتلف البروتين (توقف أو انزياح إطار أو موقع تضفير). لا تُغلق دفعة واحدة: انظر في كل منها ثم حدده.",
     "caseTabs.stillRunning": "التحليل ما زال جاريًا. المعروض هنا غير مكتمل: قد تنقص تكرارات أو تصنيفات ClinVar أو متغيرات. لا تتخذ قرارًا بعد.",

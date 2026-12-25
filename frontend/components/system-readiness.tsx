@@ -48,7 +48,7 @@ export function SystemReadiness({ apiFetch }: { apiFetch: ApiFetch }) {
         {!visible.length && <p className="muted">{t("readiness.allPass")}</p>}
         {areas.map((area) => (
           <div key={area} className="readiness-area">
-            <h3>{area}</h3>
+            <h3>{say(area)}</h3>
             <ul className="readiness-list">
               {visible.filter((check) => check.area === area).map((check) => (
                 <li key={check.id} className={`readiness-row ${check.status.toLowerCase()}`}>
