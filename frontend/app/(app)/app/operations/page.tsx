@@ -248,14 +248,9 @@ export default function OperationsPage() {
 
       <div className="operations-grid">
         <section className="panel">
-          <div className="section-heading"><div><h2>{copy.capacity}</h2><p className="muted">{copy.capacityNote}</p></div></div>
+          <div className="section-heading"><div><h2>{t("storage.title")}</h2></div></div>
           {capacity ? <>
-            <div className="operations-capacity-summary">
-              <div><span>{copy.uploadLimit}</span><strong>{bytes(capacity.max_artifact_upload_bytes)}</strong></div>
-              <div><span>{copy.stagingLimit}</span><strong>{bytes(capacity.resource_staging_max_bytes)}</strong></div>
-              <div><span>{copy.preflight}</span><strong>{capacity.capacity_preflight_enabled ? copy.enabled : copy.disabled}</strong></div>
-              <div><span>{copy.status}</span><strong>{pretty(String(capacity.status ?? "UNKNOWN"))}</strong></div>
-            </div>
+            <p className="muted">{t("storage.noQuota")} {t(capacity.capacity_preflight_enabled ? "storage.checkOn" : "storage.checkOff")}</p>
             <div className="operations-capacity-roots">{(capacity.roots ?? []).map(root => <article key={root.label}>
               <strong>{pretty(root.label)}</strong><span>{copy.free}</span><b>{bytes(root.free_bytes ?? undefined)}</b>
               <span>{copy.used}</span><b>{bytes(root.used_bytes ?? undefined)}</b>
@@ -267,7 +262,7 @@ export default function OperationsPage() {
           </> : <p className="muted">—</p>}
         </section>
 
-        <details className="panel" open={profiles.length > 0}><summary><strong>{copy.storage}</strong></summary>
+        {(profiles.length > 0 || storageTargets.length > 0) && <details className="panel" open={profiles.length > 0}><summary><strong>{copy.storage}</strong></summary>
           <div className="section-heading"><div><p className="muted">{copy.activeProfile}: {profiles.find(p => p.status === "ACTIVE")?.name ?? "—"}</p></div></div>
           {profiles.length === 0 ? <p className="muted">{copy.noProfiles}</p> : <div className="operation-list compact">{profiles.map(profile => <div className="operation-row" key={profile.storage_profile_id}><div className="operation-main"><strong>{profile.name}</strong><small>{profile.backend_type} · {profile.storage_key}</small>{profile.deployment_target_id && <span className="metadata-line">{copy.deploymentTarget}: {profile.deployment_target_id}</span>}<span className="metadata-line">{copy.version}: {profile.version}</span></div><div className="operation-actions">{profile.status === "ACTIVE" ? <span className="badge success">{copy.active}</span> : <button className="text-button" disabled={busy} onClick={() => void activate(profile.storage_profile_id)}>{copy.activate}</button>}</div></div>)}</div>}
           <form className="manual-classification-form" onSubmit={registerStorage}>
@@ -282,7 +277,7 @@ export default function OperationsPage() {
             <p>{copy.storageNote}</p>
             <button className="secondary" type="submit" disabled={busy || !storageProfileName.trim() || (storageTargets.length > 0 && !storageTargetId)}>{copy.registerStorage}</button>
           </form>
-        </details>
+        </details>}
       </div>
     </div>
   );

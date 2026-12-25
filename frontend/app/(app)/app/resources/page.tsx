@@ -458,8 +458,8 @@ export default function ResourcesPage() {
       </section>}
 
       {capacitySnapshot && <section className="panel resources-capacity-panel">
-        <div className="panel-head"><div><p className="eyebrow">{t("resources.storageCapacity")}</p><h2>{capacitySnapshot.capacity_preflight_enabled ? t("resources.capacityPreflightEnabled") : t("resources.capacityPreflightDisabled")}</h2></div><span className={`badge ${capacitySnapshot.status === "READY" ? "success" : "danger"}`}>{pretty(capacitySnapshot.status)}</span></div>
-        <p className="muted">{t("resources.uploadLimit")}: {formatBytes(capacitySnapshot.max_artifact_upload_bytes)} · {t("resources.stagingMax")}: {formatBytes(capacitySnapshot.resource_staging_max_bytes)}</p>
+        <div className="panel-head"><div><h2>{t("storage.title")}</h2></div><span className={`badge ${capacitySnapshot.status === "READY" ? "success" : "danger"}`}>{pretty(capacitySnapshot.status)}</span></div>
+        <p className="muted">{t("storage.noQuota")} {t(capacitySnapshot.capacity_preflight_enabled ? "storage.checkOn" : "storage.checkOff")}</p>
         <div className="resources-capacity-grid">{(capacitySnapshot.roots ?? []).map((root: any) => <div className="resources-capacity-cell" key={root.label}><strong>{pretty(root.label)}</strong><span>{t("resources.freeStorage")}: {formatBytes(root.free_bytes)}</span><span>{t("resources.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>{root.writable ? t("resources.storageWritable") : root.error_code ?? t("resources.capacityPreflightDisabled")}</small></div>)}</div>
         {(capacitySnapshot.issues ?? []).map((issue: any, index: number) => <p className="notice error-notice" key={`${issue.code ?? "capacity"}-${index}`}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {say(issue.message)}</p>)}
         {capacitySnapshot.reservation_supported === false && <p className="muted">{t("workspace.capacityReservationNotProvided")}</p>}

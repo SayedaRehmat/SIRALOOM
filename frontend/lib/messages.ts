@@ -1587,6 +1587,10 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "storage.title"
+  | "storage.noQuota"
+  | "storage.checkOn"
+  | "storage.checkOff"
   | "review.steps"
   | "review.step.patient"
   | "review.step.evidence"
@@ -2699,6 +2703,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "storage.title": "Free space on your server",
+    "storage.noQuota": "This is your laboratory's own storage. SIRALOOM sets no quota on it.",
+    "storage.checkOn": "Before each upload and each analysis it only checks that enough space is free, so that the disk does not fill up in the middle of the work.",
+    "storage.checkOff": "The check of the free space before an upload or analysis is switched off.",
     "review.steps": "Steps of the review",
     "review.step.patient": "Patient and family",
     "review.step.evidence": "Evidence",
@@ -5168,6 +5176,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "storage.title": "المساحة الحرة على خادمكم",
+    "storage.noQuota": "هذا تخزين مختبركم الخاص، ولا يضع SIRALOOM حصة عليه.",
+    "storage.checkOn": "قبل كل رفع وكل تحليل يتحقق فقط من وجود مساحة حرة كافية، حتى لا يمتلئ القرص أثناء العمل.",
+    "storage.checkOff": "فحص المساحة الحرة قبل الرفع أو التحليل متوقف.",
     "review.steps": "خطوات المراجعة",
     "review.step.patient": "المريض والعائلة",
     "review.step.evidence": "الأدلة",

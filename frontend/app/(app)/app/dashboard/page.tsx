@@ -207,15 +207,11 @@ export default function Dashboard() {
 
       {mayReadCapacity && <section className="panel operations-capacity">
         <div className="panel-head">
-          <div><p className="eyebrow">{t("dashboard.infrastructure")}</p><h2>{t("resources.storageCapacity")}</h2></div>
+          <div><p className="eyebrow">{t("dashboard.infrastructure")}</p><h2>{t("storage.title")}</h2></div>
           <Link className="secondary link-button" href="/app/resources">{t("nav.resources")}</Link>
         </div>
         {!capacity ? <div className="empty small"><strong>{t("dashboard.capacityUnavailable")}</strong><p>{t("dashboard.capacityUnavailableHint")}</p></div> : <>
-          <div className="operations-capacity-summary">
-            <span>{capacity.capacity_preflight_enabled ? t("resources.capacityPreflightEnabled") : t("resources.capacityPreflightDisabled")}</span>
-            <span>{t("resources.uploadLimit")}: <strong>{formatBytes(capacity.max_artifact_upload_bytes)}</strong></span>
-            {capacity.reservation_supported === false && <span>{t("workspace.capacityReservationNotProvided")}</span>}
-          </div>
+          <p className="muted">{t("storage.noQuota")} {t(capacity.capacity_preflight_enabled ? "storage.checkOn" : "storage.checkOff")}</p>
           <div className="operations-capacity-roots">
             {(capacity.roots ?? []).map(root => <article key={root.label}>
               <strong>{pretty(root.label)}</strong>
