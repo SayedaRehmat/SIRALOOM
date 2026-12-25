@@ -31,6 +31,7 @@ from backend.app.infrastructure.db.models import (
     Resource,
     ResourceDeploymentProfile,
     User,
+    WorkflowStep,
 )
 
 
