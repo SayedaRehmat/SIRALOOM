@@ -52,12 +52,12 @@ Status: CONTROLLED (control + test) · PARTIAL (control exists, not proven at sc
 | D2 | Several analyses at once | Queue with fixed slots; queued work waits, never fails. Being proven on the lab now (1 genome alone, then 5 files at once) | PARTIAL |
 | D3 | A step's cost grows with the square of the variant count (real: N8) | Keyset paging; per-step timings recorded. No automatic check that new code scales | PARTIAL |
 | D4 | Disk fills during an analysis | Capacity preflight before start; out-of-space mid-run pauses the analysis (STORAGE_FULL, completed work kept, Resume) | CONTROLLED (unit-tested; not yet forced on the lab) |
-| D5 | Worker runs out of memory on a large genome | Streaming design; no out-of-memory test | **OPEN** |
-| D6 | Database or Redis restarts mid-run | Not tested | **OPEN** |
-| D7 | Web/API unreachable while analyses run (seen: 502s for hours on 15–16 Dec, cause unknown) | Analyses run in workers and continue. The cause of the 502s is still being investigated | **OPEN** |
+| D5 | Worker runs out of memory on a large genome | Streaming design; memory limit reached on purpose during a family genome (5 GB, 24 Dec): the step was repeated and the result was identical | CONTROLLED |
+| D6 | Database or Redis restarts mid-run | Restarted at each of 6 steps (chaos test) and during a family genome (24 Dec): goes on by itself, result identical | CONTROLLED |
+| D7 | Web/API unreachable while analyses run (seen: 502s for hours on 15–16 Dec) | Analyses run in workers and continue. One cause was fixed earlier (API used too much memory). Not seen again in the runs of 22–24 Dec, but the cause of that night was not proven; `/metrics` and `doctor` now report it | PARTIAL |
 | D8 | All workers busy, readiness check misreads it | Busy mode (R16) | CONTROLLED |
 | D9 | Upgrade stopped because the pre-upgrade backup no longer fits as data grows (seen twice: staged resources on 5 Dec, 201 GiB of patient data on 16 Dec) | Incremental backups (only new files take space), database dump always taken before an upgrade, separate backup storage with a warning when it is the data disk | CONTROLLED (tested with simulated storage; next lab upgrade will confirm) |
-| D10 | Database growth per whole genome fills the disk within a few genomes (seen 16 Dec: 600 GB full; one analysis process also used about 30 GB of memory in the population step) | **OPEN**: store per-variant annotation in files and only clinical candidates in the database; count database growth in the capacity preflight |
+| D10 | Database growth per whole genome fills the disk within a few genomes (seen 16 Dec: 600 GB full) | About 45 GB per genome, counted before each start; finished cases are archived by hand or automatically (`ARCHIVE_AFTER_DAYS`, N37, N114) | CONTROLLED |
 
 ## E. Interpretation
 

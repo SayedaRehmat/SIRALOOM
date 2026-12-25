@@ -65,6 +65,16 @@ Every control below is enforced by code and has an automated test; the test name
 Command used: `pip-audit` on the installed Python environment and `npm audit --omit=dev` on the web application.
 To repeat before each release: the same two commands; results go into this table.
 
+**Repeated on 25 December 2026** (93 Python packages, all JavaScript packages): JavaScript 0 findings; Python 1 finding.
+
+| Component | Finding | Action |
+|---|---|---|
+| Pillow 13.0.0 | CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9): `ImageMath`, division and modulo of whole numbers | No corrected version exists yet; 13.0.0 is the newest. SIRALOOM does not use `ImageMath` and takes no pictures from users: the library is only there to make PDF pages. Accepted; updated when a version is published |
+
+**The complete package** (all six container images with their operating system) is scanned with grype when a package is built.
+The result, `SECURITY_SCAN.md`, is stored with the build. A critical weakness for which an update exists stops the release.
+Accepted findings and their reason are in `scripts/release/accepted_findings.json`.
+
 ## 7. What the laboratory still owns
 
 * Its identity provider's policies (MFA, joiner/leaver process).

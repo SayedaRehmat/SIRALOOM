@@ -14,6 +14,7 @@ export function middleware(request: NextRequest) {
     PUBLIC_ALWAYS_ALLOWED.has(pathname) ||
     pathname.startsWith("/onboarding/") ||
     pathname.startsWith("/_next/") ||
+    pathname.startsWith("/manual/") ||
     pathname === "/favicon.ico" ||
     pathname === "/robots.txt"
   ) {

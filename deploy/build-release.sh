@@ -6,7 +6,7 @@
 # Produces dist/siraloom-<version>.tar.gz containing:
 #   siraloom-<version>/            installation directory for the customer server
 #     docker-compose.yml Caddyfile siraloomctl VERSION license-public-key INSTALL.md
-#     USER_MANUAL.md USER_MANUAL_AR.md LIMS_AND_HOSPITAL_INTEGRATION.md LICENSED_DATA.md THIRD_PARTY_NOTICES.md
+#     user-manual/en.html user-manual/ar.html LIMS_AND_HOSPITAL_INTEGRATION.md LICENSED_DATA.md THIRD_PARTY_NOTICES.md
 #     validation/                               (for the laboratory director)
 #     images/siraloom-images-<version>.tar.gz   (offline / air-gapped installation)
 #   SHA256SUMS
@@ -56,7 +56,7 @@ cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/sir
 cp docs/product/INSTALLATION_GUIDE.md "$BUNDLE/INSTALL.md"
 cp docs/INTEGRATION_HL7_FHIR.md "$BUNDLE/LIMS_AND_HOSPITAL_INTEGRATION.md"
 cp docs/LICENSED_RESOURCES.md "$BUNDLE/LICENSED_DATA.md"
-cp docs/product/USER_MANUAL.md docs/product/USER_MANUAL_AR.md "$BUNDLE/"
+cp -r frontend/public/manual "$BUNDLE/user-manual"
 mkdir -p "$BUNDLE/validation"
 cp docs/validation/{VALIDATION_PACKAGE,FINAL_CHECK,FAILURE_MODES,GRCH37_CONVERSION,KNOWN_VARIANT_COVERAGE,SECURITY_PRIVACY_EVIDENCE}.md docs/security.md "$BUNDLE/validation/"
 cp -r deploy/helm "$BUNDLE/helm"

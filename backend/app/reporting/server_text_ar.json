@@ -1365,6 +1365,10 @@
    "تغيرت بيانات الجودة أو قواعدها بعد التقييم؛ أعد تقييم الجودة"
   ],
   [
+   "^No variant classification is available$",
+   "لا يوجد تصنيف لأي متغير بعد"
+  ],
+  [
    "^No variant classification is available for final reporting$",
    "لا يوجد تصنيف لأي متغير يمكن إدراجه في التقرير"
   ],

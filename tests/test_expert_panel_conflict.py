@@ -1,4 +1,6 @@
 """Automated criteria never point against an expert-panel ClinVar classification of the same variant."""
+import pytest
+
 from backend.app.acmg.assessment_service import _expert_panel_conflict_guard
 from backend.app.acmg.evaluators import EvaluatorResult
 
@@ -37,14 +39,15 @@ def test_already_reviewable_results_are_untouched():
     assert _expert_panel_conflict_guard(results, EXPERT_P) == results
 
 
-def test_two_star_pathogenic_holds_back_benign_criteria(monkeypatch):
+@pytest.mark.parametrize("classification", ["Pathogenic", "Pathogenic/Likely pathogenic", "Likely pathogenic"])      # the second: HBA2 c.*94A>G
+def test_two_star_pathogenic_holds_back_benign_criteria(classification):
     """ClinVar Pathogenic with several agreeing submitters: automated benign evidence goes to review."""
     from types import SimpleNamespace
 
     import backend.app.acmg.assessment_service as svc
 
     rows = [SimpleNamespace(id="e1", payload={"review_status": "criteria provided, multiple submitters, no conflicts",
-                                              "classification": "Pathogenic", "accession": "VCV000000009"})]
+                                              "classification": classification, "accession": "VCV000000009"})]
     db = SimpleNamespace(scalars=lambda *_a, **_k: SimpleNamespace(all=lambda: rows))
     expert = svc._expert_assertion(db, "a", "v")
     assert expert and expert["direction"] == "PATHOGENIC"

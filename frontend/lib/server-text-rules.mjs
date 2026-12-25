@@ -350,6 +350,7 @@ export const SERVER_TEXT_RULES = [
   r("The quality gate of this analysis has not been checked: open the Quality tab, enter or copy the values and check the gate", "لم تُفحص بوابة الجودة لهذا التحليل: افتح تبويب الجودة وأدخل القيم أو انسخها ثم افحص البوابة"),
   r("Clinical report requires a PASS technical QC assessment \\(current gate: (\\S+)\\)", "يحتاج التقرير السريري إلى تقييم جودة تقنية ناجح (الحالي: {1})"),
   r("Technical QC (?:observations changed after assessment.*|metrics do not match the persisted observations|assessment (?:requires reassessment|does not match) .*)", "تغيرت بيانات الجودة أو قواعدها بعد التقييم؛ أعد تقييم الجودة"),
+  r("No variant classification is available", "لا يوجد تصنيف لأي متغير بعد"),
   r("No variant classification is available for final reporting", "لا يوجد تصنيف لأي متغير يمكن إدراجه في التقرير"),
   r("Variant (.+?) classification is not FINAL \\+ APPROVED", "تصنيف المتغير $1 لم يُعتمد نهائياً بعد"),
   r("Variant (.+?) (?:has no reviewed confirmation or not-required decision|has an? (?:unreviewed|unresolved|completed|waived) .*|requires confirmation before .*)", "المتغير $1 يحتاج إلى قرار تأكيد مُراجَع (تبويب المراجعة، التأكيد)"),

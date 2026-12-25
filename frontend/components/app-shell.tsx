@@ -22,7 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [authUid, setAuthUid] = useState<string | null>(null);
   const [signOutError, setSignOutError] = useState(false);
   const pathname = usePathname();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const role = useMyRole(backendSession === "ACTIVE");
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -146,6 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <LanguageSwitcher className="workspace-language-switcher" />
           {signOutError && <p role="alert">{t("nav.signOutFailed")}</p>}
           <Link href="/app/account" className={isActive("/app/account") ? "text-button active" : "text-button"}>{t("account.title")}</Link>
+          <a className="text-button" href={`/manual/${language}.html`} target="_blank" rel="noreferrer">{t("nav.manual")}</a>
           <button className="text-button" onClick={handleSignOut}>{t("nav.signOut")}</button>
         </div>
       </aside>

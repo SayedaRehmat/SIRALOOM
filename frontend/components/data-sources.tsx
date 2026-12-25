@@ -37,7 +37,7 @@ export function DataSources({ onChanged }: { onChanged?: () => void }) {
   const changed = () => { setOpen(null); void load(); onChanged?.(); };
   return <section className="panel data-sources" aria-label={t("dataSources.title")}>
     <div className="panel-head"><p className="muted">{t("dataSources.help")}</p><button type="button" className="secondary" onClick={() => void load()}>{t("dataSources.lookAgain")}</button></div>
-    <p className="muted">{t("dataSources.folder")} {data.folders.map(f => <code key={f}>{f}</code>)}</p>
+    <p className="muted">{t("dataSources.folder")} {data.folders.map((f, i) => <span key={f}>{i > 0 && ", "}<code>{f}</code></span>)}</p>
     {!data.folders.length && <div className="notice error-notice" role="alert">{t("dataSources.noFolder")}</div>}
     {data.truncated && <div className="notice">{t("dataSources.truncated")}</div>}
     {error && <div className="notice error-notice" role="alert">{error}</div>}

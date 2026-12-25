@@ -37,7 +37,7 @@ RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /us
 RUN addgroup -S -g 10001 siraloom && adduser -S -u 10001 -G siraloom siraloom
 COPY --from=builder --chown=10001:10001 /app/frontend/.next/standalone ./
 COPY --from=builder --chown=10001:10001 /app/frontend/.next/static ./.next/static
-RUN mkdir -p public && chown 10001:10001 public
+COPY --from=builder --chown=10001:10001 /app/frontend/public ./public
 USER 10001:10001
 EXPOSE 3000
 CMD ["node", "server.js"]

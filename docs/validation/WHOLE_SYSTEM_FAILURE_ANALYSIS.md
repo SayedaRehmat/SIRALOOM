@@ -171,7 +171,7 @@ that was configured but not installed (CADD) was flagged, with 0 of 60,448 varia
 |---|---|---|---|---|
 | People | ACMG settings name a predictor that is not installed; frequency criteria without gnomAD; BA1, BS1 and PM2 cut-offs in the wrong order; an order code mapped to a missing profile or panel; four-eyes sign-out with fewer than two signers | Reported on screen when the setting is saved and on the System page. A predictor the laboratory did not install is not mentioned. | `test_settings_consistency.py`; run on the local database | CONTROLLED |
 | People | A cut-off or ClinGen rule changes after a case was finished | On approval, each finished case that used the rule gets a reanalysis candidate and a notification; a person decides. Approving an unchanged rule flags nothing. | `test_rule_change_reanalysis.py` | CONTROLLED |
-| People | A gene-list policy (PVS1, PP2, BP1, BS2, PM1) changes after a case was finished | The next analysis uses it; finished cases are not flagged | code review, 22 Dec 2026 | **OPEN** |
+| People | A gene-list policy (PVS1, PP2, BP1, BS2, PM1) changes after a case was finished | The next analysis uses it; finished cases that it can change are listed in the reanalysis inbox | `acmg/rule_change.py` and its tests | CONTROLLED |
 | Dependency | PanelApp is offline, or its document changes layout | Used only when a panel is imported; the panel is then stored, so analyses never depend on it. Offline: import the exported file. A document in another layout, or without a green gene, is refused with the reason. | `test_gene_panels.py`, `test_rule_change_reanalysis.py` | CONTROLLED |
 | Dependency | PubMed is offline, rate-limited or answers unexpectedly | Used only when a reviewer searches; the search shows a named error and the analysis is unaffected | `test_pubmed_literature_provider.py` | CONTROLLED |
 
@@ -202,7 +202,7 @@ that was configured but not installed (CADD) was flagged, with 0 of 60,448 varia
 | Concurrency | Two people sign the same report | Analysis lock; the second is refused | S1 | CONTROLLED |
 | Infrastructure | Crash between sign-out and the PDF or FHIR write | Compensation and replay give the same report | S2 | CONTROLLED |
 | People | Signed without review; same person as analyst | Review gate; independence policy | F1, S3 | CONTROLLED |
-| Infrastructure | Sign-out slow while a batch keeps every worker busy | Open item W1 | W1 | OPEN |
+| Infrastructure | Sign-out slow while a batch keeps every worker busy | 1.1 s idle, 1.2 s with 12 busy programs on 4 processors (25 Dec) | W1 | CONTROLLED |
 
 ### 2.13 Reanalysis
 
@@ -224,7 +224,7 @@ that was configured but not installed (CADD) was flagged, with 0 of 60,448 varia
 | Infrastructure | Server clock jumps (NTP correction) | Leases use database time | — | **OPEN** (not tested) |
 | Dependency | Upgrade while analyses run | Upgrade, then the running analyses resume | rc54–rc58 upgrades on the laboratory with genomes running | CONTROLLED |
 | Infrastructure | Backup no longer fits as data grows | D9 | D9 | PARTIAL |
-| Infrastructure | API unreachable for hours (502s seen 15–16 Dec) | Analyses continue in workers; cause not found | D7 | **OPEN** |
+| Infrastructure | API unreachable for hours (502s seen 15–16 Dec) | Analyses continue in workers; not seen again, cause not proven | D7 | PARTIAL |
 
 ## 3. How this list stays complete
 

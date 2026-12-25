@@ -8,7 +8,8 @@ performs its own verification on its own samples and pipeline and keeps the reco
 ## 1. Intended use and scope
 
 * Input: VCF from the laboratory's validated germline caller (DRAGEN, GATK, DeepVariant…), exome or genome,
-  singleton or family; GRCh38 (GRCh37 supported).
+  singleton or family; GRCh38. GRCh37 files are moved to GRCh38 at upload; what cannot be moved is listed
+  (`GRCH37_CONVERSION.md`).
 * In scope: SNVs and small indels — normalization, annotation, population frequency, ACMG/AMP criterion
   proposals under ClinGen expert-panel or general (SVI) rules, phenotype-driven ranking, review, sign-out,
   report, reanalysis.
@@ -21,7 +22,7 @@ performs its own verification on its own samples and pipeline and keeps the reco
 
 | Area | What was measured | Evidence |
 |---|---|---|
-| Software verification | 2,880+ automated tests on every change (backend), web application session tests, type checks | CI on the release branch; `pytest` output |
+| Software verification | About 6,400 automated tests on every change (backend), web application tests, type checks; each package is installed by automatic tests with Docker, Apptainer and Kubernetes | CI on the release branch; `pytest` output |
 | Failure behavior | Every known failure with its detection and test; fault injection (worker kill/restart, database restart, broker restart, power loss) at each workflow step with result identical to an undisturbed run | `FAILURE_MODES.md`; chaos report `chaos-report.json` |
 | Readiness | Daily and pre-analysis check of every dependency; analysis refused while not ready | `FAILURE_MODES.md` §1; System readiness page |
 | Variant representation | VCF standards conformance, normalization, reference build checks, known answers | `VCF_STANDARDS_TRACEABILITY_2026-11-01.md`, `REFERENCE_BUILD_KNOWN_ANSWERS.md`, `VCF_QUALIFICATION_MATRIX` tests |
@@ -59,9 +60,7 @@ PM2 0.914, BP4 0.857, PS1 0.833, BS1 0.793, PP3 0.748, PM5 0.557). The 7 rc38 ca
 
 * 5 × BS1 on recessive pathogenic variants (GAA c.-32-13T>G, HBB c.92+5G>C, HBB c.93-21G>A, HBA2 c.*92A>G,
   HBA2 c.*94A>G) — expert-panel conflict guard (criteria against a ClinVar expert-panel classification go to
-  review). Four are resolved; **HBA2 c.*94A>G still receives BS1 (Strong) and an automated Likely benign**
-  against the Hemoglobinopathy VCEP's Pathogenic. Open: the guard did not fire for this variant; to be
-  analyzed before release. A reviewer sees the population evidence and the ClinVar record on the variant page.
+  review). Four were resolved in rc48. HBA2 c.*94A>G still received BS1 there; explained and fixed later, see section 4a.
 * 2 × BP4 on exon-edge variants (DNAH5 c.1730G>C, NF1 c.6820G>T) — splice-region guard and SpliceAI rules
   (resolved).
 
@@ -123,6 +122,23 @@ The remaining 64 cases are to be run on a laboratory server.
 the list and their correction, and the repeated GATK whole genome (0 of 3,934,837 variants lost, 2 h 29 min) are in
 `LAB_RUN_2026-12-17.md`, sections 8 and 9. This replaces the open GATK item of section 4b.
 
+## 4a. State on 25 December 2026
+
+What was open after the run of 15–16 December (section 4b) and what became of it:
+
+| Item | Now |
+|---|---|
+| GATK genome stopped at annotation | Fixed (N7). Complete GATK genome run and compared with the published answers: `LAB_RUN_2026-12-17.md`, sections 6 and 8 |
+| Genome evidence step took hours | 252 seconds, with the same 6,268 candidates (`FINAL_CHECK.md`, section 6) |
+| Whole-genome family did not finish | Finished in 3 hours 7 minutes, with five faults made on purpose; 3,717,216 of 3,717,216 genotypes equal the published ones |
+| Several genomes block the queue | Fair order, urgent cases first (N36), processors shared by the running analyses (N30) |
+| VEP 113 image | Built and part of the version catalog |
+| gnomAD genomes | Not repeated. The complete gnomAD exomes release is used |
+| HBA2 c.*94A>G received BS1 | Cause: ClinVar's class for it comes from several laboratories that agree (two stars), not from the expert panel. The guard now also holds for those (`test_expert_panel_conflict.py`) |
+
+Open: the pages were not reachable for some hours in the night of 15–16 December (D7). It was not seen again in the later
+runs; the cause was not proven. No laboratory has validated SIRALOOM with its own patients yet.
+
 ## 4b. Validation-laboratory run, 15–16 December 2026 (rc44)
 
 Recorded as found, including what did not finish.
@@ -154,7 +170,7 @@ intergenic; 114/115: SIRPB1/SIRPD models).
 **gnomAD v4.1 genomes (exons ±50 bp):** chr1–chr7 sliced from the public bucket (about 2 h per chromosome by
 remote reads); remaining chromosomes not done. Too slow this way; to be redone from downloaded files.
 
-**Open items from this run:** GATK annotation batch mismatch; genome evidence-building time; running three
+**Open items from this run (state today: section 4a):** GATK annotation batch mismatch; genome evidence-building time; running three
 genomes and a trio at once on one 16-CPU server queued the DRAGEN re-run for 12 h; VEP 113 image build.
 
 ## 5. What the laboratory does (its own verification)

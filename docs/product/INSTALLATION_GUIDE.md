@@ -11,11 +11,12 @@ on this server. SIRALOOM does not send data to the vendor or to any third party.
 |---|---|---|
 | CPU | 4 x86-64 cores | 16 cores |
 | Memory | 16 GiB | 64 GiB |
-| Disk | 200 GB SSD | 1–2 TB SSD (references, resource packs, VCF archive) |
+| Disk | 200 GB SSD | 1–2 TB SSD (reference data, database, VCF archive; one whole genome needs about 45 GB until it is archived) |
 | OS | Any 64-bit Linux with Docker Engine 24+ and Docker Compose v2, **or** Apptainer 1.2+ (Singularity) without Docker and without root | Ubuntu 24.04 LTS / RHEL 9 |
 | Network | Inbound HTTPS (443) from users' workstations | Internal DNS name and your hospital TLS certificate |
 
-Internet access is **not** required when installing from the offline bundle.
+Internet access is **not** required when installing from the offline bundle. The reference data (section 5) can be downloaded
+on another computer and copied.
 
 SIRALOOM reads the number of processors and the memory of the server itself. An analysis that runs alone uses
 all processors; analyses that run together share them. A small server works the same way, only slower. A virtual
@@ -73,15 +74,9 @@ services, applies database migrations and prints your **Installation ID**.
   - set the redirect URI to `https://<server>/auth/callback`;
   - sign in once, and create the laboratory on the first-login screen.
 
-Invite colleagues from the application. Roles are:
-
-- organization administrator;
-- lab director;
-- clinical geneticist;
-- reviewer;
-- bioinformatician;
-- lab scientist;
-- read-only.
+Invite colleagues under **Workspace Settings**. You need at least a laboratory director and a clinical geneticist. Who may do
+what, and everything that is done in the browser, is described in the user manual (`user-manual/en.html`, `user-manual/ar.html`;
+also in the menu of SIRALOOM).
 
 ## 4. License
 
@@ -95,17 +90,42 @@ sudo ./siraloomctl license install license.json
 Without a valid license, the application stays fully accessible. Only *starting
 new analyses* is disabled. Your records, reports and audit trail are never locked.
 
-## 5. Scientific resources
+## 5. Reference data
 
-Interpretation requires approved resources. The analysis resource preflight
-names any that are missing. Place reference packages under
-`<data>/references`. Then register, qualify and approve each resource in
-**Resources** (approval needs a lab director or organization administrator):
+SIRALOOM contains no reference data: each laboratory takes them from the publishers and approves them. Plan one evening for it.
 
-1. reference genome package (GRCh38 or GRCh37 FASTA + index);
-2. annotation engine (Ensembl VEP with an offline cache);
-3. population frequencies (gnomAD release);
-4. ACMG/AMP rule specification (ClinGen SVI-aligned).
+**Step 1: download.** One command fetches the public sources, checks them and prepares them for SIRALOOM:
+
+```bash
+sudo ./siraloomctl fetch-references
+```
+
+| Item | Content | Download | Space afterwards |
+|---|---|---|---|
+| `reference` | Human genome GRCh38 (NCBI) | 1 GB | 1 GB |
+| `vep` | Ensembl VEP 116 cache | 28 GB | 28 GB, and as much again when it is installed |
+| `gnomad` | gnomAD v4.1 exomes, all chromosomes, reduced to the values SIRALOOM reads | about 180 GB | about 15 GB |
+| `clinvar` | ClinVar, newest monthly release | 6 GB | 6 GB |
+| `hpo` | Human Phenotype Ontology, diseases, genes | 0.1 GB | 0.1 GB |
+| `clingen` | ClinGen gene-disease validity, dosage list | small | small |
+| `alphamissense` (only when named) | AlphaMissense scores (CC BY 4.0) | 0.7 GB | 0.7 GB |
+| `exomiser` (only when named) | Exomiser 15.1.0 and data 2512 (AGPL-3.0) for ranking by symptoms; Java 21 is part of the worker | 37 GB | about 90 GB |
+
+The command can be stopped and started again: it goes on where it was. Only some items: `./siraloomctl fetch-references clinvar hpo`.
+
+*Server without internet:* unpack SIRALOOM on another Linux computer with Docker or Apptainer, `load` the images, run
+`./siraloomctl fetch-references --to /mnt/transfer/references`, and copy the folder to `<data>/references` of the server.
+Behind a proxy: set `HTTPS_PROXY` first.
+
+**Step 2: install and approve.** Open **Reference data** in SIRALOOM. For each source press *Install*, choose the file, and wait
+until it is checked (VEP takes the longest: it is unpacked). The laboratory director then presses *Approve and use*. SIRALOOM
+sees the folder `<data>/references` as `/data/references`.
+
+**Step 3: rules.** Open **ACMG specifications**, install the general rule set or the ClinGen expert-panel rules, compare the
+cut-offs with your SOP and approve them.
+
+Licensed sources (REVEL for commercial use, SpliceAI, CADD, OMIM, HGMD) are described in `LICENSED_DATA.md`: copy the files you
+have a license for into the same folder and install them on the same page.
 
 ## 6. Connect the LIMS or hospital system (optional)
 
@@ -122,13 +142,33 @@ test order. Every LIMS uses its own codes and message variants: plan a connectio
 | Status / logs | `./siraloomctl status`, `./siraloomctl logs api` |
 | Backup (database dump, case artifacts, license and configuration; checksummed; incremental: unchanged files are hard links to the previous backup, so a daily backup costs only what was added that day; keeps the newest 5) | `./siraloomctl backup` (to `SIRALOOM_BACKUP_DIR`, or a directory given on the command line; add `--include-resources` to also copy staged scientific resources) |
 | Restore into a new, empty installation | `./siraloomctl restore /mnt/backup/siraloom-backup-…` |
-| Upgrade (always dumps the database first, which is what an upgrade changes, then takes an incremental backup; migrations are automatic) | `./siraloomctl upgrade <version>` (`--backup-dir DIR`, or `--skip-backup REASON` when the data is protected another way) |
-| Reset a built-in account password | `docker compose exec api siraloom reset-password --email …` |
+| Upgrade | see below |
+| Newer reference data | `./siraloomctl fetch-references clinvar`, then *Install a new release* on the page Reference data |
+| Reset a built-in account password | `./siraloomctl reset-password --email …` (`--remove-second-factor` when the phone is lost) |
 
 Set `SIRALOOM_BACKUP_DIR` in `.env` to storage that is not the data disk (a second volume, NFS or a mounted
 object-storage bucket): a backup on the same disk does not survive a disk failure, and `siraloomctl` warns about
 it. Schedule a daily `siraloomctl backup`. Test a
 restore at least once per quarter on a separate machine.
+
+### Upgrade to a new version
+
+Unpack the new package beside the old one and let it take over the installation. **Do not run `install` again**: it is for an
+empty data directory, and it refuses one that already holds a database.
+
+```bash
+tar -xzf siraloom-<new version>.tar.gz
+cd siraloom-<new version>
+sudo ./siraloomctl upgrade-from /path/to/siraloom-<old version>
+```
+
+It loads the images, dumps the database, makes an incremental backup, stops the old version, converts the database and starts
+the new version. Analyses that were running go on afterwards. All data, accounts and settings stay. `--backup-dir DIR` chooses
+another place for the backup; `--skip-backup REASON` is for data that is protected in another way.
+
+If it fails, the old folder is unchanged and its `./siraloomctl start` starts the old version. If the database was already
+converted, restore the dump made before the upgrade. Afterwards run your known samples once and compare. With Apptainer, also
+change the path in the systemd service (section 10).
 
 ## 8. Clinical-use boundary
 
@@ -137,7 +177,8 @@ not a regulatory-cleared diagnostic device. Classification, reportability and
 sign-out are human decisions recorded in the audit trail. Before using any module
 for patient care, your laboratory must validate it for its assay, under its
 accreditation framework (for example CAP/CLIA, ISO 15189 or IVDR in-house
-exemption). The validation documentation in `docs/validation` supports that work.
+exemption). The documents in the folder `validation` support that work.
+Programs of others that are part of SIRALOOM, with their licenses: `THIRD_PARTY_NOTICES.md`.
 
 ## 9. Kubernetes installation (larger laboratories and hospital clusters)
 
