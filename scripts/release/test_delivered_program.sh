@@ -6,7 +6,7 @@ IMAGE="${1:?usage: test_delivered_program.sh <image>}"; ROOT="$(cd "$(dirname "$
 docker run --rm -i ${DOCKER_RUN_OPTIONS:-} --user 0 -v "$ROOT:/repo:ro" --entrypoint bash "$IMAGE" -s <<'INSIDE'
 set -euo pipefail
 # First the image as a laboratory has it, without any file of the repository: every script the program loads is inside.
-cd /app && /usr/local/bin/python - <<'PY'
+cd /app && python - <<'PY'
 import importlib, re
 from pathlib import Path
 from backend.app.domain.data_sources import delivered_script
