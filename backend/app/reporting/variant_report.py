@@ -425,18 +425,21 @@ _SCOPE_CACHE: "OrderedDict[tuple, frozenset[UUID] | None]" = OrderedDict()
 def _cached_candidate_ids(db: Session, analysis: Analysis) -> frozenset[UUID] | None:
     """Candidate scope reused across page requests while its inputs are unchanged.
 
-    The key holds what the scope depends on: analysis status, annotation and population row
-    counts, the effective scope policy and the panel snapshot.
+    The key holds what the scope depends on: the steps of the analysis (only they write annotations and
+    frequencies), the effective scope policy and the panel snapshot. Counting the rows instead took 50 s for the
+    first page of a genome trio, and 3 s for each later one.
     """
-    from sqlalchemy import func
-
     from backend.app.domain.candidate_scope import compute_candidate_scope, effective_scope_configuration
+    from backend.app.infrastructure.db.models import WorkflowStep
 
+    steps = db.execute(select(WorkflowStep.step_id, WorkflowStep.status, WorkflowStep.attempt, WorkflowStep.updated_at)
+                       .where(WorkflowStep.analysis_id == analysis.id).order_by(WorkflowStep.step_id)).all()
+    if not steps:
+        ids = compute_candidate_scope(db, analysis).variant_ids
+        return frozenset(ids) if ids is not None else None
     configuration = effective_scope_configuration(db, analysis)
     key = (
-        str(analysis.id), analysis.status,
-        int(db.scalar(select(func.count()).select_from(Annotation).where(Annotation.analysis_id == analysis.id)) or 0),
-        int(db.scalar(select(func.count()).select_from(PopulationObservation).where(PopulationObservation.analysis_id == analysis.id)) or 0),
+        str(analysis.id), analysis.status, str(analysis.archive or ""), tuple(tuple(map(str, row)) for row in steps),
         json.dumps((configuration or {}).get("candidate_scope"), sort_keys=True, default=str),
         json.dumps((analysis.configuration or {}).get("interpretation_panel"), sort_keys=True, default=str),
     )
