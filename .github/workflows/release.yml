@@ -8,6 +8,10 @@ on:
       version:
         description: "Release version (e.g. 1.0.0-rc1)"
         required: true
+      for_sale:
+        description: Package to be sold (stops at once when the license key is missing)
+        type: boolean
+        default: false
       only_checks:
         description: "The version was built before: only scan it and test the upgrade"
         type: boolean
@@ -26,6 +30,14 @@ jobs:
     timeout-minutes: 150
     outputs: { version: "${{ steps.version.outputs.version }}" }
     steps:
+      - name: License key for a package that is sold
+        if: ${{ inputs.for_sale }}
+        env:
+          KEY: ${{ vars.SIRALOOM_LICENSE_PUBLIC_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::The repository variable SIRALOOM_LICENSE_PUBLIC_KEY is empty"; exit 1; }
+          python3 -c 'import base64,os; k=os.environ["KEY"].strip(); assert len(base64.urlsafe_b64decode(k + "=" * (-len(k) % 4))) == 32' \
+            || { echo "::error::SIRALOOM_LICENSE_PUBLIC_KEY is not a public key of the license page"; exit 1; }
       - uses: actions/checkout@v4
       - name: Make room on the disk
         run: bash scripts/release/free_disk.sh
