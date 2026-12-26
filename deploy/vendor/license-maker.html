@@ -30,7 +30,7 @@ const save=(name,content)=>{const a=document.createElement("a");a.href=URL.creat
 const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const raw=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
 // The same text as Python's json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=True): this is what is signed.
-const ascii=s=>JSON.stringify(s).replace(/[\u007f-\uffff]/g,c=>c==="\u007f"?c:"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
+const ascii=s=>JSON.stringify(s).replace(/[\u007f-\uffff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
 const canonical=v=>Array.isArray(v)?"["+v.map(canonical).join(",")+"]":v&&typeof v==="object"?"{"+Object.keys(v).sort().map(k=>ascii(k)+":"+canonical(v[k])).join(",")+"}":typeof v==="string"?ascii(v):JSON.stringify(v);
 // A 32-byte Ed25519 key in the PKCS #8 envelope that the browser asks for.
 const load=seed=>crypto.subtle.importKey("pkcs8",new Uint8Array([0x30,0x2e,2,1,0,0x30,5,6,3,0x2b,0x65,0x70,4,0x22,4,0x20,...seed]),"Ed25519",true,["sign"]);
