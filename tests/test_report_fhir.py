@@ -40,3 +40,14 @@ def test_final_report_bundle_has_patient_report_and_reportable_variant_only():
 def test_draft_reports_are_not_exported():
     with pytest.raises(ValueError):
         report_bundle(SimpleNamespace(id="r", status="DRAFT", report_version=1, signed_sha256=None), _content())
+
+
+def test_the_bundle_that_is_sent_carries_the_order_and_the_pdf():
+    import base64
+
+    report = SimpleNamespace(id="r1", status="FINAL", report_version=2, signed_sha256="ab" * 32)
+    sent = report_bundle(report, _content(), pdf_bytes=b"%PDF", order={"placer_order_number": "ORD-1", "filler_order_number": "F-7"})
+    resource = sent["entry"][-1]["resource"]
+    assert resource["basedOn"][0]["identifier"]["value"] == "ORD-1"
+    assert "F-7" in [i["value"] for i in resource["identifier"]]
+    assert base64.b64decode(resource["presentedForm"][0]["data"]) == b"%PDF"

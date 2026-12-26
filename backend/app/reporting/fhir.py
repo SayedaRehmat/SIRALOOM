@@ -4,11 +4,13 @@ Laboratories send results to the hospital record (EHR/LIS) as FHIR. The bundle h
 the DiagnosticReport (LOINC 51969-4 Genetic analysis report) and one Observation per reportable
 variant (LOINC 69548-6 Genetic variant assessment) with the standard components: gene studied
 (48018-6), DNA change c.HGVS (48004-6), amino acid change p.HGVS (48005-3), allelic state (53034-5)
-and clinical significance (53037-8). The signed PDF is attached as presentedForm by reference.
+and clinical significance (53037-8). The signed PDF is attached as presentedForm.
 Only FINAL (signed-out) reports are exported.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
@@ -28,7 +30,7 @@ def _text(value: Any) -> dict[str, Any]:
     return {"valueCodeableConcept": {"text": str(value)}}
 
 
-def report_bundle(report: Any, content: dict[str, Any]) -> dict[str, Any]:
+def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | None = None, order: dict[str, Any] | None = None) -> dict[str, Any]:
     if str(report.status) != "FINAL":
         raise ValueError("Only signed-out (FINAL) reports are exported to FHIR")
     rid = str(report.id)
@@ -97,10 +99,19 @@ def report_bundle(report: Any, content: dict[str, Any]) -> dict[str, Any]:
         "result": observation_refs,
         "conclusion": ("No reportable variant." if not observation_refs
                        else f"{len(observation_refs)} reportable variant(s)."),
-        "identifier": [{"system": f"{SIRALOOM}/report", "value": f"{rid}/v{report.report_version}"}],
-        "presentedForm": [{"contentType": "application/pdf", "url": f"/api/v1/reports/{rid}/signed.pdf",
-                           "hash": report.signed_sha256, "title": "Signed report"}] if report.signed_sha256 else [],
+        "identifier": [{"system": f"{SIRALOOM}/report", "value": f"{rid}/v{report.report_version}"},
+                       # the same on a corrected report, so that it replaces the first one
+                       {"type": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v2-0203", "code": "FILL"}]},
+                        "system": f"{SIRALOOM}/case", "value": str((order or {}).get("filler_order_number") or content.get("case_id"))}],
+        "presentedForm": [{"contentType": "application/pdf", "title": "Signed report",
+                           **({"data": base64.b64encode(pdf_bytes).decode("ascii"), "size": len(pdf_bytes),
+                               "hash": base64.b64encode(hashlib.sha1(pdf_bytes, usedforsecurity=False).digest()).decode("ascii")}
+                              if pdf_bytes else {"url": f"/api/v1/reports/{rid}/signed.pdf"})}] if report.signed_sha256 or pdf_bytes else [],
     }
+    placer = (order or {}).get("placer_order_number") or (content.get("order") or {}).get("requisition_id")
+    if placer:   # without the order number the receiving system cannot file the result
+        diagnostic["basedOn"] = [{"type": "ServiceRequest", "identifier": {
+            "type": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v2-0203", "code": "PLAC"}]}, "value": placer}}]
     laboratory = (content.get("laboratory") or {}).get("laboratory_name")
     if laboratory:
         diagnostic["performer"] = [{"display": laboratory}]

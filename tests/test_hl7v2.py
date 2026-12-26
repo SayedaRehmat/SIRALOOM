@@ -106,3 +106,18 @@ def test_draft_report_is_never_sent():
     with pytest.raises(ValueError):
         hl7v2.result_message(report=SimpleNamespace(id=uuid4(), status="DRAFT"), content={}, order={},
                              control_id="R3")
+
+
+def test_a_correction_replaces_the_first_result_and_a_test_order_gets_a_test_result():
+    order = {**hl7v2.order_from_message(hl7v2.parse(OML)), "processing_id": "T"}
+    case_id = uuid4()
+    sent = [hl7v2.parse(hl7v2.result_message(report=SimpleNamespace(id=uuid4(), case_id=case_id, status="FINAL", supersedes_report_id=old, approved_at=None),
+                                             content=_content(), order=order, control_id="R")) for old in (None, uuid4())]
+    assert sent[0].first("OBR").field(3) == sent[1].first("OBR").field(3) == str(case_id)
+    assert [m.first("OBR").field(25) for m in sent] == ["F", "C"]
+    assert sent[0].first("MSH").field(11) == "T"
+
+
+def test_the_medical_record_number_is_taken_from_several_patient_numbers():
+    text = OML.replace("MRN123^^^HOSP^MR", "999-1^^^SSA^SS~MRN123^^^HOSP^MR")
+    assert hl7v2.order_from_message(hl7v2.parse(text))["patient"]["identifier"] == "MRN123"

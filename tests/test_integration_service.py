@@ -232,3 +232,53 @@ def test_a_refused_order_is_accepted_when_sent_again_after_the_correction(db):
     db.commit()
     assert service.receive_hl7_order(db, credential=credential, text=text)[1] == "AA"
     assert service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-5", "MRN-5", code="WGS-NEW"))[1] == 201
+
+
+def test_a_family_order_belongs_to_the_person_it_names(db):
+    """A bundle for a trio also holds the parents. The first person in the list was taken as the patient."""
+    credential, _ = _credential(db)
+    bundle = _fhir("ORD-F", "CHILD")
+    mother = {"resource": {"resourceType": "Patient", "id": "m", "identifier": [{"value": "MOTHER"}], "name": [{"family": "MOTHER"}]}}
+    bundle["entry"].insert(0, mother)
+    assert service.receive_fhir_order(db, credential=credential, bundle=bundle)[1] == 201
+    case = db.scalar(select(Case).where(Case.case_identifier == "ORD-F"))
+    assert case.clinical_context["patient"]["medical_record_number"] == "CHILD"
+    unclear = _fhir("ORD-G", "CHILD")
+    unclear["entry"].insert(0, mother)
+    unclear["entry"][1]["resource"].pop("subject")
+    answer, status = service.receive_fhir_order(db, credential=credential, bundle=unclear)
+    assert status == 422 and "does not say which one" in answer["issue"][0]["diagnostics"]
+
+
+def test_an_updated_order_does_not_erase_what_the_laboratory_entered(db):
+    credential, _ = _credential(db)
+    service.receive_fhir_order(db, credential=credential, bundle=_fhir("ORD-U", "MRN-U"))
+    case = db.scalar(select(Case).where(Case.case_identifier == "ORD-U"))
+    case.clinical_context = {**case.clinical_context, "patient": {**case.clinical_context["patient"], "date_of_birth": "2020-02-03", "sex": "FEMALE"}}
+    db.commit()
+    update = _fhir("ORD-U", "MRN-U", reason="Ataxia")
+    update["entry"][1]["resource"]["birthDate"] = "2020"   # a year alone is not a birth date
+    answer, status = service.receive_fhir_order(db, credential=credential, bundle=update)
+    assert status == 201 and "birth date" in answer["issue"][0]["diagnostics"]
+    db.refresh(case)
+    assert case.clinical_context["patient"]["date_of_birth"] == "2020-02-03" and case.clinical_context["patient"]["sex"] == "FEMALE"
+    assert case.clinical_context["clinical_indication"] == "Ataxia"
+
+
+@pytest.mark.parametrize("change, reason", [
+    (lambda b: b["entry"][1]["resource"].update(identifier=[{"value": ["MRN"]}]), "Patient.identifier must be text"),
+    (lambda b: b["entry"][1]["resource"].update(identifier=[]), "Patient.identifier"),
+    (lambda b: b["entry"][1]["resource"]["name"][0].update(family="A\x00B"), "NUL"),
+])
+def test_a_fhir_order_with_a_wrong_value_is_refused_with_its_name(db, change, reason):
+    credential, _ = _credential(db)
+    bundle = _fhir("ORD-W", "MRN-W")
+    change(bundle)
+    answer, status = service.receive_fhir_order(db, credential=credential, bundle=bundle)
+    assert status == 422 and reason in answer["issue"][0]["diagnostics"]
+
+
+def test_an_hl7_message_with_nul_characters_is_refused(db):
+    credential, _ = _credential(db)
+    ack, code = service.receive_hl7_bytes(db, credential=credential, data=OML.encode("utf-16"))
+    assert code == "AR"

@@ -32,3 +32,13 @@ def test_findings_without_class_or_hgvs_are_listed_as_skipped_and_no_patient_dat
     assert out["submission"]["clinvarSubmission"] == []
     assert [s["reason"] for s in out["summary"]["skipped"]] == ["no final ACMG class", "no HGVS"]
     assert "X" not in json.dumps(out["submission"])
+
+
+def test_a_healthy_person_is_not_submitted_as_affected():
+    def status(**content):
+        out = build_submission([{"approved_at": "2026-12-10", "content": {"findings": [_finding("k", "PATHOGENIC")], **content}}])
+        return out["submission"]["clinvarSubmission"][0]["observedIn"][0]["affectedStatus"]
+
+    assert status() == "unknown"
+    assert status(phenotype_context=[{"phenotype_status": "PRESENT"}]) == "yes"
+    assert status(pedigree_context={"members": [{"is_proband": True, "affected_status": "UNAFFECTED"}]}) == "no"

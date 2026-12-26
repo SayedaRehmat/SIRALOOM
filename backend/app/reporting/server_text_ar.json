@@ -97,6 +97,10 @@
    "قواعد التفسير"
   ],
   [
+   "^The text holds a character that cannot be stored\\..*$",
+   "يحتوي النص على رمز لا يمكن حفظه. ينتج ذلك غالبًا عن النسخ من برنامج آخر: اكتب هذا النص من جديد أو الصقه نصًا عاديًا."
+  ],
+  [
    "^(?:No clinical findings are recorded for this patient|No resolved PRESENT, ABSENT, or EXCLUDED patient terms are available)\\.$",
    "لم تُسجَّل علامات سريرية لهذا المريض."
   ],

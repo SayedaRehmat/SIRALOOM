@@ -22,6 +22,15 @@ def _hgvs(finding: dict[str, Any]) -> str | None:
     return hgvs.get("c_mane_refseq") or hgvs.get("c") or hgvs.get("coding")
 
 
+def _affected(content: dict[str, Any]) -> str:
+    """Whether the person tested has the disease, as recorded in the case; a healthy person tested is not "yes"."""
+    proband = next((m for m in (content.get("pedigree_context") or {}).get("members") or [] if m.get("is_proband")), {})
+    recorded = {"AFFECTED": "yes", "UNAFFECTED": "no"}.get(str(proband.get("affected_status") or "").upper())
+    if recorded:
+        return recorded
+    return "yes" if any(p.get("phenotype_status") == "PRESENT" for p in content.get("phenotype_context") or []) else "unknown"
+
+
 def build_submission(reports: list[dict[str, Any]]) -> dict[str, Any]:
     """``reports``: [{"report_id", "approved_at" (date or ISO string), "content": content_json}] newest first."""
     items: dict[str, dict[str, Any]] = {}
@@ -50,7 +59,7 @@ def build_submission(reports: list[dict[str, Any]]) -> dict[str, Any]:
                     **({"comment": "ACMG/AMP criteria: " + ", ".join(criteria)} if criteria else {}),
                 },
                 "conditionSet": {"condition": [{"name": name} for name in conditions] or [{"name": "not provided"}]},
-                "observedIn": [{"affectedStatus": "yes", "alleleOrigin": "germline", "collectionMethod": "clinical testing"}],
+                "observedIn": [{"affectedStatus": _affected(report.get("content") or {}), "alleleOrigin": "germline", "collectionMethod": "clinical testing"}],
                 "variantSet": {"variant": [{"hgvs": hgvs, **({"gene": [{"symbol": finding["gene"]}]} if finding.get("gene") else {})}]},
             }
     return {"submission": {"assertionCriteria": ACMG_2015, "clinvarSubmission": list(items.values())},
