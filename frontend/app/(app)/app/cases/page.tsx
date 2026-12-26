@@ -79,6 +79,12 @@ export default function Cases() {
   const { language, t } = useLanguage();
   const [step, setStep] = useState(0);
   const [intakeOpen, setIntakeOpen] = useState(false);
+  // The intake has the same address as the list: "Cases" in the menu must lead back to the list.
+  useEffect(() => {
+    const back = (event: Event) => { if ((event as CustomEvent).detail === "/app/cases") setIntakeOpen(false); };
+    window.addEventListener("siraloom:menu", back);
+    return () => window.removeEventListener("siraloom:menu", back);
+  }, []);
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [loadingCases, setLoadingCases] = useState(false);
   const [caseIdentifier, setCaseIdentifier] = useState("");
