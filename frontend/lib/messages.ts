@@ -1587,6 +1587,9 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "license.licensedTo"
+  | "license.testCopy"
+  | "license.none"
   | "review.classNeedsPerson"
   | "workspace.fileBeingMade"
   | "workspace.openReviewSteps"
@@ -2709,6 +2712,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "license.licensedTo": "Licensed to",
+    "license.testCopy": "Test copy, not for patients",
+    "license.none": "No valid license: new analyses cannot start",
     "review.classNeedsPerson": "The accepted criteria do not give one class. Choose the class yourself and give the reason; then it can be approved.",
     "workspace.fileBeingMade": "The file with all variants is being made and is saved when it is complete. An exome takes about a minute, a genome an hour or longer. Keep this page open.",
     "workspace.openReviewSteps": "Open the review of this variant",
@@ -5188,6 +5194,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "license.licensedTo": "مرخَّص لـ",
+    "license.testCopy": "نسخة اختبار، ليست للمرضى",
+    "license.none": "لا يوجد ترخيص صالح: لا يمكن بدء تحاليل جديدة",
     "review.classNeedsPerson": "المعايير المقبولة لا تعطي تصنيفًا واحدًا. اختر التصنيف بنفسك واذكر السبب؛ بعد ذلك يمكن اعتماده.",
     "workspace.fileBeingMade": "يجري إعداد الملف الذي يضم جميع المتغيرات ويُحفظ عند اكتماله. يستغرق ذلك نحو دقيقة للإكسوم وساعة أو أكثر للجينوم. أبقِ هذه الصفحة مفتوحة.",
     "workspace.openReviewSteps": "فتح مراجعة هذا المتغير",

@@ -13,8 +13,10 @@ uv run siraloom license keygen --private-key-out ~/siraloom-license-signing.key
 - **Back up the private key offline.** Losing it means you cannot issue renewals;
   leaking it means anyone can forge licenses.
 - Store the printed `LICENSE_PUBLIC_KEY=…` value as the GitHub repository variable
-  `SIRALOOM_LICENSE_PUBLIC_KEY`. The release workflow places it in every bundle, and
-  the installer writes it into the customer's `.env`.
+  `SIRALOOM_LICENSE_PUBLIC_KEY`. The release workflow seals it inside the program before
+  the program is compiled. It is not in the customer's settings file, so the customer cannot replace it.
+- **A package that was built without this key is a test package.** It works without a license, and every page and every
+  report says "test copy, not for patients". Never sell it.
 
 ## Issue a license
 
@@ -44,16 +46,31 @@ uv run siraloom license keygen --private-key-out ~/siraloom-license-signing.key
 `--modules '*'` licenses every installed module. List module IDs to sell modules
 separately. `siraloom modules` prints the installed module IDs.
 
-**Enforcement:** with `LICENSE_ENFORCEMENT=enforce`, an invalid, expired or missing
-license blocks only *new analyses*. Existing records, reports and audit data always
+**Enforcement:** a package with the key always enforces the license, whatever the settings file says. An invalid,
+expired or missing license blocks only *new analyses*, in the web service and again in the worker. An analysis that was
+started under a valid license is always finished. Existing records, reports and audit data always
 remain accessible. Never change that, because clinical records must stay retrievable.
+
+## What protects the program
+
+| Protection | How it works | What it does not do |
+|---|---|---|
+| Private repository | Only the owner and invited people see the source text | |
+| License sealed in the program | Signed for one installation, with an end date | An exact copy of a whole server, with its license, also runs |
+| Compiled program | `scripts/release/protect_code.py` turns it into machine code; the package has no source text of it. The build stops if any is left | A skilled person with much time can still change it |
+| Name of the laboratory | On every page and at the foot of every report page, from the signed license | |
+| Updates | An expired license starts no new analysis, also not in a newer version. Send download links only to paying laboratories | |
+| Contract | [Draft for your lawyer](LICENSE_AGREEMENT_DRAFT.md) | It is not legal advice |
+
+Database migrations, settings files and the installation scripts are delivered as readable text: the hospital's IT
+department must be able to check what they do.
 
 ## Build a release
 
 Push a tag `vX.Y.Z` (or run the **SIRALOOM release bundle** workflow manually). The
 workflow builds the API, worker and web images and packages
 `siraloom-X.Y.Z.tar.gz`. The bundle contains the installer, the Compose definition,
-the reverse proxy configuration, the license public key and the offline image
+the reverse proxy configuration and the offline image
 archive. Attach it to the GitHub release, or deliver it to air-gapped customers on
 encrypted media together with the `.sha256` checksum.
 

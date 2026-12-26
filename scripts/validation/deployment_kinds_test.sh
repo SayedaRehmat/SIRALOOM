@@ -68,7 +68,7 @@ spec: { accessModes: [ReadWriteMany], storageClassName: "", resources: { request
 YAML
   done
   HELM=(helm upgrade --install siraloom "$W/siraloom-$V/helm/siraloom" -n $NS --set image.tag="$V" --set ingress.host=$HOST
-    --set licensing.enforcement=warn --set storage.data.existingClaim=siraloom-data --set storage.references.existingClaim=siraloom-references
+    --set storage.data.existingClaim=siraloom-data --set storage.references.existingClaim=siraloom-references
     --set worker.concurrency=4 --set worker.partitionCpuCapacity=8 --set worker.partitionMemoryMb=16384 --set worker.replicas=2 --wait --timeout 15m)
   "${HELM[@]}" || { $K get pods -o wide; $K get events --sort-by=.lastTimestamp | tail -15; $K logs -l app=siraloom-siraloom-api --all-containers --tail=20; fail "helm install"; return; }
   $K get pods -o wide
@@ -107,7 +107,7 @@ apptainer_kind() {
   mkdir -p "$D/tmp"; chown $U "$D/tmp"
   as "./siraloomctl load images/siraloom-images-$V.tar.gz" 2>&1 | tail -3
   as "./siraloomctl install < /dev/null" 2>&1 | tail -6
-  as "sed -i s/^LICENSE_ENFORCEMENT=.*/LICENSE_ENFORCEMENT=warn/ .env && ./siraloomctl stop && ./siraloomctl start" 2>&1 | tail -3
+  as "./siraloomctl stop && ./siraloomctl start" 2>&1 | tail -3
   as "./siraloomctl status"
   local PSQL="sudo -u $U -H bash -c 'cd $P && ./apptainer-engine exec -T postgres psql -U siraloom -d siraloom -Atq'"
   bash -c "$PSQL" < "$W/setup.sql" > "$W/apptainer-setup.log" 2>&1 || { tail -5 "$W/apptainer-setup.log"; fail "apptainer: settings not loaded"; return; }

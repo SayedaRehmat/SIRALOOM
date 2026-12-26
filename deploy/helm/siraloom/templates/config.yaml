@@ -23,8 +23,6 @@ data:
   {{- end }}
   ORGANIZATION_SELF_SIGNUP_ENABLED: "false"
   ORGANIZATION_FIRST_BOOTSTRAP_ENABLED: "true"
-  LICENSE_ENFORCEMENT: {{ .Values.licensing.enforcement | quote }}
-  LICENSE_PUBLIC_KEY: {{ .Values.licensing.publicKey | quote }}
   LICENSE_FILE: /etc/siraloom/license/license.json
   INSTALLATION_ID: {{ .Values.licensing.installationId | default $kept | default uuidv4 | quote }}
   REPORT_INDEPENDENT_SIGNOUT_REQUIRED: {{ .Values.policy.independentSignout | quote }}

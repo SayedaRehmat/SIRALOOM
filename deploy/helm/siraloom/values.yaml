@@ -23,8 +23,6 @@ identity:
     requireVerifiedEmail: true
 
 licensing:
-  enforcement: enforce          # enforce | warn | off
-  publicKey: ""                 # vendor license verification key (public)
   installationId: ""            # leave empty to generate once
   existingLicenseSecret: ""     # Secret with key license.json (create after activation)
 

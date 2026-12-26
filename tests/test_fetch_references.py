@@ -96,6 +96,7 @@ def test_the_files_are_those_that_the_page_reference_data_finds(tmp_path):
     assert {s.key for s in ds.SOURCES if s.need == "REQUIRED"} - {"clingen_rules"} <= required
 
 
+@pytest.mark.needs_source
 def test_the_fields_kept_from_gnomad_are_all_that_siraloom_reads():
     provider = "".join(p.read_text() for p in (ROOT / "backend/app").rglob("*.py"))
     for field in ("AC_grpmax", "AF_grpmax", "fafmax_faf95_max", "AC_mid"):

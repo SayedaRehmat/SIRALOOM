@@ -48,6 +48,7 @@ line-length = 100
 pythonpath = ["."]
 asyncio_mode = "auto"
 markers = [
+  "needs_source: reads the source text of the program, which a package does not have",
   "integration: requires an external service or validates production database concurrency",
 ]
 

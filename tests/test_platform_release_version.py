@@ -1,6 +1,9 @@
 import importlib
 
+import pytest
 
+
+@pytest.mark.needs_source
 def test_release_build_stamps_platform_and_module_version(monkeypatch):
     import backend.app.platform as platform
     import backend.app.platform.modules as modules

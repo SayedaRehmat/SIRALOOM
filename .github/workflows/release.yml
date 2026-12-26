@@ -36,6 +36,8 @@ jobs:
         env:
           SIRALOOM_LICENSE_PUBLIC_KEY: ${{ vars.SIRALOOM_LICENSE_PUBLIC_KEY }}
         run: deploy/build-release.sh "${{ steps.version.outputs.version }}"
+      - name: All tests on the compiled program inside the worker image
+        run: bash scripts/release/test_delivered_program.sh "siraloom/siraloom-worker:${{ steps.version.outputs.version }}"
       - name: Smoke-test bundle contents
         run: |
           v="${{ steps.version.outputs.version }}"
@@ -71,6 +73,13 @@ jobs:
           sudo ./siraloomctl restart
           curl -skf --retry 20 --retry-all-errors --retry-delay 3 https://localhost/api/v1/platform | grep -E '"setup_required": ?false'
           echo "PASS  named server; the laboratory is still there after the restart"
+          # With the key of SIRALOOM in the program, the settings file of the server cannot switch the license off.
+          if [ -n "${{ vars.SIRALOOM_LICENSE_PUBLIC_KEY }}" ]; then
+            printf 'LICENSE_ENFORCEMENT=off\nLICENSE_PUBLIC_KEY=\n' | sudo tee -a .env > /dev/null
+            sudo ./siraloomctl restart
+            sudo ./siraloomctl license status | tee /dev/stderr | grep -q '"enforcement": "enforce"'
+            echo "PASS  the license check cannot be switched off in the settings"
+          fi
           # The LIMS: another computer (its own network namespace) with its own address, on an encrypted line.
           sudo ip netns add lims && sudo ip link add lims0 type veth peer name lims1 netns lims
           sudo ip addr add 10.99.0.1/24 dev lims0 && sudo ip link set lims0 up

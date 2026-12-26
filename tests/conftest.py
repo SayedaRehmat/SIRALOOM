@@ -19,6 +19,20 @@ os.environ.setdefault("REPORT_PATIENT_IDENTIFICATION_REQUIRED", "false")
 os.environ.setdefault("CLINVAR_INDEX_AT_QUALIFICATION", "false")
 
 from backend.app.main import app  # noqa: E402, I001
+from backend.app.platform import license as platform_license  # noqa: E402
+
+# These tests also run on the compiled program of a package (scripts/release/test_delivered_program.sh). There the license
+# key is sealed; the tests start from the state of a development copy and seal it themselves where that is the subject.
+platform_license.SEALED_KEY, platform_license.TEST_PACKAGE = "", False
+
+
+def pytest_collection_modifyitems(items):
+    if (Path(__file__).resolve().parents[1] / "backend/app/main.py").exists():
+        return
+    for item in items:
+        if "needs_source" in item.keywords:
+            item.add_marker(pytest.mark.skip(reason="a package has no source text"))
+
 
 @pytest.fixture
 def client():

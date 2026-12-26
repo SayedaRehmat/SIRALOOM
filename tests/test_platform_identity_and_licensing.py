@@ -1,4 +1,5 @@
 """Infrastructure-independent identity, platform module registry and licensing."""
+import json
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -318,7 +319,6 @@ def test_license_enforcement_blocks_only_new_work(tmp_path, monkeypatch):
     assert error.value.status_code == 402
     assert "Existing records remain accessible" in error.value.detail
 
-    import json
     path = tmp_path / "license.json"
     path.write_text(json.dumps(_license(private)))
     monkeypatch.setattr(settings, "license_file", str(path))
@@ -338,3 +338,62 @@ def test_unset_provider_keeps_existing_hosted_firebase_deployments(monkeypatch):
     assert settings.normalized_auth_provider == "firebase"
     monkeypatch.setattr(settings, "auth_provider", "oidc")
     assert settings.normalized_auth_provider == "oidc"
+
+
+def _installed(monkeypatch, tmp_path, document, *, sealed="", enforcement="off", key=None):
+    path = tmp_path / "license.json"
+    path.write_text(json.dumps(document) if document else "")
+    monkeypatch.setattr(platform_license, "SEALED_KEY", sealed)
+    monkeypatch.setattr(settings, "license_public_key", key)
+    monkeypatch.setattr(settings, "installation_id", "inst-1")
+    monkeypatch.setattr(settings, "license_file", str(path) if document else None)
+    monkeypatch.setattr(settings, "license_enforcement", enforcement)
+
+
+def test_a_package_keeps_its_license_check_whatever_the_settings_file_says(tmp_path, monkeypatch):
+    """LICENSE_ENFORCEMENT=off, or the key of somebody else, in the settings file of the server switched the check off."""
+    private, public = platform_license.generate_keypair()
+    forged_private, forged_public = platform_license.generate_keypair()
+    _installed(monkeypatch, tmp_path, None, sealed=public, enforcement="off")
+    assert platform_license.current_license_state().enforcement == "enforce"
+    with pytest.raises(HTTPException):
+        platform_license.require_module_license("germline-variant-interpretation")
+    _installed(monkeypatch, tmp_path, _license(forged_private), sealed=public, key=forged_public)
+    assert platform_license.current_license_state().status == "INVALID"
+    _installed(monkeypatch, tmp_path, _license(private), sealed=public)
+    assert platform_license.require_module_license("germline-variant-interpretation").status == "VALID"
+
+
+def test_the_worker_checks_the_license_too_and_finishes_what_was_started_in_time(tmp_path, monkeypatch):
+    private, public = platform_license.generate_keypair()
+    now = datetime.now(timezone.utc)
+    check = platform_license.require_license_for_work
+    _installed(monkeypatch, tmp_path, None, sealed=public)
+    with pytest.raises(platform_license.LicenseError, match="no valid license"):
+        check("germline-variant-interpretation", now)
+    _installed(monkeypatch, tmp_path, _license(private, days=-2, valid_from=(now - timedelta(days=10)).isoformat()), sealed=public)
+    started = now - timedelta(days=5)
+    check("germline-variant-interpretation", started)
+    check("germline-variant-interpretation", started.replace(tzinfo=None))
+    with pytest.raises(platform_license.LicenseError):
+        check("germline-variant-interpretation", now)
+    _installed(monkeypatch, tmp_path, None)      # development: no key, no check
+    check("germline-variant-interpretation", now)
+
+
+def test_every_report_page_names_the_laboratory_of_the_license(tmp_path, monkeypatch):
+    from backend.app.reporting.service import _page_mark_css
+
+    private, public = platform_license.generate_keypair()
+    _installed(monkeypatch, tmp_path, _license(private), sealed=public)
+    mark = platform_license.license_mark()
+    assert mark["kind"] == "LICENSED" and mark["licensee"] == "Example Hospital"
+    assert 'content:"SIRALOOM licensed to Example Hospital · License ' in _page_mark_css(mark)
+    assert _page_mark_css({**mark, "licensee": 'A"; } </style><script>'}).count('"') == 4   # the text and the font name
+    assert "</style" not in _page_mark_css({**mark, "licensee": "A</style>"})
+    _installed(monkeypatch, tmp_path, None, sealed=public)
+    assert "without a valid license" in _page_mark_css(platform_license.license_mark())
+    _installed(monkeypatch, tmp_path, None)
+    assert platform_license.license_mark() is None and _page_mark_css(None) == ""
+    monkeypatch.setattr(platform_license, "TEST_PACKAGE", True)
+    assert "test copy" in _page_mark_css(platform_license.license_mark())

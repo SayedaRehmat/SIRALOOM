@@ -389,9 +389,9 @@ def iter_variant_rows(db: Session, analysis_id: UUID, *, batch: int = 2000) -> I
         db.expunge_all()
 
 
-def stream_csv(db: Session, analysis_id: UUID) -> Iterator[bytes]:
+def stream_csv(db: Session, analysis_id: UUID, *, batch: int = 2000) -> Iterator[bytes]:
     yield render_csv([])
-    for rows in iter_variant_rows(db, analysis_id):
+    for rows in iter_variant_rows(db, analysis_id, batch=batch):
         yield render_csv(rows, header=False)
 
 

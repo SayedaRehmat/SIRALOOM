@@ -91,7 +91,8 @@ sudo ./siraloomctl license install license.json
 ```
 
 Without a valid license, the application stays fully accessible. Only *starting
-new analyses* is disabled. Your records, reports and audit trail are never locked.
+new analyses* is disabled. Your records, reports and audit trail are never locked. An analysis that was started before the
+license ended is finished. The name in the license stands in the menu and at the foot of each report page.
 
 ## 5. Reference data
 

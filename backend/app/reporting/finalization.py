@@ -68,6 +68,8 @@ def _verify_report_source_snapshot(db: Session, report: Report, content: dict) -
         # These change as a normal consequence of generating/signing a report.
         projection.pop("generated_at", None)
         projection.pop("audit_summary", None)
+        # A license renewed between draft and signature changes nothing in the result.
+        projection.pop("software_license", None)
         # Who generated the draft is recorded at generation; rebuilding has no actor.
         projection.pop("prepared_by", None)
         projection.pop("comment", None)

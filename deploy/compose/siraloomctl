@@ -187,10 +187,8 @@ ORGANIZATION_SELF_SIGNUP_ENABLED=false
 # Open until the first laboratory is created through /setup, then closes automatically.
 ORGANIZATION_FIRST_BOOTSTRAP_ENABLED=true
 
-LICENSE_ENFORCEMENT=enforce
 # Independent sign-out: the report signatory must differ from the person who prepared it.
 REPORT_INDEPENDENT_SIGNOUT_REQUIRED=true
-LICENSE_PUBLIC_KEY=$(cat "$HERE/license-public-key" 2>/dev/null || echo "")
 
 ARTIFACT_ROOT=/data/siraloom/artifacts
 RESOURCE_CACHE_ROOT=/data/siraloom/resource-cache

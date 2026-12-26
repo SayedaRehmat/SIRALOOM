@@ -14,6 +14,7 @@ import { repeatReadsAfterNetworkBreak } from "../lib/network-retry";
 import { Brand } from "./brand";
 import { CaseBar } from "./case-bar";
 import { LanguageSwitcher } from "./language-switcher";
+import { LicenseMark } from "./license-mark";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -150,6 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/app/account" className={isActive("/app/account") ? "text-button active" : "text-button"}>{t("account.title")}</Link>
           <a className="text-button" href={`/manual/${language}.html`} target="_blank" rel="noreferrer">{t("nav.manual")}</a>
           <button className="text-button" onClick={handleSignOut}>{t("nav.signOut")}</button>
+          <LicenseMark active={backendSession === "ACTIVE"} />
         </div>
       </aside>
       <main className="app-content">

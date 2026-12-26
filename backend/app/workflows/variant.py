@@ -2004,6 +2004,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
         if not analysis:
             raise RuntimeError(f"Analysis not found: {analysis_id}")
 
+        from backend.app.platform.license import require_license_for_work
+
+        require_license_for_work("germline-variant-interpretation", analysis.created_at)
+
         case = db.get(Case, analysis.case_id)
         if case is None:
             raise RuntimeError(f"Analysis case not found: {analysis.case_id}")
