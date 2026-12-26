@@ -1587,6 +1587,9 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "generalRules.score"
+  | "generalRules.scoreInstalled"
+  | "generalRules.scoreMissing"
   | "dataSources.askPublishers"
   | "dataSources.asking"
   | "dataSources.nothingNewer"
@@ -2731,6 +2734,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "generalRules.score": "Prediction score for PP3 and BP4 (one for all genes)",
+    "generalRules.scoreInstalled": "installed",
+    "generalRules.scoreMissing": "not installed: PP3 and BP4 would stay with the reviewer",
     "dataSources.askPublishers": "Look for new releases",
     "dataSources.asking": "Asking the publishers…",
     "dataSources.nothingNewer": "The publishers offer nothing newer than what you use.",
@@ -5232,6 +5238,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "generalRules.score": "درجة التنبؤ لمعياري PP3 وBP4 (واحدة لكل الجينات)",
+    "generalRules.scoreInstalled": "مثبتة",
+    "generalRules.scoreMissing": "غير مثبتة: يبقى PP3 وBP4 للمراجع",
     "dataSources.askPublishers": "ابحث عن إصدارات جديدة",
     "dataSources.asking": "جارٍ سؤال الناشرين…",
     "dataSources.nothingNewer": "لا يوجد لدى الناشرين ما هو أحدث مما تستخدمه.",

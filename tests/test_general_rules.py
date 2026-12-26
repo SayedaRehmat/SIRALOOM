@@ -49,3 +49,25 @@ def test_the_approved_rules_can_be_put_in_use_with_the_folders_of_the_package(mo
     assert not ask(f"{own}/VEP/x.tar.gz") and not ask("/data/siraloom/resource-cache/org-2/data-source-setup/x.json") and not ask("/etc/passwd")
     assert ask(f"{own}/ref.fa", "REFERENCE_PACKAGE", to=f"{own}/ref.fa") and not ask(f"{own}/other.fa", "REFERENCE_PACKAGE", to=f"{own}/ref.fa")
     assert not ask(f"{own}/data-source-setup/../../../secret", org="org-1")
+
+
+def test_alphamissense_has_its_own_published_limits_and_is_read_by_the_evaluator():
+    """The free download brings AlphaMissense and not REVEL; with REVEL's rule PP3 and BP4 were never applied (N241)."""
+    from types import SimpleNamespace
+
+    from backend.app.acmg.evaluators import evaluate_pp3_bp4
+    from backend.app.domain.settings_consistency import check_specifications
+
+    rules = _all(predictor="AlphaMissense")
+    # Bergquist et al. 2025, Table 1; the 3-point intervals belong to Moderate in the guideline in force.
+    assert [(i["strength"], i.get("minimum_score"), i.get("maximum_score")) for i in rules["PP3"]["intervals"]] == [
+        ("SUPPORTING", 0.792, 0.906), ("MODERATE", 0.906, 0.99), ("STRONG", 0.99, None)]
+    assert [(i["strength"], i.get("minimum_score"), i.get("maximum_score")) for i in rules["BP4"]["intervals"]] == [
+        ("MODERATE", None, 0.099), ("SUPPORTING", 0.099, 0.169)]
+    spec = SimpleNamespace(specification_id="G", version="1", criteria=rules)
+    missing = lambda installed: {i["where"] for i in check_specifications([spec], installed, True) if i["code"] == "PREDICTOR_NOT_INSTALLED"}  # noqa: E731
+    assert "G 1 PP3" not in missing({"AlphaMissense"}) and {"G 1 PP3", "G 1 BP4"} <= missing({"REVEL"})
+    for score, criterion, strength in ((0.7915, "PP3", None), (0.85, "PP3", "SUPPORTING"), (0.98, "PP3", "MODERATE"), (0.995, "PP3", "STRONG"),
+                                       (0.05, "BP4", "MODERATE"), (0.15, "BP4", "SUPPORTING"), (0.17, "BP4", None)):
+        result = evaluate_pp3_bp4({"alphamissense": score}, profile=rules, criterion=criterion)
+        assert (result.applicable, result.strength if result.applicable else None) == (strength is not None, strength), (score, result)
