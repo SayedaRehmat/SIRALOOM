@@ -32,6 +32,13 @@ from backend.app.infrastructure.db.models import (
 )
 
 
+# What a laboratory calls each kind of data; the codes stay in the records.
+CAPABILITY_NAMES = {
+    "REFERENCE_PACKAGE": "reference genome", "ANNOTATION_ENGINE": "annotation (VEP)", "POPULATION": "population frequencies (gnomAD)",
+    "CLINICAL_DATABASE": "ClinVar", "PHENOTYPE_ONTOLOGY": "Human Phenotype Ontology", "ACMG_SPECIFICATION": "ACMG rules",
+}
+
+
 class ResourceProfileResolutionError(ValueError):
     pass
 
@@ -558,8 +565,8 @@ def resolve_analysis_resource_profile(
                 )
             else:
                 message = (
-                    f"No active resource satisfies {requirement.capability} "
-                    f"for profile {profile.profile_id}."
+                    f"Not installed or not yet approved: {CAPABILITY_NAMES.get(requirement.capability, requirement.capability)}. "
+                    "Open Reference data; the laboratory director approves each source there."
                 )
             issues.append(ResourceResolutionIssue(
                 requirement.capability, requirement.required, code, message, len(qualified_candidates)

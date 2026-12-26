@@ -178,3 +178,20 @@ def test_order_priority(value, expected):
     from backend.app.integration.service import case_priority_of_order
 
     assert case_priority_of_order(value) == expected
+
+
+def test_a_reviewed_case_does_not_wait_behind_the_new_ones(db):
+    """100 exomes were waiting; a case whose review was finished stood behind them and could not be reported for hours."""
+    from backend.app.infrastructure.db.models import WorkflowStep
+
+    lab, account, person = Lab(db), uuid4(), uuid4()
+    for i in range(HANDED_OVER_AHEAD):
+        lab.case(account, person, f"handed{i}", dispatch="PUBLISHED")
+    waiting = lab.case(account, person, "new")
+    reviewed = lab.case(account, person, "reviewed")
+    db.add(WorkflowStep(id=uuid4(), analysis_id=reviewed.id, step_id="build_evidence", step_order=5, status="SUCCEEDED", attempt=1,
+                        input_artifacts=[], output_artifacts=[], metadata_json={}))
+    db.commit()
+    assert must_wait_for_turn(db, waiting) and not must_wait_for_turn(db, reviewed)
+    chosen = {lab.names[db.get(AnalysisDispatch, d).analysis_id] for d in next_dispatches(db)}
+    assert chosen == {"reviewed"}

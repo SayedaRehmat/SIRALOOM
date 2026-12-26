@@ -79,6 +79,7 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
   const [familyReviewNote, setFamilyReviewNote] = useState("");
   const [completionNote, setCompletionNote] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);   // typing before the saved values arrive would be overwritten by them
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -127,7 +128,7 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
     } catch (err) {
       setError(err instanceof Error ? err.message : t("clinicalIntake.loadFailed"));
     } finally {
-      setLoading(false);
+      setLoading(false); setLoaded(true);
     }
   }, [apiFetch, caseId, applyRevision]);
 
@@ -214,6 +215,7 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
       {error && <p className="danger-text" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
 
+      <fieldset className="plain-fieldset" disabled={!loaded}>
       <div className="clinical-card">
         <h4>{t("clinicalIntake.referralContext")}</h4>
         <div className="m10-form-grid">
@@ -338,6 +340,7 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
         </div>
       </div>
 
+      </fieldset>
       <details className="clinical-card">
         <summary>{t("clinicalIntake.history")} ({history.length})</summary>
         {history.length === 0 ? <p className="quiet">{t("clinicalIntake.noHistory")}</p> : (

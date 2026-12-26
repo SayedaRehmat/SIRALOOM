@@ -4,6 +4,7 @@ import csv
 import io
 import json
 from collections import OrderedDict
+from collections.abc import Iterator
 from uuid import UUID
 from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
 from sqlalchemy import select
@@ -228,16 +229,17 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     # read as the few columns the report uses.
     summary_by_variant: dict[UUID, dict[str, object]] = {}
     annotation_stream = db.execute(
-        select(Annotation.variant_id, Annotation.payload, Annotation.scope_facts)
+        # Without the tool's raw output, which is as large as everything else together.
+        select(Annotation.variant_id, Annotation.payload["normalized"], Annotation.scope_facts, Annotation.sample_call["zygosity"].as_string())
         .where(Annotation.analysis_id == analysis_id, *_only(Annotation.variant_id, variant_ids))
         # Deterministic "first annotation" per variant, shared with the table filters; a whole analysis in stored order.
         .order_by(*(() if variant_ids is None else (Annotation.variant_id,)), Annotation.created_at, Annotation.id)
         .execution_options(yield_per=50)
     )
-    for variant_id, payload, facts in annotation_stream:
+    for variant_id, normalized, facts, zygosity in annotation_stream:
         if variant_id in summary_by_variant:
             continue
-        normalized = (payload or {}).get("normalized") or {}
+        normalized = normalized or {}
         gene, transcript, consequence, protein_change = annotation_display_fields(normalized)
         summary_by_variant[variant_id] = {
             "gene": gene, "transcript": transcript, "consequence": consequence, "protein_change": protein_change,
@@ -249,6 +251,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
             "other_reason": any(facts.get(name) for name in OTHER_REASONS) if isinstance(facts, dict) else False,
             "gene_alternatives": _gene_alternatives(normalized, gene),
             "genes": _variant_genes(normalized),
+            "no_call": zygosity == "NO_CALL",
             "known_disease": bool(facts.get(KNOWN_DISEASE)) if isinstance(facts, dict) else False,
             "effect": normalized.get("effect") or normalized.get("consequence") or normalized.get("most_severe_consequence") or "",
         }
@@ -346,6 +349,8 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
         summary = summary_by_variant.get(vid) or {}
         reason = scope_reason(mode, threshold, str(summary.get("effect") or ""), frequency.get(vid),
                               set(summary.get("genes") or ()), panel, bool(summary.get("known_disease")), bool(summary.get("other_reason")))
+        if reason is None and mode != "ALL_VARIANTS" and summary.get("no_call") and not summary.get("known_disease"):
+            reason = "NO_CALLED_GENOTYPE"
         row["utr_chosen"] = reason is None and mode == UTR_MODE and is_utr(summary.get("effect"))
         row["interpretation_scope"] = "IN_SCOPE" if reason is None else f"OUT_OF_SCOPE_{reason}"
     # The laboratory's own history of each variant (prior signed classifications, other cases carrying it).
@@ -361,16 +366,52 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     return rows
 
 
-def render_csv(rows: list[dict[str, object]]) -> bytes:
+def variant_count(db: Session, analysis_id: UUID) -> int:
+    order = _manifest_order(db, analysis_id)
+    if order is not None:
+        return len(order)
+    return len(set(db.scalars(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id))))
+
+
+def iter_variant_rows(db: Session, analysis_id: UUID, *, batch: int = 2000) -> Iterator[list[dict[str, object]]]:
+    """The rows of all variants, a part at a time and in the order of the file: a genome has five million of them."""
+    from backend.app.infrastructure.db.bulk import chunks
+
+    order = _manifest_order(db, analysis_id)
+    if order is None:   # an analysis without a list of its records
+        rows = build_variant_rows(db, analysis_id)
+        yield from (rows[i:i + batch] for i in range(0, len(rows), batch))
+        return
+    for ids in chunks(order, batch):
+        place = {str(vid): n for n, vid in enumerate(ids)}
+        yield sorted(build_variant_rows(db, analysis_id, set(ids), ids_from_manifest=True), key=lambda r: place[str(r["variant_id"])])
+        db.rollback()   # nothing is written; a new view of the database for each part, and its objects are let go
+        db.expunge_all()
+
+
+def stream_csv(db: Session, analysis_id: UUID) -> Iterator[bytes]:
+    yield render_csv([])
+    for rows in iter_variant_rows(db, analysis_id):
+        yield render_csv(rows, header=False)
+
+
+def stream_json(db: Session, analysis_id: UUID) -> Iterator[bytes]:
+    yield b'{"schema_version": "1.1.0", "variant_count": %d, "variants": [' % variant_count(db, analysis_id)
+    first = True
+    for rows in iter_variant_rows(db, analysis_id):
+        for row in rows:
+            yield (b"\n" if first else b",\n") + json.dumps(row, ensure_ascii=False).encode("utf-8")
+            first = False
+    yield b"]}"
+
+
+def render_csv(rows: list[dict[str, object]], *, header: bool = True) -> bytes:
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=CSV_COLUMNS, extrasaction="ignore")
-    writer.writeheader()
+    if header:
+        writer.writeheader()
     writer.writerows(rows)
     return buffer.getvalue().encode("utf-8")
-
-
-def render_json(rows: list[dict[str, object]]) -> bytes:
-    return json.dumps({"schema_version": "1.1.0", "variant_count": len(rows), "variants": rows}, ensure_ascii=False, indent=2).encode("utf-8")
 
 
 TABLE_VIEWS = ("candidates", "coding", "all")
@@ -384,18 +425,21 @@ _SCOPE_CACHE: "OrderedDict[tuple, frozenset[UUID] | None]" = OrderedDict()
 def _cached_candidate_ids(db: Session, analysis: Analysis) -> frozenset[UUID] | None:
     """Candidate scope reused across page requests while its inputs are unchanged.
 
-    The key holds what the scope depends on: analysis status, annotation and population row
-    counts, the effective scope policy and the panel snapshot.
+    The key holds what the scope depends on: the steps of the analysis (only they write annotations and
+    frequencies), the effective scope policy and the panel snapshot. Counting the rows instead took 50 s for the
+    first page of a genome trio, and 3 s for each later one.
     """
-    from sqlalchemy import func
-
     from backend.app.domain.candidate_scope import compute_candidate_scope, effective_scope_configuration
+    from backend.app.infrastructure.db.models import WorkflowStep
 
+    steps = db.execute(select(WorkflowStep.step_id, WorkflowStep.status, WorkflowStep.attempt, WorkflowStep.updated_at)
+                       .where(WorkflowStep.analysis_id == analysis.id).order_by(WorkflowStep.step_id)).all()
+    if not steps:
+        ids = compute_candidate_scope(db, analysis).variant_ids
+        return frozenset(ids) if ids is not None else None
     configuration = effective_scope_configuration(db, analysis)
     key = (
-        str(analysis.id), analysis.status,
-        int(db.scalar(select(func.count()).select_from(Annotation).where(Annotation.analysis_id == analysis.id)) or 0),
-        int(db.scalar(select(func.count()).select_from(PopulationObservation).where(PopulationObservation.analysis_id == analysis.id)) or 0),
+        str(analysis.id), analysis.status, str(analysis.archive or ""), tuple(tuple(map(str, row)) for row in steps),
         json.dumps((configuration or {}).get("candidate_scope"), sort_keys=True, default=str),
         json.dumps((analysis.configuration or {}).get("interpretation_panel"), sort_keys=True, default=str),
     )
@@ -488,15 +532,20 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
         seen: set[UUID] = set()
         from sqlalchemy import case
 
+        from backend.app.infrastructure.db.bulk import chunks
+
         # The small copy of the deciding fields when the row has one; the full annotation only for older rows.
-        for vid, facts, payload in db.execute(
-            select(Annotation.variant_id, Annotation.scope_facts,
-                   case((Annotation.scope_facts.is_(None), Annotation.payload), else_=None))
-            .where(Annotation.analysis_id == analysis_id)
-            # As they were stored: by variant id, nearly every row of a genome is its own jump on the disk.
-            .order_by(Annotation.created_at, Annotation.id)
-            .execution_options(yield_per=2000)
-        ):
+        fields = (select(Annotation.variant_id, Annotation.scope_facts,
+                         case((Annotation.scope_facts.is_(None), Annotation.payload), else_=None))
+                  .where(Annotation.analysis_id == analysis_id)
+                  # As they were stored: by variant id, nearly every row of a genome is its own jump on the disk.
+                  .order_by(Annotation.created_at, Annotation.id))
+        if selected is not None and len(selected) <= 50_000:
+            # Only the candidates: a gene typed for a genome read all its five million annotations, for minutes.
+            found = (row for part in chunks(selected, 5_000) for row in db.execute(fields.where(Annotation.variant_id.in_(part))))
+        else:
+            found = iter(db.execute(fields.execution_options(yield_per=2000)))
+        for vid, facts, payload in found:
             if vid in seen:
                 continue
             seen.add(vid)

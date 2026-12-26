@@ -13,8 +13,22 @@ from sqlalchemy import select
 
 from backend.app.acmg.combination_method import STANDARD_ACMG
 from backend.app.acmg.engine import ACMGEngine, CriterionAssessment
+from backend.app.acmg.points import summarize_points
 
-_ORDER = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1, "CONFLICTING": 2, "VUS": 3, "LIKELY_BENIGN": 4, "BENIGN": 5}
+_ORDER = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1}
+
+
+def net_points(criteria: list[dict]) -> int:
+    """Pathogenic minus benign points (Tavtigian 2020). Only for the order of the list.
+
+    By class alone, an exome's hundreds of rare variants with a benign prediction ("conflicting") stood above every VUS.
+    """
+    try:
+        summary = summarize_points([CriterionAssessment(criterion=c["criterion"], strength=c["strength"], direction=c["direction"])
+                                    for c in criteria])
+        return -99 if summary.standalone_benign else summary.total
+    except (KeyError, ValueError):
+        return 0
 
 
 def _latest_per_case(prior: list[dict]) -> list[dict]:
@@ -65,10 +79,10 @@ def display_fields(db, analysis_id: UUID, ids: list[UUID]) -> dict[UUID, dict]:
 
     found: dict[UUID, dict] = {}
     for start in range(0, len(ids), 5000):
-        for variant_id, payload in db.execute(select(Annotation.variant_id, Annotation.payload).where(
+        for variant_id, normalized in db.execute(select(Annotation.variant_id, Annotation.payload["normalized"]).where(
                 Annotation.analysis_id == analysis_id, Annotation.variant_id.in_(ids[start:start + 5000]),
         ).order_by(Annotation.created_at).execution_options(yield_per=200)):
-            normalized = (payload or {}).get("normalized") or {}
+            normalized = normalized or {}
             gene, _, consequence, protein = annotation_display_fields(normalized)
             if gene or variant_id not in found:
                 hgvs = normalized.get("hgvs") if isinstance(normalized.get("hgvs"), dict) else {}
@@ -93,16 +107,17 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     ).order_by(CandidateSetAside.decided_at.desc(), CandidateSetAside.variant_id).limit(200)))
     analysis = db.get(Analysis, analysis_id)
     state = undecided(db, analysis)
-    assessed = proposed_criteria(db, analysis_id)
+    assessed = state["criteria"]
     criteria = {vid: assessed.get(vid, []) for vid in state["open"] - state["classified"]}
-    fields = display_fields(db, analysis_id, list({*criteria, *(row.variant_id for row in aside)}))
+    fields = display_fields(db, analysis_id, list({*criteria, *state["can_set_aside"], *(row.variant_id for row in aside)}))
 
     def rank(item):
         vid, suggestion, rows = item
         impact = IMPACT_ORDER[consequence_impact(fields.get(vid, {}).get("consequence"))]
-        # A truncating change without a criterion yet stands above VUS: it is what a reviewer opens next.
-        order = _ORDER[suggestion] if suggestion else 2 if rows or impact == 3 else 3.5
-        return order, -len(rows), -impact, str(vid)
+        points = net_points(rows)
+        if impact == 3 and points <= 0 and not any(c["direction"] == "BENIGN" for c in rows):
+            points = 2  # a truncating change without a criterion yet stands above the many with one weak criterion
+        return min(_ORDER.get(suggestion, 2), 2), -points, -impact, str(vid)
 
     before = set_aside_before(db, analysis, state["can_set_aside"])
     ranked = sorted(((vid, suggested_class(rows), rows) for vid, rows in criteria.items()), key=rank)
@@ -123,7 +138,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
                    "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows]}
                   for vid, suggestion, rows in shown if vid in variants],
         "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),
-        "choose_yourself_total": len(protein_destroying(db, analysis_id, state["can_set_aside"])),
+        "choose_yourself_total": len(protein_destroying(db, analysis_id, state["can_set_aside"], fields)),
         "as_before_total": sum(1 for row in before.values() if row["evidence_unchanged"]),
         "set_aside": [{**described(row.variant_id), "reason_code": row.reason_code, "reason": row.reason,
                        "decided_at": row.decided_at.isoformat()} for row in aside if row.variant_id in variants],

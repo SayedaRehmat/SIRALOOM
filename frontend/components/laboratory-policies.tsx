@@ -67,12 +67,14 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
   const [geneReason, setGeneReason] = useState("");
   const [labReason, setLabReason] = useState("");
 
+  const [ready, setReady] = useState(false);   // typing before the saved values arrive would be overwritten by them
   const load = useCallback(async () => {
-    try { setPolicies(await apiFetch("/laboratory-policies") ?? []); }
+    try { setPolicies(await apiFetch("/laboratory-policies") ?? []); setReady(true); }
     catch (e) { setMessage(e instanceof Error ? e.message : t("policies.loadFailed")); }
   }, [apiFetch, t]);
   // "Open" on the overview leads to one setting; it can be reached only when the page is complete.
   const loaded = policies.length;
+  useEffect(() => { setMessage(""); }, [group]);   // what was saved on one tab is not shown on the next
   useEffect(() => {
     const timer = window.setTimeout(() => { if (window.location.hash) { const place = document.getElementById(window.location.hash.slice(1)); if (place instanceof HTMLDetailsElement) place.open = true; place?.scrollIntoView({ block: "start" }); } }, 600);
     return () => window.clearTimeout(timer);
@@ -190,6 +192,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
     <section className="panel settings-section policies-panel">
       <div className="panel-head"><h2>{t(`settings.tab.${group}` as never)}</h2></div>
       {message && <p className="notice" role="status" style={{ whiteSpace: "pre-line" }}>{message}</p>}
+      <fieldset className="plain-fieldset" disabled={!ready}>
 
       <SettingBlock id="ranking" title={t("policies.ranking")} hidden={group !== "interpretation"} version={rankingPolicy?.version}>
       <p className="muted">{t("policies.rankingHelp")}</p>
@@ -358,6 +361,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
       </div>}
       </SettingBlock>
 
+      </fieldset>
       {policies.length > 0 && group === "interpretation" && <details style={{ marginTop: 16 }}><summary>{t("policies.history")} ({policies.length})</summary>
         <div className="history-list">{policies.map((p) => <div className="history-row" key={p.policy_id}>
           <span>{p.approved_at ? new Date(p.approved_at).toLocaleString(uiLocale()) : "—"}</span>

@@ -107,7 +107,7 @@ sudo ./siraloomctl fetch-references
 |---|---|---|---|
 | `reference` | Human genome GRCh38 (NCBI) | 1 GB | 1 GB |
 | `vep` | Ensembl VEP 116 cache | 28 GB | 28 GB, and as much again when it is installed |
-| `gnomad` | gnomAD v4.1 exomes, all chromosomes, reduced to the values SIRALOOM reads | about 180 GB | about 15 GB |
+| `gnomad` | gnomAD v4.1 exomes, all chromosomes, reduced to the values SIRALOOM reads | about 180 GB | about 6 GB |
 | `clinvar` | ClinVar, newest monthly release | 6 GB | 6 GB |
 | `hpo` | Human Phenotype Ontology, diseases, genes | 0.1 GB | 0.1 GB |
 | `clingen` | ClinGen gene-disease validity, dosage list | small | small |
@@ -116,8 +116,8 @@ sudo ./siraloomctl fetch-references
 
 The command can be stopped and started again: it goes on where it was. Only some items: `./siraloomctl fetch-references clinvar hpo`.
 
-*Smaller download with a pack:* most of the download is gnomAD, and only a tenth of it is needed. A prepared pack holds that part (about 15 GB),
-so the whole download is about 50 GB in place of 215 GB. You receive the pack on a disk or as an https address, together with its checksum:
+*Smaller download with a pack:* most of the download is gnomAD, and only a tenth of it is needed. A prepared pack holds that part (about 6 GB),
+so the whole download is about 40 GB in place of 215 GB. You receive the pack on a disk or as an https address, together with its checksum:
 
 ```bash
 sudo ./siraloomctl fetch-references --pack /mnt/usb/gnomad-v4.1-exomes --pack-checksum <64 characters>
@@ -154,7 +154,7 @@ test order. Every LIMS uses its own codes and message variants: plan a connectio
 |---|---|
 | Health check | `./siraloomctl doctor` |
 | Status / logs | `./siraloomctl status`, `./siraloomctl logs api` |
-| Backup (database dump, case artifacts, license and configuration; checksummed; incremental: unchanged files are hard links to the previous backup, so a daily backup costs only what was added that day; keeps the newest 5) | `./siraloomctl backup` (to `SIRALOOM_BACKUP_DIR`, or a directory given on the command line; add `--include-resources` to also copy staged scientific resources) |
+| Backup (database dump, case artifacts, license and configuration; checksummed; incremental: unchanged files are hard links to the previous backup, so a daily backup costs only what was added that day; keeps the newest 5; the laboratory can go on working meanwhile) | `./siraloomctl backup` (to `SIRALOOM_BACKUP_DIR`, or a directory given on the command line; add `--include-resources` to also copy staged scientific resources) |
 | Restore into a new, empty installation | `./siraloomctl restore /mnt/backup/siraloom-backup-…` |
 | Upgrade | see below |
 | Newer reference data | `./siraloomctl fetch-references clinvar`, then *Install a new release* on the page Reference data |

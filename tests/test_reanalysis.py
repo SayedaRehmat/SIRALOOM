@@ -31,6 +31,7 @@ from backend.app.infrastructure.db.models import (
     Resource,
     ResourceDeploymentProfile,
     User,
+    WorkflowStep,
 )
 
 
@@ -55,7 +56,7 @@ def test_manual_reanalysis_is_idempotent_and_consumes_one_quota_unit(
         engine,
         tables=[
             Organization.__table__, Case.__table__, Analysis.__table__,
-            AnalysisDispatch.__table__, OrganizationEntitlement.__table__, ResourceDeploymentProfile.__table__, AuditEvent.__table__,
+            AnalysisDispatch.__table__, WorkflowStep.__table__, OrganizationEntitlement.__table__, ResourceDeploymentProfile.__table__, AuditEvent.__table__,
         ],
     )
 

@@ -472,8 +472,15 @@ def _succeeded_evidence_execution(
     batch_key: str,
     request_fingerprint: str,
     execution_kind: str,
+    answered: set[tuple] | None = None,
 ) -> bool:
-    """Check whether this exact external evidence query and its rows committed."""
+    """Check whether this exact external evidence query and its rows committed.
+
+    ``answered``: what `_answered_evidence_queries` read once. Asking the database for each variant and source read all
+    earlier answers of the analysis each time: most of an exome's evidence step.
+    """
+    if answered is not None:
+        return (resource_id, batch_key, request_fingerprint, execution_kind) in answered
     rows = db.scalars(
         select(ResourceExecutionRecord).where(
             ResourceExecutionRecord.analysis_id == analysis_id,
@@ -488,6 +495,15 @@ def _succeeded_evidence_execution(
         (row.metadata_json or {}).get("execution_kind") == execution_kind
         for row in rows
     )
+
+
+def _answered_evidence_queries(db: Session, analysis_id: UUID) -> set[tuple]:
+    """Evidence queries an earlier, interrupted attempt has committed (none in a first attempt)."""
+    return {(r.resource_id, r.batch_key, r.request_fingerprint, r.kind) for r in db.execute(select(
+        ResourceExecutionRecord.resource_id, ResourceExecutionRecord.batch_key, ResourceExecutionRecord.request_fingerprint,
+        ResourceExecutionRecord.metadata_json["execution_kind"].as_string().label("kind"),
+    ).where(ResourceExecutionRecord.analysis_id == analysis_id, ResourceExecutionRecord.step_id == "build_evidence",
+            ResourceExecutionRecord.status.in_(("SUCCESS", "NO_DATA"))))}
 
 
 def _batch_key(start: int, end: int, prefix: str = "") -> str:
@@ -1790,6 +1806,7 @@ def _annotation_rows(payloads: list[dict], *, analysis, provider, resource, batc
                 "provider_version": provenance.get("provider_version"),
                 "annotation_options": provenance.get("annotation_options"),
                 "runtime_check": provenance.get("runtime_check"),
+                **{k: provenance[k] for k in ("answers_reused", "answers_checked_again") if k in provenance},
             }),
             "observed_at": (
                 datetime.fromisoformat(provenance["observed_at"]) if provenance.get("observed_at") else None
@@ -4638,6 +4655,8 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 from backend.app.domain.evidence import evidence_fingerprint
                 from backend.app.evidence.engine import EvidenceContext, EvidenceEngine
                 engine = EvidenceEngine()
+                answered = _answered_evidence_queries(db, analysis.id)
+                known_evidence = set(db.scalars(select(Evidence.evidence_fingerprint).where(Evidence.analysis_id == analysis.id)))
                 total_annotation_rows = db.scalar(select(func.count(Annotation.id)).where(Annotation.analysis_id == analysis.id)) or 0
 
                 # ClinVar is consumed here as direct clinical-database evidence,
@@ -5392,6 +5411,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 batch_key=key,
                                 request_fingerprint=request_fingerprint,
                                 execution_kind="CLINGEN_VARIANT_PATHOGENICITY_QUERY",
+                                answered=answered,
                             ):
                                 execution_row = start_resource_execution(db, analysis_id=analysis.id, step_id="build_evidence", attempt=attempt, batch_key=key, resolved=clingen_vp_execution, requested_resource_id=clingen_vp_resource.id, fallback_resource_id=None, metadata={"execution_kind": "CLINGEN_VARIANT_PATHOGENICITY_QUERY", "query": query_material})
                                 try:
@@ -5419,6 +5439,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 batch_key=key,
                                 request_fingerprint=request_fingerprint,
                                 execution_kind="CLINGEN_GENE_DISEASE_VALIDITY_QUERY",
+                                answered=answered,
                             ):
                                 execution_row = start_resource_execution(db, analysis_id=analysis.id, step_id="build_evidence", attempt=attempt, batch_key=key, resolved=clingen_gdv_execution, requested_resource_id=clingen_gdv_resource.id, fallback_resource_id=None, metadata={"execution_kind": "CLINGEN_GENE_DISEASE_VALIDITY_QUERY", "query": query_material})
                                 try:
@@ -5483,6 +5504,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 batch_key=key,
                                 request_fingerprint=request_fingerprint,
                                 execution_kind="CLINVAR_VARIANT_QUERY",
+                                answered=answered,
                             ):
                                 execution_row = start_resource_execution(
                                     db,
@@ -5615,9 +5637,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 request_fingerprint=provenance["request_fingerprint"],
                                 response_sha256=provenance["response_sha256"],
                             )
-                            exists = db.scalar(select(Evidence).where(Evidence.analysis_id == analysis.id, Evidence.evidence_fingerprint == fp))
-                            if exists:
+                            if fp in known_evidence:
                                 continue
+                            known_evidence.add(fp)
                             evidence_row = Evidence(
                                 id=record.evidence_id, variant_id=record.variant_id, analysis_id=analysis.id,
                                 evidence_type=record.evidence_type, statement=record.statement, direction=record.direction,

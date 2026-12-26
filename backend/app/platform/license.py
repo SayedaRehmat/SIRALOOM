@@ -28,7 +28,6 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from cryptography.hazmat.primitives import serialization
 from fastapi import HTTPException
 
-from backend.app.config import settings
 from backend.app.licensing.service import (
     LicenseError,
     entitlement_fingerprint,
@@ -146,6 +145,8 @@ def _read_document(path: str | None) -> dict | None:
 
 
 def current_license_state() -> LicenseState:
+    from backend.app.config import settings   # not at the top: the vendor makes keys and licenses without an installation
+
     enforcement = settings.license_enforcement.strip().lower()
     return evaluate_license(
         _read_document(settings.license_file),

@@ -61,7 +61,8 @@ def undecided(db, analysis) -> dict:
     scope_ids, _ = interpretation_scope(db, analysis)
     classes = _latest_classes(db, analysis.id)
     aside = set_aside_ids(db, analysis.id)
-    suggestions = {vid: suggested_class(rows) for vid, rows in proposed_criteria(db, analysis.id).items()}
+    criteria = proposed_criteria(db, analysis.id)
+    suggestions = {vid: suggested_class(rows) for vid, rows in criteria.items()}
     open_ids = {vid for vid in scope_ids | set(classes) | set(suggestions)
                 if vid not in aside and getattr(classes.get(vid), "review_status", None) != "APPROVED"}
     clinvar = clinvar_by_variant(db, analysis.id, open_ids) if open_ids else {}
@@ -73,15 +74,16 @@ def undecided(db, analysis) -> dict:
             needs_own_decision[vid] = "CRITERIA"
         elif str(getattr(classes.get(vid), "review_status", "") or "") == "IN_REVIEW":
             needs_own_decision[vid] = "IN_REVIEW"
-    return {"open": open_ids, "classified": set(classes), "needs_own_decision": needs_own_decision, "can_set_aside": open_ids - set(needs_own_decision)}
+    return {"criteria": criteria, "open": open_ids, "classified": set(classes), "needs_own_decision": needs_own_decision, "can_set_aside": open_ids - set(needs_own_decision)}
 
 
-def protein_destroying(db, analysis_id: UUID, variant_ids: set[UUID]) -> set[UUID]:
+def protein_destroying(db, analysis_id: UUID, variant_ids: set[UUID], fields: dict | None = None) -> set[UUID]:
     """Those of the variants whose reported effect is of high impact (Ensembl), as shown on the page."""
     from backend.app.application.triage import consequence_impact
     from backend.app.review.awaiting import display_fields
 
-    return {vid for vid, shown in display_fields(db, analysis_id, list(variant_ids)).items() if consequence_impact(shown.get("consequence")) == "HIGH"}
+    shown_fields = {v: fields[v] for v in variant_ids if v in fields} if fields is not None else display_fields(db, analysis_id, list(variant_ids))
+    return {vid for vid, shown in shown_fields.items() if consequence_impact(shown.get("consequence")) == "HIGH"}
 
 
 def set_aside_before(db, analysis, candidates: set[UUID]) -> dict[UUID, dict]:

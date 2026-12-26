@@ -885,8 +885,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
+      return true;
     } catch (error) {
       setMessage(error instanceof Error ? `${t("workspace.downloadFailed")} ${say(error.message)}` : t("workspace.downloadFailed"));
+      return false;
     }
   };
 
@@ -921,7 +923,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       setAnalysis(current);
       setPollingEpoch(epoch => epoch + 1);
       if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
-        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${say(issue.message)}`).join(" · ");
+        const issueText = (started.resource_issues ?? []).map((issue: any) => say(issue.message)).join(" · ");
         setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
       } else {
         setMessage(t("workspace.analysisQueued"));
@@ -942,7 +944,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       setAnalysis(await apiFetch(`/analyses/${analysisId}`));
       setPollingEpoch(epoch => epoch + 1);
       if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
-        const issueText = (started.resource_issues ?? []).map((issue: any) => `${issue.capability}: ${say(issue.message)}`).join(" · ");
+        const issueText = (started.resource_issues ?? []).map((issue: any) => say(issue.message)).join(" · ");
         setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
       } else {
         setMessage(t("workspace.analysisResumed"));
@@ -1591,7 +1593,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       {show("variants") && <VariantTable fetchPage={fetchVariantPage}
         refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
         selectedId={selectedVariantId} onSelect={setSelectedVariantId}
-        onDownload={(format) => analysisId && downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`)} />}
+        onDownload={(format) => { if (!analysisId) return; setMessage(t("workspace.fileBeingMade")); void downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`).then((saved) => { if (saved) setMessage(""); }); }} />}
 
       {show("variants") && <section className="detail-grid">
         <section id="evidence" className="panel evidence-panel">
@@ -1635,6 +1637,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           {!review ? (reviewDenied
             ? <div className="empty"><strong>{t("workspace.reviewNoAccess")}</strong><p>{t("workspace.reviewNoAccessHint")}</p></div>
             : <div className="empty"><strong>{t("workspace.reviewPending")}</strong><p>{t("workspace.automatedOutputProposed")}</p></div>) : <>
+            {selectedVariantId && <Link className="button small" href={`/app/review?variant=${selectedVariantId}`}>{t("workspace.openReviewSteps")}</Link>}
             <div className="classification-banner"><span>{t("workspace.proposedCurrent")}</span><strong>{String(review.classification?.result ?? t("workspace.noClassification"))}</strong><small>{t("workspace.reviewRevision")} {String(review.classification?.review_version ?? 0)}</small></div>
             {(!review.classification || Boolean(review.classification.metadata?.criterion_review_requires_reassessment)) && (analysis?.steps as Step[] | undefined)?.some(step => step.step_id === "acmg_assessment" && step.status === "REQUIRES_REVIEW" && ["NO_AUTOMATABLE_CLINGEN_CONTEXT", "ACMG_VARIANTS_REQUIRE_REVIEW", "CLASSIFICATION_COMBINATION_REQUIRES_REVIEW", "SCIENTIFIC_EVIDENCE_GAP_REQUIRES_REVIEW"].includes(String(step.error_code))) && <div className="manual-classification-form">
               <div className="section-kicker">{t("workspace.manualClassificationTitle")}</div>
@@ -1671,7 +1674,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <label>{t("workspace.ownEvidenceStatement")}<textarea rows={2} value={ownEvidence.statement} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setOwnEvidence((current) => ({ ...current, statement: e.target.value }))} /></label>
               <button type="button" className="secondary" onClick={() => void addOwnEvidence()} disabled={!ownEvidence.source.trim() || !ownEvidence.statement.trim()}>{t("workspace.ownEvidenceSave")}</button>
             </details>
-            <div className="criteria-grid">{[...review.criteria].sort((a, b) => criterionRank(a.state) - criterionRank(b.state)).map((item) => {
+            <details className="own-evidence"><summary>{t("workspace.allCriteria")}</summary><div className="criteria-grid">{[...review.criteria].sort((a, b) => criterionRank(a.state) - criterionRank(b.state)).map((item) => {
               const automatedStrength = String(item.automated_assessment?.strength ?? "");
               const strengths = item.criterion === "BA1" ? ["STANDALONE"] : ["SUPPORTING", "MODERATE", "STRONG", "VERY_STRONG"];
               const linked = linkedEvidence(item);
@@ -1689,7 +1692,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
                 <label>{t("workspace.criterionReviewReason")}<input value={criterionReasons[item.criterion] ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => setCriterionReasons((current) => ({ ...current, [item.criterion]: e.target.value }))} placeholder={t("workspace.criterionReasonPlaceholder")} /></label>
                 <div className="mini-actions"><button type="button" onClick={() => reviewCriterion(item.criterion, "ACCEPT")} className="ghost">{t("workspace.accept")}</button><button type="button" onClick={() => reviewCriterion(item.criterion, "REJECT")} className="ghost danger-text">{t("workspace.reject")}</button></div>
               </div>;
-            })}</div>
+            })}</div></details>
             <label>{t("workspace.finalApprovalReason")}<textarea value={reviewReason} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setReviewReason(e.target.value)} placeholder={t("workspace.approvalReasonPlaceholder")} rows={3} /></label>
             <label>{t("workspace.interpretationSummary")}<textarea value={interpretationText} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setInterpretationText(e.target.value)} placeholder={t("workspace.interpretationPlaceholder")} rows={4} maxLength={10000} /></label>
             <div className="actions-row"><button className="primary" onClick={approve} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.approveClassification")}</button><button className="secondary" onClick={requestMoreEvidence} disabled={review.review_status !== "IN_REVIEW"}>{t("workspace.requestMoreEvidence")}</button><button className="secondary" onClick={generateReport} disabled={!analysisId || review.review_status !== "APPROVED"}>{t("workspace.generateReport")}</button></div>

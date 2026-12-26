@@ -10,6 +10,7 @@ import { LAB_OPERATIONS_ROLES, useMyRole } from "../lib/my-role";
 import { apiBase } from "../lib/session";
 import { canShowProtectedContent, verifyBackendSession } from "../lib/backend-session.mjs";
 import { syncWorkspaceContext, workspaceIdentityKey } from "../lib/workspace-context.mjs";
+import { repeatReadsAfterNetworkBreak } from "../lib/network-retry";
 import { Brand } from "./brand";
 import { CaseBar } from "./case-bar";
 import { LanguageSwitcher } from "./language-switcher";
@@ -23,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [signOutError, setSignOutError] = useState(false);
   const pathname = usePathname();
   const { t, language } = useLanguage();
+  if (typeof window !== "undefined") repeatReadsAfterNetworkBreak(() => t("common.serverNotReached"));
   const role = useMyRole(backendSession === "ACTIVE");
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 

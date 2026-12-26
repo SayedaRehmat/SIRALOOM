@@ -273,7 +273,7 @@ def _verify_bgzf(path: str | Path) -> dict[str, int | str | bool]:
             extra = handle.read(extra_length)
             if len(extra) != extra_length:
                 raise StrictVCFValidationError(
-                    f"Truncated BGZF extra field at byte offset {offset}.",
+                    f"The file is not complete: it ends in the middle (byte {offset}). Copy it again from the sequencer or the caller. (Truncated BGZF)",
                     code="VCF_BGZF_TRUNCATED",
                 )
 
@@ -311,7 +311,7 @@ def _verify_bgzf(path: str | Path) -> dict[str, int | str | bool]:
             remainder = handle.read(block_size - header_size)
             if len(remainder) != block_size - header_size:
                 raise StrictVCFValidationError(
-                    f"Truncated BGZF block at byte offset {offset}.",
+                    f"The file is not complete: it ends in the middle (byte {offset}). Copy it again from the sequencer or the caller. (Truncated BGZF)",
                     code="VCF_BGZF_TRUNCATED",
                 )
             compressed, trailer = remainder[:-8], remainder[-8:]

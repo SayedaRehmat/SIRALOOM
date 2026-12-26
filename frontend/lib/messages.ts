@@ -1587,6 +1587,12 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.classNeedsPerson"
+  | "workspace.fileBeingMade"
+  | "workspace.openReviewSteps"
+  | "workspace.allCriteria"
+  | "triage.showMore"
+  | "common.serverNotReached"
   | "storage.title"
   | "storage.noQuota"
   | "storage.checkOn"
@@ -2703,6 +2709,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.classNeedsPerson": "The accepted criteria do not give one class. Choose the class yourself and give the reason; then it can be approved.",
+    "workspace.fileBeingMade": "The file with all variants is being made and is saved when it is complete. An exome takes about a minute, a genome an hour or longer. Keep this page open.",
+    "workspace.openReviewSteps": "Open the review of this variant",
+    "workspace.allCriteria": "All 28 criteria in one list",
+    "triage.showMore": "Show 50 more",
+    "common.serverNotReached": "The SIRALOOM server could not be reached. Check your network connection, then try again.",
     "storage.title": "Free space on your server",
     "storage.noQuota": "This is your laboratory's own storage. SIRALOOM sets no quota on it.",
     "storage.checkOn": "Before each upload and each analysis it only checks that enough space is free, so that the disk does not fill up in the middle of the work.",
@@ -5176,6 +5188,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.classNeedsPerson": "المعايير المقبولة لا تعطي تصنيفًا واحدًا. اختر التصنيف بنفسك واذكر السبب؛ بعد ذلك يمكن اعتماده.",
+    "workspace.fileBeingMade": "يجري إعداد الملف الذي يضم جميع المتغيرات ويُحفظ عند اكتماله. يستغرق ذلك نحو دقيقة للإكسوم وساعة أو أكثر للجينوم. أبقِ هذه الصفحة مفتوحة.",
+    "workspace.openReviewSteps": "فتح مراجعة هذا المتغير",
+    "workspace.allCriteria": "جميع المعايير الـ28 في قائمة واحدة",
+    "triage.showMore": "عرض 50 أخرى",
+    "common.serverNotReached": "تعذر الوصول إلى خادم SIRALOOM. تحقق من اتصال الشبكة ثم حاول مرة أخرى.",
     "storage.title": "المساحة الحرة على خادمكم",
     "storage.noQuota": "هذا تخزين مختبركم الخاص، ولا يضع SIRALOOM حصة عليه.",
     "storage.checkOn": "قبل كل رفع وكل تحليل يتحقق فقط من وجود مساحة حرة كافية، حتى لا يمتلئ القرص أثناء العمل.",

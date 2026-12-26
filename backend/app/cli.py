@@ -68,7 +68,7 @@ def cmd_doctor(args) -> int:
             detail = fn()
             results.append((name, "ok", detail or ""))
         except Exception as exc:  # noqa: BLE001 - doctor reports every failure
-            results.append((name, "FAIL", f"{type(exc).__name__}: {exc}"))
+            results.append((name, "FAIL", str(exc) if type(exc) is RuntimeError else f"{type(exc).__name__}: {exc}"))
 
     from backend.app.config import settings
 
@@ -139,7 +139,7 @@ def cmd_doctor(args) -> int:
 
         state = current_license_state()
         if state.enforcement == "enforce" and state.status != "VALID":
-            raise RuntimeError(f"{state.status}: {state.detail}")
+            raise RuntimeError(f"{state.detail}. Everything opens, but new analyses cannot start: ./siraloomctl license install <file>")
         return f"{state.status} (enforcement={state.enforcement}, licensee={state.licensee})"
 
     check("configuration", configuration)

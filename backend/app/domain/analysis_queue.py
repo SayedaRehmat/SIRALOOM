@@ -10,9 +10,9 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 
-from backend.app.infrastructure.db.models import Analysis, AnalysisDispatch, Case
+from backend.app.infrastructure.db.models import Analysis, AnalysisDispatch, Case, WorkflowStep
 
 URGENT, ROUTINE = "URGENT", "ROUTINE"
 PRIORITIES = (URGENT, ROUTINE)
@@ -21,14 +21,31 @@ PRIORITIES = (URGENT, ROUTINE)
 HANDED_OVER_AHEAD = 2
 
 
+def _only_short_steps_left():
+    """The hours of work are done: what follows a person's decision takes a minute.
+
+    Such an analysis does not wait for its turn behind new genomes and exomes. It runs in the places for short jobs;
+    otherwise a reviewed case could not be reported until every case behind it had been annotated.
+    """
+    return exists().where(WorkflowStep.analysis_id == Analysis.id, WorkflowStep.step_id == "build_evidence",
+                          WorkflowStep.status == "SUCCEEDED").correlate(Analysis)
+
+
+def only_short_steps_left(db, analysis_id) -> bool:
+    return bool(db.scalar(select(Analysis.id).where(Analysis.id == analysis_id, _only_short_steps_left())))
+
+
 def _handed_over(db, queue: str) -> int:
     return int(db.scalar(select(func.count(func.distinct(Analysis.id))).join(
         AnalysisDispatch, AnalysisDispatch.analysis_id == Analysis.id).where(
         Analysis.status == "QUEUED", AnalysisDispatch.status == "PUBLISHED",
-        Analysis.queue_task_id == AnalysisDispatch.task_id, Analysis.toolchain_queue == queue)) or 0)
+        Analysis.queue_task_id == AnalysisDispatch.task_id, Analysis.toolchain_queue == queue,
+        ~_only_short_steps_left())) or 0)
 
 
 def must_wait_for_turn(db, analysis) -> bool:
+    if only_short_steps_left(db, analysis.id):
+        return False
     return _handed_over(db, str(getattr(analysis, "toolchain_queue", None) or "")) >= HANDED_OVER_AHEAD
 
 
@@ -68,7 +85,10 @@ def next_dispatches(db) -> list[UUID]:
     """Dispatches to hand to the message queue now."""
     room: dict[str, int] = {}
     chosen = []
-    for dispatch_id, _analysis_id, queue in waiting_in_order(db):
+    for dispatch_id, analysis_id, queue in waiting_in_order(db):
+        if only_short_steps_left(db, analysis_id):
+            chosen.append(dispatch_id)
+            continue
         if queue not in room:
             room[queue] = HANDED_OVER_AHEAD - _handed_over(db, queue)
         if room[queue] > 0:

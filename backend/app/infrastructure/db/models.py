@@ -328,6 +328,7 @@ class Analysis(Base):
     archive: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (
+        Index("ix_analyses_case", "case_id"),
         Index(
             "uq_analyses_parent_version",
             "parent_analysis_id",
@@ -388,6 +389,10 @@ class Artifact(Base):
     validation_status: Mapped[str] = mapped_column(Text, default="PENDING")
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (
+        Index("ix_artifacts_case", "case_id"),
+    )
+
 
 class ArtifactValidationDispatch(Base):
     """Durable outbox and execution fence for artifact intake validation."""
@@ -438,6 +443,7 @@ class TechnicalQCObservation(Base):
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
+
 class QCAssessment(Base):
     __tablename__ = "qc_assessments"
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -454,6 +460,7 @@ class QCAssessment(Base):
     reviewed_by: Mapped[str | None] = mapped_column(Text)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
 
 class ToolRun(Base):
     __tablename__ = "tool_runs"
@@ -580,6 +587,7 @@ class Annotation(Base):
         ),
         # Keyset pagination of one analysis's annotations (evidence building over a whole genome).
         Index("ix_annotations_analysis_created_id", "analysis_id", "created_at", "id"),
+        Index("ix_annotations_variant_analysis", "variant_id", "analysis_id"),
     )
 
 class Resource(Base):
@@ -998,7 +1006,10 @@ class ACMGAssessment(Base):
     review_version: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
-    __table_args__ = (UniqueConstraint("variant_id", "analysis_id", "criterion"),)
+    __table_args__ = (
+        UniqueConstraint("variant_id", "analysis_id", "criterion"),
+        Index("ix_acmg_assessments_analysis_variant", "analysis_id", "variant_id"),
+    )
 
 class Classification(Base):
     __tablename__ = "classifications"
@@ -1022,7 +1033,10 @@ class Classification(Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
-    __table_args__ = (UniqueConstraint("analysis_id", "variant_id", "version"),)
+    __table_args__ = (
+        UniqueConstraint("analysis_id", "variant_id", "version"),
+        Index("ix_classifications_variant", "variant_id"),
+    )
 
 class ReviewAction(Base):
     __tablename__ = "review_actions"
@@ -1143,7 +1157,10 @@ class Report(Base):
     approved_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    __table_args__ = (UniqueConstraint("case_id", "report_type", "report_version"),)
+    __table_args__ = (
+        UniqueConstraint("case_id", "report_type", "report_version"),
+        Index("ix_reports_analysis", "analysis_id"),
+    )
 
 
 class CaseExport(Base):
@@ -1211,6 +1228,11 @@ class AuditEvent(Base):
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     previous_event_hash: Mapped[str | None] = mapped_column(Text)
     event_hash: Mapped[str | None] = mapped_column(Text, unique=True)
+    __table_args__ = (
+        Index("ix_audit_events_analysis", "analysis_id", "occurred_at"),
+        Index("ix_audit_events_occurred", "occurred_at", "id"),
+    )
+
 
 class Installation(Base):
     __tablename__ = "installations"
@@ -1319,6 +1341,9 @@ class Notification(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     emailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        Index("ix_notifications_case", "case_id"),
+    )
 
 
 class WorkflowDecisionRecord(Base):

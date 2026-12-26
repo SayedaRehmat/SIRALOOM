@@ -56,7 +56,8 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as_before: true }) }), "review.asideDone");
   const bringBack = (id: string) => act(() => apiJson(`/analyses/${analysisId}/review-queue/set-aside/${id}`, { method: "DELETE" }), "review.asideUndone");
 
-  if (!data || (!data.items.length && !data.set_aside.length && !data.open_total)) return data && noneYet ? <p>{t("review.nothingToClassify")}</p> : null;
+  if (!data) return <p className="quiet" role="status">{t("variants.loading")}</p>;   // nothing here would look like nothing to decide
+  if ((!data.items.length && !data.set_aside.length && !data.open_total)) return noneYet ? <p>{t("review.nothingToClassify")}</p> : null;
   return (
     <section className="awaiting-decision">
       {noneYet && data.items.length > 0 && <p className="muted">{t("review.refreshHelp")}</p>}
@@ -65,7 +66,7 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
         <p className="quiet">{t("review.awaitingHelp")}</p>
         <div className="queue-list">{data.items.map(i => (
           <div className={`queue-item awaiting-row ${selected === i.variant_id ? "selected" : ""}`} key={i.variant_id}>
-            {canDecide && <input type="checkbox" aria-label={`${t("review.asideChoose")} ${i.gene ?? ""} ${i.chromosome}:${i.position}`} disabled={!i.can_set_aside}
+            {canDecide && <input type="checkbox" aria-label={`${t("review.asideChoose")} ${i.gene ?? ""} ${i.chromosome}:${i.position}`} disabled={busy || !i.can_set_aside}
               title={i.can_set_aside ? undefined : t("review.asideRefused")} checked={chosen.includes(i.variant_id)}
               onChange={e => setChosen(c => e.target.checked ? [...c, i.variant_id] : c.filter(x => x !== i.variant_id))}/>}
             <a href={`/app/review?variant=${i.variant_id}`}>

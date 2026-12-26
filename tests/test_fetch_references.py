@@ -137,3 +137,21 @@ def test_versions_of_perl_modules_are_compared_as_perl_does():
     assert affected("0.34", ["<0.40"]) and not affected("0.40", ["<0.40"])
     assert affected("5.32.1", [">=5.30.0,<=5.38.0"]) and not affected("5.40.1", [">=5.30.0,<5.38.2"])
     assert not affected("2.170000", ["<2.17"]) and affected("1.60", [">=1.5,<1.603"])
+
+
+def test_exomiser_as_downloaded_can_be_installed_from_the_page(tmp_path, monkeypatch):
+    """The API looks for the files and has no Java; the worker that runs Exomiser has it in its image."""
+    from backend.app.domain import data_sources as ds
+
+    home = tmp_path / "exomiser"
+    jar = home / f"exomiser-cli-{fetch.EXOMISER[0]}" / f"exomiser-cli-{fetch.EXOMISER[0]}.jar"
+    jar.parent.mkdir(parents=True)
+    jar.write_bytes(b"x")
+    monkeypatch.setattr(ds.shutil, "which", lambda _name: None)
+    assert ds.find_files(ds.BY_KEY["exomiser"], ds.scan([tmp_path]))[0]["problem"] == "EXOMISER_PARTS_MISSING"
+    for part in ("hg38", "phenotype"):
+        (home / f"{fetch.EXOMISER[1]}_{part}").mkdir()
+    found = ds.find_files(ds.BY_KEY["exomiser"], ds.scan([tmp_path]))
+    assert found[0]["problem"] is None
+    assert ds.exomiser_parts(jar, ds.scan([tmp_path]))["java"] == "/usr/bin/java"
+    assert "openjdk-21-jre-headless" in (ROOT / "docker/backend.Dockerfile").read_text()

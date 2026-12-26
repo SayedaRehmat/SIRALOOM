@@ -761,7 +761,7 @@ def test_reportability_is_not_created_from_proposed_classification():
     assert evaluate_analysis(db, analysis) == []
     ready, errors = final_reportability_state(db, analysis.id)
     assert ready is False
-    assert any("classification is not FINAL + APPROVED" in error for error in errors)
+    assert any("its class is not approved yet" in error for error in errors)
 
 
 def test_manual_classification_to_final_reportability_gate_is_auditable():

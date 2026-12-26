@@ -3,6 +3,14 @@ const C = "([A-Z]{2,3}\\d)";
 const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 
 export const SERVER_TEXT_RULES = [
+  r("No phenotype match of its own \\(Exomiser phenotype score (\\S+)\\)\\.", "لا يوجد توافق خاص بهذا الجين مع الأعراض (درجة Exomiser هي {1})."),
+  r("The file is not complete: it ends in the middle \\(byte (\\d+)\\)\\. Copy it again from the sequencer or the caller\\. \\(Truncated BGZF\\)", "الملف غير مكتمل: ينتهي في منتصفه (البايت {1}). انسخه مرة أخرى من جهاز التسلسل أو من برنامج استدعاء المتغيرات. (Truncated BGZF)"),
+  r("Variant (.+?):? its class is not approved yet \\(Review tab, Decision\\)", "المتغير {1}: لم يُعتمد تصنيفه بعد (تبويب المراجعة، القرار)"),
+  r("The analysis is still running or was not finished: the report can be made when it has ended", "التحليل ما زال جاريًا أو لم يكتمل: يمكن إعداد التقرير بعد انتهائه"),
+  r("Some lines stand for a large change or for a deletion next to them \\(such as <DEL> or \\*\\)\\. SIRALOOM interprets small changes; these lines stay in the file and are counted on the Quality page\\.", "تمثل بعض الأسطر تغيرًا كبيرًا أو حذفًا مجاورًا (مثل <DEL> أو *). يفسر SIRALOOM التغيرات الصغيرة؛ تبقى هذه الأسطر في الملف وتُحصى في صفحة الجودة."),
+  r("The file carries the marks of a gVCF\\. Lines that only say that a region was read are not variants; they are used for the coverage\\.", "يحمل الملف علامات gVCF. الأسطر التي تذكر فقط أن منطقة قُرئت ليست متغيرات، وتُستخدم لحساب التغطية."),
+  r("Not installed or not yet approved: (.+?)\\. Open Reference data; the laboratory director approves each source there\\.", "غير مثبت أو لم يُعتمد بعد: {1}. افتح صفحة البيانات المرجعية؛ يعتمد مدير المختبر كل مصدر هناك."),
+  r("Human Phenotype Ontology", "أنطولوجيا النمط الظاهري البشري (HPO)"),
   // Words of SIRALOOM in lists and tables
   r("Global","عالمي"),
   r("Middle Eastern","الشرق الأوسط"),

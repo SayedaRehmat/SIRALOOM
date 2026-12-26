@@ -19,6 +19,10 @@ _BUILD_MARKERS = (
     (re.compile(r"(?<![A-Za-z0-9])(?:GRCh38|hg38)(?![A-Za-z0-9])", re.IGNORECASE), "GRCh38"),
     (re.compile(r"(?<![A-Za-z0-9])(?:GRCh37|hg19)(?![A-Za-z0-9])", re.IGNORECASE), "GRCh37"),
 )
+# The length of chromosome 1 to 5 names the genome even when the header calls it "human_hs37d5.fasta" or nothing at all.
+_LENGTH_BUILD = {249250621: "GRCh37", 243199373: "GRCh37", 198022430: "GRCh37", 191154276: "GRCh37", 180915260: "GRCh37",
+                 248956422: "GRCh38", 242193529: "GRCh38", 198295559: "GRCh38", 190214555: "GRCh38", 181538259: "GRCh38"}
+_CONTIG_LENGTH = re.compile(r"(?:^|,)length=(\d+)")
 _CONTIG_ASSEMBLY = re.compile(r'(?:^|,)assembly=(?:"([^"]*)"|([^,>]*))')
 
 
@@ -84,6 +88,9 @@ def _header_info(path: Path) -> tuple[list[str], str | None, bool, str | None]:
                     assembly = _CONTIG_ASSEMBLY.search(contig_metadata)
                     if assembly:
                         record_assembly((assembly.group(1) or assembly.group(2) or "").strip())
+                    length = _CONTIG_LENGTH.search(contig_metadata)
+                    if length and int(length.group(1)) in _LENGTH_BUILD:
+                        declared_builds.add(_LENGTH_BUILD[int(length.group(1))])
                 elif line.startswith("#CHROM"):
                     headers = line.split("\t")
                     break
@@ -320,13 +327,13 @@ def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
             )
         if saw_symbolic:
             warnings.append(
-                "Symbolic/breakend alleles detected. These records require a structural-"
-                "variant workflow and are not processed by the Phase 1 small-variant normalizer."
+                "Some lines stand for a large change or for a deletion next to them (such as <DEL> or *). SIRALOOM interprets "
+                "small changes; these lines stay in the file and are counted on the Quality page."
             )
         if saw_gvcf_marker:
             warnings.append(
-                "GVCF markers detected. GVCF reference blocks require a genotyping/joint-"
-                "genotyping workflow and are not treated as ordinary Phase 1 variant records."
+                "The file carries the marks of a gVCF. Lines that only say that a region was read are not variants; "
+                "they are used for the coverage."
             )
         caller_provenance = strict_profile["caller_provenance"]
         if caller_provenance.get("caller_semantic_compatibility_review_required"):

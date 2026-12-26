@@ -235,7 +235,7 @@ def final_report_eligibility(
         return False, ["Analysis not found"]
     errors: list[str] = []
     if analysis.status not in {"REQUIRES_REVIEW", "SUCCEEDED"}:
-        errors.append(f"Analysis status {analysis.status} is not report-eligible")
+        errors.append("The analysis is still running or was not finished: the report can be made when it has ended")
     case = db.get(Case, analysis.case_id)
     if case is None:
         errors.append("Report case is missing")
@@ -362,7 +362,7 @@ def final_report_eligibility(
             latest.pop(variant_id)
     for variant_id, row in latest.items():
         if row.review_status != "APPROVED" or row.state != "FINAL":
-            errors.append(f"Variant {variant_id} classification is not FINAL + APPROVED")
+            errors.append(f"Variant {variant_id}: its class is not approved yet (Review tab, Decision)")
 
     # Confirmation is an explicit laboratory policy gate: only a record marked required
     # can block release, preserving assay-specific confirmation policies.

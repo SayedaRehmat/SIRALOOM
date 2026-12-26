@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
+import random
 import re
 import signal
 import stat
@@ -30,6 +32,8 @@ from backend.app.domain.tool_execution import (
     ToolIdentity,
     current_platform_id,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # Bounded quarantine: at most this share of a batch (and never fewer than QUARANTINE_MIN_RECORDS) may be declined
@@ -514,9 +518,13 @@ class VEPProvider(ScientificResourceProvider):
 
             if execution_record_id is None and completed.returncode != 0:
                 message = (stderr or stdout or "VEP failed").strip()[-4000:]
+                # Stopped from outside: 128 + signal from a shell, or minus the signal from Python itself.
+                killed = completed.returncode in {137, 143, -signal.SIGKILL, -signal.SIGTERM}
                 raise VEPProviderError(
-                    f"VEP exited with code {completed.returncode}: {message}",
-                    retryable=completed.returncode in {137, 143},
+                    f"VEP exited with code {completed.returncode}: " + (
+                        "it was stopped from outside, most often because the server ran out of memory. The step is repeated. "
+                        if killed else "") + message,
+                    retryable=killed,
                 )
 
             if not output_json.exists():
@@ -677,6 +685,9 @@ class VEPProvider(ScientificResourceProvider):
                                  "files_sha256": p["files_sha256"]} for p in self.plugins],
                     "annotation_options": result.metadata.get("annotation_options", []),
                     "runtime_check": result.metadata.get("runtime_check"),
+                    # Of this batch: answers VEP gave earlier under the same configuration, and how many it repeated now.
+                    **({"answers_reused": result.metadata["answers_reused"], "answers_checked_again": result.metadata["answers_checked_again"]}
+                       if result.metadata.get("answers_reused") else {}),
                     "tool_execution_record_id": result.metadata.get("tool_execution_record_id"),
                 },
             })
@@ -849,10 +860,66 @@ class VEPProvider(ScientificResourceProvider):
             "annotate",
             {"variants": list(unique.values()), "genome_build": context.get("genome_build") or context.get("genome")},
         )
-        raw = self.execute(request)
+        store = self._answer_store(genome_build)
+        raw = self.execute(request) if store is None else self._execute_with_stored_answers(request, store)
         raw.metadata["runtime_check"] = runtime_check
         normalized = self.normalize_result(raw, inputs=request.payload)
         return list(normalized.observations)
+
+    def _answer_store(self, build: str):
+        """Where VEP's answers of exactly this configuration are kept; None when they may not or cannot be reused."""
+        from backend.app.config import settings
+
+        if settings.annotation_reuse_max_gb <= 0 or self.persistent_execution_service is not None or self.persistent_execution_required:
+            return None
+        if self.fasta and not self.fasta_sha256:
+            return None   # the genome sequence is not identified by its checksum
+        from backend.app.adapters.annotation.vep_reuse import AnswerStore
+
+        return AnswerStore(settings.resource_cache_root, {
+            "provider": self.provider_id, "version": self.provider_version, "program_sha256": self.expected_binary_sha256,
+            "species": self.species, "assembly": build, "cache_version": self.cache_version,
+            "cache_sha256": [self.cache_manifest_sha256, self.cache_artifact_sha256], "fasta_sha256": self.fasta_sha256,
+            "plugins": [{"name": p["name"], "module": p["module_sha256"], "files": p["files_sha256"]} for p in self.plugins],
+            "options": ["canonical", "symbol", "transcript_version", "flag_pick", "mane", "hgvs", "hgvsg", *self.extra_args],
+        }, max_bytes=int(settings.annotation_reuse_max_gb * 1024 ** 3), min_free_bytes=50 * 1024 ** 3)
+
+    def _execute_with_stored_answers(self, request: ProviderRequest, store) -> ProviderRawResult:
+        """Ask VEP only for alleles it has not answered yet, and for some of the others as a check (see vep_reuse)."""
+        from backend.app.adapters.annotation.vep_reuse import CHECKED_AGAIN, comparable
+
+        variants = request.payload["variants"]
+        alleles = [(str(v.chromosome), int(v.position), v.reference, v.alternate) for v in variants]
+        stored = store.read(alleles)
+        checked = set(random.sample(sorted(stored), min(CHECKED_AGAIN, len(stored))))
+        asked = [i for i, allele in enumerate(alleles) if allele not in stored or allele in checked]
+        raw = self.execute(ProviderRequest(operation=request.operation, metadata=request.metadata,
+                                           payload={**request.payload, "variants": [variants[i] for i in asked]}))
+        self.validate_response(raw)
+        answers: dict[tuple, dict] = {}
+        for record in raw.payload:
+            fields = str(record.get("input") or "").split()
+            match = re.fullmatch(r"SIRALOOM_(\d+)", fields[2]) if len(fields) >= 5 else None
+            if not match or int(match.group(1)) >= len(asked):
+                return self.execute(request)   # an answer that does not say which allele it is for cannot be kept
+            answers[alleles[asked[int(match.group(1))]]] = record
+        if any(comparable(answers.get(allele)) != comparable(stored[allele]) for allele in checked):
+            logger.error("VEP does not repeat a stored answer: the stored answers are discarded and the batch is annotated anew")
+            store.discard()
+            return self.execute(request)
+        store.write({allele: record for allele, record in answers.items() if allele not in stored})
+        records = []
+        for index, allele in enumerate(alleles):
+            record = answers.get(allele) or stored.get(allele)
+            if record is not None:
+                name = f"SIRALOOM_{index}"
+                records.append({**record, "id": name, "input": "\t".join((allele[0], str(allele[1]), name, allele[2], allele[3], ".", "PASS", "."))})
+        skipped = {asked[i]: reason for i, reason in (raw.metadata.get("vep_skipped_reasons") or {}).items() if i < len(asked)}
+        text = "\n".join(json.dumps(r, sort_keys=True, separators=(",", ":")) for r in records)
+        return ProviderRawResult(
+            operation=raw.operation, payload=records, response_sha256=hashlib.sha256(text.encode()).hexdigest(),
+            metadata={**raw.metadata, "vep_skipped_reasons": skipped, "answers_reused": len(stored) - len(checked),
+                      "answers_checked_again": len(checked)})
 
     def _run_runtime_check_command(
         self,

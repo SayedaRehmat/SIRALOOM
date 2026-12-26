@@ -7,7 +7,9 @@ sees why a gene is high and can disagree:
   and the triage tier (Tier 1 = 3, Tier 2 = 2, Tier 3 = 1);
 * known variant – +1 when ClinVar lists a variant of the gene as (likely) pathogenic and the patient's genotype fits the
   gene's way of inheritance: a carrier of one recessive variant gets no point;
-* phenotype – Exomiser phenotype score × 4 (0–4) when a prioritization run exists;
+* phenotype – how far Exomiser's phenotype score lies above 0.5, from 0 to 4 points. Exomiser gives 0.5 to a gene that has no
+  match of its own and only interacts with a gene that has one: 60% of all scored genes of an exome. Counting it gave
+  2 points to each of them and pushed genes without any phenotype data (new disease genes) far down;
 * inheritance – the genotypes fit at least one mode of inheritance (+1), and +1 more when that is the mode
   Exomiser associates with the gene's disease;
 * family – a de novo candidate, a compound heterozygote confirmed in trans, or an ill relative with the same genotype (+1);
@@ -26,6 +28,7 @@ from backend.app.reporting.variant_report import is_known_pathogenic
 MODELS = ("AUTOSOMAL_DOMINANT", "AUTOSOMAL_RECESSIVE", "X_LINKED")
 CLASS_POINTS = {"PATHOGENIC": 4, "LIKELY_PATHOGENIC": 3, "UNCERTAIN_SIGNIFICANCE": 1, "VUS": 1}
 TIER_POINTS = {"TIER_1": 3, "TIER_2": 2, "TIER_3": 1}
+NO_OWN_MATCH = 0.5   # Exomiser phenotype score
 MOI_CODES = {"AD": "AUTOSOMAL_DOMINANT", "AR": "AUTOSOMAL_RECESSIVE", "XD": "X_LINKED", "XR": "X_LINKED", "XL": "X_LINKED"}
 MODEL_WORDS = {"AUTOSOMAL_DOMINANT": "autosomal dominant", "AUTOSOMAL_RECESSIVE": "autosomal recessive", "X_LINKED": "X-linked"}
 
@@ -69,7 +72,7 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
             "classification": CLASS_POINTS.get(best_class, 0),
             "tier": TIER_POINTS.get(best_tier, 0),
             "known": 1 if entry.get("known") else 0,
-            "phenotype": round(4 * float(pheno["phenotype_score"]), 2) if pheno else 0.0,
+            "phenotype": round(max(0.0, float(pheno["phenotype_score"]) - NO_OWN_MATCH) * 8, 2) if pheno else 0.0,
             "inheritance": (1 if entry["models"] else 0) + (1 if exomiser_moi and exomiser_moi in entry["models"] else 0),
             "family": entry["family"][1],
         }
@@ -81,7 +84,9 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
             reasons.append(f"{best_tier.replace('_', ' ').title()}: {tier_reason}".rstrip(": "))
         if components["known"]:
             reasons.append("ClinVar lists a variant of this gene in the patient as pathogenic or likely pathogenic.")
-        if pheno:
+        if pheno and components["phenotype"] < 0.1:
+            reasons.append(f"No phenotype match of its own (Exomiser phenotype score {float(pheno['phenotype_score']):.2f}).")
+        elif pheno:
             reasons.append(f"Phenotype match: Exomiser phenotype score {float(pheno['phenotype_score']):.2f}"
                            + (f", rank {pheno['phenotype_rank']}" if pheno.get("phenotype_rank") else "") + ".")
         else:

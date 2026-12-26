@@ -15,13 +15,14 @@ export default function PatientOrder({ caseId, apiFetch }: { caseId: string; api
   const [order, setOrder] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);   // typing before the saved values arrive would be overwritten by them
 
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false; setLoaded(false);
     apiFetch(`/cases/${caseId}`).then((data) => {
       if (cancelled) return;
       const ctx = data?.clinical_context ?? {};
-      setContext(ctx); setPatient({ ...(ctx.patient ?? {}) }); setOrder({ ...(ctx.order ?? {}) });
+      setContext(ctx); setPatient({ ...(ctx.patient ?? {}) }); setOrder({ ...(ctx.order ?? {}) }); setLoaded(true);
     }).catch((e) => setMessage(e instanceof Error ? e.message : String(e)));
     return () => { cancelled = true; };
   }, [caseId, apiFetch]);
@@ -41,7 +42,7 @@ export default function PatientOrder({ caseId, apiFetch }: { caseId: string; api
     <section className="panel patient-order">
       <div className="panel-head"><h3>{t("patient.title")}</h3>
         <span className={`badge ${identifiers >= 2 && order.ordering_clinician ? "success" : "danger"}`}>{identifiers >= 2 && order.ordering_clinician ? t("patient.complete") : t("patient.incomplete")}</span></div>
-      <div className="patient-grid">
+      <fieldset className="plain-fieldset" disabled={!loaded}><div className="patient-grid">
         <label>{t("patient.full_name")}<input value={patient.full_name ?? ""} onChange={(e) => setPatient({ ...patient, full_name: e.target.value })} autoComplete="off" /></label>
         <label>{t("patient.date_of_birth")}<input type="date" value={patient.date_of_birth ?? ""} onChange={(e) => setPatient({ ...patient, date_of_birth: e.target.value })} /></label>
         <label>{t("patient.sex")}<select value={patient.sex ?? ""} onChange={(e) => setPatient({ ...patient, sex: e.target.value })}>
@@ -50,8 +51,8 @@ export default function PatientOrder({ caseId, apiFetch }: { caseId: string; api
         <label>{t("patient.ordering_clinician")}<input value={order.ordering_clinician ?? ""} onChange={(e) => setOrder({ ...order, ordering_clinician: e.target.value })} /></label>
         <label>{t("patient.ordering_institution")}<input value={order.ordering_institution ?? ""} onChange={(e) => setOrder({ ...order, ordering_institution: e.target.value })} /></label>
         <label>{t("patient.requisition_id")}<input value={order.requisition_id ?? ""} onChange={(e) => setOrder({ ...order, requisition_id: e.target.value })} /></label>
-      </div>
-      <div className="form-actions"><button type="button" className="primary" disabled={saving} onClick={() => void save()}>{t("patient.save")}</button>{message && <span className="muted">{message}</span>}</div>
+      </div></fieldset>
+      <div className="form-actions"><button type="button" className="primary" disabled={saving || !loaded} onClick={() => void save()}>{t("patient.save")}</button>{message && <span className="muted">{message}</span>}</div>
     </section>
   );
 }

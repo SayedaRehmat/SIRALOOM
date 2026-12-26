@@ -84,6 +84,10 @@ parallel_analyses() {
   echo $(( n > 2 ? n : 2 ))
 }
 
+# short_jobs <processors> <memory GB>: checks of uploads, gene ranking, reports and reference data at the same time.
+# Gene ranking (Exomiser) may take 12 GB, so memory decides.
+short_jobs() { local by_cpu=$(( $1 / 4 )) by_mem=$(( $2 / 15 )); between $(( by_cpu < by_mem ? by_cpu : by_mem )) 2 6; }
+
 NONINTERACTIVE="${SIRALOOM_NONINTERACTIVE:-0}"
 # ask <prompt> <default> [ENV_VAR]: unattended installs (SIRALOOM_NONINTERACTIVE=1) take ENV_VAR or the default.
 ask() {
@@ -235,6 +239,7 @@ METRICS_TOKEN=$(secret 40)
 # release) must not hold up VCF validation and analyses on a small server.
 # Analyses at the same time: half the processors, and no more than one per 6 GB of memory.
 CELERY_CONCURRENCY=$(parallel_analyses "$(nproc 2>/dev/null || echo 2)" "$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 8)")
+CELERY_SHORT_JOBS=$(short_jobs "$(nproc 2>/dev/null || echo 2)" "$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo 2>/dev/null || echo 8)")
 PARTITION_SCHEDULER_CPU_CAPACITY=$(nproc 2>/dev/null || echo 2)
 PARTITION_SCHEDULER_MEMORY_MB=$(( $(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 8192) / 2 ))
 ENV
@@ -304,6 +309,9 @@ cmd_load() {
   if [[ "$1" == *.gz ]]; then gunzip -c "$1" | docker load; else docker load -i "$1"; fi
 }
 
+# zstd: twice as fast as the usual compression, which one processor cannot do faster than about 6 MB a second.
+dump_database() { "${COMPOSE[@]}" exec -T postgres pg_dump -U siraloom -d siraloom -Fc --compress=zstd:3 > "$1"; }
+
 cmd_backup() {
   require_env
   local include_resources=0 base="${SIRALOOM_BACKUP_DIR:-$SIRALOOM_DATA_DIR/backups}"
@@ -339,21 +347,15 @@ cmd_backup() {
     warn "Backups are on the same disk as the data ($base). Set SIRALOOM_BACKUP_DIR to separate storage so a disk failure does not take both."
   fi
   mkdir -p "$dest"; chmod 700 "$dest"
-  # A consistent backup needs the writers stopped: the database dump and the artifact snapshot
-  # must describe the same moment. Stop api/worker/beat for the copy and restart the ones that
-  # were running. Interrupted analyses resume from their last completed partition.
-  local writers=() svc
-  for svc in lims api worker beat; do
-    [[ -n "$("${COMPOSE[@]}" ps -q --status running "$svc" 2>/dev/null)" ]] && writers+=("$svc")
-  done
-  if (( ${#writers[@]} )); then
-    log "Pausing ${writers[*]} for a consistent backup"
-    "${COMPOSE[@]}" stop "${writers[@]}"
+  # The laboratory goes on working. The dump shows the database as it was in one moment; a file is stored before the
+  # database names it and is never changed, so the files that are copied afterwards include all that the dump names.
+  # (Until 1.0.0-rc82 everything was stopped: with 100 exomes and two genomes the laboratory stood still for the whole dump.)
+  if [[ -n "${REUSE_DUMP:-}" ]] && ln "$REUSE_DUMP" "$dest/database.dump" 2>/dev/null; then
+    log "Using the database dump that was just made"
+  else
+    log "Backing up database"
+    dump_database "$dest/database.dump" || die "Database backup failed."
   fi
-  resume_writers() { (( ${#writers[@]} )) && "${COMPOSE[@]}" start "${writers[@]}" >/dev/null 2>&1 || true; }
-  log "Backing up database"
-  "${COMPOSE[@]}" exec -T postgres pg_dump -U siraloom -d siraloom -Fc > "$dest/database.dump" \
-    || { resume_writers; die "Database backup failed."; }
   log "Backing up ${paths[*]} (incremental${prev:+ from $(basename "$prev")})"
   mkdir -p "$dest/files"
   local p
@@ -361,14 +363,13 @@ cmd_backup() {
     [[ -e "$SIRALOOM_DATA_DIR/$p" ]] || continue
     if command -v rsync >/dev/null 2>&1; then
       rsync -a ${prev:+--link-dest="$prev/files/$p"} "$SIRALOOM_DATA_DIR/$p/" "$dest/files/$p/" \
-        || { resume_writers; die "Backup of $p failed."; }
+        || [[ $? == 24 ]] || die "Backup of $p failed."   # 24: a file of an unfinished upload was removed meanwhile
     else
       if [[ -n "$prev" && -d "$prev/files/$p" ]]; then cp -al "$prev/files/$p" "$dest/files/$p"; fi
       cp -a -u --remove-destination "$SIRALOOM_DATA_DIR/$p/." "$dest/files/$p/" 2>/dev/null || cp -a "$SIRALOOM_DATA_DIR/$p" "$dest/files/" \
-        || { resume_writers; die "Backup of $p failed."; }
+        || die "Backup of $p failed."
     fi
   done
-  resume_writers
   (cd "$SIRALOOM_DATA_DIR" && { find resource-cache -type f -printf '%P\t%s\n' 2>/dev/null || true; } | sort) > "$dest/resource-cache-manifest.tsv"
   (cd "$dest/files" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) > "$dest/FILES.SHA256"
   cp "$ENV_FILE" "$dest/env"; chmod 600 "$dest/env"
@@ -393,7 +394,7 @@ cmd_backup_database() {
   db_kb=$(du -sk "$SIRALOOM_DATA_DIR/postgres" 2>/dev/null | awk '{print int($1/2)+0}')
   free_kb=$(df -Pk "$base" | awk 'NR==2 {print $4}')
   (( free_kb > db_kb + 1048576 )) || die "Not enough free space for the pre-upgrade database dump in $base (need ~$((db_kb/1048576)) GiB). Set SIRALOOM_BACKUP_DIR to separate storage."
-  "${COMPOSE[@]}" exec -T postgres pg_dump -U siraloom -d siraloom -Fc > "$dest/database.dump" || die "Database dump failed."
+  dump_database "$dest/database.dump" || die "Database dump failed."
   cp "$ENV_FILE" "$dest/env"; chmod 600 "$dest/env"
   echo "$SIRALOOM_VERSION" > "$dest/VERSION"
   (cd "$dest" && sha256sum database.dump env > SHA256SUMS)
@@ -458,6 +459,7 @@ SMTP_PASSWORD=
 MAIL_FROM=
 METRICS_TOKEN=$(secret 40)
 CELERY_CONCURRENCY=$(parallel_analyses "$processors" "$memory_gb")
+CELERY_SHORT_JOBS=$(short_jobs "$processors" "$memory_gb")
 PARTITION_SCHEDULER_CPU_CAPACITY=$processors
 PARTITION_SCHEDULER_MEMORY_MB=$(( memory_gb * 512 ))
 SETTINGS
@@ -519,6 +521,11 @@ cmd_upgrade() {
   require_env
   local target="${1:-}"; [[ -n "$target" ]] || die "Usage: siraloomctl upgrade <version> [--backup-dir DIR | --skip-backup REASON]"
   shift
+  # Nothing may be signed after the dump: a return to the old version would lose it.
+  if [[ "${1:-}" != --skip-backup ]]; then
+    log "Stopping the services that write, until the upgrade is finished. The dump of a large database takes a while."
+    "${COMPOSE[@]}" stop lims api worker beat 2>/dev/null || "${COMPOSE[@]}" stop api worker beat || true
+  fi
   case "${1:-}" in
     --backup-dir)
       [[ -n "${2:-}" ]] || die "Usage: siraloomctl upgrade <version> --backup-dir DIR"
@@ -534,6 +541,7 @@ cmd_upgrade() {
     "")
       log "Backing up before upgrade"
       cmd_backup_database
+      REUSE_DUMP="$(ls -1d "${SIRALOOM_BACKUP_DIR:-$SIRALOOM_DATA_DIR/backups}"/siraloom-pre-upgrade-*/database.dump | tail -1)"
       # The incremental data backup only adds what is new since the last one; if even that does not fit, the
       # upgrade still has its database dump and says so (artifacts are not changed by an upgrade).
       ( cmd_backup ) || warn "The incremental data backup did not run (see above); the upgrade continues with the pre-upgrade database dump. Fix backup storage (SIRALOOM_BACKUP_DIR) soon." ;;

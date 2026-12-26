@@ -90,7 +90,8 @@ ENV PATH="/opt/venv/bin:/opt/conda/bin:${PATH}" LD_LIBRARY_PATH="/opt/conda/lib"
 # Resolve the application dependency graph only from the committed uv lock.
 # The lock manager itself is pinned and removed from the final runtime image.
 COPY pyproject.toml uv.lock ./
-# Perl of the operating system is removed after the last installation: nothing in SIRALOOM uses it, and its weaknesses go with it.
+# Perl of the operating system is removed after the last installation, and its weaknesses go with it. VEP starts with "env perl":
+# that name now leads to the Perl that VEP brings along.
 RUN set -eux \
     && printf '%s\n' "deb [check-valid-until=no] https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT_TIMESTAMP}/ trixie main" > /etc/apt/sources.list \
     && printf '%s\n' "deb [check-valid-until=no] https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT_TIMESTAMP}/ trixie-updates main" >> /etc/apt/sources.list \
@@ -111,7 +112,7 @@ RUN set -eux \
     && python -c 'import os, ssl; p=ssl.get_default_verify_paths(); expected=os.environ["SSL_CERT_FILE"]; assert p.cafile == expected, f"Python TLS CA file is {p.cafile}, expected {expected}"; assert os.path.isdir(os.environ["SSL_CERT_DIR"])' \
     && rm -rf /var/lib/apt/lists/* \
     && dpkg --purge --force-remove-essential --force-depends perl-base \
-    && ! command -v perl \
+    && ln -s /opt/vep/bin/perl /usr/local/bin/perl \
     && python -c 'import hashlib, os, urllib.request; version=os.environ["UV_VERSION"]; expected=os.environ["UV_ARCHIVE_SHA256"]; url=f"https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-gnu.tar.gz"; data=urllib.request.urlopen(url, timeout=60).read(); actual=hashlib.sha256(data).hexdigest(); print("uv archive SHA-256:", actual); assert actual == expected, f"uv archive SHA-256 mismatch: {actual}"; open("/tmp/uv.tar.gz","wb").write(data)' \
     && tar -xzf /tmp/uv.tar.gz -C /tmp \
     && install -m 0755 /tmp/uv-x86_64-unknown-linux-gnu/uv /usr/local/bin/uv \
@@ -138,6 +139,7 @@ RUN lock_sha_before="$(sha256sum uv.lock | cut -d ' ' -f1)" \
     && test "$(bcftools --version | sed -n '2s/.*htslib //p')" = "${HTSLIB_VERSION}" \
     && test "$(samtools --version | head -n1)" = "samtools ${SAMTOOLS_VERSION}" \
     && vep --help | grep -Eq "ensembl-vep +: ${VEP_VERSION%%.*}\." \
+    && "$(python -c "from backend.app.domain.data_sources import vep_program; print(vep_program())")" --help | grep -Eq "ensembl-vep +: ${VEP_VERSION%%.*}\." \
     && java -version 2>&1 | grep -Eq 'version "21' \
     && rm -f /usr/local/bin/uv
 

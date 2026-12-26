@@ -1,5 +1,6 @@
 "use client";
 
+import { refusalText } from "../../../lib/server-text";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, reload, sendEmailVerification, signOut, User } from "firebase/auth";
 import { Brand } from "../../../components/brand";
@@ -60,7 +61,7 @@ export default function Onboarding() {
       const response = await fetch(apiBase + "/auth/onboarding/organization", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ organization_name: name }) });
       if (response.ok) { window.location.assign("/app/dashboard"); return; }
       const responseBody = await response.json().catch(() => null);
-      setMessage(responseBody?.detail || t("onboarding.createFailed"));
+      setMessage(responseBody?.detail ? refusalText(responseBody, response.status) : t("onboarding.createFailed"));
     } catch { setMessage(t("onboarding.createFailed")); }
     finally { setBusy(false); }
   };
@@ -90,7 +91,7 @@ export default function Onboarding() {
       }
 
       const responseBody = await response.json().catch(() => null);
-      setMessage(responseBody?.detail || t("onboarding.createFailed"));
+      setMessage(responseBody?.detail ? refusalText(responseBody, response.status) : t("onboarding.createFailed"));
     } catch { setMessage(t("onboarding.createFailed")); }
     finally { setBusy(false); }
   };

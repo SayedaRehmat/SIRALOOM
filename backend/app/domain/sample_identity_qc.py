@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 _SEX_GENOMES = {"GRCh38": "hg38", "GRCh37": "hg19"}
@@ -59,6 +59,7 @@ class SexCall:
     method: str = "GUESS_PLOIDY"
     haploid_x: int | None = None
     diploid_x: int | None = None
+    x_heterozygosity: float | None = None
 
 
 def parse_guess_ploidy(text: str) -> list[SexCall]:
@@ -117,6 +118,43 @@ def apply_caller_ploidy(calls: list[SexCall], ploidy: dict[str, tuple[int, int]]
     return out
 
 
+# Of the variant genotypes on chrX outside the PARs, the share that is heterozygous: 0.10-0.12 in the two men and 0.59 in
+# the woman of one GATK exome trio. A man's are reads of similar sequence elsewhere.
+MALE_X_HET, FEMALE_X_HET, MIN_X_VARIANTS = 0.25, 0.35, 50
+
+
+def count_x_variant_genotypes(bcftools: str, vcf: str, *, genome_build: str) -> dict[str, tuple[int, int]]:
+    """Per sample, (heterozygous, homozygous for the variant) genotypes on chrX outside the PARs.
+
+    Substitutions with one alternative only: false heterozygous indels in repeats brought a man to 0.25-0.35."""
+    start, end = _X_NON_PAR[genome_build]
+    samples = [line for line in _run([bcftools, "query", "-l", vcf]).splitlines() if line]
+    counts = {sample: [0, 0] for sample in samples}
+    for line in _run([bcftools, "query", "-t", f"chrX:{start}-{end},X:{start}-{end}", "-i", 'TYPE="snp" && N_ALT=1',
+                      "-f", "[%GT\t]\n", vcf]).splitlines():
+        for sample, gt in zip(samples, line.split("\t")):
+            alleles = gt.replace("|", "/").split("/")
+            if len(alleles) == 2 and "." not in alleles and alleles != ["0", "0"]:
+                counts[sample][0 if alleles[0] != alleles[1] else 1] += 1
+    return {sample: (het, hom) for sample, (het, hom) in counts.items()}
+
+
+def apply_x_heterozygosity(calls: list[SexCall], counts: dict[str, tuple[int, int]]) -> list[SexCall]:
+    """guess-ploidy weighs every single heterozygous genotype against a man: with 115 of them among 1,442 sites it called
+    the man of a GATK exome a woman. The share of heterozygous genotypes separates the sexes clearly; between the two
+    limits nothing is claimed."""
+    out = []
+    for call in calls:
+        het, hom = counts.get(call.sample, (0, 0))
+        if call.method != "GUESS_PLOIDY" or het + hom < MIN_X_VARIANTS:
+            out.append(call)
+            continue
+        share = round(het / (het + hom), 4)
+        sex = "M" if share < MALE_X_HET else "F" if share > FEMALE_X_HET else "UNKNOWN"
+        out.append(replace(call, predicted_sex=sex, method="X_HETEROZYGOSITY", x_heterozygosity=share))
+    return out
+
+
 def evaluate_sex(calls: list[SexCall], recorded: dict[str, str | None], *, min_sites: int = 1) -> list[dict]:
     """Compare inferred sex with the sex recorded for each sample (MALE/FEMALE/UNKNOWN)."""
     out = []
@@ -124,13 +162,16 @@ def evaluate_sex(calls: list[SexCall], recorded: dict[str, str | None], *, min_s
         expected = {"MALE": "M", "FEMALE": "F"}.get(str(recorded.get(call.sample) or "").upper())
         if call.method == "GUESS_PLOIDY" and call.sites < min_sites and call.score is not None:
             status = "INSUFFICIENT_DATA"
+        elif call.predicted_sex == "UNKNOWN":
+            status = "INSUFFICIENT_DATA"
         elif expected is None:
             status = "NO_RECORDED_SEX"
         else:
             status = "CONSISTENT" if call.predicted_sex == expected else "DISCORDANT"
         out.append({"sample": call.sample, "inferred_sex": {"M": "MALE", "F": "FEMALE"}.get(call.predicted_sex, call.predicted_sex),
                     "recorded_sex": recorded.get(call.sample), "score": call.score, "x_sites": call.sites, "status": status,
-                    "method": call.method, "haploid_x_genotypes": call.haploid_x, "diploid_x_genotypes": call.diploid_x})
+                    "method": call.method, "haploid_x_genotypes": call.haploid_x, "diploid_x_genotypes": call.diploid_x,
+                    "x_heterozygosity": call.x_heterozygosity})
     return out
 
 
@@ -300,7 +341,7 @@ def compare_fingerprints(mine: list[str], theirs: list[str]) -> dict:
 
 
 def run_fingerprint(bcftools: str, vcf: str, sample: str) -> list[str]:
-    text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && FILTER="PASS"', "-f", "%CHROM\t%POS\t%ALT[\t%GT]\n", vcf])
+    text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && (FILTER="PASS" || FILTER=".")', "-f", "%CHROM\t%POS\t%ALT[\t%GT]\n", vcf])
     rows = (line.split("\t")[:4] for line in text.splitlines() if line.count("\t") >= 3)
     return genotype_fingerprint(rows)
 
@@ -335,7 +376,7 @@ def fingerprint_matches_in_other_cases(db, analysis, fingerprint: list[str]) -> 
 
 
 def run_allele_balance_screen(bcftools: str, vcf: str, sample: str) -> dict:
-    text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && FILTER="PASS"', "-f", "[%GT\t%AD\n]", vcf])
+    text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && (FILTER="PASS" || FILTER=".")', "-f", "[%GT\t%AD\n]", vcf])
     rows = (line.split("\t", 1) for line in text.splitlines() if "\t" in line)
     return {"sample": sample, **allele_balance_screen(rows)}
 
@@ -413,6 +454,7 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         genome_build = str(analysis.reference_build)
         calls = run_sex_check(bcftools, vcf, genome_build=genome_build)
         calls = apply_caller_ploidy(calls, count_x_genotype_ploidy(bcftools, vcf, genome_build=genome_build))
+        calls = apply_x_heterozygosity(calls, count_x_variant_genotypes(bcftools, vcf, genome_build=genome_build))
         sex = evaluate_sex(calls, recorded)
         sex = [r for r in sex if r["sample"] in recorded] or sex
         balance = [run_allele_balance_screen(bcftools, vcf, sample) for sample in recorded]
@@ -439,7 +481,9 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         db.add(TechnicalQCObservation(
             id=uuid4(), analysis_id=analysis.id, artifact_id=artifact.id, metric_name=SEX_METRIC,
             metric_value=row["score"], metric_unit="log-likelihood ratio per site", status=row["status"],
-            source="bcftools query (caller haploid chrX genotypes)" if row.get("method") == "CALLER_HAPLOID_X" else "bcftools +guess-ploidy",
+            source={"CALLER_HAPLOID_X": "bcftools query (caller haploid chrX genotypes)",
+                    "X_HETEROZYGOSITY": "bcftools query (share of heterozygous chrX genotypes)"}.get(
+                        str(row.get("method")), "bcftools +guess-ploidy"),
             source_version=version, metadata_json=row,
         ))
     identity_matches = []
