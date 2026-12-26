@@ -79,10 +79,10 @@ def display_fields(db, analysis_id: UUID, ids: list[UUID]) -> dict[UUID, dict]:
 
     found: dict[UUID, dict] = {}
     for start in range(0, len(ids), 5000):
-        for variant_id, payload in db.execute(select(Annotation.variant_id, Annotation.payload).where(
+        for variant_id, normalized in db.execute(select(Annotation.variant_id, Annotation.payload["normalized"]).where(
                 Annotation.analysis_id == analysis_id, Annotation.variant_id.in_(ids[start:start + 5000]),
         ).order_by(Annotation.created_at).execution_options(yield_per=200)):
-            normalized = (payload or {}).get("normalized") or {}
+            normalized = normalized or {}
             gene, _, consequence, protein = annotation_display_fields(normalized)
             if gene or variant_id not in found:
                 hgvs = normalized.get("hgvs") if isinstance(normalized.get("hgvs"), dict) else {}
@@ -107,9 +107,9 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     ).order_by(CandidateSetAside.decided_at.desc(), CandidateSetAside.variant_id).limit(200)))
     analysis = db.get(Analysis, analysis_id)
     state = undecided(db, analysis)
-    assessed = proposed_criteria(db, analysis_id)
+    assessed = state["criteria"]
     criteria = {vid: assessed.get(vid, []) for vid in state["open"] - state["classified"]}
-    fields = display_fields(db, analysis_id, list({*criteria, *(row.variant_id for row in aside)}))
+    fields = display_fields(db, analysis_id, list({*criteria, *state["can_set_aside"], *(row.variant_id for row in aside)}))
 
     def rank(item):
         vid, suggestion, rows = item
@@ -138,7 +138,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
                    "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows]}
                   for vid, suggestion, rows in shown if vid in variants],
         "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),
-        "choose_yourself_total": len(protein_destroying(db, analysis_id, state["can_set_aside"])),
+        "choose_yourself_total": len(protein_destroying(db, analysis_id, state["can_set_aside"], fields)),
         "as_before_total": sum(1 for row in before.values() if row["evidence_unchanged"]),
         "set_aside": [{**described(row.variant_id), "reason_code": row.reason_code, "reason": row.reason,
                        "decided_at": row.decided_at.isoformat()} for row in aside if row.variant_id in variants],

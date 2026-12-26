@@ -56,7 +56,8 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as_before: true }) }), "review.asideDone");
   const bringBack = (id: string) => act(() => apiJson(`/analyses/${analysisId}/review-queue/set-aside/${id}`, { method: "DELETE" }), "review.asideUndone");
 
-  if (!data || (!data.items.length && !data.set_aside.length && !data.open_total)) return data && noneYet ? <p>{t("review.nothingToClassify")}</p> : null;
+  if (!data) return <p className="quiet" role="status">{t("variants.loading")}</p>;   // nothing here would look like nothing to decide
+  if ((!data.items.length && !data.set_aside.length && !data.open_total)) return noneYet ? <p>{t("review.nothingToClassify")}</p> : null;
   return (
     <section className="awaiting-decision">
       {noneYet && data.items.length > 0 && <p className="muted">{t("review.refreshHelp")}</p>}
