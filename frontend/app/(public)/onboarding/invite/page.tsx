@@ -88,7 +88,7 @@ function LocalInvitationAcceptance() {
       <label>{t("auth.email")}<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
       <label>{t("setup.displayName")}<input value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>
       <label>{t("auth.password")}<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required minLength={12} /></label>
-      <p className="muted">{t("setup.passwordPolicy")}</p>
+      <p className="muted">{t("setup.passwordPolicy").replace("{n}", "12")}</p>
       <button className="button" disabled={busy || !token}>{busy ? t("invite.accepting") : t("invite.accept")}</button>
       {message && <p className="form-message" role="status">{message}</p>}
     </form></main>
