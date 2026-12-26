@@ -1,6 +1,10 @@
 {
  "rules": [
   [
+   "^No phenotype match of its own \\(Exomiser phenotype score (\\S+)\\)\\.$",
+   "لا يوجد توافق خاص بهذا الجين مع الأعراض (درجة Exomiser هي {1})."
+  ],
+  [
    "^The file is not complete: it ends in the middle \\(byte (\\d+)\\)\\. Copy it again from the sequencer or the caller\\. \\(Truncated BGZF\\)$",
    "الملف غير مكتمل: ينتهي في منتصفه (البايت {1}). انسخه مرة أخرى من جهاز التسلسل أو من برنامج استدعاء المتغيرات. (Truncated BGZF)"
   ],

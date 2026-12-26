@@ -3,6 +3,7 @@ const C = "([A-Z]{2,3}\\d)";
 const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 
 export const SERVER_TEXT_RULES = [
+  r("No phenotype match of its own \\(Exomiser phenotype score (\\S+)\\)\\.", "لا يوجد توافق خاص بهذا الجين مع الأعراض (درجة Exomiser هي {1})."),
   r("The file is not complete: it ends in the middle \\(byte (\\d+)\\)\\. Copy it again from the sequencer or the caller\\. \\(Truncated BGZF\\)", "الملف غير مكتمل: ينتهي في منتصفه (البايت {1}). انسخه مرة أخرى من جهاز التسلسل أو من برنامج استدعاء المتغيرات. (Truncated BGZF)"),
   r("Variant (.+?):? its class is not approved yet \\(Review tab, Decision\\)", "المتغير {1}: لم يُعتمد تصنيفه بعد (تبويب المراجعة، القرار)"),
   r("The analysis is still running or was not finished: the report can be made when it has ended", "التحليل ما زال جاريًا أو لم يكتمل: يمكن إعداد التقرير بعد انتهائه"),

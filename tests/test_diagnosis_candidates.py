@@ -17,8 +17,8 @@ def test_phenotype_and_inheritance_lift_the_right_gene():
     ranked = rank_candidates(by_model)
     assert [c["gene"] for c in ranked] == ["SCN1A", "TTN"]
     scn1a = ranked[0]
-    assert scn1a["components"] == {"classification": 1, "tier": 2, "known": 0, "phenotype": 3.8, "inheritance": 2, "family": 0}
-    assert scn1a["score"] == 8.8 and scn1a["rank"] == 1
+    assert scn1a["components"] == {"classification": 1, "tier": 2, "known": 0, "phenotype": 3.6, "inheritance": 2, "family": 0}
+    assert scn1a["score"] == 8.6 and scn1a["rank"] == 1
     assert any("autosomal dominant" in r for r in scn1a["reasons"])
 
 
@@ -82,3 +82,13 @@ def test_de_novo_does_not_count_when_the_parents_do_not_fit():
     doubt = rank_candidates({"AUTOSOMAL_DOMINANT": {"variants": [v], "parentage_doubtful": True}, "X_LINKED": empty})[0]
     assert (sure["components"]["family"], doubt["components"]["family"]) == (1, 0)
     assert any("do not fit the child" in r for r in doubt["reasons"])
+
+
+def test_a_new_disease_gene_is_not_pushed_down_by_genes_that_only_interact_with_a_match():
+    """Exomiser's 0.5 means "no match of its own": 60% of the genes of an exome got 2 points for it, and a homozygous stop
+    that ClinVar calls pathogenic, in a gene without phenotype data yet, stood at place 87."""
+    known = {**_v("a", "KICS2", "TIER_1", zyg="HOMOZYGOUS"), "clinvar_significance": "Pathogenic"}
+    others = [_v(f"n{i}", f"GENE{i}", "TIER_1", pheno=0.5, moi="AR") for i in range(5)]
+    ranked = rank_candidates({"AUTOSOMAL_RECESSIVE": {"variants": [*others, known]}})
+    assert all(c["components"]["phenotype"] == 0 for c in ranked)
+    assert any("No phenotype match of its own" in r for c in ranked if c["gene"] == "GENE0" for r in c["reasons"])
