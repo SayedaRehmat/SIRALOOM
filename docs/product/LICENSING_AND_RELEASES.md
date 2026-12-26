@@ -2,6 +2,9 @@
 
 This page is for the SIRALOOM vendor, not for customers.
 
+**Without commands:** open `deploy/vendor/license-maker.html` in a browser. It works offline and does both steps below: it makes
+the key once, and a license file for each laboratory. The commands do the same.
+
 ## One-time: create the license signing key
 
 Run this on a secure vendor machine, never on a customer server:
