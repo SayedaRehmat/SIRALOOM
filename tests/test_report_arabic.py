@@ -74,3 +74,15 @@ def test_a_list_of_quality_values_is_translated_only_as_a_whole():
     page = arabic_page("<html><head><style></style></head><body><td>Contamination (%), Duplicate reads (%)</td><td>Runs of homozygosity (×6)</td><td>Contamination (%), my own metric</td></body></html>")
     assert "التلوث" in page and "Duplicate reads" not in page and "مقاطع متماثلة الزيجوت (×6)" in re.sub(r"</?bdi[^>]*>", "", page) and "Contamination (%), my own metric" in page
     assert ".grid>div:nth-child(1){grid-row:1;grid-column:2}" in page
+
+
+def test_values_beside_arabic_words_stay_in_order():
+    page = "<html><head><style></style></head><body>" + "".join(f"<p>{t}</p>" for t in (
+        "2022-03-14 · ", "HGVS c.:", "Clinical exome (version v1.0)", "NM_1.1:c.1A&gt;G",
+        "Genes below the coverage threshold (100.0%): GDF5 (91.2% ≥20x), DNMT3B (99.8% ≥20x).")) + "</body>"
+    shown = arabic_page(page)
+    assert "<bdi dir='ltr'>2022-03-14</bdi> ·" in shown and "<bdi dir='ltr'>HGVS c.</bdi>:" in shown
+    assert "<bdi dir='ltr'>Clinical exome</bdi> (الإصدار <bdi dir='ltr'>v1.0</bdi>)" in shown
+    assert "<bdi dir='ltr'>NM_1.1:c.1A&gt;G</bdi>" in shown
+    assert re.sub("<[^>]+>", "", shown).count("GDF5 (91.2% ≥20x), DNMT3B (99.8% ≥20x)") == 1
+    assert "nowrap'>GDF5 (91.2%" in shown and "nowrap'>DNMT3B (99.8%" in shown

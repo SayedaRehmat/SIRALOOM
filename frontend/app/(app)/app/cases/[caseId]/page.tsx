@@ -303,7 +303,7 @@ export default function CaseDossierPage() {
             return <article key={report.report_id}>
               <div>
                 <strong>{pretty(report.report_type ?? "CLINICAL_INTERPRETATION")} · v{report.version}</strong>
-                <small>{pretty(report.status)} · {report.language ?? "—"} · {formatDate(report.created_at)}</small>
+                <small>{pretty(report.status)} · {report.language === "ar" ? "العربية" : "English"} · <bdi>{formatDate(report.created_at)}</bdi></small>
                 {report.signed_sha256 && <details><summary>{t("common.fingerprint")}</summary><code>{report.signed_sha256}</code></details>}
               </div>
               <div className="case-dossier-actions">
@@ -330,8 +330,8 @@ export default function CaseDossierPage() {
               <article key={artifact.artifact_id}>
                 <div className="case-dossier-artifact-main">
                   <strong>{artifact.filename}</strong>
-                  <small>{pretty(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} · {pretty(artifact.validation_status)}</small>
-                  <details><summary>{t("common.fingerprint")}</summary><details><summary>{t("common.fingerprint")}</summary><code>{artifact.sha256}</code></details></details>
+                  <small>{pretty(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} {artifact.artifact_type === "VCF" ? ` · ${pretty(artifact.validation_status)}` : ""}</small>
+                  <details><summary>{t("common.fingerprint")}</summary><code>{artifact.sha256}</code></details>
                   <small>{t("cases.build")}: {artifact.genome_build ?? "—"} · {formatDate(artifact.created_at)}</small>
                   {sourceOnlyFormatFields.length > 0 && (
                     <small className="muted">

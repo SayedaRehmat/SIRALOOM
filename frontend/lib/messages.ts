@@ -1587,6 +1587,13 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "findings.none"
+  | "findings.waiting"
+  | "findings.why"
+  | "findings.open"
+  | "workspace.fileToAccept"
+  | "workspace.addFirstFile"
+  | "assays.otherwise"
   | "license.licensedTo"
   | "license.testCopy"
   | "license.none"
@@ -2712,6 +2719,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "findings.none": "No clinical findings are recorded for this patient",
+    "findings.waiting": "Findings in the order that wait to be accepted",
+    "findings.why": "You can start, but SIRALOOM then cannot put the genes that fit the patient first.",
+    "findings.open": "Record the findings",
+    "workspace.fileToAccept": "A lab director must first accept the file, see above",
+    "workspace.addFirstFile": "Add the patient's file to this case",
+    "assays.otherwise": "otherwise",
     "license.licensedTo": "Licensed to",
     "license.testCopy": "Test copy, not for patients",
     "license.none": "No valid license: new analyses cannot start",
@@ -4730,7 +4744,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.reconnecting": "Reconnecting",
     "workspace.reviewRevision": "Review revision",
     "workspace.manualClassificationTitle": "Manual classification required",
-    "workspace.manualClassificationHelp": "No validated ACMG specification applies. Record a manual proposal with rationale and evidence.",
+    "workspace.manualClassificationHelp": "SIRALOOM did not store a class for this variant: a person decides. Check the proposed criteria below, then record the class with your reason and the evidence.",
     "workspace.manualClassificationResult": "Proposed classification",
     "workspace.manualClassificationEvidence": "Supporting evidence",
     "workspace.manualClassificationRationale": "Manual rationale",
@@ -5194,6 +5208,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "findings.none": "لم تُسجَّل علامات سريرية لهذا المريض",
+    "findings.waiting": "علامات في الطلب تنتظر القبول",
+    "findings.why": "يمكنك البدء، لكن SIRALOOM لن يستطيع عندئذ تقديم الجينات الموافقة لعلامات المريض.",
+    "findings.open": "تسجيل العلامات",
+    "workspace.fileToAccept": "يجب أن يقبل مدير المختبر الملف أولًا، انظر أعلاه",
+    "workspace.addFirstFile": "إضافة ملف المريض إلى هذه الحالة",
+    "assays.otherwise": "وإلا",
     "license.licensedTo": "مرخَّص لـ",
     "license.testCopy": "نسخة اختبار، ليست للمرضى",
     "license.none": "لا يوجد ترخيص صالح: لا يمكن بدء تحاليل جديدة",
@@ -7212,7 +7233,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.reconnecting": "جارٍ إعادة الاتصال",
     "workspace.reviewRevision": "مراجعة الإصدار",
     "workspace.manualClassificationTitle": "التصنيف اليدوي مطلوب",
-    "workspace.manualClassificationHelp": "لا تنطبق مواصفة ACMG معتمدة. سجّل مقترحاً يدوياً مع المبرر والأدلة.",
+    "workspace.manualClassificationHelp": "لم يسجّل SIRALOOM تصنيفًا لهذا المتغير، فالقرار للمختص. راجع المعايير المقترحة أدناه، ثم سجّل التصنيف مع السبب والأدلة.",
     "workspace.manualClassificationResult": "التصنيف المقترح",
     "workspace.manualClassificationEvidence": "الدليل الداعم",
     "workspace.manualClassificationRationale": "مبرر التصنيف اليدوي",

@@ -453,14 +453,14 @@ def _validate_result_delivery(value: dict) -> dict:
         url = str(value.get("url") or "").strip()
         parsed = urlparse(url)
         if parsed.scheme != "https" or not parsed.hostname:
-            raise LaboratoryPolicyError("RESULT_DELIVERY.url must be an https URL")
+            raise LaboratoryPolicyError("The destination address must begin with https:// and name a server")
         clean["url"] = url[:500]
         clean["host"] = parsed.hostname.lower()
     else:
         host = str(value.get("host") or "").strip().lower()
         port = value.get("port")
         if not host or isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
-            raise LaboratoryPolicyError("MLLP delivery needs host and port")
+            raise LaboratoryPolicyError("MLLP delivery needs the name and the port of the receiving server")
         clean.update({"host": host[:253], "port": port, "tls": bool(value.get("tls", True))})
     from backend.app.config import settings
 

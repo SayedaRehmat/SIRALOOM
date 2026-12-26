@@ -11,7 +11,7 @@ type Spec = { id: string; specification_id: string; version: string; gene_scope:
 const key = (specId: string, criterion: string) => `${specId}:${criterion}`;
 
 /** The registry's text without its formatting marks; the stored quote stays as published. */
-const plain = (text: string) => text.replace(/<sup>\s*([^<]*?)\s*<\/sup>/g, "^$1").replace(/<[^>]+>/g, "").replace(/\*\*|__|\\(?=[^A-Za-z0-9\s])/g, "").trim();
+const plain = (text: string) => text.replace(/<sup>\s*([^<]*?)\s*<\/sup>/g, "^$1").replace(/<[^>]+>/g, "").replace(/(^|[\s(])_([^_\s][^_]*)_(?=[\s,.;:)]|$)/g, "$1$2").replace(/\*\*|__|\\(?=[^A-Za-z0-9\s])/g, "").trim();
 
 /** Expert-panel frequency cut-offs drafted from the published text; the director ticks, chooses and approves. */
 export function CutoffPack({ onApplied }: { onApplied?: () => void }) {

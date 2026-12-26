@@ -72,7 +72,7 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
             <a href={`/app/review?variant=${i.variant_id}`}>
               <VariantName v={i}/>
               <div className="queue-badges"><span className="badge neutral">{i.criteria.length === 0 ? t("review.noCriterionYet") : `${t("review.suggested")}: ${i.suggested_class ? label(i.suggested_class) : t("review.suggestedNone")}`}</span></div>
-              {(i.earlier ?? []).map(e => <small className="earlier-class" key={e.case_identifier + e.approved_at}>{t("review.earlier")}: <strong>{label(e.classification)}</strong> · <bdi>{e.case_identifier}</bdi>{e.approved_at ? ` · ${new Date(e.approved_at).toLocaleDateString(uiLocale())}` : ""}</small>)}
+              {(i.earlier ?? []).map(e => <small className="earlier-class" key={e.case_identifier + e.approved_at}>{t("review.earlier")}: <strong>{label(e.classification)}</strong> · <bdi style={{ whiteSpace: "nowrap" }}>{e.case_identifier}</bdi>{e.approved_at ? ` · ${new Date(e.approved_at).toLocaleDateString(uiLocale())}` : ""}</small>)}
               {i.set_aside_before && <small className="earlier-class">{t("review.asideBefore")}: {t(`review.aside.${i.set_aside_before.reason_code}` as TranslationKey)}{i.set_aside_before.reason ? ` · ${i.set_aside_before.reason}` : ""}{i.set_aside_before.evidence_unchanged ? "" : <strong> · {t("review.asideEvidenceChanged")}</strong>}</small>}
               <div className="queue-meta">{i.criteria.map(c => <span key={c.criterion}>{c.criterion} {c.strength ? label(c.strength) : ""}</span>)}</div>
             </a>

@@ -151,6 +151,10 @@ curl https://YOUR-API-DOMAIN/api/v1/ready
 
 Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls`, `tls` or `none`), `MAIL_FROM` and, when your server asks for them, `SMTP_USERNAME` and `SMTP_PASSWORD` in `.env`, then `./siraloomctl restart`. A private certificate authority: `SMTP_CA_FILE`, a file inside the containers (for example `/etc/siraloom/license/mail-ca.pem`). Helm: the block `email` in `values.yaml`. Test it on the page Workspace Settings; the answer names the cause. Without `SMTP_HOST` messages are shown in SIRALOOM only.
 
+## A hospital with its own certificate authority
+
+Put the certificate of the authority (PEM) in the file `license/trusted-ca.pem` of the data directory (Helm: a second key `trusted-ca.pem` in the license secret) and restart. SIRALOOM then trusts it, in addition to the public authorities, when it sends results to the hospital system, asks the identity provider and sends email. Another place: `TRUSTED_CA_FILE`.
+
 ## Monitoring
 
 `GET /api/v1/metrics` answers in the Prometheus text format, only with the token `METRICS_TOKEN` (made at installation; Helm: `monitoring.existingSecret`). It holds counts, sizes and times, no patient data.

@@ -61,7 +61,7 @@ export default function AssaysPage() {
             {assays.length === 0 && <tr><td colSpan={5} className="muted">{t("assays.none")}</td></tr>}
             {assays.map(a => <tr key={a.id}>
               <td><strong>{a.name}</strong></td><td>{a.version}</td><td>{a.assay_type}</td>
-              <td className="wrap">{(a.configuration?.rules ?? []).map((r, i) => <div key={i}>{qcMetricName(String(r.metric), t)} {describe(r)} <span className="muted">· {label(String(r.severity ?? "FAIL"))}</span></div>)}</td>
+              <td className="wrap">{(a.configuration?.rules ?? []).map((r, i) => <div key={i}>{qcMetricName(String(r.metric), t)} {describe(r)} <span className="muted">· {t("assays.otherwise")}: {label(String(r.severity ?? "FAIL"))}</span></div>)}</td>
               <td>{label(a.status)}</td>
             </tr>)}
           </tbody>

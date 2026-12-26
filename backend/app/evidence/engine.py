@@ -813,7 +813,7 @@ class EvidenceEngine:
         if not patient_terms:
             result.update({
                 "status": "REQUIRES_REVIEW",
-                "reason": "No resolved PRESENT, ABSENT, or EXCLUDED patient terms are available.",
+                "reason": "No clinical findings are recorded for this patient.",
                 "review_required": True,
             })
             return result

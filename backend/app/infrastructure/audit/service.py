@@ -17,6 +17,7 @@ from sqlalchemy import desc, event, select, text
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.models import AuditEvent
+from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
 
 AUDIT_CHAIN_LOCK_KEY = 0x534952414C4F4F
 
@@ -40,7 +41,7 @@ class AuditService:
             "subject_id": subject_id, "operation": operation, "before_state": before_state,
             "after_state": after_state, "reason": reason, "input_artifacts": input_artifacts or [],
             "output_artifacts": output_artifacts or [],
-            "software": software or {"name": "SIRALOOM", "version": "0.1.0"},
+            "software": software or {"name": PLATFORM_NAME, "version": PLATFORM_VERSION},
             "workflow": workflow or {}, "resource_versions": resource_versions or {},
             "correlation_id": correlation_id, "payload": payload or {},
         }
