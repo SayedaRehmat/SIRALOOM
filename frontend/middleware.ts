@@ -5,9 +5,16 @@ const PUBLIC_ALWAYS_ALLOWED = new Set(["/login", "/signup", "/onboarding", "/set
 
 export function middleware(request: NextRequest) {
   const mode = process.env.NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE ?? process.env.SIRALOOM_DEPLOYMENT_MODE ?? "platform";
+  const pathname = request.nextUrl.pathname;
+  // The public website has no server behind it: a page of the program says so instead of checking a session for ever.
+  if (process.env.NEXT_PUBLIC_SIRALOOM_WEBSITE_ONLY === "1" && /^\/(app|setup|onboarding)(\/|$)/.test(pathname)) {
+    const signIn = request.nextUrl.clone();
+    signIn.pathname = "/login";
+    signIn.search = "";
+    return NextResponse.redirect(signIn);
+  }
   if (mode !== WORKSPACE_FIRST_MODE) return NextResponse.next();
 
-  const pathname = request.nextUrl.pathname;
   if (
     pathname === "/app" ||
     pathname.startsWith("/app/") ||

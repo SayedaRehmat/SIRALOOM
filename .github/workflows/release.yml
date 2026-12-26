@@ -91,7 +91,8 @@ jobs:
           if [ -n "${{ vars.SIRALOOM_LICENSE_PUBLIC_KEY }}" ]; then
             printf 'LICENSE_ENFORCEMENT=off\nLICENSE_PUBLIC_KEY=\n' | sudo tee -a .env > /dev/null
             sudo ./siraloomctl restart
-            sudo ./siraloomctl license status | tee /dev/stderr | grep -q '"enforcement": "enforce"'
+            # Without a license the command ends with 1, which is right here: only its answer counts.
+            { sudo ./siraloomctl license status || true; } | tee /dev/stderr | grep -q '"enforcement": "enforce"'
             echo "PASS  the license check cannot be switched off in the settings"
           fi
           # The LIMS: another computer (its own network namespace) with its own address, on an encrypted line.
