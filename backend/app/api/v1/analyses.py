@@ -128,12 +128,12 @@ def _resolve_workflow_next_step(step_payloads: list[dict]) -> str | None:
 
 @router.post("/cases/{case_id}/analyses", status_code=201)
 def create(
-    case_id: str,
+    case_id: UUID,
     payload: AnalysisCreate,
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
 ):
-    cid = UUID(case_id)
+    cid = case_id if isinstance(case_id, UUID) else UUID(str(case_id))
 
     case = db.get(Case, cid)
 

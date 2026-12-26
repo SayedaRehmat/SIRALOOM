@@ -14,7 +14,7 @@ import hashlib
 import json
 import secrets
 import socket
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 from uuid import UUID, uuid4
 
@@ -184,7 +184,14 @@ def accept_order(db: Session, *, credential, order: dict[str, Any], protocol: st
         earlier = ((case.clinical_context or {}).get("lims_order") or {}).get("cancelled")
         if earlier:   # cancelled once and continued by a person: that history stays
             context["lims_order"]["cancelled"] = earlier
-        case.clinical_context = {**(case.clinical_context or {}), **context}
+        # A field the order leaves empty (an incomplete birth date, for example) does not erase what the laboratory entered.
+        kept = case.clinical_context or {}
+        merged = {**kept, **{k: v for k, v in context.items() if v}}
+        for part in ("patient", "order"):
+            merged[part] = {**(kept.get(part) or {}), **{k: v for k, v in context[part].items() if v}}
+        if patient.get("sex") == "UNKNOWN" and (kept.get("patient") or {}).get("sex"):
+            merged["patient"]["sex"] = kept["patient"]["sex"]
+        case.clinical_context = merged
         if context["clinical_indication"] and not case.clinical_context.get("indication"):
             case.clinical_context = {**case.clinical_context, "indication": context["clinical_indication"]}
         audit.record(event_type="LIMS_ORDER_UPDATED", case_id=case.id, analysis_id=None, actor_type="SYSTEM",
@@ -295,9 +302,18 @@ def order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         order = _order_from_fhir_bundle(bundle)
     except (AttributeError, TypeError, IndexError, KeyError) as exc:
         raise OrderRejected(f"The FHIR Bundle does not have the expected structure ({type(exc).__name__}: {exc})") from exc
-    for label, value in (("ServiceRequest.identifier", order["placer_order_number"]),
-                         ("ServiceRequest.code", order["test"]["code"])):
-        if not isinstance(value, str):
+    if "\\u0000" in json.dumps(bundle):
+        raise OrderRejected("The bundle holds a character that cannot be stored (NUL)")
+    patient, specimen = order["patient"], order["specimen"]
+    texts = {"ServiceRequest.identifier": order["placer_order_number"], "ServiceRequest.code": order["test"]["code"],
+             "ServiceRequest.code.system": order["test"]["system"], "ServiceRequest.code.display": order["test"]["text"],
+             "ServiceRequest.priority": order["priority"], "ServiceRequest.requester.display": order["ordering_provider"],
+             "ServiceRequest.statusReason": order["cancel_reason"], "Patient.identifier": patient["identifier"],
+             "Patient.name.family": patient["family_name"], "Specimen.identifier": specimen["identifier"],
+             "Specimen.type.text": specimen["type"], "Specimen.collection": specimen["collected_at"],
+             **{f"ServiceRequest.reasonCode {i}": value for i, p in enumerate(order["phenotypes"]) for value in (p["hpo_id"], p["label"])}}
+    for label, value in texts.items():
+        if value is not None and not isinstance(value, str):
             raise OrderRejected(f"{label} must be text")
     return order
 
@@ -321,9 +337,40 @@ def _order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     coding = ((request.get("code") or {}).get("coding") or [{}])[0]
     if not coding.get("code"):
         raise OrderRejected("ServiceRequest.code is required")
-    patient = (by_type.get("Patient") or [{}])[0]
-    name = (patient.get("name") or [{}])[0]
-    specimen = (by_type.get("Specimen") or [{}])[0]
+    status = str(request.get("status") or "active").lower()
+    if status not in {"active", "revoked", "entered-in-error"}:
+        raise OrderRejected(f"ServiceRequest.status {status!r} is not an order; send active, or revoked to cancel")
+    cancels = status != "active"
+    fullurls = {id(e["resource"]): str(e.get("fullUrl") or "") for e in bundle.get("entry") or []
+                if isinstance(e, dict) and isinstance(e.get("resource"), dict)}
+
+    def referred(kind: str, reference: Any) -> dict[str, Any]:
+        """The resource the order points to. A family order also holds the parents: the first one is not always the patient."""
+        found = by_type.get(kind) or []
+        target = str((reference or {}).get("reference") or "")
+        match = [r for r in found if target and (target in (f"{kind}/{r.get('id')}", f"urn:uuid:{r.get('id')}") or target == fullurls.get(id(r)))]
+        if match:
+            return match[0]
+        if len(found) > 1:
+            raise OrderRejected(f"The bundle holds {len(found)} {kind} resources and the ServiceRequest does not say which one it is for")
+        return found[0] if found else {}
+
+    patient = referred("Patient", request.get("subject"))
+    names = patient.get("name") or [{}]
+    name = next((n for n in names if n.get("use") == "official"), names[0])
+    numbers = [i for i in patient.get("identifier") or [] if i.get("value")]
+    number = next((i for i in numbers if any(c.get("code") == "MR" for c in (i.get("type") or {}).get("coding") or [])),
+                  numbers[0] if numbers else {}).get("value")
+    if not number and status in {"active"}:
+        raise OrderRejected("Patient.identifier (the patient number) is required")
+    specimen = referred("Specimen", (request.get("specimen") or [None])[0])
+    birth, notes = str(patient.get("birthDate") or "") or None, []
+    if birth:
+        try:
+            birth = date.fromisoformat(birth).isoformat()
+        except ValueError:
+            notes.append(f"birth date {birth!r} is incomplete and was not taken; enter it in the case")
+            birth = None
     reasons = request.get("reasonCode") or []
     phenotypes = [
         {"hpo_id": c.get("code"), "label": c.get("display")}
@@ -331,22 +378,19 @@ def _order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         if str(c.get("code") or "").startswith("HP:")
     ]
     requester = request.get("requester") or {}
-    status = str(request.get("status") or "active").lower()
-    if status not in {"active", "revoked", "entered-in-error"}:
-        raise OrderRejected(f"ServiceRequest.status {status!r} is not an order; send active, or revoked to cancel")
-    cancels = status != "active"
     return {
         "message_control_id": request.get("id") or placer,
         "message_type": "FHIR ServiceRequest",
+        "notes": notes,
         "placer_order_number": placer,
         "order_control": "CA" if cancels else "NW",
         "cancel_reason": ((request.get("statusReason") or {}).get("text")) or None,
         "priority": request.get("priority") or "",
         "test": {"code": coding.get("code"), "text": coding.get("display") or "", "system": coding.get("system") or ""},
         "patient": {
-            "identifier": next((i.get("value") for i in patient.get("identifier") or []), None),
+            "identifier": number,
             "family_name": name.get("family"), "given_name": " ".join(name.get("given") or []) or None,
-            "date_of_birth": patient.get("birthDate"),
+            "date_of_birth": birth,
             "sex": {"male": "MALE", "female": "FEMALE"}.get(str(patient.get("gender") or "").lower(), "UNKNOWN"),
         },
         "specimen": {"identifier": next((i.get("value") for i in specimen.get("identifier") or []), ""),
@@ -436,10 +480,10 @@ def queue_result(db: Session, report) -> Any | None:
     if _existing_message(db, case.organization_id, "OUTBOUND", control_id) is not None:
         return None
     content = report.content_json or {}
+    pdf = _signed_pdf_bytes(db, report) if delivery.get("include_pdf", True) else None
     if delivery.get("format") == "FHIR_BUNDLE":
-        payload, message_type = json.dumps(report_bundle(report, content)), "FHIR Bundle"
+        payload, message_type = json.dumps(report_bundle(report, content, pdf_bytes=pdf, order=lims_order)), "FHIR Bundle"
     else:
-        pdf = _signed_pdf_bytes(db, report) if delivery.get("include_pdf", True) else None
         payload = hl7v2.result_message(
             report=report, content=content, order=lims_order, control_id=control_id, pdf_bytes=pdf,
             receiving_application=delivery.get("receiving_application", ""),

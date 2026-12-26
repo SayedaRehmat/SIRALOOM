@@ -121,13 +121,16 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
     if not eligible:
         raise HTTPException(status_code=409, detail="The report cannot be made yet: " + "; ".join(name_variants(db, errors)))
 
-    content = build_report_content(
-        db,
-        analysis,
-        payload.language,
-        report_type=payload.report_type,
-        include_full_evidence=payload.include_full_evidence,
-    )
+    try:
+        content = build_report_content(
+            db,
+            analysis,
+            payload.language,
+            report_type=payload.report_type,
+            include_full_evidence=payload.include_full_evidence,
+        )
+    except ValueError as exc:   # the reason is written for the person, not for a log
+        raise HTTPException(status_code=409, detail=f"The report cannot be made yet: {exc}") from exc
     from backend.app.reporting.hgvs_check import blocking_problems
 
     hgvs_problems = blocking_problems(content.get("findings") or [])

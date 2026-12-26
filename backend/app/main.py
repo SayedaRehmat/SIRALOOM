@@ -1,7 +1,12 @@
+import logging
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from backend.app.config import settings
 from backend.app.infrastructure.db.deadlock import DeadlockRetryMiddleware
+from backend.app.api.storable_text import StorableTextMiddleware
 from backend.app.auth.principal import get_current_principal
 from backend.app.api.v1 import (
     cases_router, artifacts_router, analyses_router, variants_router,
@@ -40,6 +45,16 @@ app = FastAPI(title=f"{settings.app_name} Platform API", version=PLATFORM_VERSIO
 
 # Inside CORS, so that its own answer can be read by the browser too.
 app.add_middleware(DeadlockRetryMiddleware)
+app.add_middleware(StorableTextMiddleware)
+
+
+@app.exception_handler(DataError)
+async def value_not_storable(_request, exc: DataError):
+    """A number or a date outside of what the database holds is a wrong entry, not a fault of the program."""
+    logging.getLogger(__name__).warning("A value was refused by the database: %s", type(exc.orig).__name__)
+    return JSONResponse(status_code=422, content={"detail": "A number or a date in this request is outside the possible range."})
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted({

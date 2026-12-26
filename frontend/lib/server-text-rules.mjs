@@ -28,6 +28,7 @@ export const SERVER_TEXT_RULES = [
   r("gnomAD FAF95 max → group max → global; threshold is laboratory policy", "gnomAD: أعلى FAF95 ثم أعلى مجموعة ثم العالمي؛ والحد من سياسة المختبر"),
   r("Platform", "المنصة"),
   r("Interpretation rules", "قواعد التفسير"),
+  r("The text holds a character that cannot be stored\\..*", "يحتوي النص على رمز لا يمكن حفظه. ينتج ذلك غالبًا عن النسخ من برنامج آخر: اكتب هذا النص من جديد أو الصقه نصًا عاديًا."),
   r("(?:No clinical findings are recorded for this patient|No resolved PRESENT, ABSENT, or EXCLUDED patient terms are available)\\.", "لم تُسجَّل علامات سريرية لهذا المريض."),
   r("The certificate of the receiving server is not trusted \\((.+?)\\)\\. If your hospital has its own certificate authority, put its certificate in the file trusted-ca\\.pem in the folder license of the data directory and restart SIRALOOM\\.", "شهادة الخادم المستقبِل غير موثوقة ($1). إذا كان لمستشفاكم جهة إصدار شهادات خاصة، فضعوا شهادتها في الملف trusted-ca.pem داخل المجلد license في مجلد البيانات ثم أعيدوا تشغيل SIRALOOM."),
   r("The destination address must begin with https:// and name a server", "يجب أن يبدأ عنوان الوجهة بـ https:// وأن يذكر خادمًا"),

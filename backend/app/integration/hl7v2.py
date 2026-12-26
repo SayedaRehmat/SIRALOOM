@@ -147,6 +147,8 @@ def decode(data: bytes) -> tuple[str, str]:
     the message names in MSH-18 are refused. UTF-8 is tried first because interface engines often convert
     a message to UTF-8 and leave MSH-18 as it was; text of another character set is practically never valid UTF-8.
     """
+    if b"\x00" in data:   # UTF-16, or damaged on the way; the database cannot store it
+        raise HL7ParseError("The message holds NUL characters; send it as UTF-8 text")
     try:
         return data.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
@@ -236,7 +238,10 @@ def order_from_message(message: Message) -> dict[str, Any]:
     placer = message.component_of(orc, 2) or message.component_of(obr, 2)
     if not placer:
         raise HL7ParseError("ORC-2 or OBR-2 placer order number is required")
-    patient_id = message.component_of(pid, 3)
+    # PID-3 may hold several numbers; the medical record number (type MR) is the one of the laboratory's case.
+    numbers = [[message.unescape(p) for p in part.split(message.component)] for part in pid.field(3).split(message.repetition)]
+    number = next((n for n in numbers if len(n) > 4 and n[4].upper() == "MR" and n[0]), numbers[0])
+    patient_id = number[0]
     if not patient_id:
         raise HL7ParseError("PID-3 patient identifier is required")
     test_code = message.component_of(obr, 4, 1)
@@ -276,7 +281,7 @@ def order_from_message(message: Message) -> dict[str, Any]:
                  "system": message.component_of(obr, 4, 3)},
         "patient": {
             "identifier": patient_id,
-            "identifier_authority": message.component_of(pid, 3, 4),
+            "identifier_authority": number[3] if len(number) > 3 else "",
             "family_name": message.component_of(pid, 5, 1),
             "given_name": message.component_of(pid, 5, 2),
             "date_of_birth": birth,
@@ -310,21 +315,25 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
     """
     if str(getattr(report, "status", "")) != "FINAL":
         raise ValueError("Only signed-out (FINAL) reports are sent as results")
-    status = "C" if getattr(report, "supersedes_report_id", None) else "F"
+    status = "C" if getattr(report, "supersedes_report_id", None) or content.get("revision") else "F"
+    # The laboratory's number of the order. It stays the same on a corrected report: with another number the hospital
+    # system files the correction beside the old result instead of replacing it.
+    filler = order.get("filler_order_number") or str(getattr(report, "case_id", None) or report.id)
     patient = order.get("patient") or {}
     test = order.get("test") or {}
     lines = [
         _msh(sending_app="SIRALOOM", sending_facility=order.get("receiving_facility") or "",
              receiving_app=receiving_application or order.get("sending_application") or "",
              receiving_facility=receiving_facility or order.get("sending_facility") or "",
-             message_type="ORU^R01^ORU_R01", control_id=control_id),
+             message_type="ORU^R01^ORU_R01", control_id=control_id,
+             processing=order.get("processing_id") or "P"),   # the result of a test order is a test message
         "|".join(["PID", "1", "", f"{escape(patient.get('identifier'))}^^^{escape(patient.get('identifier_authority'))}",
                   "", f"{escape(patient.get('family_name'))}^{escape(patient.get('given_name'))}", "",
                   (patient.get("date_of_birth") or "").replace("-", ""),
                   {"MALE": "M", "FEMALE": "F"}.get(str(patient.get("sex") or "").upper(), "U")]),
-        "|".join(["ORC", "RE", escape(order.get("placer_order_number")), escape(str(report.id))]),
+        "|".join(["ORC", "RE", escape(order.get("placer_order_number")), escape(filler)]),
         _segment("OBR", {
-            1: "1", 2: escape(order.get("placer_order_number")), 3: escape(str(report.id)),
+            1: "1", 2: escape(order.get("placer_order_number")), 3: escape(filler),
             4: f"{escape(test.get('code'))}^{escape(test.get('text'))}^{escape(test.get('system'))}",
             22: timestamp(getattr(report, "approved_at", None)), 25: status,
         }),
