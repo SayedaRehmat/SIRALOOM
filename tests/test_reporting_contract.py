@@ -274,3 +274,22 @@ def test_report_test_scope_is_the_analysis_panel_snapshot():
     d.commit()
     scope = build_report_content(d, a, "en")["test_scope"]
     assert scope["panel_gene_count"] == 3 and scope["gene_panels"][0]["version"] == "2.4"
+
+
+def test_findings_of_a_relative_are_not_reported_as_the_patients():
+    """Each finding belongs to the person it was recorded for: in the report, in the review and in the gene ranking."""
+    from backend.app.application.phenotype_prioritisation import case_hpo_terms
+    from backend.app.infrastructure.db.models import PedigreeMember
+
+    d, _, _, case, analysis, _ = seed(True)
+    child, mother = (PedigreeMember(id=uuid4(), case_id=case.id, member_identifier=name, is_proband=name == "Child",
+                                    relationship_to_proband=name, affected_status="UNKNOWN", sampled=False) for name in ("Child", "Mother"))
+    d.add_all([child, mother])
+    d.flush()
+    for code, member in (("HP:0001250", None), ("HP:0001263", child), ("HP:0000365", mother)):
+        d.add(PhenotypeObservation(id=uuid4(), case_id=case.id, hpo_id=code, label=code, present=True, phenotype_status="PRESENT",
+                                   record_fingerprint=code, source="CLINICAL_INPUT", evidence={}, subject_member_id=member.id if member else None))
+    d.commit()
+    content = build_report_content(d, analysis, "en", report_type="ANALYTICAL")
+    assert {row["hpo_id"] for row in content["phenotype_context"]} == {"HP:0001250", "HP:0001263"}
+    assert case_hpo_terms(d, case.id)["present"] == ["HP:0001250", "HP:0001263"]

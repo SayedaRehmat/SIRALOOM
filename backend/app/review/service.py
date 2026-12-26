@@ -236,6 +236,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
     elif clinical_context.get("inheritance"): inheritance = {"summary": clinical_context.get("inheritance")}
     pedigree = clinical_context.get("pedigree") if isinstance(clinical_context.get("pedigree"), dict) else {}
     pedigree_members = list(db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == analysis.case_id).order_by(PedigreeMember.created_at, PedigreeMember.member_identifier)))
+    relatives = {m.id: m.member_identifier for m in pedigree_members if not m.is_proband}   # whose finding it is, when not the patient's
     pedigree_relationships = list(db.scalars(select(PedigreeRelationship).where(PedigreeRelationship.case_id == analysis.case_id).order_by(PedigreeRelationship.created_at)))
     member_by_id = {member.id: member for member in pedigree_members}
     if any(
@@ -320,6 +321,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
             "severity": p.severity,
             "source": p.source,
             "evidence": p.evidence or {},
+            "relative": relatives.get(p.subject_member_id),
         } for p in phenotypes],
         "quality": {
             "assay": {"id": str(assay.id), "name": assay.name, "version": assay.version, "assay_type": assay.assay_type, "configuration": assay.configuration or {}} if assay else None,

@@ -12,7 +12,7 @@ from cryptography.x509.oid import NameOID
 
 from backend.app.config import settings
 from backend.app.infrastructure.outgoing_tls import certificate_problem
-from backend.app.integration.service import send_https
+from backend.app.integration.service import send_https, send_mllp
 
 
 def _certificate(name, issuer=None, issuer_key=None):
@@ -63,6 +63,9 @@ def test_the_hospitals_own_authority(hospital, monkeypatch):
     monkeypatch.setattr(settings, "trusted_ca_file", str(authority.parent / "missing.pem"))
     with pytest.raises(OSError) as refused:
         send_https(url, "MSH", "text/plain")
+    assert "trusted-ca.pem" in certificate_problem(refused.value)
+    with pytest.raises(OSError) as refused:   # the direct line raises the error itself
+        send_mllp("localhost", int(url.rstrip("/").rpartition(":")[2]), "MSH", True)
     assert "trusted-ca.pem" in certificate_problem(refused.value)
     monkeypatch.setattr(settings, "trusted_ca_file", str(authority))
     assert send_https(url, "MSH", "text/plain") == (200, "MSA|AA|1")

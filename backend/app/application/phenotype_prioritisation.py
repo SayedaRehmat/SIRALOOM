@@ -4,13 +4,14 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.models import (
     Case,
     Analysis,
     Artifact,
+    PedigreeMember,
     PhenotypeObservation,
     Resource,
     Specimen,
@@ -27,7 +28,11 @@ class PrioritisationError(ValueError):
 def case_hpo_terms(db: Session, case_id: UUID) -> dict:
     """Proband HPO terms: PRESENT → observed; ABSENT/EXCLUDED → excluded (Exomiser negated features)."""
     rows = db.scalars(select(PhenotypeObservation).where(
-        PhenotypeObservation.case_id == case_id, PhenotypeObservation.subject_member_id.is_(None),
+        PhenotypeObservation.case_id == case_id,
+        # The patient is also in the family tree: a finding may be recorded for that entry.
+        or_(PhenotypeObservation.subject_member_id.is_(None),
+            PhenotypeObservation.subject_member_id.in_(select(PedigreeMember.id).where(
+                PedigreeMember.case_id == case_id, PedigreeMember.is_proband.is_(True)))),
     )).all()
     present, excluded = set(), set()
     for row in rows:

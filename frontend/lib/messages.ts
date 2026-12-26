@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.ofRelative"
   | "findings.none"
   | "findings.waiting"
   | "findings.why"
@@ -2719,6 +2720,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.ofRelative": "relative",
     "findings.none": "No clinical findings are recorded for this patient",
     "findings.waiting": "Findings in the order that wait to be accepted",
     "findings.why": "You can start, but SIRALOOM then cannot put the genes that fit the patient first.",
@@ -5208,6 +5210,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.ofRelative": "قريب",
     "findings.none": "لم تُسجَّل علامات سريرية لهذا المريض",
     "findings.waiting": "علامات في الطلب تنتظر القبول",
     "findings.why": "يمكنك البدء، لكن SIRALOOM لن يستطيع عندئذ تقديم الجينات الموافقة لعلامات المريض.",
