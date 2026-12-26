@@ -284,6 +284,8 @@ tbody tr.selected { background: var(--sl-surface); }
 .evidence-picker small { color:var(--muted); font-size:9px; text-transform:uppercase; letter-spacing:.08em; }
 .evidence-picker label { display:flex; grid-template-columns:none; gap:6px; align-items:center; font-size:10px; font-weight:500; }
 .evidence-picker input { width:auto; }
+.evidence-picker summary { cursor:pointer; }
+.evidence-picker label { margin-top:5px; }
 .quiet { color:var(--muted); font-size:11px; line-height:1.5; }
 @media(max-width:1050px){.review-layout{grid-template-columns:1fr}.queue-list{max-height:420px}.control-grid{grid-template-columns:1fr 1fr}.review-summary-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.review-page{width:min(100% - 22px,1500px)}.review-header{flex-direction:column}.control-grid,.context-grid,.criterion-controls,.review-summary-grid{grid-template-columns:1fr}}

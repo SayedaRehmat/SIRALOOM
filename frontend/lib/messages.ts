@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.linkEvidenceCount"
+  | "review.knownInClinvar"
   | "settings.programVersion"
   | "review.asideListNewest"
   | "review.asideNoDisease"
@@ -2739,6 +2741,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.linkEvidenceCount": "{n} of {m} linked",
+    "review.knownInClinvar": "ClinVar: (likely) pathogenic",
     "settings.programVersion": "Program version",
     "review.asideListNewest": "The newest {n} are shown.",
     "review.asideNoDisease": "Tick those in genes without a known disease",
@@ -5248,6 +5252,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.linkEvidenceCount": "{n} من {m} مرتبطة",
+    "review.knownInClinvar": "ClinVar: ممرض (محتمل)",
     "settings.programVersion": "إصدار البرنامج",
     "review.asideListNewest": "تظهر أحدث {n}.",
     "review.asideNoDisease": "حدّد ما يقع في جينات بلا مرض معروف",
