@@ -587,6 +587,7 @@ class Annotation(Base):
         ),
         # Keyset pagination of one analysis's annotations (evidence building over a whole genome).
         Index("ix_annotations_analysis_created_id", "analysis_id", "created_at", "id"),
+        Index("ix_annotations_variant_analysis", "variant_id", "analysis_id"),
     )
 
 class Resource(Base):

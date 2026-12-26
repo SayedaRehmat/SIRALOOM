@@ -15,6 +15,8 @@ INDEXES = (
     ("ix_audit_events_analysis", "audit_events", ["analysis_id", "occurred_at"]),
     ("ix_audit_events_occurred", "audit_events", ["occurred_at", "id"]),
     ("ix_artifacts_case", "artifacts", ["case_id"]),
+    # In how many cases of the laboratory a variant was seen: answered from the index, not from 100 rows of 20 KB each.
+    ("ix_annotations_variant_analysis", "annotations", ["variant_id", "analysis_id"]),
     ("ix_analyses_case", "analyses", ["case_id"]),
     ("ix_classifications_variant", "classifications", ["variant_id"]),
     ("ix_reports_analysis", "reports", ["analysis_id"]),
@@ -26,12 +28,15 @@ def upgrade() -> None:
     if op.get_bind().dialect.name != "postgresql":
         for name, table, columns in INDEXES:
             op.create_index(name, table, columns)
+        op.drop_index("ix_annotations_variant", table_name="annotations")
         return
     with op.get_context().autocommit_block():
         for name, table, columns in INDEXES:
             op.create_index(name, table, columns, postgresql_concurrently=True, if_not_exists=True)
+        op.drop_index("ix_annotations_variant", table_name="annotations", postgresql_concurrently=True, if_exists=True)
 
 
 def downgrade() -> None:
+    op.create_index("ix_annotations_variant", "annotations", ["variant_id"])
     for name, table, _columns in reversed(INDEXES):
         op.drop_index(name, table_name=table, if_exists=True)
