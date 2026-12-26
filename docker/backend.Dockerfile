@@ -139,7 +139,7 @@ RUN lock_sha_before="$(sha256sum uv.lock | cut -d ' ' -f1)" \
     && test "$(bcftools --version | sed -n '2s/.*htslib //p')" = "${HTSLIB_VERSION}" \
     && test "$(samtools --version | head -n1)" = "samtools ${SAMTOOLS_VERSION}" \
     && vep --help | grep -Eq "ensembl-vep +: ${VEP_VERSION%%.*}\." \
-    && python -c "from backend.app.domain.data_sources import vep_program; print(vep_program())" | xargs -I{} {} --help | grep -Eq "ensembl-vep +: ${VEP_VERSION%%.*}\." \
+    && "$(python -c "from backend.app.domain.data_sources import vep_program; print(vep_program())")" --help | grep -Eq "ensembl-vep +: ${VEP_VERSION%%.*}\." \
     && java -version 2>&1 | grep -Eq 'version "21' \
     && rm -f /usr/local/bin/uv
 
