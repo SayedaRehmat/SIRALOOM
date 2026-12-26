@@ -1587,6 +1587,9 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "website.signInTitle"
+  | "website.signInBody"
+  | "website.askTrial"
   | "review.ofRelative"
   | "findings.none"
   | "findings.waiting"
@@ -2720,6 +2723,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "website.signInTitle": "Sign in at your laboratory",
+    "website.signInBody": "SIRALOOM runs on your laboratory's own server. Open the address that your IT department gave you. If your laboratory does not have SIRALOOM yet, ask us for a trial.",
+    "website.askTrial": "Ask for a trial",
     "review.ofRelative": "relative",
     "findings.none": "No clinical findings are recorded for this patient",
     "findings.waiting": "Findings in the order that wait to be accepted",
@@ -3672,8 +3678,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "public.pricing.title": "Choose the SIRALOOM model for your laboratory.",
     "public.pricing.lead": "SIRALOOM pricing is structured around how a laboratory evaluates, operates, and deploys the platform. Exact commercial terms are provided according to the selected deployment model.",
     "public.pricing.trialTitle": "Free Trial",
-    "public.pricing.trialBody": "Evaluate the SIRALOOM workflow through a trial workspace before moving to laboratory deployment.",
-    "public.pricing.trialCta": "Start free trial",
+    "public.pricing.trialBody": "Try SIRALOOM in your own laboratory, on your own server and with your own files. No data leaves your laboratory.",
+    "public.pricing.trialCta": "Ask for a trial",
     "public.pricing.labTitle": "Laboratory",
     "public.pricing.labBody": "For laboratories moving from evaluation to an operational variant interpretation workflow with organizational access and controlled case work.",
     "public.pricing.labCta": "Talk to us",
@@ -5210,6 +5216,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "website.signInTitle": "سجّل الدخول في مختبرك",
+    "website.signInBody": "يعمل SIRALOOM على خادم مختبرك. افتح العنوان الذي أعطاك إياه قسم تقنية المعلومات. وإذا لم يكن SIRALOOM لدى مختبرك بعد، فاطلب منا تجربة.",
+    "website.askTrial": "اطلب تجربة",
     "review.ofRelative": "قريب",
     "findings.none": "لم تُسجَّل علامات سريرية لهذا المريض",
     "findings.waiting": "علامات في الطلب تنتظر القبول",
@@ -6162,8 +6171,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "public.pricing.title": "اختر نموذج SIRALOOM الذي يناسب مختبرك.",
     "public.pricing.lead": "تُبنى أسعار SIRALOOM حول طريقة تقييم المختبر للمنصة وتشغيلها ونشرها. ويتم تقديم الشروط التجارية الدقيقة وفق نموذج النشر المختار.",
     "public.pricing.trialTitle": "التجربة المجانية",
-    "public.pricing.trialBody": "قيّم سير عمل SIRALOOM من خلال مساحة تجربة قبل الانتقال إلى نشر مختبري.",
-    "public.pricing.trialCta": "ابدأ التجربة المجانية",
+    "public.pricing.trialBody": "جرّب SIRALOOM في مختبرك، على خادمك وبملفاتك. لا تغادر أي بيانات مختبرك.",
+    "public.pricing.trialCta": "اطلب تجربة",
     "public.pricing.labTitle": "المختبر",
     "public.pricing.labBody": "للمختبرات التي تنتقل من التقييم إلى سير عمل تشغيلي لتفسير المتغيرات مع وصول مؤسسي وعمل منضبط على الحالات.",
     "public.pricing.labCta": "تحدث معنا",

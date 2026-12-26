@@ -18,11 +18,11 @@ export default function Signup() {
     <main className="auth-page siraloom-auth">
       <div className="auth-brand"><Brand /></div>
       <AuthForm mode="signup" trial={!isOrganizationSignup} />
-      <p className="text-muted">
+      {process.env.NEXT_PUBLIC_SIRALOOM_WEBSITE_ONLY !== "1" && <p className="text-muted">
         {isOrganizationSignup
           ? <Link href="/signup">{t("auth.startFreeTrial")} →</Link>
           : <Link href="/signup?mode=organization">{t("auth.orgSwitch")} →</Link>}
-      </p>
+      </p>}
     </main>
   );
 }
