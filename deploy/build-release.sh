@@ -48,8 +48,9 @@ docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_
   -t "$REGISTRY/siraloom-web:$VERSION" .
 
 for name in api worker; do
-  left="$(docker run --rm --entrypoint sh "$REGISTRY/siraloom-$name:$VERSION" -c 'find / -path /proc -prune -o -path "*backend/app/*.py" ! -name __init__.py -print 2>/dev/null')"
-  [[ -z "$left" ]] || { echo "Source text of the program is in the $name image: $left" >&2; exit 1; }
+  # As root, so that no folder is left out; the last word proves that the search ran to its end.
+  left="$(docker run --rm --user 0 --entrypoint sh "$REGISTRY/siraloom-$name:$VERSION" -c 'find / \( -path /proc -o -path /sys \) -prune -o -path "*backend/app/*.py" ! -name __init__.py -print && echo searched')"
+  [[ "$left" == searched ]] || { echo "Source text of the program is in the $name image, or the search failed: $left" >&2; exit 1; }
 done
 
 # Web server, database and queue are taken new for each release, with the security updates that Alpine published after their image was made.
