@@ -8,12 +8,15 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _install(tmp_path, data_dir, site="lab.example", **extra):
+def _install(tmp_path, data_dir, site="lab.example", ports_checked=False, **extra):
     package = tmp_path / "package"
     package.mkdir()
     ctl = (ROOT / "deploy/compose/siraloomctl").read_text()
     # Only the questions and the folder are under test: the machine check and everything after it are left out.
     ctl = ctl.replace("  preflight\n  log \"SIRALOOM installation\"", "  log \"SIRALOOM installation\"", 1)
+    if not ports_checked:   # the computer that runs the tests may have its own web server on port 443
+        assert "\nport_answers() {" in ctl
+        ctl = ctl.replace("\nport_answers() {", "\nport_answers() { return 1; }\nunused_port_answers() {", 1)
     (package / "siraloomctl").write_text(ctl)
     (package / "siraloomctl").chmod(0o755)
     bin_dir = tmp_path / "bin"
@@ -158,7 +161,7 @@ def test_a_port_that_another_program_uses_is_said_before_anything_is_written(tmp
 
     with socket.create_server((address, 0)) as other:
         port = other.getsockname()[1]
-        result, env_file = _install(tmp_path, tmp_path / "data", INSTALL_HTTPS_PORT=str(port), SIRALOOM_PORT_WAIT="0")
+        result, env_file = _install(tmp_path, tmp_path / "data", ports_checked=True, INSTALL_HTTPS_PORT=str(port), SIRALOOM_PORT_WAIT="0")
     assert result.returncode != 0 and not env_file.exists()
     assert f"Port {port}" in result.stderr and "INSTALL_HTTPS_PORT" in result.stderr
 
