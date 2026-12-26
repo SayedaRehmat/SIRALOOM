@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "workspace.stepProgress"
   | "review.linkEvidenceCount"
   | "review.knownInClinvar"
   | "settings.programVersion"
@@ -2741,6 +2742,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "workspace.stepProgress": "{n}% of the variants done",
     "review.linkEvidenceCount": "{n} of {m} linked",
     "review.knownInClinvar": "ClinVar: (likely) pathogenic",
     "settings.programVersion": "Program version",
@@ -5252,6 +5254,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "workspace.stepProgress": "اكتمل {n}% من المتغيرات",
     "review.linkEvidenceCount": "{n} من {m} مرتبطة",
     "review.knownInClinvar": "ClinVar: ممرض (محتمل)",
     "settings.programVersion": "إصدار البرنامج",
