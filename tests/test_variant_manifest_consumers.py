@@ -5,7 +5,7 @@ import pytest
 
 from backend.app.api.v1.analyses import list_variants
 from backend.app.infrastructure.db.models import AnalysisPartition, Annotation, Case, PopulationObservation, Resource, WorkflowStep
-from backend.app.reporting.variant_report import build_variant_rows, render_json
+from backend.app.reporting.variant_report import build_variant_rows, stream_json
 from tests.test_review_queue import seed
 
 
@@ -92,7 +92,8 @@ def test_variant_csv_rows_keep_gnomad_exome_and_genome_frequencies_distinct():
     assert row["gnomad_genomes_af"] == 0.0
     # The legacy fixture's global row has an AF without its denominator.
     assert row["global_af"] is None
-    assert json.loads(render_json([row]))["schema_version"] == "1.1.0"
+    whole = json.loads(b"".join(stream_json(db, analysis.id)))
+    assert whole["schema_version"] == "1.1.0" and whole["variant_count"] == len(whole["variants"]) == 1
 
 
 def test_variant_report_hides_stored_frequency_without_denominator():

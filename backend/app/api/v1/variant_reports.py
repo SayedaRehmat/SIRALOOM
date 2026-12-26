@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.session import get_db
 from backend.app.infrastructure.db.models import Analysis
-from backend.app.reporting.variant_report import build_variant_rows, render_csv, render_json, variant_table_page
+from backend.app.reporting.variant_report import build_variant_rows, stream_csv, stream_json, variant_count, variant_table_page
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.auth.authorization import get_accessible_analysis
 
@@ -17,6 +17,8 @@ router = APIRouter(tags=["variant-report"])
 @router.get("/analyses/{analysis_id}/complete-variant-report")
 def complete_variant_report(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     get_accessible_analysis(analysis_id, db, principal)
+    if variant_count(db, analysis_id) > 200_000:
+        raise HTTPException(status_code=422, detail="This analysis has too many variants for one answer. Download the CSV or JSON file.")
     rows = build_variant_rows(db, analysis_id)
     return {"analysis_id": str(analysis_id), "count": len(rows), "columns": list(rows[0].keys()) if rows else [], "variants": rows}
 
@@ -33,18 +35,26 @@ def variant_table(analysis_id: UUID, view: str = "candidates", gene: str = "", m
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _as_file(make, analysis_id: UUID, db: Session, media_type: str, ending: str) -> StreamingResponse:
+    """Sent while it is made. If a later part fails, the connection breaks, so a cut file is never taken for a complete one."""
+    def parts():
+        with Session(bind=db.get_bind(), expire_on_commit=False) as own:   # the request's own session may be closed by then
+            yield from make(own, analysis_id)
+
+    return StreamingResponse(parts(), media_type=media_type, headers={
+        "Content-Disposition": f'attachment; filename="siraloom_complete_variants_{analysis_id}.{ending}"', "X-Accel-Buffering": "no"})
+
+
 @router.get("/analyses/{analysis_id}/complete-variant-report.csv")
 def download_complete_variant_csv(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     get_accessible_analysis(analysis_id, db, principal)
-    content = render_csv(build_variant_rows(db, analysis_id))
-    return Response(content=content, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="siraloom_complete_variants_{analysis_id}.csv"'})
+    return _as_file(stream_csv, analysis_id, db, "text/csv; charset=utf-8", "csv")
 
 
 @router.get("/analyses/{analysis_id}/complete-variant-report.json")
 def download_complete_variant_json(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     get_accessible_analysis(analysis_id, db, principal)
-    content = render_json(build_variant_rows(db, analysis_id))
-    return Response(content=content, media_type="application/json", headers={"Content-Disposition": f'attachment; filename="siraloom_complete_variants_{analysis_id}.json"'})
+    return _as_file(stream_json, analysis_id, db, "application/json", "json")
 
 
 @router.get("/analyses/{analysis_id}/triage")

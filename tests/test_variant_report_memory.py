@@ -56,3 +56,25 @@ def test_row_building_memory_does_not_grow_with_annotation_payload_size(tmp_path
     large = _peak(tmp_path, 2_000)  # ~170 MB of payloads
     # Payloads are reduced as they stream in: only a 50-row window is ever decoded at once.
     assert large - small < 25_000_000, (small, large)
+
+
+def test_the_file_of_all_variants_is_sent_in_parts_and_in_the_order_of_the_input(tmp_path, monkeypatch):
+    """The CSV of an exome came only after 72 s, longer than a browser or a proxy may wait; that of a genome, five million
+    rows held at once, would have used all memory of the server."""
+    import csv
+    import io
+
+    from backend.app.reporting import variant_report as report
+
+    _peak(tmp_path, 10, n=50)
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'm10.db'}")
+    with Session(engine) as db:
+        analysis_id = db.query(Analysis).one().id
+        order = [v.id for v in db.query(Variant).order_by(Variant.position.desc())]
+        monkeypatch.setattr(report, "_manifest_order", lambda *_a: order)
+        monkeypatch.setattr(report.iter_variant_rows, "__kwdefaults__", {"batch": 20})
+        parts = list(report.stream_csv(db, analysis_id))
+        assert len(parts) == 4 and parts[0].startswith(b"variant_id,")   # the first bytes at once
+        rows = list(csv.DictReader(io.StringIO(b"".join(parts).decode())))
+        assert [r["variant_id"] for r in rows] == [str(v) for v in order]
+        assert {r["gene"] for r in rows} == {"GENE"}

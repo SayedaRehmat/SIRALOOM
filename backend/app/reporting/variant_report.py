@@ -4,6 +4,7 @@ import csv
 import io
 import json
 from collections import OrderedDict
+from collections.abc import Iterator
 from uuid import UUID
 from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
 from sqlalchemy import select
@@ -365,16 +366,52 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     return rows
 
 
-def render_csv(rows: list[dict[str, object]]) -> bytes:
+def variant_count(db: Session, analysis_id: UUID) -> int:
+    order = _manifest_order(db, analysis_id)
+    if order is not None:
+        return len(order)
+    return len(set(db.scalars(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id))))
+
+
+def iter_variant_rows(db: Session, analysis_id: UUID, *, batch: int = 2000) -> Iterator[list[dict[str, object]]]:
+    """The rows of all variants, a part at a time and in the order of the file: a genome has five million of them."""
+    from backend.app.infrastructure.db.bulk import chunks
+
+    order = _manifest_order(db, analysis_id)
+    if order is None:   # an analysis without a list of its records
+        rows = build_variant_rows(db, analysis_id)
+        yield from (rows[i:i + batch] for i in range(0, len(rows), batch))
+        return
+    for ids in chunks(order, batch):
+        place = {str(vid): n for n, vid in enumerate(ids)}
+        yield sorted(build_variant_rows(db, analysis_id, set(ids), ids_from_manifest=True), key=lambda r: place[str(r["variant_id"])])
+        db.rollback()   # nothing is written; a new view of the database for each part, and its objects are let go
+        db.expunge_all()
+
+
+def stream_csv(db: Session, analysis_id: UUID) -> Iterator[bytes]:
+    yield render_csv([])
+    for rows in iter_variant_rows(db, analysis_id):
+        yield render_csv(rows, header=False)
+
+
+def stream_json(db: Session, analysis_id: UUID) -> Iterator[bytes]:
+    yield b'{"schema_version": "1.1.0", "variant_count": %d, "variants": [' % variant_count(db, analysis_id)
+    first = True
+    for rows in iter_variant_rows(db, analysis_id):
+        for row in rows:
+            yield (b"\n" if first else b",\n") + json.dumps(row, ensure_ascii=False).encode("utf-8")
+            first = False
+    yield b"]}"
+
+
+def render_csv(rows: list[dict[str, object]], *, header: bool = True) -> bytes:
     buffer = io.StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=CSV_COLUMNS, extrasaction="ignore")
-    writer.writeheader()
+    if header:
+        writer.writeheader()
     writer.writerows(rows)
     return buffer.getvalue().encode("utf-8")
-
-
-def render_json(rows: list[dict[str, object]]) -> bytes:
-    return json.dumps({"schema_version": "1.1.0", "variant_count": len(rows), "variants": rows}, ensure_ascii=False, indent=2).encode("utf-8")
 
 
 TABLE_VIEWS = ("candidates", "coding", "all")
