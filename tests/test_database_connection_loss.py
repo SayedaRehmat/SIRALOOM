@@ -68,6 +68,7 @@ def test_it_waits_until_the_database_answers_and_gives_up_after_the_limit():
     assert not wait_for_database(_engine(99), limit=5, sleep=lambda _s: None, clock=lambda: next(times))
 
 
+@pytest.mark.needs_source
 def test_every_step_handler_lets_a_lost_database_through():
     """A new step's safety net must not record a restart as the failure of the patient's analysis."""
     import ast

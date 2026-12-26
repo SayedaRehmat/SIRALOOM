@@ -36,6 +36,12 @@ from backend.app.licensing.service import (
     verify_entitlement,
 )
 
+# Written into the program when a package is built (scripts/release/protect_code.py), before it is compiled.
+# With a key in it the program accepts only licenses signed by SIRALOOM and always enforces them: no setting of the
+# server can change that. Without a key it is a development copy, or a test package, which says so on every page and report.
+SEALED_KEY = ""
+TEST_PACKAGE = False
+
 EDITIONS = ("evaluation", "research", "clinical", "enterprise")
 REQUIRED_FIELDS = ("license_id", "licensee", "installation_id", "edition", "modules", "valid_from", "valid_until", "status")
 
@@ -144,16 +150,47 @@ def _read_document(path: str | None) -> dict | None:
         return {"malformed": True}
 
 
-def current_license_state() -> LicenseState:
+def current_license_state(now: datetime | None = None) -> LicenseState:
     from backend.app.config import settings   # not at the top: the vendor makes keys and licenses without an installation
 
-    enforcement = settings.license_enforcement.strip().lower()
     return evaluate_license(
         _read_document(settings.license_file),
-        public_key=settings.license_public_key,
+        public_key=SEALED_KEY or settings.license_public_key,
         installation_id=settings.installation_id,
-        enforcement=enforcement,
+        enforcement="enforce" if SEALED_KEY else settings.license_enforcement.strip().lower(),
+        now=now,
     )
+
+
+def license_mark(state: LicenseState | None = None) -> dict | None:
+    """Who this copy belongs to, for every page and every report. None in development."""
+    state = state or current_license_state()
+    if state.licensee and state.status in ("VALID", "EXPIRED"):
+        return {"kind": "LICENSED", "licensee": state.licensee, "license_id": str(state.license_id or "")[:8]}
+    if TEST_PACKAGE:
+        return {"kind": "TEST_COPY"}
+    return {"kind": "NO_LICENSE"} if state.enforcement == "enforce" else None
+
+
+def mark_text(mark: dict | None) -> str:
+    if not mark:
+        return ""
+    if mark.get("kind") == "LICENSED":
+        return f"SIRALOOM licensed to {mark.get('licensee')} · License {mark.get('license_id')}"
+    return "SIRALOOM test copy, not for patients" if mark.get("kind") == "TEST_COPY" else "SIRALOOM without a valid license"
+
+
+def require_license_for_work(module_id: str, started: datetime | None) -> None:
+    """The same rule again where the work is done. An analysis that began under a valid license is always finished."""
+    state = current_license_state()
+    if state.enforcement != "enforce" or state.allows_module(module_id):
+        return
+    if started is not None:
+        started = started if started.tzinfo else started.replace(tzinfo=timezone.utc)
+        if current_license_state(now=started).allows_module(module_id):
+            return
+    raise LicenseError(f"SIRALOOM has no valid license for new analyses ({state.detail}). Install the license, then resume "
+                       "this analysis. Existing cases and reports stay open.")
 
 
 def require_module_license(module_id: str) -> LicenseState:

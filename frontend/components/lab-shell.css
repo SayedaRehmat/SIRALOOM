@@ -133,3 +133,4 @@
 .table-scroll { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .data-table th, .data-table td { text-align: start; padding: 8px; border-bottom: 1px solid var(--line, var(--sl-line)); vertical-align: top; }
+.siraloom-workspace .app-nav-footer>.license-mark{color:var(--sl-muted);font-size:10px;line-height:1.4;overflow-wrap:anywhere}

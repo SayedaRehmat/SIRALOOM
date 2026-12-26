@@ -57,6 +57,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Make room on the disk
+        run: bash scripts/release/free_disk.sh
       - name: Build tool-neutral API and scheduler image
         run: docker build --file docker/backend-api.Dockerfile --tag siraloom-api:ci .
       - name: Verify API image is non-root and contains no scientific executable

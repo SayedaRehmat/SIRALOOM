@@ -2,7 +2,10 @@
 import re
 from pathlib import Path
 
+import pytest
 
+
+@pytest.mark.needs_source
 def test_every_audit_event_has_an_arabic_name():
     labels = Path("frontend/lib/enum-labels.ts").read_text(encoding="utf-8")
     known = set(re.findall(r"\b([A-Z][A-Z0-9_]+): \"", labels))

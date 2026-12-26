@@ -1099,9 +1099,12 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         db, getattr(case, "organization_id", None), organization.name if organization else None
     )
 
+    from backend.app.platform.license import license_mark
+
     content = {
         "report_schema_version": "1.5.0",
         "laboratory": laboratory,
+        "software_license": license_mark(),
         "test_scope": {"gene_panels": panels, "panel_gene_count": panel_gene_count,
                        "genes": sorted(snapshot.get("genes") or []) if panels else []},
         "coverage_gaps": gaps,
@@ -1401,7 +1404,7 @@ def _html_document(content: dict[str, Any]) -> str:
 <head>
 <meta charset='utf-8'>
 <style>
-@page {{ size:A4; margin:18mm 16mm 18mm 16mm; }}
+@page {{ size:A4; margin:18mm 16mm 18mm 16mm; {_page_mark_css(content.get('software_license'))}}}
 body {{ font-family: Arial, 'Noto Sans Arabic', sans-serif; color:#3E2A20; font-size:10pt; line-height:1.45; }}
 .brand {{ letter-spacing:.24em; font-size:9pt; color:#94605A; margin-bottom:2mm; }}
 .lab {{ border-bottom:2px solid #94605A; padding-bottom:3mm; margin-bottom:4mm; }} .lab-name {{ font-size:13pt; font-weight:600; }}
@@ -1466,6 +1469,19 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {html.escape(_laboratory_footer_text(content.get('laboratory') or {}))}Interpretation software: SIRALOOM · Report schema {html.escape(str(report_schema_version))} · Report version {report_version} · Generated {html.escape(readable_time(generated_at))}
 </div>
 </body></html>"""
+
+
+def _page_mark_css(mark: dict | None) -> str:
+    """The laboratory that this copy of SIRALOOM belongs to, at the foot of every page. Older reports have none."""
+    from backend.app.platform.license import mark_text
+
+    text = mark_text(mark)
+    if not text:
+        return ""
+    # A CSS string inside a <style> element: characters that could end either of them are written as their code
+    # (a blank ends the code).
+    safe = "".join(f"\\{ord(c):x} " if c in "\\\"'<>&{}" or not c.isprintable() else c for c in text)
+    return f'@bottom-left {{ content:"{safe}"; font-family:Arial, "Noto Sans Arabic", sans-serif; font-size:7.5pt; color:#80695E; }} '
 
 
 def render_html(content: dict[str, Any]) -> bytes:

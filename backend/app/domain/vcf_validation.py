@@ -1257,7 +1257,7 @@ def _validate_vcf45_structural_info(
                 code="VCF_SV_INFO_CARDINALITY_INVALID",
             )
         for alt_index, alternate in enumerate(alts):
-            lower, upper = values[2 * alt_index : 2 * alt_index + 2]
+            lower, upper = values[2 * alt_index], values[2 * alt_index + 1]
             if lower == "." or upper == ".":
                 if lower != upper:
                     raise StrictVCFValidationError(

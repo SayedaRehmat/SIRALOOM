@@ -1,7 +1,18 @@
+ARG SIRALOOM_CODE=source
 ARG API_BASE_IMAGE=python:3.12-slim-trixie@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30
 ARG DEBIAN_SNAPSHOT_TIMESTAMP=20261225T000000Z
 ARG UV_VERSION=0.10.0
 ARG UV_ARCHIVE_SHA256=230e328948c92dd1ebad83949c4d56e83813dfe9c6362a4c519e6a227973f1ae
+
+# Where the program comes from: the source text (development), or the image that docker/code.Dockerfile made (a package).
+FROM scratch AS source
+COPY backend /app/backend
+COPY alembic.ini /app/
+COPY migrations /app/migrations
+COPY workflows /app/workflows
+COPY configs /app/configs
+COPY scripts /app/scripts
+FROM ${SIRALOOM_CODE} AS code
 
 FROM ${API_BASE_IMAGE}
 
@@ -66,18 +77,13 @@ RUN set -eux \
     && uv sync --python /usr/local/bin/python --locked --no-dev --no-install-project \
     && test "$lock_sha_before" = "$(sha256sum uv.lock | cut -d ' ' -f1)"
 
-COPY backend ./backend
-COPY alembic.ini ./
-COPY migrations ./migrations
-COPY workflows ./workflows
-COPY configs ./configs
-COPY scripts ./scripts
+COPY --from=code /app/ ./
 RUN chmod +x scripts/start_api.sh scripts/start_api_with_worker.sh scripts/start_beat.sh
 
 RUN lock_sha_before="$(sha256sum uv.lock | cut -d ' ' -f1)" \
-    && uv sync --python /usr/local/bin/python --locked --no-dev --no-editable \
+    && uv sync --python /usr/local/bin/python --locked --no-dev \
     && test "$lock_sha_before" = "$(sha256sum uv.lock | cut -d ' ' -f1)" \
-    && python -c "import redis; import kombu.transport.redis; import backend.app" \
+    && python -c "import redis; import kombu.transport.redis; import backend.app.platform.license" \
     && ! command -v bcftools \
     && rm -f /usr/local/bin/uv
 

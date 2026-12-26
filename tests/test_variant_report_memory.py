@@ -72,8 +72,7 @@ def test_the_file_of_all_variants_is_sent_in_parts_and_in_the_order_of_the_input
         analysis_id = db.query(Analysis).one().id
         order = [v.id for v in db.query(Variant).order_by(Variant.position.desc())]
         monkeypatch.setattr(report, "_manifest_order", lambda *_a: order)
-        monkeypatch.setattr(report.iter_variant_rows, "__kwdefaults__", {"batch": 20})
-        parts = list(report.stream_csv(db, analysis_id))
+        parts = list(report.stream_csv(db, analysis_id, batch=20))
         assert len(parts) == 4 and parts[0].startswith(b"variant_id,")   # the first bytes at once
         rows = list(csv.DictReader(io.StringIO(b"".join(parts).decode())))
         assert [r["variant_id"] for r in rows] == [str(v) for v in order]

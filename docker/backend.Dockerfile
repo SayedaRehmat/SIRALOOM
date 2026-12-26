@@ -1,3 +1,4 @@
+ARG SIRALOOM_CODE=source
 ARG BCFTOOLS_LOCK_FILE=configs/bioinformatics/profiles/bcftools-1.25-samtools-1.25-linux-64.lock
 ARG BCFTOOLS_PLATFORM=linux-64
 ARG BCFTOOLS_PROFILE_ID=bcftools-1.25-htslib-1.25-linux-64
@@ -44,6 +45,16 @@ RUN micromamba create --yes --prefix /opt/vep --file /tmp/vep-explicit.lock \
     && cp "/tmp/Module-Load-${MODULE_LOAD_VERSION}/lib/Module/Load.pm" /opt/vep/lib/perl5/core_perl/Module/Load.pm \
     && test "$(/opt/vep/bin/perl -MModule::Load -e 'print $Module::Load::VERSION')" = "${MODULE_LOAD_VERSION}" \
     && micromamba clean --all --yes
+
+# Where the program comes from: the source text (development), or the image that docker/code.Dockerfile made (a package).
+FROM scratch AS source
+COPY backend /app/backend
+COPY alembic.ini /app/
+COPY migrations /app/migrations
+COPY workflows /app/workflows
+COPY configs /app/configs
+COPY scripts /app/scripts
+FROM ${SIRALOOM_CODE} AS code
 
 FROM ${BCFTOOLS_BASE_IMAGE}
 
@@ -123,18 +134,13 @@ RUN set -eux \
     && uv sync --python /usr/local/bin/python --locked --no-dev --no-install-project \
     && test "$lock_sha_before" = "$(sha256sum uv.lock | cut -d ' ' -f1)"
 
-COPY backend ./backend
-COPY alembic.ini ./
-COPY migrations ./migrations
-COPY workflows ./workflows
-COPY configs ./configs
-COPY scripts ./scripts
+COPY --from=code /app/ ./
 RUN chmod +x scripts/start_worker.sh scripts/start_api_with_worker.sh
 
 RUN lock_sha_before="$(sha256sum uv.lock | cut -d ' ' -f1)" \
-    && uv sync --python /usr/local/bin/python --locked --no-dev --no-editable \
+    && uv sync --python /usr/local/bin/python --locked --no-dev \
     && test "$lock_sha_before" = "$(sha256sum uv.lock | cut -d ' ' -f1)" \
-    && python -c "import redis; import kombu.transport.redis; import backend.app" \
+    && python -c "import redis; import kombu.transport.redis; import backend.app.platform.license" \
     && test "$(bcftools --version | head -n1)" = "bcftools ${BCFTOOLS_VERSION}" \
     && test "$(bcftools --version | sed -n '2s/.*htslib //p')" = "${HTSLIB_VERSION}" \
     && test "$(samtools --version | head -n1)" = "samtools ${SAMTOOLS_VERSION}" \

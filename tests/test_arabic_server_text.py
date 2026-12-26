@@ -54,6 +54,7 @@ def _sentences():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+@pytest.mark.needs_source
 def test_every_automatic_acmg_reason_has_arabic():
     sentences = _sentences()
     assert len(sentences) > 50

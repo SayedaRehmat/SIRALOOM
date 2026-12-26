@@ -1,0 +1,111 @@
+"""The program as it is delivered: compiled, with the license key sealed in it, and without the source text.
+
+    python scripts/release/protect_code.py --source . --out /protected --cython cython [--key PUBLIC_KEY]
+
+* The program becomes machine code (Cython, then gcc); a few modules that cannot, become Python byte code.
+  Neither needs the source text, which is not in the package.
+* With --key the license check cannot be changed by a setting. Without it the result is a test package and says so.
+
+This makes reading and changing the program hard, not impossible. The contract with the laboratory does the rest.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import os
+import py_compile
+import shutil
+import subprocess
+import sys
+import sysconfig
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+# Byte code instead: the table definitions, and the modules that are started with "python -m".
+NOT_COMPILED = ("backend/app/cli.py", "backend/app/infrastructure/db/", "backend/app/infrastructure/helper_pool.py", "backend/app/integration/mllp_listener.py")
+DELIVERED = ("alembic.ini", "migrations", "workflows", "configs")
+SCRIPTS = ("scripts/__init__.py", "scripts/start_api.sh", "scripts/start_worker.sh", "scripts/start_beat.sh",
+           "scripts/start_api_with_worker.sh", "scripts/resources")
+DIRECTIVES = "language_level=3,binding=True,annotation_typing=False,embedsignature=False,emit_code_comments=False"
+LICENSE = "backend/app/platform/license.py"
+
+
+def seal(text: str, key: str) -> str:
+    """The key goes into the license module before it is compiled."""
+    for line, value in (('SEALED_KEY = ""', f"SEALED_KEY = {key!r}"), ("TEST_PACKAGE = False", f"TEST_PACKAGE = {not key}")):
+        if text.count(line) != 1:
+            raise SystemExit(f"{LICENSE}: the line {line} was not found exactly once")
+        text = text.replace(line, value)
+    return text
+
+
+def is_compiled(relative: Path) -> bool:
+    return relative.name != "__init__.py" and not relative.as_posix().startswith(NOT_COMPILED)
+
+
+def compile_module(root: Path, relative: Path, cython: str) -> str:
+    source, c_file = root / relative, (root / relative).with_suffix(".c")
+    module = ".".join(relative.with_suffix("").parts)
+    target = source.with_name(source.stem + sysconfig.get_config_var("EXT_SUFFIX"))
+    steps = ([cython, "-X", DIRECTIVES, "--module-name", module, str(relative), "-o", str(relative.with_suffix(".c"))],
+             ["gcc", "-shared", "-fPIC", "-O1", "-g0", "-w", "-fwrapv", "-fno-strict-aliasing", "-s",
+              "-I", sysconfig.get_paths()["include"], str(relative.with_suffix(".c")), "-o", str(target.relative_to(root))])
+    for step in steps:   # relative paths: the same source gives the same file wherever it is built
+        done = subprocess.run(step, cwd=root, capture_output=True, text=True)
+        if done.returncode:
+            return f"{relative}: {done.stderr[-1500:]}"
+    c_file.unlink()
+    source.unlink()
+    return ""
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=Path("."))
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--cython", default="cython")
+    parser.add_argument("--key", default=os.environ.get("SIRALOOM_LICENSE_PUBLIC_KEY", ""))
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    args = parser.parse_args()
+    key = args.key.strip()
+    if key:
+        # A damaged key would refuse every license of every laboratory.
+        if len(base64.urlsafe_b64decode(key + "=" * (-len(key) % 4))) != 32:
+            raise SystemExit("The license key is not a public key made by: siraloom license keygen")
+    if args.out.exists() and any(args.out.iterdir()):
+        raise SystemExit(f"{args.out} is not empty")
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
+    shutil.copytree(args.source / "backend", args.out / "backend", ignore=ignore)
+    for name in (*DELIVERED, *SCRIPTS):
+        origin, target = args.source / name, args.out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(origin, target, ignore=ignore) if origin.is_dir() else shutil.copy2(origin, target)
+    license_file = args.out / LICENSE
+    license_file.write_text(seal(license_file.read_text(encoding="utf-8"), key), encoding="utf-8")
+
+    started = time.monotonic()
+    files = [p.relative_to(args.out) for p in sorted((args.out / "backend").rglob("*.py"))]
+    chosen = sorted((f for f in files if is_compiled(f)), key=lambda f: -(args.out / f).stat().st_size)   # the largest first
+    with ThreadPoolExecutor(args.jobs) as pool:
+        problems = [p for p in pool.map(lambda f: compile_module(args.out, f, args.cython), chosen) if p]
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        return 1
+    for relative in files:
+        if is_compiled(relative) or relative.name == "__init__.py":   # the package files only name the packages
+            continue
+        source = args.out / relative
+        py_compile.compile(str(source), cfile=str(source.with_suffix(".pyc")), dfile=str(relative), doraise=True,
+                           invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+        source.unlink()
+    left = [str(p.relative_to(args.out)) for p in (args.out / "backend").rglob("*.py") if p.name != "__init__.py"]
+    if left:
+        raise SystemExit(f"Source text left in the package: {left[:5]}")
+    print(f"{len(chosen)} modules compiled, {'sealed with the license key' if key else 'TEST PACKAGE without a license key'}, "
+          f"{time.monotonic() - started:.0f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

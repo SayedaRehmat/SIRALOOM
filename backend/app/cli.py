@@ -289,7 +289,7 @@ def cmd_license_issue(args) -> int:
 
 def cmd_license_verify(args) -> int:
     from backend.app.config import settings
-    from backend.app.platform.license import evaluate_license
+    from backend.app.platform.license import SEALED_KEY, evaluate_license
 
     document = json.loads(Path(args.file).read_text(encoding="utf-8"))
     state = evaluate_license(
@@ -297,7 +297,7 @@ def cmd_license_verify(args) -> int:
         public_key=(
             args.public_key
             or (Path(args.public_key_file).read_text(encoding="utf-8").strip() if args.public_key_file else None)
-            or settings.license_public_key
+            or SEALED_KEY or settings.license_public_key
         ),
         installation_id=args.installation_id or settings.installation_id,
         enforcement="enforce",
