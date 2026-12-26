@@ -518,9 +518,13 @@ class VEPProvider(ScientificResourceProvider):
 
             if execution_record_id is None and completed.returncode != 0:
                 message = (stderr or stdout or "VEP failed").strip()[-4000:]
+                # Stopped from outside: 128 + signal from a shell, or minus the signal from Python itself.
+                killed = completed.returncode in {137, 143, -signal.SIGKILL, -signal.SIGTERM}
                 raise VEPProviderError(
-                    f"VEP exited with code {completed.returncode}: {message}",
-                    retryable=completed.returncode in {137, 143},
+                    f"VEP exited with code {completed.returncode}: " + (
+                        "it was stopped from outside, most often because the server ran out of memory. The step is repeated. "
+                        if killed else "") + message,
+                    retryable=killed,
                 )
 
             if not output_json.exists():

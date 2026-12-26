@@ -103,3 +103,25 @@ def test_the_store_holds_no_patient(vep):
     answer = store.read([("chr1", 100, "A", "G")])[("chr1", 100, "A", "G")]
     assert "id" not in answer and "input" not in answer
     assert set(json.loads((store.folder / "configuration.json").read_text())) >= {"program_sha256", "fasta_sha256", "plugins"}
+
+
+def test_a_tool_that_the_server_stops_for_lack_of_memory_is_run_again(tmp_path, monkeypatch):
+    """Exit -9: three exomes ended as failed after the memory ran out for a moment; only 137 counted as "try again"."""
+    import subprocess
+
+    from backend.app.adapters.annotation.vep import VEPProviderError
+
+    class Killed:
+        pid, returncode = 1, -9
+
+        def __init__(self, *_a, **_k):
+            pass
+
+        def communicate(self, timeout=None):
+            return "", ""
+
+    monkeypatch.setattr(subprocess, "Popen", Killed)
+    provider = VEPProvider(_contract())
+    with pytest.raises(VEPProviderError, match="ran out of memory") as error:
+        provider.execute(provider.prepare_request("annotate", {"variants": [_variant(1)], "genome_build": "GRCh38"}))
+    assert error.value.retryable
