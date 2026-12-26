@@ -88,6 +88,7 @@ TEXTS = {
     "Mean coverage (×)": "متوسط التغطية (×)", "Contamination (%)": "التلوث (%)", "Duplicate reads (%)": "القراءات المكررة (%)",
     "Not found": "غير موجود", "No family genotype observations recorded": "لم تُسجّل أنماط جينية للعائلة",
     "Disease phenotype association": "علاقة المرض بالأعراض", "ClinGen gene disease validity": "صحة علاقة الجين بالمرض (ClinGen)",
+    "Coverage of each gene (%)": "تغطية كل جين (%)", "Requisition": "رقم الطلب", "Whole blood": "دم كامل", "Lab coverage report": "تقرير التغطية من المختبر",
     "Sample genetic sex check": "فحص الجنس الوراثي للعينة", "Genotype fingerprint match": "مطابقة البصمة الجينية للعينة",
     "Allele balance contamination screen": "فحص التلوث من توازن الأليلات",
     "Homozygous": "متماثل الزيجوت", "Unknown": "غير معروف", "Unavailable": "غير متاح",
@@ -268,10 +269,13 @@ def translate(text: str) -> str:
 _ARABIC = re.compile(r"[\u0600-\u06ff]")
 _SIGNED = re.compile(r"(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d[\d./+\-]*\d|(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d")
 _LATIN_GROUP = re.compile(r"\(([A-Za-z][^()\u0600-\u06ff]*[A-Za-z0-9])\)")
+# "GDF5 (91.2% ≥20x)" and "OMIM:605039" are read as one piece.
+_GENE_VALUE = re.compile(r"\b[A-Z][A-Za-z0-9-]* \(\d[^()\u0600-\u06ff]*\)|\b(?:OMIM|MONDO|HP|ORPHA):\d+")
+_VERSION = re.compile(r"^(.+) \(version (.+)\)$")
 _NODE = re.compile(r">([^<]+)<")
 
 
-_SPECIMEN = re.compile(r"^(.+ · )(Blood|Saliva|Buccal|Tissue)$")
+_SPECIMEN = re.compile(r"^(.+ · )(Whole blood|Blood|Saliva|Buccal|Tissue)$")
 
 
 def _list(text: str) -> str:
@@ -301,10 +305,15 @@ def arabic_page(page: str) -> str:
         if _ARABIC.search(shown):
             # A sign stays in front of its number: +7/-21, not 21-/7+.
             # A Latin group keeps its brackets around it, also when it is broken over two lines.
+            shown = _GENE_VALUE.sub(lambda m: f"<bdi dir='ltr' style='white-space:nowrap'>{m[0]}</bdi>", shown)
             shown = _LATIN_GROUP.sub(lambda m: f"(<bdi dir='ltr'>{m[1]}</bdi>)", shown)
             shown = _SIGNED.sub(lambda m: f"<bdi dir='ltr'>{m[0]}</bdi>", shown)
         elif re.search(r"[A-Za-z0-9]", shown):
-            shown = f"<bdi dir='ltr'>{shown}</bdi>"
+            version = _VERSION.match(shown)
+            # A dot or colon at an end separates this value from the next one; it is not part of the value.
+            start, value, end = re.fullmatch(r"((?:· ?)?)(.*?)((?: ·|:)?)", shown, re.S).groups()
+            shown = (f"<bdi dir='ltr'>{version[1]}</bdi> (الإصدار <bdi dir='ltr'>{version[2]}</bdi>)" if version
+                     else f"{start}<bdi dir='ltr'>{value}</bdi>{end}")
         return f">{before}{shown}{after}<"
 
     head = head.replace("text-align:left", "text-align:right").replace("border-left:3px", "border-right:3px")

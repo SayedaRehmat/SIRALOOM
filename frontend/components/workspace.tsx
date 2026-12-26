@@ -18,6 +18,8 @@ import { canFinalizeClinicalReports, canSubmitReportSignout } from "../lib/repor
 import PhenotypeIntake from "./PhenotypeIntake";
 import ClinicalContextIntake from "./ClinicalContextIntake";
 import PatientOrder from "./patient-order";
+import { CallerAcceptance } from "./caller-acceptance";
+import { FindingsNotice } from "./findings-notice";
 import { VariantTable } from "./variant-table";
 import { uiLocale } from "../lib/locale";
 
@@ -1307,6 +1309,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       <details><summary>{t("workspace.technicalDetails")}</summary><code>{artifact.sha256}</code>{artifact.metadata && <pre>{JSON.stringify(artifact.metadata, null, 2)}</pre>}</details></div>
     <div className="artifact-actions"><button type="button" className="secondary small" onClick={() => void downloadAuthenticated(`/artifacts/${artifact.artifact_id}/download`, artifact.filename)}>{t("workspace.downloadArtifact")}</button></div>
   </article>;
+  const filesToAccept = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.workflow_eligibility === "REVIEW_REQUIRED");
   const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
   // The file says which genome version it holds (GRCh37 uploads are moved to GRCh38); a person cannot choose another one here.
   const fileBuild = String(inputFiles.find(item => item.artifact_id === artifactId)?.genome_build ?? "GRCh38");
@@ -1427,9 +1430,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         </aside>}
 
         <details className="panel input-panel" open={!analysisId || startAgain}><summary>{t(analysisId ? "workspace.anotherFile" : "workspace.startHere")}</summary>
+          {filesToAccept.map(item => <CallerAcceptance key={item.artifact_id} artifact={item} onDone={() => refreshCaseArtifacts()} />)}
           <label>{t("workspace.fileToAnalyse")}
             <select value={artifactId} onChange={(e) => setArtifactId(e.target.value)}>
-              <option value="">{inputFiles.length ? t("workspace.selectFile") : t("workspace.noFileYet")}</option>
+              <option value="">{inputFiles.length ? t("workspace.selectFile") : filesToAccept.length ? t("workspace.fileToAccept") : t("workspace.noFileYet")}</option>
               {inputFiles.map(item => <option key={item.artifact_id} value={item.artifact_id}>{`\u2068${item.filename}\u2069 · ${item.genome_build ?? "—"} · \u2068${formatDate(item.created_at)}\u2069`}</option>)}
             </select>
           </label>
@@ -1488,9 +1492,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </label>
           {caseId && <CasePanels caseId={caseId} />}
           <div className="actions-row">
+            {caseId && <FindingsNotice caseId={caseId} />}
             <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId}>{t("workspace.startAnalysis")}</button>
           </div>
-          <details open={!inputFiles.length}><summary>{t("workspace.addFile")}</summary>
+          <details open={!inputFiles.length}><summary>{t(caseArtifacts.some(item => item.artifact_type === "VCF") ? "workspace.addFile" : "workspace.addFirstFile")}</summary>
           <label>{t("workspace.fileMadeWith")}
             <select value={genomeBuild} onChange={(e) => setGenomeBuild(e.target.value)}>
               <option value="GRCh38">GRCh38</option>
@@ -1563,7 +1568,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <p className="capacity-reservation-note">{t("workspace.capacityReservationNotProvided")}</p>
             </div>}
             {preflightIssues.length ? <div className="preflight-issues"><strong>{t("workspace.preflightIssues")}</strong>{preflightIssues.map((issue: any, index: number) => <div className="preflight-issue" key={`${issue.capability ?? "resource"}-${issue.code ?? index}`}><b>{issue.capability ?? t("workspace.resource")}{issue.required ? ` · ${t("workspace.required")}` : ""}</b><span>{issue.message ?? issue.code ?? t("workspace.preflightIssues")}</span>{issue.code && <small>{issue.code}</small>}</div>)}</div> : <p className="muted">{t("workspace.preflightNoIssues")}</p>}
-            {resourceStageReadiness.length > 0 && <details className="preflight-details"><summary>{t("workspace.preflightDetails")}</summary>{resourceStageReadiness.map(stage => <div className="preflight-stage" key={stage.step_id}><strong>{prettyStatus(stage.step_id)}</strong><span className={`badge ${stage.status === "BLOCKED" ? "danger" : "neutral"}`}>{prettyStatus(stage.status)}</span>{stage.selected.map((resource: any, index: number) => <small key={`${resource.resource_id ?? resource.provider ?? "resource"}-${index}`}>{resource.capability}: {resource.name ?? resource.provider} · {resource.version ?? "unversioned"}</small>)}{stage.issues.map((issue: any, index: number) => <small className="preflight-stage-issue" key={`${issue.code ?? "issue"}-${index}`}>{issue.capability}: {say(issue.message ?? issue.code)}</small>)}</div>)}</details>}
+            {resourceStageReadiness.length > 0 && <details className="preflight-details"><summary>{t("workspace.preflightDetails")}</summary>{resourceStageReadiness.map(stage => <div className="preflight-stage" key={stage.step_id}><strong>{prettyStatus(stage.step_id)}</strong><span className={`badge ${stage.status === "BLOCKED" ? "danger" : "neutral"}`}>{prettyStatus(stage.status)}</span>{stage.selected.map((resource: any, index: number) => <small key={`${resource.resource_id ?? resource.provider ?? "resource"}-${index}`}>{prettyStatus(resource.capability)}: {resource.name ?? resource.provider} · {resource.version ?? "unversioned"}</small>)}{stage.issues.map((issue: any, index: number) => <small className="preflight-stage-issue" key={`${issue.code ?? "issue"}-${index}`}>{prettyStatus(issue.capability)}: {say(issue.message ?? issue.code)}</small>)}</div>)}</details>}
           </div>}
           <SourceUseTable rows={(((analysis?.steps as Step[] | undefined) ?? []).find(step => step.step_id === "build_evidence")?.metadata?.source_use as never[] | undefined) ?? []} />
           {annotationProgress && <div className="run-meta"><span>{t("workspace.annotationCheckpoints")} {annotationProgress.completed}/{annotationProgress.total}</span></div>}
@@ -1656,7 +1661,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <label>{t("workspace.manualClassificationEvidence")}
                 <select value={manualClassificationEvidenceId} onChange={event => setManualClassificationEvidenceId(event.target.value)}>
                   <option value="">{t("workspace.selectEvidence")}</option>
-                  {manualClassificationEvidence.map(item => <option key={String(item.id)} value={String(item.id)}>{String(item.type ?? "Evidence")} — {say(String(item.statement ?? item.source ?? item.id))}</option>)}
+                  {manualClassificationEvidence.map(item => <option key={String(item.id)} value={String(item.id)}>{prettyStatus(item.type ?? "EVIDENCE")} — {say(String(item.statement ?? item.source ?? item.id))}</option>)}
                 </select>
               </label>
               <label>{t("workspace.manualClassificationRationale")}
@@ -1687,7 +1692,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
                 </select></label>
                 {!linked.length && <label>{t("workspace.selectEvidence")}<select value={criterionEvidence[item.criterion] ?? ""} onChange={(e) => setCriterionEvidence((current) => ({ ...current, [item.criterion]: e.target.value }))}>
                   <option value="">{t("workspace.selectEvidence")}</option>
-                  {manualClassificationEvidence.map((row) => <option key={String(row.id)} value={String(row.id)}>{String(row.type ?? "Evidence")} — {say(String(row.statement ?? row.source ?? row.id))}</option>)}
+                  {manualClassificationEvidence.map((row) => <option key={String(row.id)} value={String(row.id)}>{prettyStatus(row.type ?? "EVIDENCE")} — {say(String(row.statement ?? row.source ?? row.id))}</option>)}
                 </select></label>}
                 <label>{t("workspace.criterionReviewReason")}<input value={criterionReasons[item.criterion] ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => setCriterionReasons((current) => ({ ...current, [item.criterion]: e.target.value }))} placeholder={t("workspace.criterionReasonPlaceholder")} /></label>
                 <div className="mini-actions"><button type="button" onClick={() => reviewCriterion(item.criterion, "ACCEPT")} className="ghost">{t("workspace.accept")}</button><button type="button" onClick={() => reviewCriterion(item.criterion, "REJECT")} className="ghost danger-text">{t("workspace.reject")}</button></div>

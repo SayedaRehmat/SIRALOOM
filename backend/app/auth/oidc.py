@@ -14,6 +14,7 @@ import jwt
 from fastapi import HTTPException, status
 
 from backend.app.config import settings
+from backend.app.infrastructure.outgoing_tls import outgoing_tls
 
 _lock = threading.Lock()
 _jwks_clients: dict[str, jwt.PyJWKClient] = {}
@@ -27,6 +28,7 @@ def _discover_jwks_url() -> str:
         response = httpx.get(
             f"{issuer}/.well-known/openid-configuration",
             timeout=settings.oidc_http_timeout_seconds,
+            verify=outgoing_tls(),
         )
         response.raise_for_status()
         return str(response.json()["jwks_uri"])
@@ -42,7 +44,7 @@ def _jwks_client() -> jwt.PyJWKClient:
     with _lock:
         client = _jwks_clients.get(key)
         if client is None:
-            client = jwt.PyJWKClient(_discover_jwks_url(), cache_keys=True, lifespan=3600)
+            client = jwt.PyJWKClient(_discover_jwks_url(), cache_keys=True, lifespan=3600, ssl_context=outgoing_tls())
             _jwks_clients[key] = client
         return client
 

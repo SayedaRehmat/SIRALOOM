@@ -94,8 +94,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .dropzone strong { display: block; overflow-wrap: anywhere; }
 .dropzone p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 
-.timeline { display: grid; gap: 3px; }
-.timeline-row { display: grid; grid-template-columns: 28px 1fr; gap: 9px; align-items: start; padding: 8px 8px; border-radius: 10px; }
+.timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.timeline-row { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 9px; align-items: start; padding: 8px 8px; border-radius: 10px; }
 .timeline-row.current { background: var(--sl-surface); }
 .timeline-mark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border); color: var(--muted); background: white; font-size: 11px; font-weight: 800; }
 .timeline-row.success .timeline-mark { border-color: var(--sl-success-bg); background: var(--sl-surface); color: var(--success); }

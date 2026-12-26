@@ -97,6 +97,38 @@
    "قواعد التفسير"
   ],
   [
+   "^(?:No clinical findings are recorded for this patient|No resolved PRESENT, ABSENT, or EXCLUDED patient terms are available)\\.$",
+   "لم تُسجَّل علامات سريرية لهذا المريض."
+  ],
+  [
+   "^The certificate of the receiving server is not trusted \\((.+?)\\)\\. If your hospital has its own certificate authority, put its certificate in the file trusted-ca\\.pem in the folder license of the data directory and restart SIRALOOM\\.$",
+   "شهادة الخادم المستقبِل غير موثوقة ($1). إذا كان لمستشفاكم جهة إصدار شهادات خاصة، فضعوا شهادتها في الملف trusted-ca.pem داخل المجلد license في مجلد البيانات ثم أعيدوا تشغيل SIRALOOM."
+  ],
+  [
+   "^The destination address must begin with https:\\/\\/ and name a server$",
+   "يجب أن يبدأ عنوان الوجهة بـ https:// وأن يذكر خادمًا"
+  ],
+  [
+   "^MLLP delivery needs the name and the port of the receiving server$",
+   "يحتاج الإرسال عبر MLLP إلى اسم الخادم المستقبِل ومنفذه"
+  ],
+  [
+   "^Licenses$",
+   "الرخص"
+  ],
+  [
+   "^SIRALOOM license$",
+   "رخصة SIRALOOM"
+  ],
+  [
+   "^Renew the license and record the new expiry date, or retire the source\\.$",
+   "جدّد الرخصة وسجّل تاريخ انتهائها الجديد، أو أوقف استخدام المصدر."
+  ],
+  [
+   "^Ask your SIRALOOM supplier for the renewed license file and install it \\(siraloomctl license install\\)\\.$",
+   "اطلب من مورّد SIRALOOM ملف الرخصة المجددة وثبّته (siraloomctl license install)."
+  ],
+  [
    "^Reference data$",
    "البيانات المرجعية"
   ],
@@ -2169,6 +2201,13 @@
   "MEDICAL_REVIEWER": "مراجع طبي",
   "AUDITOR": "مدقق",
   "CLINICAL_REVIEWER": "مراجع سريري",
+  "REMOVED": "أُزيل",
+  "POPULATION_SECONDARY": "مصدر سكاني ثانوي",
+  "LITERATURE_PROVIDER": "مصدر الأدبيات",
+  "VALIDATE_INPUT": "التحقق من الإدخال",
+  "EXPORT_PROVENANCE": "حفظ سجل الحالة",
+  "CLINGEN_GENE_DISEASE_VALIDITY": "صلاحية العلاقة بين الجين والمرض",
+  "DISEASE_PHENOTYPE_ASSOCIATION": "علاقة المرض بالسمات",
   "NORMALIZE": "التطبيع",
   "NORMALIZATION": "التطبيع",
   "ANNOTATE": "التوصيف",

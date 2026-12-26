@@ -18,6 +18,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import and_, func, select, update
 
 from backend.app.config import settings
+from backend.app.infrastructure.outgoing_tls import outgoing_tls
 from backend.app.infrastructure.db.models import Analysis, Case, Notification, OrganizationMembership, Report, User, WorkflowStep
 
 log = logging.getLogger(__name__)
@@ -110,7 +111,7 @@ def configured() -> bool:
 
 def _connect() -> smtplib.SMTP:
     security = settings.smtp_security.strip().lower()
-    context = ssl.create_default_context(cafile=settings.smtp_ca_file or None)
+    context = outgoing_tls(settings.smtp_ca_file)
     if security == "tls":
         server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=TIMEOUT_SECONDS, context=context)
     else:

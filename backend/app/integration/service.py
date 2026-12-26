@@ -14,7 +14,6 @@ import hashlib
 import json
 import secrets
 import socket
-import ssl
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 from uuid import UUID, uuid4
@@ -23,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from backend.app.infrastructure.outgoing_tls import certificate_problem, outgoing_tls
 from backend.app.integration import hl7v2
 
 KEY_PREFIX = "slk_"
@@ -477,13 +477,13 @@ def send_https(url: str, payload: str, content_type: str, timeout: float = 30) -
 
     request = urllib.request.Request(url, data=payload.encode("utf-8"), method="POST",
                                      headers={"Content-Type": content_type})
-    with urllib.request.urlopen(request, timeout=timeout, context=ssl.create_default_context()) as response:
+    with urllib.request.urlopen(request, timeout=timeout, context=outgoing_tls()) as response:
         return response.status, response.read(1_000_000).decode("utf-8", "replace")
 
 
 def send_mllp(host: str, port: int, payload: str, use_tls: bool, timeout: float = 30) -> str:
     with socket.create_connection((host, port), timeout=timeout) as raw:
-        conn = ssl.create_default_context().wrap_socket(raw, server_hostname=host) if use_tls else raw
+        conn = outgoing_tls().wrap_socket(raw, server_hostname=host) if use_tls else raw
         conn.sendall(hl7v2.mllp_frame(payload))
         data = b""
         while not data.endswith(b"\x1c\x0d"):
@@ -546,7 +546,7 @@ def deliver_pending(db: Session, *, now: datetime | None = None,
                                     subject_id=str(row.report_id), operation="EXPORT",
                                     after_state={"control_id": row.control_id, "attempts": row.attempts})
         except Exception as exc:  # network, TLS, policy or receiver rejection
-            row.error = str(exc)[:2000]
+            row.error = (certificate_problem(exc) or str(exc))[:2000]
             if row.attempts >= MAX_DELIVERY_ATTEMPTS:
                 row.status, row.next_attempt_at = "FAILED", None
                 counts["failed"] += 1

@@ -95,6 +95,7 @@ export const ENUM_AR: Record<string, string> = {
   BIOINFORMATICIAN: "أخصائي المعلوماتية الحيوية", LAB_SCIENTIST: "عالم مختبر", READ_ONLY: "قراءة فقط", OK: "يعمل", PLATFORM_ADMIN: "مسؤول المنصة", LAB_DIRECTOR: "مدير المختبر", LAB_MANAGER: "مدير المختبر",
   ANALYST: "محلل", REVIEWER: "مراجع", MEDICAL_REVIEWER: "مراجع طبي", AUDITOR: "مدقق", CLINICAL_REVIEWER: "مراجع سريري",
   // Workflow steps
+  REMOVED: "أُزيل", POPULATION_SECONDARY: "مصدر سكاني ثانوي", LITERATURE_PROVIDER: "مصدر الأدبيات", VALIDATE_INPUT: "التحقق من الإدخال", EXPORT_PROVENANCE: "حفظ سجل الحالة", CLINGEN_GENE_DISEASE_VALIDITY: "صلاحية العلاقة بين الجين والمرض", DISEASE_PHENOTYPE_ASSOCIATION: "علاقة المرض بالسمات",
   NORMALIZE: "التطبيع", NORMALIZATION: "التطبيع", ANNOTATE: "التوصيف", ANNOTATION: "التوصيف", POPULATION: "التكرار السكاني",
   BUILD_EVIDENCE: "بناء الأدلة", ACMG_ASSESSMENT: "تقييم ACMG", REPORTABILITY: "قابلية الإبلاغ", EVIDENCE: "الأدلة",
   POPULATION_FREQUENCY: "التكرار السكاني", LITERATURE: "الأدبيات", FUNCTIONAL: "وظيفي", FUNCTIONAL_EVIDENCE: "أدلة وظيفية",

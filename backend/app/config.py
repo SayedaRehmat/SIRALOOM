@@ -134,6 +134,8 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = Field(default=None, repr=False)
     smtp_ca_file: str | None = None
+    # Certificate of the hospital's own authority, trusted in addition to the public ones. Used when the file exists.
+    trusted_ca_file: str = "/etc/siraloom/license/trusted-ca.pem"
     mail_from: str | None = None
     # Monitoring (GET /api/v1/metrics) answers only to a program that shows this token; empty: switched off.
     metrics_token: str | None = Field(default=None, repr=False)

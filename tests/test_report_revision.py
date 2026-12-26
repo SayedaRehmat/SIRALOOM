@@ -53,4 +53,4 @@ def test_a_physician_reads_the_class_in_words():
     page = "<strong>LIKELY_PATHOGENIC</strong><h2>ASXL1 — VUS</h2><td>MET</td><p>A text about PATHOGENIC changes</p><td>BENIGN</td>"
     assert _classes_in_words(page) == ("<strong>Likely pathogenic</strong><h2>ASXL1 — Variant of uncertain significance (VUS)</h2><td>MET</td>"
                                        "<p>A text about PATHOGENIC changes</p><td>Benign</td>")
-    assert _unbroken("NM_015338.6:c.1210C>T") == "NM_015338.6:<span style='white-space:nowrap'>c.1210C&gt;T</span>"
+    assert _unbroken("NM_015338.6:c.1210C>T") == "<bdi dir='ltr'>NM_015338.6:<span style='white-space:nowrap'>c.1210C&gt;T</span></bdi>"

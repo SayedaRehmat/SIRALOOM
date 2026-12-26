@@ -310,25 +310,24 @@ def _licence_checks(active, selected_resources, today=None) -> list[dict[str, An
     today = today or date.today()
     out: list[dict[str, Any]] = []
 
-    def assess(check_id: str, title: str, expires: str | None, *, critical: bool) -> None:
+    def assess(check_id: str, title: str, expires: str | None, *, critical: bool,
+               renew: str = "Renew the license and record the new expiry date, or retire the source.") -> None:
         if not expires:
             return
         try:
             end = date.fromisoformat(str(expires)[:10])
         except ValueError:
-            out.append(_check(check_id, "Licences", title, WARN, f"license expiry {expires!r} is not a date (YYYY-MM-DD)",
+            out.append(_check(check_id, "Licenses", title, WARN, f"license expiry {expires!r} is not a date (YYYY-MM-DD)",
                               "Correct the license expiry date."))
             return
         days = (end - today).days
         if days < 0:
-            out.append(_check(check_id, "Licences", title, FAIL if critical else WARN,
-                              f"license expired on {end.isoformat()} ({-days} days ago)",
-                              "Renew the license and record the new expiry date, or retire the source."))
+            out.append(_check(check_id, "Licenses", title, FAIL if critical else WARN,
+                              f"license expired on {end.isoformat()} ({-days} days ago)", renew))
         elif days <= LICENCE_WARNING_DAYS:
-            out.append(_check(check_id, "Licences", title, WARN, f"license expires on {end.isoformat()} (in {days} days)",
-                              "Renew the license before it expires."))
+            out.append(_check(check_id, "Licenses", title, WARN, f"license expires on {end.isoformat()} (in {days} days)", renew))
         else:
-            out.append(_check(check_id, "Licences", title, PASS, f"licensed until {end.isoformat()}"))
+            out.append(_check(check_id, "Licenses", title, PASS, f"licensed until {end.isoformat()}"))
 
     for resource in active:
         expires = (resource.metadata_json or {}).get("license_expires_on")
@@ -339,10 +338,11 @@ def _licence_checks(active, selected_resources, today=None) -> list[dict[str, An
 
         state = current_license_state()
         if state.status == "EXPIRED":
-            out.append(_check("licence:siraloom", "Licences", "SIRALOOM license", WARN, state.detail,
-                              "Install the renewed SIRALOOM license (siraloomctl license install)."))
+            out.append(_check("licence:siraloom", "Licenses", "SIRALOOM license", WARN, state.detail,
+                              "Ask your SIRALOOM supplier for the renewed license file and install it (siraloomctl license install)."))
         elif state.valid_until:
-            assess("licence:siraloom", "SIRALOOM license", state.valid_until, critical=False)
+            assess("licence:siraloom", "SIRALOOM license", state.valid_until, critical=False,
+                   renew="Ask your SIRALOOM supplier for the renewed license file and install it (siraloomctl license install).")
     except Exception:  # licence evaluation must never break the readiness page
         pass
     return out

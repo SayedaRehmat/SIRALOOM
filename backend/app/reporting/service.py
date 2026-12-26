@@ -1429,7 +1429,7 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 <div><strong>Date of birth:</strong> {html.escape(str((content.get('patient') or {}).get('date_of_birth') or '-'))} · <strong>Sex:</strong> {html.escape(_humanize((content.get('patient') or {}).get('sex')) or '-')}</div>
 <div><strong>MRN:</strong> {html.escape(str((content.get('patient') or {}).get('medical_record_number') or '-'))}</div>
 <div><strong>Ordering clinician:</strong> {html.escape(str((content.get('order') or {}).get('ordering_clinician') or '-'))}{(' · ' + html.escape(str((content.get('order') or {}).get('ordering_institution')))) if (content.get('order') or {}).get('ordering_institution') else ''}</div>
-<div><strong>Case:</strong> {html.escape(str(case_identifier))}{(' · Requisition ' + html.escape(str((content.get('order') or {}).get('requisition_id')))) if (content.get('order') or {}).get('requisition_id') else ''}</div>
+<div><strong>Case:</strong> {html.escape(str(case_identifier))}{(' · <span>Requisition</span> ' + html.escape(str((content.get('order') or {}).get('requisition_id')))) if (content.get('order') or {}).get('requisition_id') else ''}</div>
 <div><strong>Analysis:</strong> {html.escape(content['analysis_id'])}</div>
 <div><strong>Test:</strong> {html.escape(str(content.get('test') or _humanize(content.get('analysis_type')) or '-'))}</div>
 <div><strong>Specimen:</strong> {html.escape(_specimen_line(content.get('specimen')))}</div>
@@ -1507,7 +1507,7 @@ def _classes_in_words(page: str) -> str:
 def _unbroken(name: str) -> str:
     """The change of a name such as NM_1.1:c.1210C>T stays on one line."""
     reference, sep, change = name.rpartition(":")
-    return f"{html.escape(reference + sep)}<span style='white-space:nowrap'>{html.escape(change)}</span>" if len(change) <= 26 else html.escape(name)
+    return f"<bdi dir='ltr'>{html.escape(reference + sep)}<span style='white-space:nowrap'>{html.escape(change)}</span></bdi>" if len(change) <= 26 else html.escape(name)
 
 
 PATIENT_FIELDS = ("full_name", "date_of_birth", "sex", "medical_record_number")
@@ -1543,7 +1543,7 @@ def patient_identification_errors(content: dict) -> list[str]:
     return errors
 
 
-METRIC_NAMES = {
+METRIC_NAMES = {"GENE_PCT_BASES_AT_MIN_DEPTH": "Coverage of each gene (%)", 
     "LAB_QC": "Laboratory QC values", "mean_target_coverage": "Mean coverage of the target (×)",
     "mean_genome_coverage": "Mean coverage of the genome (×)", "mean_coverage": "Mean coverage (×)",
     "contamination_pct": "Contamination (%)", "pct_duplicate_reads": "Duplicate reads (%)",
