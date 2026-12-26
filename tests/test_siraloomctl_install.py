@@ -151,12 +151,29 @@ def test_a_failed_upgrade_leaves_the_old_installation_usable(tmp_path):
     assert "SIRALOOM_VERSION=1" in (old / ".env").read_text() and "did not finish" in result.stderr
 
 
-def test_a_port_that_another_program_uses_is_said_before_anything_is_written(tmp_path):
+@pytest.mark.parametrize("address", ["127.0.0.1", pytest.param("127.0.0.2", marks=pytest.mark.skipif(not shutil.which("ss"), reason="ss is not installed"))])
+def test_a_port_that_another_program_uses_is_said_before_anything_is_written(tmp_path, address):
     """Seen in the package test: the last service could not start, and the half installation could not be repeated."""
     import socket
 
-    with socket.create_server(("127.0.0.1", 0)) as other:
+    with socket.create_server((address, 0)) as other:
         port = other.getsockname()[1]
         result, env_file = _install(tmp_path, tmp_path / "data", INSTALL_HTTPS_PORT=str(port), SIRALOOM_PORT_WAIT="0")
     assert result.returncode != 0 and not env_file.exists()
     assert f"Port {port}" in result.stderr and "INSTALL_HTTPS_PORT" in result.stderr
+
+
+@pytest.mark.parametrize("failures, works", [(1, True), (2, False)])
+def test_a_start_that_fails_once_is_tried_again(tmp_path, failures, works):
+    """Seen in the package test: port 443 was taken for a moment, and the installation ended half done."""
+    ctl = (ROOT / "deploy/compose/siraloomctl").read_text()
+    start = ctl[ctl.index("cmd_start() {"):ctl.index("cmd_stop() {")]
+    script = f"""set -euo pipefail
+ENV_FILE=.env; log() {{ :; }}; warn() {{ :; }}; die() {{ echo "$*" >&2; exit 1; }}; require_env() {{ :; }}; wait_ready() {{ echo ready; }}; port_is_free() {{ :; }}
+engine() {{ if [[ "$1" == up ]]; then echo x >> tries; (( $(wc -l < tries) > {failures} )); fi; }}
+COMPOSE=(engine)
+{start}
+cmd_start"""
+    result = subprocess.run(["bash", "-c", script], cwd=tmp_path, capture_output=True, text=True)
+    assert (result.returncode == 0) == works and ("ready" in result.stdout) == works, result.stderr
+    assert len((tmp_path / "tries").read_text().split()) == 2
