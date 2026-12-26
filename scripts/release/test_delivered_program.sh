@@ -21,7 +21,7 @@ PY
 mkdir /work && cd /repo && tar -c --exclude=./.git --exclude=node_modules --exclude=./.venv --exclude=./backend --exclude=.next --exclude=./dist . | tar -x -C /work
 cp -r /app/backend /work/backend && cd /work
 /usr/local/bin/python -m pip install -q --disable-pip-version-check --root-user-action=ignore --target /tmp/tools --no-deps pytest==8.4.2 pytest-asyncio==0.26.0 pluggy==1.7.0 iniconfig==2.3.1 pygments==2.21.0
-export PYTHONPATH=/tmp/tools HOME=/tmp SIRALOOM_RELEASE="" DATABASE_URL=sqlite+pysqlite:///:memory:
+export PYTHONPATH=/tmp/tools HOME=/tmp SIRALOOM_RELEASE="" SIRALOOM_SOURCE_ROOT=/repo DATABASE_URL=sqlite+pysqlite:///:memory:
 test -z "$(find backend/app -name '*.py' ! -name __init__.py)"
 running=()
 for k in 0 1 2; do
