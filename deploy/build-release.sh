@@ -58,6 +58,7 @@ for image in postgres:16-alpine redis:7-alpine; do
   docker pull "$image"
   printf 'FROM %s\nRUN apk upgrade --no-cache\n' "$image" | docker build --no-cache -t "$image" -
 done
+[[ -z "${CI:-}" ]] || docker builder prune --all --force > /dev/null   # room for the archive
 python3 scripts/release/third_party_notices.py --version "$VERSION" --out "$BUNDLE/THIRD_PARTY_NOTICES.md" \
   --image "$REGISTRY/siraloom-api:$VERSION" --image "$REGISTRY/siraloom-worker:$VERSION" --image "$REGISTRY/siraloom-web:$VERSION" \
   --image "$REGISTRY/siraloom-proxy:$VERSION" --image postgres:16-alpine --image redis:7-alpine
