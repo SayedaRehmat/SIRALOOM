@@ -118,11 +118,11 @@ def test_diploid_chrx_calls_keep_the_guess_ploidy_result():
 def test_files_of_callers_that_apply_no_filter_are_checked_too(tmp_path, filter_value):
     """GATK, FreeBayes and bcftools write "." when no filter was applied: their files had "0 comparable sites", so a
     swapped or contaminated sample was not noticed."""
-    from backend.app.domain.sample_identity_qc import run_allele_balance_screen, run_fingerprint
+    from backend.app.domain.sample_identity_qc import AB_MIN_SITES, run_allele_balance_screen, run_fingerprint
 
     lines = ["##fileformat=VCFv4.2", "##contig=<ID=chr1,length=248956422>", '##FORMAT=<ID=GT,Number=1,Type=String,Description="g">',
              '##FORMAT=<ID=AD,Number=R,Type=Integer,Description="d">', "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tKID"]
-    lines += [f"chr1\t{100000 + i * 1000}\t.\tA\tG\t50\t{filter_value}\t.\tGT:AD\t0/1:15,14" for i in range(600)]
+    lines += [f"chr1\t{100000 + i * 1000}\t.\tA\tG\t50\t{filter_value}\t.\tGT:AD\t0/1:15,14" for i in range(AB_MIN_SITES + 100)]
     plain, out = tmp_path / "a.vcf", str(tmp_path / "a.vcf.gz")
     plain.write_text("\n".join(lines) + "\n")
     subprocess.run([BCFTOOLS, "view", "-Oz", "-o", out, str(plain)], check=True)
