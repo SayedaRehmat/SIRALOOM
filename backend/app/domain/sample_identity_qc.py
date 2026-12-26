@@ -300,7 +300,7 @@ def compare_fingerprints(mine: list[str], theirs: list[str]) -> dict:
 
 
 def run_fingerprint(bcftools: str, vcf: str, sample: str) -> list[str]:
-    text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && FILTER="PASS"', "-f", "%CHROM\t%POS\t%ALT[\t%GT]\n", vcf])
+    text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && (FILTER="PASS" || FILTER=".")', "-f", "%CHROM\t%POS\t%ALT[\t%GT]\n", vcf])
     rows = (line.split("\t")[:4] for line in text.splitlines() if line.count("\t") >= 3)
     return genotype_fingerprint(rows)
 
@@ -335,7 +335,7 @@ def fingerprint_matches_in_other_cases(db, analysis, fingerprint: list[str]) -> 
 
 
 def run_allele_balance_screen(bcftools: str, vcf: str, sample: str) -> dict:
-    text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && FILTER="PASS"', "-f", "[%GT\t%AD\n]", vcf])
+    text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && (FILTER="PASS" || FILTER=".")', "-f", "[%GT\t%AD\n]", vcf])
     rows = (line.split("\t", 1) for line in text.splitlines() if "\t" in line)
     return {"sample": sample, **allele_balance_screen(rows)}
 

@@ -111,3 +111,20 @@ def test_diploid_chrx_calls_keep_the_guess_ploidy_result():
     assert out[0].predicted_sex == "F" and out[0].method == "GUESS_PLOIDY"
     # Too few calls to rely on the caller's ploidy.
     assert apply_caller_ploidy([SexCall("X", "F", -0.1, 5)], {"X": (5, 0)})[0].method == "GUESS_PLOIDY"
+
+
+@needs_bcftools
+@pytest.mark.parametrize("filter_value", ["PASS", "."])
+def test_files_of_callers_that_apply_no_filter_are_checked_too(tmp_path, filter_value):
+    """GATK, FreeBayes and bcftools write "." when no filter was applied: their files had "0 comparable sites", so a
+    swapped or contaminated sample was not noticed."""
+    from backend.app.domain.sample_identity_qc import run_allele_balance_screen, run_fingerprint
+
+    lines = ["##fileformat=VCFv4.2", "##contig=<ID=chr1,length=248956422>", '##FORMAT=<ID=GT,Number=1,Type=String,Description="g">',
+             '##FORMAT=<ID=AD,Number=R,Type=Integer,Description="d">', "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tKID"]
+    lines += [f"chr1\t{100000 + i * 1000}\t.\tA\tG\t50\t{filter_value}\t.\tGT:AD\t0/1:15,14" for i in range(600)]
+    plain, out = tmp_path / "a.vcf", str(tmp_path / "a.vcf.gz")
+    plain.write_text("\n".join(lines) + "\n")
+    subprocess.run([BCFTOOLS, "view", "-Oz", "-o", out, str(plain)], check=True)
+    assert len(run_fingerprint(BCFTOOLS, out, "KID")) > 0
+    assert run_allele_balance_screen(BCFTOOLS, out, "KID")["status"] == "PASS"
