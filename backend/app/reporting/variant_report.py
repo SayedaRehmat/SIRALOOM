@@ -532,15 +532,20 @@ def variant_table_page(db: Session, analysis_id: UUID, *, view: str = "candidate
         seen: set[UUID] = set()
         from sqlalchemy import case
 
+        from backend.app.infrastructure.db.bulk import chunks
+
         # The small copy of the deciding fields when the row has one; the full annotation only for older rows.
-        for vid, facts, payload in db.execute(
-            select(Annotation.variant_id, Annotation.scope_facts,
-                   case((Annotation.scope_facts.is_(None), Annotation.payload), else_=None))
-            .where(Annotation.analysis_id == analysis_id)
-            # As they were stored: by variant id, nearly every row of a genome is its own jump on the disk.
-            .order_by(Annotation.created_at, Annotation.id)
-            .execution_options(yield_per=2000)
-        ):
+        fields = (select(Annotation.variant_id, Annotation.scope_facts,
+                         case((Annotation.scope_facts.is_(None), Annotation.payload), else_=None))
+                  .where(Annotation.analysis_id == analysis_id)
+                  # As they were stored: by variant id, nearly every row of a genome is its own jump on the disk.
+                  .order_by(Annotation.created_at, Annotation.id))
+        if selected is not None and len(selected) <= 50_000:
+            # Only the candidates: a gene typed for a genome read all its five million annotations, for minutes.
+            found = (row for part in chunks(selected, 5_000) for row in db.execute(fields.where(Annotation.variant_id.in_(part))))
+        else:
+            found = iter(db.execute(fields.execution_options(yield_per=2000)))
+        for vid, facts, payload in found:
             if vid in seen:
                 continue
             seen.add(vid)

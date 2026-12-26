@@ -176,6 +176,8 @@ def test_candidate_scope_is_reused_across_pages(monkeypatch):
     from backend.app.reporting.variant_report import variant_table_page
 
     db, _principal, analysis, _first = seed()
+    db.add(WorkflowStep(id=uuid4(), analysis_id=analysis.id, step_id="annotate", step_order=3, status="SUCCEEDED"))
+    db.commit()
     calls = {"n": 0}
     real = scope_module.compute_candidate_scope
 

@@ -2,6 +2,7 @@ from logging.config import fileConfig
 from pathlib import Path
 import os
 import sys
+import time
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool, inspect, text
@@ -117,10 +118,14 @@ def run_migrations_online() -> None:
     )
 
     # Several API copies may start at the same time (Kubernetes): the first one migrates, the others wait and then
-    # find nothing to do. The lock has its own connection without a transaction and ends with it.
+    # find nothing to do. The lock has its own connection without a transaction and ends with it. The others ask again
+    # each second: a copy that waits inside PostgreSQL has a statement open, and an index that is built while the
+    # laboratory works waits for all open statements. Both waited for ever.
     with connectable.connect() as lock, connectable.connect() as connection:
         if lock.dialect.name == "postgresql":
-            lock.execution_options(isolation_level="AUTOCOMMIT").execute(text("SELECT pg_advisory_lock(727274657)"))
+            lock = lock.execution_options(isolation_level="AUTOCOMMIT")
+            while not lock.execute(text("SELECT pg_try_advisory_lock(727274657)")).scalar_one():
+                time.sleep(1)
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

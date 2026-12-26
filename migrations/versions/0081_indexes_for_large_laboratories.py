@@ -4,6 +4,7 @@ Without the first one the review list of one exome read the ACMG assessments of 
 exomes it took two minutes. Built without locking the tables, so the laboratory can go on working.
 """
 from alembic import op
+from sqlalchemy import text
 
 revision = "0081_indexes_for_large_laboratories"
 down_revision = "0080_email_messages"
@@ -32,6 +33,9 @@ def upgrade() -> None:
         return
     with op.get_context().autocommit_block():
         for name, table, columns in INDEXES:
+            # An index whose making was interrupted stays behind, unusable.
+            if op.get_bind().scalar(text("SELECT NOT indisvalid FROM pg_index WHERE indexrelid = to_regclass(:name)"), {"name": name}):
+                op.drop_index(name, table_name=table, postgresql_concurrently=True)
             op.create_index(name, table, columns, postgresql_concurrently=True, if_not_exists=True)
         op.drop_index("ix_annotations_variant", table_name="annotations", postgresql_concurrently=True, if_exists=True)
 

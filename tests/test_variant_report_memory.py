@@ -98,3 +98,7 @@ def test_the_first_page_of_a_genome_does_not_count_all_its_rows(tmp_path):
         first = variant_table_page(db, analysis_id)
         assert variant_table_page(db, analysis_id)["total"] == first["total"]
         assert not [s for s in statements if "count(" in s and ("from annotations" in s or "from population_obs" in s)]
+
+        statements.clear()   # with a gene, only the candidates are read
+        assert variant_table_page(db, analysis_id, gene="GENE")["total"] == first["total"]
+        assert not [s for s in statements if "annotations.scope_facts" in s and "variant_id in" not in s]

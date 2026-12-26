@@ -200,7 +200,10 @@ def list_case_artifacts(case_id: UUID, db: Session = Depends(get_db), principal:
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
     require_case_permission(case, principal, db, "read")
-    rows = db.scalars(select(Artifact).where(Artifact.case_id == case_id).order_by(Artifact.created_at.desc())).all()
+    # Without the working files of the annotation: a genome has 2,504, and the pages of the case waited seconds for them.
+    rows = db.scalars(select(Artifact).where(
+        Artifact.case_id == case_id, Artifact.artifact_type != "ANNOTATION_PROVIDER_RESPONSE",
+    ).order_by(Artifact.created_at.desc())).all()
     dispatches = db.scalars(
         select(ArtifactValidationDispatch).where(
             ArtifactValidationDispatch.case_id == case_id
