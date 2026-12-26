@@ -11,6 +11,8 @@ type Source = {
   key: string; name: string; publisher: string; need: "REQUIRED" | "RECOMMENDED" | "OPTIONAL"; licensed: boolean; download_url: string; file_hint: string;
   files: SourceFile[]; active: { name: string; version: string; since: string; predictors: string[] | null } | null; install: Install | null;
 };
+type Offer = { release: string | null; error: string | null; newer: boolean };
+type Offers = Record<string, Offer>;
 type Predictor = { name: string; licensed: boolean; problem: string | null };
 type Overview = { sources: Source[]; predictors: Predictor[]; folders: string[]; truncated: boolean; may_install: boolean; may_approve: boolean };
 
@@ -23,6 +25,14 @@ export function DataSources({ onChanged }: { onChanged?: () => void }) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [offers, setOffers] = useState<Offers | null>(null);
+  const [asking, setAsking] = useState(false);
+  async function askPublishers() {
+    setAsking(true);
+    try { setOffers((await apiJson("/data-sources/new-releases", { method: "POST" }) as { sources: Offers }).sources); setError(null); }
+    catch (e) { setError((e as Error).message); }
+    finally { setAsking(false); }
+  }
   const load = useCallback(async () => {
     try { setData(await apiJson("/data-sources") as Overview); setError(null); } catch (e) { setError((e as Error).message); }
   }, []);
@@ -36,7 +46,9 @@ export function DataSources({ onChanged }: { onChanged?: () => void }) {
   if (!data) return <section className="panel">{error ? <div className="notice error-notice" role="alert">{error}</div> : <p className="muted" role="status">{t("dataSources.loading")}</p>}</section>;
   const changed = () => { setOpen(null); void load(); onChanged?.(); };
   return <section className="panel data-sources" aria-label={t("dataSources.title")}>
-    <div className="panel-head"><p className="muted">{t("dataSources.help")}</p><button type="button" className="secondary" onClick={() => void load()}>{t("dataSources.lookAgain")}</button></div>
+    <div className="panel-head"><p className="muted">{t("dataSources.help")}</p><div className="actions-row"><button type="button" className="secondary" onClick={() => void load()}>{t("dataSources.lookAgain")}</button>
+      {data.may_install && <button type="button" className="secondary" disabled={asking} onClick={() => void askPublishers()}>{t(asking ? "dataSources.asking" : "dataSources.askPublishers")}</button>}</div></div>
+    {offers && !data.sources.some(s => offers[s.key]?.newer) && <p className="notice" role="status">{t(Object.values(offers).every(o => o.error) ? "dataSources.publishersNotReached" : "dataSources.nothingNewer")}</p>}
     <p className="muted">{t("dataSources.folder")} {data.folders.map((f, i) => <span key={f}>{i > 0 && ", "}<code>{f}</code></span>)}</p>
     {!data.folders.length && <div className="notice error-notice" role="alert">{t("dataSources.noFolder")}</div>}
     {data.truncated && <div className="notice">{t("dataSources.truncated")}</div>}
@@ -53,8 +65,10 @@ export function DataSources({ onChanged }: { onChanged?: () => void }) {
             <button type="button" className={s.active ? "secondary small" : "primary small"} onClick={() => setOpen(s.key)}>{t(s.active ? "dataSources.newRelease" : "dataSources.install")}</button>}</div>
       </div>
       {s.active?.predictors?.length ? <p className="muted">{t("dataSources.scoresRead")} {s.active.predictors.join(", ")}</p> : null}
+      {offers?.[s.key]?.newer && !(s.install && [...RUNNING, "AWAITING_APPROVAL"].includes(s.install.status)) && <p><span className="badge warning">{t("dataSources.newerOffered")} {offers[s.key].release}</span></p>}
+      {offers?.[s.key]?.error && <p className="muted">{t("dataSources.publisherNotReached")}</p>}
       {s.install && <InstallState source={s} install={s.install} mayApprove={data.may_approve} onDone={changed} />}
-      {open === s.key && <InstallForm source={s} predictors={data.predictors} onCancel={() => setOpen(null)} onDone={changed} />}
+      {open === s.key && <InstallForm source={s} offer={offers?.[s.key]} predictors={data.predictors} onCancel={() => setOpen(null)} onDone={changed} />}
     </li>)}</ul>
     <ReplacedVersions />
   </section>;
@@ -158,8 +172,10 @@ function InstallState({ source, install, mayApprove, onDone }: { source: Source;
   </div>;
 }
 
-function InstallForm({ source, predictors, onCancel, onDone }: { source: Source; predictors: Predictor[]; onCancel: () => void; onDone: () => void }) {
+function InstallForm({ source: given, offer, predictors, onCancel, onDone }: { source: Source; offer?: Offer; predictors: Predictor[]; onCancel: () => void; onDone: () => void }) {
   const { t } = useLanguage();
+  const online: SourceFile[] = offer?.release ? [{ path: `internet:${offer.release}`, file: null, release: offer.release, size_bytes: null, problem: null }] : [];
+  const source = { ...given, files: offer?.newer ? [...online, ...given.files] : [...given.files, ...online] };
   const usable = source.files.filter(f => !f.problem);
   const [path, setPath] = useState(usable[0]?.path ?? "");
   const [release, setRelease] = useState("");
@@ -172,7 +188,7 @@ function InstallForm({ source, predictors, onCancel, onDone }: { source: Source;
   const askRelease = !!file && !file.release && file.path !== "own-rules" && source.key !== "clingen_rules";
   const missing = !path || (askRelease && !release.trim()) || (source.licensed && !licence.trim())
     || (source.key === "vep" && chosen.some(n => predictors.find(p => p.name === n)?.licensed && !(licences[n] ?? "").trim()));
-  const name = (f: SourceFile) => f.path === "download" ? t("dataSources.fromInternet") : f.path === "own-rules" ? `${t("dataSources.ownRules")} (${f.rules ?? 0})` : `${f.file} — ${[f.release, size(f.size_bytes)].filter(Boolean).join(" · ")}`;
+  const name = (f: SourceFile) => f.path.startsWith("internet:") ? `${t("dataSources.downloadNow")} ${f.release}` : f.path === "download" ? t("dataSources.fromInternet") : f.path === "own-rules" ? `${t("dataSources.ownRules")} (${f.rules ?? 0})` : `${f.file} — ${[f.release, size(f.size_bytes)].filter(Boolean).join(" · ")}`;
   async function submit() {
     setBusy(true); setError(null);
     try {

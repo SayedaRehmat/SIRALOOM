@@ -203,6 +203,9 @@ MAX_ARTIFACT_UPLOAD_BYTES=2147483648
 LAB_IMPORT_ROOTS=/data/lab-storage
 MAX_LARGE_ARTIFACT_BYTES=214748364800
 STORAGE_CAPACITY_PREFLIGHT_ENABLED=true
+# Reference data the laboratory already has on another disk or share: name the folder, restart, and the page
+# Reference data finds the files there. They are only read.
+# SIRALOOM_EXISTING_REFERENCES_DIR=/mnt/bioinformatics/references
 
 # External network resources are disabled: interpretation uses locally installed,
 # qualified resource packs. Enable only after your governance review.
@@ -247,7 +250,7 @@ ENV
   umask 022
 
   log "Creating data directories under $data_dir"
-  mkdir -p "$data_dir"/{postgres,redis,artifacts,references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,tls,backups}
+  mkdir -p "$data_dir"/{postgres,redis,artifacts,references,existing-references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,tls,backups}
   [[ "$ENGINE" == apptainer ]] || chown -R "$SERVICE_UID:$SERVICE_UID" "$data_dir"/{artifacts,resource-cache,scratch,beat} 2>/dev/null || warn "Could not chown data directories to UID $SERVICE_UID; run as root or fix permissions."
   chmod 700 "$data_dir"
 
@@ -472,7 +475,7 @@ CELERY_SHORT_JOBS=$(short_jobs "$processors" "$memory_gb")
 PARTITION_SCHEDULER_CPU_CAPACITY=$processors
 PARTITION_SCHEDULER_MEMORY_MB=$(( memory_gb * 512 ))
 SETTINGS
-  mkdir -p "$SIRALOOM_DATA_DIR"/{lab-storage,scratch}
+  mkdir -p "$SIRALOOM_DATA_DIR"/{lab-storage,existing-references,scratch}
   [[ -z "$added" ]] || log "New settings added to $ENV_FILE:$added"
 }
 

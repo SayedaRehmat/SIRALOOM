@@ -135,13 +135,19 @@ def setup_steps(db, organization_id: UUID) -> list[dict[str, Any]]:
     missing = [name for name, present in (
         ("reference genome", "REFERENCE_PACKAGE" in kinds), ("annotation (VEP)", "ANNOTATION_ENGINE" in kinds),
         ("population frequencies (gnomAD)", "POPULATION" in kinds), ("ClinVar", "CLINVAR" in providers)) if not present]
+    from backend.app.acmg.general_specification import is_general_specification
+
+    approved = [is_general_specification(scope or []) for scope in db.scalars(select(ClinGenSpecification.gene_scope).where(
+        ClinGenSpecification.validated_for_automation.is_(True)))]
+    rules = {"general": any(approved), "panels": not all(approved)}
+    rules_missing = [name for name, done in (("general rules", rules["general"]), ("expert-panel rules", rules["panels"])) if not done]
     has = lambda model, *where: db.scalar(select(model.id).where(*where).limit(1)) is not None  # noqa: E731
     reviewers = len(roles & {"lab_director", "clinical_geneticist"})
     steps = [
         ("people", reviewers == 2, "/app/settings#people", []),        # first: the director approves everything that follows
         ("identity", active_policy(db, organization_id, REPORT_LABORATORY_IDENTITY) is not None, "/app/settings#report-identity", []),
         ("data", not missing, "/app/resources", missing),
-        ("rules", has(ClinGenSpecification, ClinGenSpecification.validated_for_automation.is_(True)), "/app/specifications", []),
+        ("rules", rules["general"] and rules["panels"], "/app/specifications", rules_missing),
         ("assay", has(Assay, Assay.organization_id == organization_id, Assay.status == "ACTIVE"), "/app/assays", []),
         ("case", has(Case, Case.organization_id == organization_id), "/app/cases", []),
         ("report", db.scalar(select(Report.id).join(Case, Case.id == Report.case_id).where(

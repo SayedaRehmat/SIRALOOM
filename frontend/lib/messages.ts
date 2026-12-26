@@ -1587,6 +1587,14 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "dataSources.askPublishers"
+  | "dataSources.asking"
+  | "dataSources.nothingNewer"
+  | "dataSources.publishersNotReached"
+  | "dataSources.publisherNotReached"
+  | "dataSources.newerOffered"
+  | "dataSources.downloadNow"
+  | "dataSources.step.DOWNLOADING_RELEASE"
   | "website.signInTitle"
   | "website.signInBody"
   | "website.askTrial"
@@ -2723,6 +2731,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "dataSources.askPublishers": "Look for new releases",
+    "dataSources.asking": "Asking the publishers…",
+    "dataSources.nothingNewer": "The publishers offer nothing newer than what you use.",
+    "dataSources.publishersNotReached": "The server cannot reach the publishers. Without internet, copy new files to the references folder.",
+    "dataSources.publisherNotReached": "This publisher did not answer. Try again later.",
+    "dataSources.newerOffered": "New release available:",
+    "dataSources.downloadNow": "Download from the publisher now: release",
+    "dataSources.step.DOWNLOADING_RELEASE": "Downloading the release from the publisher…",
     "website.signInTitle": "Sign in at your laboratory",
     "website.signInBody": "SIRALOOM runs on your laboratory's own server. Open the address that your IT department gave you. If your laboratory does not have SIRALOOM yet, ask us for a trial.",
     "website.askTrial": "Ask for a trial",
@@ -5216,6 +5232,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "dataSources.askPublishers": "ابحث عن إصدارات جديدة",
+    "dataSources.asking": "جارٍ سؤال الناشرين…",
+    "dataSources.nothingNewer": "لا يوجد لدى الناشرين ما هو أحدث مما تستخدمه.",
+    "dataSources.publishersNotReached": "لا يستطيع الخادم الوصول إلى الناشرين. بدون إنترنت انسخ الملفات الجديدة إلى مجلد المراجع.",
+    "dataSources.publisherNotReached": "لم يُجب هذا الناشر. حاول لاحقًا.",
+    "dataSources.newerOffered": "يتوفر إصدار جديد:",
+    "dataSources.downloadNow": "تنزيل من الناشر الآن: الإصدار",
+    "dataSources.step.DOWNLOADING_RELEASE": "جارٍ تنزيل الإصدار من الناشر…",
     "website.signInTitle": "سجّل الدخول في مختبرك",
     "website.signInBody": "يعمل SIRALOOM على خادم مختبرك. افتح العنوان الذي أعطاك إياه قسم تقنية المعلومات. وإذا لم يكن SIRALOOM لدى مختبرك بعد، فاطلب منا تجربة.",
     "website.askTrial": "اطلب تجربة",

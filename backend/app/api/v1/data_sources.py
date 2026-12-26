@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.application import data_source_setup as setup
-from backend.app.application import replaced_data
+from backend.app.application import new_releases, replaced_data
 from backend.app.auth.authorization import READ_ROLES, require_role
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.infrastructure.db.session import get_db
@@ -35,6 +35,15 @@ def list_data_sources(db: Session = Depends(get_db), principal: Principal = Depe
     require_role(principal, READ_ROLES)
     return {**setup.overview(db, principal.organization_id), "may_install": principal.role in setup.INSTALL_ROLES,
             "may_approve": principal.role in setup.APPROVE_ROLES}
+
+
+@router.post("/new-releases")
+def look_for_new_releases(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Asks the publishers of the public sources for their newest release."""
+    require_role(principal, setup.INSTALL_ROLES)
+    offered, used = new_releases.look(), {s["key"]: (s["active"] or {}).get("version") for s in setup.overview(db, principal.organization_id)["sources"]}
+    return {"sources": {key: {**answer, "newer": bool(answer["release"]) and new_releases.is_newer(key, answer["release"], used.get(key))}
+                        for key, answer in offered.items()}}
 
 
 @router.post("/install", status_code=202)

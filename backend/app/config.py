@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     resource_cache_root: str = "/data/siraloom/resource-cache"
     resource_staging_allowed_hosts: str = ""
     resource_staging_local_source_roots: str = "/data/references"
+    # Files the laboratory already has on another disk (SIRALOOM_EXISTING_REFERENCES_DIR of the installation), read only.
+    existing_references_root: str = "/data/existing-references"
     # Standard resources exceed 5 GB (ClinVar VCV XML ~6 GB, Ensembl VEP cache ~28 GB).
     resource_staging_max_bytes: int = Field(default=64 * 1024 * 1024 * 1024, gt=0)
     resource_staging_timeout_seconds: float = Field(default=30.0, gt=0)

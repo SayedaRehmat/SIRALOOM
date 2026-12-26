@@ -19,6 +19,7 @@ x-backend-env: &backend-env
 x-data-volumes: &data-volumes
   - ${SIRALOOM_DATA_DIR:?run siraloomctl install}/artifacts:/data/siraloom/artifacts
   - ${SIRALOOM_DATA_DIR}/references:/data/references:ro
+  - ${SIRALOOM_EXISTING_REFERENCES_DIR:-${SIRALOOM_DATA_DIR}/existing-references}:/data/existing-references:ro
   - ${SIRALOOM_LAB_STORAGE_DIR:-${SIRALOOM_DATA_DIR}/lab-storage}:/data/lab-storage:ro
   - ${SIRALOOM_DATA_DIR}/resource-cache:/data/siraloom/resource-cache
   - ${SIRALOOM_DATA_DIR}/scratch:/data/siraloom/scratch

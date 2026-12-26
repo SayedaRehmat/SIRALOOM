@@ -127,6 +127,12 @@ sudo ./siraloomctl fetch-references --pack /mnt/usb/gnomad-v4.1-exomes --pack-ch
 Every file is compared with the checksum; a changed file is refused. A laboratory that has already downloaded gnomAD can make a pack for its
 other sites: `./siraloomctl fetch-references --make-pack`.
 
+*Data your laboratory already has:* you do not have to download it again. Write the folder into `.env`, for example
+`SIRALOOM_EXISTING_REFERENCES_DIR=/mnt/bioinformatics/references`, and run `./siraloomctl restart`. The page Reference data then also
+finds the files there (reference genome, VEP cache, gnomAD, ClinVar, Exomiser, scores). SIRALOOM only reads this folder. It makes its own
+copy when a source is installed, so that a file changed later by somebody else can never change a result. On Kubernetes, name your volume
+in `storage.references.existingClaim`.
+
 *Server without internet:* unpack SIRALOOM on another Linux computer with Docker or Apptainer, `load` the images, run
 `./siraloomctl fetch-references --to /mnt/transfer/references`, and copy the folder to `<data>/references` of the server.
 Behind a proxy: set `HTTPS_PROXY` first.
@@ -158,7 +164,7 @@ test order. Every LIMS uses its own codes and message variants: plan a connectio
 | Backup (database dump, case artifacts, license and configuration; checksummed; incremental: unchanged files are hard links to the previous backup, so a daily backup costs only what was added that day; keeps the newest 5; the laboratory can go on working meanwhile) | `./siraloomctl backup` (to `SIRALOOM_BACKUP_DIR`, or a directory given on the command line; add `--include-resources` to also copy staged scientific resources) |
 | Restore into a new, empty installation | `./siraloomctl restore /mnt/backup/siraloom-backup-…` |
 | Upgrade | see below |
-| Newer reference data | `./siraloomctl fetch-references clinvar`, then *Install a new release* on the page Reference data |
+| Newer reference data | On the page Reference data press *Look for new releases*, then *Install a new release* (ClinVar, HPO, disease annotations, ClinGen validity). Without internet: `./siraloomctl fetch-references clinvar` on another computer, copy the file, then *Install a new release* |
 | Reset a built-in account password | `./siraloomctl reset-password --email …` (`--remove-second-factor` when the phone is lost) |
 
 Set `SIRALOOM_BACKUP_DIR` in `.env` to storage that is not the data disk (a second volume, NFS or a mounted

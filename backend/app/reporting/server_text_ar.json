@@ -245,6 +245,26 @@
    "ضُبطت $1 لكن لا يوجد مصدر فعّال لتكرار السكان."
   ],
   [
+   "^general rules$",
+   "القواعد العامة"
+  ],
+  [
+   "^expert-panel rules$",
+   "قواعد لجان الخبراء"
+  ],
+  [
+   "^This release cannot be downloaded here\\.$",
+   "لا يمكن تنزيل هذا الإصدار من هنا."
+  ],
+  [
+   "^The publisher's checksum could not be read\\. Try again later\\.$",
+   "تعذّرت قراءة المجموع الاختباري للناشر. حاول لاحقًا."
+  ],
+  [
+   "^The server could not download this release from the publisher\\. Download it on another computer, copy it to the references folder and install from there\\.$",
+   "لم يتمكن الخادم من تنزيل هذا الإصدار من الناشر. نزّله على حاسوب آخر، وانسخه إلى مجلد المراجع، ثم ثبّته من هناك."
+  ],
+  [
    "^Register, qualify and activate gnomAD\\.$",
    "سجّل gnomAD وأهّله وفعّله."
   ],
