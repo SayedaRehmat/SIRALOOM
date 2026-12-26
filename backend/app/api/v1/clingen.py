@@ -369,7 +369,7 @@ def _expert_panels(db: Session) -> list[ClinGenSpecification]:
 @router.get("/clingen/expert-panels")
 def expert_panels(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     """How many expert-panel rule sets are imported, approved and used by this laboratory's analyses."""
-    from backend.app.acmg.expert_panels import newest_copy, read
+    from backend.app.acmg.expert_panels import newest_copy, read, snapshots
     from backend.app.application.data_source_setup import OPEN, roots, rules_in_use
     from backend.app.infrastructure.db.data_source_installs import DataSourceInstall
 
@@ -383,7 +383,7 @@ def expert_panels(db: Session = Depends(get_db), principal: Principal = Depends(
         "imported": len(rows), "genes": len({g for r in rows for g in r.gene_scope or []}),
         "waiting": sum(r.validation_status == "UNVALIDATED" for r in rows), "approved": sum(bool(r.validated_for_automation) for r in rows),
         "in_use": sum((r.specification_id, r.version) in in_use and bool(r.validated_for_automation) for r in rows),
-        "being_put_in_use": working is not None, "copy_date": copy["retrieved_at"], "copy_count": len(copy["entities"]),
+        "being_put_in_use": working is not None, "copy_date": copy["retrieved_at"], "copy_count": len(snapshots(copy)),
         "can_manage": principal.role in scientific_governance_roles(),
     }
 
