@@ -112,6 +112,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/site"/siraloom-* 2>/dev/null || exit 0
           sudo ./siraloomctl status || true
+          sudo ss -ltnp || true
           for c in $(docker ps -aq); do docker logs --tail 40 "$c" 2>&1 | grep -viE "password|secret|token" || true; done
       - uses: actions/upload-artifact@v4
         with:

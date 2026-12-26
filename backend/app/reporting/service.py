@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from backend.app.reporting.revision import readable_time, report_revision, revision_html
 from backend.app.auth.authorization import get_analysis_variant
 from backend.app.domain.annotation_provenance import annotation_provenance_snapshot
-from backend.app.domain.clinical_input_snapshot import saved_case_clinical_input_snapshot
+from backend.app.domain.clinical_input_snapshot import patient_phenotype_observations, saved_case_clinical_input_snapshot
 from backend.app.domain.phenotype_evidence import phenotype_evidence_display_payload
 from backend.app.domain.population import qualified_allele_frequency
 from backend.app.domain.quality_provenance import qc_observation_snapshot
@@ -887,6 +887,8 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "Completed evidence stage is missing its captured clinical input snapshot"
         )
     if clinical_input_snapshot is None:
+        # A finding of a relative is not a finding of the patient.
+        probands = {m.id for m in db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == case.id)).all() if m.is_proband}
         phenotype_rows = db.scalars(select(PhenotypeObservation).where(
             PhenotypeObservation.case_id == case.id,
             (PhenotypeObservation.analysis_id == analysis.id)
@@ -904,7 +906,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "onset": row.onset,
             "severity": row.severity,
             "source": row.source,
-        } for row in phenotype_rows]
+        } for row in phenotype_rows if row.subject_member_id is None or row.subject_member_id in probands]
     else:
         phenotype_context = [{
             "hpo_id": row["hpo_id"],
@@ -918,7 +920,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "onset": row.get("onset"),
             "severity": row.get("severity"),
             "source": row.get("source"),
-        } for row in clinical_input_snapshot["phenotype_observations"]]
+        } for row in patient_phenotype_observations(clinical_input_snapshot)]
     pedigree_members = list(db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == case.id).order_by(PedigreeMember.created_at, PedigreeMember.member_identifier)))
     pedigree_relationships = list(db.scalars(select(PedigreeRelationship).where(PedigreeRelationship.case_id == case.id).order_by(PedigreeRelationship.created_at)))
     pedigree_member_by_id = {member.id: member for member in pedigree_members}

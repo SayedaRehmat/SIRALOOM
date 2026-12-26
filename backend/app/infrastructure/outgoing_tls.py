@@ -20,7 +20,7 @@ def outgoing_tls(extra_ca_file: str | None = None) -> ssl.SSLContext:
 
 def certificate_problem(exc: BaseException) -> str | None:
     """A sentence for the hospital's IT team when the other computer's certificate is not accepted, otherwise None."""
-    cause = getattr(exc, "reason", exc)
+    cause = exc if isinstance(exc, ssl.SSLError) else getattr(exc, "reason", exc)   # urllib wraps it; a direct line does not
     if not isinstance(cause, ssl.SSLCertVerificationError):
         return None
     return (f"The certificate of the receiving server is not trusted ({cause.verify_message}). If your hospital has its own certificate "

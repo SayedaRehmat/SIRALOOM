@@ -10,8 +10,10 @@ export function FindingsNotice({ caseId }: { caseId: string }) {
   const [waiting, setWaiting] = useState<number | null>(null);
   useEffect(() => {
     let stopped = false;
-    Promise.all([apiJson(`/cases/${caseId}/phenotypes`), apiJson(`/cases/${caseId}`)]).then(([a, b]) => {
-      const recorded = a?.phenotypes ?? [], order = b?.clinical_context?.order_phenotypes ?? [];
+    Promise.all([apiJson(`/cases/${caseId}/phenotypes`), apiJson(`/cases/${caseId}`), apiJson(`/cases/${caseId}/pedigree`)]).then(([a, b, c]) => {
+      // A finding of a relative does not describe the patient.
+      const patient = (c?.members ?? []).filter((m: { is_proband?: boolean }) => m.is_proband).map((m: { id: string }) => m.id);
+      const recorded = (a?.phenotypes ?? []).filter((r: { subject_member_id?: string | null }) => !r.subject_member_id || patient.includes(r.subject_member_id)), order = b?.clinical_context?.order_phenotypes ?? [];
       if (!stopped) setWaiting(recorded.length ? null : order.length);
     }).catch(() => undefined);
     return () => { stopped = true; };
