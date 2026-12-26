@@ -391,6 +391,7 @@ def test_every_report_page_names_the_laboratory_of_the_license(tmp_path, monkeyp
     assert 'content:"SIRALOOM licensed to Example Hospital · License ' in _page_mark_css(mark)
     assert _page_mark_css({**mark, "licensee": 'A"; } </style><script>'}).count('"') == 4   # the text and the font name
     assert "</style" not in _page_mark_css({**mark, "licensee": "A</style>"})
+    assert r"A \26  B" in _page_mark_css({**mark, "licensee": "A & B"})
     _installed(monkeypatch, tmp_path, None, sealed=public)
     assert "without a valid license" in _page_mark_css(platform_license.license_mark())
     _installed(monkeypatch, tmp_path, None)

@@ -1478,8 +1478,9 @@ def _page_mark_css(mark: dict | None) -> str:
     text = mark_text(mark)
     if not text:
         return ""
-    # A CSS string inside a <style> element: characters that could end either of them are written as their code.
-    safe = "".join(f"\\{ord(c):06x}" if c in "\\\"'<>&{}" or not c.isprintable() else c for c in text)
+    # A CSS string inside a <style> element: characters that could end either of them are written as their code
+    # (a blank ends the code).
+    safe = "".join(f"\\{ord(c):x} " if c in "\\\"'<>&{}" or not c.isprintable() else c for c in text)
     return f'@bottom-left {{ content:"{safe}"; font-family:Arial, "Noto Sans Arabic", sans-serif; font-size:7.5pt; color:#80695E; }} '
 
 
