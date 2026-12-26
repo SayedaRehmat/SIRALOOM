@@ -307,7 +307,15 @@ cmd_license() {
   case "${1:-status}" in
     install)
       [[ -f "${2:-}" ]] || die "Usage: siraloomctl license install <license.json>"
-      install -m 0644 "$2" "$SIRALOOM_DATA_DIR/license/license.json"
+      # First checked beside the license in use: a damaged file, or one of another installation, must not replace a good one.
+      local folder="$SIRALOOM_DATA_DIR/license" answer
+      install -m 0644 "$2" "$folder/new-license.json"
+      if ! answer="$("${COMPOSE[@]}" exec -T api siraloom license verify --file /etc/siraloom/license/new-license.json 2>&1)"; then
+        rm -f "${folder:?}/new-license.json"
+        printf '%s\n' "$answer" >&2
+        die "This license was not installed; the one before stays in use. It must be made for the installation ID $INSTALLATION_ID."
+      fi
+      mv -f "$folder/new-license.json" "$folder/license.json"
       "${COMPOSE[@]}" exec -T api siraloom license status ;;
     status) "${COMPOSE[@]}" exec -T api siraloom license status ;;
     *) die "Usage: siraloomctl license install <file> | status" ;;

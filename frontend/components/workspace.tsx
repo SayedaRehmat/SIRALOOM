@@ -334,6 +334,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     const [busy, setBusy] = useState(false);
   const [connection, setConnection] = useState<"checking" | "online" | "offline">("checking");
   const [message, setMessage] = useState("");
+  const messageBox = useRef<HTMLDivElement>(null);
+  // The buttons stand far below on long tabs: the answer must be seen without scrolling back.
+  useEffect(() => { if (message) messageBox.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [message]);
   const [reviewReason, setReviewReason] = useState("");
   const [interpretationText, setInterpretationText] = useState("");
   const [gateStepId, setGateStepId] = useState("");
@@ -1368,7 +1371,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         <a href="#audit">{t("workspace.auditSection")}</a>
       </nav></>}
 
-      {message && <div className="notice" role="status">{message}</div>}
+      {message && <div ref={messageBox} className="notice" role="status">{message}</div>}
 
       {show("analysis") && caseNotices.length > 0 && (
         <section className="panel">
