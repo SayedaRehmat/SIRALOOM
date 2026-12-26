@@ -11,6 +11,7 @@ protein (stop, frameshift, splice site, start lost): they may be closed too, but
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import lru_cache
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -84,6 +85,35 @@ def protein_destroying(db, analysis_id: UUID, variant_ids: set[UUID], fields: di
 
     shown_fields = {v: fields[v] for v in variant_ids if v in fields} if fields is not None else display_fields(db, analysis_id, list(variant_ids))
     return {vid for vid, shown in shown_fields.items() if consequence_impact(shown.get("consequence")) == "HIGH"}
+
+
+@lru_cache(maxsize=4)
+def _genes_of(path: str) -> frozenset[str]:
+    with open(path, encoding="utf-8") as handle:
+        return frozenset(columns[1].strip().upper() for columns in (line.split("\t") for line in handle) if len(columns) > 3)
+
+
+def genes_with_a_disease(db, organization_id: UUID | None) -> frozenset[str] | None:
+    """Genes that the installed HPO release links to a disease; None when the laboratory has no such list."""
+    from backend.app.infrastructure.db.models import Resource
+
+    row = db.scalar(select(Resource).where(Resource.provider == "HPOA", Resource.status == "ACTIVE",
+                                           (Resource.organization_id == organization_id) | Resource.organization_id.is_(None))
+                    .order_by(Resource.created_at.desc()).limit(1))
+    path = (((row.metadata_json or {}).get("execution") or {}).get("toolchain") or {}).get("gene_list") if row else None
+    try:
+        return _genes_of(str(path)) if path else None
+    except OSError:
+        return None
+
+
+def without_known_disease(db, organization_id: UUID | None, variant_ids: set[UUID], fields: dict) -> list[UUID]:
+    """Of these variants, those in a named gene without a known disease. The page ticks them; a person closes them."""
+    known = genes_with_a_disease(db, organization_id)
+    if not known:
+        return []
+    genes = {vid: str(fields.get(vid, {}).get("gene") or "").strip().upper() for vid in variant_ids}
+    return sorted((vid for vid, gene in genes.items() if gene and gene not in known), key=str)
 
 
 def set_aside_before(db, analysis, candidates: set[UUID]) -> dict[UUID, dict]:

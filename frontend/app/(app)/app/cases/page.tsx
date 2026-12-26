@@ -465,6 +465,7 @@ export default function Cases() {
         {!cases.length ? (
           <div className="empty">
             <strong>{(loadingCases ? t("cases.refreshing") : t("cases.none"))}</strong>
+            {!loadingCases && <p className="muted">{t("cases.noneWhy")}</p>}
           </div>
         ) : (
           <table className="sl-table">

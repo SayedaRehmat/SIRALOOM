@@ -1587,6 +1587,9 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.asideNoDisease"
+  | "review.asideNoDiseaseHelp"
+  | "cases.noneWhy"
   | "generalRules.score"
   | "generalRules.scoreInstalled"
   | "generalRules.scoreMissing"
@@ -2734,6 +2737,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.asideNoDisease": "Tick those in genes without a known disease",
+    "review.asideNoDiseaseHelp": "HPO links no disease to these genes. They are only ticked; close them with your reason.",
+    "cases.noneWhy": "You see the cases you are assigned to. The laboratory director assigns people in the case, or opens all cases to the staff: Workspace Settings, Access and approval.",
     "generalRules.score": "Prediction score for PP3 and BP4 (one for all genes)",
     "generalRules.scoreInstalled": "installed",
     "generalRules.scoreMissing": "not installed: PP3 and BP4 would stay with the reviewer",
@@ -3153,7 +3159,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "callerAcceptance.reject": "Do not accept this file",
     "fileCheck.caller": "Variant caller",
     "fileCheck.samples": "Samples in the file",
-    "fileCheck.records": "Variant records",
+    "fileCheck.records": "Variants",
     "fileCheck.build": "Reference genome in the file",
     "fileCheck.format": "Format",
     "fileCheck.technical": "Technical details",
@@ -5238,6 +5244,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.asideNoDisease": "حدّد ما يقع في جينات بلا مرض معروف",
+    "review.asideNoDiseaseHelp": "لا يربط HPO أي مرض بهذه الجينات. يتم تحديدها فقط؛ أغلقها مع ذكر السبب.",
+    "cases.noneWhy": "ترى الحالات المسندة إليك. يسند مدير المختبر الأشخاص داخل الحالة، أو يفتح كل الحالات للموظفين: إعدادات مساحة العمل، الوصول والاعتماد.",
     "generalRules.score": "درجة التنبؤ لمعياري PP3 وBP4 (واحدة لكل الجينات)",
     "generalRules.scoreInstalled": "مثبتة",
     "generalRules.scoreMissing": "غير مثبتة: يبقى PP3 وBP4 للمراجع",
@@ -5657,7 +5666,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "callerAcceptance.reject": "عدم قبول هذا الملف",
     "fileCheck.caller": "أداة استدعاء المتغيرات",
     "fileCheck.samples": "العينات في الملف",
-    "fileCheck.records": "سجلات المتغيرات",
+    "fileCheck.records": "المتغيرات",
     "fileCheck.build": "الجينوم المرجعي في الملف",
     "fileCheck.format": "الصيغة",
     "fileCheck.technical": "التفاصيل التقنية",

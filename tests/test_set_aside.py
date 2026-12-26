@@ -126,3 +126,18 @@ def test_a_rare_truncating_change_is_not_closed_together_with_the_rest(case):
     with pytest.raises(HTTPException):
         close(case, reason_code="PHENOTYPE_DOES_NOT_FIT", reason="No match with the findings")
     assert close(case, variant_ids=[second], reason_code="NOT_ENOUGH_EVIDENCE", reason="Looked at: gene without a disease")["set_aside"] == 1
+
+
+def test_only_genes_without_any_disease_are_offered_for_ticking(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.app.review import set_aside as module
+
+    listed = tmp_path / "genes_to_disease.txt"
+    listed.write_text("ncbi_gene_id\tgene_symbol\tassociation_type\tdisease_id\tsource\nNCBIGene:2160\tF11\tMENDELIAN\tOMIM:612416\tx\n")
+    resource = SimpleNamespace(metadata_json={"execution": {"toolchain": {"gene_list": str(listed)}}})
+    disease, other, unnamed = uuid4(), uuid4(), uuid4()
+    fields = {disease: {"gene": "f11"}, other: {"gene": "OR52I2"}, unnamed: {"gene": None}}
+    ask = lambda found: module.without_known_disease(SimpleNamespace(scalar=lambda _q: found), uuid4(), set(fields), fields)  # noqa: E731
+    assert ask(resource) == [other]          # a variant without a gene name stays for a look of its own
+    assert ask(None) == []                   # without the list nothing is claimed about a gene

@@ -10,7 +10,7 @@ type Variant = { variant_id: string; gene: string | null; consequence?: string |
   chromosome: string; position: number; reference: string; alternate: string };
 type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; set_aside_before?: { reason_code: string; reason: string | null; evidence_unchanged: boolean } | null; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
 type Aside = Variant & { reason_code: string; reason: string | null; decided_at: string };
-type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; choose_yourself_total?: number; as_before_total?: number; set_aside: Aside[] };
+type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; choose_yourself_total?: number; no_known_disease?: string[]; as_before_total?: number; set_aside: Aside[] };
 
 const REASONS = ["PHENOTYPE_DOES_NOT_FIT", "INHERITANCE_DOES_NOT_FIT", "NOT_ENOUGH_EVIDENCE", "LIKELY_NOT_DISEASE_CAUSING", "TECHNICAL_ARTEFACT", "OTHER"];
 const afterColon = (v?: string | null) => (v ?? "").split(":").pop() ?? "";
@@ -91,6 +91,7 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
           <button className="ghost" disabled={busy || reason.trim().length < 5 || data.can_set_aside_total === (data.choose_yourself_total ?? 0)} title={t("review.asideAllNeedsReason")} onClick={() => setAside(null)}>{t("review.asideAll")} ({data.can_set_aside_total - (data.choose_yourself_total ?? 0)})</button>
         </div>
         {!!data.choose_yourself_total && <p className="quiet">{t("review.asideChooseYourself").replace("{n}", String(data.choose_yourself_total))}</p>}
+        {!!data.no_known_disease?.length && <div className="actions-row"><button className="secondary" disabled={busy} onClick={() => setChosen(c => [...new Set([...c, ...data.no_known_disease!])])}>{t("review.asideNoDisease")} ({data.no_known_disease.length})</button><small className="quiet">{t("review.asideNoDiseaseHelp")}</small></div>}
       </div>}
       {message && <p role="status" className={message.ok ? "ok-text" : "danger-text"}>{message.text}</p>}
       {data.set_aside.length > 0 && <details className="set-aside-list"><summary>{t("review.asideList")} · {data.set_aside.length}</summary>
