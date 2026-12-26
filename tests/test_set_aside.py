@@ -54,6 +54,7 @@ def test_closing_the_rest_leaves_the_disease_variant_for_its_own_decision(case):
     assert not classification_gate_complete(db, analysis.id)
     listed = review_awaiting(analysis.id, db=db, principal=principal)
     assert {i["variant_id"] for i in listed["set_aside"]} == {str(first), str(second)}
+    assert listed["set_aside_total"] == 2
     assert [(i["variant_id"], i["can_set_aside"]) for i in listed["items"]] == [(str(strong), False)]
     with pytest.raises(HTTPException) as refused:
         close(case, variant_ids=[strong], reason_code="OTHER", reason="not wanted")

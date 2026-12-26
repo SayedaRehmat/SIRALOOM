@@ -49,8 +49,11 @@ INVITATION_ROLE_ORDER = {
 @router.get("/session")
 def session(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
     """Returns identity resolved by FastAPI, not a client-supplied role."""
+    from backend.app.platform import PLATFORM_VERSION
+
     entitlement = summarize(get_entitlement(db, principal.organization_id))
     return {
+        "program_version": PLATFORM_VERSION,
         "user_id": str(principal.user_id), "organization_id": str(principal.organization_id),
         "role": principal.role, "subject": principal.subject, "email": principal.email,
         "entitlement": entitlement.as_dict() if entitlement else None,

@@ -10,7 +10,7 @@ type Variant = { variant_id: string; gene: string | null; consequence?: string |
   chromosome: string; position: number; reference: string; alternate: string };
 type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; set_aside_before?: { reason_code: string; reason: string | null; evidence_unchanged: boolean } | null; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
 type Aside = Variant & { reason_code: string; reason: string | null; decided_at: string };
-type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; choose_yourself_total?: number; no_known_disease?: string[]; as_before_total?: number; set_aside: Aside[] };
+type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; choose_yourself_total?: number; no_known_disease?: string[]; as_before_total?: number; set_aside: Aside[]; set_aside_total?: number };
 
 const REASONS = ["PHENOTYPE_DOES_NOT_FIT", "INHERITANCE_DOES_NOT_FIT", "NOT_ENOUGH_EVIDENCE", "LIKELY_NOT_DISEASE_CAUSING", "TECHNICAL_ARTEFACT", "OTHER"];
 const afterColon = (v?: string | null) => (v ?? "").split(":").pop() ?? "";
@@ -94,7 +94,8 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
         {!!data.no_known_disease?.length && <div className="actions-row"><button className="secondary" disabled={busy} onClick={() => setChosen(c => [...new Set([...c, ...data.no_known_disease!])])}>{t("review.asideNoDisease")} ({data.no_known_disease.length})</button><small className="quiet">{t("review.asideNoDiseaseHelp")}</small></div>}
       </div>}
       {message && <p role="status" className={message.ok ? "ok-text" : "danger-text"}>{message.text}</p>}
-      {data.set_aside.length > 0 && <details className="set-aside-list"><summary>{t("review.asideList")} · {data.set_aside.length}</summary>
+      {data.set_aside.length > 0 && <details className="set-aside-list"><summary>{t("review.asideList")} · {data.set_aside_total ?? data.set_aside.length}</summary>
+        {(data.set_aside_total ?? 0) > data.set_aside.length && <p className="quiet">{t("review.asideListNewest").replace("{n}", String(data.set_aside.length))}</p>}
         {data.set_aside.map(v => <div className="queue-item" key={v.variant_id}>
           <VariantName v={v}/>
           <div className="queue-meta"><span>{t(`review.aside.${v.reason_code}` as TranslationKey)}{v.reason ? ` · ${v.reason}` : ""}</span></div>

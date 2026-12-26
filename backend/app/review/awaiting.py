@@ -100,7 +100,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     from backend.app.application.triage import IMPACT_ORDER, consequence_impact
     from backend.app.infrastructure.db.candidate_set_asides import CandidateSetAside
     from backend.app.infrastructure.db.models import Analysis, Case, Variant
-    from backend.app.review.set_aside import protein_destroying, set_aside_before, undecided, without_known_disease
+    from backend.app.review.set_aside import protein_destroying, set_aside_before, set_aside_ids, undecided, without_known_disease
 
     aside = list(db.scalars(select(CandidateSetAside).where(
         CandidateSetAside.analysis_id == analysis_id, CandidateSetAside.withdrawn_at.is_(None),
@@ -143,6 +143,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
         "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),
         "choose_yourself_total": len(destroying), "no_known_disease": [str(v) for v in no_disease],
         "as_before_total": sum(1 for row in before.values() if row["evidence_unchanged"]),
+        "set_aside_total": len(set_aside_ids(db, analysis_id)),
         "set_aside": [{**described(row.variant_id), "reason_code": row.reason_code, "reason": row.reason,
                        "decided_at": row.decided_at.isoformat()} for row in aside if row.variant_id in variants],
     }

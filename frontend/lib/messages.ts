@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "settings.programVersion"
+  | "review.asideListNewest"
   | "review.asideNoDisease"
   | "review.asideNoDiseaseHelp"
   | "cases.noneWhy"
@@ -2737,6 +2739,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "settings.programVersion": "Program version",
+    "review.asideListNewest": "The newest {n} are shown.",
     "review.asideNoDisease": "Tick those in genes without a known disease",
     "review.asideNoDiseaseHelp": "HPO links no disease to these genes. They are only ticked; close them with your reason.",
     "cases.noneWhy": "You see the cases you are assigned to. The laboratory director assigns people in the case, or opens all cases to the staff: Workspace Settings, Access and approval.",
@@ -5244,6 +5248,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "settings.programVersion": "إصدار البرنامج",
+    "review.asideListNewest": "تظهر أحدث {n}.",
     "review.asideNoDisease": "حدّد ما يقع في جينات بلا مرض معروف",
     "review.asideNoDiseaseHelp": "لا يربط HPO أي مرض بهذه الجينات. يتم تحديدها فقط؛ أغلقها مع ذكر السبب.",
     "cases.noneWhy": "ترى الحالات المسندة إليك. يسند مدير المختبر الأشخاص داخل الحالة، أو يفتح كل الحالات للموظفين: إعدادات مساحة العمل، الوصول والاعتماد.",
