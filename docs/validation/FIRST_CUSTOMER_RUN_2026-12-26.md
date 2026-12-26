@@ -28,6 +28,6 @@ evidence are decided by a person.
 | Whole genome, DRAGEN, 4.9 million records | KDM6A at rank 1, one copy in a boy |
 | Whole genome trio, benchmark files put together, no chromosome X | SPTA1 de novo at rank 1; PAH in trans at rank 2; ACADVL two copies at rank 3; two GAA variants shown as both from the mother; LDLR shown as from the healthy father |
 
-**Limits.** The faults found (N191 to N218 in `FAILURE_MODES.md`) were corrected during the run, so the patients were
+**Limits.** The faults found (N191 to N219 in `FAILURE_MODES.md`) were corrected during the run, so the patients were
 not all analyzed with the last version. All exomes have the same person as background. The server had 16 processors and
 64 GB of memory; the database took 137 GB for these 104 analyses.

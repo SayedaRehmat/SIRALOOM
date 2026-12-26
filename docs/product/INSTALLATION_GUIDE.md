@@ -154,7 +154,7 @@ test order. Every LIMS uses its own codes and message variants: plan a connectio
 |---|---|
 | Health check | `./siraloomctl doctor` |
 | Status / logs | `./siraloomctl status`, `./siraloomctl logs api` |
-| Backup (database dump, case artifacts, license and configuration; checksummed; incremental: unchanged files are hard links to the previous backup, so a daily backup costs only what was added that day; keeps the newest 5) | `./siraloomctl backup` (to `SIRALOOM_BACKUP_DIR`, or a directory given on the command line; add `--include-resources` to also copy staged scientific resources) |
+| Backup (database dump, case artifacts, license and configuration; checksummed; incremental: unchanged files are hard links to the previous backup, so a daily backup costs only what was added that day; keeps the newest 5; the laboratory can go on working meanwhile) | `./siraloomctl backup` (to `SIRALOOM_BACKUP_DIR`, or a directory given on the command line; add `--include-resources` to also copy staged scientific resources) |
 | Restore into a new, empty installation | `./siraloomctl restore /mnt/backup/siraloom-backup-…` |
 | Upgrade | see below |
 | Newer reference data | `./siraloomctl fetch-references clinvar`, then *Install a new release* on the page Reference data |
