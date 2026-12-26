@@ -297,12 +297,12 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [startAgain, setStartAgain] = useState(false);
   useEffect(() => { setStartAgain(new URLSearchParams(window.location.search).has("start")); }, []);
   const [genomeBuild, setGenomeBuild] = useState("GRCh38");
-  const [resourceProfileId, setResourceProfileId] = useState("WES_GRCh38_STANDARD");
+  const [resourceProfileId, setResourceProfileId] = useState("");   // empty until a person or the order has chosen
   const [toolchainProfileId, setToolchainProfileId] = useState("");
   const [toolchainProfiles, setToolchainProfiles] = useState<ToolchainProfile[]>([]);
   const [toolchainProfilesUnavailable, setToolchainProfilesUnavailable] = useState(false);
   const selectedToolchain = toolchainProfiles.find((profile) => profile.id === toolchainProfileId) ?? toolchainProfiles.find((profile) => profile.is_default);
-  const [assayId, setAssayId] = useState("");
+  const [assayId, setAssayId] = useState<string | null>(null);   // null: the limits that belong to the test
   const [preflightResult, setPreflightResult] = useState<any>(null);
   const [indication, setIndication] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -546,7 +546,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         window.localStorage.setItem("siraloom.case_identifier", String(data?.case_identifier ?? ""));
         const specimens = Array.isArray(data?.specimens) ? data.specimens : [];
         const assays = Array.isArray(data?.assays) ? data.assays : [];
-        setAssayId(assays.find((assay: any) => assay.has_qc_rules)?.assay_id ?? "");
+        setAssayId(null); setResourceProfileId("");
         // A case deep-link must not retain a specimen or input artifact from the previously open case.
         setSelectedSpecimenId(specimens.length ? String(specimens[0].specimen_id) : "");
         setArtifactId("");
@@ -910,7 +910,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           input_artifact_id: artifactId,
-          assay_id: assayId || null,
+          assay_id: usedAssayId || null,
           analysis_type: "VARIANT_INTERPRETATION",
           workflow_id: "variant-v1",
           workflow_version: "2.1",
@@ -1316,7 +1316,11 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
   // The file says which genome version it holds (GRCh37 uploads are moved to GRCh38); a person cannot choose another one here.
   const fileBuild = String(inputFiles.find(item => item.artifact_id === artifactId)?.genome_build ?? "GRCh38");
-  const fileProfile = fileBuild === "GRCh37" ? "WES_GRCh37_STANDARD" : resourceProfileId === "WGS_GRCh38_STANDARD" ? resourceProfileId : "WES_GRCh38_STANDARD";
+  // Nobody has chosen the test yet: a file with more than a million variants is a genome, and its quality limits are those of a genome.
+  const fileRecords = Number((inputFiles.find(item => item.artifact_id === artifactId)?.metadata as any)?.validation?.record_count ?? 0);
+  const fileProfile = fileBuild === "GRCh37" ? "WES_GRCh37_STANDARD" : (resourceProfileId || (fileRecords > 1_000_000 ? "WGS_GRCh38_STANDARD" : "")) === "WGS_GRCh38_STANDARD" ? "WGS_GRCh38_STANDARD" : "WES_GRCh38_STANDARD";
+  const withLimits = (caseWorkspace?.assays ?? []).filter((assay) => assay.has_qc_rules);
+  const usedAssayId = assayId ?? withLimits.find((assay) => assay.assay_type === (fileProfile.startsWith("WGS") ? "WGS" : "WES"))?.assay_id ?? withLimits[0]?.assay_id ?? "";
   const caseContextReady = isWorkspaceCaseReady(caseId, caseWorkspace?.case_id);
   if (caseId && !caseContextReady) {
     return (
@@ -1483,15 +1487,15 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>
           <p className="field-fact"><span>{t("workspace.referenceGenome")}</span> <strong><bdi>{fileBuild}</bdi></strong> <small>{t("workspace.fromFile")}</small></p>
           <label>{t("workspace.assayProfile")}
-            <select value={assayId} onChange={(event) => setAssayId(event.target.value)}>
+            <select value={usedAssayId} onChange={(event) => setAssayId(event.target.value)}>
               <option value="">{t("workspace.noClinicalAssay")}</option>
-              {(caseWorkspace?.assays ?? []).filter((assay) => assay.has_qc_rules).map((assay) => (
+              {withLimits.map((assay) => (
                 <option key={assay.assay_id} value={assay.assay_id}>
                   {assay.name} · {assay.assay_type} · {/^v/i.test(assay.version) ? assay.version : `v${assay.version}`}
                 </option>
               ))}
             </select>
-            {!assayId && <small>{t("workspace.assayQcGateNotice")}</small>}
+            {!usedAssayId && <small>{t("workspace.assayQcGateNotice")}</small>}
           </label>
           {caseId && <CasePanels caseId={caseId} />}
           <div className="actions-row">
