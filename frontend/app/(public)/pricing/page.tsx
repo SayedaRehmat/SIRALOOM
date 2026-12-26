@@ -185,7 +185,7 @@ export default function Pricing() {
               <span className="num">00</span>
               <h3>{t("public.pricing.trialTitle")}</h3>
               <p className="price-aud">{t("public.pricing.trialBody")}</p>
-              <Link className="btn btn-quiet" href="/signup">{t("public.pricing.trialCta")}</Link>
+              <Link className="btn btn-quiet" href="/contact">{t("public.pricing.trialCta")}</Link>
             </article>
             {plans.map((plan) => (
               <article className={plan.featured ? "price-card featured" : "price-card"} key={plan.number}>

@@ -10,14 +10,24 @@ import { safeRedirectPath } from "../lib/safe-redirect.mjs";
 import { useLanguage } from "../lib/i18n";
 import { identityProvider, loadPlatform, localSignIn, oidcSignIn, SecondStepNeeded, type IdentityProvider } from "../lib/auth-client";
 
+/** The public website without a server behind it: nobody can sign in here. */
+function WebsiteOnly() {
+  const { t } = useLanguage();
+  return <div className="auth-card"><h1>{t("website.signInTitle")}</h1><p>{t("website.signInBody")}</p>
+    <Link className="button primary" style={{ justifyContent: "center", textAlign: "center" }} href="/contact">{t("website.askTrial")}</Link></div>;
+}
+
 export function AuthForm({ mode, trial = true }: { mode: "login" | "signup"; trial?: boolean }) {
   const [provider, setProvider] = useState<IdentityProvider | null>(null);
+  const websiteOnly = process.env.NEXT_PUBLIC_SIRALOOM_WEBSITE_ONLY === "1";
   useEffect(() => {
+    if (websiteOnly) return;
     identityProvider().then(setProvider).catch(() => setProvider("firebase"));
     loadPlatform().then((platform) => {
       if (platform.setup_required && platform.identity.provider === "local") window.location.assign("/setup");
     }).catch(() => undefined);
-  }, []);
+  }, [websiteOnly]);
+  if (websiteOnly) return <WebsiteOnly />;
   if (provider === null) return <div className="auth-card"><p>…</p></div>;
   if (provider === "local") return <LocalAuthForm />;
   if (provider === "oidc") return <OidcAuthForm />;
