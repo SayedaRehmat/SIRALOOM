@@ -127,20 +127,9 @@ jobs:
           sudo ./siraloomctl status || true
           sudo ss -ltnp || true
           for c in $(docker ps -aq); do docker logs --tail 40 "$c" 2>&1 | grep -viE "password|secret|token" || true; done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: siraloom-${{ steps.version.outputs.version }}
-          path: |
-            dist/siraloom-${{ steps.version.outputs.version }}.tar.gz
-            dist/siraloom-${{ steps.version.outputs.version }}.tar.gz.sha256
-          retention-days: 30
-      - name: Attach to GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/siraloom-${{ steps.version.outputs.version }}.tar.gz
-            dist/siraloom-${{ steps.version.outputs.version }}.tar.gz.sha256
+      - name: Keep the package in a draft release
+        env: { V: "${{ steps.version.outputs.version }}", GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/release/store_package.sh "$V" "dist/siraloom-$V.tar.gz" "dist/siraloom-$V.tar.gz.sha256"
 
   # Known weaknesses (CVE) in everything that is delivered. A critical one with an update available stops the release.
   security-scan:
@@ -148,7 +137,7 @@ jobs:
     if: ${{ !cancelled() && needs.bundle.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    permissions: { contents: read, actions: read }
+    permissions: { contents: write, actions: read }   # a draft release is shown only to those who may write
     env: { V: "${{ needs.bundle.outputs.version || inputs.version }}", GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
@@ -171,12 +160,11 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/release/perl_weaknesses.py" "siraloom/siraloom-worker:$V" >> "$RUNNER_TEMP/scan/SECURITY_SCAN.md"
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/scan/SECURITY_SCAN.md"
           exit "$status"
-      - uses: actions/upload-artifact@v4
+      - name: Keep the result with the package
         if: always()
-        with: { name: "inventory-${{ needs.bundle.outputs.version || inputs.version }}", path: "${{ runner.temp }}/inventory/*.cdx.json", retention-days: 90 }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "security-scan-${{ needs.bundle.outputs.version || inputs.version }}", path: "${{ runner.temp }}/scan/SECURITY_SCAN.md", retention-days: 90 }
+        run: |
+          tar -czf "$RUNNER_TEMP/inventory-$V.tar.gz" -C "$RUNNER_TEMP/inventory" .
+          bash scripts/release/store_package.sh "$V" "$RUNNER_TEMP/inventory-$V.tar.gz" "$RUNNER_TEMP/scan/SECURITY_SCAN.md"
 
   # A laboratory that works with an earlier version and has patients in it: upgrade as in the guide, then restore a backup elsewhere.
   upgrade:
@@ -185,7 +173,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { engine: [docker, apptainer] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 75
-    permissions: { contents: read, actions: read }
+    permissions: { contents: write, actions: read }   # a draft release is shown only to those who may write
     env: { V: "${{ needs.bundle.outputs.version || inputs.version }}", OLD: "${{ inputs.upgrade_from }}", GH_TOKEN: "${{ github.token }}", SIRALOOM_ENGINE: "${{ matrix.engine }}" }
     steps:
       - uses: actions/checkout@v4
@@ -209,18 +197,14 @@ jobs:
     needs: bundle
     runs-on: ubuntu-24.04   # Apptainer 1.4.2 needs its libfuse3-3
     timeout-minutes: 60
-    env: { V: "${{ needs.bundle.outputs.version }}", SIRALOOM_ENGINE: apptainer }
+    env: { V: "${{ needs.bundle.outputs.version }}", SIRALOOM_ENGINE: apptainer, GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: siraloom-${{ needs.bundle.outputs.version }}
-          path: ${{ runner.temp }}/package
       - name: Unpack the package on an empty server
         run: |
           bash scripts/release/free_disk.sh
           docker system prune --all --force > /dev/null
-          tar -xzf "$RUNNER_TEMP"/package/siraloom-*.tar.gz -C "$RUNNER_TEMP" && rm "$RUNNER_TEMP"/package/*.tar.gz
+          python3 scripts/release/fetch_package.py "$V" "$RUNNER_TEMP"
           df -h /
       - name: Install with Apptainer and use the LIMS line
         shell: bash
@@ -259,18 +243,14 @@ jobs:
     needs: bundle
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env: { V: "${{ needs.bundle.outputs.version }}" }
+    env: { V: "${{ needs.bundle.outputs.version }}", GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: siraloom-${{ needs.bundle.outputs.version }}
-          path: ${{ runner.temp }}/package
       - name: Unpack the package on an empty server
         run: |
           bash scripts/release/free_disk.sh
           docker system prune --all --force > /dev/null
-          tar -xzf "$RUNNER_TEMP"/package/siraloom-*.tar.gz -C "$RUNNER_TEMP" && rm "$RUNNER_TEMP"/package/*.tar.gz
+          python3 scripts/release/fetch_package.py "$V" "$RUNNER_TEMP"
           df -h /
       - name: Install with Helm and use the LIMS line
         shell: bash
