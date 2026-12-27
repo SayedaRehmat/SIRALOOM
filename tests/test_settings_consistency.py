@@ -61,3 +61,10 @@ def test_correct_cut_offs_pass():
 def test_frequency_criteria_without_population_source():
     spec = _spec({"PM2": _configured(max_allele_frequency=0.0001)})
     assert [i["code"] for i in check_specifications([spec], set(), False)] == ["POPULATION_SOURCE_MISSING"]
+
+
+def test_a_source_that_is_missing_for_all_rule_sets_is_one_line():
+    specs = [_spec({"BA1": _configured(minimum_allele_frequency=0.01), "PP3": _configured(predictor="revel")}, f"GN{n:03d}") for n in range(130)]
+    issues = check_specifications(specs, set(), has_population_source=False)
+    assert [i["code"] for i in issues] == ["PREDICTOR_NOT_INSTALLED", "POPULATION_SOURCE_MISSING"]
+    assert issues[1]["where"] == "GN000 1.0, GN001 1.0, GN002 1.0 + 127"

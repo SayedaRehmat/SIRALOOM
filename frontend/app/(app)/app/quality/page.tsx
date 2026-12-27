@@ -34,7 +34,9 @@ export default function QualityPage() {
   // What is recorded beside the profile's own metrics and the per-gene coverage below.
   // The sample identity checks have their own section, with their result per person.
   const IDENTITY = ["SAMPLE_GENETIC_SEX_CHECK", "TRIO_MENDELIAN_ERROR_RATE", "ALLELE_BALANCE_CONTAMINATION_SCREEN", "GENOTYPE_FINGERPRINT_MATCH"];
-  const others = (quality?.observations ?? []).filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH" && !IDENTITY.includes(o.metric_name) && !rules.some(r => r.metric === o.metric_name));
+  // A check that ran again adds a new value; the list shows the newest one of each metric and sample.
+  const newest = new Map<string, any>((quality?.observations ?? []).map((o: any) => [`${o.metric_name}|${o.metadata?.sample ?? ""}`, o]));
+  const others = [...newest.values()].filter((o: any) => o.metric_name !== "GENE_PCT_BASES_AT_MIN_DEPTH" && !IDENTITY.includes(o.metric_name) && !rules.some(r => r.metric === o.metric_name));
 
   const attach = async () => {
     try { await apiJson(`/analyses/${analysisId}/quality/assay`, { method: "PUT", body: JSON.stringify({ assay_id: assayId }) }); setMessage(t("quality.assayAttached")); await load(); }

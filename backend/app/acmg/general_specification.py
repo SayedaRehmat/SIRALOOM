@@ -24,7 +24,7 @@ import json
 from typing import Any
 
 GENERAL_SPECIFICATION_ID = "CLINGEN-SVI-GENERAL-ACMG-AMP"
-GENERAL_SPECIFICATION_VERSION = "1.3.0"
+GENERAL_SPECIFICATION_VERSION = "1.4.0"
 GENERAL_GENE_SCOPE = "*"
 
 SOURCES: dict[str, dict[str, str]] = {
@@ -55,6 +55,11 @@ SOURCES: dict[str, dict[str, str]] = {
                     "Am J Hum Genet. 2022;109:2163-2177.",
         "doi": "10.1016/j.ajhg.2022.10.013",
     },
+    "BERGQUIST_2025": {
+        "citation": "Bergquist T, et al. Calibration of additional computational tools expands ClinGen recommendation options "
+                    "for variant classification with PP3/BP4 criteria. Genet Med. 2025;27:101402.",
+        "doi": "10.1016/j.gim.2025.101402",
+    },
 }
 
 # Pejaver et al. 2022, Table 2, REVEL row (benign intervals Very Strong, Strong, Moderate,
@@ -63,6 +68,12 @@ _REVEL_TABLE_2 = (
     "REVEL | Benign (BP4) Very Strong ≤0.003 | Strong (0.003, 0.016] | Moderate (0.016, 0.183] | "
     "Supporting (0.183, 0.290] | Pathogenic (PP3) Supporting [0.644, 0.773) | Moderate [0.773, 0.932) | "
     "Strong ≥0.932"
+)
+# Bergquist et al. 2025, Table 1, AlphaMissense row. The intervals of 3 points are counted with Moderate: the guideline in
+# force has no strength between Moderate and Strong.
+_ALPHAMISSENSE_TABLE_1 = (
+    "AlphaMissense | Benign (BP4) (−3) ≤ 0.070 | Moderate (−2) [0.071, 0.099] | Supporting (−1) [0.100, 0.169] | "
+    "Pathogenic (PP3) Supporting (+1) [0.792, 0.905] | Moderate (+2) [0.906, 0.971] | (+3) [0.972, 0.989] | Strong (+4) ≥ 0.990"
 )
 _PEJAVER_RECOMMENDATION = (
     "For missense variants, to determine evidence for codes PP3 and BP4, we recommend that, for most "
@@ -107,8 +118,9 @@ _AUTOMATED: dict[str, dict[str, Any]] = {
             {"strength": "Strong", "text": _REVEL_TABLE_2},
             {"strength": None, "text": _PEJAVER_RECOMMENDATION},
             {"strength": None, "text": _PEJAVER_PM1},
+            {"strength": None, "text": _ALPHAMISSENSE_TABLE_1},
         ],
-        "sources": ["PEJAVER_2022"],
+        "sources": ["PEJAVER_2022", "BERGQUIST_2025"],
     },
     "BP4": {
         "strengths": ["Supporting", "Moderate", "Strong", "Very Strong"],
@@ -118,8 +130,9 @@ _AUTOMATED: dict[str, dict[str, Any]] = {
             {"strength": "Strong", "text": _REVEL_TABLE_2},
             {"strength": "Very Strong", "text": _REVEL_TABLE_2},
             {"strength": None, "text": _PEJAVER_RECOMMENDATION},
+            {"strength": None, "text": _ALPHAMISSENSE_TABLE_1},
         ],
-        "sources": ["PEJAVER_2022"],
+        "sources": ["PEJAVER_2022", "BERGQUIST_2025"],
     },
     # Richards et al. 2015, Table 3. Automated from the laboratory's ClinVar release (same amino acid
     # on the MANE Select RefSeq transcript, ClinVar aggregate classification pathogenic or likely
@@ -269,7 +282,33 @@ def _interval(strength: str, low: float | None, high: float | None, *, low_in: b
             "minimum_inclusive": low_in, "maximum_inclusive": high_in}
 
 
-def published_configuration(*, pm2_frequency: float, pm2_allele_number: int, sop_reference: str) -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
+_ALPHAMISSENSE_CALIBRATION = {"calibration_id": "BERGQUIST-2025-ALPHAMISSENSE", "model_version": "AlphaMissense 2023",
+                              "validation_dataset": "ClinVar 2019/gnomAD calibration set of Bergquist et al. 2025",
+                              "calibration_reference": "doi:10.1016/j.gim.2025.101402, Table 1"}
+_AM_BP4_QUOTE, _AM_PP3_QUOTE = (part.strip() for part in _ALPHAMISSENSE_TABLE_1.removeprefix("AlphaMissense | ").split("| Pathogenic (PP3)"))
+_AM_PP3_QUOTE = f"Pathogenic (PP3) {_AM_PP3_QUOTE}"
+# Predictor -> the published cut-offs of both criteria. A laboratory uses one predictor for every gene (Pejaver et al. 2022).
+PREDICTORS: dict[str, dict[str, Any]] = {
+    "REVEL": {"calibration": _CALIBRATION, "source": "PEJAVER_2022",
+              "PP3": (_PP3_QUOTE, [_interval("SUPPORTING", 0.644, 0.773, high_in=False), _interval("MODERATE", 0.773, 0.932, high_in=False),
+                                   _interval("STRONG", 0.932, None)]),
+              "BP4": (_BP4_QUOTE, [_interval("VERY_STRONG", None, 0.003), _interval("STRONG", 0.003, 0.016, low_in=False),
+                                   _interval("MODERATE", 0.016, 0.183, low_in=False), _interval("SUPPORTING", 0.183, 0.29, low_in=False)])},
+    "AlphaMissense": {"calibration": _ALPHAMISSENSE_CALIBRATION, "source": "BERGQUIST_2025",
+                      "PP3": (_AM_PP3_QUOTE, [_interval("SUPPORTING", 0.792, 0.906, high_in=False), _interval("MODERATE", 0.906, 0.99, high_in=False),
+                                              _interval("STRONG", 0.99, None)]),
+                      "BP4": (_AM_BP4_QUOTE, [_interval("MODERATE", None, 0.099), _interval("SUPPORTING", 0.099, 0.169, low_in=False)])},
+}
+
+
+def _score_rule(predictor: str, criterion: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    quote, intervals = PREDICTORS[predictor][criterion]
+    return ({"predictor": predictor, "calibration": PREDICTORS[predictor]["calibration"], "intervals": intervals},
+            {"intervals": {"source_type": "SPECIFICATION", "quote": quote}})
+
+
+def published_configuration(*, pm2_frequency: float, pm2_allele_number: int, sop_reference: str,
+                            predictor: str = "REVEL") -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
     """Criterion -> (parameters, citations). Only PM2 has numbers of the laboratory: the recommendation states none."""
     frequency = f"{pm2_frequency:.10f}".rstrip("0").rstrip(".")
     policy = {"source_type": "LABORATORY_POLICY", "policy_reference": sop_reference,
@@ -281,11 +320,6 @@ def published_configuration(*, pm2_frequency: float, pm2_allele_number: int, sop
         "PM2": ({"max_allele_frequency": pm2_frequency, "minimum_allele_number": pm2_allele_number, "population_level": "GROUP_MAXIMUM",
                  "strength": "SUPPORTING", "comparison": "LESS_THAN_OR_EQUAL"},
                 {"max_allele_frequency": policy, "minimum_allele_number": policy}),
-        "PP3": ({"predictor": "REVEL", "calibration": _CALIBRATION, "intervals": [
-                    _interval("SUPPORTING", 0.644, 0.773, high_in=False), _interval("MODERATE", 0.773, 0.932, high_in=False), _interval("STRONG", 0.932, None)]},
-                {"intervals": {"source_type": "SPECIFICATION", "quote": _PP3_QUOTE}}),
-        "BP4": ({"predictor": "REVEL", "calibration": _CALIBRATION, "intervals": [
-                    _interval("VERY_STRONG", None, 0.003), _interval("STRONG", 0.003, 0.016, low_in=False),
-                    _interval("MODERATE", 0.016, 0.183, low_in=False), _interval("SUPPORTING", 0.183, 0.29, low_in=False)]},
-                {"intervals": {"source_type": "SPECIFICATION", "quote": _BP4_QUOTE}}),
+        "PP3": _score_rule(predictor, "PP3"),
+        "BP4": _score_rule(predictor, "BP4"),
     }

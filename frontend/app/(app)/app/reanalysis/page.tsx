@@ -6,7 +6,7 @@ import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 import { uiLocale } from "../../../../lib/locale";
 
-type Candidate = { candidate_id: string; case_id: string; case_identifier: string; analysis_version: number; parent_analysis_id: string; child_analysis_id: string | null; trigger_type: string; earliest_affected_step: string; reason: string; status: string; child_analysis_status: string | null; created_at: string };
+type Candidate = { candidate_id: string; case_id: string; case_identifier: string; analysis_version: number; parent_analysis_id: string; child_analysis_id: string | null; included_in_version?: number | null; trigger_type: string; earliest_affected_step: string; reason: string; status: string; child_analysis_status: string | null; created_at: string };
 
 export default function ReanalysisInbox() {
   const { t, say } = useLanguage();
@@ -55,8 +55,8 @@ export default function ReanalysisInbox() {
             <td><span className="badge neutral">{prettyLabel(c.trigger_type)}</span></td><td>{say(c.reason)}</td><td>{prettyLabel(c.earliest_affected_step)}</td>
             <td>{prettyLabel(c.status)}{c.child_analysis_status ? <><br /><small>{prettyLabel(c.child_analysis_status)}</small></> : null}</td>
             <td><small>{new Date(c.created_at).toLocaleString(uiLocale())}</small></td>
-            <td>{["PENDING", "STARTED"].includes(c.status) && !c.child_analysis_id ? <button className="secondary" onClick={() => void execute(c.candidate_id)}>{t("reanalysis.execute")}</button> : null}
-              {waiting(c) && declining !== c.candidate_id ? <button className="text-button" onClick={() => { setDeclining(c.candidate_id); setReason(""); }}>{t("reanalysis.notNeeded")}</button> : null}
+            <td>{c.included_in_version ? <small>{t("reanalysis.included").replace("{n}", String(c.included_in_version))}</small> : ["PENDING", "STARTED"].includes(c.status) && !c.child_analysis_id ? <button className="secondary" onClick={() => void execute(c.candidate_id)}>{t("reanalysis.execute")}</button> : null}
+              {waiting(c) && !c.included_in_version && declining !== c.candidate_id ? <button className="text-button" onClick={() => { setDeclining(c.candidate_id); setReason(""); }}>{t("reanalysis.notNeeded")}</button> : null}
               {declining === c.candidate_id && <form className="compact-form" onSubmit={e => { e.preventDefault(); void decline(c.candidate_id); }}>
                 <label>{t("reanalysis.notNeededReason")}<input value={reason} minLength={10} required onChange={e => setReason(e.target.value)} /></label>
                 <button className="secondary" type="submit">{t("reanalysis.confirmNotNeeded")}</button> <button className="text-button" type="button" onClick={() => setDeclining("")}>{t("reanalysis.cancel")}</button>

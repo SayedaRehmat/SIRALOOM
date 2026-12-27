@@ -238,6 +238,7 @@ jobs:
           docker run --rm --entrypoint sh "$image" -c 'for b in /opt/conda/bin/bcftools /opt/conda/bin/bgzip /opt/conda/bin/tabix; do ldd "$b" | tee /tmp/ldd.out; ! grep -q "not found" /tmp/ldd.out; done'
           docker run --rm -e DATABASE_URL=sqlite:///./ci.db -e REDIS_URL=redis://localhost:6379/0 --entrypoint python "$image" -c "from backend.app.config import settings; assert settings.bcftools_profile_id == '$PROFILE_ID'"
       - uses: actions/upload-artifact@v4
+        continue-on-error: true   # evidence only; the storage of a private repository can be full
         with:
           name: bcftools-profile-${{ matrix.id }}-qualification
           path: ${{ runner.temp }}/profile-build.lock

@@ -249,7 +249,7 @@ def add_member(case_id: UUID, body: MemberInput, db: Session=Depends(get_db), pr
         db,
         case=case,
         trigger_type="PEDIGREE_UPDATE",
-        reason=f"Family member context for case {case_id} changed; completed analyses may require reanalysis.",
+        reason=f"Family member context for case {case.case_identifier} changed; completed analyses may require reanalysis.",
         metadata={"change_type": "MEMBER_ADDED", "member_id": str(row.id)},
     )
     _link_to_proband(db, row, principal)
@@ -306,7 +306,7 @@ def update_member(case_id: UUID, member_id: UUID, body: MemberInput, db: Session
     row.sex=body.sex; row.affected_status=body.affected_status; row.is_proband=body.is_proband
     row.sampled=body.sampled or bool(body.specimen_id); row.specimen_id=body.specimen_id
     AuditService(db).record(event_type="PEDIGREE_MEMBER_UPDATED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_MEMBER",subject_id=str(row.id),operation="UPDATE",before_state=before,after_state=_member(row))
-    create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family member context for case {case_id} changed; completed analyses may require reanalysis.",metadata={"change_type":"MEMBER_UPDATED","member_id":str(row.id)})
+    create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family member context for case {case.case_identifier} changed; completed analyses may require reanalysis.",metadata={"change_type":"MEMBER_UPDATED","member_id":str(row.id)})
     db.commit(); return _member(row)
 
 
@@ -325,7 +325,7 @@ def remove_member(case_id: UUID, member_id: UUID, db: Session=Depends(get_db), p
     db.execute(delete(SegregationObservation).where(SegregationObservation.pedigree_member_id==row.id))
     db.delete(row)
     AuditService(db).record(event_type="PEDIGREE_MEMBER_REMOVED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_MEMBER",subject_id=str(member_id),operation="DELETE",before_state=before)
-    create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family member context for case {case_id} changed; completed analyses may require reanalysis.",metadata={"change_type":"MEMBER_REMOVED","member_id":str(member_id)})
+    create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family member context for case {case.case_identifier} changed; completed analyses may require reanalysis.",metadata={"change_type":"MEMBER_REMOVED","member_id":str(member_id)})
     db.commit()
 
 

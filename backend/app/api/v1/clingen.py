@@ -214,24 +214,38 @@ class GeneralRulesApproval(BaseModel):
     pm2_minimum_allele_number: int = Field(ge=1, le=10_000_000)
     reason: str = Field(min_length=10, max_length=2000)
     sop_reference: str = Field(min_length=1, max_length=200)
+    predictor: Literal["REVEL", "AlphaMissense"] = "REVEL"
 
 
 @router.get("/clingen/general-rules")
 def general_rules(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     """The general rules as they are used now, and the published values that can be approved in one step."""
-    from backend.app.acmg.general_specification import GENERAL_SPECIFICATION_ID, PM2_USUAL, SOURCES, general_specification_criteria, published_configuration
+    from backend.app.acmg.general_specification import GENERAL_SPECIFICATION_ID, PM2_USUAL, PREDICTORS, SOURCES, general_specification_criteria, published_configuration
+    from backend.app.domain.settings_consistency import installed_predictors
 
     require_role(principal, READ_ROLES)
     rows = db.scalars(select(ClinGenSpecification).where(ClinGenSpecification.specification_id == GENERAL_SPECIFICATION_ID).order_by(ClinGenSpecification.retrieved_at.desc())).all()
     row = next((r for r in rows if r.validated_for_automation), rows[0] if rows else None)
     now = {code: (entry.get("laboratory_configuration") or {}).get("parameters") for code, entry in ((row.criteria if row else None) or {}).items()}
     sources = general_specification_criteria()
-    drafts = published_configuration(pm2_frequency=PM2_USUAL["max_allele_frequency"], pm2_allele_number=PM2_USUAL["minimum_allele_number"], sop_reference="-")
+    installed = installed_predictors(db, principal.organization_id)
+    # What the laboratory uses now; before the first approval the score that is installed (the free download brings AlphaMissense).
+    used = next((name for name in PREDICTORS if name.casefold() == str((now.get("PP3") or {}).get("predictor") or "").casefold()), None)
+    chosen = used or next((name for name in PREDICTORS if name in installed), "REVEL")
+    drafts = published_configuration(pm2_frequency=PM2_USUAL["max_allele_frequency"], pm2_allele_number=PM2_USUAL["minimum_allele_number"], sop_reference="-", predictor=chosen)
+
+    def source_of(code: str, name: str) -> str:
+        return SOURCES[PREDICTORS[name]["source"]]["citation"] if code in {"PP3", "BP4"} else " ".join(SOURCES[key]["citation"] for key in sources[code]["sources"])
+
     return {
         "id": str(row.id) if row else None, "approved": bool(row and row.validated_for_automation), "status": row.validation_status if row else None,
         "can_manage": principal.role in scientific_governance_roles(),
+        "predictor": chosen,
+        "predictors": [{"name": name, "installed": name in installed, "rules": {
+            code: {"published": {"predictor": name, "intervals": PREDICTORS[name][code][1]}, "quote": PREDICTORS[name][code][0], "source": source_of(code, name)}
+            for code in ("PP3", "BP4")}} for name in PREDICTORS],
         "rules": [{"criterion": code, "published": parameters, "in_use": now.get(code), "quote": None if code == "PM2" else next(iter(citations.values()))["quote"],
-                   "source": " ".join(SOURCES[key]["citation"] for key in sources[code]["sources"])} for code, (parameters, citations) in drafts.items()],
+                   "source": source_of(code, chosen)} for code, (parameters, citations) in drafts.items()],
     }
 
 
@@ -248,7 +262,7 @@ def approve_general_rules(payload: GeneralRulesApproval, db: Session = Depends(g
     try:
         for code, (parameters, citations) in published_configuration(
                 pm2_frequency=payload.pm2_max_allele_frequency, pm2_allele_number=payload.pm2_minimum_allele_number,
-                sop_reference=payload.sop_reference.strip()).items():
+                sop_reference=payload.sop_reference.strip(), predictor=payload.predictor).items():
             before[code] = criteria.get(code, {}).get("laboratory_configuration")
             criteria, records[code] = configure_criterion(criteria, criterion=code, parameters=parameters, citations=citations,
                                                           reason=payload.reason, configured_by=str(principal.user_id))
@@ -355,7 +369,7 @@ def _expert_panels(db: Session) -> list[ClinGenSpecification]:
 @router.get("/clingen/expert-panels")
 def expert_panels(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     """How many expert-panel rule sets are imported, approved and used by this laboratory's analyses."""
-    from backend.app.acmg.expert_panels import newest_copy, read
+    from backend.app.acmg.expert_panels import newest_copy, read, snapshots
     from backend.app.application.data_source_setup import OPEN, roots, rules_in_use
     from backend.app.infrastructure.db.data_source_installs import DataSourceInstall
 
@@ -369,7 +383,7 @@ def expert_panels(db: Session = Depends(get_db), principal: Principal = Depends(
         "imported": len(rows), "genes": len({g for r in rows for g in r.gene_scope or []}),
         "waiting": sum(r.validation_status == "UNVALIDATED" for r in rows), "approved": sum(bool(r.validated_for_automation) for r in rows),
         "in_use": sum((r.specification_id, r.version) in in_use and bool(r.validated_for_automation) for r in rows),
-        "being_put_in_use": working is not None, "copy_date": copy["retrieved_at"], "copy_count": len(copy["entities"]),
+        "being_put_in_use": working is not None, "copy_date": copy["retrieved_at"], "copy_count": len(snapshots(copy)),
         "can_manage": principal.role in scientific_governance_roles(),
     }
 

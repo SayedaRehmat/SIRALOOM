@@ -7,7 +7,7 @@ on:
     - cron: "41 5 * * 1"
   workflow_dispatch:
 
-permissions: { contents: read, actions: read }
+permissions: { contents: write }   # a draft release is shown only to those who may write; nothing is changed
 
 jobs:
   watch:
@@ -19,15 +19,14 @@ jobs:
       - name: Compare the newest inventory with the lists of today
         shell: bash
         run: |
-          read -r id name <<< "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
-            --jq '[.artifacts[] | select((.name | startswith("inventory-")) and (.expired | not))] | max_by(.created_at) | "\(.id) \(.name)"')"
-          [ -n "$name" ] && [ "$id" != null ] || { echo "No inventory is stored any more: build a new package."; exit 1; }
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '[.[] | select(any(.assets[]; .name | startswith("inventory-")))] | max_by(.created_at) | .tag_name // ""')"
+          [ -n "$tag" ] || { echo "No inventory is stored: build a new package."; exit 1; }
           mkdir -p "$RUNNER_TEMP/inventory" "$RUNNER_TEMP/scan" "$RUNNER_TEMP/db"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/i.zip" && unzip -q "$RUNNER_TEMP/i.zip" -d "$RUNNER_TEMP/inventory"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "inventory-*" --output - | tar -xz -C "$RUNNER_TEMP/inventory"
           for file in "$RUNNER_TEMP"/inventory/*.cdx.json; do
             docker run --rm -v "$RUNNER_TEMP/db:/db" -v "$RUNNER_TEMP/inventory:/in:ro" -e GRYPE_DB_CACHE_DIR=/db \
               anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 "sbom:/in/$(basename "$file")" -o json -q \
               > "$RUNNER_TEMP/scan/$(basename "$file" .cdx.json).json"
           done
-          python3 scripts/release/scan_summary.py "$RUNNER_TEMP/scan" "${name#inventory-}" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 scripts/release/scan_summary.py "$RUNNER_TEMP/scan" "${tag#v}" | tee -a "$GITHUB_STEP_SUMMARY"
           exit "${PIPESTATUS[0]}"

@@ -4,13 +4,14 @@ An exome leaves hundreds of rare protein-changing variants. Laboratories classif
 record that the others were considered and are not reported. That decision is a person's, with a reason, for named
 variants; it can be taken back, it is in the case history, and the report says how many there were.
 
-It is refused for a variant that points to disease: pathogenic or likely pathogenic in ClinVar or by the criteria so
-far. Those need their own decision. Closing "all others" at once also leaves out rare changes that probably destroy the
+It is refused for a variant that points to disease by the criteria so far; that one needs a class. One that ClinVar lists
+as pathogenic can be closed only alone, with a written reason, and the report says how many there were. Closing "all others" at once also leaves out rare changes that probably destroy the
 protein (stop, frameshift, splice site, start lost): they may be closed too, but only when a person chooses them.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import lru_cache
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -86,6 +87,35 @@ def protein_destroying(db, analysis_id: UUID, variant_ids: set[UUID], fields: di
     return {vid for vid, shown in shown_fields.items() if consequence_impact(shown.get("consequence")) == "HIGH"}
 
 
+@lru_cache(maxsize=4)
+def _genes_of(path: str) -> frozenset[str]:
+    with open(path, encoding="utf-8") as handle:
+        return frozenset(columns[1].strip().upper() for columns in (line.split("\t") for line in handle) if len(columns) > 3)
+
+
+def genes_with_a_disease(db, organization_id: UUID | None) -> frozenset[str] | None:
+    """Genes that the installed HPO release links to a disease; None when the laboratory has no such list."""
+    from backend.app.infrastructure.db.models import Resource
+
+    row = db.scalar(select(Resource).where(Resource.provider == "HPOA", Resource.status == "ACTIVE",
+                                           (Resource.organization_id == organization_id) | Resource.organization_id.is_(None))
+                    .order_by(Resource.created_at.desc()).limit(1))
+    path = (((row.metadata_json or {}).get("execution") or {}).get("toolchain") or {}).get("gene_list") if row else None
+    try:
+        return _genes_of(str(path)) if path else None
+    except OSError:
+        return None
+
+
+def without_known_disease(db, organization_id: UUID | None, variant_ids: set[UUID], fields: dict) -> list[UUID]:
+    """Of these variants, those in a named gene without a known disease. The page ticks them; a person closes them."""
+    known = genes_with_a_disease(db, organization_id)
+    if not known:
+        return []
+    genes = {vid: str(fields.get(vid, {}).get("gene") or "").strip().upper() for vid in variant_ids}
+    return sorted((vid for vid, gene in genes.items() if gene and gene not in known), key=str)
+
+
 def set_aside_before(db, analysis, candidates: set[UUID]) -> dict[UUID, dict]:
     """How open candidates were closed in the latest earlier analysis of the same case, and whether the evidence is still the same."""
     from backend.app.infrastructure.db.models import Analysis
@@ -145,8 +175,12 @@ def set_aside(db, analysis, *, variant_ids: list[UUID] | None, reason_code: str,
             raise SetAsideError("No open candidate can be set aside together; choose the remaining ones yourself")
     else:
         chosen = set(variant_ids)
-        refused = chosen & set(state["needs_own_decision"])
-        if refused:
+        refused = {vid: why for vid, why in state["needs_own_decision"].items() if vid in chosen}
+        if len(chosen) == 1 and set(refused.values()) == {"CLINVAR"}:
+            # One copy of a recessive disease gene, for example: a genome has about ten. Alone and with a written reason.
+            if len(text) < 10:
+                raise SetAsideError("ClinVar lists this variant as disease causing: write why it is not reported (at least 10 characters)")
+        elif refused:
             raise SetAsideError(
                 f"{len(refused)} of the chosen variants point to disease or are being reviewed; each needs its own decision")
         if not chosen or chosen - state["open"]:

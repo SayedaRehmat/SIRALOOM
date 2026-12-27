@@ -203,6 +203,9 @@ MAX_ARTIFACT_UPLOAD_BYTES=2147483648
 LAB_IMPORT_ROOTS=/data/lab-storage
 MAX_LARGE_ARTIFACT_BYTES=214748364800
 STORAGE_CAPACITY_PREFLIGHT_ENABLED=true
+# Reference data the laboratory already has on another disk or share: name the folder, restart, and the page
+# Reference data finds the files there. They are only read.
+# SIRALOOM_EXISTING_REFERENCES_DIR=/mnt/bioinformatics/references
 
 # External network resources are disabled: interpretation uses locally installed,
 # qualified resource packs. Enable only after your governance review.
@@ -247,7 +250,7 @@ ENV
   umask 022
 
   log "Creating data directories under $data_dir"
-  mkdir -p "$data_dir"/{postgres,redis,artifacts,references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,tls,backups}
+  mkdir -p "$data_dir"/{postgres,redis,artifacts,references,existing-references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,tls,backups}
   [[ "$ENGINE" == apptainer ]] || chown -R "$SERVICE_UID:$SERVICE_UID" "$data_dir"/{artifacts,resource-cache,scratch,beat} 2>/dev/null || warn "Could not chown data directories to UID $SERVICE_UID; run as root or fix permissions."
   chmod 700 "$data_dir"
 
@@ -304,7 +307,15 @@ cmd_license() {
   case "${1:-status}" in
     install)
       [[ -f "${2:-}" ]] || die "Usage: siraloomctl license install <license.json>"
-      install -m 0644 "$2" "$SIRALOOM_DATA_DIR/license/license.json"
+      # First checked beside the license in use: a damaged file, or one of another installation, must not replace a good one.
+      local folder="$SIRALOOM_DATA_DIR/license" answer
+      install -m 0644 "$2" "$folder/new-license.json"
+      if ! answer="$("${COMPOSE[@]}" exec -T api siraloom license verify --file /etc/siraloom/license/new-license.json 2>&1)"; then
+        rm -f "${folder:?}/new-license.json"
+        printf '%s\n' "$answer" >&2
+        die "This license was not installed; the one before stays in use. It must be made for the installation ID $INSTALLATION_ID."
+      fi
+      mv -f "$folder/new-license.json" "$folder/license.json"
       "${COMPOSE[@]}" exec -T api siraloom license status ;;
     status) "${COMPOSE[@]}" exec -T api siraloom license status ;;
     *) die "Usage: siraloomctl license install <file> | status" ;;
@@ -472,7 +483,7 @@ CELERY_SHORT_JOBS=$(short_jobs "$processors" "$memory_gb")
 PARTITION_SCHEDULER_CPU_CAPACITY=$processors
 PARTITION_SCHEDULER_MEMORY_MB=$(( memory_gb * 512 ))
 SETTINGS
-  mkdir -p "$SIRALOOM_DATA_DIR"/{lab-storage,scratch}
+  mkdir -p "$SIRALOOM_DATA_DIR"/{lab-storage,existing-references,scratch}
   [[ -z "$added" ]] || log "New settings added to $ENV_FILE:$added"
 }
 

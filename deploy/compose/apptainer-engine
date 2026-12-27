@@ -119,8 +119,10 @@ LICENSE_FILE=/etc/siraloom/license/license.json
 BIND_ADDRESS=127.0.0.1
 PORT=$API_PORT
 VALUES
+      mkdir -p "$D/existing-references"
       ARGS+=(--pwd /app --env-file "$STATE/backend-$host.env" --bind "$D/scratch/tmp:/tmp"
              --bind "$D/artifacts:/data/siraloom/artifacts" --bind "$D/references:/data/references:ro"
+             --bind "${SIRALOOM_EXISTING_REFERENCES_DIR:-$D/existing-references}:/data/existing-references:ro"
              --bind "${SIRALOOM_LAB_STORAGE_DIR:-$D/lab-storage}:/data/lab-storage:ro"
              --bind "$D/resource-cache:/data/siraloom/resource-cache" --bind "$D/scratch:/data/siraloom/scratch"
              --bind "$D/license:/etc/siraloom/license:ro" --bind "$D/beat:/data/siraloom/beat" --bind "$D/tls:/etc/siraloom/tls:ro")

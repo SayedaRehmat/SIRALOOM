@@ -39,6 +39,7 @@ TEXTS = {
     "No variant in the laboratory's interpretation scope met the reporting criteria. This result does not exclude variants outside the analytical scope or in regions of insufficient coverage.":
         "لم يستوفِ أي متغير ضمن نطاق تفسير المختبر معايير الإدراج. لا تستبعد هذه النتيجة وجود متغيرات خارج نطاق الفحص أو في مناطق تغطيتها غير كافية.",
     "Gene": "الجين", "Variant": "المتغير", "Zygosity": "حالة الزيجوت", "Zygosity:": "حالة الزيجوت:",
+    "Confirmation by a second method:": "التأكيد بطريقة ثانية:", "Not required": "غير مطلوب", "Waived": "تم التنازل عنه", "Pending": "قيد الانتظار",
     "Associated condition": "المرض المرتبط", "Associated condition:": "المرض المرتبط:", "Classification": "التصنيف",
     "Interpretation and recommendations": "التفسير والتوصيات", "Interpretation": "التفسير", "Clinical features": "العلامات السريرية",
     "Clinical question:": "السؤال السريري:", "Present:": "موجودة:", "Excluded:": "مستبعدة:", "Genomic:": "الموقع الجينومي:",
@@ -187,6 +188,7 @@ SENTENCES = [(re.compile(p), a) for p, a in (
      "يتطلب الاستخدام السريري التحقق من المنتج وسير العمل المستخدمين، ومراجعة مؤهلة، وضوابط الجودة والأنظمة المعمول بها."),
     (r"(\d+) further rare variant\(s\) that could affect a gene were considered by the reviewer and are not reported, because they did not fit the patient or the evidence was not sufficient\. They were not given a formal class; the laboratory keeps the list\.",
      r"نظر المراجع في متغيرات نادرة أخرى عددها \1 قد تؤثر في جين ولم تُدرج لأنها لا تلائم المريض أو لأن الأدلة غير كافية. لم يُعطَ لها تصنيف رسمي؛ ويحتفظ المختبر بالقائمة."),
+        (r"ClinVar lists (\d+) of them as pathogenic or likely pathogenic, for example one copy of a recessive gene; each was decided on its own\.", r"يصنّف ClinVar \1 منها على أنها ممرضة أو مرجّحة الإمراض، مثل نسخة واحدة من جين متنحٍّ؛ وقد اتُّخذ القرار في كل منها على حدة."),
     (r"(\d+) record\(s\) of the delivered VCF break the VCF specification or disagree with the reference sequence and could not be read; they were set aside, not interpreted, and are listed with their reasons in the analysis record\. A variant in such a record is not assessed by this report\.",
      r"تعذرت قراءة سجلات عددها \1 في ملف VCF لأنها تخالف مواصفة VCF أو لا تتفق مع التسلسل المرجعي؛ وُضعت جانبًا ولم تُفسَّر، وهي مدرجة مع أسبابها في سجل التحليل. لا يقيّم هذا التقرير أي متغير في هذه السجلات."),
     (r"(\d+) record\(s\) on sequences outside the primary assembly \(alternate loci, unplaced scaffolds, decoys, HLA or viral sequences\) were listed and not interpreted\.",

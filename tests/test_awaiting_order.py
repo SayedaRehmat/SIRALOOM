@@ -1,4 +1,5 @@
 from backend.app.review.awaiting import net_points
+from tests.test_set_aside import case  # noqa: F401
 
 
 def _c(criterion, strength, direction):
@@ -11,3 +12,13 @@ def test_a_rare_variant_with_a_benign_prediction_stands_below_a_plain_uncertain_
     truncating_but_common = [_c("PVS1", "VERY_STRONG", "PATHOGENIC"), _c("BS1", "STRONG", "BENIGN")]
     assert net_points(truncating_but_common) > net_points(uncertain) > net_points([]) > net_points(benign_prediction)
     assert net_points([_c("PVS1", "VERY_STRONG", "PATHOGENIC"), _c("BA1", "STANDALONE", "BENIGN")]) < net_points(benign_prediction)
+
+
+def test_a_variant_that_clinvar_knows_stands_first_also_without_a_criterion(case, monkeypatch):  # noqa: F811
+    from backend.app.review.awaiting import awaiting_decision
+
+    db, _, analysis, (first, second, _strong) = case
+    monkeypatch.setattr("backend.app.reporting.variant_report.clinvar_by_variant", lambda *_: {first: ("Pathogenic", "")})
+    items = awaiting_decision(db, analysis.id)["items"]
+    assert [i["variant_id"] for i in items if i["known_in_clinvar"]] == [str(first)]
+    assert str(second) != items[0]["variant_id"] and items[-1]["variant_id"] == str(second)

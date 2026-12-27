@@ -185,7 +185,7 @@ def test_sampled_pedigree_member_persists_case_specimen_link(monkeypatch):
     from backend.app.infrastructure.db.models import Case, PedigreeMember, Specimen
 
     case_id, specimen_id, organization_id = uuid4(), uuid4(), uuid4()
-    case = SimpleNamespace(id=case_id, organization_id=organization_id)
+    case = SimpleNamespace(id=case_id, organization_id=organization_id, case_identifier="LAB-1")
     specimen = SimpleNamespace(id=specimen_id, case_id=case_id)
 
     class _CaseDb:

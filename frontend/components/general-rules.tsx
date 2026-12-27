@@ -7,7 +7,8 @@ import { savedMessage } from "../lib/settings-findings";
 
 type Interval = { strength: string; minimum_score?: number; maximum_score?: number; minimum_inclusive?: boolean; maximum_inclusive?: boolean };
 type Values = { minimum_allele_frequency?: number; max_allele_frequency?: number; minimum_allele_number?: number; predictor?: string; intervals?: Interval[] };
-type Rules = { id: string | null; approved: boolean; can_manage: boolean; rules: { criterion: string; published: Values; in_use: Values | null; quote: string | null; source: string }[] };
+type Score = { name: string; installed: boolean; rules: Record<string, { published: Values; quote: string; source: string }> };
+type Rules = { id: string | null; approved: boolean; can_manage: boolean; predictor: string; predictors: Score[]; rules: { criterion: string; published: Values; in_use: Values | null; quote: string | null; source: string }[] };
 
 const percent = (value: number) => `${+(value * 100).toFixed(6)} %`;
 const interval = (i: Interval) => `${i.minimum_score == null ? "" : `${i.minimum_inclusive === false ? ">" : "≥"} ${i.minimum_score}`}${i.minimum_score != null && i.maximum_score != null ? " … " : ""}${i.maximum_score == null ? "" : `${i.maximum_inclusive === false ? "<" : "≤"} ${i.maximum_score}`}`;
@@ -18,6 +19,7 @@ export function GeneralRules({ onChanged }: { onChanged: () => void }) {
   const [data, setData] = useState<Rules | null>(null);
   const [frequency, setFrequency] = useState("");
   const [alleles, setAlleles] = useState("");
+  const [predictor, setPredictor] = useState("");
   const [sop, setSop] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,7 +28,7 @@ export function GeneralRules({ onChanged }: { onChanged: () => void }) {
   const load = useCallback(async () => {
     const result: Rules = await apiJson("/clingen/general-rules");
     const pm2 = result.rules.find(r => r.criterion === "PM2");
-    setData(result);
+    setData(result); setPredictor(result.predictor);
     setFrequency(String(+((pm2?.in_use?.max_allele_frequency ?? pm2?.published.max_allele_frequency ?? 0) * 100).toFixed(6)));
     setAlleles(String(pm2?.in_use?.minimum_allele_number ?? pm2?.published.minimum_allele_number ?? ""));
   }, []);
@@ -36,13 +38,15 @@ export function GeneralRules({ onChanged }: { onChanged: () => void }) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
       const result = await apiJson("/clingen/general-rules/approve", { method: "POST", body: JSON.stringify({
-        pm2_max_allele_frequency: +(Number(frequency) / 100).toFixed(10), pm2_minimum_allele_number: Number(alleles), reason: reason.trim(), sop_reference: sop.trim() }) });
+        pm2_max_allele_frequency: +(Number(frequency) / 100).toFixed(10), pm2_minimum_allele_number: Number(alleles), predictor, reason: reason.trim(), sop_reference: sop.trim() }) });
       setMessage(savedMessage(t("generalRules.done"), result)); setReason(""); await load(); onChanged();
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
   if (!data) return message ? <p className="form-message" role="alert">{say(message)}</p> : null;
 
+  const score = data.predictors.find(p => p.name === predictor);
+  const rows = data.rules.map(r => ({ ...r, ...(score?.rules[r.criterion] ?? {}) }));
   const words = (v: Values | null) => !v ? "—" : v.intervals
     ? <>{v.predictor}{v.intervals.map(i => <span key={i.strength} style={{ display: "block" }}>{prettyLabel(i.strength)}: <bdi dir="ltr">{interval(i)}</bdi></span>)}</>
     : <><bdi dir="ltr">{v.minimum_allele_frequency != null ? `> ${percent(v.minimum_allele_frequency)}` : v.max_allele_frequency != null ? `≤ ${percent(v.max_allele_frequency)}` : ""}</bdi>{t("common.comma")} {t("generalRules.atLeast")} <bdi dir="ltr">{v.minimum_allele_number}</bdi> {t("generalRules.alleles")}</>;
@@ -52,8 +56,11 @@ export function GeneralRules({ onChanged }: { onChanged: () => void }) {
       <p className="muted">{t("generalRules.lead")}</p>
       {message && <p className="form-message" role="status" style={{ whiteSpace: "pre-line" }}>{say(message)}</p>}
       <form onSubmit={approve}>
+        <fieldset className="choice-list"><legend>{t("generalRules.score")}</legend>
+          {data.predictors.map(p => <label key={p.name} className="checkbox-row"><input type="radio" name="score" disabled={!data.can_manage} checked={predictor === p.name} onChange={() => setPredictor(p.name)} />
+            <span>{p.name} <small className="muted">{t(p.installed ? "generalRules.scoreInstalled" : "generalRules.scoreMissing")}</small></span></label>)}</fieldset>
         <table className="sl-table"><thead><tr><th>{t("generalRules.rule")}</th><th>{t("generalRules.inUse")}</th><th>{t("generalRules.published")}</th><th>{t("generalRules.source")}</th></tr></thead>
-          <tbody>{data.rules.map(r => <tr key={r.criterion}>
+          <tbody>{rows.map(r => <tr key={r.criterion}>
             <td><strong>{r.criterion}</strong><br /><small className="muted">{t(`generalRules.about.${r.criterion}` as never)}</small></td>
             <td data-label={t("generalRules.inUse")}>{words(r.in_use)}</td>
             <td data-label={t("generalRules.published")}>{r.criterion !== "PM2" ? words(r.published) : <div className="pm2-fields">

@@ -17,6 +17,7 @@ from backend.app.auth.authorization import (
 )
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.domain.reanalysis import (
+    applies_too,
     RESOURCE_TRIGGER_TYPE,
     affected_step_for_trigger,
     create_reanalysis,
@@ -24,6 +25,8 @@ from backend.app.domain.reanalysis import (
     snapshot_analysis_resources,
 )
 from backend.app.infrastructure.audit.service import AuditService
+from backend.app.platform.license import require_module_license
+from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
 from backend.app.infrastructure.db.models import (
     Analysis,
     Case,
@@ -208,6 +211,19 @@ def _require_notification_case_access(
         raise HTTPException(status_code=404, detail="Notification not found")
 
 
+def _included_in(db: Session, candidates: list[ReanalysisCandidate]) -> dict[UUID, int]:
+    """Waiting change -> version of the unfinished reanalysis that applies it too. Without this the pages offered to start each one."""
+    waiting = [c for c in candidates if c.status == "PENDING" and c.child_analysis_id is None]
+    if not waiting:
+        return {}
+    running: dict[UUID, list[Analysis]] = {}
+    for child in db.scalars(select(Analysis).where(
+            Analysis.parent_analysis_id.in_({c.parent_analysis_id for c in waiting}),
+            Analysis.status.not_in(("SUCCEEDED", "FAILED", "CANCELLED")))):
+        running.setdefault(child.parent_analysis_id, []).append(child)
+    return {c.id: child.analysis_version for c in waiting for child in running.get(c.parent_analysis_id, []) if applies_too(child, c)}
+
+
 @router.get("/notifications")
 def notifications(
     db: Session = Depends(get_db),
@@ -255,8 +271,9 @@ def notifications(
             continue
         visible_rows.append(row)
     candidate_ids = [row.candidate_id for row in visible_rows if row.candidate_id]
-    candidate_status = dict(db.execute(select(ReanalysisCandidate.id, ReanalysisCandidate.status).where(
-        ReanalysisCandidate.id.in_(candidate_ids))).all()) if candidate_ids else {}
+    candidates = [row for (row,) in db.execute(select(ReanalysisCandidate).where(ReanalysisCandidate.id.in_(candidate_ids))).all()] if candidate_ids else []
+    included = _included_in(db, candidates)
+    candidate_status = {c.id: "STARTED" if c.id in included else c.status for c in candidates}
     return [{
         "notification_id": str(row.id),
         "notification_type": row.notification_type,
@@ -335,7 +352,9 @@ def list_candidates(
     ).offset(offset).limit(limit)).all()
     for row, *_rest in rows:
         _validate_candidate_event_lineage(row, db)
+    included = _included_in(db, [row for row, *_rest in rows])
     items = [{
+        "included_in_version": included.get(row.id),
         "candidate_id": str(row.id),
         "case_id": str(row.case_id),
         "case_identifier": case_identifier,
@@ -366,6 +385,7 @@ def request_reanalysis(
 ):
     parent = get_accessible_analysis(analysis_id, db, principal, "write")
     require_role(principal, CASE_WRITE_ROLES)
+    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
     reason = payload.reason
     try:
         child, candidate = create_reanalysis(
@@ -500,6 +520,7 @@ def execute_reanalysis_candidate(
         )
     if parent.status != "SUCCEEDED":
         raise HTTPException(status_code=409, detail="Only a successfully completed parent analysis can be reanalyzed.")
+    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
 
     child = db.get(Analysis, candidate.child_analysis_id) if candidate.child_analysis_id else None
     if child is not None and (

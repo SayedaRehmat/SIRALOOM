@@ -284,6 +284,8 @@ tbody tr.selected { background: var(--sl-surface); }
 .evidence-picker small { color:var(--muted); font-size:9px; text-transform:uppercase; letter-spacing:.08em; }
 .evidence-picker label { display:flex; grid-template-columns:none; gap:6px; align-items:center; font-size:10px; font-weight:500; }
 .evidence-picker input { width:auto; }
+.evidence-picker-head { all:unset; cursor:pointer; }
+.evidence-picker-head:focus-visible { outline:2px solid currentColor; }
 .quiet { color:var(--muted); font-size:11px; line-height:1.5; }
 @media(max-width:1050px){.review-layout{grid-template-columns:1fr}.queue-list{max-height:420px}.control-grid{grid-template-columns:1fr 1fr}.review-summary-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.review-page{width:min(100% - 22px,1500px)}.review-header{flex-direction:column}.control-grid,.context-grid,.criterion-controls,.review-summary-grid{grid-template-columns:1fr}}
@@ -983,3 +985,10 @@ button.fit{justify-self:start;width:auto;align-self:end}
 .recovery-codes{margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;columns:2;max-width:320px;font-size:14px;text-align:left}
 label.check-line{display:flex;flex-direction:row;align-items:center;gap:8px;grid-column:1/-1}
 label.check-line input{width:16px;height:16px;min-height:0;margin:0;flex:none}
+/* A notice with work still to do; green reads as done. */
+.notice.todo { border-color: var(--sl-warning-bg); background: var(--sl-warning-bg); color: var(--sl-warning); }
+/* One choice per line, the button beside its words. */
+.choice-list { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.choice-list legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.choice-list .checkbox-row { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+.choice-list .checkbox-row input { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; }

@@ -91,7 +91,9 @@ def _allowed_resource_hosts() -> set[str]:
 
 
 def _allowed_local_source_roots() -> list[Path]:
-    return [Path(root.strip()).expanduser().resolve() for root in settings.resource_staging_local_source_roots.replace(";", ",").split(",") if root.strip()]
+    roots = [Path(root.strip()).expanduser().resolve() for root in settings.resource_staging_local_source_roots.replace(";", ",").split(",") if root.strip()]
+    existing = Path(settings.existing_references_root).resolve()
+    return [*roots, existing] if existing.is_dir() and existing not in roots else roots
 
 
 def _require_resource_owner(row: Resource | None, principal: Principal) -> Resource:
@@ -681,6 +683,7 @@ def create_resource_staging(
         allowed_roots = _allowed_local_source_roots()
         if is_preacquired_reference:
             allowed_roots = [*allowed_roots, _organization_resource_root(principal.organization_id)]
+        allowed_roots = [*allowed_roots, _organization_resource_root(principal.organization_id) / "downloads"]   # written by new_releases
         if not allowed_roots or not any(source_path == root or root in source_path.parents for root in allowed_roots):
             raise HTTPException(status_code=403, detail="Local source is outside RESOURCE_STAGING_LOCAL_SOURCE_ROOTS")
         if not source_path.is_file():

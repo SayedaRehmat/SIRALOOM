@@ -180,3 +180,17 @@ cmd_start"""
     result = subprocess.run(["bash", "-c", script], cwd=tmp_path, capture_output=True, text=True)
     assert (result.returncode == 0) == works and ("ready" in result.stdout) == works, result.stderr
     assert len((tmp_path / "tries").read_text().split()) == 2
+
+
+def test_a_wrong_license_never_replaces_the_one_in_use(tmp_path):
+    _, env_file = _install(tmp_path, tmp_path / "data")
+    licenses = tmp_path / "data/license"
+    licenses.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "bin/docker").write_text(f"#!/bin/sh\ncase \"$*\" in *verify*) grep -q good {licenses}/new-license.json;; esac\n")
+    run = lambda text: ((tmp_path / "l.json").write_text(text), subprocess.run(  # noqa: E731
+        [shutil.which("bash"), str(tmp_path / "package/siraloomctl"), "license", "install", str(tmp_path / "l.json")], capture_output=True, text=True,
+        env={"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin", "HOME": str(tmp_path)}, cwd=env_file.parent, timeout=30))[1]
+    assert run("good 1").returncode == 0 and (licenses / "license.json").read_text() == "good 1"
+    refused = run("of another laboratory")
+    assert refused.returncode != 0 and "the one before stays in use" in refused.stdout + refused.stderr
+    assert (licenses / "license.json").read_text() == "good 1" and not (licenses / "new-license.json").exists()
