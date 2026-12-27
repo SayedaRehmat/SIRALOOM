@@ -6,15 +6,16 @@ import { apiJson } from "../lib/api-client";
 import { getAccessToken } from "../lib/auth-client";
 import { useLanguage } from "../lib/i18n";
 import { refusalText } from "../lib/server-text";
+import { RearrangementFacts, type Rearrangement } from "./rearrangements";
 import { RepeatFacts, type RepeatLocus } from "./repeats";
 
 export type GeneStatement = { gene: string; result: string; category: string; text: string[]; source: string };
 type Result = { source: string | null; statements: GeneStatement[] };
-type Details = Result & { result?: RepeatLocus | null; name: string; reference: string; entry: { class: string; reason: string; by: "PERSON" | "PROPOSED" } | null; classes: string[]; review_status: string | null; review_version: number | null };
+type Details = Result & { result?: RepeatLocus | null; rearrangement?: Rearrangement | null; name: string; reference: string; entry: { class: string; reason: string; by: "PERSON" | "PROPOSED" } | null; classes: string[]; review_status: string | null; review_version: number | null };
 
 /** Kinds of analysis whose class is chosen as a whole, by the last part of their address. */
-export type KnownKind = "gene-copies" | "repeats";
-export const knownKind = (classification: any): KnownKind | null => classification?.framework_name === "Known allele" ? "gene-copies" : classification?.framework_name === "Repeat length" ? "repeats" : null;
+export type KnownKind = "gene-copies" | "repeats" | "rearrangements";
+export const knownKind = (classification: any): KnownKind | null => classification?.framework_name === "Known allele" ? "gene-copies" : classification?.framework_name === "Repeat length" ? "repeats" : classification?.framework_name === "Broken gene" ? "rearrangements" : null;
 const path = (analysisId: string, variantId: string, kind: KnownKind) => `/analyses/${analysisId}/variants/${variantId}/${kind}`;
 
 /** What was measured and what it means, one row for each gene. */
@@ -57,6 +58,7 @@ export function useKnownChange(analysisId: string, variantId: string | undefined
 
 export function KnownChangeFacts({ data }: { data: Details }) {
   const { t, say } = useLanguage();
+  if (data.rearrangement) return <RearrangementFacts change={data.rearrangement} />;
   if (data.result) return <RepeatFacts locus={data.result} />;
   return <details className="clinical-section" open><summary className="section-kicker">{t("genes.title")}</summary><p><strong>{say(data.name)}</strong></p><GeneStatements data={data} /></details>;
 }
@@ -87,7 +89,7 @@ export function KnownChangeClass({ analysisId, variantId, kind, data, canEdit, o
         <button type="button" className="primary" disabled={busy || !reason.trim() || !basis.trim()} onClick={() => void save()}>{t("genes.save")}</button></>}
     </div>}
     {message && <div className="notice error-notice" role="alert">{message}</div>}
-    <p className="muted">{t("genes.classHelp")}</p><p className="muted" dir="ltr">{data.reference}</p>
+    <p className="muted">{t(kind === "rearrangements" ? "rearrangements.classHelp" : "genes.classHelp")}</p><p className="muted" dir="ltr">{data.reference}</p>
   </details>;
 }
 

@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.platform.workflows import GENE_COPY_WORKFLOW, REPEAT_WORKFLOW, SMALL_VARIANT_WORKFLOW, recorded_workflow
+from backend.app.platform.workflows import GENE_COPY_WORKFLOW, REARRANGEMENT_WORKFLOW, REPEAT_WORKFLOW, SMALL_VARIANT_WORKFLOW, recorded_workflow
 from backend.app.application.combined_findings import for_report
 from backend.app.reporting import joined as joined_report
 from backend.app.reporting.revision import readable_time, report_revision, revision_html
@@ -814,7 +814,9 @@ def _interpreted_elsewhere(analysis: Analysis, joined: Sequence[Analysis]) -> se
     """Kinds of record of this file that another analysis in the same report interprets."""
     same_file = [a for a in joined if (a.configuration or {}).get("input_artifact_id") == (analysis.configuration or {}).get("input_artifact_id")]
     kinds = {c for a in same_file for c in recorded_workflow(a.workflow_id).variant_classes}
-    return {code for code, kind in (("COPY_NUMBER", "CNV"), ("MITOCHONDRIAL", "MITOCHONDRIAL_VARIANT"), ("REPEAT_EXPANSION", "REPEAT_EXPANSION")) if kind in kinds}
+    # The structural records of a file are losses and gains, and the others: only two analyses together read them all.
+    return ({"STRUCTURAL"} if {"CNV", "STRUCTURAL_VARIANT"} <= kinds else set()) | {
+        code for code, kind in (("REARRANGEMENT", "STRUCTURAL_VARIANT"), ("COPY_NUMBER", "CNV"), ("MITOCHONDRIAL", "MITOCHONDRIAL_VARIANT"), ("REPEAT_EXPANSION", "REPEAT_EXPANSION")) if kind in kinds}
 
 
 def _excluded_record_disclosure(db: Session, analysis_id, elsewhere: Collection[str] = ()) -> str:
@@ -833,7 +835,11 @@ def _excluded_record_disclosure(db: Session, analysis_id, elsewhere: Collection[
     if left_out is not None:
         from backend.app.cnv.scope import disclosure
 
-        parts.append(disclosure(db, analysis_id, left_out))
+        parts.append(disclosure(db, analysis_id, left_out, elsewhere))
+    if "rearrangement_left_out" in (steps.get("normalize") or {}):
+        from backend.app.rearrangements.report import disclosure as rearrangement_disclosure
+
+        parts.append(rearrangement_disclosure(db, analysis_id, elsewhere))
     left_out = (steps.get("normalize") or {}).get("mito_left_out")
     if left_out is not None:
         from backend.app.mito.scope import disclosure as mito_disclosure
@@ -884,7 +890,7 @@ def _excluded_record_disclosure(db: Session, analysis_id, elsewhere: Collection[
 
 
 def build_report_content(db: Session, analysis: Analysis, language: str, *, report_type: str = "CLINICAL_INTERPRETATION", include_full_evidence: bool = False,
-                         joined: Sequence[Analysis] = ()) -> dict[str, Any]:
+                         joined: Sequence[Analysis] = (), beside: Sequence[Analysis] = ()) -> dict[str, Any]:
     if language not in {"en", "ar", "bilingual"}:
         raise ValueError("Unsupported report language")
 
@@ -1081,6 +1087,11 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             from backend.app.workflows.known_changes import report_facts
 
             finding["measured"] = report_facts(db, analysis.id, variant, normalized, KIND)
+        if variant.variant_class == "STRUCTURAL_VARIANT":
+            from backend.app.rearrangements.workflow import KIND as REARRANGEMENT_KIND
+            from backend.app.workflows.known_changes import report_facts
+
+            finding["measured"] = report_facts(db, analysis.id, variant, normalized, REARRANGEMENT_KIND)
         if variant.variant_class == "REPEAT_EXPANSION":
             from backend.app.repeats.workflow import KIND as REPEAT_KIND
             from backend.app.workflows.known_changes import report_facts
@@ -1240,7 +1251,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "and applicable quality/regulatory controls."
             + _moved_build_disclosure(db, analysis)
             + _set_aside_disclosure(db, analysis.id)
-            + _excluded_record_disclosure(db, analysis.id, _interpreted_elsewhere(analysis, joined))
+            + _excluded_record_disclosure(db, analysis.id, _interpreted_elsewhere(analysis, joined or beside))
         ),
         "recommendations": case.clinical_context.get("recommendations"),
         "references": case.clinical_context.get("references", []),
@@ -1270,16 +1281,21 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             from backend.app.gene_copies.report import reported_result
 
             content["gene_copy_result"] = reported_result(db, analysis.id, findings)
+        if workflow is REARRANGEMENT_WORKFLOW:
+            from backend.app.rearrangements.report import reported_result as reported_rearrangements
+
+            content["rearrangement_result"] = reported_rearrangements(db, analysis.id, findings)
         if workflow is REPEAT_WORKFLOW:
             from backend.app.repeats.report import reported_result as reported_repeats
 
             content["repeat_result"] = reported_repeats(db, analysis.id, findings)
         content["limitations"] = (workflow.limitations + _moved_build_disclosure(db, analysis) + _set_aside_disclosure(db, analysis.id)
-                                  + _excluded_record_disclosure(db, analysis.id))
+                                  + _excluded_record_disclosure(db, analysis.id, _interpreted_elsewhere(analysis, joined or beside)))
     if joined:
         joined_report.check_joinable(analysis, joined)
         content = joined_report.join(content, analysis, [(other, build_report_content(
-            db, other, language, report_type=report_type, include_full_evidence=include_full_evidence)) for other in joined])
+            db, other, language, report_type=report_type, include_full_evidence=include_full_evidence,
+            beside=[a for a in (analysis, *joined) if a.id != other.id])) for other in joined])
         content["findings"].sort(key=_finding_rank)
         together = for_report(db, [analysis, *joined])
         if together:
@@ -1341,11 +1357,13 @@ def _html_document(content: dict[str, Any]) -> str:
         )
     )
     from backend.app.gene_copies.report import result_html
+    from backend.app.rearrangements.report import result_html as rearrangements_html
     from backend.app.repeats.report import result_html as repeats_html
 
     # Also a normal result is a result: whoever ordered the SMA test must read it.
     gene_copy_results_html = "".join(
-        result_html(part.get("gene_copy_result"), bilingual=bilingual) + repeats_html(part.get("repeat_result"), bilingual=bilingual) for part in (content, *(content.get("joined_analyses") or [])))
+        result_html(part.get("gene_copy_result"), bilingual=bilingual) + repeats_html(part.get("repeat_result"), bilingual=bilingual)
+        + rearrangements_html(part.get("rearrangement_result"), bilingual=bilingual) for part in (content, *(content.get("joined_analyses") or [])))
     findings_html: list[str] = []
     for finding in content["findings"]:
         g = html.escape(str(finding.get("gene") or "-"))

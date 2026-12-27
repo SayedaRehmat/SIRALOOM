@@ -236,6 +236,15 @@ export type TranslationKey =
   | "cnv.decision.NO_EXON"
   | "cnv.decision.OUTSIDE_PANEL"
   | "cnv.leftOut"
+  | "rearrangements.kind"
+  | "rearrangements.kindHelp"
+  | "rearrangements.change"
+  | "rearrangements.others"
+  | "rearrangements.notShown"
+  | "rearrangements.noPopulation"
+  | "rearrangements.classHelp"
+  | "policies.rearrangements"
+  | "policies.rearrangementsHelp"
   | "repeats.kind"
   | "repeats.kindHelp"
   | "repeats.count"
@@ -5202,6 +5211,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "No exon or known region",
     "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
     "cnv.leftOut": "Records that were not read as a call",
+    "rearrangements.kind": "Inversions, translocations, insertions",
+    "rearrangements.kindHelp": "Needs the VCF of a structural-variant caller, for example Manta, DRAGEN or DELLY. Losses and gains belong to the copy-number analysis.",
+    "rearrangements.change": "Change",
+    "rearrangements.others": "Others that were examined",
+    "rearrangements.notShown": "Nobody has to decide on these",
+    "rearrangements.noPopulation": "gnomAD-SV is not installed, so common changes and frequent errors stay in the list.",
+    "rearrangements.classHelp": "There is no point system for these changes. The proposal depends on the broken gene; you decide.",
+    "policies.rearrangements": "Rearrangement interpretation",
+    "policies.rearrangementsHelp": "Inversions, translocations and insertions. Off until your laboratory has compared its caller with samples of known result.",
     "repeats.kind": "Repeat expansions",
     "repeats.kindHelp": "Needs the VCF of a repeat caller: ExpansionHunter, DRAGEN or TRGT. With a gene panel only its genes are examined.",
     "repeats.count": "Repeats",
@@ -7881,6 +7899,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
     "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
     "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "rearrangements.kind": "الانقلابات والانتقالات والإدراجات",
+    "rearrangements.kindHelp": "يحتاج إلى ملف VCF من برنامج للمتغيرات البنيوية، مثل Manta أو DRAGEN أو DELLY. أما الفقد والزيادة فيتبعان تحليل عدد النسخ.",
+    "rearrangements.change": "التغير",
+    "rearrangements.others": "أخرى جرى فحصها",
+    "rearrangements.notShown": "لا حاجة إلى قرار بشأن هذه",
+    "rearrangements.noPopulation": "gnomAD-SV غير مثبّت، لذلك تبقى التغيرات الشائعة والأخطاء المتكررة في القائمة.",
+    "rearrangements.classHelp": "لا يوجد نظام نقاط لهذه التغيرات. يعتمد الاقتراح على الجين المقطوع، والقرار لك.",
+    "policies.rearrangements": "تفسير إعادة الترتيب",
+    "policies.rearrangementsHelp": "الانقلابات والانتقالات والإدراجات. غير مفعّل حتى يقارن مختبركم برنامجه بعينات معروفة النتائج.",
     "repeats.kind": "تمدد التكرارات",
     "repeats.kindHelp": "يحتاج إلى ملف VCF من برنامج للتكرارات: ExpansionHunter أو DRAGEN أو TRGT. ومع لوحة جينات تُفحص جيناتها فقط.",
     "repeats.count": "عدد التكرارات",

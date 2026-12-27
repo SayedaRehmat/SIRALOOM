@@ -22,7 +22,7 @@ PART_FIELDS = (
     "analysis_id", "analysis_type", "variant_caller", "specimen", "test_scope", "technical_quality", "coverage_gaps",
     "methodology", "limitations", "resource_versions", "artifact_manifest",
 )
-OPTIONAL_PART_FIELDS = ("gene_copy_result", "repeat_result")
+OPTIONAL_PART_FIELDS = ("gene_copy_result", "repeat_result", "rearrangement_result")
 # True for the SNV/indel analysis alone; the scope of the whole report is stated from the analyses in it.
 SINGLE_SCOPE_SENTENCE = (
     "CNV, structural variant, mitochondrial, and repeat-expansion classes are outside this product's scope and are not "

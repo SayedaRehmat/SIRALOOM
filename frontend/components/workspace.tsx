@@ -25,6 +25,7 @@ import { VariantTable } from "./variant-table";
 import { CnvCalls } from "./cnv-calls";
 import { AddGeneResult, GeneCopyResult } from "./gene-copies";
 import { MitoCalls } from "./mito-calls";
+import { RearrangementResults } from "./rearrangements";
 import { RepeatResults } from "./repeats";
 import { uiLocale } from "../lib/locale";
 
@@ -287,7 +288,7 @@ const linkedEvidence = (item: any): string[] => {
 };
 
 /** The kinds of analysis: version of the program and, where only one fits, the data profile. */
-const LANES = { "variant-v1": { version: "2.1", profile: null }, "cnv-v1": { version: "1", profile: "CNV_GRCh38_STANDARD" }, "mito-v1": { version: "1", profile: "MITO_GRCh38_STANDARD" }, "repeats-v1": { version: "1", profile: "REPEATS_GRCh38_STANDARD" } } as const;
+const LANES = { "variant-v1": { version: "2.1", profile: null }, "cnv-v1": { version: "1", profile: "CNV_GRCh38_STANDARD" }, "mito-v1": { version: "1", profile: "MITO_GRCh38_STANDARD" }, "repeats-v1": { version: "1", profile: "REPEATS_GRCh38_STANDARD" }, "rearrangements-v1": { version: "1", profile: "REARRANGEMENTS_GRCh38_STANDARD" } } as const;
 
 export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const show = (...views: WorkspaceView[]) => view === "all" || views.includes(view);
@@ -312,6 +313,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [analysisKind, setAnalysisKind] = useState<keyof typeof LANES>("variant-v1");
   const [mitoOffered, setMitoOffered] = useState(false);
   const [repeatsOffered, setRepeatsOffered] = useState(false);
+  const [rearrangementsOffered, setRearrangementsOffered] = useState(false);
+  useEffect(() => { apiFetch("/rearrangements/availability").then((a: any) => setRearrangementsOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setRearrangementsOffered(false)); }, []);
   useEffect(() => { apiFetch("/repeats/availability").then((a: any) => setRepeatsOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setRepeatsOffered(false)); }, []);
   useEffect(() => { apiFetch("/mito/availability").then((a: any) => setMitoOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setMitoOffered(false)); }, []);
   useEffect(() => { apiFetch("/cnv/availability").then((a: any) => setCnvOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setCnvOffered(false)); }, []);
@@ -1332,7 +1335,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
   // The file says which genome version it holds (GRCh37 uploads are moved to GRCh38); a person cannot choose another one here.
   const fileBuild = String(inputFiles.find(item => item.artifact_id === artifactId)?.genome_build ?? "GRCh38");
-  const usedKind = fileBuild === "GRCh38" && ({ "variant-v1": true, "cnv-v1": cnvOffered, "mito-v1": mitoOffered, "repeats-v1": repeatsOffered })[analysisKind] ? analysisKind : "variant-v1";
+  const usedKind = fileBuild === "GRCh38" && ({ "variant-v1": true, "cnv-v1": cnvOffered, "mito-v1": mitoOffered, "repeats-v1": repeatsOffered, "rearrangements-v1": rearrangementsOffered })[analysisKind] ? analysisKind : "variant-v1";
   // Nobody has chosen the test yet: a file with more than a million variants is a genome, and its quality limits are those of a genome.
   const fileRecords = Number((inputFiles.find(item => item.artifact_id === artifactId)?.metadata as any)?.validation?.record_count ?? 0);
   const fileProfile = fileBuild === "GRCh37" ? "WES_GRCh37_STANDARD" : (resourceProfileId || (fileRecords > 1_000_000 ? "WGS_GRCh38_STANDARD" : "")) === "WGS_GRCh38_STANDARD" ? "WGS_GRCh38_STANDARD" : "WES_GRCh38_STANDARD";
@@ -1471,11 +1474,11 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               ))}
             </select>
           </label>
-          {(cnvOffered || mitoOffered || repeatsOffered) && fileBuild === "GRCh38" && <label>{t("cnv.kind")}
+          {(cnvOffered || mitoOffered || repeatsOffered || rearrangementsOffered) && fileBuild === "GRCh38" && <label>{t("cnv.kind")}
             <select value={analysisKind} onChange={(e) => setAnalysisKind(e.target.value as typeof analysisKind)}>
-              <option value="variant-v1">{t("cnv.kindSmall")}</option>{cnvOffered && <option value="cnv-v1">{t("cnv.kindCnv")}</option>}{mitoOffered && <option value="mito-v1">{t("mito.kind")}</option>}{repeatsOffered && <option value="repeats-v1">{t("repeats.kind")}</option>}
+              <option value="variant-v1">{t("cnv.kindSmall")}</option>{cnvOffered && <option value="cnv-v1">{t("cnv.kindCnv")}</option>}{mitoOffered && <option value="mito-v1">{t("mito.kind")}</option>}{repeatsOffered && <option value="repeats-v1">{t("repeats.kind")}</option>}{rearrangementsOffered && <option value="rearrangements-v1">{t("rearrangements.kind")}</option>}
             </select>
-            {usedKind === "cnv-v1" && <small>{t("cnv.kindHelp")}</small>}{usedKind === "mito-v1" && <small>{t("mito.kindHelp")}</small>}{usedKind === "repeats-v1" && <small>{t("repeats.kindHelp")}</small>}
+            {usedKind === "cnv-v1" && <small>{t("cnv.kindHelp")}</small>}{usedKind === "mito-v1" && <small>{t("mito.kindHelp")}</small>}{usedKind === "repeats-v1" && <small>{t("repeats.kindHelp")}</small>}{usedKind === "rearrangements-v1" && <small>{t("rearrangements.kindHelp")}</small>}
           </label>}
           {usedKind === "variant-v1" && <label>{t("workspace.analysisProfile")}
             <select value={fileProfile} onChange={(e) => setResourceProfileId(e.target.value)}>
@@ -1630,16 +1633,18 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
       {show("variants") && analysis?.workflow_id === "gene-copies-v1" && <GeneCopyResult analysisId={analysisId}
         refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && analysis?.workflow_id === "rearrangements-v1" && <RearrangementResults analysisId={analysisId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
       {show("variants") && analysis?.workflow_id === "repeats-v1" && <RepeatResults analysisId={analysisId}
         refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
       {show("variants") && analysis?.workflow_id === "mito-v1" && <MitoCalls analysisId={analysisId} selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
-      {show("variants") && !["cnv-v1", "mito-v1", "gene-copies-v1", "repeats-v1"].includes(analysis?.workflow_id ?? "") && <VariantTable fetchPage={fetchVariantPage}
+      {show("variants") && !["cnv-v1", "mito-v1", "gene-copies-v1", "repeats-v1", "rearrangements-v1"].includes(analysis?.workflow_id ?? "") && <VariantTable fetchPage={fetchVariantPage}
         refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
         selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         onDownload={(format) => { if (!analysisId) return; setMessage(t("workspace.fileBeingMade")); void downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`).then((saved) => { if (saved) setMessage(""); }); }} />}
 
-      {show("variants") && !["gene-copies-v1", "repeats-v1"].includes(analysis?.workflow_id ?? "") && <section className="detail-grid">
+      {show("variants") && !["gene-copies-v1", "repeats-v1", "rearrangements-v1"].includes(analysis?.workflow_id ?? "") && <section className="detail-grid">
         <section id="evidence" className="panel evidence-panel">
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.evidenceSection")}</div><h3>{t("workspace.variantEvidence")}</h3></div></div>
           {variantDetail && <div className="literature-search">

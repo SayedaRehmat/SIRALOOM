@@ -221,9 +221,34 @@ GERMLINE_REPEAT_EXPANSION_INTERPRETATION = ModuleManifest(
     ),
 )
 
+GERMLINE_REARRANGEMENT_INTERPRETATION = ModuleManifest(
+    id="germline-rearrangement-interpretation",
+    name="SIRALOOM Rearrangement Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of inversions, translocations and large insertions that a structural-variant caller found: which genes they break and "
+        "what that can mean, with human review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("VCF of a structural-variant caller, for example Manta, DRAGEN or DELLY",),
+    required_resource_kinds=("gene_model", "dosage_sensitivity"),
+    capabilities=("breakpoint_gene_disruption", "reciprocal_translocation_statement", "clinical_review_and_reportability"),
+    license_feature="module:germline-rearrangement-interpretation",
+    limitations=(
+        "Does not find rearrangements; it reads the result of a structural-variant caller.",
+        "Effects on the control of nearby genes are not examined.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
 BUILTIN_MODULES: tuple[ModuleManifest, ...] = (
     GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION,
-    GERMLINE_REPEAT_EXPANSION_INTERPRETATION)
+    GERMLINE_REPEAT_EXPANSION_INTERPRETATION, GERMLINE_REARRANGEMENT_INTERPRETATION)
 
 
 def _entry_point_modules() -> Iterable[ModuleManifest]:

@@ -993,6 +993,106 @@
    "اذكر تحقق المختبر نفسه من تفسير تمدد التكرارات قبل تفعيله"
   ],
   [
+   "^(An insertion lies in|The break lies in) (\\S+) \\((\\S+)\\), (.+); it affects (\\d+)% of the coding sequence$",
+   "{1} $2 ($3)، {4}؛ ويؤثر في $5% من التسلسل المشفر"
+  ],
+  [
+   "^An insertion lies in$",
+   "يقع إدراج في"
+  ],
+  [
+   "^The break lies in$",
+   "يقع القطع في"
+  ],
+  [
+   "^exon (\\d+)$",
+   "الإكسون $1"
+  ],
+  [
+   "^intron (\\d+)$",
+   "الإنترون $1"
+  ],
+  [
+   "^((?:exon|intron) \\d+) to ((?:exon|intron) \\d+)$",
+   "{1} إلى {2}"
+  ],
+  [
+   "^(\\S+): the loss of one copy causes disease \\(ClinGen, sufficient evidence\\)$",
+   "$1: فقد نسخة واحدة يسبب المرض (ClinGen، دليل كافٍ)"
+  ],
+  [
+   "^(\\S+): gene of a recessive disease \\(ClinGen\\)\\. One broken copy alone usually means a carrier; look for a variant in the other copy$",
+   "$1: جين لمرض متنحٍّ (ClinGen). نسخة مقطوعة واحدة تعني عادة حاملًا؛ ابحث عن متغير في النسخة الأخرى"
+  ],
+  [
+   "^(\\S+): only limited evidence that the loss of one copy causes disease \\(ClinGen\\)$",
+   "$1: دليل محدود فقط على أن فقد نسخة واحدة يسبب المرض (ClinGen)"
+  ],
+  [
+   "^(\\S+): the loss of one copy probably does no harm \\(ClinGen\\)$",
+   "$1: فقد نسخة واحدة غير ضار على الأرجح (ClinGen)"
+  ],
+  [
+   "^(\\S+): ClinGen has not judged the loss of one copy$",
+   "$1: لم يقيّم ClinGen فقد نسخة واحدة"
+  ],
+  [
+   "^No gene is broken$",
+   "لم يُقطع أي جين"
+  ],
+  [
+   "^Both junctions of the translocation were found\\. A carrier of a balanced translocation has a higher risk of miscarriages and of children with missing or extra parts of chromosomes$",
+   "عُثر على وصلتي الانتقال كلتيهما. لدى حامل الانتقال المتوازن احتمال أعلى للإجهاض ولإنجاب أطفال بأجزاء ناقصة أو زائدة من الكروموسومات"
+  ],
+  [
+   "^Only one of the two junctions was found\\. The change may not be balanced, or may not be real\\. Look at the copy-number result at both places$",
+   "عُثر على وصلة واحدة فقط من الوصلتين. قد لا يكون التغير متوازنًا أو حقيقيًا. انظر نتيجة عدد النسخ في الموضعين"
+  ],
+  [
+   "^An end lies in a part of the genome that exists more than once; there the caller is often wrong$",
+   "يقع أحد الطرفين في جزء مكرر من الجينوم؛ وكثيرًا ما يخطئ برنامج الاستدعاء هناك"
+  ],
+  [
+   "^In gnomAD (\\d+|\\?) of (\\d+|\\?) chromosomes have a similar change$",
+   "في gnomAD يحمل $1 من $2 كروموسومًا تغيرًا مشابهًا"
+  ],
+  [
+   "^No similar change in gnomAD$",
+   "لا يوجد تغير مشابه في gnomAD"
+  ],
+  [
+   "^Whether the change alters the control of nearby genes was not examined$",
+   "لم يُفحص هل يغيّر ذلك تنظيم الجينات المجاورة"
+  ],
+  [
+   "^Confirm the change with a second method, for example PCR over the junction, karyotype or FISH$",
+   "أكّد التغير بطريقة ثانية، مثل PCR عبر الوصلة أو النمط النووي أو FISH"
+  ],
+  [
+   "^inversion (\\S+:\\d+-\\d+)$",
+   "انقلاب $1"
+  ],
+  [
+   "^(?:(\\S+) )?insertion (\\S+:\\d+)$",
+   "إدراج $1 $2"
+  ],
+  [
+   "^Interpretation of rearrangements is available for GRCh38 only$",
+   "تفسير إعادة الترتيب متاح لـ GRCh38 فقط"
+  ],
+  [
+   "^A rearrangement has no ACMG criteria; choose its class$",
+   "لا توجد معايير ACMG لإعادة الترتيب؛ اختر تصنيفها"
+  ],
+  [
+   "^Rearrangement interpretation is not turned on in this laboratory\\. The laboratory director turns it on under Settings, after the laboratory's own validation\\.$",
+   "تفسير إعادة الترتيب غير مفعّل في هذا المختبر. يفعّله مدير المختبر من الإعدادات بعد تحقق المختبر نفسه."
+  ],
+  [
+   "^Name the laboratory's own validation of rearrangement interpretation before it is turned on$",
+   "اذكر تحقق المختبر نفسه من تفسير إعادة الترتيب قبل تفعيله"
+  ],
+  [
    "^Both copies are missing: (.+)\\. The points are for the loss of one copy; look for a recessive disease of these genes$",
    "النسختان مفقودتان: $1. النقاط محسوبة لفقد نسخة واحدة؛ ابحث عن مرض متنحٍ لهذه الجينات"
   ],
@@ -3573,6 +3673,17 @@
   "CNV_POINTS_SAVED": "حُفظت نقاط تغير عدد النسخ",
   "MITO_CRITERIA_PROPOSED": "اقتُرحت معايير متغيرات الميتوكوندريا",
   "MITO_CRITERIA_SAVED": "حُفظت معايير متغير الميتوكوندريا",
+  "REARRANGEMENTS_INTERPRETED": "فُسّرت الانقلابات والانتقالات والإدراجات",
+  "REARRANGEMENT_CLASS_SAVED": "حُفظ تصنيف إعادة الترتيب",
+  "BROKEN_GENE": "جين مقطوع",
+  "STRUCTURAL_REARRANGEMENT": "إعادة ترتيب بنيوية",
+  "NO_GENE": "لا يقطع جينًا",
+  "GENE_WITHOUT_EVIDENCE": "وصلة واحدة فقط في جين غير مدرج لدى ClinGen",
+  "OUTSIDE_PANEL": "خارج لوحة الجينات",
+  "COMMON": "شائع",
+  "LOSS_OR_GAIN_AS_BREAKENDS": "زوج قد يعني فقدًا أو زيادة",
+  "LOSS_OR_GAIN": "فقد أو زيادة (تحليل عدد النسخ)",
+  "OTHER_END_UNKNOWN": "الطرف الآخر غير معروف",
   "BIALLELIC": "الأليلان متغيران",
   "REPEATS_INTERPRETED": "فُسّرت أطوال التكرارات",
   "REPEAT_CLASS_SAVED": "حُفظ تصنيف تمدد التكرار",

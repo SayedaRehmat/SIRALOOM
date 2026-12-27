@@ -159,6 +159,18 @@ ANALYSIS_RESOURCE_PROFILES: Final[dict[str, AnalysisResourceProfile]] = {
         ),
         description="Copy-number interpretation profile for GRCh38.",
     ),
+    "REARRANGEMENTS_GRCh38_STANDARD": AnalysisResourceProfile(
+        profile_id="REARRANGEMENTS_GRCh38_STANDARD",
+        version="1",
+        assay_scope="REARRANGEMENTS",
+        genome_build="GRCh38",
+        requirements=(
+            ProfileResourceRequirement(GENE_MODEL, True, ("MANE",)),
+            ProfileResourceRequirement(DOSAGE_SENSITIVITY, True, ("CLINGEN_DOSAGE",)),
+            ProfileResourceRequirement(STRUCTURAL_POPULATION, False, ("GNOMAD_SV",)),
+        ),
+        description="GRCh38 profile for inversions, translocations and insertions.",
+    ),
     "REPEATS_GRCh38_STANDARD": AnalysisResourceProfile(
         profile_id="REPEATS_GRCh38_STANDARD",
         version="1",

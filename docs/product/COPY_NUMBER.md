@@ -69,7 +69,7 @@ are not assessed; the report says how many.
 
 ## Limits
 
-- GRCh38 only. No balanced rearrangements, mosaic changes or mitochondrial variants.
+- GRCh38 only. No mosaic changes. Inversions and translocations have an analysis of their own (`REARRANGEMENTS.md`).
 - MANE has no transcript for a few genes, *SHANK3* among them. Then the position given by ClinGen is used, and a partial
   overlap is left to the reviewer.
 - Two copy-number changes in one gene (for example two different deletions) are not paired by the program.

@@ -11,7 +11,8 @@ from importlib import import_module
 from uuid import UUID
 
 from backend.app.platform.modules import (
-    GERMLINE_CNV_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_REPEAT_EXPANSION_INTERPRETATION,
+    GERMLINE_CNV_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION,
+    GERMLINE_REARRANGEMENT_INTERPRETATION, GERMLINE_REPEAT_EXPANSION_INTERPRETATION,
     GERMLINE_VARIANT_INTERPRETATION,
 )
 
@@ -146,7 +147,28 @@ REPEAT_WORKFLOW = WorkflowDefinition(
     needs_activation="REPEAT_EXPANSION_INTERPRETATION",
 )
 
-WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW, MITO_WORKFLOW, GENE_COPY_WORKFLOW, REPEAT_WORKFLOW)}
+REARRANGEMENT_WORKFLOW = WorkflowDefinition(
+    id="rearrangements-v1",
+    module_id=GERMLINE_REARRANGEMENT_INTERPRETATION.id,
+    name="Rearrangement interpretation",
+    variant_classes=("STRUCTURAL_VARIANT",),
+    runner="backend.app.rearrangements.workflow:run_rearrangement_analysis",
+    methodology=(
+        "Inversions, translocations and insertions were read from the VCF of the laboratory's structural-variant caller. Their ends were compared "
+        "with the genes of MANE, with ClinGen dosage sensitivity and, when installed, with gnomAD-SV. There is no point system for these changes; "
+        "the reviewer decided on the class."
+    ),
+    limitations=(
+        "Inversions, translocations and insertions often have their ends in repeated DNA, where short reads miss them; a result without a finding "
+        "does not exclude them. Effects on the control of nearby genes, fusions of genes and insertions outside coding exons were not assessed. "
+        "Clinical use requires validation of the deployed product/workflow, qualified review, and applicable quality/regulatory controls."
+    ),
+    resource_profile_id="REARRANGEMENTS_GRCh38_STANDARD",
+    needs_activation="REARRANGEMENT_INTERPRETATION",
+)
+
+WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW, MITO_WORKFLOW, GENE_COPY_WORKFLOW, REPEAT_WORKFLOW,
+                                                               REARRANGEMENT_WORKFLOW)}
 
 
 class UnknownWorkflowError(ValueError):
@@ -174,6 +196,10 @@ def is_cnv(analysis) -> bool:
 
 def is_mito(analysis) -> bool:
     return getattr(analysis, "workflow_id", None) == MITO_WORKFLOW.id
+
+
+def is_rearrangements(analysis) -> bool:
+    return getattr(analysis, "workflow_id", None) == REARRANGEMENT_WORKFLOW.id
 
 
 def is_repeats(analysis) -> bool:

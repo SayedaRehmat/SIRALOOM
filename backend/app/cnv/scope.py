@@ -32,7 +32,7 @@ def cnv_scope(db, analysis):
                           counts["OUTSIDE_PANEL"], len(panel or ()))
 
 
-def disclosure(db, analysis_id, left_out: dict) -> str:
+def disclosure(db, analysis_id, left_out: dict, elsewhere=()) -> str:
     """Calls of the file that no person decided on: named in the report, so that they are not taken for absent."""
     from backend.app.infrastructure.db.models import Analysis
 
@@ -51,6 +51,6 @@ def disclosure(db, analysis_id, left_out: dict) -> str:
     if unread:
         text += f" {unread} copy-number record(s) could not be read (no end, or not clear whether loss or gain) and were not assessed."
     other = int(left_out.get("OTHER_STRUCTURAL_VARIANT") or 0)
-    if other:
+    if other and "REARRANGEMENT" not in elsewhere:
         text += f" {other} structural record(s) of other kinds (for example inversions) were not interpreted."
     return text

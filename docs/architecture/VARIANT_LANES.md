@@ -1,9 +1,9 @@
 # Several kinds of variants in one case
 
 Workflows: `variant-v1` (SNV and indel), `cnv-v1` (copy number, `docs/product/COPY_NUMBER.md`), `mito-v1` (mitochondrial DNA,
-`docs/product/MITOCHONDRIAL.md`), `gene-copies-v1` (SMN1 and alpha-globin, `docs/product/GENE_COPIES.md`) and `repeats-v1` (repeat expansions,
-`docs/product/REPEAT_EXPANSIONS.md`). The last four are turned off until a laboratory has validated them. Balanced structural variants
-are not interpreted.
+`docs/product/MITOCHONDRIAL.md`), `gene-copies-v1` (SMN1 and alpha-globin, `docs/product/GENE_COPIES.md`), `repeats-v1` (repeat expansions,
+`docs/product/REPEAT_EXPANSIONS.md`) and `rearrangements-v1` (inversions, translocations, insertions, `docs/product/REARRANGEMENTS.md`).
+All but the first are turned off until a laboratory has validated them.
 
 Each kind of variant is a workflow of its own beside the SNV/indel workflow. A case can have one analysis of each kind;
 they are reviewed separately and stand together in one signed report.
@@ -32,7 +32,7 @@ A report about one analysis has the same content as before.
 
 `backend/app/workflows/lane.py` runs a workflow in one transaction and hands over to people; `backend/app/review/entries.py` saves the
 reviewer's criteria, keeps the history and derives the class; `frontend/components/lane-setting.tsx` is the switch in the settings.
-`backend/app/workflows/known_changes.py` stores findings whose class is proposed as a whole, without criteria (SMN1, alpha-globin, repeats).
+`backend/app/workflows/known_changes.py` stores findings whose class is proposed as a whole, without criteria (SMN1, alpha-globin, repeats, rearrangements).
 
 `WorkflowDefinition.input_type` names the kind of file a workflow reads: a VCF, or for `gene-copies-v1` a `GENE_RESULT` (added with
 `POST /cases/{id}/gene-copies/file` or `/entered`, checked at once). Each workflow refuses the other kind.

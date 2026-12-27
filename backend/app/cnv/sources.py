@@ -245,6 +245,15 @@ class PopulationCnv(Interval):
     counts_people: bool = False      # multiallelic site: people with this change, not alleles
 
 
+@dataclass(frozen=True)
+class PopulationBreak:
+    """A change of gnomAD without a change of the copy number."""
+    identifier: str
+    frequency: float
+    count: int | None
+    number: int | None
+
+
 class PopulationMap:
     """gnomAD structural variants (sites VCF with its index), asked with bcftools."""
 
@@ -281,6 +290,23 @@ class PopulationMap:
                          "-f", "\\t".join(self.FIELDS) + "\\n", str(self.path))
         found = [record for line in text.splitlines() if (record := _population_record(line.split("\t"), chromosome, kind)) is not None]
         return [r for r in found if r.frequency >= self.minimum_frequency and r.overlap(start, end)]
+
+
+    def similar_break(self, types: set[str], chromosome: str, position: int, other_chromosome: str, other_position: int, *, within: int) -> PopulationBreak | None:
+        """The most frequent change of these types whose two ends lie within ``within`` bases of the given ones."""
+        chosen = " || ".join(f'INFO/SVTYPE="{t}"' for t in sorted(types))
+        text = self._run("query", "-r", f"{self._chromosome(chromosome)}:{max(1, position - within)}-{position + within}", "-i", chosen, "-f",
+                         "%POS\\t%ID\\t%INFO/SVTYPE\\t%INFO/END\\t%INFO/CHR2\\t%INFO/END2\\t%INFO/AC\\t%INFO/AN\\t%INFO/AF\\n", str(self.path))
+        best = None
+        for line in text.splitlines():
+            start, identifier, kind, end, second, second_end, count, number, frequency = line.split("\t")
+            place = (chromosome_name(second), second_end) if second not in {".", ""} and second_end not in {".", ""} else (chromosome, end)
+            if abs(int(start) - position) > within or frequency in {".", ""} or (
+                    kind != "INS" and (place[0] != other_chromosome or not place[1].isdigit() or abs(int(place[1]) - other_position) > within)):
+                continue
+            found = PopulationBreak(identifier, float(frequency), _whole(count), _whole(number))
+            best = found if best is None or found.frequency > best.frequency else best
+        return best
 
 
 def _population_record(cells: list[str], chromosome: str, kind: str) -> PopulationCnv | None:
