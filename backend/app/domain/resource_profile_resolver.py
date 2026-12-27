@@ -38,6 +38,7 @@ CAPABILITY_NAMES = {
     "CLINICAL_DATABASE": "ClinVar", "PHENOTYPE_ONTOLOGY": "Human Phenotype Ontology", "ACMG_SPECIFICATION": "ACMG rules",
     "GENE_MODEL": "gene list (MANE)", "DOSAGE_SENSITIVITY": "ClinGen dosage sensitivity",
     "STRUCTURAL_POPULATION": "population frequencies of copy-number variants (gnomAD-SV)",
+    "MITOCHONDRIAL_POPULATION": "population frequencies of mitochondrial variants (gnomAD)",
 }
 
 

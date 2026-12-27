@@ -50,8 +50,9 @@ laboratory from switching today:
 | Reports to laboratory standard | Yes | Yes; with frozen resource versions; FHIR R4 Genomics export |
 | Reanalysis when sources update | Some | Yes; every resource type raises reanalysis candidates; staleness reminders |
 | Secondary findings (ACMG SF) | Yes | Yes |
-| CNV / SV interpretation | Yes | **No** |
-| Mitochondrial variants, repeat expansions | Some | **No** |
+| CNV / SV interpretation | Yes | CNV: research preview, turned off (`docs/product/COPY_NUMBER.md`); SV: **No** |
+| Mitochondrial variants | Some | Research preview, turned off (`docs/product/MITOCHONDRIAL.md`) |
+| Repeat expansions | Some | **No** |
 | Somatic / tumour (AMP/ASCO/CAP) | QCI, VarSome | No (germline product) |
 | Pharmacogenomics | Some | No |
 | LIMS / EHR integration | HL7/FHIR, APIs | REST API, FHIR export; no HL7 v2 or LIMS connectors |

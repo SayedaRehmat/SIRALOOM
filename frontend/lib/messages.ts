@@ -236,6 +236,35 @@ export type TranslationKey =
   | "cnv.decision.NO_EXON"
   | "cnv.decision.OUTSIDE_PANEL"
   | "cnv.leftOut"
+  | "mito.kind"
+  | "mito.kindHelp"
+  | "mito.facts"
+  | "mito.level"
+  | "mito.depth"
+  | "mito.effect"
+  | "mito.population"
+  | "mito.populationText"
+  | "mito.levelHelp"
+  | "mito.criteria"
+  | "mito.class"
+  | "mito.conflict"
+  | "mito.strength"
+  | "mito.none"
+  | "mito.why"
+  | "mito.save"
+  | "mito.manual"
+  | "mito.calls"
+  | "mito.limit"
+  | "mito.decision.CANDIDATE"
+  | "mito.decision.COMMON"
+  | "mito.decision.NO_GENE"
+  | "mito.decision.SYNONYMOUS"
+  | "mito.decision.LOW_LEVEL"
+  | "mito.decision.FILTERED_BY_THE_CALLER"
+  | "policies.mito"
+  | "policies.mitoHelp"
+  | "policies.mitoLevel"
+  | "dataSources.use.gnomad_mt"
   | "combined.title"
   | "combined.small"
   | "combined.aside"
@@ -5115,6 +5144,35 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "No exon or known region",
     "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
     "cnv.leftOut": "Records that were not read as a call",
+    "mito.kind": "Mitochondrial DNA",
+    "mito.kindHelp": "Reads the chrM calls of the file with their level. Sources: gnomAD mitochondrial variants and ClinVar.",
+    "mito.facts": "Mitochondrial variant",
+    "mito.level": "Level of heteroplasmy",
+    "mito.depth": "depth",
+    "mito.effect": "Effect",
+    "mito.population": "gnomAD",
+    "mito.populationText": "{a} of {n} people in nearly all copies, {b} in a part of the copies",
+    "mito.levelHelp": "The level can differ between tissues. In blood it can be lower than in muscle or urine and fall with age.",
+    "mito.criteria": "Criteria for mitochondrial DNA (ACMG/AMP 2020)",
+    "mito.class": "Class from the criteria",
+    "mito.conflict": "Criteria for and against stand side by side. The class stays uncertain until you settle it.",
+    "mito.strength": "Strength",
+    "mito.none": "No criterion yet",
+    "mito.why": "Why are the criteria changed?",
+    "mito.save": "Save criteria",
+    "mito.manual": "SIRALOOM proposes only frequency, new stops, shifts of the frame, changes of length and silent changes. Enter patients, family, functional studies and predictors yourself.",
+    "mito.calls": "Mitochondrial calls",
+    "mito.limit": "Lowest level assessed, except for disease variants known to ClinVar:",
+    "mito.decision.CANDIDATE": "Needs a decision",
+    "mito.decision.COMMON": "Common in the population",
+    "mito.decision.NO_GENE": "Outside the genes",
+    "mito.decision.SYNONYMOUS": "Protein unchanged",
+    "mito.decision.LOW_LEVEL": "Below the lowest level",
+    "mito.decision.FILTERED_BY_THE_CALLER": "Marked as doubtful by the caller",
+    "policies.mito": "Mitochondrial interpretation",
+    "policies.mitoHelp": "Off until your laboratory has validated it with its own caller and samples with known results, for each tissue you test.",
+    "policies.mitoLevel": "Lowest validated level",
+    "dataSources.use.gnomad_mt": "How often mitochondrial variants occur. Needed for mitochondrial DNA.",
     "combined.title": "Small variant and copy-number change in the same gene",
     "combined.small": "Small variant",
     "combined.aside": "considered, not reported",
@@ -7707,6 +7765,35 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
     "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
     "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "mito.kind": "DNA الميتوكوندريا",
+    "mito.kindHelp": "يقرأ استدعاءات chrM في الملف مع نسبتها. المصادر: متغيرات الميتوكوندريا في gnomAD وClinVar.",
+    "mito.facts": "متغير ميتوكوندري",
+    "mito.level": "نسبة تغاير البلازما",
+    "mito.depth": "العمق",
+    "mito.effect": "الأثر",
+    "mito.population": "gnomAD",
+    "mito.populationText": "{a} من {n} شخصًا في جميع النسخ تقريبًا، و{b} في جزء من النسخ",
+    "mito.levelHelp": "قد تختلف النسبة بين الأنسجة. وقد تكون في الدم أقل منها في العضلات أو البول وتنخفض مع العمر.",
+    "mito.criteria": "معايير DNA الميتوكوندريا (ACMG/AMP 2020)",
+    "mito.class": "التصنيف من المعايير",
+    "mito.conflict": "توجد معايير مؤيدة وأخرى معارضة. يبقى التصنيف غير محدد حتى تحسم الأمر.",
+    "mito.strength": "القوة",
+    "mito.none": "لا يوجد معيار بعد",
+    "mito.why": "لماذا تُغيَّر المعايير؟",
+    "mito.save": "حفظ المعايير",
+    "mito.manual": "يقترح SIRALOOM فقط التكرار وكودونات التوقف الجديدة وانزياحات الإطار وتغيرات الطول والتغيرات الصامتة. أدخل بنفسك المرضى والعائلة والدراسات الوظيفية وأدوات التنبؤ.",
+    "mito.calls": "استدعاءات الميتوكوندريا",
+    "mito.limit": "أدنى نسبة قُيّمت، باستثناء المتغيرات الممرضة المعروفة في ClinVar:",
+    "mito.decision.CANDIDATE": "يحتاج إلى قرار",
+    "mito.decision.COMMON": "شائع في السكان",
+    "mito.decision.NO_GENE": "خارج الجينات",
+    "mito.decision.SYNONYMOUS": "البروتين لا يتغير",
+    "mito.decision.LOW_LEVEL": "أقل من أدنى نسبة",
+    "mito.decision.FILTERED_BY_THE_CALLER": "وسمه برنامج الاستدعاء بأنه مشكوك فيه",
+    "policies.mito": "تفسير متغيرات الميتوكوندريا",
+    "policies.mitoHelp": "غير مفعّل حتى يتحقق منه مختبركم باستخدام برنامج الاستدعاء لديه وعينات معروفة النتائج، لكل نسيج تفحصونه.",
+    "policies.mitoLevel": "أدنى نسبة تم التحقق منها",
+    "dataSources.use.gnomad_mt": "مدى تكرار متغيرات الميتوكوندريا. مطلوب لتحليل DNA الميتوكوندريا.",
     "combined.title": "متغير صغير وتغير في عدد النسخ في الجين نفسه",
     "combined.small": "المتغير الصغير",
     "combined.aside": "نُظر فيه ولن يُدرج",

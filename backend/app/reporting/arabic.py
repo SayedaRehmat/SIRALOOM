@@ -80,6 +80,15 @@ TEXTS = {
         "فقد وزيادة في عدد النسخ من ملف VCF. اقتُرحت نقاط ACMG/ClinGen 2020 (PMID 31690835) لمحتوى الجينات والحساسية المثبتة للجرعة وعدد الجينات والتغير الشائع في السكان من إصدارات البيانات المذكورة؛ وأدخل المراجع نقاط الحالات المنشورة والعائلة وقرر التصنيف.",
     "Copy-number interpretation": "تفسير تغيرات عدد النسخ",
     "Findings in the same gene": "نتائج في الجين نفسه", "Small variant": "المتغير الصغير", "Copy-number change": "تغير عدد النسخ", "Together": "معًا",
+    "Mitochondrial DNA interpretation": "تفسير DNA الميتوكوندريا",
+    "HGVS m.:": "HGVS m.:",
+    "Protein change:": "تغير البروتين:",
+    "Level of heteroplasmy:": "نسبة تغاير البلازما:",
+    "Measured in:": "قيست في:",
+    "The level can differ between tissues and change with age. A low level in blood does not exclude a high level in muscle or brain.": "قد تختلف النسبة بين الأنسجة وتتغير مع العمر. ولا تستبعد النسبة المنخفضة في الدم نسبة مرتفعة في العضلات أو الدماغ.",
+    "Criteria": "المعايير", "No criterion is met": "لم يتحقق أي معيار",
+    "not stated in the file": "غير مذكورة في الملف",
+    "Small variants of the mitochondrial genome (reference NC_012920.1) from VCF, with the level of heteroplasmy given by the variant caller. The ACMG/AMP criteria for mitochondrial DNA of 2020 (PMID 32906214, ClinGen GN015) for frequency, new stops, shifts of the reading frame and silent changes were proposed from the data versions listed; all other criteria were entered by the reviewer, who decided on the class.": "متغيرات صغيرة في جينوم الميتوكوندريا (المرجع NC_012920.1) من ملف VCF، مع نسبة تغاير البلازما التي ذكرها برنامج استدعاء المتغيرات. اقتُرحت معايير ACMG/AMP الخاصة بـ DNA الميتوكوندريا لعام 2020 (PMID 32906214، ClinGen GN015) للتكرار وكودونات التوقف الجديدة وانزياحات إطار القراءة والتغيرات الصامتة من إصدارات البيانات المذكورة؛ وأدخل المراجع جميع المعايير الأخرى وقرر التصنيف.",
     "Further analyses in this report": "تحاليل أخرى في هذا التقرير", "SNV and indel interpretation": "تفسير متغيرات SNV وindel",
     "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
@@ -114,7 +123,7 @@ ORIGINS = {
     "present in the mother; no genotype for the father": "موجود لدى الأم؛ لا يوجد نمط جيني للأب",
     "present in the father; no genotype for the mother": "موجود لدى الأب؛ لا يوجد نمط جيني للأم",
 }
-_ZYGOSITY = {"Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Not recorded": "غير مسجل"}
+_ZYGOSITY = {"Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Homoplasmic": "متجانس البلازما", "Heteroplasmic": "متغاير البلازما", "Not recorded": "غير مسجل"}
 _INHERITANCE = {"Autosomal dominant": "وراثة جسمية سائدة", "Autosomal recessive": "وراثة جسمية متنحية", "X-linked": "مرتبط بالكروموسوم X",
                 "Mitochondrial": "وراثة ميتوكوندرية"}
 
@@ -191,6 +200,9 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (r"(Target|Genome) bases read (\d+)× or more \(%\)",
      lambda m: f"نسبة قواعد {'المنطقة المستهدفة' if m[1] == 'Target' else 'الجينوم'} المقروءة {m[2]}× أو أكثر (%)"),
     (rf"({'|'.join(_GATE)}) · (.+)", lambda m: f"{_GATE[m[1]]} · {m[2]}"),
+    (r"(\S+) \(read depth (\d+)\)", lambda m: f"{m[1]} (عمق القراءة {m[2]})"),
+    (r"(\d+) of (\d+) people in nearly all copies, (\d+) in a part of the copies \(gnomAD\)",
+     lambda m: f"{m[1]} من {m[2]} شخصًا في جميع النسخ تقريبًا، و{m[3]} في جزء من النسخ (gnomAD)"),
     (r"Genes examined \((\d+)\):", lambda m: f"الجينات المفحوصة ({m[1]}):"),
     (r"Laboratory director: (.+)", lambda m: f"مدير المختبر: {m[1]}"),
     (rf"(.*?)Interpretation software: SIRALOOM · Report schema (\S+) · Report version (\d+) · Generated ({_TIME})",
@@ -199,6 +211,18 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"Mitochondrial variants below a level of (\S+) were assessed only when ClinVar lists them as disease-causing\.", r"قُيّمت متغيرات الميتوكوندريا التي تقل نسبتها عن \1 فقط عندما يدرجها ClinVar كمسببة للمرض."),
+    (r"(\d+) mitochondrial variant\(s\) that are common in the population were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأنها شائعة في السكان."),
+    (r"(\d+) mitochondrial variant\(s\) outside the genes were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأنها خارج الجينات."),
+    (r"(\d+) mitochondrial variant\(s\) that do not change the protein were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأنها لا تغيّر البروتين."),
+    (r"(\d+) mitochondrial variant\(s\) below this level were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأن نسبتها أقل من هذا الحد."),
+    (r"(\d+) mitochondrial variant\(s\) that the caller marked as doubtful were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأن برنامج الاستدعاء وسمها بأنها مشكوك فيها."),
+    (r"(\d+) mitochondrial record\(s\) could not be read \(large deletions, or another reference sequence\) and were not assessed\.", r"تعذرت قراءة \1 من سجلات الميتوكوندريا (حذف كبير أو تسلسل مرجعي آخر) ولم تُقيَّم."),
+    (r"SIRALOOM starts from the mitochondrial calls in the VCF\.", r"يبدأ SIRALOOM من استدعاءات الميتوكوندريا في ملف VCF."),
+    (r"Large deletions and duplications of mitochondrial DNA were not analyzed, and mitochondrial disease can also be caused by genes of the cell nucleus\.", r"لم تُحلَّل عمليات الحذف والتضاعف الكبيرة في DNA الميتوكوندريا، وقد تسبب جينات نواة الخلية أيضًا أمراض الميتوكوندريا."),
+    (r"The level applies to the tissue examined; in blood it can be lower than in the affected tissue or not detectable\.", r"تخص النسبة النسيج المفحوص؛ وقد تكون في الدم أقل منها في النسيج المصاب أو غير قابلة للكشف."),
+    (r"At low levels, copies of mitochondrial DNA in the cell nucleus can look like a variant\.", r"عند النسب المنخفضة قد تبدو نسخ DNA الميتوكوندريا الموجودة في نواة الخلية كأنها متغير."),
+    (r"The haplogroup of the patient was not determined\.", r"لم تُحدَّد المجموعة الفردانية للمريض."),
     (r"(\d+) copy-number call\(s\) that are common in the population were not assessed further\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأنها شائعة في السكان."),
     (r"(\d+) copy-number call\(s\) without an exon or a region known for dosage effects were not assessed further\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأنها لا تشمل إكسونًا ولا منطقة معروفة بتأثير الجرعة."),
     (r"(\d+) copy-number call\(s\) outside the selected gene panels were not assessed\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأنها خارج لوحات الجينات المختارة."),

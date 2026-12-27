@@ -75,6 +75,13 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
 
             components.append(_component("81290-9", "Genomic DNA change (gHGVS)", _text(name(finding))))
             place = place_text(finding)
+        if finding.get("mito"):
+            mito = finding["mito"]
+            place = mito.get("hgvs_g")
+            components.append(_component("81290-9", "Genomic DNA change (gHGVS)", _text(place)))
+            if mito.get("level") is not None:
+                components.append(_component("81258-6", "Sample variant allelic frequency", {"valueQuantity": {
+                    "value": round(mito["level"], 4), "unit": "relative frequency of a particular allele in the specimen", "system": "http://unitsofmeasure.org", "code": "1"}}))
         components.append(_component("81252-9", "Discrete genetic variant", _text(place or
             f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
             f"{genomic.get('reference')}>{genomic.get('alternate')}")))

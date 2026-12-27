@@ -55,7 +55,9 @@ def _paths(value: Any, key: str = "") -> list[tuple[str, str]]:
     return []
 
 
-def _needs_index(path: str) -> bool:
+def _needs_index(path: str, resource=None) -> bool:
+    if getattr(resource, "provider", None) == "GNOMAD_MT":
+        return False   # small, and read whole
     return path.endswith(INDEXED_SUFFIXES)
 
 
@@ -80,7 +82,7 @@ def resource_file_issues(resource) -> list[str]:
             problems.append(f"{key or 'file'} missing: {path}")
         elif not _readable(Path(path)):
             problems.append(f"{key or 'file'} not readable by the analysis worker: {path}")
-        elif _needs_index(path) and not any(Path(path + s).exists() for s in (".tbi", ".csi")):
+        elif _needs_index(path, resource) and not any(Path(path + s).exists() for s in (".tbi", ".csi")):
             problems.append(f"index (.tbi/.csi) missing for {path}")
     toolchain = _toolchain(resource)
     if str(resource.provider or "").upper() == "EXOMISER" and toolchain.get("data_directory"):
@@ -158,7 +160,7 @@ def resource_data_issues(resource) -> list[str]:
         return []
     if not Path(location).exists():
         return [f"location missing: {location}"]
-    if _needs_index(location) and not any(Path(location + s).exists() for s in (".tbi", ".csi")):
+    if _needs_index(location, resource) and not any(Path(location + s).exists() for s in (".tbi", ".csi")):
         return [f"index (.tbi/.csi) missing for {location}"]
     return []
 

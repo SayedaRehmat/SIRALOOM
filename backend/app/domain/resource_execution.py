@@ -116,7 +116,7 @@ def resolve_resource_execution(
 PROFILE_STEP_CAPABILITIES: dict[str, set[str]] = {
     "normalize": {"REFERENCE_PACKAGE"},
     "annotate": {"ANNOTATION_ENGINE", "GENE_MODEL"},
-    "population": {"POPULATION", "POPULATION_SECONDARY", "STRUCTURAL_POPULATION"},
+    "population": {"POPULATION", "POPULATION_SECONDARY", "STRUCTURAL_POPULATION", "MITOCHONDRIAL_POPULATION"},
     "build_evidence": {
         "CLINICAL_DATABASE",
         "CLINGEN_VARIANT_ASSERTION",

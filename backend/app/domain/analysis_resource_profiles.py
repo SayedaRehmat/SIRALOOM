@@ -28,6 +28,7 @@ from backend.app.domain.resource_capabilities import (
     POPULATION_SECONDARY,
     REFERENCE_PACKAGE,
     SPLICING_PREDICTOR,
+    MITOCHONDRIAL_POPULATION,
     STRUCTURAL_POPULATION,
 )
 
@@ -157,6 +158,18 @@ ANALYSIS_RESOURCE_PROFILES: Final[dict[str, AnalysisResourceProfile]] = {
             ProfileResourceRequirement(STRUCTURAL_POPULATION, False, ("GNOMAD_SV",)),
         ),
         description="Copy-number interpretation profile for GRCh38.",
+    ),
+    "MITO_GRCh38_STANDARD": AnalysisResourceProfile(
+        profile_id="MITO_GRCh38_STANDARD",
+        version="1",
+        assay_scope="MITOCHONDRIAL",
+        genome_build="GRCh38",
+        requirements=(
+            ProfileResourceRequirement(MITOCHONDRIAL_POPULATION, True, ("GNOMAD_MT",)),
+            # Required here: known disease variants are assessed whatever their level or frequency.
+            ProfileResourceRequirement(CLINICAL_DATABASE, True, ("CLINVAR",)),
+        ),
+        description="Mitochondrial DNA interpretation profile for GRCh38.",
     ),
 }
 

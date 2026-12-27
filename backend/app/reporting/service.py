@@ -5,7 +5,7 @@ import hashlib
 import html
 import json
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -810,7 +810,14 @@ def _set_aside_disclosure(db: Session, analysis_id) -> str:
                "each was decided on its own." if known else ""))
 
 
-def _excluded_record_disclosure(db: Session, analysis_id) -> str:
+def _interpreted_elsewhere(analysis: Analysis, joined: Sequence[Analysis]) -> set[str]:
+    """Kinds of record of this file that another analysis in the same report interprets."""
+    same_file = [a for a in joined if (a.configuration or {}).get("input_artifact_id") == (analysis.configuration or {}).get("input_artifact_id")]
+    kinds = {c for a in same_file for c in recorded_workflow(a.workflow_id).variant_classes}
+    return {code for code, kind in (("COPY_NUMBER", "CNV"), ("MITOCHONDRIAL", "MITOCHONDRIAL_VARIANT")) if kind in kinds}
+
+
+def _excluded_record_disclosure(db: Session, analysis_id, elsewhere: Collection[str] = ()) -> str:
     """Records set aside rather than interpreted: named in the report so absence is never implied."""
     steps = {
         step.step_id: step.metadata_json or {}
@@ -827,6 +834,11 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
         from backend.app.cnv.scope import disclosure
 
         parts.append(disclosure(db, analysis_id, left_out))
+    left_out = (steps.get("normalize") or {}).get("mito_left_out")
+    if left_out is not None:
+        from backend.app.mito.scope import disclosure as mito_disclosure
+
+        parts.append(mito_disclosure(db, analysis_id, left_out, (steps.get("population") or {}).get("minimum_level")))
     unreadable_records = sum(
         int(((steps.get(step) or {}).get(key) or {}).get("set_aside_count") or 0)
         for step, key in (("validate_input", "record_sieve"), ("normalize", "record_sieve_reference"))
@@ -846,7 +858,7 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
     from backend.app.domain.predictor_coverage import disclosure as predictor_disclosure
 
     disposition = record_disposition(db, analysis_id)
-    outside = [g for g in disposition["groups"] if g.get("named_in_report")]
+    outside = [g for g in disposition["groups"] if g.get("named_in_report") and g["code"] not in elsewhere]
     if outside:
         parts.append(
             " The file also holds " + ", ".join(f"{g['count']} {g['text']}" for g in outside)
@@ -1064,6 +1076,10 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             from backend.app.cnv.report import facts as cnv_facts
 
             finding["cnv"] = cnv_facts(db, analysis.id, variant, normalized)
+        if variant.variant_class == "MITOCHONDRIAL":
+            from backend.app.mito.report import facts as mito_facts
+
+            finding["mito"] = mito_facts(db, analysis.id, variant, normalized)
         finding["annotations"] = annotations
         finding["acmg_applied_criteria"] = [a.get("criterion") for a in finding["acmg_assessment_snapshot"] if a.get("criterion")]
         finding["interpretation"] = _finding_interpretation(cls, finding["review_history"])
@@ -1214,7 +1230,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "and applicable quality/regulatory controls."
             + _moved_build_disclosure(db, analysis)
             + _set_aside_disclosure(db, analysis.id)
-            + _excluded_record_disclosure(db, analysis.id)
+            + _excluded_record_disclosure(db, analysis.id, _interpreted_elsewhere(analysis, joined))
         ),
         "recommendations": case.clinical_context.get("recommendations"),
         "references": case.clinical_context.get("references", []),
@@ -1341,6 +1357,13 @@ def _html_document(content: dict[str, Any]) -> str:
 
             findings_html.append(finding_html(finding, title=f"{g} — {cls}", zygosity=zygosity_text, conditions=conditions_text,
                                               interpretation_html=interpretation_html + _confirmation_html(finding.get("confirmation_context")), humanize=_humanize))
+            continue
+        if finding.get("mito"):
+            from backend.app.mito.report import finding_html as mito_html
+
+            specimen = next((p.get("specimen") for p in content.get("joined_analyses") or [] if p.get("analysis_id") == finding.get("analysis_id")), content.get("specimen"))
+            findings_html.append(mito_html(finding, title=f"{g} — {cls}", specimen=_specimen_line(specimen), conditions=conditions_text, humanize=_humanize,
+                                           interpretation_html=interpretation_html + _confirmation_html(finding.get("confirmation_context"))))
             continue
         pop_rows = "".join(
             f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(_frequency_text(p['allele_frequency']))}</td><td>{html.escape(_humanize(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
@@ -1710,7 +1733,7 @@ def _criterion_row(criterion: dict, applied_ids: set[str]) -> str:
 ZYGOSITY_LABELS = {"HOMOZYGOUS_ALTERNATE": "Homozygous", "HAPLOID_ALTERNATE": "Hemizygous",
                    "MULTIPLE_ALTERNATE_ALLELES": "Heterozygous, with a different change on the other copy",
                    "HETEROZYGOUS": "Heterozygous", "HOMOZYGOUS": "Homozygous", "HOMOZYGOUS_ALT": "Homozygous",
-                   "HEMIZYGOUS": "Hemizygous", "HET": "Heterozygous", "HOM": "Homozygous", "HEMI": "Hemizygous"}
+                   "HEMIZYGOUS": "Hemizygous", "HOMOPLASMIC": "Homoplasmic", "HETEROPLASMIC": "Heteroplasmic", "HET": "Heterozygous", "HOM": "Homozygous", "HEMI": "Hemizygous"}
 
 
 def _zygosity_text(finding: dict) -> str:

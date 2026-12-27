@@ -23,6 +23,7 @@ import { CallerAcceptance } from "./caller-acceptance";
 import { FindingsNotice } from "./findings-notice";
 import { VariantTable } from "./variant-table";
 import { CnvCalls } from "./cnv-calls";
+import { MitoCalls } from "./mito-calls";
 import { uiLocale } from "../lib/locale";
 
 type Step = {
@@ -283,6 +284,9 @@ const linkedEvidence = (item: any): string[] => {
   return [];
 };
 
+/** The kinds of analysis: version of the program and, where only one fits, the data profile. */
+const LANES = { "variant-v1": { version: "2.1", profile: null }, "cnv-v1": { version: "1", profile: "CNV_GRCh38_STANDARD" }, "mito-v1": { version: "1", profile: "MITO_GRCh38_STANDARD" } } as const;
+
 export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const show = (...views: WorkspaceView[]) => view === "all" || views.includes(view);
   const { label: prettyStatus, say } = useLanguage();
@@ -303,7 +307,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [resourceProfileId, setResourceProfileId] = useState("");   // empty until a person or the order has chosen
   const [toolchainProfileId, setToolchainProfileId] = useState("");
   const [cnvOffered, setCnvOffered] = useState(false);
-  const [analysisKind, setAnalysisKind] = useState<"variant-v1" | "cnv-v1">("variant-v1");
+  const [analysisKind, setAnalysisKind] = useState<keyof typeof LANES>("variant-v1");
+  const [mitoOffered, setMitoOffered] = useState(false);
+  useEffect(() => { apiFetch("/mito/availability").then((a: any) => setMitoOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setMitoOffered(false)); }, []);
   useEffect(() => { apiFetch("/cnv/availability").then((a: any) => setCnvOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setCnvOffered(false)); }, []);
   const [toolchainProfiles, setToolchainProfiles] = useState<ToolchainProfile[]>([]);
   const [toolchainProfilesUnavailable, setToolchainProfilesUnavailable] = useState(false);
@@ -910,7 +916,6 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     }
     setBusy(true);
     setMessage("");
-    const cnv = cnvOffered && fileBuild === "GRCh38" && analysisKind === "cnv-v1";
     try {
       const created = await apiFetch(`/cases/${caseId}/analyses`, {
         method: "POST",
@@ -919,10 +924,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           input_artifact_id: artifactId,
           assay_id: usedAssayId || null,
           analysis_type: "VARIANT_INTERPRETATION",
-          workflow_id: cnv ? "cnv-v1" : "variant-v1",
-          workflow_version: cnv ? "1" : "2.1",
+          workflow_id: usedKind,
+          workflow_version: LANES[usedKind].version,
           reference_build: fileBuild,
-          resource_profile_id: cnv ? "CNV_GRCh38_STANDARD" : fileProfile,
+          resource_profile_id: LANES[usedKind].profile ?? fileProfile,
           ...(toolchainProfileId ? { toolchain_profile_id: toolchainProfileId } : {}),
         }),
       });
@@ -1323,6 +1328,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
   // The file says which genome version it holds (GRCh37 uploads are moved to GRCh38); a person cannot choose another one here.
   const fileBuild = String(inputFiles.find(item => item.artifact_id === artifactId)?.genome_build ?? "GRCh38");
+  const usedKind = fileBuild === "GRCh38" && (analysisKind === "cnv-v1" ? cnvOffered : mitoOffered) ? analysisKind : "variant-v1";
   // Nobody has chosen the test yet: a file with more than a million variants is a genome, and its quality limits are those of a genome.
   const fileRecords = Number((inputFiles.find(item => item.artifact_id === artifactId)?.metadata as any)?.validation?.record_count ?? 0);
   const fileProfile = fileBuild === "GRCh37" ? "WES_GRCh37_STANDARD" : (resourceProfileId || (fileRecords > 1_000_000 ? "WGS_GRCh38_STANDARD" : "")) === "WGS_GRCh38_STANDARD" ? "WGS_GRCh38_STANDARD" : "WES_GRCh38_STANDARD";
@@ -1461,13 +1467,13 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               ))}
             </select>
           </label>
-          {cnvOffered && fileBuild === "GRCh38" && <label>{t("cnv.kind")}
+          {(cnvOffered || mitoOffered) && fileBuild === "GRCh38" && <label>{t("cnv.kind")}
             <select value={analysisKind} onChange={(e) => setAnalysisKind(e.target.value as typeof analysisKind)}>
-              <option value="variant-v1">{t("cnv.kindSmall")}</option><option value="cnv-v1">{t("cnv.kindCnv")}</option>
+              <option value="variant-v1">{t("cnv.kindSmall")}</option>{cnvOffered && <option value="cnv-v1">{t("cnv.kindCnv")}</option>}{mitoOffered && <option value="mito-v1">{t("mito.kind")}</option>}
             </select>
-            {analysisKind === "cnv-v1" && <small>{t("cnv.kindHelp")}</small>}
+            {usedKind === "cnv-v1" && <small>{t("cnv.kindHelp")}</small>}{usedKind === "mito-v1" && <small>{t("mito.kindHelp")}</small>}
           </label>}
-          {!(cnvOffered && fileBuild === "GRCh38" && analysisKind === "cnv-v1") && <label>{t("workspace.analysisProfile")}
+          {usedKind === "variant-v1" && <label>{t("workspace.analysisProfile")}
             <select value={fileProfile} onChange={(e) => setResourceProfileId(e.target.value)}>
               {fileBuild === "GRCh37" ? <option value="WES_GRCh37_STANDARD">{t("workspace.profileWes37")}</option> : <>
                 <option value="WES_GRCh38_STANDARD">{t("workspace.profileWes38")}</option>
@@ -1617,7 +1623,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
 
       {show("variants") && analysis?.workflow_id === "cnv-v1" && <CnvCalls analysisId={analysisId} selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
-      {show("variants") && analysis?.workflow_id !== "cnv-v1" && <VariantTable fetchPage={fetchVariantPage}
+      {show("variants") && analysis?.workflow_id === "mito-v1" && <MitoCalls analysisId={analysisId} selectedId={selectedVariantId} onSelect={setSelectedVariantId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && !["cnv-v1", "mito-v1"].includes(analysis?.workflow_id ?? "") && <VariantTable fetchPage={fetchVariantPage}
         refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
         selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         onDownload={(format) => { if (!analysisId) return; setMessage(t("workspace.fileBeingMade")); void downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`).then((saved) => { if (saved) setMessage(""); }); }} />}

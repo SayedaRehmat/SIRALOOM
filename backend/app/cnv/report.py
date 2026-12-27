@@ -5,7 +5,8 @@ import html
 from uuid import UUID
 
 from backend.app.cnv import points
-from backend.app.cnv.review import _rows, entry_of, kind_of
+from backend.app.cnv.review import entry_of, kind_of
+from backend.app.review.entries import rows
 
 GENES_SHOWN = 40
 
@@ -15,7 +16,7 @@ def facts(db, analysis_id: UUID, variant, normalized: dict) -> dict:
     cnv = normalized.get("cnv") or {}
     kind = kind_of(variant)
     texts = points.CRITERIA[kind]
-    entries = [e for e in map(entry_of, _rows(db, analysis_id, variant.id)) if e is not None]
+    entries = [e for e in map(entry_of, rows(db, analysis_id, variant.id)) if e is not None]
     score = points.score(kind, [(e["code"], e["points"]) for e in entries])
     return {
         "kind": kind, "end": variant.end_position, "length": variant.end_position - variant.position + 1, "copy_number": cnv.get("copy_number"),

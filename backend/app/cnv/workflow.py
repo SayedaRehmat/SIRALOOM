@@ -8,13 +8,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import shutil
 from collections import Counter
 from datetime import datetime, timezone
-from pathlib import Path
 from uuid import UUID, uuid4, uuid5
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from backend.app.cnv import points
 from backend.app.cnv.calls import CnvCall, read_calls
@@ -23,28 +21,22 @@ from backend.app.cnv.knowledge import Knowledge, load
 from backend.app.cnv.scope import in_panel
 from backend.app.cnv.sources import SourceError
 from backend.app.domain.candidate_scope import case_scope_panel_genes
-from backend.app.domain.clinical_input_snapshot import capture_or_reuse_case_clinical_input_snapshot
-from backend.app.domain.enums import AnalysisStatus, StepStatus
-from backend.app.domain.profile_runtime_resources import ProfileRuntimeResourceError
 from backend.app.domain.variant_identity import span_canonical_key, stable_variant_uuid
 from backend.app.domain.variant_manifest import partition_span
 from backend.app.infrastructure.db.bulk import chunks
-from backend.app.infrastructure.db.connection_loss import raise_if_database_lost
 from backend.app.infrastructure.db.models import (
     ACMGAssessment,
     Analysis,
     AnalysisPartition,
     Annotation,
-    Artifact,
-    Case,
     Classification,
     Evidence,
     PopulationObservation,
     Variant,
 )
+from backend.app.workflows import lane
 
 PROVIDER, PROVIDER_VERSION = "SIRALOOM CNV", "1"
-STEPS = ("validate_input", "normalize", "annotate", "population", "build_evidence", "acmg_assessment")
 REFSEQ = {**{str(n): f"NC_{n:06d}" for n in range(1, 23)}, "X": "NC_000023", "Y": "NC_000024"}
 REFSEQ_38 = {"1": 11, "2": 12, "3": 12, "4": 12, "5": 10, "6": 12, "7": 14, "8": 11, "9": 12, "10": 11, "11": 10, "12": 12, "13": 11,
              "14": 9, "15": 10, "16": 10, "17": 11, "18": 10, "19": 10, "20": 11, "21": 9, "22": 11, "X": 11, "Y": 10}
@@ -81,92 +73,42 @@ def candidate_reason(found: Evaluation) -> str:
 
 
 def run_cnv_analysis(analysis_id: UUID) -> None:
-    from backend.app.domain.storage_profiles import artifact_store_for_organization
-    from backend.app.infrastructure.audit.service import AuditService
-    from backend.app.infrastructure.db.session import SessionLocal
-    from backend.app.platform.license import require_license_for_work
-    from backend.app.workflows import variant as shared
-
-    db = SessionLocal()
-    temporary: list[Path] = [shared.analysis_scratch_dir(analysis_id)]
-    try:
-        analysis = db.get(Analysis, analysis_id)
-        if analysis is None:
-            raise RuntimeError(f"Analysis not found: {analysis_id}")
-        require_license_for_work("germline-cnv-interpretation", analysis.created_at)
-        case = db.get(Case, analysis.case_id)
-        audit = AuditService(db)
-        shared.ensure_steps(db, analysis_id)
-        if shared._step(db, analysis_id, "acmg_assessment").status != StepStatus.SUCCEEDED:
-            try:
-                _compute(db, analysis, case, audit, temporary, shared)
-            except (SourceError, ProfileRuntimeResourceError, ValueError) as exc:
-                db.rollback()
-                shared._record_unexpected_failure(db, analysis_id, exc)
-                return
-        shared.run_human_stages(db, analysis=analysis, artifacts=artifact_store_for_organization(db, organization_id=case.organization_id),
-                                audit=audit)
-    except shared.AnalysisCancelled:
-        shared.record_cancellation(db, analysis_id)
-    except shared.TransientWorkflowError:
-        db.rollback()
-        raise
-    except Exception as exc:
-        raise_if_database_lost(exc)
-        db.rollback()
-        shared._record_unexpected_failure(db, analysis_id, exc)
-        raise
-    finally:
-        db.close()
-        for path in temporary:
-            shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
+    lane.run(analysis_id, module_id="germline-cnv-interpretation", compute=_compute, refusals=(SourceError,))
 
 
-def _compute(db, analysis: Analysis, case: Case, audit, temporary: list[Path], shared) -> None:
-    step = {name: shared._step(db, analysis.id, name) for name in STEPS}
-
-    shared.mark_step(db, step["validate_input"], StepStatus.RUNNING)
-    artifact = db.get(Artifact, UUID(str(analysis.configuration["input_artifact_id"])))
-    if artifact is None or artifact.case_id != analysis.case_id:
-        raise ValueError("The input file of this analysis is missing or belongs to another case")
+def _compute(run: lane.Lane) -> None:
+    db, analysis = run.db, run.analysis
+    path = run.input_file()
     if analysis.reference_build != "GRCh38":
         raise ValueError("Copy-number interpretation is available for GRCh38 only")
-    path = shared._materialize_artifact_for_worker(db, artifact, temporary)
-    shared.mark_step(db, step["validate_input"], StepStatus.SUCCEEDED, metadata={"next_step": "normalize"})
 
-    def start(name: str, after: str) -> None:
-        if step[after].status == StepStatus.RUNNING:
-            shared.mark_step(db, step[after], StepStatus.SUCCEEDED)
-        shared.mark_step(db, step[name], StepStatus.RUNNING)
-
-    start("normalize", "validate_input")
+    run.start("normalize")
     left_out: Counter = Counter()
-    sex = ((case.clinical_context or {}).get("patient") or {}).get("sex")
+    sex = ((run.case.clinical_context or {}).get("patient") or {}).get("sex")
     calls: dict[str, CnvCall] = {}
-    for call in read_calls(path, sample=str(analysis.configuration["vcf_sample_name"]), sex=sex, left_out=left_out):
+    for call in read_calls(path, sample=run.sample, sex=sex, left_out=left_out):
         key = span_canonical_key(analysis.reference_build, call.chromosome, call.start, call.end, call.alternate)
         if key in calls:
             left_out["REPEATED_RECORD"] += 1
         else:
             calls[key] = call
 
-    start("annotate", "normalize")
+    run.start("annotate")
     knowledge = load(db, analysis.id)
-    start("population", "annotate")
+    run.start("population")
     found: dict[str, Evaluation] = {}
     for number, (key, call) in enumerate(calls.items()):
         if number % 50 == 0:
-            shared._raise_if_cancel_requested(db, analysis.id)
+            run.check_cancelled()
         records = knowledge.population.overlapping(call.chromosome, call.start, call.end, call.kind) if knowledge.population else None
         found[key] = evaluate(call, genes=knowledge.genes, dosage=knowledge.dosage, population=records)
 
-    start("build_evidence", "population")
-    # The clinical data as they are now: the report is written with them, also when they change later.
-    capture_or_reuse_case_clinical_input_snapshot(db, analysis, step["build_evidence"])
-    start("acmg_assessment", "build_evidence")
+    run.start("build_evidence")
+    run.start("acmg_assessment")
     reasons = Counter(candidate_reason(e) for e in found.values())
+    run.clear()
     _store(db, analysis, calls, found, knowledge)
-    done = {
+    run.finish({
         "normalize": {"partition_count": 1 if calls else 0, "record_count": len(calls), "cnv_left_out": dict(sorted(left_out.items())),
                       "losses": sum(c.kind == points.LOSS for c in calls.values()), "gains": sum(c.kind == points.GAIN for c in calls.values()),
                       "patient_sex": sex},
@@ -174,24 +116,12 @@ def _compute(db, analysis: Analysis, case: Case, audit, temporary: list[Path], s
         "population": {"source_installed": knowledge.population is not None, "common_frequency": COMMON_FREQUENCY},
         "build_evidence": {"candidates": dict(reasons)},
         "acmg_assessment": {"framework": f"{points.FRAMEWORK} {points.FRAMEWORK_VERSION}", "next_step": "review"},
-    }
-    now = datetime.now(timezone.utc)
-    for name, metadata in done.items():
-        row = step[name]
-        row.status, row.completed_at, row.updated_at, row.last_heartbeat = StepStatus.SUCCEEDED, now, now, now
-        row.error_code = row.error_message = None
-        row.metadata_json = {**(row.metadata_json or {}), **metadata}
-    analysis.status = AnalysisStatus.RUNNING
-    audit.record(event_type="CNV_POINTS_PROPOSED", case_id=analysis.case_id, analysis_id=analysis.id, actor_type="SERVICE", actor_id=PROVIDER,
-                 payload={"calls": len(calls), "left_out": dict(left_out), "candidates": dict(reasons)})
-    db.commit()
+    })
+    run.audit.record(event_type="CNV_POINTS_PROPOSED", case_id=analysis.case_id, analysis_id=analysis.id, actor_type="SERVICE", actor_id=PROVIDER,
+                     payload={"calls": len(calls), "left_out": dict(left_out), "candidates": dict(reasons)})
 
 
 def _store(db, analysis: Analysis, calls: dict[str, CnvCall], found: dict[str, Evaluation], knowledge: Knowledge) -> None:
-    # What an interrupted earlier attempt may have left; a person cannot have decided anything before this step ends.
-    for model in (Classification, ACMGAssessment, Evidence, PopulationObservation, Annotation):
-        db.execute(delete(model).where(model.analysis_id == analysis.id))
-    db.execute(delete(AnalysisPartition).where(AnalysisPartition.analysis_id == analysis.id, AnalysisPartition.step_id == "normalize"))
     if not calls:
         return
     panel = case_scope_panel_genes(db, analysis)
@@ -269,7 +199,7 @@ def _propose(db, analysis: Analysis, variant_id: UUID, call: CnvCall, evaluation
         id=uuid4(), variant_id=variant_id, analysis_id=analysis.id, framework_name=points.FRAMEWORK, framework_version=points.FRAMEWORK_VERSION,
         specification_provider="ACMG/ClinGen", specification_id="PMID:31690835", specification_version="2020", result=score.result,
         criterion_ids=[str(a.id) for a in assessments], state="PROPOSED", review_status="NOT_STARTED", version=1, review_version=0,
-        metadata_json={"decision_mode": "CNV_POINTS", "cnv_kind": call.kind, "points": score.total}))
+        metadata_json={"decision_mode": "CNV_POINTS", "cnv_kind": call.kind, "total": score.total}))
 
 
 def _variant_ids(db, build: str, calls: dict[str, CnvCall]) -> dict[str, UUID]:

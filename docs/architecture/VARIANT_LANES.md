@@ -1,7 +1,8 @@
 # Several kinds of variants in one case
 
-Workflows: `variant-v1` (SNV and indel) and `cnv-v1` (copy number, turned off until a laboratory has validated it; see
-`docs/product/COPY_NUMBER.md`). Mitochondrial, repeat-expansion and balanced structural variants are not interpreted.
+Workflows: `variant-v1` (SNV and indel), `cnv-v1` (copy number, `docs/product/COPY_NUMBER.md`) and `mito-v1` (mitochondrial DNA,
+`docs/product/MITOCHONDRIAL.md`). The last two are turned off until a laboratory has validated them. Repeat-expansion and balanced
+structural variants are not interpreted.
 
 Each kind of variant is a workflow of its own beside the SNV/indel workflow. A case can have one analysis of each kind;
 they are reviewed separately and stand together in one signed report.
@@ -25,6 +26,11 @@ they are reviewed separately and stand together in one signed report.
 - A new report cannot replace a signed one and leave out a kind of analysis that the signed one has.
 
 A report about one analysis has the same content as before.
+
+## Shared parts for a new kind
+
+`backend/app/workflows/lane.py` runs a workflow in one transaction and hands over to people; `backend/app/review/entries.py` saves the
+reviewer's criteria, keeps the history and derives the class; `frontend/components/lane-setting.tsx` is the switch in the settings.
 
 ## What a new kind of variant still has to bring
 

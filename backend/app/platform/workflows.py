@@ -10,7 +10,9 @@ from dataclasses import dataclass
 from importlib import import_module
 from uuid import UUID
 
-from backend.app.platform.modules import GERMLINE_CNV_INTERPRETATION, GERMLINE_VARIANT_INTERPRETATION
+from backend.app.platform.modules import (
+    GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_VARIANT_INTERPRETATION,
+)
 
 # In the order they are named in a report.
 VARIANT_CLASSES = {
@@ -30,6 +32,7 @@ class WorkflowDefinition:
     limitations: str
     resource_profile_id: str | None = None   # the only data profile this workflow can run with
     needs_activation: str | None = None      # laboratory policy that turns it on after the laboratory's own validation
+    uses_gene_panel: bool = True             # False: everything is interpreted, whatever panel the case has
 
     def __post_init__(self) -> None:
         unknown = set(self.variant_classes) - set(VARIANT_CLASSES)
@@ -74,7 +77,31 @@ CNV_WORKFLOW = WorkflowDefinition(
     needs_activation="CNV_INTERPRETATION",
 )
 
-WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW)}
+MITO_WORKFLOW = WorkflowDefinition(
+    id="mito-v1",
+    module_id=GERMLINE_MITOCHONDRIAL_INTERPRETATION.id,
+    name="Mitochondrial DNA interpretation",
+    variant_classes=("MITOCHONDRIAL_VARIANT",),
+    runner="backend.app.mito.workflow:run_mito_analysis",
+    methodology=(
+        "Small variants of the mitochondrial genome (reference NC_012920.1) from VCF, with the level of heteroplasmy given by the variant "
+        "caller. The ACMG/AMP criteria for mitochondrial DNA of 2020 (PMID 32906214, ClinGen GN015) for frequency, new stops, shifts of the "
+        "reading frame and silent changes were proposed from the data versions listed; all other criteria were entered by the reviewer, who "
+        "decided on the class."
+    ),
+    limitations=(
+        "SIRALOOM starts from the mitochondrial calls in the VCF. Large deletions and duplications of mitochondrial DNA were not analyzed, "
+        "and mitochondrial disease can also be caused by genes of the cell nucleus. The level applies to the tissue examined; in blood it can "
+        "be lower than in the affected tissue or not detectable. At low levels, copies of mitochondrial DNA in the cell nucleus can look like "
+        "a variant. The haplogroup of the patient was not determined. Clinical use requires validation of the deployed product/workflow, "
+        "qualified review, and applicable quality/regulatory controls."
+    ),
+    resource_profile_id="MITO_GRCh38_STANDARD",
+    needs_activation="MITOCHONDRIAL_INTERPRETATION",
+    uses_gene_panel=False,
+)
+
+WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW, MITO_WORKFLOW)}
 
 
 class UnknownWorkflowError(ValueError):
@@ -98,3 +125,7 @@ def recorded_workflow(workflow_id: str | None) -> WorkflowDefinition:
 
 def is_cnv(analysis) -> bool:
     return getattr(analysis, "workflow_id", None) == CNV_WORKFLOW.id
+
+
+def is_mito(analysis) -> bool:
+    return getattr(analysis, "workflow_id", None) == MITO_WORKFLOW.id

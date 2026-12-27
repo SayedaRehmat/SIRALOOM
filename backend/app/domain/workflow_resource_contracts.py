@@ -33,6 +33,7 @@ from backend.app.domain.resource_capabilities import (
     POPULATION_SECONDARY,
     REFERENCE_PACKAGE,
     SPLICING_PREDICTOR,
+    MITOCHONDRIAL_POPULATION,
     STRUCTURAL_POPULATION,
 )
 
@@ -78,7 +79,7 @@ WORKFLOW_STAGE_CONTRACTS: Final[tuple[WorkflowStageContract, ...]] = (
     WorkflowStageContract(
         "population", 4,
         "Acquire population allele-frequency/count evidence with population context.",
-        (POPULATION,), (POPULATION_SECONDARY, STRUCTURAL_POPULATION),
+        (POPULATION,), (POPULATION_SECONDARY, STRUCTURAL_POPULATION, MITOCHONDRIAL_POPULATION),
         ("normalized_variant",),
         ("population_evidence",),
         False, False,

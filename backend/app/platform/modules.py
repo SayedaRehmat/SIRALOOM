@@ -141,12 +141,37 @@ GERMLINE_CNV_INTERPRETATION = ModuleManifest(
     license_feature="module:germline-cnv-interpretation",
     limitations=(
         "Does not detect copy-number changes; it reads the calls of the laboratory's caller.",
-        "Balanced rearrangements, repeat expansions and mitochondrial variants are not interpreted.",
+        "Balanced rearrangements and repeat expansions are not interpreted.",
         "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
     ),
 )
 
-BUILTIN_MODULES: tuple[ModuleManifest, ...] = (GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION)
+GERMLINE_MITOCHONDRIAL_INTERPRETATION = ModuleManifest(
+    id="germline-mitochondrial-interpretation",
+    name="SIRALOOM Mitochondrial DNA Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of small variants of the mitochondrial genome from VCF, with their level of heteroplasmy, by the ACMG/AMP "
+        "criteria for mitochondrial DNA of 2020, with human review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("VCF 4.0-4.4 with calls on chrM, reference NC_012920.1 (GRCh38)",),
+    required_resource_kinds=("MITOCHONDRIAL_POPULATION", "EVIDENCE"),
+    capabilities=("heteroplasmy_level", "mitochondrial_population_frequency", "acmg_mtdna_criteria", "clinical_review_and_reportability"),
+    license_feature="module:germline-mitochondrial-interpretation",
+    limitations=(
+        "Large deletions of mitochondrial DNA are not interpreted.",
+        "The haplogroup of the patient is not determined.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+BUILTIN_MODULES: tuple[ModuleManifest, ...] = (GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION)
 
 
 def _entry_point_modules() -> Iterable[ModuleManifest]:

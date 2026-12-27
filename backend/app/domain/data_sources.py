@@ -33,6 +33,7 @@ PREDICTOR_FILES = {
     "CADD": {"snv": re.compile(r"(whole_genome_snvs|cadd.*snv).*\.tsv\.gz$", re.I),
              "indels": re.compile(r"(gnomad.*indel|cadd.*indel).*\.tsv\.gz$", re.I)},
 }
+GNOMAD_MT_FILE = re.compile(r"gnomad\.genomes\.v(\d+(?:\.\d+)*)\.sites\.chrM\.vcf\.b?gz$", re.IGNORECASE)
 GNOMAD_SV_FILE = re.compile(r"gnomad\.v(\d+(?:\.\d+)*)\.sv\..*sites.*\.vcf\.b?gz$", re.I)
 LICENSED_PREDICTORS = frozenset({"SpliceAI", "CADD"})
 
@@ -114,6 +115,9 @@ SOURCES: tuple[DataSource, ...] = (
     DataSource("gnomad_sv", "GNOMAD_SV", "STRUCTURAL_POPULATION", "gnomAD structural variants", "Broad Institute gnomAD",
                "https://gnomad.broadinstitute.org/", "https://gnomad.broadinstitute.org/downloads", "gnomad.v4.1.sv.sites.vcf.gz + .tbi", "OPTIONAL",
                GNOMAD_SV_FILE, "sv-sites-vcf", "gnomAD SV", "GRCh38", indexed=True),
+    DataSource("gnomad_mt", "GNOMAD_MT", "MITOCHONDRIAL_POPULATION", "gnomAD mitochondrial variants", "Broad Institute gnomAD",
+               "https://gnomad.broadinstitute.org/", "https://gnomad.broadinstitute.org/downloads#v3-mitochondrial-dna", "gnomad.genomes.v3.1.sites.chrM.vcf.bgz", "OPTIONAL",
+               GNOMAD_MT_FILE, "chrM-sites-vcf", "gnomAD mtDNA", "GRCh38"),
 )
 BY_KEY = {s.key: s for s in SOURCES}
 
@@ -216,7 +220,7 @@ def find_files(source: DataSource, listing: Listing) -> list[dict[str, Any]]:
             continue
         text = _head(path) if source.key not in {"vep", "clinvar", "exomiser", "reference"} else ""
         release = read_release(source, path, text)
-        if release is None or (source.key == "gnomad" and ("hgmd" in path.name.lower() or GNOMAD_SV_FILE.match(path.name))):
+        if release is None or (source.key == "gnomad" and ("hgmd" in path.name.lower() or GNOMAD_SV_FILE.match(path.name) or GNOMAD_MT_FILE.match(path.name))):
             continue
         item = {"path": str(path), "file": path.name, "release": release or None, "size_bytes": path.stat().st_size, "problem": None}
         if source.indexed and not _index(path):
@@ -416,7 +420,7 @@ def build(source: DataSource, path: Path, *, cache: Path, listing: Listing, rele
         return registration(source, path, **common, dataset=release, toolchain={
             "sha256": sha256(path), "release": release, "hpo_release": ontology[1],
             "gene_list": str(kept), "gene_list_sha256": sha256(kept)})
-    if source.key == "mane":
+    if source.key in {"mane", "gnomad_mt"}:
         return registration(source, path, **common, toolchain={"sha256": sha256(path)})
     if source.key == "clingen_dosage":
         regions = region_list(path, listing)

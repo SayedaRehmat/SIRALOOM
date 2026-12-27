@@ -190,7 +190,7 @@ def create(
     configuration = dict(payload.configuration or {})
     # Never taken from the client: the scope must be the panels actually selected for the case.
     configuration.pop("interpretation_panel", None)
-    panel_genes, panels = case_panel_genes(db, cid)
+    panel_genes, panels = case_panel_genes(db, cid) if workflow.uses_gene_panel else (set(), [])
     # Recorded even without a panel, so a panel selected later does not change this analysis.
     configuration["interpretation_panel"] = {
         "restricted": bool(panels), "panels": panels, "genes": sorted(g.upper() for g in panel_genes),

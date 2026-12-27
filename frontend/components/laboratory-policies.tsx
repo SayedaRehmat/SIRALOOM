@@ -1,5 +1,6 @@
 "use client";
 
+import { LaneSetting } from "./lane-setting";
 import { ReadViewerPolicy } from "./read-viewer-policy";
 import { SignInPolicy } from "./sign-in-policy";
 import { ReadLimitsPolicy } from "./read-limits-policy";
@@ -24,7 +25,7 @@ const CALLER_PROFILES = ["dragen_snv_germline", "gatk_haplotypecaller", "deepvar
 const DEVIATIONS = ["HEADER_DECLARED_PHRED_SCALE"];
 
 const POLICY_NAMES: Record<string, TranslationKey> = {
-  CASE_ACCESS: "policies.caseAccess", CNV_INTERPRETATION: "policies.cnv", PHENOTYPE_RANKING: "policies.ranking", CALLER_PIPELINES: "policies.callerPipelines", CANDIDATE_SCOPE: "policies.candidateScope", READ_LIMITS: "policies.readLimits", SIGN_IN_SECURITY: "policies.signIn", READ_VIEWER: "policies.readViewer",
+  CASE_ACCESS: "policies.caseAccess", CNV_INTERPRETATION: "policies.cnv", MITOCHONDRIAL_INTERPRETATION: "policies.mito", PHENOTYPE_RANKING: "policies.ranking", CALLER_PIPELINES: "policies.callerPipelines", CANDIDATE_SCOPE: "policies.candidateScope", READ_LIMITS: "policies.readLimits", SIGN_IN_SECURITY: "policies.signIn", READ_VIEWER: "policies.readViewer",
   REVIEW_INDEPENDENCE: "policies.independence", CLINGEN_DISEASE_CONTEXT: "policies.diseaseContext", REPORT_LABORATORY_IDENTITY: "policies.labIdentity",
   LOF_DISEASE_MECHANISM: "policies.lofTitle", GENE_LEVEL_CRITERIA: "policies.geneCriteriaTitle",
 };
@@ -57,10 +58,6 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
   const [diseaseMode, setDiseaseMode] = useState("REQUIRE_CASE_DISEASE");
   const [diseaseSop, setDiseaseSop] = useState("");
   const [diseaseReason, setDiseaseReason] = useState("");
-  const [cnvOn, setCnvOn] = useState<"on" | "off" | "">("");
-  const [cnvValidation, setCnvValidation] = useState("");
-  const [cnvSop, setCnvSop] = useState("");
-  const [cnvReason, setCnvReason] = useState("");
   const [labIdentity, setLabIdentity] = useState<Record<string, string>>({});
   const [labSop, setLabSop] = useState("");
   const [lofGenes, setLofGenes] = useState<Array<{ gene: string; basis: string; reference: string }>>([]);
@@ -91,6 +88,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
   const rankingPolicy = active("PHENOTYPE_RANKING");
   const accessPolicy = active("CASE_ACCESS");
   const cnvPolicy = active("CNV_INTERPRETATION");
+  const mitoPolicy = active("MITOCHONDRIAL_INTERPRETATION");
   const independencePolicy = active("REVIEW_INDEPENDENCE");
   const diseasePolicy = active("CLINGEN_DISEASE_CONTEXT");
   const identityPolicy = active("REPORT_LABORATORY_IDENTITY");
@@ -218,16 +216,12 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
 
       <SettingBlock id="cnv" title={t("policies.cnv")} hidden={group !== "interpretation"} version={cnvPolicy?.version}>
       <p className="muted">{t("policies.cnvHelp")}</p>
-      <p className="muted">{cnvPolicy ? `v${cnvPolicy.version} · ${t(cnvPolicy.value?.enabled ? "policies.cnvOn" : "policies.cnvOff")} · ${cnvPolicy.sop_reference}` : t("policies.cnvOff")}</p>
-      {canEdit && <div className="m10-form-grid">
-        <label>{t("policies.cnvState")}<select value={cnvOn || (cnvPolicy?.value?.enabled ? "on" : "off")} onChange={(e) => setCnvOn(e.target.value as "on" | "off")}>
-          <option value="off">{t("policies.cnvOff")}</option><option value="on">{t("policies.cnvOn")}</option></select></label>
-        {cnvOn === "on" && <label>{t("policies.cnvValidation")}<input value={cnvValidation} onChange={(e) => setCnvValidation(e.target.value)} maxLength={2000} /></label>}
-        <label>{t("policies.sop")}<input value={cnvSop} onChange={(e) => setCnvSop(e.target.value)} maxLength={200} placeholder="SOP-CNV-001" /></label>
-        <label>{t("policies.reason")}<input value={cnvReason} onChange={(e) => setCnvReason(e.target.value)} maxLength={2000} /></label>
-        <button type="button" className="primary" disabled={saving || !cnvOn || !sopValid(cnvSop, cnvReason) || (cnvOn === "on" && cnvValidation.trim().length < 10)}
-          onClick={() => void save("CNV_INTERPRETATION", { enabled: cnvOn === "on", validation: cnvOn === "on" ? cnvValidation : "" }, cnvSop, cnvReason).then((ok) => { if (ok) { setCnvReason(""); setCnvOn(""); } })}>{t("policies.approveCnv")}</button>
-      </div>}
+      <LaneSetting policy={cnvPolicy as never} canEdit={canEdit} saving={saving} sopValid={sopValid} placeholder="SOP-CNV-001" onSave={(value, sop, reason) => save("CNV_INTERPRETATION", value, sop, reason)} />
+      </SettingBlock>
+
+      <SettingBlock id="mito" title={t("policies.mito")} hidden={group !== "interpretation"} version={mitoPolicy?.version}>
+      <p className="muted">{t("policies.mitoHelp")}</p>
+      <LaneSetting policy={mitoPolicy as never} canEdit={canEdit} saving={saving} sopValid={sopValid} placeholder="SOP-MT-001" level onSave={(value, sop, reason) => save("MITOCHONDRIAL_INTERPRETATION", value, sop, reason)} />
       </SettingBlock>
 
       <SettingBlock id="case-access" title={t("policies.caseAccess")} hidden={group !== "security"} version={accessPolicy?.version}>

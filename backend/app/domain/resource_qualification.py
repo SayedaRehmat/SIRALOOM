@@ -660,6 +660,10 @@ def qualify_resource(
         if resource.provider == "GNOMAD_SV":
             _qualify_tabix_index(path, staging, blockers, checks)
         _record_probe(checks, blockers, resource.provider.lower(), probe(resource.provider, execution))
+    if resource.provider == "GNOMAD_MT" and path is not None and path.is_file():
+        from backend.app.mito.probe import probe as probe_mitochondrial
+
+        _record_probe(checks, blockers, "gnomad_mt", probe_mitochondrial(execution))
     if resource.provider in {"HPO", "HPOA"} and path is not None and path.is_file():
         from backend.app.domain.release_probe import probe_hpo_annotations, probe_hpo_ontology
 

@@ -366,3 +366,27 @@ def test_the_copy_number_sources_are_recognized_checked_and_read(tmp_path, monke
     regions.unlink()
     with pytest.raises(ds.DataSourceError, match="region_curation_list"):
         ds.build(ds.BY_KEY["clingen_dosage"], genes, cache=tmp_path / "cache", listing=ds.scan([refs]))
+
+
+def test_the_mitochondrial_file_of_gnomad_is_recognized_checked_and_read(tmp_path):
+    from backend.app.mito import probe
+    from tests.mito_data import gnomad
+
+    refs = tmp_path / "refs"
+    refs.mkdir()
+    file = gnomad(refs / "gnomad.genomes.v3.1.sites.chrM.vcf.bgz")
+    listing = ds.scan([refs])
+    assert [(f["file"], f["release"], f["problem"]) for f in ds.find_files(ds.BY_KEY["gnomad_mt"], listing)] == [(file.name, "3.1", None)]
+    assert ds.find_files(ds.BY_KEY["gnomad"], listing) == []      # not offered as the source for the other chromosomes
+    payload = ds.build(ds.BY_KEY["gnomad_mt"], file, cache=tmp_path / "cache", listing=listing)
+    validate_source_contract(payload["metadata"]["source_contract"])
+    contract = validate_execution_contract(payload["metadata"]["execution"], resource_provider=payload["provider"], resource_access_method="LOCAL",
+                                           resource_location=payload["location"], resource_organization_id=uuid4())
+    placed = SimpleNamespace(location=str(file), toolchain=contract.toolchain)
+    assert probe.probe(placed)["blockers"] == ["GNOMAD_MT_TOO_FEW_ENTRIES"]            # seven variants are not gnomAD
+    file.write_bytes(file.read_bytes() + b"\n")
+    assert probe.probe(placed)["blockers"] == ["GNOMAD_MT_RELEASE_UNREADABLE"]
+    from backend.app.domain.system_readiness import resource_data_issues
+
+    assert resource_data_issues(SimpleNamespace(provider="GNOMAD_MT", location=str(file))) == []       # read whole: no index is published or needed
+    assert resource_data_issues(SimpleNamespace(provider="gnomad-local-tabix", location=str(file)))

@@ -22,6 +22,9 @@ Exomiser's own default): human, mouse, fish and protein neighbors. Value: {"mode
 CNV_INTERPRETATION: whether copy-number variants are interpreted. Off until the laboratory has validated it for its own
 caller and samples. Value: {"enabled": true | false, "validation": "where the validation is documented"}
 
+MITOCHONDRIAL_INTERPRETATION: the same for mitochondrial variants, with the lowest level of heteroplasmy the laboratory has
+validated. Value: {"enabled": true | false, "validation": "...", "minimum_level": 0.10}
+
 REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
 as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:
 
@@ -97,6 +100,7 @@ CALLER_PIPELINES = "CALLER_PIPELINES"
 CANDIDATE_SCOPE = "CANDIDATE_SCOPE"
 REVIEW_INDEPENDENCE = "REVIEW_INDEPENDENCE"
 CNV_INTERPRETATION = "CNV_INTERPRETATION"
+MITOCHONDRIAL_INTERPRETATION = "MITOCHONDRIAL_INTERPRETATION"
 CLINGEN_DISEASE_CONTEXT = "CLINGEN_DISEASE_CONTEXT"
 CLINGEN_DISEASE_CONTEXT_MODES = frozenset({"REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"})
 CASE_ACCESS = "CASE_ACCESS"
@@ -120,7 +124,7 @@ SIGN_IN_DEFAULTS = {"password_at_signing": True, "second_factor_required": False
 READ_VIEWER = "READ_VIEWER"
 KNOWN_POLICIES = frozenset({READ_VIEWER, READ_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
-                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING, CNV_INTERPRETATION})
+                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING, CNV_INTERPRETATION, MITOCHONDRIAL_INTERPRETATION})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -150,13 +154,20 @@ def sign_in_security(db, organization_id: UUID) -> dict:
 def _validate(key: str, value: dict) -> dict:
     if key not in KNOWN_POLICIES:
         raise LaboratoryPolicyError(f"Unknown laboratory policy {key!r}")
-    if key == CNV_INTERPRETATION:
+    if key in {CNV_INTERPRETATION, MITOCHONDRIAL_INTERPRETATION}:
         validation = str(value.get("validation") or "").strip()
         if not isinstance(value.get("enabled"), bool):
-            raise LaboratoryPolicyError("CNV_INTERPRETATION.enabled must be true or false")
+            raise LaboratoryPolicyError(f"{key}.enabled must be true or false")
         if value["enabled"] and len(validation) < 10:
-            raise LaboratoryPolicyError("Name the laboratory's own validation of copy-number interpretation before it is turned on")
-        return {"enabled": value["enabled"], "validation": validation[:2000]}
+            what = "copy-number interpretation" if key == CNV_INTERPRETATION else "mitochondrial interpretation"
+            raise LaboratoryPolicyError(f"Name the laboratory's own validation of {what} before it is turned on")
+        clean = {"enabled": value["enabled"], "validation": validation[:2000]}
+        if key == MITOCHONDRIAL_INTERPRETATION:
+            level = value.get("minimum_level", 0.10)
+            if isinstance(level, bool) or not isinstance(level, (int, float)) or not 0.01 <= level <= 0.5:
+                raise LaboratoryPolicyError("The lowest level of heteroplasmy must be between 1% and 50%")
+            clean["minimum_level"] = round(float(level), 4)
+        return clean
     if key == REVIEW_INDEPENDENCE:
         clean = {}
         for field in ("classification_approval", "report_signout"):
