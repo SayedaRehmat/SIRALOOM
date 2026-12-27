@@ -246,9 +246,36 @@ GERMLINE_REARRANGEMENT_INTERPRETATION = ModuleManifest(
     ),
 )
 
+GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION = ModuleManifest(
+    id="germline-chromosome-number-interpretation",
+    name="SIRALOOM Chromosome Number Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of missing and additional whole chromosomes (aneuploidy), in all cells or in a part of them (mosaicism), which a caller or a "
+        "laboratory method measured, with human review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("DRAGEN ploidy VCF", "DRAGEN ploidy metrics CSV", "GATK contig ploidy TSV", "Result typed in, for example of a karyotype, FISH or QF-PCR"),
+    required_resource_kinds=(),
+    capabilities=("autosomal_aneuploidy", "sex_chromosome_aneuploidy", "whole_chromosome_mosaicism", "clinical_review_and_reportability"),
+    license_feature="module:germline-chromosome-number-interpretation",
+    limitations=(
+        "Does not count chromosomes; it reads the result of a caller or a laboratory method.",
+        "Triploidy, balanced changes and changes of a part of a chromosome are not found.",
+        "Not for prenatal screening of fetal DNA in the blood of the mother.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
 BUILTIN_MODULES: tuple[ModuleManifest, ...] = (
     GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION,
-    GERMLINE_REPEAT_EXPANSION_INTERPRETATION, GERMLINE_REARRANGEMENT_INTERPRETATION)
+    GERMLINE_REPEAT_EXPANSION_INTERPRETATION, GERMLINE_REARRANGEMENT_INTERPRETATION,
+    GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION)
 
 
 def _entry_point_modules() -> Iterable[ModuleManifest]:

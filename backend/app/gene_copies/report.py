@@ -5,6 +5,11 @@ import html
 from uuid import UUID
 
 
+def for_report(statements: list[dict]) -> list[dict]:
+    """Without the sentences that tell the laboratory when it may report."""
+    return [{**s, "text": [t for t in s["text"] if not t.startswith(("Report this only", "Report a result nobody"))]} for s in statements]
+
+
 def reported_result(db, analysis_id: UUID, findings: list[dict]) -> dict:
     """The results that belong in the report. When people decided not to report anything found in a gene (for example a carrier
     result nobody asked for), its result is left out as well; a result without findings is always printed."""
@@ -21,7 +26,7 @@ def reported_result(db, analysis_id: UUID, findings: list[dict]) -> dict:
         genes = set(statement["gene"].split("/"))
         return not genes & found or bool(genes & told)
 
-    return {**result, "statements": [s for s in result["statements"] if belongs(s)]}
+    return {**result, "statements": for_report([s for s in result["statements"] if belongs(s)])}
 
 
 def finding_html(finding: dict, *, title: str, zygosity: str, conditions: str, interpretation_html: str, humanize) -> str:
@@ -30,7 +35,7 @@ def finding_html(finding: dict, *, title: str, zygosity: str, conditions: str, i
     def e(value) -> str:
         return html.escape(str(value or "-"))
 
-    state = "" if zygosity.startswith("Not determined") else f"<strong>Zygosity:</strong> {zygosity}<br>"
+    state = "" if zygosity.startswith("Not determined") or str(finding.get("gene")).startswith("Chromosome") else f"<strong>Zygosity:</strong> {zygosity}<br>"
     return (f"<section class='finding'><h2>{title}</h2><p><strong>Result:</strong> {e(copies['name'])}<br>{state}<strong>Associated condition:</strong> {conditions}</p>"
             f"{interpretation_html}<p><strong>Basis of the class:</strong> {e(copies['basis'])}</p>"
             f"<p><strong>Reportability:</strong> {e(humanize((finding.get('reportability') or {}).get('disposition') or 'NOT_DETERMINED'))}</p>"

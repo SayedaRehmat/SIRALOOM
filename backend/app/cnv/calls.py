@@ -37,13 +37,17 @@ class CnvCall:
     start_uncertainty: tuple[int, int] | None = None
     end_uncertainty: tuple[int, int] | None = None
     format_values: dict = field(default_factory=dict)
+    mosaic: bool = False         # the caller says that only a part of the cells carries it
 
     @property
     def length(self) -> int:
         return self.end - self.start + 1
 
     def as_dict(self) -> dict:
-        return {**asdict(self), "length": self.length}
+        values = {**asdict(self), "length": self.length}
+        if not self.mosaic:
+            del values["mosaic"]
+        return values
 
 
 def chromosome_name(value: str) -> str:
@@ -145,6 +149,7 @@ def _call(fields: list[str], column: int, sex: str | None) -> tuple[CnvCall | No
             return None, "NO_COPY_NUMBER_CHANGE"
         kinds = {LOSS if copies < normal else GAIN}
     kind = kinds.pop()
+    mosaic = info.get("MOSAIC", "0").lower() not in {"0", "false", "no"}
 
     # The position of a symbolic record is the base before the change (VCF specification).
     start = (position or 0) + 1
@@ -161,7 +166,7 @@ def _call(fields: list[str], column: int, sex: str | None) -> tuple[CnvCall | No
         kind=kind, chromosome=chromosome, start=start, end=end, alternate="<DEL>" if kind == LOSS else "<DUP>",
         record_id=None if fields[2] in {".", ""} else fields[2],
         genotype=genotype if re.search(r"[1-9]", genotype) else (f"CN={copies}" if copies is not None else "called"),
-        copy_number=copies, zygosity=_zygosity(kind, genotype, copies, normal, chromosome),
+        copy_number=copies, mosaic=mosaic, zygosity="NOT_DETERMINED" if mosaic else _zygosity(kind, genotype, copies, normal, chromosome),
         quality=None if fields[5] in {".", ""} else fields[5], filters=fields[6] or ".",
         start_uncertainty=_interval(info.get("CIPOS")), end_uncertainty=_interval(info.get("CIEND")), format_values=values,
     ), ""

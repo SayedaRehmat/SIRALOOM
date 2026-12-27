@@ -179,6 +179,14 @@ ANALYSIS_RESOURCE_PROFILES: Final[dict[str, AnalysisResourceProfile]] = {
         requirements=(),     # the loci and their ranges are part of the program
         description="GRCh38 repeat expansion interpretation profile.",
     ),
+    "CHROMOSOMES_STANDARD": AnalysisResourceProfile(
+        profile_id="CHROMOSOMES_STANDARD",
+        version="1",
+        assay_scope="CHROMOSOMES",
+        genome_build="GRCh38",
+        requirements=(),     # the sentences and their sources are part of the program
+        description="Chromosome number interpretation profile.",
+    ),
     "GENE_COPIES_STANDARD": AnalysisResourceProfile(
         profile_id="GENE_COPIES_STANDARD",
         version="1",

@@ -107,6 +107,12 @@ TEXTS = {
     "Change": "التغير",
     "No change of this kind is reported.": "لم يُبلَّغ عن أي تغير من هذا النوع.",
     "Inversions, translocations and insertions were read from the VCF of the laboratory's structural-variant caller. Their ends were compared with the genes of MANE, with ClinGen dosage sensitivity and, when installed, with gnomAD-SV. There is no point system for these changes; the reviewer decided on the class.": "قُرئت الانقلابات والانتقالات والإدراجات من ملف VCF لبرنامج المتغيرات البنيوية في المختبر. وقورنت أطرافها بجينات MANE وبحساسية الجرعة لدى ClinGen وبـ gnomAD-SV إن كان مثبّتًا. لا يوجد نظام نقاط لهذه التغيرات؛ وقرر المراجع التصنيف.",
+    "Chromosome number interpretation": "تفسير عدد الكروموسومات",
+    "Number of chromosomes": "عدد الكروموسومات",
+    "Chromosome": "الكروموسوم",
+    "Mosaic:": "فسيفسائي:",
+    "Only a part of the cells carries this change": "يحمل جزء من الخلايا فقط هذا التغير",
+    "The number of copies of each chromosome was measured by the method named with the result, not by SIRALOOM. Its meaning was taken from the publications named with each chromosome. The reviewer decided on the class.": "قيس عدد نسخ كل كروموسوم بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذ معناه من المنشورات المذكورة مع كل كروموسوم. وقرر المراجع التصنيف.",
     "Further analyses in this report": "تحاليل أخرى في هذا التقرير", "SNV and indel interpretation": "تفسير متغيرات SNV وindel",
     "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
@@ -158,7 +164,8 @@ _RECORDS = {
 
 
 _KINDS = {"SNV": "SNV", "INDEL": "INDEL", "CNV": "تغيرات عدد النسخ", "structural variant": "المتغيرات البنيوية",
-          "mitochondrial": "متغيرات الميتوكوندريا", "repeat-expansion": "تمدد التكرارات", "duplicated gene": "جينات متكررة"}
+          "mitochondrial": "متغيرات الميتوكوندريا", "repeat-expansion": "تمدد التكرارات", "duplicated gene": "جينات متكررة",
+          "chromosome number": "عدد الكروموسومات"}
 
 
 def _kinds(text: str) -> str:
@@ -197,6 +204,7 @@ def _zygosity(match: re.Match) -> str:
 PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (rf"({_CLASS})", lambda m: _class(m[1])),
     (rf"(\S+) — ({_CLASS})", lambda m: f"{m[1]} — {_class(m[2])}"),
+    (rf"(Chromosomes? .+?) — ({_CLASS})", lambda m: f"{translate(m[1])} — {_class(m[2])}"),
     (rf"({'|'.join(_ZYGOSITY)})( \([^)]*\))?(?:; ({'|'.join(re.escape(o) for o in ORIGINS)}))?", _zygosity),
     (r"(\d+) reportable variant\(s\); see Findings\.", lambda m: f"عدد المتغيرات المدرجة: {m[1]}؛ انظر النتائج."),
     (rf"— This report replaces report version (\d+)(?:, issued ({_TIME}))?\. Please do not use the earlier version\.",
@@ -229,6 +237,10 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"The number of copies is an average over all cells of the sample\.", "عدد النسخ متوسط لكل خلايا العينة."),
+    (r"Different mixtures of cells can give the same average, and a change in a small part of the cells or only in another tissue is not found\.", "قد تعطي خلائط مختلفة من الخلايا المتوسط نفسه، ولا يُكتشف تغير في جزء صغير من الخلايا أو في نسيج آخر فقط."),
+    (r"Triploidy, translocations and changes of a part of a chromosome are not found by this analysis\.", "لا يكتشف هذا التحليل تثلث الصيغة الصبغية ولا الانتقالات ولا تغيرات جزء من كروموسوم."),
+    (r"(\d+) further result\(s\) about chromosomes are not part of this report\. The laboratory keeps them\.", r"\1 من النتائج الأخرى عن الكروموسومات ليست جزءًا من هذا التقرير. ويحتفظ بها المختبر."),
     (r"Only the genes named in this result were examined, and only the changes that the method looks for\.", "فُحصت الجينات المذكورة في هذه النتيجة فقط، والتغيرات التي تبحث عنها الطريقة فقط."),
     (r"Inversions, translocations and insertions often have their ends in repeated DNA, where short reads miss them; a result without a finding does not exclude them\.", "كثيرًا ما تقع أطراف الانقلابات والانتقالات والإدراجات في DNA مكرر لا تلتقطه القراءات القصيرة؛ لذلك لا تستبعدها نتيجة بلا اكتشاف."),
     (r"Effects on the control of nearby genes, fusions of genes and insertions outside coding exons were not assessed\.", "لم تُقيَّم الآثار في تنظيم الجينات المجاورة ولا اندماج الجينات ولا الإدراجات خارج الإكسونات المشفرة."),

@@ -14,33 +14,33 @@ type Result = { source: string | null; statements: GeneStatement[] };
 type Details = Result & { result?: RepeatLocus | null; rearrangement?: Rearrangement | null; name: string; reference: string; entry: { class: string; reason: string; by: "PERSON" | "PROPOSED" } | null; classes: string[]; review_status: string | null; review_version: number | null };
 
 /** Kinds of analysis whose class is chosen as a whole, by the last part of their address. */
-export type KnownKind = "gene-copies" | "repeats" | "rearrangements";
-export const knownKind = (classification: any): KnownKind | null => classification?.framework_name === "Known allele" ? "gene-copies" : classification?.framework_name === "Repeat length" ? "repeats" : classification?.framework_name === "Broken gene" ? "rearrangements" : null;
+export type KnownKind = "gene-copies" | "repeats" | "rearrangements" | "chromosomes";
+export const knownKind = (classification: any): KnownKind | null => classification?.framework_name === "Known allele" ? "gene-copies" : classification?.framework_name === "Repeat length" ? "repeats" : classification?.framework_name === "Broken gene" ? "rearrangements" : classification?.framework_name === "Chromosome number" ? "chromosomes" : null;
 const path = (analysisId: string, variantId: string, kind: KnownKind) => `/analyses/${analysisId}/variants/${variantId}/${kind}`;
 
 /** What was measured and what it means, one row for each gene. */
-export function GeneStatements({ data }: { data: Result }) {
+export function GeneStatements({ data, chromosomes = false }: { data: Result; chromosomes?: boolean }) {
   const { t, say } = useLanguage();
   return <><p className="muted">{t("genes.method")}: <bdi>{data.source ?? "—"}</bdi></p>
-    <table className="sl-table cnv-table"><thead><tr><th>{t("review.gene")}</th><th>{t("genes.result")}</th><th>{t("genes.meaning")}</th></tr></thead>
-      <tbody>{data.statements.map(s => <tr key={s.gene}><td><strong><bdi>{s.gene}</bdi></strong></td><td>{say(s.result)}</td>
-        <td><span className={`badge ${["NORMAL", "NOT_CARRIER"].includes(s.category) ? "success" : "warning"}`}>{t(`genes.category.${s.category}` as never)}</span>{s.text.map(x => <p key={x}>{say(x)}</p>)}</td></tr>)}</tbody></table>
-    {[...new Set(data.statements.map(s => s.source))].map(s => <p className="muted" dir="ltr" key={s}>{s}</p>)}</>;
+    <table className="sl-table cnv-table"><thead><tr><th>{t(chromosomes ? "chromosomes.chromosome" : "review.gene")}</th><th>{t("genes.result")}</th><th>{t("genes.meaning")}</th></tr></thead>
+      <tbody>{data.statements.map(s => <tr key={s.gene}><td><strong>{chromosomes ? say(s.gene) : <bdi>{s.gene}</bdi>}</strong></td><td>{say(s.result)}</td>
+        <td><span className={`badge ${["NORMAL", "NOT_CARRIER"].includes(s.category) ? "success" : s.category === "NOT_READ" ? "neutral" : "warning"}`}>{t(`genes.category.${s.category}` as never)}</span>{s.text.map(x => <p key={x}>{say(x)}</p>)}</td></tr>)}</tbody></table>
+    {[...new Set(data.statements.map(s => s.source).filter(Boolean))].map(s => <p className="muted" dir="ltr" key={s}>{s}</p>)}</>;
 }
 
 /** The result of the whole analysis, on the Variants page. */
-export function GeneCopyResult({ analysisId, refreshKey }: { analysisId: string; refreshKey: string }) {
+export function GeneCopyResult({ analysisId, refreshKey, kind = "gene-copies" }: { analysisId: string; refreshKey: string; kind?: "gene-copies" | "chromosomes" }) {
   const { t } = useLanguage();
   const [data, setData] = useState<Result | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     if (!refreshKey) { setData(null); return; }
     let live = true;
-    apiJson<Result>(`/analyses/${analysisId}/gene-copies`).then(d => { if (live) { setData(d); setError(""); } }).catch(e => { if (live) setError((e as Error).message); });
+    apiJson<Result>(`/analyses/${analysisId}/${kind}`).then(d => { if (live) { setData(d); setError(""); } }).catch(e => { if (live) setError((e as Error).message); });
     return () => { live = false; };
-  }, [analysisId, refreshKey]);
-  return <section className="panel"><div className="panel-head"><div className="section-kicker">{t("genes.title")}</div></div>
-    {error && <div className="notice error-notice" role="alert">{error}</div>}{data && <GeneStatements data={data} />}</section>;
+  }, [analysisId, refreshKey, kind]);
+  return <section className="panel"><div className="panel-head"><div className="section-kicker">{t(kind === "chromosomes" ? "chromosomes.title" : "genes.title")}</div></div>
+    {error && <div className="notice error-notice" role="alert">{error}</div>}{data && <GeneStatements data={data} chromosomes={kind === "chromosomes"} />}</section>;
 }
 
 /** The result and the class of one changed chromosome. */
@@ -56,11 +56,11 @@ export function useKnownChange(analysisId: string, variantId: string | undefined
   return { data, error, setData };
 }
 
-export function KnownChangeFacts({ data }: { data: Details }) {
+export function KnownChangeFacts({ data, kind }: { data: Details; kind?: KnownKind | null }) {
   const { t, say } = useLanguage();
   if (data.rearrangement) return <RearrangementFacts change={data.rearrangement} />;
   if (data.result) return <RepeatFacts locus={data.result} />;
-  return <details className="clinical-section" open><summary className="section-kicker">{t("genes.title")}</summary><p><strong>{say(data.name)}</strong></p><GeneStatements data={data} /></details>;
+  return <details className="clinical-section" open><summary className="section-kicker">{t(kind === "chromosomes" ? "chromosomes.title" : "genes.title")}</summary><p><strong>{say(data.name)}</strong></p><GeneStatements data={data} chromosomes={kind === "chromosomes"} /></details>;
 }
 
 export function KnownChangeClass({ analysisId, variantId, kind, data, canEdit, onSaved }: { analysisId: string; variantId: string; kind: KnownKind; data: Details; canEdit: boolean; onSaved: (d: Details) => void }) {
@@ -89,7 +89,7 @@ export function KnownChangeClass({ analysisId, variantId, kind, data, canEdit, o
         <button type="button" className="primary" disabled={busy || !reason.trim() || !basis.trim()} onClick={() => void save()}>{t("genes.save")}</button></>}
     </div>}
     {message && <div className="notice error-notice" role="alert">{message}</div>}
-    <p className="muted">{t(kind === "rearrangements" ? "rearrangements.classHelp" : "genes.classHelp")}</p><p className="muted" dir="ltr">{data.reference}</p>
+    <p className="muted">{t(kind === "rearrangements" ? "rearrangements.classHelp" : kind === "chromosomes" ? "chromosomes.classHelp" : "genes.classHelp")}</p><p className="muted" dir="ltr">{data.reference}</p>
   </details>;
 }
 

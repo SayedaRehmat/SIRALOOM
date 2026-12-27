@@ -626,7 +626,7 @@ def review_criterion(
     if not criterion or not mutation.reason.strip():
         raise ReviewError("Criterion and review reason are required")
     from backend.app.cnv.points import FRAMEWORK as CNV_FRAMEWORK
-    from backend.app.platform.workflows import GENE_COPY_WORKFLOW, MITO_WORKFLOW, REARRANGEMENT_WORKFLOW, REPEAT_WORKFLOW
+    from backend.app.platform.workflows import CHROMOSOME_WORKFLOW, GENE_COPY_WORKFLOW, MITO_WORKFLOW, REARRANGEMENT_WORKFLOW, REPEAT_WORKFLOW
 
     if db.scalar(select(ACMGAssessment.id).where(ACMGAssessment.analysis_id == analysis_id, ACMGAssessment.variant_id == variant_id,
                                                  ACMGAssessment.framework_name == CNV_FRAMEWORK).limit(1)):
@@ -636,6 +636,8 @@ def review_criterion(
         raise ReviewError("A rearrangement has no ACMG criteria; choose its class")
     if workflow_id == REPEAT_WORKFLOW.id:
         raise ReviewError("A repeat expansion has no ACMG criteria; choose its class")
+    if workflow_id == CHROMOSOME_WORKFLOW.id:
+        raise ReviewError("A number of chromosomes has no ACMG criteria; choose its class")
     if workflow_id == GENE_COPY_WORKFLOW.id:
         raise ReviewError("A result of a duplicated gene has no ACMG criteria; choose its class")
     if workflow_id == MITO_WORKFLOW.id:

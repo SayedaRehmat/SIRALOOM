@@ -236,6 +236,28 @@ export type TranslationKey =
   | "cnv.decision.NO_EXON"
   | "cnv.decision.OUTSIDE_PANEL"
   | "cnv.leftOut"
+  | "chromosomes.title"
+  | "chromosomes.chromosome"
+  | "chromosomes.classHelp"
+  | "chromosomes.add"
+  | "chromosomes.addHelp"
+  | "chromosomes.sexOrdered"
+  | "chromosomes.methodExample"
+  | "chromosomes.examined"
+  | "chromosomes.all"
+  | "chromosomes.none"
+  | "chromosomes.changes"
+  | "chromosomes.noChanges"
+  | "chromosomes.copies"
+  | "chromosomes.percent"
+  | "chromosomes.addChange"
+  | "chromosomes.sexLines"
+  | "chromosomes.karyotype"
+  | "chromosomes.addLine"
+  | "genes.category.CHANGED"
+  | "genes.category.NOT_READ"
+  | "policies.chromosomes"
+  | "policies.chromosomesHelp"
   | "genes.ordered"
   | "genes.name.SMN1"
   | "genes.name.HBA"
@@ -5225,6 +5247,28 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "No exon or known region",
     "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
     "cnv.leftOut": "Records that were not read as a call",
+    "chromosomes.title": "Number of chromosomes",
+    "chromosomes.chromosome": "Chromosome",
+    "chromosomes.classHelp": "The proposal comes from publications about this chromosome; you decide.",
+    "chromosomes.add": "Add a result about the number of chromosomes",
+    "chromosomes.addHelp": "Missing or additional whole chromosomes, also in a part of the cells. Files: DRAGEN ploidy.vcf.gz or ploidy_estimation_metrics.csv, GATK contig_ploidy.tsv. Or type in the result, for example of a karyotype, FISH or QF-PCR.",
+    "chromosomes.sexOrdered": "X and Y were ordered too. Without this mark their result is not read.",
+    "chromosomes.methodExample": "Karyotype, 30 cells",
+    "chromosomes.examined": "Examined chromosomes (without X and Y)",
+    "chromosomes.all": "1 to 22",
+    "chromosomes.none": "None, only X and Y",
+    "chromosomes.changes": "Changed chromosomes",
+    "chromosomes.noChanges": "None entered: all examined chromosomes have two copies.",
+    "chromosomes.copies": "Copies",
+    "chromosomes.percent": "Share of the cells, %",
+    "chromosomes.addChange": "Add a chromosome",
+    "chromosomes.sexLines": "Cell lines of X and Y (together 100%)",
+    "chromosomes.karyotype": "Karyotype",
+    "chromosomes.addLine": "Add a second cell line",
+    "genes.category.CHANGED": "Abnormal number",
+    "genes.category.NOT_READ": "Not read",
+    "policies.chromosomes": "Chromosome number interpretation",
+    "policies.chromosomesHelp": "Missing and additional whole chromosomes, also in a part of the cells. Off until your laboratory has compared its caller or method with samples of known result.",
     "genes.ordered": "Which genes were ordered? Nothing is read of the others",
     "genes.name.SMN1": "SMN1 (spinal muscular atrophy)",
     "genes.name.HBA": "Alpha-globin (alpha-thalassemia)",
@@ -7927,6 +7971,28 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
     "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
     "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "chromosomes.title": "عدد الكروموسومات",
+    "chromosomes.chromosome": "الكروموسوم",
+    "chromosomes.classHelp": "يأتي الاقتراح من منشورات عن هذا الكروموسوم، والقرار لك.",
+    "chromosomes.add": "إضافة نتيجة عن عدد الكروموسومات",
+    "chromosomes.addHelp": "كروموسومات كاملة مفقودة أو زائدة، أيضًا في جزء من الخلايا. الملفات: DRAGEN ploidy.vcf.gz أو ploidy_estimation_metrics.csv، وGATK contig_ploidy.tsv. أو أدخل النتيجة، مثل نتيجة النمط النووي أو FISH أو QF-PCR.",
+    "chromosomes.sexOrdered": "طُلب فحص X وY أيضًا. من دون هذه العلامة لا تُقرأ نتيجتهما.",
+    "chromosomes.methodExample": "نمط نووي، 30 خلية",
+    "chromosomes.examined": "الكروموسومات المفحوصة (دون X وY)",
+    "chromosomes.all": "من 1 إلى 22",
+    "chromosomes.none": "لا شيء، فقط X وY",
+    "chromosomes.changes": "الكروموسومات المتغيرة",
+    "chromosomes.noChanges": "لم يُدخل شيء: لكل الكروموسومات المفحوصة نسختان.",
+    "chromosomes.copies": "النسخ",
+    "chromosomes.percent": "نسبة الخلايا، %",
+    "chromosomes.addChange": "إضافة كروموسوم",
+    "chromosomes.sexLines": "السلالات الخلوية لـ X وY (المجموع 100%)",
+    "chromosomes.karyotype": "النمط النووي",
+    "chromosomes.addLine": "إضافة سلالة خلوية ثانية",
+    "genes.category.CHANGED": "عدد غير طبيعي",
+    "genes.category.NOT_READ": "لم يُقرأ",
+    "policies.chromosomes": "تفسير عدد الكروموسومات",
+    "policies.chromosomesHelp": "الكروموسومات الكاملة المفقودة والزائدة، أيضًا في جزء من الخلايا. غير مفعّل حتى يقارن مختبركم برنامجه أو طريقته بعينات معروفة النتائج.",
     "genes.ordered": "ما الجينات المطلوبة؟ لا يُقرأ شيء من غيرها",
     "genes.name.SMN1": "SMN1 (الضمور العضلي الشوكي)",
     "genes.name.HBA": "ألفا غلوبين (ثلاسيميا ألفا)",

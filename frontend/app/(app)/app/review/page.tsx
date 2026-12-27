@@ -228,7 +228,7 @@ export default function ReviewQueuePage(){
 
    </div>
    <div className="review-step" hidden={step!=="evidence"&&step!=="all"}>
-   {genes.error&&<p className="notice error-notice" role="alert">{genes.error}</p>}{genes.data&&<KnownChangeFacts data={genes.data}/>}
+   {genes.error&&<p className="notice error-notice" role="alert">{genes.error}</p>}{genes.data&&<KnownChangeFacts kind={genesVariant} data={genes.data}/>}
    {mito.error&&<p className="notice error-notice" role="alert">{mito.error}</p>}{mito.data&&<MitoFacts data={mito.data}/>}
    {cnv.error&&<p className="notice error-notice" role="alert">{cnv.error}</p>}{cnv.data&&<CnvFacts data={cnv.data}/>}{cnv.data?.kind==="LOSS"&&<SmallVariantsInside analysisId={analysisId} variantId={review.variant_id}/>}
    <CombinedForVariant variantId={review.variant_id} found={combined}/>

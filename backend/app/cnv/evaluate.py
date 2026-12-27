@@ -21,6 +21,8 @@ from backend.app.cnv.sources import (
     PopulationCnv,
 )
 
+MOSAIC_NOTE = ("The caller marked this change as mosaic: only a part of the cells carries it. The points are for a change in all cells; "
+               "consider a second tissue, because in blood it can be acquired")
 COMMON_FREQUENCY = 0.01     # "documented in >1% of the population" (Riggs 2020, Benign)
 POPULATION_COVERAGE = 0.8   # SIRALOOM's choice: how much of the call one population variant must cover
 # Genes in which a frequent change can still matter, although ClinGen's gene list does not name them: one missing copy is
@@ -126,6 +128,8 @@ def evaluate(call: CnvCall, *, genes: GeneModel, dosage: DosageMap, population: 
         notes.append(f"Genes of recessive diseases: {', '.join(recessive)}. Look for a variant on the other copy")
     if call.kind == LOSS and call.zygosity == "HOMOZYGOUS_ALTERNATE" and (both := sorted(p.gene.symbol for p in hit if p.coding_bases)):
         notes.insert(0, f"Both copies are missing: {', '.join(both[:20])}. The points are for the loss of one copy; look for a recessive disease of these genes")
+    if call.mosaic:
+        notes.insert(0, MOSAIC_NOTE)
     return Evaluation(_strongest_of_each(proposals), hit, [_region(r, call) for r in regions], best, notes)
 
 

@@ -11,6 +11,7 @@ from importlib import import_module
 from uuid import UUID
 
 from backend.app.platform.modules import (
+    GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION,
     GERMLINE_CNV_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION,
     GERMLINE_REARRANGEMENT_INTERPRETATION, GERMLINE_REPEAT_EXPANSION_INTERPRETATION,
     GERMLINE_VARIANT_INTERPRETATION,
@@ -20,6 +21,7 @@ from backend.app.platform.modules import (
 VARIANT_CLASSES = {
     "SNV": "SNV", "INDEL": "INDEL", "CNV": "CNV", "STRUCTURAL_VARIANT": "structural variant",
     "MITOCHONDRIAL_VARIANT": "mitochondrial", "REPEAT_EXPANSION": "repeat-expansion", "GENE_COPIES": "duplicated gene",
+    "ANEUPLOIDY": "chromosome number",
 }
 
 
@@ -167,8 +169,29 @@ REARRANGEMENT_WORKFLOW = WorkflowDefinition(
     needs_activation="REARRANGEMENT_INTERPRETATION",
 )
 
+CHROMOSOME_WORKFLOW = WorkflowDefinition(
+    id="chromosomes-v1",
+    module_id=GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION.id,
+    name="Chromosome number interpretation",
+    variant_classes=("ANEUPLOIDY",),
+    runner="backend.app.chromosomes.workflow:run_chromosome_analysis",
+    methodology=(
+        "The number of copies of each chromosome was measured by the method named with the result, not by SIRALOOM. Its meaning was taken from the "
+        "publications named with each chromosome. The reviewer decided on the class."
+    ),
+    limitations=(
+        "The number of copies is an average over all cells of the sample. Different mixtures of cells can give the same average, and a change in a small "
+        "part of the cells or only in another tissue is not found. Triploidy, translocations and changes of a part of a chromosome are not found by "
+        "this analysis. Clinical use requires validation of the deployed product/workflow, qualified review, and applicable quality/regulatory controls."
+    ),
+    resource_profile_id="CHROMOSOMES_STANDARD",
+    needs_activation="CHROMOSOME_NUMBER_INTERPRETATION",
+    uses_gene_panel=False,
+    input_type="CHROMOSOME_RESULT",
+)
+
 WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW, MITO_WORKFLOW, GENE_COPY_WORKFLOW, REPEAT_WORKFLOW,
-                                                               REARRANGEMENT_WORKFLOW)}
+                                                               REARRANGEMENT_WORKFLOW, CHROMOSOME_WORKFLOW)}
 
 
 class UnknownWorkflowError(ValueError):
@@ -204,6 +227,10 @@ def is_rearrangements(analysis) -> bool:
 
 def is_repeats(analysis) -> bool:
     return getattr(analysis, "workflow_id", None) == REPEAT_WORKFLOW.id
+
+
+def is_chromosomes(analysis) -> bool:
+    return getattr(analysis, "workflow_id", None) == CHROMOSOME_WORKFLOW.id
 
 
 def is_gene_copies(analysis) -> bool:

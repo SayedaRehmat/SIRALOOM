@@ -53,6 +53,7 @@ class ArtifactType(StrEnum):
     ANNOTATED_VCF = "ANNOTATED_VCF"
     JSON = "JSON"
     GENE_RESULT = "GENE_RESULT"      # SMN1/HBA result of a special caller or a laboratory method
+    CHROMOSOME_RESULT = "CHROMOSOME_RESULT"      # number of chromosomes, from a caller or a laboratory method
     REPORT_PDF = "REPORT_PDF"
     AUDIT_PACKAGE = "AUDIT_PACKAGE"
     LOG = "LOG"

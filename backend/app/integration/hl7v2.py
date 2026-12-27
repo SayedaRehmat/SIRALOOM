@@ -341,10 +341,11 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
     set_id = 1
     from backend.app.reporting.service import _result_statement
 
+    from backend.app.chromosomes.report import results_text as chromosomes_text
     from backend.app.gene_copies.report import results_text as gene_copies_text
     from backend.app.repeats.report import results_text as repeats_text
 
-    summary = " ".join(filter(None, [_result_statement(content.get("final_result") or {}), gene_copies_text(content), repeats_text(content)]))
+    summary = " ".join(filter(None, [_result_statement(content.get("final_result") or {}), chromosomes_text(content), gene_copies_text(content), repeats_text(content)]))
     if summary:
         lines.append(_obx(set_id, "TX", "51968-6", "Genetic disease analysis overall interpretation",
                           escape(summary), status=status))
@@ -360,7 +361,7 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
         genotype = finding.get("genotype") or {}
         genomic = finding.get("genomic") or {}
         rows = [
-            ("48018-6", "Gene studied [ID]", finding.get("gene")),
+            ("48018-6", "Gene studied [ID]", None if str(finding.get("gene") or "").startswith("Chromosome") else finding.get("gene")),
             ("48004-6", "DNA change (c.HGVS)", hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c")),
             ("48005-3", "Amino acid change (pHGVS)", hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p")),
             ("81290-9", "Genomic DNA change (gHGVS)", cnv_name(finding) if finding.get("cnv") else (finding.get("mito") or {}).get("hgvs_g")),

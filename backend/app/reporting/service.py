@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.platform.workflows import GENE_COPY_WORKFLOW, REARRANGEMENT_WORKFLOW, REPEAT_WORKFLOW, SMALL_VARIANT_WORKFLOW, recorded_workflow
+from backend.app.platform.workflows import CHROMOSOME_WORKFLOW, GENE_COPY_WORKFLOW, REARRANGEMENT_WORKFLOW, REPEAT_WORKFLOW, SMALL_VARIANT_WORKFLOW, recorded_workflow
 from backend.app.application.combined_findings import for_report
 from backend.app.reporting import joined as joined_report
 from backend.app.reporting.revision import readable_time, report_revision, revision_html
@@ -1087,6 +1087,11 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             from backend.app.workflows.known_changes import report_facts
 
             finding["measured"] = report_facts(db, analysis.id, variant, normalized, KIND)
+        if variant.variant_class == "ANEUPLOIDY":
+            from backend.app.chromosomes.workflow import KIND as CHROMOSOME_KIND
+            from backend.app.workflows.known_changes import report_facts
+
+            finding["measured"] = report_facts(db, analysis.id, variant, normalized, CHROMOSOME_KIND)
         if variant.variant_class == "STRUCTURAL_VARIANT":
             from backend.app.rearrangements.workflow import KIND as REARRANGEMENT_KIND
             from backend.app.workflows.known_changes import report_facts
@@ -1281,6 +1286,10 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             from backend.app.gene_copies.report import reported_result
 
             content["gene_copy_result"] = reported_result(db, analysis.id, findings)
+        if workflow is CHROMOSOME_WORKFLOW:
+            from backend.app.chromosomes.report import reported_result as reported_chromosomes
+
+            content["chromosome_result"] = reported_chromosomes(db, analysis.id, findings)
         if workflow is REARRANGEMENT_WORKFLOW:
             from backend.app.rearrangements.report import reported_result as reported_rearrangements
 
@@ -1356,13 +1365,14 @@ def _html_document(content: dict[str, Any]) -> str:
             or "SIRALOOM first-product analytical scope: SNV and INDEL only."
         )
     )
+    from backend.app.chromosomes.report import result_html as chromosomes_html
     from backend.app.gene_copies.report import result_html
     from backend.app.rearrangements.report import result_html as rearrangements_html
     from backend.app.repeats.report import result_html as repeats_html
 
     # Also a normal result is a result: whoever ordered the SMA test must read it.
     gene_copy_results_html = "".join(
-        result_html(part.get("gene_copy_result"), bilingual=bilingual) + repeats_html(part.get("repeat_result"), bilingual=bilingual)
+        chromosomes_html(part.get("chromosome_result"), bilingual=bilingual) + result_html(part.get("gene_copy_result"), bilingual=bilingual) + repeats_html(part.get("repeat_result"), bilingual=bilingual)
         + rearrangements_html(part.get("rearrangement_result"), bilingual=bilingual) for part in (content, *(content.get("joined_analyses") or [])))
     findings_html: list[str] = []
     for finding in content["findings"]:
@@ -1789,6 +1799,8 @@ def _zygosity_text(finding: dict) -> str:
     raw = str(genotype.get("zygosity") or finding.get("zygosity") or "").upper()
     label = ZYGOSITY_LABELS.get(raw, _humanize(raw) or "Not recorded")
     gt = genotype.get("gt")
+    if gt and raw == "NOT_DETERMINED" and str(finding.get("gene") or "").startswith("Chromosome"):
+        return str(gt)      # "3 copies" says it all; a whole chromosome has no zygosity
     return f"{label} ({gt})" if gt else label
 
 

@@ -27,6 +27,7 @@ def facts(db, analysis_id: UUID, variant, normalized: dict) -> dict:
         "population_searched": cnv.get("population_searched"), "population": cnv.get("population"),
         "points": [{"criterion": e["code"], "text": texts[e["code"]].text, "points": points.points_text(score.counted[e["code"]]), "basis": e["reason"]}
                    for e in entries],
+        **({"mosaic": True} if cnv.get("mosaic") else {}),
         "total": points.points_text(score.total), "reference": points.REFERENCE,
     }
 
@@ -73,6 +74,8 @@ def finding_html(finding: dict, *, title: str, zygosity: str, conditions: str, i
     e = lambda value: html.escape(str(value))  # noqa: E731
     rows = "".join(f"<tr><td>{e(p['criterion'])}</td><td>{e(p['text'])}</td><td>{e(p['points'])}</td><td>{e(p['basis'])}</td></tr>" for p in cnv["points"])
     copies = f"<br><strong>Copy number:</strong> {e(cnv['copy_number'])}" if cnv.get("copy_number") is not None else ""
+    if cnv.get("mosaic"):
+        copies += "<br><strong>Mosaic:</strong> Only a part of the cells carries this change"
     return (
         f"<section class='finding'><h2>{title}</h2>"
         f"<p><strong>Kind of change:</strong> {'Copy-number loss' if cnv['kind'] == points.LOSS else 'Copy-number gain'}{copies}<br>"

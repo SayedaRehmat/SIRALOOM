@@ -242,7 +242,7 @@ def interpret(r: GeneAlleles) -> tuple[str, str, list[str], list[Change]]:
     if harmful or free_harmful:
         text = [f"One changed copy of {r.gene}: carrier of {'21-hydroxylase deficiency (congenital adrenal hyperplasia)' if r.gene == CYP21A2 else 'Gaucher disease'}"]
         if r.gene == GBA1:
-            text.append("Carriers have a higher risk of Parkinson disease. Report this only with the consent of the patient")
+            text += ["Carriers have a higher risk of Parkinson disease", "Report this only with the consent of the patient"]
         if uncertain:
             return shown, "UNSETTLED", [f"One change that harms {r.gene}, and one of uncertain meaning"], changes
         return shown, "CARRIER", text, changes
@@ -312,7 +312,7 @@ def _pms2(r: GeneAlleles) -> tuple[str, str, list[str], list[Change]]:
     if any(n != DELETED for n in names):
         text.append("A variant was proven to lie in PMS2. The reviewer decides on its class")
     if category != "NORMAL":
-        text.append("PMS2 is a gene for cancer risk. Report a result nobody asked for only with the consent of the patient")
+        text += ["PMS2 is a gene for cancer risk", "Report a result nobody asked for only with the consent of the patient"]
     else:
         text.append("Two copies of the end of PMS2: no loss found. Small variants in exons 11 to 15 need long-range PCR or long reads, because PMS2CL has nearly the same sequence")
     return "; ".join(parts) or "no change", category, text, changes
