@@ -31,11 +31,18 @@ SCRIPTS = ("scripts/__init__.py", "scripts/start_api.sh", "scripts/start_worker.
            "scripts/generate_vep_cache_manifest.py", "scripts/reference/build_ncbi_grch38_reference_package.py")
 DIRECTIVES = "language_level=3,binding=True,annotation_typing=False,embedsignature=False,emit_code_comments=False"
 LICENSE = "backend/app/platform/license.py"
+CANCELED = "deploy/vendor/canceled-licenses.txt"
 
 
-def seal(text: str, key: str) -> str:
+def canceled_licenses(source: Path) -> tuple[str, ...]:
+    lines = (line.split("#")[0].strip() for line in (source / CANCELED).read_text(encoding="utf-8").splitlines())
+    return tuple(sorted({line for line in lines if line}))
+
+
+def seal(text: str, key: str, canceled: tuple[str, ...] = ()) -> str:
     """The key goes into the license module before it is compiled."""
-    for line, value in (('SEALED_KEY = ""', f"SEALED_KEY = {key!r}"), ("TEST_PACKAGE = False", f"TEST_PACKAGE = {not key}")):
+    for line, value in (('SEALED_KEY = ""', f"SEALED_KEY = {key!r}"), ("TEST_PACKAGE = False", f"TEST_PACKAGE = {not key}"),
+                        ("CANCELED_LICENSES = ()", f"CANCELED_LICENSES = {canceled!r}")):
         if text.count(line) != 1:
             raise SystemExit(f"{LICENSE}: the line {line} was not found exactly once")
         text = text.replace(line, value)
@@ -84,7 +91,7 @@ def main() -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(origin, target, ignore=ignore) if origin.is_dir() else shutil.copy2(origin, target)
     license_file = args.out / LICENSE
-    license_file.write_text(seal(license_file.read_text(encoding="utf-8"), key), encoding="utf-8")
+    license_file.write_text(seal(license_file.read_text(encoding="utf-8"), key, canceled_licenses(args.source)), encoding="utf-8")
 
     started = time.monotonic()
     files = [p.relative_to(args.out) for p in sorted((args.out / "backend").rglob("*.py"))]

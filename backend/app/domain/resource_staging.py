@@ -341,6 +341,8 @@ def local_staging_source_allowed(source: Path, *, destination: str, resource_typ
         # The approved ClinGen rule sets are written here by SIRALOOM. A person cannot name this folder: the API refuses it.
         roots.append(own / "data-source-setup")
         roots.append(own / "downloads")   # fetched from the publisher by new_releases
+        if resource_type == "ANNOTATION_ENGINE":
+            roots.append(own / "VEP")   # the cache in use, installed again with other prediction scores
         if resource_type == "REFERENCE_PACKAGE" and source == Path(destination).expanduser().resolve(strict=False):
             # Built directly in its place and checked there; copying only the FASTA would separate it from its index files.
             roots.append(own)
@@ -390,6 +392,19 @@ def _stage_index_sidecars(source: Path, destination: Path, row: ResourceStaging)
     if missing:
         raise ResourceStagingError(f"declared index file(s) missing beside the source artifact: {', '.join(missing)}")
     return staged
+
+
+def _place(source: Path, target: Path) -> None:
+    """A second name for a file SIRALOOM keeps already (26 GB of the VEP cache for each change of scores), otherwise a copy."""
+    from backend.app.config import settings
+
+    if Path(settings.resource_cache_root).expanduser().resolve() in source.resolve().parents:
+        try:
+            os.link(source.resolve(), target)
+            return
+        except OSError:   # another disk, or one without links
+            pass
+    shutil.copyfile(source, target)
 
 
 def stage_local_artifact(
@@ -444,7 +459,7 @@ def stage_local_artifact(
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(f".{destination.name}.staging-{row.id}-{uuid4().hex}")
     try:
-        shutil.copyfile(source, temporary)
+        _place(source, temporary)
         observed_size = temporary.stat().st_size
         observed_sha256 = _sha256(temporary)
         row.observed_size_bytes = observed_size

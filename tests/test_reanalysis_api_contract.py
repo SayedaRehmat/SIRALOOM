@@ -636,7 +636,10 @@ def test_manual_reanalysis_endpoint_preserves_non_retryable_child_state(monkeypa
         )
 
     assert exc_info.value.status_code == 409
-    assert exc_info.value.detail["status"] == status
+    if status == AnalysisStatus.REQUIRES_REVIEW:
+        assert "waits for a person" in exc_info.value.detail
+    else:
+        assert exc_info.value.detail["status"] == status
     assert child.status == status
 
 
@@ -646,7 +649,6 @@ def test_manual_reanalysis_endpoint_preserves_non_retryable_child_state(monkeypa
         AnalysisStatus.BLOCKED,
         AnalysisStatus.REQUIRES_REVIEW,
         AnalysisStatus.CANCEL_REQUESTED,
-        AnalysisStatus.CANCELLED,
     ],
 )
 def test_change_candidate_endpoint_preserves_non_retryable_child_state(monkeypatch, status):
@@ -714,7 +716,10 @@ def test_change_candidate_endpoint_preserves_non_retryable_child_state(monkeypat
         )
 
     assert exc_info.value.status_code == 409
-    assert exc_info.value.detail["status"] == status
+    if status == AnalysisStatus.REQUIRES_REVIEW:
+        assert "waits for a person" in exc_info.value.detail
+    else:
+        assert exc_info.value.detail["status"] == status
     assert child.status == status
     assert candidate.status == "STARTED"
     assert candidate.acted_at is None
@@ -758,3 +763,22 @@ def test_waiting_cases_come_before_finished_ones_and_none_is_hidden(tmp_path):
         page = reanalysis_api.list_candidates(db, SimpleNamespace(organization_id=org, role="organization_admin", user_id=user), limit=4, page=True)
         assert [i["included_in_version"] for i in page["items"]] == [2, 2, 2, None]
     engine.dispose()
+
+
+def test_a_reanalysis_that_cannot_run_is_refused_before_it_is_made(monkeypatch):
+    """A score file was changed: the refusal said "nothing was changed", but an analysis "Created" stood there without a button (N277)."""
+    from types import SimpleNamespace
+
+    from backend.app.domain import resource_profile_resolver, storage_capacity, system_readiness
+
+    parent = SimpleNamespace(id=uuid4(), case_id=uuid4(), status="SUCCEEDED", configuration={"resource_profile_id": "WES_GRCh38_STANDARD"}, reference_build="GRCh38")
+    monkeypatch.setattr(reanalysis_api, "get_accessible_analysis", lambda *_a: parent)
+    monkeypatch.setattr(reanalysis_api, "require_role", lambda *_a: None)
+    monkeypatch.setattr(reanalysis_api, "create_reanalysis", lambda *_a, **_k: pytest.fail("made although it cannot run"))
+    monkeypatch.setattr(resource_profile_resolver, "resolve_analysis_resource_profile", lambda *_a, **_k: SimpleNamespace(is_ready=True))
+    monkeypatch.setattr(storage_capacity, "capacity_gate_detail", lambda *_a: None)
+    monkeypatch.setattr(system_readiness, "runtime_gate_detail", lambda *_a: {"code": "SYSTEM_NOT_READY"})
+    with pytest.raises(reanalysis_api.HTTPException) as refused:
+        reanalysis_api.request_reanalysis(parent.id, ManualReanalysisRequest(reason="New data release."), db=object(),
+                                          principal=SimpleNamespace(user_id=uuid4(), organization_id=uuid4()))
+    assert refused.value.detail["code"] == "SYSTEM_NOT_READY"

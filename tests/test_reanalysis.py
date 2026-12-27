@@ -188,6 +188,12 @@ def test_manual_reanalysis_is_idempotent_and_consumes_one_quota_unit(
         ))
         assert entitlement.analyses_used == 1
 
+        # A reanalysis canceled by a person does not block the next one (N272); its number stays used.
+        retry.status = "CANCELLED"
+        db.commit()
+        again, _ = create_reanalysis(db, parent=parent, trigger_type="MANUAL", requested_by=user_id, reason="With the new data release.")
+        assert again.id != retry.id and again.analysis_version == 3 and again.status == "CREATED"
+
 
 def test_reanalysis_trigger_dependency_contract():
     assert affected_step_for_trigger("ANNOTATION_UPDATE") == "annotate"

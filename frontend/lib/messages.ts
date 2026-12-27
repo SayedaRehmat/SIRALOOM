@@ -1587,6 +1587,37 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "dataSources.nothingNewerSoFar"
+  | "dataSources.ownPopulation"
+  | "dataSources.noVersion"
+  | "dataSources.stopUsing"
+  | "dataSources.stopHelp"
+  | "review.calculatedUsed"
+  | "dataSources.note.DAILY"
+  | "dataSources.newestInUse"
+  | "dataSources.newestIs"
+  | "dataSources.note.FIXED"
+  | "dataSources.note.RULES_PAGE"
+  | "dataSources.note.OWN_FILE"
+  | "dataSources.note.LICENSED_PUBLISHER"
+  | "dataSources.note.SAME_FREQUENCIES"
+  | "dataSources.note.NEEDS_SIRALOOM_UPDATE"
+  | "dataSources.use.lab_population"
+  | "dataSources.ownFile"
+  | "dataSources.scoresTitle"
+  | "dataSources.scoresHelp"
+  | "dataSources.score.AlphaMissense"
+  | "dataSources.score.REVEL"
+  | "dataSources.score.SpliceAI"
+  | "dataSources.score.CADD"
+  | "dataSources.useScore"
+  | "dataSources.problem.NOT_FOUND"
+  | "dataSources.scoreDownload"
+  | "dataSources.publisherPage"
+  | "dataSources.scoresNeedVep"
+  | "dataSources.scoresRunning"
+  | "dataSources.scoresApply"
+  | "dataSources.scoresApplyHelp"
   | "license.endsSoon"
   | "license.ended"
   | "review.asideAlone"
@@ -2747,6 +2778,37 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "dataSources.nothingNewerSoFar": "Nothing newer was found, but at least one publisher did not answer. Try again later.",
+    "dataSources.ownPopulation": "Own population frequencies",
+    "dataSources.noVersion": "version not stated in the file",
+    "dataSources.stopUsing": "Stop using",
+    "dataSources.stopHelp": "new analyses will no longer use it. Earlier results and reports stay. Reason (at least 10 characters, for example: license ended):",
+    "review.calculatedUsed": "Strength and reason were filled in at this criterion below. Check the linked evidence and press Accept.",
+    "dataSources.note.DAILY": "This list is written new every day. SIRALOOM reminds you once a month; press Install a new release to take it earlier.",
+    "dataSources.newestInUse": "The publisher's newest release is in use or on this server:",
+    "dataSources.newestIs": "The publisher's newest release is",
+    "dataSources.note.FIXED": "This genome sequence is fixed and gets no new releases.",
+    "dataSources.note.RULES_PAGE": "New rule sets are looked for and approved on the page:",
+    "dataSources.note.OWN_FILE": "Your laboratory makes this file. Copy a newer one to the folder and install it.",
+    "dataSources.note.LICENSED_PUBLISHER": "Only license holders can see and download new releases. Sign in at the publisher, copy the file to the folder and install it.",
+    "dataSources.note.SAME_FREQUENCIES": "Its population frequencies are the same as in 4.1, so nothing has to be installed.",
+    "dataSources.note.NEEDS_SIRALOOM_UPDATE": "It can be installed after an update of SIRALOOM that can read it. Until then the release in use stays valid.",
+    "dataSources.use.lab_population": "How often a variant is seen in people of your own region or laboratory. Shown beside gnomAD.",
+    "dataSources.ownFile": "File made by your laboratory:",
+    "dataSources.scoresTitle": "Prediction scores",
+    "dataSources.scoresHelp": "Programs that estimate whether a variant harms the protein or the splicing. They are read together with VEP. Copy the files to the folder above, tick the score and enter the license where one is needed.",
+    "dataSources.score.AlphaMissense": "Harm of a changed amino acid.",
+    "dataSources.score.REVEL": "Harm of a changed amino acid. Free for non-commercial use; a commercial laboratory needs permission.",
+    "dataSources.score.SpliceAI": "Change of splicing. Commercial use needs a license of Illumina.",
+    "dataSources.score.CADD": "General harm of any variant. Commercial use needs a license of the University of Washington.",
+    "dataSources.useScore": "Use",
+    "dataSources.problem.NOT_FOUND": "No file in the folder yet. Files needed:",
+    "dataSources.scoreDownload": "No file in the folder yet. SIRALOOM downloads it from the publisher (0.6 GB) when you tick it.",
+    "dataSources.publisherPage": "page of the publisher",
+    "dataSources.scoresNeedVep": "Install Ensembl VEP first.",
+    "dataSources.scoresRunning": "VEP is being installed or waits for approval. Scores can be changed afterwards.",
+    "dataSources.scoresApply": "Check and prepare these scores",
+    "dataSources.scoresApplyHelp": "VEP is set up again with exactly the ticked scores and tested with known variants. The laboratory director then approves it. Finished cases are listed under Reanalysis.",
     "license.endsSoon": "The SIRALOOM license ends on {date}. After that day new analyses and reanalyses cannot start until the new license file is installed. Everything else stays open.",
     "license.ended": "The SIRALOOM license ended on {date}. New analyses and reanalyses cannot start until the new license file is installed. Cases, reviews and reports stay open.",
     "review.asideAlone": "ClinVar lists this variant as disease causing. It can be closed only alone, with a written reason of at least 10 characters, for example: one copy of a recessive gene, a carrier.",
@@ -5264,6 +5326,37 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "dataSources.nothingNewerSoFar": "لم يُعثر على ما هو أحدث، لكن ناشرًا واحدًا على الأقل لم يُجب. حاول لاحقًا.",
+    "dataSources.ownPopulation": "تكرارات السكان الخاصة بك",
+    "dataSources.noVersion": "الإصدار غير مذكور في الملف",
+    "dataSources.stopUsing": "إيقاف الاستخدام",
+    "dataSources.stopHelp": "لن تستخدمه التحليلات الجديدة بعد الآن. وتبقى النتائج والتقارير السابقة. السبب (10 أحرف على الأقل، مثال: انتهت الرخصة):",
+    "review.calculatedUsed": "مُلئت القوة والسبب عند هذا المعيار أدناه. راجع الأدلة المرتبطة ثم اضغط «قبول».",
+    "dataSources.note.DAILY": "تُكتب هذه القائمة من جديد كل يوم. يذكّرك SIRALOOM مرة كل شهر؛ ولأخذها قبل ذلك اضغط «تثبيت إصدار جديد».",
+    "dataSources.newestInUse": "أحدث إصدار لدى الناشر مستخدم أو موجود على هذا الخادم:",
+    "dataSources.newestIs": "أحدث إصدار لدى الناشر هو",
+    "dataSources.note.FIXED": "تسلسل الجينوم هذا ثابت ولا تصدر له إصدارات جديدة.",
+    "dataSources.note.RULES_PAGE": "يُبحث عن مجموعات القواعد الجديدة وتُعتمد في الصفحة:",
+    "dataSources.note.OWN_FILE": "يُنشئ مختبرك هذا الملف. انسخ ملفًا أحدث إلى المجلد ثم ثبّته.",
+    "dataSources.note.LICENSED_PUBLISHER": "لا يرى الإصدارات الجديدة ولا ينزّلها إلا أصحاب الرخص. سجّل الدخول لدى الناشر وانسخ الملف إلى المجلد ثم ثبّته.",
+    "dataSources.note.SAME_FREQUENCIES": "تكراراته السكانية هي نفسها في الإصدار 4.1، فلا حاجة إلى تثبيت شيء.",
+    "dataSources.note.NEEDS_SIRALOOM_UPDATE": "يمكن تثبيته بعد تحديث SIRALOOM بنسخة تستطيع قراءته. وحتى ذلك الحين يبقى الإصدار المستخدم صالحًا.",
+    "dataSources.use.lab_population": "كم مرة يُرى المتغير لدى أشخاص من منطقتك أو مختبرك. يُعرض بجانب gnomAD.",
+    "dataSources.ownFile": "ملف يُنشئه مختبرك:",
+    "dataSources.scoresTitle": "درجات التنبؤ",
+    "dataSources.scoresHelp": "برامج تقدّر ما إذا كان المتغير يضر البروتين أو التضفير. تُقرأ مع VEP. انسخ الملفات إلى المجلد أعلاه وحدد الدرجة وأدخل الرخصة حيث يلزم.",
+    "dataSources.score.AlphaMissense": "ضرر تغيّر الحمض الأميني.",
+    "dataSources.score.REVEL": "ضرر تغيّر الحمض الأميني. مجاني للاستخدام غير التجاري؛ ويحتاج المختبر التجاري إلى إذن.",
+    "dataSources.score.SpliceAI": "تغيّر التضفير. يحتاج الاستخدام التجاري إلى رخصة من Illumina.",
+    "dataSources.score.CADD": "الضرر العام لأي متغير. يحتاج الاستخدام التجاري إلى رخصة من جامعة واشنطن.",
+    "dataSources.useScore": "استخدام",
+    "dataSources.problem.NOT_FOUND": "لا يوجد ملف في المجلد بعد. الملفات المطلوبة:",
+    "dataSources.scoreDownload": "لا يوجد ملف في المجلد بعد. ينزّله SIRALOOM من الناشر (0.6 غيغابايت) عند تحديده.",
+    "dataSources.publisherPage": "صفحة الناشر",
+    "dataSources.scoresNeedVep": "ثبّت Ensembl VEP أولًا.",
+    "dataSources.scoresRunning": "يجري تثبيت VEP أو ينتظر الاعتماد. يمكن تغيير الدرجات بعد ذلك.",
+    "dataSources.scoresApply": "فحص هذه الدرجات وتجهيزها",
+    "dataSources.scoresApplyHelp": "يُعاد إعداد VEP بالدرجات المحددة فقط ويُختبر بمتغيرات معروفة، ثم يعتمده مدير المختبر. وتُدرج الحالات المنتهية في إعادة التحليل.",
     "license.endsSoon": "تنتهي رخصة SIRALOOM في {date}. بعد هذا اليوم لا يمكن بدء تحاليل جديدة أو إعادة تحليل حتى يُثبَّت ملف الرخصة الجديد. ويبقى كل شيء آخر متاحًا.",
     "license.ended": "انتهت رخصة SIRALOOM في {date}. لا يمكن بدء تحاليل جديدة أو إعادة تحليل حتى يُثبَّت ملف الرخصة الجديد. وتبقى الحالات والمراجعات والتقارير متاحة.",
     "review.asideAlone": "يصنّف ClinVar هذا المتغير كمسبّب للمرض. لا يمكن إغلاقه إلا منفردًا مع سبب مكتوب من 10 أحرف على الأقل، مثل: نسخة واحدة من جين متنحٍّ، حامل.",

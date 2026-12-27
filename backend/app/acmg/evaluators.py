@@ -149,12 +149,20 @@ def _validate_frequency_threshold(value: Any, *, field: str) -> float | None:
     return threshold
 
 
+OWN_POPULATION = "OWN_POPULATION"   # code of the laboratory's own population file; named beside gnomAD in a rule, it is read in addition
+
+
 def _population_code_allowed(code: str | None, configured_codes: set[str]) -> bool:
     if configured_codes:
         return code in configured_codes
     # Keep cohort-specific values visible without implicitly mixing them into
     # criteria that otherwise consume the resource's joint population record.
     return not (code or "").endswith(("_EXOMES", "_GENOMES"))
+
+
+def _own_population_allowed(obs: dict[str, Any], codes: set[str]) -> bool | None:
+    """A second population source (the laboratory's own file) counts only in a rule that names it; ``None``: not such a source."""
+    return None if obs.get("population_level") != "SECONDARY" else obs.get("population_code") in codes
 
 
 def _absent_at_called_site(observations: list[dict[str, Any]], *, minimum_allele_number: int) -> list[dict[str, Any]]:
@@ -212,8 +220,10 @@ def evaluate_pm2(
 
     selected = [
         obs for obs in observations
-        if (not required_level or obs.get("population_level") == required_level)
-        and _population_code_allowed(obs.get("population_code"), required_codes)
+        if _own_population_allowed(obs, required_codes)
+        or _own_population_allowed(obs, required_codes) is None
+        and (not required_level or obs.get("population_level") == required_level)
+        and _population_code_allowed(obs.get("population_code"), required_codes - {OWN_POPULATION})
     ]
     invalid = _invalid_observations(selected)
     if invalid:
@@ -315,8 +325,10 @@ def evaluate_ba1_bs1(
     level = cfg.get("population_level")
     selected = [
         obs for obs in observations
-        if (not level or obs.get("population_level") == level)
-        and _population_code_allowed(obs.get("population_code"), population_codes)
+        if _own_population_allowed(obs, population_codes)
+        or _own_population_allowed(obs, population_codes) is None
+        and (not level or obs.get("population_level") == level)
+        and _population_code_allowed(obs.get("population_code"), population_codes - {OWN_POPULATION})
     ]
     invalid = _invalid_observations(selected)
     if invalid:

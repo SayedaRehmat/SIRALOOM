@@ -32,6 +32,9 @@ FASTA = "GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
 HPO = "https://github.com/obophenotype/human-phenotype-ontology/releases/latest/download/"
 MONARCH = "https://data.monarchinitiative.org/exomiser/data/"
 EXOMISER = ("15.1.0", "2512")
+VEP_RELEASE = "116"     # the release of the annotation program delivered with SIRALOOM; program and cache must be the same
+GNOMAD_RELEASE = "4.1"
+ENSEMBL = "https://ftp.ensembl.org/pub/"
 PART = 64 * 1024 * 1024
 GNOMAD_FOLDER = "gnomad-v4.1-exomes"
 
@@ -160,9 +163,9 @@ def reference(folder: Path) -> None:
     download(NCBI + FASTA, folder / "reference" / FASTA, md5=found[1] if found else None)
 
 
-def vep(folder: Path) -> None:
-    base = "https://ftp.ensembl.org/pub/release-116/variation/indexed_vep_cache/"
-    download(base + "homo_sapiens_vep_116_GRCh38.tar.gz", folder / "vep/homo_sapiens_vep_116_GRCh38.tar.gz")
+def vep(folder: Path) -> Path:
+    name = f"homo_sapiens_vep_{VEP_RELEASE}_GRCh38.tar.gz"
+    return download(f"{ENSEMBL}release-{VEP_RELEASE}/variation/indexed_vep_cache/{name}", folder / "vep" / name)
 
 
 def _gnomad_chromosome(folder: Path, chromosome: str) -> None:
@@ -277,8 +280,7 @@ def alphamissense(folder: Path) -> None:
         _run("tabix", "-s", "1", "-b", "2", "-e", "2", "-f", "-S", "1", str(target))
 
 
-def exomiser(folder: Path) -> None:
-    version, data = EXOMISER
+def exomiser(folder: Path, version: str = EXOMISER[0], data: str = EXOMISER[1]) -> None:
     home = folder / "exomiser"
     if not (home / f"exomiser-cli-{version}/exomiser-cli-{version}.jar").is_file():
         archive = download(f"https://github.com/exomiser/Exomiser/releases/download/{version}/exomiser-cli-{version}-distribution.zip", home / "cli.zip")

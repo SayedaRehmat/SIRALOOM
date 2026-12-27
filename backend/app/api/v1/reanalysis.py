@@ -376,6 +376,26 @@ def list_candidates(
     return {"items": items, "total": count(query), "waiting": count(query.where(waiting))}
 
 
+def _refuse_what_cannot_run(db: Session, parent: Analysis, organization_id: UUID) -> None:
+    """Before a new analysis is made: a refusal afterwards left an analysis "Created" that nobody could start from the inbox."""
+    from backend.app.domain.resource_profile_resolver import resolve_analysis_resource_profile
+    from backend.app.domain.storage_capacity import capacity_gate_detail
+    from backend.app.domain.system_readiness import runtime_gate_detail
+
+    profile_id = (getattr(parent, "configuration", None) or {}).get("resource_profile_id")
+    if not profile_id:
+        return
+    try:
+        plan = resolve_analysis_resource_profile(db, organization_id=organization_id, profile_id=str(profile_id), analysis_reference_build=parent.reference_build)
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not plan.is_ready:
+        return   # answered below, with the list of what is missing
+    gate = runtime_gate_detail(db, plan) or capacity_gate_detail(db, parent, organization_id)
+    if gate is not None:
+        raise HTTPException(status_code=409, detail=gate)
+
+
 @router.post("/analyses/{analysis_id}/reanalysis")
 def request_reanalysis(
     analysis_id: UUID,
@@ -387,6 +407,7 @@ def request_reanalysis(
     require_role(principal, CASE_WRITE_ROLES)
     require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
     reason = payload.reason
+    _refuse_what_cannot_run(db, parent, principal.organization_id)
     try:
         child, candidate = create_reanalysis(
             db,
@@ -411,6 +432,12 @@ def request_reanalysis(
             "task_id": child.queue_task_id,
             "candidate_id": str(candidate.id) if candidate else None,
         }
+
+    if str(child.status) == "REQUIRES_REVIEW":
+        # The transaction is rolled back with this answer, so the entry of the inbox stays as it was.
+        raise HTTPException(status_code=409, detail=(
+            "A newer analysis of this case waits for a person. Finish or cancel it on the Analysis page of the case, "
+            "then start the reanalysis again with the new data."))
 
     try:
         plan = preflight_analysis_resources(
@@ -530,8 +557,11 @@ def execute_reanalysis_candidate(
             status_code=409,
             detail="Reanalysis child does not match its candidate parent and case",
         )
+    if child is not None and str(child.status) == "CANCELLED":
+        child = None   # stopped by a person; the inbox entry is still open, so it may be started again
 
     if child is None:
+        _refuse_what_cannot_run(db, parent, principal.organization_id)
         try:
             child, linked_candidate = create_reanalysis(
                 db,
@@ -559,6 +589,12 @@ def execute_reanalysis_candidate(
             "candidate_id": str(candidate.id),
             "earliest_affected_step": candidate.earliest_affected_step,
         }
+
+    if str(child.status) == "REQUIRES_REVIEW":
+        # The transaction is rolled back with this answer, so the entry of the inbox stays as it was.
+        raise HTTPException(status_code=409, detail=(
+            "A newer analysis of this case waits for a person. Finish or cancel it on the Analysis page of the case, "
+            "then start the reanalysis again with the new data."))
 
     try:
         plan = preflight_analysis_resources(

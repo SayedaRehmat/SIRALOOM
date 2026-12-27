@@ -10,6 +10,7 @@
 #   ./siraloomctl reset-password --email NAME@LAB [--unlock] [--remove-second-factor]
 #   ./siraloomctl license install <license.json>
 #   ./siraloomctl license status
+#   ./siraloomctl license remove
 #   ./siraloomctl backup [dir]       consistent database + data backup
 #   ./siraloomctl restore <backup>   restore into an EMPTY installation
 #   ./siraloomctl upgrade-from <old folder>   run in the folder of the new package: backs up, takes over the settings, upgrades
@@ -318,7 +319,20 @@ cmd_license() {
       mv -f "$folder/new-license.json" "$folder/license.json"
       "${COMPOSE[@]}" exec -T api siraloom license status ;;
     status) "${COMPOSE[@]}" exec -T api siraloom license status ;;
-    *) die "Usage: siraloomctl license install <file> | status" ;;
+    remove)
+      # The laboratory stops using SIRALOOM. Nothing but the license is touched; the file is kept so that a mistake can be undone.
+      local folder="$SIRALOOM_DATA_DIR/license" word="${2:-}" kept
+      [[ -f "$folder/license.json" ]] || die "No license is installed."
+      if [[ "$word" != "--yes" ]]; then
+        echo "Without a license no new analysis or reanalysis can start. Cases, results, reports and the audit trail stay readable."
+        read -r -p "Type REMOVE to remove the license: " word
+        [[ "$word" == "REMOVE" ]] || die "Nothing was changed."
+      fi
+      kept="removed-license-$(date +%Y%m%d-%H%M%S).json"
+      mv "$folder/license.json" "$folder/$kept"
+      log "The license was removed. To undo it: siraloomctl license install $folder/$kept"
+      "${COMPOSE[@]}" exec -T api siraloom license status || true ;;
+    *) die "Usage: siraloomctl license install <file> | status | remove" ;;
   esac
 }
 

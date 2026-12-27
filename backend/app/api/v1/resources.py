@@ -683,7 +683,9 @@ def create_resource_staging(
         allowed_roots = _allowed_local_source_roots()
         if is_preacquired_reference:
             allowed_roots = [*allowed_roots, _organization_resource_root(principal.organization_id)]
-        allowed_roots = [*allowed_roots, _organization_resource_root(principal.organization_id) / "downloads"]   # written by new_releases
+        # written by new_releases; the VEP cache in use is installed again when the prediction scores change
+        own_cache = _organization_resource_root(principal.organization_id)
+        allowed_roots = [*allowed_roots, own_cache / "downloads", *([own_cache / "VEP"] if resource.provider == "VEP" else [])]
         if not allowed_roots or not any(source_path == root or root in source_path.parents for root in allowed_roots):
             raise HTTPException(status_code=403, detail="Local source is outside RESOURCE_STAGING_LOCAL_SOURCE_ROOTS")
         if not source_path.is_file():

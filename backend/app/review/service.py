@@ -139,6 +139,19 @@ def _why_candidate(db: Session, analysis_id: UUID, variant_id: UUID) -> list[str
             if isinstance(facts, dict) and facts.get(name)]
 
 
+OWN_COMMON = 0.01
+
+
+def _own_population_note(population) -> list[str]:
+    """The automatic criteria read gnomAD; a variant rare there and common among the laboratory's own people must not pass unseen."""
+    values = {level: [float(p.allele_frequency) for p in population if p.allele_frequency is not None and p.availability == "AVAILABLE"
+                      and (p.population_level == "SECONDARY") is own] for level, own in (("own", True), ("other", False))}
+    common = max(values["own"], default=0.0)
+    if common < OWN_COMMON or max(values["other"], default=0.0) >= OWN_COMMON:
+        return []
+    return [f"Common in your own population ({common * 100:.1f}%) but rare in gnomAD: decide PM2, BS1 and BA1 yourself"]
+
+
 def _secondary_finding(db: Session, analysis_id: UUID, variant_id: UUID, classification) -> list[str]:
     """The gene is on ACMG's list of secondary findings and the variant is, or can be, disease-causing."""
     from backend.app.application.triage import IMPACT_ORDER, KNOWN_PATHOGENIC, consequence_impact
@@ -299,7 +312,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "variant_id": str(variant_id),
         "read_support": reads_at(
             variant, get_analysis_sample_call(db, analysis_id, variant_id),
-            [*_why_candidate(db, analysis_id, variant_id), *_secondary_finding(db, analysis_id, variant_id, classification),
+            [*_why_candidate(db, analysis_id, variant_id), *_secondary_finding(db, analysis_id, variant_id, classification), *_own_population_note(population),
              *(note.statement for note in read_together(db, analysis_id, variant_id).get(variant_id, ()))], laboratory_read_limits(db, analysis_id)),
         "review_status": classification.review_status if classification else ReviewStatus.NOT_STARTED,
         "classification": _classification_dict(classification),

@@ -41,6 +41,8 @@ from backend.app.licensing.service import (
 # server can change that. Without a key it is a development copy, or a test package, which says so on every page and report.
 SEALED_KEY = ""
 TEST_PACKAGE = False
+# License numbers SIRALOOM canceled before their end date (deploy/vendor/canceled-licenses.txt), written here in the same way.
+CANCELED_LICENSES = ()
 
 EDITIONS = ("evaluation", "research", "clinical", "enterprise")
 REQUIRED_FIELDS = ("license_id", "licensee", "installation_id", "edition", "modules", "valid_from", "valid_until", "status")
@@ -128,6 +130,8 @@ def evaluate_license(document: dict | None, *, public_key: str | None, installat
         edition=payload.get("edition"), valid_until=payload.get("valid_until"),
         modules=tuple(payload.get("modules") or ()), fingerprint=entitlement_fingerprint(payload, signature),
     )
+    if str(payload.get("license_id")) in CANCELED_LICENSES:
+        return LicenseState("INVALID", "SIRALOOM canceled this license", **common)
     try:
         validate_entitlement(payload, installation_id=installation_id or "", now=now or datetime.now(timezone.utc))
     except LicenseError as exc:

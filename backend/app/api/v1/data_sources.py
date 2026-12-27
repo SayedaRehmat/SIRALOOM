@@ -42,8 +42,10 @@ def look_for_new_releases(db: Session = Depends(get_db), principal: Principal = 
     """Asks the publishers of the public sources for their newest release."""
     require_role(principal, setup.INSTALL_ROLES)
     offered, used = new_releases.look(), {s["key"]: (s["active"] or {}).get("version") for s in setup.overview(db, principal.organization_id)["sources"]}
-    return {"sources": {key: {**answer, "newer": bool(answer["release"]) and new_releases.is_newer(key, answer["release"], used.get(key))}
-                        for key, answer in offered.items()}}
+    fixed = {"reference": "FIXED", "clingen_rules": "RULES_PAGE", "lab_population": "OWN_FILE", "omim": "LICENSED_PUBLISHER", "hgmd": "LICENSED_PUBLISHER"}
+    others = {key: {"release": None, "error": None, "newer": False, "can_download": False, "note": note} for key, note in fixed.items()}
+    return {"sources": {**others, **{key: {**answer, "note": new_releases.note(key, answer), "used": used.get(key), "newer": bool(answer["release"]) and new_releases.is_newer(key, answer["release"], used.get(key))}
+                        for key, answer in offered.items()}}}
 
 
 @router.post("/install", status_code=202)
