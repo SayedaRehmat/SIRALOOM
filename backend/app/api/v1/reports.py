@@ -144,7 +144,7 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
     last = db.scalar(
         select(func.max(Report.report_version)).where(
             Report.case_id == analysis.case_id,
-            Report.report_type == payload.report_type,
+            # all kinds of report: the database allows a number once for each case
         )
     ) or 0
     version = int(last) + 1

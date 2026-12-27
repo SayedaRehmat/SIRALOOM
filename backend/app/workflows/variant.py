@@ -6367,7 +6367,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     last_version = db.scalar(
                         select(func.max(Report.report_version)).where(
                             Report.case_id == analysis.case_id,
-                            Report.report_type == content["report_type"],
+                            # all kinds of report: the database allows a number once for each case
                         )
                     ) or 0
                     version = int(last_version) + 1
