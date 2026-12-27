@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "settings.fileNotRead"
   | "review.needsGenotypes"
   | "review.saveText"
   | "review.saveTextHelp"
@@ -2783,6 +2784,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "settings.fileNotRead": "This file is not the list named here, so nothing was changed. Choose the file described beside the button.",
     "review.needsGenotypes": "First record the genotype of at least one family member above.",
     "review.saveText": "Save the text",
     "review.saveTextHelp": "Keeps the condition, interpretation and recommendation with this variant. A colleague who approves the class finds them here.",
@@ -5336,6 +5338,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "settings.fileNotRead": "هذا الملف ليس القائمة المذكورة هنا، لذلك لم يتغير شيء. اختر الملف الموصوف بجانب الزر.",
     "review.needsGenotypes": "سجّل أولًا النمط الجيني لفرد واحد على الأقل من العائلة أعلاه.",
     "review.saveText": "حفظ النص",
     "review.saveTextHelp": "يحفظ الحالة والتفسير والتوصية مع هذا المتغير، فيجدها هنا الزميل الذي يعتمد التصنيف.",

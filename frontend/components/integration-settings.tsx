@@ -84,7 +84,7 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
       const list = Array.isArray(parsed?.codes) ? parsed.codes : [];
       setCodes(list);
       setNotice(t("integration.codesLoaded").replace("{count}", String(list.length)));
-    } catch { setNotice(t("specs.invalidJson")); }
+    } catch { setNotice(t("settings.fileNotRead")); }
   }
   function deliveryValue() {
     const value: Record<string, any> = { format: delivery.format, transport: delivery.transport, include_pdf: includePdf };
