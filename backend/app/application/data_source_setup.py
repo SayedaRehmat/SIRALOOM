@@ -108,6 +108,7 @@ def overview(db, organization_id: UUID) -> dict[str, Any]:
             person = db.get(User, install.requested_by)
             entry["install"] = {
                 "install_id": str(install.id), "status": install.status, "step": install.step, "error": install.error,
+                "percent": new_releases.percent_done(cache_root(organization_id), source.key, install.source_path) if install.step == "DOWNLOADING_RELEASE" else None,
                 "file": Path(install.source_path).name if "/" in install.source_path else install.source_path,
                 "started_at": install.created_at, "updated_at": install.updated_at, "requested_by": person.display_name if person else None,
                 "version": resource.version if resource else None, "checks": _check_summary(db, install) if install.status == "AWAITING_APPROVAL" else [],

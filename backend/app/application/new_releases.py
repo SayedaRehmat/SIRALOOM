@@ -5,6 +5,7 @@ A server without internet works as before, with files copied to the references f
 """
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -134,6 +135,20 @@ def look() -> dict[str, dict[str, str | None]]:
         return dict(pool.map(ask, LATEST))
 
 
+def offer(source_key: str, answer: dict, used: str | None) -> dict:
+    """What the page shows: the newest release, or the newest one this SIRALOOM can read when that helps the laboratory.
+
+    A new laboratory was offered only gnomAD 4.1.1, which this version does not prepare, and could not download any gnomAD.
+    """
+    tools = _tools()
+    if answer["release"] and not answer["can_download"]:
+        readable = {"vep": tools.VEP_RELEASE, "gnomad": tools.GNOMAD_RELEASE}.get(source_key)
+        if readable and is_newer(source_key, readable, used):
+            answer = {**answer, "release": readable, "can_download": True}
+    newer = bool(answer["release"]) and is_newer(source_key, answer["release"], used)
+    return {**answer, "note": note(source_key, answer), "used": used, "newer": newer and answer["can_download"]}
+
+
 def wanted(source_key: str, path: str) -> str | None:
     """The release named by ``internet:<release>``; None when this is a file."""
     if not path.startswith(PREFIX):
@@ -193,6 +208,23 @@ def note(source_key: str, answer: dict) -> str | None:
     if source_key == "gnomad" and answer["release"] in SAME_FREQUENCIES:
         return "SAME_FREQUENCIES"
     return "NEEDS_SIRALOOM_UPDATE"
+
+
+def percent_done(cache: Path, source_key: str, path: str) -> int | None:
+    """How far a download is, from the files it writes; a page that only says "downloading" for an hour looks broken."""
+    if not path.startswith(PREFIX):
+        return None
+    place = folder(cache, source_key, path[len(PREFIX):])
+    try:
+        if source_key == "gnomad":
+            return min(99, 100 * len(list(place.rglob("gnomad.exomes.*.slim.*.vcf.gz"))) // 24)
+        size = done = 0
+        for parts in place.rglob("*.parts"):
+            state = json.loads(parts.read_text())
+            size, done = size + state["size"], done + len(state["done"]) * _tools().PART
+        return min(99, 100 * done // size) if size else None
+    except (OSError, ValueError, KeyError):   # just being written, or finished in this moment
+        return None
 
 
 def fetch_open_predictor(cache: Path) -> list[Path]:

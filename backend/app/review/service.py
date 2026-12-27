@@ -573,6 +573,28 @@ def start_review(
     return current
 
 
+def save_report_text(db: Session, *, analysis_id: UUID, variant_id: UUID, reviewer: User, text: dict[str, str]) -> ReviewAction:
+    """Keep the written text with the variant. It changes no class; the approval stores the final wording as before."""
+    require_reviewer(reviewer)
+    analysis = db.get(Analysis, analysis_id, with_for_update=True)
+    if analysis is None:
+        raise ReviewError("Analysis not found")
+    _require_analysis_variant(db, analysis, variant_id)
+    if not any(value.strip() for value in text.values()):
+        raise ReviewError("There is no text to save")
+    status = db.scalar(select(Classification.review_status).where(
+        Classification.analysis_id == analysis_id, Classification.variant_id == variant_id).order_by(Classification.version.desc()).limit(1))
+    if status == ReviewStatus.APPROVED:
+        raise ReviewError("The class is approved. Open it again to change the text")
+    action = ReviewAction(
+        id=uuid4(), case_id=analysis.case_id, analysis_id=analysis_id, variant_id=variant_id, reviewer_id=reviewer.id,
+        action_type="REPORT_TEXT_SAVED", sequence_number=_next_review_sequence(db, analysis_id, variant_id),
+        reason="Text for the report saved before the approval", before_state=None, after_state=dict(text), expected_version=0, resulting_version=0)
+    db.add(action)
+    db.flush()
+    return action
+
+
 def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, reviewer: User, reason: str) -> Classification:
     """Take an approved class back into review before the report is signed.
 

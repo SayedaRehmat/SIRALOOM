@@ -105,6 +105,8 @@ export default function QualityPage() {
       }
       const rows = (await file.text()).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^gene[\t,]/i.test(l) && !l.startsWith("#"))
         .map(l => l.split(/[\t,]/)).map(([gene, pct, mean]) => ({ gene, pct_bases_at_min_depth: Number(pct), mean_depth: mean ? Number(mean) : null }));
+      const wrong = rows.findIndex(r => !r.gene || !(r.pct_bases_at_min_depth >= 0 && r.pct_bases_at_min_depth <= 100));
+      if (!rows.length || wrong >= 0) { setMessage(t("quality.coverageFormat").replace("{n}", String(wrong + 1))); return; }
       const result = await apiJson(`/analyses/${analysisId}/quality/gene-coverage`, { method: "POST", body: JSON.stringify({ min_depth: Number(minDepth), rows }) });
       setMessage(`${result.genes_recorded} ${t("quality.genesRecorded")}`); await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }

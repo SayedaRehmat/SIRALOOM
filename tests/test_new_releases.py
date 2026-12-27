@@ -138,3 +138,28 @@ def test_too_little_disk_space_is_said_before_the_download(tmp_path, monkeypatch
     monkeypatch.setitem(nr.SPACE_GB, "exomiser", 10**9)
     with pytest.raises(ds.DataSourceError, match="Not enough free disk space"):
         nr.fetch(tmp_path, "exomiser", "15.1.0-2512")
+
+
+def test_a_new_laboratory_is_offered_the_release_this_siraloom_can_read():
+    """Seen on a new server: gnomAD could not be downloaded at all, because the newest is 4.1.1 (N278)."""
+    newest = {"release": "4.1.1", "error": None, "can_download": False}
+    fresh = nr.offer("gnomad", newest, None)
+    assert (fresh["release"], fresh["can_download"], fresh["newer"], fresh["note"]) == ("4.1", True, True, None)
+    has = nr.offer("gnomad", newest, "4.1-2")
+    assert (has["release"], has["newer"], has["note"]) == ("4.1.1", False, "SAME_FREQUENCIES")
+    old_vep = nr.offer("vep", {"release": "117", "error": None, "can_download": False}, "115+REVEL")
+    assert (old_vep["release"], old_vep["newer"]) == ("116", True)
+    assert nr.offer("vep", {"release": "117", "error": None, "can_download": False}, "116")["note"] == "NEEDS_SIRALOOM_UPDATE"
+
+
+def test_a_running_download_says_how_far_it_is(tmp_path):
+    import json
+
+    place = nr.folder(tmp_path, "vep", "116") / "vep"
+    place.mkdir(parents=True)
+    assert nr.percent_done(tmp_path, "vep", "internet:116") is None and nr.percent_done(tmp_path, "vep", "/data/x") is None
+    part = nr._tools().PART
+    (place / "cache.tar.gz.parts").write_text(json.dumps({"size": part * 8, "done": [0, part]}))
+    assert nr.percent_done(tmp_path, "vep", "internet:116") == 25
+    (place / "cache.tar.gz.parts").write_text("{")
+    assert nr.percent_done(tmp_path, "vep", "internet:116") is None

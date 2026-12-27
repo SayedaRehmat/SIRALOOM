@@ -32,7 +32,7 @@ export const ENUM_AR: Record<string, string> = {
   REQUIRES_REVIEW: "يتطلب مراجعة", REVIEW_REQUIRED: "يتطلب مراجعة", NEEDS_REVIEW: "يحتاج مراجعة", HUMAN_REVIEW: "مراجعة بشرية",
   HUMAN_REVIEW_REQUIRED: "تتطلب مراجعة بشرية", REQUIRE_HUMAN_REVIEW: "تتطلب مراجعة بشرية", IN_REVIEW: "قيد المراجعة",
   APPROVED: "معتمد", REJECTED: "مرفوض", ACCEPTED: "مقبول", DECLINED: "مرفوض", WAIVED: "مُعفى", DEFERRED: "مؤجل",
-  DRAFT: "مسودة", ANALYSING: "قيد التحليل", NEEDS_ATTENTION: "تحتاج انتباهاً", AWAITING_SIGN_OUT: "بانتظار التوقيع", SIGNED: "موقّع", CLASSIFICATION_REOPENED: "أُعيد فتح التصنيف", FINAL: "نهائي", PROPOSED: "مقترح", OUTDATED: "لم يعد صالحاً", SUPERSEDED: "مستبدل", RETIRED: "متقاعد", ARCHIVED: "مؤرشف",
+  DRAFT: "مسودة", ANALYSING: "قيد التحليل", NEEDS_ATTENTION: "تحتاج انتباهاً", AWAITING_SIGN_OUT: "بانتظار التوقيع", SIGNED: "موقّع", CLASSIFICATION_REOPENED: "أُعيد فتح التصنيف", REPORT_TEXT_SAVED: "حُفظ نص التقرير", FINAL: "نهائي", PROPOSED: "مقترح", OUTDATED: "لم يعد صالحاً", SUPERSEDED: "مستبدل", RETIRED: "متقاعد", ARCHIVED: "مؤرشف",
   ACTIVE: "نشط", INACTIVE: "غير نشط", DISABLED: "معطل", SUSPENDED: "موقوف", EXPIRED: "منتهي الصلاحية", REVOKED: "ملغى",
   READY: "جاهز", READY_WITH_LIMITATIONS: "جاهز مع قيود", DIRECTOR_ACCEPTANCE: "بانتظار قبول مدير المختبر", CALLER_ACCEPTANCE_NEEDED: "قبول أداة الاستدعاء", READY_FOR_ANALYSIS: "جاهز للتحليل", READY_TO_STAGE: "جاهز للتجهيز", STAGED: "مجهّز", STAGING: "قيد التجهيز",
   VALID: "صالح", INVALID: "غير صالح", VALIDATED: "تم التحقق", VALIDATING: "قيد التحقق", UNVALIDATED: "غير متحقق منه",

@@ -6,7 +6,7 @@ import { useLanguage } from "../lib/i18n";
 import { uiLocale } from "../lib/locale";
 
 type SourceFile = { path: string; file: string | null; release: string | null; size_bytes: number | null; problem: string | null; rules?: number };
-type Install = { install_id: string; status: string; step: string | null; error: string | null; file: string; started_at: string; requested_by: string | null; version: string | null; checks: string[] };
+type Install = { install_id: string; status: string; step: string | null; percent: number | null; error: string | null; file: string; started_at: string; requested_by: string | null; version: string | null; checks: string[] };
 type Source = {
   key: string; name: string; publisher: string; need: "REQUIRED" | "RECOMMENDED" | "OPTIONAL"; licensed: boolean; download_url: string; file_hint: string;
   files: SourceFile[]; active: { resource_id: string; name: string; version: string; since: string; predictors: string[] | null } | null; install: Install | null;
@@ -196,7 +196,7 @@ function InstallState({ source, install, mayApprove, onDone }: { source: Source;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const started = new Date(install.started_at).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" });
-  if (RUNNING.includes(install.status)) return <div className="notice" role="status"><strong>{t(`dataSources.step.${install.step ?? install.status}` as never)}</strong> {t("dataSources.startedAt")} {started}. {t("dataSources.mayLeave")}</div>;
+  if (RUNNING.includes(install.status)) return <div className="notice" role="status"><strong>{t(`dataSources.step.${install.step ?? install.status}` as never)}</strong>{install.percent != null && <> <bdi>{install.percent} %</bdi></>} {t("dataSources.startedAt")} {started}. {t("dataSources.mayLeave")}</div>;
   if (install.status === "FAILED") return <div className="notice error-notice" role="alert"><strong>{t("dataSources.failed")}</strong> {install.error ? say(install.error) : ""}</div>;
   if (install.status !== "AWAITING_APPROVAL") return null;
   async function decide(approve: boolean) {

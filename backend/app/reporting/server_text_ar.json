@@ -1533,6 +1533,58 @@
    "شائع لدى سكانك ($1%) لكنه نادر في gnomAD: قرّر PM2 وBS1 وBA1 بنفسك"
   ],
   [
+   "^Input should be greater than or equal to (\\S+)$",
+   "يجب أن تكون القيمة $1 أو أكثر"
+  ],
+  [
+   "^Input should be less than or equal to (\\S+)$",
+   "يجب أن تكون القيمة $1 أو أقل"
+  ],
+  [
+   "^Input should be greater than (\\S+)$",
+   "يجب أن تكون القيمة أكبر من $1"
+  ],
+  [
+   "^Input should be less than (\\S+)$",
+   "يجب أن تكون القيمة أصغر من $1"
+  ],
+  [
+   "^Field required$",
+   "هذا الحقل مطلوب"
+  ],
+  [
+   "^String should have at least (\\d+) characters?$",
+   "يجب ألا يقل النص عن $1 من الأحرف"
+  ],
+  [
+   "^String should have at most (\\d+) characters?$",
+   "يجب ألا يزيد النص على $1 من الأحرف"
+  ],
+  [
+   "^Input should be a valid .+$",
+   "القيمة غير صالحة"
+  ],
+  [
+   "^Text for the report saved before the approval$",
+   "حُفظ نص التقرير قبل الاعتماد"
+  ],
+  [
+   "^There is no text to save$",
+   "لا يوجد نص لحفظه"
+  ],
+  [
+   "^The class is approved\\. Open it again to change the text$",
+   "التصنيف معتمد. أعد فتحه لتغيير النص"
+  ],
+  [
+   "^PanelApp has no panel (\\S+?)(?: in version (\\S+?))?\\. Check the number on the PanelApp website\\.$",
+   "لا توجد في PanelApp لوحة بهذا الرقم أو الإصدار ($1). راجع الرقم في موقع PanelApp."
+  ],
+  [
+   "^PanelApp could not be reached\\. Try again later, or choose a file exported from PanelApp\\.$",
+   "تعذر الوصول إلى PanelApp. حاول لاحقًا، أو اختر ملفًا مصدّرًا من PanelApp."
+  ],
+  [
    "^Not enough free disk space: about (\\S+) GB needed, (\\S+) GB free\\..*$",
    "المساحة المتاحة على القرص غير كافية: نحتاج نحو $1 غيغابايت والمتاح $2. أرشف حالات قديمة أو وسّع القرص. لم يبدأ شيء ولم يُفقد شيء؛ تنتظر هذه الحالة وتبدأ تلقائياً عند توفر المساحة."
   ],
@@ -2036,6 +2088,7 @@
   "AWAITING_SIGN_OUT": "بانتظار التوقيع",
   "SIGNED": "موقّع",
   "CLASSIFICATION_REOPENED": "أُعيد فتح التصنيف",
+  "REPORT_TEXT_SAVED": "حُفظ نص التقرير",
   "FINAL": "نهائي",
   "PROPOSED": "مقترح",
   "OUTDATED": "لم يعد صالحاً",

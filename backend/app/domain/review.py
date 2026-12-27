@@ -49,6 +49,16 @@ class ClassificationReviewRequest(BaseModel):
     recommendation: str | None = Field(default=None, max_length=5000)
 
 
+class ReportTextDraft(BaseModel):
+    """The text for the report before the approval, so that a second person approves what the first one wrote."""
+    model_config = ConfigDict(extra="forbid")
+    interpretation: str = Field(default="", max_length=10000)
+    condition: str = Field(default="", max_length=300)
+    condition_id: str = Field(default="", max_length=60)
+    condition_inheritance: str = Field(default="", max_length=60)
+    recommendation: str = Field(default="", max_length=5000)
+
+
 class ReviewResponse(BaseModel):
     model_config = ConfigDict(extra="allow")
     analysis_id: str

@@ -1587,6 +1587,11 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.needsGenotypes"
+  | "review.saveText"
+  | "review.saveTextHelp"
+  | "review.textSaved"
+  | "quality.coverageFormat"
   | "dataSources.nothingNewerSoFar"
   | "dataSources.ownPopulation"
   | "dataSources.noVersion"
@@ -2778,6 +2783,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.needsGenotypes": "First record the genotype of at least one family member above.",
+    "review.saveText": "Save the text",
+    "review.saveTextHelp": "Keeps the condition, interpretation and recommendation with this variant. A colleague who approves the class finds them here.",
+    "review.textSaved": "Text saved. It is printed after the class is approved.",
+    "quality.coverageFormat": "This file cannot be read (line {n}). Each line needs a gene, the share of its bases with enough reads in percent (0 to 100), and optionally the mean depth, separated by tabs or commas. Nothing was recorded.",
     "dataSources.nothingNewerSoFar": "Nothing newer was found, but at least one publisher did not answer. Try again later.",
     "dataSources.ownPopulation": "Own population frequencies",
     "dataSources.noVersion": "version not stated in the file",
@@ -5326,6 +5336,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.needsGenotypes": "سجّل أولًا النمط الجيني لفرد واحد على الأقل من العائلة أعلاه.",
+    "review.saveText": "حفظ النص",
+    "review.saveTextHelp": "يحفظ الحالة والتفسير والتوصية مع هذا المتغير، فيجدها هنا الزميل الذي يعتمد التصنيف.",
+    "review.textSaved": "حُفظ النص. يُطبع بعد اعتماد التصنيف.",
+    "quality.coverageFormat": "تعذرت قراءة هذا الملف (السطر {n}). يحتاج كل سطر إلى جين، ونسبة قواعده ذات القراءات الكافية بالمئة (من 0 إلى 100)، واختياريًا متوسط العمق، مفصولة بعلامة جدولة أو فواصل. لم يُسجل شيء.",
     "dataSources.nothingNewerSoFar": "لم يُعثر على ما هو أحدث، لكن ناشرًا واحدًا على الأقل لم يُجب. حاول لاحقًا.",
     "dataSources.ownPopulation": "تكرارات السكان الخاصة بك",
     "dataSources.noVersion": "الإصدار غير مذكور في الملف",
