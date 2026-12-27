@@ -33,6 +33,10 @@ function fieldRefusal(item: any): string {
   const name = [...place].reverse().find((x: unknown) => typeof x === "string" && x !== "value") ?? place.at(-1);
   const row = place.find((x: unknown) => typeof x === "number");
   if (name === undefined) return message;
+  // The server's own words here are a search pattern, which tells a geneticist nothing.
+  if (/^String should match pattern/.test(message)) return name === "condition_id"
+    ? "The disease number is not written correctly. Examples: OMIM:149400, MONDO:0013827, ORPHA:3197"
+    : `${enumText(name) ?? String(name).replaceAll("_", " ")}: ${errorText("This is not written in the expected form")}`;
   const label = enumText(name) ?? String(name).replaceAll("_", " ");
   return `${label}${typeof row === "number" ? ` (${row + 1})` : ""}: ${errorText(message)}`;
 }

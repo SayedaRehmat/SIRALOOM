@@ -3,7 +3,8 @@
 import { ERASE_ROLES } from "../lib/my-role";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLive } from "../lib/live";
 import { uiLocale } from "../lib/locale";
 import { useLanguage } from "../lib/i18n";
 import { apiJson } from "../lib/api-client";
@@ -69,6 +70,18 @@ export function CaseBar() {
     return () => { cancelled = true; };
   }, [caseId, refresh]);
   useEffect(() => { apiJson("/auth/session").then((s: any) => setRole(s?.role ?? "")).catch(() => undefined); }, []);
+  // Another person works on the same case: the open page may hold typed text, so it says so instead of replacing itself.
+  const [change, setChange] = useState<{ event_id: string | null; event_type?: string; occurred_at?: string; actor_name?: string | null } | null>(null);
+  const knownChange = useRef<string | null | undefined>(undefined);
+  const readChange = async () => {
+    if (!caseId || pathname === "/app/audit" || pathname.startsWith("/app/cases/")) return;  // these two renew themselves
+    const latest: any = await apiJson(`/cases/${caseId}/last-change`).catch(() => null);
+    if (!latest) return;
+    if (knownChange.current === undefined) knownChange.current = latest.event_id;
+    else if (latest.event_id && latest.event_id !== knownChange.current) setChange(latest);
+  };
+  useEffect(() => { knownChange.current = undefined; setChange(null); void readChange(); }, [caseId, pathname]);
+  useLive(readChange, 15);
   const current = analyses.find((a) => a.analysis_id === analysisId);
   const currentStatus = current?.status;
   useEffect(() => {
@@ -149,6 +162,7 @@ export function CaseBar() {
       {current?.gene_panel && <p className="case-bar-panel">{t("caseTabs.onlyPanel")} <bdi>{current.gene_panel.names.join(", ")}</bdi> ({current.gene_panel.gene_count} {t("panels.genesStored")}). {t("caseTabs.onlyPanelHelp")}</p>}
       {(current?.clinical_changes ?? []).length > 0 && <p className="case-bar-warning" role="status">{t("caseTabs.changed")} {(current?.clinical_changes ?? []).map((c) => t(`caseTabs.changed.${c}` as TranslationKey)).join(", ")}. {t("caseTabs.changedHelp")} <Link href="/app/case/analysis?start=1">{t("caseTabs.changedStart")}</Link></p>}
       {unfinished && <p className="case-bar-warning" role="status">{t(unfinished)}</p>}
+      {change && <p className="case-bar-warning" role="status"><bdi>{change.actor_name ?? t("caseTabs.someone")}</bdi> {t("caseTabs.otherChanged")} ({label(change.event_type)}, {new Date(change.occurred_at!).toLocaleTimeString(uiLocale())}). {t("caseTabs.otherChangedHelp")} <button type="button" className="case-bar-action" onClick={() => window.location.reload()}>{t("caseTabs.showNow")}</button></p>}
       {showsResults && !unfinished && seenUnfinished === analysisId && !!analysisId && <p className="case-bar-warning" role="status">{t("caseTabs.nowFinished")} <button type="button" className="case-bar-action" onClick={() => window.location.reload()}>{t("caseTabs.showResults")}</button></p>}
       <nav className="case-tabs" aria-label={t("caseTabs.label")}>
         {tabs.map(([href, key]) => {

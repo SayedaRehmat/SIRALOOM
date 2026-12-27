@@ -1,5 +1,6 @@
 "use client";
 
+import { useLive } from "../../../../lib/live";
 import { PANEL_ADMIN_ROLES } from "../../../../lib/my-role";
 import { RoleFence } from "../../../../components/role-fence";
 import { refusalText } from "../../../../lib/server-text";
@@ -44,6 +45,7 @@ export default function PanelsPage() {
     if (storedCase) setCasePanels(((await api(`/cases/${storedCase}/gene-panels`)).panels ?? []).map((p: { panel_id: string }) => p.panel_id));
   };
   useEffect(() => { reload().catch(e => setMessage(e instanceof Error ? e.message : String(e))); }, []);
+  useLive(() => reload().catch(() => undefined), 30);
 
   const importPanelApp = async (event: FormEvent) => {
     event.preventDefault(); setMessage("");

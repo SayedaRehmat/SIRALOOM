@@ -1587,6 +1587,12 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "workspace.findInPubmed"
+  | "review.onlyReviewer"
+  | "caseTabs.someone"
+  | "caseTabs.otherChanged"
+  | "caseTabs.otherChangedHelp"
+  | "caseTabs.showNow"
   | "role.readOnly"
   | "role.eraseOnly"
   | "panels.badFile"
@@ -2795,6 +2801,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "workspace.findInPubmed": "Find in PubMed (opens a new tab)",
+    "review.onlyReviewer": "Only a geneticist, reviewer or laboratory director records this.",
+    "caseTabs.someone": "Another person",
+    "caseTabs.otherChanged": "changed this case while the page was open",
+    "caseTabs.otherChangedHelp": "Save your own text first, then show the new state.",
+    "caseTabs.showNow": "Show the new state",
     "role.readOnly": "You can read this. Your role cannot change it: ask a laboratory director, geneticist, bioinformatician or scientist.",
     "role.eraseOnly": "Only the laboratory director or an administrator can erase a case and see this list.",
     "panels.badFile": "This file cannot be read. Choose the JSON file that you saved from PanelApp.",
@@ -5360,6 +5372,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "workspace.findInPubmed": "ابحث في PubMed (يفتح تبويبًا جديدًا)",
+    "review.onlyReviewer": "يسجل هذا أخصائي الوراثة أو المراجع أو مدير المختبر فقط.",
+    "caseTabs.someone": "شخص آخر",
+    "caseTabs.otherChanged": "غيّر هذه الحالة أثناء فتح الصفحة",
+    "caseTabs.otherChangedHelp": "احفظ نصك أولًا ثم اعرض الحالة الجديدة.",
+    "caseTabs.showNow": "عرض الحالة الجديدة",
     "role.readOnly": "يمكنك قراءة هذا. دورك لا يسمح بتغييره: اطلب ذلك من مدير المختبر أو أخصائي الوراثة أو المعلوماتية الحيوية أو العالِم.",
     "role.eraseOnly": "مدير المختبر أو المسؤول الإداري فقط يمكنه محو حالة ورؤية هذه القائمة.",
     "panels.badFile": "تعذرت قراءة هذا الملف. اختر ملف JSON الذي حفظته من PanelApp.",

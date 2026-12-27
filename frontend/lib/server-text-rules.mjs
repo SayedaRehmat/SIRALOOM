@@ -407,6 +407,8 @@ export const SERVER_TEXT_RULES = [
   r("PVS1 and PM4 are both counted: .+", "يُحسب PVS1 وPM4 معًا: كلاهما يصف البروتين المتضرر. استخدم PVS1 وحده."),
   r("PVS1 and PP3 are both counted: .+", "يُحسب PVS1 وPP3 معًا: درجة التنبؤ جزء من PVS1 بالفعل. استخدم PVS1 وحده."),
   r("(\\S+) and (\\S+) contradict each other: check which one is right", "يتعارض $1 مع $2: تحقق أيهما الصحيح."),
+  r("The disease number is not written correctly\\. Examples: (.+)", "رقم المرض غير مكتوب بشكل صحيح. أمثلة: $1"),
+  r("This is not written in the expected form", "الكتابة هنا ليست بالشكل المتوقع"),
   r("Not enough free disk space: about (\\S+) GB needed, (\\S+) GB free\\..*", "المساحة المتاحة على القرص غير كافية: نحتاج نحو $1 غيغابايت والمتاح $2. أرشف حالات قديمة أو وسّع القرص. لم يبدأ شيء ولم يُفقد شيء؛ تنتظر هذه الحالة وتبدأ تلقائياً عند توفر المساحة."),
   r("The analysis was not queued: the system is not ready to run it\\. Nothing was changed\\.", "لم يوضع التحليل في قائمة الانتظار: النظام غير جاهز لتشغيله. لم يتغير شيء."),
   r("Population or evidence collection recorded a scientific limitation\\..*", "سُجل قيد علمي عند جمع بيانات التكرار أو الأدلة. تبقى المعايير المقترحة آلياً مؤقتة؛ يجب أن يفحص مراجع مخوّل المصادر الناقصة قبل اعتماد التصنيف."),

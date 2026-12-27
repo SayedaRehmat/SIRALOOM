@@ -992,6 +992,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     }
   };
 
+  // The search that stores its answer needs a PubMed entry among the reference data; without one its button could only refuse.
+  const [pubmedReady, setPubmedReady] = useState(false);
+  useEffect(() => { if (show("variants")) apiFetch("/resources").then((rows: any) => setPubmedReady(Array.isArray(rows) && rows.some(r => String(r.provider ?? "").toUpperCase() === "PUBMED"))).catch(() => undefined); }, []);
   const searchLiterature = async () => {
     if (!analysisId || !selectedVariantId || !annotatedGeneSymbols.includes(literatureGene)) return;
     setLiteratureBusy(true);
@@ -1622,9 +1625,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <select id="literature-gene" value={literatureGene} onChange={(event) => { literatureSearchKeyRef.current = null; setLiteratureGene(event.target.value); }} disabled={literatureBusy}>
                 {annotatedGeneSymbols.map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}
               </select>
-              <RoleFence quiet><button className="secondary" type="button" onClick={searchLiterature} disabled={literatureBusy || !analysisId || !selectedVariantId}>
+              <a className="secondary link-button" target="_blank" rel="noreferrer" href={`https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(`${literatureGene || annotatedGeneSymbols[0]} AND (variant OR mutation)`)}`}>{t("workspace.findInPubmed")}</a>
+              {pubmedReady && <RoleFence quiet><button className="secondary" type="button" onClick={searchLiterature} disabled={literatureBusy || !analysisId || !selectedVariantId}>
                 {literatureBusy ? t("workspace.searchingPubmed") : t("workspace.searchPubmed")}
-              </button></RoleFence>
+              </button></RoleFence>}
             </div> : <p className="table-note">{t("workspace.noGeneSymbol")}</p>}
             {literatureResult && <div role="status" aria-live="polite">
               {literatureResult.status === "SUCCESS_NO_MATCH"

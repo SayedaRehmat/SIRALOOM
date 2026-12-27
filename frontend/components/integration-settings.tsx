@@ -1,5 +1,6 @@
 "use client";
 
+import { useLive } from "../lib/live";
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 import { uiLocale } from "../lib/locale";
@@ -48,6 +49,7 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
     } catch (e) { setNotice(e instanceof Error ? e.message : t("integration.loadFailed")); }
   }, [apiFetch, canEdit, t, onlyProblems]);
   useEffect(() => { void load(); }, [load]);
+  useLive(load, 20);
 
   const [connection, setConnection] = useState<any>(null);
   if (!canEdit) return null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLive } from "../../../../lib/live";
 import { refusalText } from "../../../../lib/server-text";
 import { useEffect, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
@@ -78,6 +79,7 @@ export default function SettingsPage() {
   const [invitations, setInvitations] = useState<Array<{ invitation_id: string; email: string; role: string; expires_at: string }>>([]);
   const [invitationsVersion, setInvitationsVersion] = useState(0);
   useEffect(() => { if (canManageMembers) apiFetch("/auth/invitations").then((rows) => setInvitations(Array.isArray(rows) ? rows : [])).catch(() => undefined); }, [canManageMembers, invitationsVersion]);
+  useLive(() => { if (canManageMembers) { loadMembers().catch(() => undefined); setInvitationsVersion(n => n + 1); } }, 30);
   async function revokeInvitation(id: string) {
     try { await apiFetch(`/auth/invitations/${id}/revoke`, { method: "POST" }); setInvitationLink(""); setMessage(t("settings.invitationRevoked")); setInvitationsVersion((n) => n + 1); }
     catch (e) { setMessage(e instanceof Error ? e.message : t("settings.membershipFailed")); }

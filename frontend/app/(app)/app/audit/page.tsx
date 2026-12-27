@@ -1,5 +1,6 @@
 "use client";
 
+import { useLive } from "../../../../lib/live";
 import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -57,6 +58,12 @@ export default function AuditPage() {
   };
 
   useEffect(() => { loadCases(); }, []);
+  useLive(async () => {
+    const request = auditRequest.current;
+    if (!selectedCase || eventsCaseId !== selectedCase) return;
+    const rows = await apiFetch(`/cases/${selectedCase}/audit`).catch(() => null);
+    if (Array.isArray(rows) && request === auditRequest.current) setEvents(rows);
+  }, 20);
   useEffect(() => {
     const request = ++auditRequest.current;
     let cancelled = false;

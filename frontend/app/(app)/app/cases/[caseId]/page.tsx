@@ -1,5 +1,6 @@
 "use client";
 
+import { useLive } from "../../../../../lib/live";
 import { refusalText } from "../../../../../lib/server-text";
 import Link from "next/link";
 import { CallerAcceptance } from "../../../../../components/caller-acceptance";
@@ -71,10 +72,9 @@ export default function CaseDossierPage() {
   const [caseGrants, setCaseGrants] = useState<CaseGrant[]>([]);
   const [accessSaving, setAccessSaving] = useState(false);
 
-  const load = useCallback(async (quiet = false) => {
+  const load = useCallback(async (quiet = false, unseen = false) => {
     if (!caseId) return;
-    if (quiet) setRefreshing(true); else setLoading(true);
-    setError("");
+    if (!unseen) { if (quiet) setRefreshing(true); else setLoading(true); setError(""); }
     try {
       const [caseData, fileRows] = await Promise.all([
         apiFetch(`/cases/${caseId}`),
@@ -103,7 +103,7 @@ export default function CaseDossierPage() {
       window.localStorage.setItem("siraloom.case_id", caseData.case_id);
       window.localStorage.setItem("siraloom.case_identifier", caseData.case_identifier);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("cases.actionFailed"));
+      if (!unseen) setError(e instanceof Error ? e.message : t("cases.actionFailed"));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -111,6 +111,7 @@ export default function CaseDossierPage() {
   }, [caseId, t]);
 
   useEffect(() => { void load(); }, [load]);
+  useLive(() => load(true, true), 20);
 
   const loadCaseAccess = useCallback(async () => {
     if (!caseId) return;
