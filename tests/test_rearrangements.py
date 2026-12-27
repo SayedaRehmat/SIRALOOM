@@ -214,3 +214,31 @@ def test_the_structural_records_of_a_file_are_read_only_by_both_analyses():
     small, copies, breaks = one("variant-v1"), one("cnv-v1"), one("rearrangements-v1")
     assert "STRUCTURAL" not in _interpreted_elsewhere(small, [copies]) | _interpreted_elsewhere(small, [breaks])
     assert "STRUCTURAL" in _interpreted_elsewhere(small, [copies, breaks]) and "REARRANGEMENT" in _interpreted_elsewhere(copies, [breaks])
+
+
+def test_one_report_about_copies_and_rearrangements_of_the_same_file(rearranged):
+    """Each analysis reads its own records. What the other one read is not called "not interpreted"."""
+    from uuid import uuid4
+
+    from backend.app.cnv.workflow import run_cnv_analysis
+    from backend.app.infrastructure.db.models import Analysis
+    from backend.app.reporting.service import build_report_content, render_html
+
+    rearranged.run()
+    first = rearranged.db.get(Analysis, rearranged.analysis.id)
+    second = Analysis(id=uuid4(), case_id=first.case_id, assay_id=first.assay_id, analysis_type=first.analysis_type, workflow_id="cnv-v1", workflow_version="1", status="RUNNING",
+                      reference_build="GRCh38", created_by=first.created_by, configuration=dict(first.configuration))
+    rearranged.db.add(second)
+    rearranged.db.commit()
+    run_cnv_analysis(second.id)
+    rearranged.db.expire_all()
+
+    alone = [build_report_content(rearranged.db, a, "en")["limitations"] for a in (first, second)]
+    assert "record(s) of losses or gains were not interpreted" in alone[0] and "of other kinds (for example inversions) were not interpreted" in alone[1]
+    joined = build_report_content(rearranged.db, first, "en", joined=[second])
+    part = joined["joined_analyses"][0]
+    assert "record(s) of losses or gains were not interpreted" not in joined["limitations"] and "of other kinds" not in part["limitations"]
+    assert "1 pair record(s)" in joined["limitations"]                        # nobody read this one
+    assert "4 call(s) of the file were examined" in render_html(joined).decode()
+    other_way = build_report_content(rearranged.db, second, "en", joined=[first])
+    assert "of other kinds" not in other_way["limitations"] and "4 call(s) of the file were examined" in render_html(other_way).decode()
