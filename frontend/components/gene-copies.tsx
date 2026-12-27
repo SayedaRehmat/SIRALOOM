@@ -93,12 +93,17 @@ export function KnownChangeClass({ analysisId, variantId, kind, data, canEdit, o
   </details>;
 }
 
-type Offer = { turned_on: boolean; licensed: boolean; alleles: string[]; variants: Array<{ name: string; label: string }> };
+type Offer = { turned_on: boolean; licensed: boolean; alleles: string[]; variants: Array<{ name: string; label: string }>; genes: string[]; known: Record<string, string[]> };
+type Pair = { side1: string; side2: string; phased: boolean; copies: string };
+const PAIRS = ["CYP21A2", "GBA1", "PMS2"] as const;
+const EMPTY: Pair = { side1: "", side2: "", phased: false, copies: "" };
 
 /** Add a result (a caller's file, or typed in) and start its analysis. */
 export function AddGeneResult({ caseId, specimenId, assayId, disabled, onStarted }: { caseId: string; specimenId: string; assayId: string; disabled: boolean; onStarted: (analysisId: string) => void }) {
   const { t, say } = useLanguage();
   const [offer, setOffer] = useState<Offer | null>(null);
+  const [genes, setGenes] = useState<string[]>([]);
+  const [pairs, setPairs] = useState<Record<string, Pair>>({});
   const [way, setWay] = useState<"file" | "form">("file");
   const [file, setFile] = useState<File | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -113,14 +118,22 @@ export function AddGeneResult({ caseId, specimenId, assayId, disabled, onStarted
   useEffect(() => { apiJson<Offer>("/gene-copies/availability").then(setOffer).catch(() => setOffer(null)); }, []);
   if (!offer?.turned_on || !offer.licensed) return null;
   const number = (v: string) => v === "" ? null : Number(v);
-  const hasSmn = smn.smn1 !== "" || smn.smn2 !== "", hasHba = Boolean(first && second);
-  const ready = way === "file" ? Boolean(file) && (!askSample || confirmed) : method.trim().length >= 3 && (hasSmn || hasHba) && variants.every(v => v.name.trim());
+  const chosen = (g: string) => genes.includes(g);
+  const hasSmn = chosen("SMN1") && (smn.smn1 !== "" || smn.smn2 !== ""), hasHba = chosen("HBA") && Boolean(first && second);
+  const complete = genes.length > 0 && (!chosen("SMN1") || hasSmn) && (!chosen("HBA") || hasHba) && (!chosen("PMS2") || Boolean(pairs.PMS2?.copies || pairs.PMS2?.side1 || pairs.PMS2?.side2));
+  const changes = (text: string) => text.split(/[,;]/).map(x => x.trim()).filter(Boolean);
+  const pair = (g: string) => {
+    if (!chosen(g)) return null;
+    const p = pairs[g] ?? EMPTY, sides = [changes(p.side1), changes(p.side2)];
+    return { alleles: g === "PMS2" && !sides[0].length && !sides[1].length ? null : sides, phased: p.phased, copies: number(p.copies) };
+  };
+  const ready = way === "file" ? Boolean(file) && genes.length > 0 && (!askSample || confirmed) : method.trim().length >= 3 && complete && variants.every(v => v.name.trim());
   const add = async () => {
     setBusy(true); setMessage("");
     try {
       let added: { artifact_id: string };
       if (way === "file") {
-        const form = new FormData(); form.append("file", file!); form.append("specimen_id", specimenId); form.append("sample_confirmed", String(confirmed));
+        const form = new FormData(); form.append("file", file!); form.append("specimen_id", specimenId); form.append("sample_confirmed", String(confirmed)); form.append("genes", genes.join(","));
         const token = await getAccessToken();
         const response = await fetch(`${API_BASE}/cases/${caseId}/gene-copies/file`, { method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
         const body = await response.json().catch(() => null);
@@ -130,7 +143,8 @@ export function AddGeneResult({ caseId, specimenId, assayId, disabled, onStarted
       } else added = await apiJson(`/cases/${caseId}/gene-copies/entered`, { method: "POST", body: JSON.stringify({
         specimen_id: specimenId, method: method.trim(),
         smn: hasSmn ? { smn1: number(smn.smn1), smn2: number(smn.smn2), marker: smn.marker === "" ? null : smn.marker === "yes", modifier: number(smn.modifier) } : null,
-        hba: hasHba ? { alleles: [first, second], variants: variants.map(v => ({ name: v.name.trim(), copies: Number(v.copies) })), variants_examined: examined } : null }) });
+        hba: hasHba ? { alleles: [first, second], variants: variants.map(v => ({ name: v.name.trim(), copies: Number(v.copies) })), variants_examined: examined } : null,
+        cyp21a2: pair("CYP21A2"), gba1: pair("GBA1"), pms2: pair("PMS2") }) });
       const made = await apiJson<{ analysis_id: string }>(`/cases/${caseId}/analyses`, { method: "POST", body: JSON.stringify({
         input_artifact_id: added.artifact_id, assay_id: assayId || null, analysis_type: "VARIANT_INTERPRETATION", workflow_id: "gene-copies-v1", workflow_version: "1", reference_build: "GRCh38" }) });
       await apiJson(`/analyses/${made.analysis_id}/start`, { method: "POST" });
@@ -142,16 +156,24 @@ export function AddGeneResult({ caseId, specimenId, assayId, disabled, onStarted
   const chromosome = (value: string, set: (v: string) => void, text: string) => <label>{text}<select dir="ltr" value={value} onChange={e => set(e.target.value)}><option value="">—</option>{offer.alleles.map(a => <option key={a} value={a}>{a.replace(/a/g, "α")}</option>)}</select></label>;
   return <details className="gene-result"><summary>{t("genes.add")}</summary>
     <p className="muted">{t("genes.addHelp")}</p>
+    <fieldset className="gene-choice"><legend>{t("genes.ordered")}</legend>{offer.genes.map(g => <label className="inline" key={g}><input type="checkbox" checked={chosen(g)} onChange={e => setGenes(x => e.target.checked ? [...x, g] : x.filter(y => y !== g))} />{t(`genes.name.${g}` as never)}</label>)}</fieldset>
     <div className="m10-form-grid">
       <label>{t("genes.way")}<select value={way} onChange={e => { setWay(e.target.value as "file" | "form"); setMessage(""); }}><option value="file">{t("genes.wayFile")}</option><option value="form">{t("genes.wayForm")}</option></select></label>
       {way === "file" ? <label>{t("genes.file")}<input type="file" accept=".json,.tsv" onChange={e => { setFile(e.target.files?.[0] ?? null); setAskSample(false); setConfirmed(false); setMessage(""); }} /></label>
         : <label>{t("genes.method")}<input value={method} onChange={e => setMethod(e.target.value)} maxLength={200} placeholder="MLPA P460" /></label>}
-      {way === "form" && <>{count("smn1", t("genes.smn1"))}{count("smn2", t("genes.smn2"))}
+      {way === "form" && chosen("SMN1") && <>{count("smn1", t("genes.smn1"))}{count("smn2", t("genes.smn2"))}
         <label>{t("genes.marker")}<select value={smn.marker} onChange={e => setSmn(v => ({ ...v, marker: e.target.value }))}><option value="">{t("genes.notExamined")}</option><option value="no">{t("genes.notFound")}</option><option value="yes">{t("genes.found")}</option></select></label>
-        {smn.smn1 === "0" && count("modifier", t("genes.modifier"))}
-        {chromosome(first, setFirst, t("genes.first"))}{chromosome(second, setSecond, t("genes.second"))}
+        {smn.smn1 === "0" && count("modifier", t("genes.modifier"))}</>}
+      {way === "form" && chosen("HBA") && <>{chromosome(first, setFirst, t("genes.first"))}{chromosome(second, setSecond, t("genes.second"))}
         {hasHba && <label className="inline"><input type="checkbox" checked={examined} onChange={e => setExamined(e.target.checked)} />{t("genes.examined")}</label>}</>}
     </div>
+    {way === "form" && PAIRS.filter(chosen).map(g => { const p = pairs[g] ?? EMPTY, set = (v: Partial<Pair>) => setPairs(x => ({ ...x, [g]: { ...(x[g] ?? EMPTY), ...v } }));
+      return <fieldset key={g}><legend>{t(`genes.name.${g}` as never)}</legend><div className="m10-form-grid">
+        <label>{t("genes.side1")}<input dir="ltr" list={`known-${g}`} value={p.side1} onChange={e => set({ side1: e.target.value })} maxLength={500} /></label>
+        <label>{t("genes.side2")}<input dir="ltr" list={`known-${g}`} value={p.side2} onChange={e => set({ side2: e.target.value })} maxLength={500} /></label>
+        <label>{t(`genes.total.${g}` as never)}<select value={p.copies} onChange={e => set({ copies: e.target.value })}><option value="">{t("genes.unknown")}</option>{[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+        {g !== "PMS2" && <label className="inline"><input type="checkbox" checked={p.phased} onChange={e => set({ phased: e.target.checked })} />{t("genes.phased")}</label>}</div>
+        <p className="muted">{t("genes.sideHelp")}</p><datalist id={`known-${g}`}><option value="deletion" />{(offer.known[g] ?? []).map(n => <option key={n} value={n} />)}</datalist></fieldset>; })}
     {way === "form" && hasHba && examined && <>{variants.map((v, i) => <div className="m10-form-grid" key={i}>
       <label>{t("genes.variant")}<input dir="ltr" list="hba-variants" value={v.name} onChange={e => setVariants(x => x.map((y, j) => j === i ? { ...y, name: e.target.value } : y))} placeholder="c.427T>C" /></label>
       <label>{t("genes.onCopies")}<select value={v.copies} onChange={e => setVariants(x => x.map((y, j) => j === i ? { ...y, copies: e.target.value } : y))}>{[1, 2, 3, 4].map(n => <option key={n}>{n}</option>)}</select></label>

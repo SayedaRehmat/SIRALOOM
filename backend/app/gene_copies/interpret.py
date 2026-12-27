@@ -1,4 +1,4 @@
-"""What a result for SMN1/SMN2 or HBA1/HBA2 means, in fixed sentences from published recommendations.
+"""What a result means, in fixed sentences from published recommendations. CYP21A2, GBA1 and PMS2 are in ``alleles``.
 
 SMN: Milligan et al. 2022 (PMID 36140824), which summarizes the recommendations of ACMG and others; residual risks from its
 Table 1, expected types from its Table 3. HBA: Harteveld and Higgs 2010 (PMID 20507641).
@@ -8,12 +8,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from backend.app.gene_copies import alleles as pairs
 from backend.app.gene_copies.results import ALLELES, GeneResult, HbaResult, SmnResult
 
 SMN_SOURCE = "Milligan et al. 2022, Genes 13:1657 (PMID 36140824)"
 HBA_SOURCE = "Harteveld and Higgs 2010, Orphanet J Rare Dis 5:13 (PMID 20507641)"
 # GRCh38. SMN1 as the DRAGEN caller gives it; HBA2 to HBA1. The breakpoints of a deletion are not known from these results.
-PLACES = {"SMN1": ("5", 70_925_087, 70_953_015), "HBA1/HBA2": ("16", 172_876, 177_522)}
+PLACES = {"SMN1": ("5", 70_925_087, 70_953_015), "HBA1/HBA2": ("16", 172_876, 177_522),
+          pairs.CYP21A2: ("6", 32_038_415, 32_041_644), pairs.GBA1: ("1", 155_234_452, 155_241_249), pairs.PMS2: ("7", 5_970_925, 6_009_049)}
 
 # Changes that are not deletions and cause alpha-thalassemia (Table 1 of the source, without its two combined changes): name, effect.
 NON_DELETIONAL = {
@@ -188,4 +190,9 @@ def interpret(result: GeneResult) -> tuple[list[Statement], list[Finding]]:
             statement, found = read(part)
             statements.append(statement)
             findings += found
+    for part in result.others:
+        shown, category, text, changes = pairs.interpret(part)
+        statements.append(Statement(part.gene, shown, category, text + list(part.doubts), pairs.SOURCES[part.gene]))
+        findings += [Finding(part.gene, f"{part.gene}:{'+'.join(c.names)}", c.title(part.gene), c.zygosity, "both copies" if c.zygosity == "HOMOZYGOUS_ALTERNATE" else "one copy",
+                             c.proposed, c.basis) for c in changes]
     return statements, findings

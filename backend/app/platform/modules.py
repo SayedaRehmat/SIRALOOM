@@ -173,11 +173,11 @@ GERMLINE_MITOCHONDRIAL_INTERPRETATION = ModuleManifest(
 
 GERMLINE_GENE_COPY_INTERPRETATION = ModuleManifest(
     id="germline-gene-copy-interpretation",
-    name="SIRALOOM SMN1 and Alpha-Globin Interpretation",
+    name="SIRALOOM Duplicated Gene Interpretation",
     version=PLATFORM_VERSION,
     summary=(
-        "Interpretation of SMN1/SMN2 copy numbers and HBA1/HBA2 genotypes that a special caller or a laboratory method measured, with human "
-        "review and one report together with the other analyses of the case."
+        "Interpretation of results for genes that have a near copy in the genome (SMN1, alpha-globin, CYP21A2, GBA1, PMS2), which a special caller "
+        "or a laboratory method measured, with human review and one report together with the other analyses of the case."
     ),
     domain="clinical_genomics.germline",
     maturity="research_preview",
@@ -185,9 +185,9 @@ GERMLINE_GENE_COPY_INTERPRETATION = ModuleManifest(
         "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
         "known result yet. A laboratory turns it on after its own validation."
     ),
-    input_types=("DRAGEN targeted.json", "SMNCopyNumberCaller TSV or JSON", "Paraphase JSON", "Result entered by hand, for example MLPA"),
+    input_types=("DRAGEN targeted.json", "SMNCopyNumberCaller TSV or JSON", "Paraphase JSON", "Gauchian TSV", "Result entered by hand, for example MLPA"),
     required_resource_kinds=(),
-    capabilities=("smn_copy_number", "alpha_globin_genotype", "carrier_and_disease_statement", "clinical_review_and_reportability"),
+    capabilities=("smn_copy_number", "alpha_globin_genotype", "cyp21a2_genotype", "gba1_genotype", "pms2_copy_number", "carrier_and_disease_statement", "clinical_review_and_reportability"),
     license_feature="module:germline-gene-copy-interpretation",
     limitations=(
         "Does not count gene copies; it reads the result of a special caller or a laboratory method.",

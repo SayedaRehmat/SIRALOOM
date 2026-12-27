@@ -637,7 +637,7 @@ def review_criterion(
     if workflow_id == REPEAT_WORKFLOW.id:
         raise ReviewError("A repeat expansion has no ACMG criteria; choose its class")
     if workflow_id == GENE_COPY_WORKFLOW.id:
-        raise ReviewError("A result of SMN1 or the alpha-globin genes has no ACMG criteria; choose its class")
+        raise ReviewError("A result of a duplicated gene has no ACMG criteria; choose its class")
     if workflow_id == MITO_WORKFLOW.id:
         raise ReviewError("The criteria of a mitochondrial variant are saved together, by the rules for mitochondrial DNA")
     if mutation.decision in {"ACCEPT", "MODIFY"} and mutation.strength is None:

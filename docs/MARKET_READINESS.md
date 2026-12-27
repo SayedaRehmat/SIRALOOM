@@ -52,7 +52,7 @@ laboratory from switching today:
 | Secondary findings (ACMG SF) | Yes | Yes |
 | CNV / SV interpretation | Yes | CNV: research preview, turned off (`docs/product/COPY_NUMBER.md`); SV: **No** |
 | Mitochondrial variants | Some | Research preview, turned off (`docs/product/MITOCHONDRIAL.md`) |
-| SMN1/SMN2 and alpha-globin genes | Some | Research preview, turned off; reads the result of a special caller or MLPA (`docs/product/GENE_COPIES.md`) |
+| Duplicated genes: SMN1, alpha-globin, CYP21A2, GBA1, PMS2 (copies) | Some | Research preview, turned off; reads the result of a special caller or MLPA (`docs/product/GENE_COPIES.md`) |
 | Repeat expansions | Some | Research preview, turned off; reads ExpansionHunter, DRAGEN and TRGT (`docs/product/REPEAT_EXPANSIONS.md`) |
 | Inversions, translocations, insertions | Some | Research preview, turned off; needs the VCF of a structural-variant caller (`docs/product/REARRANGEMENTS.md`) |
 | Repeat expansions | Some | **No** |

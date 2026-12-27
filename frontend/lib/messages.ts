@@ -236,6 +236,19 @@ export type TranslationKey =
   | "cnv.decision.NO_EXON"
   | "cnv.decision.OUTSIDE_PANEL"
   | "cnv.leftOut"
+  | "genes.ordered"
+  | "genes.name.SMN1"
+  | "genes.name.HBA"
+  | "genes.name.CYP21A2"
+  | "genes.name.GBA1"
+  | "genes.name.PMS2"
+  | "genes.side1"
+  | "genes.side2"
+  | "genes.sideHelp"
+  | "genes.phased"
+  | "genes.total.CYP21A2"
+  | "genes.total.GBA1"
+  | "genes.total.PMS2"
   | "rearrangements.kind"
   | "rearrangements.kindHelp"
   | "rearrangements.change"
@@ -271,6 +284,7 @@ export type TranslationKey =
   | "genes.category.NOT_CARRIER"
   | "genes.category.CARRIER"
   | "genes.category.AFFECTED"
+  | "genes.category.PREDISPOSITION"
   | "genes.category.RISK_RAISED"
   | "genes.category.NO_RESULT"
   | "genes.category.UNSETTLED"
@@ -5211,6 +5225,19 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "No exon or known region",
     "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
     "cnv.leftOut": "Records that were not read as a call",
+    "genes.ordered": "Which genes were ordered? Nothing is read of the others",
+    "genes.name.SMN1": "SMN1 (spinal muscular atrophy)",
+    "genes.name.HBA": "Alpha-globin (alpha-thalassemia)",
+    "genes.name.CYP21A2": "CYP21A2 (congenital adrenal hyperplasia)",
+    "genes.name.GBA1": "GBA1 (Gaucher; risk of Parkinson)",
+    "genes.name.PMS2": "PMS2 (Lynch syndrome; cancer risk)",
+    "genes.side1": "Changes, first chromosome",
+    "genes.side2": "Changes, second chromosome",
+    "genes.sideHelp": "For example c.955C>T, or deletion. Several with a comma. Empty: none found.",
+    "genes.phased": "It is proven that they lie on two chromosomes (for example by testing the parents)",
+    "genes.total.CYP21A2": "Copies of CYP21A2 and CYP21A1P together",
+    "genes.total.GBA1": "Copies of GBA1 and GBAP1 together",
+    "genes.total.PMS2": "Copies of PMS2 (exons 11 to 15)",
     "rearrangements.kind": "Inversions, translocations, insertions",
     "rearrangements.kindHelp": "Needs the VCF of a structural-variant caller, for example Manta, DRAGEN or DELLY. Losses and gains belong to the copy-number analysis.",
     "rearrangements.change": "Change",
@@ -5238,7 +5265,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "repeats.category.NO_RESULT": "No reliable result",
     "policies.repeats": "Repeat expansion interpretation",
     "policies.repeatsHelp": "Off until your laboratory has compared its repeat caller with samples of known repeat length.",
-    "genes.title": "SMN1 and alpha-globin",
+    "genes.title": "Duplicated genes",
     "genes.method": "Method",
     "genes.result": "Result",
     "genes.meaning": "Meaning",
@@ -5246,6 +5273,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.category.NOT_CARRIER": "Not a carrier by copies",
     "genes.category.CARRIER": "Carrier",
     "genes.category.AFFECTED": "Disease",
+    "genes.category.PREDISPOSITION": "Cancer predisposition",
     "genes.category.RISK_RAISED": "Higher risk of being a carrier",
     "genes.category.NO_RESULT": "No result",
     "genes.category.UNSETTLED": "Needs clarification",
@@ -5254,8 +5282,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.why": "Why is the class changed?",
     "genes.save": "Save class",
     "genes.classHelp": "These are known changes, so no criteria are counted. The proposed class comes from the source below; you decide.",
-    "genes.add": "Add a result for SMN1 or alpha-globin",
-    "genes.addHelp": "These genes need a special caller or a laboratory method. Files: DRAGEN targeted.json, SMNCopyNumberCaller, Paraphase. Or type in the result, for example of MLPA.",
+    "genes.add": "Add a result for SMN1, alpha-globin, CYP21A2, GBA1 or PMS2",
+    "genes.addHelp": "These genes need a special caller or a laboratory method. Files: DRAGEN targeted.json, SMNCopyNumberCaller, Gauchian, Paraphase. Or type in the result, for example of MLPA.",
     "genes.way": "How?",
     "genes.wayFile": "File of a caller",
     "genes.wayForm": "Type in",
@@ -5276,8 +5304,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.addVariant": "Add a variant",
     "genes.confirmSample": "I have checked that this file belongs to this patient",
     "genes.start": "Add and interpret",
-    "policies.genes": "SMN1 and alpha-globin interpretation",
-    "policies.genesHelp": "Off until your laboratory has compared its caller or method with samples of known result.",
+    "policies.genes": "Duplicated gene interpretation",
+    "policies.genesHelp": "SMN1, alpha-globin, CYP21A2, GBA1, PMS2. Off until your laboratory has compared its caller or method with samples of known result.",
     "mito.kind": "Mitochondrial DNA",
     "mito.kindHelp": "Reads the chrM calls of the file with their level. Sources: gnomAD mitochondrial variants and ClinVar.",
     "mito.facts": "Mitochondrial variant",
@@ -7899,6 +7927,19 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
     "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
     "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "genes.ordered": "ما الجينات المطلوبة؟ لا يُقرأ شيء من غيرها",
+    "genes.name.SMN1": "SMN1 (الضمور العضلي الشوكي)",
+    "genes.name.HBA": "ألفا غلوبين (ثلاسيميا ألفا)",
+    "genes.name.CYP21A2": "CYP21A2 (فرط تنسج الكظر الخلقي)",
+    "genes.name.GBA1": "GBA1 (غوشيه؛ احتمال باركنسون)",
+    "genes.name.PMS2": "PMS2 (متلازمة لينش؛ احتمال السرطان)",
+    "genes.side1": "التغيرات، الكروموسوم الأول",
+    "genes.side2": "التغيرات، الكروموسوم الثاني",
+    "genes.sideHelp": "مثل c.955C>T أو deletion. افصل بين عدة تغيرات بفاصلة. فارغ: لم يُعثر على شيء.",
+    "genes.phased": "ثبت أنها على كروموسومين مختلفين (مثلًا بفحص الوالدين)",
+    "genes.total.CYP21A2": "نسخ CYP21A2 وCYP21A1P معًا",
+    "genes.total.GBA1": "نسخ GBA1 وGBAP1 معًا",
+    "genes.total.PMS2": "نسخ PMS2 (الإكسونات 11 إلى 15)",
     "rearrangements.kind": "الانقلابات والانتقالات والإدراجات",
     "rearrangements.kindHelp": "يحتاج إلى ملف VCF من برنامج للمتغيرات البنيوية، مثل Manta أو DRAGEN أو DELLY. أما الفقد والزيادة فيتبعان تحليل عدد النسخ.",
     "rearrangements.change": "التغير",
@@ -7926,7 +7967,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "repeats.category.NO_RESULT": "لا نتيجة موثوقة",
     "policies.repeats": "تفسير تمدد التكرارات",
     "policies.repeatsHelp": "غير مفعّل حتى يقارن مختبركم برنامج التكرارات بعينات معروفة طول التكرار.",
-    "genes.title": "SMN1 وألفا غلوبين",
+    "genes.title": "الجينات المتكررة",
     "genes.method": "الطريقة",
     "genes.result": "النتيجة",
     "genes.meaning": "المعنى",
@@ -7934,6 +7975,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.category.NOT_CARRIER": "ليس حاملًا بحسب النسخ",
     "genes.category.CARRIER": "حامل",
     "genes.category.AFFECTED": "مرض",
+    "genes.category.PREDISPOSITION": "استعداد للسرطان",
     "genes.category.RISK_RAISED": "احتمال أعلى لأن يكون حاملًا",
     "genes.category.NO_RESULT": "لا نتيجة",
     "genes.category.UNSETTLED": "يحتاج إلى توضيح",
@@ -7942,8 +7984,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.why": "لماذا يُغيَّر التصنيف؟",
     "genes.save": "حفظ التصنيف",
     "genes.classHelp": "هذه تغيرات معروفة، لذلك لا تُحسب معايير. التصنيف المقترح مأخوذ من المصدر أدناه، والقرار لك.",
-    "genes.add": "إضافة نتيجة لـ SMN1 أو ألفا غلوبين",
-    "genes.addHelp": "تحتاج هذه الجينات إلى برنامج خاص أو طريقة مخبرية. الملفات: DRAGEN targeted.json وSMNCopyNumberCaller وParaphase. أو أدخل النتيجة يدويًا، مثل نتيجة MLPA.",
+    "genes.add": "إضافة نتيجة لـ SMN1 أو ألفا غلوبين أو CYP21A2 أو GBA1 أو PMS2",
+    "genes.addHelp": "تحتاج هذه الجينات إلى برنامج خاص أو طريقة مخبرية. الملفات: DRAGEN targeted.json وSMNCopyNumberCaller وGauchian وParaphase. أو أدخل النتيجة يدويًا، مثل نتيجة MLPA.",
     "genes.way": "كيف؟",
     "genes.wayFile": "ملف من برنامج",
     "genes.wayForm": "إدخال يدوي",
@@ -7964,8 +8006,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.addVariant": "إضافة متغير",
     "genes.confirmSample": "تحققت من أن هذا الملف يخص هذا المريض",
     "genes.start": "إضافة وتفسير",
-    "policies.genes": "تفسير SMN1 وألفا غلوبين",
-    "policies.genesHelp": "غير مفعّل حتى يقارن مختبركم برنامجه أو طريقته بعينات معروفة النتائج.",
+    "policies.genes": "تفسير الجينات المتكررة",
+    "policies.genesHelp": "SMN1 وألفا غلوبين وCYP21A2 وGBA1 وPMS2. غير مفعّل حتى يقارن مختبركم برنامجه أو طريقته بعينات معروفة النتائج.",
     "mito.kind": "DNA الميتوكوندريا",
     "mito.kindHelp": "يقرأ استدعاءات chrM في الملف مع نسبتها. المصادر: متغيرات الميتوكوندريا في gnomAD وClinVar.",
     "mito.facts": "متغير ميتوكوندري",

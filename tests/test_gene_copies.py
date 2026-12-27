@@ -58,7 +58,7 @@ def test_the_files_of_the_three_programs_are_read():
 
 
 @pytest.mark.parametrize("data, filename, text", [
-    (dict(DRAGEN, sampleId="S9"), "x.json", "belongs to the sample S9"), ({"sampleId": "S1", "softwareVersion": "4.4"}, "x.json", "no result for SMN1"),
+    (dict(DRAGEN, sampleId="S9"), "x.json", "belongs to the sample S9"), ({"sampleId": "S1", "softwareVersion": "4.4"}, "x.json", "no result for the genes read here"),
     (b"{\"smn\": ", "x.json", "damaged"), (b"a,b\n1,2\n", "x.csv", "not known"), (b"Sample\tSMN1_CN\nS7\t2\n", "x.tsv", "no result for the sample S1"),
     (b"Sample\tSMN1_CN\nS1\t2\nS1\t1\n", "x.tsv", "several results"), (_dragen(smn__smn1CopyNumber=1.5), "x.json", "not a number of copies"), (_dragen(hba__genotype="xy/aa"), "x.json", "not known: xy"),
     ({FORM: 1, "method": "x"}, "x.json", "Name the method"), (b"\xff\xfe\x00", "x.json", "not a text file")])
@@ -145,6 +145,126 @@ def test_every_sentence_has_an_arabic_form():
     assert plain == set()
 
 
+# --- CYP21A2, GBA1, PMS2 ---
+
+# The example of Illumina's documentation of DRAGEN 4.3.
+CYP = {"totalCopyNumber": 2, "deletionBreakpointInGene": True, "recombinantHaplotypes": [
+    "NM_000500.9:c.92C>T+NM_000500.9:c.293-13C>G+NM_000500.9:c.332_339del+NM_000500.9:c.518T>A+NM_000500.9:c.710T>A+NM_000500.9:c.713T>A+NM_000500.9:c.719T>A+NM_000500.9:c.923dupT",
+    "NM_000500.9:c.92C>T+NM_000500.9:c.293-13C>G+NM_000500.9:c.332_339del+NM_000500.9:c.518T>A+NM_000500.9:c.710T>A+NM_000500.9:c.713T>A+NM_000500.9:c.719T>A+NM_000500.9:c.923dupT+NM_000500.9:c.955C>T"],
+    "variants": [{"alleleId": "NM_000500.9:c.1360C>T", "alleleCopyNumber": 2, "genotypeQuality": 18, "filter": "PASS"}]}
+
+
+def _cyp(first, second, total=4, variants=(), **more):
+    return {**DRAGEN, "cyp21a2": {"totalCopyNumber": total, "deletionBreakpointInGene": None, "recombinantHaplotypes": [first, second],
+                                  "variants": [{"alleleId": n, "alleleCopyNumber": c, "filter": "PASS"} for n, c in variants], **more}}
+
+
+def _gba(first, second, variants=()):
+    return {**DRAGEN, "gba": {"totalCopyNumber": 4, "deletionBreakpointInGene": None, "recombinantHaplotypes": [first, second],
+                              "variants": [{"alleleId": f"NM_000157.4:{n}", "alleleCopyNumber": c, "filter": "PASS"} for n, c in variants]}}
+
+
+def _one(data, gene, filename="S1.targeted.json"):
+    (statement,), findings = interpret(parse(data if isinstance(data, bytes) else json.dumps(data).encode(), filename=filename, sample="S1", genes={gene}))
+    return statement, findings
+
+
+Q, I2G, V282L, I173N = "c.955C>T", "c.293-13C>G", "c.844G>T", "c.518T>A"
+
+
+@pytest.mark.parametrize("data, category, proposed, text", [
+    ({**DRAGEN, "cyp21a2": CYP}, "AFFECTED", ["PATHOGENIC"] * 3, "Expected: salt-wasting."), (_cyp("", ""), "NORMAL", [], "not excluded"),
+    (_cyp(Q, ""), "CARRIER", ["PATHOGENIC"], "carrier of 21-hydroxylase deficiency"), (_cyp(Q, "", total=5), "UNSETTLED", ["VUS"], "extra copy"),
+    (_cyp(I2G, V282L), "AFFECTED", ["PATHOGENIC"] * 2, "Expected: non-classic."), (_cyp(I2G, I173N), "AFFECTED", ["PATHOGENIC"] * 2, "Expected: simple virilizing."),
+    (_cyp(I173N, "c.92C>T"), "AFFECTED", ["PATHOGENIC"] * 2, "Expected: non-classic to simple virilizing"), (_cyp(I2G, I2G), "AFFECTED", ["PATHOGENIC"], "danger of life"),
+    (_cyp(I2G, "", variants=[("c.1360C>T", 1)]), "UNSETTLED", ["PATHOGENIC"] * 2, "test the parents"), (_cyp("", "", variants=[("c.1360C>T", 2)]), "AFFECTED", ["PATHOGENIC"], "non-classic"),
+    (_cyp("", "", variants=[("c.1481G>A", 2)]), "NORMAL", [], "not excluded"), (_cyp("", "", variants=[("c.1400A>G", 1)]), "UNSETTLED", ["VUS"], "uncertain"),
+    (_cyp(I2G, "", variants=[("c.1400A>G", 1)]), "UNSETTLED", ["PATHOGENIC", "VUS"], "uncertain meaning")])
+def test_what_a_result_of_cyp21a2_means(data, category, proposed, text):
+    statement, findings = _one(data, "CYP21A2")
+    assert (statement.category, [f.proposed for f in findings]) == (category, proposed) and text in " ".join(statement.text), statement
+
+
+@pytest.mark.parametrize("data, category, proposed, text", [
+    (_gba("L483P", ""), "CARRIER", ["PATHOGENIC"], "consent of the patient"), (_gba("L483P", "RecNciI"), "AFFECTED", ["PATHOGENIC"] * 2, "types 2 and 3"),
+    (_gba("c.1263del+RecTL", "", [("c.1226A>G", 1)]), "UNSETTLED", ["PATHOGENIC"] * 2, "test the parents"), (_gba("", "", [("c.1226A>G", 2)]), "AFFECTED", ["PATHOGENIC"], "type 1"),
+    (_gba("", "", [("c.1093G>A", 1)]), "UNSETTLED", ["VUS"], "no carrier of Gaucher"), (_gba("L483P", "", [("c.1093G>A", 1)]), "CARRIER", ["PATHOGENIC", "VUS"], "carrier"),
+    (_gba("A495P", ""), "UNSETTLED", ["VUS"], "uncertain"), (_gba("", ""), "NORMAL", [], "not excluded")])
+def test_what_a_result_of_gba1_means(data, category, proposed, text):
+    statement, findings = _one(data, "GBA1")
+    assert (statement.category, [f.proposed for f in findings]) == (category, proposed) and text in " ".join(statement.text), statement
+
+
+def test_gauchian_and_paraphase_are_read():
+    head = "Sample\tis_biallelic(GBAP1-like_variant_exon9-11)\tis_carrier(GBAP1-like_variant_exon9-11)\tCN(GBA+GBAP1)\tdeletion_breakpoint_in_GBA\tGBAP1-like_variant_exon9-11\tother_unphased_variants\n"
+    table = (head + "S1\tFalse\tTrue\t4\tN/A\tp.L483P/\tp.N409S\nS2\tNone\tNone\tNone\tNone\tNone\tNone\nS3\tFalse\tFalse\t3\tFalse\tNone\tNone\n").encode()
+    statement, findings = _one(table, "GBA1", "g.tsv")
+    assert statement.category == "CARRIER" and any("p.N409S" in t for t in statement.text) and [f.name for f in findings] == ["GBA1 L483P"]
+    assert [interpret(parse(table, filename="g.tsv", sample=x, genes={"GBA1"}))[0][0].category for x in ("S2", "S3")] == ["NO_RESULT", "NORMAL"]
+
+    def rccx(*alleles):
+        return _one({"rccx": {"total_cn": 4, "region_specific_info": {"annotated_alleles": list(alleles)}}}, "CYP21A2", "S1.paraphase.json")[0]
+
+    assert rccx("WT", "deletion_P31L,G111Vfs").result == "no change / c.92C>T+c.332_339del; 4 copies of CYP21A2 and CYP21A1P together"
+    assert [rccx(*a).category for a in (("WT", "pseudogene_deletion"), ("WT", "duplication_WT_plus_Q319X"), ("Q319X", "gene_deletion"), ("WT", "V282L"), ())] == [
+        "NORMAL", "NORMAL", "AFFECTED", "CARRIER", "NO_RESULT"]
+    with pytest.raises(GeneResultError, match="not known: X1Y"):
+        rccx("WT", "X1Y")
+    assert [_one({"pms2": {"region_specific_info": {"gene_cn": n}}}, "PMS2", "S1.paraphase.json")[0].category for n in (0, 1, 2, 3, None)] == [
+        "AFFECTED", "PREDISPOSITION", "NORMAL", "UNSETTLED", "NO_RESULT"]
+
+
+def test_nothing_is_read_of_a_gene_that_was_not_ordered():
+    data = {**DRAGEN, "cyp21a2": CYP, "gba": {"recombinantHaplotypes": ["damaged", ""], "totalCopyNumber": 4}}
+    result = parse(json.dumps(data).encode(), filename="x.json", sample="S1", genes={"CYP21A2"})
+    assert result.genes == {"CYP21A2"} and "gba" not in json.dumps(result.as_dict()).lower() and result.smn is None and result.hba is None
+    with pytest.raises(GeneResultError, match="no result for PMS2"):
+        parse(json.dumps(data).encode(), filename="x.json", sample="S1", genes={"CYP21A2", "PMS2"})
+
+
+@pytest.mark.parametrize("gene, entry, category", [
+    ("cyp21a2", {"alleles": [["deletion"], [Q]], "phased": True}, "AFFECTED"), ("cyp21a2", {"alleles": [["deletion"], [Q]]}, "UNSETTLED"), ("cyp21a2", {"alleles": [[Q], [Q]]}, "AFFECTED"),
+    ("gba1", {"alleles": [["RecNciI"], ["c.1226A>G"]], "phased": True}, "AFFECTED"), ("pms2", {"copies": 1}, "PREDISPOSITION"), ("pms2", {"alleles": [["c.1687C>T"], []], "copies": 2}, "UNSETTLED"),
+    ("pms2", {"alleles": [["deletion"], []]}, "PREDISPOSITION"), ("cyp21a2", {"alleles": [[], []]}, "NORMAL")])
+def test_a_typed_in_result(gene, entry, category):
+    assert _one({FORM: 1, "method": "MLPA P050", gene: entry}, gene.upper())[0].category == category
+
+
+def test_the_list_of_cyp21a2_variants():
+    from backend.app.gene_copies.alleles import PARAPHASE, known, known_names
+
+    assert len(known_names("CYP21A2")) > 200 and all(hgvs_name(n) == n for n in known_names("CYP21A2"))
+    assert {known("CYP21A2", n)[0] for n in PARAPHASE.values()} == {"PATHOGENIC"} and known("CYP21A2", "c.1481G>A")[0] == "BENIGN"
+
+
+def test_the_new_genes_have_arabic_sentences():
+    from backend.app.reporting.arabic import translate
+
+    said = set()
+    states = ["", Q, I2G, V282L, I173N, "c.92C>T", "c.1400A>G", "c.137C>G"]
+    for a in states:
+        for b in states:
+            for total in (4, 5):
+                for loose in ([], [("c.1360C>T", 1)], [("c.1360C>T", 2)], [("c.1400A>G", 1)]):
+                    said |= _said(*_one(_cyp(a, b, total, loose, recombinantHaplotypesFilter="LowDepth"), "CYP21A2"))
+    for a in ("", "L483P", "RecNciI", "A495P", "D448H"):
+        for b in ("", "L483P", "A495P"):
+            for loose in ([], [("c.1226A>G", 1)], [("c.1226A>G", 2)], [("c.1093G>A", 1)], [("c.5A>G", 1)]):
+                said |= _said(*_one(_gba(a, b, loose), "GBA1"))
+    for entry in ({"copies": n} for n in (0, 1, 2, 3)):
+        said |= _said(*_one({FORM: 1, "method": "MLPA", "pms2": entry}, "PMS2"))
+    said |= _said(*_one({FORM: 1, "method": "MLPA", "pms2": {"alleles": [["deletion"], ["c.1687C>T"]]}}, "PMS2"))
+    for g in ("cyp21a2", "gba1"):
+        said |= _said(*_one({FORM: 1, "method": "MLPA", g: {"alleles": [["deletion"], []]}}, g.upper()))
+    for alleles in ([], ["WT", "duplication_WT_plus_Q319X"]):
+        said |= _said(*_one({"rccx": {"total_cn": 4, "annotated_alleles": alleles}}, "CYP21A2", "S1.paraphase.json"))
+    assert {t for t in said if translate(t) == t} == set() and len(said) > 60
+
+
+def _said(statement, findings):
+    return {statement.result, *statement.text, *(f.basis for f in findings), *(f.measured for f in findings), *(f.name for f in findings if "deletion" in f.name or "extra" in f.name)}
+
+
 # --- from the file to the report ---
 
 @pytest.fixture
@@ -158,7 +278,7 @@ def genes(lab):  # noqa: F811
             added = api.add_entered(lab.case.id, data, lab.db, lab.principal)
         else:
             added = api.add_file(lab.case.id, UploadFile(io.BytesIO(json.dumps(data).encode()), filename=more.pop("filename", "S1.targeted.json")), lab.artifact.specimen_id,
-                                 more.pop("confirmed", False), lab.db, lab.principal)
+                                 more.pop("confirmed", False), more.pop("genes", "SMN1,HBA"), lab.db, lab.principal)
         made = analyses.create(lab.case.id, AnalysisCreate(input_artifact_id=added["artifact_id"], workflow_id="gene-copies-v1", workflow_version="1", assay_id=lab.assay.id),
                                lab.db, lab.principal)
         lab.analysis = lab.db.get(Analysis, UUID(made["analysis_id"]))
@@ -203,7 +323,7 @@ def test_an_affected_child_from_the_file_to_the_signed_report(genes):
     content = report.content_json
     assert [f["gene"] for f in content["findings"]] == ["SMN1"]
     page = render_html(content).decode()
-    for expected in ("SMN1 and alpha-globin genes", "DRAGEN targeted caller 4.5.4", "SMN1: 0; SMN2: 3", "SMA type 2 or 3", "Homozygous (0 copies)", "SMN1: no copy (exon 7)",
+    for expected in ("Duplicated genes", "DRAGEN targeted caller 4.5.4", "SMN1: 0; SMN2: 3", "SMA type 2 or 3", "Homozygous (0 copies)", "SMN1: no copy (exon 7)",
                      "were measured by the method named"):
         assert expected in page, expected
     assert "also exists elsewhere in the genome" not in page                                   # a note about single reads
@@ -213,7 +333,7 @@ def test_an_affected_child_from_the_file_to_the_signed_report(genes):
             and re.search(r"copy|copies|carrier|chromosome|measured|alpha|method|result", x, re.IGNORECASE)} - {"gene-copies-v1"}
     assert left == set(), left
     joined = {**content, "gene_copy_result": None, "joined_analyses": [{"name": "x", "analysis_id": "1", "gene_copy_result": content["gene_copy_result"]}]}
-    assert render_html(joined).decode().count("SMN1 and alpha-globin genes</h2>") == 1        # in a joined report the result is not lost
+    assert render_html(joined).decode().count("Duplicated genes</h2>") == 1        # in a joined report the result is not lost
     signed = reports_api.finalize(report.id, reports_api.ReportSignoutRequest(expected_version=report.report_version, reason="Checked"), genes.db, genes.principal)
     assert signed["status"] == "FINAL"
     assert "SMN1: 0; SMN2: 3" in json.dumps(report_bundle(report, report.content_json))
@@ -236,14 +356,14 @@ def test_a_file_must_belong_to_the_patient(genes):
         genes.begin(dict(DRAGEN, sampleId="S9"))
     para = {"smn1": {"region_specific_info": {"smn1_cn": 1, "smn2_cn": 2}}}
     with pytest.raises(HTTPException) as unnamed:
-        genes.begin(para, filename="x.json")
+        genes.begin(para, filename="x.json", genes="SMN1")
     assert unnamed.value.detail["code"] == "SAMPLE_NOT_NAMED"
-    genes.begin(para, filename="x.json", confirmed=True)
+    genes.begin(para, filename="x.json", confirmed=True, genes="SMN1")
     assert genes.analysis.status == "REQUIRES_REVIEW"
 
 
 def test_each_analysis_takes_only_its_own_kind_of_file(genes):
-    added = api.add_file(genes.case.id, UploadFile(io.BytesIO(json.dumps(DRAGEN).encode()), filename="x.json"), genes.artifact.specimen_id, False, genes.db, genes.principal)
+    added = api.add_file(genes.case.id, UploadFile(io.BytesIO(json.dumps(DRAGEN).encode()), filename="x.json"), genes.artifact.specimen_id, False, "SMN1", genes.db, genes.principal)
     for artifact, kind in ((added["artifact_id"], "variant-v1"), (genes.artifact.id, "gene-copies-v1")):
         with pytest.raises(HTTPException, match="primary VCF|not this file"):
             analyses.create(genes.case.id, AnalysisCreate(input_artifact_id=artifact, workflow_id=kind, workflow_version="1"), genes.db, genes.principal)
@@ -265,3 +385,19 @@ def test_relatives_are_not_waited_for(genes, monkeypatch):
 
 def test_the_list_of_known_variants_uses_hgvs_names():
     assert all(hgvs_name(name) == name for name in NON_DELETIONAL)
+
+
+def test_cyp21a2_from_the_file_to_the_report(genes):
+    from backend.app.reporting.service import render_html
+
+    with pytest.raises(HTTPException, match="Choose the genes"):
+        genes.begin(_cyp(I2G, I173N), genes="")
+    genes.begin({**_cyp(I173N, I173N), "gba": {"totalCopyNumber": 4, "recombinantHaplotypes": ["L483P", ""], "variants": []}}, genes="CYP21A2")
+    rows = {a.payload["normalized"]["allele_name"] for a in genes.db.scalars(select(Annotation).where(Annotation.analysis_id == genes.analysis.id))}
+    assert rows == {"CYP21A2 c.518T>A"}
+    genes.names = {"CYP21A2": None}
+    _decide_all(genes, report=("CYP21A2",))
+    content = genes.db.scalar(select(Report).where(Report.analysis_id == genes.analysis.id)).content_json
+    page = render_html(content).decode()
+    assert "simple virilizing" in page and "PMID 32616876" in page and "GBA" not in json.dumps(content) and "Parkinson" not in page
+    assert "SMN1/SMN2" not in page

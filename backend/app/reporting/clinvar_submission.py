@@ -42,7 +42,7 @@ def build_submission(reports: list[dict[str, Any]]) -> dict[str, Any]:
             if key in items:
                 continue  # a newer signed report already gave this variant's classification
             if finding.get("measured"):
-                skipped.append({"variant": key, "reason": "results of SMN1, the alpha-globin genes, repeat expansions and rearrangements are not part of this submission file"})
+                skipped.append({"variant": key, "reason": "results of duplicated genes, repeat expansions and rearrangements are not part of this submission file"})
                 continue
             if finding.get("mito"):
                 skipped.append({"variant": key, "reason": "mitochondrial variants are not part of this submission file"})

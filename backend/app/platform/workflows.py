@@ -19,7 +19,7 @@ from backend.app.platform.modules import (
 # In the order they are named in a report.
 VARIANT_CLASSES = {
     "SNV": "SNV", "INDEL": "INDEL", "CNV": "CNV", "STRUCTURAL_VARIANT": "structural variant",
-    "MITOCHONDRIAL_VARIANT": "mitochondrial", "REPEAT_EXPANSION": "repeat-expansion", "GENE_COPIES": "SMN1 and alpha-globin gene copy",
+    "MITOCHONDRIAL_VARIANT": "mitochondrial", "REPEAT_EXPANSION": "repeat-expansion", "GENE_COPIES": "duplicated gene",
 }
 
 
@@ -107,19 +107,19 @@ MITO_WORKFLOW = WorkflowDefinition(
 GENE_COPY_WORKFLOW = WorkflowDefinition(
     id="gene-copies-v1",
     module_id=GERMLINE_GENE_COPY_INTERPRETATION.id,
-    name="SMN1 and alpha-globin interpretation",
+    name="Duplicated gene interpretation",
     variant_classes=("GENE_COPIES",),
     runner="backend.app.gene_copies.workflow:run_gene_copy_analysis",
     methodology=(
-        "The copy numbers of SMN1 and SMN2 and the alpha-globin genotype (HBA1, HBA2) were measured by the method named with the result, not by "
-        "SIRALOOM. Their meaning was taken from published recommendations (SMN1: PMID 36140824; alpha-globin: PMID 20507641). The reviewer decided "
-        "on the class."
+        "Copy numbers and changes of genes that have a near copy in the genome were measured by the method named with the result, not by SIRALOOM. "
+        "Their meaning was taken from the publications named with each gene. The reviewer decided on the class."
     ),
     limitations=(
-        "A small variant inside SMN1 is not found by counting copies; about 5% of patients with spinal muscular atrophy have one. Two SMN1 copies on "
-        "one chromosome (silent carrier) can look like a normal result. Rare deletions of the alpha-globin genes, deletions of their regulatory "
-        "region and variants that the method does not examine are not excluded. Clinical use requires validation of the deployed product/workflow, "
-        "qualified review, and applicable quality/regulatory controls."
+        "Only the genes named in this result were examined, and only the changes that the method looks for. A small variant inside SMN1 is not found "
+        "by counting copies; about 5% of patients with spinal muscular atrophy have one. Two SMN1 copies on one chromosome (silent carrier) can look "
+        "like a normal result. Rare deletions of the alpha-globin genes, deletions of their regulatory region and variants that the method does not "
+        "examine are not excluded. Clinical use requires validation of the deployed product/workflow, qualified review, and applicable "
+        "quality/regulatory controls."
     ),
     resource_profile_id="GENE_COPIES_STANDARD",
     needs_activation="GENE_COPY_INTERPRETATION",

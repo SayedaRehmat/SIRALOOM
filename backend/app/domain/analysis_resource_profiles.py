@@ -185,7 +185,7 @@ ANALYSIS_RESOURCE_PROFILES: Final[dict[str, AnalysisResourceProfile]] = {
         assay_scope="GENE_COPIES",
         genome_build="GRCh38",
         requirements=(),     # the recommendations are part of the program
-        description="SMN1 and alpha-globin interpretation profile.",
+        description="Duplicated gene interpretation profile.",
     ),
     "MITO_GRCh38_STANDARD": AnalysisResourceProfile(
         profile_id="MITO_GRCh38_STANDARD",

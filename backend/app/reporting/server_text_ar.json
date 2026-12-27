@@ -825,16 +825,16 @@
    "يحتوي الملف على عدة نتائج للعينة $1"
   ],
   [
-   "^This file is not known\\. SIRALOOM reads DRAGEN targeted\\.json, SMNCopyNumberCaller and Paraphase$",
-   "هذا الملف غير معروف. يقرأ SIRALOOM ملفات DRAGEN targeted.json وSMNCopyNumberCaller وParaphase"
+   "^This file is not known, or it has no result for the chosen genes\\. SIRALOOM reads DRAGEN targeted\\.json, SMNCopyNumberCaller, Gauchian and Paraphase$",
+   "هذا الملف غير معروف، أو لا يحتوي على نتيجة للجينات المختارة. يقرأ SIRALOOM ملفات DRAGEN targeted.json وSMNCopyNumberCaller وGauchian وParaphase"
   ],
   [
    "^The file belongs to the sample (.+), not to (.+)$",
    "يخص الملف العينة $1 وليس $2"
   ],
   [
-   "^The file has no result for SMN1 or HBA1\\/HBA2\\. Was this caller turned on\\?$",
-   "لا يحتوي الملف على نتيجة لـ SMN1 أو HBA1/HBA2. هل كان هذا البرنامج مفعّلًا؟"
+   "^The file has no result for (.+)\\. Was this caller turned on\\?$",
+   "لا يحتوي الملف على نتيجة لـ $1. هل كان هذا البرنامج مفعّلًا؟"
   ],
   [
    "^Name the method of the laboratory, for example MLPA P460$",
@@ -853,28 +853,24 @@
    "لا يذكر الملف اسم العينة. أكّد أنه يخص هذا المريض"
   ],
   [
-   "^Enter a result for SMN1 or for the alpha-globin genes$",
-   "أدخل نتيجة لـ SMN1 أو لجينات ألفا غلوبين"
-  ],
-  [
    "^Write what the class rests on, for example the publications or cases$",
    "اكتب ما يستند إليه التصنيف، مثل المنشورات أو الحالات"
   ],
   [
-   "^This analysis needs a result for SMN1 or the alpha-globin genes, not this file$",
-   "يحتاج هذا التحليل إلى نتيجة لـ SMN1 أو جينات ألفا غلوبين، وليس هذا الملف"
+   "^This analysis needs a result for a duplicated gene, not this file$",
+   "يحتاج هذا التحليل إلى نتيجة لجين متكرر، وليس هذا الملف"
   ],
   [
-   "^A result of SMN1 or the alpha-globin genes has no ACMG criteria; choose its class$",
-   "لا توجد معايير ACMG لنتيجة SMN1 أو جينات ألفا غلوبين؛ اختر تصنيفها"
+   "^A result of a duplicated gene has no ACMG criteria; choose its class$",
+   "لا توجد معايير ACMG لنتيجة جين متكرر؛ اختر تصنيفها"
   ],
   [
-   "^SMN1 and alpha-globin interpretation is not turned on in this laboratory\\. The laboratory director turns it on under Settings, after the laboratory's own validation\\.$",
-   "تفسير SMN1 وألفا غلوبين غير مفعّل في هذا المختبر. يفعّله مدير المختبر من الإعدادات بعد تحقق المختبر نفسه."
+   "^Duplicated gene interpretation is not turned on in this laboratory\\. The laboratory director turns it on under Settings, after the laboratory's own validation\\.$",
+   "تفسير الجينات المتكررة غير مفعّل في هذا المختبر. يفعّله مدير المختبر من الإعدادات بعد تحقق المختبر نفسه."
   ],
   [
-   "^Name the laboratory's own validation of SMN1 and alpha-globin interpretation before it is turned on$",
-   "اذكر تحقق المختبر نفسه من تفسير SMN1 وألفا غلوبين قبل تفعيله"
+   "^Name the laboratory's own validation of duplicated gene interpretation before it is turned on$",
+   "اذكر تحقق المختبر نفسه من تفسير الجينات المتكررة قبل تفعيله"
   ],
   [
    "^The caller gave no result for this repeat$",
@@ -1091,6 +1087,270 @@
   [
    "^Name the laboratory's own validation of rearrangement interpretation before it is turned on$",
    "اذكر تحقق المختبر نفسه من تفسير إعادة الترتيب قبل تفعيله"
+  ],
+  [
+   "^The caller marked the result of (\\S+) as doubtful \\((.+)\\)$",
+   "وسم برنامج الاستدعاء نتيجة $1 بأنها مشكوك فيها ($2)"
+  ],
+  [
+   "^Gauchian lists other variants that are not read here: (.+)$",
+   "يذكر Gauchian متغيرات أخرى لا تُقرأ هنا: $1"
+  ],
+  [
+   "^Paraphase names only the common changes here\\. Other variants of CYP21A2 are in its VCF and are not read$",
+   "يذكر Paraphase التغيرات الشائعة فقط هنا. المتغيرات الأخرى في CYP21A2 موجودة في ملف VCF ولا تُقرأ"
+  ],
+  [
+   "^Paraphase could not separate the two chromosomes$",
+   "لم يتمكن Paraphase من فصل الكروموسومين"
+  ],
+  [
+   "^One chromosome has two copies of CYP21A2\\. One of them works, so the change in the other does no harm$",
+   "يحمل أحد الكروموسومين نسختين من CYP21A2. إحداهما تعمل، لذلك لا يضر التغير في الأخرى"
+  ],
+  [
+   "^Small variants of PMS2 are in the VCF of Paraphase and are not read here$",
+   "المتغيرات الصغيرة في PMS2 موجودة في ملف VCF من Paraphase ولا تُقرأ هنا"
+  ],
+  [
+   "^This GBA1 allele is not known: (.+)$",
+   "هذا الأليل في GBA1 غير معروف: $1"
+  ],
+  [
+   "^This CYP21A2 allele of Paraphase is not known: (.+)$",
+   "هذا الأليل في CYP21A2 من Paraphase غير معروف: $1"
+  ],
+  [
+   "^Enter both chromosomes$",
+   "أدخل الكروموسومين كليهما"
+  ],
+  [
+   "^A deleted gene has no other change on the same chromosome$",
+   "الجين المحذوف ليس له تغير آخر على الكروموسوم نفسه"
+  ],
+  [
+   "^Enter a result for (CYP21A2|GBA1|PMS2)$",
+   "أدخل نتيجة لـ $1"
+  ],
+  [
+   "^Enter a result for at least one gene$",
+   "أدخل نتيجة لجين واحد على الأقل"
+  ],
+  [
+   "^Choose the genes that were ordered\\. Nothing is read of the others$",
+   "اختر الجينات المطلوبة. لا يُقرأ شيء من غيرها"
+  ],
+  [
+   "^The changes of (\\S+) could not be determined\\. Repeat the test with another method, for example MLPA and long-range PCR$",
+   "تعذر تحديد تغيرات $1. أعد الفحص بطريقة أخرى، مثل MLPA وlong-range PCR"
+  ],
+  [
+   "^Often lies on a chromosome that has a second, working copy of CYP21A2; then it does no harm$",
+   "كثيرًا ما يقع على كروموسوم فيه نسخة ثانية عاملة من CYP21A2؛ وعندها لا يضر"
+  ],
+  [
+   "^(\\S+) is missing on this chromosome$",
+   "$1 مفقود على هذا الكروموسوم"
+  ],
+  [
+   "^Does not cause Gaucher disease; raises the risk of Parkinson disease a little$",
+   "لا يسبب داء غوشيه؛ ويرفع احتمال داء باركنسون قليلًا"
+  ],
+  [
+   "^Not in the list of known changes of (\\S+); look it up in ClinVar$",
+   "غير موجود في قائمة التغيرات المعروفة في $1؛ ابحث عنه في ClinVar"
+  ],
+  [
+   "^Uncertain in the list of known changes of (\\S+)$",
+   "غير مؤكد في قائمة التغيرات المعروفة في $1"
+  ],
+  [
+   "^Known cause of 21-hydroxylase deficiency$",
+   "سبب معروف لعوز 21-هيدروكسيلاز"
+  ],
+  [
+   "^Known cause of Gaucher disease$",
+   "سبب معروف لداء غوشيه"
+  ],
+  [
+   "^Two changes that can harm (\\S+)\\. It is not known whether they lie on both chromosomes; test the parents$",
+   "تغيران قد يضران $1. لا يُعرف هل يقعان على الكروموسومين كليهما؛ افحص الوالدين"
+  ],
+  [
+   "^One changed copy of CYP21A2: carrier of 21-hydroxylase deficiency \\(congenital adrenal hyperplasia\\)$",
+   "نسخة واحدة متغيرة من CYP21A2: حامل لعوز 21-هيدروكسيلاز (فرط تنسج الكظر الخلقي)"
+  ],
+  [
+   "^One changed copy of GBA1: carrier of Gaucher disease$",
+   "نسخة واحدة متغيرة من GBA1: حامل لداء غوشيه"
+  ],
+  [
+   "^Carriers have a higher risk of Parkinson disease\\. Report this only with the consent of the patient$",
+   "لدى الحاملين احتمال أعلى لداء باركنسون. لا تبلّغ عن ذلك إلا بموافقة المريض"
+  ],
+  [
+   "^One change that harms (\\S+), and one of uncertain meaning$",
+   "تغير يضر $1 وآخر معناه غير مؤكد"
+  ],
+  [
+   "^Only a change that raises the risk of Parkinson disease a little; no carrier of Gaucher disease by this result$",
+   "تغير يرفع احتمال داء باركنسون قليلًا فقط؛ وليس حاملًا لداء غوشيه بحسب هذه النتيجة"
+  ],
+  [
+   "^A change of (\\S+) whose meaning is uncertain$",
+   "تغير في $1 معناه غير مؤكد"
+  ],
+  [
+   "^c\\.955C>T was found together with an extra copy of the genes\\. Find out whether it lies on the chromosome with two copies of CYP21A2 \\(then harmless\\), for example by testing the parents$",
+   "عُثر على c.955C>T مع نسخة إضافية من الجينات. تحقق هل يقع على الكروموسوم ذي النسختين من CYP21A2 (فيكون غير ضار)، مثلًا بفحص الوالدين"
+  ],
+  [
+   "^No harmful change of (\\S+) found\\. Changes that this method does not look for are not excluded$",
+   "لم يُعثر على تغير ضار في $1. ولا تُستبعد التغيرات التي لا تبحث عنها هذه الطريقة"
+  ],
+  [
+   "^Both copies of GBA1 are changed: Gaucher disease$",
+   "نسختا GBA1 متغيرتان: داء غوشيه"
+  ],
+  [
+   "^With one mild change, type 1 \\(without damage of the brain\\) is expected$",
+   "مع تغير خفيف واحد يُتوقع النوع 1 (دون ضرر في الدماغ)"
+  ],
+  [
+   "^Both changes are severe: types 2 and 3 \\(with damage of the brain\\) are possible$",
+   "التغيران شديدان: النوعان 2 و3 (مع ضرر في الدماغ) ممكنان"
+  ],
+  [
+   "^Confirm it with the activity of the enzyme$",
+   "أكّده بقياس نشاط الإنزيم"
+  ],
+  [
+   "^Both copies of CYP21A2 are changed: 21-hydroxylase deficiency \\(congenital adrenal hyperplasia\\)$",
+   "نسختا CYP21A2 متغيرتان: عوز 21-هيدروكسيلاز (فرط تنسج الكظر الخلقي)"
+  ],
+  [
+   "^The milder change decides the form\\. Expected: (non-classic|simple virilizing|salt-wasting) to (non-classic|simple virilizing|salt-wasting)\\. There are exceptions$",
+   "التغير الأخف يحدد الشكل. المتوقع: من {1} إلى {2}. توجد استثناءات"
+  ],
+  [
+   "^The milder change decides the form\\. Expected: (non-classic|simple virilizing|salt-wasting)\\. There are exceptions$",
+   "التغير الأخف يحدد الشكل. المتوقع: {1}. توجد استثناءات"
+  ],
+  [
+   "^non-classic$",
+   "الشكل غير الكلاسيكي"
+  ],
+  [
+   "^simple virilizing$",
+   "الشكل المسترجل البسيط"
+  ],
+  [
+   "^salt-wasting$",
+   "الشكل المضيّع للملح"
+  ],
+  [
+   "^A newborn with the salt-wasting form is in danger of life: do not wait for this report to treat$",
+   "حديث الولادة المصاب بالشكل المضيّع للملح في خطر على الحياة: لا تنتظر هذا التقرير لبدء العلاج"
+  ],
+  [
+   "^Confirm it with the hormones \\(17-hydroxyprogesterone\\)$",
+   "أكّده بالهرمونات (17-هيدروكسي بروجستيرون)"
+  ],
+  [
+   "^The number of PMS2 copies could not be determined\\. Repeat the test with another method, for example MLPA$",
+   "تعذر تحديد عدد نسخ PMS2. أعد الفحص بطريقة أخرى، مثل MLPA"
+  ],
+  [
+   "^One copy of the end of PMS2 is missing: cause of Lynch syndrome$",
+   "نسخة واحدة من نهاية PMS2 مفقودة: سبب لمتلازمة لينش"
+  ],
+  [
+   "^Both copies of the end of PMS2 are missing: constitutional mismatch repair deficiency \\(CMMRD\\), with a high risk of cancer in childhood$",
+   "نسختا نهاية PMS2 مفقودتان: عوز بنيوي في إصلاح عدم التطابق (CMMRD) مع احتمال عالٍ للسرطان في الطفولة"
+  ],
+  [
+   "^Confirm it with a second method; an exchange with the pseudogene PMS2CL can look like a loss$",
+   "أكّده بطريقة ثانية؛ فقد يبدو التبادل مع الجين الكاذب PMS2CL كأنه فقد"
+  ],
+  [
+   "^An extra copy of the end of PMS2\\. Whether it disturbs the gene is not known$",
+   "نسخة إضافية من نهاية PMS2. لا يُعرف هل تعطل الجين"
+  ],
+  [
+   "^PMS2 is partly or wholly missing on one chromosome: cause of Lynch syndrome$",
+   "PMS2 مفقود جزئيًا أو كليًا على كروموسوم واحد: سبب لمتلازمة لينش"
+  ],
+  [
+   "^Proven to lie in PMS2 and not in PMS2CL\\. Its class must come from ClinVar and the ACMG criteria$",
+   "ثبت أنه يقع في PMS2 وليس في PMS2CL. يجب أن يأتي تصنيفه من ClinVar ومعايير ACMG"
+  ],
+  [
+   "^A variant was proven to lie in PMS2\\. The reviewer decides on its class$",
+   "ثبت أن متغيرًا يقع في PMS2. ويقرر المراجع تصنيفه"
+  ],
+  [
+   "^PMS2 is a gene for cancer risk\\. Report a result nobody asked for only with the consent of the patient$",
+   "PMS2 جين لاحتمال السرطان. لا تبلّغ عن نتيجة لم يطلبها أحد إلا بموافقة المريض"
+  ],
+  [
+   "^Two copies of the end of PMS2: no loss found\\. Small variants in exons 11 to 15 need long-range PCR or long reads, because PMS2CL has nearly the same sequence$",
+   "نسختان من نهاية PMS2: لم يُعثر على فقد. تحتاج المتغيرات الصغيرة في الإكسونات 11 إلى 15 إلى long-range PCR أو قراءات طويلة، لأن تسلسل PMS2CL شبه مطابق"
+  ],
+  [
+   "^no change$",
+   "لا تغير"
+  ],
+  [
+   "^deletion$",
+   "حذف"
+  ],
+  [
+   "^loss of PMS2$",
+   "فقد PMS2"
+  ],
+  [
+   "^loss of PMS2; (.+)$",
+   "فقد PMS2؛ {1}"
+  ],
+  [
+   "^both copies$",
+   "النسختان"
+  ],
+  [
+   "^one copy$",
+   "نسخة واحدة"
+  ],
+  [
+   "^(CYP21A2|GBA1|PMS2) (?:deletion)$",
+   "حذف $1"
+  ],
+  [
+   "^PMS2 extra copy$",
+   "نسخة إضافية من PMS2"
+  ],
+  [
+   "^(.+); (\\d+) copies of (\\S+) and (\\S+) together$",
+   "{1}؛ $2 نسخ من $3 و$4 معًا"
+  ],
+  [
+   "^(\\S+) \\/ (\\S+)$",
+   "{1} / {2}"
+  ],
+  [
+   "^no change \\/ (.+)$",
+   "لا تغير / {1}"
+  ],
+  [
+   "^(.+) \\/ no change$",
+   "{1} / لا تغير"
+  ],
+  [
+   "^(\\d+) cop(?:y|ies) of PMS2$",
+   "$1 نسخ من PMS2"
+  ],
+  [
+   "^(\\d+) cop(?:y|ies) of PMS2; (.+)$",
+   "$1 نسخ من PMS2؛ {2}"
   ],
   [
    "^Both copies are missing: (.+)\\. The points are for the loss of one copy; look for a recessive disease of these genes$",
@@ -3690,10 +3950,10 @@
   "REPEAT_LENGTH": "طول التكرار",
   "NOT_A_KNOWN_LOCUS": "ليس موضعًا مرضيًا معروفًا",
   "NOT_ASKED_FOR": "خارج لوحة الجينات",
-  "GENE_COPIES_INTERPRETED": "فُسّرت نتيجة SMN1 أو ألفا غلوبين",
-  "GENE_COPY_CLASS_SAVED": "حُفظ تصنيف نتيجة SMN1 أو ألفا غلوبين",
-  "GENE_RESULT_ADDED": "أُضيفت نتيجة SMN1 أو ألفا غلوبين",
-  "GENE_RESULT": "نتيجة SMN1 أو ألفا غلوبين",
+  "GENE_COPIES_INTERPRETED": "فُسّرت نتيجة جين متكرر",
+  "GENE_COPY_CLASS_SAVED": "حُفظ تصنيف نتيجة جين متكرر",
+  "GENE_RESULT_ADDED": "أُضيفت نتيجة جين متكرر",
+  "GENE_RESULT": "نتيجة جين متكرر",
   "KNOWN_ALLELE": "أليل معروف",
   "GENE_COPY_RESULT": "نتيجة عدد نسخ الجين",
   "REPORT_EXPORTED_FHIR": "صُدّر التقرير بصيغة FHIR",

@@ -89,12 +89,12 @@ TEXTS = {
     "Criteria": "المعايير", "No criterion is met": "لم يتحقق أي معيار",
     "not stated in the file": "غير مذكورة في الملف",
     "Small variants of the mitochondrial genome (reference NC_012920.1) from VCF, with the level of heteroplasmy given by the variant caller. The ACMG/AMP criteria for mitochondrial DNA of 2020 (PMID 32906214, ClinGen GN015) for frequency, new stops, shifts of the reading frame and silent changes were proposed from the data versions listed; all other criteria were entered by the reviewer, who decided on the class.": "متغيرات صغيرة في جينوم الميتوكوندريا (المرجع NC_012920.1) من ملف VCF، مع نسبة تغاير البلازما التي ذكرها برنامج استدعاء المتغيرات. اقتُرحت معايير ACMG/AMP الخاصة بـ DNA الميتوكوندريا لعام 2020 (PMID 32906214، ClinGen GN015) للتكرار وكودونات التوقف الجديدة وانزياحات إطار القراءة والتغيرات الصامتة من إصدارات البيانات المذكورة؛ وأدخل المراجع جميع المعايير الأخرى وقرر التصنيف.",
-    "SMN1 and alpha-globin interpretation": "تفسير SMN1 وألفا غلوبين",
-    "SMN1 and alpha-globin genes": "جين SMN1 وجينات ألفا غلوبين",
+    "Duplicated gene interpretation": "تفسير الجينات المتكررة",
+    "Duplicated genes": "جينات متكررة",
     "Method:": "الطريقة:",
     "Result:": "النتيجة:",
     "Basis of the class:": "أساس التصنيف:",
-    "The copy numbers of SMN1 and SMN2 and the alpha-globin genotype (HBA1, HBA2) were measured by the method named with the result, not by SIRALOOM. Their meaning was taken from published recommendations (SMN1: PMID 36140824; alpha-globin: PMID 20507641). The reviewer decided on the class.": "قيس عدد نسخ SMN1 وSMN2 والنمط الجيني لألفا غلوبين (HBA1 وHBA2) بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذ معناها من توصيات منشورة (SMN1: PMID 36140824؛ ألفا غلوبين: PMID 20507641). وقرر المراجع التصنيف.",
+    "Copy numbers and changes of genes that have a near copy in the genome were measured by the method named with the result, not by SIRALOOM. Their meaning was taken from the publications named with each gene. The reviewer decided on the class.": "قيست أعداد النسخ والتغيرات في جينات لها نسخة قريبة في الجينوم بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذ معناها من المنشورات المذكورة مع كل جين. وقرر المراجع التصنيف.",
     "Repeat expansion interpretation": "تفسير تمدد التكرارات",
     "Repeat expansions": "تمدد التكرارات",
     "Repeats": "عدد التكرارات",
@@ -158,7 +158,7 @@ _RECORDS = {
 
 
 _KINDS = {"SNV": "SNV", "INDEL": "INDEL", "CNV": "تغيرات عدد النسخ", "structural variant": "المتغيرات البنيوية",
-          "mitochondrial": "متغيرات الميتوكوندريا", "repeat-expansion": "تمدد التكرارات", "SMN1 and alpha-globin gene copy": "نسخ SMN1 وجينات ألفا غلوبين"}
+          "mitochondrial": "متغيرات الميتوكوندريا", "repeat-expansion": "تمدد التكرارات", "duplicated gene": "جينات متكررة"}
 
 
 def _kinds(text: str) -> str:
@@ -229,6 +229,7 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"Only the genes named in this result were examined, and only the changes that the method looks for\.", "فُحصت الجينات المذكورة في هذه النتيجة فقط، والتغيرات التي تبحث عنها الطريقة فقط."),
     (r"Inversions, translocations and insertions often have their ends in repeated DNA, where short reads miss them; a result without a finding does not exclude them\.", "كثيرًا ما تقع أطراف الانقلابات والانتقالات والإدراجات في DNA مكرر لا تلتقطه القراءات القصيرة؛ لذلك لا تستبعدها نتيجة بلا اكتشاف."),
     (r"Effects on the control of nearby genes, fusions of genes and insertions outside coding exons were not assessed\.", "لم تُقيَّم الآثار في تنظيم الجينات المجاورة ولا اندماج الجينات ولا الإدراجات خارج الإكسونات المشفرة."),
     (r"(\d+) call\(s\) of the file were examined\.", r"عدد الاستدعاءات المفحوصة من الملف: \1."),

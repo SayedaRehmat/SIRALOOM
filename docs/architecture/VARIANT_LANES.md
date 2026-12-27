@@ -1,7 +1,7 @@
 # Several kinds of variants in one case
 
 Workflows: `variant-v1` (SNV and indel), `cnv-v1` (copy number, `docs/product/COPY_NUMBER.md`), `mito-v1` (mitochondrial DNA,
-`docs/product/MITOCHONDRIAL.md`), `gene-copies-v1` (SMN1 and alpha-globin, `docs/product/GENE_COPIES.md`), `repeats-v1` (repeat expansions,
+`docs/product/MITOCHONDRIAL.md`), `gene-copies-v1` (duplicated genes: SMN1, alpha-globin, CYP21A2, GBA1, PMS2, `docs/product/GENE_COPIES.md`), `repeats-v1` (repeat expansions,
 `docs/product/REPEAT_EXPANSIONS.md`) and `rearrangements-v1` (inversions, translocations, insertions, `docs/product/REARRANGEMENTS.md`).
 All but the first are turned off until a laboratory has validated them.
 

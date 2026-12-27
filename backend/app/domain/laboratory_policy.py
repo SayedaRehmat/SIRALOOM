@@ -25,7 +25,7 @@ caller and samples. Value: {"enabled": true | false, "validation": "where the va
 MITOCHONDRIAL_INTERPRETATION: the same for mitochondrial variants, with the lowest level of heteroplasmy the laboratory has
 validated. Value: {"enabled": true | false, "validation": "...", "minimum_level": 0.10}
 
-GENE_COPY_INTERPRETATION: the same for results of SMN1/SMN2 and HBA1/HBA2.
+GENE_COPY_INTERPRETATION: the same for results of duplicated genes (SMN1, alpha-globin, CYP21A2, GBA1, PMS2).
 REPEAT_EXPANSION_INTERPRETATION: the same for repeat expansions.
 REARRANGEMENT_INTERPRETATION: the same for inversions, translocations and insertions.
 
@@ -169,7 +169,7 @@ def _validate(key: str, value: dict) -> dict:
         if value["enabled"] and len(validation) < 10:
             what = {CNV_INTERPRETATION: "copy-number interpretation", MITOCHONDRIAL_INTERPRETATION: "mitochondrial interpretation",
                     REPEAT_EXPANSION_INTERPRETATION: "repeat expansion interpretation", REARRANGEMENT_INTERPRETATION: "rearrangement interpretation"}.get(
-                key, "SMN1 and alpha-globin interpretation")
+                key, "duplicated gene interpretation")
             raise LaboratoryPolicyError(f"Name the laboratory's own validation of {what} before it is turned on")
         clean = {"enabled": value["enabled"], "validation": validation[:2000]}
         if key == MITOCHONDRIAL_INTERPRETATION:

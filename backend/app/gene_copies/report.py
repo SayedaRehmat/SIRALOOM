@@ -1,4 +1,4 @@
-"""SMN1 and the alpha-globin genes in the report. The result is always printed, also when it is normal."""
+"""Duplicated genes in the report. The result is always printed, also when it is normal."""
 from __future__ import annotations
 
 import html
@@ -43,7 +43,7 @@ def result_html(result: dict | None, *, bilingual: bool) -> str:
     rows = "".join(
         f"<tr><td>{html.escape(s['gene'])}</td><td>{html.escape(s['result'])}</td><td>{''.join(f'<p>{html.escape(t)}.</p>' for t in s['text'])}</td></tr>"
         for s in result["statements"])
-    title = "SMN1 and alpha-globin genes" + (" / جين SMN1 وجينات ألفا غلوبين" if bilingual else "")
+    title = "Duplicated genes" + (" / جينات متكررة" if bilingual else "")
     sources = "".join(f"<p class='small'>{html.escape(s)}</p>" for s in dict.fromkeys(s["source"] for s in result["statements"]))
     return (f"<section class='finding'><h2>{title}</h2><p><strong>Method:</strong> {html.escape(str(result.get('source') or '-'))}</p>"
             f"<table><thead><tr><th>Gene</th><th>Result</th><th>Meaning</th></tr></thead><tbody>{rows}</tbody></table>{sources}</section>")
