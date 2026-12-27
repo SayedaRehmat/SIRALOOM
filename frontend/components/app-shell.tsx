@@ -14,7 +14,7 @@ import { repeatReadsAfterNetworkBreak } from "../lib/network-retry";
 import { Brand } from "./brand";
 import { CaseBar } from "./case-bar";
 import { LanguageSwitcher } from "./language-switcher";
-import { LicenseMark } from "./license-mark";
+import { LicenseMark, LicenseNotice } from "./license-mark";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -155,7 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="app-content">
-        <div key={workspaceIdentityKey(authUid)}><CaseBar />{children}</div>
+        <div key={workspaceIdentityKey(authUid)}><LicenseNotice active={backendSession === "ACTIVE"} /><CaseBar />{children}</div>
       </main>
     </div>
   );

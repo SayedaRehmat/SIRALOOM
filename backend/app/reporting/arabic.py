@@ -39,6 +39,7 @@ TEXTS = {
     "No variant in the laboratory's interpretation scope met the reporting criteria. This result does not exclude variants outside the analytical scope or in regions of insufficient coverage.":
         "لم يستوفِ أي متغير ضمن نطاق تفسير المختبر معايير الإدراج. لا تستبعد هذه النتيجة وجود متغيرات خارج نطاق الفحص أو في مناطق تغطيتها غير كافية.",
     "Gene": "الجين", "Variant": "المتغير", "Zygosity": "حالة الزيجوت", "Zygosity:": "حالة الزيجوت:",
+    "Confirmation by a second method:": "التأكيد بطريقة ثانية:", "Not required": "غير مطلوب", "Waived": "تم التنازل عنه", "Pending": "قيد الانتظار",
     "Associated condition": "المرض المرتبط", "Associated condition:": "المرض المرتبط:", "Classification": "التصنيف",
     "Interpretation and recommendations": "التفسير والتوصيات", "Interpretation": "التفسير", "Clinical features": "العلامات السريرية",
     "Clinical question:": "السؤال السريري:", "Present:": "موجودة:", "Excluded:": "مستبعدة:", "Genomic:": "الموقع الجينومي:",

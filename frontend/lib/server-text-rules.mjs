@@ -367,6 +367,8 @@ export const SERVER_TEXT_RULES = [
   r("(\\d+) approved and configured", "$1 معتمدة ومهيأة"),
   r("license expires on (\\S+) \\(in (\\d+) days\\)", "تنتهي الرخصة في $1 (بعد $2 يوماً)"),
   r("license expired on (\\S+) \\((\\d+) days ago\\)", "انتهت الرخصة في $1 (منذ $2 يوماً)"),
+  r("The SIRALOOM license ended on (\\S+)\\. New analyses and reanalyses start again when the new license file is installed\\. Existing records remain accessible\\.", "انتهت رخصة SIRALOOM في $1. تبدأ التحاليل الجديدة وإعادات التحليل من جديد بعد تثبيت ملف الرخصة الجديد. تبقى السجلات الحالية متاحة."),
+  r("This server has no valid SIRALOOM license \\((.+?)\\)\\. New analyses and reanalyses start again when the new license file is installed\\. Existing records remain accessible\\.", "لا توجد رخصة SIRALOOM صالحة على هذا الخادم ($1). تبدأ التحاليل الجديدة وإعادات التحليل من جديد بعد تثبيت ملف الرخصة الجديد. تبقى السجلات الحالية متاحة."),
   r("licensed until (\\S+)", "مرخص حتى $1"),
   r("Case reanalysis may be required", "قد تحتاج الحالة إلى إعادة تحليل"),
   r("Family member context for case (.+?) changed; completed analyses may require reanalysis\\.", "تغيرت بيانات العائلة للحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."),

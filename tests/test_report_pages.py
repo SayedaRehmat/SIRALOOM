@@ -30,3 +30,14 @@ def test_a_check_that_ran_again_is_not_counted_twice_but_a_second_sample_is():
 
     assert "(×2)" not in seen("A", "A")
     assert "(×2)" in seen("A", "B")
+
+
+def test_a_confirmation_by_a_second_method_is_printed_and_escaped():
+    from backend.app.reporting.arabic import arabic_page
+    from backend.app.reporting.service import _confirmation_html
+
+    done = {"status": "COMPLETED", "method": "Sanger <b>", "result": "CONFIRMED", "laboratory": "Lab", "accession": "S-1", "performed_at": "2026-12-27T07:00:00"}
+    assert "Sanger &lt;b&gt;, CONFIRMED, Lab, S-1, 2026-12-27" in _confirmation_html(done)
+    assert "Pending" in _confirmation_html({"status": "PENDING", "method": "Sanger"}) and "Sanger" not in _confirmation_html({"status": "PENDING", "method": "Sanger"})
+    assert _confirmation_html(None) == _confirmation_html({"status": "NOT_CONFIGURED"}) == ""
+    assert "Confirmation by" not in arabic_page(f"<html><head></head><body>{_confirmation_html(done)}</body></html>")

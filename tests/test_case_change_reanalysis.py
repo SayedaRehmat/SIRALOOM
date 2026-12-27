@@ -146,6 +146,13 @@ def test_case_change_creates_one_candidate_and_notification_per_completed_parent
         assert db.query(ReanalysisCandidate).count() == 6
         assert db.query(Notification).count() == 12
 
+        # Customer walk: a reanalysis replaced the first one, yet every change asked for both to be repeated.
+        db.get(Analysis, parent_two).parent_analysis_id = parent_one
+        db.commit()
+        newest = create_case_change_candidates(db, case=case, trigger_type="PEDIGREE_UPDATE", reason="Family changed.",
+                                               metadata={"change_type": "MEMBER_ADDED", "member_id": str(uuid4())})
+        assert [c.parent_analysis_id for c in newest] == [parent_two]
+
 
 def test_reanalysis_copy_preserves_annotation_population_and_evidence_provenance():
     engine = _engine()

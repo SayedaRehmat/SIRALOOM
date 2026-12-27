@@ -25,6 +25,8 @@ from backend.app.domain.reanalysis import (
     snapshot_analysis_resources,
 )
 from backend.app.infrastructure.audit.service import AuditService
+from backend.app.platform.license import require_module_license
+from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
 from backend.app.infrastructure.db.models import (
     Analysis,
     Case,
@@ -383,6 +385,7 @@ def request_reanalysis(
 ):
     parent = get_accessible_analysis(analysis_id, db, principal, "write")
     require_role(principal, CASE_WRITE_ROLES)
+    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
     reason = payload.reason
     try:
         child, candidate = create_reanalysis(
@@ -517,6 +520,7 @@ def execute_reanalysis_candidate(
         )
     if parent.status != "SUCCEEDED":
         raise HTTPException(status_code=409, detail="Only a successfully completed parent analysis can be reanalyzed.")
+    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
 
     child = db.get(Analysis, candidate.child_analysis_id) if candidate.child_analysis_id else None
     if child is not None and (

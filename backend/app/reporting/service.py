@@ -1057,6 +1057,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             finding["evidence"] = _evidence_summary(db, analysis.id, variant.id)
         finding["hgvs_check"] = _hgvs_check(finding, normalized)
         findings.append(finding)
+    findings.sort(key=lambda f: _CLASS_RANK.get(str(f["classification"]), len(_CLASS_RANK)))   # the finding that matters most is read first
 
     secondary_rows = list(db.scalars(select(SecondaryFindingDecision).where(SecondaryFindingDecision.analysis_id == analysis.id).order_by(SecondaryFindingDecision.variant_id, SecondaryFindingDecision.version)))
     reportable_secondary_ids = {
@@ -1303,6 +1304,7 @@ def _html_document(content: dict[str, Any]) -> str:
               <h2>{g} — {cls}</h2>
               <p><strong>Zygosity:</strong> {zygosity_text}<br><strong>Associated condition:</strong> {conditions_text}</p>
               {interpretation_html}
+              {_confirmation_html(finding.get("confirmation_context"))}
               <p><strong>Genomic:</strong> {html.escape(genomic_text)}</p>
               <p><strong>Transcript:</strong> {tx}</p>
               <p><strong>Transcript selection:</strong> {transcript_selection_status}</p>
@@ -1516,6 +1518,20 @@ def render_html(content: dict[str, Any]) -> bytes:
     else:
         page = _classes_in_words(page)
     return page.encode("utf-8")
+
+
+_CLASS_RANK = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1, "VUS": 2, "LIKELY_BENIGN": 3, "BENIGN": 4}
+
+
+def _confirmation_html(record: dict[str, Any] | None) -> str:
+    """The physician reads whether a second method confirmed the variant; the draft shows an open one as open."""
+    record = record or {}
+    status = str(record.get("status") or "")
+    if status in {"", "NOT_CONFIGURED"}:
+        return ""
+    words = [str(record.get(key)) for key in ("method", "result", "laboratory", "accession") if record.get(key)] if status == "COMPLETED" else []
+    text = html.escape(", ".join([*words, *([str(record["performed_at"])[:10]] if words and record.get("performed_at") else [])])) or _humanize(status)
+    return f"<p><strong>Confirmation by a second method:</strong> {text}</p>"
 
 
 CLASS_WORDS = {"PATHOGENIC": "Pathogenic", "LIKELY_PATHOGENIC": "Likely pathogenic", "VUS": "Variant of uncertain significance (VUS)",

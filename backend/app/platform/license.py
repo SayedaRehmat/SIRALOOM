@@ -198,10 +198,7 @@ def require_module_license(module_id: str) -> LicenseState:
     state = current_license_state()
     if state.enforcement != "enforce" or state.allows_module(module_id):
         return state
-    raise HTTPException(
-        status_code=402,
-        detail=(
-            f"This installation is not licensed to start new {module_id} analyses "
-            f"({state.status}: {state.detail}). Existing records remain accessible."
-        ),
-    )
+    ended = state.status == "EXPIRED" and state.valid_until and datetime.fromisoformat(state.valid_until) <= datetime.now(timezone.utc)
+    raise HTTPException(status_code=402, detail=(
+        (f"The SIRALOOM license ended on {state.valid_until[:10]}. " if ended else f"This server has no valid SIRALOOM license ({state.detail}). ")
+        + "New analyses and reanalyses start again when the new license file is installed. Existing records remain accessible."))
