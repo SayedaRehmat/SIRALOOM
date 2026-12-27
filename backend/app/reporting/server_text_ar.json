@@ -593,6 +593,290 @@
    "اذكر تحقق المختبر نفسه من تفسير متغيرات الميتوكوندريا قبل تفعيله"
   ],
   [
+   "^No copy of SMN1 with exon 7: this is the cause of spinal muscular atrophy \\(5q-SMA\\)$",
+   "لا توجد نسخة من SMN1 تحوي الإكسون 7: هذا سبب الضمور العضلي الشوكي (5q-SMA)"
+  ],
+  [
+   "^The number of SMN1 copies could not be determined\\. Repeat the test with another method, for example MLPA$",
+   "تعذر تحديد عدد نسخ SMN1. أعد الفحص بطريقة أخرى، مثل MLPA"
+  ],
+  [
+   "^The number of SMN2 copies is needed for the prognosis and for treatment; it could not be determined$",
+   "عدد نسخ SMN2 ضروري لتوقع سير المرض وللعلاج؛ وقد تعذر تحديده"
+  ],
+  [
+   "^With (\\d+) SMN2 copies, most patients have SMA type (\\d) or (\\d)\\. There are exceptions: the number of copies alone does not predict the course$",
+   "مع $1 من نسخ SMN2 يكون لدى معظم المرضى النوع $2 أو $3 من الضمور العضلي الشوكي. توجد استثناءات: لا يكفي عدد النسخ وحده لتوقع سير المرض"
+  ],
+  [
+   "^With (\\d+) SMN2 copies, most patients have SMA type (\\d)\\. There are exceptions: the number of copies alone does not predict the course$",
+   "مع $1 من نسخ SMN2 يكون لدى معظم المرضى النوع $2 من الضمور العضلي الشوكي. توجد استثناءات: لا يكفي عدد النسخ وحده لتوقع سير المرض"
+  ],
+  [
+   "^With (\\d+) SMN2 copies and (\\S+) on (\\d+), most patients have SMA type (.+?)\\. There are exceptions: the number of copies alone does not predict the course$",
+   "مع $1 من نسخ SMN2 ووجود $2 على $3 منها يكون لدى معظم المرضى النوع {4} من الضمور العضلي الشوكي. توجد استثناءات: لا يكفي عدد النسخ وحده لتوقع سير المرض"
+  ],
+  [
+   "^(\\d) or (\\d)$",
+   "$1 أو $2"
+  ],
+  [
+   "^Confirm the result with a second method before treatment is decided; do not let this delay the referral$",
+   "أكّد النتيجة بطريقة ثانية قبل اتخاذ قرار العلاج، دون أن يؤخر ذلك الإحالة"
+  ],
+  [
+   "^One copy of SMN1: carrier of spinal muscular atrophy$",
+   "نسخة واحدة من SMN1: حامل للضمور العضلي الشوكي"
+  ],
+  [
+   "^If the patient has signs of SMA, look for a small variant in the remaining SMN1 copy: about 5% of patients have one copy lost and a small variant in the other$",
+   "إذا كانت لدى المريض علامات الضمور العضلي الشوكي، فابحث عن متغير صغير في نسخة SMN1 المتبقية: لدى نحو 5% من المرضى نسخة مفقودة ومتغير صغير في الأخرى"
+  ],
+  [
+   "^Two copies of SMN1 with a sign that both lie on one chromosome \\(silent carrier, 2\\+0\\)\\. This does not prove it$",
+   "نسختان من SMN1 مع علامة على أنهما على كروموسوم واحد (حامل صامت، 2+0). هذا لا يثبت ذلك"
+  ],
+  [
+   "^The risk of being a carrier is 1 in 99 to nearly certain, depending on origin\\. Testing the parents can clarify it$",
+   "يتراوح احتمال أن يكون الشخص حاملًا بين 1 من 99 وشبه المؤكد، بحسب الأصل. قد يوضح فحص الوالدين ذلك"
+  ],
+  [
+   "^The sign is a prediction of the caller from many places, not one of the two variants of the recommendations\\. No published risk belongs to it$",
+   "العلامة توقع من برنامج الاستدعاء اعتمادًا على مواضع كثيرة، وليست أحد المتغيرين المذكورين في التوصيات. ولا يوجد لها احتمال منشور"
+  ],
+  [
+   "^Two copies of SMN1: not a carrier by the number of copies$",
+   "نسختان من SMN1: ليس حاملًا بحسب عدد النسخ"
+  ],
+  [
+   "^A small risk remains, because both copies can lie on one chromosome or one can have a small variant: 1 in 375 to 1 in 906, depending on origin \\(markers (\\S+) and (\\S+) not found\\)$",
+   "يبقى احتمال صغير، لأن النسختين قد تكونان على كروموسوم واحد أو قد تحمل إحداهما متغيرًا صغيرًا: من 1 من 375 إلى 1 من 906 بحسب الأصل (لم يُعثر على العلامتين $1 و$2)"
+  ],
+  [
+   "^A small risk remains, because both copies can lie on one chromosome or one can have a small variant: 1 in 96 to 1 in 781, depending on origin \\(the markers of a silent carrier were not examined\\)$",
+   "يبقى احتمال صغير، لأن النسختين قد تكونان على كروموسوم واحد أو قد تحمل إحداهما متغيرًا صغيرًا: من 1 من 96 إلى 1 من 781 بحسب الأصل (لم تُفحص علامات الحامل الصامت)"
+  ],
+  [
+   "^(\\d+) copies of SMN1: very probably not a carrier \\(remaining risk 1 in 1,604 to 1 in 7,574, depending on origin\\)$",
+   "$1 نسخ من SMN1: على الأرجح ليس حاملًا (الاحتمال المتبقي من 1 من 1,604 إلى 1 من 7,574 بحسب الأصل)"
+  ],
+  [
+   "^The caller marked (c\\.\\S+) as doubtful \\((.+)\\)$",
+   "وسم برنامج الاستدعاء $1 بأنه مشكوك فيه ($2)"
+  ],
+  [
+   "^The caller predicts two SMN1 copies on one chromosome, but marked this as doubtful$",
+   "يتوقع برنامج الاستدعاء وجود نسختين من SMN1 على كروموسوم واحد، لكنه وسم ذلك بأنه مشكوك فيه"
+  ],
+  [
+   "^The caller marked the alpha-globin genotype as doubtful \\((.+)\\)$",
+   "وسم برنامج الاستدعاء النمط الجيني لألفا غلوبين بأنه مشكوك فيه ($1)"
+  ],
+  [
+   "^SMN1: no copy \\(exon 7\\)$",
+   "SMN1: لا توجد نسخة (الإكسون 7)"
+  ],
+  [
+   "^SMN1: one copy \\(exon 7\\)$",
+   "SMN1: نسخة واحدة (الإكسون 7)"
+  ],
+  [
+   "^SMN1: two copies with a marker of a silent carrier$",
+   "SMN1: نسختان مع علامة حامل صامت"
+  ],
+  [
+   "^SMN1: (\\d+|no result); SMN2: (\\d+|no result)$",
+   "SMN1: {1}؛ SMN2: {2}"
+  ],
+  [
+   "^no result$",
+   "لا نتيجة"
+  ],
+  [
+   "^(.+); (c\\.\\S+(?: \\(.+?\\))?) on (\\d) of the copies$",
+   "{1}؛ $2 على $3 من النسخ"
+  ],
+  [
+   "^not stated$",
+   "غير مذكور"
+  ],
+  [
+   "^1 copy$",
+   "نسخة واحدة"
+  ],
+  [
+   "^(\\d+) copies$",
+   "عدد النسخ $1"
+  ],
+  [
+   "^Known cause of alpha-thalassemia, effect (α\\+|α0|α\\+ to α0|not stated)$",
+   "سبب معروف لثلاسيميا ألفا، الأثر {1}"
+  ],
+  [
+   "^α\\+ to α0$",
+   "α+ إلى α0"
+  ],
+  [
+   "^Not in the list of known causes of alpha-thalassemia; look it up in HbVar and ClinVar$",
+   "غير موجود في قائمة الأسباب المعروفة لثلاسيميا ألفا؛ ابحث عنه في HbVar وClinVar"
+  ],
+  [
+   "^HBA1 or HBA2 (c\\..+)$",
+   "HBA1 أو HBA2 $1"
+  ],
+  [
+   "^The alpha-globin genotype could not be determined\\. Repeat the test with another method, for example gap-PCR or MLPA$",
+   "تعذر تحديد النمط الجيني لألفا غلوبين. أعد الفحص بطريقة أخرى، مثل gap-PCR أو MLPA"
+  ],
+  [
+   "^No working alpha-globin gene on this chromosome \\(α0-thalassemia\\)$",
+   "لا يوجد جين ألفا غلوبين عامل على هذا الكروموسوم (ثلاسيميا α0)"
+  ],
+  [
+   "^One working alpha-globin gene on this chromosome \\(α\\+-thalassemia\\)$",
+   "جين ألفا غلوبين عامل واحد على هذا الكروموسوم (ثلاسيميا α+)"
+  ],
+  [
+   "^One alpha-globin gene more on this chromosome; harmless alone$",
+   "جين ألفا غلوبين إضافي على هذا الكروموسوم؛ غير ضار بمفرده"
+  ],
+  [
+   "^Carrier of a non-deletional form of alpha-thalassemia; usually no or mild anemia$",
+   "حامل لشكل غير حذفي من ثلاسيميا ألفا؛ عادة لا يوجد فقر دم أو يكون خفيفًا"
+  ],
+  [
+   "^Two alpha-globin genes are missing or changed\\. Whether they lie on one chromosome is not known\\. Non-deletional forms act more strongly than deletions; on both chromosomes they can cause Hb H disease$",
+   "جينان من ألفا غلوبين مفقودان أو متغيران. لا يُعرف هل هما على كروموسوم واحد. الأشكال غير الحذفية أشد أثرًا من الحذف؛ وقد تسبب على الكروموسومين معًا داء الهيموغلوبين H"
+  ],
+  [
+   "^Hb H disease or a more severe form is expected: non-deletional forms together with a deletion are more severe than deletions alone$",
+   "يُتوقع داء الهيموغلوبين H أو شكل أشد: الأشكال غير الحذفية مع الحذف أشد من الحذف وحده"
+  ],
+  [
+   "^No working alpha-globin gene: Hb Bart's hydrops fetalis$",
+   "لا يوجد جين ألفا غلوبين عامل: استسقاء جنيني بهيموغلوبين بارت"
+  ],
+  [
+   "^One working alpha-globin gene: Hb H disease$",
+   "جين ألفا غلوبين عامل واحد: داء الهيموغلوبين H"
+  ],
+  [
+   "^Carrier of α0-thalassemia: small red cells, no or mild anemia$",
+   "حامل لثلاسيميا α0: كريات حمراء صغيرة، ولا يوجد فقر دم أو يكون خفيفًا"
+  ],
+  [
+   "^One gene is missing on each chromosome \\(homozygous α\\+-thalassemia\\): small red cells, no or mild anemia$",
+   "جين واحد مفقود على كل كروموسوم (ثلاسيميا α+ متماثلة الزيجوت): كريات حمراء صغيرة، ولا يوجد فقر دم أو يكون خفيفًا"
+  ],
+  [
+   "^Carrier of α\\+-thalassemia \\(silent carrier\\): usually no anemia$",
+   "حامل لثلاسيميا α+ (حامل صامت): عادة لا يوجد فقر دم"
+  ],
+  [
+   "^More than four alpha-globin genes: harmless alone\\. Together with a beta-thalassemia variant in HBB the anemia can be more severe; look at HBB$",
+   "أكثر من أربعة جينات ألفا غلوبين: غير ضار بمفرده. ومع متغير ثلاسيميا بيتا في HBB قد يكون فقر الدم أشد؛ انظر في HBB"
+  ],
+  [
+   "^Four alpha-globin genes: no deletion found$",
+   "أربعة جينات ألفا غلوبين: لم يُعثر على حذف"
+  ],
+  [
+   "^If the partner is a carrier of α0-thalassemia too, each child has a risk of 1 in 4 of Hb Bart's hydrops fetalis\\. Offer the partner a test$",
+   "إذا كان الشريك أيضًا حاملًا لثلاسيميا α0، فلكل طفل احتمال 1 من 4 للإصابة باستسقاء جنيني بهيموغلوبين بارت. اعرض الفحص على الشريك"
+  ],
+  [
+   "^Non-deletional variants of HBA1 and HBA2 were not examined with this method$",
+   "لم تُفحص المتغيرات غير الحذفية في HBA1 وHBA2 بهذه الطريقة"
+  ],
+  [
+   "^The caller marked a variant as doubtful\\. Confirm it by another method$",
+   "وسم برنامج الاستدعاء متغيرًا بأنه مشكوك فيه. أكّده بطريقة أخرى"
+  ],
+  [
+   "^Paraphase does not see deletions of both genes in targeted sequencing$",
+   "لا يرى Paraphase حذف الجينين معًا في التسلسل الموجّه"
+  ],
+  [
+   "^This alpha-globin genotype is not known: (.+)$",
+   "هذا النمط الجيني لألفا غلوبين غير معروف: $1"
+  ],
+  [
+   "^This is not an HGVS name of a coding DNA change: (.+)$",
+   "هذا ليس اسم HGVS لتغير في DNA المشفر: $1"
+  ],
+  [
+   "^(\\S+) is not a number of copies: (.+)$",
+   "قيمة $1 ليست عدد نسخ: $2"
+  ],
+  [
+   "^The file is not a text file$",
+   "الملف ليس ملفًا نصيًا"
+  ],
+  [
+   "^The JSON file is damaged or incomplete$",
+   "ملف JSON تالف أو غير مكتمل"
+  ],
+  [
+   "^The file has no result for the sample (.+)$",
+   "لا يحتوي الملف على نتيجة للعينة $1"
+  ],
+  [
+   "^The file has several results for the sample (.+)$",
+   "يحتوي الملف على عدة نتائج للعينة $1"
+  ],
+  [
+   "^This file is not known\\. SIRALOOM reads DRAGEN targeted\\.json, SMNCopyNumberCaller and Paraphase$",
+   "هذا الملف غير معروف. يقرأ SIRALOOM ملفات DRAGEN targeted.json وSMNCopyNumberCaller وParaphase"
+  ],
+  [
+   "^The file belongs to the sample (.+), not to (.+)$",
+   "يخص الملف العينة $1 وليس $2"
+  ],
+  [
+   "^The file has no result for SMN1 or HBA1\\/HBA2\\. Was this caller turned on\\?$",
+   "لا يحتوي الملف على نتيجة لـ SMN1 أو HBA1/HBA2. هل كان هذا البرنامج مفعّلًا؟"
+  ],
+  [
+   "^Name the method of the laboratory, for example MLPA P460$",
+   "اذكر طريقة المختبر، مثل MLPA P460"
+  ],
+  [
+   "^A variant is entered twice$",
+   "أُدخل متغير مرتين"
+  ],
+  [
+   "^The specimen has no sample name\\. Enter it with the specimen first$",
+   "لا يوجد اسم للعينة في الملف. أدخله مع العينة أولًا"
+  ],
+  [
+   "^The file does not name its sample\\. Confirm that it belongs to this patient$",
+   "لا يذكر الملف اسم العينة. أكّد أنه يخص هذا المريض"
+  ],
+  [
+   "^Enter a result for SMN1 or for the alpha-globin genes$",
+   "أدخل نتيجة لـ SMN1 أو لجينات ألفا غلوبين"
+  ],
+  [
+   "^Write what the class rests on, for example the publications or cases$",
+   "اكتب ما يستند إليه التصنيف، مثل المنشورات أو الحالات"
+  ],
+  [
+   "^This analysis needs a result for SMN1 or the alpha-globin genes, not this file$",
+   "يحتاج هذا التحليل إلى نتيجة لـ SMN1 أو جينات ألفا غلوبين، وليس هذا الملف"
+  ],
+  [
+   "^A result of SMN1 or the alpha-globin genes has no ACMG criteria; choose its class$",
+   "لا توجد معايير ACMG لنتيجة SMN1 أو جينات ألفا غلوبين؛ اختر تصنيفها"
+  ],
+  [
+   "^SMN1 and alpha-globin interpretation is not turned on in this laboratory\\. The laboratory director turns it on under Settings, after the laboratory's own validation\\.$",
+   "تفسير SMN1 وألفا غلوبين غير مفعّل في هذا المختبر. يفعّله مدير المختبر من الإعدادات بعد تحقق المختبر نفسه."
+  ],
+  [
+   "^Name the laboratory's own validation of SMN1 and alpha-globin interpretation before it is turned on$",
+   "اذكر تحقق المختبر نفسه من تفسير SMN1 وألفا غلوبين قبل تفعيله"
+  ],
+  [
    "^Both copies are missing: (.+)\\. The points are for the loss of one copy; look for a recessive disease of these genes$",
    "النسختان مفقودتان: $1. النقاط محسوبة لفقد نسخة واحدة؛ ابحث عن مرض متنحٍ لهذه الجينات"
   ],
@@ -3173,6 +3457,12 @@
   "CNV_POINTS_SAVED": "حُفظت نقاط تغير عدد النسخ",
   "MITO_CRITERIA_PROPOSED": "اقتُرحت معايير متغيرات الميتوكوندريا",
   "MITO_CRITERIA_SAVED": "حُفظت معايير متغير الميتوكوندريا",
+  "GENE_COPIES_INTERPRETED": "فُسّرت نتيجة SMN1 أو ألفا غلوبين",
+  "GENE_COPY_CLASS_SAVED": "حُفظ تصنيف نتيجة SMN1 أو ألفا غلوبين",
+  "GENE_RESULT_ADDED": "أُضيفت نتيجة SMN1 أو ألفا غلوبين",
+  "GENE_RESULT": "نتيجة SMN1 أو ألفا غلوبين",
+  "KNOWN_ALLELE": "أليل معروف",
+  "GENE_COPY_RESULT": "نتيجة عدد نسخ الجين",
   "REPORT_EXPORTED_FHIR": "صُدّر التقرير بصيغة FHIR",
   "REPORT_GENERATED": "أُنشئ التقرير",
   "REPORT_GENERATION_RETRY_SCHEDULED": "جُدولت إعادة إنشاء التقرير",

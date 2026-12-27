@@ -11,13 +11,13 @@ from importlib import import_module
 from uuid import UUID
 
 from backend.app.platform.modules import (
-    GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_VARIANT_INTERPRETATION,
+    GERMLINE_CNV_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_VARIANT_INTERPRETATION,
 )
 
 # In the order they are named in a report.
 VARIANT_CLASSES = {
     "SNV": "SNV", "INDEL": "INDEL", "CNV": "CNV", "STRUCTURAL_VARIANT": "structural variant",
-    "MITOCHONDRIAL_VARIANT": "mitochondrial", "REPEAT_EXPANSION": "repeat-expansion",
+    "MITOCHONDRIAL_VARIANT": "mitochondrial", "REPEAT_EXPANSION": "repeat-expansion", "GENE_COPIES": "SMN1 and alpha-globin gene copy",
 }
 
 
@@ -33,6 +33,7 @@ class WorkflowDefinition:
     resource_profile_id: str | None = None   # the only data profile this workflow can run with
     needs_activation: str | None = None      # laboratory policy that turns it on after the laboratory's own validation
     uses_gene_panel: bool = True             # False: everything is interpreted, whatever panel the case has
+    input_type: str = "VCF"                  # type of the file it reads
 
     def __post_init__(self) -> None:
         unknown = set(self.variant_classes) - set(VARIANT_CLASSES)
@@ -101,7 +102,30 @@ MITO_WORKFLOW = WorkflowDefinition(
     uses_gene_panel=False,
 )
 
-WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW, MITO_WORKFLOW)}
+GENE_COPY_WORKFLOW = WorkflowDefinition(
+    id="gene-copies-v1",
+    module_id=GERMLINE_GENE_COPY_INTERPRETATION.id,
+    name="SMN1 and alpha-globin interpretation",
+    variant_classes=("GENE_COPIES",),
+    runner="backend.app.gene_copies.workflow:run_gene_copy_analysis",
+    methodology=(
+        "The copy numbers of SMN1 and SMN2 and the alpha-globin genotype (HBA1, HBA2) were measured by the method named with the result, not by "
+        "SIRALOOM. Their meaning was taken from published recommendations (SMN1: PMID 36140824; alpha-globin: PMID 20507641). The reviewer decided "
+        "on the class."
+    ),
+    limitations=(
+        "A small variant inside SMN1 is not found by counting copies; about 5% of patients with spinal muscular atrophy have one. Two SMN1 copies on "
+        "one chromosome (silent carrier) can look like a normal result. Rare deletions of the alpha-globin genes, deletions of their regulatory "
+        "region and variants that the method does not examine are not excluded. Clinical use requires validation of the deployed product/workflow, "
+        "qualified review, and applicable quality/regulatory controls."
+    ),
+    resource_profile_id="GENE_COPIES_STANDARD",
+    needs_activation="GENE_COPY_INTERPRETATION",
+    uses_gene_panel=False,
+    input_type="GENE_RESULT",
+)
+
+WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW, MITO_WORKFLOW, GENE_COPY_WORKFLOW)}
 
 
 class UnknownWorkflowError(ValueError):
@@ -129,3 +153,7 @@ def is_cnv(analysis) -> bool:
 
 def is_mito(analysis) -> bool:
     return getattr(analysis, "workflow_id", None) == MITO_WORKFLOW.id
+
+
+def is_gene_copies(analysis) -> bool:
+    return getattr(analysis, "workflow_id", None) == GENE_COPY_WORKFLOW.id

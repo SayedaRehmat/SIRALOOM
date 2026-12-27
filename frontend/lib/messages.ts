@@ -236,6 +236,46 @@ export type TranslationKey =
   | "cnv.decision.NO_EXON"
   | "cnv.decision.OUTSIDE_PANEL"
   | "cnv.leftOut"
+  | "genes.title"
+  | "genes.method"
+  | "genes.result"
+  | "genes.meaning"
+  | "genes.category.NORMAL"
+  | "genes.category.NOT_CARRIER"
+  | "genes.category.CARRIER"
+  | "genes.category.AFFECTED"
+  | "genes.category.RISK_RAISED"
+  | "genes.category.NO_RESULT"
+  | "genes.category.UNSETTLED"
+  | "genes.category.EXTRA_COPY"
+  | "genes.class"
+  | "genes.why"
+  | "genes.save"
+  | "genes.classHelp"
+  | "genes.add"
+  | "genes.addHelp"
+  | "genes.way"
+  | "genes.wayFile"
+  | "genes.wayForm"
+  | "genes.file"
+  | "genes.unknown"
+  | "genes.smn1"
+  | "genes.smn2"
+  | "genes.marker"
+  | "genes.notExamined"
+  | "genes.notFound"
+  | "genes.found"
+  | "genes.modifier"
+  | "genes.first"
+  | "genes.second"
+  | "genes.examined"
+  | "genes.variant"
+  | "genes.onCopies"
+  | "genes.addVariant"
+  | "genes.confirmSample"
+  | "genes.start"
+  | "policies.genes"
+  | "policies.genesHelp"
   | "mito.kind"
   | "mito.kindHelp"
   | "mito.facts"
@@ -5144,6 +5184,46 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "No exon or known region",
     "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
     "cnv.leftOut": "Records that were not read as a call",
+    "genes.title": "SMN1 and alpha-globin",
+    "genes.method": "Method",
+    "genes.result": "Result",
+    "genes.meaning": "Meaning",
+    "genes.category.NORMAL": "Normal",
+    "genes.category.NOT_CARRIER": "Not a carrier by copies",
+    "genes.category.CARRIER": "Carrier",
+    "genes.category.AFFECTED": "Disease",
+    "genes.category.RISK_RAISED": "Higher risk of being a carrier",
+    "genes.category.NO_RESULT": "No result",
+    "genes.category.UNSETTLED": "Needs clarification",
+    "genes.category.EXTRA_COPY": "Extra gene copy",
+    "genes.class": "Class",
+    "genes.why": "Why is the class changed?",
+    "genes.save": "Save class",
+    "genes.classHelp": "These are known changes, so no criteria are counted. The proposed class comes from the publication below; you decide.",
+    "genes.add": "Add a result for SMN1 or alpha-globin",
+    "genes.addHelp": "These genes need a special caller or a laboratory method. Files: DRAGEN targeted.json, SMNCopyNumberCaller, Paraphase. Or type in the result, for example of MLPA.",
+    "genes.way": "How?",
+    "genes.wayFile": "File of a caller",
+    "genes.wayForm": "Type in",
+    "genes.file": "File",
+    "genes.unknown": "No result",
+    "genes.smn1": "SMN1 copies (exon 7)",
+    "genes.smn2": "SMN2 copies (exon 7)",
+    "genes.marker": "Marker of a silent carrier (c.*3+80T>G, c.*211_*212del)",
+    "genes.notExamined": "Not examined",
+    "genes.notFound": "Not found",
+    "genes.found": "Found",
+    "genes.modifier": "SMN2 copies with c.859G>C",
+    "genes.first": "Alpha-globin, first chromosome",
+    "genes.second": "Alpha-globin, second chromosome",
+    "genes.examined": "Non-deletional variants were examined",
+    "genes.variant": "Variant of HBA1 or HBA2",
+    "genes.onCopies": "On how many copies",
+    "genes.addVariant": "Add a variant",
+    "genes.confirmSample": "I have checked that this file belongs to this patient",
+    "genes.start": "Add and interpret",
+    "policies.genes": "SMN1 and alpha-globin interpretation",
+    "policies.genesHelp": "Off until your laboratory has compared its caller or method with samples of known result.",
     "mito.kind": "Mitochondrial DNA",
     "mito.kindHelp": "Reads the chrM calls of the file with their level. Sources: gnomAD mitochondrial variants and ClinVar.",
     "mito.facts": "Mitochondrial variant",
@@ -7765,6 +7845,46 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
     "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
     "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "genes.title": "SMN1 وألفا غلوبين",
+    "genes.method": "الطريقة",
+    "genes.result": "النتيجة",
+    "genes.meaning": "المعنى",
+    "genes.category.NORMAL": "طبيعي",
+    "genes.category.NOT_CARRIER": "ليس حاملًا بحسب النسخ",
+    "genes.category.CARRIER": "حامل",
+    "genes.category.AFFECTED": "مرض",
+    "genes.category.RISK_RAISED": "احتمال أعلى لأن يكون حاملًا",
+    "genes.category.NO_RESULT": "لا نتيجة",
+    "genes.category.UNSETTLED": "يحتاج إلى توضيح",
+    "genes.category.EXTRA_COPY": "نسخة جين إضافية",
+    "genes.class": "التصنيف",
+    "genes.why": "لماذا يُغيَّر التصنيف؟",
+    "genes.save": "حفظ التصنيف",
+    "genes.classHelp": "هذه تغيرات معروفة، لذلك لا تُحسب معايير. التصنيف المقترح مأخوذ من المنشور أدناه، والقرار لك.",
+    "genes.add": "إضافة نتيجة لـ SMN1 أو ألفا غلوبين",
+    "genes.addHelp": "تحتاج هذه الجينات إلى برنامج خاص أو طريقة مخبرية. الملفات: DRAGEN targeted.json وSMNCopyNumberCaller وParaphase. أو أدخل النتيجة يدويًا، مثل نتيجة MLPA.",
+    "genes.way": "كيف؟",
+    "genes.wayFile": "ملف من برنامج",
+    "genes.wayForm": "إدخال يدوي",
+    "genes.file": "الملف",
+    "genes.unknown": "لا نتيجة",
+    "genes.smn1": "نسخ SMN1 (الإكسون 7)",
+    "genes.smn2": "نسخ SMN2 (الإكسون 7)",
+    "genes.marker": "علامة الحامل الصامت (c.*3+80T>G وc.*211_*212del)",
+    "genes.notExamined": "لم تُفحص",
+    "genes.notFound": "لم يُعثر عليها",
+    "genes.found": "عُثر عليها",
+    "genes.modifier": "نسخ SMN2 التي تحمل c.859G>C",
+    "genes.first": "ألفا غلوبين، الكروموسوم الأول",
+    "genes.second": "ألفا غلوبين، الكروموسوم الثاني",
+    "genes.examined": "فُحصت المتغيرات غير الحذفية",
+    "genes.variant": "متغير في HBA1 أو HBA2",
+    "genes.onCopies": "على كم نسخة",
+    "genes.addVariant": "إضافة متغير",
+    "genes.confirmSample": "تحققت من أن هذا الملف يخص هذا المريض",
+    "genes.start": "إضافة وتفسير",
+    "policies.genes": "تفسير SMN1 وألفا غلوبين",
+    "policies.genesHelp": "غير مفعّل حتى يقارن مختبركم برنامجه أو طريقته بعينات معروفة النتائج.",
     "mito.kind": "DNA الميتوكوندريا",
     "mito.kindHelp": "يقرأ استدعاءات chrM في الملف مع نسبتها. المصادر: متغيرات الميتوكوندريا في gnomAD وClinVar.",
     "mito.facts": "متغير ميتوكوندري",

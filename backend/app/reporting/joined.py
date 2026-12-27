@@ -22,6 +22,7 @@ PART_FIELDS = (
     "analysis_id", "analysis_type", "variant_caller", "specimen", "test_scope", "technical_quality", "coverage_gaps",
     "methodology", "limitations", "resource_versions", "artifact_manifest",
 )
+OPTIONAL_PART_FIELDS = ("gene_copy_result",)
 # True for the SNV/indel analysis alone; the scope of the whole report is stated from the analyses in it.
 SINGLE_SCOPE_SENTENCE = (
     "CNV, structural variant, mitochondrial, and repeat-expansion classes are outside this product's scope and are not "
@@ -127,7 +128,7 @@ def join(content: dict, analysis: Analysis, parts: Sequence[tuple[Analysis, dict
         secondary += [{**f, "analysis_id": key} for f in part["secondary_findings"]]
         result["reportability_complete"] = result["reportability_complete"] and part["final_result"]["reportability_complete"]
         result["reportability_errors"] += part["final_result"]["reportability_errors"]
-        joined.append({**{field: part.get(field) for field in PART_FIELDS}, "name": definition.name,
+        joined.append({**{field: part.get(field) for field in PART_FIELDS}, **{field: part[field] for field in OPTIONAL_PART_FIELDS if field in part}, "name": definition.name,
                        "workflow_id": other.workflow_id, "workflow_version": other.workflow_version,
                        "limitations": part["limitations"].replace(SINGLE_SCOPE_SENTENCE, ""),
                        "findings_count": len(part["findings"])})

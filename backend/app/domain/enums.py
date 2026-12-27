@@ -52,6 +52,7 @@ class ArtifactType(StrEnum):
     NORMALIZED_VCF = "NORMALIZED_VCF"
     ANNOTATED_VCF = "ANNOTATED_VCF"
     JSON = "JSON"
+    GENE_RESULT = "GENE_RESULT"      # SMN1/HBA result of a special caller or a laboratory method
     REPORT_PDF = "REPORT_PDF"
     AUDIT_PACKAGE = "AUDIT_PACKAGE"
     LOG = "LOG"

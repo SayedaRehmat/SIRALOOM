@@ -6,6 +6,7 @@ from .populations import router as populations_router
 from .review import router as review_router
 from .cnv import router as cnv_router
 from .mito import router as mito_router
+from .gene_copies import router as gene_copies_router
 from .reports import router as reports_router
 from .audit import router as audit_router
 from .health import router as health_router

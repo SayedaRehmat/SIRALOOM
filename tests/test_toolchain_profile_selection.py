@@ -65,7 +65,7 @@ def _create_analysis_with_fake_db(monkeypatch, requested_profile):
         def add(self, _record):
             return None
 
-    monkeypatch.setattr(analysis_application, "validate_analysis_input_artifact", lambda *_args: None)
+    monkeypatch.setattr(analysis_application, "validate_analysis_input_artifact", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(analysis_routes.settings, "bcftools_profile_id", DEFAULT)
     monkeypatch.setattr(analysis_routes.settings, "bcftools_enabled_profile_ids", PROFILE_124)
     return analysis_application.create_analysis(

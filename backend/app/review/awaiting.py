@@ -87,7 +87,7 @@ def display_fields(db, analysis_id: UUID, ids: list[UUID]) -> dict[UUID, dict]:
             if gene or variant_id not in found:
                 hgvs = normalized.get("hgvs") if isinstance(normalized.get("hgvs"), dict) else {}
                 found[variant_id] = {"gene": str(gene) if gene else None, "consequence": str(consequence or ""),
-                                     "coding_change": hgvs.get("c") or (hgvs.get("g") if ":m." in str(hgvs.get("g")) else None), "protein_change": str(protein) if protein else None}
+                                     "coding_change": hgvs.get("c") or (hgvs.get("g") if ":m." in str(hgvs.get("g")) else normalized.get("allele_name")), "protein_change": str(protein) if protein else None}
     return found
 
 

@@ -311,7 +311,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         if support:
             row = {**row, "read_support": support}
         checks = list(support["notes"]) if support else []
-        if in_repeated_region(row.get("genome_build"), row.get("chromosome"), row.get("position"), row.get("reference")):
+        if in_repeated_region(row.get("genome_build"), row.get("chromosome"), row.get("position"), row.get("reference"), row.get("alternate")):
             checks.append(NOTE)
         checks.extend(together)
         listed = secondary_finding_note(row.get("gene"), known_pathogenic=known, shortens_protein=IMPACT_ORDER[impact] >= IMPACT_ORDER["HIGH"])

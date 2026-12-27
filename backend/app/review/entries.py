@@ -79,7 +79,8 @@ def save(db, *, analysis: Analysis | None, variant_id: UUID, reviewer: User, exp
         proposed = (row.automated_assessment or {}) if row else {}
         unchanged = proposed.get("status") == "PROPOSED" and (proposed.get(scheme.value) or scheme.default) == value and text in {"", proposed.get("reason")}
         if not unchanged and not text:
-            raise ReviewError(f"Write what {code} rests on, for example the publications or cases")
+            what = "the class" if scheme.value == "class" else code
+            raise ReviewError(f"Write what {what} rests on, for example the publications or cases")
         decision = {scheme.value: value, "reason": text or proposed.get("reason"), "by": str(reviewer.id), **more(code)}
         if row is None:
             row = ACMGAssessment(id=uuid4(), variant_id=variant_id, analysis_id=analysis.id, **scheme.framework, criterion=code,

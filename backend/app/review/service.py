@@ -626,12 +626,15 @@ def review_criterion(
     if not criterion or not mutation.reason.strip():
         raise ReviewError("Criterion and review reason are required")
     from backend.app.cnv.points import FRAMEWORK as CNV_FRAMEWORK
-    from backend.app.platform.workflows import MITO_WORKFLOW
+    from backend.app.platform.workflows import GENE_COPY_WORKFLOW, MITO_WORKFLOW
 
     if db.scalar(select(ACMGAssessment.id).where(ACMGAssessment.analysis_id == analysis_id, ACMGAssessment.variant_id == variant_id,
                                                  ACMGAssessment.framework_name == CNV_FRAMEWORK).limit(1)):
         raise ReviewError("A copy-number variant is scored with points, not with the strengths of ACMG/AMP 2015")
-    if db.scalar(select(Analysis.workflow_id).where(Analysis.id == analysis_id)) == MITO_WORKFLOW.id:
+    workflow_id = db.scalar(select(Analysis.workflow_id).where(Analysis.id == analysis_id))
+    if workflow_id == GENE_COPY_WORKFLOW.id:
+        raise ReviewError("A result of SMN1 or the alpha-globin genes has no ACMG criteria; choose its class")
+    if workflow_id == MITO_WORKFLOW.id:
         raise ReviewError("The criteria of a mitochondrial variant are saved together, by the rules for mitochondrial DNA")
     if mutation.decision in {"ACCEPT", "MODIFY"} and mutation.strength is None:
         raise ReviewError("Accepting or modifying a criterion requires an explicit valid strength")

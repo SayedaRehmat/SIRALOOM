@@ -10,7 +10,7 @@ from backend.app.api.storable_text import StorableTextMiddleware
 from backend.app.auth.principal import get_current_principal
 from backend.app.api.v1 import (
     cases_router, artifacts_router, analyses_router, variants_router,
-    populations_router, cnv_router, mito_router, review_router, reports_router, audit_router,
+    populations_router, cnv_router, mito_router, gene_copies_router, review_router, reports_router, audit_router,
     health_router, evidence_router, acmg_router,
     auth_router, resources_router, storage_router, workflow_router, ploidy_router,
 )
@@ -81,6 +81,7 @@ app.include_router(populations_router, prefix="/api/v1", dependencies=secured)
 app.include_router(review_router, prefix="/api/v1", dependencies=secured)
 app.include_router(cnv_router, prefix="/api/v1", dependencies=secured)
 app.include_router(mito_router, prefix="/api/v1", dependencies=secured)
+app.include_router(gene_copies_router, prefix="/api/v1", dependencies=secured)
 app.include_router(reports_router, prefix="/api/v1", dependencies=secured)
 app.include_router(audit_router, prefix="/api/v1", dependencies=secured)
 app.include_router(evidence_router, prefix="/api/v1", dependencies=secured)

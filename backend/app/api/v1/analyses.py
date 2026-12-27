@@ -30,7 +30,7 @@ from backend.app.auth.principal import (
 )
 from backend.app.config import settings
 from backend.app.platform.license import require_module_license
-from backend.app.platform.workflows import UnknownWorkflowError, workflow_definition
+from backend.app.platform.workflows import UnknownWorkflowError, recorded_workflow, workflow_definition
 from backend.app.reporting.joined import covers
 from backend.app.domain.laboratory_policy import workflow_is_active
 from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
@@ -449,6 +449,7 @@ def start_analysis_run(db: Session, analysis: Analysis, organization_id: UUID) -
                 input_artifact,
                 analysis.reference_build,
                 str(expected_sample_name) if expected_sample_name else None,
+                input_type=recorded_workflow(analysis.workflow_id).input_type,
             )
         except ValueError as exc:
             db.rollback()

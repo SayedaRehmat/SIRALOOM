@@ -1,7 +1,7 @@
 # Several kinds of variants in one case
 
-Workflows: `variant-v1` (SNV and indel), `cnv-v1` (copy number, `docs/product/COPY_NUMBER.md`) and `mito-v1` (mitochondrial DNA,
-`docs/product/MITOCHONDRIAL.md`). The last two are turned off until a laboratory has validated them. Repeat-expansion and balanced
+Workflows: `variant-v1` (SNV and indel), `cnv-v1` (copy number, `docs/product/COPY_NUMBER.md`), `mito-v1` (mitochondrial DNA,
+`docs/product/MITOCHONDRIAL.md`) and `gene-copies-v1` (SMN1 and alpha-globin, `docs/product/GENE_COPIES.md`). The last three are turned off until a laboratory has validated them. Repeat-expansion and balanced
 structural variants are not interpreted.
 
 Each kind of variant is a workflow of its own beside the SNV/indel workflow. A case can have one analysis of each kind;
@@ -31,6 +31,9 @@ A report about one analysis has the same content as before.
 
 `backend/app/workflows/lane.py` runs a workflow in one transaction and hands over to people; `backend/app/review/entries.py` saves the
 reviewer's criteria, keeps the history and derives the class; `frontend/components/lane-setting.tsx` is the switch in the settings.
+
+`WorkflowDefinition.input_type` names the kind of file a workflow reads: a VCF, or for `gene-copies-v1` a `GENE_RESULT` (added with
+`POST /cases/{id}/gene-copies/file` or `/entered`, checked at once). Each workflow refuses the other kind.
 
 ## What a new kind of variant still has to bring
 

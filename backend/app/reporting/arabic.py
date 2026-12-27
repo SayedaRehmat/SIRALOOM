@@ -89,6 +89,12 @@ TEXTS = {
     "Criteria": "المعايير", "No criterion is met": "لم يتحقق أي معيار",
     "not stated in the file": "غير مذكورة في الملف",
     "Small variants of the mitochondrial genome (reference NC_012920.1) from VCF, with the level of heteroplasmy given by the variant caller. The ACMG/AMP criteria for mitochondrial DNA of 2020 (PMID 32906214, ClinGen GN015) for frequency, new stops, shifts of the reading frame and silent changes were proposed from the data versions listed; all other criteria were entered by the reviewer, who decided on the class.": "متغيرات صغيرة في جينوم الميتوكوندريا (المرجع NC_012920.1) من ملف VCF، مع نسبة تغاير البلازما التي ذكرها برنامج استدعاء المتغيرات. اقتُرحت معايير ACMG/AMP الخاصة بـ DNA الميتوكوندريا لعام 2020 (PMID 32906214، ClinGen GN015) للتكرار وكودونات التوقف الجديدة وانزياحات إطار القراءة والتغيرات الصامتة من إصدارات البيانات المذكورة؛ وأدخل المراجع جميع المعايير الأخرى وقرر التصنيف.",
+    "SMN1 and alpha-globin interpretation": "تفسير SMN1 وألفا غلوبين",
+    "SMN1 and alpha-globin genes": "جين SMN1 وجينات ألفا غلوبين",
+    "Method:": "الطريقة:",
+    "Result:": "النتيجة:",
+    "Basis of the class:": "أساس التصنيف:",
+    "The copy numbers of SMN1 and SMN2 and the alpha-globin genotype (HBA1, HBA2) were measured by the method named with the result, not by SIRALOOM. Their meaning was taken from published recommendations (SMN1: PMID 36140824; alpha-globin: PMID 20507641). The reviewer decided on the class.": "قيس عدد نسخ SMN1 وSMN2 والنمط الجيني لألفا غلوبين (HBA1 وHBA2) بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذ معناها من توصيات منشورة (SMN1: PMID 36140824؛ ألفا غلوبين: PMID 20507641). وقرر المراجع التصنيف.",
     "Further analyses in this report": "تحاليل أخرى في هذا التقرير", "SNV and indel interpretation": "تفسير متغيرات SNV وindel",
     "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
@@ -140,7 +146,7 @@ _RECORDS = {
 
 
 _KINDS = {"SNV": "SNV", "INDEL": "INDEL", "CNV": "تغيرات عدد النسخ", "structural variant": "المتغيرات البنيوية",
-          "mitochondrial": "متغيرات الميتوكوندريا", "repeat-expansion": "تمدد التكرارات"}
+          "mitochondrial": "متغيرات الميتوكوندريا", "repeat-expansion": "تمدد التكرارات", "SMN1 and alpha-globin gene copy": "نسخ SMN1 وجينات ألفا غلوبين"}
 
 
 def _kinds(text: str) -> str:
@@ -211,6 +217,9 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"A small variant inside SMN1 is not found by counting copies; about 5% of patients with spinal muscular atrophy have one\.", "لا يُكتشف متغير صغير داخل SMN1 بعدّ النسخ؛ ولدى نحو 5% من مرضى الضمور العضلي الشوكي متغير كهذا."),
+    (r"Two SMN1 copies on one chromosome \(silent carrier\) can look like a normal result\.", "قد تبدو نسختان من SMN1 على كروموسوم واحد (حامل صامت) كنتيجة طبيعية."),
+    (r"Rare deletions of the alpha-globin genes, deletions of their regulatory region and variants that the method does not examine are not excluded\.", "لا تُستبعد عمليات الحذف النادرة في جينات ألفا غلوبين أو في منطقتها التنظيمية أو المتغيرات التي لا تفحصها الطريقة."),
     (r"Mitochondrial variants below a level of (\S+) were assessed only when ClinVar lists them as disease-causing\.", r"قُيّمت متغيرات الميتوكوندريا التي تقل نسبتها عن \1 فقط عندما يدرجها ClinVar كمسببة للمرض."),
     (r"(\d+) mitochondrial variant\(s\) that are common in the population were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأنها شائعة في السكان."),
     (r"(\d+) mitochondrial variant\(s\) outside the genes were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأنها خارج الجينات."),
@@ -330,6 +339,8 @@ def translate(text: str) -> str:
     found = _by_rule(plain) or _word(plain)
     if found:
         return found
+    if plain.endswith(".") and (found := _by_rule(plain[:-1])):   # the screens write these sentences without the last point
+        return f"{found}."
     for pattern, arabic in SENTENCES:
         plain = pattern.sub(arabic, plain)
     return plain

@@ -41,6 +41,9 @@ def build_submission(reports: list[dict[str, Any]]) -> dict[str, Any]:
             key = str(finding.get("canonical_key") or finding.get("variant_id"))
             if key in items:
                 continue  # a newer signed report already gave this variant's classification
+            if finding.get("gene_copies"):
+                skipped.append({"variant": key, "reason": "results of SMN1 and the alpha-globin genes are not part of this submission file"})
+                continue
             if finding.get("mito"):
                 skipped.append({"variant": key, "reason": "mitochondrial variants are not part of this submission file"})
                 continue

@@ -159,6 +159,14 @@ ANALYSIS_RESOURCE_PROFILES: Final[dict[str, AnalysisResourceProfile]] = {
         ),
         description="Copy-number interpretation profile for GRCh38.",
     ),
+    "GENE_COPIES_STANDARD": AnalysisResourceProfile(
+        profile_id="GENE_COPIES_STANDARD",
+        version="1",
+        assay_scope="GENE_COPIES",
+        genome_build="GRCh38",
+        requirements=(),     # the recommendations are part of the program
+        description="SMN1 and alpha-globin interpretation profile.",
+    ),
     "MITO_GRCh38_STANDARD": AnalysisResourceProfile(
         profile_id="MITO_GRCh38_STANDARD",
         version="1",

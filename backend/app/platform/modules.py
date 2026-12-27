@@ -171,7 +171,33 @@ GERMLINE_MITOCHONDRIAL_INTERPRETATION = ModuleManifest(
     ),
 )
 
-BUILTIN_MODULES: tuple[ModuleManifest, ...] = (GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION)
+GERMLINE_GENE_COPY_INTERPRETATION = ModuleManifest(
+    id="germline-gene-copy-interpretation",
+    name="SIRALOOM SMN1 and Alpha-Globin Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of SMN1/SMN2 copy numbers and HBA1/HBA2 genotypes that a special caller or a laboratory method measured, with human "
+        "review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("DRAGEN targeted.json", "SMNCopyNumberCaller TSV or JSON", "Paraphase JSON", "Result entered by hand, for example MLPA"),
+    required_resource_kinds=(),
+    capabilities=("smn_copy_number", "alpha_globin_genotype", "carrier_and_disease_statement", "clinical_review_and_reportability"),
+    license_feature="module:germline-gene-copy-interpretation",
+    limitations=(
+        "Does not count gene copies; it reads the result of a special caller or a laboratory method.",
+        "Small variants inside SMN1 are not part of this result.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+BUILTIN_MODULES: tuple[ModuleManifest, ...] = (
+    GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION)
 
 
 def _entry_point_modules() -> Iterable[ModuleManifest]:
