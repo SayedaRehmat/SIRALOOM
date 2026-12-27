@@ -1587,6 +1587,15 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "audit.downloadList"
+  | "audit.downloadAll"
+  | "audit.csvTime"
+  | "audit.csvWhat"
+  | "audit.csvWho"
+  | "audit.csvReason"
+  | "audit.csvBefore"
+  | "audit.csvAfter"
+  | "audit.csvVersion"
   | "workspace.findInPubmed"
   | "review.onlyReviewer"
   | "caseTabs.someone"
@@ -2801,6 +2810,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "audit.downloadList": "Download this history (Excel, CSV)",
+    "audit.downloadAll": "Everything of the case with provenance (ZIP)",
+    "audit.csvTime": "Time (UTC)",
+    "audit.csvWhat": "What",
+    "audit.csvWho": "Who",
+    "audit.csvReason": "Reason",
+    "audit.csvBefore": "Before",
+    "audit.csvAfter": "After",
+    "audit.csvVersion": "Program version",
     "workspace.findInPubmed": "Find in PubMed (opens a new tab)",
     "review.onlyReviewer": "Only a geneticist, reviewer or laboratory director records this.",
     "caseTabs.someone": "Another person",
@@ -5372,6 +5390,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "audit.downloadList": "تنزيل هذا السجل (Excel، CSV)",
+    "audit.downloadAll": "كل ما يخص الحالة مع المصدر (ZIP)",
+    "audit.csvTime": "الوقت (UTC)",
+    "audit.csvWhat": "الحدث",
+    "audit.csvWho": "من",
+    "audit.csvReason": "السبب",
+    "audit.csvBefore": "قبل",
+    "audit.csvAfter": "بعد",
+    "audit.csvVersion": "إصدار البرنامج",
     "workspace.findInPubmed": "ابحث في PubMed (يفتح تبويبًا جديدًا)",
     "review.onlyReviewer": "يسجل هذا أخصائي الوراثة أو المراجع أو مدير المختبر فقط.",
     "caseTabs.someone": "شخص آخر",

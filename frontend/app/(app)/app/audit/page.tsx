@@ -83,6 +83,20 @@ export default function AuditPage() {
   }, [selectedCase]);
 
   const visibleEvents = selectedCase && isWorkspaceCaseReady(selectedCase, eventsCaseId) ? events : [];
+  /** The list as a table for Excel: every event, oldest first. */
+  const download = () => {
+    const cell = (value: unknown) => {
+      let text = value == null || (typeof value === "object" && !Object.keys(value).length) ? "" : typeof value === "string" ? value : JSON.stringify(value);
+      if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // a spreadsheet would run it as a formula
+      return `"${text.replaceAll('"', '""')}"`;
+    };
+    const rows = visibleEvents.map(e => [e.occurred_at, pretty(e.event_type), e.actor_name ?? (e.actor_type === "HUMAN" ? e.actor_id : t("audit.automatic")), e.reason, e.before_state, e.after_state, e.software?.version]);
+    const head = [t("audit.csvTime"), t("audit.csvWhat"), t("audit.csvWho"), t("audit.csvReason"), t("audit.csvBefore"), t("audit.csvAfter"), t("audit.csvVersion")];
+    const address = URL.createObjectURL(new Blob(["\ufeff" + [head, ...rows].map(row => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = address; link.download = `audit-${cases.find(c => c.case_id === selectedCase)?.case_identifier ?? "case"}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(address), 10_000);
+  };
 
   return <div className="audit-page">
     <header className="page-heading"><div><p className="eyebrow">{t("audit.eyebrow")}</p><h1>{t("audit.title")}</h1><p className="lead">{t("audit.lead")}</p></div><Link className="secondary link-button" href="/app/workspace">{t("audit.open")}</Link></header>
@@ -92,7 +106,7 @@ export default function AuditPage() {
       {!cases.length ? <div className="empty"><strong>{t("audit.none")}</strong><p>{t("audit.help")}</p><Link className="primary link-button" href="/app/cases">{t("audit.openCases")}</Link></div> :
       <label>{t("work.case")}<select value={selectedCase} onChange={(e) => { const c = cases.find((x) => x.case_id === e.target.value); if (!c) return; setSelectedCase(c.case_id); window.localStorage.setItem("siraloom.case_id", c.case_id); window.localStorage.setItem("siraloom.case_identifier", c.case_identifier); window.localStorage.removeItem("siraloom.analysis_id"); window.dispatchEvent(new Event("siraloom-case")); }}>{cases.map((c) => <option key={c.case_id} value={c.case_id}>{c.case_identifier}</option>)}</select></label>}
     </section>
-    <section className="panel"><div className="panel-head"><div><p className="eyebrow">{t("audit.timeline")}</p><h2>{visibleEvents.length} {t("audit.eventsCount")}</h2></div></div>
+    <section className="panel"><div className="panel-head"><div><p className="eyebrow">{t("audit.timeline")}</p><h2>{visibleEvents.length} {t("audit.eventsCount")}</h2></div>{visibleEvents.length > 0 && <div className="actions-row"><button className="secondary" type="button" onClick={download}>{t("audit.downloadList")}</button><Link className="secondary link-button" href="/app/case/report">{t("audit.downloadAll")}</Link></div>}</div>
       {!visibleEvents.length ? <div className="empty"><strong>{t("audit.eventsNone")}</strong><p>{t("audit.selectHelp")}</p></div> :
       <div className="audit-timeline audit-full">{grouped(visibleEvents).map(({ event: e, times }) => <details className="audit-event" key={e.event_id}><summary><span>{e.occurred_at ? new Date(e.occurred_at).toLocaleString(uiLocale()) : "—"}</span><strong>{pretty(e.event_type)}{times > 1 ? ` × ${times}` : ""}</strong><small>{e.actor_name ?? (e.actor_type === "HUMAN" ? e.actor_id : t("audit.automatic"))}{e.reason ? ` · ${say(String(e.reason))}` : ""}</small></summary><pre className="audit-json">{JSON.stringify({ before_state:e.before_state, after_state:e.after_state, input_artifacts:e.input_artifacts, output_artifacts:e.output_artifacts, software:e.software, workflow:e.workflow, resource_versions:e.resource_versions, subject:{type:e.subject_type,id:e.subject_id}, reason:e.reason }, null, 2)}</pre></details>)}</div>}
     </section>
