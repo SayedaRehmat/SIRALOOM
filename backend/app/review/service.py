@@ -355,7 +355,6 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
             "population_evidence": [_evidence_context_dict(e) for e in population_evidence],
             "clinical_database": [_evidence_context_dict(e) for e in clinical_database],
             "segregation_observations": [{"id": str(o.id), "pedigree_member_id": str(o.pedigree_member_id), "member_identifier": member_by_id[o.pedigree_member_id].member_identifier if o.pedigree_member_id in member_by_id else None, "genotype": o.genotype, "zygosity": o.zygosity, "phase": o.phase, "allele_observed": o.allele_observed, "phenotype_status": o.phenotype_status, "source": o.source, "notes": o.notes, "metadata": o.metadata_json or {}} for o in segregation_rows],
-            "technical_qc": normalized.get("qc") or normalized.get("quality") or {},
         },
         "inheritance": inheritance,
         "pedigree": pedigree,
