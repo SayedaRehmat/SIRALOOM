@@ -4,14 +4,15 @@ An exome leaves hundreds of rare protein-changing variants. Laboratories classif
 record that the others were considered and are not reported. That decision is a person's, with a reason, for named
 variants; it can be taken back, it is in the case history, and the report says how many there were.
 
-It is refused for a variant that points to disease: pathogenic or likely pathogenic in ClinVar or by the criteria so
-far. Those need their own decision. Closing "all others" at once also leaves out rare changes that probably destroy the
-protein (stop, frameshift, splice site, start lost), and changes in a gene that a copy-number change of the patient
-touches as well: they may be closed too, but only when a person chooses them.
+It is refused for a variant that points to disease by the criteria so far; that one needs a class. One that ClinVar lists
+as pathogenic can be closed only alone, with a written reason, and the report says how many there were. Closing "all others" at once also leaves out rare changes that probably destroy the
+protein (stop, frameshift, splice site, start lost), and changes in a gene that a copy-number
+change of the patient touches as well: they may be closed too, but only when a person chooses them.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import lru_cache
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -87,13 +88,46 @@ def protein_destroying(db, analysis_id: UUID, variant_ids: set[UUID], fields: di
     return {vid for vid, shown in shown_fields.items() if consequence_impact(shown.get("consequence")) == "HIGH"}
 
 
-def not_closed_together(db, analysis, variant_ids: set[UUID], fields: dict | None = None) -> set[UUID]:
-    """Those a person must choose one by one."""
+def in_a_pair(db, analysis) -> set[UUID]:
+    """Small variants and copy-number changes that may together change both copies of a gene."""
     from backend.app.application.combined_findings import BOTH_COPIES_POSSIBLE, pairs_of
 
-    paired = {UUID(p[side]["variant_id"]) for p in pairs_of(db, analysis) if p["relation"] in BOTH_COPIES_POSSIBLE
-              for side in ("small_variant", "copy_number")}
-    return protein_destroying(db, analysis.id, variant_ids, fields) | (paired & variant_ids)
+    return {UUID(p[side]["variant_id"]) for p in pairs_of(db, analysis) if p["relation"] in BOTH_COPIES_POSSIBLE
+            for side in ("small_variant", "copy_number")}
+
+
+def not_closed_together(db, analysis, variant_ids: set[UUID], fields: dict | None = None) -> set[UUID]:
+    """Those a person must choose one by one."""
+    return protein_destroying(db, analysis.id, variant_ids, fields) | (in_a_pair(db, analysis) & variant_ids)
+
+
+@lru_cache(maxsize=4)
+def _genes_of(path: str) -> frozenset[str]:
+    with open(path, encoding="utf-8") as handle:
+        return frozenset(columns[1].strip().upper() for columns in (line.split("\t") for line in handle) if len(columns) > 3)
+
+
+def genes_with_a_disease(db, organization_id: UUID | None) -> frozenset[str] | None:
+    """Genes that the installed HPO release links to a disease; None when the laboratory has no such list."""
+    from backend.app.infrastructure.db.models import Resource
+
+    row = db.scalar(select(Resource).where(Resource.provider == "HPOA", Resource.status == "ACTIVE",
+                                           (Resource.organization_id == organization_id) | Resource.organization_id.is_(None))
+                    .order_by(Resource.created_at.desc()).limit(1))
+    path = (((row.metadata_json or {}).get("execution") or {}).get("toolchain") or {}).get("gene_list") if row else None
+    try:
+        return _genes_of(str(path)) if path else None
+    except OSError:
+        return None
+
+
+def without_known_disease(db, organization_id: UUID | None, variant_ids: set[UUID], fields: dict) -> list[UUID]:
+    """Of these variants, those in a named gene without a known disease. The page ticks them; a person closes them."""
+    known = genes_with_a_disease(db, organization_id)
+    if not known:
+        return []
+    genes = {vid: str(fields.get(vid, {}).get("gene") or "").strip().upper() for vid in variant_ids}
+    return sorted((vid for vid, gene in genes.items() if gene and gene not in known), key=str)
 
 
 def set_aside_before(db, analysis, candidates: set[UUID]) -> dict[UUID, dict]:
@@ -119,8 +153,9 @@ def set_aside_before(db, analysis, candidates: set[UUID]) -> dict[UUID, dict]:
                       str((clinvar.get(vid) or ("",))[0] or "")) for vid in rows}
 
     then, now = evidence(earlier_id), evidence(analysis.id)
+    paired = in_a_pair(db, analysis) if rows else set()   # the other half may have been found since
     return {vid: {"reason_code": r.reason_code, "reason": r.reason, "decided_at": r.decided_at.isoformat(),
-                  "evidence_unchanged": then[vid] == now[vid]} for vid, r in rows.items()}
+                  "evidence_unchanged": then[vid] == now[vid] and vid not in paired} for vid, r in rows.items()}
 
 
 def repeat_set_aside(db, analysis, *, user) -> dict:
@@ -155,8 +190,12 @@ def set_aside(db, analysis, *, variant_ids: list[UUID] | None, reason_code: str,
             raise SetAsideError("No open candidate can be set aside together; choose the remaining ones yourself")
     else:
         chosen = set(variant_ids)
-        refused = chosen & set(state["needs_own_decision"])
-        if refused:
+        refused = {vid: why for vid, why in state["needs_own_decision"].items() if vid in chosen}
+        if len(chosen) == 1 and set(refused.values()) == {"CLINVAR"}:
+            # One copy of a recessive disease gene, for example: a genome has about ten. Alone and with a written reason.
+            if len(text) < 10:
+                raise SetAsideError("ClinVar lists this variant as disease causing: write why it is not reported (at least 10 characters)")
+        elif refused:
             raise SetAsideError(
                 f"{len(refused)} of the chosen variants point to disease or are being reviewed; each needs its own decision")
         if not chosen or chosen - state["open"]:

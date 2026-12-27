@@ -17,6 +17,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from backend.app.auth.principal import Principal
+from backend.app.application import new_releases
 from backend.app.config import settings
 from backend.app.domain import data_sources as ds
 from backend.app.infrastructure.db.data_source_installs import OPEN, DataSourceInstall
@@ -55,7 +56,9 @@ def roots() -> list[Path]:
     from backend.app.api.v1.resources import _allowed_local_source_roots
 
     own = Path(settings.resource_cache_root).expanduser().resolve()
-    return [root for root in _allowed_local_source_roots() if root != own]
+    # The folder for files the laboratory already has elsewhere is named only when something is connected there.
+    empty = Path(settings.existing_references_root).resolve()
+    return [root for root in _allowed_local_source_roots() if root != own and not (root == empty and not any(root.iterdir()))]
 
 
 def listing() -> ds.Listing:
@@ -152,7 +155,11 @@ def start(db, *, principal: Principal, source_key: str, path: str, release: str 
     source = ds.BY_KEY.get(source_key)
     if source is None:
         raise HTTPException(status_code=404, detail="Unknown data source")
-    if not (path == DOWNLOAD and source_key == "reference") and not (path == OWN_RULES and source_key == "clingen_rules"):
+    try:
+        from_internet = new_releases.wanted(source_key, path) is not None
+    except ds.DataSourceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not from_internet and not (path == DOWNLOAD and source_key == "reference") and not (path == OWN_RULES and source_key == "clingen_rules"):
         chosen = next((f for f in ds.find_files(source, listing()) if f["path"] == path), None)
         if chosen is None:
             raise HTTPException(status_code=404, detail="This file is no longer in the references folder. Look for files again.")
@@ -231,8 +238,15 @@ def _register(db, row: DataSourceInstall) -> None:
     if source.key == "reference":
         payload, staging = _reference(row, cache, progress)
     else:
-        path = _own_rules(db, cache) if row.source_path == OWN_RULES else Path(row.source_path)
-        payload = ds.build(source, path, cache=cache, listing=listing(), release=options.get("release"), licence=options.get("licence"),
+        path, found, online = Path(row.source_path), listing(), new_releases.wanted(source.key, row.source_path)
+        if row.source_path == OWN_RULES:
+            path = _own_rules(db, cache)
+        elif online:
+            progress("DOWNLOADING_RELEASE")
+            path = new_releases.fetch(cache, source.key, online)
+            progress("CHECKING_FILES")
+            found.files = [*sorted(path.parent.iterdir()), *found.files]
+        payload = ds.build(source, path, cache=cache, listing=found, release=options.get("release"), licence=options.get("licence"),
                            predictors=options.get("predictors") or [], predictor_licences=options.get("predictor_licences") or {},
                            progress=progress)
         payload = _free_version(db, row.organization_id, payload)
@@ -342,6 +356,7 @@ def _after_copy(db, row: DataSourceInstall) -> None:
     if staging is None or staging.status in {"PREFLIGHT_FAILED", "INTEGRITY_FAILED", "INVALID"}:
         _set(db, row, "FAILED", error=(staging.error_message if staging else None) or "The file could not be copied.")
     elif staging.status == "STAGED":
+        new_releases.forget(cache_root(row.organization_id), row.source_key, row.source_path)
         api.qualify_resource(row.resource_id, {"qualification_version": _qualification_version(row)}, db, _principal(row))
         _set(db, db.get(DataSourceInstall, row.id), "CHECKING", step="CHECKING")
     elif staging.status == "READY_TO_STAGE":   # never reached the queue

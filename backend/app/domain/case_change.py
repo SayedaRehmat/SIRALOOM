@@ -49,6 +49,8 @@ def create_case_change_candidates(
             Analysis.status == "SUCCEEDED",
         ).order_by(Analysis.created_at.desc())
     ).all()
+    replaced = {row.parent_analysis_id for row in parents}   # a finished reanalysis replaced these: only the newest is worth repeating
+    parents = [row for row in parents if row.id not in replaced]
     if not parents:
         return []
 

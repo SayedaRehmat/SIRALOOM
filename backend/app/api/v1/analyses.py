@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.application.analysis import (
@@ -590,6 +590,19 @@ def archive(analysis_id: UUID, db: Session = Depends(get_db), principal: Princip
     return {"analysis_id": str(analysis_id), "archive": archive_public(record)}
 
 
+def _step_progress(db: Session, step: WorkflowStep) -> int | None:
+    """Share of the variants already done by a running step that works in parts; a genome is annotated for more than an hour."""
+    from backend.app.infrastructure.db.models import AnalysisPartition
+
+    if step.status != "RUNNING":
+        return None
+    counts = {state: n for state, n in db.execute(select(AnalysisPartition.status, func.sum(AnalysisPartition.variant_count)).where(
+        AnalysisPartition.analysis_id == step.analysis_id, AnalysisPartition.step_id == step.step_id,
+    ).group_by(AnalysisPartition.status))}
+    total = sum(int(n or 0) for n in counts.values())
+    return int(100 * int(counts.get("SUCCEEDED") or 0) / total) if total else None
+
+
 @router.get("/analyses/{analysis_id}")
 def get(
     analysis_id: UUID,
@@ -626,6 +639,7 @@ def get(
                 "last_heartbeat": step.last_heartbeat,
                 "started_at": step.started_at,
                 "completed_at": step.completed_at,
+                "progress_percent": _step_progress(db, step),
                 "duration_seconds": (
                     round((step.completed_at - step.started_at).total_seconds(), 1)
                     if step.started_at and step.completed_at else None

@@ -51,6 +51,7 @@ from backend.app.adapters.population.secondary import (
 from backend.app.application.analysis import validate_analysis_input_artifact
 from backend.app.auth.authorization import get_analysis_variant_ids
 from backend.app.config import settings
+from backend.app.domain.installed_version import installed_as as _installed_as
 from backend.app.domain.artifact_integrity import verify_artifact_file
 from backend.app.domain.candidate_scope import SAME_CODON_CHANGE, can_be_candidate, scope_facts
 from backend.app.domain.neighbour_variants import CodonPairs
@@ -534,11 +535,6 @@ def _scoped_annotation_ids(db: Session, analysis_id, scope) -> tuple[list, str]:
     if scope is None or scope.variant_ids is None:
         return [row[0] for row in rows], ""
     return [row[0] for row in rows if row[1] in scope.variant_ids], SCOPED_BATCH_PREFIX
-
-
-def _installed_as(version: str, release: str) -> bool:
-    """The setup page numbers a release that is installed again: 2026-12-09, then 2026-12-09-2."""
-    return version == release or bool(re.fullmatch(re.escape(release) + r"-\d{1,3}", str(version)))
 
 
 def _hpoa_gene_diseases(db: Session, annotation_ids: list, *, hpoa_provider: Any, omim_source: dict | None) -> list[dict[str, str]]:

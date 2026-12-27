@@ -115,6 +115,12 @@ def _effective_reanalysis_start_step(
     return earliest_affected_step, None
 
 
+def applies_too(child: Analysis, waiting: ReanalysisCandidate) -> bool:
+    """Whether a reanalysis applies this waiting change as well: made later, and run from the changed step or before it."""
+    started_at = STEP_ORDER.get(str(((child.configuration or {}).get("reanalysis") or {}).get("execution_start_step")), 99)
+    return waiting.created_at <= child.created_at and started_at <= STEP_ORDER.get(waiting.earliest_affected_step, 0)
+
+
 def mark_reanalysis_completed(db: Session, analysis: Analysis) -> bool:
     """Close a linked candidate when its child reaches successful completion.
 
@@ -131,12 +137,11 @@ def mark_reanalysis_completed(db: Session, analysis: Analysis) -> bool:
     if analysis.parent_analysis_id is not None:
         # Every change that was already waiting for the same analysis was applied by this run too, when the run
         # started at or before the step the change affects.
-        started_at = STEP_ORDER.get(str(((analysis.configuration or {}).get("reanalysis") or {}).get("execution_start_step")), 99)
         for waiting in db.scalars(select(ReanalysisCandidate).where(
                 ReanalysisCandidate.parent_analysis_id == analysis.parent_analysis_id,
                 ReanalysisCandidate.child_analysis_id.is_(None), ReanalysisCandidate.status == "PENDING",
                 ReanalysisCandidate.created_at <= analysis.created_at)):
-            if started_at <= STEP_ORDER.get(waiting.earliest_affected_step, 0):
+            if applies_too(analysis, waiting):
                 waiting.child_analysis_id = analysis.id
                 candidates.append(waiting)
     if not candidates:

@@ -54,6 +54,7 @@ def test_closing_the_rest_leaves_the_disease_variant_for_its_own_decision(case):
     assert not classification_gate_complete(db, analysis.id)
     listed = review_awaiting(analysis.id, db=db, principal=principal)
     assert {i["variant_id"] for i in listed["set_aside"]} == {str(first), str(second)}
+    assert listed["set_aside_total"] == 2
     assert [(i["variant_id"], i["can_set_aside"]) for i in listed["items"]] == [(str(strong), False)]
     with pytest.raises(HTTPException) as refused:
         close(case, variant_ids=[strong], reason_code="OTHER", reason="not wanted")
@@ -126,3 +127,39 @@ def test_a_rare_truncating_change_is_not_closed_together_with_the_rest(case):
     with pytest.raises(HTTPException):
         close(case, reason_code="PHENOTYPE_DOES_NOT_FIT", reason="No match with the findings")
     assert close(case, variant_ids=[second], reason_code="NOT_ENOUGH_EVIDENCE", reason="Looked at: gene without a disease")["set_aside"] == 1
+
+
+def test_only_genes_without_any_disease_are_offered_for_ticking(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.app.review import set_aside as module
+
+    listed = tmp_path / "genes_to_disease.txt"
+    listed.write_text("ncbi_gene_id\tgene_symbol\tassociation_type\tdisease_id\tsource\nNCBIGene:2160\tF11\tMENDELIAN\tOMIM:612416\tx\n")
+    resource = SimpleNamespace(metadata_json={"execution": {"toolchain": {"gene_list": str(listed)}}})
+    disease, other, unnamed = uuid4(), uuid4(), uuid4()
+    fields = {disease: {"gene": "f11"}, other: {"gene": "OR52I2"}, unnamed: {"gene": None}}
+    ask = lambda found: module.without_known_disease(SimpleNamespace(scalar=lambda _q: found), uuid4(), set(fields), fields)  # noqa: E731
+    assert ask(resource) == [other]          # a variant without a gene name stays for a look of its own
+    assert ask(None) == []                   # without the list nothing is claimed about a gene
+
+
+def test_a_variant_that_clinvar_calls_pathogenic_is_closed_alone_and_with_words(case, monkeypatch):
+    from backend.app.reporting.arabic import arabic_page
+
+    db, principal, analysis, (first, second, strong) = case
+    monkeypatch.setattr("backend.app.reporting.variant_report.clinvar_by_variant",
+                        lambda _db, _analysis, ids: {v: ("Pathogenic", "") for v in ids if v == first})
+    listed = review_awaiting(analysis.id, db=db, principal=principal)
+    assert [i["variant_id"] for i in listed["items"] if i["closes_alone"]] == [str(first)]
+    for refused in ({"variant_ids": [first]}, {"variant_ids": [first], "reason": "carrier"}, {"variant_ids": [first, second], "reason": "One copy, a carrier"}):
+        with pytest.raises(HTTPException):
+            close(case, reason_code="INHERITANCE_DOES_NOT_FIT", **refused)
+    close(case, reason_code="PHENOTYPE_DOES_NOT_FIT", reason="No match with the findings")   # "all others" never takes it along
+    assert first not in db.scalars(select(CandidateSetAside.variant_id)).all()
+    assert close(case, variant_ids=[first], reason_code="INHERITANCE_DOES_NOT_FIT", reason="One copy, a carrier")["still_open"] == 1
+    with pytest.raises(HTTPException):   # disease causing by the criteria of this laboratory: that one needs its class
+        close(case, variant_ids=[strong], reason_code="OTHER", reason="Not wanted in the report")
+    text = _set_aside_disclosure(db, analysis.id)
+    assert "ClinVar lists 1 of them as pathogenic" in text
+    assert "ClinVar lists" not in arabic_page(f"<html><head></head><body><p>{text}</p></body></html>")

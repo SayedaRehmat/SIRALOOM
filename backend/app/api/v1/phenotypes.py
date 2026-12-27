@@ -19,6 +19,7 @@ from backend.app.auth.authorization import (
     require_role,
 )
 from backend.app.auth.principal import Principal, get_current_principal
+from backend.app.domain.installed_version import installed_as
 from backend.app.domain.case_change import create_case_change_candidates
 from backend.app.domain.provider_registry import ProviderRegistryError, register_builtin_providers
 from backend.app.domain.resource_capabilities import CapabilityRequirement, ResourceCapability
@@ -183,7 +184,7 @@ def _hpo_runtime(db: Session, case: Case):
         provider_version=execution.contract.provider_version,
     )
     ontology = implementation.factory(execution.contract)
-    if item.resource.version != ontology.release:
+    if not installed_as(item.resource.version, ontology.release):
         raise HPOOntologyError("HPO resource version does not match the release declared by its OBO artifact")
     checksum = str(item.resource.checksum or "").lower().removeprefix("sha256:")
     contract_checksum = str(

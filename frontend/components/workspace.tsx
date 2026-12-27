@@ -3,6 +3,7 @@
 import { CasePanels } from "./case-panels";
 import { SourceUseTable } from "./evidence-facts";
 import { refusalText } from "../lib/server-text";
+import { reportFileName } from "../lib/report-file-name";
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAccessToken } from "../lib/auth-client";
@@ -30,6 +31,7 @@ type Step = {
   attempt: number;
   last_heartbeat?: string | null;
   duration_seconds?: number | null;
+  progress_percent?: number | null;
   error_code?: string | null;
   error_message?: string | null;
   metadata?: Record<string, unknown>;
@@ -298,7 +300,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [startAgain, setStartAgain] = useState(false);
   useEffect(() => { setStartAgain(new URLSearchParams(window.location.search).has("start")); }, []);
   const [genomeBuild, setGenomeBuild] = useState("GRCh38");
-  const [resourceProfileId, setResourceProfileId] = useState("WES_GRCh38_STANDARD");
+  const [resourceProfileId, setResourceProfileId] = useState("");   // empty until a person or the order has chosen
   const [toolchainProfileId, setToolchainProfileId] = useState("");
   const [cnvOffered, setCnvOffered] = useState(false);
   const [analysisKind, setAnalysisKind] = useState<"variant-v1" | "cnv-v1">("variant-v1");
@@ -306,7 +308,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [toolchainProfiles, setToolchainProfiles] = useState<ToolchainProfile[]>([]);
   const [toolchainProfilesUnavailable, setToolchainProfilesUnavailable] = useState(false);
   const selectedToolchain = toolchainProfiles.find((profile) => profile.id === toolchainProfileId) ?? toolchainProfiles.find((profile) => profile.is_default);
-  const [assayId, setAssayId] = useState("");
+  const [assayId, setAssayId] = useState<string | null>(null);   // null: the limits that belong to the test
   const [preflightResult, setPreflightResult] = useState<any>(null);
   const [indication, setIndication] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -338,6 +340,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     const [busy, setBusy] = useState(false);
   const [connection, setConnection] = useState<"checking" | "online" | "offline">("checking");
   const [message, setMessage] = useState("");
+  const messageBox = useRef<HTMLDivElement>(null);
+  // The buttons stand far below on long tabs: the answer must be seen without scrolling back.
+  useEffect(() => { if (message) messageBox.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [message]);
   const [reviewReason, setReviewReason] = useState("");
   const [interpretationText, setInterpretationText] = useState("");
   const [gateStepId, setGateStepId] = useState("");
@@ -547,7 +552,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         window.localStorage.setItem("siraloom.case_identifier", String(data?.case_identifier ?? ""));
         const specimens = Array.isArray(data?.specimens) ? data.specimens : [];
         const assays = Array.isArray(data?.assays) ? data.assays : [];
-        setAssayId(assays.find((assay: any) => assay.has_qc_rules)?.assay_id ?? "");
+        setAssayId(null); setResourceProfileId("");
         // A case deep-link must not retain a specimen or input artifact from the previously open case.
         setSelectedSpecimenId(specimens.length ? String(specimens[0].specimen_id) : "");
         setArtifactId("");
@@ -912,7 +917,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           input_artifact_id: artifactId,
-          assay_id: assayId || null,
+          assay_id: usedAssayId || null,
           analysis_type: "VARIANT_INTERPRETATION",
           workflow_id: cnv ? "cnv-v1" : "variant-v1",
           workflow_version: cnv ? "1" : "2.1",
@@ -1318,7 +1323,11 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
   // The file says which genome version it holds (GRCh37 uploads are moved to GRCh38); a person cannot choose another one here.
   const fileBuild = String(inputFiles.find(item => item.artifact_id === artifactId)?.genome_build ?? "GRCh38");
-  const fileProfile = fileBuild === "GRCh37" ? "WES_GRCh37_STANDARD" : resourceProfileId === "WGS_GRCh38_STANDARD" ? resourceProfileId : "WES_GRCh38_STANDARD";
+  // Nobody has chosen the test yet: a file with more than a million variants is a genome, and its quality limits are those of a genome.
+  const fileRecords = Number((inputFiles.find(item => item.artifact_id === artifactId)?.metadata as any)?.validation?.record_count ?? 0);
+  const fileProfile = fileBuild === "GRCh37" ? "WES_GRCh37_STANDARD" : (resourceProfileId || (fileRecords > 1_000_000 ? "WGS_GRCh38_STANDARD" : "")) === "WGS_GRCh38_STANDARD" ? "WGS_GRCh38_STANDARD" : "WES_GRCh38_STANDARD";
+  const withLimits = (caseWorkspace?.assays ?? []).filter((assay) => assay.has_qc_rules);
+  const usedAssayId = assayId ?? withLimits.find((assay) => assay.assay_type === (fileProfile.startsWith("WGS") ? "WGS" : "WES"))?.assay_id ?? withLimits[0]?.assay_id ?? "";
   const caseContextReady = isWorkspaceCaseReady(caseId, caseWorkspace?.case_id);
   if (caseId && !caseContextReady) {
     return (
@@ -1373,7 +1382,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         <a href="#audit">{t("workspace.auditSection")}</a>
       </nav></>}
 
-      {message && <div className="notice" role="status">{message}</div>}
+      {message && <div ref={messageBox} className="notice" role="status">{message}</div>}
 
       {show("analysis") && caseNotices.length > 0 && (
         <section className="panel">
@@ -1491,15 +1500,15 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>
           <p className="field-fact"><span>{t("workspace.referenceGenome")}</span> <strong><bdi>{fileBuild}</bdi></strong> <small>{t("workspace.fromFile")}</small></p>
           <label>{t("workspace.assayProfile")}
-            <select value={assayId} onChange={(event) => setAssayId(event.target.value)}>
+            <select value={usedAssayId} onChange={(event) => setAssayId(event.target.value)}>
               <option value="">{t("workspace.noClinicalAssay")}</option>
-              {(caseWorkspace?.assays ?? []).filter((assay) => assay.has_qc_rules).map((assay) => (
+              {withLimits.map((assay) => (
                 <option key={assay.assay_id} value={assay.assay_id}>
                   {assay.name} · {assay.assay_type} · {/^v/i.test(assay.version) ? assay.version : `v${assay.version}`}
                 </option>
               ))}
             </select>
-            {!assayId && <small>{t("workspace.assayQcGateNotice")}</small>}
+            {!usedAssayId && <small>{t("workspace.assayQcGateNotice")}</small>}
           </label>
           {caseId && <CasePanels caseId={caseId} />}
           <div className="actions-row">
@@ -1548,7 +1557,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
                 && all.find((item) => item.status === "PENDING")?.step_id === id;
               return <div key={id} className={`timeline-row ${statusTone(status)} ${index === currentStepIndex ? "current" : ""}`}>
                 <div className="timeline-mark">{status === "SUCCEEDED" ? "✓" : status === "FAILED" || status === "BLOCKED" ? "!" : index === currentStepIndex ? "•" : "○"}</div>
-                <div className="timeline-label"><strong>{t(label)}</strong><span>{id === "export_provenance" && status === "REQUIRES_REVIEW" ? t("workspace.waitsForSignature") : preparing ? t("workspace.preparingStep") : prettyStatus(status)}{step?.attempt ? ` · ${t("workspace.attempt")} ${step.attempt}` : ""}{typeof step?.duration_seconds === "number" ? ` · ${formatDuration(step.duration_seconds)}` : ""}{(() => { const scope = step?.metadata?.candidate_scope as { in_scope?: number; total_variants?: number } | undefined; return scope && typeof scope.in_scope === "number" ? ` · ${scope.in_scope.toLocaleString(uiLocale())} / ${(scope.total_variants ?? 0).toLocaleString(uiLocale())} ${t("workspace.candidatesInScope")}` : ""; })()}</span>{step?.error_message && <small className={["SUCCEEDED", "SKIPPED"].includes(status) ? "step-note" : undefined}>{say(step.error_message)}</small>}
+                <div className="timeline-label"><strong>{t(label)}</strong><span>{id === "export_provenance" && status === "REQUIRES_REVIEW" ? t("workspace.waitsForSignature") : preparing ? t("workspace.preparingStep") : prettyStatus(status)}{step?.attempt ? ` · ${t("workspace.attempt")} ${step.attempt}` : ""}{typeof step?.progress_percent === "number" ? ` · ${t("workspace.stepProgress").replace("{n}", String(step.progress_percent))}` : ""}{typeof step?.duration_seconds === "number" ? ` · ${formatDuration(step.duration_seconds)}` : ""}{(() => { const scope = step?.metadata?.candidate_scope as { in_scope?: number; total_variants?: number } | undefined; return scope && typeof scope.in_scope === "number" ? ` · ${scope.in_scope.toLocaleString(uiLocale())} / ${(scope.total_variants ?? 0).toLocaleString(uiLocale())} ${t("workspace.candidatesInScope")}` : ""; })()}</span>{step?.error_message && <small className={["SUCCEEDED", "SKIPPED"].includes(status) ? "step-note" : undefined}>{say(step.error_message)}</small>}
                 {step?.metadata && (id === "validate_input" || id === "normalize") && Object.keys(step.metadata).length > 0 && (
                   <details className="workflow-step-details">
                     <summary>{t("workflow.stageDetails")}</summary>
@@ -1720,7 +1729,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       </section>}
 
       {show("report") && <section className="bottom-grid">
-        <section id="report" className="panel report-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.reportSection")}</div><h3>{t("workspace.finalReport")}</h3></div>{report?.status && <span className={`badge ${statusTone(report.status)}`}>{prettyStatus(report.status)}</span>}</div>{!report ? <div className="empty"><strong>{t("workspace.noReportGenerated")}</strong><p>{t("workspace.reportPending")}</p><Link className="primary link-button" href="/app/reports">{t("workspace.openReportability")}</Link></div> : <div className="report-preview"><div className="report-title">{t("workspace.reportTitle")} v{String(report.version)}</div><div className="report-summary">{(report.content?.findings ?? []).length ? (report.content.findings as any[]).map((f, i) => <p key={i}><strong>{f.gene} {f.hgvs?.c_mane_refseq ?? f.hgvs?.c} {f.hgvs?.p ?? ""}</strong> · {prettyStatus(f.classification)}{f.conditions?.[0]?.disease ? ` · ${f.conditions[0].disease}` : ""}</p>) : String(report.content?.summary?.overall_result ?? t("workspace.noReportedFinding"))}</div>{report.status !== "FINAL" && <p className="quiet">{t("workspace.signElsewhere")}</p>}<div className="actions-row">{report.status !== "FINAL" && <Link className="primary link-button" href="/app/reports">{t("workspace.openReportability")}</Link>}{(report.signed_artifact_id || report.artifact_id) && <button className="secondary" onClick={() => downloadAuthenticated(`/artifacts/${report.signed_artifact_id || report.artifact_id}/download`, `siraloom-report-v${report.version}.pdf`)}>{t("workspace.downloadPdf")}</button>}{report.status === "FINAL" && reportId && <button className="secondary" onClick={() => downloadAuthenticated(`/reports/${reportId}/fhir`, `siraloom-report-${reportId}.fhir.json`)}>{t("workspace.downloadFhir")}</button>}</div></div>}</section>
+        <section id="report" className="panel report-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.reportSection")}</div><h3>{t("workspace.finalReport")}</h3></div>{report?.status && <span className={`badge ${statusTone(report.status)}`}>{prettyStatus(report.status)}</span>}</div>{!report ? <div className="empty"><strong>{t("workspace.noReportGenerated")}</strong><p>{t("workspace.reportPending")}</p><Link className="primary link-button" href="/app/reports">{t("workspace.openReportability")}</Link></div> : <div className="report-preview"><div className="report-title">{t("workspace.reportTitle")} v{String(report.version)}</div><div className="report-summary">{(report.content?.findings ?? []).length ? (report.content.findings as any[]).map((f, i) => <p key={i}><strong>{f.gene} {f.hgvs?.c_mane_refseq ?? f.hgvs?.c} {f.hgvs?.p ?? ""}</strong> · {prettyStatus(f.classification)}{f.conditions?.[0]?.disease ? ` · ${f.conditions[0].disease}` : ""}</p>) : String(report.content?.summary?.overall_result ?? t("workspace.noReportedFinding"))}</div>{report.status !== "FINAL" && <p className="quiet">{t("workspace.signElsewhere")}</p>}<div className="actions-row">{report.status !== "FINAL" && <Link className="primary link-button" href="/app/reports">{t("workspace.openReportability")}</Link>}{(report.signed_artifact_id || report.artifact_id) && <button className="secondary" onClick={() => downloadAuthenticated(`/artifacts/${report.signed_artifact_id || report.artifact_id}/download`, reportFileName(caseIdentifier, report.version))}>{t("workspace.downloadPdf")}</button>}{report.status === "FINAL" && reportId && <button className="secondary" onClick={() => downloadAuthenticated(`/reports/${reportId}/fhir`, `siraloom-report-${reportId}.fhir.json`)}>{t("workspace.downloadFhir")}</button>}</div></div>}</section>
         <section id="audit" className="panel audit-panel"><div className="panel-head"><div><div className="section-kicker">{t("workspace.auditSection")}</div><h3>{t("workspace.caseTimeline")}</h3></div><span className="badge neutral">{auditEvents.length} {t("workspace.eventsCount")}</span></div><div className="audit-callout"><strong>{t("workspace.auditReconstructable")}</strong><p>{t("workspace.auditLead")}</p></div><div className="audit-timeline">{auditEvents.length === 0 ? <div className="empty small"><strong>{t("workspace.noAuditEvents")}</strong></div> : auditEvents.slice().reverse().slice(0, 20).map((event) => { const expanded = expandedAuditId === event.event_id; return <div className={`audit-event ${expanded ? "expanded" : ""}`} key={event.event_id} onClick={() => setExpandedAuditId(expanded ? null : event.event_id)}><span>{formatDate(event.occurred_at)}</span><div><strong>{prettyStatus(event.event_type)}</strong><small>{event.actor_name ?? (event.actor_type === "HUMAN" ? event.actor_id ?? "—" : t("audit.automatic"))}</small>{event.reason && <p>{say(event.reason)}</p>}{expanded && <pre className="audit-json">{JSON.stringify({ before_state: event.before_state, after_state: event.after_state, input_artifacts: event.input_artifacts, output_artifacts: event.output_artifacts, software: event.software, workflow: event.workflow, resource_versions: event.resource_versions, subject: { type: event.subject_type, id: event.subject_id } }, null, 2)}</pre>}</div><span className="audit-toggle">{expanded ? "−" : "+"}</span></div>; })}</div><button className="secondary full" onClick={exportHistory} disabled={!caseId}>{t("workspace.exportHistory")}</button>{exportId && <><div className="keyline"><span>{t("workspace.export")}</span><code>{exportId}</code></div><div className="keyline"><span>{t("workspace.status")}</span><strong>{exportStatus ? prettyStatus(exportStatus) : t("workspace.queued")}</strong></div>{exportStatus === "SUCCEEDED" && <button className="secondary full" onClick={() => downloadAuthenticated(`/exports/${exportId}/download`, `siraloom-case-history-${exportId}.zip`)}>{t("workspace.downloadHistoryZip")}</button>}</>}</section>
       </section>}
 

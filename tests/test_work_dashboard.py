@@ -65,3 +65,23 @@ def test_only_administrators_list_pending_invitations():
     assert [r["email"] for r in listed] == ["a@lab"] and "token" not in str(listed)
     with pytest.raises(HTTPException):
         list_pending_invitations(principal=person("lab_scientist"), db=db)
+
+
+def test_the_rules_step_needs_the_general_rules_and_the_expert_panels():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.infrastructure.db.base import Base
+    from backend.app.infrastructure.db.models import ClinGenSpecification
+
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    rules = lambda db: next(s for s in wd.setup_steps(db, uuid4()) if s["id"] == "rules")  # noqa: E731
+    with Session(engine) as db:
+        assert (rules(db)["done"], rules(db)["missing"]) == (False, ["general rules", "expert-panel rules"])
+        for number, scope in enumerate((["PAH"], ["*"])):
+            db.add(ClinGenSpecification(id=uuid4(), specification_id=f"GN{number}", version="1.0", gene_scope=scope, criteria={},
+                                        validated_for_automation=True, validation_status="APPROVED_FOR_AUTOMATION", framework="ACMG"))
+            db.commit()
+            assert rules(db)["missing"] == (["general rules"] if number == 0 else [])
+        assert rules(db)["done"] is True

@@ -70,10 +70,18 @@ def _named_predictors(criterion_entry: Any) -> set[str]:
     return found
 
 
+def _several(labels: list[str]) -> str:
+    """One missing source concerns all 130 expert-panel rule sets of a new laboratory: one line, not 130."""
+    return ", ".join(labels[:3]) + (f" + {len(labels) - 3}" if len(labels) > 3 else "")
+
+
 def check_specifications(specifications: list, installed: set[str], has_population_source: bool) -> list[dict]:
     issues: list[dict] = []
     installed_keys = {PREDICTOR_KEYS[name] for name in installed if name in PREDICTOR_KEYS}
     used_keys: set[str] = set()
+    without_population: list[str] = []
+    without_population_criteria: set[str] = set()
+    without_predictor: dict[tuple[str, str], list[str]] = {}
     for spec in specifications:
         label = f"{spec.specification_id} {spec.version}"
         criteria = spec.criteria or {}
@@ -84,24 +92,17 @@ def check_specifications(specifications: list, installed: set[str], has_populati
                 key = predictor.casefold()
                 used_keys.add(key)
                 if key not in installed_keys:
-                    plugin = _KEY_TO_PLUGIN.get(key, predictor)
-                    have = ", ".join(sorted(installed)) or "none"
-                    issues.append(_issue(
-                        "PREDICTOR_NOT_INSTALLED", "WARNING", f"{label} {criterion}",
-                        f"{criterion} uses {plugin}, which is not installed. {criterion} will not be applied "
-                        "automatically: every variant it concerns goes to the reviewer with \"score missing\".",
-                        f"Install {plugin}, or configure {criterion} with a calibrated predictor that is installed "
-                        f"(installed: {have})."))
+                    labels = without_predictor.setdefault((criterion, _KEY_TO_PLUGIN.get(key, predictor)), [])
+                    if label not in labels:
+                        labels.append(label)
         values = {}
         for criterion in FREQUENCY_CRITERIA:
             entry = criteria.get(criterion) or {}
             if entry.get("laboratory_configuration"):
                 values[criterion] = entry
         if values and not has_population_source:
-            issues.append(_issue(
-                "POPULATION_SOURCE_MISSING", "ERROR", label,
-                f"{', '.join(sorted(values))} are configured but no population frequency source is active.",
-                "Register, qualify and activate gnomAD."))
+            without_population.append(label)
+            without_population_criteria.update(values)
         ba1 = (values.get("BA1") or {}).get("minimum_allele_frequency")
         bs1 = (values.get("BS1") or {}).get("minimum_allele_frequency")
         pm2 = (values.get("PM2") or {}).get("max_allele_frequency")
@@ -114,6 +115,19 @@ def check_specifications(specifications: list, installed: set[str], has_populati
                                  f"The PM2 ceiling ({pm2}) is not below BS1 ({bs1}): a variant could meet a rarity "
                                  "criterion and a benign frequency criterion at once.",
                                  "Correct the cut-offs to the specification's text."))
+    have = ", ".join(sorted(installed)) or "none"
+    for (criterion, plugin), labels in without_predictor.items():
+        issues.append(_issue(
+            "PREDICTOR_NOT_INSTALLED", "WARNING", f"{_several(labels)} {criterion}",
+            f"{criterion} uses {plugin}, which is not installed. {criterion} will not be applied "
+            "automatically: every variant it concerns goes to the reviewer with \"score missing\".",
+            f"Install {plugin}, or configure {criterion} with a calibrated predictor that is installed "
+            f"(installed: {have})."))
+    if without_population:
+        issues.append(_issue(
+            "POPULATION_SOURCE_MISSING", "ERROR", _several(without_population),
+            f"{', '.join(sorted(without_population_criteria))} are configured but no population frequency source is active.",
+            "Register, qualify and activate gnomAD."))
     for name in sorted(installed):
         key = PREDICTOR_KEYS.get(name)
         if key and key not in used_keys:

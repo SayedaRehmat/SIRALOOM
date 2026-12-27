@@ -99,8 +99,8 @@ def described_variant(variant, fields: dict) -> dict:
 def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     from backend.app.application.triage import IMPACT_ORDER, consequence_impact
     from backend.app.infrastructure.db.candidate_set_asides import CandidateSetAside
-    from backend.app.infrastructure.db.models import Analysis, Variant
-    from backend.app.review.set_aside import not_closed_together, set_aside_before, undecided
+    from backend.app.infrastructure.db.models import Analysis, Case, Variant
+    from backend.app.review.set_aside import in_a_pair, not_closed_together, set_aside_before, set_aside_ids, undecided, without_known_disease
 
     aside = list(db.scalars(select(CandidateSetAside).where(
         CandidateSetAside.analysis_id == analysis_id, CandidateSetAside.withdrawn_at.is_(None),
@@ -117,9 +117,15 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
         points = net_points(rows)
         if impact == 3 and points <= 0 and not any(c["direction"] == "BENIGN" for c in rows):
             points = 2  # a truncating change without a criterion yet stands above the many with one weak criterion
-        return min(_ORDER.get(suggestion, 2), 2), -points, -impact, str(vid)
+        # Known as disease causing in ClinVar comes first, also when no criterion counts yet.
+        known = state["needs_own_decision"].get(vid) == "CLINVAR"
+        return 0 if known else min(_ORDER.get(suggestion, 2), 2), -points, -impact, str(vid)
 
     before = set_aside_before(db, analysis, state["can_set_aside"])
+    destroying = not_closed_together(db, analysis, state["can_set_aside"], fields)
+    paired = in_a_pair(db, analysis)
+    case = db.get(Case, analysis.case_id)
+    no_disease = without_known_disease(db, getattr(case, "organization_id", None), destroying - paired, fields)
     ranked = sorted(((vid, suggested_class(rows), rows) for vid, rows in criteria.items()), key=rank)
     shown = ranked[:limit]
     from backend.app.domain.lab_history import lab_history
@@ -134,12 +140,13 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
 
     return {
         "total": len(ranked),
-        "items": [{**described(vid), "suggested_class": suggestion, "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"], "set_aside_before": before.get(vid),
+        "items": [{**described(vid), "suggested_class": suggestion, "known_in_clinvar": state["needs_own_decision"].get(vid) == "CLINVAR", "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"], "closes_alone": state["needs_own_decision"].get(vid) == "CLINVAR", "set_aside_before": before.get(vid),
                    "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows]}
                   for vid, suggestion, rows in shown if vid in variants],
         "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),
-        "choose_yourself_total": len(not_closed_together(db, analysis, state["can_set_aside"], fields)),
+        "choose_yourself_total": len(destroying), "no_known_disease": [str(v) for v in no_disease],
         "as_before_total": sum(1 for row in before.values() if row["evidence_unchanged"]),
+        "set_aside_total": len(set_aside_ids(db, analysis_id)),
         "set_aside": [{**described(row.variant_id), "reason_code": row.reason_code, "reason": row.reason,
                        "decided_at": row.decided_at.isoformat()} for row in aside if row.variant_id in variants],
     }

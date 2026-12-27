@@ -380,3 +380,27 @@ def test_manual_classification_without_acmg_criteria_can_be_signed_out(tmp_path,
     assert finalized.signed_sha256
     assert finalized.signout_reason.startswith("Manual interpretation")
     assert db.get(Artifact, finalized.signed_artifact_id) is not None
+
+
+def test_the_disease_causing_variant_is_read_before_the_uncertain_one():
+    db, u, _, a, first = seed(True)
+    second = Variant(id=uuid4(), genome_build="GRCh38", chromosome="1", position=20, reference="C", alternate="T",
+                     normalization_status="NORMALIZED", canonical_key="GRCh38:1:20:C:T", identifiers={})
+    cl = Classification(id=uuid4(), variant_id=second.id, analysis_id=a.id, framework_name="ACMG/AMP", framework_version="2015", result="PATHOGENIC",
+                        criterion_ids=[], metadata_json={}, state="FINAL", review_status="APPROVED", version=1, review_version=1)
+    partition = db.query(AnalysisPartition).one()
+    calls = partition.metadata_json
+    partition.metadata_json = {"variant_ids": [*calls["variant_ids"], str(second.id)],
+                               "sample_calls": [*calls["sample_calls"], {**calls["sample_calls"][0], "variant_id": str(second.id)}]}
+    db.add_all([second, cl])
+    db.flush()
+    db.add_all([
+        ConfirmationRecord(id=uuid4(), analysis_id=a.id, variant_id=second.id, version=1, required=False, status="NOT_REQUIRED",
+                           reviewed_by=u.id, reviewed_at=datetime.now(UTC), notes="Not needed"),
+        ReportabilityDecision(id=uuid4(), analysis_id=a.id, variant_id=second.id, classification_id=cl.id, version=1,
+                              policy_name="SIRALOOM_DEFAULT_GERMLINE_REPORTABILITY", policy_version="1.0.0", disposition="REPORT", priority_score=1,
+                              priority_band="LOW", reasons=["Test"], status="FINAL", review_version=1, reviewed_by=u.id)])
+    db.commit()
+    findings = build_report_content(db, a, "en", report_type="CLINICAL_INTERPRETATION")["findings"]
+    assert [f["classification"] for f in findings] == ["PATHOGENIC", "VUS"]
+    assert findings[1]["variant_id"] == str(first.id)

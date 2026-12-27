@@ -725,6 +725,26 @@
    "ضُبطت $1 لكن لا يوجد مصدر فعّال لتكرار السكان."
   ],
   [
+   "^general rules$",
+   "القواعد العامة"
+  ],
+  [
+   "^expert-panel rules$",
+   "قواعد لجان الخبراء"
+  ],
+  [
+   "^This release cannot be downloaded here\\.$",
+   "لا يمكن تنزيل هذا الإصدار من هنا."
+  ],
+  [
+   "^The publisher's checksum could not be read\\. Try again later\\.$",
+   "تعذّرت قراءة المجموع الاختباري للناشر. حاول لاحقًا."
+  ],
+  [
+   "^The server could not download this release from the publisher\\. Download it on another computer, copy it to the references folder and install from there\\.$",
+   "لم يتمكن الخادم من تنزيل هذا الإصدار من الناشر. نزّله على حاسوب آخر، وانسخه إلى مجلد المراجع، ثم ثبّته من هناك."
+  ],
+  [
    "^Register, qualify and activate gnomAD\\.$",
    "سجّل gnomAD وأهّله وفعّله."
   ],
@@ -1899,6 +1919,14 @@
   [
    "^license expired on (\\S+) \\((\\d+) days ago\\)$",
    "انتهت الرخصة في $1 (منذ $2 يوماً)"
+  ],
+  [
+   "^The SIRALOOM license ended on (\\S+)\\. New analyses and reanalyses start again when the new license file is installed\\. Existing records remain accessible\\.$",
+   "انتهت رخصة SIRALOOM في $1. تبدأ التحاليل الجديدة وإعادات التحليل من جديد بعد تثبيت ملف الرخصة الجديد. تبقى السجلات الحالية متاحة."
+  ],
+  [
+   "^This server has no valid SIRALOOM license \\((.+?)\\)\\. New analyses and reanalyses start again when the new license file is installed\\. Existing records remain accessible\\.$",
+   "لا توجد رخصة SIRALOOM صالحة على هذا الخادم ($1). تبدأ التحاليل الجديدة وإعادات التحليل من جديد بعد تثبيت ملف الرخصة الجديد. تبقى السجلات الحالية متاحة."
   ],
   [
    "^licensed until (\\S+)$",

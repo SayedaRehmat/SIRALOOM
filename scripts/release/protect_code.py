@@ -26,7 +26,9 @@ from pathlib import Path
 NOT_COMPILED = ("backend/app/cli.py", "backend/app/infrastructure/db/", "backend/app/infrastructure/helper_pool.py", "backend/app/integration/mllp_listener.py")
 DELIVERED = ("alembic.ini", "migrations", "workflows", "configs")
 SCRIPTS = ("scripts/__init__.py", "scripts/start_api.sh", "scripts/start_worker.sh", "scripts/start_beat.sh",
-           "scripts/start_api_with_worker.sh", "scripts/resources")
+           "scripts/start_api_with_worker.sh", "scripts/resources",
+           # used by the page Reference data (delivered_script in backend/app/domain/data_sources.py)
+           "scripts/generate_vep_cache_manifest.py", "scripts/reference/build_ncbi_grch38_reference_package.py")
 DIRECTIVES = "language_level=3,binding=True,annotation_typing=False,embedsignature=False,emit_code_comments=False"
 LICENSE = "backend/app/platform/license.py"
 

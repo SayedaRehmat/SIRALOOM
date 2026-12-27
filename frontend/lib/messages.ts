@@ -1662,6 +1662,30 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "license.endsSoon"
+  | "license.ended"
+  | "review.asideAlone"
+  | "reanalysis.included"
+  | "review.pointsDiffer"
+  | "workspace.stepProgress"
+  | "review.linkEvidenceCount"
+  | "review.knownInClinvar"
+  | "settings.programVersion"
+  | "review.asideListNewest"
+  | "review.asideNoDisease"
+  | "review.asideNoDiseaseHelp"
+  | "cases.noneWhy"
+  | "generalRules.score"
+  | "generalRules.scoreInstalled"
+  | "generalRules.scoreMissing"
+  | "dataSources.askPublishers"
+  | "dataSources.asking"
+  | "dataSources.nothingNewer"
+  | "dataSources.publishersNotReached"
+  | "dataSources.publisherNotReached"
+  | "dataSources.newerOffered"
+  | "dataSources.downloadNow"
+  | "dataSources.step.DOWNLOADING_RELEASE"
   | "website.signInTitle"
   | "website.signInBody"
   | "website.askTrial"
@@ -2798,6 +2822,30 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "license.endsSoon": "The SIRALOOM license ends on {date}. After that day new analyses and reanalyses cannot start until the new license file is installed. Everything else stays open.",
+    "license.ended": "The SIRALOOM license ended on {date}. New analyses and reanalyses cannot start until the new license file is installed. Cases, reviews and reports stay open.",
+    "review.asideAlone": "ClinVar lists this variant as disease causing. It can be closed only alone, with a written reason of at least 10 characters, for example: one copy of a recessive gene, a carrier.",
+    "reanalysis.included": "Included in analysis {n}, which is not finished yet",
+    "review.pointsDiffer": "The class of this variant is {c}: it follows the ACMG/AMP 2015 combination rules. The points are a second view.",
+    "workspace.stepProgress": "{n}% of the variants done",
+    "review.linkEvidenceCount": "{n} of {m} linked",
+    "review.knownInClinvar": "ClinVar: (likely) pathogenic",
+    "settings.programVersion": "Program version",
+    "review.asideListNewest": "The newest {n} are shown.",
+    "review.asideNoDisease": "Tick those in genes without a known disease",
+    "review.asideNoDiseaseHelp": "HPO links no disease to these genes. They are only ticked; close them with your reason.",
+    "cases.noneWhy": "You see the cases you are assigned to. The laboratory director assigns people in the case, or opens all cases to the staff: Workspace Settings, Access and approval.",
+    "generalRules.score": "Prediction score for PP3 and BP4 (one for all genes)",
+    "generalRules.scoreInstalled": "installed",
+    "generalRules.scoreMissing": "not installed: PP3 and BP4 would stay with the reviewer",
+    "dataSources.askPublishers": "Look for new releases",
+    "dataSources.asking": "Asking the publishers…",
+    "dataSources.nothingNewer": "The publishers offer nothing newer than what you use.",
+    "dataSources.publishersNotReached": "The server cannot reach the publishers. Without internet, copy new files to the references folder.",
+    "dataSources.publisherNotReached": "This publisher did not answer. Try again later.",
+    "dataSources.newerOffered": "New release available:",
+    "dataSources.downloadNow": "Download from the publisher now: release",
+    "dataSources.step.DOWNLOADING_RELEASE": "Downloading the release from the publisher…",
     "website.signInTitle": "Sign in at your laboratory",
     "website.signInBody": "SIRALOOM runs on your laboratory's own server. Open the address that your IT department gave you. If your laboratory does not have SIRALOOM yet, ask us for a trial.",
     "website.askTrial": "Ask for a trial",
@@ -3206,7 +3254,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "callerAcceptance.reject": "Do not accept this file",
     "fileCheck.caller": "Variant caller",
     "fileCheck.samples": "Samples in the file",
-    "fileCheck.records": "Variant records",
+    "fileCheck.records": "Variants",
     "fileCheck.build": "Reference genome in the file",
     "fileCheck.format": "Format",
     "fileCheck.technical": "Technical details",
@@ -5366,6 +5414,30 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "license.endsSoon": "تنتهي رخصة SIRALOOM في {date}. بعد هذا اليوم لا يمكن بدء تحاليل جديدة أو إعادة تحليل حتى يُثبَّت ملف الرخصة الجديد. ويبقى كل شيء آخر متاحًا.",
+    "license.ended": "انتهت رخصة SIRALOOM في {date}. لا يمكن بدء تحاليل جديدة أو إعادة تحليل حتى يُثبَّت ملف الرخصة الجديد. وتبقى الحالات والمراجعات والتقارير متاحة.",
+    "review.asideAlone": "يصنّف ClinVar هذا المتغير كمسبّب للمرض. لا يمكن إغلاقه إلا منفردًا مع سبب مكتوب من 10 أحرف على الأقل، مثل: نسخة واحدة من جين متنحٍّ، حامل.",
+    "reanalysis.included": "مشمول في التحليل {n} الذي لم ينتهِ بعد",
+    "review.pointsDiffer": "فئة هذا المتغير هي {c}: وهي تتبع قواعد الجمع ACMG/AMP 2015. النقاط عرض ثانٍ فقط.",
+    "workspace.stepProgress": "اكتمل {n}% من المتغيرات",
+    "review.linkEvidenceCount": "{n} من {m} مرتبطة",
+    "review.knownInClinvar": "ClinVar: ممرض (محتمل)",
+    "settings.programVersion": "إصدار البرنامج",
+    "review.asideListNewest": "تظهر أحدث {n}.",
+    "review.asideNoDisease": "حدّد ما يقع في جينات بلا مرض معروف",
+    "review.asideNoDiseaseHelp": "لا يربط HPO أي مرض بهذه الجينات. يتم تحديدها فقط؛ أغلقها مع ذكر السبب.",
+    "cases.noneWhy": "ترى الحالات المسندة إليك. يسند مدير المختبر الأشخاص داخل الحالة، أو يفتح كل الحالات للموظفين: إعدادات مساحة العمل، الوصول والاعتماد.",
+    "generalRules.score": "درجة التنبؤ لمعياري PP3 وBP4 (واحدة لكل الجينات)",
+    "generalRules.scoreInstalled": "مثبتة",
+    "generalRules.scoreMissing": "غير مثبتة: يبقى PP3 وBP4 للمراجع",
+    "dataSources.askPublishers": "ابحث عن إصدارات جديدة",
+    "dataSources.asking": "جارٍ سؤال الناشرين…",
+    "dataSources.nothingNewer": "لا يوجد لدى الناشرين ما هو أحدث مما تستخدمه.",
+    "dataSources.publishersNotReached": "لا يستطيع الخادم الوصول إلى الناشرين. بدون إنترنت انسخ الملفات الجديدة إلى مجلد المراجع.",
+    "dataSources.publisherNotReached": "لم يُجب هذا الناشر. حاول لاحقًا.",
+    "dataSources.newerOffered": "يتوفر إصدار جديد:",
+    "dataSources.downloadNow": "تنزيل من الناشر الآن: الإصدار",
+    "dataSources.step.DOWNLOADING_RELEASE": "جارٍ تنزيل الإصدار من الناشر…",
     "website.signInTitle": "سجّل الدخول في مختبرك",
     "website.signInBody": "يعمل SIRALOOM على خادم مختبرك. افتح العنوان الذي أعطاك إياه قسم تقنية المعلومات. وإذا لم يكن SIRALOOM لدى مختبرك بعد، فاطلب منا تجربة.",
     "website.askTrial": "اطلب تجربة",
@@ -5774,7 +5846,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "callerAcceptance.reject": "عدم قبول هذا الملف",
     "fileCheck.caller": "أداة استدعاء المتغيرات",
     "fileCheck.samples": "العينات في الملف",
-    "fileCheck.records": "سجلات المتغيرات",
+    "fileCheck.records": "المتغيرات",
     "fileCheck.build": "الجينوم المرجعي في الملف",
     "fileCheck.format": "الصيغة",
     "fileCheck.technical": "التفاصيل التقنية",

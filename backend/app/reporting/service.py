@@ -796,13 +796,18 @@ def _moved_build_disclosure(db, analysis) -> str:
 
 def _set_aside_disclosure(db: Session, analysis_id) -> str:
     """How many candidates were considered and are not reported: the report must not read as if there were none."""
-    from backend.app.review.set_aside import set_aside_summary
+    from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
+    from backend.app.review.set_aside import set_aside_ids, set_aside_summary
 
     count = sum(set_aside_summary(db, analysis_id).values())
     if not count:
         return ""
+    aside = set_aside_ids(db, analysis_id)
+    known = sum(is_known_pathogenic((value or ("",))[0]) for value in clinvar_by_variant(db, analysis_id, aside).values())
     return (f" {count} further rare variant(s) that could affect a gene were considered by the reviewer and are not reported, because "
-            "they did not fit the patient or the evidence was not sufficient. They were not given a formal class; the laboratory keeps the list.")
+            "they did not fit the patient or the evidence was not sufficient. They were not given a formal class; the laboratory keeps the list."
+            + (f" ClinVar lists {known} of them as pathogenic or likely pathogenic, for example one copy of a recessive gene; "
+               "each was decided on its own." if known else ""))
 
 
 def _excluded_record_disclosure(db: Session, analysis_id) -> str:
@@ -1072,6 +1077,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             finding["evidence"] = _evidence_summary(db, analysis.id, variant.id)
         finding["hgvs_check"] = _hgvs_check(finding, normalized)
         findings.append(finding)
+    findings.sort(key=_finding_rank)   # the finding that matters most is read first
 
     secondary_rows = list(db.scalars(select(SecondaryFindingDecision).where(SecondaryFindingDecision.analysis_id == analysis.id).order_by(SecondaryFindingDecision.variant_id, SecondaryFindingDecision.version)))
     reportable_secondary_ids = {
@@ -1240,6 +1246,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         joined_report.check_joinable(analysis, joined)
         content = joined_report.join(content, analysis, [(other, build_report_content(
             db, other, language, report_type=report_type, include_full_evidence=include_full_evidence)) for other in joined])
+        content["findings"].sort(key=_finding_rank)
         together = for_report(db, [analysis, *joined])
         if together:
             content["combined_findings"] = together
@@ -1262,16 +1269,17 @@ def _quality_html(quality: Any) -> str:
             if isinstance(rule, dict)
         )
         # One line per source: a trio with per-gene coverage otherwise filled pages with the same text.
-        provenance: dict[tuple[str, str, str], dict[str, int]] = {}
+        provenance: dict[tuple[str, str, str], dict[str, set]] = {}
         for observation in quality.get("observation_snapshot", []):
             if isinstance(observation, dict):
                 key = (str(observation.get("source") or "Unspecified"), str(observation.get("source_version") or "-"),
                        str((observation.get("artifact") or {}).get("sha256") or "-"))
                 names = provenance.setdefault(key, {})
-                name = str(observation.get("metric_name") or "-")
-                names[name] = names.get(name, 0) + 1
+                about = observation.get("metadata") or {}
+                # A check that ran again is not a second sample or gene.
+                names.setdefault(str(observation.get("metric_name") or "-"), set()).add((str(about.get("sample") or ""), str(about.get("gene") or "")))
         observation_rows = "".join(
-            f"<tr><td>{html.escape(', '.join(_metric_text(n) + (f' (×{c})' if c > 1 else '') for n, c in names.items()))}</td>"
+            f"<tr><td>{html.escape(', '.join(_metric_text(n) + (f' (×{len(c)})' if len(c) > 1 else '') for n, c in names.items()))}</td>"
             f"<td>{html.escape(_metric_text(source))}</td><td>{html.escape(version)}</td><td style='word-break:break-all'>{html.escape(sha)}</td></tr>"
             for (source, version, sha), names in provenance.items()
         )
@@ -1332,7 +1340,7 @@ def _html_document(content: dict[str, Any]) -> str:
             from backend.app.cnv.report import finding_html
 
             findings_html.append(finding_html(finding, title=f"{g} — {cls}", zygosity=zygosity_text, conditions=conditions_text,
-                                              interpretation_html=interpretation_html, humanize=_humanize))
+                                              interpretation_html=interpretation_html + _confirmation_html(finding.get("confirmation_context")), humanize=_humanize))
             continue
         pop_rows = "".join(
             f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(_frequency_text(p['allele_frequency']))}</td><td>{html.escape(_humanize(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
@@ -1377,6 +1385,7 @@ def _html_document(content: dict[str, Any]) -> str:
               <h2>{g} — {cls}</h2>
               <p><strong>Zygosity:</strong> {zygosity_text}<br><strong>Associated condition:</strong> {conditions_text}</p>
               {interpretation_html}
+              {_confirmation_html(finding.get("confirmation_context"))}
               <p><strong>Genomic:</strong> {html.escape(genomic_text)}</p>
               <p><strong>Transcript:</strong> {tx}</p>
               <p><strong>Transcript selection:</strong> {transcript_selection_status}</p>
@@ -1447,7 +1456,7 @@ def _html_document(content: dict[str, Any]) -> str:
 <head>
 <meta charset='utf-8'>
 <style>
-@page {{ size:A4; margin:18mm 16mm 18mm 16mm; {_page_mark_css(content.get('software_license'))}}}
+@page {{ size:A4; margin:18mm 16mm 18mm 16mm; {_page_mark_css(content.get('software_license'))}{_page_identity_css(content)}}}
 body {{ font-family: Arial, 'Noto Sans Arabic', sans-serif; color:#3E2A20; font-size:10pt; line-height:1.45; }}
 .brand {{ letter-spacing:.24em; font-size:9pt; color:#94605A; margin-bottom:2mm; }}
 .lab {{ border-bottom:2px solid #94605A; padding-bottom:3mm; margin-bottom:4mm; }} .lab-name {{ font-size:13pt; font-weight:600; }}
@@ -1521,10 +1530,25 @@ def _page_mark_css(mark: dict | None) -> str:
     text = mark_text(mark)
     if not text:
         return ""
+    return f'@bottom-left {{ content:{_css_text(text)}; {_PAGE_FONT} }} '
+
+
+_PAGE_FONT = 'font-family:Arial, "Noto Sans Arabic", sans-serif; font-size:7.5pt; color:#80695E;'
+
+
+def _css_text(text: str) -> str:
     # A CSS string inside a <style> element: characters that could end either of them are written as their code
     # (a blank ends the code).
-    safe = "".join(f"\\{ord(c):x} " if c in "\\\"'<>&{}" or not c.isprintable() else c for c in text)
-    return f'@bottom-left {{ content:"{safe}"; font-family:Arial, "Noto Sans Arabic", sans-serif; font-size:7.5pt; color:#80695E; }} '
+    return '"' + "".join(f"\\{ord(c):x} " if c in "\\\"'<>&{}" or not c.isprintable() else c for c in text) + '"'
+
+
+def _page_identity_css(content: dict[str, Any]) -> str:
+    """Whose report it is and which page of how many, on every page: printed pages get separated."""
+    patient = content.get("patient") or {}
+    parts = [patient.get("full_name"), patient.get("date_of_birth"), patient.get("medical_record_number"), content.get("case_identifier")]
+    who = " · ".join(str(p) for p in parts if p)
+    head = f"@top-right {{ content:{_css_text(who)}; {_PAGE_FONT} }} " if who else ""
+    return head + f'@bottom-right {{ content:counter(page) " / " counter(pages); direction:ltr; {_PAGE_FONT} }} '
 
 
 def render_html(content: dict[str, Any]) -> bytes:
@@ -1536,6 +1560,24 @@ def render_html(content: dict[str, Any]) -> bytes:
     else:
         page = _classes_in_words(page)
     return page.encode("utf-8")
+
+
+_CLASS_RANK = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1, "VUS": 2, "LIKELY_BENIGN": 3, "BENIGN": 4}
+
+
+def _finding_rank(finding: dict[str, Any]) -> int:
+    return _CLASS_RANK.get(str(finding["classification"]), len(_CLASS_RANK))
+
+
+def _confirmation_html(record: dict[str, Any] | None) -> str:
+    """The physician reads whether a second method confirmed the variant; the draft shows an open one as open."""
+    record = record or {}
+    status = str(record.get("status") or "")
+    if status in {"", "NOT_CONFIGURED"}:
+        return ""
+    words = [str(record.get(key)) for key in ("method", "result", "laboratory", "accession") if record.get(key)] if status == "COMPLETED" else []
+    text = html.escape(", ".join([*words, *([str(record["performed_at"])[:10]] if words and record.get("performed_at") else [])])) or _humanize(status)
+    return f"<p><strong>Confirmation by a second method:</strong> {text}</p>"
 
 
 CLASS_WORDS = {"PATHOGENIC": "Pathogenic", "LIKELY_PATHOGENIC": "Likely pathogenic", "VUS": "Variant of uncertain significance (VUS)",

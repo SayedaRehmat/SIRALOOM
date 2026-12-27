@@ -1,6 +1,7 @@
 """Infrastructure-independent identity, platform module registry and licensing."""
 import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from uuid import uuid4
 
 import jwt
@@ -398,3 +399,27 @@ def test_every_report_page_names_the_laboratory_of_the_license(tmp_path, monkeyp
     assert platform_license.license_mark() is None and _page_mark_css(None) == ""
     monkeypatch.setattr(platform_license, "TEST_PACKAGE", True)
     assert "test copy" in _page_mark_css(platform_license.license_mark())
+
+
+def test_an_ended_license_refuses_a_reanalysis_before_anything_is_made(tmp_path, monkeypatch):
+    """Customer walk: it said "Reanalysis started" and the signed case then stood as failed."""
+    from backend.app.api.v1 import reanalysis as api
+
+    private, public = platform_license.generate_keypair()
+    now = datetime.now(timezone.utc)
+    document = _license(private)
+    document = platform_license.issue_license(private_key=platform_license.load_private_key(private), payload={
+        **document["payload"], "valid_from": (now - timedelta(days=40)).isoformat(), "valid_until": (now - timedelta(days=2)).isoformat()})
+    _installed(monkeypatch, tmp_path, document, sealed=public)
+    monkeypatch.setattr(api, "get_accessible_analysis", lambda *_a: SimpleNamespace(status="SUCCEEDED", case_id="c"))
+    monkeypatch.setattr(api, "require_role", lambda *_a: None)
+    monkeypatch.setattr(api, "_validate_candidate_event_lineage", lambda *_a: None)
+    monkeypatch.setattr(api, "create_reanalysis", lambda *_a, **_k: pytest.fail("nothing may be made"))
+    candidate = SimpleNamespace(organization_id="o", status="PENDING", parent_analysis_id="p", case_id="c")
+    db, principal = SimpleNamespace(get=lambda *_a: candidate), SimpleNamespace(organization_id="o", user_id="u")
+    for call in (lambda: api.request_reanalysis("p", SimpleNamespace(reason="r"), db=db, principal=principal),
+                 lambda: api.execute_reanalysis_candidate("x", db=db, principal=principal)):
+        with pytest.raises(HTTPException) as refused:
+            call()
+        assert refused.value.status_code == 402
+        assert f"ended on {(now - timedelta(days=2)).date()}" in refused.value.detail

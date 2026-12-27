@@ -6,6 +6,7 @@ import re
 import struct
 import zlib
 from contextlib import contextmanager
+from functools import lru_cache
 from math import comb, isfinite, isnan
 from pathlib import Path
 from typing import Any
@@ -81,6 +82,7 @@ VCF45_BASE_MODIFICATION_DEPTH_ALIASES = frozenset({
 })
 
 
+@lru_cache(maxsize=4096)
 def _base_modification_field_kind(field_id: str) -> str | None:
     if (
         re.fullmatch(r"M[0-9]+[ACGTUN]", field_id)
@@ -477,7 +479,7 @@ def _validate_info(value: str, line_no: int, fileformat: str | None = None) -> N
                 or INVALID_PERCENT_ESCAPE_RE.search(val)
                 or (
                     not (fileformat == "VCFv4.5" and key in {"MEINFO", "METRANS"})
-                    and any(value == "" for value in val.split(","))
+                    and "" in val.split(",")
                 )
             ):
                 raise StrictVCFValidationError(f"Malformed INFO entry at line {line_no}: {item!r}", code="VCF_INFO_INVALID")
@@ -1121,6 +1123,44 @@ def _validate_or_tolerate(tolerated: dict, **kwargs) -> None:
         entry["count"] += 1
 
 
+@lru_cache(maxsize=1 << 18)
+def _item_is_valid(field_type: str, field_scope: str, key: str, item: str, allow_phred_gp: bool) -> bool:
+    """One value of a declared field. A genome repeats the same few numbers in millions of records."""
+    valid = True
+    if field_type == "Integer":
+        if not re.fullmatch(r"[+-]?[0-9]+", item):
+            valid = False
+        else:
+            integer_value = int(item)
+            valid = -(2**31) + 8 <= integer_value <= 2**31 - 1
+            if (field_scope, key) in NONNEGATIVE_INTEGER_FIELDS:
+                valid = valid and integer_value >= 0
+            if _base_modification_field_kind(key) == "depth":
+                valid = valid and integer_value >= 0
+    elif field_type == "Float":
+        valid = bool(
+            re.fullmatch(
+                r"[-+]?(?:[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?|INF(?:INITY)?|NAN)",
+                item,
+                flags=re.IGNORECASE,
+            )
+        )
+        if valid:
+            numeric_value = float(item)
+            if (field_scope, key) in PROBABILITY_FLOAT_FIELDS:
+                if field_scope == "FORMAT" and key == "GP" and allow_phred_gp:
+                    valid = isfinite(numeric_value) and numeric_value >= 0.0
+                else:
+                    valid = 0.0 <= numeric_value <= 1.0
+            if (field_scope, key) in NONNEGATIVE_FLOAT_FIELDS:
+                valid = numeric_value >= 0.0
+            if _base_modification_field_kind(key) == "fraction":
+                valid = valid and 0.0 <= numeric_value <= 1.0
+    elif field_type == "Character":
+        valid = len(item) == 1 or bool(re.fullmatch(r"%[0-9A-F]{2}", item))
+    return valid
+
+
 def _validate_declared_value(
     *,
     kind: str,
@@ -1158,7 +1198,7 @@ def _validate_declared_value(
         else _expected_cardinality(number, alternate_count, ploidy, local_allele_count)
     )
     observed = value.split(",")
-    if not allow_empty_values and any(item == "" for item in observed):
+    if not allow_empty_values and "" in observed:
         raise StrictVCFValidationError(
             f"{kind}/{key} contains an empty list value at line {line_no}",
             code="VCF_FIELD_CARDINALITY_INVALID",
@@ -1171,38 +1211,7 @@ def _validate_declared_value(
     for item in observed:
         if item == ".":
             continue
-        valid = True
-        if field_type == "Integer":
-            if not re.fullmatch(r"[+-]?[0-9]+", item):
-                valid = False
-            else:
-                integer_value = int(item)
-                valid = -(2**31) + 8 <= integer_value <= 2**31 - 1
-                if (field_scope, key) in NONNEGATIVE_INTEGER_FIELDS:
-                    valid = valid and integer_value >= 0
-                if _base_modification_field_kind(key) == "depth":
-                    valid = valid and integer_value >= 0
-        elif field_type == "Float":
-            valid = bool(
-                re.fullmatch(
-                    r"[-+]?(?:[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?|INF(?:INITY)?|NAN)",
-                    item,
-                    flags=re.IGNORECASE,
-                )
-            )
-            if valid:
-                numeric_value = float(item)
-                if (field_scope, key) in PROBABILITY_FLOAT_FIELDS:
-                    if field_scope == "FORMAT" and key == "GP" and allow_phred_gp:
-                        valid = isfinite(numeric_value) and numeric_value >= 0.0
-                    else:
-                        valid = 0.0 <= numeric_value <= 1.0
-                if (field_scope, key) in NONNEGATIVE_FLOAT_FIELDS:
-                    valid = numeric_value >= 0.0
-                if _base_modification_field_kind(key) == "fraction":
-                    valid = valid and 0.0 <= numeric_value <= 1.0
-        elif field_type == "Character":
-            valid = len(item) == 1 or bool(re.fullmatch(r"%[0-9A-F]{2}", item))
+        valid = _item_is_valid(field_type, field_scope, key, item, allow_phred_gp)
         if not valid:
             raise StrictVCFValidationError(
                 f"{kind}/{key} value {item!r} does not conform to declared Type={field_type} at line {line_no}",
@@ -1619,7 +1628,7 @@ def _validate_record(
                     f"Sample {sample_index} has malformed FORMAT values for {len(keys)} keys at line {line_no}",
                     code="VCF_SAMPLE_INVALID",
                 )
-            for value_index, value in enumerate(values):
+            for value_index, value in enumerate(values if "" in values else ()):
                 if value == "":
                     field_key = keys[value_index] if value_index < len(keys) else None
                     if field_key == "GT":
