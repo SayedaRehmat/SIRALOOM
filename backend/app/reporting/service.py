@@ -786,13 +786,18 @@ def _moved_build_disclosure(db, analysis) -> str:
 
 def _set_aside_disclosure(db: Session, analysis_id) -> str:
     """How many candidates were considered and are not reported: the report must not read as if there were none."""
-    from backend.app.review.set_aside import set_aside_summary
+    from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
+    from backend.app.review.set_aside import set_aside_ids, set_aside_summary
 
     count = sum(set_aside_summary(db, analysis_id).values())
     if not count:
         return ""
+    aside = set_aside_ids(db, analysis_id)
+    known = sum(is_known_pathogenic((value or ("",))[0]) for value in clinvar_by_variant(db, analysis_id, aside).values())
     return (f" {count} further rare variant(s) that could affect a gene were considered by the reviewer and are not reported, because "
-            "they did not fit the patient or the evidence was not sufficient. They were not given a formal class; the laboratory keeps the list.")
+            "they did not fit the patient or the evidence was not sufficient. They were not given a formal class; the laboratory keeps the list."
+            + (f" ClinVar lists {known} of them as pathogenic or likely pathogenic, for example one copy of a recessive gene; "
+               "each was decided on its own." if known else ""))
 
 
 def _excluded_record_disclosure(db: Session, analysis_id) -> str:

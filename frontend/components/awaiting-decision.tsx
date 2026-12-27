@@ -8,7 +8,7 @@ import type { TranslationKey } from "../lib/messages";
 
 type Variant = { variant_id: string; gene: string | null; consequence?: string | null; coding_change?: string | null; protein_change?: string | null;
   chromosome: string; position: number; reference: string; alternate: string };
-type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; known_in_clinvar?: boolean; set_aside_before?: { reason_code: string; reason: string | null; evidence_unchanged: boolean } | null; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
+type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; known_in_clinvar?: boolean; closes_alone?: boolean; set_aside_before?: { reason_code: string; reason: string | null; evidence_unchanged: boolean } | null; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
 type Aside = Variant & { reason_code: string; reason: string | null; decided_at: string };
 type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; choose_yourself_total?: number; no_known_disease?: string[]; as_before_total?: number; set_aside: Aside[]; set_aside_total?: number };
 
@@ -60,6 +60,9 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, cha
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as_before: true }) }), "review.asideDone");
   const bringBack = (id: string) => act(() => apiJson(`/analyses/${analysisId}/review-queue/set-aside/${id}`, { method: "DELETE" }), "review.asideUndone");
 
+  const alone = new Set((data?.items ?? []).filter(i => i.closes_alone).map(i => i.variant_id));   // listed as pathogenic in ClinVar: one at a time
+  const known = chosen.length === 1 && alone.has(chosen[0]);
+
   if (!data) return <p className="quiet" role="status">{t("variants.loading")}</p>;   // nothing here would look like nothing to decide
   if ((!data.items.length && !data.set_aside.length && !data.open_total)) return noneYet ? <p>{t("review.nothingToClassify")}</p> : null;
   return (
@@ -70,9 +73,9 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, cha
         <p className="quiet">{t("review.awaitingHelp")}</p>
         <div className="queue-list">{data.items.map(i => (
           <div className={`queue-item awaiting-row ${selected === i.variant_id ? "selected" : ""}`} key={i.variant_id}>
-            {canDecide && <input type="checkbox" aria-label={`${t("review.asideChoose")} ${i.gene ?? ""} ${i.chromosome}:${i.position}`} disabled={busy || !i.can_set_aside}
-              title={i.can_set_aside ? undefined : t("review.asideRefused")} checked={chosen.includes(i.variant_id)}
-              onChange={e => setChosen(c => e.target.checked ? [...c, i.variant_id] : c.filter(x => x !== i.variant_id))}/>}
+            {canDecide && <input type="checkbox" aria-label={`${t("review.asideChoose")} ${i.gene ?? ""} ${i.chromosome}:${i.position}`} disabled={busy || !(i.can_set_aside || i.closes_alone)}
+              title={i.can_set_aside ? undefined : t(i.closes_alone ? "review.asideAlone" : "review.asideRefused")} checked={chosen.includes(i.variant_id)}
+              onChange={e => setChosen(c => !e.target.checked ? c.filter(x => x !== i.variant_id) : i.closes_alone ? [i.variant_id] : [...c.filter(x => !alone.has(x)), i.variant_id])}/>}
             <a href={`/app/review?variant=${i.variant_id}`}>
               <VariantName v={i}/>
               <div className="queue-badges">{i.known_in_clinvar && <span className="badge danger">{t("review.knownInClinvar")}</span>}<span className="badge neutral">{i.criteria.length === 0 ? t("review.noCriterionYet") : `${t("review.suggested")}: ${i.suggested_class ? label(i.suggested_class) : t("review.suggestedNone")}`}</span></div>
@@ -83,15 +86,16 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, cha
           </div>))}</div>
         {data.total > data.items.length && <p className="quiet">{t("review.awaitingMore")}</p>}
       </>}
-      {canDecide && data.can_set_aside_total > 0 && <div className="set-aside-box">
+      {canDecide && (data.can_set_aside_total > 0 || alone.size > 0) && <div className="set-aside-box">
         <strong>{t("review.asideTitle")}</strong>
         <p className="quiet">{t("review.asideHelp")}</p>
         {!!data.as_before_total && <div className="actions-row"><button className="secondary" disabled={busy} onClick={asBefore}>{t("review.asideAsBefore")} ({data.as_before_total})</button><small className="quiet">{t("review.asideAsBeforeHelp")}</small></div>}
         <label>{t("review.asideReason")}<select value={reasonCode} onChange={e => setReasonCode(e.target.value)}>
           {REASONS.map(r => <option key={r} value={r}>{t(`review.aside.${r}` as TranslationKey)}</option>)}</select></label>
         <label>{t("review.asideNote")}<input value={reason} onChange={e => setReason(e.target.value)}/></label>
+        {known && <p className="danger-text">{t("review.asideAlone")}</p>}
         <div className="actions-row">
-          <button className="secondary" disabled={busy || !chosen.length} onClick={() => setAside(chosen)}>{t("review.asideChosen")} ({chosen.length})</button>
+          <button className="secondary" disabled={busy || !chosen.length || known && reason.trim().length < 10} onClick={() => setAside(chosen)}>{t("review.asideChosen")} ({chosen.length})</button>
           <button className="ghost" disabled={busy || reason.trim().length < 5 || data.can_set_aside_total === (data.choose_yourself_total ?? 0)} title={t("review.asideAllNeedsReason")} onClick={() => setAside(null)}>{t("review.asideAll")} ({data.can_set_aside_total - (data.choose_yourself_total ?? 0)})</button>
         </div>
         {!!data.choose_yourself_total && <p className="quiet">{t("review.asideChooseYourself").replace("{n}", String(data.choose_yourself_total))}</p>}

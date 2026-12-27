@@ -142,3 +142,24 @@ def test_only_genes_without_any_disease_are_offered_for_ticking(tmp_path, monkey
     ask = lambda found: module.without_known_disease(SimpleNamespace(scalar=lambda _q: found), uuid4(), set(fields), fields)  # noqa: E731
     assert ask(resource) == [other]          # a variant without a gene name stays for a look of its own
     assert ask(None) == []                   # without the list nothing is claimed about a gene
+
+
+def test_a_variant_that_clinvar_calls_pathogenic_is_closed_alone_and_with_words(case, monkeypatch):
+    from backend.app.reporting.arabic import arabic_page
+
+    db, principal, analysis, (first, second, strong) = case
+    monkeypatch.setattr("backend.app.reporting.variant_report.clinvar_by_variant",
+                        lambda _db, _analysis, ids: {v: ("Pathogenic", "") for v in ids if v == first})
+    listed = review_awaiting(analysis.id, db=db, principal=principal)
+    assert [i["variant_id"] for i in listed["items"] if i["closes_alone"]] == [str(first)]
+    for refused in ({"variant_ids": [first]}, {"variant_ids": [first], "reason": "carrier"}, {"variant_ids": [first, second], "reason": "One copy, a carrier"}):
+        with pytest.raises(HTTPException):
+            close(case, reason_code="INHERITANCE_DOES_NOT_FIT", **refused)
+    close(case, reason_code="PHENOTYPE_DOES_NOT_FIT", reason="No match with the findings")   # "all others" never takes it along
+    assert first not in db.scalars(select(CandidateSetAside.variant_id)).all()
+    assert close(case, variant_ids=[first], reason_code="INHERITANCE_DOES_NOT_FIT", reason="One copy, a carrier")["still_open"] == 1
+    with pytest.raises(HTTPException):   # disease causing by the criteria of this laboratory: that one needs its class
+        close(case, variant_ids=[strong], reason_code="OTHER", reason="Not wanted in the report")
+    text = _set_aside_disclosure(db, analysis.id)
+    assert "ClinVar lists 1 of them as pathogenic" in text
+    assert "ClinVar lists" not in arabic_page(f"<html><head></head><body><p>{text}</p></body></html>")

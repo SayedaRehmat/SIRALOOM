@@ -106,13 +106,13 @@ function EvidencePicker({evidence,ids,onChange}:{evidence:Evidence[];ids:string[
   {open&&evidence.map(e=><label key={e.id}><input type="checkbox" checked={ids.includes(e.id)} onChange={ev=>onChange(ev.target.checked?[...ids,e.id]:ids.filter(x=>x!==e.id))}/><span title={say(e.statement??"")}>{pretty(e.type)} · {e.source||"source"}{e.type==="SEGREGATION"&&e.statement?`: ${say(e.statement)}`:evidenceHeadline(e.payload,pretty,say)?`: ${evidenceHeadline(e.payload,pretty,say)}`:""}</span></label>)}</div>;
 }
 
-/** The review of one variant in the order a person works; the chosen step stays when the next variant is opened. */
+/** The review of one variant in the order a person works; the chosen step stays when the next variant is opened, but nobody lands on the decision of a variant before its evidence. */
 const STEPS=["patient","evidence","criteria","decision"] as const; type Step=(typeof STEPS)[number];
 export default function ReviewQueuePage(){
   const { label: pretty } = useLanguage();
  const { t, say } = useLanguage();
  const [step,showStep]=useState<Step|"all">("patient"); const setStep=(x:Step|"all")=>{showStep(x);try{sessionStorage.setItem("review-step",x)}catch{}};
- useEffect(()=>{try{const x=sessionStorage.getItem("review-step") as Step|"all"|null;if(x&&["all",...STEPS].includes(x))showStep(x)}catch{}},[]);
+ useEffect(()=>{try{const x=sessionStorage.getItem("review-step") as Step|"all"|null;if(x&&["all",...STEPS].includes(x))showStep(x==="decision"?"evidence":x)}catch{}},[]);
  const goTo=(x:Step)=>{setStep(x);document.querySelector(".review-steps")?.scrollIntoView({block:"start"})};
  const phenotypeStateLabel=(state:string)=>({PRESENT:t("review.present"),ABSENT:t("review.stateAbsent"),EXCLUDED:t("review.stateExcluded"),UNKNOWN:t("review.stateUnknown"),NOT_ASSESSED:t("review.stateNotAssessed")} as Record<string,string>)[state]??state;
  const [analysisId,setAnalysisId]=useState(""); const [queue,setQueue]=useState<QueueItem[]>([]); const [queueOffset,setQueueOffset]=useState(0); const [queueTotal,setQueueTotal]=useState(0); const [selected,setSelected]=useState<QueueItem|null>(null); const [review,setReview]=useState<Bundle|null>(null);

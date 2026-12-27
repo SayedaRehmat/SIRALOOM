@@ -209,6 +209,19 @@ def _require_notification_case_access(
         raise HTTPException(status_code=404, detail="Notification not found")
 
 
+def _included_in(db: Session, candidates: list[ReanalysisCandidate]) -> dict[UUID, int]:
+    """Waiting change -> version of the unfinished reanalysis that applies it too. Without this the pages offered to start each one."""
+    waiting = [c for c in candidates if c.status == "PENDING" and c.child_analysis_id is None]
+    if not waiting:
+        return {}
+    running: dict[UUID, list[Analysis]] = {}
+    for child in db.scalars(select(Analysis).where(
+            Analysis.parent_analysis_id.in_({c.parent_analysis_id for c in waiting}),
+            Analysis.status.not_in(("SUCCEEDED", "FAILED", "CANCELLED")))):
+        running.setdefault(child.parent_analysis_id, []).append(child)
+    return {c.id: child.analysis_version for c in waiting for child in running.get(c.parent_analysis_id, []) if applies_too(child, c)}
+
+
 @router.get("/notifications")
 def notifications(
     db: Session = Depends(get_db),
@@ -256,8 +269,9 @@ def notifications(
             continue
         visible_rows.append(row)
     candidate_ids = [row.candidate_id for row in visible_rows if row.candidate_id]
-    candidate_status = dict(db.execute(select(ReanalysisCandidate.id, ReanalysisCandidate.status).where(
-        ReanalysisCandidate.id.in_(candidate_ids))).all()) if candidate_ids else {}
+    candidates = [row for (row,) in db.execute(select(ReanalysisCandidate).where(ReanalysisCandidate.id.in_(candidate_ids))).all()] if candidate_ids else []
+    included = _included_in(db, candidates)
+    candidate_status = {c.id: "STARTED" if c.id in included else c.status for c in candidates}
     return [{
         "notification_id": str(row.id),
         "notification_type": row.notification_type,
@@ -336,15 +350,9 @@ def list_candidates(
     ).offset(offset).limit(limit)).all()
     for row, *_rest in rows:
         _validate_candidate_event_lineage(row, db)
-    # One running reanalysis applies every change that waited before it; without this line the page offered to start each one.
-    running: dict[UUID, list[Analysis]] = {}
-    for child in db.scalars(select(Analysis).where(
-            Analysis.parent_analysis_id.in_({row.parent_analysis_id for row, *_rest in rows if row.status == "PENDING"}),
-            Analysis.status.not_in(("SUCCEEDED", "FAILED", "CANCELLED")))):
-        running.setdefault(child.parent_analysis_id, []).append(child)
+    included = _included_in(db, [row for row, *_rest in rows])
     items = [{
-        "included_in_version": next((c.analysis_version for c in running.get(row.parent_analysis_id, []) if applies_too(c, row)), None)
-        if row.status == "PENDING" and row.child_analysis_id is None else None,
+        "included_in_version": included.get(row.id),
         "candidate_id": str(row.id),
         "case_id": str(row.case_id),
         "case_identifier": case_identifier,

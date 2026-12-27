@@ -4,8 +4,8 @@ An exome leaves hundreds of rare protein-changing variants. Laboratories classif
 record that the others were considered and are not reported. That decision is a person's, with a reason, for named
 variants; it can be taken back, it is in the case history, and the report says how many there were.
 
-It is refused for a variant that points to disease: pathogenic or likely pathogenic in ClinVar or by the criteria so
-far. Those need their own decision. Closing "all others" at once also leaves out rare changes that probably destroy the
+It is refused for a variant that points to disease by the criteria so far; that one needs a class. One that ClinVar lists
+as pathogenic can be closed only alone, with a written reason, and the report says how many there were. Closing "all others" at once also leaves out rare changes that probably destroy the
 protein (stop, frameshift, splice site, start lost): they may be closed too, but only when a person chooses them.
 """
 from __future__ import annotations
@@ -175,8 +175,12 @@ def set_aside(db, analysis, *, variant_ids: list[UUID] | None, reason_code: str,
             raise SetAsideError("No open candidate can be set aside together; choose the remaining ones yourself")
     else:
         chosen = set(variant_ids)
-        refused = chosen & set(state["needs_own_decision"])
-        if refused:
+        refused = {vid: why for vid, why in state["needs_own_decision"].items() if vid in chosen}
+        if len(chosen) == 1 and set(refused.values()) == {"CLINVAR"}:
+            # One copy of a recessive disease gene, for example: a genome has about ten. Alone and with a written reason.
+            if len(text) < 10:
+                raise SetAsideError("ClinVar lists this variant as disease causing: write why it is not reported (at least 10 characters)")
+        elif refused:
             raise SetAsideError(
                 f"{len(refused)} of the chosen variants point to disease or are being reviewed; each needs its own decision")
         if not chosen or chosen - state["open"]:

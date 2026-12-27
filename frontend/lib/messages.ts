@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.asideAlone"
   | "reanalysis.included"
   | "review.pointsDiffer"
   | "workspace.stepProgress"
@@ -2744,6 +2745,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.asideAlone": "ClinVar lists this variant as disease causing. It can be closed only alone, with a written reason of at least 10 characters, for example: one copy of a recessive gene, a carrier.",
     "reanalysis.included": "Included in analysis {n}, which is not finished yet",
     "review.pointsDiffer": "The class of this variant is {c}: it follows the ACMG/AMP 2015 combination rules. The points are a second view.",
     "workspace.stepProgress": "{n}% of the variants done",
@@ -5258,6 +5260,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.asideAlone": "يصنّف ClinVar هذا المتغير كمسبّب للمرض. لا يمكن إغلاقه إلا منفردًا مع سبب مكتوب من 10 أحرف على الأقل، مثل: نسخة واحدة من جين متنحٍّ، حامل.",
     "reanalysis.included": "مشمول في التحليل {n} الذي لم ينتهِ بعد",
     "review.pointsDiffer": "فئة هذا المتغير هي {c}: وهي تتبع قواعد الجمع ACMG/AMP 2015. النقاط عرض ثانٍ فقط.",
     "workspace.stepProgress": "اكتمل {n}% من المتغيرات",
