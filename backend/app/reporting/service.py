@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.platform.workflows import SMALL_VARIANT_WORKFLOW, recorded_workflow
+from backend.app.application.combined_findings import for_report
 from backend.app.reporting import joined as joined_report
 from backend.app.reporting.revision import readable_time, report_revision, revision_html
 from backend.app.auth.authorization import get_analysis_variant
@@ -1239,6 +1240,9 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         joined_report.check_joinable(analysis, joined)
         content = joined_report.join(content, analysis, [(other, build_report_content(
             db, other, language, report_type=report_type, include_full_evidence=include_full_evidence)) for other in joined])
+        together = for_report(db, [analysis, *joined])
+        if together:
+            content["combined_findings"] = together
     revision = report_revision(db, case_id=case.id, report_type=report_type, content=content)
     return {**content, "revision": revision} if revision else content
 
@@ -1485,7 +1489,7 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {signout_details}
 {f"<h2>{'Interpretation and recommendations' if not bilingual else 'Interpretation and recommendations / التفسير والتوصيات'}</h2><p>{html.escape(_recommendations_text(content))}</p>" if _recommendations_text(content) else ''}
 {_clinical_features_html(content)}
-{''.join(findings_html)}
+{''.join(findings_html)}{joined_report.combined_html(content, bilingual=bilingual)}
 {family_context_html}{joined_report.parts_html(content, bilingual=bilingual, specimen_line=_specimen_line, quality_html=_quality_html, resources_html=_resource_versions_html, gaps_text=_coverage_gap_statement)}
 <h2>{'Technical Quality Assessment' if not bilingual else 'Technical Quality Assessment / تقييم الجودة التقنية'}</h2>
 {quality_html}

@@ -78,6 +78,7 @@ TEXTS = {
     "Copy-number losses and gains from VCF. The points of ACMG/ClinGen 2020 (PMID 31690835) for gene content, established dosage sensitivity, number of genes and common population variation were proposed from the data versions listed; points for published cases and for the family were entered by the reviewer, who decided on the class.":
         "فقد وزيادة في عدد النسخ من ملف VCF. اقتُرحت نقاط ACMG/ClinGen 2020 (PMID 31690835) لمحتوى الجينات والحساسية المثبتة للجرعة وعدد الجينات والتغير الشائع في السكان من إصدارات البيانات المذكورة؛ وأدخل المراجع نقاط الحالات المنشورة والعائلة وقرر التصنيف.",
     "Copy-number interpretation": "تفسير تغيرات عدد النسخ",
+    "Findings in the same gene": "نتائج في الجين نفسه", "Small variant": "المتغير الصغير", "Copy-number change": "تغير عدد النسخ", "Together": "معًا",
     "Further analyses in this report": "تحاليل أخرى في هذا التقرير", "SNV and indel interpretation": "تفسير متغيرات SNV وindel",
     "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",

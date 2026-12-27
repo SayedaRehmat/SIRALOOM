@@ -101,6 +101,7 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
                                else "Not seen in the recorded parents, but the family check says that they do not fit the child.")
             if v.get("compound_heterozygous_phase") == "IN_TRANS" and trusted:
                 reasons.append("Compound heterozygote confirmed in trans from parental genotypes.")
+            reasons.extend(r for r in v.get("tier_reasons") or [] if "copy-number" in r)
         out.append({
             "gene": gene, "score": round(sum(components.values()), 2), "components": components,
             "best_classification": best_class or None, "best_tier": best_tier,

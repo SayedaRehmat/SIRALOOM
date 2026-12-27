@@ -28,6 +28,24 @@ Status: research preview, **turned off** in every installation. Not part of the 
 
 The license must include the module `germline-cnv-interpretation`.
 
+## Together with the small variants of the case
+
+When a case has a finished SNV/indel analysis and a finished copy-number analysis, SIRALOOM compares the newest of each.
+It lists small variants and copy-number changes in the same gene on the review page:
+
+| What is found | What it can mean |
+|---|---|
+| Variant inside a loss, looks homozygous | It is on the only copy that is left |
+| Heterozygous variant and a loss (or a gain that ends inside the gene) | Both copies may be changed. The parents' genotypes tell: different parents, both copies; same parent, one copy |
+| Heterozygous variant inside a loss of one copy; any variant where no copy is left | The two calls do not fit together: a wrong call or a mosaic change |
+| Homozygous variant beside a loss in the same gene | The loss may reach further than called |
+
+- The heterozygous variant then also stays in the recessive triage list, and "close all others" leaves both open.
+- For each loss, the page counts how many well-read small variants inside it are heterozygous.
+- The report page warns when only one side would be reported. A report about both analyses has the section "Findings in the
+  same gene".
+- No class and no points change by themselves. Changes classed as benign, and common copy-number changes, are left out.
+
 ## Which files are read
 
 Symbolic records `<DEL>`, `<DUP>` and `<CNV>` with an end, a genotype and, when the caller gives it, the copy number. Tried
@@ -46,6 +64,7 @@ are not assessed; the report says how many.
 | Duplication inside one gene (2I) | 0.45 when the frame would be lost in tandem, else 0 | Riggs 2020, Abou Tayoun 2018 |
 | Several criteria of section 2 | only the strongest pathogenic one counts | SIRALOOM |
 | Part of a known region (2B) | 0 points, with the covered share; the reviewer decides | Riggs 2020 |
+| Heterozygous variants that speak against a loss | 3 or more and at least 20 % of the single-base variants inside (depth 10 and genotype quality 20 or more, outside repeated regions) | SIRALOOM |
 | Listed for a decision | touches an exon, or a region with some evidence, and is not common | SIRALOOM |
 
 ## Limits
@@ -53,8 +72,9 @@ are not assessed; the report says how many.
 - GRCh38 only. No balanced rearrangements, mosaic changes or mitochondrial variants.
 - MANE has no transcript for a few genes, *SHANK3* among them. Then the position given by ClinGen is used, and a partial
   overlap is left to the reviewer.
-- A loss on one copy together with an SNV on the other is only pointed out for genes known for recessive disease; the
-  two analyses are not combined automatically yet.
+- Two copy-number changes in one gene (for example two different deletions) are not paired by the program.
+- Whether a small variant and a copy-number change lie on different copies is only known when the genotypes of the parents
+  are recorded for both. The parents' copy number is entered by hand.
 - The pseudoautosomal regions of X and Y are not treated separately.
 
 First comparison with ClinVar: [`CNV_CONCORDANCE_2026-12-27.md`](../validation/CNV_CONCORDANCE_2026-12-27.md).

@@ -162,6 +162,17 @@ def analyses_text(content: dict | None) -> str:
     return ", ".join([str(content.get("analysis_name")), *(str(p.get("name")) for p in parts)]) if parts else ""
 
 
+def combined_html(content: dict, *, bilingual: bool) -> str:
+    """Reported findings of two analyses that touch the same gene: read alone, each of them tells half of it."""
+    rows = "".join(f"<tr><td>{html.escape(str(p['gene']))}</td><td>{html.escape(str(p['small_variant']))}</td><td>{html.escape(str(p['copy_number']))}</td>"
+                   f"<td>{html.escape(str(p['text']))}</td></tr>" for p in content.get("combined_findings") or [])
+    if not rows:
+        return ""
+    title = "Findings in the same gene" + (" / نتائج في الجين نفسه" if bilingual else "")
+    return (f"<section class='finding'><h2>{title}</h2><table><thead><tr><th>Gene</th><th>Small variant</th><th>Copy-number change</th>"
+            f"<th>Together</th></tr></thead><tbody>{rows}</tbody></table></section>")
+
+
 def parts_html(content: dict, *, bilingual: bool, specimen_line, quality_html, resources_html, gaps_text) -> str:
     """One section for each further analysis. What is specific to it is never mixed with the first one."""
     sections = []

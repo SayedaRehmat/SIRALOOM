@@ -236,6 +236,17 @@ export type TranslationKey =
   | "cnv.decision.NO_EXON"
   | "cnv.decision.OUTSIDE_PANEL"
   | "cnv.leftOut"
+  | "combined.title"
+  | "combined.small"
+  | "combined.aside"
+  | "combined.all"
+  | "combined.help"
+  | "combined.phaseHelp"
+  | "combined.pm3"
+  | "combined.half"
+  | "combined.inside"
+  | "combined.insideNone"
+  | "combined.insideAgainst"
   | "reports.joined"
   | "reports.joinedHelp"
   | "policies.cnv"
@@ -2838,7 +2849,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.fromFile": "as in the file",
     "workspace.fileMadeWith": "Genome version of the file",
     "integration.directorApproves": "The laboratory director approves this part.",
-    "review.asideChooseYourself": "{n} of them probably destroy the protein (stop, frameshift, splice site). They are not closed together: look at each and tick it.",
+    "review.asideChooseYourself": "{n} of them probably destroy the protein (stop, frameshift, splice site) or share a gene with a copy-number change. They are not closed together: look at each and tick it.",
     "caseTabs.stillRunning": "The analysis is still running. What is shown here is not complete: frequencies, ClinVar classes and variants can be missing. Do not decide yet.",
     "caseTabs.notFinished": "This analysis did not finish. What is shown here is not complete.",
     "caseTabs.nowFinished": "The analysis has finished.",
@@ -5056,6 +5067,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "No exon or known region",
     "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
     "cnv.leftOut": "Records that were not read as a call",
+    "combined.title": "Small variant and copy-number change in the same gene",
+    "combined.small": "Small variant",
+    "combined.aside": "considered, not reported",
+    "combined.all": "Show all",
+    "combined.help": "Compared with the newest finished analysis of the other kind. This changes no class. Changes classed as benign are left out.",
+    "combined.phaseHelp": "To know whether they are on different copies, enter the genotypes of the parents for both variants (step 1, family). For the copy-number change enter 0/1 or 0/0 yourself.",
+    "combined.pm3": "The other copy carries a change classed as disease-causing. For a recessive disease, look at PM3 for the small variant.",
+    "combined.half": "This report would show only one side of these pairs. Include the other analysis, or make sure that the other side is rightly left out.",
+    "combined.inside": "{h} of {n} well-read small variants inside this loss are heterozygous.",
+    "combined.insideNone": "No well-read small variant lies inside this loss, so the small variants cannot confirm it.",
+    "combined.insideAgainst": "With one copy left there should be none: this speaks against the loss, or for a mosaic change. Check the reads.",
     "reports.joined": "Include in the same report",
     "reports.joinedHelp": "Each analysis must be reviewed and ready by itself.",
     "policies.cnv": "Copy-number interpretation",
@@ -5395,7 +5417,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.fromFile": "كما في الملف",
     "workspace.fileMadeWith": "إصدار الجينوم في الملف",
     "integration.directorApproves": "يعتمد مدير المختبر هذا الجزء.",
-    "review.asideChooseYourself": "{n} منها يُرجح أن يُتلف البروتين (توقف أو انزياح إطار أو موقع تضفير). لا تُغلق دفعة واحدة: انظر في كل منها ثم حدده.",
+    "review.asideChooseYourself": "{n} منها يُرجح أن يُتلف البروتين (توقف أو انزياح إطار أو موقع تضفير) أو يشترك في جين مع تغير في عدد النسخ. لا تُغلق دفعة واحدة: انظر في كل منها ثم حدده.",
     "caseTabs.stillRunning": "التحليل ما زال جاريًا. المعروض هنا غير مكتمل: قد تنقص تكرارات أو تصنيفات ClinVar أو متغيرات. لا تتخذ قرارًا بعد.",
     "caseTabs.notFinished": "لم يكتمل هذا التحليل. المعروض هنا غير مكتمل.",
     "caseTabs.nowFinished": "انتهى التحليل.",
@@ -7613,6 +7635,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
     "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
     "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "combined.title": "متغير صغير وتغير في عدد النسخ في الجين نفسه",
+    "combined.small": "المتغير الصغير",
+    "combined.aside": "نُظر فيه ولن يُدرج",
+    "combined.all": "عرض الكل",
+    "combined.help": "قورن بأحدث تحليل مكتمل من النوع الآخر. لا يغيّر هذا أي تصنيف. لا تظهر التغيرات المصنفة حميدة.",
+    "combined.phaseHelp": "لمعرفة هل هما على نسختين مختلفتين، أدخل الأنماط الجينية للوالدين لكلا المتغيرين (الخطوة 1، العائلة). لتغير عدد النسخ أدخل 0/1 أو 0/0 بنفسك.",
+    "combined.pm3": "تحمل النسخة الأخرى تغيرًا مصنفًا مسببًا للمرض. إذا كان المرض متنحيًا، فانظر في المعيار PM3 للمتغير الصغير.",
+    "combined.half": "سيُظهر هذا التقرير طرفًا واحدًا فقط من هذه الأزواج. أدرج التحليل الآخر، أو تأكد من أن استبعاد الطرف الآخر صحيح.",
+    "combined.inside": "{h} من {n} من المتغيرات الصغيرة المقروءة جيدًا داخل هذا الفقد متغايرة الزيجوت.",
+    "combined.insideNone": "لا يوجد داخل هذا الفقد متغير صغير مقروء جيدًا، فلا يمكن للمتغيرات الصغيرة أن تؤكده.",
+    "combined.insideAgainst": "مع بقاء نسخة واحدة يجب ألا يوجد أي منها: هذا يعارض وجود الفقد، أو يشير إلى تغير فسيفسائي. افحص القراءات.",
     "reports.joined": "تضمين في التقرير نفسه",
     "reports.joinedHelp": "يجب أن يكون كل تحليل قد رُوجع وأصبح جاهزًا بذاته.",
     "policies.cnv": "تفسير تغيرات عدد النسخ",

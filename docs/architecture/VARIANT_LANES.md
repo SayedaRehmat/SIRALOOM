@@ -10,6 +10,7 @@ they are reviewed separately and stand together in one signed report.
 |---|---|---|
 | List of workflows | `backend/app/platform/workflows.py` | Names the program, the licensed module and the kinds of variants. An unknown name is refused (HTTP 400; a stored analysis fails with the reason). It is never run as SNV/indel |
 | Identity | `variants.variant_class`, `variants.end_position`, `span_canonical_key` | Two deletions with one start and different ends are two variants. Sequence variants are still stored once per position and alleles |
+| Findings together | `backend/app/application/combined_findings.py` | Compares the newest finished SNV/indel and copy-number analyses of a case when asked. Nothing is stored; triage, review, "close all others" and the joined report read it |
 | One report | `backend/app/reporting/joined.py`, table `report_analyses` | `joined_analysis_ids` when a report is made |
 
 ## Rules of a joined report

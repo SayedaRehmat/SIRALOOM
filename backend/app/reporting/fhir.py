@@ -104,7 +104,7 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
         "issued": final.get("signed_out_at"),
         "result": observation_refs,
         "conclusion": ("No reportable variant." if not observation_refs
-                       else f"{len(observation_refs)} reportable variant(s)."),
+                       else " ".join([f"{len(observation_refs)} reportable variant(s).", *(f"{p['text']}." for p in content.get("combined_findings") or [])])),
         "identifier": [{"system": f"{SIRALOOM}/report", "value": f"{rid}/v{report.report_version}"},
                        # the same on a corrected report, so that it replaces the first one
                        {"type": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v2-0203", "code": "FILL"}]},

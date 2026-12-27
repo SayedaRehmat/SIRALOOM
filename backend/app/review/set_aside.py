@@ -6,7 +6,8 @@ variants; it can be taken back, it is in the case history, and the report says h
 
 It is refused for a variant that points to disease: pathogenic or likely pathogenic in ClinVar or by the criteria so
 far. Those need their own decision. Closing "all others" at once also leaves out rare changes that probably destroy the
-protein (stop, frameshift, splice site, start lost): they may be closed too, but only when a person chooses them.
+protein (stop, frameshift, splice site, start lost), and changes in a gene that a copy-number change of the patient
+touches as well: they may be closed too, but only when a person chooses them.
 """
 from __future__ import annotations
 
@@ -86,6 +87,15 @@ def protein_destroying(db, analysis_id: UUID, variant_ids: set[UUID], fields: di
     return {vid for vid, shown in shown_fields.items() if consequence_impact(shown.get("consequence")) == "HIGH"}
 
 
+def not_closed_together(db, analysis, variant_ids: set[UUID], fields: dict | None = None) -> set[UUID]:
+    """Those a person must choose one by one."""
+    from backend.app.application.combined_findings import BOTH_COPIES_POSSIBLE, pairs_of
+
+    paired = {UUID(p[side]["variant_id"]) for p in pairs_of(db, analysis) if p["relation"] in BOTH_COPIES_POSSIBLE
+              for side in ("small_variant", "copy_number")}
+    return protein_destroying(db, analysis.id, variant_ids, fields) | (paired & variant_ids)
+
+
 def set_aside_before(db, analysis, candidates: set[UUID]) -> dict[UUID, dict]:
     """How open candidates were closed in the latest earlier analysis of the same case, and whether the evidence is still the same."""
     from backend.app.infrastructure.db.models import Analysis
@@ -140,7 +150,7 @@ def set_aside(db, analysis, *, variant_ids: list[UUID] | None, reason_code: str,
         raise SetAsideError("Write the reason in a few words")
     state = undecided(db, analysis)
     if variant_ids is None:
-        chosen = state["can_set_aside"] - protein_destroying(db, analysis.id, state["can_set_aside"])
+        chosen = state["can_set_aside"] - not_closed_together(db, analysis, state["can_set_aside"])
         if not chosen:
             raise SetAsideError("No open candidate can be set aside together; choose the remaining ones yourself")
     else:

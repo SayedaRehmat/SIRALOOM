@@ -76,6 +76,32 @@ def list_calls(analysis_id: UUID, limit: int = Query(default=200, ge=1, le=1000)
             "candidates": scope.in_scope, "left_out": step.get("cnv_left_out") or {}, "items": items}
 
 
+@router.get("/analyses/{analysis_id}/combined-findings")
+def combined_findings(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Small variants and copy-number changes in the same gene, from this analysis and the newest one of the other kind."""
+    from backend.app.application.combined_findings import other_analysis, pairs_of
+
+    analysis = get_accessible_analysis(analysis_id, db, principal)
+    other = other_analysis(db, analysis)
+    return {"analysis_id": str(analysis.id), "other_analysis_id": str(other.id) if other else None, "items": pairs_of(db, analysis)}
+
+
+@router.get("/analyses/{analysis_id}/variants/{variant_id}/cnv/small-variants")
+def small_variants_inside(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Whether the small variants of the case fit a copy-number loss: with one copy left none can be heterozygous."""
+    from backend.app.application.combined_findings import other_analysis
+    from backend.app.application.combined_findings import small_variants_inside as count_inside
+    from backend.app.review.service import ReviewError, _require_analysis_variant
+
+    analysis = _cnv_analysis(analysis_id, db, principal)
+    try:
+        variant = _require_analysis_variant(db, analysis, variant_id)
+    except ReviewError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    small = other_analysis(db, analysis)
+    return {"result": count_inside(db, small, variant) if small else None}
+
+
 @router.get("/analyses/{analysis_id}/variants/{variant_id}/cnv")
 def get_details(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     from backend.app.review.service import ReviewError

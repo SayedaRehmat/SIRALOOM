@@ -989,3 +989,7 @@ label.check-line input{width:16px;height:16px;min-height:0;margin:0;flex:none}
 .siraloom-workspace .sl-table.cnv-table td { overflow-wrap: break-word; }
 .siraloom-workspace .sl-table.cnv-table input[type=number] { width: 84px; }
 .siraloom-workspace .sl-table.cnv-table textarea { width: 100%; min-width: 130px; }
+.combined-findings { margin-bottom: 14px; }
+.combined-findings > summary { cursor: pointer; font-weight: 600; }
+.combined-warning { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+.siraloom-workspace .cnv-table td > small { display: block; }
