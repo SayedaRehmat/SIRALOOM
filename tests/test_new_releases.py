@@ -14,7 +14,7 @@ from backend.app.domain import data_sources as ds
     ("clinvar", "2026-12", "2026-11", True), ("clinvar", "2026-12", "2026-12", False), ("clinvar", "2026-12", "2026-12-2", False),
     ("clinvar", "2026-12", None, True), ("hpo", "2026-12-09", "2026-09-01", True), ("hpo", "2026-12-09", "2026-12-09-2", False),
     ("hpoa", "2026-09-01", "2026-09-02", False), ("hpoa", "2026-12-09", "2026-12-03", False), ("hpoa", "2026-12-09", "2026-09-02", True),
-    ("hpo", "2026-09-01", "2026-12-09", False)])
+    ("hpo", "2026-09-01", "2026-12-09", False), ("clingen_validity", "2026-12-27", "2026-12-26", False), ("clingen_validity", "2027-01-26", "2026-12-26", True)])
 def test_only_a_later_release_is_called_new(key, offered, used, newer):
     assert nr.is_newer(key, offered, used) is newer
 

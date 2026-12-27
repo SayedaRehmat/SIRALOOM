@@ -56,6 +56,8 @@ def is_newer(source_key: str, offered: str, used: str | None) -> bool:
         return offered != used
     if source_key == "hpoa" and len(used) == 10:   # the date inside this file is a few days beside the release it belongs to
         return (date.fromisoformat(offered) - date.fromisoformat(used)).days > 10
+    if source_key == "clingen_validity" and len(used) == 10:   # written anew every day: without this one, every day has "a new release"
+        return (date.fromisoformat(offered) - date.fromisoformat(used)).days >= 28
     return offered[:len(used)] > used[:len(offered)]
 
 

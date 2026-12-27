@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiJson } from "../lib/api-client";
 import { useLanguage } from "../lib/i18n";
 import { uiLocale } from "../lib/locale";
@@ -28,7 +28,7 @@ export function VariantName({ v }: { v: Variant }) {
 }
 
 /** Candidates without a class yet, strongest first, and the ones a reviewer has set aside as "not reported". */
-export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onChanged }: { analysisId: string; noneYet?: boolean; selected?: string; canDecide?: boolean; onChanged?: () => void }) {
+export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, changed, onChanged }: { analysisId: string; noneYet?: boolean; changed?: string; selected?: string; canDecide?: boolean; onChanged?: () => void }) {
   const { t, label } = useLanguage();
   const [data, setData] = useState<Data | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -42,6 +42,10 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, onC
     setData(await apiJson(`/analyses/${analysisId}/review-queue/awaiting`));
   }, [analysisId]);
   useEffect(() => { setData(null); setChosen([]); setMessage(null); load().catch(() => undefined); }, [load]);
+
+  // A class approved beside this list takes the variant out of it.
+  const seen = useRef(changed);
+  useEffect(() => { if (seen.current !== changed) { seen.current = changed; load().catch(() => undefined); } }, [changed, load]);
 
   const act = async (run: () => Promise<unknown>, done: TranslationKey) => {
     setBusy(true); setMessage(null);

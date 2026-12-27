@@ -67,7 +67,7 @@ export function DataSources({ onChanged }: { onChanged?: () => void }) {
       {s.active?.predictors?.length ? <p className="muted">{t("dataSources.scoresRead")} {s.active.predictors.join(", ")}</p> : null}
       {offers?.[s.key]?.newer && !(s.install && [...RUNNING, "AWAITING_APPROVAL"].includes(s.install.status)) && <p><span className="badge warning">{t("dataSources.newerOffered")} {offers[s.key].release}</span></p>}
       {offers?.[s.key]?.error && <p className="muted">{t("dataSources.publisherNotReached")}</p>}
-      {s.install && <InstallState source={s} install={s.install} mayApprove={data.may_approve} onDone={changed} />}
+      {s.install && <InstallState source={s} install={s.install} mayApprove={data.may_approve} onDone={approved => { if (approved) setOffers(o => o?.[s.key] ? { ...o, [s.key]: { ...o[s.key], newer: false } } : o); changed(); }} />}
       {open === s.key && <InstallForm source={s} offer={offers?.[s.key]} predictors={data.predictors} onCancel={() => setOpen(null)} onDone={changed} />}
     </li>)}</ul>
     <ReplacedVersions />
@@ -143,7 +143,7 @@ function ReplacedVersions() {
     </li>)}</ul></details>;
 }
 
-function InstallState({ source, install, mayApprove, onDone }: { source: Source; install: Install; mayApprove: boolean; onDone: () => void }) {
+function InstallState({ source, install, mayApprove, onDone }: { source: Source; install: Install; mayApprove: boolean; onDone: (approved: boolean) => void }) {
   const { t, say } = useLanguage();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -154,7 +154,7 @@ function InstallState({ source, install, mayApprove, onDone }: { source: Source;
   if (install.status !== "AWAITING_APPROVAL") return null;
   async function decide(approve: boolean) {
     setBusy(true); setError(null);
-    try { await apiJson(`/data-sources/installs/${install.install_id}/decision`, { method: "POST", body: JSON.stringify({ approve, reason }) }); onDone(); }
+    try { await apiJson(`/data-sources/installs/${install.install_id}/decision`, { method: "POST", body: JSON.stringify({ approve, reason }) }); onDone(approve); }
     catch (e) { setError((e as Error).message); setBusy(false); }
   }
   return <div className="notice data-source-approval">
@@ -188,7 +188,7 @@ function InstallForm({ source: given, offer, predictors, onCancel, onDone }: { s
   const askRelease = !!file && !file.release && file.path !== "own-rules" && source.key !== "clingen_rules";
   const missing = !path || (askRelease && !release.trim()) || (source.licensed && !licence.trim())
     || (source.key === "vep" && chosen.some(n => predictors.find(p => p.name === n)?.licensed && !(licences[n] ?? "").trim()));
-  const name = (f: SourceFile) => f.path.startsWith("internet:") ? `${t("dataSources.downloadNow")} ${f.release}` : f.path === "download" ? t("dataSources.fromInternet") : f.path === "own-rules" ? `${t("dataSources.ownRules")} (${f.rules ?? 0})` : `${f.file} — ${[f.release, size(f.size_bytes)].filter(Boolean).join(" · ")}`;
+  const name = (f: SourceFile) => f.path.startsWith("internet:") ? `${t("dataSources.downloadNow")} ${f.release}` : f.path === "download" ? t("dataSources.fromInternet") : f.path === "own-rules" ? `${t("dataSources.ownRules")} (${f.rules ?? 0})` : `${f.file} — ${[f.release, size(f.size_bytes), source.files.some(o => o !== f && o.file === f.file && o.release === f.release) ? f.path.slice(0, f.path.lastIndexOf("/")) : null].filter(Boolean).join(" · ")}`;   // the same file in two folders: say which
   async function submit() {
     setBusy(true); setError(null);
     try {

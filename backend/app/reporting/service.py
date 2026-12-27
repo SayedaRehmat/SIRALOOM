@@ -1360,16 +1360,17 @@ def _html_document(content: dict[str, Any]) -> str:
             if isinstance(rule, dict)
         )
         # One line per source: a trio with per-gene coverage otherwise filled pages with the same text.
-        provenance: dict[tuple[str, str, str], dict[str, int]] = {}
+        provenance: dict[tuple[str, str, str], dict[str, set]] = {}
         for observation in quality.get("observation_snapshot", []):
             if isinstance(observation, dict):
                 key = (str(observation.get("source") or "Unspecified"), str(observation.get("source_version") or "-"),
                        str((observation.get("artifact") or {}).get("sha256") or "-"))
                 names = provenance.setdefault(key, {})
-                name = str(observation.get("metric_name") or "-")
-                names[name] = names.get(name, 0) + 1
+                about = observation.get("metadata") or {}
+                # A check that ran again is not a second sample or gene.
+                names.setdefault(str(observation.get("metric_name") or "-"), set()).add((str(about.get("sample") or ""), str(about.get("gene") or "")))
         observation_rows = "".join(
-            f"<tr><td>{html.escape(', '.join(_metric_text(n) + (f' (×{c})' if c > 1 else '') for n, c in names.items()))}</td>"
+            f"<tr><td>{html.escape(', '.join(_metric_text(n) + (f' (×{len(c)})' if len(c) > 1 else '') for n, c in names.items()))}</td>"
             f"<td>{html.escape(_metric_text(source))}</td><td>{html.escape(version)}</td><td style='word-break:break-all'>{html.escape(sha)}</td></tr>"
             for (source, version, sha), names in provenance.items()
         )
@@ -1406,7 +1407,7 @@ def _html_document(content: dict[str, Any]) -> str:
 <head>
 <meta charset='utf-8'>
 <style>
-@page {{ size:A4; margin:18mm 16mm 18mm 16mm; {_page_mark_css(content.get('software_license'))}}}
+@page {{ size:A4; margin:18mm 16mm 18mm 16mm; {_page_mark_css(content.get('software_license'))}{_page_identity_css(content)}}}
 body {{ font-family: Arial, 'Noto Sans Arabic', sans-serif; color:#3E2A20; font-size:10pt; line-height:1.45; }}
 .brand {{ letter-spacing:.24em; font-size:9pt; color:#94605A; margin-bottom:2mm; }}
 .lab {{ border-bottom:2px solid #94605A; padding-bottom:3mm; margin-bottom:4mm; }} .lab-name {{ font-size:13pt; font-weight:600; }}
@@ -1480,10 +1481,25 @@ def _page_mark_css(mark: dict | None) -> str:
     text = mark_text(mark)
     if not text:
         return ""
+    return f'@bottom-left {{ content:{_css_text(text)}; {_PAGE_FONT} }} '
+
+
+_PAGE_FONT = 'font-family:Arial, "Noto Sans Arabic", sans-serif; font-size:7.5pt; color:#80695E;'
+
+
+def _css_text(text: str) -> str:
     # A CSS string inside a <style> element: characters that could end either of them are written as their code
     # (a blank ends the code).
-    safe = "".join(f"\\{ord(c):x} " if c in "\\\"'<>&{}" or not c.isprintable() else c for c in text)
-    return f'@bottom-left {{ content:"{safe}"; font-family:Arial, "Noto Sans Arabic", sans-serif; font-size:7.5pt; color:#80695E; }} '
+    return '"' + "".join(f"\\{ord(c):x} " if c in "\\\"'<>&{}" or not c.isprintable() else c for c in text) + '"'
+
+
+def _page_identity_css(content: dict[str, Any]) -> str:
+    """Whose report it is and which page of how many, on every page: printed pages get separated."""
+    patient = content.get("patient") or {}
+    parts = [patient.get("full_name"), patient.get("date_of_birth"), patient.get("medical_record_number"), content.get("case_identifier")]
+    who = " · ".join(str(p) for p in parts if p)
+    head = f"@top-right {{ content:{_css_text(who)}; {_PAGE_FONT} }} " if who else ""
+    return head + f'@bottom-right {{ content:counter(page) " / " counter(pages); direction:ltr; {_PAGE_FONT} }} '
 
 
 def render_html(content: dict[str, Any]) -> bytes:
