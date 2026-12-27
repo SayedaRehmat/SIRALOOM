@@ -50,10 +50,10 @@ export function CnvFacts({ data }: { data: CnvDetails }) {
         : <bdi dir="ltr">{(data.population.frequency * 100).toFixed(3)} % · {data.population.identifier}</bdi>}</strong></div>
     </div>
     {data.notes.map(n => <p className="notice" key={n}>{say(n)}</p>)}
-    {data.regions.length > 0 && <><h4>{t("cnv.regions")}</h4><table className="sl-table"><thead><tr><th>{t("cnv.region")}</th><th>{t("cnv.covered")}</th><th>{t("cnv.hi")}</th><th>{t("cnv.ts")}</th></tr></thead>
+    {data.regions.length > 0 && <><h4>{t("cnv.regions")}</h4><table className="sl-table cnv-table"><thead><tr><th>{t("cnv.region")}</th><th>{t("cnv.covered")}</th><th>{t("cnv.hi")}</th><th>{t("cnv.ts")}</th></tr></thead>
       <tbody>{data.regions.map(r => <tr key={r.identifier}><td><bdi>{r.name}</bdi> <small>{r.identifier}</small></td><td>{Math.round(r.covered * 100)} %</td><td>{score(r.haploinsufficiency)}</td><td>{score(r.triplosensitivity)}</td></tr>)}</tbody></table></>}
     <h4>{t("cnv.genes")} ({data.genes.length})</h4>
-    {genes.length > 0 && <table className="sl-table"><thead><tr><th>{t("review.gene")}</th><th>{t("cnv.part")}</th><th>{t("cnv.hi")}</th><th>{t("cnv.ts")}</th></tr></thead>
+    {genes.length > 0 && <table className="sl-table cnv-table"><thead><tr><th>{t("review.gene")}</th><th>{t("cnv.part")}</th><th>{t("cnv.hi")}</th><th>{t("cnv.ts")}</th></tr></thead>
       <tbody>{(all ? genes : genes.slice(0, 12)).map(g => <tr key={g.gene}><td><strong>{g.gene}</strong> <small dir="ltr">{g.transcript}</small></td>
         <td>{g.contained ? t("cnv.whole") : g.exons ? `${t("cnv.exon")} ${g.exons} / ${g.exon_count}` : t("cnv.intron")}</td><td>{score(g.haploinsufficiency)}</td><td>{score(g.triplosensitivity)}</td></tr>)}</tbody></table>}
     {genes.length > 12 && <button type="button" className="secondary small" onClick={() => setAll(!all)}>{t(all ? "cnv.fewer" : "cnv.all")}</button>}
@@ -87,7 +87,7 @@ export function CnvPoints({ analysisId, variantId, data, canEdit, onSaved }: { a
   return <details className="clinical-section" open><summary className="section-kicker">{t("cnv.points")}</summary>
     <div className="points-summary"><div className="points-head"><strong>{t("cnv.total")}: <bdi dir="ltr">{data.total.toFixed(2)}</bdi></strong><span className="badge neutral">{label(data.result)}</span></div>
       <p className="muted">{t("cnv.limits")}</p></div>
-    <table className="sl-table cnv-points"><thead><tr><th>{t("cnv.criterion")}</th><th>{t("cnv.meaning")}</th><th>{t("cnv.value")}</th><th>{t("cnv.basis")}</th>{editable && <th />}</tr></thead>
+    <table className="sl-table cnv-table"><thead><tr><th>{t("cnv.criterion")}</th><th>{t("cnv.meaning")}</th><th>{t("cnv.value")}</th><th>{t("cnv.basis")}</th>{editable && <th />}</tr></thead>
       <tbody>{rows.map(r => { const c = criterion(r.code), e = saved(r.code), fixed = c.low === c.high; return <tr key={r.code}>
         <td><strong>{r.code}</strong></td>
         <td>{say(c.text)}{e?.by === "PROPOSED" && <> <span className="badge neutral">{t("cnv.proposed")}</span></>}{e?.check && <> <span className="badge warning">{t("cnv.check")}</span></>}</td>

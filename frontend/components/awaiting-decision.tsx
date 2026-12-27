@@ -17,12 +17,14 @@ const afterColon = (v?: string | null) => (v ?? "").split(":").pop() ?? "";
 const short = (s: string) => (s.length > 12 ? `${s.slice(0, 10)}…(${s.length})` : s);
 
 export function VariantName({ v }: { v: Variant }) {
-  const { label } = useLanguage();
+  const { label, t } = useLanguage();
+  const copyNumber = Boolean(v.end_position);
   return (
     <div className="queue-main">
       <strong>{v.gene ?? "—"}{v.coding_change || v.protein_change ? ` · ${afterColon(v.coding_change)} ${v.protein_change ? `(${afterColon(v.protein_change)})` : ""}` : ""}</strong>
-      <small dir="ltr">{v.end_position ? `${v.chromosome}:${v.position}-${v.end_position} ${v.alternate}` : `${v.chromosome}:${v.position} ${short(v.reference)} → ${short(v.alternate)}`}</small>
-      {v.consequence && <small>{v.consequence.split(",").map(c => label(c.trim())).join(", ")}</small>}
+      <small dir="ltr">{copyNumber ? `${v.chromosome}:${v.position}-${v.end_position}` : `${v.chromosome}:${v.position} ${short(v.reference)} → ${short(v.alternate)}`}</small>
+      {copyNumber && <small>{t(v.alternate === "<DEL>" ? "cnv.loss" : "cnv.gain")}</small>}
+      {!copyNumber && v.consequence && <small>{v.consequence.split(",").map(c => label(c.trim())).join(", ")}</small>}
     </div>
   );
 }

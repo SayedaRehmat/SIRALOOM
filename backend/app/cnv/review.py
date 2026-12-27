@@ -54,7 +54,7 @@ def details(db, analysis: Analysis, variant_id: UUID) -> dict:
     score = points.score(kind, [(e["code"], e["points"]) for e in entries])
     return {
         "variant_id": str(variant_id), "kind": kind, "chromosome": variant.chromosome, "start": variant.position, "end": variant.end_position,
-        "gene": normalized.get("gene"), "hgvs_g": (normalized.get("hgvs") or {}).get("g"), **{k: v for k, v in (normalized.get("cnv") or {}).items()
+        "gene": (normalized.get("gene") or {}).get("symbol"), "hgvs_g": (normalized.get("hgvs") or {}).get("g"), **{k: v for k, v in (normalized.get("cnv") or {}).items()
                                                                                                if k not in {"kind", "chromosome", "start", "end", "proposals"}},
         "entries": [{**e, "counted": score.counted[e["code"]] / 100, "points": e["points"] / 100} for e in entries],
         "removed": [r.criterion for r in rows if r.state == "REJECTED"],

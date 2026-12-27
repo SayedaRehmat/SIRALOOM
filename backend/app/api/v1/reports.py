@@ -78,7 +78,7 @@ router = APIRouter(tags=["reports"])
 def name_variants(db: Session, errors: list[str]) -> list[str]:
     """The same reasons with the position of the variant instead of its internal number."""
     found = {UUID(value) for error in errors for value in re.findall(r"Variant ([0-9a-f-]{36})", error)}
-    names = {str(v.id): f"{v.chromosome}:{v.position} {v.reference}>{v.alternate}"
+    names = {str(v.id): _place(v)
              for v in db.scalars(select(Variant).where(Variant.id.in_(found)))} if found else {}
     named = [re.sub(r"(?<=Variant )[0-9a-f-]{36}", lambda m: names.get(m.group(), m.group()), error) for error in errors]
     return [f"{error} (Review tab, Confirmation)" if "confirmation" in error else error for error in named]
@@ -450,6 +450,12 @@ def evaluate_reportability(analysis_id: UUID, db: Session = Depends(get_db), pri
     db.commit()
     return {"analysis_id": str(analysis_id), "created": len(decisions), "decisions": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": d.status, "disposition": d.disposition, "reasons": d.reasons} for d in decisions]}
 
+def _place(variant) -> str:
+    if variant.end_position is not None:   # a variant that covers a stretch is named with its end
+        return f"{variant.chromosome}:{variant.position}-{variant.end_position} {variant.alternate}"
+    return f"{variant.chromosome}:{variant.position} {variant.reference}>{variant.alternate}"
+
+
 def _variant_summary(db: Session, analysis_id: UUID, variant_id: UUID, classification_id: UUID | None) -> dict:
     """Gene, HGVS and classification for display, so reviewers never decide on bare identifiers."""
     from backend.app.infrastructure.db.models import Annotation, Classification, Variant
@@ -463,7 +469,7 @@ def _variant_summary(db: Session, analysis_id: UUID, variant_id: UUID, classific
         "gene": (normalized.get("gene") or {}).get("symbol"),
         "hgvs_c": hgvs.get("c"), "hgvs_p": hgvs.get("p"),
         "consequence": normalized.get("effect"),
-        "position": f"{variant.chromosome}:{variant.position} {variant.reference}>{variant.alternate}" if variant else None,
+        "position": _place(variant) if variant else None,
         "classification": getattr(classification, "result", None),
     }
 

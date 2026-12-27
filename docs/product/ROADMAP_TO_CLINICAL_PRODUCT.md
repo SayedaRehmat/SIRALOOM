@@ -18,7 +18,7 @@ the validation package**, not "code exists".
 | Review, sign-out, audit, reanalysis | Yes | Yes, with signed PDF and audit trail | Yes |
 | Sample identity, contamination, QC | Yes | Sex check, trio check, genotype fingerprint, allele-balance screen, coverage | Unit + real-file tests |
 | LIMS/HL7/FHIR | Yes | Yes, with fuzzed inputs | Yes |
-| CNV / SV | Yes | Out of scope (stated in reports) | — |
+| CNV / SV | Yes | CNV: research preview, turned off ([details](COPY_NUMBER.md)); SV: out of scope (stated in reports) | — |
 | Self-hosted install, upgrade, backup | Cloud | Yes; incremental backups since 16 Dec | Lab-tested |
 
 ## 2. Work, in order (each item ends with lab evidence)

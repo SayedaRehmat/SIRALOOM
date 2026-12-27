@@ -1,7 +1,7 @@
 # Several kinds of variants in one case
 
-Status: foundation only. The one workflow of this version is `variant-v1` (SNV and indel). No copy-number,
-mitochondrial, repeat-expansion or structural interpretation exists yet, and nothing of this is visible to a user.
+Workflows: `variant-v1` (SNV and indel) and `cnv-v1` (copy number, turned off until a laboratory has validated it; see
+`docs/product/COPY_NUMBER.md`). Mitochondrial, repeat-expansion and balanced structural variants are not interpreted.
 
 Each kind of variant is a workflow of its own beside the SNV/indel workflow. A case can have one analysis of each kind;
 they are reviewed separately and stand together in one signed report.
@@ -30,11 +30,10 @@ A report about one analysis has the same content as before.
 1. Its workflow, entered in `WORKFLOWS`, and its module manifest with its own license feature.
 2. A table for its own details (for example copy number, breakpoint uncertainty, heteroplasmy).
 3. Its rules for the class. `acmg_*` tables hold criteria of the SNV/indel framework.
-4. Its wording in the report, FHIR and HL7: today a finding is printed as position, reference and alternate, **without the
-   end position**.
+4. Its wording in the report, FHIR and HL7 (for copy number: `backend/app/cnv/report.py`).
 5. The records the SNV/indel workflow sets aside (`STRUCTURAL_VARIANT_RECORDS`, `CNV_VARIANT_RECORDS`, ...) as input, and
    then the report sentence "were not interpreted" for those records.
-6. The choice on the report page. The API accepts further analyses; the page does not offer them yet.
+6. Its name in the choice on the report page (`frontend/components/joined-analyses.tsx`).
 7. A validation report before a laboratory can turn it on.
 
 ## Upgrade

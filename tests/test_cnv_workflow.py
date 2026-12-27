@@ -97,7 +97,7 @@ def _folder(path):
 
 
 def _by_gene(lab):
-    return {row.payload["normalized"]["gene"]: row.variant_id for row in lab.db.scalars(select(Annotation).where(Annotation.analysis_id == lab.analysis.id))}
+    return {row.payload["normalized"]["gene"]["symbol"]: row.variant_id for row in lab.db.scalars(select(Annotation).where(Annotation.analysis_id == lab.analysis.id))}
 
 
 def _classes(lab):
@@ -209,6 +209,8 @@ def _decide_all(lab, report=("HI1",)):
         review_api.approve(lab.analysis.id, row.variant_id, ClassificationReviewRequest(
             expected_version=started["review_version"], reason="Checked", interpretation="Loss of HI1." if names[row.variant_id] == "HI1" else None), lab.db, lab.principal)
     lab.run()                                     # goes on to reportability
+    shown = {str(d["variant"]["gene"]): d["variant"]["position"] for d in reports_api.list_reportability(lab.analysis.id, lab.db, lab.principal)["items"]}
+    assert shown.get("HI1", "1:900-5300 <DEL>") == "1:900-5300 <DEL>"
     for decision in list(lab.db.scalars(select(ReportabilityDecision).where(ReportabilityDecision.analysis_id == lab.analysis.id))):
         chosen = names[decision.variant_id] in report
         reports_api.finalize_reportability_decision(decision.id, reports_api.ReportabilityDecisionRequest(

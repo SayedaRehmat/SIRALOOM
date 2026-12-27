@@ -59,7 +59,6 @@ class Interval:
 @dataclass(frozen=True)
 class Gene(Interval):
     symbol: str = ""
-    hgnc: str | None = None
     transcript: str = ""
     strand: str = "+"
     exons: tuple[tuple[int, int], ...] = ()       # in the order of transcription
@@ -108,13 +107,14 @@ class GeneModel:
                     entry[row[2]].append((int(row[3]), int(row[4])))
         genes = []
         for key, entry in parts.items():
+            if not entry["CDS"] and key.startswith("NR_"):
+                continue    # RefSeq's name for a transcript that is not translated
             if entry["row"] is None or not entry["exon"] or not entry["CDS"]:
                 raise SourceError(f"{path.name}: transcript {key} is incomplete")
             chromosome, start, end, strand = entry["row"]
             given, forward = entry["given"], strand == "+"
-            hgnc = re.search(r"HGNC:\d+", " ".join(given.values()))
             genes.append(Gene(chromosome, start, end, symbol=given.get("gene_name") or given.get("gene") or given["gene_id"],
-                              hgnc=hgnc[0] if hgnc else None, transcript=entry["name"], strand=strand,
+                              transcript=entry["name"], strand=strand,
                               exons=tuple(sorted(entry["exon"], reverse=not forward)),
                               coding=tuple(sorted(_joined(entry["CDS"] + entry["stop_codon"]), reverse=not forward))))
         if not genes:
@@ -300,7 +300,8 @@ def _population_record(cells: list[str], chromosome: str, kind: str) -> Populati
     if not chosen:
         return None
     return PopulationCnv(*place, kind=kind, identifier=identifier, frequency=sum(float(shares[i]) for i in chosen),
-                         count=sum(int(numbers[i]) for i in chosen), number=_whole(people), counts_people=True)
+                         count=sum(int(numbers[i]) for i in chosen), number=_whole(people), counts_people=True,
+                         homozygotes=int(numbers[status.split(",").index("0")]) if "0" in status.split(",") else 0)
 
 
 def _whole(value: Any) -> int | None:

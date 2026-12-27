@@ -337,12 +337,28 @@
    "تقع نقطة انكسار في $1؛ ولم تثبت حساسيته للجرعة"
   ],
   [
+   "^(\\S+: \\S+% of (?:people|alleles) in gnomAD carry a (?:loss|gain) that covers this one)\\. Not counted: (.+) known for disease; check whether this change is harmless$",
+   "{1}. لم يُحتسب: $2 معروف بارتباطه بمرض؛ تحقق هل هذا التغير غير ضار"
+  ],
+  [
+   "^(\\S+: \\S+% of (?:people|alleles) in gnomAD carry a (?:loss|gain) that covers this one)\\. Not counted: both copies are missing in the patient, which is not frequent in gnomAD$",
+   "{1}. لم يُحتسب: النسختان مفقودتان لدى المريض، وهذا غير شائع في gnomAD"
+  ],
+  [
+   "^Both copies are missing: (.+)\\. The points are for the loss of one copy; look for a recessive disease of these genes$",
+   "النسختان مفقودتان: $1. النقاط محسوبة لفقد نسخة واحدة؛ ابحث عن مرض متنحٍ لهذه الجينات"
+  ],
+  [
+   "^(\\S+): only sequence outside its MANE Select transcript is affected$",
+   "$1: يتأثر فقط تسلسل خارج نسخته MANE Select"
+  ],
+  [
    "^(\\S+): (\\S+%) of (?:people|alleles) in gnomAD carry a (?:loss|gain) that covers this one$",
    "$1: تكرار $2 في gnomAD لتغير من النوع نفسه يغطي هذا التغير"
   ],
   [
-   "^(\\S+): gene associated with autosomal recessive phenotype; look for a variant on the other copy$",
-   "$1: جين مرتبط بمرض جسمي متنحٍ؛ ابحث عن متغير في النسخة الأخرى"
+   "^Genes of recessive diseases: (.+)\\. Look for a variant on the other copy$",
+   "جينات أمراض متنحية: $1. ابحث عن متغير في النسخة الأخرى"
   ],
   [
    "^(.+?) allows (\\S+) to (\\S+) points, not (\\S+)$",

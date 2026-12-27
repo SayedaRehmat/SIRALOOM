@@ -23,6 +23,10 @@ from backend.app.cnv.sources import (
 
 COMMON_FREQUENCY = 0.01     # "documented in >1% of the population" (Riggs 2020, Benign)
 POPULATION_COVERAGE = 0.8   # SIRALOOM's choice: how much of the call one population variant must cover
+# Genes in which a frequent change can still matter, although ClinGen's gene list does not name them: one missing copy is
+# tolerated and two cause disease, or a near-identical copy of the gene makes the frequencies unreliable (CBS). Genes that
+# ClinGen does name are treated the same. SIRALOOM's choice; about nine more calls to look at in a genome.
+FREQUENT_BUT_KNOWN_FOR_DISEASE = frozenset({"STRC", "OTOA", "SMN1", "NPHP1", "CBS"})
 LARGE_PART_OF_PROTEIN = 0.1  # ClinGen SVI PVS1 decision tree (Abou Tayoun 2018)
 
 
@@ -69,7 +73,7 @@ class Evaluation:
 
     @property
     def is_common(self) -> bool:
-        return any(p.code == "4O" for p in self.proposals)
+        return any(p.code == "4O" and p.points < 0 for p in self.proposals)
 
     @property
     def is_established(self) -> bool:
@@ -103,6 +107,9 @@ def evaluate(call: CnvCall, *, genes: GeneModel, dosage: DosageMap, population: 
     named = {p.gene.symbol for p in hit}
     for entry in dosage.overlapping_genes(call.chromosome, call.start, call.end):
         if entry.is_established(call.kind) and entry.name not in named:
+            if entry.name in genes.genes:
+                notes.append(f"{entry.name}: only sequence outside its MANE Select transcript is affected")
+                continue
             whole = call.start <= entry.start and entry.end <= call.end
             proposals.append(Proposal("2A" if whole else "2B", 100 if whole else 0, f"{'Contains the whole' if whole else 'Covers a part of the'} "
                                       f"{'haploinsufficient' if call.kind == LOSS else 'triplosensitive'} gene {entry.name} (position from ClinGen; "
@@ -111,12 +118,14 @@ def evaluate(call: CnvCall, *, genes: GeneModel, dosage: DosageMap, population: 
     code = gene_number_criterion(call.kind, len(hit))
     proposals.append(Proposal(code, {"3A": 0, "3B": 45, "3C": 90}[code],
                               f"{len(hit)} protein-coding gene(s) wholly or partly included (MANE Select)"))
-    common, best = _population(call, hit, population)
+    common, best = _population(call, hit, dosage, population)
     proposals += common
-    for part in hit:
-        entry = dosage.genes.get(part.gene.symbol)
-        if call.kind == LOSS and entry and entry.scores.get(LOSS) == RECESSIVE:
-            notes.append(f"{part.gene.symbol}: {SCORE_TEXT[RECESSIVE]}; look for a variant on the other copy")
+    recessive = sorted(p.gene.symbol for p in hit if p.exons and call.kind == LOSS and (
+        p.gene.symbol in FREQUENT_BUT_KNOWN_FOR_DISEASE or ((entry := dosage.genes.get(p.gene.symbol)) and entry.scores.get(LOSS) == RECESSIVE)))
+    if recessive:
+        notes.append(f"Genes of recessive diseases: {', '.join(recessive)}. Look for a variant on the other copy")
+    if call.kind == LOSS and call.zygosity == "HOMOZYGOUS_ALTERNATE" and (both := sorted(p.gene.symbol for p in hit if p.coding_bases)):
+        notes.insert(0, f"Both copies are missing: {', '.join(both[:20])}. The points are for the loss of one copy; look for a recessive disease of these genes")
     return Evaluation(_strongest_of_each(proposals), hit, [_region(r, call) for r in regions], best, notes)
 
 
@@ -149,7 +158,9 @@ def _regions_covered(call: CnvCall, regions: list[DosageEntry], word: str) -> li
         if share >= 1:
             found.append(Proposal("2A", 100, f"Contains the whole {word} region {_named(region)}", source="DOSAGE", record=region.identifier))
         else:
-            found.append(Proposal("2B", 0, f"Covers {share:.0%} of the {word} region {_named(region)}. If its known cause is inside, the points "
+            # Never "100%" for a part: the breakpoints of recurrent regions lie in repeats and are rarely called to the base.
+            shown = f"{share:.0%}" if share < 0.99 else f"{min(share, 0.999):.1%}"
+            found.append(Proposal("2B", 0, f"Covers {shown} of the {word} region {_named(region)}. If its known cause is inside, the points "
                                            "for a complete overlap can apply", check=True, source="DOSAGE", record=region.identifier))
     return found
 
@@ -263,7 +274,7 @@ def _gain_in_haploinsufficient_gene(part: AffectedGene, entry: DosageEntry) -> P
     return Proposal("2I", 0, f"Inside {name}: {exons}; no loss of function expected from the reading frame", True, "DOSAGE", record)
 
 
-def _population(call: CnvCall, hit: list[AffectedGene], records: list[PopulationCnv] | None) -> tuple[list[Proposal], PopulationCnv | None]:
+def _population(call: CnvCall, hit: list[AffectedGene], dosage: DosageMap, records: list[PopulationCnv] | None) -> tuple[list[Proposal], PopulationCnv | None]:
     """The most frequent population variant that covers most of the call and every coding exon it touches."""
     if records is None:
         return [], None
@@ -275,8 +286,23 @@ def _population(call: CnvCall, hit: list[AffectedGene], records: list[Population
     best = max(fitting, key=lambda r: (r.frequency, r.identifier))
     if best.frequency <= COMMON_FREQUENCY:
         return [], best
-    return [Proposal("4O", -100, f"{best.identifier}: {best.frequency:.2%} of {'people' if best.counts_people else 'alleles'} in gnomAD carry a "
-                                 f"{'loss' if call.kind == LOSS else 'gain'} that covers this one", source="POPULATION", record=best.identifier)], best
+    text = (f"{best.identifier}: {best.frequency:.2%} of {'people' if best.counts_people else 'alleles'} in gnomAD carry a "
+            f"{'loss' if call.kind == LOSS else 'gain'} that covers this one")
+    doubt = _frequent_but_not_harmless(call, hit, dosage, best)
+    return [Proposal("4O", 0 if doubt else -100, f"{text}. {doubt}" if doubt else text, bool(doubt), "POPULATION", best.identifier)], best
+
+
+def _frequent_but_not_harmless(call: CnvCall, hit: list[AffectedGene], dosage: DosageMap, best: PopulationCnv) -> str | None:
+    """A frequent change says that one is tolerated. It says nothing about two missing copies, or about a gene known for disease."""
+    known = sorted(p.gene.symbol for p in hit if p.exons and (p.gene.symbol in FREQUENT_BUT_KNOWN_FOR_DISEASE or (
+        (entry := dosage.genes.get(p.gene.symbol)) is not None and entry.scores.get(call.kind) != UNLIKELY)))
+    if known:
+        return f"Not counted: {', '.join(known)} known for disease; check whether this change is harmless"
+    if call.kind == LOSS and call.zygosity == "HOMOZYGOUS_ALTERNATE" and any(p.coding_bases for p in hit):
+        people = best.number if best.counts_people else (best.number or 0) / 2
+        if not people or (best.homozygotes or 0) / people <= COMMON_FREQUENCY:
+            return "Not counted: both copies are missing in the patient, which is not frequent in gnomAD"
+    return None
 
 
 def _strongest_of_each(proposals: list[Proposal]) -> list[Proposal]:

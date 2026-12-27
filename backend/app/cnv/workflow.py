@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 from collections import Counter
 from datetime import datetime, timezone
@@ -17,7 +18,7 @@ from sqlalchemy import delete, select
 
 from backend.app.cnv import points
 from backend.app.cnv.calls import CnvCall, read_calls
-from backend.app.cnv.evaluate import COMMON_FREQUENCY, Evaluation, evaluate
+from backend.app.cnv.evaluate import COMMON_FREQUENCY, FREQUENT_BUT_KNOWN_FOR_DISEASE, Evaluation, evaluate
 from backend.app.cnv.knowledge import Knowledge, load
 from backend.app.cnv.scope import in_panel
 from backend.app.cnv.sources import SourceError
@@ -54,15 +55,18 @@ def hgvs(call: CnvCall) -> str:
     return f"{REFSEQ[call.chromosome]}.{REFSEQ_38[call.chromosome]}:g.{call.start}_{call.end}{'del' if call.kind == points.LOSS else 'dup'}"
 
 
-def gene_text(found: Evaluation) -> str | None:
-    """The gene that matters most, and how many more."""
-    if not found.genes:
-        return found.regions[0]["name"] if found.regions else None
-    named = {p.record for p in found.proposals if p.points > 0}
-    first = next((a.gene.symbol for a in found.genes if a.gene.symbol in named or any(a.gene.symbol in p.reason.split() for p in found.proposals
-                                                                                      if p.points > 0 and p.source == "DOSAGE")), None)
-    first = first or next((a.gene.symbol for a in found.genes if a.coding_bases), found.genes[0].gene.symbol)
-    return first if len(found.genes) == 1 else f"{first} + {len(found.genes) - 1}"
+def display_name(found: Evaluation) -> str | None:
+    """What a person calls the change: the known region, else the gene that matters most and how many more."""
+    strongest = max((p for p in found.proposals if p.code.startswith("2") and p.points > 0), key=lambda p: p.points, default=None)
+    region = next((r["name"] for r in found.regions if strongest and r["identifier"] == strongest.record), None)
+    if region or not found.genes:
+        region = region or (found.regions[0]["name"] if found.regions else None)
+        return region and re.sub(r"(\bregion)\b.*", r"\1", region)
+    genes = [a.gene.symbol for a in sorted(found.genes, key=lambda a: not a.coding_bases)]
+    # The strongest criterion names its gene; else a gene known for disease comes first.
+    first = next((g for g in genes if strongest and g in re.findall(r"[\w-]+", strongest.reason)), None) or next(
+        (g for g in genes if g in FREQUENT_BUT_KNOWN_FOR_DISEASE), genes[0])
+    return first if len(genes) == 1 else f"{first} + {len(genes) - 1}"
 
 
 def candidate_reason(found: Evaluation) -> str:
@@ -212,7 +216,7 @@ def _store(db, analysis: Analysis, calls: dict[str, CnvCall], found: dict[str, E
             resource_id=source.resource_id, resource_name=source.name, resource_version=source.version,
             sample_call=genotypes[key], scope_facts={"cnv": reason, "genes": [g["gene"] for g in genes]},
             payload={"normalized": {
-                "gene": gene_text(evaluation), "gene_symbol": gene_text(evaluation), "hgvs": {"g": hgvs(call)},
+                "gene": {"symbol": display_name(evaluation)}, "hgvs": {"g": hgvs(call)},
                 "effect": "transcript_ablation" if call.kind == points.LOSS and any(a.coding_bases for a in evaluation.genes)
                 else "copy_number_loss" if call.kind == points.LOSS else "copy_number_gain",
                 "cnv": {**call.as_dict(), "genes": genes, "regions": evaluation.regions, "notes": evaluation.notes,

@@ -69,7 +69,7 @@ def list_calls(analysis_id: UUID, limit: int = Query(default=200, ge=1, le=1000)
         cnv = (normalized or {}).get("cnv") or {}
         reason = str((facts or {}).get("cnv") or "CANDIDATE")
         items.append({"variant_id": str(variant.id), "kind": review.kind_of(variant), "chromosome": variant.chromosome, "start": variant.position,
-                      "end": variant.end_position, "length": cnv.get("length"), "copy_number": cnv.get("copy_number"), "gene": (normalized or {}).get("gene"),
+                      "end": variant.end_position, "length": cnv.get("length"), "copy_number": cnv.get("copy_number"), "gene": ((normalized or {}).get("gene") or {}).get("symbol"),
                       "gene_count": len(cnv.get("genes") or []), "population_frequency": (cnv.get("population") or {}).get("frequency"),
                       "decision": "CANDIDATE" if variant.id in scope.variant_ids else "OUTSIDE_PANEL" if reason == "CANDIDATE" else reason})
     return {"analysis_id": str(analysis.id), "total": db.scalar(select(func.count()).select_from(Annotation).where(Annotation.analysis_id == analysis.id)),

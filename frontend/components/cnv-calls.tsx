@@ -26,7 +26,7 @@ export function CnvCalls({ analysisId, refreshKey, selectedId, onSelect }: { ana
     {error && <div className="notice error-notice" role="alert">{error}</div>}
     {data && <div className="table-scroll"><table className="sl-table"><thead><tr><th>{t("cnv.place")}</th><th>{t("cnv.change")}</th><th>{t("review.gene")}</th><th>{t("cnv.population")}</th><th>{t("cnv.decision")}</th></tr></thead>
       <tbody>{data.items.map(i => <tr key={i.variant_id} aria-selected={i.variant_id === selectedId}>
-        <td><button type="button" className="link" onClick={() => onSelect(i.variant_id)}><bdi dir="ltr">{i.chromosome}:{i.start.toLocaleString("en")}-{i.end.toLocaleString("en")}</bdi></button> <small dir="ltr">{cnvSize(i.length)}</small></td>
+        <td><button type="button" className="secondary small" onClick={() => onSelect(i.variant_id)}><bdi dir="ltr">{i.chromosome}:{i.start.toLocaleString("en")}-{i.end.toLocaleString("en")}</bdi></button> <small dir="ltr">{cnvSize(i.length)}</small></td>
         <td>{t(i.kind === "LOSS" ? "cnv.loss" : "cnv.gain")}{i.copy_number != null ? ` (${i.copy_number})` : ""}</td><td><bdi dir="ltr">{i.gene ?? "—"}</bdi></td>
         <td>{i.population_frequency == null ? "—" : <bdi dir="ltr">{(i.population_frequency * 100).toFixed(3)} %</bdi>}</td><td>{t(`cnv.decision.${i.decision}` as never)}</td></tr>)}</tbody></table></div>}
     {data && data.total > PAGE && <div className="actions-row"><button type="button" className="secondary" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - PAGE))}>‹</button>

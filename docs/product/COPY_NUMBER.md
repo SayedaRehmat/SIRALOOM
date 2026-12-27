@@ -1,0 +1,60 @@
+# Copy-number variants (losses and gains)
+
+Status: research preview, **turned off** in every installation. Not part of the 1.0.0 package.
+
+## What it does
+
+1. Reads the copy-number calls of the laboratory's caller from a VCF (GRCh38). It does not detect them itself.
+2. Compares each call with the genes (MANE), ClinGen dosage sensitivity and gnomAD-SV.
+3. Proposes points by ACMG/ClinGen 2020 (PMID 31690835): sections 1 to 3 and common population variation (4O).
+4. The reviewer adds the points for published cases (4A-4N), predictors (2H) and the family (section 5), each with its
+   basis. The class follows from the sum. A person approves it, as for every other variant.
+5. The report can hold this analysis alone or together with the SNV/indel analysis of the same case.
+
+## Turning it on
+
+1. Copy the files to the references folder and install them on the page Reference data:
+
+| Source | Files | Needed |
+|---|---|---|
+| MANE | `MANE.GRCh38.v….ensembl_genomic.gtf.gz` | Yes |
+| ClinGen dosage sensitivity | `ClinGen_gene_curation_list_GRCh38.tsv` and `ClinGen_region_curation_list_GRCh38.tsv` | Yes |
+| gnomAD-SV | `gnomad.v4.1.sv.sites.vcf.gz` and `.tbi` | Recommended; without it common changes stay in the list |
+
+2. Validate it with the laboratory's own caller and samples with a known result.
+3. The laboratory director turns it on: Settings, Interpretation, Copy-number interpretation. The place where the validation
+   is documented must be named.
+4. When a case is analyzed, choose "Copy-number variants" under "What is analyzed".
+
+The license must include the module `germline-cnv-interpretation`.
+
+## Which files are read
+
+Symbolic records `<DEL>`, `<DUP>` and `<CNV>` with an end, a genotype and, when the caller gives it, the copy number. Tried
+with records in the form of DRAGEN and GATK gCNV (full intake) and of Manta (reader only); **not yet with files from
+real patients**. A file whose samples have no genotype field (GT) is refused at intake. Calls the caller marked with a filter
+are not assessed; the report says how many.
+
+## Choices a medical geneticist must approve
+
+| Choice | Now | From |
+|---|---|---|
+| Common in the population | more than 1 % | Riggs 2020 |
+| How much of the call one population variant must cover | 80 %, and every coding exon the call touches | SIRALOOM |
+| Frequent, but not counted as harmless | genes ClinGen lists, and *STRC, OTOA, SMN1, NPHP1, CBS* | SIRALOOM |
+| Deletion inside one gene (2E) | PVS1: 0.90 frame lost and decay expected; 0.45 more than 10 % of the protein; 0.30 less | Riggs 2020, Abou Tayoun 2018 |
+| Duplication inside one gene (2I) | 0.45 when the frame would be lost in tandem, else 0 | Riggs 2020, Abou Tayoun 2018 |
+| Several criteria of section 2 | only the strongest pathogenic one counts | SIRALOOM |
+| Part of a known region (2B) | 0 points, with the covered share; the reviewer decides | Riggs 2020 |
+| Listed for a decision | touches an exon, or a region with some evidence, and is not common | SIRALOOM |
+
+## Limits
+
+- GRCh38 only. No balanced rearrangements, mosaic changes or mitochondrial variants.
+- MANE has no transcript for a few genes, *SHANK3* among them. Then the position given by ClinGen is used, and a partial
+  overlap is left to the reviewer.
+- A loss on one copy together with an SNV on the other is only pointed out for genes known for recessive disease; the
+  two analyses are not combined automatically yet.
+- The pseudoautosomal regions of X and Y are not treated separately.
+
+First comparison with ClinVar: [`CNV_CONCORDANCE_2026-12-27.md`](../validation/CNV_CONCORDANCE_2026-12-27.md).

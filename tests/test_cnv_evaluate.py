@@ -71,7 +71,7 @@ def test_a_gene_that_only_clingen_names_is_not_overlooked(data):
 
 def test_a_recessive_gene_points_to_the_other_copy(data):
     found, _ = _run(data, "LOSS", "2", 5000, 5400)
-    assert "other copy" in found.notes[0] and not any(p.code.startswith("2") for p in found.proposals)
+    assert found.notes == ["Genes of recessive diseases: REC. Look for a variant on the other copy"] and not any(p.code.startswith("2") for p in found.proposals)
 
 
 def _population(start, end, frequency):
@@ -85,6 +85,23 @@ def test_only_a_population_variant_that_covers_the_call_and_its_coding_sequence_
     found, _ = _run(data, "LOSS", "2", 1000, 1400, [_population(900, 1500, 0.005)])
     assert found.population.frequency == 0.005
     assert _run(data, "LOSS", "2", 1000, 1400, [])[0].population is None
+
+
+def test_a_frequent_loss_is_not_harmless_when_both_copies_or_a_recessive_gene_are_lost(data):
+    """The loss of STRC is carried by more than 1 % of people; on both copies it causes deafness (found with ClinVar)."""
+    from dataclasses import replace
+
+    often = PopulationCnv("2", 4900, 5500, "LOSS", "P2", 0.02, 20, 1000, 0)
+    found, points = _run(data, "LOSS", "2", 5000, 5400, [often])
+    assert points["4O"] == 0 and not found.is_common and "REC known for disease" in next(p.reason for p in found.proposals if p.code == "4O")
+    both = replace(_call("LOSS", "2", 1000, 1400), zygosity="HOMOZYGOUS_ALTERNATE")
+
+    def points_with(homozygotes):
+        often = PopulationCnv("2", 900, 1500, "LOSS", "P1", 0.3, 300, 1000, homozygotes)
+        return {p.code: p.points for p in evaluate(both, genes=data[0], dosage=data[1], population=[often]).proposals}["4O"]
+
+    assert evaluate(both, genes=data[0], dosage=data[1], population=None).notes[0].startswith("Both copies are missing: PLAIN.")
+    assert points_with(1) == 0 and points_with(60) == -100
 
 
 def test_records_of_gnomad_sv():

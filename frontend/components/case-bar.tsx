@@ -18,7 +18,7 @@ export function CaseBar() {
   const router = useRouter();
   const [caseId, setCaseId] = useState("");
   const [identifier, setIdentifier] = useState("");
-  const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string; archive?: { status?: string } | null; clinical_changes?: string[]; gene_panel?: { names: string[]; gene_count: number } | null }>>([]);
+  const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; workflow_id?: string; analysis_version?: number; status?: string; created_at?: string; archive?: { status?: string } | null; clinical_changes?: string[]; gene_panel?: { names: string[]; gene_count: number } | null }>>([]);
   const [role, setRole] = useState("");
   const [priority, setPriority] = useState("ROUTINE");
   const [cancelled, setCancelled] = useState<{ at?: string; reason?: string | null } | null>(null);
@@ -136,7 +136,7 @@ export function CaseBar() {
         <span className="case-bar-sep">/</span>
         <strong dir="ltr">{identifier || caseId.slice(0, 8)}</strong>
         {analyses.length > 0 && <select className="case-bar-analysis" aria-label={t("caseTabs.analysisVersion")} value={analysisId} onChange={(e) => { window.localStorage.setItem("siraloom.analysis_id", e.target.value); window.location.reload(); }}>
-          {analyses.map((a, i) => <option key={a.analysis_id} value={a.analysis_id}>{t("caseTabs.analysisVersion")} {analyses.length - i} · {label(a.status)}{a.created_at ? ` · ${new Date(a.created_at).toLocaleDateString(uiLocale(), { day: "numeric", month: "short" })} ${new Date(a.created_at).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" })}` : ""}</option>)}
+          {analyses.map((a, i) => <option key={a.analysis_id} value={a.analysis_id}>{t("caseTabs.analysisVersion")} {analyses.length - i} · {a.workflow_id === "cnv-v1" ? `${t("cnv.kindCnv")} · ` : ""}{label(a.status)}{a.created_at ? ` · ${new Date(a.created_at).toLocaleDateString(uiLocale(), { day: "numeric", month: "short" })} ${new Date(a.created_at).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" })}` : ""}</option>)}
         </select>}
         <button type="button" className="case-bar-action" aria-pressed={priority === "URGENT"} data-urgent={priority === "URGENT"} disabled={!canGenerateOrEvaluateReports(role)} onClick={changePriority} title={t("caseTabs.priorityHelp")}>{priority === "URGENT" ? t("caseTabs.urgent") : t("caseTabs.markUrgent")}</button>
         {place !== null && <span className="case-bar-note">{t("caseTabs.queuePlace")} {place}</span>}
