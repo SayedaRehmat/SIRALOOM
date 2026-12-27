@@ -25,6 +25,14 @@ from backend.app.infrastructure.db.models import (
     Report,
     User,
 )
+from backend.app.reporting.joined import (
+    JoinedReportError,
+    joined_ids,
+    lock_analyses,
+    lost_with_replacement,
+    replacement_refused,
+    view_of,
+)
 from backend.app.reporting.service import (
     REPORT_STATUS_FINAL,
     REPORT_STATUS_SUPERSEDED,
@@ -32,6 +40,7 @@ from backend.app.reporting.service import (
     confirmation_snapshot,
     datetime_snapshot,
     final_report_eligibility,
+    joined_report_errors,
     render_pdf,
     technical_quality_snapshot,
 )
@@ -57,6 +66,7 @@ def _verify_report_source_snapshot(db: Session, report: Report, content: dict) -
             report.language,
             report_type=report.report_type,
             include_full_evidence=include_full_evidence,
+            **({"joined": [db.get(Analysis, i) for i in joined_ids(content)]} if joined_ids(content) else {}),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise ReportFinalizationError(
@@ -78,9 +88,10 @@ def _verify_report_source_snapshot(db: Session, report: Report, content: dict) -
         projection["report_version"] = report.report_version
         # The report is rendered before its own draft PDF is stored. Seeded and
         # migrated drafts can include it, so omit only this report's own artifact.
-        artifact_manifest = projection.get("artifact_manifest")
-        if isinstance(artifact_manifest, list):
-            projection["artifact_manifest"] = [
+        def source_files(artifact_manifest):
+            if not isinstance(artifact_manifest, list):
+                return artifact_manifest
+            return [
                 artifact
                 for artifact in artifact_manifest
                 if not isinstance(artifact, dict)
@@ -90,6 +101,14 @@ def _verify_report_source_snapshot(db: Session, report: Report, content: dict) -
                     # outputs, not source data: a new draft must not invalidate this one.
                     and not str(artifact.get("type") or "").startswith("REPORT_")
                 )
+            ]
+
+        if "artifact_manifest" in projection:
+            projection["artifact_manifest"] = source_files(projection["artifact_manifest"])
+        if projection.get("joined_analyses"):
+            projection["joined_analyses"] = [
+                {**part, "artifact_manifest": source_files(part.get("artifact_manifest"))}
+                for part in projection["joined_analyses"]
             ]
         return projection
 
@@ -106,13 +125,23 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
         raise ReportFinalizationError(
             "Report draft artifact is missing, has invalid lineage, or no longer matches its content"
         )
+    for analysis_id in [report.analysis_id, *joined_ids(content)]:
+        _verify_analysis_snapshot(db, report, analysis_id, view_of(content, analysis_id))
+    # Specific decision checks above provide actionable errors for changed
+    # classifications, evidence, QC, reportability, confirmation and secondary
+    # findings. This final comparison covers the other rendered source data.
+    _verify_report_source_snapshot(db, report, content)
+
+
+def _verify_analysis_snapshot(db: Session, report: Report, analysis_id: UUID, content: dict) -> None:
+    """The decisions of one analysis of the report; ``content`` holds only what belongs to it."""
     quality_snapshot = content.get("technical_quality")
     if report.report_type == "CLINICAL_INTERPRETATION":
         if not isinstance(quality_snapshot, dict):
             raise ReportFinalizationError(
                 "Clinical report snapshot is missing technical QC assessment identity"
             )
-        current_quality = technical_quality_snapshot(db, report.analysis_id)
+        current_quality = technical_quality_snapshot(db, analysis_id)
         if current_quality != quality_snapshot:
             raise ReportFinalizationError(
                 "Technical QC assessment changed after report draft generation"
@@ -129,7 +158,7 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
     latest_cls_rows = list(
         db.scalars(
             select(Classification)
-            .where(Classification.analysis_id == report.analysis_id)
+            .where(Classification.analysis_id == analysis_id)
             .order_by(Classification.variant_id, Classification.version.desc())
         )
     )
@@ -153,7 +182,7 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
         cls = db.scalar(
             select(Classification).where(
                 Classification.id == UUID(str(classification_id)),
-                Classification.analysis_id == report.analysis_id,
+                Classification.analysis_id == analysis_id,
                 Classification.variant_id == variant_id,
             )
         )
@@ -223,7 +252,7 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
             assessment = db.scalar(
                 select(ACMGAssessment).where(
                     ACMGAssessment.id == assessment_uuid,
-                    ACMGAssessment.analysis_id == report.analysis_id,
+                    ACMGAssessment.analysis_id == analysis_id,
                     ACMGAssessment.variant_id == variant_id,
                 )
             )
@@ -269,7 +298,7 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
                 evidence = db.scalar(
                     select(Evidence).where(
                         Evidence.id == evidence_uuid,
-                        Evidence.analysis_id == report.analysis_id,
+                        Evidence.analysis_id == analysis_id,
                         Evidence.variant_id == variant_id,
                     )
                 )
@@ -306,14 +335,14 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
         decision = db.scalar(
             select(ReportabilityDecision).where(
                 ReportabilityDecision.id == UUID(str(decision_id)),
-                ReportabilityDecision.analysis_id == report.analysis_id,
+                ReportabilityDecision.analysis_id == analysis_id,
                 ReportabilityDecision.variant_id == variant_id,
             )
         )
         latest_decision = db.scalar(
             select(ReportabilityDecision)
             .where(
-                ReportabilityDecision.analysis_id == report.analysis_id,
+                ReportabilityDecision.analysis_id == analysis_id,
                 ReportabilityDecision.variant_id == variant_id,
             )
             .order_by(ReportabilityDecision.version.desc())
@@ -356,7 +385,7 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
         latest_confirmation = db.scalar(
             select(ConfirmationRecord)
             .where(
-                ConfirmationRecord.analysis_id == report.analysis_id,
+                ConfirmationRecord.analysis_id == analysis_id,
                 ConfirmationRecord.variant_id == variant_id,
             )
             .order_by(ConfirmationRecord.version.desc())
@@ -384,7 +413,7 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
             confirmation = db.scalar(
                 select(ConfirmationRecord).where(
                     ConfirmationRecord.id == confirmation_id,
-                    ConfirmationRecord.analysis_id == report.analysis_id,
+                    ConfirmationRecord.analysis_id == analysis_id,
                     ConfirmationRecord.variant_id == variant_id,
                 )
             )
@@ -421,14 +450,14 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
         decision = db.scalar(
             select(SecondaryFindingDecision).where(
                 SecondaryFindingDecision.id == decision_uuid,
-                SecondaryFindingDecision.analysis_id == report.analysis_id,
+                SecondaryFindingDecision.analysis_id == analysis_id,
                 SecondaryFindingDecision.variant_id == variant_id,
             )
         )
         latest_secondary = db.scalar(
             select(SecondaryFindingDecision)
             .where(
-                SecondaryFindingDecision.analysis_id == report.analysis_id,
+                SecondaryFindingDecision.analysis_id == analysis_id,
                 SecondaryFindingDecision.variant_id == variant_id,
             )
             .order_by(SecondaryFindingDecision.version.desc())
@@ -466,7 +495,7 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
     latest_secondary_rows = list(
         db.scalars(
             select(SecondaryFindingDecision)
-            .where(SecondaryFindingDecision.analysis_id == report.analysis_id)
+            .where(SecondaryFindingDecision.analysis_id == analysis_id)
             .order_by(SecondaryFindingDecision.variant_id, SecondaryFindingDecision.version.desc())
         )
     )
@@ -492,7 +521,7 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
             (decision := db.scalar(
                 select(ReportabilityDecision)
                 .where(
-                    ReportabilityDecision.analysis_id == report.analysis_id,
+                    ReportabilityDecision.analysis_id == analysis_id,
                     ReportabilityDecision.variant_id == variant_id,
                 )
                 .order_by(ReportabilityDecision.version.desc())
@@ -506,12 +535,6 @@ def _verify_report_snapshot(db: Session, report: Report) -> None:
         raise ReportFinalizationError(
             "Report snapshot no longer matches the current finalized reportability set"
         )
-
-    # Specific decision checks above provide actionable errors for changed
-    # classifications, evidence, QC, reportability, confirmation and secondary
-    # findings. This final comparison covers the other rendered source data.
-    _verify_report_source_snapshot(db, report, content)
-
 
 
 def _persist_pdf_artifact(
@@ -579,6 +602,12 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
     # Decision writers serialize on Analysis. Take the same lock before reading
     # classification, reportability, and evidence snapshots so a sign-out cannot
     # approve a draft assembled while a clinical decision is changing.
+    further = joined_ids(report.content_json)
+    try:
+        locked = lock_analyses(db, [report.analysis_id, *further]) if further else {}
+    except JoinedReportError as exc:
+        raise ReportFinalizationError("Report analysis not found") from exc
+    joined = [locked[i] for i in further]
     analysis = db.get(Analysis, report.analysis_id, with_for_update=True)
     if analysis is None or analysis.case_id != report.case_id:
         raise ReportFinalizationError("Report analysis not found")
@@ -632,6 +661,10 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
             f"newer finalized version {prior.report_version}."
         )
 
+    lost = lost_with_replacement(db, prior, [analysis, *joined])
+    if lost:
+        raise ReportFinalizationError(replacement_refused(lost))
+
     approver = db.get(User, approver_id)
     if (
         approver is None
@@ -643,10 +676,11 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
             "An active, organization-bound signatory with a display name is required"
         )
 
-    eligible, errors = final_report_eligibility(
+    _, errors = final_report_eligibility(
         db, analysis_id=report.analysis_id, report_type=report.report_type
     )
-    if not eligible:
+    errors = [*errors, *joined_report_errors(db, joined, report.report_type)]
+    if errors:
         raise ReportFinalizationError("; ".join(errors))
     if not report.artifact_id:
         raise ReportFinalizationError("Report has no immutable draft artifact to approve")
@@ -758,8 +792,15 @@ def finalize_report(db: Session, *, report_id: UUID, approver_id: UUID, reason: 
             "signed_report": True,
             "signed_artifact_id": str(signed_artifact.id),
             "signed_sha256": signed_artifact.sha256,
+            **({"joined_analysis_ids": [str(i) for i in further]} if further else {}),
         },
     )
+    for other in joined:  # so the history of that analysis also says that its report is signed
+        AuditService(db).record(
+            event_type="REPORT_APPROVED", case_id=report.case_id, analysis_id=other.id, actor_type="HUMAN",
+            actor_id=str(approver_id), subject_type="REPORT", subject_id=str(report.id), operation="APPROVE",
+            reason=reason.strip(), payload={"signed_report": True, "report_of_analysis_id": str(report.analysis_id)},
+        )
     _queue_lims_result(db, report, approver_id)
     db.flush()
     return report

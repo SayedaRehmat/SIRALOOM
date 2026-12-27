@@ -68,6 +68,9 @@ TEXTS = {
     "Variant caller declared in the delivered file:": "برنامج استدعاء المتغيرات المذكور في الملف المسلَّم:",
     "SIRALOOM Germline Variant Interpretation (SNV/INDEL from VCF). The product's analytical scope is fixed to SNV and INDEL; the report records the exact reference, resource, and workflow versions used.":
         "تفسير المتغيرات الوراثية بواسطة SIRALOOM (متغيرات SNV وINDEL من ملف VCF). يقتصر نطاق المنتج على SNV وINDEL؛ ويسجل التقرير الإصدارات الدقيقة للجينوم المرجعي والمصادر وسير العمل.",
+    "SNV and INDEL from VCF. The report records the exact reference, resource, and workflow versions used.":
+        "متغيرات SNV وINDEL من ملف VCF. يسجل التقرير الإصدارات الدقيقة للجينوم المرجعي والمصادر وسير العمل المستخدمة.",
+    "Further analyses in this report": "تحاليل أخرى في هذا التقرير", "SNV and indel interpretation": "تفسير متغيرات SNV وindel",
     "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
     "Phenotype ontology": "مصطلحات الأعراض", "Reference package": "الجينوم المرجعي", "Toolchain": "أدوات المعالجة", "Workflow": "سير العمل",
@@ -117,6 +120,18 @@ _RECORDS = {
 }
 
 
+_KINDS = {"SNV": "SNV", "INDEL": "INDEL", "CNV": "تغيرات عدد النسخ", "structural variant": "المتغيرات البنيوية",
+          "mitochondrial": "متغيرات الميتوكوندريا", "repeat-expansion": "تمدد التكرارات"}
+
+
+def _kinds(text: str) -> str:
+    return "، ".join(_KINDS.get(k, k) for k in re.split(r", | and ", text))
+
+
+def _analyses(text: str) -> str:
+    return "، ".join(TEXTS.get(name, name) for name in text.split(", "))
+
+
 def _records(text: str) -> str:
     """'3 structural variant record(s), 12 mitochondrial record(s)' with the number behind each kind."""
     shown = []
@@ -154,6 +169,7 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (r"(.+): class changed from (.+) to (.+)",
      lambda m: f"{m[1]}: تغيّر التصنيف من «{_CLASS_WORDS.get(m[2].lower(), m[2])}» إلى «{_CLASS_WORDS.get(m[3].lower(), m[3])}»"),
     (r"(.+): associated condition changed", lambda m: f"{m[1]}: تغيّر المرض المرتبط"),
+    (r"Analyses included: (.+) \(before: (.+)\)", lambda m: f"التحاليل المشمولة: {_analyses(m[1])} (سابقًا: {_analyses(m[2])})"),
     (r"(.+): version (\S+) \(before: (\S+)\)", lambda m: f"{m[1]}: الإصدار {m[2]} (سابقًا: {m[3]})"),
     (rf"({_TIME})", lambda m: _time(m[1])),
     (r"(.+) \((\S+; )?(Autosomal dominant|Autosomal recessive|X-linked|Mitochondrial)\)", lambda m: f"{m[1]} ({m[2] or ''}{_INHERITANCE[m[3]]})"),
@@ -169,6 +185,9 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"Kinds of variants analyzed for this report: ([^.]+)\.", lambda m: f"أنواع المتغيرات التي حُللت لهذا التقرير: {_kinds(m[1])}."),
+    (r"Not analyzed, which does not mean that they are absent: ([^.]+)\.",
+     lambda m: f"أنواع لم تُحلَّل، ولا يعني ذلك غيابها: {_kinds(m[1])}."),
     (r"SIRALOOM starts from VCF and does not perform primary sequencing, alignment, or variant calling\.",
      "يبدأ SIRALOOM من ملف VCF ولا يجري التسلسل أو المحاذاة أو استدعاء المتغيرات."),
     (r"CNV, structural variant, mitochondrial, and repeat-expansion classes are outside this product's scope and are not analyzed or excluded as absent\.",

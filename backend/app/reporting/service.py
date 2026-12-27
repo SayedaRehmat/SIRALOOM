@@ -5,6 +5,7 @@ import hashlib
 import html
 import json
 import tempfile
+from collections.abc import Sequence
 from datetime import UTC, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.platform.workflows import SMALL_VARIANT_WORKFLOW, recorded_workflow
+from backend.app.reporting import joined as joined_report
 from backend.app.reporting.revision import readable_time, report_revision, revision_html
 from backend.app.auth.authorization import get_analysis_variant
 from backend.app.domain.annotation_provenance import annotation_provenance_snapshot
@@ -103,6 +106,12 @@ def confirmation_snapshot(confirmation: ConfirmationRecord | None) -> dict[str, 
         "reviewed_by": str(confirmation.reviewed_by) if confirmation.reviewed_by else None,
         "reviewed_at": datetime_snapshot(confirmation.reviewed_at),
     }
+
+
+def joined_report_errors(db: Session, joined: Sequence[Analysis], report_type: str) -> list[str]:
+    """Every further analysis of a report must be ready by itself; the reason names the analysis."""
+    return [f"{recorded_workflow(other.workflow_id).name}: {error}" for other in joined
+            for error in final_report_eligibility(db, analysis_id=other.id, report_type=report_type)[1]]
 
 
 def _utc_now() -> datetime:
@@ -851,7 +860,8 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
     return "".join(parts)
 
 
-def build_report_content(db: Session, analysis: Analysis, language: str, *, report_type: str = "CLINICAL_INTERPRETATION", include_full_evidence: bool = False) -> dict[str, Any]:
+def build_report_content(db: Session, analysis: Analysis, language: str, *, report_type: str = "CLINICAL_INTERPRETATION", include_full_evidence: bool = False,
+                         joined: Sequence[Analysis] = ()) -> dict[str, Any]:
     if language not in {"en", "ar", "bilingual"}:
         raise ValueError("Unsupported report language")
 
@@ -1210,8 +1220,58 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         },
         "generated_at": _utc_now().isoformat(),
     }
+    workflow = recorded_workflow(analysis.workflow_id)
+    if workflow is not SMALL_VARIANT_WORKFLOW:
+        content["product_scope"] = joined_report.product_scope([workflow], content["product_scope"]["excluded_record_types"])
+        content["methodology"] = workflow.methodology
+        content["limitations"] = (workflow.limitations + _moved_build_disclosure(db, analysis) + _set_aside_disclosure(db, analysis.id)
+                                  + _excluded_record_disclosure(db, analysis.id))
+    if joined:
+        joined_report.check_joinable(analysis, joined)
+        content = joined_report.join(content, analysis, [(other, build_report_content(
+            db, other, language, report_type=report_type, include_full_evidence=include_full_evidence)) for other in joined])
     revision = report_revision(db, case_id=case.id, report_type=report_type, content=content)
     return {**content, "revision": revision} if revision else content
+
+
+def _quality_html(quality: Any) -> str:
+    if isinstance(quality, dict):
+        no_rule_row = "<tr><td colspan='4'>No rules evaluated</td></tr>"
+        no_observation_row = "<tr><td colspan='4'>No observation provenance recorded</td></tr>"
+        rule_rows = "".join(
+            "<tr>"
+            f"<td>{html.escape(_metric_text(rule.get('metric')))}</td>"
+            f"<td>{html.escape(str(rule.get('value') if rule.get('value') is not None else 'Unavailable'))}</td>"
+            f"<td>{html.escape(_humanize(rule.get('status') or 'NOT_ASSESSED'))}</td>"
+            f"<td>{html.escape(_rule_text(rule))}</td>"
+            "</tr>"
+            for rule in quality.get("evaluated_rules", [])
+            if isinstance(rule, dict)
+        )
+        # One line per source: a trio with per-gene coverage otherwise filled pages with the same text.
+        provenance: dict[tuple[str, str, str], dict[str, int]] = {}
+        for observation in quality.get("observation_snapshot", []):
+            if isinstance(observation, dict):
+                key = (str(observation.get("source") or "Unspecified"), str(observation.get("source_version") or "-"),
+                       str((observation.get("artifact") or {}).get("sha256") or "-"))
+                names = provenance.setdefault(key, {})
+                name = str(observation.get("metric_name") or "-")
+                names[name] = names.get(name, 0) + 1
+        observation_rows = "".join(
+            f"<tr><td>{html.escape(', '.join(_metric_text(n) + (f' (×{c})' if c > 1 else '') for n, c in names.items()))}</td>"
+            f"<td>{html.escape(_metric_text(source))}</td><td>{html.escape(version)}</td><td style='word-break:break-all'>{html.escape(sha)}</td></tr>"
+            for (source, version, sha), names in provenance.items()
+        )
+        return (
+            f"<p><strong>Gate:</strong> {html.escape(_humanize(quality.get('gate_status') or 'NOT_ASSESSED'))} "
+            f"· {html.escape(str(quality.get('profile_name') or 'No assay profile'))} "
+            f"{html.escape(str(quality.get('profile_version') or ''))}</p>"
+            "<h3>Evaluated QC rules</h3><table><thead><tr><th>Metric</th><th>Value</th><th>Result</th><th>Rule</th></tr></thead>"
+            f"<tbody>{rule_rows or no_rule_row}</tbody></table>"
+            "<h3>QC observation provenance</h3><table><thead><tr><th>Metric</th><th>Source</th><th>Source version</th><th>Artifact SHA-256</th></tr></thead>"
+            f"<tbody>{observation_rows or no_observation_row}</tbody></table>"
+        )
+    return "<p>No technical QC assessment recorded for this report.</p>"
 
 
 def _html_document(content: dict[str, Any]) -> str:
@@ -1345,45 +1405,7 @@ def _html_document(content: dict[str, Any]) -> str:
         f"<tbody>{pedigree_member_body}</tbody></table>"
         f"<ul>{pedigree_relationship_rows or '<li>No parent/child relationships recorded</li>'}</ul>"
     )
-    quality = content.get("technical_quality")
-    if isinstance(quality, dict):
-        no_rule_row = "<tr><td colspan='4'>No rules evaluated</td></tr>"
-        no_observation_row = "<tr><td colspan='4'>No observation provenance recorded</td></tr>"
-        rule_rows = "".join(
-            "<tr>"
-            f"<td>{html.escape(_metric_text(rule.get('metric')))}</td>"
-            f"<td>{html.escape(str(rule.get('value') if rule.get('value') is not None else 'Unavailable'))}</td>"
-            f"<td>{html.escape(_humanize(rule.get('status') or 'NOT_ASSESSED'))}</td>"
-            f"<td>{html.escape(_rule_text(rule))}</td>"
-            "</tr>"
-            for rule in quality.get("evaluated_rules", [])
-            if isinstance(rule, dict)
-        )
-        # One line per source: a trio with per-gene coverage otherwise filled pages with the same text.
-        provenance: dict[tuple[str, str, str], dict[str, int]] = {}
-        for observation in quality.get("observation_snapshot", []):
-            if isinstance(observation, dict):
-                key = (str(observation.get("source") or "Unspecified"), str(observation.get("source_version") or "-"),
-                       str((observation.get("artifact") or {}).get("sha256") or "-"))
-                names = provenance.setdefault(key, {})
-                name = str(observation.get("metric_name") or "-")
-                names[name] = names.get(name, 0) + 1
-        observation_rows = "".join(
-            f"<tr><td>{html.escape(', '.join(_metric_text(n) + (f' (×{c})' if c > 1 else '') for n, c in names.items()))}</td>"
-            f"<td>{html.escape(_metric_text(source))}</td><td>{html.escape(version)}</td><td style='word-break:break-all'>{html.escape(sha)}</td></tr>"
-            for (source, version, sha), names in provenance.items()
-        )
-        quality_html = (
-            f"<p><strong>Gate:</strong> {html.escape(_humanize(quality.get('gate_status') or 'NOT_ASSESSED'))} "
-            f"· {html.escape(str(quality.get('profile_name') or 'No assay profile'))} "
-            f"{html.escape(str(quality.get('profile_version') or ''))}</p>"
-            "<h3>Evaluated QC rules</h3><table><thead><tr><th>Metric</th><th>Value</th><th>Result</th><th>Rule</th></tr></thead>"
-            f"<tbody>{rule_rows or no_rule_row}</tbody></table>"
-            "<h3>QC observation provenance</h3><table><thead><tr><th>Metric</th><th>Source</th><th>Source version</th><th>Artifact SHA-256</th></tr></thead>"
-            f"<tbody>{observation_rows or no_observation_row}</tbody></table>"
-        )
-    else:
-        quality_html = "<p>No technical QC assessment recorded for this report.</p>"
+    quality_html = _quality_html(content.get("technical_quality"))
     if final_result.get("signed_out_at"):
         release_notice = (
             "Authorized sign-out is recorded. Clinical use remains subject to "
@@ -1449,7 +1471,7 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {f"<h2>{'Interpretation and recommendations' if not bilingual else 'Interpretation and recommendations / التفسير والتوصيات'}</h2><p>{html.escape(_recommendations_text(content))}</p>" if _recommendations_text(content) else ''}
 {_clinical_features_html(content)}
 {''.join(findings_html)}
-{family_context_html}
+{family_context_html}{joined_report.parts_html(content, bilingual=bilingual, specimen_line=_specimen_line, quality_html=_quality_html, resources_html=_resource_versions_html, gaps_text=_coverage_gap_statement)}
 <h2>{'Technical Quality Assessment' if not bilingual else 'Technical Quality Assessment / تقييم الجودة التقنية'}</h2>
 {quality_html}
 <h2>{'Methodology' if not bilingual else 'Methodology / المنهجية'}</h2>

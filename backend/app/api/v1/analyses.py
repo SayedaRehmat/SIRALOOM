@@ -30,7 +30,8 @@ from backend.app.auth.principal import (
 )
 from backend.app.config import settings
 from backend.app.platform.license import require_module_license
-from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
+from backend.app.platform.workflows import UnknownWorkflowError, workflow_definition
+from backend.app.reporting.joined import covers
 from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
 from backend.app.domain.schemas import AnalysisCreate
@@ -145,7 +146,11 @@ def create(
 
     require_case_permission(case, principal, db, "write")
     require_role(principal, CASE_WRITE_ROLES)
-    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
+    try:
+        workflow = workflow_definition(payload.workflow_id)
+    except UnknownWorkflowError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    require_module_license(workflow.module_id)
 
     require_analysis_quota(
         db,
@@ -264,7 +269,7 @@ def cancel(
     # BLOCKED: waiting (e.g. for disk space); it would start by itself later, so it can be stopped too.
     # REQUIRES_REVIEW: a wrong sample or a superseded run; without this it could never be archived and kept its disk space.
     if before == "REQUIRES_REVIEW" and db.scalar(select(Report.id).where(
-            Report.analysis_id == analysis.id, Report.signed_artifact_id.is_not(None)).limit(1)):
+            covers(analysis.id), Report.signed_artifact_id.is_not(None)).limit(1)):
         raise HTTPException(status_code=409, detail="A report of this analysis is signed, so it cannot be canceled. Start a reanalysis instead.")
     if before not in {"CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW"}:
         raise HTTPException(status_code=409, detail=f"Analysis cannot be canceled from status {before}")

@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
+from backend.app.platform.workflows import SMALL_VARIANT_WORKFLOW
+
 
 def readable_time(value) -> str:
     """22 December 2026, 23:11 UTC. An unreadable value is printed as it is."""
@@ -65,6 +67,11 @@ def describe_other_changes(before: dict | None, after: dict | None) -> list[str]
     changes = [f"Patient or order details corrected: {', '.join(details)}"] if details else []
     if before.get("test_scope") is not None and scope_text(before) != scope_text(after):
         changes.append(f"Genes examined: {scope_text(after)} (before: {scope_text(before)})")
+    from backend.app.reporting.joined import analyses_text
+
+    if analyses_text(before) != analyses_text(after):
+        first = SMALL_VARIANT_WORKFLOW.name
+        changes.append(f"Analyses included: {analyses_text(after) or first} (before: {analyses_text(before) or first})")
     old_sources, new_sources = before.get("resource_versions") or {}, after.get("resource_versions") or {}
     for kind in sorted(_SOURCES & set(old_sources) & set(new_sources)):
         was, now = old_sources[kind].get("version"), new_sources[kind].get("version")

@@ -567,6 +567,7 @@ def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, r
     report point to the old version, so both must be made again and cannot be signed by accident.
     """
     from backend.app.infrastructure.db.models import Report
+    from backend.app.reporting.joined import covers
 
     require_reviewer(reviewer)
     if not reason.strip():
@@ -575,7 +576,7 @@ def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, r
     if analysis is None:
         raise ReviewError("Analysis not found")
     _require_analysis_variant(db, analysis, variant_id)
-    if db.scalar(select(Report.id).where(Report.analysis_id == analysis_id, Report.status == "FINAL").limit(1)):
+    if db.scalar(select(Report.id).where(covers(analysis_id), Report.status == "FINAL").limit(1)):
         raise ReviewError("The report is signed. Start a reanalysis to change the class; it will replace the signed report.")
     current = db.scalar(
         select(Classification)

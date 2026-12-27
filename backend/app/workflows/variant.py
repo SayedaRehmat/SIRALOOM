@@ -147,6 +147,7 @@ from backend.app.partition_scheduler import (
     PartitionScheduler,
     configure_partition,
 )
+from backend.app.reporting.joined import covers
 
 WORKFLOW_STEPS = [
     ("validate_input", 1),
@@ -6369,7 +6370,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 existing_report = db.scalar(
                     select(Report)
                     .where(
-                        Report.analysis_id == analysis.id,
+                        covers(analysis.id),
                         Report.status == "DRAFT",
                     )
                     .order_by(Report.report_version.desc())
@@ -6503,7 +6504,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
         report_for_release = db.scalar(
             select(Report)
             .where(
-                Report.analysis_id == analysis.id,
+                covers(analysis.id),
                 Report.status == "FINAL",
             )
             .order_by(Report.report_version.desc())

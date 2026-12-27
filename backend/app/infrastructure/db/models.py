@@ -545,8 +545,16 @@ class Variant(Base):
     normalization_status: Mapped[str] = mapped_column(Text)
     canonical_key: Mapped[str] = mapped_column(Text, unique=True)
     identifiers: Mapped[dict] = mapped_column(JSON, default=dict)
+    # SMALL_VARIANT: a sequence change, fully described by its alleles. Other kinds: domain.variant_identity.
+    variant_class: Mapped[str] = mapped_column(Text, default="SMALL_VARIANT", server_default="SMALL_VARIANT")
+    end_position: Mapped[int | None] = mapped_column(BigInteger)  # last base of a variant that covers a stretch
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    __table_args__ = (UniqueConstraint("genome_build", "chromosome", "position", "reference", "alternate"),)
+    __table_args__ = (
+        # Two deletions can have the same start and different ends, so only sequence variants are held to this.
+        Index("uq_variants_small_position", "genome_build", "chromosome", "position", "reference", "alternate",
+              unique=True, sqlite_where=text("variant_class = 'SMALL_VARIANT'"),
+              postgresql_where=text("variant_class = 'SMALL_VARIANT'")),
+    )
 
 class Annotation(Base):
     __tablename__ = "annotations"
@@ -1161,6 +1169,14 @@ class Report(Base):
         UniqueConstraint("case_id", "report_type", "report_version"),
         Index("ix_reports_analysis", "analysis_id"),
     )
+
+
+class ReportAnalysis(Base):
+    """A further analysis of the case that the report includes, beside ``reports.analysis_id``."""
+    __tablename__ = "report_analyses"
+    report_id: Mapped[UUID] = mapped_column(ForeignKey("reports.id"), primary_key=True)
+    analysis_id: Mapped[UUID] = mapped_column(ForeignKey("analyses.id"), primary_key=True)
+    __table_args__ = (Index("ix_report_analyses_analysis", "analysis_id"),)
 
 
 class CaseExport(Base):

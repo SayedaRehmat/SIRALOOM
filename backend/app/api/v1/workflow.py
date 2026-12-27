@@ -25,6 +25,7 @@ from backend.app.infrastructure.db.models import (
     WorkflowStep,
 )
 from backend.app.infrastructure.db.session import get_db
+from backend.app.reporting.joined import covers
 
 router = APIRouter(tags=["workflow"])
 
@@ -80,7 +81,7 @@ def _acceptance_allowed(db: Session, analysis: Analysis, step: WorkflowStep) -> 
     elif step.step_id == "export_provenance":
         final_report = db.scalar(
             select(Report.id)
-            .where(Report.analysis_id == analysis.id, Report.status == "FINAL")
+            .where(covers(analysis.id), Report.status == "FINAL")
             .order_by(Report.report_version.desc())
             .limit(1)
         )

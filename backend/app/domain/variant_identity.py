@@ -28,6 +28,17 @@ def canonical_key(build: str, chrom: str, pos: int, ref: str, alt: str) -> str:
     return f"{assembly}:{c}:{pos}:{ref.upper()}:{alt.upper()}"
 
 
+def span_canonical_key(build: str, chrom: str, start: int, end: int, alternate: str) -> str:
+    """Identity of a variant that covers a stretch, for example ``GRCh38:7:100-5000:<DEL>``. The end is part of it."""
+    symbol = alternate.strip().upper()
+    if not (symbol.startswith("<") and symbol.endswith(">") and len(symbol) > 2):
+        raise ValueError(f"A variant that covers a stretch needs a symbolic allele such as <DEL>, not {alternate!r}")
+    if start < 1 or end < start:
+        raise ValueError(f"The end of a variant cannot lie before its start: {start}-{end}")
+    assembly, chromosome, _ = canonical_key(build, chrom, start, "", "").split(":", 2)
+    return f"{assembly}:{chromosome}:{start}-{end}:{symbol}"
+
+
 def stable_variant_uuid(key: str) -> UUID:
     return uuid5(SIRALOOM_VARIANT_NAMESPACE, key)
 

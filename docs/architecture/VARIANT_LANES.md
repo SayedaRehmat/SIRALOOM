@@ -1,0 +1,45 @@
+# Several kinds of variants in one case
+
+Status: foundation only. The one workflow of this version is `variant-v1` (SNV and indel). No copy-number,
+mitochondrial, repeat-expansion or structural interpretation exists yet, and nothing of this is visible to a user.
+
+Each kind of variant is a workflow of its own beside the SNV/indel workflow. A case can have one analysis of each kind;
+they are reviewed separately and stand together in one signed report.
+
+| Part | Where | Rule |
+|---|---|---|
+| List of workflows | `backend/app/platform/workflows.py` | Names the program, the licensed module and the kinds of variants. An unknown name is refused (HTTP 400; a stored analysis fails with the reason). It is never run as SNV/indel |
+| Identity | `variants.variant_class`, `variants.end_position`, `span_canonical_key` | Two deletions with one start and different ends are two variants. Sequence variants are still stored once per position and alleles |
+| One report | `backend/app/reporting/joined.py`, table `report_analyses` | `joined_analysis_ids` when a report is made |
+
+## Rules of a joined report
+
+- All analyses belong to the same case, use the same reference genome, and are of different kinds.
+- Each analysis must be ready for a report by itself: quality gate, approved classes, reportability, confirmation.
+- The findings of all analyses are in `findings`; the headline, FHIR, HL7 and the comparison with the earlier report
+  read that list. A finding of a further analysis has `analysis_id`.
+- Quality, method, limitations and data versions of each further analysis are printed in its own section.
+- Sign-out compares every analysis with the draft; a change in any of them stops the signature.
+- The signature closes all analyses of the report.
+- A new report cannot replace a signed one and leave out a kind of analysis that the signed one has.
+
+A report about one analysis has the same content as before.
+
+## What a new kind of variant still has to bring
+
+1. Its workflow, entered in `WORKFLOWS`, and its module manifest with its own license feature.
+2. A table for its own details (for example copy number, breakpoint uncertainty, heteroplasmy).
+3. Its rules for the class. `acmg_*` tables hold criteria of the SNV/indel framework.
+4. Its wording in the report, FHIR and HL7: today a finding is printed as position, reference and alternate, **without the
+   end position**.
+5. The records the SNV/indel workflow sets aside (`STRUCTURAL_VARIANT_RECORDS`, `CNV_VARIANT_RECORDS`, ...) as input, and
+   then the report sentence "were not interpreted" for those records.
+6. The choice on the report page. The API accepts further analyses; the page does not offer them yet.
+7. A validation report before a laboratory can turn it on.
+
+## Upgrade
+
+Migration `0082_variant_lanes` adds two columns to `variants`, replaces its position rule with one for sequence variants
+only, and adds `report_analyses`. On PostgreSQL the new index is built without locking the table; on a large laboratory
+database this takes time and disk space. Make a backup first, as for every upgrade. Going back is refused once the
+database holds other kinds of variants or joined reports.

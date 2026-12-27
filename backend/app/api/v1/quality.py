@@ -20,6 +20,7 @@ from backend.app.infrastructure.db.session import get_db
 from backend.app.domain.record_disposition import EVENT as RECORD_STATEMENT_EVENT, record_disposition
 from backend.app.domain.quality_provenance import qc_observation_snapshot, validate_qc_source_artifact
 from backend.app.quality import assess_metrics, normalize_rules
+from backend.app.reporting.joined import covers
 
 router = APIRouter(tags=["technical-quality"])
 ASSAY_ADMIN_ROLES = frozenset({"platform_admin", "organization_admin", "lab_director"})
@@ -97,7 +98,7 @@ def select_assay(analysis_id: UUID, body: AssaySelection, db=Depends(get_db), pr
     analysis = get_accessible_analysis(analysis_id, db, principal, "write")
     require_role(principal, CASE_WRITE_ROLES)
     _lock_analysis_for_qc_write(db, analysis)
-    if db.scalar(select(Report.id).where(Report.analysis_id == analysis.id, Report.status == "FINAL").limit(1)):
+    if db.scalar(select(Report.id).where(covers(analysis.id), Report.status == "FINAL").limit(1)):
         raise HTTPException(409, "The report of this analysis is signed; its QC profile cannot change")
     assay = db.get(Assay, body.assay_id)
     try:

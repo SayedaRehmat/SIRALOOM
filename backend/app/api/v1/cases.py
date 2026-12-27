@@ -45,7 +45,7 @@ def _case_list(db: Session, cases: list[Case]) -> list[dict]:
     cases took two seconds, so a laboratory with 10,000 would have waited twenty). What only an open case shows, the
     assays, the gene panel and later clinical changes, is left to the page of the case."""
     from backend.app.application.work_dashboard import case_stage, ready_for_signature, waiting_for_director
-    from backend.app.infrastructure.db.models import Report
+    from backend.app.reporting.joined import statuses_by_analysis
 
     result = []
     for start in range(0, len(cases), LIST_BATCH):
@@ -59,10 +59,7 @@ def _case_list(db: Session, cases: list[Case]) -> list[dict]:
                 Analysis.case_id.in_(ids)).order_by(Analysis.created_at.desc())):
             analyses.setdefault(analysis.case_id, []).append(analysis)
         latest = {case_id: rows[0] for case_id, rows in analyses.items()}
-        reports: dict[UUID, set] = {}
-        for analysis_id, status in db.execute(select(Report.analysis_id, Report.status).where(
-                Report.analysis_id.in_([a.id for a in latest.values()])).distinct()):
-            reports.setdefault(analysis_id, set()).add(status)
+        reports = statuses_by_analysis(db, [a.id for a in latest.values()])
         drafts = [analysis_id for analysis_id, statuses in reports.items() if "DRAFT" in statuses]
         signable = ready_for_signature(db, drafts) if drafts else set()
         director = waiting_for_director(db, ids)
@@ -107,9 +104,9 @@ def _analysis_fields(a: Analysis) -> dict:
 def _stage(db: Session, case: Case, latest: Analysis | None) -> str:
     """Where the case is now (the stored status only follows the intake and stays at "ready for analysis")."""
     from backend.app.application.work_dashboard import case_stage, ready_for_signature, waiting_for_director
-    from backend.app.infrastructure.db.models import Report
+    from backend.app.reporting.joined import statuses_by_analysis
 
-    statuses = set(db.scalars(select(Report.status).where(Report.analysis_id == latest.id)).all()) if latest else set()
+    statuses = statuses_by_analysis(db, [latest.id]).get(latest.id, set()) if latest else set()
     if "DRAFT" in statuses and latest.id not in ready_for_signature(db, [latest.id]):
         statuses.discard("DRAFT")
     stage = case_stage(str(latest.status) if latest else None, statuses)

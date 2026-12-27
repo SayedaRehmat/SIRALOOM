@@ -698,9 +698,10 @@ if Celery is not None:
         from uuid import UUID
         from backend.app.workflows.variant import (
             recover_interrupted_execution,
-            run_variant_analysis,
+            _record_unexpected_failure,
             TransientWorkflowError,
         )
+        from backend.app.platform.workflows import UnknownWorkflowError, workflow_definition
         from backend.app.infrastructure.db.session import SessionLocal, engine
 
         redelivered = bool((self.request.delivery_info or {}).get("redelivered"))
@@ -761,7 +762,14 @@ if Celery is not None:
                 finally:
                     recovery_db.close()
             try:
-                run_variant_analysis(UUID(analysis_id))
+                workflow_definition(persisted_analysis.workflow_id).run(UUID(analysis_id))
+            except UnknownWorkflowError as exc:
+                failure_db = SessionLocal()
+                try:
+                    _record_unexpected_failure(failure_db, UUID(analysis_id), exc)
+                finally:
+                    failure_db.close()
+                raise
             except TransientWorkflowError as exc:
                 if self.request.retries >= exc.max_retries:
                     terminal_db = SessionLocal()

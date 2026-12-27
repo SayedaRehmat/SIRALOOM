@@ -20,6 +20,7 @@ from sqlalchemy import and_, func, select, update
 from backend.app.config import settings
 from backend.app.infrastructure.outgoing_tls import outgoing_tls
 from backend.app.infrastructure.db.models import Analysis, Case, Notification, OrganizationMembership, Report, User, WorkflowStep
+from backend.app.reporting.joined import covers
 
 log = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ def announce_analyses(db, *, now: datetime | None = None) -> int:
                  ("The automatic steps are finished.", "اكتملت الخطوات التلقائية."))
     drafts = db.execute(select(Analysis, Case).join(Case, Case.id == Analysis.case_id).where(Analysis.id.in_(
         select(Report.analysis_id).where(Report.status == "DRAFT", Report.created_at > since)), Analysis.status == "REQUIRES_REVIEW",
-        ~select(Report.id).where(Report.analysis_id == Analysis.id, Report.status == "FINAL").exists())).all()
+        ~select(Report.id).where(covers(Analysis.id), Report.status == "FINAL").correlate(Analysis).exists())).all()
     ready = ready_for_signature(db, [a.id for a, _ in drafts]) if drafts else set()
     for analysis, case in drafts:
         if analysis.id in ready:
