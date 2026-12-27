@@ -1,5 +1,6 @@
 "use client";
 
+import { RoleFence } from "../../../../components/role-fence";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { apiJson } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
@@ -179,7 +180,7 @@ export default function PedigreePage() {
           <p className="pedigree-legend">{t("pedigree.legend")}</p>
         </section>
         <section className="panel">
-          <div className="table-scroll"><table className="sl-table">
+          <RoleFence quiet><div className="table-scroll"><table className="sl-table">
             <thead><tr><th>{t("pedigree.colMember")}</th><th>{t("pedigree.colRelationship")}</th><th>{t("pedigree.colSex")}</th><th>{t("pedigree.colStatus")}</th><th>{t("pedigree.colSampled")}</th><th /></tr></thead>
             <tbody>{members.map(m => <tr key={m.id}><td><strong>{m.member_identifier}</strong>{m.is_proband && <span className="badge active" style={{ marginInlineStart: 8 }}>{t("pedigree.proband")}</span>}</td><td>{label(m.relationship_to_proband)}</td><td>{m.sex ? label(m.sex) : "—"}</td><td>{label(m.affected_status)}</td><td>{m.sampled ? "✓" : "—"}</td><td><button className="ghost" type="button" disabled={busy} onClick={() => edit(m)}>{t("pedigree.edit")}</button> <button className="ghost danger-text" type="button" disabled={busy} onClick={() => void remove(`members/${m.id}`, `${t("pedigree.removeQuestion")} ${m.member_identifier}`)}>{t("pedigree.remove")}</button></td></tr>)}</tbody>
           </table></div>
@@ -196,13 +197,13 @@ export default function PedigreePage() {
               {genotypes?.status === "NOT_RUN" && <p>{t("pedigree.genotypesNotRun")}</p>}
               <button className="secondary" type="button" disabled={genotypes?.status === "READING"} onClick={() => void readGenotypes()}>{genotypes?.status === "READING" ? t("pedigree.genotypesReading") : t("pedigree.genotypesReadButton")}</button>
             </>}
-          </div>}
+          </div>}</RoleFence>
         </section>
       </div> : <section className="panel empty">
         <strong>{t("pedigree.none")}</strong>
         <p className="muted">{t("pedigree.recordHelp")}</p>
       </section>}
-      {caseId && <section className="panel pedigree-entry">
+      {caseId && <RoleFence><section className="panel pedigree-entry">
         <h2>{t("pedigree.recordFamily")}</h2>
         <form className="pedigree-form" onSubmit={addMember}>
           <label>{t("pedigree.colMember")}<input required value={draft.member_identifier} onChange={e => setDraft(d => ({ ...d, member_identifier: e.target.value }))} placeholder="FATHER-01" /></label>
@@ -218,7 +219,7 @@ export default function PedigreePage() {
           <label>{t("pedigree.child")}<select value={childId} onChange={e => setChildId(e.target.value)}><option value="">—</option>{members.map(m => <option key={m.id} value={m.id}>{m.member_identifier}</option>)}</select></label>
           <button className="secondary" type="submit" disabled={busy || !parentId || !childId || parentId === childId}>{t("pedigree.addRelationship")}</button>
         </form>}
-      </section>}
+      </section></RoleFence>}
     </section>
   );
 }

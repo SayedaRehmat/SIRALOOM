@@ -1,5 +1,6 @@
 "use client";
 
+import { RoleFence } from "../../../../components/role-fence";
 import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
@@ -94,7 +95,7 @@ export default function TriagePage() {
         <label>{t("triage.maxAf")}<input inputMode="decimal" value={maxAf} onChange={e => setMaxAf(e.target.value)} placeholder={t("triage.maxAfDefault")} /></label>
         <label className="inline"><input type="checkbox" checked={lowImpact} onChange={e => setLowImpact(e.target.checked)} />{t("triage.lowImpact")}</label>
         <div className="form-actions"><button className="button" disabled={busy}>{busy ? t("auth.working") : t("triage.run")}</button>
-        <button className="button secondary" type="button" disabled={ranking} onClick={() => void runExomiser()}>{ranking ? t("triage.prioritisationRunning") : t("triage.runPrioritisation")}</button></div>
+        <RoleFence quiet><button className="button secondary" type="button" disabled={ranking} onClick={() => void runExomiser()}>{ranking ? t("triage.prioritisationRunning") : t("triage.runPrioritisation")}</button></RoleFence></div>
         {message && <p className="form-message" role="status">{message}</p>}
       </form>
       <DiagnosisCandidates analysisId={analysisId} version={rankingVersion} />

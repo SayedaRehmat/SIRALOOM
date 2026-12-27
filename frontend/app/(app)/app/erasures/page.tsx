@@ -3,6 +3,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSessionSecurity } from "../../../../components/signing-password";
 import { apiJson } from "../../../../lib/api-client";
 import { uiLocale } from "../../../../lib/locale";
+import { ERASE_ROLES, useMyRole } from "../../../../lib/my-role";
 import { useLanguage } from "../../../../lib/i18n";
 
 type Preview = { case_id: string; case_identifier: string; files: number; bytes: number; analyses: number; signed_reports: number; working: boolean; legal_bases: string[] };
@@ -23,11 +24,13 @@ export default function ErasuresPage() {
 
   const list = useCallback((identifier = "") => apiJson(`/patient-erasures${identifier ? `?identifier=${encodeURIComponent(identifier)}` : ""}`)
     .then(d => setRows(d.erasures)).catch(e => setMessage(say(e.message))), [say]);
+  const role = useMyRole(), may = !!role && ERASE_ROLES.includes(role);
   useEffect(() => {
+    if (!may) return;
     void list();
     const id = window.localStorage.getItem("siraloom.case_id");
     if (id) apiJson(`/cases/${id}/erasure`).then(setPreview).catch(() => setPreview(null));
-  }, [list]);
+  }, [list, may]);
   const open = rows?.some(r => r.status === "REQUESTED" || r.status === "FILES") ?? false;
   useEffect(() => {
     if (!open) return;
@@ -51,7 +54,8 @@ export default function ErasuresPage() {
     <p className="eyebrow">{t("erase.kicker")}</p><h1>{t("erase.title")}</h1><p>{t("erase.intro")}</p>
     <p className="notice error-notice">{t("erase.law")}</p><p className="notice">{t("erase.elsewhere")}</p>
     {message && <p className="notice" role="status">{message}</p>}
-    <section className="panel"><h3>{t("erase.case")}</h3>
+    {role && !may && <p className="notice" role="note">{t("role.eraseOnly")}</p>}
+    {may && <><section className="panel"><h3>{t("erase.case")}</h3>
       {!preview ? <p>{t("erase.noCase")}</p> : <form onSubmit={erase}>
         <p><strong dir="ltr">{preview.case_identifier}</strong> · {t("erase.analyses")}: {preview.analyses} · {t("erase.files")}: {preview.files} (<span dir="ltr">{(preview.bytes / 1e6).toLocaleString(uiLocale(), { maximumFractionDigits: 1 })} MB</span>) · {t("erase.signed")}: {preview.signed_reports}</p>
         {preview.working && <p className="notice error-notice">{t("erase.working")}</p>}
@@ -73,5 +77,5 @@ export default function ErasuresPage() {
         <tbody>{rows.map(r => <tr key={r.erasure_id}><td>{new Date(r.created_at).toLocaleString(uiLocale())}</td><td>{r.requested_by ?? "—"}</td><td>{label(r.legal_basis)}</td>
           <td>{label(`ERASURE_${r.status}`)}{r.error && <small> · {say(r.error)}</small>}</td>
           <td>{r.removed.rows == null ? "—" : `${r.removed.rows} ${t("erase.rows")} · ${r.removed.files ?? 0} ${t("erase.filesWord")} · ${r.removed.audit_entries ?? 0} ${t("erase.entries")}`}</td></tr>)}</tbody></table></div>}
-    </section></div>;
+    </section></>}</div>;
 }

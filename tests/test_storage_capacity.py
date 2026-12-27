@@ -278,3 +278,15 @@ def test_cases_refused_for_space_start_by_themselves_oldest_first(monkeypatch):
 def test_the_real_reason_is_not_hidden_behind_a_settings_message():
     capacity = {"status": "BLOCKED", "issues": [{"code": "INSUFFICIENT_STORAGE_CAPACITY", "message": "x"}]}
     assert storage_capacity.enforce_laboratory_capacity_policy(capacity, is_laboratory=True) is capacity
+
+
+def test_folders_on_one_disk_are_named_as_one_disk_and_the_reading_has_a_time(monkeypatch, tmp_path):
+    """The page showed one disk three times, and numbers without a time looked frozen (N289)."""
+    for name in ("artifact_root", "worker_scratch_root", "resource_cache_root"):
+        (tmp_path / name).mkdir()
+        monkeypatch.setattr(settings, name, str(tmp_path / name))
+    first = storage_capacity.inspect_deployment_capacity()
+    assert [root["disk"] for root in first["roots"]] == [0, 0, 0]
+    assert storage_capacity.inspect_deployment_capacity()["measured_at"] > first["measured_at"]
+    monkeypatch.setattr(settings, "resource_cache_root", str(tmp_path / "missing"))
+    assert storage_capacity.inspect_deployment_capacity()["roots"][2]["disk"] is None

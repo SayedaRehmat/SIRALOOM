@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
+import { useLive } from "../lib/live";
 import { uiLocale } from "../lib/locale";
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<any>;
@@ -27,6 +28,7 @@ export function SystemReadiness({ apiFetch }: { apiFetch: ApiFetch }) {
     finally { setBusy(false); }
   }, [apiFetch]);
   useEffect(() => { void load(); }, [load]);
+  useLive(load, 60);
 
   const visible = (report?.checks ?? []).filter((check) => showPassing || check.status !== "PASS");
   const areas = Array.from(new Set(visible.map((check) => check.area)));

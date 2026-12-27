@@ -1,5 +1,6 @@
 "use client";
 
+import { RoleFence } from "../../../../components/role-fence";
 import Link from "next/link";
 import { qcMetricName } from "../../../../lib/qc-metric";
 import { useEffect, useState } from "react";
@@ -133,7 +134,7 @@ export default function QualityPage() {
       <header className="page-header"><div className="section-kicker">{t("quality.kicker")}</div><h1>{t("quality.title")}</h1><p>{t("quality.lead")}</p></header>
       {message && <p className="form-message" role="status">{message}</p>}
       {analysisId && <RecordsInFile analysisId={analysisId} />}
-      <div className="panels-forms">
+      <RoleFence><></></RoleFence><div className="panels-forms">
         <section className="panel"><h3>{t("quality.gate")}</h3>
           {quality?.assay ? <p className="muted">{quality.assay.name} {quality.assay.version}</p> : <><p className="muted">{t("quality.noAssay")}</p>
             {assays.length ? <div className="actions-row"><select aria-label={t("quality.chooseAssay")} value={assayId} onChange={e => setAssayId(e.target.value)}><option value="">{t("quality.chooseAssay")}</option>{assays.map(a => <option key={a.id} value={a.id}>{a.name} {a.version} · {a.assay_type}</option>)}</select>
@@ -144,35 +145,35 @@ export default function QualityPage() {
               <tbody>{(current.evaluated_rules ?? []).map((r: any, i: number) => <tr key={i}><td>{qcMetricName(r.metric, t)}</td><td>{String(r.value ?? "—")}</td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td><td><span className={`badge ${r.status === "PASS" ? "success" : r.status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></> : (quality?.assessments ?? []).length ? <p className="danger-text">{t("quality.checkAgain")}</p> : <p>{t("quality.noAssessment")}</p>}
           {others.length > 0 && <><h4 className="settings-subhead">{t("quality.observations")}</h4><table className="sl-table"><tbody>{others.map((o: any) => <tr key={o.id}><td>{prettyLabel(o.metric_name)}{o.metadata?.sample ? ` · ${o.metadata.sample}` : ""}</td><td>{String(o.metric_value ?? prettyLabel(o.metadata?.status ?? o.status) ?? "—")} {o.metric_value == null ? "" : o.metric_unit ?? ""}</td><td className="muted">{o.source}</td></tr>)}</tbody></table></>}
           {earlier?.analysis_id && !copied && !current && <div className="earlier-decisions"><p>{t("quality.earlierHelp")}</p>
-            <button type="button" className="secondary" onClick={() => void copyEarlier()}>{t("quality.earlierCopy")} ({earlier.values})</button></div>}
+            <RoleFence quiet><button type="button" className="secondary" onClick={() => void copyEarlier()}>{t("quality.earlierCopy")} ({earlier.values})</button></RoleFence></div>}
           {rules.length > 0 && <details className="qc-enter" key={current ? "done" : "open"} open={!current}><summary>{t(current ? "quality.changeValues" : "quality.enterValues")}</summary><div className="qc-profile">
-            <table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("assays.rules")}</th><th>{t("quality.value")}</th></tr></thead><tbody>
+            <RoleFence quiet><table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("assays.rules")}</th><th>{t("quality.value")}</th></tr></thead><tbody>
               {rules.map(r => <tr key={r.metric}><td>{qcMetricName(r.metric, t)}</td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td>
                 <td><input inputMode="decimal" aria-label={qcMetricName(r.metric, t)} value={values[r.metric] ?? ""} placeholder={latest(r.metric) == null ? "" : String(latest(r.metric))} onChange={e => setValues(v => ({ ...v, [r.metric]: e.target.value }))} /></td></tr>)}
-            </tbody></table>
+            </tbody></table></RoleFence>
             <label>{t("quality.source")}<input value={metricSource} onChange={e => setMetricSource(e.target.value)} placeholder="Picard HsMetrics 3.3" /></label>
             <label>{t("quality.reviewNote")}<input value={reviewNote} onChange={e => setReviewNote(e.target.value)} /></label>
             <button type="button" className="primary" onClick={() => void saveProfileValues()}>{t(Object.values(values).some(v => String(v ?? "").trim()) ? "quality.saveAndAssess" : "quality.checkGate")}</button>
             {message && <p className="form-message" role="status">{message}</p>}
           </div></details>}
-          <details><summary>{t("quality.otherMetric")}</summary><form className="qc-record" onSubmit={recordMetric}>
+          <details><summary>{t("quality.otherMetric")}</summary><RoleFence quiet><form className="qc-record" onSubmit={recordMetric}>
             <label>{t("assays.metric")}<input list="qc-metrics" required value={metricName} onChange={e => setMetricName(e.target.value)} placeholder="mean_target_coverage" /></label>
             <datalist id="qc-metrics">{(quality?.assay?.configuration?.rules ?? []).map((r: any) => <option key={r.metric} value={r.metric} />)}</datalist>
             <label>{t("quality.value")}<input required inputMode="decimal" value={metricValue} onChange={e => setMetricValue(e.target.value)} /></label>
             <label>{t("quality.source")}<input value={metricSource} onChange={e => setMetricSource(e.target.value)} placeholder="Picard HsMetrics 3.3" /></label>
             <button type="submit" className="secondary">{t("quality.recordMetric")}</button>
-          </form></details>
+          </form></RoleFence></details>
         </section>
-        <section className="panel"><h3>{t("quality.coverageImport")}</h3>
+        <RoleFence quiet><section className="panel"><h3>{t("quality.coverageImport")}</h3>
           <p><small>{t("quality.coverageHelp")}</small></p>
           <label>{t("quality.minDepth")}<input inputMode="numeric" value={minDepth} onChange={e => setMinDepth(e.target.value)} /></label>
           <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt,.bed,.gz" onChange={e => void upload(e.target.files?.[0])} /></label>
-        </section>
+        </section></RoleFence>
       </div>
       <section className="panel">
         <div className="panel-head"><h3>{t("quality.identity")}</h3>
-          <span className="identity-run"><label className="inline">{t("quality.maxTrioError")} <input style={{ width: 80 }} value={maxTrioError} onChange={e => setMaxTrioError(e.target.value)} placeholder="0.02" /></label>
-          <button className="button" type="button" onClick={() => void runIdentity()}>{t("quality.runIdentity")}</button></span></div>
+          <RoleFence quiet><span className="identity-run"><label className="inline">{t("quality.maxTrioError")} <input style={{ width: 80 }} value={maxTrioError} onChange={e => setMaxTrioError(e.target.value)} placeholder="0.02" /></label>
+          <button className="button" type="button" onClick={() => void runIdentity()}>{t("quality.runIdentity")}</button></span></RoleFence></div>
         <p><small>{t("quality.identityHelp")}</small></p>
         {identity?.sex_check?.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("quality.sample")}</th><th>{t("quality.recordedSex")}</th><th>{t("quality.inferredSex")}</th><th>{t("quality.xSites")}</th><th>{t("quality.status")}</th></tr></thead>
           <tbody>{identity.sex_check.map((r: any) => <tr key={r.sample}><td>{r.sample}</td><td>{prettyLabel(r.recorded_sex ?? "—")}</td><td>{r.inferred_sex === "U" ? t("quality.sexNotKnown") : prettyLabel(r.inferred_sex)}</td><td>{r.x_sites}</td><td><span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></div> : <p>{t("quality.noIdentity")}</p>}

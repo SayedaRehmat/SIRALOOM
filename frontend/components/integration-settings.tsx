@@ -82,6 +82,7 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
     try {
       const parsed = JSON.parse(await file.text());
       const list = Array.isArray(parsed?.codes) ? parsed.codes : [];
+      if (!list.length) { setNotice(t("settings.fileNotRead")); return; }
       setCodes(list);
       setNotice(t("integration.codesLoaded").replace("{count}", String(list.length)));
     } catch { setNotice(t("settings.fileNotRead")); }

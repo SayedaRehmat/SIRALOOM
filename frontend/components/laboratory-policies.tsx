@@ -96,6 +96,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
     try {
       const parsed = JSON.parse(await file.text());
       const genes = Array.isArray(parsed?.genes) ? parsed.genes : [];
+      if (!genes.length) { setMessage(t("settings.fileNotRead")); return; }
       setGeneCriteria(genes);
       setMessage(t("policies.lofLoaded").replace("{count}", String(genes.length)));
     } catch { setMessage(t("settings.fileNotRead")); }

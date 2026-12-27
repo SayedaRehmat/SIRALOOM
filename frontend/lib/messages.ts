@@ -1587,6 +1587,17 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "role.readOnly"
+  | "role.eraseOnly"
+  | "panels.badFile"
+  | "storage.oldReading"
+  | "storage.usedShare"
+  | "storage.freeOf"
+  | "storage.almostFull"
+  | "storage.sameDisk"
+  | "storage.yourFiles"
+  | "storage.measured"
+  | "storage.renewed"
   | "settings.fileNotRead"
   | "review.needsGenotypes"
   | "review.saveText"
@@ -2784,6 +2795,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "role.readOnly": "You can read this. Your role cannot change it: ask a laboratory director, geneticist, bioinformatician or scientist.",
+    "role.eraseOnly": "Only the laboratory director or an administrator can erase a case and see this list.",
+    "panels.badFile": "This file cannot be read. Choose the JSON file that you saved from PanelApp.",
+    "storage.oldReading": "The space cannot be measured right now. These are the last numbers that were read.",
+    "storage.usedShare": "used",
+    "storage.freeOf": "free of",
+    "storage.almostFull": "This disk is almost full. Free some space or add a larger disk.",
+    "storage.sameDisk": "These folders are on one disk and share its space.",
+    "storage.yourFiles": "Patient files and results kept by SIRALOOM",
+    "storage.measured": "Measured on your server at",
+    "storage.renewed": "The numbers renew by themselves every 10 seconds.",
     "settings.fileNotRead": "This file is not the list named here, so nothing was changed. Choose the file described beside the button.",
     "review.needsGenotypes": "First record the genotype of at least one family member above.",
     "review.saveText": "Save the text",
@@ -5338,6 +5360,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "role.readOnly": "يمكنك قراءة هذا. دورك لا يسمح بتغييره: اطلب ذلك من مدير المختبر أو أخصائي الوراثة أو المعلوماتية الحيوية أو العالِم.",
+    "role.eraseOnly": "مدير المختبر أو المسؤول الإداري فقط يمكنه محو حالة ورؤية هذه القائمة.",
+    "panels.badFile": "تعذرت قراءة هذا الملف. اختر ملف JSON الذي حفظته من PanelApp.",
+    "storage.oldReading": "لا يمكن قياس المساحة الآن. هذه آخر الأرقام التي قُرئت.",
+    "storage.usedShare": "مستخدم",
+    "storage.freeOf": "متاح من",
+    "storage.almostFull": "هذا القرص شبه ممتلئ. حرّروا مساحة أو أضيفوا قرصًا أكبر.",
+    "storage.sameDisk": "هذه المجلدات على قرص واحد وتتشارك مساحته.",
+    "storage.yourFiles": "ملفات المرضى والنتائج المحفوظة في SIRALOOM",
+    "storage.measured": "قيست على خادمكم في",
+    "storage.renewed": "تتجدد الأرقام تلقائيًا كل 10 ثوانٍ.",
     "settings.fileNotRead": "هذا الملف ليس القائمة المذكورة هنا، لذلك لم يتغير شيء. اختر الملف الموصوف بجانب الزر.",
     "review.needsGenotypes": "سجّل أولًا النمط الجيني لفرد واحد على الأقل من العائلة أعلاه.",
     "review.saveText": "حفظ النص",
