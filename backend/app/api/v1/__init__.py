@@ -7,6 +7,7 @@ from .review import router as review_router
 from .cnv import router as cnv_router
 from .mito import router as mito_router
 from .gene_copies import router as gene_copies_router
+from .pharmacogenomics import router as pharmacogenomics_router
 from .chromosomes import router as chromosomes_router
 from .rearrangements import router as rearrangements_router
 from .repeats import router as repeats_router

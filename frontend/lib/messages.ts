@@ -236,6 +236,28 @@ export type TranslationKey =
   | "cnv.decision.NO_EXON"
   | "cnv.decision.OUTSIDE_PANEL"
   | "cnv.leftOut"
+  | "pgx.title"
+  | "pgx.add"
+  | "pgx.addHelp"
+  | "pgx.allGenes"
+  | "pgx.formHelp"
+  | "pgx.change"
+  | "pgx.noChange"
+  | "pgx.medicine"
+  | "pgx.advice"
+  | "pgx.strength"
+  | "pgx.strength.Optional"
+  | "pgx.strength.Moderate"
+  | "pgx.strength.Strong"
+  | "pgx.notExamined"
+  | "pgx.usual"
+  | "pgx.uncertain"
+  | "pgx.noAdvice"
+  | "pgx.quoted"
+  | "genes.category.USUAL"
+  | "genes.category.CHANGES_MEDICINES"
+  | "policies.pgx"
+  | "policies.pgxHelp"
   | "chromosomes.title"
   | "chromosomes.chromosome"
   | "chromosomes.classHelp"
@@ -5248,6 +5270,28 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "No exon or known region",
     "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
     "cnv.leftOut": "Records that were not read as a call",
+    "pgx.title": "Genes and medicines",
+    "pgx.add": "Add a result for genes and medicines (pharmacogenomics, HLA)",
+    "pgx.addHelp": "Files: DRAGEN targeted.json or .hla.tsv, the calls table of PharmCAT (.report.tsv), or a table with gene and genotype. Or type in the genotypes.",
+    "pgx.allGenes": "All",
+    "pgx.formHelp": "Both chromosomes with a slash, for example *1/*2. HLA also as \"*57:01 negative\".",
+    "pgx.change": "Medicines with special advice",
+    "pgx.noChange": "No medicine with special advice by the examined genes.",
+    "pgx.medicine": "Medicine",
+    "pgx.advice": "Advice of CPIC",
+    "pgx.strength": "Strength",
+    "pgx.strength.Optional": "Optional",
+    "pgx.strength.Moderate": "Moderate",
+    "pgx.strength.Strong": "Strong",
+    "pgx.notExamined": "Not examined",
+    "pgx.usual": "Medicines with the usual advice",
+    "pgx.uncertain": "No advice, because a gene has no certain result",
+    "pgx.noAdvice": "CPIC gives no advice for this result",
+    "pgx.quoted": "The advice is quoted word for word from CPIC, in English. Newer advice may exist at www.clinpgx.org. A person decides and signs the report.",
+    "genes.category.USUAL": "Usual",
+    "genes.category.CHANGES_MEDICINES": "Changes medicines",
+    "policies.pgx": "Pharmacogenomic interpretation",
+    "policies.pgxHelp": "Genes that change the effect of medicines, and HLA alleles with a risk of severe reactions. Off until your laboratory has compared its caller or method with samples of known result.",
     "chromosomes.title": "Number of chromosomes",
     "chromosomes.chromosome": "Chromosome",
     "chromosomes.classHelp": "The proposal comes from publications about this chromosome; you decide.",
@@ -7973,6 +8017,28 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
     "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
     "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "pgx.title": "الجينات والأدوية",
+    "pgx.add": "إضافة نتيجة للجينات والأدوية (علم الأدوية الجيني، HLA)",
+    "pgx.addHelp": "الملفات: DRAGEN targeted.json أو .hla.tsv، أو جدول الاستدعاءات من PharmCAT (.report.tsv)، أو جدول بالجين والنمط الجيني. أو أدخل الأنماط الجينية.",
+    "pgx.allGenes": "الكل",
+    "pgx.formHelp": "الكروموسومان بشرطة مائلة، مثل *1/*2. ويمكن كتابة HLA أيضًا هكذا: \"*57:01 negative\".",
+    "pgx.change": "أدوية لها نصيحة خاصة",
+    "pgx.noChange": "لا دواء له نصيحة خاصة بحسب الجينات المفحوصة.",
+    "pgx.medicine": "الدواء",
+    "pgx.advice": "نصيحة CPIC",
+    "pgx.strength": "القوة",
+    "pgx.strength.Optional": "اختيارية",
+    "pgx.strength.Moderate": "متوسطة",
+    "pgx.strength.Strong": "قوية",
+    "pgx.notExamined": "لم يُفحص",
+    "pgx.usual": "أدوية لها النصيحة المعتادة",
+    "pgx.uncertain": "لا نصيحة، لأن أحد الجينات بلا نتيجة مؤكدة",
+    "pgx.noAdvice": "لا يقدم CPIC نصيحة لهذه النتيجة",
+    "pgx.quoted": "النصيحة منقولة حرفيًا من CPIC بالإنجليزية. وقد توجد نصائح أحدث في www.clinpgx.org. يقرر شخص ويوقّع التقرير.",
+    "genes.category.USUAL": "معتاد",
+    "genes.category.CHANGES_MEDICINES": "يؤثر في الأدوية",
+    "policies.pgx": "تفسير الجينات والأدوية",
+    "policies.pgxHelp": "جينات تغير تأثير الأدوية، وأليلات HLA المرتبطة بتفاعلات شديدة. غير مفعّل حتى يقارن مختبركم برنامجه أو طريقته بعينات معروفة النتائج.",
     "chromosomes.title": "عدد الكروموسومات",
     "chromosomes.chromosome": "الكروموسوم",
     "chromosomes.classHelp": "يأتي الاقتراح من منشورات عن هذا الكروموسوم، والقرار لك.",

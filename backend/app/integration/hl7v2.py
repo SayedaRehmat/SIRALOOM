@@ -343,9 +343,10 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
 
     from backend.app.chromosomes.report import results_text as chromosomes_text
     from backend.app.gene_copies.report import results_text as gene_copies_text
+    from backend.app.pharmacogenomics.report import is_only_part as pgx_alone, results_text as pgx_text
     from backend.app.repeats.report import results_text as repeats_text
 
-    summary = " ".join(filter(None, [_result_statement(content.get("final_result") or {}), chromosomes_text(content), gene_copies_text(content), repeats_text(content)]))
+    summary = " ".join(filter(None, [None if pgx_alone(content) else _result_statement(content.get("final_result") or {}), chromosomes_text(content), gene_copies_text(content), repeats_text(content), pgx_text(content)]))
     if summary:
         lines.append(_obx(set_id, "TX", "51968-6", "Genetic disease analysis overall interpretation",
                           escape(summary), status=status))

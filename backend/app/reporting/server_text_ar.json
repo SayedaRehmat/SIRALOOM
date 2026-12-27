@@ -1773,6 +1773,282 @@
    "لا تبلّغ عن نتيجة لم يطلبها أحد إلا بموافقة المريض"
   ],
   [
+   "^Ultrarapid Metabolizer$",
+   "أيض فائق السرعة"
+  ],
+  [
+   "^Rapid Metabolizer$",
+   "أيض سريع"
+  ],
+  [
+   "^Normal Metabolizer$",
+   "أيض طبيعي"
+  ],
+  [
+   "^Intermediate Metabolizer$",
+   "أيض متوسط"
+  ],
+  [
+   "^Poor Metabolizer$",
+   "أيض ضعيف"
+  ],
+  [
+   "^Likely Intermediate Metabolizer$",
+   "أيض متوسط على الأرجح"
+  ],
+  [
+   "^Likely Poor Metabolizer$",
+   "أيض ضعيف على الأرجح"
+  ],
+  [
+   "^Possible Intermediate Metabolizer$",
+   "أيض متوسط محتمل"
+  ],
+  [
+   "^Indeterminate$",
+   "غير محدد"
+  ],
+  [
+   "^Normal Function$",
+   "وظيفة طبيعية"
+  ],
+  [
+   "^Decreased Function$",
+   "وظيفة منخفضة"
+  ],
+  [
+   "^Poor Function$",
+   "وظيفة ضعيفة"
+  ],
+  [
+   "^Increased Function$",
+   "وظيفة مرتفعة"
+  ],
+  [
+   "^Possible Decreased Function$",
+   "وظيفة منخفضة محتملة"
+  ],
+  [
+   "^Malignant Hyperthermia Susceptibility$",
+   "قابلية لفرط الحرارة الخبيث"
+  ],
+  [
+   "^Uncertain Susceptibility$",
+   "لم يُعثر على قابلية مؤكدة لفرط الحرارة الخبيث"
+  ],
+  [
+   "^Normal$",
+   "طبيعي"
+  ],
+  [
+   "^Deficient$",
+   "عوز"
+  ],
+  [
+   "^Deficient with CNSHA$",
+   "عوز مع فقر دم انحلالي مزمن"
+  ],
+  [
+   "^Variable$",
+   "متغير"
+  ],
+  [
+   "^increased risk of aminoglycoside-induced hearing loss$",
+   "خطر مرتفع لفقد السمع بسبب الأمينوغليكوزيدات"
+  ],
+  [
+   "^normal risk of aminoglycoside-induced hearing loss$",
+   "خطر معتاد لفقد السمع بسبب الأمينوغليكوزيدات"
+  ],
+  [
+   "^uncertain risk of aminoglycoside-induced hearing loss$",
+   "خطر غير مؤكد لفقد السمع بسبب الأمينوغليكوزيدات"
+  ],
+  [
+   "^(.+), activity score (\\S+)$",
+   "{1}، درجة النشاط $2"
+  ],
+  [
+   "^(\\d+) place\\(s\\) of this gene could not be read and were taken as normal$",
+   "تعذرت قراءة $1 من مواضع هذا الجين واعتُبرت طبيعية"
+  ],
+  [
+   "^Places of this gene are missing in the file of the caller$",
+   "مواضع من هذا الجين ناقصة في ملف برنامج الاستدعاء"
+  ],
+  [
+   "^The caller marked this result as unreliable \\((.+)\\)$",
+   "وسم برنامج الاستدعاء هذه النتيجة بأنها غير موثوقة ($1)"
+  ],
+  [
+   "^The file has no result for this gene$",
+   "لا يحتوي الملف على نتيجة لهذا الجين"
+  ],
+  [
+   "^The caller could not decide between several genotypes$",
+   "لم يتمكن برنامج الاستدعاء من الاختيار بين عدة أنماط جينية"
+  ],
+  [
+   "^The caller could not decide between several genotypes; all of them mean the same$",
+   "لم يتمكن برنامج الاستدعاء من الاختيار بين عدة أنماط جينية؛ ولكن معناها واحد"
+  ],
+  [
+   "^The effect could not be determined$",
+   "تعذر تحديد التأثير"
+  ],
+  [
+   "^The caller names another result: (.+)\\. Its list of alleles may be older or newer than the one of CPIC used here$",
+   "يذكر برنامج الاستدعاء نتيجة أخرى: {1}. قد تكون قائمة أليلاته أقدم أو أحدث من قائمة CPIC المستخدمة هنا"
+  ],
+  [
+   "^An allele of uncertain or unknown effect was found$",
+   "عُثر على أليل تأثيره غير مؤكد أو غير معروف"
+  ],
+  [
+   "^Two different alleles of G6PD in a patient recorded as male\\. Check the sample and the record$",
+   "أليلان مختلفان من G6PD لدى مريض مسجل كذكر. تحقق من العينة والسجل"
+  ],
+  [
+   "^Only one allele of G6PD is named, and the patient is not recorded as male$",
+   "ذُكر أليل واحد فقط من G6PD، والمريض غير مسجل كذكر"
+  ],
+  [
+   "^Two alleles are needed for this gene$",
+   "يلزم أليلان لهذا الجين"
+  ],
+  [
+   "^This gene has one allele$",
+   "لهذا الجين أليل واحد"
+  ],
+  [
+   "^The allele (.+) is not in the list of CPIC, so its effect is not known$",
+   "الأليل $1 غير موجود في قائمة CPIC، لذلك تأثيره غير معروف"
+  ],
+  [
+   "^Anesthesia with the medicines below can be fatal\\. The patient should always tell it before an operation$",
+   "قد يكون التخدير بالأدوية المذكورة أدناه مميتًا. ينبغي أن يخبر المريض بذلك دائمًا قبل أي عملية"
+  ],
+  [
+   "^Relatives can have the same change; offer them a test$",
+   "قد يحمل الأقارب التغير نفسه؛ اعرض عليهم الفحص"
+  ],
+  [
+   "^The change is passed on by the mother; relatives in the line of the mother have it too$",
+   "ينتقل التغير عن طريق الأم؛ ويحمله أيضًا الأقارب من جهة الأم"
+  ],
+  [
+   "^Confirm it with the activity of the enzyme; in a woman with one changed copy the gene alone does not tell the effect$",
+   "أكّده بقياس نشاط الإنزيم؛ فلدى امرأة بنسخة واحدة متغيرة لا يكفي الجين وحده لمعرفة التأثير"
+  ],
+  [
+   "^Each T at rs9923231 lowers the needed dose of warfarin$",
+   "كل T في rs9923231 يخفض الجرعة اللازمة من الوارفارين"
+  ],
+  [
+   "^The usual allele on both chromosomes$",
+   "الأليل المعتاد على الكروموسومين"
+  ],
+  [
+   "^Used for the dose of warfarin, together with CYP2C9\\. Calculate the dose with an algorithm that your clinic has approved; this result gives no dose$",
+   "يُستخدم لجرعة الوارفارين مع CYP2C9. احسب الجرعة بخوارزمية معتمدة في عيادتكم؛ لا تعطي هذه النتيجة جرعة"
+  ],
+  [
+   "^Whether (HLA-\\S+) is present could not be decided$",
+   "تعذر تحديد وجود $1"
+  ],
+  [
+   "^(HLA-\\S+) was found$",
+   "عُثر على $1"
+  ],
+  [
+   "^(HLA-\\S+) was not found$",
+   "لم يُعثر على $1"
+  ],
+  [
+   "^adults$",
+   "البالغون"
+  ],
+  [
+   "^children$",
+   "الأطفال"
+  ],
+  [
+   "^adults, and children over 40 kg$",
+   "البالغون والأطفال فوق 40 كغ"
+  ],
+  [
+   "^up to 1 g a day$",
+   "حتى 1 غ يوميًا"
+  ],
+  [
+   "^acute coronary syndrome or coronary intervention$",
+   "متلازمة الشريان التاجي الحادة أو التدخل التاجي"
+  ],
+  [
+   "^other diseases of the heart and vessels$",
+   "أمراض أخرى في القلب والأوعية"
+  ],
+  [
+   "^diseases of the vessels of the brain$",
+   "أمراض أوعية الدماغ"
+  ],
+  [
+   "^never took it before$",
+   "لم يتناوله من قبل"
+  ],
+  [
+   "^never took it before, no other medicine possible$",
+   "لم يتناوله من قبل، ولا دواء آخر ممكن"
+  ],
+  [
+   "^has taken it for more than 3 months$",
+   "تناوله لأكثر من 3 أشهر"
+  ],
+  [
+   "^strong$",
+   "قوية"
+  ],
+  [
+   "^moderate$",
+   "متوسطة"
+  ],
+  [
+   "^optional$",
+   "اختيارية"
+  ],
+  [
+   "^This genotype of (\\S+) cannot be read: (.+)$",
+   "لا يمكن قراءة هذا النمط الجيني لـ $1: $2"
+  ],
+  [
+   "^This file is not known, or it has no result for the chosen genes\\. SIRALOOM reads DRAGEN targeted\\.json and \\.hla\\.tsv, and the tables of PharmCAT$",
+   "هذا الملف غير معروف، أو لا يحتوي على نتيجة للجينات المختارة. يقرأ SIRALOOM ملفات DRAGEN targeted.json و.hla.tsv، وجداول PharmCAT"
+  ],
+  [
+   "^(\\S+) is in the file more than once$",
+   "$1 موجود في الملف أكثر من مرة"
+  ],
+  [
+   "^The file has no genotype for (\\S+), only a conclusion$",
+   "لا يحتوي الملف على نمط جيني لـ $1، بل على استنتاج فقط"
+  ],
+  [
+   "^This is not an analysis of genes and medicines$",
+   "هذا ليس تحليلًا للجينات والأدوية"
+  ],
+  [
+   "^This analysis needs a result for pharmacogenes or HLA, not this file$",
+   "يحتاج هذا التحليل إلى نتيجة لجينات الأدوية أو HLA، وليس هذا الملف"
+  ],
+  [
+   "^Pharmacogenomic interpretation is not turned on in this laboratory\\. The laboratory director turns it on under Settings, after the laboratory's own validation\\.$",
+   "تفسير الجينات والأدوية غير مفعّل في هذا المختبر. يفعّله مدير المختبر من الإعدادات بعد تحقق المختبر نفسه."
+  ],
+  [
+   "^Name the laboratory's own validation of pharmacogenomic interpretation before it is turned on$",
+   "اذكر تحقق المختبر نفسه من تفسير الجينات والأدوية قبل تفعيله"
+  ],
+  [
    "^Both copies are missing: (.+)\\. The points are for the loss of one copy; look for a recessive disease of these genes$",
    "النسختان مفقودتان: $1. النقاط محسوبة لفقد نسخة واحدة؛ ابحث عن مرض متنحٍ لهذه الجينات"
   ],
@@ -4371,6 +4647,9 @@
   "REPEAT_LENGTH": "طول التكرار",
   "NOT_A_KNOWN_LOCUS": "ليس موضعًا مرضيًا معروفًا",
   "NOT_ASKED_FOR": "خارج لوحة الجينات",
+  "PHARMACOGENOMICS_INTERPRETED": "فُسّرت الجينات والأدوية",
+  "PGX_RESULT_ADDED": "أُضيفت نتيجة للجينات والأدوية",
+  "PGX_RESULT": "نتيجة للجينات والأدوية",
   "CHROMOSOMES_INTERPRETED": "فُسّر عدد الكروموسومات",
   "CHROMOSOME_CLASS_SAVED": "حُفظ تصنيف عدد الكروموسومات",
   "CHROMOSOME_RESULT_ADDED": "أُضيفت نتيجة عن عدد الكروموسومات",

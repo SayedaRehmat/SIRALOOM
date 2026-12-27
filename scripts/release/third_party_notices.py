@@ -41,7 +41,8 @@ const n=p.join(f,"node_modules");if(fs.existsSync(n))walk(n)}};if(fs.existsSync(
 APK = "cat /lib/apk/db/installed 2>/dev/null || true"
 OWN = (("PostgreSQL 16", "PostgreSQL License"), ("Redis 7", "RSALv2 or SSPLv1 (used unchanged, as the internal queue)"), ("Caddy 2.11", "Apache-2.0"))
 DATA = (("STRchive (https://strchive.org, doi:10.1186/s13073-025-01454-4): a part of the fields of 50 disease loci, unchanged values", "CC BY 4.0"),
-        ("List of CYP21A2 variants of the EMQN guideline (doi:10.1038/s41431-020-0653-5): variant, class and form", "CC BY 4.0"))
+        ("List of CYP21A2 variants of the EMQN guideline (doi:10.1038/s41431-020-0653-5): variant, class and form", "CC BY 4.0"),
+        ("CPIC database (https://www.clinpgx.org/cpic): functions of alleles, phenotypes and advice, unchanged texts", "CC0 1.0"))
 
 
 def run(image: str, *command: str) -> str:

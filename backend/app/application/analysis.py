@@ -48,6 +48,7 @@ def validate_analysis_input_artifact(
     """
     if artifact.artifact_type != input_type:
         raise ValueError("Analysis input must be a primary VCF artifact" if input_type == ArtifactType.VCF else "This analysis needs a result about the number of chromosomes, not this file" if input_type == ArtifactType.CHROMOSOME_RESULT
+                         else "This analysis needs a result for pharmacogenes or HLA, not this file" if input_type == ArtifactType.PGX_RESULT
                          else "This analysis needs a result for a duplicated gene, not this file")
     if artifact.validation_status != "VALID":
         raise ValueError("Analysis input VCF must pass ingestion validation")

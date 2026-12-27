@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.platform.workflows import CHROMOSOME_WORKFLOW, GENE_COPY_WORKFLOW, REARRANGEMENT_WORKFLOW, REPEAT_WORKFLOW, SMALL_VARIANT_WORKFLOW, recorded_workflow
+from backend.app.platform.workflows import CHROMOSOME_WORKFLOW, GENE_COPY_WORKFLOW, PGX_WORKFLOW, REARRANGEMENT_WORKFLOW, REPEAT_WORKFLOW, SMALL_VARIANT_WORKFLOW, recorded_workflow
 from backend.app.application.combined_findings import for_report
 from backend.app.reporting import joined as joined_report
 from backend.app.reporting.revision import readable_time, report_revision, revision_html
@@ -1290,6 +1290,10 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             from backend.app.chromosomes.report import reported_result as reported_chromosomes
 
             content["chromosome_result"] = reported_chromosomes(db, analysis.id, findings)
+        if workflow is PGX_WORKFLOW:
+            from backend.app.pharmacogenomics.report import results as pgx_results
+
+            content["pgx_result"] = pgx_results(db, analysis.id)
         if workflow is REARRANGEMENT_WORKFLOW:
             from backend.app.rearrangements.report import reported_result as reported_rearrangements
 
@@ -1367,13 +1371,19 @@ def _html_document(content: dict[str, Any]) -> str:
     )
     from backend.app.chromosomes.report import result_html as chromosomes_html
     from backend.app.gene_copies.report import result_html
+    from backend.app.pharmacogenomics.report import is_only_part as pgx_alone, result_html as pgx_html, summary as pgx_summary
     from backend.app.rearrangements.report import result_html as rearrangements_html
     from backend.app.repeats.report import result_html as repeats_html
 
+    answer_html = "" if pgx_alone(content) else (f"<p><strong>{html.escape(_result_headline(content.get('findings') or []))}</strong></p>\n"
+                                                 f"<p>{html.escape(_result_statement(content.get('final_result', {'findings_count': len(content.get('findings', []))})))}</p>")
+    medicines = pgx_summary(content)
+    if medicines:
+        answer_html += f"<p><strong>{html.escape(medicines)}</strong></p>"
     # Also a normal result is a result: whoever ordered the SMA test must read it.
     gene_copy_results_html = "".join(
         chromosomes_html(part.get("chromosome_result"), bilingual=bilingual) + result_html(part.get("gene_copy_result"), bilingual=bilingual) + repeats_html(part.get("repeat_result"), bilingual=bilingual)
-        + rearrangements_html(part.get("rearrangement_result"), bilingual=bilingual) for part in (content, *(content.get("joined_analyses") or [])))
+        + rearrangements_html(part.get("rearrangement_result"), bilingual=bilingual) + pgx_html(part.get("pgx_result"), bilingual=bilingual) for part in (content, *(content.get("joined_analyses") or [])))
     findings_html: list[str] = []
     for finding in content["findings"]:
         g = html.escape(str(finding.get("gene") or "-"))
@@ -1573,8 +1583,7 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {revision_html(content.get('revision'))}
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
 <div class='result'><p><strong>{html.escape(_humanize(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
-<p><strong>{html.escape(_result_headline(content.get('findings') or []))}</strong></p>
-<p>{html.escape(_result_statement(final_result))}</p></div>
+{answer_html}</div>
 {_result_summary_html(content.get('findings') or [])}
 {signout_details}
 {f"<h2>{'Interpretation and recommendations' if not bilingual else 'Interpretation and recommendations / التفسير والتوصيات'}</h2><p>{html.escape(_recommendations_text(content))}</p>" if _recommendations_text(content) else ''}
@@ -1870,7 +1879,7 @@ def _laboratory_footer_text(laboratory: dict) -> str:
 
 def _residual_risk_html(content: dict) -> str:
     final_result = content.get("final_result") or {}
-    if int(final_result.get("reportable_findings_count") or 0) > 0:
+    if int(final_result.get("reportable_findings_count") or 0) > 0 or (content.get("pgx_result") and not content.get("joined_analyses")):
         return ""
     statement = (content.get("laboratory") or {}).get("negative_result_statement")
     if not statement:

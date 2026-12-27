@@ -26,6 +26,7 @@ import { CnvCalls } from "./cnv-calls";
 import { AddChromosomeResult } from "./chromosomes";
 import { AddGeneResult, GeneCopyResult } from "./gene-copies";
 import { MitoCalls } from "./mito-calls";
+import { AddPgxResult, PgxResult } from "./pharmacogenomics";
 import { RearrangementResults } from "./rearrangements";
 import { RepeatResults } from "./repeats";
 import { uiLocale } from "../lib/locale";
@@ -1324,7 +1325,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     );
   };
   // What the laboratory delivered and what it signs come first; the files SIRALOOM makes on the way are folded.
-  const isWorkingFile = (a: CaseArtifact) => !["VCF", "GENE_RESULT", "CHROMOSOME_RESULT"].includes(a.artifact_type) && !/report/i.test(a.artifact_type) && !a.validation_dispatch_status;
+  const isWorkingFile = (a: CaseArtifact) => !["VCF", "GENE_RESULT", "CHROMOSOME_RESULT", "PGX_RESULT"].includes(a.artifact_type) && !/report/i.test(a.artifact_type) && !a.validation_dispatch_status;
   const fileRow = (artifact: CaseArtifact) => <article className="artifact-row" key={artifact.artifact_id}>
     <div className="artifact-main"><strong>{artifact.filename}</strong><span>{prettyStatus(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} · {artifact.genome_build ?? "—"}</span>
       <small>{artifact.validation_dispatch_status ? `${t("workspace.validationStatus")}: ${prettyStatus(artifact.validation_status ?? "UNKNOWN")} · ` : ""}{t("workspace.createdAt")}: {formatDate(artifact.created_at)}</small>
@@ -1531,6 +1532,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>
           {caseId && <AddGeneResult caseId={caseId} specimenId={selectedSpecimenId} assayId={usedAssayId} disabled={busy} onStarted={(id) => { window.localStorage.setItem("siraloom.analysis_id", id); window.location.reload(); }} />}
           {caseId && <AddChromosomeResult caseId={caseId} specimenId={selectedSpecimenId} assayId={usedAssayId} disabled={busy} onStarted={(id) => { window.localStorage.setItem("siraloom.analysis_id", id); window.location.reload(); }} />}
+          {caseId && <AddPgxResult caseId={caseId} specimenId={selectedSpecimenId} assayId={usedAssayId} disabled={busy} onStarted={(id) => { window.localStorage.setItem("siraloom.analysis_id", id); window.location.reload(); }} />}
           <details open={!inputFiles.length}><summary>{t(caseArtifacts.some(item => item.artifact_type === "VCF") ? "workspace.addFile" : "workspace.addFirstFile")}</summary>
           <label>{t("workspace.fileMadeWith")}
             <select value={genomeBuild} onChange={(e) => setGenomeBuild(e.target.value)}>
@@ -1633,6 +1635,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
 
       {show("variants") && analysis?.workflow_id === "cnv-v1" && <CnvCalls analysisId={analysisId} selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && analysis?.workflow_id === "pgx-v1" && <PgxResult analysisId={analysisId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
       {show("variants") && analysis?.workflow_id === "chromosomes-v1" && <GeneCopyResult kind="chromosomes" analysisId={analysisId}
         refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
       {show("variants") && analysis?.workflow_id === "gene-copies-v1" && <GeneCopyResult analysisId={analysisId}
@@ -1643,12 +1647,12 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
       {show("variants") && analysis?.workflow_id === "mito-v1" && <MitoCalls analysisId={analysisId} selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
-      {show("variants") && !["cnv-v1", "mito-v1", "gene-copies-v1", "repeats-v1", "rearrangements-v1", "chromosomes-v1"].includes(analysis?.workflow_id ?? "") && <VariantTable fetchPage={fetchVariantPage}
+      {show("variants") && !["cnv-v1", "mito-v1", "gene-copies-v1", "repeats-v1", "rearrangements-v1", "chromosomes-v1", "pgx-v1"].includes(analysis?.workflow_id ?? "") && <VariantTable fetchPage={fetchVariantPage}
         refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
         selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         onDownload={(format) => { if (!analysisId) return; setMessage(t("workspace.fileBeingMade")); void downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`).then((saved) => { if (saved) setMessage(""); }); }} />}
 
-      {show("variants") && !["gene-copies-v1", "repeats-v1", "rearrangements-v1", "chromosomes-v1"].includes(analysis?.workflow_id ?? "") && <section className="detail-grid">
+      {show("variants") && !["gene-copies-v1", "repeats-v1", "rearrangements-v1", "chromosomes-v1", "pgx-v1"].includes(analysis?.workflow_id ?? "") && <section className="detail-grid">
         <section id="evidence" className="panel evidence-panel">
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.evidenceSection")}</div><h3>{t("workspace.variantEvidence")}</h3></div></div>
           {variantDetail && <div className="literature-search">

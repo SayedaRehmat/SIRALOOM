@@ -58,7 +58,7 @@ laboratory from switching today:
 | Missing or additional whole chromosomes, also mosaic | Some | Research preview, turned off; needs the ploidy result of DRAGEN or GATK, or a laboratory result (`docs/product/CHROMOSOMES.md`) |
 | Repeat expansions | Some | **No** |
 | Somatic / tumour (AMP/ASCO/CAP) | QCI, VarSome | No (germline product) |
-| Pharmacogenomics | Some | No |
+| Pharmacogenomics and HLA | Some | Research preview, turned off; reads the genotypes of DRAGEN or PharmCAT and quotes CPIC (`docs/product/PHARMACOGENOMICS.md`) |
 | LIMS / EHR integration | HL7/FHIR, APIs | REST API, FHIR export; no HL7 v2 or LIMS connectors |
 | Multi-language | English | English and Arabic |
 | Regulatory marking (CE-IVDR, FDA) | Some | None |

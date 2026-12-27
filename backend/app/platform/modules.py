@@ -272,10 +272,36 @@ GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION = ModuleManifest(
     ),
 )
 
+GERMLINE_PHARMACOGENOMIC_INTERPRETATION = ModuleManifest(
+    id="germline-pharmacogenomic-interpretation",
+    name="SIRALOOM Pharmacogenomic Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Genotypes of genes that change the effect of medicines, and HLA alleles with a risk of severe drug reactions, with the phenotype and the "
+        "advice of CPIC, and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("DRAGEN targeted.json", "DRAGEN .hla.tsv", "PharmCAT calls-only TSV", "Table of genotypes (gene, genotype)", "Genotypes typed in"),
+    required_resource_kinds=(),
+    capabilities=("pharmacogene_phenotype", "cpic_advice", "hla_drug_risk"),
+    license_feature="module:germline-pharmacogenomic-interpretation",
+    limitations=(
+        "Does not call star alleles or HLA types; it reads the result of a caller or a laboratory method.",
+        "Other medicines, the kidneys, the liver and the age of the patient are not taken into account.",
+        "The dose of warfarin is not calculated.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
 BUILTIN_MODULES: tuple[ModuleManifest, ...] = (
     GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION,
     GERMLINE_REPEAT_EXPANSION_INTERPRETATION, GERMLINE_REARRANGEMENT_INTERPRETATION,
-    GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION)
+    GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION, GERMLINE_PHARMACOGENOMIC_INTERPRETATION)
 
 
 def _entry_point_modules() -> Iterable[ModuleManifest]:

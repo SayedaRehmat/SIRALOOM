@@ -11,7 +11,7 @@ from importlib import import_module
 from uuid import UUID
 
 from backend.app.platform.modules import (
-    GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION,
+    GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION, GERMLINE_PHARMACOGENOMIC_INTERPRETATION,
     GERMLINE_CNV_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION,
     GERMLINE_REARRANGEMENT_INTERPRETATION, GERMLINE_REPEAT_EXPANSION_INTERPRETATION,
     GERMLINE_VARIANT_INTERPRETATION,
@@ -21,7 +21,7 @@ from backend.app.platform.modules import (
 VARIANT_CLASSES = {
     "SNV": "SNV", "INDEL": "INDEL", "CNV": "CNV", "STRUCTURAL_VARIANT": "structural variant",
     "MITOCHONDRIAL_VARIANT": "mitochondrial", "REPEAT_EXPANSION": "repeat-expansion", "GENE_COPIES": "duplicated gene",
-    "ANEUPLOIDY": "chromosome number",
+    "ANEUPLOIDY": "chromosome number", "DRUG_RESPONSE": "drug response",
 }
 
 
@@ -190,8 +190,30 @@ CHROMOSOME_WORKFLOW = WorkflowDefinition(
     input_type="CHROMOSOME_RESULT",
 )
 
+PGX_WORKFLOW = WorkflowDefinition(
+    id="pgx-v1",
+    module_id=GERMLINE_PHARMACOGENOMIC_INTERPRETATION.id,
+    name="Pharmacogenomic interpretation",
+    variant_classes=("DRUG_RESPONSE",),
+    runner="backend.app.pharmacogenomics.workflow:run_pharmacogenomic_analysis",
+    methodology=(
+        "The genotypes were determined by the method named with the result, not by SIRALOOM. The function of the alleles, the phenotypes and the advice for "
+        "medicines were taken unchanged from the CPIC database of the date named with the result."
+    ),
+    limitations=(
+        "Only the genes named in this result were examined, and only the alleles that the method looks for; a rare allele can be missed and is then "
+        "taken as normal. The advice depends on genes alone: other medicines (some block these enzymes), the kidneys, the liver, age and weight were "
+        "not taken into account. After a transplant of bone marrow or liver, blood does not show the genes that count. Clinical use requires validation "
+        "of the deployed product/workflow, qualified review, and applicable quality/regulatory controls."
+    ),
+    resource_profile_id="PHARMACOGENOMICS_STANDARD",
+    needs_activation="PHARMACOGENOMIC_INTERPRETATION",
+    uses_gene_panel=False,
+    input_type="PGX_RESULT",
+)
+
 WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW, MITO_WORKFLOW, GENE_COPY_WORKFLOW, REPEAT_WORKFLOW,
-                                                               REARRANGEMENT_WORKFLOW, CHROMOSOME_WORKFLOW)}
+                                                               REARRANGEMENT_WORKFLOW, CHROMOSOME_WORKFLOW, PGX_WORKFLOW)}
 
 
 class UnknownWorkflowError(ValueError):
@@ -231,6 +253,10 @@ def is_repeats(analysis) -> bool:
 
 def is_chromosomes(analysis) -> bool:
     return getattr(analysis, "workflow_id", None) == CHROMOSOME_WORKFLOW.id
+
+
+def is_pgx(analysis) -> bool:
+    return getattr(analysis, "workflow_id", None) == PGX_WORKFLOW.id
 
 
 def is_gene_copies(analysis) -> bool:

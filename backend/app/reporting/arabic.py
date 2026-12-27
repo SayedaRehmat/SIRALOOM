@@ -113,6 +113,20 @@ TEXTS = {
     "Mosaic:": "فسيفسائي:",
     "Only a part of the cells carries this change": "يحمل جزء من الخلايا فقط هذا التغير",
     "The number of copies of each chromosome was measured by the method named with the result, not by SIRALOOM. Its meaning was taken from the publications named with each chromosome. The reviewer decided on the class.": "قيس عدد نسخ كل كروموسوم بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذ معناه من المنشورات المذكورة مع كل كروموسوم. وقرر المراجع التصنيف.",
+    "Pharmacogenomic interpretation": "تفسير الجينات والأدوية",
+    "Genes and medicines": "الجينات والأدوية",
+    "Medicines with special advice": "أدوية لها نصيحة خاصة",
+    "Medicine": "الدواء",
+    "Advice of CPIC": "نصيحة CPIC (بالإنجليزية)",
+    "Strength": "القوة",
+    "Genes": "الجينات",
+    "No medicine with special advice by the examined genes.": "لا دواء له نصيحة خاصة بحسب الجينات المفحوصة.",
+    "Medicines with the usual advice": "أدوية لها النصيحة المعتادة",
+    "No advice, because a gene has no certain result:": "لا نصيحة، لأن أحد الجينات بلا نتيجة مؤكدة:",
+    "CPIC gives no advice for this result:": "لا يقدم CPIC نصيحة لهذه النتيجة:",
+    "Do not stop or change a medicine without the doctor who prescribed it.": "لا توقف دواءً ولا تغيّره دون الطبيب الذي وصفه.",
+    "The advice is quoted word for word from CPIC, in English. Newer advice may exist at www.clinpgx.org.": "النصيحة منقولة حرفيًا من CPIC بالإنجليزية. وقد توجد نصائح أحدث في www.clinpgx.org.",
+    "The genotypes were determined by the method named with the result, not by SIRALOOM. The function of the alleles, the phenotypes and the advice for medicines were taken unchanged from the CPIC database of the date named with the result.": "حُددت الأنماط الجينية بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذت وظيفة الأليلات والأنماط الظاهرية ونصائح الأدوية دون تغيير من قاعدة بيانات CPIC بالتاريخ المذكور مع النتيجة.",
     "Further analyses in this report": "تحاليل أخرى في هذا التقرير", "SNV and indel interpretation": "تفسير متغيرات SNV وindel",
     "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
@@ -165,7 +179,7 @@ _RECORDS = {
 
 _KINDS = {"SNV": "SNV", "INDEL": "INDEL", "CNV": "تغيرات عدد النسخ", "structural variant": "المتغيرات البنيوية",
           "mitochondrial": "متغيرات الميتوكوندريا", "repeat-expansion": "تمدد التكرارات", "duplicated gene": "جينات متكررة",
-          "chromosome number": "عدد الكروموسومات"}
+          "chromosome number": "عدد الكروموسومات", "drug response": "الاستجابة للأدوية"}
 
 
 def _kinds(text: str) -> str:
@@ -237,6 +251,13 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"Genes and medicines: special advice for (\d+) medicine\(s\): ([^.]+)\.", r"الجينات والأدوية: نصيحة خاصة لعدد \1 من الأدوية: \2."),
+    (r"Genes and medicines: no special advice for a medicine by the examined genes\.", "الجينات والأدوية: لا نصيحة خاصة لأي دواء بحسب الجينات المفحوصة."),
+    (r"At least one gene has no certain result\.", "جين واحد على الأقل بلا نتيجة مؤكدة."),
+    (r"Not examined: (.+)", r"لم يُفحص: \1"),
+    (r"Only the genes named in this result were examined, and only the alleles that the method looks for; a rare allele can be missed and is then taken as normal\.", "فُحصت الجينات المذكورة في هذه النتيجة فقط، والأليلات التي تبحث عنها الطريقة فقط؛ قد يفوت أليل نادر فيُعد طبيعيًا."),
+    (r"The advice depends on genes alone: other medicines \(some block these enzymes\), the kidneys, the liver, age and weight were not taken into account\.", "تعتمد النصيحة على الجينات وحدها: لم تُراعَ الأدوية الأخرى (بعضها يثبط هذه الإنزيمات) ولا الكلى ولا الكبد ولا العمر ولا الوزن."),
+    (r"After a transplant of bone marrow or liver, blood does not show the genes that count\.", "بعد زرع نخاع العظم أو الكبد لا يُظهر الدم الجينات المؤثرة."),
     (r"(\d+) mobile element\(s\) without a genotype for this sample were not assessed\.", r"لم تُقيَّم \1 من العناصر المتنقلة التي لا نمط جيني لها في هذه العينة."),
     (r"The file names no mobile elements \(Alu, LINE-1, SVA\)\. The caller may not look for them, so they are not excluded\.", "لا يذكر الملف عناصر متنقلة (Alu وLINE-1 وSVA). ربما لا يبحث عنها برنامج الاستدعاء، لذلك لا تُستبعد."),
     (r"The number of copies is an average over all cells of the sample\.", "عدد النسخ متوسط لكل خلايا العينة."),

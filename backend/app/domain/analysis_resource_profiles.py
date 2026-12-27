@@ -187,6 +187,14 @@ ANALYSIS_RESOURCE_PROFILES: Final[dict[str, AnalysisResourceProfile]] = {
         requirements=(),     # the sentences and their sources are part of the program
         description="Chromosome number interpretation profile.",
     ),
+    "PHARMACOGENOMICS_STANDARD": AnalysisResourceProfile(
+        profile_id="PHARMACOGENOMICS_STANDARD",
+        version="1",
+        assay_scope="PHARMACOGENOMICS",
+        genome_build="GRCh38",
+        requirements=(),     # CPIC's tables are part of the program
+        description="Pharmacogenomic interpretation profile.",
+    ),
     "GENE_COPIES_STANDARD": AnalysisResourceProfile(
         profile_id="GENE_COPIES_STANDARD",
         version="1",

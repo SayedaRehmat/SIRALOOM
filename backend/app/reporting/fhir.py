@@ -16,6 +16,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from backend.app.chromosomes.report import results_text as chromosomes_text
 from backend.app.gene_copies.report import results_text as gene_copies_text
+from backend.app.pharmacogenomics.report import is_only_part as pgx_alone, results_text as pgx_text
 from backend.app.repeats.report import results_text as repeats_text
 
 LOINC = "http://loinc.org"
@@ -116,8 +117,8 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
         "subject": {"reference": f"Patient/{patient_id}"},
         "issued": final.get("signed_out_at"),
         "result": observation_refs,
-        "conclusion": (" ".join(filter(None, ["No reportable variant.", chromosomes_text(content), gene_copies_text(content), repeats_text(content)])) if not observation_refs
-                       else " ".join([f"{len(observation_refs)} reportable variant(s).", *(f"{p['text']}." for p in content.get("combined_findings") or []), *filter(None, [chromosomes_text(content), gene_copies_text(content), repeats_text(content)])])),
+        "conclusion": (" ".join(filter(None, [None if pgx_alone(content) else "No reportable variant.", chromosomes_text(content), gene_copies_text(content), repeats_text(content), pgx_text(content)])) if not observation_refs
+                       else " ".join([f"{len(observation_refs)} reportable variant(s).", *(f"{p['text']}." for p in content.get("combined_findings") or []), *filter(None, [chromosomes_text(content), gene_copies_text(content), repeats_text(content), pgx_text(content)])])),
         "identifier": [{"system": f"{SIRALOOM}/report", "value": f"{rid}/v{report.report_version}"},
                        # the same on a corrected report, so that it replaces the first one
                        {"type": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v2-0203", "code": "FILL"}]},
