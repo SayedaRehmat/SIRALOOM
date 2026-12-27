@@ -1118,6 +1118,20 @@ def _next_review_sequence(db: Session, analysis_id: UUID, variant_id: UUID) -> i
     return int(latest or 0) + 1
 
 
+# Pairs that count one observation twice, or that contradict each other. Shown to the reviewer; nothing is changed for them.
+COUNTED_TWICE = (
+    ("PS2", "PM6", "PS2 is a new variant with confirmed parents, PM6 the same without confirmation: use one of them"),
+    ("PVS1", "PM4", "both describe the damaged protein: use PVS1 alone"),
+    ("PVS1", "PP3", "a prediction score is already part of PVS1: use PVS1 alone"),
+)
+CONTRADICTING = (("PP3", "BP4"), ("PP1", "BS4"), ("PS3", "BS3"), ("PM2", "BA1"), ("PM2", "BS1"), ("PP2", "BP1"), ("PM1", "BP3"))
+
+
+def combination_notes(criteria: set[str]) -> list[str]:
+    return [*(f"{a} and {b} are both counted: {why}" for a, b, why in COUNTED_TWICE if {a, b} <= criteria),
+            *(f"{a} and {b} contradict each other: check which one is right" for a, b in CONTRADICTING if {a, b} <= criteria)]
+
+
 def _review_points(rows) -> dict:
     """Tavtigian 2020 point summary over the criteria currently counted for this variant.
 
@@ -1145,7 +1159,7 @@ def _review_points(rows) -> dict:
             status="PROPOSED",
         ))
     try:
-        return summarize_points(counted).as_dict()
+        return {**summarize_points(counted).as_dict(), "combination_notes": combination_notes({c.criterion for c in counted})}
     except ValueError as exc:
         return {"method": "TAVTIGIAN_2020_POINTS", "error": str(exc)}
 
