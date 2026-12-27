@@ -237,13 +237,15 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"(\d+) mobile element\(s\) without a genotype for this sample were not assessed\.", r"لم تُقيَّم \1 من العناصر المتنقلة التي لا نمط جيني لها في هذه العينة."),
+    (r"The file names no mobile elements \(Alu, LINE-1, SVA\)\. The caller may not look for them, so they are not excluded\.", "لا يذكر الملف عناصر متنقلة (Alu وLINE-1 وSVA). ربما لا يبحث عنها برنامج الاستدعاء، لذلك لا تُستبعد."),
     (r"The number of copies is an average over all cells of the sample\.", "عدد النسخ متوسط لكل خلايا العينة."),
     (r"Different mixtures of cells can give the same average, and a change in a small part of the cells or only in another tissue is not found\.", "قد تعطي خلائط مختلفة من الخلايا المتوسط نفسه، ولا يُكتشف تغير في جزء صغير من الخلايا أو في نسيج آخر فقط."),
     (r"Triploidy, translocations and changes of a part of a chromosome are not found by this analysis\.", "لا يكتشف هذا التحليل تثلث الصيغة الصبغية ولا الانتقالات ولا تغيرات جزء من كروموسوم."),
     (r"(\d+) further result\(s\) about chromosomes are not part of this report\. The laboratory keeps them\.", r"\1 من النتائج الأخرى عن الكروموسومات ليست جزءًا من هذا التقرير. ويحتفظ بها المختبر."),
     (r"Only the genes named in this result were examined, and only the changes that the method looks for\.", "فُحصت الجينات المذكورة في هذه النتيجة فقط، والتغيرات التي تبحث عنها الطريقة فقط."),
     (r"Inversions, translocations and insertions often have their ends in repeated DNA, where short reads miss them; a result without a finding does not exclude them\.", "كثيرًا ما تقع أطراف الانقلابات والانتقالات والإدراجات في DNA مكرر لا تلتقطه القراءات القصيرة؛ لذلك لا تستبعدها نتيجة بلا اكتشاف."),
-    (r"Effects on the control of nearby genes, fusions of genes and insertions outside coding exons were not assessed\.", "لم تُقيَّم الآثار في تنظيم الجينات المجاورة ولا اندماج الجينات ولا الإدراجات خارج الإكسونات المشفرة."),
+    (r"Effects on the control of nearby genes, fusions of genes and insertions outside coding exons were not assessed, except mobile elements near a coding exon\.", "لم تُقيَّم الآثار في تنظيم الجينات المجاورة ولا اندماج الجينات ولا الإدراجات خارج الإكسونات المشفرة، باستثناء العناصر المتنقلة القريبة من إكسون مشفر."),
     (r"(\d+) call\(s\) of the file were examined\.", r"عدد الاستدعاءات المفحوصة من الملف: \1."),
     (r"(\d+) rearrangement\(s\) that are common in the population were not assessed further\.", r"لم تُقيَّم \1 من إعادات الترتيب الشائعة لدى السكان."),
     (r"(\d+) rearrangement\(s\) that break no gene were not assessed further\.", r"لم تُقيَّم \1 من إعادات الترتيب التي لا تقطع جينًا."),

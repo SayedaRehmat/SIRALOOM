@@ -8,7 +8,7 @@ from backend.app.cnv.knowledge import load
 from backend.app.cnv.sources import PopulationBreak, PopulationMap, SourceError
 from backend.app.domain.candidate_scope import case_scope_panel_genes
 from backend.app.rearrangements.calls import INSERTION, TRANSLOCATION, Rearrangement, read_calls
-from backend.app.rearrangements.evaluate import CANDIDATE, COMMON, NO_EVIDENCE, SOURCE, evaluate
+from backend.app.rearrangements.evaluate import CANDIDATE, COMMON, NO_EVIDENCE, evaluate
 from backend.app.workflows import known_changes, lane
 
 MODULE = "germline-rearrangement-interpretation"
@@ -42,7 +42,8 @@ def _compute(run: lane.Lane) -> None:
         raise ValueError("Interpretation of rearrangements is available for GRCh38 only")
     run.start("normalize")
     left_out: Counter = Counter()
-    calls = read_calls(path, sample=run.sample, left_out=left_out)
+    elements: Counter = Counter()
+    calls = read_calls(path, sample=run.sample, left_out=left_out, elements=elements)
     run.start("annotate")
     knowledge = load(db, analysis.id)
     panel = case_scope_panel_genes(db, analysis)
@@ -58,11 +59,12 @@ def _compute(run: lane.Lane) -> None:
     found = [r for r in results if r.reason == CANDIDATE]
     known_changes.store(db, analysis, KIND, (known_changes.KnownChange(
         r.gene, (r.call.chromosome, r.call.position, r.call.position if r.call.kind in {TRANSLOCATION, INSERTION} else max(r.call.position, r.call.other_position)), r.call.symbol, r.call.name,
-        r.call.zygosity, r.call.genotype, r.proposed, r.text[0], SOURCE, {"name": r.call.name}) for r in found), method=knowledge.sources["GENES"].name)
+        r.call.zygosity, r.call.genotype, r.proposed, r.text[0], r.source, {"name": r.call.name}) for r in found), method=knowledge.sources["GENES"].name)
     counts = Counter(r.reason for r in results)
     listed = [*found, *(r for reason in (COMMON, NO_EVIDENCE) for r in results if r.reason == reason)]
     run.finish({
-        "normalize": {"partition_count": 1 if found else 0, "record_count": len(results), "rearrangement_left_out": dict(sorted(left_out.items()))},
+        "normalize": {"partition_count": 1 if found else 0, "record_count": len(results), "rearrangement_left_out": dict(sorted(left_out.items())),
+                      "mobile_elements": elements["ME"]},
         "annotate": {"sources": {k: {"name": s.name, "version": s.version} for k, s in knowledge.sources.items()}},
         "population": {"source_installed": knowledge.population is not None},
         "build_evidence": {"candidates": dict(counts)},

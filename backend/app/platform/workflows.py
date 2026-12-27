@@ -162,7 +162,7 @@ REARRANGEMENT_WORKFLOW = WorkflowDefinition(
     ),
     limitations=(
         "Inversions, translocations and insertions often have their ends in repeated DNA, where short reads miss them; a result without a finding "
-        "does not exclude them. Effects on the control of nearby genes, fusions of genes and insertions outside coding exons were not assessed. "
+        "does not exclude them. Effects on the control of nearby genes, fusions of genes and insertions outside coding exons were not assessed, except mobile elements near a coding exon. "
         "Clinical use requires validation of the deployed product/workflow, qualified review, and applicable quality/regulatory controls."
     ),
     resource_profile_id="REARRANGEMENTS_GRCh38_STANDARD",

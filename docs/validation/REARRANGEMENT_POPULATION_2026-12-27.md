@@ -2,6 +2,7 @@
 
 `scripts/validation/rearrangement_population.py`, with gnomAD-SV 4.1, MANE 1.4, the ClinGen lists of 27 December 2026 and ClinVar's
 `variant_summary.txt.gz` of the same day. **This is not a clinical validation:** the rules were chosen after a look at these data.
+Mobile elements near an exon were added later and are counted in [`MOBILE_ELEMENTS_2026-12-27.md`](MOBILE_ELEMENTS_2026-12-27.md).
 
 - **How much work:** an average person carries about 0.3 rare complete changes (inversions, translocations, insertions) that break a gene, nearly
   all of them insertions, and about 0.3 single junctions that the rules show.

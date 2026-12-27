@@ -272,6 +272,7 @@ export type TranslationKey =
   | "genes.total.GBA1"
   | "genes.total.PMS2"
   | "rearrangements.kind"
+  | "rearrangements.noElements"
   | "rearrangements.kindHelp"
   | "rearrangements.change"
   | "rearrangements.others"
@@ -5282,8 +5283,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.total.CYP21A2": "Copies of CYP21A2 and CYP21A1P together",
     "genes.total.GBA1": "Copies of GBA1 and GBAP1 together",
     "genes.total.PMS2": "Copies of PMS2 (exons 11 to 15)",
-    "rearrangements.kind": "Inversions, translocations, insertions",
-    "rearrangements.kindHelp": "Needs the VCF of a structural-variant caller, for example Manta, DRAGEN or DELLY. Losses and gains belong to the copy-number analysis.",
+    "rearrangements.kind": "Inversions, translocations, insertions, mobile elements",
+    "rearrangements.kindHelp": "Needs the VCF of a structural-variant caller, for example Manta, DRAGEN or DELLY, or of a caller for mobile elements, for example MELT or xTea. Losses and gains belong to the copy-number analysis.",
+    "rearrangements.noElements": "The file names no mobile elements (Alu, LINE-1, SVA). Your caller may not look for them; MELT and xTea do.",
     "rearrangements.change": "Change",
     "rearrangements.others": "Others that were examined",
     "rearrangements.notShown": "Nobody has to decide on these",
@@ -8006,8 +8008,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.total.CYP21A2": "نسخ CYP21A2 وCYP21A1P معًا",
     "genes.total.GBA1": "نسخ GBA1 وGBAP1 معًا",
     "genes.total.PMS2": "نسخ PMS2 (الإكسونات 11 إلى 15)",
-    "rearrangements.kind": "الانقلابات والانتقالات والإدراجات",
-    "rearrangements.kindHelp": "يحتاج إلى ملف VCF من برنامج للمتغيرات البنيوية، مثل Manta أو DRAGEN أو DELLY. أما الفقد والزيادة فيتبعان تحليل عدد النسخ.",
+    "rearrangements.kind": "الانقلابات والانتقالات والإدراجات والعناصر المتنقلة",
+    "rearrangements.kindHelp": "يحتاج إلى ملف VCF من برنامج للمتغيرات البنيوية، مثل Manta أو DRAGEN أو DELLY، أو من برنامج للعناصر المتنقلة مثل MELT أو xTea. أما الفقد والزيادة فيتبعان تحليل عدد النسخ.",
+    "rearrangements.noElements": "لا يذكر الملف عناصر متنقلة (Alu وLINE-1 وSVA). ربما لا يبحث عنها برنامجكم؛ أما MELT وxTea فيبحثان عنها.",
     "rearrangements.change": "التغير",
     "rearrangements.others": "أخرى جرى فحصها",
     "rearrangements.notShown": "لا حاجة إلى قرار بشأن هذه",

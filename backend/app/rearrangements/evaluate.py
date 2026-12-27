@@ -11,12 +11,16 @@ from dataclasses import dataclass, field
 from backend.app.cnv.points import LOSS
 from backend.app.cnv.sources import RECESSIVE, SUFFICIENT, DosageMap, Gene, GeneModel, PopulationBreak
 from backend.app.domain.repeated_regions import in_repeated_region
-from backend.app.rearrangements.calls import INSERTION, INVERSION, INVERSION_JUNCTION, TRANSLOCATION, Rearrangement
+from backend.app.rearrangements.calls import INSERTION, INVERSION, INVERSION_JUNCTION, TRANSLOCATION, Rearrangement, is_mobile
+from backend.app.rearrangements.known_elements import KnownElement, known_at
 
 COMMON_FREQUENCY = 0.01
 # One junction alone is often an error of the method. In gnomAD such calls are seen again in other people: with the limits below a
 # person has 0.3 of them to decide on, with those for complete changes 29 (docs/validation/REARRANGEMENT_POPULATION_2026-12-27.md).
 COMMON_JUNCTION = 0.0001
+# A mobile element in an intron can change the splicing. Payer 2019 (PMID 30418605) looked within 100 bases of an exon; there an average person has
+# about 0.7 rare ones, so between 50 and 100 bases only the genes that ClinGen lists are shown (docs/validation/MOBILE_ELEMENTS_2026-12-27.md).
+NEAR_EXON, NEAR_EXON_OF_LISTED_GENE = 50, 100
 SMALL_PART = 0.10            # as for PVS1 (Abou Tayoun 2018)
 CANDIDATE, COMMON, NO_GENE, NO_EVIDENCE, OUTSIDE_PANEL = "CANDIDATE", "COMMON", "NO_GENE", "GENE_WITHOUT_EVIDENCE", "OUTSIDE_PANEL"
 SOURCE = "MANE, ClinGen dosage sensitivity"
@@ -29,6 +33,8 @@ class BrokenGene:
     place: str                 # "intron 44"
     share: float               # part of the coding sequence that is cut off, turned round or follows the insertion
     score: int | None          # ClinGen: loss of one copy
+    near: int = 0              # bases between a mobile element and the coding sequence; 0: inside it
+    untranslated: bool = False
 
 
 @dataclass
@@ -39,6 +45,7 @@ class Result:
     text: list[str] = field(default_factory=list)
     proposed: str | None = None
     population: PopulationBreak | None = None
+    source: str = SOURCE
 
     @property
     def gene(self) -> str:
@@ -86,7 +93,7 @@ def broken_genes(call: Rearrangement, genes: GeneModel, dosage: DosageMap) -> li
         for gene in genes.overlapping(call.chromosome, call.position, call.position + 1):
             if any(start <= call.position < end for start, end in gene.coding):
                 add(gene, _place(gene, call.position), max(1, _behind(gene, call.position)))
-        return list(found.values())
+        return list(found.values()) or (_beside(call, genes, dosage) if is_mobile(call) else [])
     ends = [(call.chromosome, call.position), (call.other_chromosome, call.other_position)]
     for index, (chromosome, position) in enumerate(ends):
         for gene in genes.overlapping(chromosome, position, position + 1):
@@ -102,6 +109,20 @@ def broken_genes(call: Rearrangement, genes: GeneModel, dosage: DosageMap) -> li
     return sorted(found.values(), key=lambda g: (g.score != SUFFICIENT, g.score != RECESSIVE, g.gene))
 
 
+def _beside(call: Rearrangement, genes: GeneModel, dosage: DosageMap) -> list[BrokenGene]:
+    """Genes in which a mobile element lies close to a coding exon, or in an exon that is not translated."""
+    found = []
+    for gene in genes.overlapping(call.chromosome, call.position, call.position + 1):
+        if not gene.coding:
+            continue
+        near = min(start - 1 - call.position if call.position < start else call.position - end for start, end in gene.coding)
+        untranslated = any(start <= call.position < end for start, end in gene.exons)
+        if gene.start <= call.position < gene.end and (untranslated or near <= NEAR_EXON_OF_LISTED_GENE):
+            entry = dosage.genes.get(gene.symbol)
+            found.append(BrokenGene(gene.symbol, gene.transcript, _place(gene, call.position), 0.0, entry.scores.get(LOSS) if entry else None, max(1, near), untranslated))
+    return found
+
+
 def is_reciprocal(call: Rearrangement) -> bool:
     return call.kind == TRANSLOCATION and call.both_junctions
 
@@ -109,6 +130,15 @@ def is_reciprocal(call: Rearrangement) -> bool:
 def evaluate(call: Rearrangement, *, genes: GeneModel, dosage: DosageMap, panel: set[str] | None = None, population=None) -> Result:
     """``population``: asked only for a change that would otherwise be shown to a person."""
     broken = broken_genes(call, genes, dosage)
+    established = known_at(call.chromosome, call.position) if call.kind == INSERTION else None
+    if established is not None and call.element not in {established.element, "ME", None}:
+        established = None
+    if established is not None:
+        if panel is not None and established.gene not in panel:
+            return Result(call, [], OUTSIDE_PANEL)
+        return _known_result(call, broken, established, genes, dosage)
+    if panel is None:
+        broken = [g for g in broken if not g.near or g.score in {1, 2, SUFFICIENT, RECESSIVE} or (g.near <= NEAR_EXON and not g.untranslated)]
     if not broken and not is_reciprocal(call):
         return Result(call, broken, NO_GENE)
     if panel is not None:
@@ -124,16 +154,42 @@ def evaluate(call: Rearrangement, *, genes: GeneModel, dosage: DosageMap, panel:
     return Result(call, broken, CANDIDATE, _text(call, broken, known, any(repeated), population is not None), _proposal(call, broken, any(repeated)), known)
 
 
+def _known_result(call: Rearrangement, broken: list[BrokenGene], known: KnownElement, genes: GeneModel, dosage: DosageMap) -> Result:
+    broken = [g for g in broken if g.gene == known.gene]
+    gene = genes.genes.get(known.gene)
+    if not broken and gene is not None:
+        entry = dosage.genes.get(known.gene)
+        broken = [BrokenGene(known.gene, gene.transcript, _place(gene, call.position), 0.0, entry.scores.get(LOSS) if entry else None)]
+    named = call.element == known.element
+    text = [f"Known cause of disease: an {known.element.replace('ALU', 'Alu')} insertion at this place in {known.gene} causes {known.disease}"]
+    if not named:
+        text = [f"At this place in {known.gene} a known insertion causes {known.disease}. The file does not say what was inserted here; find it out"]
+    if known.inheritance == "RECESSIVE":
+        text.append("Both copies carry it" if call.zygosity == "HOMOZYGOUS_ALTERNATE" else "The disease is recessive. One changed copy alone usually means a carrier; look for a variant in the other copy")
+    elif known.inheritance == "X_LINKED":
+        text.append("The gene lies on the X chromosome; mostly men become ill")
+    text.append(CONFIRM_ELEMENT)
+    return Result(call, broken, CANDIDATE, text, "PATHOGENIC" if named else "VUS", source=known.source)
+
+
 def _proposal(call: Rearrangement, broken: list[BrokenGene], repeated: bool) -> str:
     established = any(g.score == SUFFICIENT and g.share >= SMALL_PART for g in broken)
     return "LIKELY_PATHOGENIC" if established and call.both_junctions and not repeated else "VUS"
 
 
+CONFIRM_ELEMENT = "Confirm the insertion with a second method, for example PCR over the place or long reads"
+
+
 def _text(call: Rearrangement, broken: list[BrokenGene], known: PopulationBreak | None, repeated: bool, asked: bool) -> list[str]:
     text = []
     for g in broken:
-        what = "An insertion lies in" if call.kind == INSERTION else "The break lies in"
-        text.append(f"{what} {g.gene} ({g.transcript}), {g.place}; it affects {g.share:.0%} of the coding sequence")
+        if g.near:
+            text.append(f"A mobile element lies in {g.gene} ({g.transcript}), {g.place}, " + (
+                "in the part that is not translated. It can change the amount of RNA or its splicing" if g.untranslated else
+                f"{g.near} bases from the coding sequence. It can change the splicing"))
+        else:
+            what = "A mobile element lies in" if is_mobile(call) else "An insertion lies in" if call.kind == INSERTION else "The break lies in"
+            text.append(f"{what} {g.gene} ({g.transcript}), {g.place}; it affects {g.share:.0%} of the coding sequence")
         if g.score == SUFFICIENT:
             text.append(f"{g.gene}: the loss of one copy causes disease (ClinGen, sufficient evidence)")
         elif g.score == RECESSIVE:
@@ -157,7 +213,9 @@ def _text(call: Rearrangement, broken: list[BrokenGene], known: PopulationBreak 
         text.append(f"In gnomAD {known.count if known.count is not None else '?'} of {known.number or '?'} chromosomes have a similar change")
     elif asked:
         text.append("No similar change in gnomAD")
+    if any(g.near for g in broken):
+        text.append("Test the RNA before the class is raised")
     if call.kind in {INVERSION, INVERSION_JUNCTION, TRANSLOCATION}:
         text.append("Whether the change alters the control of nearby genes was not examined")
-    text.append("Confirm the change with a second method, for example PCR over the junction, karyotype or FISH")
+    text.append(CONFIRM_ELEMENT if is_mobile(call) else "Confirm the change with a second method, for example PCR over the junction, karyotype or FISH")
     return text

@@ -989,6 +989,66 @@
    "اذكر تحقق المختبر نفسه من تفسير تمدد التكرارات قبل تفعيله"
   ],
   [
+   "^Fukuyama congenital muscular dystrophy$",
+   "الحثل العضلي الخلقي من نوع فوكوياما"
+  ],
+  [
+   "^X-linked dystonia-parkinsonism$",
+   "خلل التوتر والباركنسونية المرتبط بالكروموسوم X"
+  ],
+  [
+   "^hereditary breast and ovarian cancer$",
+   "سرطان الثدي والمبيض الوراثي"
+  ],
+  [
+   "^retinitis pigmentosa$",
+   "التهاب الشبكية الصباغي"
+  ],
+  [
+   "^Known cause of disease: an (\\S+) insertion at this place in (\\S+) causes (Fukuyama congenital muscular dystrophy|X-linked dystonia-parkinsonism|hereditary breast and ovarian cancer|retinitis pigmentosa)$",
+   "سبب معروف للمرض: إدراج $1 في هذا الموضع من $2 يسبب {3}"
+  ],
+  [
+   "^At this place in (\\S+) a known insertion causes (Fukuyama congenital muscular dystrophy|X-linked dystonia-parkinsonism|hereditary breast and ovarian cancer|retinitis pigmentosa)\\. The file does not say what was inserted here; find it out$",
+   "في هذا الموضع من $1 يوجد إدراج معروف يسبب {2}. لا يذكر الملف ما الذي أُدرج هنا؛ تحقق منه"
+  ],
+  [
+   "^Both copies carry it$",
+   "تحمله النسختان"
+  ],
+  [
+   "^The disease is recessive\\. One changed copy alone usually means a carrier; look for a variant in the other copy$",
+   "المرض متنحٍّ. نسخة واحدة متغيرة تعني عادة حاملًا فقط؛ ابحث عن متغير في النسخة الأخرى"
+  ],
+  [
+   "^The gene lies on the X chromosome; mostly men become ill$",
+   "يقع الجين على الكروموسوم X؛ ويصاب الرجال غالبًا"
+  ],
+  [
+   "^Confirm the insertion with a second method, for example PCR over the place or long reads$",
+   "أكّد الإدراج بطريقة ثانية، مثل PCR عبر الموضع أو القراءات الطويلة"
+  ],
+  [
+   "^A mobile element lies in (\\S+) \\((\\S+)\\), (.+); it affects (\\d+)% of the coding sequence$",
+   "يقع عنصر متنقل في $1 ($2)، {3}؛ ويؤثر في $4% من التسلسل المشفر"
+  ],
+  [
+   "^A mobile element lies in (\\S+) \\((\\S+)\\), (.+), in the part that is not translated\\. It can change the amount of RNA or its splicing$",
+   "يقع عنصر متنقل في $1 ($2)، {3}، في الجزء غير المترجم. قد يغير كمية RNA أو تضفيره"
+  ],
+  [
+   "^A mobile element lies in (\\S+) \\((\\S+)\\), (.+), (\\d+) bases from the coding sequence\\. It can change the splicing$",
+   "يقع عنصر متنقل في $1 ($2)، {3}، على بعد $4 قاعدة من التسلسل المشفر. قد يغير التضفير"
+  ],
+  [
+   "^Test the RNA before the class is raised$",
+   "افحص RNA قبل رفع التصنيف"
+  ],
+  [
+   "^Mobile element insertion (\\S+:\\d+)$",
+   "إدراج عنصر متنقل $1"
+  ],
+  [
    "^(An insertion lies in|The break lies in) (\\S+) \\((\\S+)\\), (.+); it affects (\\d+)% of the coding sequence$",
    "{1} $2 ($3)، {4}؛ ويؤثر في $5% من التسلسل المشفر"
   ],
@@ -4303,6 +4363,7 @@
   "COMMON": "شائع",
   "LOSS_OR_GAIN_AS_BREAKENDS": "زوج قد يعني فقدًا أو زيادة",
   "LOSS_OR_GAIN": "فقد أو زيادة (تحليل عدد النسخ)",
+  "NO_GENOTYPE": "لا نمط جيني لهذه العينة",
   "OTHER_END_UNKNOWN": "الطرف الآخر غير معروف",
   "BIALLELIC": "الأليلان متغيران",
   "REPEATS_INTERPRETED": "فُسّرت أطوال التكرارات",

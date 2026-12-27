@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from backend.app.cnv.calls import PRIMARY, chromosome_name
+from backend.app.rearrangements.known_elements import NAMES, family
 
 INVERSION, INVERSION_JUNCTION, TRANSLOCATION, INSERTION = "INVERSION", "INVERSION_JUNCTION", "TRANSLOCATION", "INSERTION"
 SAME_JUNCTION, SAME_EVENT = 20, 1000          # bases between the two ends of a pair, and between the two junctions of one change
@@ -37,6 +38,7 @@ class Rearrangement:
     margin: int = 0           # the caller's largest uncertainty of a position
     element: str | None = None
     record_ids: tuple[str, ...] = ()
+    inserted: int | None = None       # bases of an insertion, as far as the caller knows them
 
     @property
     def length(self) -> int | None:
@@ -47,7 +49,7 @@ class Rearrangement:
         if self.kind == TRANSLOCATION:
             return f"t({self.chromosome};{self.other_chromosome}) {self.chromosome}:{self.position} / {self.other_chromosome}:{self.other_position}"
         if self.kind == INSERTION:
-            return f"{self.element + ' ' if self.element else ''}insertion {self.chromosome}:{self.position}"
+            return f"{NAMES.get(self.element, self.element) + ' ' if self.element else ''}insertion {self.chromosome}:{self.position}"
         return f"inversion {self.chromosome}:{self.position + 1}-{self.other_position}"
 
     @property
@@ -67,7 +69,12 @@ def _whole(value) -> int | None:
     return int(value) if re.fullmatch(r"-?\d+", str(value or "").strip()) else None
 
 
-def read_calls(path: str | Path, *, sample: str, left_out: Counter) -> list[Rearrangement]:
+def is_mobile(call: Rearrangement) -> bool:
+    return call.element in NAMES
+
+
+def read_calls(path: str | Path, *, sample: str, left_out: Counter, elements: Counter | None = None) -> list[Rearrangement]:
+    """``elements`` receives how many records of mobile elements the file has, read or not."""
     column, found = None, []
     with _open(Path(path)) as lines:
         for line in lines:
@@ -81,6 +88,8 @@ def read_calls(path: str | Path, *, sample: str, left_out: Counter) -> list[Rear
                 continue
             if column is None or len(fields) <= column:
                 raise ValueError("The file has no usable VCF header line or a record is incomplete")
+            if elements is not None and ":ME" in fields[4]:
+                elements["ME"] += 1
             call = _call(fields, column)
             if isinstance(call, str):
                 left_out[call] += 1
@@ -99,6 +108,8 @@ def _call(fields: list[str], column: int) -> Rearrangement | str:
     chosen = next((alternates[int(a) - 1] for a in alleles if 0 < int(a) <= len(alternates)), None)
     if chosen is None and alleles:
         return "NOT_CARRIED_BY_THE_SAMPLE"
+    if ":ME" in fields[4] and re.fullmatch(r"\.[/|]\.", genotype):       # MELT lists places of other samples like this
+        return "NO_GENOTYPE"
     alternate = chosen or alternates[0]
     symbol = re.fullmatch(r"<([A-Za-z_]+)((?::[^>]*)?)>", alternate)
     named, breakend = (symbol[1].upper() if symbol else None), _BREAKEND.fullmatch(alternate)
@@ -116,8 +127,16 @@ def _call(fields: list[str], column: int) -> Rearrangement | str:
     base = Rearrangement(INSERTION, chromosome, position, chromosome, position, "", True, genotype or "called", zygosity, margin,
                          record_ids=() if fields[2] in {"", "."} else (fields[2],))
     if named == "INS":
-        element = symbol[2].upper().split(":")[-1] or str(info.get("MEINFO") or "").split(",")[0].upper()
-        return base if chromosome in PRIMARY and not element else replace(base, element=re.sub(r"[^A-Z0-9_]", "", element)) if chromosome in PRIMARY else "OUTSIDE_PRIMARY_CHROMOSOMES"
+        if chromosome not in PRIMARY:
+            return "OUTSIDE_PRIMARY_CHROMOSOMES"
+        details = str(info.get("MEINFO") or "").split(",")
+        element = symbol[2].upper().split(":")[-1]
+        if element in {"", "ME"}:
+            element = details[0].upper() or element
+        length = abs(_whole(str(info.get("SVLEN") or "").split(",")[0]) or 0)
+        if not length and len(details) == 4 and _whole(details[1]) is not None and _whole(details[2]) is not None:
+            length = abs(int(details[2]) - int(details[1]))
+        return replace(base, element=family(element) or re.sub(r"[^A-Z0-9_]", "", element) or None, inserted=length or None)
     if breakend:
         other, other_position = chromosome_name(breakend[3].strip("<>")), int(breakend[4])
         sides = ("+" if breakend[1] else "-") + ("+" if breakend[2] == "]" else "-")

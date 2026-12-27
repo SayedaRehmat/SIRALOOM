@@ -54,7 +54,7 @@ laboratory from switching today:
 | Mitochondrial variants | Some | Research preview, turned off (`docs/product/MITOCHONDRIAL.md`) |
 | Duplicated genes: SMN1, alpha-globin, CYP21A2, GBA1, PMS2 (copies) | Some | Research preview, turned off; reads the result of a special caller or MLPA (`docs/product/GENE_COPIES.md`) |
 | Repeat expansions | Some | Research preview, turned off; reads ExpansionHunter, DRAGEN and TRGT (`docs/product/REPEAT_EXPANSIONS.md`) |
-| Inversions, translocations, insertions | Some | Research preview, turned off; needs the VCF of a structural-variant caller (`docs/product/REARRANGEMENTS.md`) |
+| Inversions, translocations, insertions, mobile elements (Alu, LINE-1, SVA) | Some | Research preview, turned off; needs the VCF of a structural-variant caller, or of MELT or xTea (`docs/product/REARRANGEMENTS.md`) |
 | Missing or additional whole chromosomes, also mosaic | Some | Research preview, turned off; needs the ploidy result of DRAGEN or GATK, or a laboratory result (`docs/product/CHROMOSOMES.md`) |
 | Repeat expansions | Some | **No** |
 | Somatic / tumour (AMP/ASCO/CAP) | QCI, VarSome | No (germline product) |

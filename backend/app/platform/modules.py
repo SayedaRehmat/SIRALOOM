@@ -235,7 +235,7 @@ GERMLINE_REARRANGEMENT_INTERPRETATION = ModuleManifest(
         "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
         "known result yet. A laboratory turns it on after its own validation."
     ),
-    input_types=("VCF of a structural-variant caller, for example Manta, DRAGEN or DELLY",),
+    input_types=("VCF of a structural-variant caller, for example Manta, DRAGEN or DELLY", "VCF of a caller for mobile elements, for example MELT or xTea",),
     required_resource_kinds=("gene_model", "dosage_sensitivity"),
     capabilities=("breakpoint_gene_disruption", "reciprocal_translocation_statement", "clinical_review_and_reportability"),
     license_feature="module:germline-rearrangement-interpretation",

@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import UUID
@@ -13,7 +14,7 @@ from sqlalchemy import select
 from backend.app.api.v1 import rearrangements as api
 from backend.app.api.v1 import reports as reports_api
 from backend.app.api.v1.gene_copies import ClassRequest
-from backend.app.cnv.sources import DosageMap, GeneModel, PopulationBreak
+from backend.app.cnv.sources import DosageMap, Gene, GeneModel, PopulationBreak
 from backend.app.domain.laboratory_policy import set_policy
 from backend.app.domain.schemas import ReportCreate
 from backend.app.infrastructure.db.models import Annotation, Artifact, Classification, Report, Variant
@@ -112,11 +113,57 @@ def test_every_sentence_has_an_arabic_form(sources):
 
     said = set()
     for c in (_call(INVERSION, 2500, 900000), _call(INVERSION_JUNCTION, 2500, 3500, both=False), _call(TRANSLOCATION, 2500, 5150, other="2"), _call(TRANSLOCATION, 8, 9, other="2"),
-              _call(INSERTION, 2050, 2050, element="ALU"), _call(INVERSION, 1150, 900000, chromosome="2"), _call(INVERSION, 1150, 900000, chromosome="3"), _call(INSERTION, 2050, 2050)):
+              _call(INSERTION, 2050, 2050, element="ALU"), _call(INVERSION, 1150, 900000, chromosome="2"), _call(INVERSION, 1150, 900000, chromosome="3"), _call(INSERTION, 2050, 2050), _call(INSERTION, 2000 - 24, 1976, element="SVA"), _call(INSERTION, 5200, 5200, element="LINE1"),
+              _call(INSERTION, 105639656, 105639656, chromosome="9", element="SVA"), _call(INSERTION, 105639656, 105639656, chromosome="9"), _call(INSERTION, 71440493, 71440493, chromosome="X", element="ME"),
+              replace(_call(INSERTION, 10791706, 10791706, chromosome="6", element="ALU"), zygosity="HOMOZYGOUS_ALTERNATE")):
         for population in (None, lambda _c: None, lambda _c: PopulationBreak("x", 0.00001, 5, 1000)):
             result = evaluate(c, **sources, population=population)
             said |= {*result.text, *([c.name] if c.kind != TRANSLOCATION else [])}
     assert {t for t in said if translate(t) == t} == set() and len(said) > 15
+
+
+def test_mobile_elements_of_melt_and_xtea(tmp_path):
+    calls, left_out = _read(
+        tmp_path, row(1, 100, "<INS:ME:ALU>", "SVTYPE=ALU;SVLEN=281;MEINFO=AluYa5,1,281,+;ASSESS=5"), row(1, 200, "<INS:ME:LINE1>", "SVTYPE=INS:ME:LINE1;SVLEN=6019"),
+        row(1, 300, "<INS:ME:SVA>", "SVTYPE=INS;MEINFO=SVA_F,10,1400,-"), row(1, 400, "<INS:ME>", "SVTYPE=INS;MEINFO=L1HS,5,6000,+"), row(1, 500, "<INS:ME:HERV-K>", "SVTYPE=INS"),
+        row(1, 600, "<INS:ME>", "SVTYPE=INS"), row(1, 700, "<INS:ME:ALU>", "SVTYPE=ALU", genotype="./."), row(1, 800, "<INS:ME:ALU>", "SVTYPE=ALU", genotype="0/0"),
+        row(1, 900, "<INS:ME:ALU>", "SVTYPE=ALU", filters="lc"), row(1, 950, "<INS>", "SVTYPE=INS;SVLEN=90"))
+    assert [(c.element, c.inserted) for c in calls] == [("ALU", 281), ("LINE1", 6019), ("SVA", 1390), ("LINE1", 5995), ("HERVK", None), ("ME", None), (None, 90)]
+    assert left_out == {"NO_GENOTYPE": 1, "NOT_CARRIED_BY_THE_SAMPLE": 1, "FILTERED_BY_THE_CALLER": 1}
+    assert [c.name for c in calls[:2]] == ["Alu insertion 1:100", "LINE-1 insertion 1:200"] and calls[1].symbol == "INS:LINE1"
+
+
+@pytest.mark.parametrize("position, chromosome, element, near, reason", [
+    (1976, "1", "ALU", (24, False), "CANDIDATE"), (1920, "1", "ALU", (80, False), "CANDIDATE"), (1880, "1", "ALU", None, "NO_GENE"), (1976, "1", None, None, "NO_GENE"),
+    (1300, "2", "ALU", None, "NO_GENE")])
+def test_a_mobile_element_beside_an_exon(sources, position, chromosome, element, near, reason):
+    result = evaluate(_call(INSERTION, position, position, chromosome=chromosome, element=element), **sources)
+    assert result.reason == reason and [(g.near, g.untranslated) for g in result.genes] == ([near] if near else [])
+    assert result.proposed == ("VUS" if near else None)
+
+
+def test_an_untranslated_exon_and_a_gene_that_clingen_does_not_list(sources):
+    genes = GeneModel([Gene("7", 1000, 9000, symbol=name, transcript="NM_1", exons=((1000, 1500), (3000, 9000)), coding=((1200, 1500), (3000, 3100))) for name in ("NEW", "HI1")])
+
+    def shown(position, panel=None):
+        found = evaluate(_call(INSERTION, position, position, chromosome="7", element="ALU"), genes=genes, dosage=sources["dosage"], panel=panel)
+        return {g.gene: (g.near, g.untranslated) for g in found.genes}, found.proposed
+
+    assert shown(2960) == ({"NEW": (39, False), "HI1": (39, False)}, "VUS")
+    assert shown(2920) == ({"HI1": (79, False)}, "VUS") and shown(2920, {"NEW"}) == ({"NEW": (79, False)}, "VUS")
+    assert shown(8000) == ({"HI1": (4900, True)}, "VUS") and shown(2000) == ({}, None)
+
+
+@pytest.mark.parametrize("chromosome, position, element, zygosity, proposed, text", [
+    ("9", 105639660, "SVA", "HOMOZYGOUS_ALTERNATE", "PATHOGENIC", "Both copies carry it"), ("9", 105639656, "SVA", "HETEROZYGOUS", "PATHOGENIC", "carrier"),
+    ("X", 71440500, "SVA", "HEMIZYGOUS", "PATHOGENIC", "dystonia"), ("6", 10791706, "ALU", "HETEROZYGOUS", "PATHOGENIC", "MAK"), ("13", 32319170, None, "HETEROZYGOUS", "VUS", "find it out"),
+    ("9", 105639656, "ALU", "HETEROZYGOUS", None, ""), ("9", 105639800, "SVA", "HETEROZYGOUS", None, "")])
+def test_known_disease_insertions(sources, chromosome, position, element, zygosity, proposed, text):
+    call = replace(_call(INSERTION, position, position, chromosome=chromosome, element=element), zygosity=zygosity)
+    result = evaluate(call, **sources)
+    assert result.proposed == proposed and text in " ".join(result.text)
+    if proposed:
+        assert evaluate(call, **sources, panel={"DMD"}).reason == "OUTSIDE_PANEL" and "PMID" in result.source
 
 
 def test_gnomad_is_asked_for_both_ends(tmp_path):
@@ -192,13 +239,14 @@ def test_from_the_file_to_the_signed_report(rearranged):
     assert [f["gene"] for f in content["findings"]] == ["HI1"]
     page = render_html(content).decode()
     for expected in ("Inversions, translocations and insertions", "inversion 1:2501-900000", "The break lies in HI1", "4 call(s) of the file were examined", "1 rearrangement(s) that break no gene",
-                     "1 record(s) of losses or gains were not interpreted here", "1 pair record(s)", "Seen in two families"):
+                     "1 record(s) of losses or gains were not interpreted here", "1 pair record(s)", "Seen in two families", "The file names no mobile elements"):
         assert expected in page, expected
     assert "REC" not in re.sub(r"<[^>]+>", " ", page).split()
     arabic = re.sub(r"</?bdi[^>]*>", "", render_html({**content, "language": "ar"}).decode())
     left = {x.strip() for x in re.findall(r">([^<>]+)<", arabic) if not re.search(r"[\u0600-\u06ff]", x)
             and re.search(r"\b(break|breaks|gene|copy|inversions?|junctions?|rearrangements?|records?|change)\b", x, re.IGNORECASE)} - {"rearrangements-v1"}
     assert left == set(), left
+    assert "mobile" not in arabic and "splic" not in arabic
     signed = reports_api.finalize(report.id, reports_api.ReportSignoutRequest(expected_version=report.report_version, reason="Checked"), rearranged.db, rearranged.principal)
     assert signed["status"] == "FINAL" and "inversion 1:2501-900000" in json.dumps(report_bundle(report, report.content_json))
 

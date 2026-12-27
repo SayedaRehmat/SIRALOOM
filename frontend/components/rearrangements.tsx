@@ -6,7 +6,7 @@ import { useLanguage } from "../lib/i18n";
 
 export type Rearrangement = { name: string; kind: string; genotype: string; both_junctions: boolean; genes: Array<{ gene: string; transcript: string; place: string; share: number; score: number | null }>;
   reason: string; text: string[]; population: { identifier: string; frequency: number } | null };
-type Results = { total: number; results: Rearrangement[]; counts: Record<string, number>; left_out: Record<string, number>; population_searched: boolean };
+type Results = { total: number; results: Rearrangement[]; counts: Record<string, number>; left_out: Record<string, number>; population_searched: boolean; mobile_elements: number | null };
 
 const geneNames = (r: Rearrangement) => r.genes.map(g => g.gene).join(", ") || "—";
 
@@ -29,6 +29,7 @@ export function RearrangementResults({ analysisId, refreshKey }: { analysisId: s
   return <section className="panel"><div className="panel-head"><div><div className="section-kicker">{t("rearrangements.kind")}</div>{data && <h3>{data.total} · {t("cnv.toDecide")}: {decide.length}</h3>}</div></div>
     {error && <div className="notice error-notice" role="alert">{error}</div>}
     {data && !data.population_searched && <p className="notice">{t("rearrangements.noPopulation")}</p>}
+    {data?.mobile_elements === 0 && <p className="muted">{t("rearrangements.noElements")}</p>}
     {decide.length > 0 && table(decide)}
     {other.length > 0 && <details><summary>{t("rearrangements.others")} ({other.length})</summary>{table(other)}</details>}
     {counts.length > 0 && <details><summary>{t("rearrangements.notShown")}</summary><ul>{counts.map(([k, n]) => <li key={k}>{label(k)}: {n}</li>)}</ul></details>}
