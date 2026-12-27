@@ -161,16 +161,24 @@ def get_details(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_d
 
 @router.put("/analyses/{analysis_id}/variants/{variant_id}/gene-copies/class")
 def put_class(analysis_id: UUID, variant_id: UUID, body: ClassRequest, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    from backend.app.api.v1.review import _reviewer
-    from backend.app.gene_copies.review import details, save_class
-    from backend.app.review.service import ReviewAuthorizationError, ReviewConflictError, ReviewError
+    from backend.app.gene_copies.review import details
+    from backend.app.gene_copies.workflow import KIND
 
     analysis = _analysis(analysis_id, db, principal, "review")
+    change_class(db, principal, analysis_id, variant_id, body, KIND)
+    return details(db, analysis, variant_id)
+
+
+def change_class(db: Session, principal: Principal, analysis_id: UUID, variant_id: UUID, body: ClassRequest, kind) -> None:
+    from backend.app.api.v1.review import _reviewer
+    from backend.app.review.service import ReviewAuthorizationError, ReviewConflictError, ReviewError
+    from backend.app.workflows.known_changes import save_class
+
     reviewer = _reviewer(db, principal)
     try:
-        save_class(db, analysis_id=analysis_id, variant_id=variant_id, reviewer=reviewer, expected_version=body.expected_version, chosen=body.chosen, basis=body.basis, reason=body.reason)
+        save_class(db, analysis_id=analysis_id, variant_id=variant_id, reviewer=reviewer, expected_version=body.expected_version, chosen=body.chosen, basis=body.basis,
+                   reason=body.reason, kind=kind)
         db.commit()
     except ReviewError as exc:
         db.rollback()
         raise HTTPException(status_code={ReviewAuthorizationError: 403, ReviewConflictError: 409}.get(type(exc), 422), detail=str(exc)) from exc
-    return details(db, analysis, variant_id)

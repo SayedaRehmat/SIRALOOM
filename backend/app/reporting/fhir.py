@@ -14,7 +14,8 @@ import hashlib
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
-from backend.app.gene_copies.report import results_text
+from backend.app.gene_copies.report import results_text as gene_copies_text
+from backend.app.repeats.report import results_text as repeats_text
 
 LOINC = "http://loinc.org"
 SIRALOOM = "https://siraloom.example/fhir"
@@ -77,8 +78,8 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
 
             components.append(_component("81290-9", "Genomic DNA change (gHGVS)", _text(name(finding))))
             place = place_text(finding)
-        if finding.get("gene_copies"):
-            place = finding["gene_copies"]["name"]
+        if finding.get("measured"):
+            place = finding["measured"]["name"]
         if finding.get("mito"):
             mito = finding["mito"]
             place = mito.get("hgvs_g")
@@ -114,8 +115,8 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
         "subject": {"reference": f"Patient/{patient_id}"},
         "issued": final.get("signed_out_at"),
         "result": observation_refs,
-        "conclusion": (" ".join(filter(None, ["No reportable variant.", results_text(content)])) if not observation_refs
-                       else " ".join([f"{len(observation_refs)} reportable variant(s).", *(f"{p['text']}." for p in content.get("combined_findings") or []), *filter(None, [results_text(content)])])),
+        "conclusion": (" ".join(filter(None, ["No reportable variant.", gene_copies_text(content), repeats_text(content)])) if not observation_refs
+                       else " ".join([f"{len(observation_refs)} reportable variant(s).", *(f"{p['text']}." for p in content.get("combined_findings") or []), *filter(None, [gene_copies_text(content), repeats_text(content)])])),
         "identifier": [{"system": f"{SIRALOOM}/report", "value": f"{rid}/v{report.report_version}"},
                        # the same on a corrected report, so that it replaces the first one
                        {"type": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v2-0203", "code": "FILL"}]},

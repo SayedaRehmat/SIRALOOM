@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.platform.workflows import GENE_COPY_WORKFLOW, SMALL_VARIANT_WORKFLOW, recorded_workflow
+from backend.app.platform.workflows import GENE_COPY_WORKFLOW, REPEAT_WORKFLOW, SMALL_VARIANT_WORKFLOW, recorded_workflow
 from backend.app.application.combined_findings import for_report
 from backend.app.reporting import joined as joined_report
 from backend.app.reporting.revision import readable_time, report_revision, revision_html
@@ -814,7 +814,7 @@ def _interpreted_elsewhere(analysis: Analysis, joined: Sequence[Analysis]) -> se
     """Kinds of record of this file that another analysis in the same report interprets."""
     same_file = [a for a in joined if (a.configuration or {}).get("input_artifact_id") == (analysis.configuration or {}).get("input_artifact_id")]
     kinds = {c for a in same_file for c in recorded_workflow(a.workflow_id).variant_classes}
-    return {code for code, kind in (("COPY_NUMBER", "CNV"), ("MITOCHONDRIAL", "MITOCHONDRIAL_VARIANT")) if kind in kinds}
+    return {code for code, kind in (("COPY_NUMBER", "CNV"), ("MITOCHONDRIAL", "MITOCHONDRIAL_VARIANT"), ("REPEAT_EXPANSION", "REPEAT_EXPANSION")) if kind in kinds}
 
 
 def _excluded_record_disclosure(db: Session, analysis_id, elsewhere: Collection[str] = ()) -> str:
@@ -1077,9 +1077,15 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
 
             finding["cnv"] = cnv_facts(db, analysis.id, variant, normalized)
         if variant.variant_class == "GENE_COPIES":
-            from backend.app.gene_copies.report import facts as gene_copy_facts
+            from backend.app.gene_copies.workflow import KIND
+            from backend.app.workflows.known_changes import report_facts
 
-            finding["gene_copies"] = gene_copy_facts(db, analysis.id, variant, normalized)
+            finding["measured"] = report_facts(db, analysis.id, variant, normalized, KIND)
+        if variant.variant_class == "REPEAT_EXPANSION":
+            from backend.app.repeats.workflow import KIND as REPEAT_KIND
+            from backend.app.workflows.known_changes import report_facts
+
+            finding["measured"] = report_facts(db, analysis.id, variant, normalized, REPEAT_KIND)
         if variant.variant_class == "MITOCHONDRIAL":
             from backend.app.mito.report import facts as mito_facts
 
@@ -1264,6 +1270,10 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             from backend.app.gene_copies.report import reported_result
 
             content["gene_copy_result"] = reported_result(db, analysis.id, findings)
+        if workflow is REPEAT_WORKFLOW:
+            from backend.app.repeats.report import reported_result as reported_repeats
+
+            content["repeat_result"] = reported_repeats(db, analysis.id, findings)
         content["limitations"] = (workflow.limitations + _moved_build_disclosure(db, analysis) + _set_aside_disclosure(db, analysis.id)
                                   + _excluded_record_disclosure(db, analysis.id))
     if joined:
@@ -1331,9 +1341,11 @@ def _html_document(content: dict[str, Any]) -> str:
         )
     )
     from backend.app.gene_copies.report import result_html
+    from backend.app.repeats.report import result_html as repeats_html
 
     # Also a normal result is a result: whoever ordered the SMA test must read it.
-    gene_copy_results_html = "".join(result_html(part.get("gene_copy_result"), bilingual=bilingual) for part in (content, *(content.get("joined_analyses") or [])))
+    gene_copy_results_html = "".join(
+        result_html(part.get("gene_copy_result"), bilingual=bilingual) + repeats_html(part.get("repeat_result"), bilingual=bilingual) for part in (content, *(content.get("joined_analyses") or [])))
     findings_html: list[str] = []
     for finding in content["findings"]:
         g = html.escape(str(finding.get("gene") or "-"))
@@ -1370,7 +1382,7 @@ def _html_document(content: dict[str, Any]) -> str:
             findings_html.append(finding_html(finding, title=f"{g} — {cls}", zygosity=zygosity_text, conditions=conditions_text,
                                               interpretation_html=interpretation_html + _confirmation_html(finding.get("confirmation_context")), humanize=_humanize))
             continue
-        if finding.get("gene_copies"):
+        if finding.get("measured"):
             from backend.app.gene_copies.report import finding_html as gene_copy_html
 
             findings_html.append(gene_copy_html(finding, title=f"{g} — {cls}", zygosity=zygosity_text, conditions=conditions_text, humanize=_humanize,
@@ -1751,7 +1763,7 @@ def _criterion_row(criterion: dict, applied_ids: set[str]) -> str:
 ZYGOSITY_LABELS = {"HOMOZYGOUS_ALTERNATE": "Homozygous", "HAPLOID_ALTERNATE": "Hemizygous",
                    "MULTIPLE_ALTERNATE_ALLELES": "Heterozygous, with a different change on the other copy",
                    "HETEROZYGOUS": "Heterozygous", "HOMOZYGOUS": "Homozygous", "HOMOZYGOUS_ALT": "Homozygous",
-                   "HEMIZYGOUS": "Hemizygous", "HOMOPLASMIC": "Homoplasmic", "HETEROPLASMIC": "Heteroplasmic", "HET": "Heterozygous", "HOM": "Homozygous", "HEMI": "Hemizygous"}
+                   "HEMIZYGOUS": "Hemizygous", "BIALLELIC": "Both alleles changed", "HOMOPLASMIC": "Homoplasmic", "HETEROPLASMIC": "Heteroplasmic", "HET": "Heterozygous", "HOM": "Homozygous", "HEMI": "Hemizygous"}
 
 
 def _zygosity_text(finding: dict) -> str:
@@ -1789,11 +1801,11 @@ def _result_summary_html(findings: list[dict]) -> str:
     rows = []
     for finding in reportable:
         hgvs = finding.get("hgvs") or {}
-        c_text = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c") or hgvs.get("g") or (finding.get("gene_copies") or {}).get("name") or "-"
+        c_text = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c") or hgvs.get("g") or (finding.get("measured") or {}).get("name") or "-"
         p_text = hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p") or ""
         rows.append(
             f"<tr><td>{html.escape(str(finding.get('gene') or '-'))}</td>"
-            f"<td>{html.escape(str(c_text)) if finding.get('gene_copies') else _unbroken(str(c_text))}{('<br>' + html.escape(str(p_text))) if p_text else ''}</td>"
+            f"<td>{html.escape(str(c_text)) if finding.get('measured') else _unbroken(str(c_text))}{('<br>' + html.escape(str(p_text))) if p_text else ''}</td>"
             f"<td>{html.escape(_zygosity_and_origin(finding))}</td>"
             f"<td>{html.escape(_conditions_text(finding.get('conditions') or []))}</td>"
             f"<td><strong>{html.escape(str(finding.get('classification') or '-'))}</strong></td></tr>"

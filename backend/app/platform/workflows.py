@@ -11,7 +11,8 @@ from importlib import import_module
 from uuid import UUID
 
 from backend.app.platform.modules import (
-    GERMLINE_CNV_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_VARIANT_INTERPRETATION,
+    GERMLINE_CNV_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_REPEAT_EXPANSION_INTERPRETATION,
+    GERMLINE_VARIANT_INTERPRETATION,
 )
 
 # In the order they are named in a report.
@@ -125,7 +126,27 @@ GENE_COPY_WORKFLOW = WorkflowDefinition(
     input_type="GENE_RESULT",
 )
 
-WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW, MITO_WORKFLOW, GENE_COPY_WORKFLOW)}
+REPEAT_WORKFLOW = WorkflowDefinition(
+    id="repeats-v1",
+    module_id=GERMLINE_REPEAT_EXPANSION_INTERPRETATION.id,
+    name="Repeat expansion interpretation",
+    variant_classes=("REPEAT_EXPANSION",),
+    runner="backend.app.repeats.workflow:run_repeat_analysis",
+    methodology=(
+        "Repeat lengths at known disease loci were read from the VCF of the laboratory's repeat caller and compared with the ranges in STRchive "
+        "(PMID 40140942). The reviewer decided on the class."
+    ),
+    limitations=(
+        "Only the loci named in this report were examined. Short reads cannot reach over a long repeat; its length is an estimate and has to be "
+        "measured by another method. Interruptions of the repeat, methylation and mosaic expansions were not assessed. A normal repeat length does "
+        "not exclude another kind of variant in the same gene. Clinical use requires validation of the deployed product/workflow, qualified review, "
+        "and applicable quality/regulatory controls."
+    ),
+    resource_profile_id="REPEATS_GRCh38_STANDARD",
+    needs_activation="REPEAT_EXPANSION_INTERPRETATION",
+)
+
+WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW, MITO_WORKFLOW, GENE_COPY_WORKFLOW, REPEAT_WORKFLOW)}
 
 
 class UnknownWorkflowError(ValueError):
@@ -153,6 +174,10 @@ def is_cnv(analysis) -> bool:
 
 def is_mito(analysis) -> bool:
     return getattr(analysis, "workflow_id", None) == MITO_WORKFLOW.id
+
+
+def is_repeats(analysis) -> bool:
+    return getattr(analysis, "workflow_id", None) == REPEAT_WORKFLOW.id
 
 
 def is_gene_copies(analysis) -> bool:

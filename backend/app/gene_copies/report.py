@@ -5,14 +5,6 @@ import html
 from uuid import UUID
 
 
-def facts(db, analysis_id: UUID, variant, normalized: dict) -> dict:
-    from backend.app.gene_copies.review import SCHEME
-    from backend.app.review import entries
-
-    entry = next((e for e in (entries.entry_of(r, SCHEME) for r in entries.rows(db, analysis_id, variant.id)) if e), None)
-    return {"name": normalized.get("allele_name"), "basis": (entry or {}).get("reason"), "source": (normalized.get("gene_copies") or {}).get("source")}
-
-
 def reported_result(db, analysis_id: UUID, findings: list[dict]) -> dict:
     """The results that belong in the report. When people decided not to report anything found in a gene (for example a carrier
     result nobody asked for), its result is left out as well; a result without findings is always printed."""
@@ -33,7 +25,7 @@ def reported_result(db, analysis_id: UUID, findings: list[dict]) -> dict:
 
 
 def finding_html(finding: dict, *, title: str, zygosity: str, conditions: str, interpretation_html: str, humanize) -> str:
-    copies = finding["gene_copies"]
+    copies = finding["measured"]
 
     def e(value) -> str:
         return html.escape(str(value or "-"))

@@ -267,7 +267,7 @@ def test_public_platform_descriptor_exposes_runtime_identity_without_secrets(mon
     assert payload["platform"] == "SIRALOOM"
     assert payload["identity"]["provider"] == "local"
     assert {m["id"] for m in payload["modules"]} == {"germline-variant-interpretation", "germline-cnv-interpretation", "germline-mitochondrial-interpretation",
-                                                       "germline-gene-copy-interpretation"}
+                                                       "germline-gene-copy-interpretation", "germline-repeat-expansion-interpretation"}
     assert "s" * 48 not in str(payload)
 
 

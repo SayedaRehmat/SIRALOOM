@@ -6,13 +6,16 @@ import { apiJson } from "../lib/api-client";
 import { getAccessToken } from "../lib/auth-client";
 import { useLanguage } from "../lib/i18n";
 import { refusalText } from "../lib/server-text";
+import { RepeatFacts, type RepeatLocus } from "./repeats";
 
 export type GeneStatement = { gene: string; result: string; category: string; text: string[]; source: string };
 type Result = { source: string | null; statements: GeneStatement[] };
-type Details = Result & { name: string; reference: string; entry: { class: string; reason: string; by: "PERSON" | "PROPOSED" } | null; classes: string[]; review_status: string | null; review_version: number | null };
+type Details = Result & { result?: RepeatLocus | null; name: string; reference: string; entry: { class: string; reason: string; by: "PERSON" | "PROPOSED" } | null; classes: string[]; review_status: string | null; review_version: number | null };
 
-export const isGeneCopies = (classification: any) => classification?.framework_name === "Known allele";
-const path = (analysisId: string, variantId: string) => `/analyses/${analysisId}/variants/${variantId}/gene-copies`;
+/** Kinds of analysis whose class is chosen as a whole, by the last part of their address. */
+export type KnownKind = "gene-copies" | "repeats";
+export const knownKind = (classification: any): KnownKind | null => classification?.framework_name === "Known allele" ? "gene-copies" : classification?.framework_name === "Repeat length" ? "repeats" : null;
+const path = (analysisId: string, variantId: string, kind: KnownKind) => `/analyses/${analysisId}/variants/${variantId}/${kind}`;
 
 /** What was measured and what it means, one row for each gene. */
 export function GeneStatements({ data }: { data: Result }) {
@@ -40,24 +43,25 @@ export function GeneCopyResult({ analysisId, refreshKey }: { analysisId: string;
 }
 
 /** The result and the class of one changed chromosome. */
-export function useGeneCopies(analysisId: string, variantId: string | undefined, active: boolean, version: unknown) {
+export function useKnownChange(analysisId: string, variantId: string | undefined, kind: KnownKind | null, version: unknown) {
   const [data, setData] = useState<Details | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    if (!active || !analysisId || !variantId) { setData(null); setError(""); return; }
+    if (!kind || !analysisId || !variantId) { setData(null); setError(""); return; }
     let live = true;
-    apiJson<Details>(path(analysisId, variantId)).then(d => { if (live) { setData(d); setError(""); } }).catch(e => { if (live) { setData(null); setError((e as Error).message); } });
+    apiJson<Details>(path(analysisId, variantId, kind)).then(d => { if (live) { setData(d); setError(""); } }).catch(e => { if (live) { setData(null); setError((e as Error).message); } });
     return () => { live = false; };
-  }, [analysisId, variantId, active, version]);
+  }, [analysisId, variantId, kind, version]);
   return { data, error, setData };
 }
 
-export function GeneCopyFacts({ data }: { data: Details }) {
+export function KnownChangeFacts({ data }: { data: Details }) {
   const { t, say } = useLanguage();
+  if (data.result) return <RepeatFacts locus={data.result} />;
   return <details className="clinical-section" open><summary className="section-kicker">{t("genes.title")}</summary><p><strong>{say(data.name)}</strong></p><GeneStatements data={data} /></details>;
 }
 
-export function GeneCopyClass({ analysisId, variantId, data, canEdit, onSaved }: { analysisId: string; variantId: string; data: Details; canEdit: boolean; onSaved: (d: Details) => void }) {
+export function KnownChangeClass({ analysisId, variantId, kind, data, canEdit, onSaved }: { analysisId: string; variantId: string; kind: KnownKind; data: Details; canEdit: boolean; onSaved: (d: Details) => void }) {
   const { t, say, label } = useLanguage();
   const [chosen, setChosen] = useState("");
   const [basis, setBasis] = useState("");
@@ -69,7 +73,7 @@ export function GeneCopyClass({ analysisId, variantId, data, canEdit, onSaved }:
   const changed = chosen !== data.entry?.class || (data.entry?.by === "PERSON" && basis.trim() !== data.entry.reason);
   const save = async () => {
     setBusy(true); setMessage("");
-    try { onSaved(await apiJson<Details>(`${path(analysisId, variantId)}/class`, { method: "PUT", body: JSON.stringify({ expected_version: data.review_version, chosen, basis: basis.trim(), reason: reason.trim() }) })); }
+    try { onSaved(await apiJson<Details>(`${path(analysisId, variantId, kind)}/class`, { method: "PUT", body: JSON.stringify({ expected_version: data.review_version, chosen, basis: basis.trim(), reason: reason.trim() }) })); }
     catch (e) { setMessage((e as Error).message); }
     finally { setBusy(false); }
   };

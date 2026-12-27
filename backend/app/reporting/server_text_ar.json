@@ -877,6 +877,122 @@
    "اذكر تحقق المختبر نفسه من تفسير SMN1 وألفا غلوبين قبل تفعيله"
   ],
   [
+   "^The caller gave no result for this repeat$",
+   "لم يعطِ برنامج الاستدعاء نتيجة لهذا التكرار"
+  ],
+  [
+   "^The caller marked this repeat as doubtful \\((.+)\\); a normal length is not certain$",
+   "وسم برنامج الاستدعاء هذا التكرار بأنه مشكوك فيه ($1)؛ الطول الطبيعي غير مؤكد"
+  ],
+  [
+   "^The caller marked this repeat as doubtful \\((.+)\\)$",
+   "وسم برنامج الاستدعاء هذا التكرار بأنه مشكوك فيه ($1)"
+  ],
+  [
+   "^The length could not be measured well enough to call it normal$",
+   "تعذر قياس الطول بدقة تكفي لعدّه طبيعيًا"
+  ],
+  [
+   "^Normal length$",
+   "طول طبيعي"
+  ],
+  [
+   "^Longer than normal, shorter than in patients \\(from (\\d+) repeats\\)$",
+   "أطول من الطبيعي وأقصر مما لدى المرضى (من $1 تكرارًا)"
+  ],
+  [
+   "^In the disease range \\(from (\\d+) repeats\\)$",
+   "ضمن النطاق المرضي (من $1 تكرارًا)"
+  ],
+  [
+   "^One allele is in the disease range \\(from (\\d+) repeats\\)\\. The disease usually needs a change on every copy of the gene: carrier$",
+   "أليل واحد ضمن النطاق المرضي (من $1 تكرارًا). يحتاج المرض عادة إلى تغير في كل نسخ الجين: حامل"
+  ],
+  [
+   "^Both alleles are in the disease range\\. Whether they come from both parents is not shown$",
+   "الأليلان ضمن النطاق المرضي. ولم يُثبت أنهما من الوالدين كليهما"
+  ],
+  [
+   "^If the patient has signs of the disease, look for a small variant in the other allele$",
+   "إذا كانت لدى المريض علامات المرض، فابحث عن متغير صغير في الأليل الآخر"
+  ],
+  [
+   "^Premutation of FMR1 \\(55 to 200 repeats\\)$",
+   "طفرة أولية في FMR1 (55 إلى 200 تكرار)"
+  ],
+  [
+   "^Risk of FXTAS and, in women, of early menopause\\. In the children of a woman the repeat can grow to fragile X syndrome$",
+   "احتمال الإصابة بمتلازمة FXTAS، ولدى النساء بانقطاع الطمث المبكر. وقد يطول التكرار لدى أطفال المرأة إلى متلازمة الكروموسوم X الهش"
+  ],
+  [
+   "^In a range in which only some people become ill, or in which the limit of the disease is not settled$",
+   "في نطاق لا يمرض فيه إلا بعض الناس، أو لم يُحسم فيه حد المرض"
+  ],
+  [
+   "^The margin of the measurement does not settle whether the length is in the disease range \\(from (\\d+) repeats\\)$",
+   "هامش القياس لا يحسم هل الطول ضمن النطاق المرضي (من $1 تكرارًا)"
+  ],
+  [
+   "^Healthy people can have this expansion too; it does not prove the disease$",
+   "قد يوجد هذا التمدد لدى الأصحاء أيضًا؛ وهو لا يثبت المرض"
+  ],
+  [
+   "^The disease usually begins in adults\\. Report a result nobody asked for only with the consent of the patient$",
+   "يبدأ المرض عادة لدى البالغين. لا تبلّغ عن نتيجة لم يطلبها أحد إلا بموافقة المريض"
+  ],
+  [
+   "^The reads do not reach over the whole repeat: the length is an estimate and can be longer$",
+   "لا تغطي القراءات التكرار كاملًا: الطول تقديري وقد يكون أكبر"
+  ],
+  [
+   "^Measure the length with a second method, for example repeat-primed PCR or Southern blot$",
+   "قِس الطول بطريقة ثانية، مثل repeat-primed PCR أو Southern blot"
+  ],
+  [
+   "^Too short for the expansion that causes the disease$",
+   "أقصر من التمدد الذي يسبب المرض"
+  ],
+  [
+   "^One allele is long\\. The file does not say with which motif; the disease needs two such alleles$",
+   "أليل واحد طويل. لا يذكر الملف نمطه؛ ويحتاج المرض إلى أليلين كهذا"
+  ],
+  [
+   "^A long repeat, but the file does not say whether it has the motif that causes the disease \\((\\S+)\\)\\. Many healthy people have a long repeat with another motif$",
+   "تكرار طويل، لكن الملف لا يذكر هل يحمل النمط الذي يسبب المرض ($1). لدى كثير من الأصحاء تكرار طويل بنمط آخر"
+  ],
+  [
+   "^If the patient has signs of the disease, determine the motif with a second method, for example repeat-primed PCR or long reads$",
+   "إذا كانت لدى المريض علامات المرض، فحدد النمط بطريقة ثانية، مثل repeat-primed PCR أو القراءات الطويلة"
+  ],
+  [
+   "^The file has two different results for (\\S+)$",
+   "يحتوي الملف على نتيجتين مختلفتين لـ $1"
+  ],
+  [
+   "^The file has no repeat calls\\. SIRALOOM reads the VCF of ExpansionHunter, DRAGEN and TRGT$",
+   "لا يحتوي الملف على استدعاءات تكرارات. يقرأ SIRALOOM ملفات VCF من ExpansionHunter وDRAGEN وTRGT"
+  ],
+  [
+   "^Interpretation of repeat expansions is available for GRCh38 only$",
+   "تفسير تمدد التكرارات متاح لـ GRCh38 فقط"
+  ],
+  [
+   "^A repeat expansion has no ACMG criteria; choose its class$",
+   "لا توجد معايير ACMG لتمدد التكرار؛ اختر تصنيفه"
+  ],
+  [
+   "^repeat expansion interpretation is not turned on in this laboratory\\. The laboratory director turns it on under Settings, after the laboratory's own validation\\.$",
+   "تفسير تمدد التكرارات غير مفعّل في هذا المختبر. يفعّله مدير المختبر من الإعدادات بعد تحقق المختبر نفسه."
+  ],
+  [
+   "^Repeat expansion interpretation is not turned on in this laboratory\\. The laboratory director turns it on under Settings, after the laboratory's own validation\\.$",
+   "تفسير تمدد التكرارات غير مفعّل في هذا المختبر. يفعّله مدير المختبر من الإعدادات بعد تحقق المختبر نفسه."
+  ],
+  [
+   "^Name the laboratory's own validation of repeat expansion interpretation before it is turned on$",
+   "اذكر تحقق المختبر نفسه من تفسير تمدد التكرارات قبل تفعيله"
+  ],
+  [
    "^Both copies are missing: (.+)\\. The points are for the loss of one copy; look for a recessive disease of these genes$",
    "النسختان مفقودتان: $1. النقاط محسوبة لفقد نسخة واحدة؛ ابحث عن مرض متنحٍ لهذه الجينات"
   ],
@@ -3457,6 +3573,12 @@
   "CNV_POINTS_SAVED": "حُفظت نقاط تغير عدد النسخ",
   "MITO_CRITERIA_PROPOSED": "اقتُرحت معايير متغيرات الميتوكوندريا",
   "MITO_CRITERIA_SAVED": "حُفظت معايير متغير الميتوكوندريا",
+  "BIALLELIC": "الأليلان متغيران",
+  "REPEATS_INTERPRETED": "فُسّرت أطوال التكرارات",
+  "REPEAT_CLASS_SAVED": "حُفظ تصنيف تمدد التكرار",
+  "REPEAT_LENGTH": "طول التكرار",
+  "NOT_A_KNOWN_LOCUS": "ليس موضعًا مرضيًا معروفًا",
+  "NOT_ASKED_FOR": "خارج لوحة الجينات",
   "GENE_COPIES_INTERPRETED": "فُسّرت نتيجة SMN1 أو ألفا غلوبين",
   "GENE_COPY_CLASS_SAVED": "حُفظ تصنيف نتيجة SMN1 أو ألفا غلوبين",
   "GENE_RESULT_ADDED": "أُضيفت نتيجة SMN1 أو ألفا غلوبين",

@@ -357,19 +357,19 @@ def compute_candidate_scope(db, analysis, *, refresh: bool = False) -> Candidate
     of the laboratory's policy is for new analyses. Before, it reopened finished cases with variants for which no
     evidence had been collected. Another gene panel of the case is still applied at once.
     """
-    from backend.app.platform.workflows import is_cnv, is_gene_copies, is_mito
+    from backend.app.platform.workflows import is_cnv, is_gene_copies, is_mito, is_repeats
 
     if is_cnv(analysis):
         from backend.app.cnv.scope import cnv_scope
 
         return cnv_scope(db, analysis)
-    if is_gene_copies(analysis):   # few, and each one is a result someone asked for
+    if is_gene_copies(analysis) or is_repeats(analysis):   # only what a person must decide on was stored
         from sqlalchemy import select
 
         from backend.app.infrastructure.db.models import Annotation
 
         ids = frozenset(db.scalars(select(Annotation.variant_id).where(Annotation.analysis_id == analysis.id)))
-        return CandidateScope("GENE_COPIES", 1.0, ids, len(ids), len(ids), 0, 0)
+        return CandidateScope("GENE_COPIES" if is_gene_copies(analysis) else "REPEATS", 1.0, ids, len(ids), len(ids), 0, 0)
     if is_mito(analysis):
         from backend.app.mito.scope import mito_scope
 

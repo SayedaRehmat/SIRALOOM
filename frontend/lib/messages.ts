@@ -236,6 +236,24 @@ export type TranslationKey =
   | "cnv.decision.NO_EXON"
   | "cnv.decision.OUTSIDE_PANEL"
   | "cnv.leftOut"
+  | "repeats.kind"
+  | "repeats.kindHelp"
+  | "repeats.count"
+  | "repeats.ranges"
+  | "repeats.normalTo"
+  | "repeats.diseaseFrom"
+  | "repeats.missing"
+  | "repeats.category.NORMAL"
+  | "repeats.category.INTERMEDIATE"
+  | "repeats.category.REDUCED"
+  | "repeats.category.PREMUTATION"
+  | "repeats.category.EXPANDED"
+  | "repeats.category.CARRIER"
+  | "repeats.category.SIZE_UNCERTAIN"
+  | "repeats.category.MOTIF_UNKNOWN"
+  | "repeats.category.NO_RESULT"
+  | "policies.repeats"
+  | "policies.repeatsHelp"
   | "genes.title"
   | "genes.method"
   | "genes.result"
@@ -5184,6 +5202,24 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "No exon or known region",
     "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
     "cnv.leftOut": "Records that were not read as a call",
+    "repeats.kind": "Repeat expansions",
+    "repeats.kindHelp": "Needs the VCF of a repeat caller: ExpansionHunter, DRAGEN or TRGT. With a gene panel only its genes are examined.",
+    "repeats.count": "Repeats",
+    "repeats.ranges": "Limits",
+    "repeats.normalTo": "Normal up to",
+    "repeats.diseaseFrom": "Disease from",
+    "repeats.missing": "Not in the file, not examined",
+    "repeats.category.NORMAL": "Normal",
+    "repeats.category.INTERMEDIATE": "Between normal and disease",
+    "repeats.category.REDUCED": "Uncertain disease range",
+    "repeats.category.PREMUTATION": "Premutation",
+    "repeats.category.EXPANDED": "Disease range",
+    "repeats.category.CARRIER": "Carrier",
+    "repeats.category.SIZE_UNCERTAIN": "Length uncertain",
+    "repeats.category.MOTIF_UNKNOWN": "Motif unknown",
+    "repeats.category.NO_RESULT": "No reliable result",
+    "policies.repeats": "Repeat expansion interpretation",
+    "policies.repeatsHelp": "Off until your laboratory has compared its repeat caller with samples of known repeat length.",
     "genes.title": "SMN1 and alpha-globin",
     "genes.method": "Method",
     "genes.result": "Result",
@@ -5199,7 +5235,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.class": "Class",
     "genes.why": "Why is the class changed?",
     "genes.save": "Save class",
-    "genes.classHelp": "These are known changes, so no criteria are counted. The proposed class comes from the publication below; you decide.",
+    "genes.classHelp": "These are known changes, so no criteria are counted. The proposed class comes from the source below; you decide.",
     "genes.add": "Add a result for SMN1 or alpha-globin",
     "genes.addHelp": "These genes need a special caller or a laboratory method. Files: DRAGEN targeted.json, SMNCopyNumberCaller, Paraphase. Or type in the result, for example of MLPA.",
     "genes.way": "How?",
@@ -7845,6 +7881,24 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
     "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
     "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "repeats.kind": "تمدد التكرارات",
+    "repeats.kindHelp": "يحتاج إلى ملف VCF من برنامج للتكرارات: ExpansionHunter أو DRAGEN أو TRGT. ومع لوحة جينات تُفحص جيناتها فقط.",
+    "repeats.count": "عدد التكرارات",
+    "repeats.ranges": "الحدود",
+    "repeats.normalTo": "طبيعي حتى",
+    "repeats.diseaseFrom": "مرضي من",
+    "repeats.missing": "غير موجود في الملف، لم يُفحص",
+    "repeats.category.NORMAL": "طبيعي",
+    "repeats.category.INTERMEDIATE": "بين الطبيعي والمرضي",
+    "repeats.category.REDUCED": "نطاق مرضي غير مؤكد",
+    "repeats.category.PREMUTATION": "طفرة أولية",
+    "repeats.category.EXPANDED": "نطاق مرضي",
+    "repeats.category.CARRIER": "حامل",
+    "repeats.category.SIZE_UNCERTAIN": "الطول غير مؤكد",
+    "repeats.category.MOTIF_UNKNOWN": "النمط غير معروف",
+    "repeats.category.NO_RESULT": "لا نتيجة موثوقة",
+    "policies.repeats": "تفسير تمدد التكرارات",
+    "policies.repeatsHelp": "غير مفعّل حتى يقارن مختبركم برنامج التكرارات بعينات معروفة طول التكرار.",
     "genes.title": "SMN1 وألفا غلوبين",
     "genes.method": "الطريقة",
     "genes.result": "النتيجة",
@@ -7860,7 +7914,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "genes.class": "التصنيف",
     "genes.why": "لماذا يُغيَّر التصنيف؟",
     "genes.save": "حفظ التصنيف",
-    "genes.classHelp": "هذه تغيرات معروفة، لذلك لا تُحسب معايير. التصنيف المقترح مأخوذ من المنشور أدناه، والقرار لك.",
+    "genes.classHelp": "هذه تغيرات معروفة، لذلك لا تُحسب معايير. التصنيف المقترح مأخوذ من المصدر أدناه، والقرار لك.",
     "genes.add": "إضافة نتيجة لـ SMN1 أو ألفا غلوبين",
     "genes.addHelp": "تحتاج هذه الجينات إلى برنامج خاص أو طريقة مخبرية. الملفات: DRAGEN targeted.json وSMNCopyNumberCaller وParaphase. أو أدخل النتيجة يدويًا، مثل نتيجة MLPA.",
     "genes.way": "كيف؟",

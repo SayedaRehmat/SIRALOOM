@@ -53,6 +53,7 @@ laboratory from switching today:
 | CNV / SV interpretation | Yes | CNV: research preview, turned off (`docs/product/COPY_NUMBER.md`); SV: **No** |
 | Mitochondrial variants | Some | Research preview, turned off (`docs/product/MITOCHONDRIAL.md`) |
 | SMN1/SMN2 and alpha-globin genes | Some | Research preview, turned off; reads the result of a special caller or MLPA (`docs/product/GENE_COPIES.md`) |
+| Repeat expansions | Some | Research preview, turned off; reads ExpansionHunter, DRAGEN and TRGT (`docs/product/REPEAT_EXPANSIONS.md`) |
 | Repeat expansions | Some | **No** |
 | Somatic / tumour (AMP/ASCO/CAP) | QCI, VarSome | No (germline product) |
 | Pharmacogenomics | Some | No |

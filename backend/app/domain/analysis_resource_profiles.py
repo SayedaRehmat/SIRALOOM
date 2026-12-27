@@ -159,6 +159,14 @@ ANALYSIS_RESOURCE_PROFILES: Final[dict[str, AnalysisResourceProfile]] = {
         ),
         description="Copy-number interpretation profile for GRCh38.",
     ),
+    "REPEATS_GRCh38_STANDARD": AnalysisResourceProfile(
+        profile_id="REPEATS_GRCh38_STANDARD",
+        version="1",
+        assay_scope="REPEATS",
+        genome_build="GRCh38",
+        requirements=(),     # the loci and their ranges are part of the program
+        description="GRCh38 repeat expansion interpretation profile.",
+    ),
     "GENE_COPIES_STANDARD": AnalysisResourceProfile(
         profile_id="GENE_COPIES_STANDARD",
         version="1",

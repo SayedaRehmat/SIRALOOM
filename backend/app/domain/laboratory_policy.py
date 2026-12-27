@@ -26,6 +26,7 @@ MITOCHONDRIAL_INTERPRETATION: the same for mitochondrial variants, with the lowe
 validated. Value: {"enabled": true | false, "validation": "...", "minimum_level": 0.10}
 
 GENE_COPY_INTERPRETATION: the same for results of SMN1/SMN2 and HBA1/HBA2.
+REPEAT_EXPANSION_INTERPRETATION: the same for repeat expansions.
 
 REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
 as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:
@@ -104,6 +105,7 @@ REVIEW_INDEPENDENCE = "REVIEW_INDEPENDENCE"
 CNV_INTERPRETATION = "CNV_INTERPRETATION"
 MITOCHONDRIAL_INTERPRETATION = "MITOCHONDRIAL_INTERPRETATION"
 GENE_COPY_INTERPRETATION = "GENE_COPY_INTERPRETATION"
+REPEAT_EXPANSION_INTERPRETATION = "REPEAT_EXPANSION_INTERPRETATION"
 CLINGEN_DISEASE_CONTEXT = "CLINGEN_DISEASE_CONTEXT"
 CLINGEN_DISEASE_CONTEXT_MODES = frozenset({"REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"})
 CASE_ACCESS = "CASE_ACCESS"
@@ -127,7 +129,8 @@ SIGN_IN_DEFAULTS = {"password_at_signing": True, "second_factor_required": False
 READ_VIEWER = "READ_VIEWER"
 KNOWN_POLICIES = frozenset({READ_VIEWER, READ_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
-                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING, CNV_INTERPRETATION, MITOCHONDRIAL_INTERPRETATION, GENE_COPY_INTERPRETATION})
+                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING, CNV_INTERPRETATION, MITOCHONDRIAL_INTERPRETATION, GENE_COPY_INTERPRETATION,
+                            REPEAT_EXPANSION_INTERPRETATION})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -157,12 +160,13 @@ def sign_in_security(db, organization_id: UUID) -> dict:
 def _validate(key: str, value: dict) -> dict:
     if key not in KNOWN_POLICIES:
         raise LaboratoryPolicyError(f"Unknown laboratory policy {key!r}")
-    if key in {CNV_INTERPRETATION, MITOCHONDRIAL_INTERPRETATION, GENE_COPY_INTERPRETATION}:
+    if key in {CNV_INTERPRETATION, MITOCHONDRIAL_INTERPRETATION, GENE_COPY_INTERPRETATION, REPEAT_EXPANSION_INTERPRETATION}:
         validation = str(value.get("validation") or "").strip()
         if not isinstance(value.get("enabled"), bool):
             raise LaboratoryPolicyError(f"{key}.enabled must be true or false")
         if value["enabled"] and len(validation) < 10:
-            what = {CNV_INTERPRETATION: "copy-number interpretation", MITOCHONDRIAL_INTERPRETATION: "mitochondrial interpretation"}.get(
+            what = {CNV_INTERPRETATION: "copy-number interpretation", MITOCHONDRIAL_INTERPRETATION: "mitochondrial interpretation",
+                    REPEAT_EXPANSION_INTERPRETATION: "repeat expansion interpretation"}.get(
                 key, "SMN1 and alpha-globin interpretation")
             raise LaboratoryPolicyError(f"Name the laboratory's own validation of {what} before it is turned on")
         clean = {"enabled": value["enabled"], "validation": validation[:2000]}

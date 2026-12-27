@@ -196,8 +196,34 @@ GERMLINE_GENE_COPY_INTERPRETATION = ModuleManifest(
     ),
 )
 
+GERMLINE_REPEAT_EXPANSION_INTERPRETATION = ModuleManifest(
+    id="germline-repeat-expansion-interpretation",
+    name="SIRALOOM Repeat Expansion Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of repeat lengths at known disease loci (for example HTT, FMR1, FXN, C9orf72, DMPK) that a repeat caller measured, with "
+        "human review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("VCF of ExpansionHunter or DRAGEN", "VCF of TRGT"),
+    required_resource_kinds=(),
+    capabilities=("repeat_length_interpretation", "carrier_and_premutation_statement", "clinical_review_and_reportability"),
+    license_feature="module:germline-repeat-expansion-interpretation",
+    limitations=(
+        "Does not measure repeats; it reads the result of a repeat caller.",
+        "Short reads estimate long repeats; a second method must measure them.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
 BUILTIN_MODULES: tuple[ModuleManifest, ...] = (
-    GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION)
+    GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION,
+    GERMLINE_REPEAT_EXPANSION_INTERPRETATION)
 
 
 def _entry_point_modules() -> Iterable[ModuleManifest]:

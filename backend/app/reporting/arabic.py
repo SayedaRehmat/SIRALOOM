@@ -95,6 +95,13 @@ TEXTS = {
     "Result:": "النتيجة:",
     "Basis of the class:": "أساس التصنيف:",
     "The copy numbers of SMN1 and SMN2 and the alpha-globin genotype (HBA1, HBA2) were measured by the method named with the result, not by SIRALOOM. Their meaning was taken from published recommendations (SMN1: PMID 36140824; alpha-globin: PMID 20507641). The reviewer decided on the class.": "قيس عدد نسخ SMN1 وSMN2 والنمط الجيني لألفا غلوبين (HBA1 وHBA2) بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذ معناها من توصيات منشورة (SMN1: PMID 36140824؛ ألفا غلوبين: PMID 20507641). وقرر المراجع التصنيف.",
+    "Repeat expansion interpretation": "تفسير تمدد التكرارات",
+    "Repeat expansions": "تمدد التكرارات",
+    "Repeats": "عدد التكرارات",
+    "Normal length:": "طول طبيعي:",
+    "No reliable result:": "لا نتيجة موثوقة:",
+    "Not in the file, not examined:": "غير موجود في الملف، لم يُفحص:",
+    "Repeat lengths at known disease loci were read from the VCF of the laboratory's repeat caller and compared with the ranges in STRchive (PMID 40140942). The reviewer decided on the class.": "قُرئت أطوال التكرارات في المواضع المرضية المعروفة من ملف VCF لبرنامج التكرارات في المختبر، وقورنت بالنطاقات في STRchive (PMID 40140942). وقرر المراجع التصنيف.",
     "Further analyses in this report": "تحاليل أخرى في هذا التقرير", "SNV and indel interpretation": "تفسير متغيرات SNV وindel",
     "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
@@ -129,7 +136,7 @@ ORIGINS = {
     "present in the mother; no genotype for the father": "موجود لدى الأم؛ لا يوجد نمط جيني للأب",
     "present in the father; no genotype for the mother": "موجود لدى الأب؛ لا يوجد نمط جيني للأم",
 }
-_ZYGOSITY = {"Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Homoplasmic": "متجانس البلازما", "Heteroplasmic": "متغاير البلازما", "Not recorded": "غير مسجل"}
+_ZYGOSITY = {"Both alleles changed": "الأليلان متغيران", "Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Homoplasmic": "متجانس البلازما", "Heteroplasmic": "متغاير البلازما", "Not recorded": "غير مسجل"}
 _INHERITANCE = {"Autosomal dominant": "وراثة جسمية سائدة", "Autosomal recessive": "وراثة جسمية متنحية", "X-linked": "مرتبط بالكروموسوم X",
                 "Mitochondrial": "وراثة ميتوكوندرية"}
 
@@ -217,6 +224,11 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"Only the loci named in this report were examined\.", "فُحصت المواضع المذكورة في هذا التقرير فقط."),
+    (r"Short reads cannot reach over a long repeat; its length is an estimate and has to be measured by another method\.", "لا تستطيع القراءات القصيرة تغطية تكرار طويل؛ فطوله تقديري ويجب قياسه بطريقة أخرى."),
+    (r"Interruptions of the repeat, methylation and mosaic expansions were not assessed\.", "لم تُقيَّم انقطاعات التكرار ولا المثيلة ولا التمددات الفسيفسائية."),
+    (r"A normal repeat length does not exclude another kind of variant in the same gene\.", "لا يستبعد طول التكرار الطبيعي نوعًا آخر من المتغيرات في الجين نفسه."),
+    (r"(\d+) further locus/loci were examined and are not part of this report\. The laboratory keeps the result\.", r"فُحصت مواضع أخرى (\1) وليست جزءًا من هذا التقرير. يحتفظ المختبر بالنتيجة."),
     (r"A small variant inside SMN1 is not found by counting copies; about 5% of patients with spinal muscular atrophy have one\.", "لا يُكتشف متغير صغير داخل SMN1 بعدّ النسخ؛ ولدى نحو 5% من مرضى الضمور العضلي الشوكي متغير كهذا."),
     (r"Two SMN1 copies on one chromosome \(silent carrier\) can look like a normal result\.", "قد تبدو نسختان من SMN1 على كروموسوم واحد (حامل صامت) كنتيجة طبيعية."),
     (r"Rare deletions of the alpha-globin genes, deletions of their regulatory region and variants that the method does not examine are not excluded\.", "لا تُستبعد عمليات الحذف النادرة في جينات ألفا غلوبين أو في منطقتها التنظيمية أو المتغيرات التي لا تفحصها الطريقة."),

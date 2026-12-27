@@ -341,9 +341,10 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
     set_id = 1
     from backend.app.reporting.service import _result_statement
 
-    from backend.app.gene_copies.report import results_text
+    from backend.app.gene_copies.report import results_text as gene_copies_text
+    from backend.app.repeats.report import results_text as repeats_text
 
-    summary = " ".join(filter(None, [_result_statement(content.get("final_result") or {}), results_text(content)]))
+    summary = " ".join(filter(None, [_result_statement(content.get("final_result") or {}), gene_copies_text(content), repeats_text(content)]))
     if summary:
         lines.append(_obx(set_id, "TX", "51968-6", "Genetic disease analysis overall interpretation",
                           escape(summary), status=status))
@@ -364,7 +365,7 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
             ("48005-3", "Amino acid change (pHGVS)", hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p")),
             ("81290-9", "Genomic DNA change (gHGVS)", cnv_name(finding) if finding.get("cnv") else (finding.get("mito") or {}).get("hgvs_g")),
             ("81258-6", "Sample variant allelic frequency", str(round((finding.get("mito") or {}).get("level") or 0, 4) or "")),
-            ("81252-9", "Discrete genetic variant", place_text(finding) if finding.get("cnv") else finding["gene_copies"]["name"] if finding.get("gene_copies") else
+            ("81252-9", "Discrete genetic variant", place_text(finding) if finding.get("cnv") else finding["measured"]["name"] if finding.get("measured") else
              f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
              f"{genomic.get('reference')}>{genomic.get('alternate')}" if genomic.get("position") else None),
             ("53034-5", "Allelic state", genotype.get("zygosity") or finding.get("zygosity")),

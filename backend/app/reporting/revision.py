@@ -27,7 +27,7 @@ def _reported(content: dict | None) -> dict[str, dict]:
             continue
         hgvs = finding.get("hgvs") or {}
         name = " ".join(str(p) for p in (finding.get("gene"), hgvs.get("c_mane_refseq") or hgvs.get("c") or hgvs.get("g")
-                                 or (finding.get("gene_copies") or {}).get("name")) if p)
+                                 or (finding.get("measured") or {}).get("name")) if p)
         result[str(finding.get("canonical_key") or finding.get("variant_id"))] = {
             "name": name or str(finding.get("canonical_key")), "classification": str(finding.get("classification") or "-"),
             "condition": ", ".join(sorted(str(c.get("disease") or "") for c in finding.get("conditions") or [] if isinstance(c, dict)))}
