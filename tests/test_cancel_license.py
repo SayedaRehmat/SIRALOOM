@@ -8,6 +8,7 @@ from pathlib import Path
 from backend.app.platform import license as lic
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCE = Path(os.environ.get("SIRALOOM_SOURCE_ROOT") or ROOT)   # in the finished program the source text stands beside it
 
 
 def _document(private, number="LIC-7"):
@@ -31,7 +32,7 @@ def test_the_build_writes_the_list_into_the_program(tmp_path):
     (tmp_path / "deploy/vendor").mkdir(parents=True)
     (tmp_path / "deploy/vendor/canceled-licenses.txt").write_text("# note\nLIC-9   # did not pay\n\nLIC-7\n")
     assert build["canceled_licenses"](tmp_path) == ("LIC-7", "LIC-9") and build["canceled_licenses"](ROOT) == ()
-    text = build["seal"]((ROOT / build["LICENSE"]).read_text(), "K" * 43, ("LIC-7", "LIC-9"))
+    text = build["seal"]((SOURCE / build["LICENSE"]).read_text(), "K" * 43, ("LIC-7", "LIC-9"))
     assert "CANCELED_LICENSES = ('LIC-7', 'LIC-9')" in text
 
 
