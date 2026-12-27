@@ -35,7 +35,7 @@ def reported_result(db, analysis_id: UUID, findings: list[dict]) -> dict:
 
     return {"catalog": found["catalog"], "reported": [{k: r[k] for k in ("gene", "disease", "result", "text")} for r in found["results"] if r["locus"] in reported],
             "normal": genes({NORMAL}), "no_result": genes(UNSETTLED), "not_in_the_file": found["not_in_the_file"],
-            "unnamed": sum(r["category"] == INTERMEDIATE or (r["category"] in CANDIDATES and r["locus"] not in reported) for r in found["results"])}
+            "unnamed": sum(1 for r in found["results"] if r["category"] == INTERMEDIATE or (r["category"] in CANDIDATES and r["locus"] not in reported))}
 
 
 def result_html(result: dict | None, *, bilingual: bool) -> str:

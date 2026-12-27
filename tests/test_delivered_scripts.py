@@ -16,3 +16,21 @@ def test_scripts_loaded_by_the_program_are_delivered():
         path = f"scripts/{name.replace('.', '/')}.py"
         assert (ROOT / path).is_file()
         assert any(path == d or path.startswith(d + "/") for d in delivered), f"{path} is missing in the package"
+
+
+def test_the_program_has_no_form_that_the_compiler_of_the_package_gets_wrong():
+    """Cython 3.3.2 refuses a star in ``except``, and makes wrong code (a crash or a wrong number) of ``[a or (b and c) for …]``.
+    Inside ``any`` and ``all`` it is right."""
+    import ast
+
+    wrong = []
+    for path in sorted((SOURCE / "backend/app").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        fine = {id(a) for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") in {"any", "all"} for a in n.args}
+        for n in ast.walk(tree):
+            star = isinstance(n, ast.ExceptHandler) and isinstance(n.type, ast.Tuple) and any(isinstance(e, ast.Starred) for e in n.type.elts)
+            nested = isinstance(n, (ast.ListComp, ast.SetComp, ast.GeneratorExp)) and id(n) not in fine and isinstance(n.elt, ast.BoolOp) and any(
+                isinstance(x, ast.BoolOp) for v in n.elt.values for x in (v, getattr(v, "operand", None)))
+            if star or nested:
+                wrong.append(f"{path.relative_to(SOURCE)}:{n.lineno}")
+    assert wrong == []

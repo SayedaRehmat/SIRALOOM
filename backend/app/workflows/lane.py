@@ -87,6 +87,7 @@ def run(analysis_id: UUID, *, module_id: str, compute: Callable[[Lane], None], r
     from backend.app.platform.license import require_license_for_work
     from backend.app.workflows import variant as shared
 
+    expected = (ProfileRuntimeResourceError, ValueError, *refusals)     # named before: the compiler of the package refuses a star in "except"
     db = SessionLocal()
     temporary: list[Path] = [shared.analysis_scratch_dir(analysis_id)]
     try:
@@ -101,7 +102,7 @@ def run(analysis_id: UUID, *, module_id: str, compute: Callable[[Lane], None], r
             try:
                 compute(Lane(db, analysis, case, audit, temporary, shared, {name: shared._step(db, analysis_id, name) for name in STEPS}))
                 db.commit()
-            except (ProfileRuntimeResourceError, ValueError, *refusals) as exc:
+            except expected as exc:
                 db.rollback()
                 shared._record_unexpected_failure(db, analysis_id, exc)
                 return

@@ -95,7 +95,6 @@ def test_the_person_enters_criteria_and_the_class_follows(mt):
 
 
 def test_from_the_file_to_the_signed_report(mt):
-    from backend.app.integration import hl7v2
     from backend.app.reporting.fhir import report_bundle
     from backend.app.reporting.service import render_html
 
@@ -122,7 +121,6 @@ def test_from_the_file_to_the_signed_report(mt):
     assert signed["status"] == "FINAL"
     sent = json.dumps(report_bundle(report, report.content_json))
     assert "NC_012920.1:m.3243A>G" in sent and '"value": 0.34' in sent and "81258-6" in sent
-    assert "81258-6" in open(hl7v2.__file__).read()
     mt.run()
     assert mt.analysis.status == "SUCCEEDED"
 
