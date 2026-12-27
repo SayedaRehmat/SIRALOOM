@@ -1,5 +1,6 @@
 "use client";
 
+import { ERASE_ROLES } from "../lib/my-role";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -141,7 +142,7 @@ export function CaseBar() {
         <button type="button" className="case-bar-action" aria-pressed={priority === "URGENT"} data-urgent={priority === "URGENT"} disabled={!canGenerateOrEvaluateReports(role)} onClick={changePriority} title={t("caseTabs.priorityHelp")}>{priority === "URGENT" ? t("caseTabs.urgent") : t("caseTabs.markUrgent")}</button>
         {place !== null && <span className="case-bar-note">{t("caseTabs.queuePlace")} {place}</span>}
         {current?.archive ? <span className="case-bar-note" title={t("caseTabs.archivedHelp")}>{t("caseTabs.archived")}</span>
-          : ["SUCCEEDED", "CANCELLED", "FAILED"].includes(currentStatus ?? "") && <button type="button" className="case-bar-action" onClick={archive} title={t("caseTabs.archivedHelp")}>{t("caseTabs.archive")}</button>}
+          : ["SUCCEEDED", "CANCELLED", "FAILED"].includes(currentStatus ?? "") && ERASE_ROLES.includes(role) && <button type="button" className="case-bar-action" onClick={archive} title={t("caseTabs.archivedHelp")}>{t("caseTabs.archive")}</button>}
         {notice && <span className="case-bar-note" role="alert">{notice}</span>}
       </div>
       {cancelled && <p className="case-bar-warning" role="alert"><strong>{t("order.cancelledOn")} {cancelled.at ? new Date(cancelled.at).toLocaleString(uiLocale()) : "—"}.</strong> {cancelled.reason && <>{t("order.cancelReason")} <bdi>{cancelled.reason}</bdi>. </>}{t("order.cancelledHelp")} {canGenerateOrEvaluateReports(role) && <button type="button" className="case-bar-action" onClick={() => void continueCase()}>{t("order.continue")}</button>}</p>}
