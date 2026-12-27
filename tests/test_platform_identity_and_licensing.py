@@ -265,7 +265,7 @@ def test_public_platform_descriptor_exposes_runtime_identity_without_secrets(mon
     payload = TestClient(app).get("/api/v1/platform").json()
     assert payload["platform"] == "SIRALOOM"
     assert payload["identity"]["provider"] == "local"
-    assert payload["modules"][0]["id"] == "germline-variant-interpretation"
+    assert {m["id"] for m in payload["modules"]} == {"germline-variant-interpretation", "germline-cnv-interpretation"}
     assert "s" * 48 not in str(payload)
 
 

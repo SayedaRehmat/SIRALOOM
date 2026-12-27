@@ -21,8 +21,8 @@ from backend.app.reporting.joined import covers, statuses_by_analysis
 from backend.app.reporting.service import build_report_content, render_html
 from tests.test_reporting_signout import seed_finalizable_report
 
-CNV = workflows.WorkflowDefinition(
-    id="cnv-test", module_id="cnv-module", name="Copy number interpretation", variant_classes=("CNV",), runner="none:none",
+OTHER = workflows.WorkflowDefinition(
+    id="other-test", module_id="cnv-module", name="Test interpretation", variant_classes=("CNV",), runner="none:none",
     methodology="Copy number calls.", limitations="Small deletions can be missed.")
 
 
@@ -31,7 +31,7 @@ def _copy(row, **changes):
     return type(row)(**{**values, "id": uuid4(), **changes})
 
 
-def _add_second(db, first, *, workflow_id="cnv-test", result="PATHOGENIC", key="1", **changes):
+def _add_second(db, first, *, workflow_id="other-test", result="PATHOGENIC", key="1", **changes):
     """The same finished review as the first analysis, for a deletion found by another workflow."""
     from backend.app.domain.quality_provenance import qc_observation_snapshot
 
@@ -67,7 +67,7 @@ def lab(monkeypatch, tmp_path):
     from backend.app.infrastructure.queue import celery_app
     from backend.app.reporting import finalization
 
-    monkeypatch.setitem(workflows.WORKFLOWS, CNV.id, CNV)
+    monkeypatch.setitem(workflows.WORKFLOWS, OTHER.id, OTHER)
     monkeypatch.setattr("backend.app.config.settings.artifact_root", str(tmp_path / "artifacts"))
     for module in (api, finalization):
         monkeypatch.setattr(module, "render_pdf", lambda _content: b"%PDF-test%")
@@ -100,7 +100,7 @@ def test_the_joined_report_holds_the_findings_of_both_and_says_what_was_not_anal
     # The sentence that is only true for an SNV/indel report must not stand in this one.
     assert "CNV, structural variant" not in content["limitations"] + content["joined_analyses"][0]["limitations"]
     page = render_html(content).decode()
-    for expected in ("Further analyses in this report", "Copy number interpretation", "Small deletions can be missed.", "&lt;DEL&gt;"):
+    for expected in ("Further analyses in this report", "Test interpretation", "Small deletions can be missed.", "17:1-9001 (9.0 kb)"):
         assert expected in page
     arabic = re.sub(r"</?bdi[^>]*>", "", render_html({**content, "language": "ar"}).decode())
     assert "تحاليل أخرى في هذا التقرير" in arabic and "أنواع المتغيرات التي حُللت" in arabic and "لم تُحلَّل" in arabic
@@ -113,7 +113,7 @@ def test_the_hospital_receives_the_findings_of_both(lab):
     report = lab.make(lab.second)
     lab.sign(report)
     sent = json.dumps(report_bundle(report, report.content_json))
-    assert "2 reportable variant(s)." in sent and "17:1:A>G" in sent and "17:1:N><DEL>" in sent
+    assert "2 reportable variant(s)." in sent and "17:1:A>G" in sent and "17:1-9001 (9.0 kb)" in sent
 
 
 def test_a_report_about_one_analysis_is_the_same_as_before(lab):
@@ -167,13 +167,13 @@ def test_an_unfinished_further_analysis_stops_the_report_and_is_named(lab):
     row = lab.db.scalar(select(Classification).where(Classification.analysis_id == lab.second.id))
     row.review_status = "IN_REVIEW"
     lab.db.commit()
-    with pytest.raises(HTTPException, match="Copy number interpretation: .*not approved yet"):
+    with pytest.raises(HTTPException, match="Test interpretation: .*not approved yet"):
         lab.make(lab.second)
 
 
 def test_a_new_report_cannot_silently_drop_the_further_analysis(lab):
     lab.sign(lab.make(lab.second))
-    with pytest.raises(HTTPException, match="also includes: Copy number interpretation"):
+    with pytest.raises(HTTPException, match="also includes: Test interpretation"):
         lab.make()
     replaced = lab.make(lab.second)
     assert lab.sign(replaced)["supersedes_report_id"]
@@ -189,7 +189,7 @@ def test_a_draft_made_before_the_joined_report_was_signed_cannot_replace_it(lab)
 def test_adding_a_kind_of_analysis_is_named_as_a_change(lab):
     lab.sign(lab.make())
     changes = lab.make(lab.second).content_json["revision"]["other_changes"]
-    assert "Analyses included: SNV and indel interpretation, Copy number interpretation (before: SNV and indel interpretation)" in changes
+    assert "Analyses included: SNV and indel interpretation, Test interpretation (before: SNV and indel interpretation)" in changes
 
 
 def test_only_fitting_analyses_can_stand_in_one_report(lab):

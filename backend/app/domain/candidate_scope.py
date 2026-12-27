@@ -357,6 +357,12 @@ def compute_candidate_scope(db, analysis, *, refresh: bool = False) -> Candidate
     of the laboratory's policy is for new analyses. Before, it reopened finished cases with variants for which no
     evidence had been collected. Another gene panel of the case is still applied at once.
     """
+    from backend.app.platform.workflows import is_cnv
+
+    if is_cnv(analysis):
+        from backend.app.cnv.scope import cnv_scope
+
+        return cnv_scope(db, analysis)
     kept = getattr(analysis, "candidate_scope", None)
     kept = kept if isinstance(kept, dict) and not refresh else {}
     used = kept.get("key") or {}

@@ -1,6 +1,426 @@
 {
  "rules": [
   [
+   "^(.+?)\\. Also: (.+)$",
+   "{1}. أيضًا: {2}"
+  ],
+  [
+   "^Contains protein-coding or other known functionally important elements$",
+   "يحتوي على جينات مشفرة للبروتين أو عناصر أخرى معروفة الأهمية الوظيفية"
+  ],
+  [
+   "^Contains no protein-coding or other known functionally important element$",
+   "لا يحتوي على جين مشفر للبروتين ولا على عنصر آخر معروف الأهمية الوظيفية"
+  ],
+  [
+   "^Complete overlap of an established haploinsufficient gene or region$",
+   "تداخل كامل مع جين أو منطقة ثبت فيها قصور الجرعة الأحادية"
+  ],
+  [
+   "^Partial overlap of an established haploinsufficient region$",
+   "تداخل جزئي مع منطقة ثبت فيها قصور الجرعة الأحادية"
+  ],
+  [
+   "^Partial overlap with the 5' end of an established haploinsufficient gene, coding sequence involved$",
+   "تداخل جزئي مع الطرف 5' لجين ثبت فيه قصور الجرعة الأحادية، ويشمل تسلسلًا مشفرًا"
+  ],
+  [
+   "^Partial overlap with the 5' end of an established haploinsufficient gene, only 5' UTR involved$",
+   "تداخل جزئي مع الطرف 5' لجين ثبت فيه قصور الجرعة الأحادية، ويقتصر على المنطقة غير المترجمة 5'"
+  ],
+  [
+   "^Partial overlap with the 3' end of an established haploinsufficient gene, only 3' UTR involved$",
+   "تداخل جزئي مع الطرف 3' لجين ثبت فيه قصور الجرعة الأحادية، ويقتصر على المنطقة غير المترجمة 3'"
+  ],
+  [
+   "^Only the last exon of an established haploinsufficient gene; other pathogenic variants reported in it$",
+   "الإكسون الأخير فقط من جين ثبت فيه قصور الجرعة الأحادية؛ وسُجلت فيه متغيرات ممرضة أخرى"
+  ],
+  [
+   "^Only the last exon of an established haploinsufficient gene; no other pathogenic variants reported in it$",
+   "الإكسون الأخير فقط من جين ثبت فيه قصور الجرعة الأحادية؛ ولم تُسجل فيه متغيرات ممرضة أخرى"
+  ],
+  [
+   "^Last and further exons of an established haploinsufficient gene; nonsense-mediated decay expected$",
+   "الإكسون الأخير وإكسونات أخرى من جين ثبت فيه قصور الجرعة الأحادية؛ ويُتوقع تحلل الرنا المرسال (NMD)"
+  ],
+  [
+   "^Both breakpoints within one established haploinsufficient gene \\(points by PVS1\\)$",
+   "نقطتا الانكسار داخل جين واحد ثبت فيه قصور الجرعة الأحادية (النقاط حسب PVS1)"
+  ],
+  [
+   "^Completely contained within an established benign region$",
+   "يقع بالكامل داخل منطقة ثبت أنها حميدة"
+  ],
+  [
+   "^Overlaps an established benign variant but includes additional material$",
+   "يتداخل مع متغير ثبت أنه حميد لكنه يشمل مادة إضافية"
+  ],
+  [
+   "^Two or more predictors suggest that at least one gene is haploinsufficient$",
+   "تشير أداتان أو أكثر من أدوات التنبؤ إلى قصور الجرعة الأحادية في جين واحد على الأقل"
+  ],
+  [
+   "^Complete overlap of an established triplosensitive gene or region$",
+   "تداخل كامل مع جين أو منطقة ثبتت فيها الحساسية للجرعة الثلاثية"
+  ],
+  [
+   "^Partial overlap of an established triplosensitive region$",
+   "تداخل جزئي مع منطقة ثبتت فيها الحساسية للجرعة الثلاثية"
+  ],
+  [
+   "^Identical in gene content to an established benign gain$",
+   "مطابق في محتوى الجينات لزيادة ثبت أنها حميدة"
+  ],
+  [
+   "^Smaller than an established benign gain; no protein-coding gene interrupted$",
+   "أصغر من زيادة ثبت أنها حميدة؛ ولا يقطع جينًا مشفرًا للبروتين"
+  ],
+  [
+   "^Smaller than an established benign gain; a protein-coding gene may be interrupted$",
+   "أصغر من زيادة ثبت أنها حميدة؛ وقد يقطع جينًا مشفرًا للبروتين"
+  ],
+  [
+   "^Larger than an established benign gain; no additional protein-coding gene$",
+   "أكبر من زيادة ثبت أنها حميدة؛ دون جين إضافي مشفر للبروتين"
+  ],
+  [
+   "^Overlaps an established benign gain but includes additional material$",
+   "يتداخل مع زيادة ثبت أنها حميدة لكنه يشمل مادة إضافية"
+  ],
+  [
+   "^An established haploinsufficient gene is fully contained$",
+   "يحتوي بالكامل على جين ثبت فيه قصور الجرعة الأحادية"
+  ],
+  [
+   "^One breakpoint within an established haploinsufficient gene; phenotype inconsistent or unknown$",
+   "نقطة انكسار واحدة داخل جين ثبت فيه قصور الجرعة الأحادية؛ والنمط الظاهري غير متوافق أو غير معروف"
+  ],
+  [
+   "^One breakpoint within an established haploinsufficient gene; phenotype highly specific for its loss$",
+   "نقطة انكسار واحدة داخل جين ثبت فيه قصور الجرعة الأحادية؛ والنمط الظاهري شديد النوعية لفقده"
+  ],
+  [
+   "^Breakpoints within genes of no established clinical significance$",
+   "نقاط الانكسار داخل جينات لم تثبت أهميتها السريرية"
+  ],
+  [
+   "^0-24 protein-coding genes$",
+   "0-24 جينًا مشفرًا للبروتين"
+  ],
+  [
+   "^25-34 protein-coding genes$",
+   "25-34 جينًا مشفرًا للبروتين"
+  ],
+  [
+   "^35 or more protein-coding genes$",
+   "35 جينًا مشفرًا للبروتين أو أكثر"
+  ],
+  [
+   "^0-34 protein-coding genes$",
+   "0-34 جينًا مشفرًا للبروتين"
+  ],
+  [
+   "^35-49 protein-coding genes$",
+   "35-49 جينًا مشفرًا للبروتين"
+  ],
+  [
+   "^50 or more protein-coding genes$",
+   "50 جينًا مشفرًا للبروتين أو أكثر"
+  ],
+  [
+   "^Reported de novo cases; phenotype highly specific and relatively unique to the gene or region$",
+   "حالات منشورة مستجدة (de novo)؛ والنمط الظاهري شديد النوعية ويكاد ينفرد به الجين أو المنطقة"
+  ],
+  [
+   "^Reported de novo cases; phenotype highly specific, not necessarily unique to the gene or region$",
+   "حالات منشورة مستجدة (de novo)؛ والنمط الظاهري شديد النوعية دون أن ينفرد به الجين أو المنطقة"
+  ],
+  [
+   "^Reported de novo cases; phenotype consistent but not highly specific$",
+   "حالات منشورة مستجدة (de novo)؛ والنمط الظاهري متوافق لكنه ليس شديد النوعية"
+  ],
+  [
+   "^Reported cases; phenotype not consistent with the gene or region$",
+   "حالات منشورة؛ والنمط الظاهري غير متوافق مع الجين أو المنطقة"
+  ],
+  [
+   "^Reported cases with a highly specific phenotype; inheritance unknown$",
+   "حالات منشورة بنمط ظاهري شديد النوعية؛ والوراثة غير معروفة"
+  ],
+  [
+   "^3-4 observed segregations$",
+   "3-4 حالات انعزال مشاهدة"
+  ],
+  [
+   "^5-6 observed segregations$",
+   "5-6 حالات انعزال مشاهدة"
+  ],
+  [
+   "^7 or more observed segregations$",
+   "7 حالات انعزال مشاهدة أو أكثر"
+  ],
+  [
+   "^Not found in an affected relative with a consistent, specific phenotype$",
+   "غير موجود لدى قريب مصاب بنمط ظاهري متوافق ونوعي"
+  ],
+  [
+   "^Found in a relative without the specific phenotype of the reported case$",
+   "موجود لدى قريب لا يحمل النمط الظاهري النوعي للحالة المنشورة"
+  ],
+  [
+   "^Found in a relative without the non-specific phenotype of the reported case$",
+   "موجود لدى قريب لا يحمل النمط الظاهري غير النوعي للحالة المنشورة"
+  ],
+  [
+   "^Significantly more frequent in cases with a specific, well-defined phenotype than in controls$",
+   "أكثر تكرارًا بدلالة إحصائية لدى حالات بنمط ظاهري نوعي ومحدد مقارنة بالأصحاء"
+  ],
+  [
+   "^Significantly more frequent in cases with a non-specific or unknown phenotype than in controls$",
+   "أكثر تكرارًا بدلالة إحصائية لدى حالات بنمط ظاهري غير نوعي أو غير معروف مقارنة بالأصحاء"
+  ],
+  [
+   "^No significant difference between cases and controls$",
+   "لا فرق ذا دلالة إحصائية بين الحالات والأصحاء"
+  ],
+  [
+   "^Overlap with common population variation$",
+   "تداخل مع تغير شائع في السكان"
+  ],
+  [
+   "^De novo in this patient \\(points as in 4A-4D\\)$",
+   "مستجد (de novo) لدى هذا المريض (النقاط كما في 4A-4D)"
+  ],
+  [
+   "^Specific phenotype, no family history; inherited from an apparently unaffected parent$",
+   "نمط ظاهري نوعي دون سيرة عائلية؛ موروث من أحد الوالدين ويبدو سليمًا"
+  ],
+  [
+   "^Non-specific phenotype, no family history; inherited from an apparently unaffected parent$",
+   "نمط ظاهري غير نوعي دون سيرة عائلية؛ موروث من أحد الوالدين ويبدو سليمًا"
+  ],
+  [
+   "^Segregates with a consistent phenotype in this family \\(points as in 4F-4H\\)$",
+   "ينعزل مع نمط ظاهري متوافق في هذه العائلة (النقاط كما في 4F-4H)"
+  ],
+  [
+   "^Does not segregate in this family \\(points as in 4I-4K\\)$",
+   "لا ينعزل مع المرض في هذه العائلة (النقاط كما في 4I-4K)"
+  ],
+  [
+   "^Inheritance unavailable or uninformative$",
+   "الوراثة غير متاحة أو غير مفيدة"
+  ],
+  [
+   "^Inheritance unavailable; phenotype non-specific but consistent with similar cases$",
+   "الوراثة غير متاحة؛ والنمط الظاهري غير نوعي لكنه متوافق مع حالات مشابهة"
+  ],
+  [
+   "^Inheritance unavailable; phenotype highly specific and consistent with similar cases$",
+   "الوراثة غير متاحة؛ والنمط الظاهري شديد النوعية ومتوافق مع حالات مشابهة"
+  ],
+  [
+   "^Overlaps (\\d+) protein-coding gene\\(s\\)$",
+   "يتداخل مع $1 جين مشفر للبروتين"
+  ],
+  [
+   "^No protein-coding gene, but a region curated by ClinGen$",
+   "لا جين مشفر للبروتين، لكن توجد منطقة قيّمها ClinGen"
+  ],
+  [
+   "^No protein-coding gene \\(MANE Select\\) and no region curated by ClinGen\\. Regulatory elements were not looked up$",
+   "لا جين مشفر للبروتين (MANE Select) ولا منطقة قيّمها ClinGen. لم يُبحث عن العناصر التنظيمية"
+  ],
+  [
+   "^(\\d+) protein-coding gene\\(s\\) wholly or partly included \\(MANE Select\\)$",
+   "$1 جين مشفر للبروتين مشمول كليًا أو جزئيًا (MANE Select)"
+  ],
+  [
+   "^Contains the whole haploinsufficient (?:gene|region) (.+?)( \\(position from ClinGen; the gene list has no such name\\))?$",
+   "يشمل بالكامل $1، وقصور الجرعة الأحادية فيه مثبت"
+  ],
+  [
+   "^Contains the whole triplosensitive (?:gene|region) (.+?)( \\(position from ClinGen; the gene list has no such name\\))?$",
+   "يشمل بالكامل $1، والحساسية للجرعة الثلاثية فيه مثبتة"
+  ],
+  [
+   "^Covers a part of the (?:haploinsufficient|triplosensitive) gene (\\S+) \\(position from ClinGen; the gene list has no such name\\)$",
+   "يغطي جزءًا من الجين $1 المثبتة حساسيته للجرعة (الموضع من ClinGen؛ لا يوجد هذا الاسم في قائمة الجينات)"
+  ],
+  [
+   "^Covers (\\d+%) of the (?:haploinsufficient|triplosensitive) region (.+)\\. If its known cause is inside, the points for a complete overlap can apply$",
+   "يغطي $1 من المنطقة $2 المثبتة حساسيتها للجرعة. إذا كان سببها المعروف داخل التغير، يمكن تطبيق نقاط التداخل الكامل"
+  ],
+  [
+   "^Covers only a part of the triplosensitive gene (\\S+)$",
+   "يغطي جزءًا فقط من الجين $1 الحساس للجرعة الثلاثية"
+  ],
+  [
+   "^Completely contained in (.+): dosage sensitivity unlikely \\((?:loss|gain)\\)$",
+   "يقع بالكامل داخل $1: الحساسية للجرعة غير مرجحة"
+  ],
+  [
+   "^Overlaps (.+): dosage sensitivity unlikely \\((?:loss|gain)\\)$",
+   "يتداخل مع $1: الحساسية للجرعة غير مرجحة"
+  ],
+  [
+   "^(?:Same genes as|Inside, no gene interrupted:|Larger, without a further protein-coding gene, than) (.+): dosage sensitivity unlikely \\(gain\\)$",
+   "يوافق $1 دون جين إضافي أو مقطوع: الحساسية للجرعة غير مرجحة (زيادة)"
+  ],
+  [
+   "^Inside, may interrupt (.+): (.+): dosage sensitivity unlikely \\(gain\\)$",
+   "داخل $2 وقد يقطع $1: الحساسية للجرعة غير مرجحة (زيادة)"
+  ],
+  [
+   "^Overlaps, with additional material, (.+): dosage sensitivity unlikely \\(gain\\)$",
+   "يتداخل، مع مادة إضافية، مع $1: الحساسية للجرعة غير مرجحة (زيادة)"
+  ],
+  [
+   "^Removes the 5' end of (\\S+) with coding sequence \\(exon (\\S+) of (\\d+)\\)$",
+   "يحذف الطرف 5' للجين $1 مع تسلسل مشفر (الإكسون $2 من $3)"
+  ],
+  [
+   "^Removes the 5' end of (\\S+), no coding sequence$",
+   "يحذف الطرف 5' للجين $1 دون تسلسل مشفر"
+  ],
+  [
+   "^Removes only untranslated sequence at the 3' end of (\\S+)$",
+   "يحذف تسلسلًا غير مترجم فقط عند الطرف 3' للجين $1"
+  ],
+  [
+   "^Removes only the last exon of (\\S+)\\. If other pathogenic variants are reported in it, use 2D-2$",
+   "يحذف الإكسون الأخير فقط من $1. إذا سُجلت فيه متغيرات ممرضة أخرى، استخدم 2D-2"
+  ],
+  [
+   "^Removes the 3' end of (\\S+) \\(exon (\\S+) of (\\d+)\\)$",
+   "يحذف الطرف 3' للجين $1 (الإكسون $2 من $3)"
+  ],
+  [
+   "^Inside (\\S+), only untranslated sequence \\(exon (\\S+) of (\\d+)\\)$",
+   "داخل $1، تسلسل غير مترجم فقط (الإكسون $2 من $3)"
+  ],
+  [
+   "^Inside (\\S+), an intron only$",
+   "داخل $1، إنترون فقط"
+  ],
+  [
+   "^Inside (\\S+): exon (\\S+) of (\\d+), (\\d+) coding bases, reading frame lost, nonsense-mediated decay expected \\(PVS1\\)$",
+   "داخل $1: الإكسون $2 من $3، $4 قاعدة مشفرة، فُقد إطار القراءة ويُتوقع تحلل الرنا المرسال (PVS1)"
+  ],
+  [
+   "^Inside (\\S+): exon (\\S+) of (\\d+), reading frame kept, (\\d+%) of the protein \\((PVS1_\\w+)\\)$",
+   "داخل $1: الإكسون $2 من $3، بقي إطار القراءة، $4 من البروتين ($5)"
+  ],
+  [
+   "^Inside (\\S+): exon (\\S+) of (\\d+), reading frame lost, no nonsense-mediated decay expected, (\\d+%) of the protein \\((PVS1_\\w+)\\)$",
+   "داخل $1: الإكسون $2 من $3، فُقد إطار القراءة ولا يُتوقع تحلل الرنا المرسال، $4 من البروتين ($5)"
+  ],
+  [
+   "^Contains the whole haploinsufficient gene (\\S+)$",
+   "يشمل بالكامل الجين $1، وقصور الجرعة الأحادية فيه مثبت"
+  ],
+  [
+   "^One breakpoint lies in the haploinsufficient gene (\\S+)\\. If the patient's phenotype is highly specific for its loss, use 2K$",
+   "تقع نقطة انكسار في الجين $1 المثبت فيه قصور الجرعة الأحادية. إذا كان النمط الظاهري للمريض شديد النوعية لفقده، استخدم 2K"
+  ],
+  [
+   "^Inside (\\S+): exon (\\S+) of (\\d+); when in tandem, the reading frame is lost \\(PVS1_Strong\\)\\. The position of the extra copy is not known from the file$",
+   "داخل $1: الإكسون $2 من $3؛ إذا كانت النسخة الإضافية متجاورة يُفقد إطار القراءة (PVS1_Strong). لا يذكر الملف موضع النسخة الإضافية"
+  ],
+  [
+   "^Inside (\\S+): (?:exon (\\S+) of (\\d+)|intron only); no loss of function expected from the reading frame$",
+   "داخل $1: لا يُتوقع فقدان الوظيفة من إطار القراءة"
+  ],
+  [
+   "^A breakpoint lies in (.+); not established as dosage sensitive$",
+   "تقع نقطة انكسار في $1؛ ولم تثبت حساسيته للجرعة"
+  ],
+  [
+   "^(\\S+): (\\S+%) of (?:people|alleles) in gnomAD carry a (?:loss|gain) that covers this one$",
+   "$1: تكرار $2 في gnomAD لتغير من النوع نفسه يغطي هذا التغير"
+  ],
+  [
+   "^(\\S+): gene associated with autosomal recessive phenotype; look for a variant on the other copy$",
+   "$1: جين مرتبط بمرض جسمي متنحٍ؛ ابحث عن متغير في النسخة الأخرى"
+  ],
+  [
+   "^(.+?) allows (\\S+) to (\\S+) points, not (\\S+)$",
+   "يسمح المعيار $1 بنقاط من $2 إلى $3، وليس $4"
+  ],
+  [
+   "^Points are written with at most two decimals, not (.+)$",
+   "تُكتب النقاط بمنزلتين عشريتين على الأكثر، وليس $1"
+  ],
+  [
+   "^Only one of (.+) can be true$",
+   "لا يصح إلا واحد من: $1"
+  ],
+  [
+   "^(\\S+) is entered twice$",
+   "أُدخل المعيار $1 مرتين"
+  ],
+  [
+   "^Write what (\\S+) rests on, for example the publications or cases$",
+   "اكتب ما يستند إليه المعيار $1، مثل المنشورات أو الحالات"
+  ],
+  [
+   "^The number of genes \\(3A, 3B or 3C\\) must always be entered$",
+   "يجب دائمًا إدخال عدد الجينات (3A أو 3B أو 3C)"
+  ],
+  [
+   "^Someone else has changed this variant\\. Load it again$",
+   "غيّر شخص آخر هذا المتغير. حمّله من جديد"
+  ],
+  [
+   "^The class is approved\\. Open it again before the points are changed$",
+   "التصنيف معتمد. أعد فتحه قبل تغيير النقاط"
+  ],
+  [
+   "^Copy-number interpretation is not turned on in this laboratory\\. The laboratory director turns it on under Settings, after the laboratory's own validation\\.$",
+   "تفسير تغيرات عدد النسخ غير مفعّل في هذا المختبر. يفعّله مدير المختبر من الإعدادات بعد تحقق المختبر نفسه."
+  ],
+  [
+   "^Name the laboratory's own validation of copy-number interpretation before it is turned on$",
+   "اذكر تحقق المختبر نفسه من تفسير تغيرات عدد النسخ قبل تفعيله"
+  ],
+  [
+   "^Copy-number interpretation is available for GRCh38 only$",
+   "تفسير تغيرات عدد النسخ متاح لإصدار GRCh38 فقط"
+  ],
+  [
+   "^Only analyses of the same case can stand in one report$",
+   "لا يجتمع في تقرير واحد إلا تحاليل الحالة نفسها"
+  ],
+  [
+   "^The report already includes an analysis of this kind \\((.+)\\); choose one of them$",
+   "يتضمن التقرير تحليلًا من هذا النوع ({1})؛ اختر واحدًا منهما"
+  ],
+  [
+   "^The signed report also includes: (.+)\\. This report would replace it without that part\\. Include that analysis in the new report$",
+   "يتضمن التقرير الموقّع أيضًا: {1}. سيحل هذا التقرير محله دون ذلك الجزء. أضف ذلك التحليل إلى التقرير الجديد"
+  ],
+  [
+   "^Copy-number interpretation$",
+   "تفسير تغيرات عدد النسخ"
+  ],
+  [
+   "^SNV and indel interpretation$",
+   "تفسير متغيرات SNV وindel"
+  ],
+  [
+   "^gene list \\(MANE\\)$",
+   "قائمة الجينات (MANE)"
+  ],
+  [
+   "^ClinGen dosage sensitivity$",
+   "الحساسية للجرعة من ClinGen"
+  ],
+  [
+   "^population frequencies of copy-number variants \\(gnomAD-SV\\)$",
+   "تكرارات تغيرات عدد النسخ في السكان (gnomAD-SV)"
+  ],
+  [
    "^No phenotype match of its own \\(Exomiser phenotype score (\\S+)\\)\\.$",
    "لا يوجد توافق خاص بهذا الجين مع الأعراض (درجة Exomiser هي {1})."
   ],
@@ -2441,6 +2861,20 @@
   "REPORTABILITY_PERSISTENCE_RETRY_SCHEDULED": "جُدولت إعادة حفظ قابلية الإبلاغ",
   "REPORTABILITY_PROPOSED": "اقتُرحت قابلية الإبلاغ",
   "REPORT_APPROVED": "اعتُمد التقرير",
+  "FILTERED_BY_THE_CALLER": "وسمها برنامج الاستدعاء بأنها غير موثوقة",
+  "OTHER_STRUCTURAL_VARIANT": "متغيرات بنيوية من أنواع أخرى",
+  "NO_COPY_NUMBER_CHANGE": "لا تغير في عدد النسخ",
+  "NOT_CARRIED_BY_THE_SAMPLE": "غير موجود في العينة",
+  "OUTSIDE_PRIMARY_CHROMOSOMES": "خارج الكروموسومات الأساسية",
+  "DIRECTION_UNKNOWN": "غير واضح هل هو فقد أم زيادة",
+  "END_UNKNOWN": "دون نهاية",
+  "END_BEFORE_START": "النهاية قبل البداية",
+  "REPEATED_RECORD": "سجل مكرر",
+  "CHROMOSOME_NOT_EXPECTED_IN_THIS_SEX": "كروموسوم غير متوقع لهذا الجنس",
+  "GENE_MODEL": "قائمة الجينات",
+  "STRUCTURAL_POPULATION": "التكرارات السكانية للمتغيرات البنيوية",
+  "CNV_POINTS_PROPOSED": "اقتُرحت نقاط تغيرات عدد النسخ",
+  "CNV_POINTS_SAVED": "حُفظت نقاط تغير عدد النسخ",
   "REPORT_EXPORTED_FHIR": "صُدّر التقرير بصيغة FHIR",
   "REPORT_GENERATED": "أُنشئ التقرير",
   "REPORT_GENERATION_RETRY_SCHEDULED": "جُدولت إعادة إنشاء التقرير",

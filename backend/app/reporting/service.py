@@ -816,6 +816,11 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
         )
     }
     parts = []
+    left_out = (steps.get("normalize") or {}).get("cnv_left_out")
+    if left_out is not None:
+        from backend.app.cnv.scope import disclosure
+
+        parts.append(disclosure(db, analysis_id, left_out))
     unreadable_records = sum(
         int(((steps.get(step) or {}).get(key) or {}).get("set_aside_count") or 0)
         for step, key in (("validate_input", "record_sieve"), ("normalize", "record_sieve_reference"))
@@ -1049,6 +1054,10 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "confirmation_context": confirmation_snapshot(confirmation),
             "follow_up": [{"action_type": x.action_type, "status": x.status, "due_date": x.due_date.isoformat() if x.due_date else None, "responsible_role": x.responsible_role, "outcome": x.outcome, "notes": x.notes} for x in followups],
         }
+        if variant.variant_class == "CNV":
+            from backend.app.cnv.report import facts as cnv_facts
+
+            finding["cnv"] = cnv_facts(db, analysis.id, variant, normalized)
         finding["annotations"] = annotations
         finding["acmg_applied_criteria"] = [a.get("criterion") for a in finding["acmg_assessment_snapshot"] if a.get("criterion")]
         finding["interpretation"] = _finding_interpretation(cls, finding["review_history"])
@@ -1315,6 +1324,12 @@ def _html_document(content: dict[str, Any]) -> str:
         )
         if finding.get("repeated_region"):
             interpretation_html += f"<p>{html.escape(REPEATED_REGION_TEXT)}</p>"
+        if finding.get("cnv"):
+            from backend.app.cnv.report import finding_html
+
+            findings_html.append(finding_html(finding, title=f"{g} — {cls}", zygosity=zygosity_text, conditions=conditions_text,
+                                              interpretation_html=interpretation_html, humanize=_humanize))
+            continue
         pop_rows = "".join(
             f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(_frequency_text(p['allele_frequency']))}</td><td>{html.escape(_humanize(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
             for p in finding.get("population", [])
@@ -1687,7 +1702,7 @@ def _result_summary_html(findings: list[dict]) -> str:
     rows = []
     for finding in reportable:
         hgvs = finding.get("hgvs") or {}
-        c_text = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c") or "-"
+        c_text = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c") or hgvs.get("g") or "-"
         p_text = hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p") or ""
         rows.append(
             f"<tr><td>{html.escape(str(finding.get('gene') or '-'))}</td>"

@@ -26,6 +26,7 @@ RELEASE_CYCLES: dict[str, tuple[int, str]] = {
     "CLINGEN GENE-DISEASE VALIDITY": (31, "ClinGen gene-disease curations are published continuously."),
     "CLINGEN VARIANT PATHOGENICITY": (31, "ClinGen expert-panel assertions are published continuously."),
     "HPO": (62, "The Human Phenotype Ontology releases roughly every one to two months."),
+    "CLINGEN_DOSAGE": (31, "ClinGen updates the dosage curation lists daily."),
     "HPOA": (62, "HPO annotations follow the ontology releases."),
 }
 NOTIFY_ROLES = frozenset({"organization_admin", "lab_director", "bioinformatician"})

@@ -21,6 +21,7 @@ import PatientOrder from "./patient-order";
 import { CallerAcceptance } from "./caller-acceptance";
 import { FindingsNotice } from "./findings-notice";
 import { VariantTable } from "./variant-table";
+import { CnvCalls } from "./cnv-calls";
 import { uiLocale } from "../lib/locale";
 
 type Step = {
@@ -299,6 +300,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [genomeBuild, setGenomeBuild] = useState("GRCh38");
   const [resourceProfileId, setResourceProfileId] = useState("WES_GRCh38_STANDARD");
   const [toolchainProfileId, setToolchainProfileId] = useState("");
+  const [cnvOffered, setCnvOffered] = useState(false);
+  const [analysisKind, setAnalysisKind] = useState<"variant-v1" | "cnv-v1">("variant-v1");
+  useEffect(() => { apiFetch("/cnv/availability").then((a: any) => setCnvOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setCnvOffered(false)); }, []);
   const [toolchainProfiles, setToolchainProfiles] = useState<ToolchainProfile[]>([]);
   const [toolchainProfilesUnavailable, setToolchainProfilesUnavailable] = useState(false);
   const selectedToolchain = toolchainProfiles.find((profile) => profile.id === toolchainProfileId) ?? toolchainProfiles.find((profile) => profile.is_default);
@@ -901,6 +905,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     }
     setBusy(true);
     setMessage("");
+    const cnv = cnvOffered && fileBuild === "GRCh38" && analysisKind === "cnv-v1";
     try {
       const created = await apiFetch(`/cases/${caseId}/analyses`, {
         method: "POST",
@@ -909,10 +914,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           input_artifact_id: artifactId,
           assay_id: assayId || null,
           analysis_type: "VARIANT_INTERPRETATION",
-          workflow_id: "variant-v1",
-          workflow_version: "2.1",
+          workflow_id: cnv ? "cnv-v1" : "variant-v1",
+          workflow_version: cnv ? "1" : "2.1",
           reference_build: fileBuild,
-          resource_profile_id: fileProfile,
+          resource_profile_id: cnv ? "CNV_GRCh38_STANDARD" : fileProfile,
           ...(toolchainProfileId ? { toolchain_profile_id: toolchainProfileId } : {}),
         }),
       });
@@ -1447,13 +1452,19 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               ))}
             </select>
           </label>
-          <label>{t("workspace.analysisProfile")}
+          {cnvOffered && fileBuild === "GRCh38" && <label>{t("cnv.kind")}
+            <select value={analysisKind} onChange={(e) => setAnalysisKind(e.target.value as typeof analysisKind)}>
+              <option value="variant-v1">{t("cnv.kindSmall")}</option><option value="cnv-v1">{t("cnv.kindCnv")}</option>
+            </select>
+            {analysisKind === "cnv-v1" && <small>{t("cnv.kindHelp")}</small>}
+          </label>}
+          {!(cnvOffered && fileBuild === "GRCh38" && analysisKind === "cnv-v1") && <label>{t("workspace.analysisProfile")}
             <select value={fileProfile} onChange={(e) => setResourceProfileId(e.target.value)}>
               {fileBuild === "GRCh37" ? <option value="WES_GRCh37_STANDARD">{t("workspace.profileWes37")}</option> : <>
                 <option value="WES_GRCh38_STANDARD">{t("workspace.profileWes38")}</option>
                 <option value="WGS_GRCh38_STANDARD">{t("workspace.profileWgs38")}</option></>}
             </select>
-          </label>
+          </label>}
           <div className="pipeline-summary">
             <span className="field-label">{t("workspace.pipeline")}</span>
             <strong>{t("workspace.pipelineName")}</strong>
@@ -1595,7 +1606,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         </>}
       </section>}
 
-      {show("variants") && <VariantTable fetchPage={fetchVariantPage}
+      {show("variants") && analysis?.workflow_id === "cnv-v1" && <CnvCalls analysisId={analysisId} selectedId={selectedVariantId} onSelect={setSelectedVariantId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && analysis?.workflow_id !== "cnv-v1" && <VariantTable fetchPage={fetchVariantPage}
         refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
         selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         onDownload={(format) => { if (!analysisId) return; setMessage(t("workspace.fileBeingMade")); void downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`).then((saved) => { if (saved) setMessage(""); }); }} />}

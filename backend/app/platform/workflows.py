@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from importlib import import_module
 from uuid import UUID
 
-from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
+from backend.app.platform.modules import GERMLINE_CNV_INTERPRETATION, GERMLINE_VARIANT_INTERPRETATION
 
 # In the order they are named in a report.
 VARIANT_CLASSES = {
@@ -28,6 +28,8 @@ class WorkflowDefinition:
     runner: str          # "package.module:function"; loaded only by the worker that runs it
     methodology: str
     limitations: str
+    resource_profile_id: str | None = None   # the only data profile this workflow can run with
+    needs_activation: str | None = None      # laboratory policy that turns it on after the laboratory's own validation
 
     def __post_init__(self) -> None:
         unknown = set(self.variant_classes) - set(VARIANT_CLASSES)
@@ -50,7 +52,29 @@ SMALL_VARIANT_WORKFLOW = WorkflowDefinition(
     limitations="SIRALOOM starts from VCF and does not perform primary sequencing, alignment, or variant calling.",
 )
 
-WORKFLOWS: dict[str, WorkflowDefinition] = {SMALL_VARIANT_WORKFLOW.id: SMALL_VARIANT_WORKFLOW}
+CNV_WORKFLOW = WorkflowDefinition(
+    id="cnv-v1",
+    module_id=GERMLINE_CNV_INTERPRETATION.id,
+    name="Copy-number interpretation",
+    variant_classes=("CNV",),
+    runner="backend.app.cnv.workflow:run_cnv_analysis",
+    methodology=(
+        "Copy-number losses and gains from VCF. The points of ACMG/ClinGen 2020 (PMID 31690835) for gene content, established dosage "
+        "sensitivity, number of genes and common population variation were proposed from the data versions listed; points for published "
+        "cases and for the family were entered by the reviewer, who decided on the class."
+    ),
+    limitations=(
+        "SIRALOOM starts from the copy-number calls in the VCF and does not detect copy-number changes itself. A change the caller missed "
+        "or filtered is not in this report. The limits of a call are uncertain, by exome sequencing up to the next examined exon. The place "
+        "and orientation of an additional copy are not known. Balanced rearrangements, mosaic changes and changes in genes that exist more "
+        "than once in the genome can be missed. Clinical use requires validation of the deployed product/workflow, qualified review, and "
+        "applicable quality/regulatory controls."
+    ),
+    resource_profile_id="CNV_GRCh38_STANDARD",
+    needs_activation="CNV_INTERPRETATION",
+)
+
+WORKFLOWS: dict[str, WorkflowDefinition] = {w.id: w for w in (SMALL_VARIANT_WORKFLOW, CNV_WORKFLOW)}
 
 
 class UnknownWorkflowError(ValueError):
@@ -70,3 +94,7 @@ def workflow_definition(workflow_id: str) -> WorkflowDefinition:
 def recorded_workflow(workflow_id: str | None) -> WorkflowDefinition:
     """The workflow that made a stored analysis. Before this list existed every name ran the SNV/indel workflow."""
     return WORKFLOWS.get(str(workflow_id), SMALL_VARIANT_WORKFLOW)
+
+
+def is_cnv(analysis) -> bool:
+    return getattr(analysis, "workflow_id", None) == CNV_WORKFLOW.id

@@ -70,6 +70,14 @@ TEXTS = {
         "تفسير المتغيرات الوراثية بواسطة SIRALOOM (متغيرات SNV وINDEL من ملف VCF). يقتصر نطاق المنتج على SNV وINDEL؛ ويسجل التقرير الإصدارات الدقيقة للجينوم المرجعي والمصادر وسير العمل.",
     "SNV and INDEL from VCF. The report records the exact reference, resource, and workflow versions used.":
         "متغيرات SNV وINDEL من ملف VCF. يسجل التقرير الإصدارات الدقيقة للجينوم المرجعي والمصادر وسير العمل المستخدمة.",
+    "Kind of change:": "نوع التغير:", "Copy-number loss": "فقد في عدد النسخ", "Copy-number gain": "زيادة في عدد النسخ", "Copy number:": "عدد النسخ:",
+    "Protein-coding genes:": "الجينات المشفرة للبروتين:", "Population frequency:": "التكرار في السكان:", "HGVS g.:": "HGVS g.:", "Points": "النقاط",
+    "Meaning": "المعنى", "Sum of points:": "مجموع النقاط:", "No protein-coding gene": "لا يوجد جين مشفر للبروتين",
+    "No population source for copy-number variants was installed": "لم يُثبَّت مصدر لتكرارات تغيرات عدد النسخ في السكان",
+    "No population variant that covers this one was found": "لم يُعثر على تغير سكاني يغطي هذا التغير",
+    "Copy-number losses and gains from VCF. The points of ACMG/ClinGen 2020 (PMID 31690835) for gene content, established dosage sensitivity, number of genes and common population variation were proposed from the data versions listed; points for published cases and for the family were entered by the reviewer, who decided on the class.":
+        "فقد وزيادة في عدد النسخ من ملف VCF. اقتُرحت نقاط ACMG/ClinGen 2020 (PMID 31690835) لمحتوى الجينات والحساسية المثبتة للجرعة وعدد الجينات والتغير الشائع في السكان من إصدارات البيانات المذكورة؛ وأدخل المراجع نقاط الحالات المنشورة والعائلة وقرر التصنيف.",
+    "Copy-number interpretation": "تفسير تغيرات عدد النسخ",
     "Further analyses in this report": "تحاليل أخرى في هذا التقرير", "SNV and indel interpretation": "تفسير متغيرات SNV وindel",
     "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
@@ -169,6 +177,10 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (r"(.+): class changed from (.+) to (.+)",
      lambda m: f"{m[1]}: تغيّر التصنيف من «{_CLASS_WORDS.get(m[2].lower(), m[2])}» إلى «{_CLASS_WORDS.get(m[3].lower(), m[3])}»"),
     (r"(.+): associated condition changed", lambda m: f"{m[1]}: تغيّر المرض المرتبط"),
+    (r"(\S+) \((NM_[\d.]+|ENST[\d.]+)\), (?:exon (\S+) of (\d+)|intron only)", lambda m: f"{m[1]} ({m[2]})، " + (f"الإكسون {m[3]} من {m[4]}" if m[3] else "إنترون فقط")),
+    (r"(\d+): (.+) and (\d+) more", lambda m: f"{m[1]}: {m[2]} و{m[3]} غيرها"),
+    (r"(\S+): (\S+%) of (people|alleles) \((\d+) of (\d+)\)",
+     lambda m: f"{m[1]}: {m[2]} من {'الأشخاص' if m[3] == 'people' else 'الأليلات'} ({m[4]} من {m[5]})"),
     (r"Analyses included: (.+) \(before: (.+)\)", lambda m: f"التحاليل المشمولة: {_analyses(m[1])} (سابقًا: {_analyses(m[2])})"),
     (r"(.+): version (\S+) \(before: (\S+)\)", lambda m: f"{m[1]}: الإصدار {m[2]} (سابقًا: {m[3]})"),
     (rf"({_TIME})", lambda m: _time(m[1])),
@@ -185,6 +197,17 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"(\d+) copy-number call\(s\) that are common in the population were not assessed further\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأنها شائعة في السكان."),
+    (r"(\d+) copy-number call\(s\) without an exon or a region known for dosage effects were not assessed further\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأنها لا تشمل إكسونًا ولا منطقة معروفة بتأثير الجرعة."),
+    (r"(\d+) copy-number call\(s\) outside the selected gene panels were not assessed\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأنها خارج لوحات الجينات المختارة."),
+    (r"(\d+) copy-number call\(s\) that the caller marked as unreliable were not assessed\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأن برنامج الاستدعاء وسمها بأنها غير موثوقة."),
+    (r"(\d+) copy-number record\(s\) could not be read \(no end, or not clear whether loss or gain\) and were not assessed\.", r"تعذرت قراءة \1 من سجلات عدد النسخ (دون نهاية أو غير واضح هل هي فقد أم زيادة) ولم تُقيَّم."),
+    (r"(\d+) structural record\(s\) of other kinds \(for example inversions\) were not interpreted\.", r"لم تُفسَّر \1 من السجلات البنيوية من أنواع أخرى (مثل الانقلابات)."),
+    (r"SIRALOOM starts from the copy-number calls in the VCF and does not detect copy-number changes itself\.", "يبدأ SIRALOOM من استدعاءات عدد النسخ في ملف VCF ولا يكتشف تغيرات عدد النسخ بنفسه."),
+    (r"A change the caller missed or filtered is not in this report\.", "أي تغير فات برنامج الاستدعاء أو استبعده غير موجود في هذا التقرير."),
+    (r"The limits of a call are uncertain, by exome sequencing up to the next examined exon\.", "حدود الاستدعاء غير مؤكدة، وفي تسلسل الإكسوم حتى الإكسون المفحوص التالي."),
+    (r"The place and orientation of an additional copy are not known\.", "موضع النسخة الإضافية واتجاهها غير معروفين."),
+    (r"Balanced rearrangements, mosaic changes and changes in genes that exist more than once in the genome can be missed\.", "قد تفوت إعادات الترتيب المتوازنة والتغيرات الفسيفسائية والتغيرات في جينات توجد أكثر من مرة في الجينوم."),
     (r"Kinds of variants analyzed for this report: ([^.]+)\.", lambda m: f"أنواع المتغيرات التي حُللت لهذا التقرير: {_kinds(m[1])}."),
     (r"Not analyzed, which does not mean that they are absent: ([^.]+)\.",
      lambda m: f"أنواع لم تُحلَّل، ولا يعني ذلك غيابها: {_kinds(m[1])}."),

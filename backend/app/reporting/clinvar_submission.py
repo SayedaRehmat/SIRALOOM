@@ -41,6 +41,9 @@ def build_submission(reports: list[dict[str, Any]]) -> dict[str, Any]:
             key = str(finding.get("canonical_key") or finding.get("variant_id"))
             if key in items:
                 continue  # a newer signed report already gave this variant's classification
+            if finding.get("cnv"):
+                skipped.append({"variant": key, "reason": "copy-number variants are not part of this submission file"})
+                continue
             significance = CLASS_TEXT.get(str(finding.get("classification") or "").upper().replace(" ", "_"))
             hgvs = _hgvs(finding)
             conditions = [c.get("disease") for c in finding.get("conditions") or [] if c.get("disease")]

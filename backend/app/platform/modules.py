@@ -121,7 +121,32 @@ GERMLINE_VARIANT_INTERPRETATION = ModuleManifest(
     ),
 )
 
-BUILTIN_MODULES: tuple[ModuleManifest, ...] = (GERMLINE_VARIANT_INTERPRETATION,)
+GERMLINE_CNV_INTERPRETATION = ModuleManifest(
+    id="germline-cnv-interpretation",
+    name="SIRALOOM Germline Copy-Number Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of germline copy-number losses and gains from VCF by the ACMG/ClinGen points of 2020, with human review "
+        "and one report together with the SNV/indel analysis."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: no concordance study with expert-classified "
+        "copy-number variants has been done yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("VCF 4.0-4.4 with copy-number calls (GRCh38)",),
+    required_resource_kinds=("GENE_MODEL", "DOSAGE_SENSITIVITY"),
+    capabilities=("cnv_import", "dosage_sensitivity", "cnv_population_frequency", "acmg_clingen_cnv_points", "clinical_review_and_reportability"),
+    license_feature="module:germline-cnv-interpretation",
+    limitations=(
+        "Does not detect copy-number changes; it reads the calls of the laboratory's caller.",
+        "Balanced rearrangements, repeat expansions and mitochondrial variants are not interpreted.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+BUILTIN_MODULES: tuple[ModuleManifest, ...] = (GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION)
 
 
 def _entry_point_modules() -> Iterable[ModuleManifest]:

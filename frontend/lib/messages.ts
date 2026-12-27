@@ -184,6 +184,70 @@ export type TranslationKey =
   | "workspace.preflightDetails"
   | "workspace.preflightIssues"
   | "workspace.preflightNoIssues"
+  | "cnv.kind"
+  | "cnv.kindSmall"
+  | "cnv.kindCnv"
+  | "cnv.kindHelp"
+  | "cnv.facts"
+  | "cnv.change"
+  | "cnv.loss"
+  | "cnv.gain"
+  | "cnv.copies"
+  | "cnv.place"
+  | "cnv.uncertain"
+  | "cnv.population"
+  | "cnv.populationMissing"
+  | "cnv.populationNone"
+  | "cnv.regions"
+  | "cnv.region"
+  | "cnv.covered"
+  | "cnv.hi"
+  | "cnv.ts"
+  | "cnv.genes"
+  | "cnv.part"
+  | "cnv.whole"
+  | "cnv.exon"
+  | "cnv.intron"
+  | "cnv.all"
+  | "cnv.fewer"
+  | "cnv.scoreHelp"
+  | "cnv.points"
+  | "cnv.total"
+  | "cnv.limits"
+  | "cnv.criterion"
+  | "cnv.meaning"
+  | "cnv.value"
+  | "cnv.basis"
+  | "cnv.basisHelp"
+  | "cnv.proposed"
+  | "cnv.check"
+  | "cnv.counts"
+  | "cnv.remove"
+  | "cnv.removed"
+  | "cnv.add"
+  | "cnv.why"
+  | "cnv.save"
+  | "cnv.manual"
+  | "cnv.calls"
+  | "cnv.toDecide"
+  | "cnv.decision"
+  | "cnv.decision.CANDIDATE"
+  | "cnv.decision.COMMON"
+  | "cnv.decision.NO_EXON"
+  | "cnv.decision.OUTSIDE_PANEL"
+  | "cnv.leftOut"
+  | "reports.joined"
+  | "reports.joinedHelp"
+  | "policies.cnv"
+  | "policies.cnvHelp"
+  | "policies.cnvState"
+  | "policies.cnvOff"
+  | "policies.cnvOn"
+  | "policies.cnvValidation"
+  | "policies.approveCnv"
+  | "dataSources.use.mane"
+  | "dataSources.use.clingen_dosage"
+  | "dataSources.use.gnomad_sv"
   | "workspace.profileWes38"
   | "workspace.profileWgs38"
   | "workspace.profileWes37"
@@ -4940,6 +5004,70 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.preflightDetails": "Inspect stage readiness and selected resources",
     "workspace.preflightIssues": "Resource issues",
     "workspace.preflightNoIssues": "All reference data needed is ready.",
+    "cnv.kind": "What is analyzed",
+    "cnv.kindSmall": "Small variants (SNV and indel)",
+    "cnv.kindCnv": "Copy-number variants",
+    "cnv.kindHelp": "The file must hold the copy-number calls of your caller. Sources: gene list, ClinGen dosage sensitivity, gnomAD-SV.",
+    "cnv.facts": "Copy-number variant",
+    "cnv.change": "Change",
+    "cnv.loss": "Loss",
+    "cnv.gain": "Gain",
+    "cnv.copies": "copies:",
+    "cnv.place": "Position",
+    "cnv.uncertain": "Uncertainty of start / end",
+    "cnv.population": "Population",
+    "cnv.populationMissing": "gnomAD-SV is not installed",
+    "cnv.populationNone": "No population variant that covers this one",
+    "cnv.regions": "Regions curated by ClinGen",
+    "cnv.region": "Region",
+    "cnv.covered": "Covered",
+    "cnv.hi": "Loss score",
+    "cnv.ts": "Gain score",
+    "cnv.genes": "Protein-coding genes",
+    "cnv.part": "Affected part",
+    "cnv.whole": "Whole gene",
+    "cnv.exon": "Exon",
+    "cnv.intron": "Intron only",
+    "cnv.all": "Show all genes",
+    "cnv.fewer": "Show fewer",
+    "cnv.scoreHelp": "ClinGen scores: 3 sufficient evidence, 2 some, 1 little, 0 none, 30 recessive disease, 40 dosage sensitivity unlikely.",
+    "cnv.points": "Points (ACMG/ClinGen 2020)",
+    "cnv.total": "Sum",
+    "cnv.limits": "0.99 or more: pathogenic. 0.90 to 0.98: likely pathogenic. -0.90 to -0.98: likely benign. -0.99 or less: benign. Between: uncertain significance.",
+    "cnv.criterion": "Criterion",
+    "cnv.meaning": "Meaning",
+    "cnv.value": "Points",
+    "cnv.basis": "Basis",
+    "cnv.basisHelp": "Publications, cases or family findings",
+    "cnv.proposed": "proposed",
+    "cnv.check": "please check",
+    "cnv.counts": "counts",
+    "cnv.remove": "Remove",
+    "cnv.removed": "Removed by the reviewer:",
+    "cnv.add": "Add a criterion",
+    "cnv.why": "Why are the points changed?",
+    "cnv.save": "Save points",
+    "cnv.manual": "SIRALOOM proposes points from gene content, ClinGen and population data only. Enter published cases (section 4), predictors (2H) and the family (section 5) yourself.",
+    "cnv.calls": "Copy-number calls",
+    "cnv.toDecide": "to decide",
+    "cnv.decision": "Decision",
+    "cnv.decision.CANDIDATE": "Needs a decision",
+    "cnv.decision.COMMON": "Common in the population",
+    "cnv.decision.NO_EXON": "No exon or known region",
+    "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
+    "cnv.leftOut": "Records that were not read as a call",
+    "reports.joined": "Include in the same report",
+    "reports.joinedHelp": "Each analysis must be reviewed and ready by itself.",
+    "policies.cnv": "Copy-number interpretation",
+    "policies.cnvHelp": "Off until your laboratory has validated it with its own caller and samples with known results. No concordance study by SIRALOOM exists yet.",
+    "policies.cnvState": "State",
+    "policies.cnvOff": "Off",
+    "policies.cnvOn": "On",
+    "policies.cnvValidation": "Where is your validation documented?",
+    "policies.approveCnv": "Approve",
+    "dataSources.use.mane": "Protein-coding genes with one agreed transcript each. Needed for copy-number variants.",
+    "dataSources.use.clingen_dosage": "Genes and regions for which a missing or an additional copy is known to cause disease. Needed for copy-number variants.",
+    "dataSources.use.gnomad_sv": "How often losses and gains occur in the population. Without it common copy-number variants stay in the list.",
     "workspace.profileWes38": "Standard WES · GRCh38",
     "workspace.profileWgs38": "Standard WGS · GRCh38",
     "workspace.profileWes37": "Standard WES · GRCh37",
@@ -7433,6 +7561,70 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.preflightDetails": "افحص جاهزية المراحل والموارد المحددة",
     "workspace.preflightIssues": "مشكلات الموارد",
     "workspace.preflightNoIssues": "جميع البيانات المرجعية المطلوبة جاهزة.",
+    "cnv.kind": "ما الذي يُحلَّل",
+    "cnv.kindSmall": "متغيرات صغيرة (SNV وindel)",
+    "cnv.kindCnv": "تغيرات عدد النسخ",
+    "cnv.kindHelp": "يجب أن يحوي الملف استدعاءات عدد النسخ من برنامجكم. المصادر: قائمة الجينات، والحساسية للجرعة من ClinGen، وgnomAD-SV.",
+    "cnv.facts": "تغير عدد النسخ",
+    "cnv.change": "التغير",
+    "cnv.loss": "فقد",
+    "cnv.gain": "زيادة",
+    "cnv.copies": "عدد النسخ:",
+    "cnv.place": "الموضع",
+    "cnv.uncertain": "عدم اليقين في البداية / النهاية",
+    "cnv.population": "السكان",
+    "cnv.populationMissing": "‏gnomAD-SV غير مثبت",
+    "cnv.populationNone": "لا يوجد تغير سكاني يغطي هذا التغير",
+    "cnv.regions": "مناطق قيّمها ClinGen",
+    "cnv.region": "المنطقة",
+    "cnv.covered": "المغطى",
+    "cnv.hi": "درجة الفقد",
+    "cnv.ts": "درجة الزيادة",
+    "cnv.genes": "الجينات المشفرة للبروتين",
+    "cnv.part": "الجزء المتأثر",
+    "cnv.whole": "الجين كاملًا",
+    "cnv.exon": "إكسون",
+    "cnv.intron": "إنترون فقط",
+    "cnv.all": "عرض جميع الجينات",
+    "cnv.fewer": "عرض أقل",
+    "cnv.scoreHelp": "درجات ClinGen: ‏3 أدلة كافية، 2 بعض الأدلة، 1 أدلة قليلة، 0 لا أدلة، 30 مرض متنحٍ، 40 الحساسية للجرعة غير مرجحة.",
+    "cnv.points": "النقاط (ACMG/ClinGen 2020)",
+    "cnv.total": "المجموع",
+    "cnv.limits": "‏0.99 أو أكثر: ممرض. من 0.90 إلى 0.98: مرجح الإمراض. من ‎-0.90 إلى ‎-0.98: مرجح الحميدية. ‎-0.99 أو أقل: حميد. وما بينها: غير محدد الأهمية.",
+    "cnv.criterion": "المعيار",
+    "cnv.meaning": "المعنى",
+    "cnv.value": "النقاط",
+    "cnv.basis": "الأساس",
+    "cnv.basisHelp": "منشورات أو حالات أو نتائج عائلية",
+    "cnv.proposed": "مقترح",
+    "cnv.check": "يرجى التحقق",
+    "cnv.counts": "يُحتسب",
+    "cnv.remove": "إزالة",
+    "cnv.removed": "أزالها المراجع:",
+    "cnv.add": "إضافة معيار",
+    "cnv.why": "لماذا تُغيَّر النقاط؟",
+    "cnv.save": "حفظ النقاط",
+    "cnv.manual": "يقترح SIRALOOM النقاط من محتوى الجينات وClinGen وبيانات السكان فقط. أدخل بنفسك الحالات المنشورة (القسم 4) وأدوات التنبؤ (2H) والعائلة (القسم 5).",
+    "cnv.calls": "استدعاءات عدد النسخ",
+    "cnv.toDecide": "بحاجة إلى قرار",
+    "cnv.decision": "القرار",
+    "cnv.decision.CANDIDATE": "بحاجة إلى قرار",
+    "cnv.decision.COMMON": "شائع في السكان",
+    "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
+    "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
+    "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "reports.joined": "تضمين في التقرير نفسه",
+    "reports.joinedHelp": "يجب أن يكون كل تحليل قد رُوجع وأصبح جاهزًا بذاته.",
+    "policies.cnv": "تفسير تغيرات عدد النسخ",
+    "policies.cnvHelp": "غير مفعّل حتى يتحقق منه مختبركم باستخدام برنامج الاستدعاء لديه وعينات معروفة النتائج. لا توجد بعد دراسة توافق من SIRALOOM.",
+    "policies.cnvState": "الحالة",
+    "policies.cnvOff": "غير مفعّل",
+    "policies.cnvOn": "مفعّل",
+    "policies.cnvValidation": "أين وُثّق التحقق لديكم؟",
+    "policies.approveCnv": "اعتماد",
+    "dataSources.use.mane": "الجينات المشفرة للبروتين مع نسخة متفق عليها لكل جين. مطلوبة لتغيرات عدد النسخ.",
+    "dataSources.use.clingen_dosage": "الجينات والمناطق المعروف أن نقص نسخة منها أو زيادتها يسبب المرض. مطلوبة لتغيرات عدد النسخ.",
+    "dataSources.use.gnomad_sv": "مدى تكرار الفقد والزيادة في السكان. بدونه تبقى التغيرات الشائعة في القائمة.",
     "workspace.profileWes38": "تسلسل الإكسوم القياسي · GRCh38",
     "workspace.profileWgs38": "تسلسل الجينوم القياسي · GRCh38",
     "workspace.profileWes37": "تسلسل الإكسوم القياسي · GRCh37",

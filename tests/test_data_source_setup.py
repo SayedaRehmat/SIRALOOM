@@ -337,3 +337,32 @@ def test_what_the_page_installs_is_accepted_by_the_program_that_reads_it(key, ca
                               toolchain={"tabix_executable": "/usr/bin/tabix"} if key == "hgmd" else None)
     contract = SimpleNamespace(**{"toolchain": {}, **payload["metadata"]["execution"]})
     assert runtime_adapter_accepts(capability, SimpleNamespace(contract=contract))
+
+
+def test_the_copy_number_sources_are_recognized_checked_and_read(tmp_path, monkeypatch):
+    """The three public files for copy-number variants: found by name, written as a contract, opened by the analysis with that contract."""
+    from backend.app.cnv import knowledge, probe
+    from tests.cnv_data import write_sources
+
+    refs = tmp_path / "refs"
+    refs.mkdir()
+    mane, genes, regions = write_sources(refs)
+    (refs / "gnomad.v4.1.sv.sites.vcf.gz").write_bytes(gzip.compress(b"##source=gnomad\n"))
+    listing = ds.scan([refs])
+    assert [(f["file"], f["release"]) for f in ds.find_files(ds.BY_KEY["mane"], listing)] == [(mane.name, "1.4")]
+    assert [f["release"] for f in ds.find_files(ds.BY_KEY["clingen_dosage"], listing)] == ["2026-12-20"]
+    assert [(f["release"], f["problem"]) for f in ds.find_files(ds.BY_KEY["gnomad_sv"], listing)] == [("4.1", "INDEX_MISSING")]
+    assert ds.find_files(ds.BY_KEY["gnomad"], listing) == []      # not offered as the source for SNV frequencies
+
+    for key, file, read in (("mane", mane, knowledge.open_genes), ("clingen_dosage", genes, knowledge.open_dosage)):
+        payload = ds.build(ds.BY_KEY[key], file, cache=tmp_path / "cache", listing=listing)
+        validate_source_contract(payload["metadata"]["source_contract"])
+        contract = validate_execution_contract(payload["metadata"]["execution"], resource_provider=payload["provider"], resource_access_method="LOCAL",
+                                               resource_location=payload["location"], resource_organization_id=uuid4())
+        placed = SimpleNamespace(location=str(file), toolchain=contract.toolchain)
+        assert read(placed)
+        file.write_bytes(file.read_bytes() + b"\n")                # changed after the approval
+        assert probe.probe(payload["provider"], placed)["blockers"] == [f"{payload['provider']}_RELEASE_UNREADABLE"]
+    regions.unlink()
+    with pytest.raises(ds.DataSourceError, match="region_curation_list"):
+        ds.build(ds.BY_KEY["clingen_dosage"], genes, cache=tmp_path / "cache", listing=ds.scan([refs]))

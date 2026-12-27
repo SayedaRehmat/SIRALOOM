@@ -347,6 +347,8 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
                           escape(summary), status=status))
         set_id += 1
     group = 0
+    from backend.app.cnv.report import name as cnv_name, place_text
+
     for finding in content.get("findings") or []:
         if (finding.get("reportability") or {}).get("disposition") != "REPORT":
             continue
@@ -358,7 +360,8 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
             ("48018-6", "Gene studied [ID]", finding.get("gene")),
             ("48004-6", "DNA change (c.HGVS)", hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c")),
             ("48005-3", "Amino acid change (pHGVS)", hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p")),
-            ("81252-9", "Discrete genetic variant",
+            ("81290-9", "Genomic DNA change (gHGVS)", cnv_name(finding) if finding.get("cnv") else None),
+            ("81252-9", "Discrete genetic variant", place_text(finding) if finding.get("cnv") else
              f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
              f"{genomic.get('reference')}>{genomic.get('alternate')}" if genomic.get("position") else None),
             ("53034-5", "Allelic state", genotype.get("zygosity") or finding.get("zygosity")),

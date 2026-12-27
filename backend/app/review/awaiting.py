@@ -93,7 +93,7 @@ def display_fields(db, analysis_id: UUID, ids: list[UUID]) -> dict[UUID, dict]:
 
 def described_variant(variant, fields: dict) -> dict:
     return {"variant_id": str(variant.id), "genome_build": variant.genome_build, "gene": None, "consequence": None, **fields, "chromosome": variant.chromosome,
-            "position": variant.position, "reference": variant.reference, "alternate": variant.alternate}
+            "position": variant.position, "end_position": variant.end_position, "reference": variant.reference, "alternate": variant.alternate}
 
 
 def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:

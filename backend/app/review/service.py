@@ -625,6 +625,11 @@ def review_criterion(
     criterion = criterion.strip().upper()
     if not criterion or not mutation.reason.strip():
         raise ReviewError("Criterion and review reason are required")
+    from backend.app.cnv.points import FRAMEWORK as CNV_FRAMEWORK
+
+    if db.scalar(select(ACMGAssessment.id).where(ACMGAssessment.analysis_id == analysis_id, ACMGAssessment.variant_id == variant_id,
+                                                 ACMGAssessment.framework_name == CNV_FRAMEWORK).limit(1)):
+        raise ReviewError("A copy-number variant is scored with points, not with the strengths of ACMG/AMP 2015")
     if mutation.decision in {"ACCEPT", "MODIFY"} and mutation.strength is None:
         raise ReviewError("Accepting or modifying a criterion requires an explicit valid strength")
     if mutation.decision in {"ACCEPT", "MODIFY"} or mutation.strength is not None:

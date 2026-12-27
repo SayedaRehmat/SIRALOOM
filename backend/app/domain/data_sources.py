@@ -33,6 +33,7 @@ PREDICTOR_FILES = {
     "CADD": {"snv": re.compile(r"(whole_genome_snvs|cadd.*snv).*\.tsv\.gz$", re.I),
              "indels": re.compile(r"(gnomad.*indel|cadd.*indel).*\.tsv\.gz$", re.I)},
 }
+GNOMAD_SV_FILE = re.compile(r"gnomad\.v(\d+(?:\.\d+)*)\.sv\..*sites.*\.vcf\.b?gz$", re.I)
 LICENSED_PREDICTORS = frozenset({"SpliceAI", "CADD"})
 
 
@@ -103,6 +104,16 @@ SOURCES: tuple[DataSource, ...] = (
                "https://github.com/exomiser/Exomiser", "https://github.com/exomiser/Exomiser/releases",
                "exomiser-cli-….jar + data folders (…_hg38, …_phenotype)", "OPTIONAL", re.compile(r"exomiser-cli-([\d.]+)\.jar$"), "",
                "Exomiser data", "GRCh38"),
+    DataSource("mane", "MANE", "GENE_MODEL", "MANE gene list", "NCBI and EMBL-EBI (MANE)", "https://www.ncbi.nlm.nih.gov/refseq/MANE/",
+               "https://ftp.ncbi.nlm.nih.gov/refseq/MANE/MANE_human/current/", "MANE.GRCh38.v….ensembl_genomic.gtf.gz", "OPTIONAL",
+               re.compile(r"MANE\.GRCh38\.v(\d+\.\d+)\.(?:ensembl|refseq)_genomic\.gtf\.gz$"), "gtf-v1", "MANE Select", "GRCh38"),
+    DataSource("clingen_dosage", "CLINGEN_DOSAGE", "DOSAGE_SENSITIVITY", "ClinGen dosage sensitivity", "ClinGen",
+               "https://search.clinicalgenome.org/kb/gene-dosage", "https://ftp.clinicalgenome.org/",
+               "ClinGen_gene_curation_list_GRCh38.tsv + ClinGen_region_curation_list_GRCh38.tsv", "OPTIONAL",
+               re.compile(r"ClinGen_gene_curation_list_GRCh38.*\.tsv$", re.I), "curation-list-v1", "ClinGen Dosage Sensitivity", "GRCh38"),
+    DataSource("gnomad_sv", "GNOMAD_SV", "STRUCTURAL_POPULATION", "gnomAD structural variants", "Broad Institute gnomAD",
+               "https://gnomad.broadinstitute.org/", "https://gnomad.broadinstitute.org/downloads", "gnomad.v4.1.sv.sites.vcf.gz + .tbi", "OPTIONAL",
+               GNOMAD_SV_FILE, "sv-sites-vcf", "gnomAD SV", "GRCh38", indexed=True),
 )
 BY_KEY = {s.key: s for s in SOURCES}
 
@@ -180,6 +191,10 @@ def read_release(source: DataSource, path: Path, text: str | None = None) -> str
         return found[1] if found else ""
     elif source.key == "clingen_rules":
         return "" if CSPEC_SCHEMA in text else None
+    elif source.key == "clingen_dosage":
+        from backend.app.cnv.sources import dosage_release
+
+        return dosage_release(text)[0]
     else:
         found = source.pattern.match(path.name) if source.pattern and source.pattern.groups else None
         if not found and source.key != "reference":
@@ -201,7 +216,7 @@ def find_files(source: DataSource, listing: Listing) -> list[dict[str, Any]]:
             continue
         text = _head(path) if source.key not in {"vep", "clinvar", "exomiser", "reference"} else ""
         release = read_release(source, path, text)
-        if release is None or (source.key == "gnomad" and "hgmd" in path.name.lower()):
+        if release is None or (source.key == "gnomad" and ("hgmd" in path.name.lower() or GNOMAD_SV_FILE.match(path.name))):
             continue
         item = {"path": str(path), "file": path.name, "release": release or None, "size_bytes": path.stat().st_size, "problem": None}
         if source.indexed and not _index(path):
@@ -210,6 +225,8 @@ def find_files(source: DataSource, listing: Listing) -> list[dict[str, Any]]:
             item["dataset"] = gnomad_dataset(path, text)
         if source.key == "exomiser" and not exomiser_parts(path, listing):
             item["problem"] = "EXOMISER_PARTS_MISSING"
+        if source.key == "clingen_dosage" and region_list(path, listing) is None:
+            item["problem"] = "REGION_LIST_MISSING"
         out.append(item)
     if source.key == "gnomad":
         out = _join_chromosomes(out)
@@ -360,6 +377,22 @@ def registration(source: DataSource, path: Path, *, cache: Path, release: str, l
     }
 
 
+def region_list(genes: Path, listing: Listing) -> Path | None:
+    """ClinGen's list of regions that belongs to a list of genes: in the same folder."""
+    return next((p for p in listing.files if p.parent == genes.parent and re.match(r"ClinGen_region_curation_list_GRCh38.*\.tsv$", p.name, re.I)), None)
+
+
+def _keep(file: Path, folder: Path) -> Path:
+    """A second file of a source, kept unchanged beside it in the laboratory's own resource folder."""
+    kept = folder / file.name
+    if not kept.is_file():
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        partial = kept.with_suffix(".partial")
+        shutil.copyfile(file, partial)
+        partial.replace(kept)
+    return kept
+
+
 def build(source: DataSource, path: Path, *, cache: Path, listing: Listing, release: str | None = None, licence: str | None = None,
           predictors: list[str] = (), predictor_licences: dict[str, str] | None = None, progress=lambda _s: None) -> dict[str, Any]:
     """Everything a source needs besides its file; runs in the worker because it reads and unpacks large files."""
@@ -379,15 +412,19 @@ def build(source: DataSource, path: Path, *, cache: Path, listing: Listing, rele
         if genes is None:
             raise DataSourceError("genes_to_disease.txt was not found. It is published next to phenotype.hpoa and says which gene causes "
                                   "which disease; without it the disease annotations cannot be used for a gene. Copy it to the same folder.")
-        kept = cache / "HPOA" / _segment(f"{release}-genes-{sha256(genes)[:12]}") / genes.name
-        if not kept.is_file():
-            kept.parent.mkdir(parents=True, exist_ok=True)
-            partial = kept.with_suffix(".partial")
-            shutil.copyfile(genes, partial)
-            partial.replace(kept)
+        kept = _keep(genes, cache / "HPOA" / _segment(f"{release}-genes-{sha256(genes)[:12]}"))
         return registration(source, path, **common, dataset=release, toolchain={
             "sha256": sha256(path), "release": release, "hpo_release": ontology[1],
             "gene_list": str(kept), "gene_list_sha256": sha256(kept)})
+    if source.key == "mane":
+        return registration(source, path, **common, toolchain={"sha256": sha256(path)})
+    if source.key == "clingen_dosage":
+        regions = region_list(path, listing)
+        if regions is None:
+            raise DataSourceError("ClinGen_region_curation_list_GRCh38.tsv was not found. ClinGen publishes it next to the gene list; many known "
+                                  "deletions and duplications are named only there. Copy it to the same folder.")
+        kept = _keep(regions, cache / source.provider / _segment(f"{release}-regions-{sha256(regions)[:12]}"))
+        return registration(source, path, **common, toolchain={"sha256": sha256(path), "region_list": str(kept), "region_list_sha256": sha256(kept)})
     if source.key == "clingen_validity":
         return registration(source, path, **common, toolchain={"delimiter": ","})
     if source.key == "clingen_rules":

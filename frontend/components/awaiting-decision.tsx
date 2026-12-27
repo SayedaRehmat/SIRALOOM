@@ -7,7 +7,7 @@ import { uiLocale } from "../lib/locale";
 import type { TranslationKey } from "../lib/messages";
 
 type Variant = { variant_id: string; gene: string | null; consequence?: string | null; coding_change?: string | null; protein_change?: string | null;
-  chromosome: string; position: number; reference: string; alternate: string };
+  chromosome: string; position: number; end_position?: number | null; reference: string; alternate: string };
 type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; set_aside_before?: { reason_code: string; reason: string | null; evidence_unchanged: boolean } | null; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
 type Aside = Variant & { reason_code: string; reason: string | null; decided_at: string };
 type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; choose_yourself_total?: number; as_before_total?: number; set_aside: Aside[] };
@@ -21,7 +21,7 @@ export function VariantName({ v }: { v: Variant }) {
   return (
     <div className="queue-main">
       <strong>{v.gene ?? "—"}{v.coding_change || v.protein_change ? ` · ${afterColon(v.coding_change)} ${v.protein_change ? `(${afterColon(v.protein_change)})` : ""}` : ""}</strong>
-      <small dir="ltr">{v.chromosome}:{v.position} {short(v.reference)} → {short(v.alternate)}</small>
+      <small dir="ltr">{v.end_position ? `${v.chromosome}:${v.position}-${v.end_position} ${v.alternate}` : `${v.chromosome}:${v.position} ${short(v.reference)} → ${short(v.alternate)}`}</small>
       {v.consequence && <small>{v.consequence.split(",").map(c => label(c.trim())).join(", ")}</small>}
     </div>
   );

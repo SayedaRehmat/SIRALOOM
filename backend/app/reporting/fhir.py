@@ -69,7 +69,13 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
         if zygosity:
             components.append(_component("53034-5", "Allelic state", _text(str(zygosity).lower())))
         genomic = finding.get("genomic") or {}
-        components.append(_component("81252-9", "Discrete genetic variant", _text(
+        place = None
+        if finding.get("cnv"):   # its end is part of what it is
+            from backend.app.cnv.report import name, place_text
+
+            components.append(_component("81290-9", "Genomic DNA change (gHGVS)", _text(name(finding))))
+            place = place_text(finding)
+        components.append(_component("81252-9", "Discrete genetic variant", _text(place or
             f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
             f"{genomic.get('reference')}>{genomic.get('alternate')}")))
         conditions = "; ".join(" ".join(str(p) for p in (c.get("disease"), c.get("omim_id") or c.get("mondo_id")) if p)

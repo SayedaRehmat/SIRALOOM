@@ -77,7 +77,8 @@ def test_every_step_handler_lets_a_lost_database_through():
 
     from backend.app.workflows import variant
 
-    tree = ast.parse(textwrap.dedent(inspect.getsource(variant.run_variant_analysis)))
+    source = "".join(textwrap.dedent(inspect.getsource(part)) for part in (variant.run_variant_analysis, variant.run_human_stages))
+    tree = ast.parse(source)
     broad = [h for h in ast.walk(tree) if isinstance(h, ast.ExceptHandler) and h.name and h.type is not None
              and {"Exception", "SQLAlchemyError"} & {n.id for n in ast.walk(h.type) if isinstance(n, ast.Name)}]
     assert len(broad) >= 16

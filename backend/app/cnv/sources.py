@@ -1,0 +1,307 @@
+"""The public data behind the automatic points: genes (MANE), dosage sensitivity (ClinGen), population (gnomAD-SV).
+
+The laboratory installs the publishers' files; nothing is downloaded or delivered here. Every reader fails when a file
+does not look as expected, instead of reading less.
+"""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import re
+import subprocess
+from bisect import bisect_right
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from backend.app.cnv.calls import PRIMARY, chromosome_name
+from backend.app.cnv.points import GAIN, LOSS
+
+
+class SourceError(ValueError):
+    """A source file is missing, changed or not in the published form."""
+
+
+def _text(path: Path):
+    return gzip.open(path, "rt", encoding="utf-8", errors="replace") if path.name.endswith("gz") else path.open(encoding="utf-8", errors="replace")
+
+
+def file_sha256(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def checked(path: str | None, sha256: str | None) -> Path:
+    file = Path(str(path or ""))
+    if not file.is_file():
+        raise SourceError(f"{file.name or 'A source file'} is not on the server")
+    if not sha256 or file_sha256(file) != str(sha256).lower():
+        raise SourceError(f"{file.name} is not the approved file: its SHA-256 differs")
+    return file
+
+
+@dataclass(frozen=True)
+class Interval:
+    chromosome: str
+    start: int
+    end: int
+
+    def overlap(self, start: int, end: int) -> int:
+        return max(0, min(self.end, end) - max(self.start, start) + 1)
+
+
+# --- Genes ----------------------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Gene(Interval):
+    symbol: str = ""
+    hgnc: str | None = None
+    transcript: str = ""
+    strand: str = "+"
+    exons: tuple[tuple[int, int], ...] = ()       # in the order of transcription
+    coding: tuple[tuple[int, int], ...] = ()      # with the stop codon, in the order of transcription
+
+
+class GeneModel:
+    """Protein-coding genes with their MANE Select transcript: one transcript for each gene, the same in RefSeq and Ensembl."""
+
+    def __init__(self, genes: list[Gene]):
+        self.genes = {g.symbol: g for g in genes}
+        self._by_chromosome: dict[str, list[Gene]] = defaultdict(list)
+        for gene in sorted(genes, key=lambda g: (g.start, g.end)):
+            self._by_chromosome[gene.chromosome].append(gene)
+        self._starts = {c: [g.start for g in rows] for c, rows in self._by_chromosome.items()}
+
+    def overlapping(self, chromosome: str, start: int, end: int) -> list[Gene]:
+        rows = self._by_chromosome.get(chromosome, [])
+        return [g for g in rows[:bisect_right(self._starts.get(chromosome, []), end)] if g.end >= start]
+
+    @classmethod
+    def read(cls, path: str | Path) -> GeneModel:
+        path, parts = Path(path), {}
+        attribute = re.compile(r'(\w+) "([^"]*)"')
+        with _text(path) as lines:
+            for line in lines:
+                if line.startswith("#"):
+                    continue
+                row = line.rstrip("\n").split("\t")
+                if len(row) != 9:
+                    raise SourceError(f"{path.name} is not a GTF file")
+                if row[2] not in {"transcript", "exon", "CDS", "stop_codon"} or not re.search(r"MANE[_ ]Select", row[8]):
+                    continue
+                given = dict(attribute.findall(row[8]))
+                key = given.get("transcript_id")
+                chromosome = chromosome_name(row[0])
+                if not key or chromosome not in PRIMARY:
+                    continue
+                if given.get("gene_type", given.get("gene_biotype", "protein_coding")) != "protein_coding":
+                    continue
+                refseq = re.search(r"\bNM_\d+\.\d+", row[8])
+                entry = parts.setdefault(key, {"name": refseq[0] if refseq else key, "exon": [], "CDS": [], "stop_codon": [], "row": None, "given": given})
+                if row[2] == "transcript":
+                    entry["row"] = (chromosome, int(row[3]), int(row[4]), row[6])
+                else:
+                    entry[row[2]].append((int(row[3]), int(row[4])))
+        genes = []
+        for key, entry in parts.items():
+            if entry["row"] is None or not entry["exon"] or not entry["CDS"]:
+                raise SourceError(f"{path.name}: transcript {key} is incomplete")
+            chromosome, start, end, strand = entry["row"]
+            given, forward = entry["given"], strand == "+"
+            hgnc = re.search(r"HGNC:\d+", " ".join(given.values()))
+            genes.append(Gene(chromosome, start, end, symbol=given.get("gene_name") or given.get("gene") or given["gene_id"],
+                              hgnc=hgnc[0] if hgnc else None, transcript=entry["name"], strand=strand,
+                              exons=tuple(sorted(entry["exon"], reverse=not forward)),
+                              coding=tuple(sorted(_joined(entry["CDS"] + entry["stop_codon"]), reverse=not forward))))
+        if not genes:
+            raise SourceError(f"{path.name} names no MANE Select transcript")
+        return cls(genes)
+
+
+def _joined(parts: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Coding parts with the stop codon attached to the part it continues."""
+    result: list[tuple[int, int]] = []
+    for start, end in sorted(set(parts)):
+        if result and start <= result[-1][1] + 1:
+            result[-1] = (result[-1][0], max(end, result[-1][1]))
+        else:
+            result.append((start, end))
+    return result
+
+
+# --- Dosage sensitivity -----------------------------------------------------------------------------------------------
+
+SUFFICIENT, UNLIKELY, RECESSIVE = 3, 40, 30
+SCORE_TEXT = {0: "no evidence", 1: "little evidence", 2: "some evidence", 3: "sufficient evidence",
+              30: "gene associated with autosomal recessive phenotype", 40: "dosage sensitivity unlikely"}
+
+
+@dataclass(frozen=True)
+class DosageEntry(Interval):
+    name: str = ""
+    identifier: str = ""                 # ISCA-… for a region, the NCBI gene number for a gene
+    is_region: bool = False
+    scores: dict = field(default_factory=dict)          # LOSS / GAIN -> score or None
+    diseases: dict = field(default_factory=dict)        # LOSS / GAIN -> MONDO identifier
+    evaluated: str | None = None
+
+    def is_established(self, kind: str) -> bool:
+        return self.scores.get(kind) == SUFFICIENT
+
+
+class DosageMap:
+    """ClinGen's gene and region curation lists (tab-separated files of the ClinGen FTP site)."""
+
+    def __init__(self, entries: list[DosageEntry], release: str, build: str):
+        self.entries, self.release, self.build = entries, release, build
+        self.genes = {e.name: e for e in entries if not e.is_region}
+        self.regions = [e for e in entries if e.is_region]
+
+    def overlapping_regions(self, chromosome: str, start: int, end: int) -> list[DosageEntry]:
+        return [r for r in self.regions if r.chromosome == chromosome and r.overlap(start, end)]
+
+    def overlapping_genes(self, chromosome: str, start: int, end: int) -> list[DosageEntry]:
+        return [g for g in self.genes.values() if g.chromosome == chromosome and g.overlap(start, end)]
+
+    @classmethod
+    def read(cls, genes: str | Path, regions: str | Path) -> DosageMap:
+        gene_rows, gene_release, gene_build = _dosage_table(Path(genes), "Gene Symbol", "Gene ID", is_region=False)
+        region_rows, region_release, region_build = _dosage_table(Path(regions), "ISCA Region Name", "ISCA ID", is_region=True)
+        if gene_build != region_build:
+            raise SourceError("The ClinGen gene list and region list are of different genome versions")
+        return cls(gene_rows + region_rows, min(gene_release, region_release), gene_build)
+
+
+def dosage_release(text: str) -> tuple[str | None, str | None]:
+    """(date, genome version) from the comment lines of a ClinGen curation list."""
+    head = "\n".join(line for line in text.splitlines()[:12] if line.startswith("#"))
+    date = re.search(r"(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*,?\s*(\d{4})", head)
+    iso = re.search(r"(20\d\d-\d\d-\d\d)", head)
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    build = "GRCh38" if re.search(r"GRCh38|hg38", head, re.I) else "GRCh37" if re.search(r"GRCh37|hg19", head, re.I) else None
+    return (iso[1] if iso else f"{date[3]}-{months.index(date[2]) + 1:02d}-{int(date[1]):02d}" if date else None), build
+
+
+def _dosage_table(path: Path, name_column: str, id_column: str, *, is_region: bool) -> tuple[list[DosageEntry], str, str]:
+    text = path.read_text(encoding="utf-8", errors="replace")
+    release, build = dosage_release(text)
+    if not release or not build:
+        raise SourceError(f"{path.name} does not say its date and genome version")
+    header, rows = None, []
+    for line in text.splitlines():
+        cells = line.split("\t")
+        if line.startswith("#"):
+            names = [c.strip().lstrip("#").strip() for c in cells]
+            if name_column in names and "Genomic Location" in names:
+                header = {n: i for i, n in enumerate(names)}
+                missing = {"Haploinsufficiency Score", "Triplosensitivity Score", id_column} - set(header)
+                if missing:
+                    raise SourceError(f"{path.name} has no column {', '.join(sorted(missing))}")
+            continue
+        if not line.strip():
+            continue
+        if header is None:
+            raise SourceError(f"{path.name} is not a ClinGen dosage curation list")
+
+        def cell(column: str) -> str:
+            index = header.get(column)
+            return cells[index].strip() if index is not None and index < len(cells) else ""
+
+        place = re.fullmatch(r"(?:chr)?(\w+):\s*(\d+)\s*-\s*(\d+)", cell("Genomic Location"))
+        if place is None or chromosome_name(place[1]) not in PRIMARY:
+            continue    # "tbd": ClinGen gives no position in this genome version
+        rows.append(DosageEntry(
+            chromosome_name(place[1]), int(place[2]), int(place[3]), name=cell(name_column), identifier=cell(id_column),
+            is_region=is_region, evaluated=cell("Date Last Evaluated") or None,
+            scores={LOSS: _dosage_score(cell("Haploinsufficiency Score"), path), GAIN: _dosage_score(cell("Triplosensitivity Score"), path)},
+            diseases={LOSS: cell("Haploinsufficiency Disease ID") or None, GAIN: cell("Triplosensitivity Disease ID") or None}))
+    if not rows:
+        raise SourceError(f"{path.name} holds no curated entry with a position")
+    return rows, release, build
+
+
+def _dosage_score(value: str, path: Path) -> int | None:
+    if value in {"", "Not yet evaluated", "-1"}:
+        return None
+    if not value.isdigit() or int(value) not in SCORE_TEXT:
+        raise SourceError(f"{path.name} holds an unknown dosage score: {value!r}")
+    return int(value)
+
+
+# --- Population -------------------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class PopulationCnv(Interval):
+    kind: str = LOSS
+    identifier: str = ""
+    frequency: float = 0.0
+    count: int | None = None
+    number: int | None = None
+    homozygotes: int | None = None
+    counts_people: bool = False      # multiallelic site: people with this change, not alleles
+
+
+class PopulationMap:
+    """gnomAD structural variants (sites VCF with its index), asked with bcftools."""
+
+    FIELDS = ("%POS", "%INFO/END", "%ID", "%FILTER", "%INFO/SVTYPE", "%INFO/AC", "%INFO/AN", "%INFO/AF", "%INFO/N_HOMALT",
+              "%INFO/CN_STATUS", "%INFO/CN_FREQ", "%INFO/CN_COUNT", "%INFO/CN_NUMBER")
+
+    def __init__(self, path: str | Path, *, bcftools: str = "bcftools", minimum_frequency: float = 0.0, timeout: int = 600):
+        self.path, self.bcftools, self.minimum_frequency, self.timeout = Path(path), bcftools, minimum_frequency, timeout
+        if not self.path.is_file():
+            raise SourceError(f"{self.path.name} is not on the server")
+        self._prefix: str | None = None
+
+    def _run(self, *arguments: str) -> str:
+        done = subprocess.run([self.bcftools, *arguments], capture_output=True, text=True, timeout=self.timeout)
+        if done.returncode:
+            raise SourceError(f"{self.path.name} could not be read: {done.stderr.strip()[:300]}")
+        return done.stdout
+
+    def check(self) -> None:
+        header = self._run("view", "-h", str(self.path))
+        missing = [name for name in ("SVTYPE", "END", "AF", "AC", "AN", "CN_FREQ", "CN_STATUS") if f"##INFO=<ID={name}," not in header]
+        if missing:
+            raise SourceError(f"{self.path.name} is not a gnomAD structural-variant file: no {', '.join(missing)}")
+
+    def _chromosome(self, chromosome: str) -> str:
+        if self._prefix is None:
+            names = {line.split("\t")[0] for line in self._run("index", "--stats", str(self.path)).splitlines()}
+            self._prefix = "chr" if any(n.startswith("chr") for n in names) else ""
+        return f"{self._prefix}{chromosome}"
+
+    def overlapping(self, chromosome: str, start: int, end: int, kind: str) -> list[PopulationCnv]:
+        wanted = "DEL" if kind == LOSS else "DUP"
+        text = self._run("query", "-r", f"{self._chromosome(chromosome)}:{start}-{end}", "-i", f'INFO/SVTYPE="{wanted}" || INFO/SVTYPE="CNV"',
+                         "-f", "\\t".join(self.FIELDS) + "\\n", str(self.path))
+        found = [record for line in text.splitlines() if (record := _population_record(line.split("\t"), chromosome, kind)) is not None]
+        return [r for r in found if r.frequency >= self.minimum_frequency and r.overlap(start, end)]
+
+
+def _population_record(cells: list[str], chromosome: str, kind: str) -> PopulationCnv | None:
+    position, end, identifier, filters, svtype, count, number, frequency, homozygotes, status, frequencies, counts, people = cells
+    if filters not in {"PASS", ".", "MULTIALLELIC"} or not end.isdigit():
+        return None
+    place = (chromosome, int(position) + 1, int(end))
+    if svtype != "CNV":
+        if frequency in {".", ""}:
+            return None
+        return PopulationCnv(*place, kind=kind, identifier=identifier, frequency=float(frequency), count=_whole(count),
+                             number=_whole(number), homozygotes=_whole(homozygotes))
+    if status in {".", ""} or chromosome in {"X", "Y"}:
+        return None     # normal copy number differs by sex: the file does not split it
+    chosen = [i for i, copies in enumerate(status.split(",")) if (int(copies) < 2 if kind == LOSS else int(copies) > 2)]
+    shares, numbers = frequencies.split(","), counts.split(",")
+    if not chosen:
+        return None
+    return PopulationCnv(*place, kind=kind, identifier=identifier, frequency=sum(float(shares[i]) for i in chosen),
+                         count=sum(int(numbers[i]) for i in chosen), number=_whole(people), counts_people=True)
+
+
+def _whole(value: Any) -> int | None:
+    return int(value) if str(value).isdigit() else None

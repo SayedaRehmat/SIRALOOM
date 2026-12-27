@@ -277,6 +277,8 @@ export const ENUM_AR: Record<string, string> = {
   REPORTABILITY_PERSISTENCE_RETRY_SCHEDULED: "جُدولت إعادة حفظ قابلية الإبلاغ",
   REPORTABILITY_PROPOSED: "اقتُرحت قابلية الإبلاغ",
   REPORT_APPROVED: "اعتُمد التقرير",
+  FILTERED_BY_THE_CALLER: "وسمها برنامج الاستدعاء بأنها غير موثوقة", OTHER_STRUCTURAL_VARIANT: "متغيرات بنيوية من أنواع أخرى", NO_COPY_NUMBER_CHANGE: "لا تغير في عدد النسخ", NOT_CARRIED_BY_THE_SAMPLE: "غير موجود في العينة", OUTSIDE_PRIMARY_CHROMOSOMES: "خارج الكروموسومات الأساسية", DIRECTION_UNKNOWN: "غير واضح هل هو فقد أم زيادة", END_UNKNOWN: "دون نهاية", END_BEFORE_START: "النهاية قبل البداية", REPEATED_RECORD: "سجل مكرر", CHROMOSOME_NOT_EXPECTED_IN_THIS_SEX: "كروموسوم غير متوقع لهذا الجنس", GENE_MODEL: "قائمة الجينات", STRUCTURAL_POPULATION: "التكرارات السكانية للمتغيرات البنيوية",
+  CNV_POINTS_PROPOSED: "اقتُرحت نقاط تغيرات عدد النسخ", CNV_POINTS_SAVED: "حُفظت نقاط تغير عدد النسخ",
   REPORT_EXPORTED_FHIR: "صُدّر التقرير بصيغة FHIR",
   REPORT_GENERATED: "أُنشئ التقرير",
   REPORT_GENERATION_RETRY_SCHEDULED: "جُدولت إعادة إنشاء التقرير",

@@ -19,6 +19,9 @@ active member, each limited to what their role allows. Value: {"mode": "ASSIGNED
 PHENOTYPE_RANKING: which gene-phenotype knowledge Exomiser compares with the patient. ALL_SPECIES (the default, also
 Exomiser's own default): human, mouse, fish and protein neighbors. Value: {"mode": "ALL_SPECIES" | "HUMAN_ONLY"}
 
+CNV_INTERPRETATION: whether copy-number variants are interpreted. Off until the laboratory has validated it for its own
+caller and samples. Value: {"enabled": true | false, "validation": "where the validation is documented"}
+
 REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
 as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:
 
@@ -93,6 +96,7 @@ from sqlalchemy import select
 CALLER_PIPELINES = "CALLER_PIPELINES"
 CANDIDATE_SCOPE = "CANDIDATE_SCOPE"
 REVIEW_INDEPENDENCE = "REVIEW_INDEPENDENCE"
+CNV_INTERPRETATION = "CNV_INTERPRETATION"
 CLINGEN_DISEASE_CONTEXT = "CLINGEN_DISEASE_CONTEXT"
 CLINGEN_DISEASE_CONTEXT_MODES = frozenset({"REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"})
 CASE_ACCESS = "CASE_ACCESS"
@@ -116,7 +120,7 @@ SIGN_IN_DEFAULTS = {"password_at_signing": True, "second_factor_required": False
 READ_VIEWER = "READ_VIEWER"
 KNOWN_POLICIES = frozenset({READ_VIEWER, READ_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
-                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING})
+                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING, CNV_INTERPRETATION})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -132,6 +136,12 @@ def active_policy(db, organization_id: UUID, key: str):
     ).order_by(LaboratoryPolicy.version.desc()).limit(1))
 
 
+def workflow_is_active(db, organization_id: UUID, key: str | None) -> bool:
+    """A workflow that needs the laboratory's own validation is off until the director turns it on."""
+    policy = active_policy(db, organization_id, key) if key else None
+    return key is None or (policy is not None and policy.value.get("enabled") is True)
+
+
 def sign_in_security(db, organization_id: UUID) -> dict:
     policy = active_policy(db, organization_id, SIGN_IN_SECURITY)
     return {**SIGN_IN_DEFAULTS, **(policy.value if policy is not None else {})}
@@ -140,6 +150,13 @@ def sign_in_security(db, organization_id: UUID) -> dict:
 def _validate(key: str, value: dict) -> dict:
     if key not in KNOWN_POLICIES:
         raise LaboratoryPolicyError(f"Unknown laboratory policy {key!r}")
+    if key == CNV_INTERPRETATION:
+        validation = str(value.get("validation") or "").strip()
+        if not isinstance(value.get("enabled"), bool):
+            raise LaboratoryPolicyError("CNV_INTERPRETATION.enabled must be true or false")
+        if value["enabled"] and len(validation) < 10:
+            raise LaboratoryPolicyError("Name the laboratory's own validation of copy-number interpretation before it is turned on")
+        return {"enabled": value["enabled"], "validation": validation[:2000]}
     if key == REVIEW_INDEPENDENCE:
         clean = {}
         for field in ("classification_approval", "report_signout"):

@@ -17,7 +17,9 @@ from backend.app.domain.resource_capabilities import (
     CLINICAL_DATABASE,
     COMPUTATIONAL_PREDICTOR,
     DISEASE_PHENOTYPE_ASSOCIATION,
+    DOSAGE_SENSITIVITY,
     GENE_DISEASE,
+    GENE_MODEL,
     INTERNAL_LAB_EVIDENCE,
     LITERATURE_VARIANT_DATABASE,
     LITERATURE_PROVIDER,
@@ -26,6 +28,7 @@ from backend.app.domain.resource_capabilities import (
     POPULATION_SECONDARY,
     REFERENCE_PACKAGE,
     SPLICING_PREDICTOR,
+    STRUCTURAL_POPULATION,
 )
 
 
@@ -142,6 +145,18 @@ ANALYSIS_RESOURCE_PROFILES: Final[dict[str, AnalysisResourceProfile]] = {
             *_COMMON_OPTIONAL,
         ),
         description="Standard germline exome interpretation profile for GRCh37.",
+    ),
+    "CNV_GRCh38_STANDARD": AnalysisResourceProfile(
+        profile_id="CNV_GRCh38_STANDARD",
+        version="1",
+        assay_scope="CNV",
+        genome_build="GRCh38",
+        requirements=(
+            ProfileResourceRequirement(GENE_MODEL, True, ("MANE",)),
+            ProfileResourceRequirement(DOSAGE_SENSITIVITY, True, ("CLINGEN_DOSAGE",)),
+            ProfileResourceRequirement(STRUCTURAL_POPULATION, False, ("GNOMAD_SV",)),
+        ),
+        description="Copy-number interpretation profile for GRCh38.",
     ),
 }
 

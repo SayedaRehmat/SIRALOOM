@@ -32,6 +32,7 @@ from backend.app.config import settings
 from backend.app.platform.license import require_module_license
 from backend.app.platform.workflows import UnknownWorkflowError, workflow_definition
 from backend.app.reporting.joined import covers
+from backend.app.domain.laboratory_policy import workflow_is_active
 from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
 from backend.app.domain.schemas import AnalysisCreate
@@ -151,6 +152,14 @@ def create(
     except UnknownWorkflowError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     require_module_license(workflow.module_id)
+    if not workflow_is_active(db, case.organization_id, workflow.needs_activation):
+        raise HTTPException(
+            status_code=409,
+            detail=f"{workflow.name} is not turned on in this laboratory. The laboratory director turns it on under "
+                   "Settings, after the laboratory's own validation.",
+        )
+    if workflow.resource_profile_id and payload.resource_profile_id not in {None, workflow.resource_profile_id}:
+        raise HTTPException(status_code=400, detail=f"{workflow.name} runs with the profile {workflow.resource_profile_id}")
 
     require_analysis_quota(
         db,
@@ -200,7 +209,7 @@ def create(
             reference_build=payload.reference_build,
             configuration=configuration,
             created_by=principal.user_id,
-            resource_profile_id=payload.resource_profile_id,
+            resource_profile_id=workflow.resource_profile_id or payload.resource_profile_id,
             toolchain_profile_id=payload.toolchain_profile_id,
             commit=False,
         )

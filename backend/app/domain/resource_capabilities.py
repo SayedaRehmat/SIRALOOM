@@ -196,6 +196,8 @@ INTERNAL_LAB_EVIDENCE = "INTERNAL_LAB_EVIDENCE"
 DISEASE_ONTOLOGY = "DISEASE_ONTOLOGY"
 GENE_PANEL = "GENE_PANEL"
 DOSAGE_SENSITIVITY = "DOSAGE_SENSITIVITY"
+GENE_MODEL = "GENE_MODEL"
+STRUCTURAL_POPULATION = "STRUCTURAL_POPULATION"
 PHENOTYPE_PRIORITISATION = "PHENOTYPE_PRIORITISATION"
 GENE_DISEASE = ResourceCapability.GENE_DISEASE.value
 CLINGEN_VARIANT_ASSERTION = "CLINGEN_VARIANT_ASSERTION"
@@ -329,6 +331,21 @@ _RESOURCE_PROFILE_CAPABILITIES = {
         ("LOCAL", "FILE", "LOCAL_ONLY"), ("LOCAL",), True, True, True,
         (), (), ("CLINICAL_DATABASE",), True, True, False,
     ),
+    GENE_MODEL: ScientificResourceCapability(
+        GENE_MODEL, "Protein-coding genes with one agreed transcript each (MANE Select).",
+        ("copy_number_call",), ("gene", "transcript", "exon"), ("LOCAL", "FILE", "LOCAL_ONLY"), ("LOCAL",), True, True, True,
+        (), (), ("GENE_CONTENT",), False, True, False,
+    ),
+    DOSAGE_SENSITIVITY: ScientificResourceCapability(
+        DOSAGE_SENSITIVITY, "Curated haploinsufficiency and triplosensitivity of genes and regions.",
+        ("copy_number_call", "gene"), ("dosage_score",), ("LOCAL", "FILE", "LOCAL_ONLY"), ("LOCAL",), True, True, True,
+        (), (), ("DOSAGE_SENSITIVITY",), True, True, False,
+    ),
+    STRUCTURAL_POPULATION: ScientificResourceCapability(
+        STRUCTURAL_POPULATION, "Population frequencies of structural variants.",
+        ("copy_number_call",), ("allele_frequency", "allele_count", "allele_number"), ("LOCAL", "FILE", "LOCAL_ONLY"), ("LOCAL",), True, True, True,
+        (), (), ("POPULATION",), False, True, False,
+    ),
     INTERNAL_LAB_EVIDENCE: ScientificResourceCapability(
         INTERNAL_LAB_EVIDENCE, "Organization-controlled evidence.",
         ("variant",), ("internal_observation", "internal_classification", "internal_frequency"),
@@ -360,6 +377,9 @@ _SCIENTIFIC_PROVIDERS = {
     "HPOA": ScientificProvider(
         "HPOA", DISEASE_PHENOTYPE_ASSOCIATION, ("LOCAL", "FILE", "LOCAL_ONLY"), True
     ),
+    "MANE": ScientificProvider("MANE", GENE_MODEL, ("LOCAL",)),
+    "CLINGEN_DOSAGE": ScientificProvider("CLINGEN_DOSAGE", DOSAGE_SENSITIVITY, ("LOCAL",)),
+    "GNOMAD_SV": ScientificProvider("GNOMAD_SV", STRUCTURAL_POPULATION, ("LOCAL",)),
     "PUBMED": ScientificProvider("PUBMED", LITERATURE_PROVIDER, ("API", "HTTPS")),
     "PMC": ScientificProvider("PMC", LITERATURE_PROVIDER, ("API", "HTTPS")),
     "OMIM": ScientificProvider("OMIM", GENE_DISEASE, ("LOCAL", "FILE", "LOCAL_ONLY"), True),
@@ -415,5 +435,5 @@ def supported_resource_types() -> tuple[str, ...]:
         COMPUTATIONAL_PREDICTOR, SPLICING_PREDICTOR, FUNCTIONAL_EVIDENCE,
         LITERATURE_PROVIDER, ACMG_RULE_SPECIFICATION, VARIANT_IDENTITY,
         INTERNAL_LAB_EVIDENCE, DISEASE_ONTOLOGY, GENE_PANEL, DOSAGE_SENSITIVITY,
-        PHENOTYPE_PRIORITISATION, LITERATURE_VARIANT_DATABASE,
+        GENE_MODEL, STRUCTURAL_POPULATION, PHENOTYPE_PRIORITISATION, LITERATURE_VARIANT_DATABASE,
     }))
