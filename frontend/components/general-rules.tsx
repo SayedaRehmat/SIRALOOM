@@ -56,7 +56,7 @@ export function GeneralRules({ onChanged }: { onChanged: () => void }) {
       <p className="muted">{t("generalRules.lead")}</p>
       {message && <p className="form-message" role="status" style={{ whiteSpace: "pre-line" }}>{say(message)}</p>}
       <form onSubmit={approve}>
-        <fieldset className="score-choice"><legend>{t("generalRules.score")}</legend>
+        <fieldset className="choice-list"><legend>{t("generalRules.score")}</legend>
           {data.predictors.map(p => <label key={p.name} className="checkbox-row"><input type="radio" name="score" disabled={!data.can_manage} checked={predictor === p.name} onChange={() => setPredictor(p.name)} />
             <span>{p.name} <small className="muted">{t(p.installed ? "generalRules.scoreInstalled" : "generalRules.scoreMissing")}</small></span></label>)}</fieldset>
         <table className="sl-table"><thead><tr><th>{t("generalRules.rule")}</th><th>{t("generalRules.inUse")}</th><th>{t("generalRules.published")}</th><th>{t("generalRules.source")}</th></tr></thead>

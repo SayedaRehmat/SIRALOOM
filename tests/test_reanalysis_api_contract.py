@@ -751,4 +751,10 @@ def test_waiting_cases_come_before_finished_ones_and_none_is_hidden(tmp_path):
         page = reanalysis_api.list_candidates(db, SimpleNamespace(organization_id=org, role="organization_admin", user_id=user), limit=4, page=True)
         assert (page["total"], page["waiting"]) == (7, 3)
         assert [i["status"] for i in page["items"]] == ["PENDING"] * 3 + ["DISMISSED"]
+        assert [i["included_in_version"] for i in page["items"]] == [None] * 4
+        db.add(Analysis(id=uuid4(), case_id=case, parent_analysis_id=parent, analysis_type="GENOME", workflow_id="t", workflow_version="1", status="RUNNING",
+                        reference_build="GRCh38", configuration={"reanalysis": {"execution_start_step": "annotate"}}, created_by=user, analysis_version=2))
+        db.flush()
+        page = reanalysis_api.list_candidates(db, SimpleNamespace(organization_id=org, role="organization_admin", user_id=user), limit=4, page=True)
+        assert [i["included_in_version"] for i in page["items"]] == [2, 2, 2, None]
     engine.dispose()

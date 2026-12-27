@@ -17,6 +17,7 @@ from backend.app.auth.authorization import (
 )
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.domain.reanalysis import (
+    applies_too,
     RESOURCE_TRIGGER_TYPE,
     affected_step_for_trigger,
     create_reanalysis,
@@ -335,7 +336,15 @@ def list_candidates(
     ).offset(offset).limit(limit)).all()
     for row, *_rest in rows:
         _validate_candidate_event_lineage(row, db)
+    # One running reanalysis applies every change that waited before it; without this line the page offered to start each one.
+    running: dict[UUID, list[Analysis]] = {}
+    for child in db.scalars(select(Analysis).where(
+            Analysis.parent_analysis_id.in_({row.parent_analysis_id for row, *_rest in rows if row.status == "PENDING"}),
+            Analysis.status.not_in(("SUCCEEDED", "FAILED", "CANCELLED")))):
+        running.setdefault(child.parent_analysis_id, []).append(child)
     items = [{
+        "included_in_version": next((c.analysis_version for c in running.get(row.parent_analysis_id, []) if applies_too(c, row)), None)
+        if row.status == "PENDING" and row.child_analysis_id is None else None,
         "candidate_id": str(row.id),
         "case_id": str(row.case_id),
         "case_identifier": case_identifier,
