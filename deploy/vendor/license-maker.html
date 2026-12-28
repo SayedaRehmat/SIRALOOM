@@ -20,7 +20,8 @@ code{display:block;background:#f4e9e2;padding:10px;border-radius:6px;overflow-wr
 <label>Your secret key file<input id="shown" type="file"></label><div id="public" role="status"></div></section>
 <section><h2>Part 2: make a license for a laboratory</h2>
 <label>Your secret key file<input id="key" type="file"></label>
-<label>Plan <small>(fills in the fields below; you can change them)</small><select id="plan"><option value="">Choose...</option><option value="evaluation,7,5,10">Free trial: 7 days, 10 analyses, 5 accounts</option><option value="clinical,365,5,600">Essential, one year: 600 analyses, 5 accounts</option><option value="clinical,365,15,2400">Professional, one year: 2,400 analyses, 15 accounts</option><option value="clinical,365,30,7200">Advanced, one year: 7,200 analyses, 30 accounts</option><option value="clinical,31,5,50">Essential, one month: 50 analyses, 5 accounts</option><option value="clinical,31,15,200">Professional, one month: 200 analyses, 15 accounts</option><option value="clinical,31,30,600">Advanced, one month: 600 analyses, 30 accounts</option></select></label>
+<label>Plan <small>(plan and time fill in the fields below; you can change them)</small><select id="plan"><option value="">Choose...</option><option value="trial">Free trial: 7 days, 10 analyses, 5 accounts</option><option value="50,5">Essential: 50 analyses a month, 5 accounts</option><option value="150,10">Professional: 150 analyses a month, 10 accounts</option><option value="400,20">Advanced: 400 analyses a month, 20 accounts</option></select></label>
+<label>For how long<select id="months"><option value="1">1 month</option><option value="2">2 months</option><option value="3">3 months</option><option value="6">6 months</option><option value="12" selected>1 year</option></select></label>
 <label>Name of the laboratory <small>(it is printed on every report)</small><input id="licensee" maxlength="160"></label>
 <label>Installation ID <small>(the laboratory sends it: ./siraloomctl installation-id)</small><input id="installation" maxlength="80"></label>
 <label>Kind of license<select id="edition"><option value="clinical">Clinical laboratory</option><option value="evaluation">Test period</option><option value="research">Research only</option><option value="enterprise">Several sites</option></select></label>
@@ -50,7 +51,13 @@ const showPublic=(out,first,value)=>{
   text(out,...first,el("h2","Your public key"),el("p","It is not secret. Paste it on GitHub as the value of the variable SIRALOOM_LICENSE_PUBLIC_KEY:"),field,copy);out.scrollIntoView({behavior:"smooth",block:"center"});
 };
 $("shown").onchange=guard($("public"),async out=>{const file=$("shown").files[0];if(file)showPublic(out,[],await publicOf(await load(await seedOf(file))))});
-$("plan").onchange=()=>{if($("plan").value)$("plan").value.split(",").forEach((v,i)=>{$(["edition","days","users","analyses"][i]).value=v})};
+const fill=()=>{
+  const plan=$("plan").value,months=Number($("months").value),set=(...v)=>["edition","days","users","analyses"].forEach((id,i)=>{$(id).value=v[i]});
+  $("months").disabled=plan==="trial";
+  if(plan==="trial")set("evaluation",7,5,10);
+  else if(plan){const [analyses,users]=plan.split(",").map(Number);set("clinical",{1:31,2:62,3:92,6:183,12:365}[months],users,analyses*months)}
+};
+$("plan").onchange=fill;$("months").onchange=fill;
 $("make").onclick=guard($("made"),async out=>{
   const pair=await crypto.subtle.generateKey("Ed25519",true,["sign","verify"]),j=await crypto.subtle.exportKey("jwk",pair.privateKey);
   save("siraloom-secret.key",j.d+"\n");$("make").disabled=true;
