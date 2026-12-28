@@ -13,10 +13,11 @@ export default function Pricing() {
         {
           number: "01",
           name: "أساسي",
-          monthly: "$249",
-          annual: "$2,490",
+          monthly: "$499",
+          regular: "$998",
+          annual: "$4,990",
           audience: "للمختبرات التشخيصية الصغيرة",
-          limits: ["مختبر واحد", "حتى 5 مستخدمين", "50 عينة تحليل شهرياً"],
+          limits: ["مختبر واحد", "حتى 5 مستخدمين", "50 تحليلاً شهرياً"],
           features: [
             "إدارة المؤسسة والمستخدمين والصلاحيات",
             "إنشاء الحالات وإدارة ملفات VCF",
@@ -24,22 +25,21 @@ export default function Pricing() {
             "مراجعة الأدلة والمراجعة البشرية واعتماد التقارير",
             "طلبات إعادة التحليل وتتبع دورة حياتها",
             "سجلات التدقيق وتتبع المصدر",
+            "الربط بنظام المختبر LIMS (HL7 وFHIR)",
             "دعم قياسي عبر البريد الإلكتروني",
           ],
         },
         {
           number: "02",
           name: "احترافي",
-          monthly: "$599",
-          annual: "$5,990",
+          monthly: "$999",
+          regular: "$1,998",
+          annual: "$9,990",
           audience: "للمختبرات التشخيصية النامية",
-          limits: ["مختبر واحد", "حتى 15 مستخدماً", "200 عينة تحليل شهرياً"],
+          limits: ["مختبر واحد", "حتى 10 مستخدمين", "150 تحليلاً شهرياً"],
           features: [
-            "جميع مزايا الخطة الأساسية",
-            "سير عمل قابل للتهيئة للمراجعة والاعتماد",
-            "إدارة موسعة للأدلة وتتبع المصدر",
-            "إدارة متقدمة لإعادة التحليل",
-            "التقارير وسجلات التدقيق",
+            "البرنامج نفسه كما في الخطة الأساسية وبكل الوظائف",
+            "عدد أكبر من حسابات الموظفين والتحاليل",
             "دعم ذو أولوية",
           ],
           featured: true,
@@ -47,15 +47,14 @@ export default function Pricing() {
         {
           number: "03",
           name: "متقدم",
-          monthly: "$1,199",
-          annual: "$11,990",
+          monthly: "$1,799",
+          regular: "$3,598",
+          annual: "$17,990",
           audience: "للمختبرات ذات أحجام العمل الكبيرة",
-          limits: ["مختبر واحد", "حتى 30 مستخدماً", "600 عينة تحليل شهرياً"],
+          limits: ["مختبر واحد", "حتى 20 مستخدماً", "400 تحليل شهرياً"],
           features: [
-            "جميع مزايا الخطة الاحترافية",
-            "إعدادات متقدمة لسير العمل",
-            "قوالب تقارير مخصصة",
-            "إمكانية التكامل وواجهات API عند توفرها",
+            "البرنامج نفسه كما في الخطة الأساسية وبكل الوظائف",
+            "أكبر عدد من حسابات الموظفين والتحاليل",
             "دعم فني موسع",
           ],
         },
@@ -64,10 +63,11 @@ export default function Pricing() {
         {
           number: "01",
           name: "Essential",
-          monthly: "$249",
-          annual: "$2,490",
+          monthly: "$499",
+          regular: "$998",
+          annual: "$4,990",
           audience: "For small diagnostic laboratories",
-          limits: ["1 laboratory", "Up to 5 users", "50 analysis samples/month"],
+          limits: ["1 laboratory", "Up to 5 users", "50 analyses/month"],
           features: [
             "Organization, user and access management",
             "Case creation and VCF case management",
@@ -75,22 +75,21 @@ export default function Pricing() {
             "Evidence review, human review and controlled report sign-out",
             "Reanalysis request and lifecycle tracking",
             "Audit history and provenance",
+            "Connection to a LIMS (HL7, FHIR)",
             "Standard email support",
           ],
         },
         {
           number: "02",
           name: "Professional",
-          monthly: "$599",
-          annual: "$5,990",
+          monthly: "$999",
+          regular: "$1,998",
+          annual: "$9,990",
           audience: "For growing diagnostic laboratories",
-          limits: ["1 laboratory", "Up to 15 users", "200 analysis samples/month"],
+          limits: ["1 laboratory", "Up to 10 users", "150 analyses/month"],
           features: [
-            "Everything in Essential",
-            "Configurable review and approval workflows",
-            "Enhanced evidence management and provenance",
-            "Advanced reanalysis administration",
-            "Reporting and audit history",
+            "The same software as Essential, with all functions",
+            "More staff accounts and analyses",
             "Priority support",
           ],
           featured: true,
@@ -98,15 +97,14 @@ export default function Pricing() {
         {
           number: "03",
           name: "Advanced",
-          monthly: "$1,199",
-          annual: "$11,990",
+          monthly: "$1,799",
+          regular: "$3,598",
+          annual: "$17,990",
           audience: "For higher-throughput laboratories",
-          limits: ["1 laboratory", "Up to 30 users", "600 analysis samples/month"],
+          limits: ["1 laboratory", "Up to 20 users", "400 analyses/month"],
           features: [
-            "Everything in Professional",
-            "Advanced workflow configuration",
-            "Custom report templates",
-            "Integration and API access where available",
+            "The same software as Essential, with all functions",
+            "The most staff accounts and analyses",
             "Extended technical support",
           ],
         },
@@ -119,7 +117,8 @@ export default function Pricing() {
         lead: "توفر SIRALOOM منصة لإدارة سير العمل المخبري وتفسير المتغيرات الجينية، من إدارة المؤسسة والحالات إلى مراجعة الأدلة والتقارير والاعتماد وإعادة التحليل.",
         monthly: "شهرياً",
         annual: "سنوياً",
-        annualNote: "السعر السنوي يعادل دفع 10 أشهر",
+        launch: "سعر الإطلاق. السعر العادي لاحقاً: {price} شهرياً",
+        annualNote: "تتوفر الرخص لشهر أو 3 أشهر أو 6 أشهر أو سنة. السعر السنوي يعادل دفع 10 أشهر.",
         limits: "حدود الخطة",
         enterprise: "المؤسسات وشبكات المختبرات",
         enterpriseBody: "ترخيص سنوي مخصص للمؤسسات متعددة المواقع، مع نطاق مستخدمين وحالات مخصص، ونشر محلي أو سحابة خاصة، وتكاملات ودعم وفق اتفاقية.",
@@ -130,10 +129,10 @@ export default function Pricing() {
         customerItems: ["الخوادم والمعالج والذاكرة وموارد الحوسبة", "التخزين والنسخ الاحتياطي", "نظام التشغيل وبيئة الحاويات والشبكة", "المراجع الجينومية وقواعد البيانات والتراخيص الخارجية المطلوبة"],
         vendor: "توفر SIRALOOM",
         vendorItems: ["ترخيص البرنامج ومكونات سير العمل المدعومة", "إدارة المؤسسات والمستخدمين والصلاحيات والحالات", "استقبال VCF وتفسير المتغيرات وإدارة الأدلة", "المراجعة البشرية والتقارير والاعتماد وسجلات التدقيق", "إدارة إعادة التحليل والتحديثات والدعم حسب الخطة"],
-        usage: "ما المقصود بعينة التحليل؟",
-        usageBody: "تُحتسب عينة تحليل واحدة لكل فرد يتم تحليل ملف VCF الخاص به. لذلك قد تستهلك حالة الثلاثي العائلي ثلاثة أرصدة عينات. إعادة تقييم الأدلة لحالة موجودة لا تُعد تلقائياً تحليلاً جديداً؛ أما إعادة تشغيل تحليل VCF من البداية فتستهلك رصيداً وفق سياسة الاستخدام.",
-        addOn: "العينات الإضافية",
-        addOnBody: "Essential: $3.50 للعينة · Professional: $2.50 للعينة · Advanced: $1.75 للعينة. تُحدد شروط شراء الأرصدة وصلاحيتها في اتفاقية الاشتراك.",
+        usage: "ما الذي يُحتسب تحليلاً؟",
+        usageBody: "كل تحليل يبدأ يُحتسب تحليلاً واحداً، بما في ذلك التحليل الثاني أو إعادة التحليل للمريض نفسه. والحالة العائلية التي تُحلَّل معاً تُحتسب تحليلاً واحداً. ولا يُحتسب التحليل الذي فشل أو مُنع أو أُلغي. ومع الدفع السنوي تحصل على تحاليل السنة كلها دفعة واحدة.",
+        addOn: "التحاليل الإضافية",
+        addOnBody: "10 دولارات لكل تحليل، في ملف رخصة جديد حتى تاريخ الانتهاء نفسه.",
         implementation: "خدمات التنفيذ الاختيارية",
         implementationBody: "مساعدة التثبيت القياسي تبدأ من $750. التثبيت المتقدم والتهيئة يبدأان من $1,500. تنفيذ المؤسسات ومتعددة المواقع حسب عرض سعر.",
         exclusions: "غير مشمول في الاشتراك",
@@ -147,7 +146,8 @@ export default function Pricing() {
         lead: "SIRALOOM is a laboratory genomic workflow and variant interpretation platform covering organization and access management, case processing, evidence review, reporting, sign-out, auditability and reanalysis.",
         monthly: "Monthly",
         annual: "Annual",
-        annualNote: "Annual billing is equivalent to 10 monthly payments",
+        launch: "Launch price. Regular price later: {price} per month",
+        annualNote: "Licenses are available for 1 month, 3 months, 6 months or 1 year. A year costs the same as 10 months.",
         limits: "Plan limits",
         enterprise: "Enterprise and laboratory networks",
         enterpriseBody: "Custom annual licensing for multi-site organizations, with negotiated user and case allowances, on-premises or customer-managed private-cloud deployment, integrations and support agreements.",
@@ -158,10 +158,10 @@ export default function Pricing() {
         customerItems: ["Servers, CPU, memory and compute capacity", "Storage and backups", "Operating system, container runtime and network", "Reference genomes, databases and required third-party licenses"],
         vendor: "SIRALOOM provides",
         vendorItems: ["Software license and supported workflow components", "Organization, user, access and case management", "VCF intake, variant interpretation and evidence management", "Human review, reports, sign-out and audit history", "Reanalysis lifecycle, software updates and plan-based support"],
-        usage: "What counts as an analysis sample?",
-        usageBody: "One analysis sample is one individual whose VCF is processed. A trio therefore uses three sample credits. Evidence reassessment on an existing case is not automatically a new analysis; rerunning a VCF analysis from the beginning consumes a credit under the usage policy.",
-        addOn: "Additional analysis samples",
-        addOnBody: "Essential: $3.50/sample · Professional: $2.50/sample · Advanced: $1.75/sample. Credit purchase and expiry terms are defined in the subscription agreement.",
+        usage: "What counts as an analysis?",
+        usageBody: "Every analysis that is started counts as one, also a second analysis or a reanalysis of the same patient. A family case that is analyzed together is one analysis. An analysis that failed, was blocked or was canceled is not counted. With annual billing you receive the analyses of the whole year at once.",
+        addOn: "Additional analyses",
+        addOnBody: "$10 per analysis, in a new license file until the same end date.",
         implementation: "Optional implementation services",
         implementationBody: "Standard installation assistance from $750. Advanced installation and configuration from $1,500. Enterprise and multi-site implementation by quotation.",
         exclusions: "Not included in the subscription",
@@ -185,7 +185,8 @@ export default function Pricing() {
               <span className="num">00</span>
               <h3>{t("public.pricing.trialTitle")}</h3>
               <p className="price-aud">{t("public.pricing.trialBody")}</p>
-              <Link className="btn btn-quiet" href="/contact">{t("public.pricing.trialCta")}</Link>
+              <ul className="price-limits"><li>{t("get.trial")}</li></ul>
+              <Link className="btn btn-quiet" href="/get-siraloom">{t("public.pricing.trialCta")}</Link>
             </article>
             {plans.map((plan) => (
               <article className={plan.featured ? "price-card featured" : "price-card"} key={plan.number}>
@@ -193,6 +194,7 @@ export default function Pricing() {
                 <h3>{plan.name}</h3>
                 <p className="price-aud">{plan.audience}</p>
                 <p className="price-amount"><strong>{plan.monthly}</strong> <span>/ {copy.monthly}</span></p>
+                <p className="price-annual">{copy.launch.replace("{price}", plan.regular)}</p>
                 <p className="price-annual">{plan.annual} / {copy.annual}</p>
                 <ul className="price-limits">{plan.limits.map((item) => <li key={item}>{item}</li>)}</ul>
                 <ul className="price-features">{plan.features.map((item) => <li key={item}>{item}</li>)}</ul>

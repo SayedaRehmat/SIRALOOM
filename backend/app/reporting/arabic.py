@@ -151,6 +151,12 @@ TEXTS = {
     "Coverage of each gene (%)": "تغطية كل جين (%)", "Requisition": "رقم الطلب", "Whole blood": "دم كامل", "Lab coverage report": "تقرير التغطية من المختبر",
     "Sample genetic sex check": "فحص الجنس الوراثي للعينة", "Genotype fingerprint match": "مطابقة البصمة الجينية للعينة",
     "Allele balance contamination screen": "فحص التلوث من توازن الأليلات",
+    "Final report": "التقرير النهائي", "Test scope and limitations": "نطاق الفحص والقيود", "Collected:": "تاريخ أخذ العينة:", "Received:": "تاريخ استلام العينة:", "Variant details": "تفاصيل المتغير",
+    "Genomic position": "الموقع الجينومي", "Transcript": "النسخة", "DNA change": "التغير في DNA", "Protein change": "التغير في البروتين",
+    "Evaluated and not met:": "قُيّمت ولم تُستوفَ:", "Not evaluated:": "لم تُقيَّم:", "Data sources:": "مصادر البيانات:", "Sample quality:": "جودة العينة:", "Analysis": "التحليل",
+    "Secondary finding": "نتيجة ثانوية", "Secondary findings": "النتائج الثانوية",
+    "Small variants (SNV and indel) in the laboratory's variant file were annotated, filtered and reviewed, and classified with the ACMG/AMP criteria.":
+        "أُضيفت البيانات إلى المتغيرات الصغيرة (SNV وindel) في ملف متغيرات المختبر، ثم رُشّحت ورُوجعت وصُنّفت وفق معايير ACMG/AMP.",
     "Homozygous": "متماثل الزيجوت", "Unknown": "غير معروف", "Unavailable": "غير متاح",
 }
 
@@ -310,6 +316,9 @@ SENTENCES = [(re.compile(p), a) for p, a in (
     (r"Kinds of variants analyzed for this report: ([^.]+)\.", lambda m: f"أنواع المتغيرات التي حُللت لهذا التقرير: {_kinds(m[1])}."),
     (r"Not analyzed, which does not mean that they are absent: ([^.]+)\.",
      lambda m: f"أنواع لم تُحلَّل، ولا يعني ذلك غيابها: {_kinds(m[1])}."),
+    (r"Only small variants \(SNV and indel\) were analyzed\. Copy number changes, structural variants, mitochondrial variants and repeat expansions were not analyzed, and this report does not exclude them\.",
+     "حُلّلت المتغيرات الصغيرة فقط (SNV وindel). ولم تُحلَّل تغيرات عدد النسخ والمتغيرات البنيوية ومتغيرات الميتوكوندريا وتمدد التكرارات، ولا يستبعد هذا التقرير وجودها."),
+    (r"The coverage of each gene was not available for this report\.", "لم تتوفر تغطية كل جين لهذا التقرير."),
     (r"SIRALOOM starts from VCF and does not perform primary sequencing, alignment, or variant calling\.",
      "يبدأ SIRALOOM من ملف VCF ولا يجري التسلسل أو المحاذاة أو استدعاء المتغيرات."),
     (r"CNV, structural variant, mitochondrial, and repeat-expansion classes are outside this product's scope and are not analyzed or excluded as absent\.",

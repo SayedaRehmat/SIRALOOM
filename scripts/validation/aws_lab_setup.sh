@@ -63,7 +63,7 @@ fi
 if [ ! -f "$APP/.env" ]; then
   rm -rf /tmp/bundle && mkdir -p /tmp/bundle && tar -xzf "$SRC/dist/siraloom-$V.tar.gz" -C /tmp/bundle
   mkdir -p "$APP" && cp -r /tmp/bundle/siraloom-$V/. "$APP/"
-  (cd "$APP" && SIRALOOM_NONINTERACTIVE=1 INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal INSTALL_DATA_DIR=/srv/siraloom ./siraloomctl install 2>&1 | tail -4)
+  (cd "$APP" && SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal INSTALL_DATA_DIR=/srv/siraloom ./siraloomctl install 2>&1 | tail -4)
   sed -i 's/^RESOURCE_STAGING_MAX_BYTES=.*//; s/^RESOURCE_STAGING_TIMEOUT_SECONDS=.*//; s/^LICENSE_ENFORCEMENT=.*//' "$APP/.env"
   printf 'RESOURCE_STAGING_MAX_BYTES=64424509440\nRESOURCE_STAGING_TIMEOUT_SECONDS=7200\nLICENSE_ENFORCEMENT=warn\n' >> "$APP/.env"
   (cd "$APP" && ./siraloomctl restart >/dev/null 2>&1)

@@ -56,7 +56,7 @@ def local_client(monkeypatch):
 
 def _bootstrap(client):
     response = client.post("/api/v1/auth/local/bootstrap", json={
-        "organization_name": "Example Genomics Laboratory", "email": "Director@Lab.example",
+        "accepted_terms": "1.0", "organization_name": "Example Genomics Laboratory", "email": "Director@Lab.example",
         "password": STRONG, "display_name": "Lab Director",
     })
     assert response.status_code == 201, response.text
@@ -158,12 +158,12 @@ def test_local_invitation_acceptance_creates_member(local_client):
     raw = invitation.json()["invitation_token"]
 
     mismatch = client.post("/api/v1/auth/local/invitations/accept", json={
-        "token": raw, "email": "someone-else@lab.example", "password": STRONG,
+        "accepted_terms": "1.0", "token": raw, "email": "someone-else@lab.example", "password": STRONG,
     })
     assert mismatch.status_code == 403
 
     accepted = client.post("/api/v1/auth/local/invitations/accept", json={
-        "token": raw, "email": "scientist@lab.example", "password": STRONG, "display_name": "Scientist",
+        "accepted_terms": "1.0", "token": raw, "email": "scientist@lab.example", "password": STRONG, "display_name": "Scientist",
     })
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["role"] == "lab_scientist"
@@ -172,6 +172,25 @@ def test_local_invitation_acceptance_creates_member(local_client):
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == "scientist@lab.example"))
         assert db.scalar(select(OrganizationMembership).where(OrganizationMembership.user_id == user.id)).status == "ACTIVE"
+
+
+def test_nobody_creates_a_laboratory_or_an_account_without_accepting_the_agreement(local_client):
+    from backend.app.infrastructure.db.models import AuditEvent
+
+    client, SessionLocal = local_client
+    form = {"organization_name": "Lab", "email": "a@lab.example", "password": STRONG}
+    for wrong in ({}, {"accepted_terms": "0.9"}):
+        refused = client.post("/api/v1/auth/local/bootstrap", json={**form, **wrong})
+        assert refused.status_code == 400 and "license agreement" in refused.json()["detail"]
+    admin = {"Authorization": f"Bearer {_bootstrap(client)['access_token']}"}
+    raw = client.post("/api/v1/auth/invitations", headers=admin, json={"email": "s@lab.example", "role": "lab_scientist"}).json()["invitation_token"]
+    person = {"token": raw, "email": "s@lab.example", "password": STRONG}
+    assert client.post("/api/v1/auth/local/invitations/accept", json=person).status_code == 400
+    assert client.post("/api/v1/auth/local/invitations/accept", json={**person, "accepted_terms": "1.0"}).status_code == 200
+    with SessionLocal() as db:
+        events = db.scalars(select(AuditEvent).where(AuditEvent.event_type == "LICENSE_AGREEMENT_ACCEPTED")).all()
+        assert sorted(e.after_state["accepted_for"] for e in events) == ["LABORATORY", "USER"]
+    assert client.get("/api/v1/platform").json()["terms_version"] == "1.0"
 
 
 def test_local_endpoints_are_hidden_for_other_providers(monkeypatch):

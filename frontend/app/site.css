@@ -123,3 +123,24 @@ main.auth-page a, main.auth-page .text-button { color: var(--sl-lilac-700) !impo
 .legal-doc .body ul { margin: 8px 0 0; padding-inline-start: 20px; display: grid; gap: 6px; }
 .legal-doc a { color: var(--sl-lilac-700); }
 .legal-foot { font-size: 13px; color: var(--sl-muted); margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--sl-line); }
+
+/* License agreement: the text in a box that scrolls, and the box to tick */
+.license-consent { display: grid; gap: 8px; text-align: start; }
+.agreement-box { max-height: 220px; overflow-y: auto; border: 1px solid var(--sl-line); border-radius: 8px; padding: 12px 14px; background: var(--sl-canvas); }
+.agreement-text { margin: 0; padding-inline-start: 20px; font-size: 13px; line-height: 1.55; }
+.agreement-text li { margin-bottom: 10px; }
+.agreement-text p { margin: 4px 0 0; font-size: 13px !important; overflow-wrap: anywhere; }
+.license-consent .consent-line { display: flex !important; flex-direction: row; align-items: flex-start; gap: 10px; }
+.license-consent .consent-line input { width: 18px; height: 18px; min-height: 0; margin: 3px 0 0; flex: none; }
+.get-form { display: grid; gap: 18px; max-width: 640px; }
+.get-form label { display: grid; gap: 6px; }
+.get-form input:not([type=checkbox]), .get-form select { font: inherit; padding: 10px 12px; border: 1px solid var(--sl-line); border-radius: 8px; background: var(--sl-surface); color: inherit; }
+.get-form pre { white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; background: var(--sl-surface); border: 1px solid var(--sl-line); border-radius: 8px; padding: 12px; font-size: 13px; }
+.get-form .btn:disabled, .auth-card .button:disabled { opacity: .5; cursor: not-allowed; }
+/* On a phone the head of the website stands in two lines: in one line it was wider than the screen. */
+@media (max-width: 640px) {
+  .sl-header, .sl-header .sl-wrap { height: auto !important; }
+  .sl-header .sl-wrap { flex-wrap: wrap; gap: 10px; padding-top: 12px; padding-bottom: 12px; }
+  .sl-header .sl-actions { width: 100%; justify-content: space-between; gap: 8px; margin: 0; }
+  .sl-header .sl-actions .btn { padding: 8px 12px; font-size: 13px; }
+}

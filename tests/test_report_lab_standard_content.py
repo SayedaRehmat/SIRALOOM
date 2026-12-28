@@ -59,7 +59,8 @@ def test_positive_report_has_lab_header_result_table_zygosity_condition_and_inte
     assert "Hereditary breast and ovarian cancer syndrome (MONDO:0003582; Autosomal dominant; ClinGen validity: Definitive)" in html
     assert "<h3>Interpretation</h3><p>This variant is absent from gnomAD" in html
     assert "<td>PM2</td><td>Applied</td><td>Supporting</td><td>Absent from gnomAD v4.1</td>" in html
-    assert "<td>BA1</td><td>Not met</td>" in html
+    assert "Evaluated and not met:</strong> <span>BA1</span>" in html and "AF below 0.05" not in html
+    assert "<td>BA1</td><td>Not met</td>" in render_html({**_content([_finding()], lab), "report_type": "ANALYTICAL"}).decode()
     assert "Twist Exome 2.0" in html
     assert "Residual risk" not in html
     assert "{&quot;" not in html  # no raw JSON in the clinical report
@@ -73,6 +74,20 @@ def test_negative_report_states_residual_risk_with_lab_wording_when_configured()
     lab = {"laboratory_name": "Lab", "negative_result_statement": "Analytical sensitivity for SNVs is 99.7%."}
     html = render_html(_content([_finding("DO_NOT_REPORT")], lab)).decode()
     assert "Residual risk:</strong> Analytical sensitivity for SNVs is 99.7%." in html
+
+
+def test_a_reported_secondary_finding_is_printed_also_when_it_is_not_among_the_findings():
+    content = {**_content([_finding(variant_id="1")]), "secondary_findings": [{"variant_id": "1", "rationale": "a"}, {"variant_id": "2", "rationale": "Consent given"}],
+               "secondary_variants": {"2": {"gene": "LDLR", "name": "NM_000527.5:c.1A>G", "classification": "PATHOGENIC"}}}
+    html = render_html(content).decode()
+    assert html.count("<h2>Secondary findings</h2>") == 1 and "LDLR" in html and "Consent given" in html and "Pathogenic</td>" in html
+    assert html.count("<strong>Secondary finding</strong>") == 1
+
+
+def test_the_clinical_report_tells_when_the_sample_was_taken_and_received():
+    content = {**_content([]), "specimen": {"collection_datetime": "2026-12-01T08:00:00", "received_datetime": "2026-12-02T09:00:00"}}
+    html = render_html(content).decode()
+    assert "Collected:</strong> <span>2026-12-01</span>" in html and "Received:</strong> <span>2026-12-02</span>" in html
 
 
 def test_laboratory_identity_policy_validation():

@@ -41,7 +41,7 @@ export function SiteShell({ children, showLanguageSwitcher = true }: { children:
           </div>
           <div><h4>{L("Platform", "المنصة")}</h4><Link href="/services">{L("Overview", "نظرة عامة")}</Link><Link href="/services/variant">SIRALOOM Germline</Link></div>
           <div><h4>{L("Laboratories", "المختبرات")}</h4><Link href="/about">{L("Deployment and governance", "النشر والحوكمة")}</Link><Link href="/pricing">{L("Plans", "الخطط")}</Link><Link href="/contact">{L("Contact", "تواصل")}</Link></div>
-          <div><h4>{L("Legal", "قانوني")}</h4><Link href="/privacy">{L("Privacy", "الخصوصية")}</Link><Link href="/terms">{L("Terms", "الشروط")}</Link><Link href="/refund-policy">{L("Refunds", "الاسترداد")}</Link></div>
+          <div><h4>{L("Legal", "قانوني")}</h4><Link href="/privacy">{L("Privacy", "الخصوصية")}</Link><Link href="/terms">{L("Terms", "الشروط")}</Link><Link href="/license-agreement">{L("License agreement", "اتفاقية الترخيص")}</Link><Link href="/refund-policy">{L("Refunds", "الاسترداد")}</Link></div>
         </div>
         <div className="sl-legal"><span>© {new Date().getFullYear()} SIRALOOM</span><span>{L("For laboratory use under the laboratory's own validation and sign-out.", "للاستخدام المختبري وفق تحقق المختبر واعتماده.")}</span></div>
       </footer>

@@ -61,7 +61,7 @@ docker image prune -af >/dev/null 2>&1 || true
 docker rmi $(docker images -q) >/dev/null 2>&1 || true
 ./siraloomctl load images/siraloom-images-{version}.tar.gz && result "PASS  offline image bundle loaded" || result "FAIL  offline image load"
 SECONDS=0
-if SIRALOOM_NONINTERACTIVE=1 INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal INSTALL_DATA_DIR=/srv/siraloom ./siraloomctl install; then
+if SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal INSTALL_DATA_DIR=/srv/siraloom ./siraloomctl install; then
   result "PASS  unattended install reached readiness in ${{SECONDS}}s"
 else
   result "FAIL  install"; docker compose ps; docker compose logs --tail=200; exit 1

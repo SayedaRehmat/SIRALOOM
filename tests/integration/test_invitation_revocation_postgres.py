@@ -72,7 +72,7 @@ def test_postgres_invitation_acceptance_and_revocation_are_mutually_exclusive(mo
                 with Session(engine) as db:
                     barrier.wait(timeout=10)
                     result = auth_api.accept_organization_invitation(
-                        auth_api.InvitationAcceptance(token=token),
+                        auth_api.InvitationAcceptance(token=token, accepted_terms="1.0"),
                         authorization="Bearer fixture-token",
                         db=db,
                     )

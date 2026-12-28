@@ -1,0 +1,182 @@
+{
+  "version": "1.0",
+  "date": "2026-12-28",
+  "title": {
+    "en": "SIRALOOM License Agreement and Terms of Use",
+    "ar": "اتفاقية ترخيص SIRALOOM وشروط الاستخدام"
+  },
+  "sections": [
+    {
+      "heading": {
+        "en": "Who agrees",
+        "ar": "من الذي يوافق"
+      },
+      "body": [
+        {
+          "en": "This agreement is between Sayeda Rehmat, Pakistan, the owner of the SIRALOOM software (\"SIRALOOM\"), and the laboratory or organization that installs or uses it. By agreeing you confirm that you have read it and that you may accept it for your laboratory. If you do not agree, do not install or use SIRALOOM and delete the package.",
+          "ar": "هذه الاتفاقية بين Sayeda Rehmat، باكستان، الجهة المالكة لبرنامج SIRALOOM (ويُشار إليها باسم «SIRALOOM»)، والمختبر أو المؤسسة التي تثبّت البرنامج أو تستخدمه. بموافقتك تؤكد أنك قرأتها وأن لك صلاحية قبولها نيابة عن مختبرك. إذا لم توافق فلا تثبّت SIRALOOM ولا تستخدمه، واحذف الحزمة."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "What the license allows",
+        "ar": "ما الذي تسمح به الرخصة"
+      },
+      "body": [
+        {
+          "en": "SIRALOOM is licensed, not sold. The license is for your laboratory only, cannot be passed on, and is valid on one server until its end date. The number of staff accounts and analyses is written in the license file. You may keep backup copies that do not run at the same time. A second running server needs its own license.",
+          "ar": "برنامج SIRALOOM مرخّص وليس مبيعًا. الرخصة لمختبرك فقط، ولا يجوز نقلها إلى غيرك، وهي صالحة على خادم واحد حتى تاريخ انتهائها. عدد حسابات الموظفين وعدد التحاليل مكتوبان في ملف الرخصة. يجوز الاحتفاظ بنسخ احتياطية لا تعمل في الوقت نفسه. ويحتاج تشغيل خادم ثانٍ إلى رخصة خاصة به."
+        },
+        {
+          "en": "You may use SIRALOOM for your own patients and for samples that other hospitals or doctors send to your laboratory. Reports that you make belong to you.",
+          "ar": "يجوز استخدام SIRALOOM لمرضاكم وللعينات التي ترسلها مستشفيات أخرى أو أطباء آخرون إلى مختبركم. والتقارير التي تعدّونها ملك لكم."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "What is not allowed",
+        "ar": "ما هو غير مسموح"
+      },
+      "body": [
+        {
+          "en": "Without written permission you may not copy the software to other servers, give, rent or sell it or its download link to others, change it, remove or get around the license check or the license line, or try to work out its source code, except where the law gives you this right and it cannot be excluded.",
+          "ar": "دون إذن كتابي لا يجوز نسخ البرنامج إلى خوادم أخرى، ولا إعطاؤه أو تأجيره أو بيعه أو مشاركة رابط تنزيله مع الآخرين، ولا تعديله، ولا إزالة فحص الرخصة أو سطر الرخصة أو الالتفاف عليهما، ولا محاولة استخراج شفرته المصدرية، إلا حيث يمنحك القانون هذا الحق ولا يمكن استبعاده."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "How analyses are counted",
+        "ar": "كيف تُحتسب التحاليل"
+      },
+      "body": [
+        {
+          "en": "Every analysis that is started counts as one, also a second analysis or a reanalysis of the same patient. A family case that is analyzed together is one analysis. An analysis that failed, was blocked or was canceled is not counted.",
+          "ar": "كل تحليل يبدأ يُحتسب تحليلًا واحدًا، بما في ذلك التحليل الثاني أو إعادة التحليل للمريض نفسه. والحالة العائلية التي تُحلَّل معًا تُحتسب تحليلًا واحدًا. ولا يُحتسب التحليل الذي فشل أو مُنع أو أُلغي."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Free trial",
+        "ar": "التجربة المجانية"
+      },
+      "body": [
+        {
+          "en": "A free trial lasts 7 days from the day the trial license is made and includes 10 analyses, unless the trial license says otherwise. Each laboratory may have one trial. It is for evaluation only and not for decisions about patients. It ends by itself and nothing is charged. To start new analyses after it, a paid license is needed.",
+          "ar": "تستمر التجربة المجانية 7 أيام من يوم إصدار رخصة التجربة وتشمل 10 تحاليل، ما لم تنص رخصة التجربة على غير ذلك. ولكل مختبر تجربة واحدة. وهي للتقييم فقط وليست لاتخاذ قرارات تخص المرضى. وتنتهي تلقائيًا دون أي رسوم. ولبدء تحاليل جديدة بعدها يلزم ترخيص مدفوع."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Payment and end of the license",
+        "ar": "الدفع وانتهاء الرخصة"
+      },
+      "body": [
+        {
+          "en": "The price is in your written offer or invoice. SIRALOOM sends the license file after the payment. A license does not renew by itself and nothing is charged automatically. The SIRALOOM Refund Policy applies. When the license ends or its analyses are used, new analyses and reanalyses cannot start. Your cases, reviews and reports stay open.",
+          "ar": "السعر مذكور في العرض المكتوب أو الفاتورة. وترسل SIRALOOM ملف الرخصة بعد الدفع. ولا تتجدد الرخصة تلقائيًا ولا يُخصم أي مبلغ تلقائيًا. وتسري سياسة الاسترداد لدى SIRALOOM. وعند انتهاء الرخصة أو استخدام كل تحاليلها لا يمكن بدء تحاليل جديدة أو إعادة تحليل. وتبقى حالاتكم ومراجعاتكم وتقاريركم متاحة."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Professional responsibility",
+        "ar": "المسؤولية المهنية"
+      },
+      "body": [
+        {
+          "en": "SIRALOOM supports the work of qualified laboratory professionals. It does not make a diagnosis and does not replace professional judgment. It is not approved as a medical device by any authority unless SIRALOOM states this in writing. Before you use it for patients, your laboratory must validate it with its own samples and follow the laws and standards that apply to you. A qualified person must check every result and approve every report.",
+          "ar": "يدعم SIRALOOM عمل المختصين المؤهلين في المختبر. وهو لا يضع تشخيصًا ولا يحل محل الحكم المهني. وليس معتمدًا جهازًا طبيًا من أي جهة ما لم تذكر SIRALOOM ذلك كتابةً. قبل استخدامه للمرضى يجب أن يتحقق مختبركم من صلاحيته بعيناته الخاصة وأن يلتزم بالقوانين والمعايير التي تسري عليه. ويجب أن يراجع شخص مؤهل كل نتيجة وأن يعتمد كل تقرير."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Your data stays with you",
+        "ar": "بياناتكم تبقى لديكم"
+      },
+      "body": [
+        {
+          "en": "The software runs on your own server. SIRALOOM has no access to your server, accounts, files, patients or reports, and the software does not send SIRALOOM any data about them. All of it belongs to your laboratory.",
+          "ar": "يعمل البرنامج على خادمكم الخاص. وليس لدى SIRALOOM أي وصول إلى خادمكم أو حساباتكم أو ملفاتكم أو مرضاكم أو تقاريركم، ولا يرسل البرنامج إلى SIRALOOM أي بيانات عنها. وكل ذلك ملك لمختبركم."
+        },
+        {
+          "en": "Your laboratory is therefore responsible for these data: consent of patients, data protection law, who has access, security of the server and backups. SIRALOOM is not responsible for data that it never receives. Do not send patient data to SIRALOOM, also not in emails, pictures or files for support.",
+          "ar": "ولذلك فإن مختبركم مسؤول عن هذه البيانات: موافقة المرضى، وقوانين حماية البيانات، ومن له حق الوصول، وأمن الخادم، والنسخ الاحتياطية. ولا تتحمل SIRALOOM المسؤولية عن بيانات لا تستلمها أبدًا. لا ترسلوا بيانات المرضى إلى SIRALOOM، ولا حتى في الرسائل أو الصور أو الملفات عند طلب الدعم."
+        },
+        {
+          "en": "When your laboratory switches on or uses functions that ask public sources, for example to download reference data or to look up publications, the software contacts those sources directly. It sends them search words such as the name of a variant or gene, never the identity of a patient.",
+          "ar": "عندما يفعّل مختبركم أو يستخدم وظائف تسأل مصادر عامة، مثل تنزيل البيانات المرجعية أو البحث عن المنشورات، يتصل البرنامج بهذه المصادر مباشرة. ويرسل إليها كلمات بحث مثل اسم متغير أو جين، ولا يرسل هوية أي مريض."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Data and programs of others",
+        "ar": "بيانات وبرامج الآخرين"
+      },
+      "body": [
+        {
+          "en": "Reference data and some programs come from others and keep their own licenses. Some sources, for example OMIM, HGMD, CADD or SpliceAI, need a license of their own for commercial use. Your laboratory is responsible for having it. The programs in the package are listed in THIRD_PARTY_NOTICES.md.",
+          "ar": "تأتي البيانات المرجعية وبعض البرامج من جهات أخرى وتحتفظ برخصها الخاصة. وتحتاج بعض المصادر، مثل OMIM أو HGMD أو CADD أو SpliceAI، إلى رخصة خاصة بها للاستخدام التجاري. ومختبركم مسؤول عن الحصول عليها. وبرامج الحزمة مذكورة في الملف THIRD_PARTY_NOTICES.md."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "What SIRALOOM promises you",
+        "ar": "بماذا تتعهد SIRALOOM لكم"
+      },
+      "body": [
+        {
+          "en": "During the license you receive the updates and support by email. The software has no hidden access for SIRALOOM. If SIRALOOM learns of a fault that can lead to a wrong result, it informs the laboratories concerned and works on a correction. The end of a license never closes your existing cases and reports.",
+          "ar": "خلال مدة الرخصة تحصلون على التحديثات والدعم عبر البريد الإلكتروني. ولا يحتوي البرنامج على أي وصول خفي لصالح SIRALOOM. وإذا علمت SIRALOOM بخطأ قد يؤدي إلى نتيجة غير صحيحة فإنها تُبلغ المختبرات المعنية وتعمل على تصحيحه. ولا يؤدي انتهاء الرخصة أبدًا إلى إغلاق حالاتكم وتقاريركم الموجودة."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Warranty and liability",
+        "ar": "الضمان والمسؤولية القانونية"
+      },
+      "body": [
+        {
+          "en": "As far as the law allows, SIRALOOM is provided as it is, without a promise that it is free of errors or fits a particular purpose. As far as the law allows, SIRALOOM is not liable for indirect damage, lost profit or lost data, and its total liability is limited to the amount you paid for the license in the 12 months before the damage. Nothing here limits liability that the law does not allow to be limited, for example for intent.",
+          "ar": "في الحدود التي يسمح بها القانون يُقدَّم SIRALOOM كما هو، دون تعهد بخلوّه من الأخطاء أو بملاءمته لغرض معين. وفي الحدود التي يسمح بها القانون لا تتحمل SIRALOOM المسؤولية عن الأضرار غير المباشرة أو الأرباح الفائتة أو البيانات المفقودة، وتقتصر مسؤوليتها الإجمالية على المبلغ الذي دفعتموه للرخصة خلال 12 شهرًا قبل الضرر. ولا يحدّ أي نص هنا من مسؤولية لا يسمح القانون بتحديدها، مثل حالة التعمد."
+        },
+        {
+          "en": "As far as the law allows, your laboratory answers for claims of patients, doctors or authorities that come from its samples, its data, its decisions, its reports or a use against this agreement.",
+          "ar": "وفي الحدود التي يسمح بها القانون يتحمل مختبركم المطالبات التي يقدمها المرضى أو الأطباء أو الجهات الرسمية والناشئة عن عيناته أو بياناته أو قراراته أو تقاريره أو عن استخدام مخالف لهذه الاتفاقية."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Breach, changes and law",
+        "ar": "المخالفة والتغييرات والقانون"
+      },
+      "body": [
+        {
+          "en": "If you seriously break this agreement, SIRALOOM may end the license and you must delete the software; you keep your records and reports. A new version of this agreement applies only after you accept it. The law of Pakistan applies, together with the mandatory law of your country. If the languages differ, the English text applies. A signed written contract between us comes before this text.",
+          "ar": "إذا خالفتم هذه الاتفاقية مخالفة جسيمة يجوز لـ SIRALOOM إنهاء الرخصة ويجب عليكم حذف البرنامج، وتحتفظون بسجلاتكم وتقاريركم. ولا تسري نسخة جديدة من هذه الاتفاقية إلا بعد قبولكم لها. ويسري قانون باكستان مع القواعد الإلزامية في بلدكم. وعند اختلاف اللغتين يُعتمد النص الإنجليزي. وإذا وُجد عقد مكتوب موقّع بيننا فإنه يقدَّم على هذا النص."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Contact",
+        "ar": "التواصل"
+      },
+      "body": [
+        {
+          "en": "siralooms@gmail.com",
+          "ar": "siralooms@gmail.com"
+        }
+      ]
+    }
+  ]
+}

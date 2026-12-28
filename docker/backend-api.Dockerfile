@@ -46,6 +46,7 @@ ENV HOME=/home/siraloom SIRALOOM_CONFIG_ROOT=/app
 
 COPY pyproject.toml uv.lock ./
 # Programs for disks, terminals and logins are removed as well: nothing here starts them.
+# Their libraries libmount1 and libblkid1 stay: the library that draws the report PDF loads them.
 # Perl of the operating system is removed after the last installation: nothing in SIRALOOM uses it, and its weaknesses go with it.
 RUN set -eux \
     && printf '%s\n' "deb [check-valid-until=no] https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT_TIMESTAMP}/ trixie main" > /etc/apt/sources.list \
@@ -67,7 +68,7 @@ RUN set -eux \
     && python -c 'import os, ssl; p=ssl.get_default_verify_paths(); expected=os.environ["SSL_CERT_FILE"]; assert p.cafile == expected, f"Python TLS CA file is {p.cafile}, expected {expected}"; assert os.path.isdir(os.environ["SSL_CERT_DIR"])' \
     && rm -rf /var/lib/apt/lists/* \
     && dpkg --purge --force-remove-essential --force-depends perl-base \
-    && dpkg --purge --force-all login mount util-linux bsdutils ncurses-bin libsmartcols1 liblastlog2-2 libmount1 libblkid1 libncursesw6 \
+    && dpkg --purge --force-all login mount util-linux bsdutils ncurses-bin libsmartcols1 liblastlog2-2 libncursesw6 \
     && python -c 'import readline, sqlite3, ssl, uuid' \
     && ! command -v perl \
     && python -c 'import hashlib, os, urllib.request; version=os.environ["UV_VERSION"]; expected=os.environ["UV_ARCHIVE_SHA256"]; url=f"https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-gnu.tar.gz"; data=urllib.request.urlopen(url, timeout=60).read(); actual=hashlib.sha256(data).hexdigest(); print("uv archive SHA-256:", actual); assert actual == expected, f"uv archive SHA-256 mismatch: {actual}"; open("/tmp/uv.tar.gz","wb").write(data)' \
@@ -87,6 +88,7 @@ RUN lock_sha_before="$(sha256sum uv.lock | cut -d ' ' -f1)" \
     && uv sync --python /usr/local/bin/python --locked --no-dev \
     && test "$lock_sha_before" = "$(sha256sum uv.lock | cut -d ' ' -f1)" \
     && python -c "import redis; import kombu.transport.redis; import backend.app.platform.license" \
+    && HOME=/tmp/pdf python -c "from weasyprint import HTML; assert HTML(string='<p>report</p>').write_pdf().startswith(b'%PDF')" && rm -rf /tmp/pdf \
     && ! command -v bcftools \
     && rm -f /usr/local/bin/uv
 

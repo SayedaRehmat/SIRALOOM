@@ -385,7 +385,7 @@ def _license_usage_checks(db) -> list[dict[str, Any]]:
         from backend.app.platform.license_limits import license_usage
 
         usage = license_usage(db)
-        for name, title in (("users", "Staff accounts of the license"), ("patients", "Patients of the license this year")):
+        for name, title in (("users", "Staff accounts of the license"), ("analyses", "Analyses of the license")):
             row = usage.get(name)
             if row:
                 nearly = row["used"] >= 0.9 * row["limit"]

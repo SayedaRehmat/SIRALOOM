@@ -28,7 +28,7 @@ code=$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$BASE/setup")
 [[ "$code" == "200" ]] && ok "web setup page served" || bad "web setup page" "HTTP $code"
 
 boot=$("${CURL[@]}" -X POST "$API/auth/local/bootstrap" -H 'Content-Type: application/json' \
-  -d "{\"organization_name\":\"Smoke Test Laboratory\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"display_name\":\"Smoke Admin\"}")
+  -d "{\"organization_name\":\"Smoke Test Laboratory\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"display_name\":\"Smoke Admin\",\"accepted_terms\":\"$(echo "$platform" | json 'd.get("terms_version")')\"}")
 [[ "$(echo "$boot" | json 'd["role"]')" == "organization_admin" ]] && ok "first laboratory and administrator created" || bad "bootstrap" "$boot"
 
 again=$("${CURL[@]}" -o /dev/null -w '%{http_code}' -X POST "$API/auth/local/bootstrap" -H 'Content-Type: application/json' \
