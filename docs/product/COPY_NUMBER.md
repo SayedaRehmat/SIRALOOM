@@ -67,6 +67,13 @@ are not assessed; the report says how many.
 | Heterozygous variants that speak against a loss | 3 or more and at least 20 % of the single-base variants inside (depth 10 and genotype quality 20 or more, outside repeated regions) | SIRALOOM |
 | Listed for a decision | touches an exon, or a region with some evidence, and is not common | SIRALOOM |
 
+## Checked against 602 families
+
+[`CNV_TRIOS_2026-12-28.md`](../validation/CNV_TRIOS_2026-12-28.md): in 602 whole families **90.2% of a child's calls are in a
+parent**, and of the 35.2 calls per child that SIRALOOM puts in front of a person only a tenth are in neither. The exception
+is large changes: **of 171 calls of a million bases or more, only 15 are in a parent**, and 156 come from 17 noisy samples.
+Look at the sample before the call, and confirm every large change.
+
 ## Limits
 
 - **gnomAD-SV is needed in practice.** With 400 public genomes of the DRAGEN re-analysis, 34.7 calls per person reach a reviewer without it, and

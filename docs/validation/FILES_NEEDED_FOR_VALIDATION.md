@@ -24,6 +24,7 @@ machine and **your** caller have produced its file.
 | What | How many | Where from |
 |---|---|---|
 | Patients with a known pathogenic deletion or duplication, confirmed by microarray or MLPA | **20**, different sizes: one exon, one gene, several genes, a whole arm | Your archive |
+| | **Free, and you already own it:** `scripts/validation/cnv_trios.py` counts how many of a child's calls are in neither parent. On 602 public families 90.2% are inherited, but **of 171 calls of a million bases or more only 15 are**, and they gather in 17 noisy samples ([`CNV_TRIOS_2026-12-28.md`](CNV_TRIOS_2026-12-28.md)) | |
 | Patients with a normal microarray | **10** | Your archive |
 | GIAB HG002 | 1 | Public |
 
