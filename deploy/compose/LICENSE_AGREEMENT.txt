@@ -4,9 +4,10 @@ SIRALOOM License Agreement and Terms of Use
 ===========================================
 
 1. Who agrees
-This agreement is between SIRALOOM and the laboratory or organization that installs or uses the
-software. By agreeing you confirm that you have read it and that you may accept it for your
-laboratory. If you do not agree, do not install or use SIRALOOM and delete the package.
+This agreement is between Sayeda Rehmat, Pakistan, the owner of the SIRALOOM software
+("SIRALOOM"), and the laboratory or organization that installs or uses it. By agreeing you
+confirm that you have read it and that you may accept it for your laboratory. If you do not
+agree, do not install or use SIRALOOM and delete the package.
 
 2. What the license allows
 SIRALOOM is licensed, not sold. The license is for your laboratory only, cannot be passed on,
@@ -69,9 +70,9 @@ law does not allow to be limited, for example for intent.
 11. Breach, changes and law
 If you seriously break this agreement, SIRALOOM may end the license and you must delete the
 software; you keep your records and reports. A new version of this agreement applies only after
-you accept it. The law of the country where SIRALOOM is established applies, together with the
-mandatory law of your country. If the languages differ, the English text applies. A signed
-written contract between us comes before this text.
+you accept it. The law of Pakistan applies, together with the mandatory law of your country. If
+the languages differ, the English text applies. A signed written contract between us comes
+before this text.
 
 12. Contact
 siralooms@gmail.com
@@ -81,9 +82,9 @@ siralooms@gmail.com
 ======================================
 
 1. من الذي يوافق
-هذه الاتفاقية بين SIRALOOM والمختبر أو المؤسسة التي تثبّت البرنامج أو تستخدمه. بموافقتك تؤكد أنك
-قرأتها وأن لك صلاحية قبولها نيابة عن مختبرك. إذا لم توافق فلا تثبّت SIRALOOM ولا تستخدمه، واحذف
-الحزمة.
+هذه الاتفاقية بين Sayeda Rehmat، باكستان، الجهة المالكة لبرنامج SIRALOOM (ويُشار إليها باسم
+«SIRALOOM»)، والمختبر أو المؤسسة التي تثبّت البرنامج أو تستخدمه. بموافقتك تؤكد أنك قرأتها وأن لك
+صلاحية قبولها نيابة عن مختبرك. إذا لم توافق فلا تثبّت SIRALOOM ولا تستخدمه، واحذف الحزمة.
 
 2. ما الذي تسمح به الرخصة
 برنامج SIRALOOM مرخّص وليس مبيعًا. الرخصة لمختبرك فقط، ولا يجوز نقلها إلى غيرك، وهي صالحة على
@@ -140,8 +141,8 @@ OMIM أو HGMD أو CADD أو SpliceAI، إلى رخصة خاصة بها للا�
 11. المخالفة والتغييرات والقانون
 إذا خالفتم هذه الاتفاقية مخالفة جسيمة يجوز لـ SIRALOOM إنهاء الرخصة ويجب عليكم حذف البرنامج،
 وتحتفظون بسجلاتكم وتقاريركم. ولا تسري نسخة جديدة من هذه الاتفاقية إلا بعد قبولكم لها. ويسري
-قانون البلد الذي تأسست فيه SIRALOOM مع القواعد الإلزامية في بلدكم. وعند اختلاف اللغتين يُعتمد
-النص الإنجليزي. وإذا وُجد عقد مكتوب موقّع بيننا فإنه يقدَّم على هذا النص.
+قانون باكستان مع القواعد الإلزامية في بلدكم. وعند اختلاف اللغتين يُعتمد النص الإنجليزي. وإذا
+وُجد عقد مكتوب موقّع بيننا فإنه يقدَّم على هذا النص.
 
 12. التواصل
 siralooms@gmail.com
