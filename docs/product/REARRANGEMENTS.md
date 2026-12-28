@@ -57,6 +57,8 @@ There is no point system for these changes: the ACMG/ClinGen standard of 2020 (R
 
 ## Limits
 
+- **gnomAD-SV is needed in practice.** With 51 public genomes of the DRAGEN re-analysis, without it 13.6 changes per person would be shown
+  ([`PUBLIC_GENOMES_2026-12-28.md`](../validation/PUBLIC_GENOMES_2026-12-28.md)). A translocation that breaks no gene is therefore only counted while no population source is installed.
 - **Not tried with a file of a real patient.** Counted with gnomAD and compared with ClinVar:
   [`REARRANGEMENT_POPULATION_2026-12-27.md`](../validation/REARRANGEMENT_POPULATION_2026-12-27.md).
 - Short reads miss many inversions and translocations, because their ends often lie in repeated DNA. The inversions of *F8* that cause many

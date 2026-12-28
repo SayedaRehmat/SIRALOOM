@@ -71,6 +71,9 @@ Parlar et al. 2023, [PMID 36598340](https://pubmed.ncbi.nlm.nih.gov/36598340/). 
 
 ## Limits
 
+- Tried with 3,202 public genomes of the DRAGEN re-analysis ([`PUBLIC_GENOMES_2026-12-28.md`](../validation/PUBLIC_GENOMES_2026-12-28.md)): all read; SMN1, alpha-globin, CYP21A2 and GBA1 are as frequent as
+  published. No patient with a known result was tried, and PMS2 was not in these files.
+
 - **Not tried with a file of a real patient.** The files in the tests follow the documentation of the three programs.
 - About 5 % of patients with SMA have one lost copy and a small variant in the other. That variant is not part of this result. With one
   copy the page says so; it is not linked automatically with an SNV/indel finding.

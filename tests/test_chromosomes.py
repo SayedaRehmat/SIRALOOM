@@ -107,6 +107,13 @@ def test_x_and_y_are_not_read_when_nobody_ordered_them():
         assert _short(data, "MALE", False) == ([ALL, ("Chromosomes X and Y", "not read", "NOT_READ")], [])
 
 
+def test_a_small_shift_that_the_caller_calls_unreliable_is_noise():
+    """HG00142 of the 1000 Genomes Project has a Y at 0.92 marked LowQual; all such calls of DRAGEN in 3,202 genomes are below 10%."""
+    assert _short(_vcf("XY", cY=0.923897, low=("Y",)), "MALE") == ([ALL, ("Chromosomes X and Y", "46,XY", "NORMAL")], [])
+    assert _short(_vcf(cX=0.95, c19=1.06, low=("X", "19")), "FEMALE") == ([ALL, ("Chromosomes X and Y", "46,XX", "NORMAL")], [])
+    assert _short(_vcf(cX=0.7, low=("X",)), "FEMALE")[1][0][2] == "VUS"
+
+
 def test_many_changes_point_to_the_sample():
     statements, findings = _short(_vcf(c21=1.5, c18=1.5, c3=1.1))
     assert {f[2] for f in findings} == {"VUS"} and statements[-2][2] == "UNSETTLED"

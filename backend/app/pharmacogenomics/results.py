@@ -11,7 +11,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from backend.app.pharmacogenomics.cpic import GENES, HLA_ALLELES
+from backend.app.pharmacogenomics.cpic import GENES, HLA_ALLELES, can_matter
 
 FORM = "siraloom_pharmacogenomic_result"
 ONE_CHROMOSOME = {"MT-RNR1"}
@@ -71,25 +71,31 @@ def genotype(gene: str, text: str) -> list[list[str]]:
     return options
 
 
+def _called(value) -> bool:
+    """DRAGEN writes ``./.``, ``.`` or ``None`` when it found no genotype."""
+    return bool(value) and re.fullmatch(r"[./]+|none", str(value).strip(), re.IGNORECASE) is None
+
+
 def _dragen(data: dict, genes: set[str]) -> PgxResult:
     if not isinstance(data, dict) or not {"locusAnnotations", "cyp2d6", "cyp2b6", "hla"} & set(data):
         raise PgxResultError("This file is not known, or it has no result for the chosen genes. SIRALOOM reads DRAGEN targeted.json and .hla.tsv, and the tables of PharmCAT")
     calls: dict[str, Call] = {}
     try:
         for row in data.get("locusAnnotations") or []:
-            if row["gene"] in genes and row.get("genotype"):
+            if row["gene"] in genes and _called(row.get("genotype")):
                 call = Call(genotype(row["gene"], str(row["genotype"])), phenotype=row.get("phenotypeDatabaseAnnotation"))
-                if row.get("missingVariantSites"):
-                    call.doubts.append(f"{len(row['missingVariantSites'])} place(s) of this gene could not be read and were taken as normal")
+                missed = [n for place in row.get("missingVariantSites") or [] for n in can_matter(row["gene"], str(place.get("alleleIds") or "?"))]
+                if missed:
+                    call.doubts.append(f"Places of this gene could not be read and were taken as normal. These alleles can be missed: {', '.join(dict.fromkeys(missed))}")
                 calls[row["gene"]] = call
         for name in ("cyp2d6", "cyp2b6"):
             row, gene = data.get(name) or {}, name.upper()
-            if gene in genes and row.get("genotype"):
+            if gene in genes and _called(row.get("genotype")):
                 calls[gene] = Call(genotype(gene, str(row["genotype"])), phenotype=row.get("phenotypeDatabaseAnnotation"))
                 if row.get("genotypeFilter") not in (None, "PASS", "More_than_one_possible_genotype"):
                     calls[gene].doubts.append(f"The caller marked this result as unreliable ({row['genotypeFilter']})")
         for row in (data.get("hla") or {}).get("calls") or []:
-            if row["gene"] in genes and row.get("genotype"):
+            if row["gene"] in genes and _called(row.get("genotype")):
                 calls[row["gene"]] = Call(genotype(row["gene"], str(row["genotype"])))
     except (KeyError, TypeError, AttributeError) as exc:
         raise PgxResultError("The file is damaged") from exc

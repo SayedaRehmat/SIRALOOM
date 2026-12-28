@@ -34,7 +34,7 @@ def _names(gene: str) -> dict[str, str]:
     for name in data()["genes"][gene]["alleles"]:
         spellings = {name}
         if gene == "G6PD":
-            spellings |= set(re.split(r", ?", name))
+            spellings |= set(re.split(r", ?", name)) | ({"B (wildtype)"} if name == "B (reference)" else set())
         inside = re.fullmatch(r"(.+?) \((.+)\)", name)
         if inside and gene == "DPYD":
             spellings |= {inside[1], inside[2]}
@@ -50,7 +50,8 @@ def _names(gene: str) -> dict[str, str]:
 
 
 def _plain(name: str) -> str:
-    return re.sub(r"\s+", "", name).lower().replace("≥", ">=")
+    """DRAGEN writes the names of the tables without spaces and commas (``KalyanKeralaJamnaga``), and joins two changes with a plus."""
+    return re.sub(r"[\s,\u201a]+|\+(?=c\.)", "", name).lower().replace("≥", ">=")
 
 
 def names(gene: str) -> list[str]:
@@ -68,6 +69,12 @@ def allele(gene: str, name: str) -> tuple[str | None, str | None] | None:
         function, value = data()["genes"][gene]["alleles"][known]
         return function, value
     return _several_copies(name) if gene == "CYP2D6" else None
+
+
+def can_matter(gene: str, names_of_place: str) -> list[str]:
+    """Alleles of a place that could not be read, without those that CPIC calls normal or does not judge."""
+    harmless = ("normal", "uncertain", "unknown", "iv/normal")
+    return [n for n in names_of_place.split(",") if not str((allele(gene, n) or ("",))[0] or "").lower().startswith(harmless)]
 
 
 def _several_copies(name: str) -> tuple[str | None, str | None] | None:

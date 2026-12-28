@@ -64,6 +64,12 @@ logo must not be used in advertising without permission.
 - This checks the lookup, not a caller and not a patient. **No file of a real patient was tried**; the files in the tests follow the documentation of
   DRAGEN and PharmCAT.
 
+## On 3,202 public genomes
+
+[`PUBLIC_GENOMES_2026-12-28.md`](../validation/PUBLIC_GENOMES_2026-12-28.md): every file was read; 18 medicines with special advice per person. The four HLA alleles agree with a second
+typing of the project in 10,251 of 10,272 answers. **NAT2 and UGT1A1 of DRAGEN are of little use** with CPIC's list: their allele names differ, or
+two genotypes stay possible, so no advice is given for 2,853 and 1,220 people.
+
 ## Limits
 
 - A rare allele that the method does not look for is reported as normal by the caller. For DPYD and NUDT15 this can be dangerous.

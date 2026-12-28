@@ -25,7 +25,7 @@ def _dragen(sample="S1", missing=(), **genotypes) -> bytes:
     """The layout of Illumina's documentation of DRAGEN 4.5."""
     names = {k.replace("_", "-"): v for k, v in genotypes.items()}
     data = {"genomeBuild": "hg38", "softwareVersion": "4.5.4", "sampleId": sample, "locusAnnotations": [
-        {"gene": g, "genotype": v, "genotypeQuality": 43, "phenotypeDatabaseAnnotation": None, "missingVariantSites": [{"id": "x"}] if g in missing else []}
+        {"gene": g, "genotype": v, "genotypeQuality": 43, "phenotypeDatabaseAnnotation": None, "missingVariantSites": [{"id": "x", "alleleIds": "?"}] if g in missing else []}
         for g, v in names.items() if g not in {"CYP2D6", "HLA-A", "HLA-B"}]}
     if "CYP2D6" in names:
         data["cyp2d6"] = {"totalCopyNumber": 4, "genotype": names["CYP2D6"], "genotypeFilter": "PASS", "genotypeQuality": 150, "phenotypeDatabaseAnnotation": None}
@@ -97,6 +97,32 @@ def test_a_doubtful_result_never_means_the_usual_dose(data, gene, medicine, text
 def test_a_warning_stays_when_the_result_is_doubtful():
     found = _read(_dragen(DPYD="Reference/c.1905+1G>A (*2A)", missing=("DPYD",)), "DPYD")
     assert "Reduce starting dose by 50%" in _advice(found, "fluorouracil") and found["uncertain"] == []
+
+
+def test_names_as_dragen_writes_them_in_real_files():
+    """Found with 3,202 public genomes (DRAGEN 4.4.7): the names have no spaces and commas, and "./." is no genotype."""
+    found = _read(_dragen(DPYD="c.85T>C(*9A)/c.1129-5923C>G+c.1236G>A(HapB3)", G6PD="Kalyan-KeralaJamnagaRohini", ABCG2="rs2231142reference(G)/rs2231142variant(T)", MT_RNR1="Reference"),
+                  "DPYD", "G6PD", "ABCG2", "MT-RNR1", sex="MALE")
+    assert [g["text"][0] for g in found["genes"]] == ["Intermediate Metabolizer, activity score 1.5", "Decreased Function", "Deficient", "Normal risk of aminoglycoside-induced hearing loss".replace("N", "n", 1)]
+    assert _read(_dragen(G6PD="B(wildtype)/B(wildtype)"), "G6PD")["genes"][0]["text"] == ["Normal"]
+    empty = _read(_dragen(CYP2C19="*1/*1", DPYD="./.", MT_RNR1=".", CYP2D6="None"), "CYP2C19", "DPYD", "MT-RNR1", "CYP2D6")
+    assert [g["category"] for g in empty["genes"]] == ["USUAL", "NO_RESULT", "NO_RESULT", "NO_RESULT"] and "fluorouracil" in empty["uncertain"]
+
+
+def test_a_place_that_could_not_be_read_counts_only_when_an_allele_can_matter():
+    data = json.loads(_dragen(NUDT15="*1/*1", SLCO1B1="*1/*1", missing=("NUDT15", "SLCO1B1")))
+    for row, names in zip(data["locusAnnotations"], ("*12", "*45,*46")):       # uncertain function; no function
+        row["missingVariantSites"] = [{"id": "x", "alleleIds": names}]
+    first, second = _read(json.dumps(data).encode(), "NUDT15", "SLCO1B1")["genes"]
+    assert first["category"] == "USUAL" and second["doubtful"] and "can be missed: *45" in second["text"][1]
+
+
+def test_two_possible_results_that_both_change_medicines():
+    """A frequent case: TPMT *1/*3A and *3B/*3C look the same without the phase."""
+    found = _read(_dragen(TPMT="*3A/*1;*3B/*3C", CYP2C19="*1/*2;*1/*1"), "TPMT", "CYP2C19")
+    tpmt = " ".join(found["genes"][1]["text"])
+    assert "Possible results: Intermediate Metabolizer; Poor Metabolizer" in tpmt and "do not use the usual dose" in tpmt and "azathioprine" in found["uncertain"]
+    assert "do not use the usual dose" not in " ".join(found["genes"][0]["text"])
 
 
 def test_several_genotypes_with_one_meaning_are_a_result():

@@ -130,6 +130,10 @@ def is_reciprocal(call: Rearrangement) -> bool:
 def evaluate(call: Rearrangement, *, genes: GeneModel, dosage: DosageMap, panel: set[str] | None = None, population=None) -> Result:
     """``population``: asked only for a change that would otherwise be shown to a person."""
     broken = broken_genes(call, genes, dosage)
+    # A translocation that breaks no gene matters only when it is real and rare: in 12 public genomes the caller gave about 6 of them per person
+    # (docs/validation/REARRANGEMENT_POPULATION_2026-12-27.md). Without a population source nothing can tell them apart, so they are only counted.
+    if not broken and is_reciprocal(call) and population is None:
+        return Result(call, broken, NO_GENE)
     established = known_at(call.chromosome, call.position) if call.kind == INSERTION else None
     if established is not None and call.element not in {established.element, "ME", None}:
         established = None

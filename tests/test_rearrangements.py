@@ -88,7 +88,7 @@ def _call(kind, position, other_position, *, chromosome="1", other=None, both=Tr
     (_call(INVERSION, 5080, 900000), "CANDIDATE", [("HI1", "exon 5", 0.0445)], "VUS"),                      # only the end of the protein
     (_call(INVERSION_JUNCTION, 2500, 900000, both=False), "CANDIDATE", [("HI1", "intron 2", 0.6659)], "VUS"),
     (_call(TRANSLOCATION, 2500, 1150, other="2"), "CANDIDATE", [("HI1", "intron 2", 0.6659), ("PLAIN", "exon 1", 0.5)], "LIKELY_PATHOGENIC"),
-    (_call(TRANSLOCATION, 800000, 900000, other="2"), "CANDIDATE", [], "VUS"), (_call(TRANSLOCATION, 800000, 900000, other="2", both=False), "NO_GENE", [], None),
+    (_call(TRANSLOCATION, 800000, 900000, other="2"), "NO_GENE", [], None),      # without a population source a translocation without a gene is only counted (_call(TRANSLOCATION, 800000, 900000, other="2", both=False), "NO_GENE", [], None),
     (_call(TRANSLOCATION, 800000, 1150, other="2", both=False), "GENE_WITHOUT_EVIDENCE", [("PLAIN", "exon 1", 0.5)], None),
     (_call(TRANSLOCATION, 800000, 1150, other="2"), "CANDIDATE", [("PLAIN", "exon 1", 0.5)], "VUS"),
     (_call(TRANSLOCATION, 800000, 5150, other="2", both=False), "CANDIDATE", [("REC", "exon 1", 0.5)], "VUS"),
@@ -96,6 +96,15 @@ def _call(kind, position, other_position, *, chromosome="1", other=None, both=Tr
 def test_which_genes_break_and_what_is_proposed(sources, call, reason, genes, proposed):
     result = evaluate(call, **sources)
     assert (result.reason, [(g.gene, g.place, g.share) for g in result.genes], result.proposed) == (reason, genes, proposed)
+
+
+def test_a_translocation_without_a_gene_needs_a_population_source(sources):
+    """In 12 public genomes DRAGEN gave about 6 of these per person; nearly all are errors or common."""
+    call = _call(TRANSLOCATION, 800000, 900000, other="2")
+    assert evaluate(call, **sources).reason == "NO_GENE"
+    found = evaluate(call, **sources, population=lambda _c: None)
+    assert (found.reason, found.proposed) == ("CANDIDATE", "VUS") and "Both junctions" in " ".join(found.text)
+    assert evaluate(call, **sources, population=lambda _c: PopulationBreak("x", 0.02, 5, 1000)).reason == "COMMON"
 
 
 def test_population_and_panel(sources):

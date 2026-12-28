@@ -54,6 +54,9 @@ CC BY 4.0. SIRALOOM keeps a part of the fields (`backend/app/repeats/loci.json`,
 
 ## Limits
 
+- Tried with 51 public genomes of the DRAGEN re-analysis of the 1000 Genomes Project ([`PUBLIC_GENOMES_2026-12-28.md`](../validation/PUBLIC_GENOMES_2026-12-28.md)): all files read, 0.16 lengths to decide on
+  per person. No patient with a known expansion was tried.
+
 - **Not tried with a file of a patient with a known expansion.** How often a person must decide was counted with
   19,241 people of gnomAD: [`REPEAT_POPULATION_2026-12-27.md`](../validation/REPEAT_POPULATION_2026-12-27.md).
 - Short reads often give no reliable length, for example for FMR1. **Fragile X is not excluded by a genome with short reads.**

@@ -69,6 +69,8 @@ are not assessed; the report says how many.
 
 ## Limits
 
+- **gnomAD-SV is needed in practice.** With 400 public genomes of the DRAGEN re-analysis, 34.7 calls per person reach a reviewer without it, and
+  74 of 400 people have a call that the points alone make pathogenic ([`PUBLIC_GENOMES_2026-12-28.md`](../validation/PUBLIC_GENOMES_2026-12-28.md)).
 - GRCh38 only. A call that the caller marks as mosaic (`MOSAIC` in the VCF, for example DRAGEN's cytogenomics mode) is shown with a warning and without a zygosity;
   the points stay those of a change in all cells. Missing and additional whole chromosomes have an analysis of their own ([`CHROMOSOMES.md`](CHROMOSOMES.md)). Inversions and translocations have an analysis of their own (`REARRANGEMENTS.md`).
 - MANE has no transcript for a few genes, *SHANK3* among them. Then the position given by ClinGen is used, and a partial

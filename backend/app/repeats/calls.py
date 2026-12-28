@@ -73,6 +73,12 @@ def _trgt(values: dict[str, str], wanted: list[int], motifs: int) -> tuple[Allel
     return tuple(sorted(alleles, key=lambda a: a.repeats))
 
 
+def _named(info: dict, locus: Locus) -> bool:
+    """A record that carries the name of the locus, not only its place."""
+    names = {str(info.get(key) or "").upper() for key in ("VARID", "REPID", "TRID")}
+    return bool(names & {locus.id.upper(), locus.gene.upper(), *(part.upper() for part in locus.id.split("_"))})
+
+
 def read_calls(path: str | Path, *, sample: str, left_out: Counter, genes: set[str] | None = None) -> list[RepeatCall]:
     """``genes``: only loci of these genes are read; of the others nothing but their number is kept."""
     column, found, repeats, other_genes = None, {}, 0, set()
@@ -113,13 +119,16 @@ def read_calls(path: str | Path, *, sample: str, left_out: Counter, genes: set[s
             wanted = wanted or [i for i, m in enumerate(motifs) if any(same_motif(m, r) for r in (*locus.reference_motifs, *locus.motifs))]
             alleles = _trgt(values, wanted, len(motifs)) if "MOTIFS" in info else _expansion_hunter(values)
             call = RepeatCall(locus, alleles, motifs[wanted[0]], known, fields[6] if fields[6] not in {"", "."} else "PASS")
-            before = found.get(locus.id)
-            if before is None or (bool(alleles), known) > (bool(before.alleles), before.motif_known):
-                found[locus.id] = call
-            elif bool(alleles) and before.alleles != alleles and before.motif_known == known:
+            # A caller's catalog can hold the named locus and, beside it, a record named after its place only (DRAGEN: MARCHF6 and
+            # chr5_10356348_10356408). The named one is the one the ranges of STRchive are for.
+            rank = (bool(alleles), known, _named(info, locus), -abs(start - locus.start) - abs(end - locus.end))
+            before, before_rank = found.get(locus.id, (None, None))
+            if before is None or rank > before_rank:
+                found[locus.id] = (call, rank)
+            elif bool(alleles) and before.alleles != alleles and rank == before_rank:
                 raise RepeatFileError(f"The file has two different results for {locus.gene}")
     if not repeats:
         raise RepeatFileError("The file has no repeat calls. SIRALOOM reads the VCF of ExpansionHunter, DRAGEN and TRGT")
     if other_genes:
         left_out["NOT_ASKED_FOR"] = len(other_genes)
-    return sorted(found.values(), key=lambda c: (c.locus.gene, c.locus.id))
+    return sorted((call for call, _rank in found.values()), key=lambda c: (c.locus.gene, c.locus.id))

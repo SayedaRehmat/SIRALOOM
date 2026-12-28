@@ -56,7 +56,8 @@ loss of Y [doi:10.1038/ng.2966](https://doi.org/10.1038/ng.2966); X and Y in gen
 
 ## Limits
 
-- **Not tried with a file of a real patient.** The files in the tests follow the documentation of
+- Tried with the ploidy files of 3,202 public genomes ([`PUBLIC_GENOMES_2026-12-28.md`](../validation/PUBLIC_GENOMES_2026-12-28.md)): all read, one result in 69 names a changed chromosome.
+- **Not tried with a file of a patient with a known karyotype.** The files in the tests follow the documentation of
   [DRAGEN](https://help.dragen.illumina.com/dragen-v4.5/product-guides/dragen-v4.5/dragen-dna-pipeline/ploidy-calling/ploidy-caller.md) and GATK.
 - The depth is an average. 45,X and 47,XXX in equal parts look like 46,XX. The shown share assumes the simplest mixture.
 - **A normal result in blood does not exclude a mosaic change.** In prenatal cases of rare mosaic trisomies, the additional chromosome was found

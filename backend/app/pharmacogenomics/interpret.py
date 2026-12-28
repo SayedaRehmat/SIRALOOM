@@ -54,6 +54,12 @@ def _gene(gene: str, call: Call | None, sex: str | None) -> GeneStatement:
         answers.add(_answer(gene, option, sex, text))
     if len(call.options) > 1:
         text.append("The caller could not decide between several genotypes" + ("; all of them mean the same" if len(answers) == 1 and None not in answers else ""))
+    if len(answers) > 1 and None not in answers:
+        known = [a for a in answers if a is not None]
+        keys = [p if cpic.method(gene) != "ACTIVITY_SCORE" else s or "n/a" for p, s in known]
+        text.append(f"Possible results: {'; '.join(sorted({p for p, _s in known}))}")
+        if not any(_is_usual(gene, k) for k in keys) and not any(p == "Indeterminate" for p, _s in known):
+            text.append("None of them is the usual result: do not use the usual dose before it is clear")
     if len(answers) != 1 or None in answers:
         return GeneStatement(gene, shown, UNSETTLED, [*dict.fromkeys(text), "The effect could not be determined"], [NO_RESULT], True)
     phenotype, score = answers.pop()
@@ -61,7 +67,7 @@ def _gene(gene: str, call: Call | None, sex: str | None) -> GeneStatement:
     if call.phenotype and _differs(call.phenotype, phenotype):
         text.append(f"The caller names another result: {call.phenotype}. Its list of alleles may be older or newer than the one of CPIC used here")
     key = phenotype if cpic.method(gene) != "ACTIVITY_SCORE" else score or "n/a"
-    uncertain = phenotype == "Indeterminate"
+    uncertain = phenotype == "Indeterminate" or phenotype.startswith("uncertain risk")
     if uncertain:
         text.append("An allele of uncertain or unknown effect was found")
     doubtful = bool(text) and not (len(call.options) > 1 and len(text) == 1)
@@ -99,7 +105,7 @@ def _differs(caller: str, phenotype: str) -> bool:
     def plain(value: str) -> str:
         return re.sub(r"\b(likely|possible|possibly)\b|[^a-z]", "", value.lower().replace("metaboliser", "metabolizer"))
 
-    return caller.lower() not in {"n/a", "no result", "none", ""} and plain(caller) != plain(phenotype)
+    return caller.lower() not in {"n/a", "no result", "none", "", "indeterminate"} and plain(caller) != plain(phenotype)
 
 
 def _advice_for_people(gene: str, phenotype: str) -> list[str]:

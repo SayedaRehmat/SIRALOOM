@@ -20,6 +20,8 @@ KARYOTYPES = {"46,XX": (2, 0), "46,XY": (1, 1), "45,X": (1, 0), "47,XXX": (3, 0)
 MAX_TEXT = 20 * 1024 * 1024
 # SIRALOOM's choice: how far a copy number must be from the normal one, when the file itself does not say what is changed.
 GENOME, EXOME = 0.3, 0.7
+# A call that DRAGEN marks as unreliable, with a smaller shift of the depth, is noise: so were all 294 such calls in 3,202 public genomes.
+NOISE = 0.1
 
 
 class ChromosomeResultError(ValueError):
@@ -137,9 +139,13 @@ def _ploidy_vcf(text: str) -> Counts:
             continue
         depth = dict(zip(fields[8].split(":"), fields[9].split(":"))).get("NDC")
         usual = 2 if name in AUTOSOMES else normal.count(name)
-        copies[name] = _number(depth, f"chromosome {name}") * usual
+        ratio = _number(depth, f"chromosome {name}")
+        copies[name] = ratio * usual
         if fields[4] in {"<DUP>", "<DEL>"}:
-            (changed if fields[6] in {"PASS", "."} else unreliable).add(name)
+            if fields[6] in {"PASS", "."}:
+                changed.add(name)
+            elif abs(ratio - 1) >= NOISE:
+                unreliable.add(name)
     _complete(copies)
     if "X" not in copies or (normal == "XY" and "Y" not in copies):
         raise ChromosomeResultError("The file has no result for these chromosomes: X, Y")

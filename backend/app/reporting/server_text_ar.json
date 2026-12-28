@@ -1869,8 +1869,24 @@
    "{1}، درجة النشاط $2"
   ],
   [
-   "^(\\d+) place\\(s\\) of this gene could not be read and were taken as normal$",
-   "تعذرت قراءة $1 من مواضع هذا الجين واعتُبرت طبيعية"
+   "^Places of this gene could not be read and were taken as normal\\. These alleles can be missed: (.+)$",
+   "تعذرت قراءة مواضع من هذا الجين واعتُبرت طبيعية. قد تفوت هذه الأليلات: $1"
+  ],
+  [
+   "^Possible results: ([^;]+); ([^;]+); ([^;]+)$",
+   "النتائج الممكنة: {1}؛ {2}؛ {3}"
+  ],
+  [
+   "^Possible results: ([^;]+); ([^;]+)$",
+   "النتائج الممكنة: {1}؛ {2}"
+  ],
+  [
+   "^Possible results: (.+)$",
+   "النتائج الممكنة: {1}"
+  ],
+  [
+   "^None of them is the usual result: do not use the usual dose before it is clear$",
+   "ليست أي منها النتيجة المعتادة: لا تستخدم الجرعة المعتادة قبل أن يتضح الأمر"
   ],
   [
    "^Places of this gene are missing in the file of the caller$",
