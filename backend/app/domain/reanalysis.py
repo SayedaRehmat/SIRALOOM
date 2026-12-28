@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -685,6 +685,14 @@ def _copy_rows(db: Session, parent_id: UUID, child_id: UUID, earliest: str) -> N
     db.flush()
 
 
+def _given_up(db: Session, child: Analysis, change_event_id: UUID | None) -> bool:
+    """A canceled reanalysis, or one that failed with older data than the change now asked for, must not block the next one."""
+    if str(child.status) == "CANCELLED":
+        return True
+    return str(child.status) == "FAILED" and change_event_id is not None and db.scalar(select(ReanalysisCandidate.id).where(
+        ReanalysisCandidate.child_analysis_id == child.id, ReanalysisCandidate.change_event_id == change_event_id)) is None
+
+
 def create_reanalysis(db: Session, *, parent: Analysis, trigger_type: str, requested_by: UUID, reason: str, change_event_id: UUID | None = None, affected_step: str | None = None) -> tuple[Analysis, ReanalysisCandidate | None]:
     if parent.status != "SUCCEEDED":
         raise ValueError("Only a successfully completed analysis can be reanalyzed.")
@@ -693,8 +701,13 @@ def create_reanalysis(db: Session, *, parent: Analysis, trigger_type: str, reque
     execution_start_step, forced_replay_reason = _effective_reanalysis_start_step(
         db, parent, earliest, profile_bound=profile_bound
     )
-    next_version = (parent.analysis_version or 1) + 1
-    duplicate = db.scalar(select(Analysis).where(Analysis.case_id == parent.case_id, Analysis.parent_analysis_id == parent.id, Analysis.analysis_version == next_version))
+    duplicate = db.scalar(select(Analysis).where(Analysis.case_id == parent.case_id, Analysis.parent_analysis_id == parent.id)
+                          .order_by(Analysis.analysis_version.desc()).limit(1))
+    if duplicate is not None and _given_up(db, duplicate, change_event_id):
+        duplicate = None
+    # A canceled analysis keeps its number, so the next one is counted from the newest analysis of this line.
+    next_version = 1 + max(parent.analysis_version or 1, db.scalar(select(func.max(Analysis.analysis_version)).where(
+        Analysis.case_id == parent.case_id, Analysis.parent_analysis_id == parent.id)) or 0)
     if duplicate:
         candidate = db.scalar(select(ReanalysisCandidate).where(ReanalysisCandidate.child_analysis_id == duplicate.id)) if change_event_id else None
         return duplicate, candidate

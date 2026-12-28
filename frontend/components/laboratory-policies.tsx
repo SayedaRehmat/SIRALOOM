@@ -96,9 +96,10 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
     try {
       const parsed = JSON.parse(await file.text());
       const genes = Array.isArray(parsed?.genes) ? parsed.genes : [];
+      if (!genes.length) { setMessage(t("settings.fileNotRead")); return; }
       setGeneCriteria(genes);
       setMessage(t("policies.lofLoaded").replace("{count}", String(genes.length)));
-    } catch { setMessage(t("specs.invalidJson")); }
+    } catch { setMessage(t("settings.fileNotRead")); }
   }
   const [newLof, setNewLof] = useState({ gene: "", basis: "", reference: "" });
   // Adding one gene keeps the approved list; the director still approves the new version below.
@@ -123,7 +124,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
       if (!genes.length) { setMessage(t("policies.lofNone")); return; }
       setLofGenes(genes);
       setMessage(t("policies.lofLoaded").replace("{count}", String(genes.length)));
-    } catch { setMessage(t("specs.invalidJson")); }
+    } catch { setMessage(t("settings.fileNotRead")); }
   }
   useEffect(() => {
     if (!identityPolicy) return;

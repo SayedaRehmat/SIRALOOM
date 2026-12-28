@@ -4,7 +4,7 @@ import re
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.app.auth.authorization import require_role
@@ -18,7 +18,7 @@ from backend.app.domain.storage_profiles import (
     list_deployment_storage_targets,
     register_storage_profile,
 )
-from backend.app.infrastructure.db.models import OrganizationStorageProfile
+from backend.app.infrastructure.db.models import Artifact, Case, OrganizationStorageProfile
 from backend.app.infrastructure.db.session import get_db
 
 router = APIRouter(prefix="/storage", tags=["storage"])
@@ -61,10 +61,12 @@ def storage_capacity(
         )
     except StorageProfileError as exc:
         raise HTTPException(status_code=503, detail="Organization artifact storage is unavailable") from exc
-    return inspect_deployment_capacity(
+    kept = db.scalar(select(func.coalesce(func.sum(Artifact.size_bytes), 0)).join(Case, Case.id == Artifact.case_id)
+                     .where(Case.organization_id == principal.organization_id))
+    return {**inspect_deployment_capacity(
         artifact_root=(target if backend == "LOCAL_FILESYSTEM" else None),
         artifact_backend_type=backend,
-    )
+    ), "laboratory_files_bytes": int(kept or 0)}
 
 
 @router.get("/profiles")

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLive } from "../../../../lib/live";
 import { FormEvent, useEffect, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
@@ -126,9 +127,11 @@ export default function SpecificationsPage() {
   const [changes, setChanges] = useState(0);
   const [generalChanges, setGeneralChanges] = useState(0);
 
-  const load = async (filter = gene) => setSpecs(await apiJson(`/clingen/specifications${filter ? `?gene=${encodeURIComponent(filter)}` : ""}`));
+  const [applied, setApplied] = useState("");  // the filter in use, not the letters being typed
+  const load = async (filter = gene) => { setApplied(filter); setSpecs(await apiJson(`/clingen/specifications${filter ? `?gene=${encodeURIComponent(filter)}` : ""}`)); };
   const open = async (id: string) => setSelected(await apiJson(`/clingen/specifications/${id}`));
   useEffect(() => { load("").catch(e => setMessage(e instanceof Error ? e.message : String(e))); }, []);
+  useLive(() => load(applied).catch(() => undefined), 30);
 
   const saved = async (text: string) => { setMessage(text); if (selected) await open(selected.id); await load(); setGeneralChanges(n => n + 1); };
   const reapprove = async (event: FormEvent) => {

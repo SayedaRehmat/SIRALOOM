@@ -207,3 +207,47 @@ def test_secondary_population_no_data_is_a_limitation_not_pipeline_failure():
         code="SECONDARY_POPULATION_NO_DATA",
     )
     assert decision.action is WorkflowAction.CONTINUE_WITH_LIMITATION
+
+
+def test_many_variants_are_read_in_one_go_whatever_the_chromosome_names(tmp_path):
+    """One program start for each variant made a genome take days (N268)."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("bgzip") or not shutil.which("tabix"):
+        pytest.skip("bgzip and tabix are not installed")
+    plain = tmp_path / "own.vcf"
+    plain.write_text("##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n" "20\t100\t.\tA\tC,G\t.\t.\tAC=2,4;AN=100\n"
+                     "20\t200\t.\tT\tG\t.\t.\tAC=300;AN=100\n" "MT\t10\t.\tT\tC\t.\t.\tAC=1;AN=50\n")
+    subprocess.run(["bgzip", str(plain)], check=True)
+    subprocess.run(["tabix", "-p", "vcf", f"{plain}.gz"], check=True)
+    base = contract(info_fields={"AC": "AC", "AN": "AN"}, contig_policy="CHR_PREFIX", population_code="OWN_POPULATION", population_label="Own population")
+    from dataclasses import replace
+    provider = LocalTabixSecondaryPopulationProvider.from_execution_contract(replace(base, provider_id="INTERNAL_LAB_POPULATION", location=f"{plain}.gz"))
+    v = lambda c, p, r, a: SimpleNamespace(chromosome=c, position=p, reference=r, alternate=a)  # noqa: E731
+    found, unreadable, provenance = provider.query_many([v("chr20", 100, "A", "G"), v("chr20", 100, "A", "T"), v("chr20", 200, "T", "G"), v("chrM", 10, "T", "C"), v("chr1", 5, "A", "C")])
+    assert {i: o.allele_frequency for i, o in found.items()} == {0: 0.04, 3: 0.02}
+    assert len(unreadable) == 1 and "200" in unreadable[0]     # AC above AN: this record only, not the whole analysis
+    assert provenance["query_outcome"] == "MATCHED"
+
+
+def test_the_own_population_counts_only_in_a_rule_that_names_it():
+    from backend.app.acmg.evaluators import evaluate_ba1_bs1, evaluate_pm2
+
+    gnomad = {"population_level": "GROUP_MAXIMUM", "population_code": "GRPMAX", "availability": "AVAILABLE", "allele_frequency": 0.00001, "allele_count": 1, "allele_number": 100000}
+    own = {"population_level": "SECONDARY", "population_code": "OWN_POPULATION", "availability": "AVAILABLE", "allele_frequency": 0.1, "allele_count": 600, "allele_number": 6000}
+    ba1 = lambda **more: evaluate_ba1_bs1([gnomad, own], criterion="BA1", profile={"BA1": {"minimum_allele_frequency": 0.05, "minimum_allele_number": 2000, **more}})  # noqa: E731
+    pm2 = lambda **more: evaluate_pm2([gnomad, own], profile={"PM2": {"max_allele_frequency": 0.0001, "minimum_allele_number": 2000, **more}})  # noqa: E731
+    assert not ba1().applicable and pm2().applicable
+    assert not ba1(population_level="GROUP_MAXIMUM").applicable
+    named = {"population_level": "GROUP_MAXIMUM", "population_codes": ["GRPMAX", "OWN_POPULATION"]}
+    assert ba1(**named).applicable and not pm2(**named).applicable
+
+
+def test_common_at_home_and_rare_in_gnomad_is_said():
+    from backend.app.review.service import _own_population_note
+
+    row = lambda level, af: SimpleNamespace(population_level=level, allele_frequency=af, availability="AVAILABLE")  # noqa: E731
+    assert "10.4%" in _own_population_note([row("GLOBAL", 0.00002), row("SECONDARY", 0.104)])[0]
+    assert not _own_population_note([row("GLOBAL", 0.2), row("SECONDARY", 0.104)])
+    assert not _own_population_note([row("GLOBAL", 0.00002), row("SECONDARY", 0.0001)]) and not _own_population_note([])

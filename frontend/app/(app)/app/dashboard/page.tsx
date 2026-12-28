@@ -1,6 +1,8 @@
 "use client";
 
 import { refusalText } from "../../../../lib/server-text";
+import { StorageSpace } from "../../../../components/storage-space";
+import { useLive } from "../../../../lib/live";
 import Link from "next/link";
 import { LAB_OPERATIONS_ROLES, myRole } from "../../../../lib/my-role";
 import { SetupSteps } from "../../../../components/setup-steps";
@@ -16,8 +18,6 @@ import { uiLocale } from "../../../../lib/locale";
 type Analysis = { analysis_id: string; status: string; analysis_type?: string; reference_build?: string; analysis_version?: number; created_at?: string };
 type CaseRow = { case_id: string; case_identifier: string; status: string; created_at?: string; updated_at?: string; specimens?: Array<{ specimen_id: string }>; analyses?: Analysis[] };
 type NotificationRow = { notification_id: string; notification_type: string; status: string; title: string; body: string; case_id?: string | null; analysis_id?: string | null; candidate_id?: string | null; metadata?: Record<string, unknown>; created_at?: string };
-type CapacityRoot = { label: string; total_bytes?: number | null; used_bytes?: number | null; free_bytes?: number | null; writable?: boolean | null };
-type Capacity = { status?: string; capacity_preflight_enabled?: boolean; max_artifact_upload_bytes?: number; reservation_supported?: boolean; roots?: CapacityRoot[]; issues?: Array<{ code: string; message: string; storage?: string }> };
 
 async function apiFetch(path: string, init?: RequestInit) {
   const token = await getAccessToken();
@@ -30,16 +30,6 @@ async function apiFetch(path: string, init?: RequestInit) {
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
   if (!response.ok) throw new Error(refusalText(body, response.status));
   return body;
-}
-
-function formatBytes(value?: number | null) {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "—";
-  if (value < 1024) return `${value} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let amount = value / 1024;
-  let unit = 0;
-  while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit += 1; }
-  return `${amount.toFixed(amount >= 100 ? 0 : amount >= 10 ? 1 : 2)} ${units[unit]}`;
 }
 
 function formatDate(value?: string | null) {
@@ -67,7 +57,6 @@ export default function Dashboard() {
   const { t, language } = useLanguage();
   const [cases, setCases] = useState<CaseRow[]>([]);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
-  const [capacity, setCapacity] = useState<Capacity | null>(null);
   const [mayReadCapacity, setMayReadCapacity] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -77,27 +66,25 @@ export default function Dashboard() {
   const [actionMessage, setActionMessage] = useState("");
   const [markingId, setMarkingId] = useState<string | null>(null);
 
-  const load = useCallback(async (quiet = false) => {
-    if (quiet) setRefreshing(true); else setLoading(true);
-    setErrors([]);
+  const load = useCallback(async (quiet = false, unseen = false) => {
+    if (unseen) { /* the page renews itself: no flicker */ } else if (quiet) setRefreshing(true); else setLoading(true);
     const results = await Promise.allSettled([
       apiFetch("/cases"),
       apiFetch("/notifications"),
-      myRole().then(role => { const may = LAB_OPERATIONS_ROLES.includes(role); setMayReadCapacity(may); return may ? apiFetch("/storage/capacity") : null; }),
+      myRole().then(role => setMayReadCapacity(LAB_OPERATIONS_ROLES.includes(role))),
     ]);
     const nextErrors: string[] = [];
     if (results[0].status === "fulfilled") { setCases(Array.isArray(results[0].value) ? results[0].value : []); setCasesUnavailable(false); }
     else { setCasesUnavailable(true); nextErrors.push(`${t("dashboard.caseDataUnavailable")}: ${results[0].reason instanceof Error ? results[0].reason.message : t("dashboard.apiError")}`); }
     if (results[1].status === "fulfilled") { setNotifications(Array.isArray(results[1].value) ? results[1].value : []); setNotificationsUnavailable(false); }
     else { setNotificationsUnavailable(true); nextErrors.push(`${t("dashboard.notificationDataUnavailable")}: ${results[1].reason instanceof Error ? results[1].reason.message : t("dashboard.apiError")}`); }
-    if (results[2].status === "fulfilled") setCapacity(results[2].value && typeof results[2].value === "object" ? results[2].value : null);
-    else setCapacity(null);
     setErrors(nextErrors);
     setLoading(false);
     setRefreshing(false);
   }, [t]);
 
   useEffect(() => { void load(); }, [load]);
+  useLive(() => load(true, true), 20);
 
   const markRead = async (notification: NotificationRow) => {
     setMarkingId(notification.notification_id);
@@ -205,24 +192,7 @@ export default function Dashboard() {
         </section>
       </div>
 
-      {mayReadCapacity && <section className="panel operations-capacity">
-        <div className="panel-head">
-          <div><p className="eyebrow">{t("dashboard.infrastructure")}</p><h2>{t("storage.title")}</h2></div>
-          <Link className="secondary link-button" href="/app/resources">{t("nav.resources")}</Link>
-        </div>
-        {!capacity ? <div className="empty small"><strong>{t("dashboard.capacityUnavailable")}</strong><p>{t("dashboard.capacityUnavailableHint")}</p></div> : <>
-          <p className="muted">{t("storage.noQuota")} {t(capacity.capacity_preflight_enabled ? "storage.checkOn" : "storage.checkOff")}</p>
-          <div className="operations-capacity-roots">
-            {(capacity.roots ?? []).map(root => <article key={root.label}>
-              <strong>{pretty(root.label)}</strong>
-              <span>{t("resources.freeStorage")}</span><b>{formatBytes(root.free_bytes)}</b>
-              <span>{t("resources.totalStorage")}</span><b>{formatBytes(root.total_bytes)}</b>
-              {typeof root.writable === "boolean" && <small>{root.writable ? t("resources.storageWritable") : t("dashboard.storageNotWritable")}</small>}
-            </article>)}
-          </div>
-          {(capacity.issues ?? []).map((issue, index) => <div className="notice error-notice" key={index}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {say(issue.message)}</div>)}
-        </>}
-      </section>}
+      {mayReadCapacity && <StorageSpace action={<Link className="secondary link-button" href="/app/resources">{t("nav.resources")}</Link>} />}
     </div>
   );
 }

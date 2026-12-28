@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
+import { StorageSpace } from "../../../../components/storage-space";
 import { useLanguage } from "../../../../lib/i18n";
 import { reanalysisActionState } from "../../../../lib/reanalysis-status.mjs";
 import { SystemReadiness } from "../../../../components/system-readiness";
@@ -38,27 +39,6 @@ type Candidate = {
   child_analysis_status?: string | null;
   created_at?: string;
   acted_at?: string | null;
-};
-
-type CapacityRoot = {
-  label: string;
-  path?: string;
-  exists?: boolean;
-  writable?: boolean;
-  total_bytes?: number | null;
-  used_bytes?: number | null;
-  free_bytes?: number | null;
-  error_code?: string | null;
-  error_message?: string | null;
-};
-type Capacity = {
-  status?: string;
-  capacity_preflight_enabled?: boolean;
-  max_artifact_upload_bytes?: number;
-  resource_staging_max_bytes?: number;
-  reservation_supported?: boolean;
-  roots?: CapacityRoot[];
-  issues?: Array<{ code: string; message: string; storage?: string }>;
 };
 
 type StorageProfile = {
@@ -130,7 +110,6 @@ export default function OperationsPage() {
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [capacity, setCapacity] = useState<Capacity | null>(null);
   const [profiles, setProfiles] = useState<StorageProfile[]>([]);
   const [storageTargets, setStorageTargets] = useState<DeploymentStorageTarget[]>([]);
   const [storageProfileName, setStorageProfileName] = useState("");
@@ -143,16 +122,14 @@ export default function OperationsPage() {
   const load = useCallback(async () => {
     setBusy(true); setMessage("");
     try {
-      const [n, c, cap, p, targets] = await Promise.all([
+      const [n, c, p, targets] = await Promise.all([
         apiFetch("/notifications"),
         apiFetch("/reanalysis/candidates"),
-        apiFetch("/storage/capacity"),
         apiFetch("/storage/profiles"),
         apiFetch("/storage/targets"),
       ]);
       setNotifications(Array.isArray(n) ? n : []);
       setCandidates(Array.isArray(c) ? c : []);
-      setCapacity(cap ?? null);
       setProfiles(Array.isArray(p) ? p : []);
       const configuredTargets = Array.isArray(targets) ? targets : [];
       setStorageTargets(configuredTargets);
@@ -247,20 +224,7 @@ export default function OperationsPage() {
       <SystemReadiness apiFetch={apiFetch} />
 
       <div className="operations-grid">
-        <section className="panel">
-          <div className="section-heading"><div><h2>{t("storage.title")}</h2></div></div>
-          {capacity ? <>
-            <p className="muted">{t("storage.noQuota")} {t(capacity.capacity_preflight_enabled ? "storage.checkOn" : "storage.checkOff")}</p>
-            <div className="operations-capacity-roots">{(capacity.roots ?? []).map(root => <article key={root.label}>
-              <strong>{pretty(root.label)}</strong><span>{copy.free}</span><b>{bytes(root.free_bytes ?? undefined)}</b>
-              <span>{copy.used}</span><b>{bytes(root.used_bytes ?? undefined)}</b>
-              <span>{copy.total}</span><b>{bytes(root.total_bytes ?? undefined)}</b>
-              <small title={root.path ?? undefined}>{root.writable ? copy.writable : copy.notWritable}</small>
-              {root.error_message && <small>{root.error_message}</small>}
-            </article>)}</div>
-            {(capacity.issues ?? []).map((issue, index) => <p className="preflight-stage-issue" key={`${issue.code}-${index}`}>{issue.code}: {say(issue.message)}</p>)}
-          </> : <p className="muted">—</p>}
-        </section>
+        <StorageSpace />
 
         {(profiles.length > 0 || storageTargets.length > 0) && <details className="panel" open={profiles.length > 0}><summary><strong>{copy.storage}</strong></summary>
           <div className="section-heading"><div><p className="muted">{copy.activeProfile}: {profiles.find(p => p.status === "ACTIVE")?.name ?? "—"}</p></div></div>

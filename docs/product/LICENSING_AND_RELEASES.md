@@ -54,6 +54,19 @@ expired or missing license blocks only *new analyses*, in the web service and ag
 started under a valid license is always finished. Existing records, reports and audit data always
 remain accessible. Never change that, because clinical records must stay retrievable.
 
+## End or cancel a license
+
+SIRALOOM runs on the customer's own server, often without internet, so nobody can switch it off from outside. There are four ways:
+
+| Case | What to do | When it takes effect |
+|---|---|---|
+| The customer does not pay for the next year | Do not send a new license file | On the end date in the license. No new analysis starts; records stay readable |
+| You are not sure about a customer | Give short licenses (`--days 90`) and send a new file after each payment | At the end of each period |
+| You must cancel before the end date | Write the license number in `deploy/vendor/canceled-licenses.txt` and build a release | When the customer installs that release. Until then the old version runs to its end date |
+| The customer cancels | They run `./siraloomctl license remove` | At once |
+
+The contract must say what happens after a cancellation (payment back, deletion of the program, how long records are kept).
+
 ## What protects the program
 
 | Protection | How it works | What it does not do |

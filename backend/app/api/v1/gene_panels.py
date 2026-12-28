@@ -123,10 +123,13 @@ def import_panelapp(payload: PanelAppImport, db: Session = Depends(get_db), prin
     if document is None:
         try:
             response = httpx.get(url, timeout=30)
+            if response.status_code == 404:
+                raise HTTPException(status_code=404, detail=f"PanelApp has no panel {payload.panel_id}" + (f" in version {payload.version}" if payload.version else "")
+                                    + ". Check the number on the PanelApp website.")
             response.raise_for_status()
             document = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise HTTPException(status_code=502, detail=f"PanelApp could not be reached ({exc}); upload the exported panel JSON instead") from exc
+            raise HTTPException(status_code=502, detail="PanelApp could not be reached. Try again later, or choose a file exported from PanelApp.") from exc
     if not isinstance(document, dict):
         raise HTTPException(status_code=422, detail="PanelApp answered with something other than a panel document")
     if str(document.get("id", payload.panel_id)) != str(payload.panel_id):

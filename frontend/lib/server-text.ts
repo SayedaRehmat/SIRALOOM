@@ -25,11 +25,27 @@ export function errorText(value: unknown): string {
   return serverText(arabic ? "ar" : "en", value);
 }
 
+/** "Input should be less than or equal to 100" helps nobody without the name of the field. */
+function fieldRefusal(item: any): string {
+  const message = String(item?.msg ?? "").replace(/^Value error, /, "");
+  if (!/^(Input should|String should|Field required|List should|Value should)/.test(message)) return message;
+  const place = (Array.isArray(item?.loc) ? item.loc : []).slice(1);
+  const name = [...place].reverse().find((x: unknown) => typeof x === "string" && x !== "value") ?? place.at(-1);
+  const row = place.find((x: unknown) => typeof x === "number");
+  if (name === undefined) return message;
+  // The server's own words here are a search pattern, which tells a geneticist nothing.
+  if (/^String should match pattern/.test(message)) return name === "condition_id"
+    ? "The disease number is not written correctly. Examples: OMIM:149400, MONDO:0013827, ORPHA:3197"
+    : `${enumText(name) ?? String(name).replaceAll("_", " ")}: ${errorText("This is not written in the expected form")}`;
+  const label = enumText(name) ?? String(name).replaceAll("_", " ");
+  return `${label}${typeof row === "number" ? ` (${row + 1})` : ""}: ${errorText(message)}`;
+}
+
 /** The reason in a refused response, whatever its form: a sentence, a list of field errors, or a coded object. */
 export function refusalText(body: any, status: number): string {
   const detail = body?.detail;
   const parts: unknown[] = typeof detail === "string" ? [detail]
-    : Array.isArray(detail) ? detail.map((item) => String(item?.msg ?? "").replace(/^Value error, /, ""))
+    : Array.isArray(detail) ? detail.map(fieldRefusal)
     : detail?.message ? [detail.message, ...(Array.isArray(detail.issues) ? detail.issues.map((item: any) => item?.message) : [])]
     : detail ? [JSON.stringify(detail)] : [];
   return parts.filter(Boolean).map(errorText).join(" · ") || `HTTP ${status}`;

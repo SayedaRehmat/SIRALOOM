@@ -1050,3 +1050,20 @@ def test_id_lists_keep_their_order_and_ignore_other_partition_data():
     parts[0].metadata_json = {"sample_calls": [{"variant_id": "x"}]}
     db.commit()
     assert list(listed_ids(db, [parts[0].id])) == []
+
+
+def test_the_written_text_waits_for_the_colleague_who_approves():
+    """With "approval by another person", the approving person found empty fields and had to write everything again (N279)."""
+    from backend.app.review.service import get_review_bundle, save_report_text
+
+    db, reviewer, _, analysis, variant, _, _classification = seed()
+    text = {"interpretation": "Stops the protein early.", "condition": "Disease", "condition_id": "OMIM:1", "condition_inheritance": "Autosomal dominant", "recommendation": ""}
+    save_report_text(db, analysis_id=analysis.id, variant_id=variant.id, reviewer=reviewer, text=text)
+    db.commit()
+    saved = [h for h in get_review_bundle(db, analysis_id=analysis.id, variant_id=variant.id)["history"] if h["action_type"] == "REPORT_TEXT_SAVED"]
+    assert saved[-1]["after_state"] == text
+    with pytest.raises(ReviewError, match="no text"):
+        save_report_text(db, analysis_id=analysis.id, variant_id=variant.id, reviewer=reviewer, text={"interpretation": " "})
+    approve_classification(db, analysis_id=analysis.id, variant_id=variant.id, reviewer=reviewer, expected_version=0, reason="Reviewed")
+    with pytest.raises(ReviewError, match="approved"):
+        save_report_text(db, analysis_id=analysis.id, variant_id=variant.id, reviewer=reviewer, text=text)

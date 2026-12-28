@@ -112,6 +112,8 @@ def score_de_novo(
         rows.append({"proband_id": obs.proband_id, "points": points,
                      "parental_relationships": "confirmed" if obs.parental_relationships_confirmed else "unconfirmed",
                      "phenotypic_consistency": obs.phenotypic_consistency})
+    if criterion == "PS2" and total and not any(r.get("parental_relationships") == "confirmed" for r in rows):
+        notes.append("No proband has confirmed parental relationships: use PM6 instead of PS2")
     strength = _strength(total)
     if strength and autosomal_recessive_without_second_variant:
         index = _LEVELS.index(strength)

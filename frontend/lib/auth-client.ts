@@ -110,6 +110,39 @@ function notify() {
   listeners.forEach((listener) => listener(user));
 }
 
+// Tabs of one browser: a page opened in a new tab uses the sign-in of the tabs that are open, and signing out ends it in
+// all of them. The session itself stays out of permanent storage, so closing the browser still signs out.
+type TabMessage = { ask?: true; session?: StoredSession; signedOut?: true };
+let tabs: BroadcastChannel | null = null;
+
+function openTabs(): BroadcastChannel | null {
+  if (tabs || typeof window === "undefined" || !("BroadcastChannel" in window)) return tabs;
+  tabs = new BroadcastChannel("siraloom.session");
+  tabs.onmessage = (event: MessageEvent<TabMessage>) => {
+    const own = readStoredSession();
+    if (event.data?.ask && own) tabs?.postMessage({ session: own });
+    if (event.data?.signedOut && own) { window.sessionStorage.removeItem(SESSION_KEY); notify(); }
+  };
+  return tabs;
+}
+
+async function sessionOfAnotherTab(): Promise<void> {
+  const channel = openTabs();
+  if (!channel || readStoredSession()) return;
+  await new Promise<void>((done) => {
+    const timer = window.setTimeout(finish, 500);
+    function finish() { window.clearTimeout(timer); channel!.removeEventListener("message", take); done(); }
+    function take(event: MessageEvent<TabMessage>) {
+      const given = event.data?.session;
+      if (!given?.token) return;
+      if (!readStoredSession()) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(given));
+      finish();
+    }
+    channel.addEventListener("message", take);
+    channel.postMessage({ ask: true });
+  });
+}
+
 export function storeSession(token: string, expiresInSeconds: number, provider: IdentityProvider) {
   const session: StoredSession = { token, expiresAt: Date.now() + expiresInSeconds * 1000, provider };
   window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -167,6 +200,8 @@ export function subscribeSession(listener: (user: SessionUser | null) => void): 
         unsubscribe = onAuthStateChanged(firebaseAuth, (user) => listener(user as unknown as SessionUser | null));
         return;
       }
+      await sessionOfAnotherTab();
+      if (cancelled) return;
       listeners.add(listener);
       const onStorage = (event: StorageEvent) => { if (event.key === SESSION_KEY) notify(); };
       window.addEventListener("storage", onStorage);
@@ -190,6 +225,7 @@ export async function signOutSession(): Promise<void> {
     return;
   }
   window.sessionStorage.removeItem(SESSION_KEY);
+  openTabs()?.postMessage({ signedOut: true });
   notify();
 }
 

@@ -9,10 +9,12 @@ from __future__ import annotations
 import gzip
 import hashlib
 import importlib
+import itertools
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
 from dataclasses import dataclass, field
@@ -21,6 +23,7 @@ from typing import Any
 
 MAX_DEPTH = 5
 MAX_ENTRIES = 20_000
+OWN_POPULATION_HOME = "https://laboratory.invalid/own-population-frequencies"   # no publisher: the file is made by the laboratory
 CSPEC_SCHEMA = "siraloom.clingen-cspec-registry-snapshot.v1"
 NCBI_FASTA = "GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
 GNOMAD_DATASETS = {"JOINT": "_joint", "EXOMES": "", "GENOMES": ""}
@@ -33,7 +36,14 @@ PREDICTOR_FILES = {
     "CADD": {"snv": re.compile(r"(whole_genome_snvs|cadd.*snv).*\.tsv\.gz$", re.I),
              "indels": re.compile(r"(gnomad.*indel|cadd.*indel).*\.tsv\.gz$", re.I)},
 }
-LICENSED_PREDICTORS = frozenset({"SpliceAI", "CADD"})
+# REVEL too: free for non-commercial use, a commercial laboratory needs the permission of its authors.
+LICENSED_PREDICTORS = frozenset({"SpliceAI", "CADD", "REVEL"})
+PREDICTOR_HINTS = {   # name -> (files to put in the folder, where they come from)
+    "AlphaMissense": ("AlphaMissense_hg38.tsv.gz + .tbi", "https://storage.googleapis.com/dm_alphamissense/AlphaMissense_hg38.tsv.gz"),
+    "REVEL": ("new_tabbed_revel_grch38.tsv.gz + .tbi", "https://sites.google.com/site/revelgenomics/downloads"),
+    "SpliceAI": ("spliceai_scores.raw.snv.hg38.vcf.gz, spliceai_scores.raw.indel.hg38.vcf.gz + .tbi", "https://basespace.illumina.com/s/otSPW8hnhaZR"),
+    "CADD": ("whole_genome_SNVs.tsv.gz, gnomad.genomes.r4.0.indel.tsv.gz + .tbi", "https://cadd.gs.washington.edu/download"),
+}
 
 
 class DataSourceError(ValueError):
@@ -74,6 +84,9 @@ SOURCES: tuple[DataSource, ...] = (
     DataSource("gnomad", "gnomad-local-tabix", "POPULATION", "gnomAD", "Broad Institute gnomAD",
                "https://gnomad.broadinstitute.org/", "https://gnomad.broadinstitute.org/downloads",
                "gnomad.exomes.v4.1….vcf.gz + .tbi", "REQUIRED", re.compile(r".*\.vcf\.b?gz$", re.I), "vcf-tabix", "gnomAD", "GRCh38", indexed=True),
+    DataSource("lab_population", "INTERNAL_LAB_POPULATION", "POPULATION_SECONDARY", "Own population frequencies", "Your laboratory",
+               OWN_POPULATION_HOME, OWN_POPULATION_HOME, "my-population.vcf.gz + .tbi (AC and AN, or AF; no patient columns)", "OPTIONAL", re.compile(r".*\.vcf\.b?gz$", re.I), "",
+               "Own population frequencies", "GRCh38", indexed=True),
     DataSource("clingen_rules", "CLINGEN", "ACMG_RULE_SPECIFICATION", "ClinGen expert-panel specifications", "ClinGen",
                "https://cspec.clinicalgenome.org/", "https://cspec.clinicalgenome.org/cspec/", "", "REQUIRED",
                re.compile(r".*cspec.*\.json$", re.I), "", "ClinGen CSpec registry snapshot", "GRCh38"),
@@ -178,6 +191,8 @@ def read_release(source: DataSource, path: Path, text: str | None = None) -> str
             return None
         found = re.search(r"v(\d\.\d(?:\.\d)?)", path.name) or re.search(r"gnomad[^\n]{0,80}?v?(\d\.\d(?:\.\d)?)", text, re.I)
         return found[1] if found else ""
+    elif source.key == "lab_population":
+        return "" if own_population_fields(path, text) else None
     elif source.key == "clingen_rules":
         return "" if CSPEC_SCHEMA in text else None
     else:
@@ -186,6 +201,55 @@ def read_release(source: DataSource, path: Path, text: str | None = None) -> str
             return None
         return found[1] if found else "GCA_000001405.15"
     return found[1] if found else ("" if source.key in {"omim", "clingen_validity"} else None)
+
+
+def own_population_fields(path: Path, text: str) -> dict[str, str]:
+    """The frequency columns of a population file of the laboratory; empty for every other VCF.
+
+    A patient's file has allele counts too, but also genotype columns: those are never offered here.
+    """
+    columns = re.search(r"^#CHROM.*$", text, re.M)
+    if not columns or len(columns[0].split("\t")) > 8 or "gnomad" in path.name.lower() or "hgmd" in path.name.lower():
+        return {}
+    known = {name.lower(): name for name in re.findall(r"^##INFO=<ID=([^,>]+)", text, re.M)}
+    if any(name.startswith("gnomad") or name in {"af_joint", "af_grpmax"} for name in known):
+        return {}
+    fields = {"AC": known.get("ac"), "AN": known.get("an"), "AF": known.get("af"),
+              "HOM_ALT": next((known[n] for n in ("nhomalt", "ac_hom", "hom", "hom_alt", "homalt") if n in known), None)}
+    # A frequency without the number of people behind it proves nothing, so AN is needed.
+    return {k: v for k, v in fields.items() if v} if fields["AN"] and (fields["AC"] or fields["AF"]) else {}
+
+
+def _same_genome(path: Path, cache: Path) -> int:
+    """Compares the reference bases of up to 500 rows with GRCh38. A file of GRCh37 would silently match nothing, or the wrong variant."""
+    fasta = next((f for f in sorted((cache / "SIRALOOM_REFERENCE").glob("*/sequences/*.fa")) if Path(f"{f}.fai").is_file()), None)
+    tabix, samtools = shutil.which("tabix"), shutil.which("samtools")
+    if fasta is None or not tabix or not samtools:
+        raise DataSourceError("Install the reference genome first: the bases of this file are compared with it.")
+    names = subprocess.run([tabix, "-l", str(path)], capture_output=True, text=True).stdout.split()
+    rows: list[tuple[str, int, str]] = []
+    for name in names:
+        bare = name.removeprefix("chr")
+        if not re.fullmatch(r"\d{1,2}|X|Y", bare):
+            continue
+        with subprocess.Popen([tabix, str(path), name], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as reader:
+            for line in itertools.islice(reader.stdout, 0, 2000, 20):
+                f = line.split("\t", 4)
+                if len(f) == 5 and f[1].isdigit() and re.fullmatch(r"[ACGTacgt]{1,50}", f[3]):
+                    rows.append((f"chr{bare}", int(f[1]), f[3].upper()))
+            reader.kill()
+    if not rows:
+        raise DataSourceError("No readable row with a chromosome 1 to 22, X or Y was found in this file.")
+    rows = rows[::max(1, len(rows) // 500)][:500]
+    asked = subprocess.run([samtools, "faidx", str(fasta), *[f"{c}:{p}-{p + len(r) - 1}" for c, p, r in rows]], capture_output=True, text=True)
+    bases = ["".join(part.split("\n")[1:]).upper() for part in asked.stdout.split(">")[1:]]
+    if asked.returncode or len(bases) != len(rows):
+        raise DataSourceError("The positions of this file do not exist in GRCh38. It was probably made with another genome version.")
+    wrong = sum(base != row[2] for base, row in zip(bases, rows, strict=True))
+    if wrong > len(rows) * 0.02:
+        raise DataSourceError(f"{wrong} of {len(rows)} compared rows do not have the reference base of GRCh38. The file was probably made with another "
+                              "genome version (GRCh37). Convert it to GRCh38 first.")
+    return len(rows)
 
 
 def gnomad_dataset(path: Path, text: str) -> str:
@@ -251,12 +315,14 @@ def _join_chromosomes(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def find_predictors(listing: Listing) -> list[dict[str, Any]]:
+def find_predictors(listing: Listing, everything: bool = False) -> list[dict[str, Any]]:
     """Score files that the annotation tool can read together with the VEP cache."""
     out = []
     for name, files in PREDICTOR_FILES.items():
         found = {key: next((p for p in listing.files if rx.search(p.name)), None) for key, rx in files.items()}
         if not any(found.values()):
+            if everything:
+                out.append({"name": name, "licensed": name in LICENSED_PREDICTORS, "problem": "NOT_FOUND", "files": {}})
             continue
         missing = [k for k, p in found.items() if p is None]
         problem = "FILE_MISSING" if missing else ("INDEX_MISSING" if any(not _index(p) for p in found.values()) else None)
@@ -396,6 +462,17 @@ def build(source: DataSource, path: Path, *, cache: Path, listing: Listing, rele
     if source.key == "hgmd":
         tabix = shutil.which("tabix")
         return registration(source, path, **common, toolchain={"tabix_executable": tabix} if tabix else None)
+    if source.key == "lab_population":
+        fields = own_population_fields(path, text)
+        if not fields:
+            raise DataSourceError("This file has no allele number (AN) with an allele count (AC) or frequency (AF), or it holds genotype columns "
+                                  "of single people. Only a file with totals can be used.")
+        progress("CHECKING_FILES")
+        checked = _same_genome(path, cache)
+        return registration(source, path, **common, execution_version=release, extra_derivation={
+            "method": "population file made and supplied by the laboratory; its SHA-256 was calculated at installation",
+            "reference_bases_compared": checked}, toolchain={
+            "info_fields": fields, "contig_policy": "CHR_PREFIX", "population_code": "OWN_POPULATION", "population_label": f"Own population ({release})"})
     if source.key == "gnomad":
         kind = gnomad_dataset(path, text)
         dataset = f"gnomAD v{release} {kind.lower()}"
@@ -491,6 +568,8 @@ def _vep_toolchain(archive: Path, release: str, cache: Path, listing: Listing, p
             raise DataSourceError(f"{name} may only be used with a license. Enter the license reference.")
         progress("CHECKING_FILES")
         version = re.search(r"v?(\d+(?:\.\d+)+)", " ".join(Path(f).name for f in found["files"].values()))
+        if name == "CADD":   # its indel file is named after gnomAD ("…r4.0.indel…"): the release stands in the first line
+            version = re.search(r"CADD\s+\S*?v(\d+(?:\.\d+)+)", _head(Path(found["files"]["snv"]))[:500])
         plugins.append({"name": name, "version": version[1] if version else {"REVEL": "1.3", "AlphaMissense": "2023"}.get(name, "as supplied"),
                         "module_sha256": sha256(modules / f"{name}.pm"), "files": found["files"],
                         "files_sha256": {k: sha256(Path(f)) for k, f in found["files"].items()},

@@ -94,6 +94,15 @@ Without a valid license, the application stays fully accessible. Only *starting
 new analyses* is disabled. Your records, reports and audit trail are never locked. An analysis that was started before the
 license ended is finished. The name in the license stands in the menu and at the foot of each report page.
 
+**To stop using SIRALOOM:** tell SIRALOOM that you do not renew, download the signed reports you must keep, then remove the license:
+
+```bash
+sudo ./siraloomctl license remove
+```
+
+No new analysis starts after that. Cases, reports and the audit trail stay readable for as long as you keep the server. Nothing is
+deleted by this command; deleting patient data is a separate decision of your laboratory. On Kubernetes, delete the license secret instead.
+
 ## 5. Reference data
 
 SIRALOOM contains no reference data: each laboratory takes them from the publishers and approves them. Plan one evening for it.
@@ -130,7 +139,9 @@ other sites: `./siraloomctl fetch-references --make-pack`.
 *Data your laboratory already has:* you do not have to download it again. Write the folder into `.env`, for example
 `SIRALOOM_EXISTING_REFERENCES_DIR=/mnt/bioinformatics/references`, and run `./siraloomctl restart`. The page Reference data then also
 finds the files there (reference genome, VEP cache, gnomAD, ClinVar, Exomiser, scores). SIRALOOM only reads this folder. It makes its own
-copy when a source is installed, so that a file changed later by somebody else can never change a result. On Kubernetes, name your volume
+copy when a source is installed, so that a file changed later by somebody else can never change a result. Only the very large files are
+read where they are (prediction scores, gnomAD by chromosome, Exomiser): SIRALOOM remembers their size and date, and if one is changed or moved, new
+analyses wait until the release is installed again. On Kubernetes, name your volume
 in `storage.references.existingClaim`.
 
 *Server without internet:* unpack SIRALOOM on another Linux computer with Docker or Apptainer, `load` the images, run

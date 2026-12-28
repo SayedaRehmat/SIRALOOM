@@ -1,5 +1,6 @@
 "use client";
 
+import { useLive } from "../../../../lib/live";
 import { useEffect, useState } from "react";
 import { apiJson } from "../../../../lib/api-client";
 import { qcMetricName } from "../../../../lib/qc-metric";
@@ -35,6 +36,7 @@ export default function AssaysPage() {
     try { setAssays((await apiJson("/assays")).assays ?? []); } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
   useEffect(() => { void load(); }, []);
+  useLive(load, 30);
 
   const update = (index: number, patch: Partial<Rule>) => setRules(rows => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   const save = async (event: React.FormEvent) => {

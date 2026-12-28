@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import os
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -124,7 +125,10 @@ def inspect_deployment_capacity(
         artifact_root=artifact_root,
         artifact_backend_type=artifact_backend_type,
     )
-    public_roots = [{key: value for key, value in root.items() if not key.startswith("_")} for root in roots]
+    # Folders on one disk share its space: the page shows a disk once instead of the same number three times.
+    devices = list(dict.fromkeys(root["_device_id"] for root in roots if root["_device_id"] is not None))
+    public_roots = [{**{key: value for key, value in root.items() if not key.startswith("_")},
+                     "disk": devices.index(root["_device_id"]) if root["_device_id"] is not None else None} for root in roots]
     issues = [
         {"code": root["error_code"], "message": root["error_message"], "storage": root["label"]}
         for root in roots if root["error_code"]
@@ -135,6 +139,7 @@ def inspect_deployment_capacity(
         "max_artifact_upload_bytes": settings.max_artifact_upload_bytes,
         "resource_staging_max_bytes": settings.resource_staging_max_bytes,
         "reservation_supported": False,
+        "measured_at": datetime.now(timezone.utc).isoformat(),
         "roots": public_roots,
         "issues": issues,
     }
