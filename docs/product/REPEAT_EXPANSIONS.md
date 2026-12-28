@@ -52,6 +52,13 @@ Other lists draw some limits differently: the one of Stranger, made mostly from 
 Source: Hiatt et al. 2025, Genome Med 17:29, [doi:10.1186/s13073-025-01454-4](https://doi.org/10.1186/s13073-025-01454-4) (PMID 40140942), data under
 CC BY 4.0. SIRALOOM keeps a part of the fields (`backend/app/repeats/loci.json`, made by `scripts/build_repeat_loci.py`).
 
+## Checked against 100 families
+
+[`REPEATS_TRIOS_2026-12-28.md`](../validation/REPEATS_TRIOS_2026-12-28.md): in the public DRAGEN files of 100 whole families,
+**4,477 of 4,600 repeat lengths fit what the parents carry**. 93 of the 123 that do not hold a length the caller estimated
+instead of counting, and **RFC1 alone accounts for 38**. 32 of the 47 genes fit in every family, HTT, DMPK, FXN and the
+ataxias among them.
+
 ## Limits
 
 - Tried with 51 public genomes of the DRAGEN re-analysis of the 1000 Genomes Project ([`PUBLIC_GENOMES_2026-12-28.md`](../validation/PUBLIC_GENOMES_2026-12-28.md)): all files read, 0.16 lengths to decide on

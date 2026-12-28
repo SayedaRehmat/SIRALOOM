@@ -68,6 +68,11 @@ but it measures the caller on hundreds of people at no cost.
 Proves: the length your caller reports is turned into the right answer, and a length that short reads cannot settle is named as
 "no reliable result". **Short reads do not measure a long expansion**; the report must keep saying that.
 
+**Free, and you already own it:** `scripts/validation/repeat_concordance.py` checks every trio you have sequenced, because a
+child's repeat must look like a parent's. Run on 100 public families, 4,477 of 4,600 lengths fit, and the ones that do not
+show exactly which genes short reads cannot size — RFC1 worst of all
+([`REPEATS_TRIOS_2026-12-28.md`](REPEATS_TRIOS_2026-12-28.md)).
+
 ## 5. Inversions, translocations, insertions, mobile elements (`rearrangements-v1`)
 
 | What | How many | Where from |
