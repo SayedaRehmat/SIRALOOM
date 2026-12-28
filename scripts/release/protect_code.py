@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import json
 import os
 import py_compile
 import shutil
@@ -32,11 +33,14 @@ SCRIPTS = ("scripts/__init__.py", "scripts/start_api.sh", "scripts/start_worker.
 DIRECTIVES = "language_level=3,binding=True,annotation_typing=False,embedsignature=False,emit_code_comments=False"
 LICENSE = "backend/app/platform/license.py"
 CANCELED = "deploy/vendor/canceled-licenses.txt"
+CANCELED_ONLINE = "frontend/public/licenses/canceled.json"   # the list on the website, made with the license maker
 
 
 def canceled_licenses(source: Path) -> tuple[str, ...]:
     lines = (line.split("#")[0].strip() for line in (source / CANCELED).read_text(encoding="utf-8").splitlines())
-    return tuple(sorted({line for line in lines if line}))
+    online = source / CANCELED_ONLINE
+    numbers = json.loads(online.read_text(encoding="utf-8"))["payload"]["licenses"] if online.is_file() else []
+    return tuple(sorted({line for line in lines if line} | {str(n) for n in numbers}))
 
 
 def seal(text: str, key: str, canceled: tuple[str, ...] = ()) -> str:

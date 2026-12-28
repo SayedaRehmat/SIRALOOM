@@ -17,6 +17,7 @@ COPY scripts ./scripts
 COPY backend ./backend
 COPY alembic.ini ./
 COPY deploy/vendor/canceled-licenses.txt ./deploy/vendor/
+COPY frontend/public/licenses ./frontend/public/licenses
 COPY migrations ./migrations
 COPY workflows ./workflows
 COPY configs ./configs

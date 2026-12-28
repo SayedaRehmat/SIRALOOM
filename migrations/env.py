@@ -19,6 +19,7 @@ from backend.app.infrastructure.db import local_identity  # noqa: F401
 from backend.app.infrastructure.db import gene_panels  # noqa: F401
 from backend.app.infrastructure.db import candidate_set_asides  # noqa: F401
 from backend.app.infrastructure.db import phenotype_prioritisation  # noqa: F401
+from backend.app.infrastructure.db import license_contacts  # noqa: F401
 
 
 config = context.config

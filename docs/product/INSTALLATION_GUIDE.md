@@ -116,6 +116,12 @@ The license belongs to one server. When you move SIRALOOM to another computer, n
 license file in this time and send the new machine code. Cases and reports always stay open. The machine code is a short
 fingerprint of the numbers of the operating system and the computer; it holds no patient data.
 
+Some licenses need an **online check** (your offer says so). The server then reads the public file
+`https://siraloom.vercel.app/licenses/canceled.json` a few times a day; allow this address in the firewall (HTTPS, port 443). Nothing
+about your laboratory or a patient is sent. `./siraloomctl license status` shows whether the file can be read. After 14 days without
+contact new analyses wait until it can be read again; cases and reports stay open. Behind a proxy, write `HTTPS_PROXY=...` and
+`NO_PROXY=postgres,redis,api,localhost` into the file `.env`, then run `./siraloomctl restart`.
+
 ## 5. Reference data
 
 SIRALOOM contains no reference data: each laboratory takes them from the publishers and approves them. Plan one evening for it.
