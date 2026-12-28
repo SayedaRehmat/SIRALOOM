@@ -67,7 +67,7 @@ SIRALOOM runs on the customer's own server, often without internet, so nobody ca
 | The customer does not pay for the next year | Do not send a new license file | On the end date in the license. No new analysis starts; records stay readable |
 | You are not sure about a customer | Give short licenses (`--days 90`) and send a new file after each payment | At the end of each period |
 | You must cancel before the end date | Write the license number in `deploy/vendor/canceled-licenses.txt` and build a release | When the customer installs that release. Until then the old version runs to its end date |
-| The customer cancels | They run `./siraloomctl license remove` | At once |
+| The customer cancels | They run `./siraloomctl license remove` and send the removal code. Check it in part 4 of the license maker, with your copy of the license file | At once; the same license cannot be installed there again |
 
 The contract must say what happens after a cancellation (payment back, deletion of the program, how long records are kept).
 

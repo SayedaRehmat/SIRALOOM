@@ -54,6 +54,11 @@ payment. A license does not renew by itself and nothing is charged automatically
 Refund Policy applies. When the license ends or its analyses are used, new analyses and
 reanalyses cannot start. Your cases, reviews and reports stay open.
 
+Your laboratory may end its license at any time with the command that removes it. When a license
+ends early, for whichever reason, your laboratory removes it within 7 days and sends SIRALOOM
+the removal code that the command shows. Until the code is received, the license counts as in
+use.
+
 8. Professional responsibility
 SIRALOOM supports the work of qualified laboratory professionals. It does not make a diagnosis
 and does not replace professional judgment. It is not approved as a medical device by any
@@ -164,6 +169,10 @@ siralooms@gmail.com
 تلقائيًا ولا يُخصم أي مبلغ تلقائيًا. وتسري سياسة الاسترداد لدى SIRALOOM. وعند انتهاء الرخصة أو
 استخدام كل تحاليلها لا يمكن بدء تحاليل جديدة أو إعادة تحليل. وتبقى حالاتكم ومراجعاتكم وتقاريركم
 متاحة.
+
+يجوز لمختبركم إنهاء رخصته في أي وقت بالأمر الذي يزيلها. وعندما تنتهي رخصة قبل موعدها لأي سبب
+كان، يزيلها مختبركم خلال 7 أيام ويرسل إلى SIRALOOM رمز الإزالة الذي يعرضه الأمر. وتُعد الرخصة
+قيد الاستخدام إلى أن يُستلم الرمز.
 
 8. المسؤولية المهنية
 يدعم SIRALOOM عمل المختصين المؤهلين في المختبر. وهو لا يضع تشخيصًا ولا يحل محل الحكم المهني.

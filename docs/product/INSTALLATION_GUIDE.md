@@ -107,8 +107,10 @@ license ended is finished. The name in the license stands in the menu and at the
 sudo ./siraloomctl license remove
 ```
 
-No new analysis starts after that. Cases, reports and the audit trail stay readable for as long as you keep the server. Nothing is
-deleted by this command; deleting patient data is a separate decision of your laboratory. On Kubernetes, delete the license secret instead.
+The command shows a removal code: send it to SIRALOOM, it proves that the license is no longer in use. The same license file cannot be
+installed again. No new analysis starts after that. Cases, reports and the audit trail stay readable for as long as you keep the server. Nothing is
+deleted by this command; deleting patient data is a separate decision of your laboratory. On Kubernetes, run
+`kubectl exec deploy/<release>-siraloom-api -- siraloom license remove`, then delete the license secret.
 
 The license belongs to one server. When you move SIRALOOM to another computer, new analyses go on for 14 days; ask for a new
 license file in this time and send the new machine code. Cases and reports always stay open. The machine code is a short

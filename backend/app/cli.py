@@ -304,10 +304,15 @@ def cmd_license_verify(args) -> int:
         enforcement="enforce",
     )
     _print(state.as_dict())
-    if state.status == "VALID" and state.machine and args.here:
-        from backend.app.platform.license_place import machine_code, same_machine
+    if state.status == "VALID" and args.here:
+        from backend.app.infrastructure.db.session import SessionLocal
+        from backend.app.platform.license_place import REMOVED_TEXT, machine_code, same_machine, was_removed
 
-        if machine_code() and not same_machine(state.machine, machine_code()):
+        with SessionLocal() as db:
+            if was_removed(db, state.license_id):
+                print(REMOVED_TEXT, file=sys.stderr)
+                return 1
+        if state.machine and machine_code() and not same_machine(state.machine, machine_code()):
             print(f"This license is for the machine code {state.machine}. This server has the machine code {machine_code()}.", file=sys.stderr)
             return 1
     return 0 if state.status == "VALID" else 1
@@ -319,6 +324,16 @@ def cmd_license_status(_args) -> int:
     state = current_license_state()
     _print(state.as_dict())
     return 0 if state.status == "VALID" or state.enforcement != "enforce" else 1
+
+
+def cmd_license_remove(_args) -> int:
+    from backend.app.infrastructure.db.session import SessionLocal
+    from backend.app.platform.license_place import remove_license
+
+    with SessionLocal() as db:
+        code, reason = remove_license(db)
+    print(f"Removal code: {code}" if code else f"No removal code: {reason}.")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -366,6 +381,8 @@ def build_parser() -> argparse.ArgumentParser:
     issue.add_argument("--accept-clock", action="store_true", help="The history of the installation holds later dates by mistake: accept them")
     issue.add_argument("--out", required=True)
     issue.set_defaults(func=cmd_license_issue)
+    remove = lic.add_parser("remove", help="End the license in use for good and print the removal code (used by siraloomctl)")
+    remove.set_defaults(func=cmd_license_remove)
     verify = lic.add_parser("verify", help="Verify a license file")
     verify.add_argument("--file", required=True)
     verify.add_argument("--here", action="store_true", help="Also check that it belongs to this server")

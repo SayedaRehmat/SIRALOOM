@@ -188,3 +188,28 @@ def test_on_kubernetes_the_code_of_the_cluster_counts(monkeypatch, tmp_path):
     assert not license_place.same_machine("AAAAAAAAAAAA-0", license_place.machine_code())
     monkeypatch.setattr(settings, "siraloom_machine", "")
     assert license_place.machine_code() is None
+
+
+def test_a_removed_license_is_ended_for_good_and_its_code_is_the_one_the_seller_checks(local_client, monkeypatch, tmp_path):  # noqa: F811
+    from backend.app.infrastructure.db.models import AuditEvent
+
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path, machine=HERE)
+    (tmp_path / "machine").write_text(HERE)
+    with SessionLocal() as db:
+        license_limits.require_room_for_analysis(db)
+        code, _ = license_place.remove_license(db)
+        assert license_place.remove_license(db) == (code, "") and db.query(AuditEvent).count() == 1
+        with pytest.raises(HTTPException) as stop:
+            license_limits.require_room_for_analysis(db)
+        assert stop.value.status_code == 402 and "removed for good" in stop.value.detail
+        assert license_place.license_notices(db) == [license_place.REMOVED_TEXT]
+        if shutil.which("node"):
+            page = (Path(__file__).resolve().parents[1] / "deploy/vendor/license-maker.html").read_text(encoding="utf-8")
+            line = next(x for x in page.splitlines() if x.startswith("const removalCode="))
+            script = line + f"removalCode({(tmp_path / 'license.json').read_text()}).then(x=>console.log(x))"
+            assert subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout.strip() == code
+        _install(monkeypatch, tmp_path, machine=HERE, license_id="LIC-NEXT")      # a new license works again
+        license_limits.require_room_for_analysis(db)
+        (tmp_path / "machine").write_text(OTHER)                                  # a second server cannot prove it for the first
+        assert license_place.remove_license(db)[0] is None

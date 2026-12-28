@@ -43,6 +43,11 @@ code{display:block;background:#f4e9e2;padding:10px;border-radius:6px;overflow-wr
 <label>Your name and address<textarea id="seller" rows="3" maxlength="600"></textarea></label>
 <label>Your bank details <small>(name on the account, bank, IBAN, SWIFT; never a card number, PIN or password)</small><textarea id="bank" rows="4" maxlength="600"></textarea></label>
 <button id="bill">Show the invoice</button><div id="billed" role="status"></div></section>
+<section><h2>Part 4: check a removal code</h2>
+<p>A laboratory that ends its license early runs <strong>sudo ./siraloomctl license remove</strong> and sends you the removal code. You need the license file that you made for it, so keep a copy of every license file.</p>
+<label>The license file of the laboratory (license.json)<input id="ended" type="file"></label>
+<label>Removal code<input id="code" maxlength="30" placeholder="for example 1A2B-3C4D-5E6F-7A8B"></label>
+<button id="check">Check the code</button><div id="checked" role="status"></div></section>
 </main><article id="invoice" hidden></article><script>
 "use strict";
 const $=id=>document.getElementById(id), text=(el,...parts)=>{el.replaceChildren(...parts.map(p=>typeof p==="string"?document.createTextNode(p):p))};
@@ -93,6 +98,15 @@ $("bill").onclick=guard($("billed"),async()=>{
     el("h2","Pay by bank transfer to"),el("p",bank+"\nWrite in the transfer: Invoice "+number),
     el("p","The buyer pays all bank fees, so that the full amount arrives. We send the license file by email after the payment has arrived. The license does not renew by itself. The SIRALOOM License Agreement and the Refund Policy apply."),print);
   $("invoice").hidden=false;$("invoice").scrollIntoView({behavior:"smooth"});text($("billed"),el("p","The invoice stands below."));
+});
+const removalCode=async doc=>{const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(doc.signature),{name:"HMAC",hash:"SHA-256"},false,["sign"]),mac=new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(`removed:${doc.payload.license_id}:${doc.payload.installation_id}`)));return[...mac.slice(0,8)].map(x=>x.toString(16).padStart(2,"0")).join("").toUpperCase().match(/.{4}/g).join("-")};
+$("check").onclick=guard($("checked"),async out=>{
+  const file=$("ended").files[0];let doc;if(!file)throw new Error("Choose the license file.");
+  try{doc=JSON.parse(await file.text())}catch{}
+  if(!doc?.signature||!doc.payload?.license_id)throw new Error("This is not a license file.");
+  const given=$("code").value.toUpperCase().replace(/[^0-9A-F]/g,"");if(given.length!==16)throw new Error("The removal code has 16 letters and digits. Copy it again.");
+  const right=given===(await removalCode(doc)).replace(/-/g,"");
+  text(out,el("p",right?`Correct. The license of ${doc.payload.licensee} was removed and cannot be installed again there.`:`Not correct. This code does not belong to the license of ${doc.payload.licensee}. The license is not proven to be removed.`,right?"":"warn"));
 });
 $("make").onclick=guard($("made"),async out=>{
   const pair=await crypto.subtle.generateKey("Ed25519",true,["sign","verify"]),j=await crypto.subtle.exportKey("jwk",pair.privateKey);
