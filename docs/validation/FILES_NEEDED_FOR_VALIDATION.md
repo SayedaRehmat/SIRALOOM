@@ -90,7 +90,8 @@ Proves: the share of changed cells agrees with the karyotype count, and X and Y 
 | HLA: GeT-RM samples typed for HLA-A and HLA-B | **10**, with at least one *57:01 and one *15:02 | Coriell |
 | A patient with a result from a validated PGx method | **5** | Your archive |
 
-Proves the whole chain: caller, star alleles, phenotype, advice. **NAT2 and UGT1A1 from DRAGEN did not give a usable result for
+Proves the whole chain: caller, star alleles, phenotype, advice. `scripts/validation/getrm_concordance.py` compares your
+files with the free consensus table and writes the sheet; it was already run with public files ([`PGX_GETRM_2026-12-28.md`](../validation/PGX_GETRM_2026-12-28.md)). **NAT2 and UGT1A1 from DRAGEN did not give a usable result for
 most people** in the public test; decide whether you offer them at all.
 
 ## 8. The report and the laboratory's process

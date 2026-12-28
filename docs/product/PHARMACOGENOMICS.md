@@ -70,6 +70,13 @@ logo must not be used in advertising without permission.
 typing of the project in 10,251 of 10,272 answers. **NAT2 and UGT1A1 of DRAGEN are of little use** with CPIC's list: their allele names differ, or
 two genotypes stay possible, so no advice is given for 2,853 and 1,220 people.
 
+## Against the consensus genotypes of GeT-RM
+
+[`PGX_GETRM_2026-12-28.md`](../validation/PGX_GETRM_2026-12-28.md): 208 cell lines whose genotypes several laboratories agreed on, read from the public DRAGEN files.
+**848 of 876 answers about what a gene means for a medicine are the same**, and 877 of 1,022 genotypes. The differences come
+from the older targeted assays seeing fewer variants, and from older allele names; none is a wrong reading of the file.
+A deletion of exon 4 of *DPYD* that GeT-RM lists is not in the caller's file at all: **short reads do not see it.**
+
 ## Limits
 
 - A rare allele that the method does not look for is reported as normal by the caller. For DPYD and NUDT15 this can be dangerous.
