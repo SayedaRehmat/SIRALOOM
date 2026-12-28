@@ -276,7 +276,7 @@ def cmd_license_issue(args) -> int:
         "modules": args.modules.split(",") if args.modules else ["*"],
         "max_organizations": args.max_organizations,
         **{k: v for k, v in (("max_users", args.max_users), ("max_analyses", args.max_analyses),
-                              ("machine", args.machine), ("accept_clock", args.accept_clock)) if v},
+                              ("machine", args.machine), ("accept_clock", args.accept_clock), ("online_check", args.online_check)) if v},
         "valid_from": now.isoformat(),
         "valid_until": (now + timedelta(days=args.days)).isoformat(),
         "status": "ACTIVE",
@@ -306,11 +306,16 @@ def cmd_license_verify(args) -> int:
     _print(state.as_dict())
     if state.status == "VALID" and args.here:
         from backend.app.infrastructure.db.session import SessionLocal
+        from backend.app.platform.license_online import CANCELED_TEXT, check_online
         from backend.app.platform.license_place import REMOVED_TEXT, machine_code, same_machine, was_removed
 
         with SessionLocal() as db:
             if was_removed(db, state.license_id):
                 print(REMOVED_TEXT, file=sys.stderr)
+                return 1
+            contact = check_online(db, state, always=True)
+            if contact is not None and contact.canceled_at:
+                print(CANCELED_TEXT, file=sys.stderr)
                 return 1
         if state.machine and machine_code() and not same_machine(state.machine, machine_code()):
             print(f"This license is for the machine code {state.machine}. This server has the machine code {machine_code()}.", file=sys.stderr)
@@ -323,6 +328,16 @@ def cmd_license_status(_args) -> int:
 
     state = current_license_state()
     _print(state.as_dict())
+    if state.online_check and state.status == "VALID":
+        from backend.app.infrastructure.db.session import SessionLocal
+        from backend.app.platform.license_online import CANCELED_TEXT, LIST, check_online
+
+        with SessionLocal() as db:
+            contact = check_online(db, state, always=True)
+            if contact is not None:
+                reached = contact.read_at is not None and contact.read_at == contact.tried_at
+                print("Online check: " + (CANCELED_TEXT if contact.canceled_at else "this server can read the list." if reached else
+                      f"this server cannot read {LIST}. Allow this address, or new analyses stop after 14 days without contact."), file=sys.stderr)
     return 0 if state.status == "VALID" or state.enforcement != "enforce" else 1
 
 
@@ -379,6 +394,7 @@ def build_parser() -> argparse.ArgumentParser:
     issue.add_argument("--max-analyses", type=int, default=0, help="Analyses until the end of the license; 0 = no limit")
     issue.add_argument("--machine", help="Machine code of the server (siraloomctl installation-id); without it the license is not tied to a computer")
     issue.add_argument("--accept-clock", action="store_true", help="The history of the installation holds later dates by mistake: accept them")
+    issue.add_argument("--online-check", action="store_true", help="The license can be canceled over the internet; the server must reach the website")
     issue.add_argument("--out", required=True)
     issue.set_defaults(func=cmd_license_issue)
     remove = lic.add_parser("remove", help="End the license in use for good and print the removal code (used by siraloomctl)")

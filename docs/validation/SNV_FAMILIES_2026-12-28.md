@@ -48,7 +48,7 @@ that fires on 87% of clean samples teaches a laboratory to ignore it, which is w
 0.9. With DRAGEN the middle of the range is **5.91%** — already above the limit. The limit is not wrong about
 contamination; it is wrong about this caller.
 
-### What was changed because of this (28 December, failure N312)
+### What was changed because of this (28 December, failure N313)
 
 **Both limits are now 12%.** That clears every one of the 297 clean genomes (the worst was 10.18% and 9.13%) and still
 stands far below a mixed sample: the tests hold a sample mixed at 15% and at 25%, and both are still warned about. The

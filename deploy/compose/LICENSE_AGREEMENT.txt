@@ -33,6 +33,10 @@ For use beyond the license, your laboratory pays the regular price for the whole
 of that use. SIRALOOM may also end the license, refuse new licenses and ask for further damages
 where the law allows it.
 
+SIRALOOM may cancel a license early only for a serious breach of this agreement or when a due
+invoice stays unpaid after a written reminder with 14 days' notice. It tells your laboratory the
+reason by email. Your cases and reports stay open.
+
 Once a year, and before a renewal, SIRALOOM may ask your laboratory to confirm in writing the
 number of servers, staff accounts and analyses and the machine code. Patient data are never part
 of this.
@@ -70,6 +74,13 @@ you. A qualified person must check every result and approve every report.
 The software runs on your own server. SIRALOOM has no access to your server, accounts, files,
 patients or reports, and the software does not send SIRALOOM any data about them. All of it
 belongs to your laboratory.
+
+Some licenses need an online check. The software then reads a public list of canceled license
+numbers from the SIRALOOM website a few times a day. It only reads this list: it does not send
+the name of your laboratory, the license number, use figures or patient data. As with every
+visit to a website, the hosting company sees the internet address of the server. If the list
+cannot be read for 14 days, new analyses wait until it can be read again. Your offer says
+whether your license needs this check.
 
 Your laboratory is therefore responsible for these data: consent of patients, data protection
 law, who has access, security of the server and backups. SIRALOOM is not responsible for data
@@ -151,6 +162,10 @@ siralooms@gmail.com
 لـ SIRALOOM أيضًا إنهاء الرخصة ورفض إصدار رخص جديدة والمطالبة بتعويضات أخرى حيث يسمح القانون
 بذلك.
 
+لا يجوز لـ SIRALOOM إلغاء رخصة قبل موعدها إلا عند مخالفة جسيمة لهذه الاتفاقية أو إذا بقيت فاتورة
+مستحقة دون دفع بعد تذكير كتابي بمهلة 14 يومًا. وتُبلغ مختبركم بالسبب عبر البريد الإلكتروني.
+وتبقى حالاتكم وتقاريركم متاحة.
+
 مرة في السنة وقبل التجديد يجوز لـ SIRALOOM أن تطلب من مختبركم تأكيدًا كتابيًا لعدد الخوادم
 وحسابات الموظفين والتحاليل ورمز الجهاز. ولا تكون بيانات المرضى جزءًا من ذلك أبدًا.
 
@@ -183,6 +198,12 @@ siralooms@gmail.com
 9. بياناتكم تبقى لديكم
 يعمل البرنامج على خادمكم الخاص. وليس لدى SIRALOOM أي وصول إلى خادمكم أو حساباتكم أو ملفاتكم أو
 مرضاكم أو تقاريركم، ولا يرسل البرنامج إلى SIRALOOM أي بيانات عنها. وكل ذلك ملك لمختبركم.
+
+تحتاج بعض الرخص إلى تحقق عبر الإنترنت. عندئذ يقرأ البرنامج عدة مرات في اليوم قائمة عامة بأرقام
+الرخص الملغاة من موقع SIRALOOM. وهو يقرأ هذه القائمة فقط: فلا يرسل اسم مختبركم ولا رقم الرخصة
+ولا أرقام الاستخدام ولا بيانات المرضى. وكما في كل زيارة لموقع، ترى الشركة المستضيفة عنوان
+الإنترنت للخادم. وإذا تعذرت قراءة القائمة مدة 14 يومًا فإن التحاليل الجديدة تنتظر حتى يمكن
+قراءتها من جديد. ويوضح العرض المقدم إليكم هل تحتاج رخصتكم إلى هذا التحقق.
 
 ولذلك فإن مختبركم مسؤول عن هذه البيانات: موافقة المرضى، وقوانين حماية البيانات، ومن له حق
 الوصول، وأمن الخادم، والنسخ الاحتياطية. ولا تتحمل SIRALOOM المسؤولية عن بيانات لا تستلمها أبدًا.

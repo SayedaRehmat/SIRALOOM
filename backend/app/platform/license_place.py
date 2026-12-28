@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import AuditEvent
 from backend.app.platform.license import LicenseState, current_license_state
+from backend.app.platform.license_online import online_notices, require_online
 
 CODE = re.compile(r"(?:[0-9A-F]{12}|0)-(?:[0-9A-F]{12}|0)")
 DAYS_AFTER_A_MOVE = 14
@@ -129,7 +130,7 @@ def license_notices(db: Session, state: LicenseState | None = None) -> list[str]
     if state.enforcement == "enforce" and was_removed(db, state.license_id):
         return [REMOVED_TEXT]
     days = days_left_after_move(db, state)
-    return ([moved_text(days)] if days is not None else []) + ([CLOCK_TEXT] if clock_was_set_back(db, state) else [])
+    return ([moved_text(days)] if days is not None else []) + ([CLOCK_TEXT] if clock_was_set_back(db, state) else []) + online_notices(db, state)
 
 
 def require_license_place(db: Session) -> None:
@@ -140,3 +141,4 @@ def require_license_place(db: Session) -> None:
         raise HTTPException(status_code=402, detail=moved_text(0))
     if clock_was_set_back(db, state):
         raise HTTPException(status_code=402, detail=CLOCK_TEXT)
+    require_online(db, state)
