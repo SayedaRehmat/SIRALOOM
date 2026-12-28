@@ -277,6 +277,8 @@ jobs:
             --set database.storageSize=5Gi --set api.replicas=1 --set web.replicas=1 --set worker.replicas=1
             --set worker.resources.requests.cpu=100m --set worker.resources.requests.memory=512Mi --set api.resources.requests.cpu=100m)
           helm install lab helm/siraloom "${set_values[@]}" --wait --timeout 12m
+          # The license can name this cluster: its machine code was read when the chart was installed.
+          kubectl get configmap -o jsonpath='{range .items[*]}{.data.SIRALOOM_MACHINE}{end}' | grep -Ex '[0-9A-F]{12}-0'
           forward() {   # an upgrade replaces the pod behind it, so each time a new one
             [ -z "${tunnel:-}" ] || { kill "$tunnel" || true; wait "$tunnel" 2>/dev/null || true; }
             kubectl port-forward svc/lab-siraloom-api 8000:8000 > /dev/null 2>&1 & tunnel=$!

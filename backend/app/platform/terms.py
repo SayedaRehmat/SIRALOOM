@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.audit.service import AuditService
 
-TERMS_VERSION = "1.0"
+TERMS_VERSION = "1.1"
 
 
 def require_terms(accepted: str | None) -> None:

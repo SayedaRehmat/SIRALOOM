@@ -13,6 +13,7 @@ def test_the_pages_are_made_from_the_present_text():
         assert path.read_text(encoding="utf-8") == page, "run scripts/dev/build_manual.py"
         for picture in re.findall(r'src="([^"]+)"', page):
             assert (path.parent / picture).is_file(), picture
+        assert set(re.findall(r'href="#(c\d+)"', page)) <= set(re.findall(r'id="(c\d+)"', page))
 
 
 def test_both_languages_have_the_same_parts():
@@ -25,8 +26,10 @@ def test_both_languages_have_the_same_parts():
 def test_buttons_named_in_the_manual_exist():
     messages = (ROOT / "frontend/lib/messages.ts").read_text(encoding="utf-8")
     shown = {m.lower() for m in re.findall(r'": "((?:[^"\\\\]|\\\\.)*)"', messages)}
-    for language, pattern in (("en", r"(?<!\*)\*([^*\n]+)\*(?!\*)"), ("ar", r"(?:زر|اضغط|يضيف|يسجل) «([^»]+)»")):
-        for name in re.findall(pattern, TEXT[language]):
+    names = {language: re.findall(r"(?<!\*)\*([^*\n]+)\*(?!\*)", text) for language, text in TEXT.items()}
+    assert len(names["en"]) >= 9 and len(names["ar"]) >= 9
+    for language, found in names.items():
+        for name in found:
             assert name.lower() in shown, (language, name)
 
 

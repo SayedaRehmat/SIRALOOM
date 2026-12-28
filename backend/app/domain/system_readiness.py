@@ -385,6 +385,10 @@ def _license_usage_checks(db) -> list[dict[str, Any]]:
         from backend.app.platform.license_limits import license_usage
 
         usage = license_usage(db)
+        from backend.app.platform.license_place import license_notices
+
+        for text_ in license_notices(db):
+            out.append(_check("licence:siraloom:place", "Licenses", "SIRALOOM license", WARN, text_, ""))
         for name, title in (("users", "Staff accounts of the license"), ("analyses", "Analyses of the license")):
             row = usage.get(name)
             if row:

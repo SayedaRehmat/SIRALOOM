@@ -5,9 +5,11 @@
 <style>
 body{font:16px/1.55 system-ui,sans-serif;color:#2c2320;background:#f7f2ec;margin:0;padding:28px 18px}main{max-width:720px;margin:auto}
 h1{font-size:26px;margin:0 0 6px}h2{font-size:19px;margin:0 0 8px}section{background:#fff;border:1px solid #dccfc5;border-radius:8px;padding:20px;margin:18px 0}
-label{display:block;margin:12px 0 0;font-weight:600}input,select{font:inherit;width:100%;box-sizing:border-box;padding:9px;margin-top:4px;border:1px solid #bfaea2;border-radius:6px;background:#fff;color:inherit}
+label{display:block;margin:12px 0 0;font-weight:600}[hidden]{display:none!important}input,select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:9px;margin-top:4px;border:1px solid #bfaea2;border-radius:6px;background:#fff;color:inherit}
 button{font:inherit;font-weight:600;background:#7a4b46;color:#fff;border:0;border-radius:6px;padding:11px 18px;margin-top:14px;cursor:pointer}button:disabled{opacity:.5}
 code{display:block;background:#f4e9e2;padding:10px;border-radius:6px;overflow-wrap:anywhere;font-size:15px;margin:6px 0}.public{font-family:monospace;font-size:17px;background:#f4e9e2;border:2px solid #7a4b46}.warn{color:#8f2a1f}small{color:#6b5b54;font-weight:400}[role=status]{margin-top:12px}
+#invoice{max-width:720px;margin:auto;background:#fff;padding:32px;border:1px solid #dccfc5;border-radius:8px}#invoice table{width:100%;border-collapse:collapse;margin:14px 0}#invoice td,#invoice th{border:1px solid #bfaea2;padding:8px;text-align:left;vertical-align:top;white-space:pre-line}#invoice th{background:#f4e9e2}#invoice p{white-space:pre-line}
+@media print{body{background:#fff;padding:0}main,#invoice button{display:none}#invoice{border:0;padding:0}}
 </style></head><body><main>
 <h1>SIRALOOM license maker</h1>
 <p>Only for you, the seller. This page works without the internet and sends nothing. Never give it, or the secret key file, to a laboratory.</p>
@@ -20,16 +22,33 @@ code{display:block;background:#f4e9e2;padding:10px;border-radius:6px;overflow-wr
 <label>Your secret key file<input id="shown" type="file"></label><div id="public" role="status"></div></section>
 <section><h2>Part 2: make a license for a laboratory</h2>
 <label>Your secret key file<input id="key" type="file"></label>
-<label>Plan <small>(plan and time fill in the fields below; you can change them)</small><select id="plan"><option value="">Choose...</option><option value="trial">Free trial: 7 days, 10 analyses, 5 accounts</option><option value="50,5">Essential: 50 analyses a month, 5 accounts</option><option value="150,10">Professional: 150 analyses a month, 10 accounts</option><option value="400,20">Advanced: 400 analyses a month, 20 accounts</option></select></label>
-<label>For how long<select id="months"><option value="1">1 month</option><option value="2">2 months</option><option value="3">3 months</option><option value="6">6 months</option><option value="12" selected>1 year</option></select></label>
+<label>Plan <small>(plan and time fill in the fields below; you can change them)</small><select id="plan"><option value="">Choose...</option><option value="trial">Free trial: 7 days, 10 analyses, 5 accounts</option><option value="50,5">Essential: 50 analyses a month, 5 accounts</option><option value="150,10">Professional: 150 analyses a month, 10 accounts</option><option value="400,20">Advanced: 400 analyses a month, 20 accounts</option><option value="custom">Custom plan: I choose everything</option></select></label>
+<div id="custom" hidden><label>Analyses per month<input id="per-month" type="number" min="1" max="1000000" value="50"></label>
+<label>Staff accounts<input id="accounts" type="number" min="1" max="100000" value="5"></label>
+<label>Your price per month in USD<input id="per-month-price" type="number" min="0" max="1000000" step="any" placeholder="for example 400"></label></div>
+<label>For how many months <small>(any number from 1 to 60)</small><input id="months" type="number" min="1" max="60" value="12"></label>
 <label>Name of the laboratory <small>(it is printed on every report)</small><input id="licensee" maxlength="160"></label>
 <label>Installation ID <small>(the laboratory sends it: ./siraloomctl installation-id)</small><input id="installation" maxlength="80"></label>
+<label>Machine code <small>(the same command shows it; the license then works only on that server or Kubernetes cluster; leave it empty for versions before rc96)</small><input id="machine" maxlength="40" placeholder="for example 1A2B3C4D5E6F-A1B2C3D4E5F6"></label>
 <label>Kind of license<select id="edition"><option value="clinical">Clinical laboratory</option><option value="evaluation">Test period</option><option value="research">Research only</option><option value="enterprise">Several sites</option></select></label>
 <label>Valid for how many days<input id="days" type="number" min="1" max="3660" value="365"></label>
 <label>How many staff accounts <small>(empty = no limit)</small><input id="users" type="number" min="1" max="100000"></label>
 <label>How many analyses until the end date <small>(empty = no limit; every start counts, also a second one of the same patient)</small><input id="analyses" type="number" min="1" max="10000000"></label>
+<label>Price for the whole time in USD <small>(only for your invoice; it is not written in the license)</small><input id="price" type="number" min="0" max="10000000" step="any"></label>
 <button id="issue">Make the license file</button><div id="issued" role="status"></div></section>
-</main><script>
+<section><h2>Part 3: make an invoice</h2>
+<p>It takes the laboratory, plan, time and price from Part 2. Your own details are kept only in this browser.</p>
+<label>Invoice number<input id="number" maxlength="40" placeholder="2027-001"></label>
+<label>Address of the laboratory<textarea id="buyer" rows="3" maxlength="600"></textarea></label>
+<label>Your name and address<textarea id="seller" rows="3" maxlength="600"></textarea></label>
+<label>Your bank details <small>(name on the account, bank, IBAN, SWIFT; never a card number, PIN or password)</small><textarea id="bank" rows="4" maxlength="600"></textarea></label>
+<button id="bill">Show the invoice</button><div id="billed" role="status"></div></section>
+<section><h2>Part 4: check a removal code</h2>
+<p>A laboratory that ends its license early runs <strong>sudo ./siraloomctl license remove</strong> and sends you the removal code. You need the license file that you made for it, so keep a copy of every license file.</p>
+<label>The license file of the laboratory (license.json)<input id="ended" type="file"></label>
+<label>Removal code<input id="code" maxlength="30" placeholder="for example 1A2B-3C4D-5E6F-7A8B"></label>
+<button id="check">Check the code</button><div id="checked" role="status"></div></section>
+</main><article id="invoice" hidden></article><script>
 "use strict";
 const $=id=>document.getElementById(id), text=(el,...parts)=>{el.replaceChildren(...parts.map(p=>typeof p==="string"?document.createTextNode(p):p))};
 const el=(tag,t,cls)=>{const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;return e};
@@ -51,13 +70,44 @@ const showPublic=(out,first,value)=>{
   text(out,...first,el("h2","Your public key"),el("p","It is not secret. Paste it on GitHub as the value of the variable SIRALOOM_LICENSE_PUBLIC_KEY:"),field,copy);out.scrollIntoView({behavior:"smooth",block:"center"});
 };
 $("shown").onchange=guard($("public"),async out=>{const file=$("shown").files[0];if(file)showPublic(out,[],await publicOf(await load(await seedOf(file))))});
+const MONTHLY={"50,5":499,"150,10":999,"400,20":1799};   // launch prices; a year costs the same as 10 months
+const daysOf=months=>months%12?Math.ceil(months*30.44):months/12*365;
 const fill=()=>{
-  const plan=$("plan").value,months=Number($("months").value),set=(...v)=>["edition","days","users","analyses"].forEach((id,i)=>{$(id).value=v[i]});
-  $("months").disabled=plan==="trial";
-  if(plan==="trial")set("evaluation",7,5,10);
-  else if(plan){const [analyses,users]=plan.split(",").map(Number);set("clinical",{1:31,2:62,3:92,6:183,12:365}[months],users,analyses*months)}
+  const plan=$("plan").value,months=Number($("months").value),set=(...v)=>["edition","days","users","analyses","price"].forEach((id,i)=>{$(id).value=v[i]});
+  $("months").disabled=plan==="trial";$("custom").hidden=plan!=="custom";
+  if(plan==="trial")return set("evaluation",7,5,10,0);
+  if(!plan||!Number.isInteger(months)||months<1||months>60)return;
+  if(plan==="custom"){const monthly=$("per-month-price").value;return set("clinical",daysOf(months),$("accounts").value,Number($("per-month").value)*months||"",monthly===""?"":Math.round(monthly*months*100)/100)}
+  const [analyses,users]=plan.split(",").map(Number);set("clinical",daysOf(months),users,analyses*months,MONTHLY[plan]*(months-2*Math.floor(months/12)));
 };
-$("plan").onchange=fill;$("months").onchange=fill;
+["plan","months","per-month","accounts","per-month-price"].forEach(id=>{$(id).oninput=fill});
+const KEPT=["seller","bank"];
+for(const id of KEPT)try{$(id).value=localStorage.getItem("siraloom."+id)||""}catch{}
+$("bill").onclick=guard($("billed"),async()=>{
+  const v=id=>$(id).value.trim(),need=(id,what)=>{if(!v(id))throw new Error(`Write ${what}.`);return v(id)};
+  const lab=need("licensee","the name of the laboratory in Part 2"),number=need("number","the invoice number"),seller=need("seller","your name and address"),bank=need("bank","your bank details"),price=Number(need("price","the price in Part 2"));
+  if(!(price>0))throw new Error("Write a price above 0 in Part 2.");
+  for(const id of KEPT)try{localStorage.setItem("siraloom."+id,$(id).value)}catch{}
+  const money="USD "+price.toLocaleString("en-US",{minimumFractionDigits:price%1?2:0,maximumFractionDigits:2}),day=t=>new Date(t).toISOString().slice(0,10);
+  const row=(tag,...cells)=>{const tr=document.createElement("tr");tr.append(...cells.map((c,i)=>el(i?tag[1]:tag[0],c)));return tr},table=(...rows)=>{const t=document.createElement("table");t.append(...rows);return t};
+  const name=$("plan").selectedOptions[0].textContent.split(":")[0],plan=$("plan").value&&$("plan").value!=="custom"?`plan ${name}`:"custom plan";
+  const print=el("button","Print, or save as PDF");print.onclick=()=>window.print();
+  const what=`SIRALOOM software license, ${plan}\n${v("days")} days from the day the license is made, one server\n${v("users")||"Any number of"} staff accounts, ${v("analyses")||"any number of"} analyses`+(v("installation")?`\nInstallation ID: ${v("installation")}`:"");
+  $("invoice").replaceChildren(el("h1","INVOICE"),table(row(["th","td"],"Invoice number",number),row(["th","td"],"Date",day(Date.now())),row(["th","td"],"Pay before",day(Date.now()+30*864e5))),
+    el("h2","From"),el("p",seller),el("h2","To"),el("p",lab+(v("buyer")?"\n"+v("buyer"):"")),table(row(["th","th"],"What","Price"),row(["td","td"],what,money),row(["th","th"],"Total to pay",money)),
+    el("h2","Pay by bank transfer to"),el("p",bank+"\nWrite in the transfer: Invoice "+number),
+    el("p","The buyer pays all bank fees, so that the full amount arrives. We send the license file by email after the payment has arrived. The license does not renew by itself. The SIRALOOM License Agreement and the Refund Policy apply."),print);
+  $("invoice").hidden=false;$("invoice").scrollIntoView({behavior:"smooth"});text($("billed"),el("p","The invoice stands below."));
+});
+const removalCode=async doc=>{const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(doc.signature),{name:"HMAC",hash:"SHA-256"},false,["sign"]),mac=new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(`removed:${doc.payload.license_id}:${doc.payload.installation_id}`)));return[...mac.slice(0,8)].map(x=>x.toString(16).padStart(2,"0")).join("").toUpperCase().match(/.{4}/g).join("-")};
+$("check").onclick=guard($("checked"),async out=>{
+  const file=$("ended").files[0];let doc;if(!file)throw new Error("Choose the license file.");
+  try{doc=JSON.parse(await file.text())}catch{}
+  if(!doc?.signature||!doc.payload?.license_id)throw new Error("This is not a license file.");
+  const given=$("code").value.toUpperCase().replace(/[^0-9A-F]/g,"");if(given.length!==16)throw new Error("The removal code has 16 letters and digits. Copy it again.");
+  const right=given===(await removalCode(doc)).replace(/-/g,"");
+  text(out,el("p",right?`Correct. The license of ${doc.payload.licensee} was removed and cannot be installed again there.`:`Not correct. This code does not belong to the license of ${doc.payload.licensee}. The license is not proven to be removed.`,right?"":"warn"));
+});
 $("make").onclick=guard($("made"),async out=>{
   const pair=await crypto.subtle.generateKey("Ed25519",true,["sign","verify"]),j=await crypto.subtle.exportKey("jwk",pair.privateKey);
   save("siraloom-secret.key",j.d+"\n");$("make").disabled=true;
@@ -68,15 +118,17 @@ $("issue").onclick=guard($("issued"),async out=>{
   if(!file)throw new Error("Choose your secret key file.");
   if(!licensee)throw new Error("Write the name of the laboratory.");
   if(!/^[A-Za-z0-9-]{8,80}$/.test(installation))throw new Error("The installation ID has only letters, digits and hyphens. Copy it again.");
+  const machine=$("machine").value.trim().toUpperCase();
+  if(machine&&!/^([0-9A-F]{12}|0)-([0-9A-F]{12}|0)$/.test(machine)||machine==="0-0")throw new Error("The machine code is not complete. Copy it again, or leave the field empty.");
   if(!Number.isInteger(days)||days<1||days>3660)throw new Error("Write the number of days, from 1 to 3660.");
   const limit=(id,what)=>{const box=$(id),v=box.value.trim();if(box.validity.badInput||(v&&(!/^[0-9]+$/.test(v)||Number(v)<1||Number(v)>Number(box.max))))throw new Error(`Write the number of ${what}, or leave the field empty.`);return v?Number(v):0};
   const users=limit("users","staff accounts"),analyses=limit("analyses","analyses");
   const key=await load(await seedOf(file)),now=new Date(Math.floor(Date.now()/1000)*1000),iso=d=>d.toISOString().replace(".000Z","+00:00"),end=new Date(+now+days*864e5);
   const payload={license_id:crypto.randomUUID(),licensee,installation_id:installation,edition:$("edition").value,modules:["*"],valid_from:iso(now),valid_until:iso(end),status:"ACTIVE",issued_at:iso(now)};
-  if(users)payload.max_users=users;if(analyses)payload.max_analyses=analyses;
+  if(users)payload.max_users=users;if(analyses)payload.max_analyses=analyses;if(machine)payload.machine=machine;
   const signature=b64(await crypto.subtle.sign("Ed25519",key,new TextEncoder().encode(canonical(payload))));
   save("license.json",JSON.stringify({payload,signature},null,2)+"\n");
-  text(out,el("p",`Done. license.json for ${licensee} was saved. It is valid until ${end.toISOString().slice(0,10)}, for ${users||"any number of"} staff accounts and ${analyses||"any number of"} analyses. Send this file to the laboratory. They install it with:`),
+  text(out,el("p",`Done. license.json for ${licensee} was saved. It is valid until ${end.toISOString().slice(0,10)}, for ${users||"any number of"} staff accounts and ${analyses||"any number of"} analyses${machine?", only on this server":". It is not tied to one server"}. Send this file to the laboratory. They install it with:`),
     el("code","sudo ./siraloomctl license install license.json"),el("p","Your public key, to compare with GitHub:"),el("code",await publicOf(key)));
 });
 </script></body></html>

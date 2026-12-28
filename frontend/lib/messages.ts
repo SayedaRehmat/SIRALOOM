@@ -1819,6 +1819,10 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "license.trial"
+  | "get.custom"
+  | "get.wish"
+  | "get.wishExample"
   | "terms.title"
   | "terms.acceptLaboratory"
   | "terms.accept"
@@ -3056,6 +3060,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "license.trial": "Free trial, not for patients:",
+    "get.custom": "Custom plan: your own accounts, analyses and months",
+    "get.wish": "What do you need?",
+    "get.wishExample": "for example 3 accounts, 20 analyses a month, 4 months",
     "terms.title": "License agreement",
     "terms.acceptLaboratory": "I have read the license agreement and the privacy policy. I may accept them for my laboratory, and I accept them.",
     "terms.accept": "I have read the license agreement and the privacy policy, and I accept them.",
@@ -5882,6 +5890,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "license.trial": "تجربة مجانية، ليست للمرضى:",
+    "get.custom": "خطة مخصصة: عدد الحسابات والتحاليل والأشهر الذي تختارونه",
+    "get.wish": "ماذا تحتاجون؟",
+    "get.wishExample": "مثلًا 3 حسابات، 20 تحليلًا في الشهر، 4 أشهر",
     "terms.title": "اتفاقية الترخيص",
     "terms.acceptLaboratory": "قرأت اتفاقية الترخيص وسياسة الخصوصية. ولي صلاحية قبولهما نيابة عن مختبري، وأقبلهما.",
     "terms.accept": "قرأت اتفاقية الترخيص وسياسة الخصوصية وأقبلهما.",

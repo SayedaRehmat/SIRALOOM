@@ -1,192 +1,176 @@
-# SIRALOOM user manual
+# User manual
 
-Germline SNV and indel interpretation for the laboratory. For everybody who works with SIRALOOM: director, clinical geneticist, reviewer, bioinformatician, laboratory scientist and administrator. Installing and running the server is described in the installation guide.
+SIRALOOM Germline helps a laboratory to go from a variant file (VCF) to a signed report. This manual is for the people who work with it every day. Installing the server is described in the installation guide.
 
-> SIRALOOM supports the decision of qualified people. It does not make a diagnosis. The class of a variant, what is reported and the signature are always decisions of a person of your laboratory. Before you use it for patients, your laboratory validates it for its own test.
+> SIRALOOM supports qualified professionals. It does not make a diagnosis. The class of a variant, the content of the report and the signature are always decisions of a person. Validate SIRALOOM with your own samples before you use it for patients.
 
-## 1. What SIRALOOM does and does not do
-
-| It does | It does not |
+| Your role | Read first |
 |---|---|
-| Reads VCF files of panels, exomes and genomes, of one person or a family | Read FASTQ or make variant calls: your pipeline does that |
-| Small changes: single letters (SNV) and small insertions and deletions (indel) | Copy number changes, large rearrangements, repeat expansions |
-| Mitochondrial variants are listed separately | Give them an ACMG class: the nuclear rules do not apply |
+| Laboratory director | [Set up the laboratory](#c3), [Report](#c9), [Settings](#c11) |
+| Clinical geneticist, reviewer | [Find the variant](#c7), [Classify](#c8), [Report](#c9) |
+| Bioinformatician | [Set up the laboratory](#c3), [From file to analysis](#c5), [Problems](#c12) |
+| Laboratory scientist | [From file to analysis](#c5), [Quality](#c6) |
+| Administrator | [Sign in](#c2), [Roles](#c4), [Settings](#c11) |
+
+## What SIRALOOM analyzes
+
+| Analyzed | Not analyzed |
+|---|---|
+| VCF files of panels, exomes and genomes, for one person or a family | FASTQ and BAM files; your pipeline calls the variants |
+| Small variants: SNV and indel | Copy number changes, structural variants, repeat expansions |
 | Germline (inherited) disease | Tumor samples |
-| GRCh38. GRCh37 files are moved to GRCh38 automatically | T2T and other genome versions |
+| GRCh38; GRCh37 files are converted automatically | Other genome versions |
 
-Every record of your file is counted. What could not be interpreted is listed on the Quality tab and in the report; nothing is dropped silently.
+Mitochondrial variants are listed, but they receive no ACMG class. Every record of your file is counted. Records that could not be interpreted are listed on the Quality tab and named in the report.
 
-## 2. Sign in
+## Sign in
 
-Open the address your IT department gave you. Choose English or العربية at the bottom of the menu.
+1. Open the invitation link from your administrator. Read the license agreement, accept it, and choose a password.
+2. Later, open the address of your laboratory and sign in. The language is changed at the bottom of the menu.
+3. Under **My account**, turn on the second sign-in step with an authenticator app. Keep the recovery codes in a safe place.
 
-An administrator invites you by email or with a link. Open the link, enter your name and a password of your own. Never share an account: every action is recorded with the name of the person.
+Never share an account: every action is recorded with a name. If you lose your phone, use a recovery code or ask your IT department.
 
-Under **My account** you change your password and turn on the second sign-in step: scan the code with an authenticator app, enter the six digits, and keep the recovery codes in a safe place. The laboratory can require this step for everybody.
+## Set up the laboratory
 
-Phone lost? Use a recovery code. Without one, your IT department removes the second step.
+The **Overview** page shows which steps are still open.
 
-## 3. Before your first patient
+![The Overview page](dashboard)
 
-The **Overview** page shows what is still missing. Do it in this order.
+1. **People.** In Workspace Settings, invite at least a laboratory director and a clinical geneticist.
+2. **Reference data.** Press *Install all files found*. When the checks are finished, the director approves the sources. The reference genome, VEP, gnomAD and ClinVar are required; HPO, ClinGen and prediction scores are recommended.
+3. **ACMG rules.** Compare the general rules with your SOP and approve them. Then add the rules of the ClinGen expert panels and approve their frequency cut-offs.
+4. **Your test.** Create one assay QC profile for each test, with your own limits. The values shown at the start are examples only.
+5. **Report details.** Enter the name, address, director, accreditation and method text of the laboratory.
+6. **Caller pipelines.** Name the variant callers and versions that your laboratory has validated.
+7. **Gene panels.** Import panels from PanelApp, or enter your own gene list.
+8. **Known sample.** Run a sample with a known answer from the file to the signed report, and compare the result.
 
-![The page Overview](dashboard)
+![The Reference data page](resources)
 
-1. **People.** Workspace Settings → Invite staff. You need at least a laboratory director and a clinical geneticist.
-2. **Reference data.** The page Reference data lists each source. Press *Install all files found*, wait until they are checked, and let the laboratory director approve them together. A single source can be installed by itself. Needed: reference genome, VEP, gnomAD, ClinVar. Recommended: HPO, ClinGen, prediction scores. *Prediction scores* (REVEL, AlphaMissense, SpliceAI, CADD) have their own part at the end of the page: tick a score, enter your license where one is needed, press *Check and prepare these scores*, and let the director approve. *Look for new releases* asks the publishers. Installing a new release never changes a finished case; the case is listed under Reanalysis. **Own population frequencies**: a file with totals of your own people (AC and AN, no patient columns, GRCh38). It is shown beside gnomAD. To let a rule use it, write `GRPMAX, OWN_POPULATION` as the populations of BA1, BS1 or PM2 on the page ACMG specifications. *Stop using* takes an optional source out of new analyses, for example when its license ended.
-3. **ACMG rules.** The page ACMG specifications. *General rules* shows each published number beside its source: compare with your SOP, enter your own PM2 limit, and approve. Then add the rules of the ClinGen expert panels and approve them; they replace the general rules for their genes. Under *Expert-panel frequency cut-offs*, compare the numbers SIRALOOM read from the panels' sentences and approve them too; without this step the reviewer decides these frequency rules. A single number can be changed at the bottom of the page; it must stand in the text you quote as its source, otherwise it is refused.
-4. **Your test.** The page Assay QC profiles: one profile for each test, with your own limits (mean depth, percent above 20x, duplicates and so on). The values shown at the start are only examples.
-5. **Report details.** Workspace Settings → Report laboratory identity: name, address, director, accreditation, method text, and the text about what a negative result means.
-6. **Pipelines.** Workspace Settings → Validated caller pipelines: name the caller and version your laboratory has validated, for example DRAGEN 4.3.
-7. **Gene panels.** Import from PanelApp or enter your own gene list. The version of the panel is kept with each case.
-8. **A sample you already know.** Run a sample with a known answer first, from the file to the signed report, and compare.
+### Prediction scores and your own frequencies
 
-![The page Reference data](resources)
+REVEL, AlphaMissense, SpliceAI and CADD are prepared at the end of the Reference data page. Some of them need a license of their own. You can also add allele counts of your own population; the file must not contain patient data.
 
-## 4. Who may do what
+### New releases of reference data
 
-| | Create cases, upload, start | Classify, approve | Sign reports | Settings, people |
+Press *Look for new releases*. A new release never changes a finished case. Cases that may be affected appear in the Reanalysis inbox.
+
+## Roles
+
+| Role | Cases and files | Classify | Sign reports | Settings |
 |---|---|---|---|---|
-| Laboratory director | yes | yes | yes | yes |
-| Clinical geneticist | yes | yes | yes | no |
-| Reviewer | no | yes | no | no |
-| Bioinformatician | yes | no | no | no |
-| Laboratory scientist | yes | no | no | no |
-| Read-only | no | no | no | no |
-| Organization administrator | yes | yes | yes | people, LIMS key |
+| Laboratory director | Yes | Yes | Yes | Yes |
+| Clinical geneticist | Yes | Yes | Yes | No |
+| Reviewer | No | Yes | No | No |
+| Bioinformatician | Yes | No | No | No |
+| Laboratory scientist | Yes | No | No | No |
+| Administrator | Yes | Yes | Yes | People, LIMS key |
+| Read-only | No | No | No | No |
 
-By default a case can be opened only by the people assigned to it. The director can open all cases to the whole laboratory, and can require that a second person approves the class or signs the report (Workspace Settings).
+A case is open only to the people assigned to it, unless the director changes this. The director can also require a second person for the class or the signature.
 
-## 5. A patient, step by step
+## From file to analysis
 
-### Create the case
+1. **Create the case.** Enter the case number and the reason for the test. An order from your LIMS creates the case automatically.
+2. **Add the specimen and the file.** Choose the file first; SIRALOOM shows the sample names inside it. Accepted files are `.vcf`, `.vcf.gz` and `.vcf.bgz`. A large upload continues after a broken connection.
+3. **Clinical tab.** Enter the patient, the ordering clinician and the dates of the specimen. Add the findings of the patient as HPO terms, or paste the clinical note and accept the suggested terms. Record important findings that are absent as well.
+4. **Family tab.** Add the relatives with their sex and whether they are affected, and link each tested person to a specimen. Use one jointly called file for the family.
+5. **Start the analysis.** Choose the assay and, if needed, a gene panel. You can close the page while the analysis runs.
 
-Cases → enter the case number of your laboratory and the reason for the test → Create case. When your LIMS is connected, the order creates the case by itself; add only what is missing.
-
-### Register the specimen and upload the file
-
-Enter the specimen number and type. The **VCF sample name** must be the same as in the file; choose the file first and SIRALOOM shows the names inside it. Accepted: `.vcf`, `.vcf.gz`, `.vcf.bgz`. An index (`.tbi`, `.csi`) is optional.
-
-Large files go on after a broken connection. If the server can see your sequencer's storage, choose *Import from laboratory storage* instead of uploading.
-
-A damaged file, a wrong genome version, a missing sample or a somatic file is refused with the reason. A GRCh37 file is moved to GRCh38; SIRALOOM shows how many variants could not be moved.
-
-### Clinical tab
-
-Enter the patient's details and the ordering clinician; the report needs them. Then the findings: search the HPO term, or paste the clinic note and accept the terms that SIRALOOM finds. Also record important findings the patient does **not** have. Good findings make the gene ranking much better: in our test family the right gene moved from place 3 to place 1.
-
-### Family tab
-
-Add mother, father and others, with sex and affected or not affected, and link each tested person to a specimen. Ask your pipeline for one **jointly called** file of the family. When files were only merged, SIRALOOM says so and does not call a relative "not a carrier" where nobody looked.
-
-### Start the analysis
-
-Choose the assay, the gene panel if there is one, and press Start. SIRALOOM first checks reference data, disk space and memory, then runs. A panel takes minutes, an exome some minutes to an hour, a genome hours, depending on the server. You can close the page.
+A panel takes minutes, an exome from minutes to an hour, and a genome several hours, depending on the server. After a power cut, the analysis continues from the last finished step.
 
 ![The Analysis tab](analysis)
 
-If something stops it, the Analysis tab says what happened and what to do. A power cut or a restart of the server is no reason to start again: SIRALOOM goes on from the last finished step.
-
-## 6. Quality first
+## Check the quality
 
 Open the **Quality** tab before you look at variants.
 
+- **Records in the file:** how many were read, and which could not be interpreted.
+- **QC gate:** enter or import the values of the sample. A value outside your limit stops the report until a person decides.
+- **Coverage:** import the coverage of each gene. Without it, gaps are not known, and the report says so.
+- **Sample identity:** sex, parents, and the same person in another case. Solve a mismatch first; it can mean a swapped sample.
+
 ![The Quality tab](quality)
 
-- **Records in the file**: how many were read, and which could not be interpreted.
-- **QC gate**: enter or import the values of this sample. A value outside your limit stops the report until a person decides.
-- **Coverage**: import the per-gene file of mosdepth. Without it a gap in a gene is not known and the report says so.
-- **Sample identity**: sex, parents, and the same person in another case. A mismatch can mean a swapped sample: solve it first.
+## Find the variant
 
-## 7. Find the important variants
+- **Triage** ranks the genes by rarity, effect, inheritance, ClinVar and the findings of the patient. The reason for every point is shown. The rank orders your work; it is not a class.
+- *Run Exomiser* compares the findings of the patient with known diseases, if your laboratory uses Exomiser.
+- **Variants** lists all variants, with search, filters and a CSV download.
+- *Open reads* shows the position in IGV.
 
-**Triage** ranks genes by how rare and harmful the change is, how it fits the inheritance, ClinVar, and the patient's findings. Every point is shown with its reason. *Run Exomiser* adds the comparison of the patient's findings with known diseases, if your laboratory installed Exomiser. A rank is an order for your work, not a class.
+## Classify
 
-**Variants** lists everything: candidates, coding and splice, or all, with a search and a download as CSV.
+Choose a variant on the left and go through the four steps: **Patient and family**, **Evidence**, **Criteria and class**, **Decision**.
 
-*Open reads* opens the place in IGV, or in the viewer your laboratory set.
+1. Check each ACMG criterion. **Met** was proposed from the data. **Needs your judgment** waits for your decision, strength and reason.
+2. Enter the condition and the text for the report.
+3. Read the calculated class. If you do not agree, choose another class and give the reason.
+4. Press *Approve classification*. If your laboratory requires it, a second person approves.
 
-## 8. Review and class
+Only confirmed criteria are counted. Variants that are not reported are closed with a reason. For each reported variant, record whether a second method confirmed it, or why this is not required.
 
-![The Review tab](review)
+![The Review page](review)
 
-The review of a variant has four steps: *Patient and family*, *Evidence*, *Criteria and class*, *Decision*. The chosen step stays open when you go to the next variant. *Everything on one page* shows all steps together.
+## Report
 
-Choose a variant on the left. For each one you see the gene, transcript and protein change, frequency in gnomAD, ClinVar and HGMD records, prediction scores, the patient's reads, the relatives, literature, and earlier decisions of your laboratory.
+1. Open the **Reportability** tab. It lists what is still missing.
+2. Decide for each variant whether it is reported.
+3. Write the interpretation and recommendations, and press *Generate draft*.
+4. Open the PDF and read all of it: patient, specimen, result, variants, method and limitations.
+5. Press *Approve / sign out* and enter your password.
 
-1. Go through the ACMG criteria. **Met** was proposed from the data; **Needs your judgment** is for you: read, decide, choose the strength and write the reason.
-2. A criterion you did not confirm is not counted.
-3. Enter the condition and the text for the report.
-4. SIRALOOM adds the points of the confirmed criteria (Tavtigian 2020, or the rule set of the expert panel for that gene) and shows the class. *Choose a class yourself* records another one with your reason.
-5. Press *Approve classification*. If your laboratory asks for a second person, that person approves.
-
-Variants you do not report are closed with a reason, one by one or together. The report states how many were considered. Changes that probably destroy the protein are never closed together: look at each.
-
-For a variant you report, also record under *Orthogonal confirmation* whether it was confirmed (for example by Sanger sequencing) or why this is not required. Without this decision no report can be made.
-
-When a ClinGen expert panel or several laboratories in ClinVar call the variant pathogenic and a frequency rule points to benign, SIRALOOM holds the benign rule back and asks you.
-
-## 9. Report and signature
+The first page of the report shows the patient, the result, the signature and the recommendations. The signed file is protected by a digital fingerprint. It is also available as FHIR and can be sent to your LIMS.
 
 ![The Reportability tab](reportability)
 
-1. **Reportability** tab: *Still needed before this report* lists what is missing.
-2. Press *Evaluate reportability*, decide for each variant: report or do not report.
-3. Write the interpretation and recommendations. Press *Generate draft*. The report can be English or Arabic (the language of the case).
-4. Open the PDF and read all of it: patient, specimen, variants, method, limits.
-5. Press *Approve / sign out* and enter your password. The signed file gets a fingerprint; a changed file is no longer opened.
+## After the report
 
-The report is also available as a FHIR file, and is sent to the LIMS if it is connected.
-
-## 10. After the report
-
-| You want to | Do this |
+| Task | What to do |
 |---|---|
-| Correct a class before the signature | Review tab → *Open again to correct*, with a reason. Then decide reportability again and create a new draft |
-| Correct a signed report | Start a reanalysis with a reason, and sign its report. The new report says which one it replaces; the old one stays in the history |
-| Look at an old case again with new knowledge | Reanalysis inbox. When a new ClinVar or another source is approved, SIRALOOM lists the cases that may change, and why |
-| Stop a case because the hospital canceled | The LIMS message does it, or cancel the analysis with a reason |
-| Share classes with ClinVar | Reportability tab → ClinVar submission file. It holds no patient data |
-| Delete a patient's data | Erase patient data. One person asks, a second approves. It cannot be undone. Backups keep the data until they expire |
+| Correct a class before the signature | Review tab, *Open again to correct*; then decide reportability again and create a new draft |
+| Correct a signed report | Start a reanalysis with a reason and sign the new report. It names the report it replaces |
+| Check old cases against new knowledge | Open the **Reanalysis inbox** |
+| Stop a canceled case | Cancel the analysis with a reason, or send the cancellation from the LIMS |
+| Share classes with ClinVar | Reportability tab, ClinVar submission file. It contains no patient data |
+| Erase the data of a patient | *Erase patient data*: one person asks, a second person approves. This cannot be undone |
 
-## 11. Settings of the laboratory
+## Settings
 
-All of these are in **Workspace Settings**, in parts: People, Interpretation, Files and reads, Access and approval, Report, Email and LIMS. A setting opens with a click; beside its name you see whether your laboratory has set it or the standard value is used. Only the laboratory director changes them (the administrator can create the key for the LIMS and test the email). Every earlier version is kept.
+Open **Workspace Settings**. The laboratory director makes the changes, and earlier versions are kept. A change is used from the next analysis on.
 
-| Setting | Without a choice |
+| Setting | Standard value |
 |---|---|
-| Who may open a case | Only people assigned to it |
-| Second person for class or signature | Not required |
-| Password again when signing | Asked |
-| Second sign-in step for all | Each person's choice |
-| Variants classified | Clinical candidates with a frequency up to 5 % |
-| Limits for weak calls | gnomAD's published limits; a weak call is marked, never removed |
-| Loss-of-function genes (PVS1) | Empty: you decide PVS1 yourself. Load ClinGen's free list |
-| Genes for PP2, BP1, BS2, PM1 | Empty: you decide |
-| Gene ranking | Human, mouse and fish knowledge |
-| Viewer for reads | IGV on your own computer |
-| LIMS, email | Off |
+| Who may open a case | Only the assigned people |
+| Second person for the class or the signature | Not required |
+| Password when signing | Required |
+| Second sign-in step for all | Each person decides |
+| Variants to classify | Clinical candidates with a frequency up to 5% |
+| Gene lists for PVS1, PP2, BP1, BS2 and PM1 | Empty; the reviewer decides |
+| LIMS and email | Off |
 
-A change is used from the next analysis on. Finished cases do not change by themselves; they appear in the Reanalysis inbox.
+If your license has limits, **People** shows how many accounts and analyses are used.
 
-## 12. When something is wrong
+## Problems and solutions
 
-| You see | What to do |
+| What you see | What to do |
 |---|---|
-| "Not installed" at a source | The bioinformatician installs it on the page Reference data, the director approves |
-| The file is refused | Read the reason, correct it in the pipeline, upload again. The first file stays in the history |
-| The analysis failed | Open the Analysis tab. *Resume analysis* goes on from the failed step |
-| "Waiting for free memory or disk space" | It starts by itself. If it stays for hours, tell IT |
-| A frequency or score shows "—" | The source has no value there. It is never read as zero |
-| The signature is refused | The page lists what is still missing |
-| The page shows an error number | Write down number and time for IT |
-| A result looks wrong | Do not sign. Compare with ClinVar, gnomAD and the reads, and tell the vendor the case number, never patient data |
+| A source is not installed | Install it on the Reference data page and let the director approve it |
+| The file is refused | Read the reason, correct the file in your pipeline and upload it again |
+| The analysis failed | Open the Analysis tab, read the reason and press *Resume analysis* |
+| Waiting for memory or disk space | The analysis starts automatically. If it waits for hours, inform your IT department |
+| A dash instead of a frequency or score | The source has no value at this position. It is never counted as zero |
+| The report cannot be signed | The page lists what is still missing |
+| A license message | New analyses may stop, but cases and reports stay open. Inform your administrator |
+| An error number | Write down the number and the time for your IT department |
+| A result that looks wrong | Do not sign. Compare it with ClinVar, gnomAD and the reads, and inform the supplier without patient data |
 
-## 13. Rules for safe work
+## Safe use
 
-- Your own account, always. Lock the screen when you leave.
-- Two identifiers of the patient before you sign.
-- Confirm a reported variant in the way your SOP requires.
-- No variant found does not mean no disease: read the limits printed in the report.
-- Test a restore of the backup every three months.
-- After each new version of SIRALOOM or of a source, run your known samples again and compare.
+- Use your own account, and lock the screen when you leave.
+- Check two identifiers of the patient before you sign.
+- Confirm reported variants as your SOP requires.
+- Remember that a negative result does not exclude a genetic disease.
+- Test the restore of a backup every three months.
+- Run your known samples again after each new version of SIRALOOM or of a data source.

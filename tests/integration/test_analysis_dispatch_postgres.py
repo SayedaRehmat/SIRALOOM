@@ -1866,7 +1866,7 @@ def test_postgres_invitation_acceptance_is_single_use_under_concurrency(monkeypa
             try:
                 with Session(engine) as db:
                     result = auth_api.accept_organization_invitation(
-                        auth_api.InvitationAcceptance(token=invitation_token, accepted_terms="1.0"),
+                        auth_api.InvitationAcceptance(token=invitation_token, accepted_terms="1.1"),
                         authorization="Bearer integration-token",
                         db=db,
                     )
@@ -1984,7 +1984,7 @@ def test_postgres_distinct_invitations_cannot_duplicate_one_identity(monkeypatch
             try:
                 with Session(engine) as db:
                     results.append(auth_api.accept_organization_invitation(
-                        auth_api.InvitationAcceptance(token=tokens[index], accepted_terms="1.0"),
+                        auth_api.InvitationAcceptance(token=tokens[index], accepted_terms="1.1"),
                         authorization="Bearer integration-token",
                         db=db,
                     ))

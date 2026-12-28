@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from backend.app.infrastructure.db.models import Analysis, OrganizationMembership
 from backend.app.infrastructure.db.organization_invitations import OrganizationInvitation
 from backend.app.platform.license import LicenseState, current_license_state
+from backend.app.platform.license_place import require_license_place
 
 NOT_COUNTED = ("FAILED", "BLOCKED", "CANCELED", "CANCELLED")
 
@@ -59,6 +60,8 @@ def require_room_for_user(db: Session, *, invited: bool = False) -> None:
 
 
 def require_room_for_analysis(db: Session) -> None:
+    """Asked by every way to start an analysis: the license is for this server, the clock is right, and analyses are left."""
+    require_license_place(db)
     state = current_license_state()
     if state.enforcement != "enforce" or not state.max_analyses or not state.valid_from:
         return

@@ -3,6 +3,12 @@
 {{- $existing := lookup "v1" "ConfigMap" .Release.Namespace $name }}
 {{- $kept := "" }}
 {{- if $existing }}{{ $kept = index $existing.data "INSTALLATION_ID" | default "" }}{{ end }}
+{{- /* The machine code of a cluster: a fingerprint of the number that Kubernetes gave it when it was made. The license names it.
+       Tools that only render the chart cannot read it: set licensing.machineCode there. */ -}}
+{{- $cluster := lookup "v1" "Namespace" "" "kube-system" }}
+{{- $machine := .Values.licensing.machineCode | default "" }}
+{{- if and (not $machine) $cluster }}{{ $machine = printf "%s-0" (printf "siraloom %s" $cluster.metadata.uid | sha256sum | trunc 12 | upper) }}{{ end }}
+{{- if and (not $machine) $existing }}{{ $machine = index $existing.data "SIRALOOM_MACHINE" | default "" }}{{ end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -25,6 +31,7 @@ data:
   ORGANIZATION_FIRST_BOOTSTRAP_ENABLED: "true"
   LICENSE_FILE: /etc/siraloom/license/license.json
   INSTALLATION_ID: {{ .Values.licensing.installationId | default $kept | default uuidv4 | quote }}
+  SIRALOOM_MACHINE: {{ $machine | quote }}
   REPORT_INDEPENDENT_SIGNOUT_REQUIRED: {{ .Values.policy.independentSignout | quote }}
   ARTIFACT_ROOT: /data/siraloom/artifacts
   RESOURCE_CACHE_ROOT: /data/siraloom/resource-cache
