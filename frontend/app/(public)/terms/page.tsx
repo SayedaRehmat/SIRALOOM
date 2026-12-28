@@ -3,39 +3,40 @@ import Link from "next/link";
 import { LegalPage } from "../../../components/legal-page";
 
 const MAIL = <a href="mailto:siralooms@gmail.com">siralooms@gmail.com</a>;
-const TEL = <a href="tel:+923211906738" dir="ltr">+92 321 1906738</a>;
 
 export default function Terms() {
   return (
     <LegalPage
       title={{ en: "Terms of Service", ar: "شروط الخدمة" }}
-      effective={{ en: "Effective 11 November 2026", ar: "سارية اعتباراً من 11 نوفمبر 2026" }}
+      effective={{ en: "Effective 28 December 2026", ar: "سارية اعتباراً من 28 ديسمبر 2026" }}
       sections={[
-        { heading: { en: "Using SIRALOOM", ar: "استخدام SIRALOOM" }, body: [
-          { en: "SIRALOOM provides software for genomic laboratory workflows, variant interpretation, evidence review, case management and reporting, as included in your plan or deployment agreement. By accessing the service, you agree to these terms and applicable law.",
-            ar: "توفر SIRALOOM برمجيات لسير العمل في المختبرات الجينومية وتفسير المتغيرات ومراجعة الأدلة وإدارة الحالات وإعداد التقارير، وفق ما تتضمنه خطتك أو اتفاقية النشر. وباستخدامك الخدمة فإنك توافق على هذه الشروط وعلى القانون المعمول به." },
+        { heading: { en: "What we sell", ar: "ماذا نبيع" }, body: [
+          { en: <>SIRALOOM sells a license to use software. A laboratory installs the software on its own server and uses it to work on VCF files: variant interpretation, review, reports and reanalysis. The license includes the program, a license file, updates during the license and support by email.</>,
+            ar: <>تبيع SIRALOOM رخصة لاستخدام برنامج. يثبّت المختبر البرنامج على خادمه الخاص ويستخدمه للعمل على ملفات VCF: تفسير المتغيرات والمراجعة والتقارير وإعادة التحليل. وتشمل الرخصة البرنامج وملف الرخصة والتحديثات خلال مدة الرخصة والدعم عبر البريد الإلكتروني.</> },
         ] },
-        { heading: { en: "Accounts and laboratory responsibilities", ar: "الحسابات ومسؤوليات المختبر" }, body: [
-          { en: "You must provide accurate account information, protect your credentials and use the service only with proper authorization. Organisations are responsible for their users, access permissions, lawful collection and submission of data, and the security of their own devices and infrastructure.",
-            ar: "يجب تقديم معلومات حساب صحيحة وحماية بيانات الدخول واستخدام الخدمة بتفويض سليم فقط. وتتحمل المؤسسات مسؤولية مستخدميها وصلاحيات الوصول وجمع البيانات وإرسالها بصورة مشروعة، وأمن أجهزتها وبنيتها التحتية." },
-          { en: "The laboratory and its qualified professionals remain responsible for checking results, applying appropriate validation and quality procedures, making clinical decisions, and approving or issuing reports. SIRALOOM is decision-support software; it does not replace professional judgment or applicable clinical, laboratory or regulatory requirements.",
-            ar: "يظل المختبر ومختصوه المؤهلون مسؤولين عن التحقق من النتائج وتطبيق إجراءات التحقق والجودة المناسبة واتخاذ القرارات السريرية واعتماد التقارير أو إصدارها. SIRALOOM برنامج لدعم القرار، ولا يحل محل الحكم المهني أو المتطلبات السريرية والمخبرية والتنظيمية المعمول بها." },
+        { heading: { en: "What we do not do", ar: "ما الذي لا نقوم به" }, body: [
+          { en: <>We do not host your data, sequence samples, run your laboratory, interpret results for you, sign reports or give medical advice. We have no access to your server, accounts, files, patients or reports.</>,
+            ar: <>نحن لا نستضيف بياناتكم، ولا نجري تسلسل العينات، ولا ندير مختبركم، ولا نفسر النتائج نيابة عنكم، ولا نوقّع التقارير، ولا نقدم استشارات طبية. وليس لدينا أي وصول إلى خادمكم أو حساباتكم أو ملفاتكم أو مرضاكم أو تقاريركم.</> },
         ] },
-        { heading: { en: "Subscriptions and payments", ar: "الاشتراكات والمدفوعات" }, body: [
-          { en: <>Plan features, fees and billing periods are shown at checkout or in your written agreement. Paddle is the Merchant of Record for purchases made through SIRALOOM checkout and handles payment processing. Refunds and cancellation are explained in our <Link href="/refund-policy">Refund Policy</Link>.</>,
-            ar: <>تظهر مزايا الخطة ورسومها وفترات الفوترة عند الدفع أو في اتفاقيتك المكتوبة. وتعمل Paddle بصفتها التاجر المسجل للمشتريات التي تتم عبر صفحة الدفع في SIRALOOM وتتولى معالجة المدفوعات. وتوضح <Link href="/refund-policy">سياسة الاسترداد</Link> أحكام الاسترداد والإلغاء.</> },
+        { heading: { en: "What the laboratory is responsible for", ar: "مسؤوليات المختبر" }, body: [
+          { en: <>The laboratory is responsible for its server, backups, accounts and data, for the consent of patients and for the laws that apply to it. It validates the software with its own samples before use for patients. A qualified person checks every result and approves every report.</>,
+            ar: <>المختبر مسؤول عن خادمه ونسخه الاحتياطية وحساباته وبياناته، وعن موافقة المرضى، وعن القوانين التي تسري عليه. ويتحقق من صلاحية البرنامج بعيناته الخاصة قبل استخدامه للمرضى. ويراجع شخص مؤهل كل نتيجة ويعتمد كل تقرير.</> },
         ] },
-        { heading: { en: "Acceptable use and service changes", ar: "الاستخدام المقبول وتغييرات الخدمة" }, body: [
-          { en: "You must not misuse the service, attempt unauthorized access, interfere with its operation, or use it unlawfully. Features, integrations and availability may change as the product develops. Any deployment-specific commitments are governed by the applicable written agreement.",
-            ar: "يُحظر إساءة استخدام الخدمة أو محاولة الوصول غير المصرح به أو التدخل في تشغيلها أو استخدامها بصورة غير مشروعة. وقد تتغير المزايا والتكاملات والإتاحة مع تطور المنتج. وتخضع أي التزامات خاصة بالنشر للاتفاقية المكتوبة المعمول بها." },
+        { heading: { en: "Free trial, price and payment", ar: "التجربة المجانية والسعر والدفع" }, body: [
+          { en: <>The free trial lasts 7 days and includes 10 analyses. After it, a paid license is needed to start new analyses. The price is in your written offer or invoice. We send the license file after the payment. Nothing renews or is charged automatically.</>,
+            ar: <>تستمر التجربة المجانية 7 أيام وتشمل 10 تحاليل. وبعدها يلزم ترخيص مدفوع لبدء تحاليل جديدة. والسعر مذكور في العرض المكتوب أو الفاتورة. ونرسل ملف الرخصة بعد الدفع. ولا يتجدد شيء ولا يُخصم أي مبلغ تلقائيًا.</> },
+        ] },
+        { heading: { en: "The full agreement", ar: "الاتفاقية الكاملة" }, body: [
+          { en: <>The <Link href="/license-agreement">License Agreement</Link> has all the rules for using the software, with the limits of liability. It is accepted before the installation. If this page and the agreement differ, the agreement applies.</>,
+            ar: <>تتضمن <Link href="/license-agreement">اتفاقية الترخيص</Link> كل قواعد استخدام البرنامج وحدود المسؤولية. ويجري قبولها قبل التثبيت. وإذا اختلفت هذه الصفحة عن الاتفاقية فإن الاتفاقية هي التي تسري.</> },
         ] },
         { heading: { en: "Contact", ar: "التواصل" }, body: [
-          { en: <>For questions about these terms or SIRALOOM support, email {MAIL} or call {TEL}.</>,
-            ar: <>للاستفسار عن هذه الشروط أو عن دعم SIRALOOM، راسلنا على {MAIL} أو اتصل على {TEL}.</> },
+          { en: <>Questions about these terms: {MAIL}.</>,
+            ar: <>للاستفسار عن هذه الشروط: {MAIL}.</> },
         ] },
       ]}
-      footer={{ en: <>See our <Link href="/privacy">Privacy Policy</Link> for data handling and our <Link href="/refund-policy">Refund Policy</Link> for refund requests.</>,
-        ar: <>راجع <Link href="/privacy">سياسة الخصوصية</Link> لمعالجة البيانات و<Link href="/refund-policy">سياسة الاسترداد</Link> لطلبات الاسترداد.</> }}
+      footer={{ en: <>See also our <Link href="/privacy">Privacy Policy</Link> and <Link href="/refund-policy">Refund Policy</Link>.</>,
+        ar: <>راجع أيضًا <Link href="/privacy">سياسة الخصوصية</Link> و<Link href="/refund-policy">سياسة الاسترداد</Link>.</> }}
     />
   );
 }

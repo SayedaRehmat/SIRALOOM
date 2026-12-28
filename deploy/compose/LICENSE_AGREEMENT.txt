@@ -36,10 +36,10 @@ evaluation only and not for decisions about patients. It ends by itself and noth
 To start new analyses after it, a paid license is needed.
 
 6. Payment and end of the license
-Prices are shown at checkout or in your written offer. When a payment is made through Paddle,
-Paddle is the seller of record and its terms and the SIRALOOM Refund Policy apply to the
-payment. When the license ends or its analyses are used, new analyses and reanalyses cannot
-start. Your cases, reviews and reports stay open.
+The price is in your written offer or invoice. SIRALOOM sends the license file after the
+payment. A license does not renew by itself and nothing is charged automatically. The SIRALOOM
+Refund Policy applies. When the license ends or its analyses are used, new analyses and
+reanalyses cannot start. Your cases, reviews and reports stay open.
 
 7. Professional responsibility
 SIRALOOM supports the work of qualified laboratory professionals. It does not make a diagnosis
@@ -48,11 +48,20 @@ authority unless SIRALOOM states this in writing. Before you use it for patients
 laboratory must validate it with its own samples and follow the laws and standards that apply to
 you. A qualified person must check every result and approve every report.
 
-8. Patient data and privacy
-SIRALOOM runs on your server and does not send patient data to SIRALOOM. Your laboratory decides
-who has access and is responsible for consent, data protection law, security and backups. Do not
-send patient data to SIRALOOM in emails or support requests. The contact details you give us are
-used for the license, support and invoices.
+8. Your data stays with you
+The software runs on your own server. SIRALOOM has no access to your server, accounts, files,
+patients or reports, and the software does not send SIRALOOM any data about them. All of it
+belongs to your laboratory.
+
+Your laboratory is therefore responsible for these data: consent of patients, data protection
+law, who has access, security of the server and backups. SIRALOOM is not responsible for data
+that it never receives. Do not send patient data to SIRALOOM, also not in emails, pictures or
+files for support.
+
+When your laboratory switches on or uses functions that ask public sources, for example to
+download reference data or to look up publications, the software contacts those sources
+directly. It sends them search words such as the name of a variant or gene, never the identity
+of a patient.
 
 9. Data and programs of others
 Reference data and some programs come from others and keep their own licenses. Some sources, for
@@ -60,21 +69,31 @@ example OMIM, HGMD, CADD or SpliceAI, need a license of their own for commercial
 laboratory is responsible for having it. The programs in the package are listed in
 THIRD_PARTY_NOTICES.md.
 
-10. Warranty and liability
+10. What SIRALOOM promises you
+During the license you receive the updates and support by email. The software has no hidden
+access for SIRALOOM. If SIRALOOM learns of a fault that can lead to a wrong result, it informs
+the laboratories concerned and works on a correction. The end of a license never closes your
+existing cases and reports.
+
+11. Warranty and liability
 As far as the law allows, SIRALOOM is provided as it is, without a promise that it is free of
 errors or fits a particular purpose. As far as the law allows, SIRALOOM is not liable for
 indirect damage, lost profit or lost data, and its total liability is limited to the amount you
 paid for the license in the 12 months before the damage. Nothing here limits liability that the
 law does not allow to be limited, for example for intent.
 
-11. Breach, changes and law
+As far as the law allows, your laboratory answers for claims of patients, doctors or authorities
+that come from its samples, its data, its decisions, its reports or a use against this
+agreement.
+
+12. Breach, changes and law
 If you seriously break this agreement, SIRALOOM may end the license and you must delete the
 software; you keep your records and reports. A new version of this agreement applies only after
 you accept it. The law of Pakistan applies, together with the mandatory law of your country. If
 the languages differ, the English text applies. A signed written contract between us comes
 before this text.
 
-12. Contact
+13. Contact
 siralooms@gmail.com
 
 
@@ -110,9 +129,10 @@ siralooms@gmail.com
 تلقائيًا دون أي رسوم. ولبدء تحاليل جديدة بعدها يلزم ترخيص مدفوع.
 
 6. الدفع وانتهاء الرخصة
-تظهر الأسعار عند الدفع أو في العرض المكتوب. وعند الدفع عبر Paddle تكون Paddle هي البائع المسجل،
-وتسري على الدفع شروطها وسياسة الاسترداد لدى SIRALOOM. وعند انتهاء الرخصة أو استخدام كل تحاليلها
-لا يمكن بدء تحاليل جديدة أو إعادة تحليل. وتبقى حالاتكم ومراجعاتكم وتقاريركم متاحة.
+السعر مذكور في العرض المكتوب أو الفاتورة. وترسل SIRALOOM ملف الرخصة بعد الدفع. ولا تتجدد الرخصة
+تلقائيًا ولا يُخصم أي مبلغ تلقائيًا. وتسري سياسة الاسترداد لدى SIRALOOM. وعند انتهاء الرخصة أو
+استخدام كل تحاليلها لا يمكن بدء تحاليل جديدة أو إعادة تحليل. وتبقى حالاتكم ومراجعاتكم وتقاريركم
+متاحة.
 
 7. المسؤولية المهنية
 يدعم SIRALOOM عمل المختصين المؤهلين في المختبر. وهو لا يضع تشخيصًا ولا يحل محل الحكم المهني.
@@ -120,29 +140,44 @@ siralooms@gmail.com
 يتحقق مختبركم من صلاحيته بعيناته الخاصة وأن يلتزم بالقوانين والمعايير التي تسري عليه. ويجب أن
 يراجع شخص مؤهل كل نتيجة وأن يعتمد كل تقرير.
 
-8. بيانات المرضى والخصوصية
-يعمل SIRALOOM على خادمكم ولا يرسل بيانات المرضى إلى SIRALOOM. ويحدد مختبركم من له حق الوصول، وهو
-المسؤول عن الموافقات وقوانين حماية البيانات والأمن والنسخ الاحتياطية. لا ترسلوا بيانات المرضى
-إلى SIRALOOM في الرسائل أو طلبات الدعم. وتُستخدم بيانات التواصل التي تقدمونها للرخصة والدعم
-والفواتير.
+8. بياناتكم تبقى لديكم
+يعمل البرنامج على خادمكم الخاص. وليس لدى SIRALOOM أي وصول إلى خادمكم أو حساباتكم أو ملفاتكم أو
+مرضاكم أو تقاريركم، ولا يرسل البرنامج إلى SIRALOOM أي بيانات عنها. وكل ذلك ملك لمختبركم.
+
+ولذلك فإن مختبركم مسؤول عن هذه البيانات: موافقة المرضى، وقوانين حماية البيانات، ومن له حق
+الوصول، وأمن الخادم، والنسخ الاحتياطية. ولا تتحمل SIRALOOM المسؤولية عن بيانات لا تستلمها أبدًا.
+لا ترسلوا بيانات المرضى إلى SIRALOOM، ولا حتى في الرسائل أو الصور أو الملفات عند طلب الدعم.
+
+عندما يفعّل مختبركم أو يستخدم وظائف تسأل مصادر عامة، مثل تنزيل البيانات المرجعية أو البحث عن
+المنشورات، يتصل البرنامج بهذه المصادر مباشرة. ويرسل إليها كلمات بحث مثل اسم متغير أو جين، ولا
+يرسل هوية أي مريض.
 
 9. بيانات وبرامج الآخرين
 تأتي البيانات المرجعية وبعض البرامج من جهات أخرى وتحتفظ برخصها الخاصة. وتحتاج بعض المصادر، مثل
 OMIM أو HGMD أو CADD أو SpliceAI، إلى رخصة خاصة بها للاستخدام التجاري. ومختبركم مسؤول عن الحصول
 عليها. وبرامج الحزمة مذكورة في الملف THIRD_PARTY_NOTICES.md.
 
-10. الضمان والمسؤولية القانونية
+10. بماذا تتعهد SIRALOOM لكم
+خلال مدة الرخصة تحصلون على التحديثات والدعم عبر البريد الإلكتروني. ولا يحتوي البرنامج على أي
+وصول خفي لصالح SIRALOOM. وإذا علمت SIRALOOM بخطأ قد يؤدي إلى نتيجة غير صحيحة فإنها تُبلغ
+المختبرات المعنية وتعمل على تصحيحه. ولا يؤدي انتهاء الرخصة أبدًا إلى إغلاق حالاتكم وتقاريركم
+الموجودة.
+
+11. الضمان والمسؤولية القانونية
 في الحدود التي يسمح بها القانون يُقدَّم SIRALOOM كما هو، دون تعهد بخلوّه من الأخطاء أو بملاءمته
 لغرض معين. وفي الحدود التي يسمح بها القانون لا تتحمل SIRALOOM المسؤولية عن الأضرار غير المباشرة
 أو الأرباح الفائتة أو البيانات المفقودة، وتقتصر مسؤوليتها الإجمالية على المبلغ الذي دفعتموه
 للرخصة خلال 12 شهرًا قبل الضرر. ولا يحدّ أي نص هنا من مسؤولية لا يسمح القانون بتحديدها، مثل حالة
 التعمد.
 
-11. المخالفة والتغييرات والقانون
+وفي الحدود التي يسمح بها القانون يتحمل مختبركم المطالبات التي يقدمها المرضى أو الأطباء أو الجهات
+الرسمية والناشئة عن عيناته أو بياناته أو قراراته أو تقاريره أو عن استخدام مخالف لهذه الاتفاقية.
+
+12. المخالفة والتغييرات والقانون
 إذا خالفتم هذه الاتفاقية مخالفة جسيمة يجوز لـ SIRALOOM إنهاء الرخصة ويجب عليكم حذف البرنامج،
 وتحتفظون بسجلاتكم وتقاريركم. ولا تسري نسخة جديدة من هذه الاتفاقية إلا بعد قبولكم لها. ويسري
 قانون باكستان مع القواعد الإلزامية في بلدكم. وعند اختلاف اللغتين يُعتمد النص الإنجليزي. وإذا
 وُجد عقد مكتوب موقّع بيننا فإنه يقدَّم على هذا النص.
 
-12. التواصل
+13. التواصل
 siralooms@gmail.com
