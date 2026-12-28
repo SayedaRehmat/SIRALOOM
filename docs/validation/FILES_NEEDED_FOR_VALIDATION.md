@@ -52,6 +52,11 @@ interpreted; say so in your report.
 Proves the reading of DRAGEN, SMNCopyNumberCaller, Gauchian or Paraphase, and that a result typed in by hand matches.
 Without a patient with known SMN1 copies this analysis must stay off.
 
+**Free, and you already own it:** `scripts/validation/copy_number_trios.py` checks every trio you have ever sequenced, because
+a child's copy numbers must fit the parents'. Run on 602 public families, 2,399 of 2,400 numbers fit
+([`GENE_COPIES_TRIOS_2026-12-28.md`](GENE_COPIES_TRIOS_2026-12-28.md)). This does not replace a sample with a known result,
+but it measures the caller on hundreds of people at no cost.
+
 ## 4. Repeat expansions (`repeats-v1`)
 
 | What | How many | Where from |

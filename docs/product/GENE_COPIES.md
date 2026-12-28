@@ -69,6 +69,12 @@ Baumgartner-Parzer et al. 2020, Eur J Hum Genet 28:1341, [doi:10.1038/s41431-020
 CC BY 4.0; its tables 5 and 6 are in `backend/app/gene_copies/cyp21a2.json` (made by `scripts/build_cyp21a2_variants.py`).
 Parlar et al. 2023, [PMID 36598340](https://pubmed.ncbi.nlm.nih.gov/36598340/). Toffoli et al. 2022, Commun Biol 5:670, PMID 35794204. Gould et al. 2018, PMID 30268105.
 
+## Checked against 602 families
+
+[`GENE_COPIES_TRIOS_2026-12-28.md`](../validation/GENE_COPIES_TRIOS_2026-12-28.md): in the public DRAGEN files of 602 whole
+families, **2,399 of 2,400 copy numbers fit what the parents carry**. The one that does not had the weakest call of all 3,202
+samples, which is why a laboratory must set a quality floor of its own.
+
 ## Limits
 
 - Tried with 3,202 public genomes of the DRAGEN re-analysis ([`PUBLIC_GENOMES_2026-12-28.md`](../validation/PUBLIC_GENOMES_2026-12-28.md)): all read; SMN1, alpha-globin, CYP21A2 and GBA1 are as frequent as
