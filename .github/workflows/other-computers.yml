@@ -20,6 +20,7 @@ env:
 
 jobs:
   linux:
+    if: ${{ !contains(github.event.head_commit.message, '[only windows]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -35,6 +36,7 @@ jobs:
           sudo bash "$GITHUB_WORKSPACE/scripts/release/linux_kinds_test.sh" "$PWD" "$RUNNER_TEMP/smoke.vcf"
 
   arm:
+    if: ${{ !contains(github.event.head_commit.message, '[only windows]') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
@@ -59,7 +61,7 @@ jobs:
         run: |
           wsl --version
           wsl --install -d Ubuntu-24.04 --no-launch --web-download
-          ubuntu2404.exe install --root 2>$null; wsl -d Ubuntu-24.04 -u root -- uname -a
+          wsl -d Ubuntu-24.04 -u root -- uname -a
           wsl -d Ubuntu-24.04 -u root -- bash -c "printf '[boot]\nsystemd=true\n' > /etc/wsl.conf"; wsl --shutdown
       - name: Install SIRALOOM in it
         shell: pwsh
