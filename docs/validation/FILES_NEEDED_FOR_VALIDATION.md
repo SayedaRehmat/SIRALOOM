@@ -10,6 +10,7 @@ file proves. It does not replace the laboratory's own plan; it is the shortest l
 |---|---|---|
 | [GeT-RM](https://www.cdc.gov/lab-quality/php/get-rm/reference-materials.html) (CDC) with [Coriell](https://www.coriell.org) | DNA of cell lines with a **consensus result agreed by several laboratories**: 363 samples for pharmacogenes and HLA (34 genes), 179 for CYP2D6, 33 for DPYD, 30 for TPMT and NUDT15, 108 for 11 HLA loci | DNA is bought per sample; the tables are free. Public sequencing data (FASTQ, BAM) exist for 70 of the 137 PGx samples in the European Nucleotide Archive |
 | Coriell / NIGMS repository | Cell lines with a **known karyotype**: trisomy 21, 18, 13, 45,X, 47,XXY, 47,XXX, mosaics | DNA per sample |
+| | `scripts/validation/chromosome_concordance.py` compares your files with those karyotypes and with the recorded sex, and reads every file a second time with the other sex to prove that an exchanged sample is caught ([measured on 3,202 public genomes](CHROMOSOMES_PUBLIC_2026-12-28.md)) | |
 | [Genome in a Bottle](https://www.nist.gov/programs-projects/genome-bottle) (NIST) | HG002 and its parents with a published truth set for large deletions and insertions (Zook 2020, [doi:10.1038/s41587-020-0538-8](https://doi.org/10.1038/s41587-020-0538-8)) and for difficult genes (Wagner 2022, [doi:10.1038/s41587-021-01158-1](https://doi.org/10.1038/s41587-021-01158-1)) | Free; DNA also from Coriell |
 | Your own archive | Patients with a **finished, signed report** from another method | Needs ethics approval and removal of names |
 

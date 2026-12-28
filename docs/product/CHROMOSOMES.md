@@ -54,6 +54,13 @@ Turner syndrome [doi:10.1093/ejendo/lvae050](https://doi.org/10.1093/ejendo/lvae
 trisomy X [doi:10.1186/1750-1172-5-8](https://doi.org/10.1186/1750-1172-5-8); XYY [doi:10.1530/EC-23-0024](https://doi.org/10.1530/EC-23-0024);
 loss of Y [doi:10.1038/ng.2966](https://doi.org/10.1038/ng.2966); X and Y in general [doi:10.1016/B978-0-444-63233-3.00024-5](https://doi.org/10.1016/B978-0-444-63233-3.00024-5).
 
+## Measured on 3,202 public genomes
+
+[`CHROMOSOMES_PUBLIC_2026-12-28.md`](../validation/CHROMOSOMES_PUBLIC_2026-12-28.md): every file was read; 3,059 of 3,202
+samples gave the usual two sex chromosomes of the recorded sex; 2 did not fit it and were held back as unsettled; and when
+every file was read again with the other sex written on the order, **3,200 of 3,202 exchanges were caught**. Below about 10%
+of the cells, a read depth cannot be told from noise and nothing is reported.
+
 ## Limits
 
 - Tried with the ploidy files of 3,202 public genomes ([`PUBLIC_GENOMES_2026-12-28.md`](../validation/PUBLIC_GENOMES_2026-12-28.md)): all read, one result in 69 names a changed chromosome.
