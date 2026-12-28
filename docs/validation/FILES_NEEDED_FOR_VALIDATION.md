@@ -19,6 +19,12 @@ machine and **your** caller have produced its file.
 
 ---
 
+**Free, and you already own it, for all three sample checks:** `scripts/validation/snv_families.py` measures the Mendelian error
+rate of your trios, the allele balance of your samples and the genotype fingerprint, and repeats every family with an unrelated man in the
+father's place. On 100 public families the Mendelian check separated every exchanged father from every real one
+([`SNV_FAMILIES_2026-12-28.md`](SNV_FAMILIES_2026-12-28.md)); the allele-balance limit of the program warned about 87% of clean samples and
+must be set for your own caller before it is used.
+
 ## 1. Copy number (`cnv-v1`)
 
 | What | How many | Where from |
