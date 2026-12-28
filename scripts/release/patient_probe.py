@@ -44,7 +44,8 @@ def seen(token, case):
 
 
 if action == "create":
-    call("POST", "/auth/local/bootstrap", {"organization_name": "Upgrade Laboratory", "email": EMAIL, "password": PASSWORD, "display_name": "Dana Director"})
+    call("POST", "/auth/local/bootstrap", {"organization_name": "Upgrade Laboratory", "email": EMAIL, "password": PASSWORD, "display_name": "Dana Director",
+                                           "accepted_terms": call("GET", "/platform").get("terms_version")})
     t = call("POST", "/auth/local/login", {"email": EMAIL, "password": PASSWORD})["access_token"]
     case = call("POST", "/cases", {"case_identifier": "UP-1", "language": "en", "clinical_context": {"patient": {"full_name": "Test Patient", "date_of_birth": "2001-02-03"}}}, t)["case_id"]
     specimen = call("POST", f"/cases/{case}/specimens", {"specimen_identifier": "UP-S1", "specimen_type": "blood", "vcf_sample_name": "P1"}, t)["specimen_id"]

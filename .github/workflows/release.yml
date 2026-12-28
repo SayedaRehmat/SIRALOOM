@@ -67,7 +67,7 @@ jobs:
           cd "$RUNNER_TEMP/site/siraloom-$v"
           sudo ./siraloomctl load "images/siraloom-images-$v.tar.gz"
           # The answers are given after sudo: not every sudo passes the caller's environment on.
-          sudo env SIRALOOM_NONINTERACTIVE=1 INSTALL_DATA_DIR=/srv/siraloom INSTALL_SITE_ADDRESS=:443 INSTALL_TLS=internal \
+          sudo env SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_DATA_DIR=/srv/siraloom INSTALL_SITE_ADDRESS=:443 INSTALL_TLS=internal \
             INSTALL_AUTH_PROVIDER=local ./siraloomctl install < /dev/null
           python3 - > "$RUNNER_TEMP/smoke.vcf" <<'PY'
           print("##fileformat=VCFv4.2\n##contig=<ID=chr20,length=64444167>")
@@ -220,7 +220,7 @@ jobs:
           sudo apt-get install -y /tmp/apptainer.deb > /dev/null
           cd "$RUNNER_TEMP/siraloom-$V"
           ./siraloomctl load "images/siraloom-images-$V.tar.gz" && rm "images/siraloom-images-$V.tar.gz"
-          SIRALOOM_NONINTERACTIVE=1 INSTALL_DATA_DIR="$HOME/siraloom" INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal \
+          SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_DATA_DIR="$HOME/siraloom" INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal \
             INSTALL_AUTH_PROVIDER=local ./siraloomctl install < /dev/null
           curl -skf --retry 10 --retry-all-errors --retry-delay 3 https://localhost:8443/api/v1/platform | grep -F "\"$V\""
           check="$GITHUB_WORKSPACE/scripts/release/lims_line_check.py"; base=http://127.0.0.1:8000

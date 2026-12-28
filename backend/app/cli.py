@@ -275,7 +275,7 @@ def cmd_license_issue(args) -> int:
         "edition": args.edition,
         "modules": args.modules.split(",") if args.modules else ["*"],
         "max_organizations": args.max_organizations,
-        **{k: v for k, v in (("max_users", args.max_users), ("max_patients_per_year", args.max_patients_per_year)) if v},
+        **{k: v for k, v in (("max_users", args.max_users), ("max_analyses", args.max_analyses)) if v},
         "valid_from": now.isoformat(),
         "valid_until": (now + timedelta(days=args.days)).isoformat(),
         "status": "ACTIVE",
@@ -354,7 +354,7 @@ def build_parser() -> argparse.ArgumentParser:
     issue.add_argument("--days", type=int, default=365)
     issue.add_argument("--max-organizations", type=int, default=1)
     issue.add_argument("--max-users", type=int, default=0, help="Staff accounts; 0 = no limit")
-    issue.add_argument("--max-patients-per-year", type=int, default=0, help="Patients per license year; 0 = no limit")
+    issue.add_argument("--max-analyses", type=int, default=0, help="Analyses until the end of the license; 0 = no limit")
     issue.add_argument("--out", required=True)
     issue.set_defaults(func=cmd_license_issue)
     verify = lic.add_parser("verify", help="Verify a license file")

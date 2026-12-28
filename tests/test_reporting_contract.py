@@ -67,7 +67,8 @@ def test_report_content_contract_has_required_fields():
     assert "GVCF_REFERENCE_BLOCKS" in content["product_scope"]["excluded_record_types"]
     assert "were not analyzed" in content["product_scope"]["scope_statement"]
     html_content = render_html(content).decode("utf-8")
-    assert "Product Analytical Scope" in html_content
+    assert "Product Analytical Scope" not in html_content and "SHA-256" not in html_content    # words about the software, not about the patient
+    assert "Product Analytical Scope" in render_html({**content, "report_type": "ANALYTICAL"}).decode("utf-8")
     assert "were not analyzed" in html_content
 
 

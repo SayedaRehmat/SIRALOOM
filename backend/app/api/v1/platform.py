@@ -10,6 +10,7 @@ from backend.app.infrastructure.db.session import get_db
 from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
 from backend.app.platform.license import current_license_state, license_mark
 from backend.app.platform.license_limits import license_usage
+from backend.app.platform.terms import TERMS_VERSION
 from backend.app.platform.modules import PLATFORM_SERVICES, discover_modules
 
 router = APIRouter(prefix="/platform", tags=["platform"])
@@ -51,6 +52,7 @@ def platform_descriptor(db: Session = Depends(get_db)):
         "deployment_mode": settings.deployment_mode,
         "identity": _identity_descriptor(),
         "setup_required": _setup_required(db),
+        "terms_version": TERMS_VERSION,
         "modules": [
             {"id": m.id, "name": m.name, "version": m.version, "maturity": m.maturity}
             for m in discover_modules()

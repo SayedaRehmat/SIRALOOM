@@ -26,6 +26,7 @@ from backend.app.domain.reanalysis import (
 )
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.platform.license import require_module_license
+from backend.app.platform.license_limits import require_room_for_analysis
 from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
 from backend.app.infrastructure.db.models import (
     Analysis,
@@ -406,6 +407,7 @@ def request_reanalysis(
     parent = get_accessible_analysis(analysis_id, db, principal, "write")
     require_role(principal, CASE_WRITE_ROLES)
     require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
+    require_room_for_analysis(db)
     reason = payload.reason
     _refuse_what_cannot_run(db, parent, principal.organization_id)
     try:
@@ -561,6 +563,7 @@ def execute_reanalysis_candidate(
         child = None   # stopped by a person; the inbox entry is still open, so it may be started again
 
     if child is None:
+        require_room_for_analysis(db)
         _refuse_what_cannot_run(db, parent, principal.organization_id)
         try:
             child, linked_candidate = create_reanalysis(

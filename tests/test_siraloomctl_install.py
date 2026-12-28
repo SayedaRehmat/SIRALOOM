@@ -19,12 +19,13 @@ def _install(tmp_path, data_dir, site="lab.example", ports_checked=False, **extr
         ctl = ctl.replace("\nport_answers() {", "\nport_answers() { return 1; }\nunused_port_answers() {", 1)
     (package / "siraloomctl").write_text(ctl)
     (package / "siraloomctl").chmod(0o755)
+    shutil.copy(ROOT / "deploy/compose/LICENSE_AGREEMENT.txt", package)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "docker").write_text(f"#!/bin/sh\necho \"tls=$SIRALOOM_TLS_MODE\" >> {tmp_path}/docker.log\nexit 1\n")
     (bin_dir / "docker").chmod(0o755)
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path), "INSTALL_DATA_DIR": str(data_dir),
-           "INSTALL_SITE_ADDRESS": site, **extra}
+           "INSTALL_SITE_ADDRESS": site, "INSTALL_ACCEPT_LICENSE": "yes", **extra}
     result = subprocess.run([shutil.which("bash"), str(package / "siraloomctl"), "install"], cwd=package, env=env,
                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     return result, package / ".env"
@@ -108,7 +109,7 @@ def test_a_folder_with_a_database_is_never_installed_over(tmp_path):
     assert result.returncode != 0 and not env_file.exists() and "upgrade-from" in result.stderr
 
 
-def _two_versions(tmp_path, engine="docker", fails=False):
+def _two_versions(tmp_path, engine="docker", fails=False, accept="yes"):
     """The running installation (old) and the unpacked new package; docker and apptainer only write down what is asked."""
     data = tmp_path / "data"
     data.mkdir()
@@ -121,6 +122,7 @@ def _two_versions(tmp_path, engine="docker", fails=False):
         (folder / "apptainer-engine").write_text(f"#!/bin/sh\necho \"engine {folder.name} $*\" >> {tmp_path}/log\n[ \"$1\" != image-present ] || exit 0\n" + ("[ \"$1\" != up ] || exit 1\n" if fails else ""))
         (folder / "apptainer-engine").chmod(0o755)
     (new / "VERSION").write_text("2\n")
+    shutil.copy(ROOT / "deploy/compose/LICENSE_AGREEMENT.txt", new)
     (old / ".env").write_text(f"SIRALOOM_VERSION=1\nSIRALOOM_REGISTRY=siraloom\nSIRALOOM_ENGINE={engine}\nSIRALOOM_DATA_DIR={data}\nPOSTGRES_PASSWORD=keep-me\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -128,8 +130,9 @@ def _two_versions(tmp_path, engine="docker", fails=False):
     (bin_dir / "docker").chmod(0o755)
     (bin_dir / "apptainer").symlink_to(bin_dir / "docker")
     result = subprocess.run([shutil.which("bash"), str(new / "siraloomctl"), "upgrade-from", str(old), "--skip-backup", "test"], cwd=new,
-                            env={"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)}, capture_output=True, text=True, timeout=60)
-    return result, old, new, (tmp_path / "log").read_text()
+                            env={"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path), "INSTALL_ACCEPT_LICENSE": accept}, stdin=subprocess.DEVNULL,
+                            capture_output=True, text=True, timeout=60)
+    return result, old, new, (tmp_path / "log").read_text() if (tmp_path / "log").exists() else ""
 
 
 @pytest.mark.parametrize("engine", ["docker", "apptainer"])
@@ -246,3 +249,33 @@ def test_a_linux_without_the_program_hostname_can_install(tmp_path):
     result = subprocess.run([shutil.which("bash"), "-c", script], env={"PATH": str(bin_dir)}, capture_output=True, text=True)
     lines = result.stdout.splitlines()
     assert lines[:2] == ["10.1.2.3", "[]"] and lines[2], result.stdout + result.stderr
+
+
+def test_nothing_is_installed_before_the_license_agreement_is_accepted(tmp_path):
+    result, env_file = _install(tmp_path, tmp_path / "data", INSTALL_ACCEPT_LICENSE="")
+    assert result.returncode != 0 and not env_file.exists() and not (tmp_path / "data").exists()
+    assert "was not accepted" in result.stderr and "How analyses are counted" in result.stdout
+
+
+def test_who_accepted_the_agreement_is_written_down(tmp_path):
+    _install(tmp_path, tmp_path / "data", INSTALL_ACCEPTED_BY="Dana Director, Riverside")
+    line = (tmp_path / "data/license/agreement-accepted.txt").read_text()
+    assert "accepted by Dana Director, Riverside" in line and "Version 1.0" in line and "SHA-256" in line
+
+
+def test_an_upgrade_asks_for_an_agreement_that_was_not_accepted_yet(tmp_path):
+    result, old, new, _ = _two_versions(tmp_path, accept="")
+    assert result.returncode != 0 and "was not accepted" in result.stderr
+    assert (old / ".env").exists() and not (new / ".env").exists()
+
+
+def test_the_installer_shows_the_text_of_the_web_pages():
+    import importlib.util
+
+    from backend.app.platform.terms import TERMS_VERSION
+
+    spec = importlib.util.spec_from_file_location("agreement", ROOT / "scripts/release/license_agreement_text.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    shown = (ROOT / "deploy/compose/LICENSE_AGREEMENT.txt").read_text(encoding="utf-8")
+    assert shown == module.text() and shown.startswith(f"Version {TERMS_VERSION},")

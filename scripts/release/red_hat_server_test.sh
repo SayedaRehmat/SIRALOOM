@@ -18,7 +18,7 @@ vm() { ssh "${SSH[@]}" -p 2222 root@127.0.0.1 "$@"; }
 up() { for _ in $(seq 60); do vm true 2>/dev/null && return; sleep 3; done; tail -30 console.log; echo "The server did not start"; exit 1; }
 up
 scp -q "${SSH[@]}" -P 2222 "$TAR" root@127.0.0.1:/root/package.tar.gz
-scp -q "${SSH[@]}" -P 2222 "$SRC/deploy/compose/siraloomctl" "$SRC/scripts/release/smoke_vcf.py" root@127.0.0.1:/root/
+scp -q "${SSH[@]}" -P 2222 "$SRC/deploy/compose/siraloomctl" "$SRC/deploy/compose/LICENSE_AGREEMENT.txt" "$SRC/scripts/release/smoke_vcf.py" root@127.0.0.1:/root/
 # As a file: a program in it that reads its input would swallow the rest of a script that comes through the connection.
 cat > inside.sh <<'IN'
 set -euo pipefail
@@ -31,9 +31,9 @@ dnf -yq install docker-ce docker-ce-cli containerd.io docker-compose-plugin > /t
 mkdir -p /etc/docker; echo '{"selinux-enabled": true}' > /etc/docker/daemon.json
 systemctl enable -q --now docker; docker info --format 'Docker {{.ServerVersion}} {{.SecurityOptions}}'
 mkdir -p /opt/customer; tar -xzf /root/package.tar.gz -C /opt/customer; rm /root/package.tar.gz; cd "/opt/customer/siraloom-$V"
-install -m 755 /root/siraloomctl siraloomctl   # the installer of this commit
+install -m 755 /root/siraloomctl siraloomctl; cp /root/LICENSE_AGREEMENT.txt .   # the installer of this commit
 ./siraloomctl load "images/siraloom-images-$V.tar.gz" > /dev/null; rm images/*.gz
-SIRALOOM_NONINTERACTIVE=1 INSTALL_DATA_DIR=/srv/siraloom INSTALL_SITE_ADDRESS=:443 INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local \
+SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_DATA_DIR=/srv/siraloom INSTALL_SITE_ADDRESS=:443 INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local \
   ./siraloomctl install < /dev/null > /tmp/install.log 2>&1 || { tail -25 /tmp/install.log; docker compose logs --tail 15; ausearch -m avc -ts boot 2>/dev/null | tail -12; exit 1; }
 grep SELinux /tmp/install.log || true
 python3 /root/smoke_vcf.py > /tmp/smoke.vcf || { dnf -yq install python3 > /dev/null; python3 /root/smoke_vcf.py > /tmp/smoke.vcf; }

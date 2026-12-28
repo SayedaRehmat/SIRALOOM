@@ -33,9 +33,13 @@ uv run siraloom license keygen --private-key-out ~/siraloom-license-signing.key
      --installation-id <customer installation id> \
      --edition clinical \
      --modules germline-variant-interpretation \
-     --days 365 --max-users 25 \
+     --days 365 --max-users 5 --max-analyses 600 \
      --out example-hospital-2027.json
    ```
+
+`--max-users` limits the active staff accounts and `--max-analyses` the analyses until the end of the license (0 = no limit).
+   Every start counts, also a second analysis or a reanalysis of the same patient; one that failed, was blocked or canceled does not.
+   The page `deploy/vendor/license-maker.html` makes the same file without commands and has the plans, with the free trial, ready to choose.
 
 3. Send the JSON file. The customer runs `./siraloomctl license install <file>`.
 

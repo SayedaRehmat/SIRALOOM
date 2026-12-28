@@ -15,6 +15,7 @@ from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.local_identity import LocalCredential
 from backend.app.infrastructure.db.models import User
 from backend.app.infrastructure.db.session import get_db
+from backend.app.platform.terms import record_terms, require_terms
 
 router = APIRouter(prefix="/auth/local", tags=["auth"])
 
@@ -148,6 +149,7 @@ class LocalBootstrap(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
     display_name: str | None = Field(default=None, max_length=200)
+    accepted_terms: str | None = Field(default=None, max_length=20)   # version of the license agreement
 
 
 @router.post("/bootstrap", status_code=201)
@@ -156,6 +158,7 @@ def bootstrap(payload: LocalBootstrap, db: Session = Depends(get_db)):
     _require_local_provider()
     if not _first_organization_bootstrap_is_available(db):
         raise HTTPException(status_code=403, detail="Installation setup has already been completed")
+    require_terms(payload.accepted_terms)
     try:
         credential = local_auth.create_credential(db, email=payload.email, password=payload.password)
     except local_auth.LocalAuthError as exc:
@@ -164,6 +167,7 @@ def bootstrap(payload: LocalBootstrap, db: Session = Depends(get_db)):
     org, user, membership = _provision_organization(
         db, subject=credential.subject, claims=claims, organization_name=payload.organization_name
     )
+    record_terms(db, user.id, for_laboratory=True)
     token = local_auth.issue_token(credential, display_name=user.display_name)
     db.commit()
     return {"organization_id": str(org.id), "membership_id": str(membership.id), "role": membership.role, **token}
@@ -174,6 +178,7 @@ class LocalInvitationAcceptance(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
     display_name: str | None = Field(default=None, max_length=200)
+    accepted_terms: str | None = Field(default=None, max_length=20)   # version of the license agreement
 
 
 @router.post("/invitations/accept")
@@ -184,6 +189,7 @@ def accept_invitation(payload: LocalInvitationAcceptance, authorization: str | N
     laboratory, is what verifies the email for built-in accounts.
     """
     _require_local_provider()
+    require_terms(payload.accepted_terms)
     credential = local_auth.find_credential(db, payload.email)
     if credential is None:
         try:

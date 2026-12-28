@@ -95,14 +95,16 @@ def main():
     action, args = sys.argv[1], sys.argv[2:]
     if action == "key":
         base = args[0]
-        if call(base, "GET", "/platform")["setup_required"]:
+        platform = call(base, "GET", "/platform")
+        terms = platform.get("terms_version")
+        if platform["setup_required"]:
             call(base, "POST", "/auth/local/bootstrap", {"organization_name": "Smoke Test Laboratory", "email": EMAIL,
-                                                         "password": PASSWORD, "display_name": "Smoke Admin"})
+                                                         "password": PASSWORD, "display_name": "Smoke Admin", "accepted_terms": terms})
         token = login(base)
         # Test codes are approved by a laboratory director, so one is invited as a laboratory would do it.
         invited = call(base, "POST", "/auth/invitations", {"email": DIRECTOR, "role": "lab_director"}, token)
         director = call(base, "POST", "/auth/local/invitations/accept", {
-            "token": invited["invitation_token"], "email": DIRECTOR, "password": PASSWORD, "display_name": "Smoke Director"})
+            "token": invited["invitation_token"], "email": DIRECTOR, "password": PASSWORD, "display_name": "Smoke Director", "accepted_terms": terms})
         call(base, "PUT", "/laboratory-policies/ORDER_TEST_CODES", {
             "value": {"codes": [{"code": CODE, "system": "L", "resource_profile_id": "WES_GRCh38_STANDARD"}]},
             "sop_reference": "SOP-IT-001", "reason": "Release test of the direct line"}, director["access_token"])

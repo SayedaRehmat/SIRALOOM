@@ -472,7 +472,7 @@ def test_report_preserves_and_renders_unresolved_transcript_selection():
         db, analysis, "en", report_type="CLINICAL_INTERPRETATION"
     )
     finding = content["findings"][0]
-    rendered = _html_document(content)
+    rendered = _html_document({**content, "report_type": "ANALYTICAL"})
 
     assert finding["transcript_selection"]["status"] == "AMBIGUOUS_CANONICAL"
     assert finding["annotations"][0]["annotation_options"] == ["--canonical", "--symbol", "--mane"]
@@ -488,7 +488,7 @@ def test_rendered_report_contains_persisted_qc_gate_and_observation_provenance()
 
     db, _reviewer, analysis, _report = seed_finalizable_report()
     content = build_report_content(db, analysis, "en", report_type="CLINICAL_INTERPRETATION")
-    rendered = _html_document(content)
+    rendered = _html_document({**content, "report_type": "ANALYTICAL"})
 
     assert "Technical Quality Assessment" in rendered
     assert "Mean depth" in rendered
@@ -1044,11 +1044,13 @@ def test_signout_creates_immutable_signed_artifact_and_provenance(monkeypatch):
     from backend.app.reporting.service import render_html
 
     signed_html = render_html(finalized.content_json).decode("utf-8")
-    assert "Authorized sign-out is recorded." in signed_html
+    assert "<strong>Final report</strong>" in signed_html
+    full_html = render_html({**finalized.content_json, "report_type": "ANALYTICAL"}).decode("utf-8")
+    assert "Authorized sign-out is recorded." in full_html
     assert "Authorized signatory:</strong> Sign-out &lt;Reviewer&gt;" in signed_html
     assert "Authorized signatory:</strong> Sign-out <Reviewer>" not in signed_html
     assert f"Report issued:</strong> {readable_time(finalized.content_json['final_result']['signed_out_at'])}" in signed_html
-    assert "Clinical use remains subject to laboratory-specific validation" in signed_html
+    assert "Clinical use remains subject to laboratory-specific validation" in full_html
     assert "not a clinical release until an authorized sign-out is recorded" not in signed_html
 
     signed_artifact = db.get(__import__("backend.app.infrastructure.db.models", fromlist=["Artifact"]).Artifact, finalized.signed_artifact_id)

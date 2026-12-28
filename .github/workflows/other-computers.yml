@@ -30,7 +30,7 @@ jobs:
         run: |
           sudo bash scripts/release/free_disk.sh
           python3 scripts/release/fetch_package.py "$V" "$RUNNER_TEMP"; cd "$RUNNER_TEMP/siraloom-$V"
-          cp "$GITHUB_WORKSPACE/deploy/compose/siraloomctl" ./siraloomctl   # the installer of this commit
+          cp "$GITHUB_WORKSPACE/deploy/compose/siraloomctl" ./siraloomctl; cp "$GITHUB_WORKSPACE/deploy/compose/LICENSE_AGREEMENT.txt" .   # the installer of this commit
           sudo ./siraloomctl load "images/siraloom-images-$V.tar.gz"; rm -f images/*.gz
           python3 "$GITHUB_WORKSPACE/scripts/release/smoke_vcf.py" > "$RUNNER_TEMP/smoke.vcf"
           sudo bash "$GITHUB_WORKSPACE/scripts/release/linux_kinds_test.sh" "$PWD" "$RUNNER_TEMP/smoke.vcf"

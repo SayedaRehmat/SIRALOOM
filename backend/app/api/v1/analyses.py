@@ -30,7 +30,7 @@ from backend.app.auth.principal import (
 )
 from backend.app.config import settings
 from backend.app.platform.license import require_module_license
-from backend.app.platform.license_limits import require_room_for_patient
+from backend.app.platform.license_limits import require_room_for_analysis
 from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
 from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
@@ -147,7 +147,7 @@ def create(
     require_case_permission(case, principal, db, "write")
     require_role(principal, CASE_WRITE_ROLES)
     require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
-    require_room_for_patient(db, case.id)
+    require_room_for_analysis(db)
 
     require_analysis_quota(
         db,

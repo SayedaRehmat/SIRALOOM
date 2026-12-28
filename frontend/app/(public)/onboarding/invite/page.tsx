@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, reload, sendEmailVerification, signOut, User } from "firebase/auth";
 import { Brand } from "../../../../components/brand";
 import { LanguageSwitcher } from "../../../../components/language-switcher";
+import { LicenseConsent, TERMS_VERSION } from "../../../../components/license-consent";
 import { firebaseAuth, firebaseConfigured } from "../../../../lib/firebase";
 import { useLanguage } from "../../../../lib/i18n";
 import { attemptSignOut } from "../../../../lib/signout.mjs";
@@ -24,6 +25,7 @@ export default function InvitationAcceptancePage() {
 function OidcInvitationAcceptance() {
   const { t } = useLanguage();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => { getAccessToken().then((token) => setSignedIn(Boolean(token))); }, []);
@@ -36,7 +38,7 @@ function OidcInvitationAcceptance() {
       const bearer = await getAccessToken();
       if (!bearer) { setSignedIn(false); return; }
       const response = await fetch(`${API_BASE}/auth/invitations/accept`, {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` }, body: JSON.stringify({ token }),
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` }, body: JSON.stringify({ token, accepted_terms: accepted ? TERMS_VERSION : undefined }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(refusalText(body, response.status));
@@ -51,7 +53,7 @@ function OidcInvitationAcceptance() {
       <p className="eyebrow">{t("invite.eyebrow")}</p><h1>{t("invite.title")}</h1>
       <p>{t("invite.description")}</p>
       {signedIn
-        ? <button className="button" onClick={accept} disabled={busy}>{busy ? t("invite.accepting") : t("invite.accept")}</button>
+        ? <><LicenseConsent accepted={accepted} onChange={setAccepted} /><button className="button" onClick={accept} disabled={busy || !accepted}>{busy ? t("invite.accepting") : t("invite.accept")}</button></>
         : <button className="button" onClick={() => void oidcSignIn(window.location.pathname + window.location.search)}>{t("auth.oidc.signIn")}</button>}
       {message && <p className="form-message" role="status">{message}</p>}
     </section></main>
@@ -64,6 +66,7 @@ function LocalInvitationAcceptance() {
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => { setToken(new URLSearchParams(window.location.search).get("token") ?? ""); }, []);
@@ -73,7 +76,7 @@ function LocalInvitationAcceptance() {
     if (!token) { setMessage(t("invite.tokenMissing")); return; }
     setBusy(true); setMessage("");
     try {
-      await localAcceptInvitation({ token, email: email.trim(), password, display_name: displayName.trim() || undefined });
+      await localAcceptInvitation({ token, email: email.trim(), password, display_name: displayName.trim() || undefined, accepted_terms: accepted ? TERMS_VERSION : undefined });
       window.localStorage.removeItem("siraloom.case_id");
       window.localStorage.removeItem("siraloom.analysis_id");
       window.location.assign("/app/dashboard");
@@ -89,7 +92,8 @@ function LocalInvitationAcceptance() {
       <label>{t("setup.displayName")}<input value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>
       <label>{t("auth.password")}<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required minLength={12} /></label>
       <p className="muted">{t("setup.passwordPolicy").replace("{n}", "12")}</p>
-      <button className="button" disabled={busy || !token}>{busy ? t("invite.accepting") : t("invite.accept")}</button>
+      <LicenseConsent accepted={accepted} onChange={setAccepted} />
+      <button className="button" disabled={busy || !token || !accepted}>{busy ? t("invite.accepting") : t("invite.accept")}</button>
       {message && <p className="form-message" role="status">{message}</p>}
     </form></main>
   );
@@ -99,6 +103,7 @@ function FirebaseInvitationAcceptance() {
   const { t, language } = useLanguage();
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [token, setToken] = useState("");
@@ -126,7 +131,7 @@ function FirebaseInvitationAcceptance() {
       if (!refreshed.emailVerified) { setMessage(t("invite.verifyRequired")); return; }
       const idToken = await refreshed.getIdToken(true);
       const response = await fetch(`${API_BASE}/auth/invitations/accept`, {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ token }),
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` }, body: JSON.stringify({ token, accepted_terms: accepted ? TERMS_VERSION : undefined }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(refusalText(body, response.status));
@@ -176,7 +181,8 @@ function FirebaseInvitationAcceptance() {
       <p>{t("invite.description")}</p>
       {user ? <div className="configuration-notice"><strong>{user.displayName || user.email}</strong><br />{user.email}</div> : <a className="button" href={`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}>{t("invite.signIn")}</a>}
       {user && !user.emailVerified && <button className="button" onClick={() => void resendVerification()} disabled={busy}>{t("invite.resend")}</button>}
-      {user && <button className="button" onClick={acceptInvitation} disabled={busy || !token || !user.emailVerified}>{busy ? t("invite.accepting") : t("invite.accept")}</button>}
+      {user && <LicenseConsent accepted={accepted} onChange={setAccepted} />}
+      {user && <button className="button" onClick={acceptInvitation} disabled={busy || !token || !user.emailVerified || !accepted}>{busy ? t("invite.accepting") : t("invite.accept")}</button>}
       {message && <p className="form-message" role="status">{message}</p>}
       {user && <button type="button" className="text-button" onClick={() => void switchAccount()} disabled={busy}>{t("invite.switchAccount")}</button>}
     </section></main>

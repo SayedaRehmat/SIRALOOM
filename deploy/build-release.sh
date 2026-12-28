@@ -67,7 +67,7 @@ docker save \
   "$REGISTRY/siraloom-api:$VERSION" "$REGISTRY/siraloom-worker:$VERSION" "$REGISTRY/siraloom-web:$VERSION" "${EXTRA_IMAGES[@]}" \
   "$REGISTRY/siraloom-proxy:$VERSION" postgres:16-alpine redis:7-alpine | gzip -6 > "$BUNDLE/images/siraloom-images-$VERSION.tar.gz"
 
-cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/siraloomctl deploy/compose/apptainer-engine deploy/compose/smoke-test.sh "$BUNDLE/"
+cp deploy/compose/docker-compose.yml deploy/compose/Caddyfile deploy/compose/siraloomctl deploy/compose/apptainer-engine deploy/compose/smoke-test.sh deploy/compose/LICENSE_AGREEMENT.txt "$BUNDLE/"
 cp docs/product/INSTALLATION_GUIDE.md "$BUNDLE/INSTALL.md"
 cp docs/INTEGRATION_HL7_FHIR.md "$BUNDLE/LIMS_AND_HOSPITAL_INTEGRATION.md"
 cp docs/LICENSED_RESOURCES.md "$BUNDLE/LICENSED_DATA.md"

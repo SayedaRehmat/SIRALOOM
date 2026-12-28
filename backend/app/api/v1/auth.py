@@ -27,6 +27,7 @@ from backend.app.infrastructure.db.models import (
 from backend.app.infrastructure.db.organization_invitations import OrganizationInvitation
 from backend.app.infrastructure.db.session import get_db
 from backend.app.platform.license_limits import require_room_for_user
+from backend.app.platform.terms import record_terms, require_terms
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -297,6 +298,7 @@ def _first_organization_bootstrap_is_available(db: Session) -> bool:
 
 class OrganizationOnboarding(BaseModel):
     organization_name: str = Field(min_length=2, max_length=200)
+    accepted_terms: str | None = Field(default=None, max_length=20)   # version of the license agreement
 
 
 @router.post("/onboarding/organization", status_code=201)
@@ -309,9 +311,11 @@ def create_first_organization(payload: OrganizationOnboarding, authorization: st
             detail="Organization self-signup is disabled for this deployment; a laboratory bootstrap is not available",
         )
     subject, claims = _authenticate_bearer(authorization)
+    require_terms(payload.accepted_terms)
     org, user, membership = _provision_organization(
         db, subject=subject, claims=claims, organization_name=payload.organization_name
     )
+    record_terms(db, user.id, for_laboratory=True)
     db.commit()
     return {"organization_id": str(org.id), "membership_id": str(membership.id), "role": membership.role}
 
@@ -319,16 +323,19 @@ def create_first_organization(payload: OrganizationOnboarding, authorization: st
 class TrialOnboarding(BaseModel):
     display_name: str | None = Field(default=None, max_length=200)
     laboratory_name: str | None = Field(default=None, max_length=200)
+    accepted_terms: str | None = Field(default=None, max_length=20)   # version of the license agreement
 
 
 @router.post("/onboarding/trial", status_code=201)
 def start_free_trial(payload: TrialOnboarding, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
     """Creates a time-boxed, usage-capped Trial Workspace for a verified Firebase identity."""
     subject, claims = _authenticate_bearer(authorization)
+    require_terms(payload.accepted_terms)
     owner_label = (payload.display_name or claims.get("name") or claims.get("email") or "Your").strip()
     org_name = payload.laboratory_name.strip() if payload.laboratory_name else f"{owner_label}'s SIRALOOM Trial"
     org, user, membership = _provision_organization(db, subject=subject, claims=claims, organization_name=org_name)
     entitlement = create_trial_entitlement(db, org.id)
+    record_terms(db, user.id, for_laboratory=True)
     db.commit()
     return {
         "organization_id": str(org.id), "membership_id": str(membership.id),
@@ -437,6 +444,7 @@ def create_organization_invitation(
 
 class InvitationAcceptance(BaseModel):
     token: str = Field(min_length=20, max_length=256)
+    accepted_terms: str | None = Field(default=None, max_length=20)   # version of the license agreement
 
 
 @router.post("/invitations/accept", status_code=200)
@@ -447,6 +455,7 @@ def accept_organization_invitation(
 ):
     """Accepts an invitation only when the verified identity email exactly matches it."""
     subject, claims = _authenticate_bearer(authorization)
+    require_terms(payload.accepted_terms)
     return accept_invitation_for_identity(db, subject=subject, claims=claims, token=payload.token)
 
 
@@ -511,6 +520,7 @@ def accept_invitation_for_identity(db: Session, *, subject: str, claims: dict, t
 
     invitation.status = "ACCEPTED"
     invitation.accepted_by_user_id = user.id
+    record_terms(db, user.id, for_laboratory=False)
     invitation.accepted_at = now
     AuditService(db).record(
         event_type="ORGANIZATION_INVITATION_ACCEPTED",

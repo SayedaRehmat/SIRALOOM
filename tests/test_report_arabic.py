@@ -59,7 +59,7 @@ def test_every_fixed_text_of_the_report_has_arabic():
                "test_scope": {"gene_panels": [{"name": "Panel", "version": "1"}], "genes": ["ASXL1"]},
                "final_result": {"signed_out_at": "2026-12-23T09:56:00+00:00", "signed_out_by_display_name": "A B", "release_state": "AUTHORIZED_SIGNOUT"},
                "revision": {"replaces_version": 1, "other_changes": ["x"], "reason": "y"}}
-    english = _html_document({**content, "language": "en"})
+    english = "".join(_html_document({**content, "language": "en", "report_type": kind}) for kind in ("ANALYTICAL", "CLINICAL_INTERPRETATION"))
     labels = {re.sub(r"\s+", " ", x).strip() for x in re.findall(r"<(?:h2|h3|th|strong)>([^<]+)<", english)}
     left = {x for x in labels if re.search(r"[a-z]{4}", x) and translate(x) == x}
     assert not left

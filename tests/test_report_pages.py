@@ -26,7 +26,7 @@ def test_the_patient_and_the_page_number_stand_on_every_page(language):
 def test_a_check_that_ran_again_is_not_counted_twice_but_a_second_sample_is():
     def seen(*samples):
         rows = [{"metric_name": "sex_check", "source": "bcftools", "source_version": "1", "artifact": {"sha256": "a"}, "metadata": {"sample": s}} for s in samples]
-        return render_html({**DATA, "language": "en", "technical_quality": {"observation_snapshot": rows}}).decode()
+        return render_html({**DATA, "language": "en", "report_type": "ANALYTICAL", "technical_quality": {"observation_snapshot": rows}}).decode()
 
     assert "(×2)" not in seen("A", "A")
     assert "(×2)" in seen("A", "B")

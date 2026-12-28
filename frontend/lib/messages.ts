@@ -1587,9 +1587,20 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "terms.title"
+  | "terms.acceptLaboratory"
+  | "terms.accept"
+  | "terms.openPage"
+  | "terms.privacy"
+  | "get.title"
+  | "get.lead"
+  | "get.plan"
+  | "get.trial"
+  | "get.send"
+  | "get.copy"
   | "license.usage"
   | "license.users"
-  | "license.patients"
+  | "license.analyses"
   | "audit.downloadList"
   | "audit.downloadAll"
   | "audit.csvTime"
@@ -2813,9 +2824,20 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "terms.title": "License agreement",
+    "terms.acceptLaboratory": "I have read the license agreement and the privacy policy. I may accept them for my laboratory, and I accept them.",
+    "terms.accept": "I have read the license agreement and the privacy policy, and I accept them.",
+    "terms.openPage": "Open the agreement on its own page",
+    "terms.privacy": "Privacy policy",
+    "get.title": "Get SIRALOOM",
+    "get.lead": "Read and accept the agreement. Your email program then opens with a finished message. After we receive it, we send you the download link.",
+    "get.plan": "Plan",
+    "get.trial": "Free trial: 7 days, 10 analyses",
+    "get.send": "Accept and send the request",
+    "get.copy": "If no email window opened, copy this text into an email to",
     "license.usage": "Your license",
     "license.users": "Staff accounts: {used} of {limit}",
-    "license.patients": "Patients this license year: {used} of {limit}. The count starts again on {date}.",
+    "license.analyses": "Analyses: {used} of {limit}, until {date}",
     "audit.downloadList": "Download this history (Excel, CSV)",
     "audit.downloadAll": "Everything of the case with provenance (ZIP)",
     "audit.csvTime": "Time (UTC)",
@@ -5396,9 +5418,20 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "terms.title": "اتفاقية الترخيص",
+    "terms.acceptLaboratory": "قرأت اتفاقية الترخيص وسياسة الخصوصية. ولي صلاحية قبولهما نيابة عن مختبري، وأقبلهما.",
+    "terms.accept": "قرأت اتفاقية الترخيص وسياسة الخصوصية وأقبلهما.",
+    "terms.openPage": "افتح الاتفاقية في صفحة مستقلة",
+    "terms.privacy": "سياسة الخصوصية",
+    "get.title": "احصل على SIRALOOM",
+    "get.lead": "اقرأ الاتفاقية واقبلها. بعدها يُفتح برنامج البريد لديك برسالة جاهزة. وبعد أن نستلمها نرسل إليك رابط التنزيل.",
+    "get.plan": "الخطة",
+    "get.trial": "تجربة مجانية: 7 أيام، 10 تحاليل",
+    "get.send": "اقبل وأرسل الطلب",
+    "get.copy": "إذا لم تُفتح نافذة البريد فانسخ هذا النص في رسالة إلى",
     "license.usage": "رخصتكم",
     "license.users": "حسابات الموظفين: {used} من {limit}",
-    "license.patients": "المرضى في سنة الرخصة هذه: {used} من {limit}. يبدأ العد من جديد في {date}.",
+    "license.analyses": "التحاليل: {used} من {limit}، حتى {date}",
     "audit.downloadList": "تنزيل هذا السجل (Excel، CSV)",
     "audit.downloadAll": "كل ما يخص الحالة مع المصدر (ZIP)",
     "audit.csvTime": "الوقت (UTC)",

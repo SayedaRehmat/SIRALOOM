@@ -1453,16 +1453,16 @@
    "تشمل رخصة SIRALOOM هذه $1 من حسابات الموظفين وكلها مستخدمة أو مدعوة. أوقف حسابًا أو ألغِ دعوة لا حاجة إليها، أو اطلب من مورّد SIRALOOM رخصة أكبر."
   ],
   [
-   "^This SIRALOOM license includes (\\d+) patients per license year and all are used\\. The count starts again on (\\S+)\\. Patients analyzed before can be analyzed again, and all cases and reports stay open\\. For more patients, ask your SIRALOOM supplier for a larger license\\.$",
-   "تشمل رخصة SIRALOOM هذه $1 من المرضى في سنة الرخصة وقد استُخدمت كلها. يبدأ العد من جديد في $2. يمكن إعادة تحليل المرضى الذين حُلّلت بياناتهم من قبل، وتبقى كل الحالات والتقارير متاحة. لعدد أكبر من المرضى اطلب من مورّد SIRALOOM رخصة أكبر."
+   "^This SIRALOOM license includes (\\d+) analyses and all are used\\. All cases and reports stay open\\. To start new analyses, ask your SIRALOOM supplier for the next license\\.$",
+   "تشمل رخصة SIRALOOM هذه $1 من التحاليل وقد استُخدمت كلها. تبقى كل الحالات والتقارير متاحة. لبدء تحاليل جديدة اطلب من مورّد SIRALOOM الرخصة التالية."
   ],
   [
    "^Staff accounts of the license$",
    "حسابات الموظفين في الرخصة"
   ],
   [
-   "^Patients of the license this year$",
-   "المرضى في الرخصة هذه السنة"
+   "^Analyses of the license$",
+   "التحاليل في الرخصة"
   ],
   [
    "^(\\d+) of (\\d+) used$",
@@ -1471,6 +1471,10 @@
   [
    "^Ask your SIRALOOM supplier for a larger license before the last one is used\\.$",
    "اطلب من مورّد SIRALOOM رخصة أكبر قبل استخدام آخر واحد."
+  ],
+  [
+   "^Read the license agreement and tick the box to accept it\\. Then continue\\.$",
+   "اقرأ اتفاقية الترخيص وضع علامة في المربع لقبولها. ثم تابع."
   ],
   [
    "^licensed until (\\S+)$",
@@ -2591,6 +2595,8 @@
   "ORGANIZATION_INVITATION_REVOKED": "أُلغيت الدعوة",
   "ORGANIZATION_MEMBERSHIP_UPDATED": "حُدّثت عضوية المؤسسة",
   "ORGANIZATION_PROVISIONED": "أُنشئت المؤسسة",
+  "LICENSE_AGREEMENT_ACCEPTED": "قُبلت اتفاقية الترخيص",
+  "ACCEPT_LICENSE_AGREEMENT": "قبول اتفاقية الترخيص",
   "PEDIGREE_MEMBER_ADDED": "أُضيف فرد إلى شجرة العائلة",
   "PEDIGREE_RELATIONSHIP_ADDED": "أُضيفت علاقة عائلية",
   "PHENOTYPE_ADDED": "أُضيف نمط ظاهري",

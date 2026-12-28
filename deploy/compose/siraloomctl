@@ -122,10 +122,32 @@ port_is_free() {   # port, name of the setting, where to set it
   die "Port $1 of this computer is already used${who:+ by $who}. Stop that program, or choose another port for SIRALOOM: $2=<port> ${3:-before ./siraloomctl install} (users then open https://<server>:<port>)."
 }
 
+# The license agreement comes first: nothing is installed before somebody accepts it for the laboratory.
+# Unattended: INSTALL_ACCEPT_LICENSE=yes and INSTALL_ACCEPTED_BY="name, laboratory".
+AGREEMENT="$HERE/LICENSE_AGREEMENT.txt" ACCEPTED_BY=""
+accept_agreement() {
+  [[ -s "$AGREEMENT" ]] || die "LICENSE_AGREEMENT.txt is missing: this is not a complete SIRALOOM package."
+  local reply="${INSTALL_ACCEPT_LICENSE:-}"
+  if [[ "$reply" != yes ]]; then
+    cat "$AGREEMENT"; echo
+    echo "The same text is in $AGREEMENT (English and Arabic)."
+    [[ "$NONINTERACTIVE" == 1 ]] || read -r -p "To accept the license agreement for your laboratory, type yes: " reply || true
+    [[ "$(tr '[:upper:]' '[:lower:]' <<<"$reply")" == yes ]] || die "The license agreement was not accepted. Nothing was installed. (Unattended: INSTALL_ACCEPT_LICENSE=yes)"
+  fi
+  ACCEPTED_BY="$(ask "Your name and laboratory" "$(id -un 2>/dev/null || echo unknown)" INSTALL_ACCEPTED_BY | tr -d '\r\n' | cut -c1-200)"
+}
+record_agreement() {   # folder of the data
+  mkdir -p "$1/license"
+  printf '%s\t%s\taccepted by %s\tSHA-256 %s\n' "$(date -u +%FT%TZ)" "$(sed -n 1p "$AGREEMENT")" "$ACCEPTED_BY" \
+    "$(sha256sum "$AGREEMENT" | cut -d' ' -f1)" >> "$1/license/agreement-accepted.txt"
+}
+agreement_is_accepted() { grep -qF "SHA-256 $(sha256sum "$AGREEMENT" 2>/dev/null | cut -d' ' -f1)" "$1/license/agreement-accepted.txt" 2>/dev/null; }
+
 cmd_install() {
   [[ -f "$ENV_FILE" ]] && die ".env already exists; this installation is configured. Use start/upgrade."
   preflight
   log "SIRALOOM installation"
+  accept_agreement
   local data_dir site tls version registry identity
   data_dir=$(ask "Data directory (patient data, references, database)" "/srv/siraloom" INSTALL_DATA_DIR)
   site=$(ask "Server address users will open (DNS name, or :443 for any address)" "$(hostname -f 2>/dev/null || uname -n)" INSTALL_SITE_ADDRESS)
@@ -259,6 +281,7 @@ ENV
 
   log "Creating data directories under $data_dir"
   mkdir -p "$data_dir"/{postgres,redis,artifacts,references,existing-references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,tls,backups}
+  record_agreement "$data_dir"
   [[ "$ENGINE" == apptainer ]] || chown -R "$SERVICE_UID:$SERVICE_UID" "$data_dir"/{artifacts,resource-cache,scratch,beat} 2>/dev/null || warn "Could not chown data directories to UID $SERVICE_UID; run as root or fix permissions."
   chmod 700 "$data_dir"
   # Red Hat and its relatives: where Docker works with SELinux, containers may open only folders that carry this mark.
@@ -274,6 +297,7 @@ ENV
   fi
   cmd_start
   log "Installation ID (send this to SIRALOOM to receive your license): $INSTALLATION_ID"
+  log "License agreement: $(tail -1 "$data_dir/license/agreement-accepted.txt")"
   if [[ "$identity" == "local" ]]; then
     log "Open https://$scheme_host/setup to create your laboratory and first administrator."
   else
@@ -313,7 +337,11 @@ cmd_logs() { require_env; "${COMPOSE[@]}" logs --tail=200 -f "$@"; }
 cmd_doctor() { require_env; "${COMPOSE[@]}" exec -T api siraloom doctor; }
 cmd_create_admin() { require_env; "${COMPOSE[@]}" exec api siraloom create-admin "$@"; }
 cmd_reset_password() { require_env; "${COMPOSE[@]}" exec api siraloom reset-password "$@"; }
-cmd_installation_id() { require_env; echo "$INSTALLATION_ID"; }
+cmd_installation_id() {
+  require_env; echo "$INSTALLATION_ID"
+  # For the person who asks for the license: who accepted the agreement, and when. Not part of the number.
+  tail -1 "$SIRALOOM_DATA_DIR/license/agreement-accepted.txt" 2>/dev/null >&2 || true
+}
 
 cmd_license() {
   require_env
@@ -546,6 +574,9 @@ cmd_upgrade_from() {
   [[ "$old" != "$HERE" ]] || die "Run this in the folder of the new package, not in the old one."
   [[ ! -f "$ENV_FILE" ]] || die "This folder already has its own .env. Unpack the new package in a new folder."
   version="$(cat "$HERE/VERSION" 2>/dev/null)"; [[ -n "$version" ]] || die "No VERSION file here: this is not an unpacked SIRALOOM package."
+  # A text that this laboratory has not accepted yet is shown before anything changes.
+  local data; data="$(sed -n 's/^SIRALOOM_DATA_DIR=//p' "$old/.env")"
+  if ! agreement_is_accepted "$data"; then accept_agreement; record_agreement "$data"; fi
   # The same engine as before, whatever else is installed on this server.
   local engine; engine="$(sed -n 's/^SIRALOOM_ENGINE=//p' "$old/.env")"; engine="${engine:-docker}"
   if [[ "$engine" != "$ENGINE" ]]; then SIRALOOM_ENGINE="$engine" exec "$HERE/siraloomctl" upgrade-from "$old" "$@"; fi

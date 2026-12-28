@@ -856,6 +856,22 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
     return "".join(parts)
 
 
+def _secondary_variant_names(db: Session, analysis_id: UUID, variant_ids: list[str], classifications: list) -> dict[str, dict[str, Any]]:
+    """Gene, name and class of the secondary findings, for the printed page."""
+    from backend.app.reporting.variant_report import annotation_display_fields
+
+    classes = {str(row.variant_id): row.result for row in classifications}
+    names = {}
+    for key in variant_ids:
+        variant = db.get(Variant, UUID(key))
+        annotations = _annotation_summary(db, analysis_id, variant.id) if variant else []
+        normalized = (annotations[-1].get("normalized") or {}) if annotations else {}
+        hgvs = normalized.get("hgvs") or {}
+        names[key] = {"gene": annotation_display_fields(normalized)[0] if normalized else None, "classification": classes.get(key),
+                      "name": hgvs.get("c_mane_refseq") or hgvs.get("c") or (variant.canonical_key if variant else None)}
+    return names
+
+
 def build_report_content(db: Session, analysis: Analysis, language: str, *, report_type: str = "CLINICAL_INTERPRETATION", include_full_evidence: bool = False) -> dict[str, Any]:
     if language not in {"en", "ar", "bilingual"}:
         raise ValueError("Unsupported report language")
@@ -1133,6 +1149,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         "phenotype_context": phenotype_context,
         "pedigree_context": pedigree_context,
         "secondary_findings": secondary_findings,
+        "secondary_variants": _secondary_variant_names(db, analysis.id, [row["variant_id"] for row in secondary_findings], latest_rows),
         "technical_quality": technical_quality,
         "specimen": {
             "specimen_id": str(specimen.id) if specimen else None,
@@ -1176,22 +1193,16 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         },
         "findings": findings,
         "methodology": (
-            "SIRALOOM Germline Variant Interpretation (SNV/INDEL from VCF). "
-            "The product's analytical scope is fixed to SNV and INDEL; the report "
-            "records the exact reference, resource, and workflow versions used."
+            "Small variants (SNV and indel) in the laboratory's variant file were annotated, filtered and reviewed, "
+            "and classified with the ACMG/AMP criteria."
         ),
         "limitations": (
-            "SIRALOOM starts from VCF and does not perform primary sequencing, alignment, "
-            "or variant calling. CNV, structural variant, mitochondrial, and repeat-expansion "
-            "classes are outside this product's scope and are not analyzed or excluded as absent. "
+            "Only small variants (SNV and indel) were analyzed. Copy number changes, structural variants, mitochondrial variants "
+            "and repeat expansions were not analyzed, and this report does not exclude them. "
             "Parts of some genes exist more than once in the genome (for example PMS2, SMN1, GBA1, CYP21A2 and STRC); short-read "
             "sequencing can miss or misplace variants there. "
             "Variants outside the coding regions and splice sites were assessed only when a splicing prediction or ClinVar "
-            "points to them; other regulatory, untranslated and deep intronic variants can be missed. "
-            "GVCF reference-confidence blocks and telomere coordinate sentinels are not "
-            "clinical findings. Unresolved sample genotype encodings that could affect an "
-            "SNV/INDEL call remain subject to the normal review gate. Clinical use requires validation of the deployed product/workflow, qualified review, "
-            "and applicable quality/regulatory controls."
+            "points to them; other regulatory, untranslated and deep intronic variants can be missed."
             + _moved_build_disclosure(db, analysis)
             + _set_aside_disclosure(db, analysis.id)
             + _excluded_record_disclosure(db, analysis.id)
@@ -1221,6 +1232,9 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
 
 
 def _html_document(content: dict[str, Any]) -> str:
+    """The printed report. The clinical report holds what the ordering physician needs; how each value was made (tool options,
+    fingerprints, criteria that were not met) is printed in the analytical report and is always part of the stored record."""
+    full = content.get("report_type") == "ANALYTICAL"
     lang = content["language"]
     direction = "rtl" if lang == "ar" else "ltr"
     bilingual = lang == "bilingual"
@@ -1232,6 +1246,7 @@ def _html_document(content: dict[str, Any]) -> str:
         )
     )
     findings_html: list[str] = []
+    secondary_ids = {str(row.get("variant_id")) for row in content.get("secondary_findings") or [] if isinstance(row, dict)}
     for finding in content["findings"]:
         g = html.escape(str(finding.get("gene") or "-"))
         tx = html.escape(str(finding.get("transcript") or "-"))
@@ -1253,6 +1268,9 @@ def _html_document(content: dict[str, Any]) -> str:
         criteria = finding.get("acmg_criteria", [])
         applied_ids = {str(x).upper() for x in (finding.get("acmg_applied_criteria") or [])}
         criterion_rows = _criterion_rows(criteria, applied_ids)
+        not_used_html = ""
+        if applied_ids and not full:
+            criterion_rows, not_used_html = _applied_criteria(criteria, applied_ids)
         zygosity_text = html.escape(_zygosity_and_origin(finding))
         conditions_text = html.escape(_conditions_text(finding.get("conditions") or []))
         interpretation_text = (finding.get("interpretation") or {}).get("text")
@@ -1298,6 +1316,13 @@ def _html_document(content: dict[str, Any]) -> str:
             f"<tbody>{segregation_body}</tbody></table>"
             if segregation_observations else ""
         )
+        secondary_html = "<p><strong>Secondary finding</strong></p>" if str(finding.get("variant_id")) in secondary_ids else ""
+        if not full:
+            findings_html.append(_clinical_finding_html(
+                f"{g} — {cls}", secondary_html + interpretation_html + _confirmation_html(finding.get("confirmation_context")),
+                genomic_text, f"{tx}{f' ({transcript_selection_status})' if transcript_selection.get('status') else ''}", c_hgvs, p_hgvs,
+                criterion_rows, not_used_html, finding.get("population") or [], segregation_observations))
+            continue
         findings_html.append(
             f"""
             <section class='finding'>
@@ -1352,6 +1377,10 @@ def _html_document(content: dict[str, Any]) -> str:
         f"<tbody>{pedigree_member_body}</tbody></table>"
         f"<ul>{pedigree_relationship_rows or '<li>No parent/child relationships recorded</li>'}</ul>"
     )
+    if not full:
+        family_context_html = (
+            "<h2>Family context</h2><table><thead><tr><th>Member</th><th>Relationship to proband</th><th>Sex</th><th>Affected status</th>"
+            f"<th>Sampled</th></tr></thead><tbody>{pedigree_member_rows}</tbody></table>") if pedigree_member_rows else ""
     quality = content.get("technical_quality")
     if isinstance(quality, dict):
         no_rule_row = "<tr><td colspan='4'>No rules evaluated</td></tr>"
@@ -1382,17 +1411,20 @@ def _html_document(content: dict[str, Any]) -> str:
             for (source, version, sha), names in provenance.items()
         )
         quality_html = (
-            f"<p><strong>Gate:</strong> {html.escape(_humanize(quality.get('gate_status') or 'NOT_ASSESSED'))} "
+            f"<p><strong>{'Gate' if full else 'Sample quality'}:</strong> {html.escape(_humanize(quality.get('gate_status') or 'NOT_ASSESSED'))} "
             f"· {html.escape(str(quality.get('profile_name') or 'No assay profile'))} "
             f"{html.escape(str(quality.get('profile_version') or ''))}</p>"
-            "<h3>Evaluated QC rules</h3><table><thead><tr><th>Metric</th><th>Value</th><th>Result</th><th>Rule</th></tr></thead>"
+            + ("<h3>Evaluated QC rules</h3>" if full else "") + "<table><thead><tr><th>Metric</th><th>Value</th><th>Result</th><th>Rule</th></tr></thead>"
             f"<tbody>{rule_rows or no_rule_row}</tbody></table>"
-            "<h3>QC observation provenance</h3><table><thead><tr><th>Metric</th><th>Source</th><th>Source version</th><th>Artifact SHA-256</th></tr></thead>"
-            f"<tbody>{observation_rows or no_observation_row}</tbody></table>"
+            + ("" if not full else "<h3>QC observation provenance</h3><table><thead><tr><th>Metric</th><th>Source</th><th>Source version</th><th>Artifact SHA-256</th></tr></thead>"
+            f"<tbody>{observation_rows or no_observation_row}</tbody></table>")
         )
     else:
         quality_html = "<p>No technical QC assessment recorded for this report.</p>"
+    release_words = _humanize(final_result.get("release_state", "NOT_FOR_CLINICAL_RELEASE"))
     if final_result.get("signed_out_at"):
+        if not full:
+            release_words = "Final report"
         release_notice = (
             "Authorized sign-out is recorded. Clinical use remains subject to "
             "laboratory-specific validation and applicable quality/regulatory controls."
@@ -1409,6 +1441,28 @@ def _html_document(content: dict[str, Any]) -> str:
     generated_at = content.get("generated_at", _utc_now().isoformat())
     report_schema_version = content.get("report_schema_version", "1.0.0")
     report_version = content.get("report_version", 1)
+    signed = bool(final_result.get("signed_out_at"))
+    release_line = f"<p><strong>{html.escape(release_words)}</strong>" + ("" if signed and not full else f" — {html.escape(release_notice)}") + "</p>"
+    reportable = int(final_result.get("reportable_findings_count") or 0)
+    result_statement = "" if reportable and not full else f"<p>{html.escape(_result_statement(final_result))}</p>"
+    specimen = content.get("specimen") if isinstance(content.get("specimen"), dict) else {}
+    if full:
+        last_cells = (f"<div><strong>Analysis:</strong> {html.escape(content['analysis_id'])}</div>", f"<div><strong>Findings:</strong> {final_result.get('findings_count', 0)}</div>")
+    else:
+        last_cells = ("", "<div>" + " · ".join(f"<strong>{name}:</strong> <span>{html.escape(str(specimen.get(key) or '-')[:10])}</span>"
+                                               for name, key in (("Collected", "collection_datetime"), ("Received", "received_datetime"))) + "</div>")
+    references = [str(x) for x in content.get("references") or []]
+    if not full and content["findings"]:
+        references.append(CLASSIFICATION_REFERENCE)
+    title_of = (lambda en, ar: f"{en} / {ar}") if bilingual else (lambda en, ar: en)
+    scope_title = ("Test Scope", "نطاق الفحص") if full else ("Test scope and limitations", "نطاق الفحص والقيود")
+    scope_html = f"<h2>{title_of(*scope_title)}</h2>{_test_scope_html(content.get('test_scope') or {})}"
+    if full:
+        scope_html += f"<h2>{title_of('Product Analytical Scope', 'نطاق المنتج التحليلي')}</h2><p>{product_scope_statement}</p>"
+        scope_html += f"<h2>{title_of('Limitations', 'القيود')}</h2>"
+    references_html = "".join(f"<li>{html.escape(x)}</li>" for x in references) or ("<li>No case-specific references recorded.</li>" if full else "")
+    if references_html:
+        references_html = f"<h2>{title_of('References', 'المراجع')}</h2><ul>{references_html}</ul>"
     return f"""<!doctype html>
 <html lang='{lang}' dir='{direction}'>
 <head>
@@ -1424,7 +1478,9 @@ h1 {{ font-size:18pt; font-weight:600; margin:0 0 4mm; }} h2 {{ font-size:12.5pt
 table {{ width:100%; border-collapse:collapse; margin:3mm 0 5mm; font-size:9pt; }}
 th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-align:left; }} th {{ background:#F2E6DF; font-weight:600; }}
 .result {{ border-left:3px solid #94605A; padding:2mm 4mm; background:#F9F5F0; }}
-.finding {{ border-top:2px solid #94605A; padding-top:4mm; margin-top:7mm; }}
+.details th {{ width:32mm; }}
+{"" if full else "p { margin:1.6mm 0; } h2 { margin:5mm 0 2mm; } h3 { margin:3.5mm 0 1.5mm; } table { margin:2mm 0 3mm; } td p { margin:0; } .meta + .result { margin-top:3mm; } ul { margin:1.5mm 0; } th,td { padding:3px 5px; line-height:1.35; } .footer { margin-top:4mm; padding-top:2mm; } h2 { margin:4.5mm 0 2mm; }"}
+.finding {{ border-top:2px solid #94605A; padding-top:4mm; margin-top:7mm; }} .finding h2 {{ margin-top:0; }}
 h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 .small {{ color:#80695E; font-size:8.5pt; }}
 .footer {{ margin-top:8mm; padding-top:4mm; border-top:1px solid #D8CABC; }}
@@ -1440,23 +1496,24 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 <div><strong>MRN:</strong> {html.escape(str((content.get('patient') or {}).get('medical_record_number') or '-'))}</div>
 <div><strong>Ordering clinician:</strong> {html.escape(str((content.get('order') or {}).get('ordering_clinician') or '-'))}{(' · ' + html.escape(str((content.get('order') or {}).get('ordering_institution')))) if (content.get('order') or {}).get('ordering_institution') else ''}</div>
 <div><strong>Case:</strong> {html.escape(str(case_identifier))}{(' · <span>Requisition</span> ' + html.escape(str((content.get('order') or {}).get('requisition_id')))) if (content.get('order') or {}).get('requisition_id') else ''}</div>
-<div><strong>Analysis:</strong> {html.escape(content['analysis_id'])}</div>
+{last_cells[0]}
 <div><strong>Test:</strong> {html.escape(str(content.get('test') or _humanize(content.get('analysis_type')) or '-'))}</div>
 <div><strong>Specimen:</strong> {html.escape(_specimen_line(content.get('specimen')))}</div>
 <div><strong>Indication:</strong> {html.escape(str(content.get('indication') or '-'))}</div>
 <div><strong>Reference:</strong> {html.escape(str(reference_build))}</div>
-<div><strong>Findings:</strong> {final_result.get('findings_count', 0)}</div>
+{last_cells[1]}
 </div></div>
 {revision_html(content.get('revision'))}
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
-<div class='result'><p><strong>{html.escape(_humanize(final_result.get('release_state', 'NOT_FOR_CLINICAL_RELEASE')))}</strong> — {html.escape(release_notice)}</p>
+<div class='result'>{release_line}
 <p><strong>{html.escape(_result_headline(content.get('findings') or []))}</strong></p>
-<p>{html.escape(_result_statement(final_result))}</p></div>
+{result_statement}</div>
 {_result_summary_html(content.get('findings') or [])}
 {signout_details}
 {f"<h2>{'Interpretation and recommendations' if not bilingual else 'Interpretation and recommendations / التفسير والتوصيات'}</h2><p>{html.escape(_recommendations_text(content))}</p>" if _recommendations_text(content) else ''}
 {_clinical_features_html(content)}
 {''.join(findings_html)}
+{_secondary_findings_html(content)}
 {family_context_html}
 <h2>{'Technical Quality Assessment' if not bilingual else 'Technical Quality Assessment / تقييم الجودة التقنية'}</h2>
 {quality_html}
@@ -1464,19 +1521,15 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {_laboratory_statement_html((content.get('laboratory') or {}).get('methodology_statement'))}
 {f"<p><strong>Variant caller declared in the delivered file:</strong> {html.escape(str(content['variant_caller']))}</p>" if content.get('variant_caller') else ''}
 <p>{html.escape(content['methodology'])}</p>
-{_resource_versions_html(content.get('resource_versions') or {})}
-<h2>{'Test Scope' if not bilingual else 'Test Scope / نطاق الفحص'}</h2>
-{_test_scope_html(content.get('test_scope') or {})}
-<h2>{'Product Analytical Scope' if not bilingual else 'Product Analytical Scope / نطاق المنتج التحليلي'}</h2>
-<p>{product_scope_statement}</p>
-<h2>{'Limitations' if not bilingual else 'Limitations / القيود'}</h2>
+{(_resource_versions_html if full else _data_sources_html)(content.get('resource_versions') or {})}
+{scope_html}
 <p>{html.escape(content['limitations'])}</p>
 <p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
 {_residual_risk_html(content)}
-<h2>{'References' if not bilingual else 'References / المراجع'}</h2>
-<ul>{''.join(f"<li>{html.escape(str(r))}</li>" for r in content.get('references', [])) or '<li>No case-specific references recorded.</li>'}</ul>
+{references_html}
 <div class='footer small'>
 {html.escape(_laboratory_footer_text(content.get('laboratory') or {}))}Interpretation software: SIRALOOM · Report schema {html.escape(str(report_schema_version))} · Report version {report_version} · Generated {html.escape(readable_time(generated_at))}
+<br><span>Analysis</span> <span>{html.escape(str(content['analysis_id']))}</span>
 </div>
 </body></html>"""
 
@@ -1645,6 +1698,68 @@ def _criterion_rows(criteria: list[dict], applied_ids: set[str]) -> str:
         rows += (f"<tr><td>{html.escape(', '.join(code(c) for c in open_ones))}</td><td>Not evaluated</td><td>-</td>"
                  "<td>Not used for this classification.</td></tr>")
     return rows
+
+
+CLASSIFICATION_REFERENCE = "Richards S, et al. Standards and guidelines for the interpretation of sequence variants (ACMG/AMP). Genet Med. 2015;17:405-424."
+
+
+def _applied_criteria(criteria: list[dict], applied_ids: set[str]) -> tuple[str, str]:
+    """The clinical report explains the criteria that made the class; the others are named in one line each."""
+    codes: dict[str, list[str]] = {"Evaluated and not met:": [], "Not evaluated:": []}
+    for item in criteria:
+        code = str(item.get("criterion") or "").upper()
+        if code and code not in applied_ids:
+            open_one = str(item.get("state") or "").upper() in {"REQUIRES_REVIEW", "INSUFFICIENT_EVIDENCE", ""}
+            codes["Not evaluated:" if open_one else "Evaluated and not met:"].append(code)
+    rows = "".join(_criterion_row(c, applied_ids) for c in criteria if str(c.get("criterion") or "").upper() in applied_ids)
+    return rows, "".join(f"<p class='small'><strong>{name}</strong> <span>{html.escape(', '.join(listed))}</span></p>" for name, listed in codes.items() if listed)
+
+
+def _clinical_finding_html(title: str, text: str, genomic: str, transcript: str, c_hgvs: str, p_hgvs: str, criterion_rows: str,
+                           not_used: str, population: list[dict], family: list[dict]) -> str:
+    """One finding for the ordering physician: what it means first, then the details that another laboratory needs."""
+    details = "".join(f"<tr><th>{name}</th><td>{value}</td></tr>" for name, value in (
+        ("Genomic position", html.escape(genomic)), ("Transcript", transcript), ("DNA change", c_hgvs), ("Protein change", p_hgvs)) if value not in ("", "-"))
+    population_rows = "".join(
+        f"<tr><td>{html.escape(str(p['population_label']))}</td>"
+        f"<td>{html.escape(_frequency_text(p['allele_frequency']) if p.get('allele_frequency') is not None else _humanize(p.get('availability')))}</td>"
+        f"<td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>" for p in population)
+    family_rows = "".join(
+        f"<tr><td>{html.escape(str(row.get('member_identifier') or row.get('pedigree_member_id') or '-'))}</td><td>{html.escape(str(row.get('genotype') or '-'))}</td>"
+        f"<td>{html.escape(_humanize(row.get('zygosity')) or '-')}</td><td>{html.escape(_humanize(row.get('phenotype_status')) or '-')}</td></tr>"
+        for row in family if isinstance(row, dict))
+    return (f"<section class='finding'><h2>{title}</h2>{text}"
+            f"<h3>Variant details</h3><table class='details'><tbody>{details}</tbody></table>"
+            "<h3>ACMG Evidence</h3><table><thead><tr><th>Criterion</th><th>Status</th><th>Strength</th><th>Basis</th></tr></thead>"
+            f"<tbody>{criterion_rows or '<tr><td colspan=4>No criterion records</td></tr>'}</tbody></table>{not_used}"
+            + (f"<h3>Population Context</h3><table><thead><tr><th>Population</th><th>AF</th><th>Source</th></tr></thead><tbody>{population_rows}</tbody></table>" if population_rows else "")
+            + (f"<h3>Family observations</h3><table><thead><tr><th>Family member</th><th>GT</th><th>Zygosity</th><th>Phenotype status</th></tr></thead><tbody>{family_rows}</tbody></table>" if family_rows else "")
+            + "</section>")
+
+
+def _secondary_findings_html(content: dict) -> str:
+    """A secondary finding that the laboratory decided to report and that is not among the findings above."""
+    printed = {str(f.get("variant_id")) for f in content.get("findings") or []}
+    names = content.get("secondary_variants") or {}
+    rows = []
+    for row in content.get("secondary_findings") or []:
+        if not isinstance(row, dict) or str(row.get("variant_id")) in printed:
+            continue
+        about = names.get(str(row.get("variant_id"))) or {}
+        rows.append(f"<tr><td>{html.escape(str(about.get('gene') or '-'))}</td><td>{_unbroken(str(about.get('name') or '-'))}</td>"
+                    f"<td>{html.escape(str(about.get('classification') or '-'))}</td><td>{html.escape(str(row.get('rationale') or '-'))}</td></tr>")
+    return ("<h2>Secondary findings</h2><table><thead><tr><th>Gene</th><th>Variant</th><th>Classification</th><th>Basis</th></tr></thead>"
+            f"<tbody>{''.join(rows)}</tbody></table>") if rows else ""
+
+
+def _data_sources_html(versions: dict) -> str:
+    """Name and version of each data source in one line; the table with checks and tools is in the analytical report."""
+    named = []
+    for capability, item in sorted(versions.items()):
+        if capability not in {"TOOLCHAIN", "WORKFLOW"}:
+            item = item if isinstance(item, dict) else {"version": item}
+            named.append(" ".join(str(x) for x in (item.get("name") or _humanize(capability), item.get("version")) if x))
+    return f"<p><strong>Data sources:</strong> <span>{html.escape('; '.join(dict.fromkeys(named)))}</span></p>" if named else ""
 
 
 def _criterion_row(criterion: dict, applied_ids: set[str]) -> str:
@@ -1880,7 +1995,7 @@ def _coverage_gap_statement(gaps: dict) -> str:
     below = gaps.get("below_threshold") or []
     missing = gaps.get("not_reported") or []
     if not gaps or (not below and not missing and not gaps.get("genes_with_coverage")):
-        return "Per-gene coverage was not provided to SIRALOOM; coverage limitations must be assessed from the laboratory's own QC."
+        return "The coverage of each gene was not available for this report."
     parts = []
     if below:
         listed = ", ".join(f"{g['gene']} ({g['pct_bases_at_min_depth']:.1f}% ≥{g.get('min_depth')}x)" for g in below[:50])
