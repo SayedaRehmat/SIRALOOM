@@ -48,10 +48,19 @@ that fires on 87% of clean samples teaches a laboratory to ignore it, which is w
 0.9. With DRAGEN the middle of the range is **5.91%** — already above the limit. The limit is not wrong about
 contamination; it is wrong about this caller.
 
-**What must happen before this screen is used:** the laboratory measures its own clean samples, as here, and the limit is
-set above their range — for DRAGEN that is about 12%, not 5%. The heterozygous limit of 10% is sound: only one sample of
-297 came near it. **Until a person sets the limit, the warning must not be shown as a finding.** This is written as an open
-failure (`FAILURE_MODES.md`, W2) and it is not for the software to decide alone.
+### What was changed because of this (28 December, failure N309)
+
+**Both limits are now 12%.** That clears every one of the 297 clean genomes (the worst was 10.18% and 9.13%) and still
+stands far below a mixed sample: the tests hold a sample mixed at 15% and at 25%, and both are still warned about. The
+heterozygous limit was raised with the other, because one sample of 297 reached 10.18% and would have been warned about as
+well.
+
+**And the limits are no longer the program's alone.** A laboratory passes `max_het_outlier_rate` and `max_hom_alt_low_rate`
+with the request, or types them on the quality page beside the trio limit. The result now says whose limits were used:
+*"the laboratory"* or *"the default of the program, not a laboratory's validation"*.
+
+**The default is still only a default.** It was measured on public genomes of two callers, not on your samples. Measure
+your own, as this sheet does, and set them.
 
 ## 3. Is this the same person?
 

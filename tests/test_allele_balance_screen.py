@@ -32,6 +32,27 @@ def test_mixed_sample_is_flagged(contamination):
     assert "contaminated or mixed" in result["message"]
 
 
+def test_a_clean_dragen_genome_is_not_warned_about():
+    """Failure W2: the first limits came from one DeepVariant genome and warned about 257 of 297 clean DRAGEN genomes
+    (`docs/validation/SNV_FAMILIES_2026-12-28.md`). The worst of those 297 was 10.18% heterozygous outside 0.3-0.7 and
+    9.13% homozygous-alternate below 0.9. A clean sample at those rates must pass."""
+    from backend.app.domain.sample_identity_qc import AB_HET_OUTLIER_LIMIT, AB_HOM_ALT_LOW_LIMIT
+
+    assert AB_HET_OUTLIER_LIMIT > 0.1018 and AB_HOM_ALT_LOW_LIMIT > 0.0913
+    rows = ([("0/1", "20,20")] * 898 + [("0/1", "36,4")] * 102          # 10.2% of the heterozygous calls are outside
+            + [("1/1", "0,40")] * 909 + [("1/1", "5,35")] * 91)        # 9.1% of the homozygous-alternate calls are low
+    assert allele_balance_screen(rows)["status"] == "PASS"
+
+
+def test_the_laboratory_can_set_its_own_limits():
+    """The default is not a validation. A laboratory that measured its own caller passes its own limits."""
+    rows = ([("0/1", "20,20")] * 920 + [("0/1", "36,4")] * 80 + [("1/1", "0,40")] * 1000)
+    assert allele_balance_screen(rows)["status"] == "PASS"
+    strict = allele_balance_screen(rows, het_limit=0.05)
+    assert strict["status"] == "WARN" and strict["limits"]["set_by"] == "the laboratory"
+    assert "default of the program" in allele_balance_screen(rows)["limits"]["set_by"]
+
+
 def test_too_few_sites_says_so_instead_of_passing():
     assert allele_balance_screen(_rows(0.0, n=100))["status"] == "INSUFFICIENT_DATA"
 

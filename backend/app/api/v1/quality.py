@@ -455,7 +455,14 @@ def get_coverage_gaps(analysis_id: UUID, threshold_pct: float = 100.0, db=Depend
 
 class SampleIdentityRequest(BaseModel):
     # Laboratory policy: the maximum autosomal Mendelian error rate its validation accepts for a true trio.
+    # Measured on 100 public families: a real family stays under 0.7% and an unrelated father starts at 1.7%
+    # (docs/validation/SNV_FAMILIES_2026-12-28.md), so a limit near 1% separates them; without one only a clear
+    # mismatch raises the alarm.
     max_trio_error_rate: FiniteFloat | None = Field(default=None, ge=0, le=1)
+    # Laboratory policy for the allele-balance screen, measured on its own clean samples. Without them the program's
+    # defaults are used, and the result says so.
+    max_het_outlier_rate: FiniteFloat | None = Field(default=None, ge=0, le=1)
+    max_hom_alt_low_rate: FiniteFloat | None = Field(default=None, ge=0, le=1)
 
 
 @router.post("/analyses/{analysis_id}/quality/sample-identity", status_code=202)
@@ -467,13 +474,16 @@ def request_sample_identity_qc(analysis_id: UUID, payload: SampleIdentityRequest
     AuditService(db).record(
         event_type="SAMPLE_IDENTITY_QC_REQUESTED", case_id=analysis.case_id, analysis_id=analysis.id, actor_type="HUMAN",
         actor_id=str(principal.user_id), subject_type="ANALYSIS", subject_id=str(analysis.id), operation="CREATE",
-        after_state={"max_trio_error_rate": payload.max_trio_error_rate},
+        after_state={"max_trio_error_rate": payload.max_trio_error_rate,
+                     "max_het_outlier_rate": payload.max_het_outlier_rate,
+                     "max_hom_alt_low_rate": payload.max_hom_alt_low_rate},
     )
     db.commit()
     from backend.app.infrastructure.queue.celery_app import run_sample_identity_qc_task
 
     try:
-        run_sample_identity_qc_task.delay(str(analysis.id), payload.max_trio_error_rate)
+        run_sample_identity_qc_task.delay(str(analysis.id), payload.max_trio_error_rate, False,
+                                          payload.max_het_outlier_rate, payload.max_hom_alt_low_rate)
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Sample identity QC could not be queued") from exc
     return {"analysis_id": str(analysis.id), "status": "QUEUED"}

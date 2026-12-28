@@ -691,6 +691,8 @@ export type TranslationKey =
   | "quality.identity"
   | "quality.identityHelp"
   | "quality.maxTrioError"
+  | "quality.maxHetOutlier"
+  | "quality.maxHomAltLow"
   | "quality.runIdentity"
   | "quality.identityQueued"
   | "quality.sample"
@@ -4335,6 +4337,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.identity": "Sample identity (sex and trio checks)",
     "quality.identityHelp": "Checks the genetic sex against the recorded sex and, for a family, whether the child's genotypes fit the parents.",
     "quality.maxTrioError": "Max trio error rate",
+    "quality.maxHetOutlier": "Max heterozygous outside 0.3-0.7",
+    "quality.maxHomAltLow": "Max homozygous-alt below 0.9",
     "quality.runIdentity": "Run checks",
     "quality.identityQueued": "Sample identity checks are running.",
     "quality.sample": "Sample",
@@ -7159,6 +7163,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.identity": "هوية العينة (فحص الجنس والثلاثي)",
     "quality.identityHelp": "يتحقق من تطابق الجنس الجيني مع الجنس المسجل، وفي حالة العائلة من توافق أنماط الطفل الجينية مع الوالدين.",
     "quality.maxTrioError": "أقصى معدل خطأ للثلاثي",
+    "quality.maxHetOutlier": "أقصى نسبة متغايرة خارج 0.3-0.7",
+    "quality.maxHomAltLow": "أقصى نسبة متماثلة بديلة تحت 0.9",
     "quality.runIdentity": "تشغيل الفحوص",
     "quality.identityQueued": "جارٍ فحص هوية العينات.",
     "quality.sample": "العينة",

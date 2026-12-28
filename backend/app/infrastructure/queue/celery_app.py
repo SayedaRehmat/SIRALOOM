@@ -2169,7 +2169,8 @@ if Celery is not None:
             return {"run_id": run_id, "status": getattr(run, "status", None)}
 
     @celery_app.task(name="siraloom.run_sample_identity_qc", autoretry_for=(), acks_late=True)
-    def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None, only_if_missing: bool = False):
+    def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None, only_if_missing: bool = False,
+                                    max_het_outlier_rate: float | None = None, max_hom_alt_low_rate: float | None = None):
         from uuid import UUID as _UUID
 
         from backend.app.application.case_followups import identity_checked
@@ -2184,7 +2185,9 @@ if Celery is not None:
                 if only_if_missing and identity_checked(db, _UUID(analysis_id)):
                     db.rollback()
                     return {"analysis_id": analysis_id, "status": "ALREADY_CHECKED"}  # delivered twice
-                return run_for_analysis(db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate)
+                return run_for_analysis(db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate,
+                                        max_het_outlier_rate=max_het_outlier_rate,
+                                        max_hom_alt_low_rate=max_hom_alt_low_rate)
 
             try:
                 return repeat_on_deadlock(db, check_once)

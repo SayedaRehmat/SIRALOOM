@@ -233,18 +233,33 @@ TRIO_METRIC = "TRIO_MENDELIAN_ERROR_RATE"
 ALLELE_BALANCE_METRIC = "ALLELE_BALANCE_CONTAMINATION_SCREEN"
 
 # Hazard A8 (contaminated or mixed sample), screened from the VCF alone. A mixed sample shifts allele balance:
-# heterozygous calls drift away from 0.5 and homozygous-alternate calls lose reads. On a clean HG002 genome
-# (DeepVariant 1.6, PASS SNVs with depth >= 20) 3.6% of heterozygous calls fall outside 0.3-0.7 and 1.0% of
-# homozygous-alternate calls are below 0.9; the warning limits are set well above that. A screen, not a
-# measurement: the laboratory's read-level estimate (e.g. VerifyBamID) remains the reference method.
+# heterozygous calls drift away from 0.5 and homozygous-alternate calls lose reads.
+#
+# **How much a clean sample shifts depends on the caller, and by more than the warning allows.** Measured on clean genomes
+# (PASS SNVs with depth >= 20): one HG002 genome called by DeepVariant 1.6 gave 3.6% of heterozygous calls outside 0.3-0.7
+# and 1.0% of homozygous-alternate calls below 0.9, but 297 clean public genomes called by DRAGEN 4.4.7 gave a median of
+# 6.54% and 5.91%, the worst 10.18% and 9.13% (`docs/validation/SNV_FAMILIES_2026-12-28.md`). The first limits, 10% and 5%,
+# were taken from the DeepVariant genome alone and warned about 257 of those 297 clean genomes (failure W2). The limits
+# below clear every clean genome measured so far and still stand far below a mixed sample, which the tests hold at 15%
+# contamination and above.
+#
+# **They are a default, not a validation.** A laboratory sets its own from its own clean samples, as the sheet shows, and
+# passes them with the request. A screen, not a measurement: the laboratory's read-level estimate (e.g. VerifyBamID)
+# remains the reference method.
 AB_MIN_DEPTH = 20
-AB_HET_OUTLIER_LIMIT = 0.10
-AB_HOM_ALT_LOW_LIMIT = 0.05
+AB_HET_OUTLIER_LIMIT = 0.12
+AB_HOM_ALT_LOW_LIMIT = 0.12
 AB_MIN_SITES = 1000
 
 
-def allele_balance_screen(rows) -> dict:
-    """``rows`` yields (GT, AD) strings for PASS SNVs of one sample."""
+def allele_balance_screen(rows, *, het_limit: float | None = None, hom_limit: float | None = None) -> dict:
+    """``rows`` yields (GT, AD) strings for PASS SNVs of one sample.
+
+    ``het_limit`` and ``hom_limit``: the laboratory's own limits, measured on its own clean samples. None uses the
+    defaults above, which were measured on public genomes of two callers and are not a laboratory's validation.
+    """
+    het_limit = AB_HET_OUTLIER_LIMIT if het_limit is None else float(het_limit)
+    hom_limit = AB_HOM_ALT_LOW_LIMIT if hom_limit is None else float(hom_limit)
     het = het_outlier = hom = hom_low = 0
     for genotype, depths in rows:
         try:
@@ -266,14 +281,16 @@ def allele_balance_screen(rows) -> dict:
                 "message": f"Fewer than {AB_MIN_SITES} SNVs with depth >= {AB_MIN_DEPTH} and allele depths (AD)."}
     het_fraction = het_outlier / het if het else 0.0
     hom_fraction = hom_low / hom if hom else 0.0
-    flagged = het_fraction > AB_HET_OUTLIER_LIMIT or hom_fraction > AB_HOM_ALT_LOW_LIMIT
+    flagged = het_fraction > het_limit or hom_fraction > hom_limit
     return {
         "status": "WARN" if flagged else "PASS",
         "heterozygous_sites": het,
         "heterozygous_outside_0.3_0.7": round(het_fraction, 4),
         "homozygous_alt_sites": hom,
         "homozygous_alt_below_0.9": round(hom_fraction, 4),
-        "limits": {"heterozygous_outside_0.3_0.7": AB_HET_OUTLIER_LIMIT, "homozygous_alt_below_0.9": AB_HOM_ALT_LOW_LIMIT},
+        "limits": {"heterozygous_outside_0.3_0.7": het_limit, "homozygous_alt_below_0.9": hom_limit,
+                   "set_by": "the laboratory" if (het_limit, hom_limit) != (AB_HET_OUTLIER_LIMIT, AB_HOM_ALT_LOW_LIMIT)
+                   else "the default of the program, not a laboratory's validation"},
         "message": (
             "Allele balance is skewed: the sample may be contaminated or mixed. Confirm with the laboratory's "
             "read-level contamination estimate before reporting." if flagged else
@@ -375,10 +392,11 @@ def fingerprint_matches_in_other_cases(db, analysis, fingerprint: list[str]) -> 
     return matches
 
 
-def run_allele_balance_screen(bcftools: str, vcf: str, sample: str) -> dict:
+def run_allele_balance_screen(bcftools: str, vcf: str, sample: str, *, het_limit: float | None = None,
+                              hom_limit: float | None = None) -> dict:
     text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && (FILTER="PASS" || FILTER=".")', "-f", "[%GT\t%AD\n]", vcf])
     rows = (line.split("\t", 1) for line in text.splitlines() if "\t" in line)
-    return {"sample": sample, **allele_balance_screen(rows)}
+    return {"sample": sample, **allele_balance_screen(rows, het_limit=het_limit, hom_limit=hom_limit)}
 
 
 def _indexed_vcf(bcftools: str, vcf, temporary: list) -> str:
@@ -402,7 +420,8 @@ def _indexed_vcf(bcftools: str, vcf, temporary: list) -> str:
     return str(copy)
 
 
-def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, actor_id: str | None = None) -> dict:
+def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, actor_id: str | None = None,
+                     max_het_outlier_rate: float | None = None, max_hom_alt_low_rate: float | None = None) -> dict:
     """Worker-side: run sex and trio checks on the analysis VCF and record them as technical QC observations."""
     from uuid import uuid4
 
@@ -457,7 +476,8 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         calls = apply_x_heterozygosity(calls, count_x_variant_genotypes(bcftools, vcf, genome_build=genome_build))
         sex = evaluate_sex(calls, recorded)
         sex = [r for r in sex if r["sample"] in recorded] or sex
-        balance = [run_allele_balance_screen(bcftools, vcf, sample) for sample in recorded]
+        balance = [run_allele_balance_screen(bcftools, vcf, sample, het_limit=max_het_outlier_rate,
+                                             hom_limit=max_hom_alt_low_rate) for sample in recorded]
         fingerprints = {sample: run_fingerprint(bcftools, vcf, sample) for sample in recorded}
         patient = roles.get("proband") or (next(iter(recorded)) if len(recorded) == 1 else None)
         stretches = [{**measure_homozygosity(_run, bcftools, vcf, sample), "patient": sample == patient} for sample in recorded]
