@@ -52,6 +52,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
+      - run: git config --global core.autocrlf false   # the scripts run in Linux: Windows must not change their line ends
       - uses: actions/checkout@v4
       - name: Fetch the package
         shell: bash
