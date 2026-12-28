@@ -339,6 +339,41 @@ def test_what_the_page_installs_is_accepted_by_the_program_that_reads_it(key, ca
     assert runtime_adapter_accepts(capability, SimpleNamespace(contract=contract))
 
 
+# --- the laboratory's own population file (N268), scores added later (N269) ---------------------------------------------------------------
+
+OWN = ("##fileformat=VCFv4.2\n##INFO=<ID=AC,Number=A,Type=Integer,Description=\"x\">\n##INFO=<ID=AN,Number=1,Type=Integer,Description=\"x\">\n"
+       "##INFO=<ID=AC_Hom,Number=A,Type=Integer,Description=\"x\">\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO{more}\n")
+
+
+def test_a_patients_file_or_one_without_people_is_never_taken_for_a_population():
+    name = ds.Path("middle_east.vcf.gz")
+    assert ds.own_population_fields(name, OWN.format(more="")) == {"AC": "AC", "AN": "AN", "HOM_ALT": "AC_Hom"}
+    assert not ds.own_population_fields(name, OWN.format(more="\tFORMAT\tPATIENT-1"))
+    assert not ds.own_population_fields(name, OWN.format(more="").replace("ID=AN,", "ID=XX,"))
+    assert not ds.own_population_fields(ds.Path("gnomad.exomes.vcf.gz"), OWN.format(more=""))
+
+
+def test_every_score_is_shown_also_without_a_file(tmp_path):
+    names = [p["name"] for p in ds.find_predictors(ds.scan([tmp_path]), everything=True)]
+    assert names == list(ds.PREDICTOR_FILES) and not ds.find_predictors(ds.scan([tmp_path]))
+    assert set(ds.PREDICTOR_HINTS) == set(ds.PREDICTOR_FILES) and "REVEL" in ds.LICENSED_PREDICTORS
+
+
+def test_scores_can_only_be_changed_with_a_license_and_an_installed_vep(folder, lab, monkeypatch):
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException, match="Install Ensembl VEP first"):
+        _start(lab, "vep", setup.INSTALLED, predictors=["CADD"])
+    file = folder / "vep.tar.gz"
+    file.write_bytes(b"x")
+    used = SimpleNamespace(location=str(file), metadata_json={"execution": {"toolchain": {"plugins": [{"name": "AlphaMissense"}, {"name": "NMD"}]}}})
+    monkeypatch.setattr(setup, "_active_vep", lambda *_a: used)
+    with pytest.raises(HTTPException, match="CADD may only be used with a license"):
+        _start(lab, "vep", setup.INSTALLED, predictors=["AlphaMissense", "CADD"])
+    with pytest.raises(HTTPException, match="already in use"):
+        _start(lab, "vep", setup.INSTALLED, predictors=["AlphaMissense"])
+
+
 def test_the_copy_number_sources_are_recognized_checked_and_read(tmp_path, monkeypatch):
     """The three public files for copy-number variants: found by name, written as a contract, opened by the analysis with that contract."""
     from backend.app.cnv import knowledge, probe

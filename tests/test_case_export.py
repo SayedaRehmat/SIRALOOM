@@ -456,3 +456,19 @@ def test_case_export_rejects_report_linked_to_another_cases_analysis(tmp_path):
 
     with pytest.raises(CaseExportError, match="report with inconsistent analysis linkage"):
         build_case_export(db, export=export, store=ArtifactStore(str(tmp_path)))
+
+
+def test_the_history_can_be_read_by_a_person():
+    """N299: only identifiers and JSON were in the package, so an inspector could not see who did what."""
+    import csv
+    import io
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    from backend.app.reporting.export_service import audit_history_csv
+
+    event = lambda **kw: SimpleNamespace(**{"occurred_at": datetime(2026, 12, 27, tzinfo=timezone.utc), "event_type": "REPORT_APPROVED", "actor_type": "HUMAN",
+        "actor_id": "u1", "subject_type": "REPORT", "reason": None, "before_state": None, "after_state": {}, "software": {"version": "1.0.0"}, "event_hash": "abc", **kw})
+    rows = list(csv.reader(io.StringIO(audit_history_csv([event(reason='=HYPERLINK("x")'), event(actor_type="SYSTEM", after_state={"a": 1})], {"u1": "Dr. Dana"}).lstrip("\ufeff"))))
+    assert rows[1][:5] == ["2026-12-27T00:00:00+00:00", "Report approved", "Dr. Dana", "REPORT", '\'=HYPERLINK("x")']
+    assert rows[2][2] == "SIRALOOM (automatic)" and rows[2][6] == '{"a": 1}'

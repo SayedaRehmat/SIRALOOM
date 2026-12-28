@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
 import shutil
 import zipfile
@@ -36,6 +38,7 @@ from backend.app.infrastructure.db.models import (
     ReviewAction,
     ToolRun,
     WorkflowStep,
+    User,
 )
 
 
@@ -107,6 +110,49 @@ def build_manifest(db: Session, case: Case) -> dict:
     }
 
 
+README = """Complete history of case {case}, made by SIRALOOM.
+
+audit_history.csv    Who did what, when and why, oldest first. Opens in Excel. Times are UTC.
+audit_events.json    The same events with every detail, each with its fingerprint (event_hash).
+provenance.json      Every step of every analysis: when it ran, on what and with which result.
+artifacts/           All files of the case. The files that end in provenance.json name the tools and the exact
+                     release of each data source of that analysis.
+case_manifest.json   The list of these files with their fingerprints (SHA-256), and the program versions.
+reports.json         All report versions and who approved them.
+evidence.json        Evidence, criteria, classes and review decisions for each variant.
+
+This package holds patient data. Keep it where your laboratory keeps patient records.
+"""
+
+
+def _people(db: Session, identifiers) -> dict[str, str]:
+    wanted = set()
+    for value in identifiers:
+        try:
+            wanted.add(UUID(str(value)))
+        except ValueError:
+            continue
+    return {str(u.id): u.display_name or u.email for u in db.scalars(select(User).where(User.id.in_(wanted)))} if wanted else {}
+
+
+def _cell(value) -> str:
+    text = "" if value in (None, {}, []) else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    # A spreadsheet runs a cell that begins with one of these as a formula.
+    return f"'{text}" if text[:1] in {"=", "+", "-", "@", "\t", "\r"} else text
+
+
+def audit_history_csv(audits, people: dict[str, str]) -> str:
+    """The events as a table that an inspector can open and read."""
+    out = io.StringIO()
+    table = csv.writer(out)
+    table.writerow(["Time (UTC)", "What", "Who", "About", "Reason", "Before", "After", "Program version", "Event fingerprint"])
+    for a in audits:
+        who = people.get(str(a.actor_id), str(a.actor_id)) if a.actor_type == "HUMAN" else "SIRALOOM (automatic)"
+        table.writerow([_iso(a.occurred_at) or "", *map(_cell, (a.event_type.replace("_", " ").capitalize(), who, a.subject_type, a.reason,
+                        a.before_state, a.after_state, (a.software or {}).get("version"), a.event_hash))])
+    return "\ufeff" + out.getvalue()
+
+
 def build_case_export(db: Session, *, export: CaseExport, store) -> Artifact:
     case = db.get(Case, export.case_id)
     if case is None:
@@ -122,12 +168,17 @@ def build_case_export(db: Session, *, export: CaseExport, store) -> Artifact:
         manifest = build_manifest(db, case)
         (root / "case_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
 
+        (root / "README.txt").write_text(README.format(case=case.case_identifier), encoding="utf-8")
+
         if export.include_audit:
             audits = list(db.scalars(select(AuditEvent).where(AuditEvent.case_id == case.id).order_by(AuditEvent.occurred_at, AuditEvent.id)))
+            people = _people(db, [a.actor_id for a in audits if a.actor_type == "HUMAN"])
+            (root / "audit_history.csv").write_text(audit_history_csv(audits, people), encoding="utf-8", newline="")
             (root / "audit_events.json").write_text(
                 json.dumps([{
                     "event_id": str(a.id), "event_type": a.event_type, "occurred_at": _iso(a.occurred_at),
-                    "actor_type": a.actor_type, "actor_id": a.actor_id, "subject_type": a.subject_type,
+                    "actor_type": a.actor_type, "actor_id": a.actor_id, "actor_name": people.get(str(a.actor_id)),
+                    "subject_type": a.subject_type,
                     "subject_id": a.subject_id, "operation": a.operation, "before_state": a.before_state,
                     "after_state": a.after_state, "reason": a.reason, "input_artifacts": a.input_artifacts,
                     "output_artifacts": a.output_artifacts, "software": a.software, "workflow": a.workflow,

@@ -11,6 +11,7 @@ import { CallerAcceptance } from "../../../../components/caller-acceptance";
 import { downloadArtifact } from "../../../../lib/download-artifact";
 import { FileCheck } from "../../../../components/file-check";
 import { vcfSampleNames } from "../../../../lib/vcf-header.mjs";
+import { useLive } from "../../../../lib/live";
 import { LabStorageImport } from "../../../../components/lab-storage-import";
 
 type CaseSummary = {
@@ -133,17 +134,19 @@ export default function Cases() {
     return true;
   }, [step, caseId, specimenId, primaryArtifact]);
 
-  const loadCases = async () => {
-    setLoadingCases(true);
+  const loadCases = async (unseen = false) => {
+    if (!unseen) setLoadingCases(true);
     try {
       const rows = await apiFetch("/cases");
       setCases(Array.isArray(rows) ? rows : []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("cases.actionFailed"));
+      if (!unseen) setError(e instanceof Error ? e.message : t("cases.actionFailed"));
     } finally {
       setLoadingCases(false);
     }
   };
+
+  useLive(() => loadCases(true), 20);
 
   const loadExistingCase = async (id: string) => {
     setBusy(true);
@@ -452,7 +455,7 @@ export default function Cases() {
           <h1>{t("cases.title")}</h1>
         </div>
         <div className="case-overview-actions">
-          <button className="secondary" onClick={loadCases} disabled={loadingCases}>
+          <button className="secondary" onClick={() => void loadCases()} disabled={loadingCases}>
             {loadingCases ? t("cases.refreshing") : t("cases.refresh")}
           </button>
           <button className="primary" type="button" onClick={() => { startNewCase(); }}>

@@ -16,6 +16,7 @@ from backend.app.auth.authorization import (
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.domain.review import (
     ClassificationReviewRequest,
+    ReportTextDraft,
     CriterionReviewRequest,
     ManualClassificationRequest,
     ReopenRequest,
@@ -41,6 +42,7 @@ from backend.app.review.service import (
     get_review_bundle,
     propose_manual_classification,
     reopen_classification,
+    save_report_text,
     request_more_evidence,
     review_criterion,
     start_review,
@@ -340,6 +342,23 @@ def reopen(analysis_id: UUID, variant_id: UUID, payload: ReopenRequest, db: Sess
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"classification_id": str(row.id), "version": row.version, "review_status": row.review_status, "review_version": row.review_version}
+
+
+@router.post("/analyses/{analysis_id}/variants/{variant_id}/review/text")
+def save_text(analysis_id: UUID, variant_id: UUID, payload: ReportTextDraft, db: Session = Depends(get_db),
+              principal: Principal = Depends(get_current_principal)):
+    get_accessible_analysis(analysis_id, db, principal, "review")
+    reviewer = _reviewer(db, principal)
+    try:
+        save_report_text(db, analysis_id=analysis_id, variant_id=variant_id, reviewer=reviewer, text=payload.model_dump())
+        db.commit()
+    except ReviewAuthorizationError as exc:
+        db.rollback()
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ReviewError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"saved": True}
 
 
 @router.post("/analyses/{analysis_id}/variants/{variant_id}/review/start")

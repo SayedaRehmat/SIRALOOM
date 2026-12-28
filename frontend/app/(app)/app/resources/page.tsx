@@ -5,6 +5,7 @@ import { refusalText } from "../../../../lib/server-text";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
+import { StorageSpace } from "../../../../components/storage-space";
 import { useLanguage } from "../../../../lib/i18n";
 import { DataSources } from "../../../../components/data-sources";
 import { uiLocale } from "../../../../lib/locale";
@@ -137,7 +138,7 @@ export default function ResourcesPage() {
   const [metadataText, setMetadataText] = useState(METADATA_TEMPLATE);
   const [qualificationResults, setQualificationResults] = useState<Record<string, any>>({});
   const [stagingConfig, setStagingConfig] = useState<Record<string, any> | null>(null);
-  const [capacitySnapshot, setCapacitySnapshot] = useState<Record<string, any> | null>(null);
+  const [showSpace, setShowSpace] = useState(false);
   const [stagingRows, setStagingRows] = useState<Record<string, StagingRecord[]>>({});
   const [sessionRole, setSessionRole] = useState<string | null>(null);
   const [providerFailures, setProviderFailures] = useState<ProviderFailure[]>([]);
@@ -155,16 +156,15 @@ export default function ResourcesPage() {
     setError("");
     try {
       const mayWork = RESOURCE_WORK_ROLES.includes(await myRole());
-      const [resourceRows, approvalRows, stagingConfiguration, capacity] = await Promise.all([
+      const [resourceRows, approvalRows, stagingConfiguration] = await Promise.all([
         apiFetch("/resources?status="),
         mayWork ? apiFetch("/resources/approvals/pending").catch(() => []) : [],
         mayWork ? apiFetch("/resources/staging/config").catch(() => null) : null,
-        mayWork ? apiFetch("/storage/capacity").catch(() => null) : null,
       ]);
       setResources(Array.isArray(resourceRows) ? resourceRows : []);
       setApprovals(Array.isArray(approvalRows) ? approvalRows : []);
       setStagingConfig(stagingConfiguration && typeof stagingConfiguration === "object" ? stagingConfiguration : null);
-      setCapacitySnapshot(capacity && typeof capacity === "object" ? capacity : null);
+      setShowSpace(mayWork);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("resources.loadError"));
     } finally {
@@ -457,13 +457,7 @@ export default function ResourcesPage() {
         {providerFailuresLoading ? <p className="muted" role="status">{t("resources.loadingProviderFailures")}</p> : providerFailures.length === 0 ? <p className="muted">{t("resources.noProviderFailures")}</p> : <div className="resources-table-wrap"><table className="resources-table"><thead><tr><th>{t("resources.provider")}</th><th>{t("resources.failureType")}</th><th>{t("resources.failureTime")}</th></tr></thead><tbody>{providerFailures.map(failure => <tr key={failure.event_id}><td><strong>{failure.provider_id ?? "—"}</strong></td><td><span className="badge danger">{failure.error_type ?? "—"}</span></td><td>{new Date(failure.occurred_at).toLocaleString(uiLocale())}</td></tr>)}</tbody></table></div>}
       </section>}
 
-      {capacitySnapshot && <section className="panel resources-capacity-panel">
-        <div className="panel-head"><div><h2>{t("storage.title")}</h2></div><span className={`badge ${capacitySnapshot.status === "READY" ? "success" : "danger"}`}>{pretty(capacitySnapshot.status)}</span></div>
-        <p className="muted">{t("storage.noQuota")} {t(capacitySnapshot.capacity_preflight_enabled ? "storage.checkOn" : "storage.checkOff")}</p>
-        <div className="resources-capacity-grid">{(capacitySnapshot.roots ?? []).map((root: any) => <div className="resources-capacity-cell" key={root.label}><strong>{pretty(root.label)}</strong><span>{t("resources.freeStorage")}: {formatBytes(root.free_bytes)}</span><span>{t("resources.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>{root.writable ? t("resources.storageWritable") : root.error_code ?? t("resources.capacityPreflightDisabled")}</small></div>)}</div>
-        {(capacitySnapshot.issues ?? []).map((issue: any, index: number) => <p className="notice error-notice" key={`${issue.code ?? "capacity"}-${index}`}>{issue.storage ? `${issue.storage}: ` : ""}{issue.code}: {say(issue.message)}</p>)}
-        {capacitySnapshot.reservation_supported === false && <p className="muted">{t("workspace.capacityReservationNotProvided")}</p>}
-      </section>}
+      {showSpace && <StorageSpace />}
 
       {showRegister && <section className="panel resources-register-panel">
         <div className="panel-head">

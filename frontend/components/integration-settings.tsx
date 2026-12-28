@@ -1,5 +1,6 @@
 "use client";
 
+import { useLive } from "../lib/live";
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 import { uiLocale } from "../lib/locale";
@@ -48,6 +49,7 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
     } catch (e) { setNotice(e instanceof Error ? e.message : t("integration.loadFailed")); }
   }, [apiFetch, canEdit, t, onlyProblems]);
   useEffect(() => { void load(); }, [load]);
+  useLive(load, 20);
 
   const [connection, setConnection] = useState<any>(null);
   if (!canEdit) return null;
@@ -82,9 +84,10 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
     try {
       const parsed = JSON.parse(await file.text());
       const list = Array.isArray(parsed?.codes) ? parsed.codes : [];
+      if (!list.length) { setNotice(t("settings.fileNotRead")); return; }
       setCodes(list);
       setNotice(t("integration.codesLoaded").replace("{count}", String(list.length)));
-    } catch { setNotice(t("specs.invalidJson")); }
+    } catch { setNotice(t("settings.fileNotRead")); }
   }
   function deliveryValue() {
     const value: Record<string, any> = { format: delivery.format, transport: delivery.transport, include_pdf: includePdf };

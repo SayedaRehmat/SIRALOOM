@@ -326,6 +326,48 @@ HPO_KNOWN_ANSWERS = [("HP:0000118", "Phenotypic abnormality"), ("HP:0001250", "S
                      ("HP:0001738", "Exocrine pancreatic insufficiency")]
 
 
+def probe_own_population(execution: Any) -> dict[str, Any]:
+    """Reads rows of the laboratory's own population file through the reader of an analysis."""
+    from types import SimpleNamespace
+
+    from backend.app.adapters.population.secondary import LocalTabixSecondaryPopulationProvider, SecondaryPopulationProviderError
+
+    result = _result("own-population-v1")
+    try:
+        provider = LocalTabixSecondaryPopulationProvider.from_execution_contract(execution)
+        names, wanted = _tabix(provider.vcf_path, ["-l"]).split(), []
+        for name in names[:30]:
+            for line in _first_lines(provider.vcf_path, name, 200):
+                f = line.split("\t")
+                if len(f) >= 8:
+                    wanted.append(SimpleNamespace(genome_build="GRCh38", chromosome=f"chr{f[0].removeprefix('chr')}", position=int(f[1]), reference=f[3], alternate=f[4].split(",")[0]))
+        found, unreadable, _ = provider.query_many(wanted) if wanted else ({}, [], {})
+    except (SecondaryPopulationProviderError, OSError, ValueError) as exc:
+        result["blockers"].append("OWN_POPULATION_UNREADABLE")
+        result["error"] = str(exc)[:500]
+        return _finish(result)
+    result["checks"].update({"rows_read": len(wanted), "with_a_frequency": sum(o.allele_frequency is not None for o in found.values()), "unreadable": len(unreadable)})
+    if not wanted or len(unreadable) > len(wanted) * 0.01 or sum(o.allele_frequency is not None for o in found.values()) < len(wanted) * 0.9:
+        result["blockers"].append("OWN_POPULATION_FIELDS_UNREADABLE")
+        result["error"] = (unreadable or ["most rows have no usable AN, AC or AF"])[0][:500]
+    people = [o.allele_number for o in found.values() if o.allele_number]
+    if people:
+        typical = sorted(people)[len(people) // 2] // 2
+        result["review"].append(f"The file describes about {typical} people. Frequencies from few people are uncertain; a rule uses them only from the number of "
+                                "alleles set in the ACMG specification.")
+    return _finish(result)
+
+
+def _first_lines(path: str, region: str, count: int) -> list[str]:
+    import itertools
+    import subprocess
+
+    with subprocess.Popen(["tabix", str(path), region], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as reader:
+        lines = [line.rstrip("\n") for line in itertools.islice(reader.stdout, count)]
+        reader.kill()
+    return lines
+
+
 def probe_hpo_ontology(path: str | Path) -> dict[str, Any]:
     """Parse the HPO release with the analysis parser; check the root and known terms."""
     from backend.app.adapters.phenotype.hpo_obo import HPOOboProvider, HPOOntologyError

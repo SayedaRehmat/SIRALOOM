@@ -13,6 +13,8 @@ function qrImage(text: string): string {
   return code.createDataURL(5, 12);
 }
 
+const PASSWORD_CHANGED = "siraloom.password-changed";
+
 export default function AccountPage() {
   const { t, say } = useLanguage();
   const [security, reload] = useSessionSecurity();
@@ -32,6 +34,13 @@ export default function AccountPage() {
   };
   const [email, setEmail] = useState<{ set_up: boolean; wanted: boolean; address: string | null } | null>(null);
   useEffect(() => { apiJson("/auth/session").then(s => setEmail(s.email_messages ?? null)).catch(() => undefined); }, []);
+  useEffect(() => {
+    if (!window.sessionStorage.getItem(PASSWORD_CHANGED)) return;
+    setMessage(t("account.passwordChanged"));
+    const timer = window.setTimeout(() => window.sessionStorage.removeItem(PASSWORD_CHANGED), 3000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const chooseEmail = (wanted: boolean) => void attempt(async () => {
     setEmail(await apiJson("/auth/email-messages", { method: "PUT", body: JSON.stringify({ wanted }) }));
     setMessage(t(wanted ? "account.emailOn" : "account.emailOff"));
@@ -40,7 +49,9 @@ export default function AccountPage() {
 
   const changePassword = (event: FormEvent) => { event.preventDefault(); void attempt(async () => {
     if (next !== again) throw new Error(t("account.passwordsDiffer"));
-    await localChangePassword(current, next);
+    // The new session draws this page again: the confirmation has to survive that, or nobody sees that it worked.
+    window.sessionStorage.setItem(PASSWORD_CHANGED, "1");
+    try { await localChangePassword(current, next); } catch (e) { window.sessionStorage.removeItem(PASSWORD_CHANGED); throw e; }
     setCurrent(""); setNext(""); setAgain(""); setMessage(t("account.passwordChanged"));
   }); };
   const begin = (event: FormEvent) => { event.preventDefault(); void attempt(async () => {

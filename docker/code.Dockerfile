@@ -16,6 +16,7 @@ WORKDIR /source
 COPY scripts ./scripts
 COPY backend ./backend
 COPY alembic.ini ./
+COPY deploy/vendor/canceled-licenses.txt ./deploy/vendor/
 COPY migrations ./migrations
 COPY workflows ./workflows
 COPY configs ./configs

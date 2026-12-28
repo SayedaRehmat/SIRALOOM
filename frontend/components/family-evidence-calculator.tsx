@@ -32,7 +32,9 @@ export function FamilyEvidenceCalculator({ onUse }: { onUse: (criterion: string,
       setResult(await apiJson(isPm3 ? "/acmg/family-evidence/in-trans" : "/acmg/family-evidence/de-novo", { method: "POST", body: JSON.stringify(body) }));
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
-  const update = (i: number, patch: Partial<Row>) => setRows(v => v.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  // The answer belongs to the values it was calculated from: any change removes it.
+  const change = (next: (v: Row[]) => Row[]) => { setResult(null); setRows(next); };
+  const update = (i: number, patch: Partial<Row>) => change(v => v.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   return (
     <section className="clinical-section">
@@ -45,10 +47,10 @@ export function FamilyEvidenceCalculator({ onUse }: { onUse: (criterion: string,
           <td><input value={r.proband_id} onChange={e => update(i, { proband_id: e.target.value })} /></td>
           <td><select value={r.a} onChange={e => update(i, { a: e.target.value })}>{(isPm3 ? OTHER_ALLELE : CONSISTENCY).map(o => <option key={o} value={o}>{prettyLabel(o)}</option>)}</select></td>
           <td><input type="checkbox" checked={r.b} onChange={e => update(i, { b: e.target.checked })} /></td>
-          <td><button className="ghost danger-text" type="button" onClick={() => setRows(v => v.filter((_, j) => j !== i))}>×</button></td></tr>)}</tbody></table></div>
+          <td><button className="ghost danger-text" type="button" onClick={() => change(v => v.filter((_, j) => j !== i))}>×</button></td></tr>)}</tbody></table></div>
       <div className="mini-actions">
-        <button className="ghost" type="button" onClick={() => setRows(v => [...v, { proband_id: `proband-${v.length + 1}`, a: isPm3 ? OTHER_ALLELE[0] : CONSISTENCY[0], b: true }])}>{t("family.addProband")}</button>
-        {!isPm3 && <label className="inline"><input type="checkbox" checked={recessive} onChange={e => setRecessive(e.target.checked)} /> {t("family.recessive")}</label>}
+        <button className="ghost" type="button" onClick={() => change(v => [...v, { proband_id: `proband-${v.length + 1}`, a: isPm3 ? OTHER_ALLELE[0] : CONSISTENCY[0], b: true }])}>{t("family.addProband")}</button>
+        {!isPm3 && <label className="inline"><input type="checkbox" checked={recessive} onChange={e => { setResult(null); setRecessive(e.target.checked); }} /> {t("family.recessive")}</label>}
         <button className="button" type="button" onClick={() => void calculate()}>{t("family.calculate")}</button>
       </div>
       {error && <p className="form-message" role="alert">{error}</p>}

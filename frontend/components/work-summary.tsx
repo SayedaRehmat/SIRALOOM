@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiJson } from "../lib/api-client";
 import { useLanguage } from "../lib/i18n";
+import { useLive } from "../lib/live";
 
 type Summary = {
   target_days: number; stages: Record<string, number>; open_total: number; overdue: number;
@@ -18,9 +19,9 @@ export function WorkSummary() {
   const [target, setTarget] = useState(14);
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => {
-    apiJson(`/system/work-summary?target_days=${target}`).then(setData).catch(e => setError(e instanceof Error ? e.message : String(e)));
-  }, [target]);
+  const read = () => apiJson(`/system/work-summary?target_days=${target}`).then(d => { setData(d); setError(""); }).catch(e => setError(e instanceof Error ? e.message : String(e)));
+  useEffect(() => { void read(); }, [target]);
+  useLive(read, 20);
   if (error) return <div className="notice error-notice" role="status">{t("work.unavailable")}: {error}</div>;
   if (!data) return null;
   const tat = data.turnaround_90_days;

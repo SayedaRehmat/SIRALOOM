@@ -1,6 +1,7 @@
 "use client";
 
 import { CasePanels } from "./case-panels";
+import { RoleFence } from "./role-fence";
 import { SourceUseTable } from "./evidence-facts";
 import { refusalText } from "../lib/server-text";
 import { reportFileName } from "../lib/report-file-name";
@@ -1010,6 +1011,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     }
   };
 
+  // The search that stores its answer needs a PubMed entry among the reference data; without one its button could only refuse.
+  const [pubmedReady, setPubmedReady] = useState(false);
+  useEffect(() => { if (show("variants")) apiFetch("/resources").then((rows: any) => setPubmedReady(Array.isArray(rows) && rows.some(r => String(r.provider ?? "").toUpperCase() === "PUBMED"))).catch(() => undefined); }, []);
   const searchLiterature = async () => {
     if (!analysisId || !selectedVariantId || !annotatedGeneSymbols.includes(literatureGene)) return;
     setLiteratureBusy(true);
@@ -1311,9 +1315,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         </div>
         <div className="actions-row">
           {item.candidate_id && (
-            <button className="primary" onClick={() => executeCandidateReanalysis(item)} disabled={busy}>
+            <RoleFence quiet><button className="primary" onClick={() => executeCandidateReanalysis(item)} disabled={busy}>
               {t("workspace.reanalysisRequest")}
-            </button>
+            </button></RoleFence>
           )}
           {item.status === "UNREAD" && (
             <button className="secondary" onClick={() => markNotificationRead(item.notification_id)} disabled={busy}>
@@ -1420,13 +1424,13 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>
           <p>{t("workspace.reanalysisLead")}</p>
           <label>{t("workspace.reanalysisWhy")}<input value={reanalysisWhy} maxLength={2000} onChange={e => setReanalysisWhy(e.target.value)} placeholder={t("workspace.reanalysisWhyPlaceholder")}/></label>
-          <button className="primary" onClick={requestReanalysis} disabled={busy}>{t("workspace.reanalysisRequest")}</button>
+          <RoleFence><button className="primary" onClick={requestReanalysis} disabled={busy}>{t("workspace.reanalysisRequest")}</button></RoleFence>
         </section>
       )}
 
-      {show("clinical") && caseId && <PatientOrder caseId={caseId} apiFetch={apiFetch} />}
-      {show("clinical") && caseId && <ClinicalContextIntake caseId={caseId} apiFetch={apiFetch} />}
-      {show("clinical") && caseId && <PhenotypeIntake caseId={caseId} apiFetch={apiFetch} />}
+      {show("clinical") && caseId && <RoleFence><PatientOrder caseId={caseId} apiFetch={apiFetch} />
+        <ClinicalContextIntake caseId={caseId} apiFetch={apiFetch} />
+        <PhenotypeIntake caseId={caseId} apiFetch={apiFetch} /></RoleFence>}
 
       {show("analysis") && <section id="case-intake" className={view === "all" ? "workspace-grid" : `workspace-grid case-tab-grid ${analysisId ? "one-column" : ""}`}>
         {view === "all" && <aside className="panel case-panel">
@@ -1458,7 +1462,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>}
         </aside>}
 
-        <details className="panel input-panel" open={!analysisId || startAgain}><summary>{t(analysisId ? "workspace.anotherFile" : "workspace.startHere")}</summary>
+        <details className="panel input-panel" open={!analysisId || startAgain}><summary>{t(analysisId ? "workspace.anotherFile" : "workspace.startHere")}</summary><RoleFence>
           {filesToAccept.map(item => <CallerAcceptance key={item.artifact_id} artifact={item} onDone={() => refreshCaseArtifacts()} />)}
           <label>{t("workspace.fileToAnalyse")}
             <select value={artifactId} onChange={(e) => setArtifactId(e.target.value)}>
@@ -1561,7 +1565,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             }}
           />}
           </details>
-        </details>
+        </RoleFence></details>
 
         <section id="analysis-workflow" className="panel workflow-panel">
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div><div className="panel-actions">{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}{analysisId && ["CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW"].includes(String(analysis?.status)) && <button type="button" className="secondary" disabled={busy} onClick={cancelAnalysis}>{t("workspace.cancelAnalysis")}</button>}{analysisId && ["FAILED", "RESOURCE_FAILURE", "BLOCKED"].includes(String(analysis?.status)) && <button type="button" className="primary" disabled={busy} onClick={resumeAnalysis} title={t("workspace.resumeAnalysisHelp")}>{t("workspace.resumeAnalysis")}</button>}</div></div>
@@ -1664,9 +1668,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <select id="literature-gene" value={literatureGene} onChange={(event) => { literatureSearchKeyRef.current = null; setLiteratureGene(event.target.value); }} disabled={literatureBusy}>
                 {annotatedGeneSymbols.map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}
               </select>
-              <button className="secondary" type="button" onClick={searchLiterature} disabled={literatureBusy || !analysisId || !selectedVariantId}>
+              <a className="secondary link-button" target="_blank" rel="noreferrer" href={`https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(`${literatureGene || annotatedGeneSymbols[0]} AND (variant OR mutation)`)}`}>{t("workspace.findInPubmed")}</a>
+              {pubmedReady && <RoleFence quiet><button className="secondary" type="button" onClick={searchLiterature} disabled={literatureBusy || !analysisId || !selectedVariantId}>
                 {literatureBusy ? t("workspace.searchingPubmed") : t("workspace.searchPubmed")}
-              </button>
+              </button></RoleFence>}
             </div> : <p className="table-note">{t("workspace.noGeneSymbol")}</p>}
             {literatureResult && <div role="status" aria-live="polite">
               {literatureResult.status === "SUCCESS_NO_MATCH"

@@ -61,6 +61,34 @@ def _needs_index(path: str, resource=None) -> bool:
     return path.endswith(INDEXED_SUFFIXES)
 
 
+def read_in_place(toolchain: dict, folders: list[Path]) -> dict[str, list[int]]:
+    """Size and date of the files an analysis reads in the laboratory's own folder: scores of 80 GB and Exomiser are not copied."""
+    files: set[Path] = set()
+    for _key, name in _paths(toolchain):
+        path = Path(name)
+        if not any(folder in path.parents for folder in folders):
+            continue
+        if path.is_file():
+            files.add(path)
+        elif toolchain.get("data_directory") == name:
+            for release in {toolchain.get("genome_data_version"), toolchain.get("phenotype_data_version")} - {None}:
+                files.update(p for d in path.glob(f"{release}_*") if d.is_dir() for p in d.iterdir() if p.is_file())
+    return {str(p): [p.stat().st_size, int(p.stat().st_mtime)] for p in sorted(files)}
+
+
+def _changed_since_checked(resource) -> list[str]:
+    out = []
+    for name, (size, modified) in dict((resource.metadata_json or {}).get("read_in_place") or {}).items():
+        try:
+            now = Path(name).stat()
+        except OSError:
+            out.append(f"file missing: {name}")
+            continue
+        if (now.st_size, int(now.st_mtime)) != (size, modified):
+            out.append(f"file was changed after it was checked: {name}. Install the release again")
+    return out[:5]
+
+
 def resource_file_issues(resource) -> list[str]:
     """Files an active resource needs at run time that are not present.
 
@@ -84,6 +112,7 @@ def resource_file_issues(resource) -> list[str]:
             problems.append(f"{key or 'file'} not readable by the analysis worker: {path}")
         elif _needs_index(path, resource) and not any(Path(path + s).exists() for s in (".tbi", ".csi")):
             problems.append(f"index (.tbi/.csi) missing for {path}")
+    problems.extend(p for p in _changed_since_checked(resource) if p.split(": ", 1)[1] not in {q.split(": ", 1)[-1] for q in problems})
     toolchain = _toolchain(resource)
     if str(resource.provider or "").upper() == "EXOMISER" and toolchain.get("data_directory"):
         from backend.app.adapters.phenotype.exomiser import ASSEMBLY

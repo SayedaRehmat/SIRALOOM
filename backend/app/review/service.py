@@ -139,6 +139,19 @@ def _why_candidate(db: Session, analysis_id: UUID, variant_id: UUID) -> list[str
             if isinstance(facts, dict) and facts.get(name)]
 
 
+OWN_COMMON = 0.01
+
+
+def _own_population_note(population) -> list[str]:
+    """The automatic criteria read gnomAD; a variant rare there and common among the laboratory's own people must not pass unseen."""
+    values = {level: [float(p.allele_frequency) for p in population if p.allele_frequency is not None and p.availability == "AVAILABLE"
+                      and (p.population_level == "SECONDARY") is own] for level, own in (("own", True), ("other", False))}
+    common = max(values["own"], default=0.0)
+    if common < OWN_COMMON or max(values["other"], default=0.0) >= OWN_COMMON:
+        return []
+    return [f"Common in your own population ({common * 100:.1f}%) but rare in gnomAD: decide PM2, BS1 and BA1 yourself"]
+
+
 def _secondary_finding(db: Session, analysis_id: UUID, variant_id: UUID, classification) -> list[str]:
     """The gene is on ACMG's list of secondary findings and the variant is, or can be, disease-causing."""
     from backend.app.application.triage import IMPACT_ORDER, KNOWN_PATHOGENIC, consequence_impact
@@ -299,7 +312,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "variant_id": str(variant_id),
         "read_support": reads_at(
             variant, get_analysis_sample_call(db, analysis_id, variant_id),
-            [*_why_candidate(db, analysis_id, variant_id), *_secondary_finding(db, analysis_id, variant_id, classification),
+            [*_why_candidate(db, analysis_id, variant_id), *_secondary_finding(db, analysis_id, variant_id, classification), *_own_population_note(population),
              *(note.statement for note in read_together(db, analysis_id, variant_id).get(variant_id, ()))], laboratory_read_limits(db, analysis_id)),
         "review_status": classification.review_status if classification else ReviewStatus.NOT_STARTED,
         "classification": _classification_dict(classification),
@@ -342,7 +355,6 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
             "population_evidence": [_evidence_context_dict(e) for e in population_evidence],
             "clinical_database": [_evidence_context_dict(e) for e in clinical_database],
             "segregation_observations": [{"id": str(o.id), "pedigree_member_id": str(o.pedigree_member_id), "member_identifier": member_by_id[o.pedigree_member_id].member_identifier if o.pedigree_member_id in member_by_id else None, "genotype": o.genotype, "zygosity": o.zygosity, "phase": o.phase, "allele_observed": o.allele_observed, "phenotype_status": o.phenotype_status, "source": o.source, "notes": o.notes, "metadata": o.metadata_json or {}} for o in segregation_rows],
-            "technical_qc": normalized.get("qc") or normalized.get("quality") or {},
         },
         "inheritance": inheritance,
         "pedigree": pedigree,
@@ -558,6 +570,28 @@ def start_review(
     )
     db.flush()
     return current
+
+
+def save_report_text(db: Session, *, analysis_id: UUID, variant_id: UUID, reviewer: User, text: dict[str, str]) -> ReviewAction:
+    """Keep the written text with the variant. It changes no class; the approval stores the final wording as before."""
+    require_reviewer(reviewer)
+    analysis = db.get(Analysis, analysis_id, with_for_update=True)
+    if analysis is None:
+        raise ReviewError("Analysis not found")
+    _require_analysis_variant(db, analysis, variant_id)
+    if not any(value.strip() for value in text.values()):
+        raise ReviewError("There is no text to save")
+    status = db.scalar(select(Classification.review_status).where(
+        Classification.analysis_id == analysis_id, Classification.variant_id == variant_id).order_by(Classification.version.desc()).limit(1))
+    if status == ReviewStatus.APPROVED:
+        raise ReviewError("The class is approved. Open it again to change the text")
+    action = ReviewAction(
+        id=uuid4(), case_id=analysis.case_id, analysis_id=analysis_id, variant_id=variant_id, reviewer_id=reviewer.id,
+        action_type="REPORT_TEXT_SAVED", sequence_number=_next_review_sequence(db, analysis_id, variant_id),
+        reason="Text for the report saved before the approval", before_state=None, after_state=dict(text), expected_version=0, resulting_version=0)
+    db.add(action)
+    db.flush()
+    return action
 
 
 def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, reviewer: User, reason: str) -> Classification:
@@ -1101,6 +1135,20 @@ def _next_review_sequence(db: Session, analysis_id: UUID, variant_id: UUID) -> i
     return int(latest or 0) + 1
 
 
+# Pairs that count one observation twice, or that contradict each other. Shown to the reviewer; nothing is changed for them.
+COUNTED_TWICE = (
+    ("PS2", "PM6", "PS2 is a new variant with confirmed parents, PM6 the same without confirmation: use one of them"),
+    ("PVS1", "PM4", "both describe the damaged protein: use PVS1 alone"),
+    ("PVS1", "PP3", "a prediction score is already part of PVS1: use PVS1 alone"),
+)
+CONTRADICTING = (("PP3", "BP4"), ("PP1", "BS4"), ("PS3", "BS3"), ("PM2", "BA1"), ("PM2", "BS1"), ("PP2", "BP1"), ("PM1", "BP3"))
+
+
+def combination_notes(criteria: set[str]) -> list[str]:
+    return [*(f"{a} and {b} are both counted: {why}" for a, b, why in COUNTED_TWICE if {a, b} <= criteria),
+            *(f"{a} and {b} contradict each other: check which one is right" for a, b in CONTRADICTING if {a, b} <= criteria)]
+
+
 def _review_points(rows) -> dict:
     """Tavtigian 2020 point summary over the criteria currently counted for this variant.
 
@@ -1128,7 +1176,7 @@ def _review_points(rows) -> dict:
             status="PROPOSED",
         ))
     try:
-        return summarize_points(counted).as_dict()
+        return {**summarize_points(counted).as_dict(), "combination_notes": combination_notes({c.criterion for c in counted})}
     except ValueError as exc:
         return {"method": "TAVTIGIAN_2020_POINTS", "error": str(exc)}
 

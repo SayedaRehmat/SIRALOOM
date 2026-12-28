@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import gzip
 import hashlib
+import itertools
 from collections import defaultdict, deque
 import json
 import re
@@ -514,6 +515,7 @@ def _batch_key(start: int, end: int, prefix: str = "") -> str:
 
 SCOPED_BATCH_PREFIX = "scoped:"
 MAX_LISTED_VARIANTS = 100
+SECONDARY_POPULATION_BATCH = 5000   # variants for one reading of a population file of the laboratory
 
 
 def _scoped_annotation_ids(db: Session, analysis_id, scope) -> tuple[list, str]:
@@ -2210,7 +2212,7 @@ def run_human_stages(db: Session, *, analysis: Analysis, artifacts: ArtifactStor
                 last_version = db.scalar(
                     select(func.max(Report.report_version)).where(
                         Report.case_id == analysis.case_id,
-                        Report.report_type == content["report_type"],
+                        # all kinds of report: the database allows a number once for each case
                     )
                 ) or 0
                 version = int(last_version) + 1
@@ -4774,34 +4776,19 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         )
                         db.commit()
 
-                        for variant in iter_normalized_vcf(
+                        variants = iter_normalized_vcf(
                             normalized_path,
                             reference_build,
                             sample_name=str(analysis.configuration.get("vcf_sample_name") or "") or None,
-                        ):
-                            batch_key = (
-                                f"secondary:{provider_name}:{variant.chromosome}:{variant.position}:"
-                                f"{variant.reference}:{variant.alternate}"
-                            )
-                            row = db.get(
-                                Variant,
-                                stable_variant_uuid(
-                                    canonical_key(
-                                        variant.genome_build,
-                                        variant.chromosome,
-                                        variant.position,
-                                        variant.reference,
-                                        variant.alternate,
-                                    )
-                                ),
-                            )
-                            if row is None:
-                                raise RuntimeError("Canonical variant row missing during secondary population processing")
+                        )
+                        unreadable_total = 0
+                        for ordinal in itertools.count():
+                            batch = list(itertools.islice(variants, SECONDARY_POPULATION_BATCH))
+                            if not batch:
+                                break
+                            batch_key = f"secondary:{provider_name}:{ordinal}:{len(batch)}"
                             if _succeeded_population_execution(
-                                db,
-                                analysis_id=analysis.id,
-                                resource_id=secondary_resource.id,
-                                batch_key=batch_key,
+                                db, analysis_id=analysis.id, resource_id=secondary_resource.id, batch_key=batch_key,
                             ):
                                 continue
                             execution_record = start_resource_execution(
@@ -4817,20 +4804,16 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                     "provider": secondary_provider.provider_id,
                                     "population_role": "SECONDARY",
                                     "dataset": secondary_execution.contract.dataset,
+                                    "variants": len(batch),
                                 },
                             )
                             db.commit()
                             try:
-                                observations, query_provenance = (
-                                    secondary_provider.query_variant_with_provenance(variant)
-                                )
+                                found, unreadable, query_provenance = secondary_provider.query_many(batch)
                             except SecondaryPopulationProviderError as exc:
                                 complete_resource_execution(
-                                    db,
-                                    execution_record,
-                                    status="FAILED",
-                                    error_code="SECONDARY_POPULATION_PROVIDER_ERROR",
-                                    error_message=str(exc),
+                                    db, execution_record, status="FAILED",
+                                    error_code="SECONDARY_POPULATION_PROVIDER_ERROR", error_message=str(exc),
                                 )
                                 db.commit()
                                 secondary_limitations.append({
@@ -4839,53 +4822,49 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                     "code": "SECONDARY_POPULATION_PROVIDER_ERROR",
                                     "message": str(exc),
                                 })
-                                continue
+                                break   # the file or the program does not answer: the next batches would fail the same way
+                            if unreadable:
+                                unreadable_total += len(unreadable)
+                                if unreadable_total == len(unreadable):
+                                    secondary_limitations.append({
+                                        "resource_id": str(secondary_resource.id), "provider": secondary_resource.provider,
+                                        "code": "SECONDARY_POPULATION_RECORD_UNREADABLE", "message": unreadable[0]})
                             execution_record.metadata_json = {
                                 **(execution_record.metadata_json or {}),
                                 "query_outcome": query_provenance["query_outcome"],
+                                "matched": len(found), "unreadable": len(unreadable), "unreadable_examples": unreadable[:5],
                             }
-                            for obs in observations:
-                                existing = db.scalar(
-                                    select(PopulationObservation).where(
-                                        PopulationObservation.analysis_id == analysis.id,
-                                        PopulationObservation.variant_id == row.id,
-                                        PopulationObservation.resource_id == secondary_resource.id,
-                                        PopulationObservation.population_code == obs.population_code,
-                                    )
-                                )
-                                if existing:
+                            ids = {i: stable_variant_uuid(canonical_key(batch[i].genome_build, batch[i].chromosome, batch[i].position,
+                                                                        batch[i].reference, batch[i].alternate)) for i in found}
+                            stored = set(db.scalars(select(PopulationObservation.variant_id).where(
+                                PopulationObservation.analysis_id == analysis.id, PopulationObservation.resource_id == secondary_resource.id,
+                                PopulationObservation.variant_id.in_(list(ids.values()))))) if ids else set()
+                            for i, obs in found.items():
+                                if ids[i] in stored:
                                     continue
-                                db.add(
-                                    PopulationObservation(
-                                        id=__import__("uuid").uuid4(),
-                                        analysis_id=analysis.id,
-                                        variant_id=row.id,
-                                        resource_id=secondary_resource.id,
-                                        population_level=obs.population_level,
-                                        population_code=obs.population_code,
-                                        population_label=obs.population_label,
-                                        allele_count=obs.allele_count,
-                                        allele_number=obs.allele_number,
-                                        allele_frequency=obs.allele_frequency,
-                                        homozygote_count=obs.homozygote_count,
-                                        availability=obs.availability,
-                                        quality_status=obs.quality_status,
-                                        source_record_id=obs.source_record_id,
-                                        request_fingerprint=obs.request_fingerprint,
-                                        response_sha256=obs.response_sha256,
-                                        request_metadata=obs.request_metadata or {},
-                                        observed_at=(
-                                            datetime.fromisoformat(obs.observed_at)
-                                            if obs.observed_at
-                                            else None
-                                        ),
-                                    )
-                                )
+                                db.add(PopulationObservation(
+                                    id=__import__("uuid").uuid4(),
+                                    analysis_id=analysis.id,
+                                    variant_id=ids[i],
+                                    resource_id=secondary_resource.id,
+                                    population_level=obs.population_level,
+                                    population_code=obs.population_code,
+                                    population_label=obs.population_label,
+                                    allele_count=obs.allele_count,
+                                    allele_number=obs.allele_number,
+                                    allele_frequency=obs.allele_frequency,
+                                    homozygote_count=obs.homozygote_count,
+                                    availability=obs.availability,
+                                    quality_status=obs.quality_status,
+                                    source_record_id=obs.source_record_id,
+                                    request_fingerprint=obs.request_fingerprint,
+                                    response_sha256=obs.response_sha256,
+                                    request_metadata=obs.request_metadata or {},
+                                    observed_at=datetime.fromisoformat(obs.observed_at) if obs.observed_at else None,
+                                ))
                                 secondary_count += 1
                             complete_resource_execution(
-                                db,
-                                execution_record,
-                                status="SUCCEEDED",
+                                db, execution_record, status="SUCCEEDED",
                                 request_fingerprint=query_provenance["request_fingerprint"],
                                 response_sha256=query_provenance["response_sha256"],
                             )

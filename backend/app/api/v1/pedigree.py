@@ -242,6 +242,7 @@ def add_member(case_id: UUID, body: MemberInput, db: Session=Depends(get_db), pr
         raise HTTPException(409,"Pedigree member identifier already exists")
     if body.is_proband and db.scalar(select(PedigreeMember).where(PedigreeMember.case_id==case_id,PedigreeMember.is_proband.is_(True))):
         raise HTTPException(409,"A case can have only one designated proband")
+    _one_mother_one_father(db, case_id, body)
     row=PedigreeMember(id=uuid4(),case_id=case_id,member_identifier=body.member_identifier.strip(),relationship_to_proband=body.relationship_to_proband,sex=body.sex,affected_status=body.affected_status,is_proband=body.is_proband,sampled=body.sampled,specimen_id=body.specimen_id,metadata_json=body.metadata)
     db.add(row)
     AuditService(db).record(event_type="PEDIGREE_MEMBER_ADDED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_MEMBER",subject_id=str(row.id),operation="CREATE",after_state=_member(row))
@@ -254,6 +255,16 @@ def add_member(case_id: UUID, body: MemberInput, db: Session=Depends(get_db), pr
     )
     _link_to_proband(db, row, principal)
     db.commit(); return _member(row)
+
+
+def _one_mother_one_father(db: Session, case_id: UUID, body: MemberInput, member_id: UUID | None = None) -> None:
+    """Two persons recorded as "Mother" made inheritance and de novo checks use the wrong one. The tree is about genes: one of each."""
+    role = str(body.relationship_to_proband or "").strip().upper()
+    if role in {"MOTHER", "FATHER"} and any(
+            m.id != member_id and str(m.relationship_to_proband or "").strip().upper() == role
+            for m in db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == case_id)).all()):
+        raise HTTPException(409, f"This family already has a {role.lower()} of the patient. Record the genetic parent once and choose another "
+                                 "relationship, such as Other, for this person.")
 
 
 def _link_to_proband(db: Session, row: PedigreeMember, principal: Principal) -> None:
@@ -298,6 +309,7 @@ def update_member(case_id: UUID, member_id: UUID, body: MemberInput, db: Session
         raise HTTPException(409,"Pedigree member identifier already exists")
     if body.is_proband and db.scalar(select(PedigreeMember).where(*others,PedigreeMember.is_proband.is_(True))):
         raise HTTPException(409,"A case can have only one designated proband")
+    _one_mother_one_father(db, case_id, body, member_id)
     before=_member(row)
     if row.specimen_id!=body.specimen_id:
         # Genotypes read for the earlier specimen belong to another person's sample.
@@ -361,6 +373,9 @@ def add_relationship(case_id: UUID, body: RelationshipInput, db: Session=Depends
         )
     if db.scalar(select(PedigreeRelationship).where(PedigreeRelationship.case_id==case_id,PedigreeRelationship.parent_member_id==parent.id,PedigreeRelationship.child_member_id==child.id)):
         raise HTTPException(409,"Pedigree relationship already exists")
+    same = [m for r in relationships if r.child_member_id == child.id and (m := db.get(PedigreeMember, r.parent_member_id)) and m.sex in {"MALE", "FEMALE"} and m.sex == parent.sex]
+    if same:
+        raise HTTPException(409, f"{child.member_identifier} already has a {'father' if parent.sex == 'MALE' else 'mother'} in this family: {same[0].member_identifier}. Remove that line first.")
     row=PedigreeRelationship(id=uuid4(),case_id=case_id,parent_member_id=parent.id,child_member_id=child.id,relationship_type=body.relationship_type,metadata_json=body.metadata)
     db.add(row)
     AuditService(db).record(event_type="PEDIGREE_RELATIONSHIP_ADDED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_RELATIONSHIP",subject_id=str(row.id),operation="CREATE",after_state=_relationship(row))

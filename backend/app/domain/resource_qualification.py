@@ -639,6 +639,12 @@ def qualify_resource(
             _partial_file_notice(probe, "gnomAD", str(execution.location or resource.location), present=set(files) or None)
             checks["release_probe"] = probe
             blockers.extend(b for b in probe.get("blockers", []) if b not in blockers)
+    if resource.provider == "INTERNAL_LAB_POPULATION":
+        _qualify_tabix_index(path, staging, blockers, checks)
+        if path is not None and path.is_file():
+            from backend.app.domain.release_probe import probe_own_population
+
+            _record_probe(checks, blockers, "own_population", probe_own_population(execution))
     if resource.provider == "VEP":
         if not path or not path.is_file() or not staging or staging.status != "STAGED":
             blockers.append("VEP_RESOURCE_ARTIFACT_NOT_STAGED")

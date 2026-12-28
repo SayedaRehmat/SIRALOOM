@@ -296,7 +296,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
         by_code = {p.population_code: p for p in pop_by_variant.get(variant.id, []) if p.population_level != "SECONDARY"}
         global_pop = by_code.get("GLOBAL")
         mid_pop = by_code.get("MID")
-        local_pop = by_code.get("LOCAL")
+        local_pop = by_code.get("LOCAL") or next((p for p in pop_by_variant.get(variant.id, []) if p.population_code == "OWN_POPULATION"), None)
         exomes_pop = by_code.get("GLOBAL_EXOMES")
         genomes_pop = by_code.get("GLOBAL_GENOMES")
         mid_exomes_pop = by_code.get("MID_EXOMES")

@@ -1,0 +1,1 @@
+# Licenses canceled before their end date: one license number for each line. They stop working in the next release.

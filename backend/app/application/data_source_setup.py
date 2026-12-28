@@ -20,11 +20,13 @@ from backend.app.auth.principal import Principal
 from backend.app.application import new_releases
 from backend.app.config import settings
 from backend.app.domain import data_sources as ds
+from backend.app.domain.system_readiness import read_in_place
 from backend.app.infrastructure.db.data_source_installs import OPEN, DataSourceInstall
 
 INSTALL_ROLES = frozenset({"platform_admin", "organization_admin", "lab_director", "bioinformatician"})
 APPROVE_ROLES = frozenset({"platform_admin", "lab_director"})
 DOWNLOAD = "download"      # the reference genome fetched from NCBI
+INSTALLED = "installed"    # the VEP cache in use, installed again with other prediction scores
 OWN_RULES = "own-rules"    # the ClinGen rule sets already imported in this installation
 PROVIDER_ALIASES = {"gnomad": {"gnomad-local-tabix", "gnomad"}, "clinvar": {"NCBI ClinVar", "ClinVar"}}
 
@@ -98,7 +100,7 @@ def overview(db, organization_id: UUID) -> dict[str, Any]:
                        "predictors": [p.get("name") for p in ((row.metadata_json or {}).get("execution") or {}).get("toolchain", {}).get("plugins", [])]
                        if source.key == "vep" else None} if row else None,
             "install": None}
-        if install is not None and not (install.status == "ACTIVE" and row is not None):
+        if install is not None and install.status != "ACTIVE":   # without a row: a person stopped using it
             approval = db.scalar(select(ResourceApproval).where(ResourceApproval.resource_id == install.resource_id,
                                  ResourceApproval.organization_id == organization_id, ResourceApproval.status == "PENDING")
                                  ) if install.resource_id else None
@@ -106,12 +108,35 @@ def overview(db, organization_id: UUID) -> dict[str, Any]:
             person = db.get(User, install.requested_by)
             entry["install"] = {
                 "install_id": str(install.id), "status": install.status, "step": install.step, "error": install.error,
+                "percent": new_releases.percent_done(cache_root(organization_id), source.key, install.source_path) if install.step == "DOWNLOADING_RELEASE" else None,
                 "file": Path(install.source_path).name if "/" in install.source_path else install.source_path,
                 "started_at": install.created_at, "updated_at": install.updated_at, "requested_by": person.display_name if person else None,
                 "version": resource.version if resource else None, "checks": _check_summary(db, install) if install.status == "AWAITING_APPROVAL" else [],
                 "waiting_for_approval": approval is not None}
         out.append(entry)
-    return {"sources": out, "predictors": ds.find_predictors(found), "folders": [str(r) for r in roots()], "truncated": found.truncated}
+    return {"sources": out, "predictors": _predictors(found, active.get("vep")), "folders": [str(r) for r in roots()], "truncated": found.truncated}
+
+
+def _plugins(resource) -> list[dict[str, Any]]:
+    toolchain = ((resource.metadata_json or {}).get("execution") or {}).get("toolchain") if resource else None
+    return [p for p in (toolchain or {}).get("plugins") or [] if p.get("name") in ds.PREDICTOR_FILES]
+
+
+def _predictors(found: ds.Listing, vep) -> list[dict[str, Any]]:
+    """Every prediction score SIRALOOM can read, also those without a file: a laboratory must see that it can add them."""
+    used = {p["name"]: p for p in _plugins(vep)}
+    return [{**item, "in_use": item["name"] in used, "version": (used.get(item["name"]) or {}).get("version"),
+             "licence": ((used.get(item["name"]) or {}).get("licence") or {}).get("reference"),
+             "can_download": item["name"] == new_releases.OPEN_PREDICTOR and item["problem"] == "NOT_FOUND",
+             "file_hint": ds.PREDICTOR_HINTS[item["name"]][0], "download_url": ds.PREDICTOR_HINTS[item["name"]][1]}
+            for item in ds.find_predictors(found, everything=True)]
+
+
+def _active_vep(db, organization_id: UUID):
+    from backend.app.infrastructure.db.models import Resource
+
+    return db.scalar(select(Resource).where(Resource.status == "ACTIVE", Resource.provider == "VEP", (Resource.organization_id == organization_id)
+                                            | Resource.organization_id.is_(None)).order_by(Resource.created_at.desc()))
 
 
 def _qualification(db, install: DataSourceInstall):
@@ -159,7 +184,19 @@ def start(db, *, principal: Principal, source_key: str, path: str, release: str 
         from_internet = new_releases.wanted(source_key, path) is not None
     except ds.DataSourceError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if not from_internet and not (path == DOWNLOAD and source_key == "reference") and not (path == OWN_RULES and source_key == "clingen_rules"):
+    installed = path == INSTALLED and source_key == "vep"
+    if installed:
+        vep = _active_vep(db, principal.organization_id)
+        if vep is None or not Path(vep.location or "").is_file():
+            raise HTTPException(status_code=422, detail="Install Ensembl VEP first; the prediction scores are read together with it.")
+        kept = {p["name"]: str((p.get("licence") or {}).get("reference") or "") for p in _plugins(vep)}
+        predictor_licences = {name: (predictor_licences.get(name) or "").strip() or kept.get(name, "") for name in predictors}
+        lacking = next((name for name in predictors if name in ds.LICENSED_PREDICTORS and not predictor_licences[name]), None)
+        if lacking:
+            raise HTTPException(status_code=422, detail=f"{lacking} may only be used with a license. Enter the license reference.")
+        if set(predictors) == set(kept):
+            raise HTTPException(status_code=409, detail="These prediction scores are already in use.")
+    if not installed and not from_internet and not (path == DOWNLOAD and source_key == "reference") and not (path == OWN_RULES and source_key == "clingen_rules"):
         chosen = next((f for f in ds.find_files(source, listing()) if f["path"] == path), None)
         if chosen is None:
             raise HTTPException(status_code=404, detail="This file is no longer in the references folder. Look for files again.")
@@ -241,15 +278,25 @@ def _register(db, row: DataSourceInstall) -> None:
         path, found, online = Path(row.source_path), listing(), new_releases.wanted(source.key, row.source_path)
         if row.source_path == OWN_RULES:
             path = _own_rules(db, cache)
+        elif row.source_path == INSTALLED:
+            path = Path(_active_vep(db, row.organization_id).location)
         elif online:
             progress("DOWNLOADING_RELEASE")
             path = new_releases.fetch(cache, source.key, online)
             progress("CHECKING_FILES")
-            found.files = [*sorted(path.parent.iterdir()), *found.files]
+            fetched = ds.scan([new_releases.folder(cache, source.key, online)])
+            found.files, found.dirs = [*fetched.files, *found.files], [*fetched.dirs, *found.dirs]
+        if source.key == "vep" and new_releases.OPEN_PREDICTOR in (options.get("predictors") or []) and not any(
+                p["name"] == new_releases.OPEN_PREDICTOR for p in ds.find_predictors(found)):
+            progress("DOWNLOADING_RELEASE")
+            found.files += new_releases.fetch_open_predictor(cache)
         payload = ds.build(source, path, cache=cache, listing=found, release=options.get("release"), licence=options.get("licence"),
                            predictors=options.get("predictors") or [], predictor_licences=options.get("predictor_licences") or {},
                            progress=progress)
         payload = _free_version(db, row.organization_id, payload)
+        in_place = read_in_place(payload["metadata"]["execution"].get("toolchain") or {}, roots())
+        if in_place:
+            payload["metadata"]["read_in_place"] = in_place
         staging = {"source_uri": str(path), "expected_sha256": payload["checksum"]}
     principal = _principal(row)
     resource_id = UUID(api.register_resource(payload, db, principal)["resource_id"])

@@ -3,7 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -46,6 +48,7 @@ class LocalTabixSecondaryPopulationProvider:
         self.population_label = population_label
         self.executable = executable
         self.contig_policy = contig_policy
+        self._names = None
 
     @classmethod
     def from_execution_contract(cls, contract: ResourceExecutionContract):
@@ -85,43 +88,104 @@ class LocalTabixSecondaryPopulationProvider:
         return observations
 
     def query_variant_with_provenance(self, variant):
-        region = f"{variant.chromosome}:{variant.position}-{variant.position}"
+        region = f"{self._contig(variant.chromosome)}:{variant.position}-{variant.position}"
+        stdout = self._tabix([region], timeout=30)
+        request_metadata = self._request(variant)
+        request_fingerprint = _fingerprint(request_metadata)
+        response_sha256 = hashlib.sha256(stdout.encode("utf-8")).hexdigest()
+        observed_at = datetime.now(UTC).isoformat()
+        found = self._observation(variant, stdout.splitlines(), request_metadata, request_fingerprint, response_sha256, observed_at)
+        return ([found] if found else []), {
+            "request_fingerprint": request_fingerprint,
+            "response_sha256": response_sha256,
+            "request_metadata": request_metadata,
+            "observed_at": observed_at,
+            "query_outcome": "MATCHED" if found else "NO_MATCH",
+        }
+
+    def query_many(self, variants):
+        """(observations by position in ``variants``, unreadable records, provenance), with one reading of the file.
+
+        One program start for each variant took days for a genome of five million variants.
+        """
+        if len(variants) == 1:
+            try:
+                rows, provenance = self.query_variant_with_provenance(variants[0])
+            except SecondaryPopulationProviderError as exc:
+                if not str(exc).startswith("Population"):   # the file or the program, not this one record
+                    raise
+                return {}, [str(exc)], {"request_fingerprint": _fingerprint(self._request(variants[0])), "response_sha256": None, "query_outcome": "UNREADABLE"}
+            return ({0: rows[0]} if rows else {}), [], provenance
+        with tempfile.NamedTemporaryFile("w", suffix=".regions", delete=False) as handle:
+            handle.writelines(f"{c}\t{p}\t{p}\n" for c, p in sorted({(self._contig(v.chromosome), v.position) for v in variants}))
         try:
-            proc = subprocess.run([self.executable, self.vcf_path, region], check=False,
-                                  capture_output=True, text=True, timeout=30)
+            stdout = self._tabix(["-R", handle.name], timeout=max(120, len(variants) // 10))
+        finally:
+            os.unlink(handle.name)
+        by_place: dict[tuple[str, str], list[str]] = {}
+        for line in dict.fromkeys(stdout.splitlines()):
+            chrom, pos = line.split("\t", 2)[:2]
+            by_place.setdefault((chrom, pos), []).append(line)
+        requests = [self._request(v) for v in variants]
+        response_sha256, observed_at = hashlib.sha256(stdout.encode("utf-8")).hexdigest(), datetime.now(UTC).isoformat()
+        found, unreadable = {}, []
+        for i, variant in enumerate(variants):
+            lines = by_place.get((self._contig(variant.chromosome), str(variant.position)))
+            if not lines:
+                continue
+            try:
+                row = self._observation(variant, lines, requests[i], _fingerprint(requests[i]), response_sha256, observed_at)
+            except SecondaryPopulationProviderError as exc:
+                unreadable.append(f"{variant.chromosome}:{variant.position} {variant.reference}>{variant.alternate}: {exc}")
+                continue
+            if row:
+                found[i] = row
+        return found, unreadable, {"request_fingerprint": _fingerprint(requests), "response_sha256": response_sha256,
+                                   "query_outcome": "MATCHED" if found else "NO_MATCH"}
+
+    def _tabix(self, args, timeout):
+        try:
+            proc = subprocess.run([self.executable, self.vcf_path, *args], check=False, capture_output=True, text=True, timeout=timeout)
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
             raise SecondaryPopulationProviderError(f"{self.provider_id} tabix execution unavailable or timed out.") from exc
         if proc.returncode not in (0, 1):
             raise SecondaryPopulationProviderError(proc.stderr.strip() or f"{self.provider_id} tabix failed.")
-        request_metadata = {
+        return proc.stdout
+
+    def _contig(self, chromosome):
+        """The name of this chromosome in the file: laboratories write "chr1" or "1"."""
+        if self.contig_policy != "CHR_PREFIX":
+            return chromosome
+        if self._names is None:
+            self._names = set(self._tabix(["-l"], timeout=30).split())
+        bare = chromosome.removeprefix("chr")
+        choices = [chromosome, bare, f"chr{bare}", *(["MT", "chrMT"] if bare == "M" else [])]
+        return next((name for name in choices if name in self._names), chromosome)
+
+    def _request(self, variant):
+        return {
             "provider_id": self.provider_id,
-            "region": region,
+            "region": f"{variant.chromosome}:{variant.position}-{variant.position}",
             "reference": variant.reference,
             "alternate": variant.alternate,
             "info_fields": self.info_fields,
             "contig_policy": self.contig_policy,
         }
-        request_fingerprint = hashlib.sha256(
-            json.dumps(request_metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        ).hexdigest()
-        response_sha256 = hashlib.sha256(proc.stdout.encode("utf-8")).hexdigest()
-        observed_at = datetime.now(UTC).isoformat()
-        for line in proc.stdout.splitlines():
+
+    def _observation(self, variant, lines, request_metadata, request_fingerprint, response_sha256, observed_at):
+        for line in lines:
             fields = line.split("\t")
             if len(fields) < 8:
                 continue
             chrom, pos, record_id, ref, alt = fields[:5]
             if not _contigs_match(chrom, variant.chromosome, self.contig_policy) or ref.upper() != variant.reference.upper():
                 continue
-            try:
-                if int(pos) != variant.position:
-                    continue
-            except ValueError:
+            if pos != str(variant.position):
                 continue
-            alts = alt.split(",")
-            if variant.alternate.upper() not in [x.upper() for x in alts]:
+            alts = [x.upper() for x in alt.split(",")]
+            if variant.alternate.upper() not in alts:
                 continue
-            index = [x.upper() for x in alts].index(variant.alternate.upper())
+            index = alts.index(variant.alternate.upper())
             info = _parse_info(fields[7])
             ac = _array_int(info.get(self.info_fields.get("AC", "")), index)
             an = _scalar_int(info.get(self.info_fields.get("AN", "")))
@@ -129,25 +193,17 @@ class LocalTabixSecondaryPopulationProvider:
             af = _parse_frequency(af_text)
             hom = _array_int(info.get(self.info_fields.get("HOM_ALT", "")), index)
             af = _validate_population_metrics(ac=ac, an=an, af=af, af_text=af_text)
-            return [SecondaryPopulationObservation(
+            return SecondaryPopulationObservation(
                 "SECONDARY", self.population_code, self.population_label, ac, an, af, hom,
                 "AVAILABLE" if any(x is not None for x in (ac, an, af, hom)) else "NOT_AVAILABLE",
-                "PROVIDER_DERIVED", record_id or f"{chrom}:{pos}:{ref}:{alt}",
+                "PROVIDER_DERIVED", record_id if record_id not in ("", ".") else f"{chrom}:{pos}:{ref}:{alt}",
                 request_fingerprint, response_sha256, request_metadata, observed_at,
-            )], {
-                "request_fingerprint": request_fingerprint,
-                "response_sha256": response_sha256,
-                "request_metadata": request_metadata,
-                "observed_at": observed_at,
-                "query_outcome": "MATCHED",
-            }
-        return [], {
-            "request_fingerprint": request_fingerprint,
-            "response_sha256": response_sha256,
-            "request_metadata": request_metadata,
-            "observed_at": observed_at,
-            "query_outcome": "NO_MATCH",
-        }
+            )
+        return None
+
+
+def _fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
 def _parse_info(value):
@@ -237,6 +293,7 @@ def _contigs_match(resource_contig, variant_contig, policy):
         return resource_contig == variant_contig
     if policy == "CHR_PREFIX":
         def canonical(value):
-            return value[3:] if value.lower().startswith("chr") else value
+            bare = value[3:] if value.lower().startswith("chr") else value
+            return "M" if bare == "MT" else bare
         return canonical(resource_contig) == canonical(variant_contig)
     raise SecondaryPopulationProviderError(f"Unsupported contig policy {policy!r}.")

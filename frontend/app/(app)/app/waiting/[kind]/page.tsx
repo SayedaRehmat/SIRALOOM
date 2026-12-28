@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiJson } from "../../../../../lib/api-client";
 import { useLanguage } from "../../../../../lib/i18n";
+import { useLive } from "../../../../../lib/live";
 
 type Row = { case_id: string; case_identifier: string; stage: string; age_days: number; overdue: boolean; analysis_id: string | null };
 
@@ -15,7 +16,9 @@ export default function Waiting() {
   const stage = reports ? "AWAITING_SIGN_OUT" : "IN_REVIEW";
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { apiJson("/system/work-summary").then((d: any) => setRows(d?.open_cases ?? [])).catch(e => setError(e instanceof Error ? e.message : String(e))); }, []);
+  const read = () => apiJson("/system/work-summary").then((d: any) => { setRows(d?.open_cases ?? []); setError(""); }).catch(e => setError(e instanceof Error ? e.message : String(e)));
+  useEffect(() => { void read(); }, []);
+  useLive(read, 20);
   const open = (row: Row) => {
     window.localStorage.setItem("siraloom.case_id", row.case_id);
     window.localStorage.setItem("siraloom.case_identifier", row.case_identifier);
