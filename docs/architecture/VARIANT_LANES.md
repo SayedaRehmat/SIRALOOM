@@ -52,7 +52,7 @@ reviewer's criteria, keeps the history and derives the class; `frontend/componen
 
 ## Upgrade
 
-Migration `0082_variant_lanes` adds two columns to `variants`, replaces its position rule with one for sequence variants
+Migration `0083_variant_lanes` adds two columns to `variants`, replaces its position rule with one for sequence variants
 only, and adds `report_analyses`. On PostgreSQL the new index is built without locking the table; on a large laboratory
 database this takes time and disk space. Make a backup first, as for every upgrade. Going back is refused once the
 database holds other kinds of variants or joined reports.
