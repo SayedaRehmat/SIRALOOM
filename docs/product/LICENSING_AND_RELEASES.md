@@ -60,13 +60,14 @@ remain accessible. Never change that, because clinical records must stay retriev
 
 ## End or cancel a license
 
-SIRALOOM runs on the customer's own server, often without internet, so nobody can switch it off from outside. There are four ways:
+SIRALOOM runs on the customer's own server. A license with the **online check** can be canceled over the internet; one without it cannot. The ways:
 
 | Case | What to do | When it takes effect |
 |---|---|---|
 | The customer does not pay for the next year | Do not send a new license file | On the end date in the license. No new analysis starts; records stay readable |
 | You are not sure about a customer | Give short licenses (`--days 90`) and send a new file after each payment | At the end of each period |
-| You must cancel before the end date | Write the license number in `deploy/vendor/canceled-licenses.txt` and build a release | When the customer installs that release. Until then the old version runs to its end date |
+| You must cancel before the end date, and the license has the online check | Part 5 of the license maker makes the signed list `canceled.json`; put it on the website as `frontend/public/licenses/canceled.json` (merge to main) | Within about a day. A server that cannot read the list for 14 days starts no new analyses either |
+| The same, without the online check | Write the license number in `deploy/vendor/canceled-licenses.txt` and build a release | When the customer installs that release. Until then the old version runs to its end date |
 | The customer cancels | They run `./siraloomctl license remove` and send the removal code. Check it in part 4 of the license maker, with your copy of the license file | At once; the same license cannot be installed there again |
 
 The contract must say what happens after a cancellation (payment back, deletion of the program, how long records are kept).
@@ -77,6 +78,7 @@ The contract must say what happens after a cancellation (payment back, deletion 
 |---|---|---|
 | Private repository | Only the owner and invited people see the source text | |
 | License sealed in the program | Signed for one installation and one computer (machine code), with an end date. After a move to another computer new analyses go on for 14 days, then a new license file is needed | An exact copy of a virtual machine with the same numbers also runs. On Kubernetes the machine code is a fingerprint of the cluster |
+| Online check | Four times a day the server reads the signed public list of canceled licenses from the website and sends nothing. Only for licenses with `online_check`. **The list must always be on the website**, also when it is empty; otherwise these licenses stop after 14 days | A person who changes the program or the certificates of the server can get around it |
 | Clock check | Work of three or more days that lie in the future of the clock of the server stops new analyses until the clock is right. If the history itself is wrong: `license issue --accept-clock` | |
 | Trial and research marks | "Free trial, not for patients" or "Research use only" stands on every page of a report | 
 | Compiled program | `scripts/release/protect_code.py` turns it into machine code; the package has no source text of it. The build stops if any is left | A skilled person with much time can still change it |

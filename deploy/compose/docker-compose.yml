@@ -2,7 +2,7 @@
 #
 # Every service runs inside the laboratory's own infrastructure. Patient data,
 # reference genomes and scientific resources stay on the host paths configured
-# in .env; nothing is sent to SIRALOOM or any third party.
+# in .env; nothing is sent to SIRALOOM. (A license with the online check reads a public list from the website.)
 #
 # Managed with ./siraloomctl (install, upgrade, backup, restore, doctor).
 name: siraloom

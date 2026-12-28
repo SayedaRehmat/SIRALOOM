@@ -238,6 +238,7 @@ export const ENUM_AR: Record<string, string> = {
   ORGANIZATION_INVITATION_REVOKED: "أُلغيت الدعوة",
   ORGANIZATION_MEMBERSHIP_UPDATED: "حُدّثت عضوية المؤسسة",
   ORGANIZATION_PROVISIONED: "أُنشئت المؤسسة",
+  LICENSE_CANCELED: "ألغت SIRALOOM الرخصة",
   LICENSE_REMOVED: "أُزيلت الرخصة نهائيًا",
   REMOVE_LICENSE: "إزالة الرخصة",
   LICENSE_ON_ANOTHER_SERVER: "الرخصة صادرة لخادم آخر",

@@ -66,6 +66,7 @@ class LicenseState:
     # The computer that the license belongs to, and a history with later dates that SIRALOOM accepted: license_place.py.
     machine: str | None = None
     accept_clock: bool = False
+    online_check: bool = False   # license_online.py
 
     def allows_module(self, module_id: str) -> bool:
         return self.status == "VALID" and ("*" in self.modules or module_id in self.modules)
@@ -76,7 +77,7 @@ class LicenseState:
             "license_id": self.license_id, "licensee": self.licensee, "edition": self.edition,
             "valid_until": self.valid_until, "modules": list(self.modules), "fingerprint": self.fingerprint,
             "max_users": self.max_users, "max_analyses": self.max_analyses,
-            "machine": self.machine,
+            "machine": self.machine, "online_check": self.online_check,
         }
 
 
@@ -146,6 +147,7 @@ def evaluate_license(document: dict | None, *, public_key: str | None, installat
         valid_from=payload.get("valid_from"), max_users=_limit(payload, "max_users"),
         max_analyses=_limit(payload, "max_analyses"),
         machine=str(payload["machine"]) if payload.get("machine") else None, accept_clock=payload.get("accept_clock") is True,
+        online_check=payload.get("online_check") is True,
     )
     if str(payload.get("license_id")) in CANCELED_LICENSES:
         return LicenseState("INVALID", "SIRALOOM canceled this license", **common)

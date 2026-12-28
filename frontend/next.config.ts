@@ -16,7 +16,9 @@ const contentSecurityPolicy = [
 const laboratory = process.env.NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE === "lab" && process.env.NODE_ENV === "production";
 
 const nextConfig: NextConfig = {
-  ...(laboratory ? { headers: async () => [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }] }] } : {}),
+  headers: async () => laboratory ? [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicy }] }]
+    // The license maker of the seller, a page on their own computer, reads the public list of canceled licenses.
+    : [{ source: "/licenses/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Cache-Control", value: "no-store" }] }],
   ...(hostedApi ? { rewrites: async () => [{ source: "/api/v1/:path*", destination: `${hostedApi}/api/v1/:path*` }] } : {}),
   output: "standalone", ...(hostedOverride ? { env: hostedOverride } : {}),
 };

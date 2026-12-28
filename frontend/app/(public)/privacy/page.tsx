@@ -16,6 +16,10 @@ export default function Privacy() {
           { en: <>The laboratory decides about these data and is responsible for them. If you are a patient or a member of the staff and want to see, correct or delete your data, ask your laboratory. We cannot do it, because we do not have them.</>,
             ar: <>المختبر هو من يقرر بشأن هذه البيانات وهو المسؤول عنها. إذا كنت مريضًا أو موظفًا وأردت الاطلاع على بياناتك أو تصحيحها أو حذفها فتواصل مع مختبرك. لا يمكننا فعل ذلك لأنها ليست لدينا.</> },
         ] },
+        { heading: { en: "Online check of a license", ar: "التحقق من الرخصة عبر الإنترنت" }, body: [
+          { en: <>Some licenses need an online check. The software then reads a public list of canceled license numbers from this website a few times a day. It sends no name, license number, use figures or patient data. As with every visit to a website, the hosting company (Vercel) sees the internet address of the server.</>,
+            ar: <>تحتاج بعض الرخص إلى تحقق عبر الإنترنت. عندئذ يقرأ البرنامج عدة مرات في اليوم قائمة عامة بأرقام الرخص الملغاة من هذا الموقع. ولا يرسل أي اسم أو رقم رخصة أو أرقام استخدام أو بيانات مرضى. وكما في كل زيارة لموقع، ترى الشركة المستضيفة (Vercel) عنوان الإنترنت للخادم.</> },
+        ] },
         { heading: { en: "What we do receive", ar: "ما الذي نستلمه" }, body: [
           { en: <><>We receive only what you send us:</><ul><li>your name, email, laboratory and the plan you ask for</li><li>your acceptance of the license agreement</li><li>the installation ID and the machine code of your server, which are numbers without patient data</li><li>your questions, and the details that an invoice needs</li></ul></>,
             ar: <><>نستلم فقط ما ترسلونه إلينا:</><ul><li>اسمك وبريدك الإلكتروني ومختبرك والخطة التي تطلبها</li><li>قبولك لاتفاقية الترخيص</li><li>معرّف التثبيت ورمز الجهاز لخادمكم، وهما رقمان لا يتضمنان بيانات مرضى</li><li>أسئلتكم والتفاصيل اللازمة للفاتورة</li></ul></> },

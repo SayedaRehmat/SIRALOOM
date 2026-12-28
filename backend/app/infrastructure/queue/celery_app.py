@@ -78,6 +78,10 @@ if Celery is not None:
                 "task": "siraloom.check_system_readiness",
                 "schedule": 86400.0,
             },
+            "read-canceled-licenses": {
+                "task": "siraloom.check_license_online",
+                "schedule": 21600.0,
+            },
             "check-resource-currency-daily": {
                 "task": "siraloom.check_resource_currency",
                 "schedule": 86400.0,
@@ -1391,6 +1395,16 @@ if Celery is not None:
             return {"notifications": notify_readiness_failures(db)}
         finally:
             db.close()
+
+    @celery_app.task(name="siraloom.check_license_online", autoretry_for=(), acks_late=True)
+    def check_license_online():
+        """Only for a license that asks for the online check: reads the public list of canceled licenses."""
+        from backend.app.infrastructure.db.session import SessionLocal
+        from backend.app.platform.license_online import check_online
+
+        with SessionLocal() as db:
+            contact = check_online(db, always=True)
+            return {"asked": contact is not None, "canceled": bool(contact and contact.canceled_at)}
 
     @celery_app.task(name="siraloom.check_resource_currency", autoretry_for=(), acks_late=True)
     def check_resource_currency():

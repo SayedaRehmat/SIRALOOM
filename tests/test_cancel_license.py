@@ -31,7 +31,11 @@ def test_the_build_writes_the_list_into_the_program(tmp_path):
     build = runpy.run_path(str(ROOT / "scripts/release/protect_code.py"))
     (tmp_path / "deploy/vendor").mkdir(parents=True)
     (tmp_path / "deploy/vendor/canceled-licenses.txt").write_text("# note\nLIC-9   # did not pay\n\nLIC-7\n")
-    assert build["canceled_licenses"](tmp_path) == ("LIC-7", "LIC-9") and build["canceled_licenses"](ROOT) == ()
+    assert build["canceled_licenses"](tmp_path) == ("LIC-7", "LIC-9")
+    (tmp_path / "frontend/public/licenses").mkdir(parents=True)               # the list of the website counts too
+    (tmp_path / "frontend/public/licenses/canceled.json").write_text('{"payload": {"licenses": ["LIC-7", "LIC-8"]}}')
+    assert build["canceled_licenses"](tmp_path) == ("LIC-7", "LIC-8", "LIC-9")
+    assert "COPY frontend/public/licenses " in (ROOT / "docker/code.Dockerfile").read_text()
     text = build["seal"]((SOURCE / build["LICENSE"]).read_text(), "K" * 43, ("LIC-7", "LIC-9"))
     assert "CANCELED_LICENSES = ('LIC-7', 'LIC-9')" in text
 
