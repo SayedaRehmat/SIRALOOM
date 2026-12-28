@@ -56,3 +56,6 @@ Migration `0082_variant_lanes` adds two columns to `variants`, replaces its posi
 only, and adds `report_analyses`. On PostgreSQL the new index is built without locking the table; on a large laboratory
 database this takes time and disk space. Make a backup first, as for every upgrade. Going back is refused once the
 database holds other kinds of variants or joined reports.
+
+**Before a patient sees a result of any of these lanes:** the files the laboratory must run are listed in
+`docs/validation/FILES_NEEDED_FOR_VALIDATION.md`.

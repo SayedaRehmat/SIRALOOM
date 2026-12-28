@@ -75,6 +75,9 @@ below 10%. Nothing was left unread.
 
 ## What this does not show
 
+The files a laboratory must run before a patient sees a result of these analyses are listed in
+[`FILES_NEEDED_FOR_VALIDATION.md`](FILES_NEEDED_FOR_VALIDATION.md).
+
 - No patient with a known disease, so **it says nothing about whether the program finds what it should find**.
 - Nobody checked the answers against a clinical report.
 - The medicines, the chromosomes and the duplicated genes were read from one caller (DRAGEN 4.4.7) only; PharmCAT, MELT, xTea, GATK, Manta and
