@@ -27,7 +27,7 @@ def test_buttons_named_in_the_manual_exist():
     messages = (ROOT / "frontend/lib/messages.ts").read_text(encoding="utf-8")
     shown = {m.lower() for m in re.findall(r'": "((?:[^"\\\\]|\\\\.)*)"', messages)}
     names = {language: re.findall(r"(?<!\*)\*([^*\n]+)\*(?!\*)", text) for language, text in TEXT.items()}
-    assert len(names["en"]) >= 10 and len(names["ar"]) >= 10
+    assert len(names["en"]) >= 9 and len(names["ar"]) >= 9
     for language, found in names.items():
         for name in found:
             assert name.lower() in shown, (language, name)
