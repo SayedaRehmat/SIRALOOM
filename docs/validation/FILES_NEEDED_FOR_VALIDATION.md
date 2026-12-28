@@ -83,6 +83,12 @@ show exactly which genes short reads cannot size — RFC1 worst of all
 
 Proves: junctions are put together correctly and the broken gene is right. **gnomAD-SV must be installed.**
 
+**Free, and you already own it:** `scripts/validation/rearrangement_trios.py` counts how many of a child's calls are in
+neither parent, which for a rearrangement means almost always "not real". Run on 30 public families: the caller made 711
+calls per child, a third in neither parent, and **about half of what reaches a person is still in neither parent**
+([`REARRANGEMENTS_TRIOS_2026-12-28.md`](REARRANGEMENTS_TRIOS_2026-12-28.md)). Measure this on your own machine before you
+offer this analysis at all.
+
 ## 6. Number of chromosomes (`chromosomes-v1`)
 
 | What | How many | Where from |

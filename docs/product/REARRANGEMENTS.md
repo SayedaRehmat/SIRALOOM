@@ -55,6 +55,13 @@ There is no point system for these changes: the ACMG/ClinGen standard of 2020 (R
 | Mobile element in an exon that is not translated | shown in a gene that ClinGen lists or that is in the panel; always uncertain | SIRALOOM |
 | Same insertion as a known one | within 50 bases and the same kind of element; when the file does not name the element: uncertain | SIRALOOM |
 
+## Checked against 30 families
+
+[`REARRANGEMENTS_TRIOS_2026-12-28.md`](../validation/REARRANGEMENTS_TRIOS_2026-12-28.md): in 30 whole families the caller made
+711 calls per child and **a third of them are in neither parent**. SIRALOOM narrows that to 7.7 per child in front of a
+person, but **about half of those are still in neither parent**, and for translocations 89 of 160. Install a population
+source, and confirm every rearrangement before it is reported.
+
 ## Limits
 
 - **gnomAD-SV is needed in practice.** With 51 public genomes of the DRAGEN re-analysis, without it 13.6 changes per person would be shown
