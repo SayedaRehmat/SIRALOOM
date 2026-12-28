@@ -33,6 +33,7 @@ from backend.app.platform.license import require_module_license
 from backend.app.platform.workflows import UnknownWorkflowError, recorded_workflow, workflow_definition
 from backend.app.reporting.joined import covers
 from backend.app.domain.laboratory_policy import workflow_is_active
+from backend.app.platform.license_limits import require_room_for_patient
 from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
 from backend.app.domain.schemas import AnalysisCreate
@@ -160,6 +161,7 @@ def create(
         )
     if workflow.resource_profile_id and payload.resource_profile_id not in {None, workflow.resource_profile_id}:
         raise HTTPException(status_code=400, detail=f"{workflow.name} runs with the profile {workflow.resource_profile_id}")
+    require_room_for_patient(db, case.id)
 
     require_analysis_quota(
         db,

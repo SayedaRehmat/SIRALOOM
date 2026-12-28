@@ -26,6 +26,7 @@ from backend.app.infrastructure.db.models import (
 )
 from backend.app.infrastructure.db.organization_invitations import OrganizationInvitation
 from backend.app.infrastructure.db.session import get_db
+from backend.app.platform.license_limits import require_room_for_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -395,6 +396,8 @@ def create_organization_invitation(
         raise HTTPException(status_code=409, detail="A pending invitation already exists for this email")
     if pending:
         pending.status = "EXPIRED"
+        db.flush()
+    require_room_for_user(db, invited=True)
 
     token = secrets.token_urlsafe(32)
     invitation = OrganizationInvitation(
@@ -470,6 +473,7 @@ def accept_invitation_for_identity(db: Session, *, subject: str, claims: dict, t
 
     _lock_identity_provisioning(db, subject)
     user = db.scalar(select(User).where(User.external_subject == subject))
+    require_room_for_user(db)
     if user:
         if user.organization_id != invitation.organization_id:
             raise HTTPException(status_code=409, detail="This identity already belongs to another SIRALOOM organization")
@@ -780,6 +784,8 @@ def update_organization_membership(
         target_user.role = payload.role
 
     if payload.status is not None:
+        if payload.status == "ACTIVE" and target.status != "ACTIVE":
+            require_room_for_user(db)
         target.status = payload.status
         target_user.status = "ACTIVE" if payload.status == "ACTIVE" else "INACTIVE"
 

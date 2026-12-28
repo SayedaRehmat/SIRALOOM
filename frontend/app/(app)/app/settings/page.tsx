@@ -10,6 +10,7 @@ import { useLanguage } from "../../../../lib/i18n";
 import { EmailSettings } from "../../../../components/email-settings";
 import { LaboratoryPolicies } from "../../../../components/laboratory-policies";
 import { IntegrationSettings } from "../../../../components/integration-settings";
+import { LicenseUsage } from "../../../../components/license-mark";
 
 
 const INVITATION_ROLES = ["lab_director", "clinical_geneticist", "reviewer", "bioinformatician", "lab_scientist", "read_only"] as const;
@@ -127,6 +128,7 @@ export default function SettingsPage() {
 
       {canManageMembers && tab === "people" && <section className="panel settings-section">
         <div className="panel-head"><h2>{t("settings.labMembers")}</h2></div>
+        <LicenseUsage version={`${invitationsVersion} ${members.map((m) => m.status).join()}`} />
         {members.length === 0 ? <p className="muted">{t("settings.noMembers")}</p> : <table className="sl-table">
           <thead><tr><th>{t("caseAccess.member")}</th><th>{t("settings.memberRole")}</th><th>{t("settings.memberStatus")}</th></tr></thead>
           <tbody>{members.map((member) => {

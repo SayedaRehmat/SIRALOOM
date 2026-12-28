@@ -22,6 +22,13 @@ SIRALOOM reads the number of processors and the memory of the server itself. An 
 all processors; analyses that run together share them. A small server works the same way, only slower. A virtual
 machine or container limit is respected. No setting is needed.
 
+**Processor:** Intel or AMD, 64 bit (`uname -m` prints `x86_64`). ARM servers (Apple, Ampere, AWS Graviton) are not supported; the
+installer says so. **Linux:** each release is installed and tested on Ubuntu 24.04. The programs run inside the delivered images, so
+another Linux works the same way when Docker or Apptainer runs on it, but test it before patient work. On Red Hat, Rocky or
+AlmaLinux with SELinux the installer marks the data folder for containers; mark a folder of your own that you connect
+(`SIRALOOM_LAB_STORAGE_DIR`, `SIRALOOM_EXISTING_REFERENCES_DIR`) yourself. Updates of the operating system do not change the
+scientific programs or results: they are part of the images and change only with a new SIRALOOM version.
+
 Which form to choose:
 
 | Your site | Use |

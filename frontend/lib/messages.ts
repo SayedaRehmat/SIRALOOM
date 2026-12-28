@@ -1817,6 +1817,9 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "license.usage"
+  | "license.users"
+  | "license.patients"
   | "audit.downloadList"
   | "audit.downloadAll"
   | "audit.csvTime"
@@ -3040,6 +3043,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "license.usage": "Your license",
+    "license.users": "Staff accounts: {used} of {limit}",
+    "license.patients": "Patients this license year: {used} of {limit}. The count starts again on {date}.",
     "audit.downloadList": "Download this history (Excel, CSV)",
     "audit.downloadAll": "Everything of the case with provenance (ZIP)",
     "audit.csvTime": "Time (UTC)",
@@ -5850,6 +5856,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "license.usage": "رخصتكم",
+    "license.users": "حسابات الموظفين: {used} من {limit}",
+    "license.patients": "المرضى في سنة الرخصة هذه: {used} من {limit}. يبدأ العد من جديد في {date}.",
     "audit.downloadList": "تنزيل هذا السجل (Excel، CSV)",
     "audit.downloadAll": "كل ما يخص الحالة مع المصدر (ZIP)",
     "audit.csvTime": "الوقت (UTC)",
