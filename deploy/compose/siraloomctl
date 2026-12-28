@@ -58,6 +58,20 @@ require_env() {
   COMPOSE_PROFILES="${LIMS_MLLP_PORT:+lims}"
   database_settings "$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 8192)"
   set +a
+  write_machine_code
+}
+# The code of this computer, for a license that belongs to one server: a part from the operating system and a part from the
+# machine, which only root can read. Only short fingerprints of both numbers are kept.
+machine_part() { if [[ -n "$1" ]]; then printf 'siraloom %s' "$1" | sha256sum | cut -c1-12 | tr a-f A-F; else echo 0; fi; }
+write_machine_code() {
+  local file="$SIRALOOM_DATA_DIR/license/machine" system machine code
+  [[ -d "${file%/*}" && -w "${file%/*}" ]] || return 0
+  system="$(cat "${SIRALOOM_MACHINE_ID_FILE:-/etc/machine-id}" 2>/dev/null || true)"
+  machine="$(tr 'A-F' 'a-f' 2>/dev/null < "${SIRALOOM_MACHINE_UUID_FILE:-/sys/class/dmi/id/product_uuid}" || true)"
+  code="$(machine_part "$system")-$(machine_part "$machine")"
+  # A command without root does not take away what root wrote about the same system.
+  [[ "$code" == *-0 && "$(cut -d- -f1 "$file" 2>/dev/null || true)" == "${code%-0}" ]] && return 0
+  [[ "$(cat "$file" 2>/dev/null || true)" == "$code" ]] || { echo "$code" > "$file.new" && chmod 644 "$file.new" && mv -f "$file.new" "$file"; } || true
 }
 secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-48}"; }
 uuid() { cat /proc/sys/kernel/random/uuid 2>/dev/null || python3 -c 'import uuid;print(uuid.uuid4())'; }
@@ -296,7 +310,9 @@ ENV
     "${COMPOSE[@]}" pull || die "Could not obtain images. For offline sites run: ./siraloomctl load <bundle>"
   fi
   cmd_start
-  log "Installation ID (send this to SIRALOOM to receive your license): $INSTALLATION_ID"
+  log "Send these two to SIRALOOM to receive your license:"
+  log "  Installation ID: $INSTALLATION_ID"
+  log "  Machine code:    $(cat "$data_dir/license/machine" 2>/dev/null || echo "not known")"
   log "License agreement: $(tail -1 "$data_dir/license/agreement-accepted.txt")"
   if [[ "$identity" == "local" ]]; then
     log "Open https://$scheme_host/setup to create your laboratory and first administrator."
@@ -339,6 +355,7 @@ cmd_create_admin() { require_env; "${COMPOSE[@]}" exec api siraloom create-admin
 cmd_reset_password() { require_env; "${COMPOSE[@]}" exec api siraloom reset-password "$@"; }
 cmd_installation_id() {
   require_env; echo "$INSTALLATION_ID"
+  echo "Machine code: $(cat "$SIRALOOM_DATA_DIR/license/machine" 2>/dev/null || echo "not known")" >&2
   # For the person who asks for the license: who accepted the agreement, and when. Not part of the number.
   tail -1 "$SIRALOOM_DATA_DIR/license/agreement-accepted.txt" 2>/dev/null >&2 || true
 }
@@ -351,10 +368,10 @@ cmd_license() {
       # First checked beside the license in use: a damaged file, or one of another installation, must not replace a good one.
       local folder="$SIRALOOM_DATA_DIR/license" answer
       install -m 0644 "$2" "$folder/new-license.json"
-      if ! answer="$("${COMPOSE[@]}" exec -T api siraloom license verify --file /etc/siraloom/license/new-license.json 2>&1)"; then
+      if ! answer="$("${COMPOSE[@]}" exec -T api siraloom license verify --here --file /etc/siraloom/license/new-license.json 2>&1)"; then
         rm -f "${folder:?}/new-license.json"
         printf '%s\n' "$answer" >&2
-        die "This license was not installed; the one before stays in use. It must be made for the installation ID $INSTALLATION_ID."
+        die "This license was not installed; the one before stays in use. It must be made for the installation ID $INSTALLATION_ID and the machine code $(cat "$folder/machine" 2>/dev/null || echo "of this server")."
       fi
       mv -f "$folder/new-license.json" "$folder/license.json"
       "${COMPOSE[@]}" exec -T api siraloom license status ;;

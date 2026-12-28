@@ -1477,6 +1477,18 @@
    "اقرأ اتفاقية الترخيص وضع علامة في المربع لقبولها. ثم تابع."
   ],
   [
+   "^The clock of this server is behind the dates of work that was already done here\\. New analyses start again when your IT department has corrected the date and time of the server\\. All cases and reports stay open\\.$",
+   "ساعة هذا الخادم متأخرة عن تواريخ عمل أُنجز هنا بالفعل. تبدأ التحاليل الجديدة من جديد عندما يصحح قسم تقنية المعلومات تاريخ الخادم ووقته. وتبقى كل الحالات والتقارير متاحة."
+  ],
+  [
+   "^This license was made for another server\\. New analyses stop in (\\d+) days\\. Ask your SIRALOOM supplier for a license for this server and send the machine code: (.+)\\.$",
+   "صدرت هذه الرخصة لخادم آخر. تتوقف التحاليل الجديدة بعد $1 يومًا. اطلب من مورّد SIRALOOM رخصة لهذا الخادم وأرسل رمز الجهاز: $2."
+  ],
+  [
+   "^This license was made for another server\\. New analyses start again with a license for this server\\. Send your SIRALOOM supplier the machine code: (.+)\\. All cases and reports stay open\\.$",
+   "صدرت هذه الرخصة لخادم آخر. تبدأ التحاليل الجديدة من جديد برخصة لهذا الخادم. أرسل إلى مورّد SIRALOOM رمز الجهاز: $1. وتبقى كل الحالات والتقارير متاحة."
+  ],
+  [
    "^licensed until (\\S+)$",
    "مرخص حتى $1"
   ],
@@ -2595,6 +2607,8 @@
   "ORGANIZATION_INVITATION_REVOKED": "أُلغيت الدعوة",
   "ORGANIZATION_MEMBERSHIP_UPDATED": "حُدّثت عضوية المؤسسة",
   "ORGANIZATION_PROVISIONED": "أُنشئت المؤسسة",
+  "LICENSE_ON_ANOTHER_SERVER": "الرخصة صادرة لخادم آخر",
+  "CHECK_LICENSE": "فحص الرخصة",
   "LICENSE_AGREEMENT_ACCEPTED": "قُبلت اتفاقية الترخيص",
   "ACCEPT_LICENSE_AGREEMENT": "قبول اتفاقية الترخيص",
   "PEDIGREE_MEMBER_ADDED": "أُضيف فرد إلى شجرة العائلة",

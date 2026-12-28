@@ -10,6 +10,7 @@ from backend.app.infrastructure.db.session import get_db
 from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
 from backend.app.platform.license import current_license_state, license_mark
 from backend.app.platform.license_limits import license_usage
+from backend.app.platform.license_place import license_notices, machine_code
 from backend.app.platform.terms import TERMS_VERSION
 from backend.app.platform.modules import PLATFORM_SERVICES, discover_modules
 
@@ -76,4 +77,5 @@ def platform_modules(_: Principal = Depends(get_current_principal)):
 @router.get("/license")
 def platform_license(_: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
     state = current_license_state()
-    return {**state.as_dict(), "mark": license_mark(state), "usage": license_usage(db, state)}
+    return {**state.as_dict(), "mark": license_mark(state), "usage": license_usage(db, state),
+            "notices": license_notices(db, state), "machine_code": machine_code(), "installation_id": settings.installation_id}

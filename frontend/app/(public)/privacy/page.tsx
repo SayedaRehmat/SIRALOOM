@@ -17,8 +17,8 @@ export default function Privacy() {
             ar: <>المختبر هو من يقرر بشأن هذه البيانات وهو المسؤول عنها. إذا كنت مريضًا أو موظفًا وأردت الاطلاع على بياناتك أو تصحيحها أو حذفها فتواصل مع مختبرك. لا يمكننا فعل ذلك لأنها ليست لدينا.</> },
         ] },
         { heading: { en: "What we do receive", ar: "ما الذي نستلمه" }, body: [
-          { en: <><>We receive only what you send us:</><ul><li>your name, email, laboratory and the plan you ask for</li><li>your acceptance of the license agreement</li><li>the installation ID of your server, which is a number without patient data</li><li>your questions, and the details that an invoice needs</li></ul></>,
-            ar: <><>نستلم فقط ما ترسلونه إلينا:</><ul><li>اسمك وبريدك الإلكتروني ومختبرك والخطة التي تطلبها</li><li>قبولك لاتفاقية الترخيص</li><li>معرّف التثبيت لخادمكم، وهو رقم لا يتضمن بيانات مرضى</li><li>أسئلتكم والتفاصيل اللازمة للفاتورة</li></ul></> },
+          { en: <><>We receive only what you send us:</><ul><li>your name, email, laboratory and the plan you ask for</li><li>your acceptance of the license agreement</li><li>the installation ID and the machine code of your server, which are numbers without patient data</li><li>your questions, and the details that an invoice needs</li></ul></>,
+            ar: <><>نستلم فقط ما ترسلونه إلينا:</><ul><li>اسمك وبريدك الإلكتروني ومختبرك والخطة التي تطلبها</li><li>قبولك لاتفاقية الترخيص</li><li>معرّف التثبيت ورمز الجهاز لخادمكم، وهما رقمان لا يتضمنان بيانات مرضى</li><li>أسئلتكم والتفاصيل اللازمة للفاتورة</li></ul></> },
           { en: <>We use this to send the download link and the license, to answer you and to write invoices. We do not sell it or use it for advertising.</>,
             ar: <>نستخدم ذلك لإرسال رابط التنزيل والرخصة وللرد عليكم ولإعداد الفواتير. ولا نبيعه ولا نستخدمه للإعلانات.</> },
         ] },

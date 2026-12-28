@@ -13,7 +13,7 @@ from backend.app.config import settings
 from backend.app.domain.system_readiness import _license_usage_checks
 from backend.app.infrastructure.db.models import Analysis
 from backend.app.platform import license as platform_license
-from backend.app.platform import license_limits
+from backend.app.platform import license_limits, license_place
 from tests.test_platform_identity_and_licensing import STRONG, _bootstrap, _license, local_client  # noqa: F401
 
 NOW = datetime.now(timezone.utc)
@@ -113,3 +113,68 @@ def test_the_license_maker_writes_the_limits():
     refused = "Write the number of staff accounts, or leave the field empty."
     assert out == [0, 25, refused, refused, refused]
     assert "payload.max_users=users" in page and "payload.max_analyses=analyses" in page
+
+
+HERE, OTHER = "AAAAAAAAAAAA-BBBBBBBBBBBB", "CCCCCCCCCCCC-BBBBBBBBBBBB"
+
+
+def test_a_license_of_another_server_works_for_some_days_and_then_stops_new_analyses(local_client, monkeypatch, tmp_path):  # noqa: F811
+    from backend.app.infrastructure.db.models import AuditEvent
+
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path, machine=HERE)
+    code = tmp_path / "machine"
+    with SessionLocal() as db:
+        code.write_text(HERE + "\n")
+        license_limits.require_room_for_analysis(db)
+        assert license_place.license_notices(db) == [] and not db.query(AuditEvent).count()
+        code.write_text(OTHER)
+        license_limits.require_room_for_analysis(db)                      # a new server after a failure: the work goes on
+        assert "stop in 14 days" in license_place.license_notices(db)[0]
+        event = db.query(AuditEvent).one()
+        event.occurred_at = NOW - timedelta(days=15)
+        db.commit()
+        with pytest.raises(HTTPException) as stop:
+            license_limits.require_room_for_analysis(db)
+        assert stop.value.status_code == 402 and OTHER in stop.value.detail and "stay open" in stop.value.detail
+        assert db.query(AuditEvent).count() == 1
+        code.unlink()                                                     # without the code it is not the right server either
+        with pytest.raises(HTTPException):
+            license_limits.require_room_for_analysis(db)
+        code.write_text(HERE)
+        license_limits.require_room_for_analysis(db)
+
+
+@pytest.mark.parametrize("here, same", [(HERE, True), ("AAAAAAAAAAAA-0", True), ("0-BBBBBBBBBBBB", True), (OTHER, False),
+                                        ("AAAAAAAAAAAA-DDDDDDDDDDDD", False), ("0-0", False), (None, False)])
+def test_a_part_of_the_machine_code_that_cannot_be_read_says_nothing(here, same):
+    assert license_place.same_machine(HERE, here) is same
+
+
+def test_a_clock_that_is_set_back_is_noticed_and_one_wrong_day_is_not(local_client, monkeypatch, tmp_path):  # noqa: F811
+    from backend.app.infrastructure.db.models import AuditEvent
+
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path)
+
+    def work(db, day):
+        db.add(AuditEvent(id=uuid4(), event_version="1", event_type="X", actor_type="HUMAN", actor_id="a", occurred_at=NOW + timedelta(days=day)))
+        db.commit()
+
+    with SessionLocal() as db:
+        for day in (-1, 0, 1, 40, 40, 41):
+            work(db, day)
+        license_limits.require_room_for_analysis(db)
+        work(db, 43)
+        with pytest.raises(HTTPException) as stop:
+            license_limits.require_room_for_analysis(db)
+        assert stop.value.status_code == 402 and "clock of this server" in stop.value.detail
+        assert [c["status"] for c in _license_usage_checks(db)] == ["WARN"]
+        _install(monkeypatch, tmp_path, accept_clock=True)                # a new license takes the history as it is
+        license_limits.require_room_for_analysis(db)
+
+
+def test_a_trial_is_marked_on_every_page(monkeypatch, tmp_path):
+    for edition, words in (("evaluation", "free trial for Example Hospital, not for patients"), ("research", "Research use only"), ("clinical", "licensed to Example Hospital · License")):
+        _install(monkeypatch, tmp_path, edition=edition)
+        assert words in platform_license.mark_text(platform_license.license_mark())

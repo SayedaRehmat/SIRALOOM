@@ -90,7 +90,7 @@ also in the menu of SIRALOOM).
 
 ## 4. License
 
-Send the Installation ID (`./siraloomctl installation-id`) to SIRALOOM, then install
+Send the Installation ID and the machine code (`./siraloomctl installation-id` shows both) to SIRALOOM, then install
 the license file you receive:
 
 ```bash
@@ -109,6 +109,10 @@ sudo ./siraloomctl license remove
 
 No new analysis starts after that. Cases, reports and the audit trail stay readable for as long as you keep the server. Nothing is
 deleted by this command; deleting patient data is a separate decision of your laboratory. On Kubernetes, delete the license secret instead.
+
+The license belongs to one server. When you move SIRALOOM to another computer, new analyses go on for 14 days; ask for a new
+license file in this time and send the new machine code. Cases and reports always stay open. The machine code is a short
+fingerprint of the numbers of the operating system and the computer; it holds no patient data.
 
 ## 5. Reference data
 

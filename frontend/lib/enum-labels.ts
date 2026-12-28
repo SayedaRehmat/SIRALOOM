@@ -238,6 +238,8 @@ export const ENUM_AR: Record<string, string> = {
   ORGANIZATION_INVITATION_REVOKED: "أُلغيت الدعوة",
   ORGANIZATION_MEMBERSHIP_UPDATED: "حُدّثت عضوية المؤسسة",
   ORGANIZATION_PROVISIONED: "أُنشئت المؤسسة",
+  LICENSE_ON_ANOTHER_SERVER: "الرخصة صادرة لخادم آخر",
+  CHECK_LICENSE: "فحص الرخصة",
   LICENSE_AGREEMENT_ACCEPTED: "قُبلت اتفاقية الترخيص",
   ACCEPT_LICENSE_AGREEMENT: "قبول اتفاقية الترخيص",
   PEDIGREE_MEMBER_ADDED: "أُضيف فرد إلى شجرة العائلة",

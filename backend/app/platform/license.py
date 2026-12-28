@@ -63,6 +63,9 @@ class LicenseState:
     # None: no limit. What they stop is in license_limits.py.
     max_users: int | None = None
     max_analyses: int | None = None
+    # The computer that the license belongs to, and a history with later dates that SIRALOOM accepted: license_place.py.
+    machine: str | None = None
+    accept_clock: bool = False
 
     def allows_module(self, module_id: str) -> bool:
         return self.status == "VALID" and ("*" in self.modules or module_id in self.modules)
@@ -73,6 +76,7 @@ class LicenseState:
             "license_id": self.license_id, "licensee": self.licensee, "edition": self.edition,
             "valid_until": self.valid_until, "modules": list(self.modules), "fingerprint": self.fingerprint,
             "max_users": self.max_users, "max_analyses": self.max_analyses,
+            "machine": self.machine,
         }
 
 
@@ -141,6 +145,7 @@ def evaluate_license(document: dict | None, *, public_key: str | None, installat
         modules=tuple(payload.get("modules") or ()), fingerprint=entitlement_fingerprint(payload, signature),
         valid_from=payload.get("valid_from"), max_users=_limit(payload, "max_users"),
         max_analyses=_limit(payload, "max_analyses"),
+        machine=str(payload["machine"]) if payload.get("machine") else None, accept_clock=payload.get("accept_clock") is True,
     )
     if str(payload.get("license_id")) in CANCELED_LICENSES:
         return LicenseState("INVALID", "SIRALOOM canceled this license", **common)
@@ -182,7 +187,7 @@ def license_mark(state: LicenseState | None = None) -> dict | None:
     """Who this copy belongs to, for every page and every report. None in development."""
     state = state or current_license_state()
     if state.licensee and state.status in ("VALID", "EXPIRED"):
-        return {"kind": "LICENSED", "licensee": state.licensee, "license_id": str(state.license_id or "")[:8]}
+        return {"kind": "LICENSED", "licensee": state.licensee, "license_id": str(state.license_id or "")[:8], "edition": state.edition}
     if TEST_PACKAGE:
         return {"kind": "TEST_COPY"}
     return {"kind": "NO_LICENSE"} if state.enforcement == "enforce" else None
@@ -192,7 +197,10 @@ def mark_text(mark: dict | None) -> str:
     if not mark:
         return ""
     if mark.get("kind") == "LICENSED":
-        return f"SIRALOOM licensed to {mark.get('licensee')} · License {mark.get('license_id')}"
+        if mark.get("edition") == "evaluation":   # a trial must not become the daily work of a laboratory
+            return f"SIRALOOM free trial for {mark.get('licensee')}, not for patients · License {mark.get('license_id')}"
+        research = " · Research use only" if mark.get("edition") == "research" else ""
+        return f"SIRALOOM licensed to {mark.get('licensee')}{research} · License {mark.get('license_id')}"
     return "SIRALOOM test copy, not for patients" if mark.get("kind") == "TEST_COPY" else "SIRALOOM without a valid license"
 
 
