@@ -63,6 +63,10 @@ secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:
 uuid() { cat /proc/sys/kernel/random/uuid 2>/dev/null || python3 -c 'import uuid;print(uuid.uuid4())'; }
 
 preflight() {
+  # The images hold programs for this kind of processor only; on another one every service would stop with "exec format error".
+  local machine; machine="$(uname -m)"
+  [[ "$(uname -s)" == Linux && ( "$machine" == x86_64 || "$machine" == amd64 ) ]] ||
+    die "SIRALOOM needs a Linux server with a 64-bit Intel or AMD processor (x86_64). This one is: $(uname -s) $machine."
   if [[ "$ENGINE" == apptainer ]]; then
     { command -v apptainer || command -v singularity; } >/dev/null || die "Apptainer (or Singularity) is required."
     [[ "$(id -u)" != 0 ]] || die "With Apptainer, install as a normal user (a service account), not root."
@@ -254,6 +258,11 @@ ENV
   mkdir -p "$data_dir"/{postgres,redis,artifacts,references,existing-references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,tls,backups}
   [[ "$ENGINE" == apptainer ]] || chown -R "$SERVICE_UID:$SERVICE_UID" "$data_dir"/{artifacts,resource-cache,scratch,beat} 2>/dev/null || warn "Could not chown data directories to UID $SERVICE_UID; run as root or fix permissions."
   chmod 700 "$data_dir"
+  # Red Hat and its relatives: where Docker works with SELinux, containers may open only folders that carry this mark.
+  if [[ "$ENGINE" != apptainer ]] && docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q selinux; then
+    log "SELinux is active: marking $data_dir for containers"
+    chcon -R -t container_file_t "$data_dir" || die "Could not mark $data_dir for SELinux. Run as root: chcon -R -t container_file_t $data_dir"
+  fi
 
   require_env
   if ! image_present "$SIRALOOM_REGISTRY/siraloom-api:$SIRALOOM_VERSION"; then
