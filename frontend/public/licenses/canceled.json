@@ -1,0 +1,8 @@
+{
+  "payload": {
+    "kind": "canceled-licenses",
+    "issued_at": "2026-12-28T15:56:34+00:00",
+    "licenses": []
+  },
+  "signature": "k0EWZfPGTnLTcbJBoX6qYnEoL3emMARlGz8WFZO_10OdlzZgNIYkzeVzqRRypY9ENgTmGpHiNBauMqtgFE0UAw"
+}
