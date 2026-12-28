@@ -25,8 +25,10 @@ PART_FIELDS = (
 OPTIONAL_PART_FIELDS = ("gene_copy_result", "repeat_result", "rearrangement_result", "chromosome_result", "pgx_result")
 # True for the SNV/indel analysis alone; the scope of the whole report is stated from the analyses in it.
 SINGLE_SCOPE_SENTENCE = (
-    "CNV, structural variant, mitochondrial, and repeat-expansion classes are outside this product's scope and are not "
-    "analyzed or excluded as absent. "
+    # The sentence the small-variant report carries alone. In a joined report it would be untrue, so it is taken out and the
+    # kinds of variants that were analyzed are named instead. It must stay word for word as `service.py` writes it.
+    "Only small variants (SNV and indel) were analyzed. Copy number changes, structural variants, mitochondrial variants "
+    "and repeat expansions were not analyzed, and this report does not exclude them. "
 )
 
 

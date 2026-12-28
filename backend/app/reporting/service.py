@@ -1632,6 +1632,9 @@ def _html_document(content: dict[str, Any]) -> str:
     if full:
         scope_html += f"<h2>{title_of('Product Analytical Scope', 'نطاق المنتج التحليلي')}</h2><p>{product_scope_statement}</p>"
         scope_html += f"<h2>{title_of('Limitations', 'القيود')}</h2>"
+    elif (content.get("product_scope") or {}).get("included_variant_classes", []) != ["SNV", "INDEL"]:
+        # A report that covers more than the small variants must say which kinds it covers: its limitations no longer say it.
+        scope_html += f"<p>{product_scope_statement}</p>"
     references_html = "".join(f"<li>{html.escape(x)}</li>" for x in references) or ("<li>No case-specific references recorded.</li>" if full else "")
     if references_html:
         references_html = f"<h2>{title_of('References', 'المراجع')}</h2><ul>{references_html}</ul>"

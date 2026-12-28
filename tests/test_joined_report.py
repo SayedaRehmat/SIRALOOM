@@ -107,6 +107,19 @@ def test_the_joined_report_holds_the_findings_of_both_and_says_what_was_not_anal
     assert "Kinds of variants" not in arabic
 
 
+def test_the_sentence_a_joined_report_must_not_carry_is_the_one_the_single_report_writes(lab):
+    """The joined report takes out the sentence that says only small variants were analyzed. If the small-variant report is
+    reworded and this sentence is not, the joined report would tell a doctor that copy numbers were not looked at when they
+    were. The two must be checked against each other, not trusted."""
+    from backend.app.reporting.joined import SINGLE_SCOPE_SENTENCE
+
+    alone = build_report_content(lab.db, lab.first, "en")
+    assert SINGLE_SCOPE_SENTENCE in alone["limitations"], "the small-variant limitations were reworded; follow it here"
+    together = lab.make(lab.second).content_json
+    assert SINGLE_SCOPE_SENTENCE not in together["limitations"]
+    assert "Only small variants" not in render_html(together).decode()
+
+
 def test_the_hospital_receives_the_findings_of_both(lab):
     from backend.app.reporting.fhir import report_bundle
 
