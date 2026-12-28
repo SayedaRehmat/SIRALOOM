@@ -9,6 +9,7 @@ from backend.app.infrastructure.db.models import Organization
 from backend.app.infrastructure.db.session import get_db
 from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
 from backend.app.platform.license import current_license_state, license_mark
+from backend.app.platform.license_limits import license_usage
 from backend.app.platform.modules import PLATFORM_SERVICES, discover_modules
 
 router = APIRouter(prefix="/platform", tags=["platform"])
@@ -71,6 +72,6 @@ def platform_modules(_: Principal = Depends(get_current_principal)):
 
 
 @router.get("/license")
-def platform_license(_: Principal = Depends(get_current_principal)):
+def platform_license(_: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
     state = current_license_state()
-    return {**state.as_dict(), "mark": license_mark(state)}
+    return {**state.as_dict(), "mark": license_mark(state), "usage": license_usage(db, state)}

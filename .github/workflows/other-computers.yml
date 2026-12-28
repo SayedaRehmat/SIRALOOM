@@ -8,7 +8,7 @@ on:
         description: A version that is stored in a draft release
         required: true
   push:
-    paths: [.github/workflows/other-computers.yml, scripts/release/linux_kinds_test.sh]
+    paths: [.github/workflows/other-computers.yml, scripts/release/linux_kinds_test.sh, scripts/release/red_hat_server_test.sh]
 
 permissions:
   contents: write   # a draft release is shown only to those who may write
@@ -20,7 +20,7 @@ env:
 
 jobs:
   linux:
-    if: ${{ !contains(github.event.head_commit.message, '[only windows]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[only windows]') && !contains(github.event.head_commit.message, '[only red hat]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -35,8 +35,29 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/release/smoke_vcf.py" > "$RUNNER_TEMP/smoke.vcf"
           sudo bash "$GITHUB_WORKSPACE/scripts/release/linux_kinds_test.sh" "$PWD" "$RUNNER_TEMP/smoke.vcf"
 
+  red-hat:
+    if: ${{ !contains(github.event.head_commit.message, '[only windows]') && !contains(github.event.head_commit.message, '[only linux]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:   # Red Hat itself needs an account; these two are built from the same source
+        image:
+          - https://dl.rockylinux.org/pub/rocky/9/images/x86_64/Rocky-9-GenericCloud-Base.latest.x86_64.qcow2
+          - https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/AlmaLinux-10-GenericCloud-latest.x86_64.qcow2
+    steps:
+      - uses: actions/checkout@v4
+      - name: A whole server with SELinux and firewall
+        shell: bash
+        run: |
+          sudo bash scripts/release/free_disk.sh
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-utils cloud-image-utils > /dev/null
+          sudo chmod 666 /dev/kvm
+          gh release download "v$V" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP" --pattern "siraloom-$V.tar.gz"
+          bash scripts/release/red_hat_server_test.sh "$V" "$PWD" "$RUNNER_TEMP/siraloom-$V.tar.gz" "${{ matrix.image }}"
+
   arm:
-    if: ${{ !contains(github.event.head_commit.message, '[only windows]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[only windows]') && !contains(github.event.head_commit.message, '[only red hat]') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
@@ -49,7 +70,7 @@ jobs:
           cat answer; grep -q "64-bit Intel or AMD processor" answer; ! test -e .env
 
   windows:
-    if: ${{ !contains(github.event.head_commit.message, '[only linux]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[only linux]') && !contains(github.event.head_commit.message, '[only red hat]') }}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:

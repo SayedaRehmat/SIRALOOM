@@ -377,6 +377,24 @@ def _licence_checks(active, selected_resources, today=None) -> list[dict[str, An
     return out
 
 
+def _license_usage_checks(db) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    try:
+        from backend.app.platform.license_limits import license_usage
+
+        usage = license_usage(db)
+        for name, title in (("users", "Staff accounts of the license"), ("patients", "Patients of the license this year")):
+            row = usage.get(name)
+            if row:
+                nearly = row["used"] >= 0.9 * row["limit"]
+                out.append(_check(f"licence:siraloom:{name}", "Licenses", title, WARN if nearly else PASS,
+                                  f"{row['used']} of {row['limit']} used",
+                                  "Ask your SIRALOOM supplier for a larger license before the last one is used." if nearly else ""))
+    except Exception:  # the count must never break the readiness page
+        db.rollback()
+    return out
+
+
 def _schema_check(db) -> dict[str, Any]:
     try:
         current = db.execute(text("SELECT version_num FROM alembic_version")).scalar()
@@ -527,6 +545,7 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
     # entered at registration); the SIRALOOM licence carries valid_until. Warn 30 days ahead, fail once expired
     # for a source an analysis profile uses.
     checks.extend(_licence_checks(active, selected_resources))
+    checks.extend(_license_usage_checks(db))
 
     # Interpretation rules
     try:
