@@ -19,7 +19,8 @@ up() { for _ in $(seq 60); do vm true 2>/dev/null && return; sleep 3; done; tail
 up
 scp -q "${SSH[@]}" -P 2222 "$TAR" root@127.0.0.1:/root/package.tar.gz
 scp -q "${SSH[@]}" -P 2222 "$SRC/deploy/compose/siraloomctl" "$SRC/scripts/release/smoke_vcf.py" root@127.0.0.1:/root/
-vm bash -s "$V" <<'IN'
+# As a file: a program in it that reads its input would swallow the rest of a script that comes through the connection.
+cat > inside.sh <<'IN'
 set -euo pipefail
 V="$1"; . /etc/os-release; echo "$PRETTY_NAME, kernel $(uname -r), SELinux $(getenforce)"
 [ "$(getenforce)" = Enforcing ]
@@ -41,7 +42,11 @@ python3 /root/smoke_vcf.py > /tmp/smoke.vcf || { dnf -yq install python3 > /dev/
 ls /srv/siraloom/backups/*/SHA256SUMS > /dev/null; echo "PASS  backup made"
 echo "SELinux refusals of containers: $(ausearch -m avc -ts boot 2>/dev/null | grep -c container_t || true)"
 ausearch -m avc -ts boot 2>/dev/null | grep container_t | head -5 || true
+echo "PASS  the whole test inside the server ran"
 IN
+scp -q "${SSH[@]}" -P 2222 inside.sh root@127.0.0.1:/root/
+vm "bash /root/inside.sh '$V' < /dev/null" | tee inside.log
+grep -q "^PASS  the whole test inside the server ran" inside.log || { echo "FAIL  the test inside the server stopped early"; exit 1; }
 page() { for _ in $(seq 40); do curl -sk --max-time 5 https://127.0.0.1:8443/api/v1/platform | grep -q SIRALOOM && return; sleep 3; done; return 1; }
 page || { echo "FAIL  the page does not open from another computer"; exit 1; }; echo "PASS  the page opens from another computer, with the firewall on"
 vm reboot || true; sleep 15; up
