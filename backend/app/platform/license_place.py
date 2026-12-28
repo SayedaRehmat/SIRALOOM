@@ -1,7 +1,8 @@
 """One license, one server, and a clock that runs forward.
 
 ``siraloomctl`` writes the code of the computer into the folder of the license: twelve signs from the number of the operating
-system and twelve from the number of the machine ("0" where a number cannot be read). A license that names a code belongs to
+system and twelve from the number of the machine ("0" where a number cannot be read). On Kubernetes the chart gives the code of
+the cluster. A license that names a code belongs to
 that computer. After a move to a new server the work goes on for some days, so that a failure of a server never stops a
 laboratory while it waits for its new license file. Cases and reports are never closed.
 """
@@ -28,6 +29,8 @@ def machine_code() -> str | None:
     """The code of this computer, or None where siraloomctl has not written it."""
     from backend.app.config import settings
 
+    if settings.siraloom_machine and CODE.fullmatch(settings.siraloom_machine.strip()):
+        return settings.siraloom_machine.strip()
     try:
         text = (Path(settings.license_file).parent / "machine").read_text(encoding="utf-8").strip() if settings.license_file else ""
     except OSError:

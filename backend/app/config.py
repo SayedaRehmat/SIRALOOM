@@ -161,6 +161,7 @@ class Settings(BaseSettings):
     # Commercial installation identity and signed license (see `siraloom license`).
     installation_id: str | None = None
     license_file: str | None = None
+    siraloom_machine: str | None = None   # Kubernetes: the machine code of the cluster, from the chart (platform/license_place.py)
     license_public_key: str | None = None
     # off: no checks (development); warn: report status only; enforce: block new
     # analyses without a valid license. Existing records are never license-gated.

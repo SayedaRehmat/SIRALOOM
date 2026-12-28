@@ -76,7 +76,7 @@ The contract must say what happens after a cancellation (payment back, deletion 
 | Protection | How it works | What it does not do |
 |---|---|---|
 | Private repository | Only the owner and invited people see the source text | |
-| License sealed in the program | Signed for one installation and one computer (machine code), with an end date. After a move to another computer new analyses go on for 14 days, then a new license file is needed | An exact copy of a virtual machine with the same numbers also runs. On Kubernetes there is no machine code |
+| License sealed in the program | Signed for one installation and one computer (machine code), with an end date. After a move to another computer new analyses go on for 14 days, then a new license file is needed | An exact copy of a virtual machine with the same numbers also runs. On Kubernetes the machine code is a fingerprint of the cluster |
 | Clock check | Work of three or more days that lie in the future of the clock of the server stops new analyses until the clock is right. If the history itself is wrong: `license issue --accept-clock` | |
 | Trial and research marks | "Free trial, not for patients" or "Research use only" stands on every page of a report | 
 | Compiled program | `scripts/release/protect_code.py` turns it into machine code; the package has no source text of it. The build stops if any is left | A skilled person with much time can still change it |

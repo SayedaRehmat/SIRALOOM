@@ -253,6 +253,11 @@ Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure
 volume must be writable for the user with number 10001 (on NFS: `chown 10001:10001` on the server); if it is not, the pods
 say so in the log of the container `folders`.
 
+The license belongs to one cluster. Its machine code (`SIRALOOM_MACHINE` in the ConfigMap of the release) is a short fingerprint of
+the number that Kubernetes gave the cluster; nodes can be added or replaced without a new license. Tools that only render the chart,
+such as Argo CD, cannot read it: set `licensing.machineCode` there to the first twelve capital letters and digits of
+`printf 'siraloom %s' "$(kubectl get namespace kube-system -o jsonpath='{.metadata.uid}')" | sha256sum`, followed by `-0`.
+
 ## 10. Apptainer / Singularity installation (no Docker, no root)
 
 Use a normal account (a service account), not root. The commands are the same as with Docker:

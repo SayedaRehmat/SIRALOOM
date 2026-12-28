@@ -75,7 +75,7 @@ def test_staff_accounts_stop_at_the_limit_and_a_suspended_one_makes_room(local_c
 
     def accept(answer, name):
         return client.post("/api/v1/auth/local/invitations/accept", json={
-            "accepted_terms": "1.0", "token": answer.json()["invitation_token"], "email": f"{name}@lab.example", "password": STRONG, "display_name": name})
+            "accepted_terms": "1.1", "token": answer.json()["invitation_token"], "email": f"{name}@lab.example", "password": STRONG, "display_name": name})
 
     second = invite("second")
     assert second.status_code == 201
@@ -178,3 +178,13 @@ def test_a_trial_is_marked_on_every_page(monkeypatch, tmp_path):
     for edition, words in (("evaluation", "free trial for Example Hospital, not for patients"), ("research", "Research use only"), ("clinical", "licensed to Example Hospital · License")):
         _install(monkeypatch, tmp_path, edition=edition)
         assert words in platform_license.mark_text(platform_license.license_mark())
+
+
+def test_on_kubernetes_the_code_of_the_cluster_counts(monkeypatch, tmp_path):
+    _install(monkeypatch, tmp_path, machine="AAAAAAAAAAAA-0")
+    monkeypatch.setattr(settings, "siraloom_machine", "AAAAAAAAAAAA-0")
+    assert license_place.same_machine("AAAAAAAAAAAA-0", license_place.machine_code())
+    monkeypatch.setattr(settings, "siraloom_machine", "BBBBBBBBBBBB-0")
+    assert not license_place.same_machine("AAAAAAAAAAAA-0", license_place.machine_code())
+    monkeypatch.setattr(settings, "siraloom_machine", "")
+    assert license_place.machine_code() is None

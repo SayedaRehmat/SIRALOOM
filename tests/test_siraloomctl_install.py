@@ -260,7 +260,7 @@ def test_nothing_is_installed_before_the_license_agreement_is_accepted(tmp_path)
 def test_who_accepted_the_agreement_is_written_down(tmp_path):
     _install(tmp_path, tmp_path / "data", INSTALL_ACCEPTED_BY="Dana Director, Riverside")
     line = (tmp_path / "data/license/agreement-accepted.txt").read_text()
-    assert "accepted by Dana Director, Riverside" in line and "Version 1.0" in line and "SHA-256" in line
+    assert "accepted by Dana Director, Riverside" in line and "Version 1.1" in line and "SHA-256" in line
 
 
 def test_an_upgrade_asks_for_an_agreement_that_was_not_accepted_yet(tmp_path):

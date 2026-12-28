@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "date": "2026-12-28",
   "title": {
     "en": "SIRALOOM License Agreement and Terms of Use",
@@ -43,6 +43,26 @@
         {
           "en": "Without written permission you may not copy the software to other servers, give, rent or sell it or its download link to others, change it, remove or get around the license check or the license line, or try to work out its source code, except where the law gives you this right and it cannot be excluded.",
           "ar": "دون إذن كتابي لا يجوز نسخ البرنامج إلى خوادم أخرى، ولا إعطاؤه أو تأجيره أو بيعه أو مشاركة رابط تنزيله مع الآخرين، ولا تعديله، ولا إزالة فحص الرخصة أو سطر الرخصة أو الالتفاف عليهما، ولا محاولة استخراج شفرته المصدرية، إلا حيث يمنحك القانون هذا الحق ولا يمكن استبعاده."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Misuse of the license",
+        "ar": "إساءة استخدام الرخصة"
+      },
+      "body": [
+        {
+          "en": "It is a serious breach to run a copy on a second server or cluster, to copy a virtual machine and run both, to set the clock back, to change the records from which the analyses are counted, or to use a free trial again under another name.",
+          "ar": "تُعد مخالفةً جسيمة تشغيلُ نسخة على خادم أو عنقود ثانٍ، أو نسخُ جهاز افتراضي وتشغيلُ النسختين معًا، أو إرجاعُ الساعة إلى الوراء، أو تغييرُ السجلات التي تُحتسب منها التحاليل، أو استخدامُ التجربة المجانية مرة أخرى باسم آخر."
+        },
+        {
+          "en": "For use beyond the license, your laboratory pays the regular price for the whole time and amount of that use. SIRALOOM may also end the license, refuse new licenses and ask for further damages where the law allows it.",
+          "ar": "عن أي استخدام يتجاوز الرخصة يدفع مختبركم السعر المعتاد عن كامل مدة ذلك الاستخدام ومقداره. ويجوز لـ SIRALOOM أيضًا إنهاء الرخصة ورفض إصدار رخص جديدة والمطالبة بتعويضات أخرى حيث يسمح القانون بذلك."
+        },
+        {
+          "en": "Once a year, and before a renewal, SIRALOOM may ask your laboratory to confirm in writing the number of servers, staff accounts and analyses and the machine code. Patient data are never part of this.",
+          "ar": "مرة في السنة وقبل التجديد يجوز لـ SIRALOOM أن تطلب من مختبركم تأكيدًا كتابيًا لعدد الخوادم وحسابات الموظفين والتحاليل ورمز الجهاز. ولا تكون بيانات المرضى جزءًا من ذلك أبدًا."
         }
       ]
     },
@@ -151,6 +171,18 @@
         {
           "en": "As far as the law allows, your laboratory answers for claims of patients, doctors or authorities that come from its samples, its data, its decisions, its reports or a use against this agreement.",
           "ar": "وفي الحدود التي يسمح بها القانون يتحمل مختبركم المطالبات التي يقدمها المرضى أو الأطباء أو الجهات الرسمية والناشئة عن عيناته أو بياناته أو قراراته أو تقاريره أو عن استخدام مخالف لهذه الاتفاقية."
+        }
+      ]
+    },
+    {
+      "heading": {
+        "en": "Ownership and confidentiality",
+        "ar": "الملكية والسرية"
+      },
+      "body": [
+        {
+          "en": "SIRALOOM keeps all rights to the software, its name, its manuals and its design, which are protected by copyright. The software, the license file and the download link are confidential. Your laboratory protects them and tells SIRALOOM without delay when somebody else has received them.",
+          "ar": "تحتفظ SIRALOOM بجميع الحقوق في البرنامج واسمه وأدلته وتصميمه، وهي محمية بحقوق المؤلف. والبرنامج وملف الرخصة ورابط التنزيل سرية. ويحميها مختبركم ويُبلغ SIRALOOM دون تأخير إذا حصل عليها شخص آخر."
         }
       ]
     },

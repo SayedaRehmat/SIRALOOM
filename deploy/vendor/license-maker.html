@@ -29,7 +29,7 @@ code{display:block;background:#f4e9e2;padding:10px;border-radius:6px;overflow-wr
 <label>For how many months <small>(any number from 1 to 60)</small><input id="months" type="number" min="1" max="60" value="12"></label>
 <label>Name of the laboratory <small>(it is printed on every report)</small><input id="licensee" maxlength="160"></label>
 <label>Installation ID <small>(the laboratory sends it: ./siraloomctl installation-id)</small><input id="installation" maxlength="80"></label>
-<label>Machine code <small>(the same command shows it; the license then works only on that server; empty only for Kubernetes)</small><input id="machine" maxlength="40" placeholder="for example 1A2B3C4D5E6F-A1B2C3D4E5F6"></label>
+<label>Machine code <small>(the same command shows it; the license then works only on that server or Kubernetes cluster; leave it empty for versions before rc96)</small><input id="machine" maxlength="40" placeholder="for example 1A2B3C4D5E6F-A1B2C3D4E5F6"></label>
 <label>Kind of license<select id="edition"><option value="clinical">Clinical laboratory</option><option value="evaluation">Test period</option><option value="research">Research only</option><option value="enterprise">Several sites</option></select></label>
 <label>Valid for how many days<input id="days" type="number" min="1" max="3660" value="365"></label>
 <label>How many staff accounts <small>(empty = no limit)</small><input id="users" type="number" min="1" max="100000"></label>
