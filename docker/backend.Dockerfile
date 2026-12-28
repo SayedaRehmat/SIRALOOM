@@ -38,13 +38,19 @@ ADD --checksum=sha256:${MODULE_LOAD_SHA256} https://cpan.metacpan.org/authors/id
 ENV MAMBA_ROOT_PREFIX=/opt/conda
 USER root
 COPY ${VEP_LOCK_FILE} /tmp/vep-explicit.lock
-# Download helpers of packages that VEP brings along; SIRALOOM never starts them and they carry outdated Go libraries.
 RUN micromamba create --yes --prefix /opt/vep --file /tmp/vep-explicit.lock \
-    && rm -f /opt/vep/libexec/mafft/dash_client /opt/vep/bin/xtract.* /opt/vep/bin/rchive.* /opt/vep/bin/transmute.* \
     && tar -xzf /tmp/module-load.tar.gz -C /tmp \
     && cp "/tmp/Module-Load-${MODULE_LOAD_VERSION}/lib/Module/Load.pm" /opt/vep/lib/perl5/core_perl/Module/Load.pm \
     && test "$(/opt/vep/bin/perl -MModule::Load -e 'print $Module::Load::VERSION')" = "${MODULE_LOAD_VERSION}" \
     && micromamba clean --all --yes
+
+# VEP brings a compiler, a database server, Java and about thirty other programs along. Only what VEP itself uses goes into the package.
+FROM ${BCFTOOLS_BASE_IMAGE} AS vep-only
+COPY --from=bcftools /opt/conda /opt/conda
+COPY --from=vep /opt/vep /opt/vep
+COPY scripts/release/slim_vep.py /tmp/slim_vep.py
+RUN python /tmp/slim_vep.py /opt/vep /opt/conda \
+    && LD_LIBRARY_PATH=/opt/vep/lib /opt/vep/bin/perl -e 'use Bio::DB::HTS::Faidx; use Bio::DB::HTS::Tabix; use DBI; use JSON; use Set::IntervalTree;'
 
 # Where the program comes from: the source text (development), or the image that docker/code.Dockerfile made (a package).
 FROM scratch AS source
@@ -90,7 +96,7 @@ RUN test "$(uname -m)" = "x86_64" || { echo "This locked BCFtools runtime is qua
 ENV HOME=/home/siraloom SIRALOOM_CONFIG_ROOT=/app
 
 COPY --from=bcftools /opt/conda /opt/conda
-COPY --from=vep /opt/vep /opt/vep
+COPY --from=vep-only /opt/vep /opt/vep
 ARG VEP_VERSION
 # The wrapper gives VEP its own Perl and htslib regardless of the worker's PATH/LD_LIBRARY_PATH.
 RUN printf '#!/bin/sh\nPATH=/opt/vep/bin:/usr/bin:/bin LD_LIBRARY_PATH=/opt/vep/lib PERL5LIB= exec /opt/vep/bin/vep "$@"\n' > /usr/local/bin/vep \
@@ -101,6 +107,7 @@ ENV PATH="/opt/venv/bin:/opt/conda/bin:${PATH}" LD_LIBRARY_PATH="/opt/conda/lib"
 # Resolve the application dependency graph only from the committed uv lock.
 # The lock manager itself is pinned and removed from the final runtime image.
 COPY pyproject.toml uv.lock ./
+# Programs for disks, terminals and logins are removed as well: nothing here starts them.
 # Perl of the operating system is removed after the last installation, and its weaknesses go with it. VEP starts with "env perl":
 # that name now leads to the Perl that VEP brings along.
 RUN set -eux \
@@ -123,6 +130,8 @@ RUN set -eux \
     && python -c 'import os, ssl; p=ssl.get_default_verify_paths(); expected=os.environ["SSL_CERT_FILE"]; assert p.cafile == expected, f"Python TLS CA file is {p.cafile}, expected {expected}"; assert os.path.isdir(os.environ["SSL_CERT_DIR"])' \
     && rm -rf /var/lib/apt/lists/* \
     && dpkg --purge --force-remove-essential --force-depends perl-base \
+    && dpkg --purge --force-all login mount util-linux bsdutils ncurses-bin libsmartcols1 liblastlog2-2 libmount1 libblkid1 libncursesw6 \
+    && python -c 'import readline, sqlite3, ssl, uuid' \
     && ln -s /opt/vep/bin/perl /usr/local/bin/perl \
     && python -c 'import hashlib, os, urllib.request; version=os.environ["UV_VERSION"]; expected=os.environ["UV_ARCHIVE_SHA256"]; url=f"https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-gnu.tar.gz"; data=urllib.request.urlopen(url, timeout=60).read(); actual=hashlib.sha256(data).hexdigest(); print("uv archive SHA-256:", actual); assert actual == expected, f"uv archive SHA-256 mismatch: {actual}"; open("/tmp/uv.tar.gz","wb").write(data)' \
     && tar -xzf /tmp/uv.tar.gz -C /tmp \

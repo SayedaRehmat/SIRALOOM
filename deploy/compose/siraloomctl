@@ -63,6 +63,10 @@ secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:
 uuid() { cat /proc/sys/kernel/random/uuid 2>/dev/null || python3 -c 'import uuid;print(uuid.uuid4())'; }
 
 preflight() {
+  # The images hold programs for this kind of processor only; on another one every service would stop with "exec format error".
+  local machine; machine="$(uname -m)"
+  [[ "$(uname -s)" == Linux && ( "$machine" == x86_64 || "$machine" == amd64 ) ]] ||
+    die "SIRALOOM needs a Linux server with a 64-bit Intel or AMD processor (x86_64). This one is: $(uname -s) $machine."
   if [[ "$ENGINE" == apptainer ]]; then
     { command -v apptainer || command -v singularity; } >/dev/null || die "Apptainer (or Singularity) is required."
     [[ "$(id -u)" != 0 ]] || die "With Apptainer, install as a normal user (a service account), not root."
@@ -88,6 +92,9 @@ parallel_analyses() {
 # short_jobs <processors> <memory GB>: checks of uploads, gene ranking, reports and reference data at the same time.
 # Gene ranking (Exomiser) may take 12 GB, so memory decides.
 short_jobs() { local by_cpu=$(( $1 / 4 )) by_mem=$(( $2 / 15 )); between $(( by_cpu < by_mem ? by_cpu : by_mem )) 2 6; }
+
+# The first address of this server. The program hostname is not part of every Linux (Fedora, SUSE and Amazon leave it out).
+own_address() { { hostname -I 2>/dev/null || ip -4 -o addr show scope global 2>/dev/null | awk '{sub("/.*", "", $4); print $4}'; } | awk 'NR == 1 {print $1}' || true; }
 
 NONINTERACTIVE="${SIRALOOM_NONINTERACTIVE:-0}"
 # ask <prompt> <default> [ENV_VAR]: unattended installs (SIRALOOM_NONINTERACTIVE=1) take ENV_VAR or the default.
@@ -121,7 +128,7 @@ cmd_install() {
   log "SIRALOOM installation"
   local data_dir site tls version registry identity
   data_dir=$(ask "Data directory (patient data, references, database)" "/srv/siraloom" INSTALL_DATA_DIR)
-  site=$(ask "Server address users will open (DNS name, or :443 for any address)" "$(hostname -f 2>/dev/null || hostname)" INSTALL_SITE_ADDRESS)
+  site=$(ask "Server address users will open (DNS name, or :443 for any address)" "$(hostname -f 2>/dev/null || uname -n)" INSTALL_SITE_ADDRESS)
   echo "TLS: 'internal' = installation CA for intranets; an email = automatic public certificate;"
   echo "     '/etc/siraloom/tls/cert.pem /etc/siraloom/tls/key.pem' = your hospital certificate."
   tls=$(ask "TLS mode" "internal" INSTALL_TLS)
@@ -138,7 +145,7 @@ cmd_install() {
   fi
 
   local scheme_host="${site%%,*}"   # the first of several names
-  [[ "$site" == :* ]] && scheme_host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  [[ "$site" == :* ]] && { scheme_host="$(own_address)"; scheme_host="${scheme_host:-$(uname -n)}"; }
   # Users type the port unless it is 443; without root (Apptainer) ports below 1024 are not available.
   local https_port="${INSTALL_HTTPS_PORT:-}" http_port="${INSTALL_HTTP_PORT:-}" port_lines=""
   if [[ "$ENGINE" == apptainer ]]; then https_port="${https_port:-8443}"; http_port="${http_port:-8080}"; fi
@@ -254,6 +261,11 @@ ENV
   mkdir -p "$data_dir"/{postgres,redis,artifacts,references,existing-references,lab-storage,resource-cache,scratch,beat,license,proxy/data,proxy/config,tls,backups}
   [[ "$ENGINE" == apptainer ]] || chown -R "$SERVICE_UID:$SERVICE_UID" "$data_dir"/{artifacts,resource-cache,scratch,beat} 2>/dev/null || warn "Could not chown data directories to UID $SERVICE_UID; run as root or fix permissions."
   chmod 700 "$data_dir"
+  # Red Hat and its relatives: where Docker works with SELinux, containers may open only folders that carry this mark.
+  if [[ "$ENGINE" != apptainer ]] && docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q selinux; then
+    log "SELinux is active: marking $data_dir for containers"
+    chcon -R -t container_file_t "$data_dir" || die "Could not mark $data_dir for SELinux. Run as root: chcon -R -t container_file_t $data_dir"
+  fi
 
   require_env
   if ! image_present "$SIRALOOM_REGISTRY/siraloom-api:$SIRALOOM_VERSION"; then

@@ -194,3 +194,55 @@ def test_a_wrong_license_never_replaces_the_one_in_use(tmp_path):
     refused = run("of another laboratory")
     assert refused.returncode != 0 and "the one before stays in use" in refused.stdout + refused.stderr
     assert (licenses / "license.json").read_text() == "good 1" and not (licenses / "new-license.json").exists()
+
+
+def _preflight(tmp_path, machine, system="Linux"):
+    """The real check of the machine, with programs that answer like another computer."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, text in {"uname": f'[ "$1" = -s ] && echo {system} || echo {machine}', "docker": "exit 0"}.items():
+        (bin_dir / name).write_text(f"#!/bin/sh\n{text}\n")
+        (bin_dir / name).chmod(0o755)
+    text = (ROOT / "deploy/compose/siraloomctl").read_text()
+    body = text[text.index("preflight() {"):text.index("# parallel_analyses")]
+    script = f'ENGINE=docker; die() {{ echo "$*"; exit 1; }}; warn() {{ :; }}\n{body}\npreflight'
+    return subprocess.run(["bash", "-c", script], env={"PATH": f"{bin_dir}:/usr/bin:/bin"}, capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("machine,system,accepted", [("x86_64", "Linux", True), ("aarch64", "Linux", False), ("x86_64", "Darwin", False)])
+def test_another_kind_of_processor_is_refused_with_a_clear_reason(tmp_path, machine, system, accepted):
+    result = _preflight(tmp_path, machine, system)
+    assert (result.returncode == 0) is accepted, result.stdout + result.stderr
+    assert accepted or f"{system} {machine}" in result.stdout
+
+
+def test_folders_are_marked_where_docker_works_with_selinux(tmp_path):
+    text = (ROOT / "deploy/compose/siraloomctl").read_text()
+    part = text[text.index("  if [[ \"$ENGINE\" != apptainer ]] && docker info --format"):text.index("  require_env\n  if ! image_present")]
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "chcon").write_text(f'#!/bin/sh\necho "$@" > {tmp_path}/marked\n')
+    for options, marked in (("[name=seccomp,profile=builtin name=cgroupns]", False), ("[name=seccomp name=selinux]", True)):
+        (bin_dir / "docker").write_text(f"#!/bin/sh\necho '{options}'\n")
+        for name in ("chcon", "docker"):
+            (bin_dir / name).chmod(0o755)
+        subprocess.run(["bash", "-c", f'ENGINE=docker data_dir=/srv/x; log() {{ :; }}; die() {{ exit 1; }}\n{part}'],
+                       env={"PATH": f"{bin_dir}:/usr/bin:/bin"}, check=True)
+        assert (tmp_path / "marked").exists() is marked
+    assert (tmp_path / "marked").read_text().split() == ["-R", "-t", "container_file_t", "/srv/x"]
+
+
+def test_a_linux_without_the_program_hostname_can_install(tmp_path):
+    text = (ROOT / "deploy/compose/siraloomctl").read_text()
+    line = next(x for x in text.splitlines() if x.startswith("own_address()"))
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("awk", "uname"):
+        (bin_dir / name).symlink_to(shutil.which(name))
+    (bin_dir / "ip").write_text("#!/bin/sh\necho '2: eth0    inet 10.1.2.3/24 brd 10.1.2.255 scope global eth0'\n")
+    (bin_dir / "ip").chmod(0o755)
+    script = f'set -euo pipefail\n{line}\necho "$(own_address)"; rm {bin_dir}/ip; echo "[$(own_address)]"; echo "$(hostname -f 2>/dev/null || uname -n)"'
+    script = script.replace(f"rm {bin_dir}/ip", f"/bin/rm {bin_dir}/ip")
+    result = subprocess.run([shutil.which("bash"), "-c", script], env={"PATH": str(bin_dir)}, capture_output=True, text=True)
+    lines = result.stdout.splitlines()
+    assert lines[:2] == ["10.1.2.3", "[]"] and lines[2], result.stdout + result.stderr

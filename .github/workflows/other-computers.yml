@@ -1,0 +1,98 @@
+name: SIRALOOM on other computers
+
+# The package installed the way a customer does on other kinds of Linux, refused on an ARM server, and inside Windows Server.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A version that is stored in a draft release
+        required: true
+  push:
+    paths: [.github/workflows/other-computers.yml, scripts/release/linux_kinds_test.sh, scripts/release/red_hat_server_test.sh]
+
+permissions:
+  contents: write   # a draft release is shown only to those who may write
+  actions: read
+
+env:
+  V: ${{ inputs.version || '1.0.0-rc94' }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  linux:
+    if: ${{ !contains(github.event.head_commit.message, '[only windows]') && !contains(github.event.head_commit.message, '[only red hat]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install on each kind of Linux
+        shell: bash
+        run: |
+          sudo bash scripts/release/free_disk.sh
+          python3 scripts/release/fetch_package.py "$V" "$RUNNER_TEMP"; cd "$RUNNER_TEMP/siraloom-$V"
+          cp "$GITHUB_WORKSPACE/deploy/compose/siraloomctl" ./siraloomctl   # the installer of this commit
+          sudo ./siraloomctl load "images/siraloom-images-$V.tar.gz"; rm -f images/*.gz
+          python3 "$GITHUB_WORKSPACE/scripts/release/smoke_vcf.py" > "$RUNNER_TEMP/smoke.vcf"
+          sudo bash "$GITHUB_WORKSPACE/scripts/release/linux_kinds_test.sh" "$PWD" "$RUNNER_TEMP/smoke.vcf"
+
+  red-hat:
+    if: ${{ !contains(github.event.head_commit.message, '[only windows]') && !contains(github.event.head_commit.message, '[only linux]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:   # Red Hat itself needs an account; these two are built from the same source
+        image:
+          - https://dl.rockylinux.org/pub/rocky/9/images/x86_64/Rocky-9-GenericCloud-Base.latest.x86_64.qcow2
+          - https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/AlmaLinux-10-GenericCloud-latest.x86_64.qcow2
+    steps:
+      - uses: actions/checkout@v4
+      - name: A whole server with SELinux and firewall
+        shell: bash
+        run: |
+          sudo bash scripts/release/free_disk.sh
+          sudo apt-get -qq update && sudo apt-get -qq install -y qemu-system-x86 qemu-utils cloud-image-utils > /dev/null
+          sudo chmod 666 /dev/kvm
+          gh release download "v$V" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP" --pattern "siraloom-$V.tar.gz"
+          bash scripts/release/red_hat_server_test.sh "$V" "$PWD" "$RUNNER_TEMP/siraloom-$V.tar.gz" "${{ matrix.image }}"
+
+  arm:
+    if: ${{ !contains(github.event.head_commit.message, '[only windows]') && !contains(github.event.head_commit.message, '[only red hat]') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The installer stops at once and says why
+        shell: bash
+        run: |
+          uname -m; cp deploy/compose/siraloomctl "$RUNNER_TEMP/"; cd "$RUNNER_TEMP"
+          if sudo ./siraloomctl install < /dev/null > answer 2>&1; then echo "it went on"; exit 1; fi
+          cat answer; grep -q "64-bit Intel or AMD processor" answer; ! test -e .env
+
+  windows:
+    if: ${{ !contains(github.event.head_commit.message, '[only linux]') && !contains(github.event.head_commit.message, '[only red hat]') }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - run: git config --global core.autocrlf false   # the scripts run in Linux: Windows must not change their line ends
+      - uses: actions/checkout@v4
+      - name: Fetch the package
+        shell: bash
+        run: mkdir -p /d/pkg && gh release download "v$V" --repo "$GITHUB_REPOSITORY" --dir /d/pkg --pattern "siraloom-$V.tar.gz*"
+      - name: Linux inside Windows
+        shell: pwsh
+        run: |
+          wsl --version
+          wsl --install -d Ubuntu-24.04 --no-launch --web-download
+          wsl -d Ubuntu-24.04 -u root -- uname -a
+          wsl -d Ubuntu-24.04 -u root -- bash -c "printf '[boot]\nsystemd=true\n' > /etc/wsl.conf"; wsl --shutdown
+      - name: Install SIRALOOM in it
+        shell: pwsh
+        run: |
+          $src = (wsl -d Ubuntu-24.04 -u root -- wslpath -a "$($env:GITHUB_WORKSPACE -replace '\\','/')").Trim()
+          wsl -d Ubuntu-24.04 -u root -- bash "$src/scripts/release/windows_linux_test.sh" "$env:V" "$src" /mnt/d/pkg
+      - name: The page opens in Windows itself
+        shell: pwsh
+        run: |
+          $answer = curl.exe -sk --retry 10 --retry-all-errors --retry-delay 3 https://localhost/api/v1/platform
+          $answer; if ($answer -notmatch 'SIRALOOM') { exit 1 }

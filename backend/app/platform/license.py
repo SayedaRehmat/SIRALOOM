@@ -59,6 +59,10 @@ class LicenseState:
     valid_until: str | None = None
     modules: tuple[str, ...] = field(default_factory=tuple)
     fingerprint: str | None = None
+    valid_from: str | None = None
+    # None: no limit. What they stop is in license_limits.py.
+    max_users: int | None = None
+    max_patients_per_year: int | None = None
 
     def allows_module(self, module_id: str) -> bool:
         return self.status == "VALID" and ("*" in self.modules or module_id in self.modules)
@@ -68,6 +72,7 @@ class LicenseState:
             "status": self.status, "detail": self.detail, "enforcement": self.enforcement,
             "license_id": self.license_id, "licensee": self.licensee, "edition": self.edition,
             "valid_until": self.valid_until, "modules": list(self.modules), "fingerprint": self.fingerprint,
+            "max_users": self.max_users, "max_patients_per_year": self.max_patients_per_year,
         }
 
 
@@ -110,6 +115,11 @@ def issue_license(private_key: Ed25519PrivateKey, payload: dict) -> dict:
     return {"payload": payload, "signature": sign_entitlement(private_key, payload)}
 
 
+def _limit(payload: dict, name: str) -> int | None:
+    value = payload.get(name)
+    return value if type(value) is int and value > 0 else None
+
+
 def evaluate_license(document: dict | None, *, public_key: str | None, installation_id: str | None,
                      enforcement: str, now: datetime | None = None) -> LicenseState:
     if document is None:
@@ -129,6 +139,8 @@ def evaluate_license(document: dict | None, *, public_key: str | None, installat
         enforcement=enforcement, license_id=payload.get("license_id"), licensee=payload.get("licensee"),
         edition=payload.get("edition"), valid_until=payload.get("valid_until"),
         modules=tuple(payload.get("modules") or ()), fingerprint=entitlement_fingerprint(payload, signature),
+        valid_from=payload.get("valid_from"), max_users=_limit(payload, "max_users"),
+        max_patients_per_year=_limit(payload, "max_patients_per_year"),
     )
     if str(payload.get("license_id")) in CANCELED_LICENSES:
         return LicenseState("INVALID", "SIRALOOM canceled this license", **common)

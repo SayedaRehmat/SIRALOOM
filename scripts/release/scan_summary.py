@@ -32,6 +32,9 @@ def main() -> int:
                     if severity == "Critical" and cve not in ACCEPTED:
                         waiting[key] = path.stem
         print(f"| {path.stem} | " + " | ".join(str(count[s]) for s in ORDER[:4]) + f" | {fixable['Critical']}, {fixable['High']} |")
+    distinct = {key[1] for key in listed}
+    print(f"\n{len(distinct)} different critical and high weaknesses. One weakness is listed for every program part that carries it. "
+          f"{sum(cve in ACCEPTED for cve in distinct)} were looked at one by one and cannot be used against SIRALOOM (last column).")
     print("\n## Critical and high\n\n| Severity | Number | Program | Version | Update | Image | Judgment |\n|---|---|---|---|---|---|---|")
     for key, images in sorted(listed.items(), key=lambda i: (ORDER.index(i[0][0]), i[0][4] == "none yet", i[0][2])):
         severity, cve, name, number, fix, _ = key
