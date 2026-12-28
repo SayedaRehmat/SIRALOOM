@@ -30,17 +30,17 @@ export function LicenseNotice({ active }: { active: boolean }) {
   return <p className="notice todo" role="status">{t(left > 0 ? "license.endsSoon" : "license.ended").replace("{date}", until.slice(0, 10))}</p>;
 }
 
-type Usage = { users?: { used: number; limit: number }; patients?: { used: number; limit: number; starts_again_on: string } };
+type Usage = { users?: { used: number; limit: number }; analyses?: { used: number; limit: number; until: string } };
 
 /** How much of a license with limits is used. A license without limits shows nothing. */
 export function LicenseUsage({ version }: { version: unknown }) {
   const { t } = useLanguage();
   const [usage, setUsage] = useState<Usage>({});
   useEffect(() => { apiJson("/platform/license").then(s => setUsage(s.usage ?? {})).catch(() => undefined); }, [version]);
-  if (!usage.users && !usage.patients) return null;
+  if (!usage.users && !usage.analyses) return null;
   const fill = (text: string, row: { used: number; limit: number }) => text.replace("{used}", String(row.used)).replace("{limit}", String(row.limit));
   return <div className="notice"><strong>{t("license.usage")}</strong>
     {usage.users && <p>{fill(t("license.users"), usage.users)}</p>}
-    {usage.patients && <p>{fill(t("license.patients"), usage.patients).replace("{date}", usage.patients.starts_again_on)}</p>}
+    {usage.analyses && <p>{fill(t("license.analyses"), usage.analyses).replace("{date}", usage.analyses.until)}</p>}
   </div>;
 }

@@ -22,7 +22,7 @@ for image in "${KINDS[@]}"; do
       { if command -v apt-get; then apt-get -qq update && apt-get -qq install -y curl python3 openssl iproute2 gawk;
         elif command -v zypper; then zypper -nq install curl python3 openssl iproute2 gawk gzip tar;
         else dnf -yq install --allowerasing curl python3 openssl iproute gawk gzip tar findutils procps-ng; fi; } > /tmp/tools.log 2>&1 || { tail -5 /tmp/tools.log; exit 9; }
-      SIRALOOM_NONINTERACTIVE=1 INSTALL_DATA_DIR='"$DATA"' INSTALL_SITE_ADDRESS=:443 INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local \
+      SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_DATA_DIR='"$DATA"' INSTALL_SITE_ADDRESS=:443 INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local \
         ./siraloomctl install < /dev/null > /tmp/install.log 2>&1 || { tail -25 /tmp/install.log; exit 1; }
       ./smoke-test.sh https://localhost '"$VCF"' | grep -v TOKEN
       ./siraloomctl doctor > /tmp/doctor.log 2>&1 || true   # without a license, which is right here, it reports that one point

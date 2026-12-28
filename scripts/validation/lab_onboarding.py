@@ -72,7 +72,7 @@ def people(api: Api) -> None:
     if platform.get("setup_required"):
         result = api.call("POST", "/auth/local/bootstrap", {
             "organization_name": "SIRALOOM Validation Laboratory", "email": PEOPLE["admin"][0],
-            "password": PASSWORD, "display_name": "Laboratory Administrator",
+            "password": PASSWORD, "display_name": "Laboratory Administrator", "accepted_terms": platform.get("terms_version"),
         })
         api.state["organization_id"] = result["organization_id"]
     api.login("admin")
@@ -84,7 +84,7 @@ def people(api: Api) -> None:
         if isinstance(invite, dict) and invite.get("invitation_token"):
             api.call("POST", "/auth/local/invitations/accept", {
                 "token": invite["invitation_token"], "email": email, "password": PASSWORD,
-                "display_name": role.title(),
+                "display_name": role.title(), "accepted_terms": platform.get("terms_version"),
             })
         api.login(role)
     api.save()

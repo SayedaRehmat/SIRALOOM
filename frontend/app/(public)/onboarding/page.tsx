@@ -4,6 +4,7 @@ import { refusalText } from "../../../lib/server-text";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, reload, sendEmailVerification, signOut, User } from "firebase/auth";
 import { Brand } from "../../../components/brand";
+import { LicenseConsent, TERMS_VERSION } from "../../../components/license-consent";
 import { firebaseAuth, firebaseConfigured } from "../../../lib/firebase";
 import { apiBase, resolveSessionDestination } from "../../../lib/session";
 import { useLanguage } from "../../../lib/i18n";
@@ -17,6 +18,7 @@ export default function Onboarding() {
   const [neutral, setNeutral] = useState(false);
   const [checking, setChecking] = useState(true);
   const [verified, setVerified] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
@@ -58,7 +60,7 @@ export default function Onboarding() {
     setBusy(true); setMessage("");
     try {
       const token = await sessionUser.getIdToken();
-      const response = await fetch(apiBase + "/auth/onboarding/organization", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ organization_name: name }) });
+      const response = await fetch(apiBase + "/auth/onboarding/organization", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ organization_name: name, accepted_terms: accepted ? TERMS_VERSION : undefined }) });
       if (response.ok) { window.location.assign("/app/dashboard"); return; }
       const responseBody = await response.json().catch(() => null);
       setMessage(responseBody?.detail ? refusalText(responseBody, response.status) : t("onboarding.createFailed"));
@@ -78,7 +80,7 @@ export default function Onboarding() {
       if (!refreshedUser.emailVerified) { setVerified(false); setMessage(t("onboarding.notVerified")); return; }
       const token = await refreshedUser.getIdToken(true);
       const endpoint = isTrial ? "/auth/onboarding/trial" : "/auth/onboarding/organization";
-      const body = isTrial ? JSON.stringify({ laboratory_name: name || undefined }) : JSON.stringify({ organization_name: name });
+      const body = JSON.stringify({ ...(isTrial ? { laboratory_name: name || undefined } : { organization_name: name }), accepted_terms: accepted ? TERMS_VERSION : undefined });
       const response = await fetch(apiBase + endpoint, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body });
       if (response.ok) { window.location.assign("/app/dashboard"); return; }
 
@@ -105,7 +107,7 @@ export default function Onboarding() {
       const refreshedUser = firebaseAuth?.currentUser;
       const isVerified = Boolean(refreshedUser?.emailVerified);
       setVerified(isVerified);
-      if (isVerified) await startWorkspace();
+      if (isVerified) { if (accepted) await startWorkspace(); }
       else setMessage(t("onboarding.notVerified"));
     } catch { setMessage(t("onboarding.verifyCheckFailed")); }
     finally { setBusy(false); }
@@ -166,7 +168,8 @@ export default function Onboarding() {
         <div className="configuration-notice"><strong>{user.displayName || user.email}</strong><br />{user.email}</div>
         {!isTrial && <label>{t("setup.organization")}<input value={name} onChange={e => setName(e.target.value)} disabled={busy} /></label>}
         {isTrial && <label>{t("onboarding.labName")} ({t("onboarding.optional")})<input value={name} onChange={e => setName(e.target.value)} disabled={busy} /></label>}
-        {!verified ? <><p>{t("onboarding.verifyBody")}</p><button className="button" onClick={refreshVerification} disabled={busy}>{busy ? t("onboarding.checking") : t("onboarding.verified")}</button><button type="button" className="text-button" onClick={() => void resendVerification()} disabled={busy}>{t("onboarding.resend")}</button></> : <button className="button" onClick={startWorkspace} disabled={busy}>{busy ? t("onboarding.creating") : isTrial ? t("onboarding.create") : t("onboarding.createOrg")}</button>}
+        <LicenseConsent accepted={accepted} onChange={setAccepted} laboratory />
+        {!verified ? <><p>{t("onboarding.verifyBody")}</p><button className="button" onClick={refreshVerification} disabled={busy}>{busy ? t("onboarding.checking") : t("onboarding.verified")}</button><button type="button" className="text-button" onClick={() => void resendVerification()} disabled={busy}>{t("onboarding.resend")}</button></> : <button className="button" onClick={startWorkspace} disabled={busy || !accepted}>{busy ? t("onboarding.creating") : isTrial ? t("onboarding.create") : t("onboarding.createOrg")}</button>}
         {message && <p className="form-message" role="status">{message}</p>}
         <button type="button" className="text-button" onClick={() => void leaveOnboarding()} disabled={busy}>{t("onboarding.signOut")}</button>
       </section>

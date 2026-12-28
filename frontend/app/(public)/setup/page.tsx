@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Brand } from "../../../components/brand";
 import { LanguageSwitcher } from "../../../components/language-switcher";
+import { LicenseConsent, TERMS_VERSION } from "../../../components/license-consent";
 import { loadPlatform, localBootstrap } from "../../../lib/auth-client";
 import { useLanguage } from "../../../lib/i18n";
 
@@ -17,6 +18,7 @@ export default function InstallationSetup() {
   const [confirm, setConfirm] = useState("");
   const [minLength, setMinLength] = useState(12);
   const [message, setMessage] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function InstallationSetup() {
     if (password !== confirm) { setMessage(t("setup.passwordMismatch")); return; }
     setBusy(true); setMessage("");
     try {
-      await localBootstrap({ organization_name: organization.trim(), email: email.trim(), password, display_name: displayName.trim() || undefined });
+      await localBootstrap({ organization_name: organization.trim(), email: email.trim(), password, display_name: displayName.trim() || undefined, accepted_terms: accepted ? TERMS_VERSION : undefined });
       window.location.assign("/app/dashboard");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("setup.failed"));
@@ -58,8 +60,9 @@ export default function InstallationSetup() {
         <label>{t("auth.password")}<input type="password" autoComplete="new-password" minLength={minLength} value={password} onChange={e => setPassword(e.target.value)} required /></label>
         <label>{t("setup.confirmPassword")}<input type="password" autoComplete="new-password" minLength={minLength} value={confirm} onChange={e => setConfirm(e.target.value)} required /></label>
         <p>{t("setup.passwordPolicy").replace("{n}", String(minLength))}</p>
+        <LicenseConsent accepted={accepted} onChange={setAccepted} laboratory />
         {message && <p className="form-message" role="status">{message}</p>}
-        <button className="button" disabled={busy}>{busy ? t("auth.working") : t("setup.create")}</button>
+        <button className="button" disabled={busy || !accepted}>{busy ? t("auth.working") : t("setup.create")}</button>
       </form>
     </main>
   );

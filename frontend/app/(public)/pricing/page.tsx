@@ -16,7 +16,7 @@ export default function Pricing() {
           monthly: "$249",
           annual: "$2,490",
           audience: "للمختبرات التشخيصية الصغيرة",
-          limits: ["مختبر واحد", "حتى 5 مستخدمين", "50 عينة تحليل شهرياً"],
+          limits: ["مختبر واحد", "حتى 5 مستخدمين", "50 تحليلاً شهرياً"],
           features: [
             "إدارة المؤسسة والمستخدمين والصلاحيات",
             "إنشاء الحالات وإدارة ملفات VCF",
@@ -33,7 +33,7 @@ export default function Pricing() {
           monthly: "$599",
           annual: "$5,990",
           audience: "للمختبرات التشخيصية النامية",
-          limits: ["مختبر واحد", "حتى 15 مستخدماً", "200 عينة تحليل شهرياً"],
+          limits: ["مختبر واحد", "حتى 15 مستخدماً", "200 تحليلاً شهرياً"],
           features: [
             "جميع مزايا الخطة الأساسية",
             "سير عمل قابل للتهيئة للمراجعة والاعتماد",
@@ -50,7 +50,7 @@ export default function Pricing() {
           monthly: "$1,199",
           annual: "$11,990",
           audience: "للمختبرات ذات أحجام العمل الكبيرة",
-          limits: ["مختبر واحد", "حتى 30 مستخدماً", "600 عينة تحليل شهرياً"],
+          limits: ["مختبر واحد", "حتى 30 مستخدماً", "600 تحليلاً شهرياً"],
           features: [
             "جميع مزايا الخطة الاحترافية",
             "إعدادات متقدمة لسير العمل",
@@ -67,7 +67,7 @@ export default function Pricing() {
           monthly: "$249",
           annual: "$2,490",
           audience: "For small diagnostic laboratories",
-          limits: ["1 laboratory", "Up to 5 users", "50 analysis samples/month"],
+          limits: ["1 laboratory", "Up to 5 users", "50 analyses/month"],
           features: [
             "Organization, user and access management",
             "Case creation and VCF case management",
@@ -84,7 +84,7 @@ export default function Pricing() {
           monthly: "$599",
           annual: "$5,990",
           audience: "For growing diagnostic laboratories",
-          limits: ["1 laboratory", "Up to 15 users", "200 analysis samples/month"],
+          limits: ["1 laboratory", "Up to 15 users", "200 analyses/month"],
           features: [
             "Everything in Essential",
             "Configurable review and approval workflows",
@@ -101,7 +101,7 @@ export default function Pricing() {
           monthly: "$1,199",
           annual: "$11,990",
           audience: "For higher-throughput laboratories",
-          limits: ["1 laboratory", "Up to 30 users", "600 analysis samples/month"],
+          limits: ["1 laboratory", "Up to 30 users", "600 analyses/month"],
           features: [
             "Everything in Professional",
             "Advanced workflow configuration",
@@ -130,10 +130,10 @@ export default function Pricing() {
         customerItems: ["الخوادم والمعالج والذاكرة وموارد الحوسبة", "التخزين والنسخ الاحتياطي", "نظام التشغيل وبيئة الحاويات والشبكة", "المراجع الجينومية وقواعد البيانات والتراخيص الخارجية المطلوبة"],
         vendor: "توفر SIRALOOM",
         vendorItems: ["ترخيص البرنامج ومكونات سير العمل المدعومة", "إدارة المؤسسات والمستخدمين والصلاحيات والحالات", "استقبال VCF وتفسير المتغيرات وإدارة الأدلة", "المراجعة البشرية والتقارير والاعتماد وسجلات التدقيق", "إدارة إعادة التحليل والتحديثات والدعم حسب الخطة"],
-        usage: "ما المقصود بعينة التحليل؟",
-        usageBody: "تُحتسب عينة تحليل واحدة لكل فرد يتم تحليل ملف VCF الخاص به. لذلك قد تستهلك حالة الثلاثي العائلي ثلاثة أرصدة عينات. إعادة تقييم الأدلة لحالة موجودة لا تُعد تلقائياً تحليلاً جديداً؛ أما إعادة تشغيل تحليل VCF من البداية فتستهلك رصيداً وفق سياسة الاستخدام.",
-        addOn: "العينات الإضافية",
-        addOnBody: "Essential: $3.50 للعينة · Professional: $2.50 للعينة · Advanced: $1.75 للعينة. تُحدد شروط شراء الأرصدة وصلاحيتها في اتفاقية الاشتراك.",
+        usage: "ما الذي يُحتسب تحليلاً؟",
+        usageBody: "كل تحليل يبدأ يُحتسب تحليلاً واحداً، بما في ذلك التحليل الثاني أو إعادة التحليل للمريض نفسه. والحالة العائلية التي تُحلَّل معاً تُحتسب تحليلاً واحداً. ولا يُحتسب التحليل الذي فشل أو مُنع أو أُلغي. ومع الدفع السنوي تحصل على تحاليل السنة كلها دفعة واحدة.",
+        addOn: "التحاليل الإضافية",
+        addOnBody: "Essential: $3.50 للتحليل · Professional: $2.50 للتحليل · Advanced: $1.75 للتحليل. تُحدد شروط شراء الأرصدة وصلاحيتها في اتفاقية الاشتراك.",
         implementation: "خدمات التنفيذ الاختيارية",
         implementationBody: "مساعدة التثبيت القياسي تبدأ من $750. التثبيت المتقدم والتهيئة يبدأان من $1,500. تنفيذ المؤسسات ومتعددة المواقع حسب عرض سعر.",
         exclusions: "غير مشمول في الاشتراك",
@@ -158,10 +158,10 @@ export default function Pricing() {
         customerItems: ["Servers, CPU, memory and compute capacity", "Storage and backups", "Operating system, container runtime and network", "Reference genomes, databases and required third-party licenses"],
         vendor: "SIRALOOM provides",
         vendorItems: ["Software license and supported workflow components", "Organization, user, access and case management", "VCF intake, variant interpretation and evidence management", "Human review, reports, sign-out and audit history", "Reanalysis lifecycle, software updates and plan-based support"],
-        usage: "What counts as an analysis sample?",
-        usageBody: "One analysis sample is one individual whose VCF is processed. A trio therefore uses three sample credits. Evidence reassessment on an existing case is not automatically a new analysis; rerunning a VCF analysis from the beginning consumes a credit under the usage policy.",
-        addOn: "Additional analysis samples",
-        addOnBody: "Essential: $3.50/sample · Professional: $2.50/sample · Advanced: $1.75/sample. Credit purchase and expiry terms are defined in the subscription agreement.",
+        usage: "What counts as an analysis?",
+        usageBody: "Every analysis that is started counts as one, also a second analysis or a reanalysis of the same patient. A family case that is analyzed together is one analysis. An analysis that failed, was blocked or was canceled is not counted. With annual billing you receive the analyses of the whole year at once.",
+        addOn: "Additional analyses",
+        addOnBody: "Essential: $3.50/analysis · Professional: $2.50/analysis · Advanced: $1.75/analysis. Credit purchase and expiry terms are defined in the subscription agreement.",
         implementation: "Optional implementation services",
         implementationBody: "Standard installation assistance from $750. Advanced installation and configuration from $1,500. Enterprise and multi-site implementation by quotation.",
         exclusions: "Not included in the subscription",
@@ -185,7 +185,8 @@ export default function Pricing() {
               <span className="num">00</span>
               <h3>{t("public.pricing.trialTitle")}</h3>
               <p className="price-aud">{t("public.pricing.trialBody")}</p>
-              <Link className="btn btn-quiet" href="/contact">{t("public.pricing.trialCta")}</Link>
+              <ul className="price-limits"><li>{t("get.trial")}</li></ul>
+              <Link className="btn btn-quiet" href="/get-siraloom">{t("public.pricing.trialCta")}</Link>
             </article>
             {plans.map((plan) => (
               <article className={plan.featured ? "price-card featured" : "price-card"} key={plan.number}>

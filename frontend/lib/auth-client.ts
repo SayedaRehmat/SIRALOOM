@@ -251,13 +251,13 @@ export async function localSignIn(email: string, password: string, code = "") {
   storeSession(result.access_token, result.expires_in, "local");
 }
 
-export async function localBootstrap(input: { organization_name: string; email: string; password: string; display_name?: string }) {
+export async function localBootstrap(input: { organization_name: string; email: string; password: string; display_name?: string; accepted_terms?: string }) {
   const result = await postJson("/auth/local/bootstrap", input);
   storeSession(result.access_token, result.expires_in, "local");
   return result;
 }
 
-export async function localAcceptInvitation(input: { token: string; email: string; password: string; display_name?: string }) {
+export async function localAcceptInvitation(input: { token: string; email: string; password: string; display_name?: string; accepted_terms?: string }) {
   const result = await postJson("/auth/local/invitations/accept", input);
   storeSession(result.access_token, result.expires_in, "local");
   return result;

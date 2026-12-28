@@ -14,7 +14,7 @@ import { identityProvider, loadPlatform, localSignIn, oidcSignIn, SecondStepNeed
 function WebsiteOnly() {
   const { t } = useLanguage();
   return <div className="auth-card"><h1>{t("website.signInTitle")}</h1><p>{t("website.signInBody")}</p>
-    <Link className="button primary" style={{ justifyContent: "center", textAlign: "center" }} href="/contact">{t("website.askTrial")}</Link></div>;
+    <Link className="button primary" style={{ justifyContent: "center", textAlign: "center" }} href="/get-siraloom">{t("website.askTrial")}</Link></div>;
 }
 
 export function AuthForm({ mode, trial = true }: { mode: "login" | "signup"; trial?: boolean }) {

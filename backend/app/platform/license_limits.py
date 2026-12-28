@@ -1,45 +1,28 @@
-"""What a license includes: staff accounts, and patients per license year. A license without a number has no limit.
+"""What a license includes: staff accounts, and analyses until its end date. A license without a number has no limit.
 
-A limit only stops something new. Nobody who has an account loses it, a patient who was analyzed once can be analyzed
-again at any time, and every case and report stays open.
+Every analysis that is started counts, also a second one or a reanalysis of the same patient; one without a result does not.
+A limit only stops something new: nobody who has an account loses it, and every case and report stays open.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.models import Analysis, OrganizationMembership
 from backend.app.infrastructure.db.organization_invitations import OrganizationInvitation
 from backend.app.platform.license import LicenseState, current_license_state
 
-LICENSE_YEAR = timedelta(days=365)
-NOT_COUNTED = ("FAILED", "BLOCKED", "CANCELED", "CANCELLED")   # an analysis without a result does not use up a patient
+NOT_COUNTED = ("FAILED", "BLOCKED", "CANCELED", "CANCELLED")
 
 
-def _aware(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-
-
-def license_year(state: LicenseState, now: datetime | None = None) -> tuple[datetime, datetime]:
-    """The year that is counted now: it begins on the first day of the license, not on January 1."""
-    start = _aware(datetime.fromisoformat(state.valid_from))
-    years = max(0, (_aware(now or datetime.now(timezone.utc)) - start) // LICENSE_YEAR)
-    return start + years * LICENSE_YEAR, start + (years + 1) * LICENSE_YEAR
-
-
-def _with_result():
-    return Analysis.status.not_in(NOT_COUNTED)
-
-
-def patients_used(db: Session, state: LicenseState, now: datetime | None = None) -> int:
-    """Cases that were analyzed for the first time in this license year."""
-    start, _ = license_year(state, now)
-    first = (select(Analysis.case_id).where(_with_result()).group_by(Analysis.case_id)
-             .having(func.min(Analysis.created_at) >= start).subquery())
-    return int(db.scalar(select(func.count()).select_from(first)) or 0)
+def analyses_used(db: Session, state: LicenseState) -> int:
+    start = datetime.fromisoformat(state.valid_from)
+    start = start if start.tzinfo else start.replace(tzinfo=timezone.utc)
+    return int(db.scalar(select(func.count(Analysis.id)).where(
+        Analysis.created_at >= start, Analysis.status.not_in(NOT_COUNTED))) or 0)
 
 
 def users_used(db: Session, *, invited: bool = False) -> int:
@@ -60,9 +43,8 @@ def license_usage(db: Session, state: LicenseState | None = None) -> dict:
         return out
     if state.max_users:
         out["users"] = {"used": users_used(db), "limit": state.max_users}
-    if state.max_patients_per_year and state.valid_from:
-        out["patients"] = {"used": patients_used(db, state), "limit": state.max_patients_per_year,
-                           "starts_again_on": license_year(state)[1].date().isoformat()}
+    if state.max_analyses and state.valid_from:
+        out["analyses"] = {"used": analyses_used(db, state), "limit": state.max_analyses, "until": str(state.valid_until)[:10]}
     return out
 
 
@@ -76,14 +58,13 @@ def require_room_for_user(db: Session, *, invited: bool = False) -> None:
             "Suspend an account or revoke an invitation that is not needed, or ask your SIRALOOM supplier for a larger license."))
 
 
-def require_room_for_patient(db: Session, case_id) -> None:
+def require_room_for_analysis(db: Session) -> None:
     state = current_license_state()
-    if state.enforcement != "enforce" or not state.max_patients_per_year or not state.valid_from:
+    if state.enforcement != "enforce" or not state.max_analyses or not state.valid_from:
         return
-    if db.scalar(select(Analysis.id).where(Analysis.case_id == case_id, _with_result()).limit(1)):
-        return   # the same patient again
-    if patients_used(db, state) >= state.max_patients_per_year:
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(73120492)"))   # two people who press Start together take turns
+    if analyses_used(db, state) >= state.max_analyses:
         raise HTTPException(status_code=402, detail=(
-            f"This SIRALOOM license includes {state.max_patients_per_year} patients per license year and all are used. "
-            f"The count starts again on {license_year(state)[1].date().isoformat()}. Patients analyzed before can be analyzed again, "
-            "and all cases and reports stay open. For more patients, ask your SIRALOOM supplier for a larger license."))
+            f"This SIRALOOM license includes {state.max_analyses} analyses and all are used. All cases and reports stay open. "
+            "To start new analyses, ask your SIRALOOM supplier for the next license."))

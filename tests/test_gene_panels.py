@@ -44,7 +44,7 @@ def client(monkeypatch):
     monkeypatch.setattr(settings, "organization_first_bootstrap_enabled", True)
     app.dependency_overrides[get_db] = override
     c = TestClient(app)
-    token = c.post("/api/v1/auth/local/bootstrap", json={"organization_name": "Panel Lab", "email": "d@lab.example", "password": "Panel-Passw0rd!"}).json()["access_token"]
+    token = c.post("/api/v1/auth/local/bootstrap", json={"accepted_terms": "1.0", "organization_name": "Panel Lab", "email": "d@lab.example", "password": "Panel-Passw0rd!"}).json()["access_token"]
     c.headers["Authorization"] = f"Bearer {token}"
     yield c
     app.dependency_overrides.pop(get_db, None)

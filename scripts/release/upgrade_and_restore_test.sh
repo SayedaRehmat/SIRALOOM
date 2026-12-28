@@ -8,7 +8,7 @@ if [ "$ENGINE" = docker ]; then ROOT=(sudo env SIRALOOM_ENGINE=docker); BASE=htt
 DATA="$HOME/up-data"; DATA2="$HOME/up-data2"
 api() { python3 "$HERE/patient_probe.py" "$1" "$BASE" "$WORK/patient.json"; }
 unpack() { python3 "$HERE/fetch_package.py" "$1" "$WORK"; }
-answers=(SIRALOOM_NONINTERACTIVE=1 INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local)
+answers=(SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_SITE_ADDRESS=localhost INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local)
 
 unpack "$OLD"; cd "siraloom-$OLD"
 "${ROOT[@]}" ./siraloomctl load "images/siraloom-images-$OLD.tar.gz" > /dev/null; rm "images/siraloom-images-$OLD.tar.gz"
@@ -19,7 +19,7 @@ unpack "$NEW"; cd "siraloom-$NEW"
 echo "== a second install over the same data must be refused"
 if "${ROOT[@]}" "${answers[@]}" INSTALL_DATA_DIR="$DATA" ./siraloomctl install < /dev/null; then echo "FAIL installed over a database"; exit 1; fi
 echo "== upgrade as in the guide"
-"${ROOT[@]}" ./siraloomctl upgrade-from "$WORK/siraloom-$OLD"
+"${ROOT[@]}" INSTALL_ACCEPT_LICENSE=yes ./siraloomctl upgrade-from "$WORK/siraloom-$OLD"
 curl -skf "$BASE/api/v1/platform" | grep -F "\"$NEW\""
 api check
 api rules

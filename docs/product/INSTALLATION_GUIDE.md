@@ -68,7 +68,7 @@ SIRALOOM other ports with `INSTALL_HTTPS_PORT=8443 INSTALL_HTTP_PORT=8080`.
 For an installation without questions, give the answers after `sudo` (not every system passes them on with `sudo -E`):
 
 ```bash
-sudo env SIRALOOM_NONINTERACTIVE=1 INSTALL_SITE_ADDRESS=siraloom.hospital.org INSTALL_DATA_DIR=/srv/siraloom INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local ./siraloomctl install
+sudo env SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_ACCEPTED_BY="your name, your laboratory" INSTALL_SITE_ADDRESS=siraloom.hospital.org INSTALL_DATA_DIR=/srv/siraloom INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local ./siraloomctl install
 ```
 
 The installer generates all secrets into `.env` (mode 600). It starts the

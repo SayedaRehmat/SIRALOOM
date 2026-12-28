@@ -62,7 +62,7 @@ class LicenseState:
     valid_from: str | None = None
     # None: no limit. What they stop is in license_limits.py.
     max_users: int | None = None
-    max_patients_per_year: int | None = None
+    max_analyses: int | None = None
 
     def allows_module(self, module_id: str) -> bool:
         return self.status == "VALID" and ("*" in self.modules or module_id in self.modules)
@@ -72,7 +72,7 @@ class LicenseState:
             "status": self.status, "detail": self.detail, "enforcement": self.enforcement,
             "license_id": self.license_id, "licensee": self.licensee, "edition": self.edition,
             "valid_until": self.valid_until, "modules": list(self.modules), "fingerprint": self.fingerprint,
-            "max_users": self.max_users, "max_patients_per_year": self.max_patients_per_year,
+            "max_users": self.max_users, "max_analyses": self.max_analyses,
         }
 
 
@@ -140,7 +140,7 @@ def evaluate_license(document: dict | None, *, public_key: str | None, installat
         edition=payload.get("edition"), valid_until=payload.get("valid_until"),
         modules=tuple(payload.get("modules") or ()), fingerprint=entitlement_fingerprint(payload, signature),
         valid_from=payload.get("valid_from"), max_users=_limit(payload, "max_users"),
-        max_patients_per_year=_limit(payload, "max_patients_per_year"),
+        max_analyses=_limit(payload, "max_analyses"),
     )
     if str(payload.get("license_id")) in CANCELED_LICENSES:
         return LicenseState("INVALID", "SIRALOOM canceled this license", **common)

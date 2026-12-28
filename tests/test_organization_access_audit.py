@@ -79,7 +79,7 @@ def test_invitation_and_membership_lifecycle_is_audited_in_transaction(monkeypat
             ),
         )
         accepted = auth_api.accept_organization_invitation(
-            payload=auth_api.InvitationAcceptance(token=token),
+            payload=auth_api.InvitationAcceptance(token=token, accepted_terms="1.0"),
             authorization="Bearer verified-test-token",
             db=db,
         )
@@ -95,6 +95,7 @@ def test_invitation_and_membership_lifecycle_is_audited_in_transaction(monkeypat
             for event in db.scalars(select(AuditEvent))
         }
         assert set(events) == {
+            "LICENSE_AGREEMENT_ACCEPTED",
             "ORGANIZATION_INVITATION_CREATED",
             "ORGANIZATION_INVITATION_ACCEPTED",
             "ORGANIZATION_MEMBERSHIP_UPDATED",
@@ -130,7 +131,7 @@ def test_self_onboarding_audits_organization_and_owner_provisioning(monkeypatch)
         )
 
         result = auth_api.create_first_organization(
-            payload=auth_api.OrganizationOnboarding(organization_name="Onboarded Lab"),
+            payload=auth_api.OrganizationOnboarding(organization_name="Onboarded Lab", accepted_terms="1.0"),
             authorization="Bearer verified-test-token",
             db=db,
         )
