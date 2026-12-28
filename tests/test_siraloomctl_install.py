@@ -230,3 +230,19 @@ def test_folders_are_marked_where_docker_works_with_selinux(tmp_path):
                        env={"PATH": f"{bin_dir}:/usr/bin:/bin"}, check=True)
         assert (tmp_path / "marked").exists() is marked
     assert (tmp_path / "marked").read_text().split() == ["-R", "-t", "container_file_t", "/srv/x"]
+
+
+def test_a_linux_without_the_program_hostname_can_install(tmp_path):
+    text = (ROOT / "deploy/compose/siraloomctl").read_text()
+    line = next(x for x in text.splitlines() if x.startswith("own_address()"))
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("awk", "uname"):
+        (bin_dir / name).symlink_to(shutil.which(name))
+    (bin_dir / "ip").write_text("#!/bin/sh\necho '2: eth0    inet 10.1.2.3/24 brd 10.1.2.255 scope global eth0'\n")
+    (bin_dir / "ip").chmod(0o755)
+    script = f'set -euo pipefail\n{line}\necho "$(own_address)"; rm {bin_dir}/ip; echo "[$(own_address)]"; echo "$(hostname -f 2>/dev/null || uname -n)"'
+    script = script.replace(f"rm {bin_dir}/ip", f"/bin/rm {bin_dir}/ip")
+    result = subprocess.run([shutil.which("bash"), "-c", script], env={"PATH": str(bin_dir)}, capture_output=True, text=True)
+    lines = result.stdout.splitlines()
+    assert lines[:2] == ["10.1.2.3", "[]"] and lines[2], result.stdout + result.stderr

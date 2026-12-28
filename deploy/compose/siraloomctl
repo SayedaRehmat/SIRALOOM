@@ -93,6 +93,9 @@ parallel_analyses() {
 # Gene ranking (Exomiser) may take 12 GB, so memory decides.
 short_jobs() { local by_cpu=$(( $1 / 4 )) by_mem=$(( $2 / 15 )); between $(( by_cpu < by_mem ? by_cpu : by_mem )) 2 6; }
 
+# The first address of this server. The program hostname is not part of every Linux (Fedora, SUSE and Amazon leave it out).
+own_address() { { hostname -I 2>/dev/null || ip -4 -o addr show scope global 2>/dev/null | awk '{sub("/.*", "", $4); print $4}'; } | awk 'NR == 1 {print $1}' || true; }
+
 NONINTERACTIVE="${SIRALOOM_NONINTERACTIVE:-0}"
 # ask <prompt> <default> [ENV_VAR]: unattended installs (SIRALOOM_NONINTERACTIVE=1) take ENV_VAR or the default.
 ask() {
@@ -125,7 +128,7 @@ cmd_install() {
   log "SIRALOOM installation"
   local data_dir site tls version registry identity
   data_dir=$(ask "Data directory (patient data, references, database)" "/srv/siraloom" INSTALL_DATA_DIR)
-  site=$(ask "Server address users will open (DNS name, or :443 for any address)" "$(hostname -f 2>/dev/null || hostname)" INSTALL_SITE_ADDRESS)
+  site=$(ask "Server address users will open (DNS name, or :443 for any address)" "$(hostname -f 2>/dev/null || uname -n)" INSTALL_SITE_ADDRESS)
   echo "TLS: 'internal' = installation CA for intranets; an email = automatic public certificate;"
   echo "     '/etc/siraloom/tls/cert.pem /etc/siraloom/tls/key.pem' = your hospital certificate."
   tls=$(ask "TLS mode" "internal" INSTALL_TLS)
@@ -142,7 +145,7 @@ cmd_install() {
   fi
 
   local scheme_host="${site%%,*}"   # the first of several names
-  [[ "$site" == :* ]] && scheme_host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  [[ "$site" == :* ]] && { scheme_host="$(own_address)"; scheme_host="${scheme_host:-$(uname -n)}"; }
   # Users type the port unless it is 443; without root (Apptainer) ports below 1024 are not available.
   local https_port="${INSTALL_HTTPS_PORT:-}" http_port="${INSTALL_HTTP_PORT:-}" port_lines=""
   if [[ "$ENGINE" == apptainer ]]; then https_port="${https_port:-8443}"; http_port="${http_port:-8080}"; fi

@@ -25,7 +25,8 @@ for image in "${KINDS[@]}"; do
       SIRALOOM_NONINTERACTIVE=1 INSTALL_DATA_DIR='"$DATA"' INSTALL_SITE_ADDRESS=:443 INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local \
         ./siraloomctl install < /dev/null > /tmp/install.log 2>&1 || { tail -25 /tmp/install.log; exit 1; }
       ./smoke-test.sh https://localhost '"$VCF"' | grep -v TOKEN
-      ./siraloomctl doctor > /tmp/doctor.log 2>&1 || { tail -15 /tmp/doctor.log; exit 1; }
+      ./siraloomctl doctor > /tmp/doctor.log 2>&1 || true   # without a license, which is right here, it reports that one point
+      [ "$(grep -c " FAIL " /tmp/doctor.log)" = 1 ] && grep -q "^license  *FAIL" /tmp/doctor.log || { tail -15 /tmp/doctor.log; exit 1; }
       ./siraloomctl backup > /tmp/backup.log 2>&1 || { tail -15 /tmp/backup.log; exit 1; }
       ls '"$DATA"'/backups/*/SHA256SUMS > /dev/null
       ./siraloomctl stop > /dev/null 2>&1'
