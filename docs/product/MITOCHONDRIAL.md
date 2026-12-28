@@ -39,6 +39,14 @@ The license must include the module `germline-mitochondrial-interpretation`.
 | PVS1 | strong; moderate when less than 10 % of the protein is lost | Abou Tayoun 2018, without decay of the RNA |
 | Criteria for and against together | uncertain until the reviewer settles it | SIRALOOM |
 
+## Checked against 602 mothers
+
+[`MITOCHONDRIA_MOTHERS_2026-12-28.md`](../validation/MITOCHONDRIA_MOTHERS_2026-12-28.md): the mitochondria come from the
+mother alone, so every variant a child carries must be in her. In 602 whole families **99.9% of the variants that all copies
+carry are in the mother** — the best number of the nine analyses. Of the variants that only some copies carry and are not in
+the mother, three quarters sit below the 10% floor, which is where the default stands. The level moved by more than ten
+points between mother and child in 446 cases, so a report must give the child's own level.
+
 ## Limits
 
 - **Large deletions** (Kearns-Sayre, Pearson, CPEO) are not read. The report says so.

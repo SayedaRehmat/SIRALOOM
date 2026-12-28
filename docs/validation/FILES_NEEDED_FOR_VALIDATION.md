@@ -38,6 +38,11 @@ Proves: your caller's file is read, the points of ACMG/ClinGen come out as your 
 | Patients with a known mitochondrial variant, with a measured heteroplasmy | **10**, among them 2 below 20% | Your archive |
 | A sample measured twice (same DNA, two runs) | 1 pair | Your laboratory |
 
+**Free, and you already own it:** `scripts/validation/mito_mothers.py` checks a child's variants against the mother's,
+because mitochondria come from her alone. On 602 public families 99.9% of the full-level variants are in the mother, and
+three quarters of the low-level ones that are not sit below the 10% floor
+([`MITOCHONDRIA_MOTHERS_2026-12-28.md`](MITOCHONDRIA_MOTHERS_2026-12-28.md)).
+
 Proves: the level is read correctly and the lowest level you validated is kept. Large deletions of mitochondrial DNA are **not**
 interpreted; say so in your report.
 
