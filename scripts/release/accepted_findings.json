@@ -1,4 +1,20 @@
 {
-  "CVE-2026-137940": "Pillow, ImageMath: SIRALOOM never calls ImageMath and takes no images from users; it only makes PDF pages with this library. No update exists yet.",
-  "GHSA-rr9w-vmjp-9cg9": "The same finding as CVE-2026-137940."
+ "CVE-2026-137940": "Pillow, ImageMath: SIRALOOM never calls ImageMath and takes no images from users; it only makes PDF pages with this library. No update exists yet.",
+ "GHSA-rr9w-vmjp-9cg9": "The same finding as CVE-2026-137940.",
+ "CVE-2026-55200": "A library for SSH connections that comes with the download library of BCFtools. SIRALOOM opens no SSH connection.",
+ "CVE-2026-55199": "A library for SSH connections that comes with the download library of BCFtools. SIRALOOM opens no SSH connection.",
+ "CVE-2026-7598": "A library for SSH connections that comes with the download library of BCFtools. SIRALOOM opens no SSH connection.",
+ "CVE-2026-66032": "A library for SSH connections that comes with the download library of BCFtools. SIRALOOM opens no SSH connection.",
+ "CVE-2026-66033": "A library for SSH connections that comes with the download library of BCFtools. SIRALOOM opens no SSH connection.",
+ "CVE-2026-66034": "A library for SSH connections that comes with the download library of BCFtools. SIRALOOM opens no SSH connection.",
+ "CVE-2026-66035": "A library for SSH connections that comes with the download library of BCFtools. SIRALOOM opens no SSH connection.",
+ "CVE-2026-58050": "A library for SSH connections that comes with the download library of BCFtools. SIRALOOM opens no SSH connection.",
+ "CVE-2026-58051": "A library for SSH connections that comes with the download library of BCFtools. SIRALOOM opens no SSH connection.",
+ "CVE-2023-31484": "Perl inside Ensembl VEP. It concerns downloads from websites; VEP is always started with --offline.",
+ "CVE-2023-31486": "Perl inside Ensembl VEP. It concerns downloads from websites; VEP is always started with --offline.",
+ "CVE-2022-48522": "Perl inside Ensembl VEP. It needs a search pattern or template made by an attacker; the patterns are fixed in VEP, and a patient's file is only read as data. Ensembl VEP still requires this version of Perl.",
+ "CVE-2023-47038": "Perl inside Ensembl VEP. It needs a search pattern or template made by an attacker; the patterns are fixed in VEP, and a patient's file is only read as data. Ensembl VEP still requires this version of Perl.",
+ "CVE-2026-13221": "Perl inside Ensembl VEP. It needs a search pattern or template made by an attacker; the patterns are fixed in VEP, and a patient's file is only read as data. Ensembl VEP still requires this version of Perl.",
+ "CVE-2026-57432": "Perl inside Ensembl VEP. It needs a search pattern or template made by an attacker; the patterns are fixed in VEP, and a patient's file is only read as data. Ensembl VEP still requires this version of Perl.",
+ "CVE-2007-3149": "Concerns the program sudo, which is not in the package."
 }

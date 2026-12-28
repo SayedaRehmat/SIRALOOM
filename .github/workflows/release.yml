@@ -156,6 +156,13 @@ jobs:
               -o "json=/out/$name.scan" -o "cyclonedx-json=/out/$name.cdx.json" < /dev/null
             sudo mv "$RUNNER_TEMP/inventory/$name.scan" "$RUNNER_TEMP/scan/$name.json"
           done < "$RUNNER_TEMP/images"
+          # In an image the scanner does not look into conda folders, where the scientific programs are: they are scanned as folders.
+          docker create --name tools "siraloom/siraloom-worker:$V"; mkdir -p "$RUNNER_TEMP/tools"
+          docker cp tools:/opt/conda "$RUNNER_TEMP/tools/conda"; docker cp tools:/opt/vep "$RUNNER_TEMP/tools/vep"; docker rm tools
+          docker run --rm -v "$RUNNER_TEMP/tools:/tools:ro" -v "$RUNNER_TEMP/db:/db" -v "$RUNNER_TEMP/inventory:/out" -e GRYPE_DB_CACHE_DIR=/db \
+            anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 dir:/tools -q \
+            -o "json=/out/scientific_programs.scan" -o "cyclonedx-json=/out/scientific_programs.cdx.json"
+          sudo mv "$RUNNER_TEMP/inventory/scientific_programs.scan" "$RUNNER_TEMP/scan/scientific_programs.json"
           status=0; python3 "$GITHUB_WORKSPACE/scripts/release/scan_summary.py" "$RUNNER_TEMP/scan" "$V" > "$RUNNER_TEMP/scan/SECURITY_SCAN.md" || status=$?
           python3 "$GITHUB_WORKSPACE/scripts/release/perl_weaknesses.py" "siraloom/siraloom-worker:$V" >> "$RUNNER_TEMP/scan/SECURITY_SCAN.md"
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/scan/SECURITY_SCAN.md"
