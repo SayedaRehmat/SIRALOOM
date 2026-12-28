@@ -24,6 +24,7 @@ identity:
 
 licensing:
   installationId: ""            # leave empty to generate once
+  machineCode: ""               # leave empty: read from the cluster (only needed for tools that cannot ask it, such as Argo CD)
   existingLicenseSecret: ""     # Secret with key license.json (create after activation)
 
 policy:

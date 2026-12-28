@@ -1,4 +1,4 @@
-Version 1.0, 2026-12-28
+Version 1.1, 2026-12-28
 
 SIRALOOM License Agreement and Terms of Use
 ===========================================
@@ -24,31 +24,49 @@ or its download link to others, change it, remove or get around the license chec
 line, or try to work out its source code, except where the law gives you this right and it
 cannot be excluded.
 
-4. How analyses are counted
+4. Misuse of the license
+It is a serious breach to run a copy on a second server or cluster, to copy a virtual machine
+and run both, to set the clock back, to change the records from which the analyses are counted,
+or to use a free trial again under another name.
+
+For use beyond the license, your laboratory pays the regular price for the whole time and amount
+of that use. SIRALOOM may also end the license, refuse new licenses and ask for further damages
+where the law allows it.
+
+Once a year, and before a renewal, SIRALOOM may ask your laboratory to confirm in writing the
+number of servers, staff accounts and analyses and the machine code. Patient data are never part
+of this.
+
+5. How analyses are counted
 Every analysis that is started counts as one, also a second analysis or a reanalysis of the same
 patient. A family case that is analyzed together is one analysis. An analysis that failed, was
 blocked or was canceled is not counted.
 
-5. Free trial
+6. Free trial
 A free trial lasts 7 days from the day the trial license is made and includes 10 analyses,
 unless the trial license says otherwise. Each laboratory may have one trial. It is for
 evaluation only and not for decisions about patients. It ends by itself and nothing is charged.
 To start new analyses after it, a paid license is needed.
 
-6. Payment and end of the license
+7. Payment and end of the license
 The price is in your written offer or invoice. SIRALOOM sends the license file after the
 payment. A license does not renew by itself and nothing is charged automatically. The SIRALOOM
 Refund Policy applies. When the license ends or its analyses are used, new analyses and
 reanalyses cannot start. Your cases, reviews and reports stay open.
 
-7. Professional responsibility
+Your laboratory may end its license at any time with the command that removes it. When a license
+ends early, for whichever reason, your laboratory removes it within 7 days and sends SIRALOOM
+the removal code that the command shows. Until the code is received, the license counts as in
+use.
+
+8. Professional responsibility
 SIRALOOM supports the work of qualified laboratory professionals. It does not make a diagnosis
 and does not replace professional judgment. It is not approved as a medical device by any
 authority unless SIRALOOM states this in writing. Before you use it for patients, your
 laboratory must validate it with its own samples and follow the laws and standards that apply to
 you. A qualified person must check every result and approve every report.
 
-8. Your data stays with you
+9. Your data stays with you
 The software runs on your own server. SIRALOOM has no access to your server, accounts, files,
 patients or reports, and the software does not send SIRALOOM any data about them. All of it
 belongs to your laboratory.
@@ -63,19 +81,19 @@ download reference data or to look up publications, the software contacts those 
 directly. It sends them search words such as the name of a variant or gene, never the identity
 of a patient.
 
-9. Data and programs of others
+10. Data and programs of others
 Reference data and some programs come from others and keep their own licenses. Some sources, for
 example OMIM, HGMD, CADD or SpliceAI, need a license of their own for commercial use. Your
 laboratory is responsible for having it. The programs in the package are listed in
 THIRD_PARTY_NOTICES.md.
 
-10. What SIRALOOM promises you
+11. What SIRALOOM promises you
 During the license you receive the updates and support by email. The software has no hidden
 access for SIRALOOM. If SIRALOOM learns of a fault that can lead to a wrong result, it informs
 the laboratories concerned and works on a correction. The end of a license never closes your
 existing cases and reports.
 
-11. Warranty and liability
+12. Warranty and liability
 As far as the law allows, SIRALOOM is provided as it is, without a promise that it is free of
 errors or fits a particular purpose. As far as the law allows, SIRALOOM is not liable for
 indirect damage, lost profit or lost data, and its total liability is limited to the amount you
@@ -86,14 +104,20 @@ As far as the law allows, your laboratory answers for claims of patients, doctor
 that come from its samples, its data, its decisions, its reports or a use against this
 agreement.
 
-12. Breach, changes and law
+13. Ownership and confidentiality
+SIRALOOM keeps all rights to the software, its name, its manuals and its design, which are
+protected by copyright. The software, the license file and the download link are confidential.
+Your laboratory protects them and tells SIRALOOM without delay when somebody else has received
+them.
+
+14. Breach, changes and law
 If you seriously break this agreement, SIRALOOM may end the license and you must delete the
 software; you keep your records and reports. A new version of this agreement applies only after
 you accept it. The law of Pakistan applies, together with the mandatory law of your country. If
 the languages differ, the English text applies. A signed written contract between us comes
 before this text.
 
-13. Contact
+15. Contact
 siralooms@gmail.com
 
 
@@ -118,29 +142,45 @@ siralooms@gmail.com
 تنزيله مع الآخرين، ولا تعديله، ولا إزالة فحص الرخصة أو سطر الرخصة أو الالتفاف عليهما، ولا محاولة
 استخراج شفرته المصدرية، إلا حيث يمنحك القانون هذا الحق ولا يمكن استبعاده.
 
-4. كيف تُحتسب التحاليل
+4. إساءة استخدام الرخصة
+تُعد مخالفةً جسيمة تشغيلُ نسخة على خادم أو عنقود ثانٍ، أو نسخُ جهاز افتراضي وتشغيلُ النسختين
+معًا، أو إرجاعُ الساعة إلى الوراء، أو تغييرُ السجلات التي تُحتسب منها التحاليل، أو استخدامُ
+التجربة المجانية مرة أخرى باسم آخر.
+
+عن أي استخدام يتجاوز الرخصة يدفع مختبركم السعر المعتاد عن كامل مدة ذلك الاستخدام ومقداره. ويجوز
+لـ SIRALOOM أيضًا إنهاء الرخصة ورفض إصدار رخص جديدة والمطالبة بتعويضات أخرى حيث يسمح القانون
+بذلك.
+
+مرة في السنة وقبل التجديد يجوز لـ SIRALOOM أن تطلب من مختبركم تأكيدًا كتابيًا لعدد الخوادم
+وحسابات الموظفين والتحاليل ورمز الجهاز. ولا تكون بيانات المرضى جزءًا من ذلك أبدًا.
+
+5. كيف تُحتسب التحاليل
 كل تحليل يبدأ يُحتسب تحليلًا واحدًا، بما في ذلك التحليل الثاني أو إعادة التحليل للمريض نفسه.
 والحالة العائلية التي تُحلَّل معًا تُحتسب تحليلًا واحدًا. ولا يُحتسب التحليل الذي فشل أو مُنع أو
 أُلغي.
 
-5. التجربة المجانية
+6. التجربة المجانية
 تستمر التجربة المجانية 7 أيام من يوم إصدار رخصة التجربة وتشمل 10 تحاليل، ما لم تنص رخصة التجربة
 على غير ذلك. ولكل مختبر تجربة واحدة. وهي للتقييم فقط وليست لاتخاذ قرارات تخص المرضى. وتنتهي
 تلقائيًا دون أي رسوم. ولبدء تحاليل جديدة بعدها يلزم ترخيص مدفوع.
 
-6. الدفع وانتهاء الرخصة
+7. الدفع وانتهاء الرخصة
 السعر مذكور في العرض المكتوب أو الفاتورة. وترسل SIRALOOM ملف الرخصة بعد الدفع. ولا تتجدد الرخصة
 تلقائيًا ولا يُخصم أي مبلغ تلقائيًا. وتسري سياسة الاسترداد لدى SIRALOOM. وعند انتهاء الرخصة أو
 استخدام كل تحاليلها لا يمكن بدء تحاليل جديدة أو إعادة تحليل. وتبقى حالاتكم ومراجعاتكم وتقاريركم
 متاحة.
 
-7. المسؤولية المهنية
+يجوز لمختبركم إنهاء رخصته في أي وقت بالأمر الذي يزيلها. وعندما تنتهي رخصة قبل موعدها لأي سبب
+كان، يزيلها مختبركم خلال 7 أيام ويرسل إلى SIRALOOM رمز الإزالة الذي يعرضه الأمر. وتُعد الرخصة
+قيد الاستخدام إلى أن يُستلم الرمز.
+
+8. المسؤولية المهنية
 يدعم SIRALOOM عمل المختصين المؤهلين في المختبر. وهو لا يضع تشخيصًا ولا يحل محل الحكم المهني.
 وليس معتمدًا جهازًا طبيًا من أي جهة ما لم تذكر SIRALOOM ذلك كتابةً. قبل استخدامه للمرضى يجب أن
 يتحقق مختبركم من صلاحيته بعيناته الخاصة وأن يلتزم بالقوانين والمعايير التي تسري عليه. ويجب أن
 يراجع شخص مؤهل كل نتيجة وأن يعتمد كل تقرير.
 
-8. بياناتكم تبقى لديكم
+9. بياناتكم تبقى لديكم
 يعمل البرنامج على خادمكم الخاص. وليس لدى SIRALOOM أي وصول إلى خادمكم أو حساباتكم أو ملفاتكم أو
 مرضاكم أو تقاريركم، ولا يرسل البرنامج إلى SIRALOOM أي بيانات عنها. وكل ذلك ملك لمختبركم.
 
@@ -152,18 +192,18 @@ siralooms@gmail.com
 المنشورات، يتصل البرنامج بهذه المصادر مباشرة. ويرسل إليها كلمات بحث مثل اسم متغير أو جين، ولا
 يرسل هوية أي مريض.
 
-9. بيانات وبرامج الآخرين
+10. بيانات وبرامج الآخرين
 تأتي البيانات المرجعية وبعض البرامج من جهات أخرى وتحتفظ برخصها الخاصة. وتحتاج بعض المصادر، مثل
 OMIM أو HGMD أو CADD أو SpliceAI، إلى رخصة خاصة بها للاستخدام التجاري. ومختبركم مسؤول عن الحصول
 عليها. وبرامج الحزمة مذكورة في الملف THIRD_PARTY_NOTICES.md.
 
-10. بماذا تتعهد SIRALOOM لكم
+11. بماذا تتعهد SIRALOOM لكم
 خلال مدة الرخصة تحصلون على التحديثات والدعم عبر البريد الإلكتروني. ولا يحتوي البرنامج على أي
 وصول خفي لصالح SIRALOOM. وإذا علمت SIRALOOM بخطأ قد يؤدي إلى نتيجة غير صحيحة فإنها تُبلغ
 المختبرات المعنية وتعمل على تصحيحه. ولا يؤدي انتهاء الرخصة أبدًا إلى إغلاق حالاتكم وتقاريركم
 الموجودة.
 
-11. الضمان والمسؤولية القانونية
+12. الضمان والمسؤولية القانونية
 في الحدود التي يسمح بها القانون يُقدَّم SIRALOOM كما هو، دون تعهد بخلوّه من الأخطاء أو بملاءمته
 لغرض معين. وفي الحدود التي يسمح بها القانون لا تتحمل SIRALOOM المسؤولية عن الأضرار غير المباشرة
 أو الأرباح الفائتة أو البيانات المفقودة، وتقتصر مسؤوليتها الإجمالية على المبلغ الذي دفعتموه
@@ -173,11 +213,15 @@ OMIM أو HGMD أو CADD أو SpliceAI، إلى رخصة خاصة بها للا�
 وفي الحدود التي يسمح بها القانون يتحمل مختبركم المطالبات التي يقدمها المرضى أو الأطباء أو الجهات
 الرسمية والناشئة عن عيناته أو بياناته أو قراراته أو تقاريره أو عن استخدام مخالف لهذه الاتفاقية.
 
-12. المخالفة والتغييرات والقانون
+13. الملكية والسرية
+تحتفظ SIRALOOM بجميع الحقوق في البرنامج واسمه وأدلته وتصميمه، وهي محمية بحقوق المؤلف. والبرنامج
+وملف الرخصة ورابط التنزيل سرية. ويحميها مختبركم ويُبلغ SIRALOOM دون تأخير إذا حصل عليها شخص آخر.
+
+14. المخالفة والتغييرات والقانون
 إذا خالفتم هذه الاتفاقية مخالفة جسيمة يجوز لـ SIRALOOM إنهاء الرخصة ويجب عليكم حذف البرنامج،
 وتحتفظون بسجلاتكم وتقاريركم. ولا تسري نسخة جديدة من هذه الاتفاقية إلا بعد قبولكم لها. ويسري
 قانون باكستان مع القواعد الإلزامية في بلدكم. وعند اختلاف اللغتين يُعتمد النص الإنجليزي. وإذا
 وُجد عقد مكتوب موقّع بيننا فإنه يقدَّم على هذا النص.
 
-13. التواصل
+15. التواصل
 siralooms@gmail.com

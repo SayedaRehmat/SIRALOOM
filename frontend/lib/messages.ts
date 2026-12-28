@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "license.trial"
   | "get.custom"
   | "get.wish"
   | "get.wishExample"
@@ -2827,6 +2828,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "license.trial": "Free trial, not for patients:",
     "get.custom": "Custom plan: your own accounts, analyses and months",
     "get.wish": "What do you need?",
     "get.wishExample": "for example 3 accounts, 20 analyses a month, 4 months",
@@ -5424,6 +5426,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "license.trial": "تجربة مجانية، ليست للمرضى:",
     "get.custom": "خطة مخصصة: عدد الحسابات والتحاليل والأشهر الذي تختارونه",
     "get.wish": "ماذا تحتاجون؟",
     "get.wishExample": "مثلًا 3 حسابات، 20 تحليلًا في الشهر، 4 أشهر",

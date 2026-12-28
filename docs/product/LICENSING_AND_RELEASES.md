@@ -23,14 +23,14 @@ uv run siraloom license keygen --private-key-out ~/siraloom-license-signing.key
 
 ## Issue a license
 
-1. The customer sends their Installation ID (`./siraloomctl installation-id`).
+1. The customer sends the Installation ID and the machine code; `./siraloomctl installation-id` shows both.
 2. Issue a license file:
 
    ```bash
    uv run siraloom license issue \
      --private-key ~/siraloom-license-signing.key \
      --licensee "Example University Hospital — Genomics Laboratory" \
-     --installation-id <customer installation id> \
+     --installation-id <customer installation id> --machine <machine code> \
      --edition clinical \
      --modules germline-variant-interpretation \
      --days 365 --max-users 5 --max-analyses 600 \
@@ -67,7 +67,7 @@ SIRALOOM runs on the customer's own server, often without internet, so nobody ca
 | The customer does not pay for the next year | Do not send a new license file | On the end date in the license. No new analysis starts; records stay readable |
 | You are not sure about a customer | Give short licenses (`--days 90`) and send a new file after each payment | At the end of each period |
 | You must cancel before the end date | Write the license number in `deploy/vendor/canceled-licenses.txt` and build a release | When the customer installs that release. Until then the old version runs to its end date |
-| The customer cancels | They run `./siraloomctl license remove` | At once |
+| The customer cancels | They run `./siraloomctl license remove` and send the removal code. Check it in part 4 of the license maker, with your copy of the license file | At once; the same license cannot be installed there again |
 
 The contract must say what happens after a cancellation (payment back, deletion of the program, how long records are kept).
 
@@ -76,7 +76,9 @@ The contract must say what happens after a cancellation (payment back, deletion 
 | Protection | How it works | What it does not do |
 |---|---|---|
 | Private repository | Only the owner and invited people see the source text | |
-| License sealed in the program | Signed for one installation, with an end date | An exact copy of a whole server, with its license, also runs |
+| License sealed in the program | Signed for one installation and one computer (machine code), with an end date. After a move to another computer new analyses go on for 14 days, then a new license file is needed | An exact copy of a virtual machine with the same numbers also runs. On Kubernetes the machine code is a fingerprint of the cluster |
+| Clock check | Work of three or more days that lie in the future of the clock of the server stops new analyses until the clock is right. If the history itself is wrong: `license issue --accept-clock` | |
+| Trial and research marks | "Free trial, not for patients" or "Research use only" stands on every page of a report | 
 | Compiled program | `scripts/release/protect_code.py` turns it into machine code; the package has no source text of it. The build stops if any is left | A skilled person with much time can still change it |
 | Name of the laboratory | On every page and at the foot of every report page, from the signed license | |
 | Updates | An expired license starts no new analysis, also not in a newer version. Send download links only to paying laboratories | |

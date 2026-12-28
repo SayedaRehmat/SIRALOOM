@@ -90,7 +90,7 @@ also in the menu of SIRALOOM).
 
 ## 4. License
 
-Send the Installation ID (`./siraloomctl installation-id`) to SIRALOOM, then install
+Send the Installation ID and the machine code (`./siraloomctl installation-id` shows both) to SIRALOOM, then install
 the license file you receive:
 
 ```bash
@@ -107,8 +107,14 @@ license ended is finished. The name in the license stands in the menu and at the
 sudo ./siraloomctl license remove
 ```
 
-No new analysis starts after that. Cases, reports and the audit trail stay readable for as long as you keep the server. Nothing is
-deleted by this command; deleting patient data is a separate decision of your laboratory. On Kubernetes, delete the license secret instead.
+The command shows a removal code: send it to SIRALOOM, it proves that the license is no longer in use. The same license file cannot be
+installed again. No new analysis starts after that. Cases, reports and the audit trail stay readable for as long as you keep the server. Nothing is
+deleted by this command; deleting patient data is a separate decision of your laboratory. On Kubernetes, run
+`kubectl exec deploy/<release>-siraloom-api -- siraloom license remove`, then delete the license secret.
+
+The license belongs to one server. When you move SIRALOOM to another computer, new analyses go on for 14 days; ask for a new
+license file in this time and send the new machine code. Cases and reports always stay open. The machine code is a short
+fingerprint of the numbers of the operating system and the computer; it holds no patient data.
 
 ## 5. Reference data
 
@@ -248,6 +254,11 @@ Without internet access, load `images/siraloom-images-<version>.tar.gz` into you
 Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure Files or EFS. The root folder of the data
 volume must be writable for the user with number 10001 (on NFS: `chown 10001:10001` on the server); if it is not, the pods
 say so in the log of the container `folders`.
+
+The license belongs to one cluster. Its machine code (`SIRALOOM_MACHINE` in the ConfigMap of the release) is a short fingerprint of
+the number that Kubernetes gave the cluster; nodes can be added or replaced without a new license. Tools that only render the chart,
+such as Argo CD, cannot read it: set `licensing.machineCode` there to the first twelve capital letters and digits of
+`printf 'siraloom %s' "$(kubectl get namespace kube-system -o jsonpath='{.metadata.uid}')" | sha256sum`, followed by `-0`.
 
 ## 10. Apptainer / Singularity installation (no Docker, no root)
 

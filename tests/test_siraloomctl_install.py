@@ -260,7 +260,7 @@ def test_nothing_is_installed_before_the_license_agreement_is_accepted(tmp_path)
 def test_who_accepted_the_agreement_is_written_down(tmp_path):
     _install(tmp_path, tmp_path / "data", INSTALL_ACCEPTED_BY="Dana Director, Riverside")
     line = (tmp_path / "data/license/agreement-accepted.txt").read_text()
-    assert "accepted by Dana Director, Riverside" in line and "Version 1.0" in line and "SHA-256" in line
+    assert "accepted by Dana Director, Riverside" in line and "Version 1.1" in line and "SHA-256" in line
 
 
 def test_an_upgrade_asks_for_an_agreement_that_was_not_accepted_yet(tmp_path):
@@ -279,3 +279,26 @@ def test_the_installer_shows_the_text_of_the_web_pages():
     spec.loader.exec_module(module)
     shown = (ROOT / "deploy/compose/LICENSE_AGREEMENT.txt").read_text(encoding="utf-8")
     assert shown == module.text() and shown.startswith(f"Version {TERMS_VERSION},")
+
+
+def test_the_machine_code_is_written_and_a_command_without_root_does_not_change_it(tmp_path):
+    numbers = {"SIRALOOM_MACHINE_ID_FILE": str(tmp_path / "id"), "SIRALOOM_MACHINE_UUID_FILE": str(tmp_path / "uuid")}
+    (tmp_path / "id").write_text("0123456789abcdef\n")
+    (tmp_path / "uuid").write_text("4C4C4544-0001\n")
+    _install(tmp_path, tmp_path / "data", **numbers)
+    code = tmp_path / "data/license/machine"
+    first = code.read_text().strip()
+    from backend.app.platform.license_place import CODE
+
+    assert CODE.fullmatch(first) and "0123456789" not in first and code.stat().st_mode & 0o777 == 0o644
+
+    def again():
+        return subprocess.run([shutil.which("bash"), str(tmp_path / "package/siraloomctl"), "installation-id"], cwd=tmp_path / "package", capture_output=True, text=True,
+                              env={"PATH": f"{tmp_path}/bin:/usr/bin:/bin", "HOME": str(tmp_path), **numbers})
+
+    (tmp_path / "uuid").unlink()
+    shown = again()
+    assert code.read_text().strip() == first and first in shown.stderr and len(shown.stdout.splitlines()) == 1
+    (tmp_path / "id").write_text("another computer\n")
+    again()
+    assert code.read_text().strip() != first and code.read_text().strip().endswith("-0")
