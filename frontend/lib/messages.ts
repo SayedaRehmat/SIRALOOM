@@ -1587,6 +1587,19 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "reanalysis.moreChanges"
+  | "reanalysis.change.NOW_DISEASE_CAUSING"
+  | "reanalysis.change.NO_LONGER_DISEASE_CAUSING"
+  | "reanalysis.change.MORE_COMMON"
+  | "reanalysis.change.RARE_NOW"
+  | "reanalysis.change.EFFECT"
+  | "reanalysis.change.SCORE"
+  | "reanalysis.change.NAME"
+  | "reanalysis.change.GENE_DISEASE"
+  | "reanalysis.change.NEW_DISEASE"
+  | "reanalysis.change.HGMD"
+  | "reanalysis.change.FINDING_FITS"
+  | "reanalysis.change.TERM"
   | "review.secondFault"
   | "review.nextTitle"
   | "review.nextPoints"
@@ -1599,8 +1612,6 @@ export type TranslationKey =
   | "reanalysis.changedHelp"
   | "reanalysis.onlyChanged"
   | "reanalysis.noneChanged"
-  | "reanalysis.nowDisease"
-  | "reanalysis.noLongerDisease"
   | "nav.knownPatients"
   | "known.kicker"
   | "known.lead"
@@ -2883,6 +2894,19 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "reanalysis.moreChanges": "{n} more changes",
+    "reanalysis.change.NOW_DISEASE_CAUSING": "ClinVar now lists it as disease-causing",
+    "reanalysis.change.NO_LONGER_DISEASE_CAUSING": "ClinVar no longer lists it as disease-causing",
+    "reanalysis.change.MORE_COMMON": "More common than thought",
+    "reanalysis.change.RARE_NOW": "Rarer than thought",
+    "reanalysis.change.EFFECT": "Other effect on the gene",
+    "reanalysis.change.SCORE": "Prediction score changed",
+    "reanalysis.change.NAME": "Other name of the variant",
+    "reanalysis.change.GENE_DISEASE": "ClinGen: link between gene and disease",
+    "reanalysis.change.NEW_DISEASE": "OMIM: new disease for this gene",
+    "reanalysis.change.HGMD": "HGMD class",
+    "reanalysis.change.FINDING_FITS": "A finding of the patient is now listed for",
+    "reanalysis.change.TERM": "The term for a finding changed",
     "review.secondFault": "A second fault may be hidden",
     "review.nextTitle": "What would change the class",
     "review.nextPoints": "Points missing for “{c}”: {n} (points scale).",
@@ -2891,12 +2915,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.nextHelp": "Calculated with the rules of this case. Accept a criterion only when it is true, not to reach a class.",
     "review.clinvarDiffers": "ClinVar says “{a}” ({s}). Your class is “{b}”. Check the evidence and write the reason.",
     "review.clinvarDiffersAsk": "Your class differs from ClinVar. Is the reason written, and do you want to approve?",
-    "reanalysis.changedOf": "ClinVar changed a variant in {n} of {m} waiting cases.",
-    "reanalysis.changedHelp": "In the others no variant of the patient became disease-causing in ClinVar, and none that you signed stopped being so. Other changes are possible.",
+    "reanalysis.changedOf": "The new data changed something in {n} of {m} compared cases.",
+    "reanalysis.changedHelp": "Compared: every source except a new genome reference and new rules, which concern all cases listed for them. Variants that point to harmless are not compared, so small changes are possible in the other cases.",
     "reanalysis.onlyChanged": "Show only these cases",
-    "reanalysis.noneChanged": "ClinVar: nothing changed for this patient's variants.",
-    "reanalysis.nowDisease": "ClinVar now lists it as disease-causing",
-    "reanalysis.noLongerDisease": "ClinVar no longer lists it as disease-causing",
+    "reanalysis.noneChanged": "Compared: nothing important changed for this patient.",
     "nav.knownPatients": "Known patients test",
     "known.kicker": "VERIFICATION",
     "known.lead": "Enter cases whose answer you already know. SIRALOOM shows whether it finds the same. Nothing is changed or stored; download the result for your records.",
@@ -5536,6 +5558,19 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "reanalysis.moreChanges": "{n} تغييرات أخرى",
+    "reanalysis.change.NOW_DISEASE_CAUSING": "أصبح ClinVar يذكره كممرض",
+    "reanalysis.change.NO_LONGER_DISEASE_CAUSING": "لم يعد ClinVar يذكره كممرض",
+    "reanalysis.change.MORE_COMMON": "أكثر شيوعًا مما كان يُظن",
+    "reanalysis.change.RARE_NOW": "أندر مما كان يُظن",
+    "reanalysis.change.EFFECT": "تأثير مختلف على الجين",
+    "reanalysis.change.SCORE": "تغيرت درجة التنبؤ",
+    "reanalysis.change.NAME": "اسم مختلف للمتغير",
+    "reanalysis.change.GENE_DISEASE": "ClinGen: الصلة بين الجين والمرض",
+    "reanalysis.change.NEW_DISEASE": "OMIM: مرض جديد لهذا الجين",
+    "reanalysis.change.HGMD": "تصنيف HGMD",
+    "reanalysis.change.FINDING_FITS": "علامة لدى المريض أصبحت مدرجة لمرض",
+    "reanalysis.change.TERM": "تغير مصطلح إحدى العلامات",
     "review.secondFault": "قد يكون هناك خلل ثانٍ مخفي",
     "review.nextTitle": "ما الذي قد يغير التصنيف",
     "review.nextPoints": "النقاط الناقصة للوصول إلى «{c}»: {n} (مقياس النقاط).",
@@ -5544,12 +5579,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.nextHelp": "محسوب بقواعد هذه الحالة. اقبل المعيار فقط إذا كان صحيحًا، لا للوصول إلى تصنيف معين.",
     "review.clinvarDiffers": "يذكر ClinVar «{a}» ({s}). وتصنيفك هو «{b}». راجع الأدلة واكتب السبب.",
     "review.clinvarDiffersAsk": "تصنيفك يختلف عن ClinVar. هل كتبت السبب وتريد الاعتماد؟",
-    "reanalysis.changedOf": "غيّر ClinVar متغيرًا في {n} من {m} حالة منتظرة.",
-    "reanalysis.changedHelp": "في الحالات الأخرى لم يصبح أي متغير لدى المريض ممرضًا في ClinVar، ولم يتوقف عن ذلك أي متغير وقّعتم عليه. وتبقى تغييرات أخرى ممكنة.",
+    "reanalysis.changedOf": "غيّرت البيانات الجديدة شيئًا في {n} من {m} حالة تمت مقارنتها.",
+    "reanalysis.changedHelp": "تمت مقارنة كل المصادر ما عدا المرجع الجينومي الجديد والقواعد الجديدة، فهي تخص كل الحالات المدرجة لها. ولا تُقارن المتغيرات التي تشير إلى أنها حميدة، لذا تبقى تغييرات صغيرة ممكنة في الحالات الأخرى.",
     "reanalysis.onlyChanged": "اعرض هذه الحالات فقط",
-    "reanalysis.noneChanged": "ClinVar: لم يتغير شيء في متغيرات هذا المريض.",
-    "reanalysis.nowDisease": "أصبح ClinVar يذكره كممرض",
-    "reanalysis.noLongerDisease": "لم يعد ClinVar يذكره كممرض",
+    "reanalysis.noneChanged": "تمت المقارنة: لم يتغير شيء مهم لهذا المريض.",
     "nav.knownPatients": "اختبار بمرضى معروفين",
     "known.kicker": "التحقق",
     "known.lead": "أدخل حالات تعرفون نتيجتها مسبقًا. يبيّن SIRALOOM هل يجد النتيجة نفسها. لا يُغيَّر شيء ولا يُحفظ؛ نزّل النتيجة لسجلاتكم.",

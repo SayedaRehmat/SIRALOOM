@@ -1320,7 +1320,7 @@ class ReanalysisCandidate(Base):
     child_analysis_id: Mapped[UUID | None] = mapped_column(ForeignKey("analyses.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     acted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # How many variants of the case the new ClinVar release sees differently, and which. NULL: not compared.
+    # How many things the new release changes for this patient, and which (domain/release_changes.py). NULL: not compared.
     changed_variants: Mapped[int | None] = mapped_column(Integer)
     changes: Mapped[list | None] = mapped_column(JSON(none_as_null=True))
     __table_args__ = (

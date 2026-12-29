@@ -54,7 +54,7 @@ REVEL, AlphaMissense, SpliceAI and CADD are prepared at the end of the Reference
 
 ### New releases of reference data
 
-Press *Look for new releases*. A new release never changes a finished case. Cases that may be affected appear in the Reanalysis inbox. After a new ClinVar release the cases in which a variant changed come first.
+Press *Look for new releases*. A new release never changes a finished case. Cases that may be affected appear in the Reanalysis inbox. Within some minutes to hours SIRALOOM compares the new release with the variants of each case. The cases in which something changed come first and show what changed.
 
 ## Roles
 
