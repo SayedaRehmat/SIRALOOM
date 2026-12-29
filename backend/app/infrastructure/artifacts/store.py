@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import tempfile
+import time
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -11,6 +12,8 @@ from sqlalchemy.orm import Session
 from backend.app.domain.enums import ArtifactType
 from backend.app.domain.local_uri import local_path_from_uri
 from backend.app.infrastructure.db.models import Artifact
+
+UNRECORDED_AFTER_SECONDS = 900
 
 
 class ArtifactStore:
@@ -175,9 +178,17 @@ class ArtifactStore:
                     )
                 existing_sha256, existing_size = self._sha256_and_size(destination)
                 if (existing_sha256, existing_size) != (staged_sha256, size_bytes):
-                    raise FileExistsError(
-                        f"Artifact storage identity {artifact_id} already contains different bytes."
-                    )
+                    # The database does not know this file (checked above): a power cut between file and database, or a
+                    # database restored from a backup. A report carries its time, so it never has the same bytes twice, and the
+                    # analysis could not be finished any more. The old file is kept beside the new one; a young one may belong
+                    # to a worker that is about to record it.
+                    if time.time() - destination.stat().st_mtime < UNRECORDED_AFTER_SECONDS:
+                        raise FileExistsError(
+                            f"Artifact storage identity {artifact_id} already contains different bytes."
+                        )
+                    destination.rename(destination.with_name(f"{destination.name}.unrecorded-{existing_sha256[:12]}"))
+                    os.link(temporary_path, destination)
+                    created_destination = True
 
             sha256, size_bytes = self._sha256_and_size(destination)
             if sha256 != staged_sha256 or size_bytes != temporary_path.stat().st_size:

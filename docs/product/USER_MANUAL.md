@@ -104,7 +104,7 @@ Open the **Quality** tab before you look at variants.
 
 Choose a variant on the left and go through the four steps: **Patient and family**, **Evidence**, **Criteria and class**, **Decision**.
 
-1. Check each ACMG criterion. **Met** was proposed from the data. **Needs your judgment** waits for your decision, strength and reason.
+1. Check each ACMG criterion. **Met** was proposed from the data. **Needs your judgment** waits for your decision, strength and reason. The box *What the family and the case say* suggests criteria from the family, for example a variant that is new in the child. A suggestion does not count until you accept it.
 2. Enter the condition and the text for the report.
 3. Read the calculated class. If you do not agree, choose another class and give the reason.
 4. Press *Approve classification*. If your laboratory requires it, a second person approves.

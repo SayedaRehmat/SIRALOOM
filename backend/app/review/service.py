@@ -173,6 +173,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
     from backend.app.domain.sample_call import get_analysis_sample_call
 
     from backend.app.review.awaiting import described_variant, display_fields
+    from backend.app.review.suggestions import for_variant as suggestions_for_variant
 
     analysis = db.get(Analysis, analysis_id)
     if not analysis:
@@ -318,6 +319,9 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "classification": _classification_dict(classification),
         "criteria": [_assessment_dict(x) for x in assessments],
         "points": _review_points(assessments),
+        "suggestions": suggestions_for_variant(
+            db, analysis=analysis, variant=variant, gene=gene, members=pedigree_members, observations=segregation_rows, assessments=assessments,
+            evidence=evidence, phenotypes=phenotypes, qc_observations=qc_observations, limits=laboratory_read_limits(db, analysis_id)),
         "history": [_review_action_dict(x) for x in actions],
         "clinical_context": clinical_context,
         "clinical_indication": clinical_context.get("clinical_indication") or clinical_context.get("indication") or clinical_context.get("clinical_question"),
