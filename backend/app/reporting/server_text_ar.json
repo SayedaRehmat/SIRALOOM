@@ -1797,8 +1797,8 @@
    "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. لم يُقرأ سوى $2% من هذا الجين $3 مرة على الأقل، لذا قد يفوت خلل ثانٍ."
   ],
   [
-   "^ClinVar changed a variant of this patient$",
-   "غيّر ClinVar متغيرًا لدى هذا المريض"
+   "^New data changed something for this patient$",
+   "غيّرت بيانات جديدة شيئًا لهذا المريض"
   ],
   [
    "^Case reanalysis may be required$",

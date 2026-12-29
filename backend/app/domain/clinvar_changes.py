@@ -65,17 +65,3 @@ def changed_variants(db, resource, analysis_ids) -> dict[UUID, list[dict]]:
             for v, change in rows), key=lambda r: (r["change"], str(r["gene"]), r["variant_id"]))
     return result
 
-
-def compare_waiting(db, resource) -> int:
-    """Fill in what could not be compared when the entry was made (the index of the release was not finished yet)."""
-    from backend.app.infrastructure.db.models import ReanalysisCandidate, ReanalysisChangeEvent
-
-    rows = db.scalars(select(ReanalysisCandidate).join(ReanalysisChangeEvent, ReanalysisChangeEvent.id == ReanalysisCandidate.change_event_id).where(
-        ReanalysisChangeEvent.resource_id == resource.id, ReanalysisCandidate.status == "PENDING", ReanalysisCandidate.changed_variants.is_(None))).all()
-    changes = changed_variants(db, resource, {row.parent_analysis_id for row in rows}) if rows else {}
-    for row in rows:
-        if row.parent_analysis_id in changes:
-            row.changes = changes[row.parent_analysis_id]
-            row.changed_variants = len(row.changes)
-    db.commit()
-    return len(changes)

@@ -7,8 +7,19 @@ import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 import { useLive } from "../../../../lib/live";
 import { uiLocale } from "../../../../lib/locale";
+import type { TranslationKey } from "../../../../lib/messages";
 
-type Candidate = { candidate_id: string; case_id: string; case_identifier: string; analysis_version: number; parent_analysis_id: string; child_analysis_id: string | null; included_in_version?: number | null; trigger_type: string; earliest_affected_step: string; reason: string; changed_variants?: number | null; changes?: { variant_id: string; gene: string | null; coding_change: string | null; change: string }[] | null; status: string; child_analysis_status: string | null; created_at: string };
+type Candidate = { candidate_id: string; case_id: string; case_identifier: string; analysis_version: number; parent_analysis_id: string; child_analysis_id: string | null; included_in_version?: number | null; trigger_type: string; earliest_affected_step: string; reason: string; changed_variants?: number | null; changes?: Change[] | null; status: string; child_analysis_status: string | null; created_at: string };
+
+type Change = { variant_id: string | null; gene: string | null; coding_change: string | null; change: string; name?: string | null; old?: string | null; new?: string | null };
+
+/** One change in words: what, before, now. */
+function ChangeLine({ c }: { c: Change }) {
+  const { t, label } = useLanguage();
+  const word = (v?: string | null) => !v ? "—" : c.change === "EFFECT" ? v.split(/[,&]/).map(x => label(x.trim())).join(", ") : c.change === "GENE_DISEASE" ? label(v) : v;
+  return <div><strong><bdi>{[c.gene, c.coding_change].filter(Boolean).join(" ")}</bdi></strong>{c.gene ? " · " : ""}{t(`reanalysis.change.${c.change}` as TranslationKey)}{c.name ? <>: <bdi>{c.name}</bdi></> : null}
+    {(c.old || c.new) && <> · <bdi>{c.change === "FINDING_FITS" ? c.new : <>{word(c.old)} → {word(c.new)}</>}</bdi></>}</div>;
+}
 
 export default function ReanalysisInbox() {
   const { t, say } = useLanguage();
@@ -64,7 +75,8 @@ export default function ReanalysisInbox() {
             <td><Link href={`/app/cases/${c.case_id}`}><strong>{c.case_identifier}</strong></Link><br /><small>{t("reanalysis.analysis")} {c.analysis_version}</small></td>
             <td><span className="badge neutral">{prettyLabel(c.trigger_type)}</span></td><td>{say(c.reason)}
               {c.changed_variants === 0 && <><br /><small>{t("reanalysis.noneChanged")}</small></>}
-              {(c.changes ?? []).map(v => <div key={v.variant_id}><strong><bdi>{[v.gene, v.coding_change].filter(Boolean).join(" ")}</bdi></strong> · {t(v.change === "NOW_DISEASE_CAUSING" ? "reanalysis.nowDisease" : "reanalysis.noLongerDisease")}</div>)}</td><td>{prettyLabel(c.earliest_affected_step)}</td>
+              {(c.changes ?? []).slice(0, 5).map((v, i) => <ChangeLine key={i} c={v} />)}
+              {(c.changes?.length ?? 0) > 5 && <details><summary>{t("reanalysis.moreChanges").replace("{n}", String(c.changes!.length - 5))}</summary>{c.changes!.slice(5).map((v, i) => <ChangeLine key={i} c={v} />)}</details>}</td><td>{prettyLabel(c.earliest_affected_step)}</td>
             <td>{prettyLabel(c.status)}{c.child_analysis_status ? <><br /><small>{prettyLabel(c.child_analysis_status)}</small></> : null}</td>
             <td><small>{new Date(c.created_at).toLocaleString(uiLocale())}</small></td>
             <td>{c.included_in_version ? <small>{t("reanalysis.included").replace("{n}", String(c.included_in_version))}</small> : ["PENDING", "STARTED"].includes(c.status) && (!c.child_analysis_id || /^(CREATED|CANCELL)/.test(c.child_analysis_status ?? "")) ? <RoleFence quiet><button className="secondary" onClick={() => void execute(c.candidate_id)}>{t("reanalysis.execute")}</button></RoleFence> : null}

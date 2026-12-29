@@ -57,6 +57,7 @@ def test_every_registered_application_task_has_an_explicit_scope_classification(
     system_tasks = {
         "siraloom.discover_scientific_resources",
         "siraloom.scan_reanalysis_resources",
+        "siraloom.compare_new_releases",
         "siraloom.check_resource_currency",
         "siraloom.check_license_online",
         "siraloom.check_system_readiness",
