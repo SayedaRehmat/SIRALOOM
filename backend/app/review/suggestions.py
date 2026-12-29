@@ -49,6 +49,7 @@ class CaseFacts:
     explained_by: tuple[str, ...] = ()              # approved disease-causing variants in other genes of this patient
     findings: tuple[tuple[str, tuple[str, ...], int], ...] = ()   # disease, findings of the patient listed for it, findings of the patient
     gene_specific_rules: bool = False
+    stretch: str | None = None                      # the variant lies where both copies of the chromosome are identical
     limits: ReadLimits = ReadLimits()
 
 
@@ -104,6 +105,7 @@ def _recessive(f: CaseFacts, patient: Relative, mother: Relative | None, father:
         if any(p is not None and (copies(p.genotype) or (1, 2))[0] == 0 for p in (mother, father)):
             return None      # a wrong call, a deletion or one parent's chromosome twice: the review page says so
         return _row("PM3", score_pm3([InTransObservation("patient", "HOMOZYGOUS", True)]).strength, "The patient has two copies of the variant.",
+                    f"{f.stretch}. The parents may be related, and two copies are then expected more often: give it less weight." if f.stretch else
                     "When the parents are related, two copies are expected more often: give it less weight.", unknown)
     if here is None or here[0] != 1:
         return None
@@ -155,6 +157,13 @@ def _segregation(f: CaseFacts, patient: Relative) -> list[dict]:
     return rows
 
 
+def _panel_first(rows: list[dict], f: CaseFacts) -> list[dict]:
+    if f.gene_specific_rules:
+        for row in rows:
+            row["check"].append("This gene has rules of its own from a ClinGen expert panel: their table goes first.")
+    return rows
+
+
 def suggest(f: CaseFacts) -> list[dict]:
     patient = next((r for r in f.relatives if r.relation == "PROBAND"), None)
     mother, father = (next((r for r in f.relatives if r.relation == n), None) for n in ("MOTHER", "FATHER"))
@@ -171,20 +180,18 @@ def suggest(f: CaseFacts) -> list[dict]:
         disease, fits, total = max(f.findings, key=lambda x: len(x[1]))
         rows.append(_row("PP4", None, f"{len(fits)} of {total} findings of the patient are listed for {disease}: {', '.join(fits)}.",
                          "PP4 needs findings that hardly any other gene causes.", evidence="PHENOTYPE"))
-    out = [r for r in rows if r and f.states.get(r["criterion"]) not in DECIDED]
-    if f.gene_specific_rules:
-        for row in out:
-            row["check"].append("This gene has rules of its own from a ClinGen expert panel: their table goes first.")
-    return out
+    return _panel_first([r for r in rows if r and f.states.get(r["criterion"]) not in DECIDED], f)
 
 
-def for_variant(db, *, analysis, variant, gene, members, observations, assessments, evidence, phenotypes, qc_observations, limits) -> list[dict]:
+def for_variant(db, *, analysis, variant, gene, normalized, population, members, observations, assessments, evidence, phenotypes, qc_observations, limits) -> list[dict]:
     """Collects the facts from the records that the review page has read already, and the other variants of the same gene."""
     from sqlalchemy import select
 
-    from backend.app.infrastructure.db.models import Classification, SegregationObservation as Seen, Variant
+    from backend.app.infrastructure.db.models import Annotation, Classification, SegregationObservation as Seen, Variant
     from backend.app.reporting.variant_report import clinvar_by_variant
+    from backend.app.domain.homozygosity import patient_stretches, stretch_note
     from backend.app.review.awaiting import display_fields
+    from backend.app.review.gene_suggestions import gene_facts, suggest_gene
 
     if variant is None:
         return []
@@ -203,7 +210,10 @@ def for_variant(db, *, analysis, variant, gene, members, observations, assessmen
     genotypes: dict = {}
     if gene and relatives:
         near = select(Variant.id).where(Variant.chromosome == variant.chromosome, Variant.position.between(variant.position - 2_500_000, variant.position + 2_500_000))
-        for o in db.scalars(select(Seen).where(Seen.analysis_id == analysis.id, Seen.variant_id != variant.id, Seen.variant_id.in_(near))):
+        # Only variants of this gene: a genome has thousands of others nearby. Rows from before scope_facts are read in full.
+        in_gene = select(Annotation.variant_id).where(Annotation.analysis_id == analysis.id, Annotation.scope_facts.is_(None)
+                                                      | (Annotation.scope_facts["gene"]["symbol"].as_string() == gene))
+        for o in db.scalars(select(Seen).where(Seen.analysis_id == analysis.id, Seen.variant_id != variant.id, Seen.variant_id.in_(near), Seen.variant_id.in_(in_gene))):
             if o.pedigree_member_id in by_id:
                 genotypes.setdefault(o.variant_id, {})[relation(by_id[o.pedigree_member_id])] = o.genotype
     carried = {v for v, g in genotypes.items() if (copies(g.get("PROBAND")) or (0, 0))[0] == 1}
@@ -237,10 +247,15 @@ def for_variant(db, *, analysis, variant, gene, members, observations, assessmen
         trio_error_rate=float(trio[-1].metric_value) if trio and trio[-1].metric_value is not None else None,
         neighbours=tuple(Neighbour(name(v), class_of(v), one_parent(genotypes[v].get("MOTHER"), genotypes[v].get("FATHER"))) for v in same),
         explained_by=tuple(name(v) for v in disease if (shown.get(v) or {}).get("gene") not in {None, gene}), findings=tuple(listed),
+        stretch=stretch_note(patient_stretches(db, analysis.id), variant.chromosome, variant.position),
         gene_specific_rules=any(a.specification_id and "GENERAL" not in str(a.specification_id) for a in assessments), limits=limits)
     ids: dict[str, list[str]] = {}
     for e in evidence:
         if e.evidence_type == "SEGREGATION" or (e.evidence_type == "PHENOTYPE" and (e.payload or {}).get("assertions")):
             ids.setdefault(e.evidence_type, []).append(str(e.id))
+        elif e.evidence_type in {"POPULATION", "CONSEQUENCE"} or (e.payload or {}).get("interpretive_use") == "CLINVAR_GENE":
+            ids.setdefault("CLINVAR_GENE" if e.evidence_type == "CLINICAL_DATABASE" else e.evidence_type, []).append(str(e.id))
+    rows = [*suggest(facts), *_panel_first(suggest_gene(gene_facts(db, analysis=analysis, variant=variant, normalized=normalized, assessments=assessments,
+                                                                   evidence=evidence, population=population, present=present)), facts)]
     return [{"criterion": r["criterion"], "strength": r["strength"], "reason": r["reason"], "check": r["check"], "evidence_ids": ids.get(r["evidence_type"], [])}
-            for r in suggest(facts)]
+            for r in rows]

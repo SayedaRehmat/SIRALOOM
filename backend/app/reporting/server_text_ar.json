@@ -1573,6 +1573,126 @@
    "تأكد من أن لديهم المرض نفسه وأن العينات صحيحة."
   ],
   [
+   "^ClinVar lists (\\d+) disease-causing variants in this gene that stop the protein early\\.$",
+   "يذكر ClinVar في هذا الجين متغيرات ممرضة توقف البروتين مبكرًا، عددها $1."
+  ],
+  [
+   "^PVS1 needs a gene in which loss of function causes the disease\\. If this is so, add the gene under Workspace settings\\.$",
+   "يحتاج PVS1 إلى جين يسبب فقدان وظيفته المرض. فإن كان كذلك فأضف الجين في إعدادات مساحة العمل."
+  ],
+  [
+   "^The limits for this line are SIRALOOM's own, not ClinGen's\\.$",
+   "حدود هذا السطر من وضع SIRALOOM وليست من ClinGen."
+  ],
+  [
+   "^The variant destroys a splice site, in a gene in which loss of function causes the disease\\.$",
+   "يعطل المتغير موقع تضفير في جين يسبب فقدان وظيفته المرض."
+  ],
+  [
+   "^The strength is the lowest one of this path in ClinGen's PVS1 rules\\.$",
+   "هذه أدنى قوة لهذا المسار في قواعد PVS1 من ClinGen."
+  ],
+  [
+   "^Very strong when the lost exon breaks the reading frame and the RNA is broken down\\. Strong when an important part or more than 10% of the protein is lost\\.$",
+   "قوي جدًا إذا كسر فقدان الإكسون إطار القراءة وتحلل الحمض النووي الريبي. وقوي إذا فُقد جزء مهم أو أكثر من 10% من البروتين."
+  ],
+  [
+   "^Strong when an important part or more than 10% of the protein is lost\\.$",
+   "قوي إذا فُقد جزء مهم أو أكثر من 10% من البروتين."
+  ],
+  [
+   "^Not usable when healthy people often have such variants in this exon, or when important transcripts do not use it\\.$",
+   "لا يُستخدم إذا كانت مثل هذه المتغيرات شائعة لدى الأصحاء في هذا الإكسون، أو إذا كانت النسخ المهمة لا تستخدمه."
+  ],
+  [
+   "^The protein stops early, but the RNA is probably not broken down\\.$",
+   "يتوقف البروتين مبكرًا، لكن الحمض النووي الريبي لا يتحلل على الأرجح."
+  ],
+  [
+   "^The variant destroys the start of the protein, in a gene in which loss of function causes the disease\\.$",
+   "يعطل المتغير بداية البروتين في جين يسبب فقدان وظيفته المرض."
+  ],
+  [
+   "^Moderate when disease-causing variants are known before the next possible start\\.$",
+   "متوسط إذا كانت هناك متغيرات ممرضة معروفة قبل البداية التالية الممكنة."
+  ],
+  [
+   "^Not usable when another transcript starts elsewhere\\.$",
+   "لا يُستخدم إذا كانت نسخة أخرى تبدأ في موضع آخر."
+  ],
+  [
+   "^ClinVar lists (\\d+) disease-causing and no harmless amino acid changes within (\\d+) positions of this one\\.$",
+   "تغيرات الأحماض الأمينية الممرضة في ClinVar ضمن $2 مواضع من هذا التغير: $1، ولا يوجد بينها تغير حميد."
+  ],
+  [
+   "^PM1 needs a hot spot or an important part of the protein\\. Look up what this part does\\.$",
+   "يحتاج PM1 إلى بؤرة طفرات أو جزء مهم من البروتين. ابحث عن وظيفة هذا الجزء."
+  ],
+  [
+   "^Amino acid changes often cause disease in this gene: ClinVar lists (\\d+) disease-causing and (\\d+) harmless ones\\.$",
+   "كثيرًا ما تسبب تغيرات الأحماض الأمينية المرض في هذا الجين: في ClinVar $1 ممرضة و$2 حميدة."
+  ],
+  [
+   "^Check in gnomAD that the gene has fewer amino acid changes than expected \\(missense Z score\\)\\.$",
+   "تحقق في gnomAD من أن تغيرات الأحماض الأمينية في الجين أقل من المتوقع (درجة missense Z)."
+  ],
+  [
+   "^Mostly early stops cause disease in this gene: ClinVar lists (\\d+) of them and (\\d+) disease-causing amino acid changes\\.$",
+   "يسبب المرضَ في هذا الجين غالبًا توقفُ البروتين مبكرًا: في ClinVar $1 منها و$2 من تغيرات الأحماض الأمينية الممرضة."
+  ],
+  [
+   "^Not usable in a part of the protein where amino acid changes are known to cause disease\\.$",
+   "لا يُستخدم في جزء من البروتين يُعرف أن تغيرات الأحماض الأمينية فيه تسبب المرض."
+  ],
+  [
+   "^gnomAD does not list this variant, but SIRALOOM cannot see how well gnomAD read this position\\.$",
+   "لا يذكر gnomAD هذا المتغير، لكن SIRALOOM لا يرى مدى جودة قراءة gnomAD لهذا الموضع."
+  ],
+  [
+   "^Look up the position in gnomAD: many people must have been read there\\.$",
+   "ابحث عن الموضع في gnomAD: يجب أن يكون قد قُرئ لدى عدد كبير من الأشخاص."
+  ],
+  [
+   "^With gnomAD's allele number file \\(all sites\\), SIRALOOM decides this by itself\\. Ask your administrator\\.$",
+   "مع ملف عدد الأليلات من gnomAD (لكل المواضع) يحدد SIRALOOM ذلك بنفسه. اسأل المسؤول لديكم."
+  ],
+  [
+   "^People in gnomAD with two copies of this variant: (\\d+)\\.$",
+   "عدد الأشخاص في gnomAD الذين لديهم نسختان من هذا المتغير: $1."
+  ],
+  [
+   "^On chromosome X, men with the variant are not in this number\\.$",
+   "على الكروموسوم X لا يشمل هذا العدد الرجال الحاملين للمتغير."
+  ],
+  [
+   "^Other patients of your laboratory with this variant: (\\d+)\\. Findings they share with this patient: (.+)\\.$",
+   "مرضى آخرون في مختبركم لديهم هذا المتغير: $1. علامات يشتركون فيها مع هذا المريض: $2."
+  ],
+  [
+   "^Count only patients who are not related, and each patient once\\.$",
+   "احسب فقط المرضى الذين لا تربطهم قرابة، وكل مريض مرة واحدة."
+  ],
+  [
+   "^The number needed is different for each gene and disease\\.$",
+   "يختلف العدد المطلوب بحسب الجين والمرض."
+  ],
+  [
+   "^In a stretch of (\\d+) million bases in which both copies are identical\\. The parents may be related, and two copies are then expected more often: give it less weight\\.$",
+   "في امتداد طوله $1 مليون قاعدة تتطابق فيه النسختان. قد يكون الوالدان قريبين، وعندها يُتوقع وجود نسختين أكثر: أعطه وزنًا أقل."
+  ],
+  [
+   "^ClinVar, (NM_\\d+): (\\d+) disease-causing early stops, (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.$",
+   "ClinVar، ‏$1: توقف مبكر ممرض: $2، تغيرات أحماض أمينية ممرضة: $3، حميدة: $4."
+  ],
+  [
+   "^Within (\\d+) positions of this one: (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.$",
+   "ضمن $1 مواضع من هذا التغير: تغيرات أحماض أمينية ممرضة: $2، حميدة: $3."
+  ],
+  [
+   "^ClinVar, (NM_\\d+): (\\d+) disease-causing early stops, (\\d+) disease-causing and (\\d+) harmless amino acid changes\\. Within (\\d+) positions of this one: (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.$",
+   "ClinVar، ‏$1: توقف مبكر ممرض: $2، تغيرات أحماض أمينية ممرضة: $3، حميدة: $4. ضمن $5 مواضع من هذا التغير: ممرضة: $6، حميدة: $7."
+  ],
+  [
    "^(\\d+) ill relatives also carry the variant\\.$",
    "عدد الأقارب المصابين الذين يحملون المتغير أيضًا: $1."
   ],
