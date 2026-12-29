@@ -1001,3 +1001,5 @@ label.check-line input{width:16px;height:16px;min-height:0;margin:0;flex:none}
 .criterion-suggestion { border-top:1px solid var(--line,#dccfc5); padding:10px 0; }
 .criterion-suggestion p { margin:4px 0; }
 .criterion-suggestion ul { margin:2px 0 6px; padding-inline-start:18px; }
+
+@media print { .no-print, .app-nav, .app-sidebar, aside { display: none !important; } .known-patients .table-scroll { overflow: visible; } }

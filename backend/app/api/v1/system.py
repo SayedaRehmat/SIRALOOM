@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.auth.authorization import require_role
@@ -31,6 +32,26 @@ def work_summary_view(target_days: int = 14, db: Session = Depends(get_db),
     require_role(principal, CASE_READ_ROLES)
     return work_summary(db, principal.organization_id, target_days=max(1, min(target_days, 365)),
                         access=case_access_predicate(principal))
+
+
+class KnownAnswer(BaseModel):
+    variant: str = Field(default="", max_length=300)
+    expected: str = Field(max_length=60)
+
+
+class KnownPatient(BaseModel):
+    case: str = Field(min_length=1, max_length=200)
+    rows: list[KnownAnswer] = Field(min_length=1, max_length=200)
+
+
+@router.post("/known-patients")
+def compare_known_patient(payload: KnownPatient, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """What the laboratory already knows about one case beside what SIRALOOM found. Nothing is stored."""
+    from backend.app.application.known_patients import compare_case
+    from backend.app.auth.authorization import READ_ROLES as CASE_READ_ROLES
+
+    require_role(principal, CASE_READ_ROLES)
+    return {"case": payload.case, "results": compare_case(db, principal, case_identifier=payload.case, rows=[r.model_dump() for r in payload.rows])}
 
 
 @router.get("/setup-steps")

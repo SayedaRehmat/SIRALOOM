@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from backend.app.auth.authorization import case_read_recipient_user_ids
+from backend.app.domain.clinvar_changes import changed_variants, compare_waiting, is_clinvar
 from backend.app.domain.evidence import evidence_fingerprint
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import (
@@ -491,6 +492,7 @@ def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, reso
     superseded = _superseded_analysis_ids(db, organization_id) if affected else set()
     candidates: list[ReanalysisCandidate] = []
     notification_recipients: dict[UUID, set[UUID]] = {}
+    changes: dict[UUID, list[dict]] | None = None
     for snapshot in affected:
         if snapshot.analysis_id in superseded:
             continue
@@ -501,7 +503,10 @@ def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, reso
         candidate = db.scalar(select(ReanalysisCandidate).where(ReanalysisCandidate.parent_analysis_id == parent.id, ReanalysisCandidate.change_event_id == event.id))
         if candidate:
             continue
-        candidate = ReanalysisCandidate(id=uuid4(), organization_id=organization_id, case_id=parent.case_id, parent_analysis_id=parent.id, change_event_id=event.id, trigger_type=trigger_type, earliest_affected_step=affected_step_for_trigger(trigger_type), reason=(
+        if changes is None:    # once, and only when there is a new entry
+            changes = changed_variants(db, changed_resource, {a.analysis_id for a in affected} - superseded) if is_clinvar(changed_resource) else {}
+        changed = changes.get(parent.id)
+        candidate = ReanalysisCandidate(id=uuid4(), changes=changed, changed_variants=None if changed is None else len(changed), organization_id=organization_id, case_id=parent.case_id, parent_analysis_id=parent.id, change_event_id=event.id, trigger_type=trigger_type, earliest_affected_step=affected_step_for_trigger(trigger_type), reason=(
             f"{resource_name} {new_version or ''} was not installed when this case was analyzed." if snapshot.added else
             f"This case was analyzed with {resource_name} {snapshot.version or '(no version)'}; {new_version or 'another release'} is in use now."), status="PENDING")
         created_candidate = False
@@ -514,7 +519,9 @@ def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, reso
             candidate = db.scalar(select(ReanalysisCandidate).where(ReanalysisCandidate.parent_analysis_id == parent.id, ReanalysisCandidate.change_event_id == event.id))
             if candidate is None:
                 raise
-        if created_candidate:
+        if created_candidate and changed == []:
+            candidates.append(candidate)     # it waits in the inbox, but nothing changed for this patient: nobody is called
+        elif created_candidate:
             if parent.case_id not in notification_recipients:
                 notification_recipients[parent.case_id] = case_read_recipient_user_ids(
                     db,
@@ -523,7 +530,7 @@ def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, reso
                 )
             users = notification_recipients[parent.case_id]
             for user_id in users:
-                db.add(Notification(id=uuid4(), organization_id=organization_id, user_id=user_id, notification_type="REANALYSIS_CANDIDATE", status="UNREAD", title="Case reanalysis may be required", body=candidate.reason, case_id=parent.case_id, analysis_id=parent.id, candidate_id=candidate.id, metadata_json={"trigger_type": trigger_type, "resource_kind": resource_kind, "resource_name": resource_name, "previous_version": snapshot.version, "new_version": new_version, "earliest_affected_step": candidate.earliest_affected_step}))
+                db.add(Notification(id=uuid4(), organization_id=organization_id, user_id=user_id, notification_type="REANALYSIS_CANDIDATE", status="UNREAD", title="ClinVar changed a variant of this patient" if changed else "Case reanalysis may be required", body=candidate.reason, case_id=parent.case_id, analysis_id=parent.id, candidate_id=candidate.id, metadata_json={"trigger_type": trigger_type, "resource_kind": resource_kind, "resource_name": resource_name, "previous_version": snapshot.version, "new_version": new_version, "earliest_affected_step": candidate.earliest_affected_step}))
             candidates.append(candidate)
     if commit:
         db.commit()
@@ -810,4 +817,6 @@ def scan_active_resources_for_reanalysis(
         for candidate_organization_id in organization_ids:
             candidates = detect_change(db, organization_id=candidate_organization_id, trigger_type=trigger_type, resource_kind=str(resource.resource_type).upper(), resource_name=resource.name, new_version=resource.version, new_checksum=resource.checksum, resource_id=resource.id)
             total_candidates += len(candidates)
+        if is_clinvar(resource):
+            compare_waiting(db, resource)
     return total_candidates

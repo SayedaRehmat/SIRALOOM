@@ -8,7 +8,7 @@ import { useLanguage } from "../../../../lib/i18n";
 import { useLive } from "../../../../lib/live";
 import { uiLocale } from "../../../../lib/locale";
 
-type Candidate = { candidate_id: string; case_id: string; case_identifier: string; analysis_version: number; parent_analysis_id: string; child_analysis_id: string | null; included_in_version?: number | null; trigger_type: string; earliest_affected_step: string; reason: string; status: string; child_analysis_status: string | null; created_at: string };
+type Candidate = { candidate_id: string; case_id: string; case_identifier: string; analysis_version: number; parent_analysis_id: string; child_analysis_id: string | null; included_in_version?: number | null; trigger_type: string; earliest_affected_step: string; reason: string; changed_variants?: number | null; changes?: { variant_id: string; gene: string | null; coding_change: string | null; change: string }[] | null; status: string; child_analysis_status: string | null; created_at: string };
 
 export default function ReanalysisInbox() {
   const { t, say } = useLanguage();
@@ -20,12 +20,14 @@ export default function ReanalysisInbox() {
   const [waitingTotal, setWaitingTotal] = useState(0);
   const [search, setSearch] = useState("");
   const [shown, setShown] = useState(100);
-  const load = async (count = shown, text = search) => {
+  const [compared, setCompared] = useState({ compared: 0, changed: 0 });
+  const [onlyChanged, setOnlyChanged] = useState(false);
+  const load = async (count = shown, text = search, only = onlyChanged) => {
     try {
       const pages = [];
       // The server gives at most 500 at once.
-      for (let offset = 0; offset < count; offset += 500) pages.push(await apiJson(`/reanalysis/candidates?page=true&offset=${offset}&limit=${Math.min(500, count - offset)}&case=${encodeURIComponent(text)}`));
-      setCandidates(pages.flatMap(p => p.items ?? [])); setTotal(pages[0]?.total ?? 0); setWaitingTotal(pages[0]?.waiting ?? 0); setShown(count);
+      for (let offset = 0; offset < count; offset += 500) pages.push(await apiJson(`/reanalysis/candidates?page=true&offset=${offset}&limit=${Math.min(500, count - offset)}&changed=${only}&case=${encodeURIComponent(text)}`));
+      setCandidates(pages.flatMap(p => p.items ?? [])); setTotal(pages[0]?.total ?? 0); setWaitingTotal(pages[0]?.waiting ?? 0); setCompared({ compared: pages[0]?.waiting_compared ?? 0, changed: pages[0]?.waiting_changed ?? 0 }); setShown(count);
     }
     catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
@@ -51,11 +53,18 @@ export default function ReanalysisInbox() {
           <label>{t("reanalysis.search")}<input value={search} onChange={e => setSearch(e.target.value)} /></label> <button className="secondary" type="submit">{t("reanalysis.searchButton")}</button>
         </form>
         <p><strong>{waitingTotal}</strong> {t("reanalysis.waitingCount")} · {candidates.length} / {total} {t("reanalysis.shownCount")}</p>
+        {compared.compared > 0 && <div className="notice todo" role="note">
+          <strong>{t("reanalysis.changedOf").replace("{n}", String(compared.changed)).replace("{m}", String(compared.compared))}</strong>
+          <span>{t("reanalysis.changedHelp")}</span>
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" style={{ width: "auto", margin: 0 }} checked={onlyChanged} onChange={e => { setOnlyChanged(e.target.checked); void load(100, search, e.target.checked); }} /> {t("reanalysis.onlyChanged")}</label>
+        </div>}
         {candidates.length ? <div className="table-scroll"><table className="data-table">
           <thead><tr><th>{t("reanalysis.case")}</th><th>{t("reanalysis.trigger")}</th><th>{t("reanalysis.reason")}</th><th>{t("reanalysis.fromStep")}</th><th>{t("reanalysis.status")}</th><th>{t("reanalysis.created")}</th><th /></tr></thead>
           <tbody>{candidates.map(c => <tr key={c.candidate_id}>
             <td><Link href={`/app/cases/${c.case_id}`}><strong>{c.case_identifier}</strong></Link><br /><small>{t("reanalysis.analysis")} {c.analysis_version}</small></td>
-            <td><span className="badge neutral">{prettyLabel(c.trigger_type)}</span></td><td>{say(c.reason)}</td><td>{prettyLabel(c.earliest_affected_step)}</td>
+            <td><span className="badge neutral">{prettyLabel(c.trigger_type)}</span></td><td>{say(c.reason)}
+              {c.changed_variants === 0 && <><br /><small>{t("reanalysis.noneChanged")}</small></>}
+              {(c.changes ?? []).map(v => <div key={v.variant_id}><strong><bdi>{[v.gene, v.coding_change].filter(Boolean).join(" ")}</bdi></strong> · {t(v.change === "NOW_DISEASE_CAUSING" ? "reanalysis.nowDisease" : "reanalysis.noLongerDisease")}</div>)}</td><td>{prettyLabel(c.earliest_affected_step)}</td>
             <td>{prettyLabel(c.status)}{c.child_analysis_status ? <><br /><small>{prettyLabel(c.child_analysis_status)}</small></> : null}</td>
             <td><small>{new Date(c.created_at).toLocaleString(uiLocale())}</small></td>
             <td>{c.included_in_version ? <small>{t("reanalysis.included").replace("{n}", String(c.included_in_version))}</small> : ["PENDING", "STARTED"].includes(c.status) && (!c.child_analysis_id || /^(CREATED|CANCELL)/.test(c.child_analysis_status ?? "")) ? <RoleFence quiet><button className="secondary" onClick={() => void execute(c.candidate_id)}>{t("reanalysis.execute")}</button></RoleFence> : null}

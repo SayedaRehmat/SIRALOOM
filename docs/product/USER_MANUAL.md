@@ -54,7 +54,7 @@ REVEL, AlphaMissense, SpliceAI and CADD are prepared at the end of the Reference
 
 ### New releases of reference data
 
-Press *Look for new releases*. A new release never changes a finished case. Cases that may be affected appear in the Reanalysis inbox.
+Press *Look for new releases*. A new release never changes a finished case. Cases that may be affected appear in the Reanalysis inbox. After a new ClinVar release the cases in which a variant changed come first.
 
 ## Roles
 
@@ -131,6 +131,7 @@ The first page of the report shows the patient, the result, the signature and th
 |---|---|
 | Correct a class before the signature | Review tab, *Open again to correct*; then decide reportability again and create a new draft |
 | Correct a signed report | Start a reanalysis with a reason and sign the new report. It names the report it replaces |
+| Compare SIRALOOM with patients whose answer you know | Open **Known patients test** and enter case, variant and class |
 | Check old cases against new knowledge | Open the **Reanalysis inbox** |
 | Stop a canceled case | Cancel the analysis with a reason, or send the cancellation from the LIMS |
 | Share classes with ClinVar | Reportability tab, ClinVar submission file. It contains no patient data |

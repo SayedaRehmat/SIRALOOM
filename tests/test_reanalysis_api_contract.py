@@ -582,7 +582,7 @@ def test_candidate_list_excludes_cross_case_and_cross_parent_lineage():
         page = lambda **k: reanalysis_api.list_candidates(  # noqa: E731
             db, SimpleNamespace(organization_id=organization_id, role="reviewer", user_id=actor_id), page=True, **k)
         assert (page()["total"], page()["waiting"], len(page()["items"]), page(offset=1)["items"]) == (1, 0, 1, [])
-        assert page(case="no such case") == {"items": [], "total": 0, "waiting": 0}
+        assert page(case="no such case") == {"items": [], "total": 0, "waiting": 0, "waiting_compared": 0, "waiting_changed": 0}
 
 
 @pytest.mark.parametrize(

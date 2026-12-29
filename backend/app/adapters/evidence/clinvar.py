@@ -162,18 +162,7 @@ class ClinVarVCVProvider:
         ClinVar's own aggregate (VCV) with assertion criteria; conflicting and unreviewed ones are left out.
         """
         self._ensure_index()
-        with closing(sqlite3.connect(self.index_path)) as connection:
-            rows = connection.execute(
-                """
-                SELECT DISTINCT variant_key FROM clinvar_records
-                WHERE record_type = 'VCV'
-                  AND (classification LIKE 'Pathogenic%' OR classification LIKE 'Likely pathogenic%')
-                  AND (review_status LIKE 'criteria provided%' OR review_status LIKE 'reviewed by expert panel%'
-                       OR review_status LIKE 'practice guideline%')
-                  AND review_status NOT LIKE '%conflicting%'
-                """
-            ).fetchall()
-        return [str(key).replace("|", ":") for (key,) in rows]
+        return _known_disease_keys(self.index_path)
 
     def query_residue(self, *, transcript: str, protein_position: int) -> list[dict[str, Any]]:
         """ClinVar missense variants at one amino acid of a RefSeq transcript (NM_, unversioned)."""
@@ -268,6 +257,33 @@ class ClinVarVCVProvider:
             genome_build=self.genome_build,
         )
         self._index_verified_for = identity
+
+
+def _known_disease_keys(index_path: Path) -> list[str]:
+    with closing(sqlite3.connect(index_path)) as connection:
+        rows = connection.execute(
+            """
+            SELECT DISTINCT variant_key FROM clinvar_records
+            WHERE record_type = 'VCV'
+              AND (classification LIKE 'Pathogenic%' OR classification LIKE 'Likely pathogenic%')
+              AND (review_status LIKE 'criteria provided%' OR review_status LIKE 'reviewed by expert panel%'
+                   OR review_status LIKE 'practice guideline%')
+              AND review_status NOT LIKE '%conflicting%'
+            """
+        ).fetchall()
+    return [str(key).replace("|", ":") for (key,) in rows]
+
+
+def disease_keys_of_release(index_path: Path) -> list[str] | None:
+    """The same from a finished index, without building one. None when there is none in this version's format."""
+    if not index_path.is_file():
+        return None
+    try:
+        with closing(sqlite3.connect(index_path)) as connection:
+            version = connection.execute("SELECT value FROM metadata WHERE key = 'schema_version'").fetchone()
+        return _known_disease_keys(index_path) if version and version[0] == CLINVAR_INDEX_SCHEMA_VERSION else None
+    except sqlite3.Error:
+        return None
 
 
 def _describes_a_combination(connection: sqlite3.Connection, accession: str) -> bool:
