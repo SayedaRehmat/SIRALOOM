@@ -1587,6 +1587,54 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.secondFault"
+  | "review.nextTitle"
+  | "review.nextPoints"
+  | "review.nextAccept"
+  | "review.nextParents"
+  | "review.nextHelp"
+  | "review.clinvarDiffers"
+  | "review.clinvarDiffersAsk"
+  | "reanalysis.changedOf"
+  | "reanalysis.changedHelp"
+  | "reanalysis.onlyChanged"
+  | "reanalysis.noneChanged"
+  | "reanalysis.nowDisease"
+  | "reanalysis.noLongerDisease"
+  | "nav.knownPatients"
+  | "known.kicker"
+  | "known.lead"
+  | "known.list"
+  | "known.listHelp"
+  | "known.file"
+  | "known.compare"
+  | "known.wrongLines"
+  | "known.summary"
+  | "known.foundOf"
+  | "known.sameSide"
+  | "known.meaning"
+  | "known.case"
+  | "known.variant"
+  | "known.expected"
+  | "known.result"
+  | "known.place"
+  | "known.approved"
+  | "known.agreement"
+  | "known.download"
+  | "known.print"
+  | "known.agree.SAME"
+  | "known.agree.SAME_SIDE"
+  | "known.agree.DIFFERENT"
+  | "known.agree.OPPOSITE"
+  | "known.status.FOUND"
+  | "known.status.FOUND_NOT_A_CANDIDATE"
+  | "known.status.NOT_FOUND"
+  | "known.status.SEVERAL_FOUND"
+  | "known.status.CASE_NOT_FOUND"
+  | "known.status.NOT_ANALYZED"
+  | "known.status.CLASS_NOT_UNDERSTOOD"
+  | "known.status.VARIANT_NOT_UNDERSTOOD"
+  | "known.status.NEGATIVE"
   | "review.twoCopies"
   | "review.suggestTitle"
   | "review.suggestHelp"
@@ -2835,6 +2883,54 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.secondFault": "A second fault may be hidden",
+    "review.nextTitle": "What would change the class",
+    "review.nextPoints": "Points missing for “{c}”: {n} (points scale).",
+    "review.nextAccept": "With {k} the class is “{c}”.",
+    "review.nextParents": "Test the parents: if neither has the variant and both are confirmed, the class can be “{c}”.",
+    "review.nextHelp": "Calculated with the rules of this case. Accept a criterion only when it is true, not to reach a class.",
+    "review.clinvarDiffers": "ClinVar says “{a}” ({s}). Your class is “{b}”. Check the evidence and write the reason.",
+    "review.clinvarDiffersAsk": "Your class differs from ClinVar. Is the reason written, and do you want to approve?",
+    "reanalysis.changedOf": "ClinVar changed a variant in {n} of {m} waiting cases.",
+    "reanalysis.changedHelp": "In the others no variant of the patient became disease-causing in ClinVar, and none that you signed stopped being so. Other changes are possible.",
+    "reanalysis.onlyChanged": "Show only these cases",
+    "reanalysis.noneChanged": "ClinVar: nothing changed for this patient's variants.",
+    "reanalysis.nowDisease": "ClinVar now lists it as disease-causing",
+    "reanalysis.noLongerDisease": "ClinVar no longer lists it as disease-causing",
+    "nav.knownPatients": "Known patients test",
+    "known.kicker": "VERIFICATION",
+    "known.lead": "Enter cases whose answer you already know. SIRALOOM shows whether it finds the same. Nothing is changed or stored; download the result for your records.",
+    "known.list": "One line for each answer: case; variant; class",
+    "known.listHelp": "Variant: gene and change (ASXL1 c.1210C>T) or position in GRCh38 (20-32433408-C-T). Class: P, LP, VUS, LB, B, or NEGATIVE for a case without a finding.",
+    "known.file": "Open a file (CSV)",
+    "known.compare": "Compare",
+    "known.wrongLines": "Three parts are needed: case; variant; class. Check these lines:",
+    "known.summary": "Result",
+    "known.foundOf": "Known variants found",
+    "known.sameSide": "Same meaning",
+    "known.meaning": "The class under “SIRALOOM” comes from its automatic criteria alone, before any decision of a person. “Uncertain” is common there, because family, literature and experiments need a person.",
+    "known.case": "Case",
+    "known.variant": "Variant",
+    "known.expected": "Known class",
+    "known.result": "Result",
+    "known.place": "Place in the list",
+    "known.approved": "Approved class",
+    "known.agreement": "Agreement",
+    "known.download": "Download (CSV)",
+    "known.print": "Print or save as PDF",
+    "known.agree.SAME": "Same class",
+    "known.agree.SAME_SIDE": "Same meaning",
+    "known.agree.DIFFERENT": "Different",
+    "known.agree.OPPOSITE": "Opposite",
+    "known.status.FOUND": "Found",
+    "known.status.FOUND_NOT_A_CANDIDATE": "In the file, but not chosen for review",
+    "known.status.NOT_FOUND": "Not found",
+    "known.status.SEVERAL_FOUND": "Several fit; give the position",
+    "known.status.CASE_NOT_FOUND": "This case does not exist",
+    "known.status.NOT_ANALYZED": "No finished analysis",
+    "known.status.CLASS_NOT_UNDERSTOOD": "Class not understood",
+    "known.status.VARIANT_NOT_UNDERSTOOD": "Variant not understood",
+    "known.status.NEGATIVE": "Disease-causing variants found",
     "review.twoCopies": "People with two copies",
     "review.suggestTitle": "What your data say",
     "review.suggestHelp": "SIRALOOM read this from your data. It does not count until you accept it at the criterion below.",
@@ -5440,6 +5536,54 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.secondFault": "قد يكون هناك خلل ثانٍ مخفي",
+    "review.nextTitle": "ما الذي قد يغير التصنيف",
+    "review.nextPoints": "النقاط الناقصة للوصول إلى «{c}»: {n} (مقياس النقاط).",
+    "review.nextAccept": "مع {k} يصبح التصنيف «{c}».",
+    "review.nextParents": "افحص الوالدين: إذا لم يوجد المتغير لدى أي منهما وتأكدت أبوتهما، فقد يصبح التصنيف «{c}».",
+    "review.nextHelp": "محسوب بقواعد هذه الحالة. اقبل المعيار فقط إذا كان صحيحًا، لا للوصول إلى تصنيف معين.",
+    "review.clinvarDiffers": "يذكر ClinVar «{a}» ({s}). وتصنيفك هو «{b}». راجع الأدلة واكتب السبب.",
+    "review.clinvarDiffersAsk": "تصنيفك يختلف عن ClinVar. هل كتبت السبب وتريد الاعتماد؟",
+    "reanalysis.changedOf": "غيّر ClinVar متغيرًا في {n} من {m} حالة منتظرة.",
+    "reanalysis.changedHelp": "في الحالات الأخرى لم يصبح أي متغير لدى المريض ممرضًا في ClinVar، ولم يتوقف عن ذلك أي متغير وقّعتم عليه. وتبقى تغييرات أخرى ممكنة.",
+    "reanalysis.onlyChanged": "اعرض هذه الحالات فقط",
+    "reanalysis.noneChanged": "ClinVar: لم يتغير شيء في متغيرات هذا المريض.",
+    "reanalysis.nowDisease": "أصبح ClinVar يذكره كممرض",
+    "reanalysis.noLongerDisease": "لم يعد ClinVar يذكره كممرض",
+    "nav.knownPatients": "اختبار بمرضى معروفين",
+    "known.kicker": "التحقق",
+    "known.lead": "أدخل حالات تعرفون نتيجتها مسبقًا. يبيّن SIRALOOM هل يجد النتيجة نفسها. لا يُغيَّر شيء ولا يُحفظ؛ نزّل النتيجة لسجلاتكم.",
+    "known.list": "سطر لكل نتيجة: الحالة؛ المتغير؛ التصنيف",
+    "known.listHelp": "المتغير: الجين والتغير (ASXL1 c.1210C>T) أو الموضع في GRCh38 ‏(20-32433408-C-T). التصنيف: P أو LP أو VUS أو LB أو B، أو NEGATIVE لحالة بلا نتيجة.",
+    "known.file": "افتح ملفًا (CSV)",
+    "known.compare": "قارن",
+    "known.wrongLines": "يلزم ثلاثة أجزاء: الحالة؛ المتغير؛ التصنيف. راجع هذه الأسطر:",
+    "known.summary": "النتيجة",
+    "known.foundOf": "المتغيرات المعروفة التي وُجدت",
+    "known.sameSide": "المعنى نفسه",
+    "known.meaning": "التصنيف تحت «SIRALOOM» يأتي من المعايير الآلية وحدها، قبل أي قرار من شخص. و«غير محدد» شائع هنا لأن أدلة العائلة والأدبيات والتجارب تحتاج إلى شخص.",
+    "known.case": "الحالة",
+    "known.variant": "المتغير",
+    "known.expected": "التصنيف المعروف",
+    "known.result": "النتيجة",
+    "known.place": "الترتيب في القائمة",
+    "known.approved": "التصنيف المعتمد",
+    "known.agreement": "التوافق",
+    "known.download": "تنزيل (CSV)",
+    "known.print": "اطبع أو احفظ بصيغة PDF",
+    "known.agree.SAME": "التصنيف نفسه",
+    "known.agree.SAME_SIDE": "المعنى نفسه",
+    "known.agree.DIFFERENT": "مختلف",
+    "known.agree.OPPOSITE": "معاكس",
+    "known.status.FOUND": "وُجد",
+    "known.status.FOUND_NOT_A_CANDIDATE": "في الملف، لكنه لم يُختر للمراجعة",
+    "known.status.NOT_FOUND": "لم يوجد",
+    "known.status.SEVERAL_FOUND": "يناسبه أكثر من متغير؛ اذكر الموضع",
+    "known.status.CASE_NOT_FOUND": "هذه الحالة غير موجودة",
+    "known.status.NOT_ANALYZED": "لا يوجد تحليل منتهٍ",
+    "known.status.CLASS_NOT_UNDERSTOOD": "التصنيف غير مفهوم",
+    "known.status.VARIANT_NOT_UNDERSTOOD": "المتغير غير مفهوم",
+    "known.status.NEGATIVE": "متغيرات ممرضة وُجدت",
     "review.twoCopies": "أشخاص لديهم نسختان",
     "review.suggestTitle": "ما الذي تقوله بياناتكم",
     "review.suggestHelp": "قرأ SIRALOOM ذلك من بياناتكم. ولا يُحتسب إلا بعد أن تقبله عند المعيار أدناه.",

@@ -1749,6 +1749,58 @@
    "مرخص حتى $1"
   ],
   [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has a deletion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على حذف في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has a duplication in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على تضاعف في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has an insertion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على إدراج في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has an inversion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على انقلاب في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has a change of the number of copies in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على تغير في عدد النسخ في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. Only (\\S+)% of this gene was read at least (\\d+) times, so a second fault can be missed\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. لم يُقرأ سوى $2% من هذا الجين $3 مرة على الأقل، لذا قد يفوت خلل ثانٍ."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has a deletion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على حذف في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has a duplication in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على تضاعف في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has an insertion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على إدراج في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has an inversion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على انقلاب في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has a change of the number of copies in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على تغير في عدد النسخ في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. Only (\\S+)% of this gene was read at least (\\d+) times, so a second fault can be missed\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. لم يُقرأ سوى $2% من هذا الجين $3 مرة على الأقل، لذا قد يفوت خلل ثانٍ."
+  ],
+  [
+   "^ClinVar changed a variant of this patient$",
+   "غيّر ClinVar متغيرًا لدى هذا المريض"
+  ],
+  [
    "^Case reanalysis may be required$",
    "قد تحتاج الحالة إلى إعادة تحليل"
   ],
