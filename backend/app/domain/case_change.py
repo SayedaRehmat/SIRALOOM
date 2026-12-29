@@ -21,6 +21,7 @@ _CASE_TRIGGER_STEPS = {
     "PHENOTYPE_UPDATE": "build_evidence",
     "CLINICAL_CONTEXT_UPDATE": "build_evidence",
     "PEDIGREE_UPDATE": "build_evidence",
+    "LAB_CLASS_UPDATE": "acmg_assessment",      # another patient with the same variant (review/same_variant.py)
 }
 
 

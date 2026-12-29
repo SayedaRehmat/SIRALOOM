@@ -442,7 +442,7 @@ def approve(
             reported={"condition": payload.condition, "condition_id": payload.condition_id,
                       "inheritance": payload.condition_inheritance, "recommendation": payload.recommendation},
         )
-        resume_queued = False
+        resume_queued, told = False, getattr(classification, "other_patients_told", 0)
         if (
             classification.review_status == "APPROVED"
             and classification.state == "FINAL"
@@ -469,6 +469,7 @@ def approve(
             "review_version": classification.review_version,
             "supersedes_classification_id": str(classification.supersedes_classification_id) if classification.supersedes_classification_id else None,
             "workflow_resume_queued": resume_queued,
+            "other_patients_told": told,
         }
     except ReviewConflictError as exc:
         db.rollback()

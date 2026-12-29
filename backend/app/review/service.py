@@ -179,6 +179,13 @@ def clinvar_opinion(db: Session, analysis_id: UUID, variant_id: UUID) -> dict | 
     return {"side": side, "class": shown, "review_status": status} if side else None
 
 
+def _clinvar_class(db: Session, analysis_id: UUID, variant_id: UUID) -> dict | None:
+    from backend.app.reporting.variant_report import clinvar_by_variant
+
+    shown, status = clinvar_by_variant(db, analysis_id, {variant_id}).get(variant_id) or ("", "")
+    return {"class": shown, "review_status": status} if shown else None
+
+
 def differs_from_clinvar(opinion: dict | None, result: str | None) -> bool:
     """A disease-causing variant that gets a lower class, or a harmless one that is called disease-causing."""
     disease = str(result or "").upper() in {"PATHOGENIC", "LIKELY_PATHOGENIC"}
@@ -214,9 +221,10 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
     from backend.app.domain.sample_call import get_analysis_sample_call
 
     from backend.app.review.awaiting import described_variant, display_fields, proposed_criteria
+    from backend.app.review.draft_facts import draft_facts
     from backend.app.review.next_class import next_class
     from backend.app.review.second_fault import second_fault_notes
-    from backend.app.review.suggestions import for_variant as suggestions_for_variant
+    from backend.app.review.suggestions import findings_listed, for_variant as suggestions_for_variant
 
     analysis = db.get(Analysis, analysis_id)
     if not analysis:
@@ -351,6 +359,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
     secondary_finding = {"latest": {"id": str(secondary[0].id), "version": secondary[0].version, "policy_name": secondary[0].policy_name, "policy_version": secondary[0].policy_version, "eligibility": secondary[0].eligibility, "consent_status": secondary[0].consent_status, "disposition": secondary[0].disposition, "status": secondary[0].status, "rationale": secondary[0].rationale, "gene_disease_context": secondary[0].gene_disease_context or {}} if secondary else {}, "history_count": len(secondary)}
     sample_call = get_analysis_sample_call(db, analysis_id, variant_id)
     points = _review_points(assessments)
+    counting = proposed_criteria(db, analysis_id, variant_id).get(variant_id, [])
     opinion = clinvar_opinion(db, analysis_id, variant_id)
     suggestions = suggestions_for_variant(
         db, analysis=analysis, variant=variant, gene=gene, normalized=normalized, population=population, members=pedigree_members, observations=segregation_rows, assessments=assessments,
@@ -370,9 +379,17 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "points": points,
         "second_fault": second_fault_notes(db, analysis, variant_ids={variant_id}).get(variant_id, []),
         "clinvar_opinion": {**opinion, "differs": differs_from_clinvar(opinion, classification.result if classification else None)} if opinion else None,
-        "next_class": next_class(proposed_criteria(db, analysis_id, variant_id).get(variant_id, []), suggestions, points=points.get("total"),
+        "next_class": next_class(counting, suggestions, points=points.get("total"),
                                  parents_could_tell=_parents_could_tell(pedigree_members, segregation_rows, sample_call)),
         "suggestions": suggestions,
+        "draft": draft_facts(
+            shown=display_fields(db, analysis_id, [variant_id]).get(variant_id, {}), call=sample_call, population=population,
+            scores={**(normalized.get("computational") or {}), **(normalized.get("splice") or {})}, clinvar=_clinvar_class(db, analysis_id, variant_id),
+            relations={r: o.genotype for o in segregation_rows for r in [str(member_by_id[o.pedigree_member_id].relationship_to_proband or "").upper().removeprefix("BIOLOGICAL_")]
+                       if r in {"MOTHER", "FATHER"}},
+            trio_status=next((q.status for q in reversed(qc_observations) if q.metric_name == "TRIO_MENDELIAN_ERROR_RATE"), None),
+            evidence=evidence, criteria=counting, result=classification.result if classification else None,
+            findings=findings_listed(evidence, phenotypes, pedigree_members)),
         "history": [_review_action_dict(x) for x in actions],
         "clinical_context": clinical_context,
         "clinical_indication": clinical_context.get("clinical_indication") or clinical_context.get("indication") or clinical_context.get("clinical_question"),
@@ -1093,6 +1110,9 @@ def approve_classification(
         payload={"supersedes_classification_id": str(current.id), **difference},
     )
     db.flush()
+    from backend.app.review.same_variant import tell_other_patients
+
+    new.other_patients_told = tell_other_patients(db, analysis=analysis, variant=db.get(Variant, variant_id), result=new.result)
     return new
 
 

@@ -16,7 +16,7 @@ type Change = { variant_id: string | null; gene: string | null; coding_change: s
 /** One change in words: what, before, now. */
 function ChangeLine({ c }: { c: Change }) {
   const { t, label } = useLanguage();
-  const word = (v?: string | null) => !v ? "—" : c.change === "EFFECT" ? v.split(/[,&]/).map(x => label(x.trim())).join(", ") : c.change === "GENE_DISEASE" ? label(v) : v;
+  const word = (v?: string | null) => !v ? "—" : c.change === "EFFECT" ? v.split(/[,&]/).map(x => label(x.trim())).join(", ") : ["GENE_DISEASE", "LAB_CLASS"].includes(c.change) ? label(v) : v;
   return <div><strong><bdi>{[c.gene, c.coding_change].filter(Boolean).join(" ")}</bdi></strong>{c.gene ? " · " : ""}{t(`reanalysis.change.${c.change}` as TranslationKey)}{c.name ? <>: <bdi>{c.name}</bdi></> : null}
     {(c.old || c.new) && <> · <bdi>{c.change === "FINDING_FITS" ? c.new : <>{word(c.old)} → {word(c.new)}</>}</bdi></>}</div>;
 }

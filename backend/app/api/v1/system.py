@@ -44,6 +44,17 @@ class KnownPatient(BaseModel):
     rows: list[KnownAnswer] = Field(min_length=1, max_length=200)
 
 
+@router.get("/agreement")
+def agreement_view(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """How often the laboratory's decisions were the same as SIRALOOM's proposals."""
+    from backend.app.application.agreement import laboratory_agreement
+    from backend.app.auth.authorization import READ_ROLES as CASE_READ_ROLES
+    from backend.app.auth.authorization import case_access_predicate
+
+    require_role(principal, CASE_READ_ROLES)
+    return laboratory_agreement(db, principal.organization_id, case_access_predicate(principal, "read"))
+
+
 @router.post("/known-patients")
 def compare_known_patient(payload: KnownPatient, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     """What the laboratory already knows about one case beside what SIRALOOM found. Nothing is stored."""

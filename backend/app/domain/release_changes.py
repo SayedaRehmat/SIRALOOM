@@ -345,8 +345,9 @@ class DiseaseFindings(Comparison):
             stored, rows, present = self.evidence(case.analysis_id, "PHENOTYPE"), [], _present(self.db, case.case_id)
             for gene, subject in (_genes(case) if present else {}).items():
                 known = {a.get("hpo_id") for p in stored[subject.variant_id] for a in p.get("assertions") or [] if str(a.get("qualifier") or "").upper() != "NOT"}
-                for disease in provider.diseases_of_gene(gene):
-                    listed = [a for a in provider.query_disease(disease) if str(a.qualifier or "").upper() != "NOT"]
+                if gene not in self.answers:
+                    self.answers[gene] = [[a for a in provider.query_disease(d) if str(a.qualifier or "").upper() != "NOT"] for d in provider.diseases_of_gene(gene)]
+                for listed in self.answers[gene]:
                     fits = sorted({present[a.hpo_id] for a in listed if a.hpo_id in present and a.hpo_id not in known})
                     if fits:
                         rows.append(_row("FINDING_FITS", subject, name=listed[0].disease_name, new=", ".join(fits)))

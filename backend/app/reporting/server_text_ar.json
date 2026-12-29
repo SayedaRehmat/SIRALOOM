@@ -1797,6 +1797,14 @@
    "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. لم يُقرأ سوى $2% من هذا الجين $3 مرة على الأقل، لذا قد يفوت خلل ثانٍ."
   ],
   [
+   "^Your laboratory now classifies (.+) as (.+?)\\. In this case it was approved as (.+?)\\.$",
+   "يصنف مختبركم الآن $1: {2}. وفي هذه الحالة اعتُمد تصنيفه: {3}."
+  ],
+  [
+   "^Your laboratory now classifies (.+) as (.+?)\\. In this case it has no class\\.$",
+   "يصنف مختبركم الآن $1: {2}. وفي هذه الحالة لا تصنيف له."
+  ],
+  [
    "^New data changed something for this patient$",
    "غيّرت بيانات جديدة شيئًا لهذا المريض"
   ],
@@ -2933,6 +2941,7 @@
   "CLINICAL_CONTEXT_UPDATE": "تحديث المعلومات السريرية",
   "EVIDENCE_UPDATE": "تحديث الأدلة",
   "PEDIGREE_UPDATE": "تحديث شجرة العائلة",
+  "LAB_CLASS_UPDATE": "تصنيف جديد من مختبركم",
   "PHENOTYPE_UPDATE": "تحديث الأعراض",
   "POPULATION_UPDATE": "تحديث بيانات التكرار السكاني",
   "REFERENCE_UPDATE": "تحديث المرجع الجيني",

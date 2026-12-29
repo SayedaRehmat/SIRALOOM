@@ -41,6 +41,7 @@ CHANGE_STEP = {
     "MANUAL": "normalize",
     "CLINICAL_CONTEXT_UPDATE": "build_evidence",
     "PEDIGREE_UPDATE": "build_evidence",
+    "LAB_CLASS_UPDATE": "acmg_assessment",
 }
 
 STEP_ORDER = {
