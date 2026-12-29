@@ -104,12 +104,15 @@ class Comparison:
         self.db, self.resource = db, resource
         self.execution = resolve_resource_execution(db, resource=resource)
         self.answers: dict[Any, Any] = {}
+        self.opened: Any = None
 
     def builtin(self):
         from backend.app.domain.provider_registry import register_builtin_providers
 
-        contract = self.execution.contract
-        return register_builtin_providers().require(provider_id=contract.provider_id, provider_version=contract.provider_version).factory(contract)
+        if self.opened is None:       # reading the file of HPO or its annotations takes seconds, once is enough
+            contract = self.execution.contract
+            self.opened = register_builtin_providers().require(provider_id=contract.provider_id, provider_version=contract.provider_version).factory(contract)
+        return self.opened
 
     def variants(self, ids: Iterable[UUID]) -> dict[UUID, Any]:
         from backend.app.infrastructure.db.models import Variant

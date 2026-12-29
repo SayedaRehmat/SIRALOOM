@@ -106,4 +106,6 @@ def test_clinvar_counts_each_clear_variant_once_and_no_combination(tmp_path):
     import sqlite3
     with sqlite3.connect(provider.index_path) as connection:      # an index that an older version made
         connection.execute("DROP TABLE clinvar_gene_counts")
+        connection.execute("DROP TABLE clinvar_clear_missense")
     assert provider.query_gene(transcript="NM_1", protein_position=None, near=8) == {"gene": None, "near": None}
+    assert provider.query_gene(transcript="NM_1", protein_position=10, near=8)["near"] == {"pathogenic": 1, "benign": 0}     # the same answer without the table

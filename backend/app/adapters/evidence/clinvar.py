@@ -198,7 +198,13 @@ class ClinVarVCVProvider:
                 counts = {name: 0 for name in GENE_COUNTS}
                 counts.update(connection.execute("SELECT kind, variants FROM clinvar_gene_counts WHERE transcript = ?", (accession,)).fetchall())
             around = None
-            if protein_position is not None:
+            if protein_position is not None and connection.execute("SELECT 1 FROM sqlite_master WHERE name = 'clinvar_clear_missense'").fetchone():
+                around = {name: 0 for name in ("pathogenic", "benign")}
+                around.update(connection.execute(
+                    "SELECT side, COUNT(DISTINCT variant_key) FROM clinvar_clear_missense "
+                    "WHERE transcript = ? AND protein_position BETWEEN ? AND ? AND protein_position <> ? GROUP BY side",
+                    (accession, protein_position - near, protein_position + near, protein_position)).fetchall())
+            elif protein_position is not None:      # an index from before this table: the same answer, more slowly
                 rows = connection.execute(
                     "SELECT DISTINCT variant_key, accession, classification, review_status FROM clinvar_missense "
                     "WHERE transcript = ? AND protein_position BETWEEN ? AND ? AND protein_position <> ?",
@@ -503,6 +509,15 @@ def _build_index_unlocked(
                     PRIMARY KEY (transcript, kind)
                 );
 
+                -- Clearly classified single variants, stored in the order of the question "what lies near this position?".
+                CREATE TABLE clinvar_clear_missense (
+                    transcript TEXT NOT NULL,
+                    protein_position INTEGER NOT NULL,
+                    side TEXT NOT NULL,
+                    variant_key TEXT NOT NULL,
+                    PRIMARY KEY (transcript, protein_position, side, variant_key)
+                ) WITHOUT ROWID;
+
                 CREATE TABLE clinvar_missense (
                     transcript TEXT NOT NULL,
                     protein_position INTEGER NOT NULL,
@@ -539,15 +554,21 @@ def _build_index_unlocked(
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
             insert_missense = "INSERT INTO clinvar_missense VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            insert_clear = "INSERT OR IGNORE INTO clinvar_clear_missense VALUES (?, ?, ?, ?)"
             batch: list[tuple[Any, ...]] = []
             missense: list[tuple[Any, ...]] = []
             elements = 0
             genes: Counter = Counter()
-            for rows, missense_rows, gene_counts, count in _parsed_release(xml_path, genome_build):
+            clear: list[tuple[str, int, str, str]] = []
+            for rows, missense_rows, clear_rows, gene_counts, count in _parsed_release(xml_path, genome_build):
                 elements += count
                 batch.extend(rows)
                 missense.extend(missense_rows)
                 genes.update(gene_counts)
+                clear.extend(clear_rows)
+                if len(clear) >= 200_000:
+                    connection.executemany(insert_clear, sorted(clear))
+                    clear.clear()
                 if len(batch) >= 5000:
                     connection.executemany(insert, batch)
                     connection.executemany(insert_missense, missense)
@@ -558,6 +579,7 @@ def _build_index_unlocked(
                 connection.executemany(insert, batch)
             if missense:
                 connection.executemany(insert_missense, missense)
+            connection.executemany(insert_clear, sorted(clear))
             connection.executemany("INSERT INTO clinvar_gene_counts VALUES (?, ?, ?)", [(*key, n) for key, n in sorted(genes.items())])
             connection.execute("CREATE INDEX idx_clinvar_missense ON clinvar_missense(transcript, protein_position)")
             connection.execute("CREATE INDEX idx_clinvar_variant_key ON clinvar_records(variant_key)")
@@ -606,10 +628,10 @@ def _archive_batches(handle, size: int = _BATCH_BYTES):
     yield skeleton + rest
 
 
-def parse_archives(_shared: Any, data: bytes, genome_build: str) -> tuple[list, list, Counter, int]:
+def parse_archives(_shared: Any, data: bytes, genome_build: str) -> tuple[list, list, list, Counter, int]:
     """Rows of one piece of the release (runs in a helper process)."""
     root = ET.fromstring(data)
-    rows, missense, genes = [], [], Counter()
+    rows, missense, clear, genes = [], [], [], Counter()
     for element in root.iter():
         if _local_name(element.tag) == "VariationArchive":
             found = _rows_from_variation_archive(element, genome_build)
@@ -618,7 +640,9 @@ def parse_archives(_shared: Any, data: bytes, genome_build: str) -> tuple[list, 
                 missense.extend(_missense_rows(element, found[0]))
                 if len({row[0] for row in found}) == 1 or {row[7] for row in found} == {"X", "Y"}:   # not a combination of variants
                     genes.update(_gene_counts(element, found[0]))
-    return rows, missense, genes, sum(1 for _ in root.iter())
+                    side = _clear_side(found[0][11], found[0][12])
+                    clear.extend((row[0], row[1], side, row[5]) for row in (_missense_rows(element, found[0]) if side else ()))
+    return rows, missense, clear, genes, sum(1 for _ in root.iter())
 
 
 def _parsed_release(xml_path: Path, genome_build: str):
