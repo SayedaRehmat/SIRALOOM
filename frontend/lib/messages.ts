@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.twoCopies"
   | "review.suggestTitle"
   | "review.suggestHelp"
   | "review.suggestNoStrength"
@@ -2834,7 +2835,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
-    "review.suggestTitle": "What the family and the case say",
+    "review.twoCopies": "People with two copies",
+    "review.suggestTitle": "What your data say",
     "review.suggestHelp": "SIRALOOM read this from your data. It does not count until you accept it at the criterion below.",
     "review.suggestNoStrength": "You decide",
     "review.suggestCheck": "Check first",
@@ -5438,7 +5440,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
-    "review.suggestTitle": "ما الذي تقوله العائلة والحالة",
+    "review.twoCopies": "أشخاص لديهم نسختان",
+    "review.suggestTitle": "ما الذي تقوله بياناتكم",
     "review.suggestHelp": "قرأ SIRALOOM ذلك من بياناتكم. ولا يُحتسب إلا بعد أن تقبله عند المعيار أدناه.",
     "review.suggestNoStrength": "القرار لك",
     "review.suggestCheck": "تحقق أولًا",

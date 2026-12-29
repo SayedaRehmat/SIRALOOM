@@ -68,6 +68,7 @@ from backend.app.domain.normalization import (
 )
 from backend.app.domain.persistent_tool_executor import PersistentToolExecutionService
 from backend.app.acmg.assessment_service import protein_change
+from backend.app.review.gene_suggestions import NEAR, gene_query
 from backend.app.adapters.evidence.hgmd import HGMDProfessionalVCFProvider, HGMDProviderError
 from backend.app.adapters.evidence.omim import OMIMGeneMap2Provider, OMIMProviderError
 from backend.app.domain.profile_runtime_resources import (
@@ -5552,6 +5553,17 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                             request_fingerprint=request_fingerprint,
                                             execution_metadata={**clinvar_execution_metadata, "query": {
                                                 **query_material, "residue": protein}},
+                                        ))
+                                    where = gene_query(normalized, protein)
+                                    if where is not None and hasattr(clinvar_provider, "query_gene"):
+                                        records.extend(engine.build_clinvar_gene_evidence(
+                                            variant_id=row.id, **where, near=NEAR, found=clinvar_provider.query_gene(
+                                                transcript=where["transcript"], protein_position=where["position"], near=NEAR),
+                                            resource_id=clinvar_execution.resource_id,
+                                            resource_name=clinvar_resource.name,
+                                            resource_version=clinvar_execution.resource_version,
+                                            request_fingerprint=request_fingerprint,
+                                            execution_metadata={**clinvar_execution_metadata, "query": {**query_material, "gene": where}},
                                         ))
                                 except ClinVarProviderError as exc:
                                     complete_resource_execution(

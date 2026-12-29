@@ -167,6 +167,17 @@ def _secondary_finding(db: Session, analysis_id: UUID, variant_id: UUID, classif
     return [found] if found else []
 
 
+def _identical_stretch(db: Session, analysis_id: UUID, variant, call: dict | None) -> list[str]:
+    """Two copies inside a stretch where both chromosomes are identical: the parents may be related."""
+    from backend.app.application.triage import _is_hom
+    from backend.app.domain.homozygosity import patient_stretches, stretch_note
+
+    if variant is None or not _is_hom(str((call or {}).get("zygosity") or "")):
+        return []
+    note = stretch_note(patient_stretches(db, analysis_id), variant.chromosome, variant.position)
+    return [note] if note else []
+
+
 def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> dict:
     from backend.app.domain.neighbour_variants import read_together
     from backend.app.domain.read_support import laboratory_read_limits, reads_at
@@ -306,21 +317,22 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
     confirmation = {"latest": {"id": str(confirmations[0].id), "version": confirmations[0].version, "required": confirmations[0].required, "method": confirmations[0].method, "status": confirmations[0].status, "result": confirmations[0].result, "laboratory": confirmations[0].laboratory, "accession": confirmations[0].accession, "performed_at": confirmations[0].performed_at.isoformat() if confirmations[0].performed_at else None, "reviewed_by": str(confirmations[0].reviewed_by) if confirmations[0].reviewed_by else None, "reviewed_at": confirmations[0].reviewed_at.isoformat() if confirmations[0].reviewed_at else None, "notes": confirmations[0].notes} if confirmations else {}, "history_count": len(confirmations)}
     follow_up = {"items": [{"id": str(x.id), "action_type": x.action_type, "status": x.status, "due_date": x.due_date.isoformat() if x.due_date else None, "responsible_role": x.responsible_role, "outcome": x.outcome, "notes": x.notes, "completed_at": x.completed_at.isoformat() if x.completed_at else None} for x in followups], "open_count": sum(1 for x in followups if x.status not in {"COMPLETED", "CANCELLED"})}
     secondary_finding = {"latest": {"id": str(secondary[0].id), "version": secondary[0].version, "policy_name": secondary[0].policy_name, "policy_version": secondary[0].policy_version, "eligibility": secondary[0].eligibility, "consent_status": secondary[0].consent_status, "disposition": secondary[0].disposition, "status": secondary[0].status, "rationale": secondary[0].rationale, "gene_disease_context": secondary[0].gene_disease_context or {}} if secondary else {}, "history_count": len(secondary)}
+    sample_call = get_analysis_sample_call(db, analysis_id, variant_id)
     return {
         "analysis_id": str(analysis_id),
         "case_id": str(analysis.case_id),
         "case_identifier": case.case_identifier if case else None,
         "variant_id": str(variant_id),
         "read_support": reads_at(
-            variant, get_analysis_sample_call(db, analysis_id, variant_id),
-            [*_why_candidate(db, analysis_id, variant_id), *_secondary_finding(db, analysis_id, variant_id, classification), *_own_population_note(population),
+            variant, sample_call,
+            [*_why_candidate(db, analysis_id, variant_id), *_secondary_finding(db, analysis_id, variant_id, classification), *_own_population_note(population), *_identical_stretch(db, analysis_id, variant, sample_call),
              *(note.statement for note in read_together(db, analysis_id, variant_id).get(variant_id, ()))], laboratory_read_limits(db, analysis_id)),
         "review_status": classification.review_status if classification else ReviewStatus.NOT_STARTED,
         "classification": _classification_dict(classification),
         "criteria": [_assessment_dict(x) for x in assessments],
         "points": _review_points(assessments),
         "suggestions": suggestions_for_variant(
-            db, analysis=analysis, variant=variant, gene=gene, members=pedigree_members, observations=segregation_rows, assessments=assessments,
+            db, analysis=analysis, variant=variant, gene=gene, normalized=normalized, population=population, members=pedigree_members, observations=segregation_rows, assessments=assessments,
             evidence=evidence, phenotypes=phenotypes, qc_observations=qc_observations, limits=laboratory_read_limits(db, analysis_id)),
         "history": [_review_action_dict(x) for x in actions],
         "clinical_context": clinical_context,
@@ -350,7 +362,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
             # VEP annotations carry {"symbol", "gene_id"}; the page and other readers expect the symbol.
             "gene": (gene.get("symbol") if isinstance(gene, dict) else gene) or None,
             "annotations": [{**annotation_provenance_snapshot(a), "payload": gene_be_display_payload(a.payload or {}) if a.provider_name == "GeneBe" else (a.payload or {})} for a in annotations],
-            "population": [{"population": p.population_code, "level": p.population_level, "label": p.population_label, "availability": p.availability, "af": qualified_allele_frequency(p.allele_frequency, p.allele_number), "ac": p.allele_count, "an": p.allele_number, "resource_id": str(p.resource_id), "quality_status": p.quality_status} for p in population],
+            "population": [{"population": p.population_code, "level": p.population_level, "label": p.population_label, "availability": p.availability, "af": qualified_allele_frequency(p.allele_frequency, p.allele_number), "ac": p.allele_count, "an": p.allele_number, "two_copies": p.homozygote_count, "resource_id": str(p.resource_id), "quality_status": p.quality_status} for p in population],
             "gene_disease": [_evidence_context_dict(e) for e in gene_context],
             "phenotype_evidence": [_evidence_context_dict(e) for e in phenotype_evidence],
             "literature": [_evidence_context_dict(e) for e in literature],

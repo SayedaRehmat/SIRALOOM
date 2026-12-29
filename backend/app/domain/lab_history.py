@@ -43,6 +43,29 @@ def _earlier_decision(metadata: dict, *, same_case: bool, reasons: dict | None =
     }
 
 
+def patients_with_same_findings(db: Session, analysis, variant_id: UUID, present: dict[str, str]) -> tuple[int, tuple[tuple[str, int], ...]]:
+    """Other patients of the laboratory with this variant, and how many of them have each finding of this patient.
+
+    Numbers only, never who they are: the reader may not have access to those cases.
+    """
+    from backend.app.domain.analysis_archive import variant_analysis_pairs
+    from backend.app.infrastructure.db.models import Analysis, Case, PedigreeMember, PhenotypeObservation
+
+    if not present:
+        return 0, ()
+    seen = variant_analysis_pairs([variant_id])
+    here = select(Case.organization_id).where(Case.id == analysis.case_id).scalar_subquery()
+    cases = set(db.scalars(select(Analysis.case_id).join(seen, seen.c.analysis_id == Analysis.id).join(Case, Case.id == Analysis.case_id).where(
+        Case.organization_id == here, Analysis.case_id != analysis.case_id).distinct()))
+    if not cases:
+        return 0, ()
+    relatives = select(PedigreeMember.id).where(PedigreeMember.case_id.in_(cases), PedigreeMember.is_proband.is_(False))
+    rows = db.execute(select(PhenotypeObservation.hpo_id, func.count(func.distinct(PhenotypeObservation.case_id))).where(
+        PhenotypeObservation.case_id.in_(cases), PhenotypeObservation.hpo_id.in_(present), PhenotypeObservation.phenotype_status == "PRESENT",
+        PhenotypeObservation.subject_member_id.is_(None) | PhenotypeObservation.subject_member_id.not_in(relatives)).group_by(PhenotypeObservation.hpo_id)).all()
+    return len(cases), tuple(sorted(((present[h], int(n)) for h, n in rows), key=lambda x: (-x[1], x[0])))
+
+
 def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None = None) -> dict[str, dict]:
     """Per variant: the lab's latest signed classification elsewhere, and the number of other cases carrying it."""
     from backend.app.infrastructure.db.models import Analysis, Annotation, Case, Classification

@@ -13,7 +13,7 @@ export function CriterionSuggestions({ items, filled, onUse }: { items: Criterio
       <div className="points-head"><strong>{t("review.suggestTitle")}</strong></div>
       <small>{t("review.suggestHelp")}</small>
       {items.map(s => (
-        <div className="criterion-suggestion" key={s.criterion}>
+        <div className="criterion-suggestion" key={s.criterion + s.reason}>
           <div className="criterion-head"><strong>{s.criterion}</strong><span className="badge neutral">{s.strength ? label(s.strength) : t("review.suggestNoStrength")}</span></div>
           <p>{say(s.reason)}</p>
           {s.check.length > 0 && <><b>{t("review.suggestCheck")}</b><ul>{s.check.map(c => <li key={c}>{say(c)}</li>)}</ul></>}

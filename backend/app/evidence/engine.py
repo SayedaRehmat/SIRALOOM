@@ -432,6 +432,28 @@ class EvidenceEngine:
                                   "request_fingerprint": request_fingerprint, "response_sha256": digest,
                                   "request_metadata": execution_metadata})]
 
+    def build_clinvar_gene_evidence(
+        self, *, variant_id: UUID, transcript: str, position: int | None, near: int, found: dict[str, Any], resource_id: UUID,
+        resource_name: str, resource_version: str, request_fingerprint: str, execution_metadata: dict[str, Any],
+    ) -> list[EvidenceRecord]:
+        """What ClinVar lists in the same gene; only read by the suggestions on the review page."""
+        gene, around = found["gene"], found["near"]
+        parts = [] if gene is None else [
+            f"ClinVar, {transcript}: {gene['truncating_pathogenic']} disease-causing early stops, {gene['missense_pathogenic']} disease-causing "
+            f"and {gene['missense_benign']} harmless amino acid changes."]
+        if around is not None:
+            parts.append(f"Within {near} positions of this one: {around['pathogenic']} disease-causing and {around['benign']} harmless amino acid changes.")
+        if not parts:
+            return []
+        record = self._record(
+            variant_id=variant_id, evidence_type="CLINICAL_DATABASE", statement=" ".join(parts), direction="NEUTRAL",
+            source_name=resource_name, source_version=resource_version,
+            payload={"interpretive_use": "CLINVAR_GENE", "transcript": transcript, "protein_position": position, "positions_each_side": near,
+                     **found, "release_provenance": execution_metadata})
+        digest = hashlib.sha256(json.dumps(found, sort_keys=True).encode()).hexdigest()
+        return [EvidenceRecord(**{**record.__dict__, "resource_id": resource_id, "source_record_id": f"ClinVar-gene:{transcript}:{position or ''}",
+                                  "request_fingerprint": request_fingerprint, "response_sha256": digest, "request_metadata": execution_metadata})]
+
     def build_neighbour_evidence(self, neighbours) -> list[EvidenceRecord]:
         """Another variant of the patient that must be read together with this one (domain.neighbour_variants)."""
         from backend.app.domain.neighbour_variants import SOURCE
