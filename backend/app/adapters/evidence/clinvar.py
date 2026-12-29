@@ -212,7 +212,8 @@ class ClinVarVCVProvider:
                 sides = {(key, side) for key, vcv, result, status in rows if (side := _clear_side(result, status))
                          and not _describes_a_combination(connection, vcv)}
                 around = {name: sum(1 for _, side in sides if side == name) for name in ("pathogenic", "benign")}
-        return {"gene": counts, "near": around}
+            last = connection.execute("SELECT MAX(protein_position) FROM clinvar_missense WHERE transcript = ?", (accession,)).fetchone()[0] if around else None
+        return {"gene": counts, "near": around, "last_position": last}
 
     def execution_metadata(self) -> dict[str, Any]:
         index_sha256 = _sha256_file(self.index_path) if self.index_path.exists() else None

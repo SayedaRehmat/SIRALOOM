@@ -2,7 +2,11 @@
 
 Like suggestions.py: nothing here counts for the class until the reviewer accepts it. The limits below only decide when a
 line is shown. They are SIRALOOM's own, not ClinGen's, and the text says so; a strength is given only where a published rule
-names it (Richards et al. 2015 for PP2, BP1 and PM2; Abou Tayoun et al. 2018 for PVS1).
+names it (Richards et al. 2015 for PP2 and PM2; Abou Tayoun et al. 2018 for PVS1).
+
+The limits for PM1 and PP2 were chosen with 6,550 amino acid changes that ClinGen expert panels classified (scripts/benchmark/
+gene_suggestions.py, docs/validation/VALIDATION_PACKAGE.md section 3a). BP1 is not suggested: panels almost never used it where
+the numbers of ClinVar spoke for it (49 of 747).
 """
 from __future__ import annotations
 
@@ -11,6 +15,8 @@ from typing import Any
 
 NEAR = 8                 # positions of the protein on each side
 PM1_VARIANTS = 4
+PM1_DENSER = 3.0         # times as many disease-causing changes as in the rest of the gene
+PP2_Z = 2.0              # gnomAD missense Z score
 GENE_VARIANTS = 10       # disease-causing variants before anything is said about a gene
 SMALL_SHARE = 0.1
 LOF_VARIANTS = 3
@@ -29,6 +35,8 @@ class GeneFacts:
     read_together: bool = False                               # another variant of the patient changes the effect of this one
     counts: dict[str, int] | None = None                      # ClinVar, whole gene; None when it was not looked up
     near: dict[str, int] | None = None                        # ClinVar missense at neighboring positions
+    last_position: int | None = None                          # of the protein, as far as ClinVar knows it
+    missense_z: float | None = None                           # gnomAD: fewer amino acid changes than expected
     two_copies: int | None = None                             # people with two copies in the population data
     chromosome: str = ""
     absent_unproven: bool = False                             # not listed, and nothing says how well the position was read
@@ -72,17 +80,16 @@ def _missense(f: GeneFacts) -> list[dict | None]:
         return []
     rows: list[dict | None] = []
     open_ = lambda c: f.states.get(c) == "REQUIRES_REVIEW"  # noqa: E731
-    if f.near and open_("PM1") and f.near["pathogenic"] >= PM1_VARIANTS and not f.near["benign"]:
-        rows.append(_row("PM1", None, f"ClinVar lists {f.near['pathogenic']} disease-causing and no harmless amino acid changes within {NEAR} positions of this one.",
-                         "PM1 needs a hot spot or an important part of the protein. Look up what this part does.", OWN_LIMITS, evidence="CLINVAR_GENE"))
+    if f.near and f.counts and f.last_position and open_("PM1") and f.near["pathogenic"] >= PM1_VARIANTS and not f.near["benign"]:
+        times = (f.near["pathogenic"] / (2 * NEAR)) / max(f.counts["missense_pathogenic"] / f.last_position, 1e-9)
+        if times >= PM1_DENSER:
+            rows.append(_row("PM1", None, f"ClinVar lists {f.near['pathogenic']} disease-causing and no harmless amino acid changes within {NEAR} positions of this one: {times:.0f} times as many as in the rest of the gene.",
+                             "PM1 needs a hot spot or an important part of the protein. Look up what this part does.", OWN_LIMITS, evidence="CLINVAR_GENE"))
     if f.counts:
-        bad, good, short = f.counts["missense_pathogenic"], f.counts["missense_benign"], f.counts["truncating_pathogenic"]
-        if open_("PP2") and bad >= GENE_VARIANTS and good <= SMALL_SHARE * (bad + good):
-            rows.append(_row("PP2", "SUPPORTING", f"Amino acid changes often cause disease in this gene: ClinVar lists {bad} disease-causing and {good} harmless ones.",
-                             "Check in gnomAD that the gene has fewer amino acid changes than expected (missense Z score).", OWN_LIMITS, evidence="CLINVAR_GENE"))
-        if open_("BP1") and short >= GENE_VARIANTS and bad <= SMALL_SHARE * (bad + short):
-            rows.append(_row("BP1", "SUPPORTING", f"Mostly early stops cause disease in this gene: ClinVar lists {short} of them and {bad} disease-causing amino acid changes.",
-                             "Not usable in a part of the protein where amino acid changes are known to cause disease.", OWN_LIMITS, evidence="CLINVAR_GENE"))
+        bad, good = f.counts["missense_pathogenic"], f.counts["missense_benign"]
+        if open_("PP2") and bad >= GENE_VARIANTS and good <= SMALL_SHARE * (bad + good) and (f.missense_z or 0) >= PP2_Z:
+            rows.append(_row("PP2", "SUPPORTING", f"Amino acid changes often cause disease in this gene: ClinVar lists {bad} disease-causing and {good} harmless ones, and gnomAD has fewer than expected (missense Z score {f.missense_z:.1f}).",
+                             "Many expert panels do not use PP2 for their gene. Look whether yours does.", OWN_LIMITS, evidence="CLINVAR_GENE"))
     return rows
 
 
@@ -117,6 +124,7 @@ def gene_query(normalized: dict[str, Any], protein: dict[str, Any] | None) -> di
 
 
 def gene_facts(db, *, analysis, variant, normalized: dict[str, Any], assessments, evidence, population, present: dict[str, str]) -> GeneFacts:
+    from backend.app.domain.gene_constraint import missense_z
     from backend.app.domain.lab_history import patients_with_same_findings
 
     by = {a.criterion: a for a in assessments}
@@ -130,6 +138,7 @@ def gene_facts(db, *, analysis, variant, normalized: dict[str, Any], assessments
         terms=frozenset(t.strip() for t in str(normalized.get("effect") or "").replace("&", ",").split(",") if t.strip()), states=states,
         lof_established=pvs1.get("lof_mechanism_established") is True, mane_select=pvs1.get("mane_select") is True,
         nmd_predicted=pvs1.get("nmd_predicted"), read_together=bool(pvs1.get("read_together")),
-        counts=context.get("gene"), near=context.get("near"),
+        counts=context.get("gene"), near=context.get("near"), last_position=context.get("last_position"),
+        missense_z=missense_z((normalized.get("gene") or {}).get("symbol") if isinstance(normalized.get("gene"), dict) else normalized.get("gene")),
         two_copies=max((p.homozygote_count or 0 for p in listed), default=0), chromosome=str(variant.chromosome).removeprefix("chr").upper(),
         absent_unproven=bool(main) and not listed and any(p.availability == "NOT_FOUND" for p in main), other_patients=others, shared=shared)
