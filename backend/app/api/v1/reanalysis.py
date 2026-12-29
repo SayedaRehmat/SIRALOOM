@@ -155,7 +155,7 @@ def _validate_candidate_event_lineage(candidate: ReanalysisCandidate, db: Sessio
         and event.resource_id is None
         and str(event_metadata.get("case_id")) == str(candidate.case_id)
         and candidate.trigger_type
-        in {"PHENOTYPE_UPDATE", "CLINICAL_CONTEXT_UPDATE", "PEDIGREE_UPDATE"}
+        in {"PHENOTYPE_UPDATE", "CLINICAL_CONTEXT_UPDATE", "PEDIGREE_UPDATE", "LAB_CLASS_UPDATE"}
     )
     resource_event_valid = (
         event is not None

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Agreement } from "../../../../components/agreement";
 import { apiJson } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 import { confidence, readKnown, type KnownRow } from "../../../../lib/known-patients";
@@ -51,6 +52,7 @@ export default function KnownPatients() {
     <section className="page-stack known-patients">
       <header className="page-header"><div className="section-kicker">{t("known.kicker")}</div><h1>{t("nav.knownPatients")}</h1></header>
       <section className="panel no-print">
+        <h2>{t("known.title")}</h2>
         <p>{t("known.lead")}</p>
         <label>{t("known.list")}<textarea rows={7} dir="ltr" value={text} onChange={e => setText(e.target.value)} placeholder={EXAMPLE} /></label>
         <small>{t("known.listHelp")}</small>
@@ -61,6 +63,7 @@ export default function KnownPatients() {
         </div>
         {message && <p className="form-message" role="alert">{message}</p>}
       </section>
+      <Agreement />
       {results.length > 0 && <section className="panel">
         <h2>{t("known.summary")}</h2>{when && <small>{when}</small>}
         {looked.length > 0 && <p>{t("known.foundOf")}: <strong>{share(found.length, looked.length)}</strong></p>}

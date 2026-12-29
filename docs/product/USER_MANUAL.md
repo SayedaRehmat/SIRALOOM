@@ -54,7 +54,7 @@ REVEL, AlphaMissense, SpliceAI and CADD are prepared at the end of the Reference
 
 ### New releases of reference data
 
-Press *Look for new releases*. A new release never changes a finished case. Cases that may be affected appear in the Reanalysis inbox. Within some minutes to hours SIRALOOM compares the new release with the variants of each case. The cases in which something changed come first and show what changed.
+Press *Look for new releases*. A new release never changes a finished case. Cases that may be affected appear in the Reanalysis inbox. Within some minutes to hours SIRALOOM compares the new release with the variants of each case. The cases in which something changed come first and show what changed. When you approve another class for a variant, finished cases of other patients with this variant appear there too.
 
 ## Roles
 
@@ -105,7 +105,7 @@ Open the **Quality** tab before you look at variants.
 Choose a variant on the left and go through the four steps: **Patient and family**, **Evidence**, **Criteria and class**, **Decision**.
 
 1. Check each ACMG criterion. **Met** was proposed from the data. **Needs your judgment** waits for your decision, strength and reason. The box *What your data say* suggests criteria, for example for a variant that is new in the child, or for a gene in which ClinVar lists many disease-causing variants of this kind. A suggestion does not count until you accept it.
-2. Enter the condition and the text for the report.
+2. Enter the condition and the text for the report. *Write a draft* puts the stored facts into the text; correct it and add your conclusion.
 3. Read the calculated class. If you do not agree, choose another class and give the reason.
 4. Press *Approve classification*. If your laboratory requires it, a second person approves.
 
@@ -131,7 +131,8 @@ The first page of the report shows the patient, the result, the signature and th
 |---|---|
 | Correct a class before the signature | Review tab, *Open again to correct*; then decide reportability again and create a new draft |
 | Correct a signed report | Start a reanalysis with a reason and sign the new report. It names the report it replaces |
-| Compare SIRALOOM with patients whose answer you know | Open **Known patients test** and enter case, variant and class |
+| Compare SIRALOOM with patients whose answer you know | Open **Check SIRALOOM** and enter case, variant and class |
+| See how often your laboratory agreed with SIRALOOM | Open **Check SIRALOOM** and press *Show our numbers* |
 | Check old cases against new knowledge | Open the **Reanalysis inbox** |
 | Stop a canceled case | Cancel the analysis with a reason, or send the cancellation from the LIMS |
 | Share classes with ClinVar | Reportability tab, ClinVar submission file. It contains no patient data |

@@ -1587,6 +1587,45 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "draft.button"
+  | "draft.help"
+  | "draft.replace"
+  | "draft.oneCopy"
+  | "draft.twoCopies"
+  | "draft.variant"
+  | "draft.effect"
+  | "draft.frequency"
+  | "draft.absent"
+  | "draft.notListed"
+  | "draft.clinvar"
+  | "draft.mother"
+  | "draft.father"
+  | "draft.both"
+  | "draft.newConfirmed"
+  | "draft.newOpen"
+  | "draft.motherOnly"
+  | "draft.fatherOnly"
+  | "draft.scores"
+  | "draft.disease"
+  | "draft.findings"
+  | "draft.criteria"
+  | "draft.class"
+  | "review.othersTold"
+  | "reanalysis.change.LAB_CLASS"
+  | "agreement.title"
+  | "agreement.lead"
+  | "agreement.show"
+  | "agreement.none"
+  | "agreement.counted"
+  | "agreement.criterion"
+  | "agreement.share"
+  | "agreement.same"
+  | "agreement.other_strength"
+  | "agreement.rejected"
+  | "agreement.not_looked_at"
+  | "agreement.added"
+  | "agreement.help"
+  | "known.title"
   | "reanalysis.moreChanges"
   | "reanalysis.change.NOW_DISEASE_CAUSING"
   | "reanalysis.change.NO_LONGER_DISEASE_CAUSING"
@@ -2894,6 +2933,45 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "draft.button": "Write a draft",
+    "draft.help": "Writes the stored facts in the language of this page. Read it, correct it and add your conclusion.",
+    "draft.replace": "Replace the text you have written with a draft?",
+    "draft.oneCopy": "The patient has one copy of the variant {v}.",
+    "draft.twoCopies": "The patient has two copies of the variant {v}.",
+    "draft.variant": "The variant {v} was found.",
+    "draft.effect": "Effect: {e}.",
+    "draft.frequency": "Its highest frequency in a population group of gnomAD is {f}.",
+    "draft.absent": "It was not found in gnomAD.",
+    "draft.notListed": "It is not listed in gnomAD.",
+    "draft.clinvar": "ClinVar lists it as {c} ({s}).",
+    "draft.mother": "It was inherited from the mother.",
+    "draft.father": "It was inherited from the father.",
+    "draft.both": "Both parents have it.",
+    "draft.newConfirmed": "It was not found in either parent, and the genotypes of the family fit the parents (de novo).",
+    "draft.newOpen": "It was not found in either parent; the parents are not confirmed.",
+    "draft.motherOnly": "The mother has it; the father was not tested.",
+    "draft.fatherOnly": "The father has it; the mother was not tested.",
+    "draft.scores": "Prediction scores: {s}.",
+    "draft.disease": "ClinGen rates the link between {g} and {d} as {c}.",
+    "draft.findings": "{n} of {m} findings of the patient are listed for {d}: {l}.",
+    "draft.criteria": "ACMG/AMP criteria: {l}.",
+    "draft.class": "Class: {c}.",
+    "review.othersTold": "{n} finished cases of other patients with this variant are now in the Reanalysis inbox.",
+    "reanalysis.change.LAB_CLASS": "New class in your laboratory",
+    "agreement.title": "How often did you agree with SIRALOOM?",
+    "agreement.lead": "Counted from the classes your laboratory approved. Only numbers, no patients.",
+    "agreement.show": "Show our numbers",
+    "agreement.none": "No class has been approved yet.",
+    "agreement.counted": "{v} approved variants in {c} cases. Your class compared with the class from the automatic criteria alone:",
+    "agreement.criterion": "Criterion",
+    "agreement.share": "Agreed",
+    "agreement.same": "Accepted",
+    "agreement.other_strength": "Other strength",
+    "agreement.rejected": "Rejected",
+    "agreement.not_looked_at": "Not looked at",
+    "agreement.added": "Added by you",
+    "agreement.help": "“Agreed” is the share of accepted proposals among those a person decided on. “Not looked at” counts proposals that nobody accepted or rejected before the class was approved. A few variants say little.",
+    "known.title": "Test with known patients",
     "reanalysis.moreChanges": "{n} more changes",
     "reanalysis.change.NOW_DISEASE_CAUSING": "ClinVar now lists it as disease-causing",
     "reanalysis.change.NO_LONGER_DISEASE_CAUSING": "ClinVar no longer lists it as disease-causing",
@@ -2919,7 +2997,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reanalysis.changedHelp": "Compared: every source except a new genome reference and new rules, which concern all cases listed for them. Variants that point to harmless are not compared, so small changes are possible in the other cases.",
     "reanalysis.onlyChanged": "Show only these cases",
     "reanalysis.noneChanged": "Compared: nothing important changed for this patient.",
-    "nav.knownPatients": "Known patients test",
+    "nav.knownPatients": "Check SIRALOOM",
     "known.kicker": "VERIFICATION",
     "known.lead": "Enter cases whose answer you already know. SIRALOOM shows whether it finds the same. Nothing is changed or stored; download the result for your records.",
     "known.list": "One line for each answer: case; variant; class",
@@ -5558,6 +5636,45 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "draft.button": "اكتب مسودة",
+    "draft.help": "يكتب الحقائق المحفوظة بلغة هذه الصفحة. اقرأها وصححها وأضف استنتاجك.",
+    "draft.replace": "هل تريد استبدال النص الذي كتبته بمسودة؟",
+    "draft.oneCopy": "لدى المريض نسخة واحدة من المتغير {v}.",
+    "draft.twoCopies": "لدى المريض نسختان من المتغير {v}.",
+    "draft.variant": "وُجد المتغير {v}.",
+    "draft.effect": "التأثير: {e}.",
+    "draft.frequency": "أعلى تكرار له في مجموعة سكانية من gnomAD هو {f}.",
+    "draft.absent": "لم يوجد في gnomAD.",
+    "draft.notListed": "غير مدرج في gnomAD.",
+    "draft.clinvar": "يذكره ClinVar بتصنيف: {c} ({s}).",
+    "draft.mother": "انتقل من الأم.",
+    "draft.father": "انتقل من الأب.",
+    "draft.both": "يوجد لدى كلا الوالدين.",
+    "draft.newConfirmed": "لم يوجد لدى أي من الوالدين، والأنماط الجينية للعائلة تتوافق مع الوالدين (طفرة جديدة).",
+    "draft.newOpen": "لم يوجد لدى أي من الوالدين؛ ولم يتأكد الوالدان بعد.",
+    "draft.motherOnly": "يوجد لدى الأم؛ ولم يُفحص الأب.",
+    "draft.fatherOnly": "يوجد لدى الأب؛ ولم تُفحص الأم.",
+    "draft.scores": "درجات التنبؤ: {s}.",
+    "draft.disease": "يصنف ClinGen الصلة بين {g} و{d}: {c}.",
+    "draft.findings": "علامات المريض المدرجة لمرض {d}: ‏{n} من {m} ({l}).",
+    "draft.criteria": "معايير ACMG/AMP: ‏{l}.",
+    "draft.class": "التصنيف: {c}.",
+    "review.othersTold": "أصبحت {n} حالة منتهية لمرضى آخرين لديهم هذا المتغير في صندوق إعادة التحليل.",
+    "reanalysis.change.LAB_CLASS": "تصنيف جديد في مختبركم",
+    "agreement.title": "كم مرة وافقتم SIRALOOM؟",
+    "agreement.lead": "محسوب من التصنيفات التي اعتمدها مختبركم. أرقام فقط، بلا مرضى.",
+    "agreement.show": "اعرض أرقامنا",
+    "agreement.none": "لم يُعتمد أي تصنيف بعد.",
+    "agreement.counted": "{v} متغيرًا معتمدًا في {c} حالة. تصنيفكم مقارنة بتصنيف المعايير الآلية وحدها:",
+    "agreement.criterion": "المعيار",
+    "agreement.share": "الموافقة",
+    "agreement.same": "مقبول",
+    "agreement.other_strength": "قوة أخرى",
+    "agreement.rejected": "مرفوض",
+    "agreement.not_looked_at": "لم يُنظر فيه",
+    "agreement.added": "أضفتموه",
+    "agreement.help": "«الموافقة» هي نسبة الاقتراحات المقبولة من بين ما قرره شخص. و«لم يُنظر فيه» هي اقتراحات لم يقبلها أو يرفضها أحد قبل اعتماد التصنيف. والعدد القليل من المتغيرات لا يدل على الكثير.",
+    "known.title": "اختبار بمرضى معروفين",
     "reanalysis.moreChanges": "{n} تغييرات أخرى",
     "reanalysis.change.NOW_DISEASE_CAUSING": "أصبح ClinVar يذكره كممرض",
     "reanalysis.change.NO_LONGER_DISEASE_CAUSING": "لم يعد ClinVar يذكره كممرض",
@@ -5583,7 +5700,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reanalysis.changedHelp": "تمت مقارنة كل المصادر ما عدا المرجع الجينومي الجديد والقواعد الجديدة، فهي تخص كل الحالات المدرجة لها. ولا تُقارن المتغيرات التي تشير إلى أنها حميدة، لذا تبقى تغييرات صغيرة ممكنة في الحالات الأخرى.",
     "reanalysis.onlyChanged": "اعرض هذه الحالات فقط",
     "reanalysis.noneChanged": "تمت المقارنة: لم يتغير شيء مهم لهذا المريض.",
-    "nav.knownPatients": "اختبار بمرضى معروفين",
+    "nav.knownPatients": "فحص SIRALOOM",
     "known.kicker": "التحقق",
     "known.lead": "أدخل حالات تعرفون نتيجتها مسبقًا. يبيّن SIRALOOM هل يجد النتيجة نفسها. لا يُغيَّر شيء ولا يُحفظ؛ نزّل النتيجة لسجلاتكم.",
     "known.list": "سطر لكل نتيجة: الحالة؛ المتغير؛ التصنيف",

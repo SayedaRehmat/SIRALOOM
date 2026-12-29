@@ -183,6 +183,23 @@ def suggest(f: CaseFacts) -> list[dict]:
     return _panel_first([r for r in rows if r and f.states.get(r["criterion"]) not in DECIDED], f)
 
 
+def _present(phenotypes, members) -> dict[str, str]:
+    relatives = {m.id for m in members if not m.is_proband}
+    return {p.hpo_id: p.label or p.hpo_id for p in phenotypes if p.phenotype_status == "PRESENT" and p.subject_member_id not in relatives}
+
+
+def findings_listed(evidence, phenotypes, members, gene: str | None = None) -> list[tuple[str, tuple[str, ...], int]]:
+    """(disease, findings of the patient that are listed for it, findings of the patient)."""
+    present, listed = _present(phenotypes, members), []
+    for e in evidence:
+        payload = e.payload if isinstance(e.payload, dict) else {}
+        if e.evidence_type == "PHENOTYPE" and payload.get("assertions"):
+            terms = {a.get("hpo_id") for a in payload["assertions"] if isinstance(a, dict) and str(a.get("qualifier") or "").upper() != "NOT"}
+            if fits := tuple(label for term, label in present.items() if term in terms):
+                listed.append((str(payload.get("disease") or gene), fits, len(present)))
+    return listed
+
+
 def for_variant(db, *, analysis, variant, gene, normalized, population, members, observations, assessments, evidence, phenotypes, qc_observations, limits) -> list[dict]:
     """Collects the facts from the records that the review page has read already, and the other variants of the same gene."""
     from sqlalchemy import select
@@ -230,16 +247,12 @@ def for_variant(db, *, analysis, variant, gene, normalized, population, members,
         return None if not any(s in stars.lower() for s in MANY_STARS) else "PATHOGENIC" if words == ["pathogenic"] else \
             "LIKELY_PATHOGENIC" if words[0] in {"pathogenic", "likely_pathogenic"} else None
 
-    listed, moi = [], set()
-    present = {p.hpo_id: p.label or p.hpo_id for p in phenotypes if p.phenotype_status == "PRESENT" and p.subject_member_id not in {m.id for m in members if not m.is_proband}}
+    listed, moi = findings_listed(evidence, phenotypes, members, gene), set()
+    present = _present(phenotypes, members)
     for e in evidence:
         payload = e.payload if isinstance(e.payload, dict) else {}
         if e.evidence_type == "GENE_DISEASE" and str(payload.get("classification") or "").upper() in {"DEFINITIVE", "STRONG", "MODERATE"}:
             moi |= {code for code in ("AD", "AR", "XL") if code in str(payload.get("moi") or "").upper()}
-        elif e.evidence_type == "PHENOTYPE" and payload.get("assertions"):
-            terms = {a.get("hpo_id") for a in payload["assertions"] if isinstance(a, dict) and str(a.get("qualifier") or "").upper() != "NOT"}
-            if fits := tuple(label for term, label in present.items() if term in terms):
-                listed.append((str(payload.get("disease") or gene), fits, len(present)))
     trio = [q for q in qc_observations if q.metric_name == "TRIO_MENDELIAN_ERROR_RATE"]
     facts = CaseFacts(
         chromosome=str(variant.chromosome).removeprefix("chr").upper(), relatives=relatives, inheritance=frozenset(moi),

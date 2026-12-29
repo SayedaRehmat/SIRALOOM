@@ -35,5 +35,5 @@ export function NextClassHints({ next }: { next?: NextClass }) {
 export function ClinvarDiffers({ opinion, result }: { opinion: ClinvarOpinion; result?: string }) {
   const { t, say, label } = useLanguage();
   if (!opinion?.differs || !result) return null;
-  return <p className="notice todo" role="alert">{t("review.clinvarDiffers").replace("{a}", say(opinion.class)).replace("{s}", say(opinion.review_status)).replace("{b}", label(result))}</p>;
+  return <p className="notice todo" role="alert">{t("review.clinvarDiffers").replace("{a}", opinion.class.split("/").map(label).join(" / ")).replace("{s}", say(opinion.review_status)).replace("{b}", label(result))}</p>;
 }
