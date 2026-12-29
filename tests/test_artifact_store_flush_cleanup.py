@@ -281,3 +281,26 @@ def test_cloud_store_reuses_only_matching_preexisting_orphan(tmp_path, orphan_st
             store.put_file(**arguments)
         assert bucket.blob_value.reload_count == 1
     assert bucket.blob_value.upload_arguments["if_generation_match"] == 0
+
+
+def test_an_old_file_that_the_database_does_not_know_makes_room_and_is_kept(tmp_path):
+    """After a power cut, or a database restored from a backup, a report could never be made again (N313)."""
+    import os
+    import time
+
+    class Session:
+        get = staticmethod(lambda *_: None)
+        add = flush = staticmethod(lambda *_: None)
+
+    source = tmp_path / "report.pdf"
+    source.write_bytes(b"new report")
+    store, case_id, artifact_id = ArtifactStore(tmp_path / "artifacts"), uuid4(), uuid4()
+    arguments = {**_put_arguments(source), "db": Session(), "case_id": case_id, "artifact_id": artifact_id}
+    old = store._artifact_path(case_id, artifact_id, arguments["filename"])
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"old report")
+    with pytest.raises(FileExistsError, match="different bytes"):          # may belong to a worker that is about to record it
+        store.put_file(**arguments)
+    os.utime(old, (time.time() - 3600,) * 2)
+    assert store.read_bytes(store.put_file(**arguments).storage_uri) == b"new report"
+    assert [p.read_bytes() for p in old.parent.glob("*.unrecorded-*")] == [b"old report"]

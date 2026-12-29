@@ -26,7 +26,7 @@ export default function Germline() {
           <p className="kicker">SIRALOOM Germline</p>
           <h1>{L("Germline SNV and indel interpretation, from VCF to signed report.", "تفسير المتغيرات الوراثية الصغيرة، من VCF حتى التقرير الموقّع.")}</h1>
           <p className="lede">{L("For exome, genome and trio analyses in clinical and research genetics laboratories.", "لتحليلات الإكسوم والجينوم والثلاثي في مختبرات الوراثة السريرية والبحثية.")}</p>
-          <div className="hero-actions" style={{ justifyContent: "flex-start" }}><Link className="btn btn-primary btn-lg" href="/contact">{L("Request a demo", "اطلب عرضاً")}</Link></div>
+          <div className="hero-actions" style={{ justifyContent: "flex-start" }}><Link className="btn btn-primary btn-lg" href="/contact">{L("Request a demo", "اطلب عرضاً")}</Link><Link className="btn btn-quiet btn-lg" href="/demo">{L("Watch the video", "شاهد الفيديو")}</Link></div>
         </div></section>
         <section className="section"><div className="sl-wrap">
           <div className="list-rows">{stages.map(([en, ar, d, dar], i) => <div key={en}><strong><span style={{ color: "var(--sl-lilac-600)", marginInlineEnd: 12 }}>{String(i + 1).padStart(2, "0")}</span>{L(en, ar)}</strong><p className="body">{L(d, dar)}</p></div>)}</div>

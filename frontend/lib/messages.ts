@@ -1587,6 +1587,12 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.suggestTitle"
+  | "review.suggestHelp"
+  | "review.suggestNoStrength"
+  | "review.suggestCheck"
+  | "review.suggestUse"
+  | "review.suggestFilled"
   | "license.trial"
   | "get.custom"
   | "get.wish"
@@ -2828,6 +2834,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.suggestTitle": "What the family and the case say",
+    "review.suggestHelp": "SIRALOOM read this from your data. It does not count until you accept it at the criterion below.",
+    "review.suggestNoStrength": "You decide",
+    "review.suggestCheck": "Check first",
+    "review.suggestUse": "Fill in at {c}",
+    "review.suggestFilled": "Filled in below. Read it and press Accept at {c}.",
     "license.trial": "Free trial, not for patients:",
     "get.custom": "Custom plan: your own accounts, analyses and months",
     "get.wish": "What do you need?",
@@ -5426,6 +5438,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.suggestTitle": "ما الذي تقوله العائلة والحالة",
+    "review.suggestHelp": "قرأ SIRALOOM ذلك من بياناتكم. ولا يُحتسب إلا بعد أن تقبله عند المعيار أدناه.",
+    "review.suggestNoStrength": "القرار لك",
+    "review.suggestCheck": "تحقق أولًا",
+    "review.suggestUse": "املأ عند {c}",
+    "review.suggestFilled": "تم الملء أدناه. اقرأه واضغط قبول عند {c}.",
     "license.trial": "تجربة مجانية، ليست للمرضى:",
     "get.custom": "خطة مخصصة: عدد الحسابات والتحاليل والأشهر الذي تختارونه",
     "get.wish": "ماذا تحتاجون؟",
