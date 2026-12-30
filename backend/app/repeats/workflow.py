@@ -6,6 +6,7 @@ from uuid import UUID
 
 from backend.app.domain.candidate_scope import case_scope_panel_genes
 from backend.app.repeats.calls import read_calls
+from backend.app.domain.limit_settings import value_of
 from backend.app.repeats.evaluate import CANDIDATES, evaluate
 from backend.app.repeats.loci import SOURCE, catalog
 from backend.app.workflows import known_changes, lane
@@ -32,7 +33,8 @@ def _compute(run: lane.Lane) -> None:
     calls = read_calls(path, sample=run.sample, left_out=left_out, genes=panel)
     run.start("annotate")
     version, loci = catalog()
-    results = [evaluate(call) for call in calls]
+    reads = value_of(db, run.case.organization_id, "repeats.short_read")
+    results = [evaluate(call, read_length=reads) for call in calls]
     seen = {r.locus.id for r in results}
     missing = [x.gene for x in loci if x.id not in seen and (panel is None or x.gene.upper() in panel)]
     for name in ("population", "build_evidence", "acmg_assessment"):

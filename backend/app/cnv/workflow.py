@@ -23,6 +23,7 @@ from backend.app.cnv.sources import SourceError
 from backend.app.domain.candidate_scope import case_scope_panel_genes
 from backend.app.domain.variant_identity import span_canonical_key, stable_variant_uuid
 from backend.app.domain.variant_manifest import partition_span
+from backend.app.domain.limit_settings import value_of
 from backend.app.infrastructure.db.bulk import chunks
 from backend.app.infrastructure.db.models import (
     ACMGAssessment,
@@ -47,7 +48,7 @@ def hgvs(call: CnvCall) -> str:
     return f"{REFSEQ[call.chromosome]}.{REFSEQ_38[call.chromosome]}:g.{call.start}_{call.end}{'del' if call.kind == points.LOSS else 'dup'}"
 
 
-def _catalogs(call: CnvCall) -> list[dict]:
+def _catalogs(call: CnvCall, share: float | None = None) -> list[dict]:
     """What the public catalogs the laboratory installed hold about this change: DGV and DECIPHER.
 
     Shown to the reviewer beside gnomAD-SV. These catalogs score nothing: the ACMG/ClinGen standard (Riggs 2020,
@@ -58,7 +59,7 @@ def _catalogs(call: CnvCall) -> list[dict]:
 
     found = []
     for catalog in installed_catalogs():
-        seen = catalog.seen_in(call.chromosome, call.start, call.end, kind=call.kind)
+        seen = catalog.seen_in(call.chromosome, call.start, call.end, kind=call.kind, share=share)
         if seen:
             found.append(seen)
     return found
@@ -126,17 +127,20 @@ def _compute(run: lane.Lane) -> None:
     knowledge = load(db, analysis.id)
     run.start("population")
     found: dict[str, Evaluation] = {}
+    coverage = value_of(db, run.case.organization_id, "cnv.population_coverage")
     for number, (key, call) in enumerate(calls.items()):
         if number % 50 == 0:
             run.check_cancelled()
         records = knowledge.population.overlapping(call.chromosome, call.start, call.end, call.kind) if knowledge.population else None
-        found[key] = evaluate(call, genes=knowledge.genes, dosage=knowledge.dosage, population=records)
+        found[key] = evaluate(call, genes=knowledge.genes, dosage=knowledge.dosage, population=records,
+                              population_coverage=coverage)
 
     run.start("build_evidence")
     run.start("acmg_assessment")
     reasons = Counter(candidate_reason(e) for e in found.values())
     run.clear()
-    _store(db, analysis, calls, found, knowledge)
+    _store(db, analysis, calls, found, knowledge,
+           value_of(db, run.case.organization_id, "cnv.catalog_overlap"))
     run.finish({
         "normalize": {"partition_count": 1 if calls else 0, "record_count": len(calls), "cnv_left_out": dict(sorted(left_out.items())),
                       "losses": sum(c.kind == points.LOSS for c in calls.values()), "gains": sum(c.kind == points.GAIN for c in calls.values()),
@@ -150,7 +154,8 @@ def _compute(run: lane.Lane) -> None:
                      payload={"calls": len(calls), "left_out": dict(left_out), "candidates": dict(reasons)})
 
 
-def _store(db, analysis: Analysis, calls: dict[str, CnvCall], found: dict[str, Evaluation], knowledge: Knowledge) -> None:
+def _store(db, analysis: Analysis, calls: dict[str, CnvCall], found: dict[str, Evaluation], knowledge: Knowledge,
+           catalog_share: float | None = None) -> None:
     if not calls:
         return
     panel = case_scope_panel_genes(db, analysis)
@@ -180,7 +185,7 @@ def _store(db, analysis: Analysis, calls: dict[str, CnvCall], found: dict[str, E
                 else "copy_number_loss" if call.kind == points.LOSS else "copy_number_gain",
                 "cnv": {**call.as_dict(), "genes": genes, "regions": evaluation.regions, "notes": evaluation.notes,
                         "population_searched": knowledge.population is not None,
-                        **({"catalogs": catalogs} if (catalogs := _catalogs(call)) else {}),
+                        **({"catalogs": catalogs} if (catalogs := _catalogs(call, catalog_share)) else {}),
                         "population": _population_dict(evaluation), "proposals": [vars(p) for p in evaluation.proposals]}}}))
         if evaluation.population is not None:
             best, source = evaluation.population, knowledge.sources["POPULATION"]

@@ -130,11 +130,15 @@ RESULT_DELIVERY_FORMATS = frozenset({"HL7V2_ORU", "FHIR_BUNDLE"})
 RESULT_DELIVERY_TRANSPORTS = frozenset({"HTTPS", "MLLP"})
 GENE_LEVEL_CRITERIA_CODES = frozenset({"PP2", "BP1", "BS2", "PM1"})
 BS2_INHERITANCE = frozenset({"AR", "AD"})
+#: Every number a laboratory may set that decides something about a patient, on one page. The registry in
+#: `backend/app/domain/laboratory_limits.py` says which keys those are, what each one means and the range it may take;
+#: this policy holds the values a laboratory has set and the validation behind each one.
+LABORATORY_LIMITS = "LABORATORY_LIMITS"
 READ_LIMITS = "READ_LIMITS"
 SIGN_IN_SECURITY = "SIGN_IN_SECURITY"
 SIGN_IN_DEFAULTS = {"password_at_signing": True, "second_factor_required": False}
 READ_VIEWER = "READ_VIEWER"
-KNOWN_POLICIES = frozenset({READ_VIEWER, READ_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
+KNOWN_POLICIES = frozenset({READ_VIEWER, READ_LIMITS, LABORATORY_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
                             ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING, CNV_INTERPRETATION, MITOCHONDRIAL_INTERPRETATION, GENE_COPY_INTERPRETATION,
                             REPEAT_EXPANSION_INTERPRETATION, REARRANGEMENT_INTERPRETATION, CHROMOSOME_NUMBER_INTERPRETATION, PHARMACOGENOMIC_INTERPRETATION})
@@ -192,6 +196,8 @@ def _validate(key: str, value: dict) -> dict:
                 raise LaboratoryPolicyError("The smallest share of changed cells must be between 1% and 50%")
             clean["smallest_share"] = round(float(share), 4)
         return clean
+    if key == LABORATORY_LIMITS:
+        return _validate_laboratory_limits(value)
     if key == REVIEW_INDEPENDENCE:
         clean = {}
         for field in ("classification_approval", "report_signout"):
@@ -301,6 +307,36 @@ def _validate(key: str, value: dict) -> dict:
         clean.append({"caller_profile_id": profile, "caller_version": version,
                       "accepted_deviations": [{"field_id": str(d["field_id"]), "status": str(d["status"])} for d in deviations]})
     return {"pipelines": clean}
+
+
+def _validate_laboratory_limits(value: dict) -> dict:
+    """The limits a laboratory has set, each with the validation behind it.
+
+    A value outside the registry's range is refused, and so is a limit with no validation named: a number nobody can
+    account for is worse than the default, which at least says it is a default. ACMG's 2021 standard (Rehder 2021,
+    PMID 33927380) asks the laboratory to establish and report these, not merely to type them.
+    """
+    from backend.app.domain.laboratory_limits import BY_KEY
+
+    limits = value.get("limits")
+    if not isinstance(limits, dict) or not limits:
+        raise LaboratoryPolicyError("LABORATORY_LIMITS needs at least one limit")
+    clean: dict[str, dict] = {}
+    for key, entry in limits.items():
+        limit = BY_KEY.get(str(key))
+        if limit is None or limit.set_in != "LIMITS":
+            raise LaboratoryPolicyError(f"{key} is not a limit this page sets")
+        if not isinstance(entry, dict):
+            raise LaboratoryPolicyError(f"{key} needs a value and the validation behind it")
+        try:
+            number = limit.check(entry.get("value"))
+        except ValueError as exc:
+            raise LaboratoryPolicyError(str(exc)) from exc
+        validation = str(entry.get("validation") or "").strip()
+        if len(validation) < 10:
+            raise LaboratoryPolicyError(f"Name the laboratory's own validation of {limit.name.lower()}")
+        clean[limit.key] = {"value": number, "validation": validation[:2000]}
+    return {"limits": clean}
 
 
 def set_policy(db, *, organization_id: UUID, key: str, value: dict, sop_reference: str, reason: str, actor_id: UUID):

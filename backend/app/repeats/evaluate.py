@@ -51,14 +51,14 @@ def _allele(locus: Locus, a: Allele) -> str:
     return point
 
 
-def evaluate(call: RepeatCall) -> Result:
+def evaluate(call: RepeatCall, *, read_length: int | None = None) -> Result:
     locus, alleles = call.locus, call.alleles
     shown = "/".join(str(a.repeats) for a in alleles) or "no result"
     if not alleles:
         return Result(locus, shown, NO_RESULT, ["The caller gave no result for this repeat"])
     x_linked = locus.chromosome == "X"
     if not call.motif_known:
-        return _unknown_motif(locus, alleles, shown)
+        return _unknown_motif(locus, alleles, shown, read_length)
     kinds = [_allele(locus, a) for a in alleles]
     worst = max(kinds, key=_ORDER.index)
     if call.filters != "PASS" and worst in {NORMAL, INTERMEDIATE}:
@@ -109,10 +109,11 @@ def _proposal(locus: Locus, category: str) -> str:
     return "LIKELY_PATHOGENIC" if category == PREMUTATION or (category == REDUCED and locus.id == "HD_HTT") else "VUS"
 
 
-def _unknown_motif(locus: Locus, alleles: tuple[Allele, ...], shown: str) -> Result:
+def _unknown_motif(locus: Locus, alleles: tuple[Allele, ...], shown: str, read_length: int | None = None) -> Result:
     """Only the length is known, not the motif. All expansions of these diseases are longer than a short read, but so are many
     harmless ones: in gnomAD 12 to 40 % of the people have one, so this is no finding. It is no normal result either."""
-    long = [a for a in alleles if not a.spanned or a.repeats * len(locus.motif) >= SHORT_READ]
+    reads = SHORT_READ if read_length is None else read_length
+    long = [a for a in alleles if not a.spanned or a.repeats * len(locus.motif) >= reads]
     if not long:
         return Result(locus, shown, NORMAL, ["Too short for the expansion that causes the disease"])
     if locus.recessive and len(long) < len(alleles):

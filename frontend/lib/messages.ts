@@ -2225,6 +2225,33 @@ export type TranslationKey =
   | "policies.scopeUtr"
   | "policies.readLimits"
   | "policies.readLimitsDefault"
+  | "limits.title"
+  | "limits.intro"
+  | "limits.defaultIsNotAValidation"
+  | "limits.whatItDecides"
+  | "limits.value"
+  | "limits.whoChoseIt"
+  | "limits.validation"
+  | "limits.fixedByStandard"
+  | "limits.setByLaboratory"
+  | "limits.programDefault"
+  | "limits.setElsewhere"
+  | "limits.notHere"
+  | "limits.defaultWas"
+  | "limits.approve"
+  | "limits.saved"
+  | "limits.saveFailed"
+  | "limits.loadFailed"
+  | "limits.groupCnv"
+  | "limits.groupMito"
+  | "limits.groupChromosome"
+  | "limits.groupIdentity"
+  | "limits.groupGeneCopies"
+  | "limits.groupRepeats"
+  | "limits.groupRearrangement"
+  | "limits.groupSnv"
+  | "limits.groupOther"
+  | "settings.tab.limits"
   | "policies.readDepth"
   | "policies.readDepthOne"
   | "policies.readQuality"
@@ -3577,6 +3604,33 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.scopeUtr": "Clinical candidates and untranslated regions (5' and 3' UTR)",
     "policies.readLimits": "Limits for weak calls",
     "policies.readLimitsDefault": "No laboratory limits: gnomAD's published limits are used. A call below a limit gets a warning; it is never removed.",
+    "limits.title": "Limits that decide a result",
+    "limits.intro": "Every number in SIRALOOM that decides something about a patient, in one place. Each one says who chose it: a published standard, or your laboratory.",
+    "limits.defaultIsNotAValidation": "A default is not a validation. Until your laboratory establishes a limit on its own samples, the program says that the number is only its default.",
+    "limits.whatItDecides": "What it decides",
+    "limits.value": "Value",
+    "limits.whoChoseIt": "Who chose it",
+    "limits.validation": "The validation behind it",
+    "limits.fixedByStandard": "Fixed by a published standard",
+    "limits.setByLaboratory": "Set by this laboratory",
+    "limits.programDefault": "The program's default, not a validation",
+    "limits.setElsewhere": "Set with this lane's own settings:",
+    "limits.notHere": "Not set here",
+    "limits.defaultWas": "The program's default:",
+    "limits.approve": "Approve {count} changed limit(s)",
+    "limits.saved": "The limits are saved. New analyses use them.",
+    "limits.saveFailed": "The limits were not saved",
+    "limits.loadFailed": "The limits could not be read",
+    "limits.groupCnv": "Copy numbers",
+    "limits.groupMito": "Mitochondrial variants",
+    "limits.groupChromosome": "Chromosome numbers",
+    "limits.groupIdentity": "Sample identity and contamination",
+    "limits.groupGeneCopies": "Duplicated genes",
+    "limits.groupRepeats": "Repeat expansions",
+    "limits.groupRearrangement": "Rearrangements",
+    "limits.groupSnv": "Small variants",
+    "limits.groupOther": "Other",
+    "settings.tab.limits": "Limits",
     "policies.readDepth": "Minimum reads",
     "policies.readDepthOne": "Minimum reads on a single copy (male X and Y)",
     "policies.readQuality": "Minimum genotype quality (GQ)",
@@ -6518,6 +6572,33 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.scopeUtr": "المرشحات السريرية والمناطق غير المترجمة (5' و3' UTR)",
     "policies.readLimits": "حدود الاستدعاءات الضعيفة",
     "policies.readLimitsDefault": "لا توجد حدود خاصة بالمختبر: تُستخدم حدود gnomAD المنشورة. يحصل الاستدعاء الأدنى من الحد على تنبيه ولا يُحذف أبدًا.",
+    "limits.title": "الحدود التي تقرر النتيجة",
+    "limits.intro": "كل رقم في سيرالوم يقرر شيئًا عن المريض، في مكان واحد. يوضح كل رقم من اختاره: معيار منشور، أو مختبرك.",
+    "limits.defaultIsNotAValidation": "القيمة الافتراضية ليست تحققًا. إلى أن يثبت مختبرك الحد على عيناته، يذكر البرنامج أن الرقم افتراضي فقط.",
+    "limits.whatItDecides": "ما الذي يقرره",
+    "limits.value": "القيمة",
+    "limits.whoChoseIt": "من اختاره",
+    "limits.validation": "التحقق الذي يستند إليه",
+    "limits.fixedByStandard": "يحدده معيار منشور",
+    "limits.setByLaboratory": "حدده هذا المختبر",
+    "limits.programDefault": "القيمة الافتراضية للبرنامج، وليست تحققًا",
+    "limits.setElsewhere": "يُضبط مع إعدادات هذا المسار:",
+    "limits.notHere": "لا يُضبط هنا",
+    "limits.defaultWas": "القيمة الافتراضية للبرنامج:",
+    "limits.approve": "اعتماد {count} حد/حدود معدلة",
+    "limits.saved": "تم حفظ الحدود. ستستخدمها التحليلات الجديدة.",
+    "limits.saveFailed": "لم يتم حفظ الحدود",
+    "limits.loadFailed": "تعذر قراءة الحدود",
+    "limits.groupCnv": "أعداد النسخ",
+    "limits.groupMito": "متغيرات الميتوكوندريا",
+    "limits.groupChromosome": "أعداد الكروموسومات",
+    "limits.groupIdentity": "هوية العينة والتلوث",
+    "limits.groupGeneCopies": "الجينات المكررة",
+    "limits.groupRepeats": "التوسعات التكرارية",
+    "limits.groupRearrangement": "إعادة الترتيب",
+    "limits.groupSnv": "المتغيرات الصغيرة",
+    "limits.groupOther": "أخرى",
+    "settings.tab.limits": "الحدود",
     "policies.readDepth": "أقل عدد للقراءات",
     "policies.readDepthOne": "أقل عدد للقراءات على نسخة واحدة (X وY لدى الذكور)",
     "policies.readQuality": "أقل جودة للنمط الجيني (GQ)",

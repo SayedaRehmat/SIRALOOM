@@ -70,21 +70,22 @@ def percent(share: float) -> str:
     return f"about {max(5, round(share * 20) * 5)}% of the cells"
 
 
-def interpret(counts: Counts, *, recorded_sex: str | None = None,
-              smallest_share: float | None = None) -> tuple[list[Statement], list[Finding]]:
+def interpret(counts: Counts, *, recorded_sex: str | None = None, smallest_share: float | None = None,
+              whole: float | None = None, many_changed: int | None = None) -> tuple[list[Statement], list[Finding]]:
     statements: list[Statement] = []
     findings: list[Finding] = []
     examined = [c for c in AUTOSOMES if c in counts.copies]
     changed = [c for c in examined if _is_changed(counts, c)]
-    many = len(changed) >= MANY
+    whole = WHOLE if whole is None else whole
+    many = len(changed) >= (MANY if many_changed is None else many_changed)
     for name in changed:
-        statement, finding = _autosome(counts, name, many, smallest_share)
+        statement, finding = _autosome(counts, name, many, smallest_share, whole)
         statements.append(statement)
         findings.append(finding)
     if examined:
         statements.append(_others(counts, examined, changed, many))
     if "X" in counts.copies:
-        statement, finding = _sex(counts, recorded_sex, smallest_share)
+        statement, finding = _sex(counts, recorded_sex, smallest_share, whole)
         statements.append(statement)
         if finding:
             findings.append(finding)
@@ -118,17 +119,18 @@ def _others(counts: Counts, examined: list[str], changed: list[str], many: bool)
     return Statement(which, "2 copies of each" if rest else "changed, see above", UNSETTLED if many or unsure else NORMAL, text)
 
 
-def _autosome(counts: Counts, name: str, many: bool,
-              smallest_share: float | None = None) -> tuple[Statement, Finding]:
+def _autosome(counts: Counts, name: str, many: bool, smallest_share: float | None = None,
+              whole_near: float | None = None) -> tuple[Statement, Finding]:
     smallest = SMALL_SHARE if smallest_share is None else smallest_share
+    near_whole = WHOLE if whole_near is None else whole_near
     value = counts.copies[name]
     distance = abs(value - 2)
     gain = value > 2
-    copies = (3 if distance <= 1 + WHOLE else 4) if gain else (1 if distance <= 1 + WHOLE else 0)
+    copies = (3 if distance <= 1 + near_whole else 4) if gain else (1 if distance <= 1 + near_whole else 0)
     share = min(1.0, distance / abs(copies - 2))
     if name in counts.stated:
         copies, share = counts.stated[name]
-    whole = share >= 1 - WHOLE or not counts.shows_mosaic
+    whole = share >= 1 - near_whole or not counts.shows_mosaic
     unreliable = name in counts.unreliable
     measured = f"{copies} {'copy' if copies == 1 else 'copies'}" + ("" if whole else f" in {percent(share)}")
     kind = {3: "Trisomy", 4: "Tetrasomy", 1: "Monosomy", 0: "Nullisomy"}[copies]
@@ -186,28 +188,29 @@ def karyotype(x: int, y: int) -> str:
     return f"{44 + x + y},{'X' * x}{'Y' * y}"
 
 
-def _sex_copies(counts: Counts) -> tuple[float, float]:
+def _sex_copies(counts: Counts, whole: float | None = None) -> tuple[float, float]:
     """The numbers of X and Y, as whole numbers where nothing speaks for a mixture."""
     x, y = counts.copies["X"], counts.copies["Y"]
     if counts.changed is not None and not counts.lines:       # the caller decided: what it does not call changed is normal
         doubtful = counts.changed | counts.unreliable
         return (x if "X" in doubtful else float(round(x)), y if "Y" in doubtful else float(round(y)))
-    near = max(WHOLE, counts.smallest)
+    near = max(WHOLE if whole is None else whole, counts.smallest)
     return tuple(float(round(v)) if abs(v - round(v)) < min(near, 0.5) or not counts.shows_mosaic else v for v in (x, y))
 
 
-def _is_whole(counts: Counts, name: str, value: float) -> bool:
+def _is_whole(counts: Counts, name: str, value: float, whole: float | None = None) -> bool:
     """A small shift that the caller calls a change is a mixture, not a rounding error."""
     called = counts.changed is not None and not counts.lines and name in counts.changed | counts.unreliable
-    return abs(value - round(value)) < WHOLE and not (called and round(value) == counts.usual.get(name))
+    return abs(value - round(value)) < (WHOLE if whole is None else whole) \
+        and not (called and round(value) == counts.usual.get(name))
 
 
-def _lines(counts: Counts) -> list[tuple[str, float]] | None:
+def _lines(counts: Counts, whole: float | None = None) -> list[tuple[str, float]] | None:
     """The cell lines that explain the numbers in the simplest way; None: no simple explanation."""
     if counts.lines:
         return sorted(counts.lines, key=lambda line: (line[0] in {"46,XX", "46,XY"}, -line[1]))
-    x, y = _sex_copies(counts)
-    whole_x, whole_y = _is_whole(counts, "X", x), _is_whole(counts, "Y", y)
+    x, y = _sex_copies(counts, whole)
+    whole_x, whole_y = _is_whole(counts, "X", x, whole), _is_whole(counts, "Y", y, whole)
     if whole_x and whole_y:
         return [(karyotype(round(x), round(y)), 1.0)] if round(x) and round(x) + round(y) <= 5 else None
     if whole_y and round(y) == 0 and 1 < x < 3:
@@ -223,10 +226,11 @@ def _lines(counts: Counts) -> list[tuple[str, float]] | None:
     return None
 
 
-def _sex(counts: Counts, recorded_sex: str | None,
-         smallest_share: float | None = None) -> tuple[Statement, Finding | None]:
+def _sex(counts: Counts, recorded_sex: str | None, smallest_share: float | None = None,
+         whole_near: float | None = None) -> tuple[Statement, Finding | None]:
     smallest = SMALL_SHARE if smallest_share is None else smallest_share
-    lines = _lines(counts)
+    near_whole = WHOLE if whole_near is None else whole_near
+    lines = _lines(counts, near_whole)
     sex = str(recorded_sex or "").upper()
     x, y = counts.copies["X"], counts.copies["Y"]
     if lines is None:

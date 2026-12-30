@@ -101,7 +101,8 @@ def affected(gene: Gene, start: int, end: int) -> AffectedGene:
         start_involved=start <= first <= end, end_involved=start <= last <= end)
 
 
-def evaluate(call: CnvCall, *, genes: GeneModel, dosage: DosageMap, population: list[PopulationCnv] | None) -> Evaluation:
+def evaluate(call: CnvCall, *, genes: GeneModel, dosage: DosageMap, population: list[PopulationCnv] | None,
+             population_coverage: float | None = None) -> Evaluation:
     """``population`` is None when no population source is installed; an empty list means that nothing was found."""
     hit = [affected(g, call.start, call.end) for g in genes.overlapping(call.chromosome, call.start, call.end)]
     regions = dosage.overlapping_regions(call.chromosome, call.start, call.end)
@@ -122,7 +123,8 @@ def evaluate(call: CnvCall, *, genes: GeneModel, dosage: DosageMap, population: 
     code = gene_number_criterion(call.kind, len(hit))
     proposals.append(Proposal(code, {"3A": 0, "3B": 45, "3C": 90}[code],
                               f"{len(hit)} protein-coding gene(s) wholly or partly included (MANE Select)"))
-    common, best = _population(call, hit, dosage, population)
+    common, best = _population(call, hit, dosage, population,
+                               POPULATION_COVERAGE if population_coverage is None else population_coverage)
     proposals += common
     recessive = sorted(p.gene.symbol for p in hit if p.exons and call.kind == LOSS and (
         p.gene.symbol in FREQUENT_BUT_KNOWN_FOR_DISEASE or ((entry := dosage.genes.get(p.gene.symbol)) and entry.scores.get(LOSS) == RECESSIVE)))
@@ -280,12 +282,13 @@ def _gain_in_haploinsufficient_gene(part: AffectedGene, entry: DosageEntry) -> P
     return Proposal("2I", 0, f"Inside {name}: {exons}; no loss of function expected from the reading frame", True, "DOSAGE", record)
 
 
-def _population(call: CnvCall, hit: list[AffectedGene], dosage: DosageMap, records: list[PopulationCnv] | None) -> tuple[list[Proposal], PopulationCnv | None]:
+def _population(call: CnvCall, hit: list[AffectedGene], dosage: DosageMap, records: list[PopulationCnv] | None,
+                coverage: float = POPULATION_COVERAGE) -> tuple[list[Proposal], PopulationCnv | None]:
     """The most frequent population variant that covers most of the call and every coding exon it touches."""
     if records is None:
         return [], None
     parts = [(max(s, call.start), min(e, call.end)) for p in hit for s, e in p.gene.coding if s <= call.end and e >= call.start]
-    fitting = [r for r in records if r.overlap(call.start, call.end) / call.length >= POPULATION_COVERAGE
+    fitting = [r for r in records if r.overlap(call.start, call.end) / call.length >= coverage
                and all(r.start <= s and e <= r.end for s, e in parts)]
     if not fitting:
         return [], None

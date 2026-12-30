@@ -41,5 +41,6 @@ def family(value: str) -> str | None:
     return "ME" if name == "ME" else None
 
 
-def known_at(chromosome: str, position: int) -> KnownElement | None:
-    return next((k for k in KNOWN if k.chromosome == chromosome and abs(k.position - position) <= SAME_PLACE), None)
+def known_at(chromosome: str, position: int, *, same_place: int | None = None) -> KnownElement | None:
+    near = SAME_PLACE if same_place is None else same_place
+    return next((k for k in KNOWN if k.chromosome == chromosome and abs(k.position - position) <= near), None)

@@ -50,12 +50,12 @@ class Counts:
                 "unreliable": sorted(self.unreliable), "sex_chromosomes": self.sex_chromosomes}
 
 
-def parse(content: bytes, *, filename: str, sample: str, sex_chromosomes: bool) -> Counts:
+def parse(content: bytes, *, filename: str, sample: str, sex_chromosomes: bool, noise: float | None = None) -> Counts:
     text = _text(content)
     if text.lstrip().startswith("{"):
         result = _entered(text)
     elif text.startswith("##fileformat=VCF"):
-        result = _ploidy_vcf(text)
+        result = _ploidy_vcf(text, NOISE if noise is None else noise)
     elif "PLOIDY ESTIMATION" in text:
         result = _ploidy_metrics(text)
     elif re.search(r"^CONTIG\tPLOIDY\tPLOIDY_GQ", text, re.MULTILINE):
@@ -115,7 +115,7 @@ def _complete(copies: dict[str, float]) -> None:
         raise ChromosomeResultError(f"The file has no result for these chromosomes: {', '.join(missing)}")
 
 
-def _ploidy_vcf(text: str) -> Counts:
+def _ploidy_vcf(text: str, noise: float = NOISE) -> Counts:
     header = dict(re.findall(r"^##(\w+)=(.*?)\r?$", text, re.MULTILINE))
     if header.get("source") != "DRAGEN_PLOIDY":
         raise ChromosomeResultError("This VCF is not from the ploidy caller of DRAGEN. Its name ends in .ploidy.vcf.gz")
@@ -145,7 +145,7 @@ def _ploidy_vcf(text: str) -> Counts:
         if fields[4] in {"<DUP>", "<DEL>"}:
             if fields[6] in {"PASS", "."}:
                 changed.add(name)
-            elif abs(ratio - 1) >= NOISE:
+            elif abs(ratio - 1) >= noise:
                 unreliable.add(name)
     _complete(copies)
     if "X" not in copies or (normal == "XY" and "Y" not in copies):

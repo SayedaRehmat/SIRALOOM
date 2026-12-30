@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 import subprocess
 from backend.app.domain.laboratory_limits import default as limit
+from backend.app.domain.limit_settings import value_of
 from backend.app.domain.laboratory_limits import unvalidated_note
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -258,7 +259,8 @@ AB_HOM_ALT_LOW_LIMIT = limit("identity.homozygous_alt_low")
 AB_MIN_SITES = limit("identity.least_sites")
 
 
-def allele_balance_screen(rows, *, het_limit: float | None = None, hom_limit: float | None = None) -> dict:
+def allele_balance_screen(rows, *, het_limit: float | None = None, hom_limit: float | None = None,
+                          least_sites: int | None = None, least_depth: int | None = None) -> dict:
     """``rows`` yields (GT, AD) strings for PASS SNVs of one sample.
 
     ``het_limit`` and ``hom_limit``: the laboratory's own limits, measured on its own clean samples. None uses the
@@ -266,13 +268,15 @@ def allele_balance_screen(rows, *, het_limit: float | None = None, hom_limit: fl
     """
     het_limit = AB_HET_OUTLIER_LIMIT if het_limit is None else float(het_limit)
     hom_limit = AB_HOM_ALT_LOW_LIMIT if hom_limit is None else float(hom_limit)
+    sites = AB_MIN_SITES if least_sites is None else int(least_sites)
+    depth = AB_MIN_DEPTH if least_depth is None else int(least_depth)
     het = het_outlier = hom = hom_low = 0
     for genotype, depths in rows:
         try:
             counts = [int(x) for x in str(depths).split(",")]
         except ValueError:
             continue
-        if len(counts) < 2 or counts[0] + counts[1] < AB_MIN_DEPTH:
+        if len(counts) < 2 or counts[0] + counts[1] < depth:
             continue
         fraction = counts[1] / (counts[0] + counts[1])
         alleles = genotype.replace("|", "/")
@@ -282,9 +286,9 @@ def allele_balance_screen(rows, *, het_limit: float | None = None, hom_limit: fl
         elif alleles == "1/1":
             hom += 1
             hom_low += fraction < 0.9
-    if het + hom < AB_MIN_SITES:
+    if het + hom < sites:
         return {"status": "INSUFFICIENT_DATA", "heterozygous_sites": het, "homozygous_alt_sites": hom,
-                "message": f"Fewer than {AB_MIN_SITES} SNVs with depth >= {AB_MIN_DEPTH} and allele depths (AD)."}
+                "message": f"Fewer than {sites} SNVs with depth >= {depth} and allele depths (AD)."}
     het_fraction = het_outlier / het if het else 0.0
     hom_fraction = hom_low / hom if hom else 0.0
     flagged = het_fraction > het_limit or hom_fraction > hom_limit
@@ -295,6 +299,7 @@ def allele_balance_screen(rows, *, het_limit: float | None = None, hom_limit: fl
         "homozygous_alt_sites": hom,
         "homozygous_alt_below_0.9": round(hom_fraction, 4),
         "limits": {"heterozygous_outside_0.3_0.7": het_limit, "homozygous_alt_below_0.9": hom_limit,
+                   "fewest_sites": sites, "lowest_depth": depth,
                    "set_by": "the laboratory" if (het_limit, hom_limit) != (AB_HET_OUTLIER_LIMIT, AB_HOM_ALT_LOW_LIMIT)
                    else "the default of the program, not a laboratory's validation",
                    "standard": unvalidated_note("identity.heterozygous_outside_band")},
@@ -329,7 +334,7 @@ def genotype_fingerprint(rows) -> list[str]:
     return sorted(sites)
 
 
-def compare_fingerprints(mine: list[str], theirs: list[str]) -> dict:
+def compare_fingerprints(mine: list[str], theirs: list[str], *, same_person: float | None = None) -> dict:
     """Same person when, over the stretch of each chromosome both files cover, nearly every sampled variant site of
     the smaller set is also a variant site in the other, with the same genotype. Unrelated people share only the
     common variants; a parent and child share about half."""
@@ -359,7 +364,8 @@ def compare_fingerprints(mine: list[str], theirs: list[str]) -> dict:
     shared = a_in & b_in
     containment = len(shared) / smaller
     agreement = sum(a[k] == b[k] for k in shared) / len(shared) if shared else 0.0
-    same = containment >= FINGERPRINT_SAME_PERSON and agreement >= FINGERPRINT_SAME_PERSON
+    enough = FINGERPRINT_SAME_PERSON if same_person is None else same_person
+    same = containment >= enough and agreement >= enough
     return {"status": "SAME_PERSON" if same else "DIFFERENT", "site_containment": round(containment, 3),
             "genotype_agreement": round(agreement, 3), "comparable_sites": smaller}
 
@@ -377,6 +383,8 @@ def fingerprint_matches_in_other_cases(db, analysis, fingerprint: list[str]) -> 
     from backend.app.infrastructure.db.models import Analysis, Case, TechnicalQCObservation
 
     case = db.get(Case, analysis.case_id)
+    # The agreement at which two files are called one person is the laboratory's, not a standard's.
+    enough = value_of(db, case.organization_id if case else None, "identity.same_person")
     rows = db.execute(
         select(TechnicalQCObservation, Case.case_identifier)
         .join(Analysis, Analysis.id == TechnicalQCObservation.analysis_id)
@@ -393,17 +401,19 @@ def fingerprint_matches_in_other_cases(db, analysis, fingerprint: list[str]) -> 
         if key in seen:
             continue
         seen.add(key)
-        result = compare_fingerprints(fingerprint, other)
+        result = compare_fingerprints(fingerprint, other, same_person=enough)
         if result["status"] == "SAME_PERSON":
             matches.append({"case_identifier": case_identifier, "sample": key[1], **result})
     return matches
 
 
 def run_allele_balance_screen(bcftools: str, vcf: str, sample: str, *, het_limit: float | None = None,
-                              hom_limit: float | None = None) -> dict:
+                              hom_limit: float | None = None, least_sites: int | None = None,
+                              least_depth: int | None = None) -> dict:
     text = _run([bcftools, "query", "-s", sample, "-i", 'TYPE="snp" && (FILTER="PASS" || FILTER=".")', "-f", "[%GT\t%AD\n]", vcf])
     rows = (line.split("\t", 1) for line in text.splitlines() if "\t" in line)
-    return {"sample": sample, **allele_balance_screen(rows, het_limit=het_limit, hom_limit=hom_limit)}
+    return {"sample": sample, **allele_balance_screen(rows, het_limit=het_limit, hom_limit=hom_limit,
+                                                      least_sites=least_sites, least_depth=least_depth)}
 
 
 def _indexed_vcf(bcftools: str, vcf, temporary: list) -> str:
@@ -442,6 +452,26 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
     from backend.app.workflows.variant import _materialize_artifact_for_worker
 
     analysis = db.get(Analysis, analysis_id)
+    # Where the request named no limit, a limit the laboratory has set on the limits page stands. A limit it has NOT
+    # set stays None on purpose: a trio with no validated limit must still be read by a person ("REQUIRES_REVIEW"), not
+    # called consistent against a default. ACMG 2021 (Rehder 2021, PMID 33927380) puts each of these on the laboratory.
+    from backend.app.domain.limit_settings import BY_LABORATORY, effective, source_of
+    from backend.app.infrastructure.db.models import Case as _Case
+
+    owner = db.get(_Case, analysis.case_id) if analysis else None
+    organization = owner.organization_id if owner else None
+    own = effective(db, organization, "identity.trio_error_rate", "identity.heterozygous_outside_band",
+                    "identity.homozygous_alt_low", "identity.least_sites", "identity.least_depth")
+
+    def set_here(key: str) -> bool:
+        return source_of(db, organization, key) == BY_LABORATORY
+
+    if max_trio_error_rate is None and set_here("identity.trio_error_rate"):
+        max_trio_error_rate = own["identity.trio_error_rate"]
+    if max_het_outlier_rate is None and set_here("identity.heterozygous_outside_band"):
+        max_het_outlier_rate = own["identity.heterozygous_outside_band"]
+    if max_hom_alt_low_rate is None and set_here("identity.homozygous_alt_low"):
+        max_hom_alt_low_rate = own["identity.homozygous_alt_low"]
     # The analysis records its input VCF in its configuration (Analysis has no input_artifact_id column).
     input_artifact_id = (analysis.configuration or {}).get("input_artifact_id") if analysis else None
     artifact = None
@@ -484,7 +514,9 @@ def run_for_analysis(db, analysis_id, *, max_trio_error_rate: float | None, acto
         sex = evaluate_sex(calls, recorded)
         sex = [r for r in sex if r["sample"] in recorded] or sex
         balance = [run_allele_balance_screen(bcftools, vcf, sample, het_limit=max_het_outlier_rate,
-                                             hom_limit=max_hom_alt_low_rate) for sample in recorded]
+                                             hom_limit=max_hom_alt_low_rate,
+                                             least_sites=own["identity.least_sites"],
+                                             least_depth=own["identity.least_depth"]) for sample in recorded]
         fingerprints = {sample: run_fingerprint(bcftools, vcf, sample) for sample in recorded}
         patient = roles.get("proband") or (next(iter(recorded)) if len(recorded) == 1 else None)
         stretches = [{**measure_homozygosity(_run, bcftools, vcf, sample), "patient": sample == patient} for sample in recorded]

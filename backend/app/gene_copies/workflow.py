@@ -4,6 +4,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from backend.app.gene_copies.interpret import PLACES, interpret
+from backend.app.domain.limit_settings import value_of
 from backend.app.gene_copies.results import parse
 from backend.app.infrastructure.db.models import Artifact
 from backend.app.workflows import known_changes, lane
@@ -25,7 +26,9 @@ def _compute(run: lane.Lane) -> None:
     artifact = db.get(Artifact, UUID(str(analysis.configuration["input_artifact_id"])))
     chosen = ((artifact.metadata_json or {}).get("gene_result") or {}).get("genes")      # what was ordered
     run.start("normalize")
-    result = parse(path.read_bytes(), filename=artifact.filename, sample=run.sample, genes=set(chosen) if chosen else None)
+    result = parse(path.read_bytes(), filename=artifact.filename, sample=run.sample,
+                   genes=set(chosen) if chosen else None,
+                   most_copies=value_of(db, run.case.organization_id, "gene_copies.most_copies"))
     run.start("annotate")
     statements, findings = interpret(result)
     sources = {**{s.gene: s.source for s in statements}, **{"SMN1": s.source for s in statements if s.gene == "SMN1/SMN2"}}

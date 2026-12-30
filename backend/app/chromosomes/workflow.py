@@ -20,6 +20,13 @@ def run_chromosome_analysis(analysis_id: UUID) -> None:
     lane.run(analysis_id, module_id=MODULE, compute=_compute)
 
 
+def laboratory_limits(db, organization_id: UUID) -> dict:
+    """The three numbers of this lane that the laboratory owns, as it has set them (or SIRALOOM's defaults)."""
+    from backend.app.domain.limit_settings import effective
+
+    return effective(db, organization_id, "chromosome.whole", "chromosome.noise", "chromosome.many_changed")
+
+
 def smallest_share(db, organization_id: UUID) -> float:
     """The smallest share of changed cells the laboratory validated.
 
@@ -41,10 +48,13 @@ def _compute(run: lane.Lane) -> None:
     artifact = db.get(Artifact, UUID(str(analysis.configuration["input_artifact_id"])))
     ordered = bool(((artifact.metadata_json or {}).get("chromosome_result") or {}).get("sex_chromosomes"))
     run.start("normalize")
-    counts = parse(path.read_bytes(), filename=artifact.filename, sample=run.sample, sex_chromosomes=ordered)
+    limits = laboratory_limits(db, run.case.organization_id)
+    counts = parse(path.read_bytes(), filename=artifact.filename, sample=run.sample, sex_chromosomes=ordered,
+                   noise=limits["chromosome.noise"])
     run.start("annotate")
     share = smallest_share(db, run.case.organization_id)
-    statements, findings = interpret(counts, recorded_sex=recorded_sex(run.case), smallest_share=share)
+    statements, findings = interpret(counts, recorded_sex=recorded_sex(run.case), smallest_share=share,
+                                    whole=limits["chromosome.whole"], many_changed=limits["chromosome.many_changed"])
     for name in ("population", "build_evidence", "acmg_assessment"):
         run.start(name)
     run.clear()

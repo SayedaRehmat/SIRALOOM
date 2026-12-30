@@ -9,6 +9,7 @@ import { uiLocale } from "../../../../lib/locale";
 import { useLanguage } from "../../../../lib/i18n";
 import { EmailSettings } from "../../../../components/email-settings";
 import { LaboratoryPolicies } from "../../../../components/laboratory-policies";
+import { LaboratoryLimits } from "../../../../components/laboratory-limits";
 import { IntegrationSettings } from "../../../../components/integration-settings";
 import { LicenseUsage } from "../../../../components/license-mark";
 
@@ -29,7 +30,7 @@ async function apiFetch(path: string, init: RequestInit = {}) {
   return body;
 }
 
-const TABS = ["people", "interpretation", "files", "security", "reports", "connections", "about"] as const;
+const TABS = ["people", "interpretation", "limits", "files", "security", "reports", "connections", "about"] as const;
 type Tab = (typeof TABS)[number];
 const POLICY_TABS: Tab[] = ["interpretation", "files", "security", "reports"];
 /** Links from other pages name one setting; this says in which part it is. */
@@ -155,6 +156,7 @@ export default function SettingsPage() {
 
       {tab === "connections" && ["lab_director", "platform_admin", "organization_admin", "bioinformatician"].includes(session?.role ?? "") && <EmailSettings />}
       {session && POLICY_TABS.includes(tab) && !["lab_director", "platform_admin"].includes(session.role) && <div className="notice">{t("policies.directorOnly")}</div>}
+      {session && tab === "limits" && <LaboratoryLimits apiFetch={apiFetch} canEdit={session.role === "lab_director" || session.role === "platform_admin"} />}
       {session && <div hidden={!POLICY_TABS.includes(tab)}><LaboratoryPolicies group={tab} apiFetch={apiFetch} canEdit={session.role === "lab_director" || session.role === "platform_admin"} /></div>}
       {session && tab === "connections" && <IntegrationSettings apiFetch={apiFetch} canEdit={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} canApprove={["lab_director", "platform_admin"].includes(session.role)} />}
 

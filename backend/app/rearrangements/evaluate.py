@@ -141,14 +141,15 @@ def is_reciprocal(call: Rearrangement) -> bool:
     return call.kind == TRANSLOCATION and call.both_junctions
 
 
-def evaluate(call: Rearrangement, *, genes: GeneModel, dosage: DosageMap, panel: set[str] | None = None, population=None) -> Result:
+def evaluate(call: Rearrangement, *, genes: GeneModel, dosage: DosageMap, panel: set[str] | None = None, population=None,
+             same_place: int | None = None, common_junction: float | None = None) -> Result:
     """``population``: asked only for a change that would otherwise be shown to a person."""
     broken = broken_genes(call, genes, dosage)
     # A translocation that breaks no gene matters only when it is real and rare: in 12 public genomes the caller gave about 6 of them per person
     # (docs/validation/REARRANGEMENT_POPULATION_2026-12-27.md). Without a population source nothing can tell them apart, so they are only counted.
     if not broken and is_reciprocal(call) and population is None:
         return Result(call, broken, NO_GENE)
-    established = known_at(call.chromosome, call.position) if call.kind == INSERTION else None
+    established = known_at(call.chromosome, call.position, same_place=same_place) if call.kind == INSERTION else None
     if established is not None and call.element not in {established.element, "ME", None}:
         established = None
     if established is not None:
@@ -166,7 +167,8 @@ def evaluate(call: Rearrangement, *, genes: GeneModel, dosage: DosageMap, panel:
     elif not call.both_junctions and not any(g.score in {1, 2, SUFFICIENT, RECESSIVE} for g in broken):
         return Result(call, broken, NO_EVIDENCE)
     known = population(call) if population else None
-    if known is not None and known.frequency >= (COMMON_FREQUENCY if call.both_junctions else COMMON_JUNCTION):
+    junction = COMMON_JUNCTION if common_junction is None else common_junction
+    if known is not None and known.frequency >= (COMMON_FREQUENCY if call.both_junctions else junction):
         return Result(call, broken, COMMON, population=known)
     repeated = [in_repeated_region("GRCh38", c, p) for c, p in ((call.chromosome, call.position), (call.other_chromosome, call.other_position))]
     return Result(call, broken, CANDIDATE, _text(call, broken, known, any(repeated), population is not None), _proposal(call, broken, any(repeated)), known)

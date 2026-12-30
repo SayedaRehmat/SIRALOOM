@@ -18,6 +18,7 @@ import io
 import json
 import re
 from dataclasses import asdict, dataclass, field
+from functools import partial
 from typing import Any
 
 from backend.app.gene_copies import alleles as pairs
@@ -80,14 +81,14 @@ class GeneResult:
         return asdict(self)
 
 
-def _copies(value: Any, name: str) -> int | None:
+def _copies(value: Any, name: str, most: int = MAX_COPIES) -> int | None:
     if value in (None, "", "None", "null", "NA", "."):
         return None
     try:
         number = float(value)
     except (TypeError, ValueError) as exc:
         raise GeneResultError(f"{name} is not a number of copies: {value}") from exc
-    if isinstance(value, bool) or number != int(number) or not 0 <= number <= MAX_COPIES:
+    if isinstance(value, bool) or number != int(number) or not 0 <= number <= most:
         raise GeneResultError(f"{name} is not a number of copies: {value}")
     return int(number)
 
@@ -110,21 +111,22 @@ def hgvs_name(text: str) -> str:
     return re.sub(r"(del|dup)[ACGT]+$", r"\1", name)
 
 
-def _dragen(data: dict, genes: set[str]) -> GeneResult:
+def _dragen(data: dict, genes: set[str], copies=_copies) -> GeneResult:
     smn, hba = (data.get(k) if g in genes else None for k, g in (("smn", "SMN1"), ("hba", "HBA")))
     version = str(data.get("softwareVersion") or "").strip()
     return GeneResult(
         " ".join(["DRAGEN targeted caller", *([version] if version else [])]), str(data["sampleId"]) if data.get("sampleId") else None,
-        _dragen_smn(smn) if isinstance(smn, dict) else None, _dragen_hba(hba) if isinstance(hba, dict) else None,
-        tuple(pairs.dragen(g, data[k], hgvs_name, _copies) for k, g in (("cyp21a2", pairs.CYP21A2), ("gba", pairs.GBA1)) if g in genes and isinstance(data.get(k), dict)))
+        _dragen_smn(smn, copies) if isinstance(smn, dict) else None,
+        _dragen_hba(hba, copies) if isinstance(hba, dict) else None,
+        tuple(pairs.dragen(g, data[k], hgvs_name, copies) for k, g in (("cyp21a2", pairs.CYP21A2), ("gba", pairs.GBA1)) if g in genes and isinstance(data.get(k), dict)))
 
 
-def _dragen_smn(smn: dict) -> SmnResult:
+def _dragen_smn(smn: dict, copies=_copies) -> SmnResult:
     marker, doubts = None, []
     if isinstance(smn.get("variants"), list):
         marker = False
         for variant in smn["variants"]:
-            if hgvs_name(variant.get("alleleId")).replace("c.211_212del", "c.*211_*212del") not in MARKERS or not _copies(variant.get("alleleCopyNumber"), "alleleCopyNumber"):
+            if hgvs_name(variant.get("alleleId")).replace("c.211_212del", "c.*211_*212del") not in MARKERS or not copies(variant.get("alleleCopyNumber"), "alleleCopyNumber"):
                 continue
             if variant.get("filter", "PASS") == "PASS":
                 marker = True
@@ -135,11 +137,11 @@ def _dragen_smn(smn: dict) -> SmnResult:
     if model is True and smn.get("smn1DuplicationFilter") != "PASS":
         model = None
         doubts.append("The caller predicts two SMN1 copies on one chromosome, but marked this as doubtful")
-    return SmnResult(_copies(smn.get("smn1CopyNumber"), "smn1CopyNumber"), _copies(smn.get("smn2CopyNumber"), "smn2CopyNumber"),
-                     _copies(smn.get("smn2Delta78CopyNumber"), "smn2Delta78CopyNumber"), marker, model, None, tuple(doubts))
+    return SmnResult(copies(smn.get("smn1CopyNumber"), "smn1CopyNumber"), copies(smn.get("smn2CopyNumber"), "smn2CopyNumber"),
+                     copies(smn.get("smn2Delta78CopyNumber"), "smn2Delta78CopyNumber"), marker, model, None, tuple(doubts))
 
 
-def _dragen_hba(hba: dict) -> HbaResult:
+def _dragen_hba(hba: dict, copies=_copies) -> HbaResult:
     passed, genotype = str(hba.get("genotypeFilter") or "PASS"), str(hba.get("genotype") or "")
     alleles = None
     if passed != "No_call" and "/" in genotype:
@@ -148,27 +150,27 @@ def _dragen_hba(hba: dict) -> HbaResult:
     doubts = (f"The caller marked the alpha-globin genotype as doubtful ({passed})",) if alleles and passed != "PASS" else ()
     variants = []
     for v in hba.get("variants") or []:
-        copies = _copies(v.get("alleleCopyNumber"), "alleleCopyNumber")
-        if copies:
-            variants.append(HbaVariant(hgvs_name(v.get("alleleId")), copies, v.get("filter", "PASS") != "PASS"))
+        number = copies(v.get("alleleCopyNumber"), "alleleCopyNumber")
+        if number:
+            variants.append(HbaVariant(hgvs_name(v.get("alleleId")), number, v.get("filter", "PASS") != "PASS"))
     return HbaResult(alleles, tuple(variants), isinstance(hba.get("variants"), list), doubts)
 
 
-def _smn_caller(row: dict, sample: str) -> GeneResult:
+def _smn_caller(row: dict, sample: str, copies=_copies) -> GeneResult:
     get = lambda *names: next((row[n] for n in names if n in row), None)  # noqa: E731
-    marker = _copies(get("g.27134T>G_CN", "g27134TG_CN"), "g.27134T>G_CN")
+    marker = copies(get("g.27134T>G_CN", "g27134TG_CN"), "g.27134T>G_CN")
     return GeneResult("SMNCopyNumberCaller", sample, SmnResult(
-        _copies(get("SMN1_CN", "SMN1"), "SMN1_CN"), _copies(get("SMN2_CN", "SMN2"), "SMN2_CN"), _copies(get("SMN2delta7-8_CN", "SMN2delta78"), "SMN2delta7-8_CN"),
+        copies(get("SMN1_CN", "SMN1"), "SMN1_CN"), copies(get("SMN2_CN", "SMN2"), "SMN2_CN"), copies(get("SMN2delta7-8_CN", "SMN2delta78"), "SMN2delta7-8_CN"),
         None if marker is None else marker > 0))
 
 
-def _paraphase(data: dict, filename: str, genes: set[str]) -> GeneResult:
+def _paraphase(data: dict, filename: str, genes: set[str], copies=_copies) -> GeneResult:
     def part(name: str) -> dict | None:
         found = data.get(name)
         return {**found, **(found.get("region_specific_info") or {})} if isinstance(found, dict) else None
 
     smn, hba = part("smn1") if "SMN1" in genes else None, part("hba") if "HBA" in genes else None
-    others = [read(found, _copies) for key, gene, read in (("rccx", pairs.CYP21A2, pairs.paraphase_rccx), ("pms2", pairs.PMS2, pairs.paraphase_pms2))
+    others = [read(found, copies) for key, gene, read in (("rccx", pairs.CYP21A2, pairs.paraphase_rccx), ("pms2", pairs.PMS2, pairs.paraphase_pms2))
               if gene in genes and (found := part(key))]
     alleles, doubts = None, []
     if hba and "/" in str(hba.get("genotype") or ""):
@@ -187,11 +189,11 @@ def _paraphase(data: dict, filename: str, genes: set[str]) -> GeneResult:
         doubts.append("Paraphase does not see deletions of both genes in targeted sequencing")
     sample = re.sub(r"\.paraphase\.json$", "", filename) if filename.endswith(".paraphase.json") else None
     return GeneResult("Paraphase", sample,
-                      SmnResult(_copies(smn.get("smn1_cn"), "smn1_cn"), _copies(smn.get("smn2_cn"), "smn2_cn"), _copies(smn.get("smn_del78_cn"), "smn_del78_cn")) if smn else None,
+                      SmnResult(copies(smn.get("smn1_cn"), "smn1_cn"), copies(smn.get("smn2_cn"), "smn2_cn"), copies(smn.get("smn_del78_cn"), "smn_del78_cn")) if smn else None,
                       HbaResult(alleles, doubts=tuple(doubts)) if hba else None, tuple(others))
 
 
-def _entered(data: dict, genes: set[str]) -> GeneResult:
+def _entered(data: dict, genes: set[str], copies=_copies) -> GeneResult:
     method = str(data.get("method") or "").strip()
     if len(method) < 3:
         raise GeneResultError("Name the method of the laboratory, for example MLPA P460")
@@ -201,10 +203,10 @@ def _entered(data: dict, genes: set[str]) -> GeneResult:
         raise GeneResultError("The marker is found, not found or not examined")
     variants = []
     for v in (hba or {}).get("variants") or []:
-        copies = _copies(v.get("copies"), "copies")
-        if not copies or copies > 4:
+        number = copies(v.get("copies"), "copies")
+        if not number or number > 4:
             raise GeneResultError("A variant of the alpha-globin genes is on 1 to 4 copies")
-        variants.append(HbaVariant(hgvs_name(v.get("name")), copies))
+        variants.append(HbaVariant(hgvs_name(v.get("name")), number))
     if len({v.name for v in variants}) != len(variants):
         raise GeneResultError("A variant is entered twice")
     genotype = (hba or {}).get("alleles")
@@ -212,21 +214,27 @@ def _entered(data: dict, genes: set[str]) -> GeneResult:
         raise GeneResultError("Enter both chromosomes of the alpha-globin genotype")
     return GeneResult(
         method, None,
-        SmnResult(_copies(smn.get("smn1"), "SMN1"), _copies(smn.get("smn2"), "SMN2"), None, marker, None, _copies(smn.get("modifier"), MODIFIER)) if smn else None,
+        SmnResult(copies(smn.get("smn1"), "SMN1"), copies(smn.get("smn2"), "SMN2"), None, marker, None, copies(smn.get("modifier"), MODIFIER)) if smn else None,
         HbaResult((allele(genotype[0]), allele(genotype[1])), tuple(variants), bool(hba.get("variants_examined"))) if hba else None,
-        tuple(pairs.entered(g, data[g.lower()], hgvs_name, _copies) for g in GENES[2:] if g in genes and data.get(g.lower())))
+        tuple(pairs.entered(g, data[g.lower()], hgvs_name, copies) for g in GENES[2:] if g in genes and data.get(g.lower())))
 
 
-def parse(content: bytes, *, filename: str, sample: str, genes: set[str] | None = None) -> GeneResult:
+def parse(content: bytes, *, filename: str, sample: str, genes: set[str] | None = None,
+          most_copies: int | None = None) -> GeneResult:
     """The result of one sample. A cohort file is searched for the sample; a file of another sample is refused.
-    ``genes``: those of GENES that were ordered; nothing is read of the others. None: all."""
+    ``genes``: those of GENES that were ordered; nothing is read of the others. None: all.
+    ``most_copies``: the most copies of one gene this laboratory's method can report. Above it the file is refused,
+    because the caller or the file is wrong. The laboratory sets it on the limits page; SIRALOOM's default is not a
+    validation of any method."""
+    copies = _copies if most_copies is None else partial(_copies, most=int(most_copies))
     try:
-        return _parse(content, filename, sample, set(GENES) if genes is None else genes, asked=genes)
+        return _parse(content, filename, sample, set(GENES) if genes is None else genes, asked=genes, copies=copies)
     except AlleleError as exc:
         raise GeneResultError(str(exc)) from exc
 
 
-def _parse(content: bytes, filename: str, sample: str, genes: set[str], asked: set[str] | None) -> GeneResult:
+def _parse(content: bytes, filename: str, sample: str, genes: set[str], asked: set[str] | None,
+           copies=_copies) -> GeneResult:
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -238,15 +246,15 @@ def _parse(content: bytes, filename: str, sample: str, genes: set[str], asked: s
         except json.JSONDecodeError as exc:
             raise GeneResultError("The JSON file is damaged or incomplete") from exc
         if data.get(FORM):
-            result = _entered(data, genes)
+            result = _entered(data, genes, copies)
         elif "softwareVersion" in data or "sampleId" in data:
-            result = _dragen(data, genes)
+            result = _dragen(data, genes, copies)
         elif "SMN1" in genes and any(isinstance(v, dict) and "isSMA" in v for v in data.values()):
             if sample not in data:
                 raise GeneResultError(f"The file has no result for the sample {sample}")
-            result = _smn_caller(data[sample], sample)
+            result = _smn_caller(data[sample], sample, copies)
         elif any(isinstance(data.get(k), dict) for k in ("smn1", "hba", "rccx", "pms2")):
-            result = _paraphase(data, filename, genes)
+            result = _paraphase(data, filename, genes, copies)
     else:
         rows = list(csv.DictReader(io.StringIO(text), delimiter="\t"))
         caller = next((c for c, gene, need in (("SMN", "SMN1", "SMN1_CN"), ("Gauchian", pairs.GBA1, "CN(GBA+GBAP1)")) if rows and gene in genes and {"Sample", need} <= set(rows[0])), None)
@@ -254,7 +262,7 @@ def _parse(content: bytes, filename: str, sample: str, genes: set[str], asked: s
             own = [r for r in rows if r["Sample"] == sample]
             if len(own) != 1:
                 raise GeneResultError(f"The file has no result for the sample {sample}" if not own else f"The file has several results for the sample {sample}")
-            result = _smn_caller(own[0], sample) if caller == "SMN" else GeneResult("Gauchian", sample, others=(pairs.gauchian(own[0], hgvs_name, _copies),))
+            result = _smn_caller(own[0], sample, copies) if caller == "SMN" else GeneResult("Gauchian", sample, others=(pairs.gauchian(own[0], hgvs_name, copies),))
     if result is None:
         raise GeneResultError("This file is not known, or it has no result for the chosen genes. SIRALOOM reads DRAGEN targeted.json, SMNCopyNumberCaller, Gauchian and Paraphase")
     if result.sample is not None and result.sample != sample:

@@ -154,6 +154,22 @@ Open **Workspace Settings**. The laboratory director makes the changes, and earl
 
 If your license has limits, **People** shows how many accounts and analyses are used.
 
+### Limits
+
+**Settings, Limits** holds every number in SIRALOOM that decides something about a patient: the lowest read depth the
+contamination screen trusts, the read length beyond which a repeat cannot be spanned, the agreement at which two files
+are called one person, and the rest. Each row says what the number decides and **who chose it**:
+
+- **Fixed by a published standard.** For example the 5% of BA1 or the 1% of the copy-number standard. These are shown with the standard and cannot be changed: moving one would leave the standard.
+- **Set by this laboratory.** The standards (ACMG 2021, PMID 33927380; AMP and CAP 2018, PMID 29154853) say that a laboratory establishes these on its own samples, and none of them publishes a number. SIRALOOM carries a default until you set yours, and says in the result that it is only a default.
+
+To change one, type the value, write the validation behind it, give the SOP reference and the reason, and approve. A
+value outside its range is refused. **Typing a number is not a validation**: the number must come from your own data.
+
+Two limits are set where their own analysis is set, so that no limit has two places: the lowest level of heteroplasmy
+(**Interpretation, Mitochondrial interpretation**) and the smallest share of changed cells
+(**Interpretation, Chromosome number interpretation**). The limits page points at both.
+
 ## Problems and solutions
 
 | What you see | What to do |

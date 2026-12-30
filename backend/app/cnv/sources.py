@@ -389,9 +389,10 @@ class CnvCatalog:
                 found.append(entry)
         return tuple(found)
 
-    def seen_in(self, chromosome: str, start: int, end: int, *, kind: str | None = None) -> dict | None:
+    def seen_in(self, chromosome: str, start: int, end: int, *, kind: str | None = None,
+                share: float | None = None) -> dict | None:
         """What to show a reviewer: how many records match, in how many people, and the largest study behind them."""
-        entries = self.overlapping(chromosome, start, end, kind=kind)
+        entries = self.overlapping(chromosome, start, end, kind=kind, share=share)
         if not entries:
             return None
         studied = max((e.studied for e in entries), default=0)

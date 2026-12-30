@@ -7,6 +7,7 @@ from uuid import UUID
 from backend.app.cnv.knowledge import load
 from backend.app.cnv.sources import PopulationBreak, PopulationMap, SourceError
 from backend.app.domain.candidate_scope import case_scope_panel_genes
+from backend.app.domain.limit_settings import effective
 from backend.app.rearrangements.calls import INSERTION, TRANSLOCATION, Rearrangement, read_calls
 from backend.app.rearrangements.evaluate import CANDIDATE, COMMON, NO_EVIDENCE, evaluate
 from backend.app.workflows import known_changes, lane
@@ -49,10 +50,13 @@ def _compute(run: lane.Lane) -> None:
     panel = case_scope_panel_genes(db, analysis)
     run.start("population")
     ask, results = similar_in(knowledge.population), []
+    limits = effective(db, run.case.organization_id, "rearrangement.same_place", "rearrangement.common_junction")
     for number, call in enumerate(calls):
         if number % 100 == 0:
             run.check_cancelled()
-        results.append(evaluate(call, genes=knowledge.genes, dosage=knowledge.dosage, panel=panel, population=ask))
+        results.append(evaluate(call, genes=knowledge.genes, dosage=knowledge.dosage, panel=panel, population=ask,
+                                same_place=limits["rearrangement.same_place"],
+                                common_junction=limits["rearrangement.common_junction"]))
     run.start("build_evidence")
     run.start("acmg_assessment")
     run.clear()

@@ -50,10 +50,31 @@ class Limit:
     source: str                # the standard, guideline or publication
     measured_on: str = ""      # what SIRALOOM measured, when the laboratory has not set its own
     set_by_laboratory: str = ""  # how a laboratory sets it, when it can
+    #: The range a laboratory may set the value in. Outside it a number is not a validation but a mistake: a share of
+    #: cells of 0, a read depth of 1. The range is this program's guard, not a standard; no standard publishes one.
+    low: float | int | None = None
+    high: float | int | None = None
+    #: Where the laboratory sets it: "LIMITS" for the limits page, the name of the lane policy that owns it, or "" when
+    #: nothing reads a laboratory's value yet and the default stands.
+    set_in: str = ""
 
     @property
     def is_a_validation(self) -> bool:
         return self.kind == GUIDELINE
+
+    @property
+    def whole_number(self) -> bool:
+        return isinstance(self.default, int) and not isinstance(self.default, bool)
+
+    def check(self, value: float | int) -> float | int:
+        """The value as it would be stored. Raises ValueError with a sentence a person can read."""
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{self.name} must be a number")
+        if self.low is None or self.high is None:
+            raise ValueError(f"{self.name} cannot be set here")
+        if not self.low <= value <= self.high:
+            raise ValueError(f"{self.name} must be between {self.low} and {self.high}")
+        return int(value) if self.whole_number else round(float(value), 6)
 
 
 LIMITS: tuple[Limit, ...] = (
@@ -72,7 +93,8 @@ LIMITS: tuple[Limit, ...] = (
           "stated; gnomAD publishes mitochondrial variants from 10% upward (Laricchia 2022, PMID 35074858), below which "
           "nuclear copies of mitochondrial DNA (NUMTs) imitate a low heteroplasmy",
           set_by_laboratory="Settings, Interpretation, Mitochondrial interpretation: the lowest level the laboratory "
-                            "validated, which ACMG 2021 (PMID 33927380) requires it to establish and report"),
+                            "validated, which ACMG 2021 (PMID 33927380) requires it to establish and report",
+          low=0.01, high=0.5, set_in="MITOCHONDRIAL_INTERPRETATION"),
     Limit("rearrangement.small_part", "A rearrangement removes a large part of the protein", 0.10, GUIDELINE,
           "ClinGen Sequence Variant Interpretation PVS1 decision tree (Abou Tayoun 2018, PMID 30192042)"),
     Limit("rearrangement.common_frequency", "A rearrangement is common in the population", 0.01, GUIDELINE,
@@ -86,63 +108,89 @@ LIMITS: tuple[Limit, ...] = (
           measured_on="Dilutions of trisomy 21 measured on public genomes: nothing reported at 5%, unsettled at 10-15%, "
                       "changed at 20% and above (docs/validation/CHROMOSOMES_PUBLIC_2026-12-28.md)",
           set_by_laboratory="Settings, Interpretation, Chromosome number interpretation: the lowest share of cells the "
-                            "laboratory's own method detects, from its own dilution series"),
+                            "laboratory's own method detects, from its own dilution series",
+          low=0.01, high=0.5, set_in="CHROMOSOME_NUMBER_INTERPRETATION"),
     Limit("chromosome.whole", "How near a whole number of copies counts as all cells", 0.15, LABORATORY,
           ACMG_CMA_2021,
           measured_on="3,202 public genomes: the X of a woman reads about 1.9 copies, so a narrower band would call "
-                      "ordinary samples mosaic (docs/validation/CHROMOSOMES_PUBLIC_2026-12-28.md)"),
+                      "ordinary samples mosaic (docs/validation/CHROMOSOMES_PUBLIC_2026-12-28.md)",
+          low=0.02, high=0.5, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("chromosome.noise", "Depth differences below this are noise, not a change", 0.10, LABORATORY, AMP_CAP_2018,
-          measured_on="3,202 public genomes read with no chromosome wrongly called"),
+          measured_on="3,202 public genomes read with no chromosome wrongly called",
+          low=0.01, high=0.5, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("chromosome.many_changed", "So many changed chromosomes point at the sample, not the patient", 3, LABORATORY,
-          AMP_CAP_2018, measured_on="3,202 public genomes: no ordinary sample reached three"),
+          AMP_CAP_2018, measured_on="3,202 public genomes: no ordinary sample reached three",
+          low=2, high=10, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("identity.trio_error_rate", "Mendelian errors above this mean the family does not fit", 0.05, LABORATORY,
           ACMG_NGS_2021,
           measured_on="100 public families: a real family stayed under 0.68% and an unrelated father began at 1.73%, "
                       "so a limit near 1% separates every one (docs/validation/SNV_FAMILIES_2026-12-28.md). The 5% "
                       "fallback misses three of a hundred exchanged fathers",
-          set_by_laboratory="max_trio_error_rate with the sample-identity request, or on the quality page"),
+          set_by_laboratory="Settings, Limits, or max_trio_error_rate with the sample-identity request",
+          low=0.001, high=0.5, set_in="LIMITS"),
     Limit("identity.heterozygous_outside_band", "Heterozygous calls outside 0.3-0.7 that still count as clean", 0.12,
           LABORATORY, ACMG_NGS_2021,
           measured_on="297 clean public genomes (DRAGEN): median 6.54%, worst 10.18%; one HG002 genome (DeepVariant) "
                       "gave 3.6% (docs/validation/SNV_FAMILIES_2026-12-28.md)",
-          set_by_laboratory="max_het_outlier_rate with the sample-identity request, or on the quality page"),
+          set_by_laboratory="Settings, Limits, or max_het_outlier_rate with the sample-identity request",
+          low=0.01, high=0.5, set_in="LIMITS"),
     Limit("identity.homozygous_alt_low", "Homozygous-alternate calls below 0.9 that still count as clean", 0.12,
           LABORATORY, ACMG_NGS_2021,
           measured_on="297 clean public genomes (DRAGEN): median 5.91%, worst 9.13%; one HG002 genome (DeepVariant) "
                       "gave 1.0% (docs/validation/SNV_FAMILIES_2026-12-28.md)",
-          set_by_laboratory="max_hom_alt_low_rate with the sample-identity request, or on the quality page"),
+          set_by_laboratory="Settings, Limits, or max_hom_alt_low_rate with the sample-identity request",
+          low=0.01, high=0.5, set_in="LIMITS"),
     Limit("identity.same_person", "Agreement at which two files are the same person", 0.90, LABORATORY, ACMG_NGS_2021,
           measured_on="297 public genomes: the same file twice 100%, a parent 79%, a stranger 65% "
                       "(docs/validation/SNV_FAMILIES_2026-12-28.md). A genotype fingerprint is a screen; the reference "
                       "method is a separate identity assay",
-          set_by_laboratory="Not settable yet; the laboratory confirms identity by its own accredited method"),
+          set_by_laboratory="Settings, Limits. A screen either way: the laboratory confirms identity by its own accredited method",
+          low=0.5, high=1.0, set_in="LIMITS"),
     Limit("gene_copies.most_copies", "The most copies of one gene SIRALOOM reads from a file", 12, LABORATORY,
           AMP_CAP_2018,
           measured_on="3,202 public genomes: the most seen was far below this; a higher number means the caller or the "
-                      "file is wrong (docs/validation/GENE_COPIES_TRIOS_2026-12-28.md)"),
+                      "file is wrong (docs/validation/GENE_COPIES_TRIOS_2026-12-28.md)",
+          low=4, high=30, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("cnv.population_coverage", "How much of a call one population variant must cover to count as the same", 0.8,
           LABORATORY, AMP_CAP_2018,
           measured_on="SIRALOOM's own choice, kept because the copy-number standard (Riggs 2020) scores a partial "
-                      "overlap by judgment and publishes no share"),
+                      "overlap by judgment and publishes no share",
+          low=0.1, high=1.0, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("cnv.catalog_overlap", "How much of a call and of a catalog record must be shared to show the record", 0.5,
           LABORATORY, AMP_CAP_2018,
           measured_on="half of each is the convention public comparisons of structural variants use; DGV and DECIPHER "
-                      "publish no share, and these records are shown to a reviewer, never scored"),
+                      "publish no share, and these records are shown to a reviewer, never scored",
+          low=0.1, high=1.0, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("rearrangement.common_junction", "A junction this common in the population is an artifact", 0.0001, LABORATORY,
           AMP_CAP_2018,
-          measured_on="51 public genomes with gnomAD-SV (docs/validation/REARRANGEMENT_POPULATION_2026-12-27.md)"),
+          measured_on="51 public genomes with gnomAD-SV (docs/validation/REARRANGEMENT_POPULATION_2026-12-27.md)",
+          low=1e-06, high=0.01, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("rearrangement.same_place", "Two callers place one insertion this far apart", 50, LABORATORY, AMP_CAP_2018,
           measured_on="the repeated ends of a mobile element; measured against four known insertions "
-                      "(docs/validation/MOBILE_ELEMENTS_2026-12-27.md)"),
+                      "(docs/validation/MOBILE_ELEMENTS_2026-12-27.md)",
+          low=1, high=1000, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("repeats.short_read", "A read of this length cannot span a longer repeat", 150, LABORATORY, AMP_CAP_2018,
           measured_on="the read length of the laboratory's own sequencing, not a judgment: 150 bases is the usual "
-                      "Illumina read"),
+                      "Illumina read",
+          low=50, high=1000, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("identity.least_sites", "Fewest sites before the allele-balance screen says anything", 1000, LABORATORY,
-          AMP_CAP_2018, measured_on="below this the share is too unsteady to compare with a limit"),
+          AMP_CAP_2018, measured_on="below this the share is too unsteady to compare with a limit",
+          low=100, high=100000, set_in="LIMITS",
+          set_by_laboratory="Settings, Limits"),
     Limit("identity.least_depth", "Lowest read depth a site must have for the allele-balance screen", 20, LABORATORY,
           ACMG_NGS_2021,
           measured_on="below 20 reads the share of alternate reads moves too much by chance",
-          set_by_laboratory="the laboratory's own minimum depth, which ACMG 2021 requires it to establish"),
+          set_by_laboratory="the laboratory's own minimum depth, which ACMG 2021 requires it to establish",
+          low=5, high=200, set_in="LIMITS"),
 )
 
 BY_KEY: dict[str, Limit] = {limit.key: limit for limit in LIMITS}

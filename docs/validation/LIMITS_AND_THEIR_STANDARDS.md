@@ -63,6 +63,31 @@ validation of your laboratory.** Until your laboratory sets its own, the program
 | `identity.least_sites` | Fewest sites before the allele-balance screen says anything | 1000 | AMP and CAP, validating NGS bioinformatics pipelines (Roy 2018, PMID 29154853) | below this the share is too unsteady to compare with a limit | Not settable in this version: tell us if your validation needs another value |
 | `identity.least_depth` | Lowest read depth a site must have for the allele-balance screen | 20 | ACMG, next-generation sequencing for constitutional variants, 2021 revision (Rehder 2021, PMID 33927380) | below 20 reads the share of alternate reads moves too much by chance | the laboratory's own minimum depth, which ACMG 2021 requires it to establish |
 
+
+## Where each limit of the laboratory is set, and the range it may take
+
+The range is this program's guard against a typing mistake, not a standard: no standard publishes one. A
+value outside it is refused with a sentence that says why.
+
+| Key | Where the laboratory sets it | Range |
+|---|---|---|
+| `chromosome.smallest_share` | the lane's own settings (CHROMOSOME_NUMBER_INTERPRETATION) | 0.01 to 0.5 |
+| `chromosome.whole` | the limits page (Settings, Limits) | 0.02 to 0.5 |
+| `chromosome.noise` | the limits page (Settings, Limits) | 0.01 to 0.5 |
+| `chromosome.many_changed` | the limits page (Settings, Limits) | 2 to 10 |
+| `identity.trio_error_rate` | the limits page (Settings, Limits) | 0.001 to 0.5 |
+| `identity.heterozygous_outside_band` | the limits page (Settings, Limits) | 0.01 to 0.5 |
+| `identity.homozygous_alt_low` | the limits page (Settings, Limits) | 0.01 to 0.5 |
+| `identity.same_person` | the limits page (Settings, Limits) | 0.5 to 1.0 |
+| `gene_copies.most_copies` | the limits page (Settings, Limits) | 4 to 30 |
+| `cnv.population_coverage` | the limits page (Settings, Limits) | 0.1 to 1.0 |
+| `cnv.catalog_overlap` | the limits page (Settings, Limits) | 0.1 to 1.0 |
+| `rearrangement.common_junction` | the limits page (Settings, Limits) | 1e-06 to 0.01 |
+| `rearrangement.same_place` | the limits page (Settings, Limits) | 1 to 1000 |
+| `repeats.short_read` | the limits page (Settings, Limits) | 50 to 1000 |
+| `identity.least_sites` | the limits page (Settings, Limits) | 100 to 100000 |
+| `identity.least_depth` | the limits page (Settings, Limits) | 5 to 200 |
+
 ## What still needs work
 
 Honest list, in the order we would do it:
@@ -72,12 +97,17 @@ Honest list, in the order we would do it:
    "candidate" and leans entirely on the reviewer. Its own measurement is the weakest of the nine
    (`docs/validation/REARRANGEMENTS_TRIOS_2026-12-28.md`). It should stay off until that changes.
 2. **The genotype fingerprint is a screen, not an identity assay.** ACMG 2021 expects identity to be confirmed; a laboratory
-   confirms it by its own accredited method. The fingerprint should be labelled as a screen in the report, and the limit
-   should become settable.
+   confirms it by its own accredited method. Its limit is now settable on the limits page, but the report should still say
+   plainly that the fingerprint is a screen.
 3. **No population source is installed for three lanes.** gnomAD-SV for rearrangements and a mitochondrial population file
    change what reaches a person; the measurements were made without them, which makes them pessimistic.
-4. **The limits are not yet on one settings page.** Four of them are set per request or per lane. One page, "Limits of this
-   laboratory", with the standard printed beside each, is the right shape.
+4. **The limits are on one settings page — done.** Settings, Limits shows every limit of this table with what it decides,
+   the standard behind it, and the value this laboratory uses. The fifteen the standards put on the laboratory are set
+   there, each with the validation behind it, a range that refuses a typing mistake, and the usual SOP reference and
+   reason in the audit trail. Two stay with the lane that owns them, so no limit has two places to set it: the lowest
+   heteroplasmy (Mitochondrial interpretation) and the smallest share of changed cells (Chromosome number
+   interpretation). The page points at them. A limit a published standard fixes is shown with its standard and cannot be
+   changed. What the page cannot do is validate anything: typing a number is not a validation, and the page says so.
 5. **The report does not yet print the limits it used.** ACMG 2021 asks a laboratory to report its limit of detection. The
    result holds it; the report should carry it for the lanes that have one.
 6. **No laboratory has validated any of this, and no geneticist or clinical pharmacist has reviewed the content.** That is
