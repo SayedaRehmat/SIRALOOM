@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-FILLERS = {"criterion": "PM2", "result.criterion": "BP4", "r.criterion": "BA1"}
+FILLERS = {"criterion": "PM2", "result.criterion": "BP4", "r.criterion": "BA1", "version": "2", "age": "40", "note": "HPO annotations follow the ontology releases."}
 CALLS = {"EvaluationResult", "CriterionAssessment", "SourceCriterionAssessment", "_result"}
 
 
@@ -92,3 +92,35 @@ def test_a_latin_group_keeps_its_brackets_when_the_line_breaks():
     from backend.app.reporting.arabic import arabic_page
     page = arabic_page("<html><head></head><body><td>LIKELY_PATHOGENIC</td></body></html>")
     assert "(<bdi dir='ltr'>LIKELY PATHOGENIC</bdi>)" in page
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+@pytest.mark.needs_source
+def test_every_message_of_the_work_list_has_arabic():
+    """Title and text of each notification, and why a case may need reanalysis."""
+    from backend.app.domain.resource_currency import RELEASE_CYCLES
+
+    texts, kinds = [note for _days, note in RELEASE_CYCLES.values()], set()
+    for path in (ROOT / "backend/app").rglob("*.py"):
+        source = path.read_text()
+        if "Notification(" not in source and "create_case_change_candidates(" not in source:
+            continue
+        for node in ast.walk(ast.parse(source)):
+            if not isinstance(node, ast.Call) or getattr(node.func, "id", "") not in {"Notification", "create_case_change_candidates"}:
+                continue
+            for word in node.keywords:
+                text = _text(word.value) if word.arg in {"title", "body", "reason", "notification_type"} else None
+                if word.arg == "notification_type" and text:
+                    kinds.add(text)
+                elif text and len(re.findall(r"[A-Za-z]{2,}", text)) >= 2:
+                    texts.append(text)
+    assert len(texts) > 15 and len(kinds) > 3
+    script = (
+        "import {SERVER_TEXT_RULES,translateWith} from './frontend/lib/server-text-rules.mjs';"
+        "const texts=JSON.parse(process.argv[1]);"
+        "console.log(JSON.stringify(texts.filter(t=>translateWith(SERVER_TEXT_RULES,t)===t)))"
+    )
+    run = subprocess.run(["node", "--input-type=module", "-e", script, json.dumps(texts)], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert json.loads(run.stdout) == []
+    labels = (ROOT / "frontend/lib/enum-labels.ts").read_text()
+    assert [kind for kind in sorted(kinds) if f"{kind}:" not in labels] == []

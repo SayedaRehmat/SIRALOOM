@@ -35,7 +35,7 @@ export function EvidenceFacts({ payload }: { payload: Payload }) {
     {shown.map(([key, value]) => <div className="context-row" key={key}><span>{t(key)}</span><strong>{String(value)}</strong></div>)}
     {scores.map(([key, name]) => <div className="context-row" key={key}><span>{name}</span><strong>{String(p.predictors[key])}</strong></div>)}
     {p.patient_comparison && <div><strong>{t("facts.matches")}</strong>{seen.length ? <ul>{seen.map(m => <li key={`${m.patient_hpo_id}-${m.assertion_hpo_id}`}>{m.patient_label ?? m.patient_hpo_id}
-      {m.assertion_hpo_id !== m.patient_hpo_id && ` ↔ ${m.assertion_label ?? m.assertion_hpo_id}`}{m.frequency && ` · ${t("review.hpoaFrequency")}: ${m.frequency}`}</li>)}</ul> : <p className="quiet">{t("facts.noMatches")}</p>}</div>}
+      {m.assertion_hpo_id !== m.patient_hpo_id && ` ↔ ${m.assertion_label ?? m.assertion_hpo_id}`}{m.frequency && ` · ${t("review.hpoaFrequency")}: ${m.frequency}`}</li>)}</ul> : <p className="quiet">{t(p.patient_comparison.reason==="PINNED_HPO_ONTOLOGY_UNAVAILABLE"?"facts.notCompared":"facts.noMatches")}</p>}</div>}
   </div>;
 }
 

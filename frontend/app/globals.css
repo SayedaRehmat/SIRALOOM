@@ -1007,3 +1007,7 @@ label.check-line input{width:16px;height:16px;min-height:0;margin:0;flex:none}
 [dir=rtl] .toast.slow-notice { transform: translateX(50%); }
 .review-controls > summary { display: list-item; list-style: disclosure-closed inside; cursor: pointer; }
 .review-controls[open] > summary { list-style-type: disclosure-open; }
+/* The last column (Review) was pushed out of sight on a 1440 screen. */
+.siraloom-workspace .app-content .sl-table.variant-table td:is(:nth-child(6), :nth-child(7), :nth-child(8)) { white-space: normal; min-width: 96px; }
+.siraloom-workspace .app-content .sl-table.variant-table td:nth-child(4) code { white-space: normal; overflow-wrap: anywhere; }
+.siraloom-workspace .app-content .sl-table.variant-table .qc-flag { display: table; margin-top: 4px; white-space: nowrap; }

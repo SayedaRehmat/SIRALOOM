@@ -1821,6 +1821,90 @@
    "قد تحتاج الحالة إلى إعادة تحليل"
   ],
   [
+   "^Phenotype (\\S+) was added to case (.+?); completed analyses may require reanalysis\\.$",
+   "أضيف العرض $1 إلى الحالة $2؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
+  ],
+  [
+   "^Phenotype (\\S+) was removed from case (.+?); completed analyses may require reanalysis\\.$",
+   "حُذف العرض $1 من الحالة $2؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
+  ],
+  [
+   "^Clinical context for case (.+?) changed; completed analyses may require reanalysis\\.$",
+   "تغيرت البيانات السريرية للحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
+  ],
+  [
+   "^Clinical intake revision (\\d+) was recorded; completed analyses may require reanalysis\\.$",
+   "سُجلت النسخة $1 من البيانات السريرية؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
+  ],
+  [
+   "^Family relationships for case (.+?) changed; completed analyses may require reanalysis\\.$",
+   "تغيرت صلات القرابة في الحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
+  ],
+  [
+   "^New (.+) release discovered$",
+   "اكتُشف إصدار جديد من $1"
+  ],
+  [
+   "^(.+?) version (\\S+) was discovered from (.+?)\\. Review the source contract, license\\/terms and integrity evidence before adopting or activating it\\.$",
+   "اكتُشف $1 بالإصدار $2 لدى $3. راجع شروط المصدر وترخيصه وسلامة الملفات قبل اعتماده أو تفعيله."
+  ],
+  [
+   "^(.+) (\\S+): a newer release is likely available$",
+   "$1 $2: يُرجح وجود إصدار أحدث"
+  ],
+  [
+   "^The active version was activated (\\d+) days ago\\. (.+) Register the new release and qualify it; completed analyses stay on the version they used, and activation raises reanalysis candidates\\.$",
+   "فُعّل الإصدار المستخدم قبل $1 يومًا. {2} سجّل الإصدار الجديد وافحصه؛ تبقى التحليلات المكتملة على الإصدار الذي استخدمته، ويقترح التفعيل إعادة التحليل للحالات المتأثرة."
+  ],
+  [
+   "^ClinVar publishes a full VCV XML release monthly\\.$",
+   "ينشر ClinVar إصدار VCV XML كاملًا كل شهر."
+  ],
+  [
+   "^OMIM is updated continuously; laboratories usually refresh genemap2\\.txt monthly\\.$",
+   "يُحدَّث OMIM باستمرار؛ وتحدّث المختبرات عادةً ملف genemap2.txt كل شهر."
+  ],
+  [
+   "^HGMD Professional releases quarterly\\.$",
+   "يصدر HGMD Professional كل ثلاثة أشهر."
+  ],
+  [
+   "^Ensembl releases two to three times a year; the cache must match the VEP release\\.$",
+   "يصدر Ensembl مرتين إلى ثلاث مرات في السنة؛ ويجب أن تطابق ملفاته إصدار VEP."
+  ],
+  [
+   "^ClinGen CSpec specifications are revised continuously\\.$",
+   "تُراجع مواصفات ClinGen CSpec باستمرار."
+  ],
+  [
+   "^ClinGen gene-disease curations are published continuously\\.$",
+   "تُنشر تقييمات ClinGen لعلاقة الجين بالمرض باستمرار."
+  ],
+  [
+   "^ClinGen expert-panel assertions are published continuously\\.$",
+   "تُنشر تصنيفات لجان خبراء ClinGen باستمرار."
+  ],
+  [
+   "^The Human Phenotype Ontology releases roughly every one to two months\\.$",
+   "تصدر أنطولوجيا النمط الظاهري البشري كل شهر إلى شهرين تقريبًا."
+  ],
+  [
+   "^HPO annotations follow the ontology releases\\.$",
+   "تتبع بيانات HPO للأمراض إصدارات الأنطولوجيا."
+  ],
+  [
+   "^Not ready: (.+)$",
+   "غير جاهز: {1}"
+  ],
+  [
+   "^The caller writes a field differently from the VCF standard\\. Open the case and accept it, once for this file or for all files of this caller version\\.$",
+   "تكتب أداة الاستدعاء حقلًا بطريقة تختلف عن معيار VCF. افتح الحالة واقبلها، مرة لهذا الملف أو لكل ملفات هذا الإصدار من الأداة."
+  ],
+  [
+   "^(\\S+): variant file waits for your acceptance$",
+   "$1: ملف متغيرات ينتظر قبولك"
+  ],
+  [
    "^Family member context for case (.+?) changed; completed analyses may require reanalysis\\.$",
    "تغيرت بيانات العائلة للحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
   ],
@@ -2915,6 +2999,10 @@
   "VCF_ORIGINAL_BUILD": "الملف الأصلي (GRCh37)",
   "VCF_NOT_CONVERTED": "متغيرات لم تُنقل",
   "ANALYSIS_READY": "تحليل جاهز",
+  "REANALYSIS_CANDIDATE": "إعادة تحليل مقترحة",
+  "RESOURCE_RELEASE_DISCOVERED": "إصدار جديد لمصدر بيانات",
+  "RESOURCE_UPDATE_DUE": "مصدر بيانات يحتاج تحديثًا",
+  "SYSTEM_NOT_READY": "النظام غير جاهز",
   "ANALYSIS_STOPPED": "تحليل توقف",
   "REPORT_READY_TO_SIGN": "تقرير جاهز للتوقيع",
   "LOCAL_PASSWORD_CHANGED": "تغيرت كلمة المرور",

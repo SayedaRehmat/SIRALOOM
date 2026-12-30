@@ -1587,6 +1587,8 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "facts.notCompared"
+  | "review.recordedReason"
   | "review.classified"
   | "waiting.signed"
   | "waiting.signedOn"
@@ -2954,6 +2956,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "facts.notCompared": "Not compared: the Human Phenotype Ontology was not used in this analysis.",
+    "review.recordedReason": "Recorded reason:",
     "review.classified": "Variants with a class",
     "waiting.signed": "Signed reports",
     "waiting.signedOn": "Signed on",
@@ -2963,7 +2967,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "caseTabs.withoutSources": "This analysis was made without:",
     "caseTabs.withoutSourcesHelp": "What they would say about a variant is missing here and in the report. Install them under Reference data and start a reanalysis.",
     "app.nothingChanged": "Checked again: nothing has changed.",
-    "app.stillReading": "SIRALOOM is still working. Please wait: a whole genome can take up to a minute when it is opened for the first time.",
+    "app.stillReading": "SIRALOOM is still working. Please wait: this can take up to a minute, for example when a whole genome is opened for the first time.",
     "quality.kind_PATIENT_WITHOUT_VARIANT": "Changes in the file that the patient does not have (genotype 0/0): tested and not found, or only in a relative",
     "review.noResultInPatient": "The file has no result for the patient here (./.); only a relative has this variant.",
     "review.textNotCounted": "The text for the report names {codes}, but this does not count for the class. Write the draft again or correct the text.",
@@ -5678,6 +5682,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "facts.notCompared": "لم تُقارن الأعراض: لم تُستخدم أنطولوجيا النمط الظاهري البشري في هذا التحليل.",
+    "review.recordedReason": "السبب المسجّل:",
     "review.classified": "متغيرات لها تصنيف",
     "waiting.signed": "التقارير الموقّعة",
     "waiting.signedOn": "تاريخ التوقيع",
@@ -5687,7 +5693,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "caseTabs.withoutSources": "أُجري هذا التحليل من دون:",
     "caseTabs.withoutSourcesHelp": "ما كانت ستذكره عن أي متغير غير موجود هنا ولا في التقرير. ثبّتها من صفحة البيانات المرجعية ثم ابدأ إعادة التحليل.",
     "app.nothingChanged": "تم التحقق مرة أخرى: لم يتغير شيء.",
-    "app.stillReading": "ما زال SIRALOOM يعمل. يُرجى الانتظار: قد يستغرق فتح الجينوم الكامل أول مرة ما يصل إلى دقيقة.",
+    "app.stillReading": "ما زال SIRALOOM يعمل. يُرجى الانتظار: قد يستغرق ذلك ما يصل إلى دقيقة، مثلًا عند فتح جينوم كامل أول مرة.",
     "quality.kind_PATIENT_WITHOUT_VARIANT": "تغيرات في الملف لا يحملها المريض (النمط الجيني 0/0): فُحصت ولم توجد، أو لدى قريب فقط",
     "review.noResultInPatient": "لا يحتوي الملف على نتيجة للمريض هنا (./.)؛ المتغير موجود لدى قريب فقط.",
     "review.textNotCounted": "يذكر نص التقرير {codes}، لكنه غير محتسب في التصنيف. اكتب المسودة من جديد أو صحّح النص.",
