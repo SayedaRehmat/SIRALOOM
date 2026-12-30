@@ -86,6 +86,11 @@ if Celery is not None:
                 "task": "siraloom.check_resource_currency",
                 "schedule": 86400.0,
             },
+            "compare-new-releases": {   # costs nothing while no entry waits for it; what is left over goes on at the next turn
+                "task": "siraloom.compare_new_releases",
+                "schedule": 300.0,
+                "options": {"expires": 290.0},
+            },
             "scan-reanalysis-resources-daily": {
                 "task": "siraloom.scan_reanalysis_resources",
                 "schedule": 86400.0,
@@ -1256,6 +1261,28 @@ if Celery is not None:
             return {"candidates_created": candidates_created}
         finally:
             db.close()
+
+    @celery_app.task(name="siraloom.compare_new_releases", autoretry_for=(), acks_late=True)
+    def compare_new_releases_task():
+        """Which waiting cases a new release really concerns; in portions, so that patient analyses get their turn."""
+        import redis as redis_lib
+
+        from backend.app.domain.reanalysis import compare_new_releases
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        lock = redis_lib.Redis.from_url(settings.redis_url).lock("siraloom:compare-new-releases", timeout=3000, blocking=False)
+        if not lock.acquire(blocking=False):
+            return {"skipped": "another worker compares the new releases"}
+        db = SessionLocal()
+        try:
+            finished = compare_new_releases(db)
+        finally:
+            db.close()
+            try:
+                lock.release()
+            except redis_lib.exceptions.LockError:   # it took longer than the lock lasts
+                pass
+        return {"finished": finished}
 
     @celery_app.task(name="siraloom.discover_scientific_resources", autoretry_for=(), acks_late=True)
     def discover_scientific_resources():

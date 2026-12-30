@@ -255,7 +255,7 @@ export const ENUM_AR: Record<string, string> = {
   BIOINFORMATICS_UPDATE: "تحديث المعلوماتية الحيوية",
   CLINICAL_CONTEXT_UPDATE: "تحديث المعلومات السريرية",
   EVIDENCE_UPDATE: "تحديث الأدلة",
-  PEDIGREE_UPDATE: "تحديث شجرة العائلة",
+  PEDIGREE_UPDATE: "تحديث شجرة العائلة", LAB_CLASS_UPDATE: "تصنيف جديد من مختبركم",
   PHENOTYPE_UPDATE: "تحديث الأعراض",
   POPULATION_UPDATE: "تحديث بيانات التكرار السكاني",
   REFERENCE_UPDATE: "تحديث المرجع الجيني",

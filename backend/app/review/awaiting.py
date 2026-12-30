@@ -6,6 +6,7 @@ display only. Nothing is stored, no class is proposed or approved, and it cannot
 """
 from __future__ import annotations
 
+import logging
 from collections import defaultdict
 from uuid import UUID
 
@@ -14,6 +15,8 @@ from sqlalchemy import select
 from backend.app.acmg.combination_method import STANDARD_ACMG
 from backend.app.acmg.engine import ACMGEngine, CriterionAssessment
 from backend.app.acmg.points import summarize_points
+
+logger = logging.getLogger(__name__)
 
 _ORDER = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1}
 
@@ -51,18 +54,23 @@ def suggested_class(criteria: list[dict]) -> str | None:
     return "CONFLICTING" if result.state == "REQUIRES_REVIEW" else result.classification
 
 
-def proposed_criteria(db, analysis_id: UUID) -> dict[UUID, list[dict]]:
+def proposed_criteria(db, analysis_id: UUID, variant_id: UUID | None = None) -> dict[UUID, list[dict]]:
     """Criteria that count so far (proposed, accepted or changed by a person) of every assessed variant."""
     from backend.app.infrastructure.db.models import ACMGAssessment
 
-    criteria: dict[UUID, list[dict]] = defaultdict(list)
+    # A candidate without any proposed criterion is listed too: nothing may wait unseen. An exome has a hundred thousand criteria
+    # and about one in ten counts, so only those are read: the list of the reviewer opened in five seconds instead of one.
+    everyone = select(ACMGAssessment.variant_id).where(ACMGAssessment.analysis_id == analysis_id).distinct()
+    if variant_id is not None:
+        everyone = everyone.where(ACMGAssessment.variant_id == variant_id)
+    criteria: dict[UUID, list[dict]] = defaultdict(list, {v: [] for v in db.scalars(everyone)})
     query = select(ACMGAssessment.variant_id, ACMGAssessment.criterion, ACMGAssessment.state,
                    ACMGAssessment.automated_assessment, ACMGAssessment.final_assessment,
-                   ).where(ACMGAssessment.analysis_id == analysis_id).order_by(ACMGAssessment.criterion)
-    for variant_id, criterion, state, automated, final in db.execute(query):
-        rows = criteria[variant_id]  # a candidate without any proposed criterion is listed too: nothing may wait unseen
-        if state not in {"PROPOSED", "ACCEPTED", "MODIFIED"}:
-            continue
+                   ).where(ACMGAssessment.analysis_id == analysis_id, ACMGAssessment.state.in_(("PROPOSED", "ACCEPTED", "MODIFIED"))).order_by(ACMGAssessment.criterion)
+    if variant_id is not None:
+        query = query.where(ACMGAssessment.variant_id == variant_id)
+    for assessed_id, criterion, state, automated, final in db.execute(query):
+        rows = criteria[assessed_id]
         automated = automated or {}
         detail = {**automated, **((final or {}) if state != "PROPOSED" else {})}
         direction = detail.get("direction")
@@ -138,9 +146,17 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     def described(vid):
         return described_variant(variants[vid], fields.get(vid, {}))
 
+    from backend.app.review.second_fault import second_fault_notes
+
+    try:
+        with db.begin_nested():
+            second_fault = second_fault_notes(db, analysis, harmful={v for v, why in state["needs_own_decision"].items() if why in {"CLINVAR", "CRITERIA"}})
+    except Exception:  # noqa: BLE001 - the list must open; the page of the variant says that the note is missing
+        logger.exception("the notes about a second fault could not be calculated")
+        second_fault = {}
     return {
         "total": len(ranked),
-        "items": [{**described(vid), "suggested_class": suggestion, "known_in_clinvar": state["needs_own_decision"].get(vid) == "CLINVAR", "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"], "closes_alone": state["needs_own_decision"].get(vid) == "CLINVAR", "set_aside_before": before.get(vid),
+        "items": [{**described(vid), "suggested_class": suggestion, "known_in_clinvar": state["needs_own_decision"].get(vid) == "CLINVAR", "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"], "closes_alone": state["needs_own_decision"].get(vid) == "CLINVAR", "set_aside_before": before.get(vid), "second_fault": second_fault.get(vid, []),
                    "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows]}
                   for vid, suggestion, rows in shown if vid in variants],
         "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),

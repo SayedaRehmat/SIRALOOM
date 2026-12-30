@@ -8,6 +8,7 @@ import re
 import sqlite3
 import tempfile
 import xml.etree.ElementTree as ET
+from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -161,18 +162,7 @@ class ClinVarVCVProvider:
         ClinVar's own aggregate (VCV) with assertion criteria; conflicting and unreviewed ones are left out.
         """
         self._ensure_index()
-        with closing(sqlite3.connect(self.index_path)) as connection:
-            rows = connection.execute(
-                """
-                SELECT DISTINCT variant_key FROM clinvar_records
-                WHERE record_type = 'VCV'
-                  AND (classification LIKE 'Pathogenic%' OR classification LIKE 'Likely pathogenic%')
-                  AND (review_status LIKE 'criteria provided%' OR review_status LIKE 'reviewed by expert panel%'
-                       OR review_status LIKE 'practice guideline%')
-                  AND review_status NOT LIKE '%conflicting%'
-                """
-            ).fetchall()
-        return [str(key).replace("|", ":") for (key,) in rows]
+        return _known_disease_keys(self.index_path)
 
     def query_residue(self, *, transcript: str, protein_position: int) -> list[dict[str, Any]]:
         """ClinVar missense variants at one amino acid of a RefSeq transcript (NM_, unversioned)."""
@@ -194,6 +184,36 @@ class ClinVarVCVProvider:
         keys = ("transcript", "protein_position", "reference_aa", "alternate_aa", "protein_change", "variant_key",
                 "accession", "version", "classification", "review_status")
         return [dict(zip(keys, row)) for row in rows]
+
+    def query_gene(self, *, transcript: str, protein_position: int | None, near: int) -> dict[str, Any]:
+        """How many clearly classified variants ClinVar lists in a gene, and how many missense ones near a position.
+
+        ``gene`` is None when the index was made before these counts existed; the next ClinVar release brings them.
+        """
+        self._ensure_index()
+        accession = str(transcript or "").split(".", 1)[0]
+        with closing(sqlite3.connect(self.index_path)) as connection:
+            counts = None
+            if connection.execute("SELECT 1 FROM sqlite_master WHERE name = 'clinvar_gene_counts'").fetchone():
+                counts = {name: 0 for name in GENE_COUNTS}
+                counts.update(connection.execute("SELECT kind, variants FROM clinvar_gene_counts WHERE transcript = ?", (accession,)).fetchall())
+            around = None
+            if protein_position is not None and connection.execute("SELECT 1 FROM sqlite_master WHERE name = 'clinvar_clear_missense'").fetchone():
+                around = {name: 0 for name in ("pathogenic", "benign")}
+                around.update(connection.execute(
+                    "SELECT side, COUNT(DISTINCT variant_key) FROM clinvar_clear_missense "
+                    "WHERE transcript = ? AND protein_position BETWEEN ? AND ? AND protein_position <> ? GROUP BY side",
+                    (accession, protein_position - near, protein_position + near, protein_position)).fetchall())
+            elif protein_position is not None:      # an index from before this table: the same answer, more slowly
+                rows = connection.execute(
+                    "SELECT DISTINCT variant_key, accession, classification, review_status FROM clinvar_missense "
+                    "WHERE transcript = ? AND protein_position BETWEEN ? AND ? AND protein_position <> ?",
+                    (accession, protein_position - near, protein_position + near, protein_position)).fetchall()
+                sides = {(key, side) for key, vcv, result, status in rows if (side := _clear_side(result, status))
+                         and not _describes_a_combination(connection, vcv)}
+                around = {name: sum(1 for _, side in sides if side == name) for name in ("pathogenic", "benign")}
+            last = connection.execute("SELECT MAX(protein_position) FROM clinvar_missense WHERE transcript = ?", (accession,)).fetchone()[0] if around else None
+        return {"gene": counts, "near": around, "last_position": last}
 
     def execution_metadata(self) -> dict[str, Any]:
         index_sha256 = _sha256_file(self.index_path) if self.index_path.exists() else None
@@ -244,6 +264,33 @@ class ClinVarVCVProvider:
             genome_build=self.genome_build,
         )
         self._index_verified_for = identity
+
+
+def _known_disease_keys(index_path: Path) -> list[str]:
+    with closing(sqlite3.connect(index_path)) as connection:
+        rows = connection.execute(
+            """
+            SELECT DISTINCT variant_key FROM clinvar_records
+            WHERE record_type = 'VCV'
+              AND (classification LIKE 'Pathogenic%' OR classification LIKE 'Likely pathogenic%')
+              AND (review_status LIKE 'criteria provided%' OR review_status LIKE 'reviewed by expert panel%'
+                   OR review_status LIKE 'practice guideline%')
+              AND review_status NOT LIKE '%conflicting%'
+            """
+        ).fetchall()
+    return [str(key).replace("|", ":") for (key,) in rows]
+
+
+def disease_keys_of_release(index_path: Path) -> list[str] | None:
+    """The same from a finished index, without building one. None when there is none in this version's format."""
+    if not index_path.is_file():
+        return None
+    try:
+        with closing(sqlite3.connect(index_path)) as connection:
+            version = connection.execute("SELECT value FROM metadata WHERE key = 'schema_version'").fetchone()
+        return _known_disease_keys(index_path) if version and version[0] == CLINVAR_INDEX_SCHEMA_VERSION else None
+    except sqlite3.Error:
+        return None
 
 
 def _describes_a_combination(connection: sqlite3.Connection, accession: str) -> bool:
@@ -456,6 +503,22 @@ def _build_index_unlocked(
                     payload_json TEXT NOT NULL
                 );
 
+                CREATE TABLE clinvar_gene_counts (
+                    transcript TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    variants INTEGER NOT NULL,
+                    PRIMARY KEY (transcript, kind)
+                );
+
+                -- Clearly classified single variants, stored in the order of the question "what lies near this position?".
+                CREATE TABLE clinvar_clear_missense (
+                    transcript TEXT NOT NULL,
+                    protein_position INTEGER NOT NULL,
+                    side TEXT NOT NULL,
+                    variant_key TEXT NOT NULL,
+                    PRIMARY KEY (transcript, protein_position, side, variant_key)
+                ) WITHOUT ROWID;
+
                 CREATE TABLE clinvar_missense (
                     transcript TEXT NOT NULL,
                     protein_position INTEGER NOT NULL,
@@ -492,13 +555,21 @@ def _build_index_unlocked(
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
             insert_missense = "INSERT INTO clinvar_missense VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            insert_clear = "INSERT OR IGNORE INTO clinvar_clear_missense VALUES (?, ?, ?, ?)"
             batch: list[tuple[Any, ...]] = []
             missense: list[tuple[Any, ...]] = []
             elements = 0
-            for rows, missense_rows, count in _parsed_release(xml_path, genome_build):
+            genes: Counter = Counter()
+            clear: list[tuple[str, int, str, str]] = []
+            for rows, missense_rows, clear_rows, gene_counts, count in _parsed_release(xml_path, genome_build):
                 elements += count
                 batch.extend(rows)
                 missense.extend(missense_rows)
+                genes.update(gene_counts)
+                clear.extend(clear_rows)
+                if len(clear) >= 200_000:
+                    connection.executemany(insert_clear, sorted(clear))
+                    clear.clear()
                 if len(batch) >= 5000:
                     connection.executemany(insert, batch)
                     connection.executemany(insert_missense, missense)
@@ -509,6 +580,8 @@ def _build_index_unlocked(
                 connection.executemany(insert, batch)
             if missense:
                 connection.executemany(insert_missense, missense)
+            connection.executemany(insert_clear, sorted(clear))
+            connection.executemany("INSERT INTO clinvar_gene_counts VALUES (?, ?, ?)", [(*key, n) for key, n in sorted(genes.items())])
             connection.execute("CREATE INDEX idx_clinvar_missense ON clinvar_missense(transcript, protein_position)")
             connection.execute("CREATE INDEX idx_clinvar_variant_key ON clinvar_records(variant_key)")
             connection.execute("CREATE INDEX idx_clinvar_accession ON clinvar_records(record_type, accession, version)")
@@ -556,17 +629,21 @@ def _archive_batches(handle, size: int = _BATCH_BYTES):
     yield skeleton + rest
 
 
-def parse_archives(_shared: Any, data: bytes, genome_build: str) -> tuple[list, list, int]:
+def parse_archives(_shared: Any, data: bytes, genome_build: str) -> tuple[list, list, list, Counter, int]:
     """Rows of one piece of the release (runs in a helper process)."""
     root = ET.fromstring(data)
-    rows, missense = [], []
+    rows, missense, clear, genes = [], [], [], Counter()
     for element in root.iter():
         if _local_name(element.tag) == "VariationArchive":
             found = _rows_from_variation_archive(element, genome_build)
             rows.extend(found)
             if found:
                 missense.extend(_missense_rows(element, found[0]))
-    return rows, missense, sum(1 for _ in root.iter())
+                if len({row[0] for row in found}) == 1 or {row[7] for row in found} == {"X", "Y"}:   # not a combination of variants
+                    genes.update(_gene_counts(element, found[0]))
+                    side = _clear_side(found[0][11], found[0][12])
+                    clear.extend((row[0], row[1], side, row[5]) for row in (_missense_rows(element, found[0]) if side else ()))
+    return rows, missense, clear, genes, sum(1 for _ in root.iter())
 
 
 def _parsed_release(xml_path: Path, genome_build: str):
@@ -783,6 +860,47 @@ def _rows_from_variation_archive(
 _PROTEIN_MISSENSE = re.compile(r"^p\.([A-Z][a-z]{2})(\d+)([A-Z][a-z]{2})$")
 
 
+_PROTEIN_EARLY_STOP = re.compile(r"^p\.[A-Z][a-z]{2}\d+(?:Ter|[A-Za-z]*fs\S*)$")
+GENE_COUNTS = ("missense_pathogenic", "missense_benign", "truncating_pathogenic")
+
+
+def _clear_side(classification: str | None, review_status: str | None) -> str | None:
+    """pathogenic or benign, when at least one submitter gave criteria and nobody disagrees."""
+    status, result = str(review_status or "").lower(), str(classification or "").lower()
+    if "conflicting" in status or not status.startswith(("criteria provided", "reviewed by expert panel", "practice guideline")):
+        return None
+    return "pathogenic" if result.startswith(("pathogenic", "likely pathogenic")) else "benign" if result.startswith(("benign", "likely benign")) else None
+
+
+def _gene_counts(element: ET.Element, aggregate_row: tuple[Any, ...]) -> set[tuple[str, str]]:
+    """(transcript, kind) that this record adds one variant to."""
+    side = _clear_side(aggregate_row[11], aggregate_row[12]) if aggregate_row[1] == "VCV" else None
+    found = set()
+    for transcript, protein in _protein_changes(element) if side else ():
+        missense = _PROTEIN_MISSENSE.match(protein)
+        if missense and missense.group(3) != "Ter" and missense.group(1) != missense.group(3):
+            found.add((transcript, f"missense_{side}"))
+        elif side == "pathogenic" and _PROTEIN_EARLY_STOP.match(protein):
+            found.add((transcript, "truncating_pathogenic"))
+    return found
+
+
+def _protein_changes(element: ET.Element):
+    """(NM_ transcript, protein change) of each HGVS pair of a record."""
+    for hgvs in element.iter():
+        if _local_name(hgvs.tag) != "HGVS":
+            continue
+        nucleotide = protein = None
+        for child in hgvs:
+            name = _local_name(child.tag)
+            if name == "NucleotideExpression":
+                nucleotide = child.attrib.get("sequenceAccession") or ""
+            elif name == "ProteinExpression":
+                protein = child.attrib.get("change") or ""
+        if nucleotide and nucleotide.startswith("NM_") and protein:
+            yield nucleotide, protein
+
+
 def _missense_rows(element: ET.Element, aggregate_row: tuple[Any, ...]) -> list[tuple[Any, ...]]:
     """Missense protein changes of a ClinVar variant, keyed by RefSeq transcript (NM_, unversioned).
 
@@ -795,18 +913,7 @@ def _missense_rows(element: ET.Element, aggregate_row: tuple[Any, ...]) -> list[
     if record_type != "VCV":
         return []
     out, seen = [], set()
-    for hgvs in element.iter():
-        if _local_name(hgvs.tag) != "HGVS":
-            continue
-        nucleotide = protein = None
-        for child in hgvs:
-            name = _local_name(child.tag)
-            if name == "NucleotideExpression":
-                nucleotide = child.attrib.get("sequenceAccession") or ""
-            elif name == "ProteinExpression":
-                protein = child.attrib.get("change") or ""
-        if not nucleotide or not nucleotide.startswith("NM_") or not protein:
-            continue
+    for nucleotide, protein in _protein_changes(element):
         match = _PROTEIN_MISSENSE.match(protein)
         if not match or match.group(3) == "Ter" or match.group(1) == match.group(3):
             continue

@@ -155,7 +155,7 @@ def _validate_candidate_event_lineage(candidate: ReanalysisCandidate, db: Sessio
         and event.resource_id is None
         and str(event_metadata.get("case_id")) == str(candidate.case_id)
         and candidate.trigger_type
-        in {"PHENOTYPE_UPDATE", "CLINICAL_CONTEXT_UPDATE", "PEDIGREE_UPDATE"}
+        in {"PHENOTYPE_UPDATE", "CLINICAL_CONTEXT_UPDATE", "PEDIGREE_UPDATE", "LAB_CLASS_UPDATE"}
     )
     resource_event_valid = (
         event is not None
@@ -315,6 +315,7 @@ def mark_notification_read(
 def list_candidates(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
+    changed: Annotated[bool, Query(description="Only cases in which the new release changed something")] = False,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
     case: Annotated[str, Query(max_length=200)] = "",
@@ -348,8 +349,12 @@ def list_candidates(
     )
     if case.strip():
         query = query.where(Case.case_identifier.icontains(case.strip(), autoescape=True))
+    concerned = ReanalysisCandidate.changed_variants > 0
+    everything = query
+    if changed:
+        query = query.where(concerned)
     rows = db.execute(query.order_by(
-        sa_case((waiting, 0), else_=1), ReanalysisCandidate.created_at.desc(), ReanalysisCandidate.id,
+        sa_case((waiting, 0), else_=1), sa_case((concerned, 0), else_=1), ReanalysisCandidate.created_at.desc(), ReanalysisCandidate.id,
     ).offset(offset).limit(limit)).all()
     for row, *_rest in rows:
         _validate_candidate_event_lineage(row, db)
@@ -364,6 +369,8 @@ def list_candidates(
         "child_analysis_id": str(row.child_analysis_id) if row.child_analysis_id else None,
         "change_event_id": str(row.change_event_id) if row.change_event_id else None,
         "trigger_type": row.trigger_type,
+        "changed_variants": row.changed_variants,
+        "changes": row.changes,
         "earliest_affected_step": row.earliest_affected_step,
         "reason": row.reason,
         "status": row.status,
@@ -374,7 +381,10 @@ def list_candidates(
     if not page:
         return items
     count = lambda q: db.scalar(select(func.count()).select_from(q.order_by(None).subquery())) or 0  # noqa: E731
-    return {"items": items, "total": count(query), "waiting": count(query.where(waiting))}
+    cases = lambda q: db.scalar(select(func.count(func.distinct(q.order_by(None).subquery().c.case_id)))) or 0  # noqa: E731
+    return {"items": items, "total": count(query), "waiting": count(query.where(waiting)),
+            "waiting_compared": cases(everything.where(waiting, ReanalysisCandidate.changed_variants.is_not(None))),
+            "waiting_changed": cases(everything.where(waiting, concerned))}
 
 
 def _refuse_what_cannot_run(db: Session, parent: Analysis, organization_id: UUID) -> None:

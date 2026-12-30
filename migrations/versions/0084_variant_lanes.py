@@ -10,8 +10,8 @@ The new index is built without locking the table, before the old rule is taken a
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0083_variant_lanes"
-down_revision = "0082_license_contacts"
+revision = "0084_variant_lanes"
+down_revision = "0083_changed_variants_of_a_release"
 branch_labels = None
 depends_on = None
 

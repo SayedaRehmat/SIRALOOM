@@ -1819,6 +1819,117 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.adviceFailed"
+  | "review.othersFailed"
+  | "draft.unclear"
+  | "draft.frequencyAll"
+  | "draft.gnomadWarns"
+  | "draft.notRead"
+  | "draft.button"
+  | "draft.help"
+  | "draft.replace"
+  | "draft.oneCopy"
+  | "draft.twoCopies"
+  | "draft.variant"
+  | "draft.effect"
+  | "draft.frequency"
+  | "draft.absent"
+  | "draft.notListed"
+  | "draft.clinvar"
+  | "draft.mother"
+  | "draft.father"
+  | "draft.both"
+  | "draft.newConfirmed"
+  | "draft.newOpen"
+  | "draft.motherOnly"
+  | "draft.fatherOnly"
+  | "draft.scores"
+  | "draft.disease"
+  | "draft.findings"
+  | "draft.criteria"
+  | "draft.class"
+  | "review.othersTold"
+  | "reanalysis.change.LAB_CLASS"
+  | "agreement.title"
+  | "agreement.lead"
+  | "agreement.show"
+  | "agreement.none"
+  | "agreement.counted"
+  | "agreement.criterion"
+  | "agreement.share"
+  | "agreement.same"
+  | "agreement.other_strength"
+  | "agreement.rejected"
+  | "agreement.not_looked_at"
+  | "agreement.added"
+  | "agreement.help"
+  | "known.title"
+  | "reanalysis.moreChanges"
+  | "reanalysis.change.NOW_DISEASE_CAUSING"
+  | "reanalysis.change.NO_LONGER_DISEASE_CAUSING"
+  | "reanalysis.change.MORE_COMMON"
+  | "reanalysis.change.RARE_NOW"
+  | "reanalysis.change.EFFECT"
+  | "reanalysis.change.SCORE"
+  | "reanalysis.change.NAME"
+  | "reanalysis.change.GENE_DISEASE"
+  | "reanalysis.change.NEW_DISEASE"
+  | "reanalysis.change.HGMD"
+  | "reanalysis.change.FINDING_FITS"
+  | "reanalysis.change.TERM"
+  | "review.secondFault"
+  | "review.nextTitle"
+  | "review.nextPoints"
+  | "review.nextAccept"
+  | "review.nextParents"
+  | "review.nextHelp"
+  | "review.clinvarDiffers"
+  | "review.clinvarDiffersAsk"
+  | "reanalysis.changedOf"
+  | "reanalysis.changedHelp"
+  | "reanalysis.onlyChanged"
+  | "reanalysis.noneChanged"
+  | "nav.knownPatients"
+  | "known.kicker"
+  | "known.lead"
+  | "known.list"
+  | "known.listHelp"
+  | "known.file"
+  | "known.compare"
+  | "known.wrongLines"
+  | "known.summary"
+  | "known.foundOf"
+  | "known.sameSide"
+  | "known.meaning"
+  | "known.case"
+  | "known.variant"
+  | "known.expected"
+  | "known.result"
+  | "known.place"
+  | "known.approved"
+  | "known.agreement"
+  | "known.download"
+  | "known.print"
+  | "known.agree.SAME"
+  | "known.agree.SAME_SIDE"
+  | "known.agree.DIFFERENT"
+  | "known.agree.OPPOSITE"
+  | "known.status.FOUND"
+  | "known.status.FOUND_NOT_A_CANDIDATE"
+  | "known.status.NOT_FOUND"
+  | "known.status.SEVERAL_FOUND"
+  | "known.status.CASE_NOT_FOUND"
+  | "known.status.NOT_ANALYZED"
+  | "known.status.CLASS_NOT_UNDERSTOOD"
+  | "known.status.VARIANT_NOT_UNDERSTOOD"
+  | "known.status.NEGATIVE"
+  | "review.twoCopies"
+  | "review.suggestTitle"
+  | "review.suggestHelp"
+  | "review.suggestNoStrength"
+  | "review.suggestCheck"
+  | "review.suggestUse"
+  | "review.suggestFilled"
   | "license.trial"
   | "get.custom"
   | "get.wish"
@@ -3060,6 +3171,117 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.adviceFailed": "SIRALOOM could not calculate all of its suggestions for this variant. Something can be missing here; decide without them and tell your administrator.",
+    "review.othersFailed": "Other patients with this variant could not be looked up. Search for them yourself and tell your administrator.",
+    "draft.unclear": "The patient's genotype for the variant {v} is not clear.",
+    "draft.frequencyAll": "Its frequency in gnomAD is {f}.",
+    "draft.gnomadWarns": "gnomAD lists it, but warns about the quality at this position, so its frequency is not certain.",
+    "draft.notRead": "gnomAD did not read this position well, so its frequency is not known.",
+    "draft.button": "Write a draft",
+    "draft.help": "Writes the stored facts in the language of this page. Read it, correct it and add your conclusion.",
+    "draft.replace": "Replace the text you have written with a draft?",
+    "draft.oneCopy": "The patient has one copy of the variant {v}.",
+    "draft.twoCopies": "The patient has two copies of the variant {v}.",
+    "draft.variant": "The variant {v} was found.",
+    "draft.effect": "Effect: {e}.",
+    "draft.frequency": "Its highest frequency in a population group of gnomAD is {f}.",
+    "draft.absent": "It was not found in gnomAD.",
+    "draft.notListed": "It is not listed in gnomAD.",
+    "draft.clinvar": "ClinVar lists it as {c} ({s}).",
+    "draft.mother": "It was inherited from the mother.",
+    "draft.father": "It was inherited from the father.",
+    "draft.both": "Both parents have it.",
+    "draft.newConfirmed": "It was not found in either parent, and the genotypes of the family fit the parents (de novo).",
+    "draft.newOpen": "It was not found in either parent; the parents are not confirmed.",
+    "draft.motherOnly": "The mother has it; the father was not tested.",
+    "draft.fatherOnly": "The father has it; the mother was not tested.",
+    "draft.scores": "Prediction scores: {s}.",
+    "draft.disease": "ClinGen rates the link between {g} and {d} as {c}.",
+    "draft.findings": "{n} of {m} findings of the patient are listed for {d}: {l}.",
+    "draft.criteria": "ACMG/AMP criteria: {l}.",
+    "draft.class": "Class: {c}.",
+    "review.othersTold": "{n} finished cases of other patients with this variant are now in the Reanalysis inbox.",
+    "reanalysis.change.LAB_CLASS": "New class in your laboratory",
+    "agreement.title": "How often did you agree with SIRALOOM?",
+    "agreement.lead": "Counted from the classes your laboratory approved. Only numbers, no patients.",
+    "agreement.show": "Show our numbers",
+    "agreement.none": "No class has been approved yet.",
+    "agreement.counted": "{v} approved variants in {c} cases. Your class compared with the class from the automatic criteria alone:",
+    "agreement.criterion": "Criterion",
+    "agreement.share": "Agreed",
+    "agreement.same": "Accepted",
+    "agreement.other_strength": "Other strength",
+    "agreement.rejected": "Rejected",
+    "agreement.not_looked_at": "Not looked at",
+    "agreement.added": "Added by you",
+    "agreement.help": "“Agreed” is the share of accepted proposals among those a person decided on. “Not looked at” counts proposals that nobody accepted or rejected before the class was approved. A few variants say little.",
+    "known.title": "Test with known patients",
+    "reanalysis.moreChanges": "{n} more changes",
+    "reanalysis.change.NOW_DISEASE_CAUSING": "ClinVar now lists it as disease-causing",
+    "reanalysis.change.NO_LONGER_DISEASE_CAUSING": "ClinVar no longer lists it as disease-causing",
+    "reanalysis.change.MORE_COMMON": "More common than thought",
+    "reanalysis.change.RARE_NOW": "Rarer than thought",
+    "reanalysis.change.EFFECT": "Other effect on the gene",
+    "reanalysis.change.SCORE": "Prediction score changed",
+    "reanalysis.change.NAME": "Other name of the variant",
+    "reanalysis.change.GENE_DISEASE": "ClinGen: link between gene and disease",
+    "reanalysis.change.NEW_DISEASE": "OMIM: new disease for this gene",
+    "reanalysis.change.HGMD": "HGMD class",
+    "reanalysis.change.FINDING_FITS": "A finding of the patient is now listed for",
+    "reanalysis.change.TERM": "The term for a finding changed",
+    "review.secondFault": "A second fault may be hidden",
+    "review.nextTitle": "What would change the class",
+    "review.nextPoints": "Points missing for “{c}”: {n} (points scale).",
+    "review.nextAccept": "With {k} the class is “{c}”.",
+    "review.nextParents": "Test the parents: if neither has the variant and both are confirmed, the class can be “{c}”.",
+    "review.nextHelp": "Calculated with the rules of this case. Accept a criterion only when it is true, not to reach a class.",
+    "review.clinvarDiffers": "ClinVar says “{a}” ({s}). Your class is “{b}”. Check the evidence and write the reason.",
+    "review.clinvarDiffersAsk": "Your class differs from ClinVar. Is the reason written, and do you want to approve?",
+    "reanalysis.changedOf": "The new data changed something in {n} of {m} compared cases.",
+    "reanalysis.changedHelp": "Compared: every source except a new genome reference and new rules, which concern all cases listed for them. Variants that point to harmless are not compared, so small changes are possible in the other cases.",
+    "reanalysis.onlyChanged": "Show only these cases",
+    "reanalysis.noneChanged": "Compared: nothing important changed for this patient.",
+    "nav.knownPatients": "Check SIRALOOM",
+    "known.kicker": "VERIFICATION",
+    "known.lead": "Enter cases whose answer you already know. SIRALOOM shows whether it finds the same. Nothing is changed or stored; download the result for your records.",
+    "known.list": "One line for each answer: case; variant; class",
+    "known.listHelp": "Variant: gene and change (ASXL1 c.1210C>T) or position in GRCh38 (20-32433408-C-T). Class: P, LP, VUS, LB, B, or NEGATIVE for a case without a finding.",
+    "known.file": "Open a file (CSV)",
+    "known.compare": "Compare",
+    "known.wrongLines": "Three parts are needed: case; variant; class. Check these lines:",
+    "known.summary": "Result",
+    "known.foundOf": "Known variants found",
+    "known.sameSide": "Same meaning",
+    "known.meaning": "The class under “SIRALOOM” comes from its automatic criteria alone, before any decision of a person. “Uncertain” is common there, because family, literature and experiments need a person.",
+    "known.case": "Case",
+    "known.variant": "Variant",
+    "known.expected": "Known class",
+    "known.result": "Result",
+    "known.place": "Place in the list",
+    "known.approved": "Approved class",
+    "known.agreement": "Agreement",
+    "known.download": "Download (CSV)",
+    "known.print": "Print or save as PDF",
+    "known.agree.SAME": "Same class",
+    "known.agree.SAME_SIDE": "Same meaning",
+    "known.agree.DIFFERENT": "Different",
+    "known.agree.OPPOSITE": "Opposite",
+    "known.status.FOUND": "Found",
+    "known.status.FOUND_NOT_A_CANDIDATE": "In the file, but not chosen for review",
+    "known.status.NOT_FOUND": "Not found",
+    "known.status.SEVERAL_FOUND": "Several fit; give the position",
+    "known.status.CASE_NOT_FOUND": "This case does not exist",
+    "known.status.NOT_ANALYZED": "No finished analysis",
+    "known.status.CLASS_NOT_UNDERSTOOD": "Class not understood",
+    "known.status.VARIANT_NOT_UNDERSTOOD": "Variant not understood",
+    "known.status.NEGATIVE": "Disease-causing variants found",
+    "review.twoCopies": "People with two copies",
+    "review.suggestTitle": "What your data say",
+    "review.suggestHelp": "SIRALOOM read this from your data. It does not count until you accept it at the criterion below.",
+    "review.suggestNoStrength": "You decide",
+    "review.suggestCheck": "Check first",
+    "review.suggestUse": "Fill in at {c}",
+    "review.suggestFilled": "Filled in below. Read it and press Accept at {c}.",
     "license.trial": "Free trial, not for patients:",
     "get.custom": "Custom plan: your own accounts, analyses and months",
     "get.wish": "What do you need?",
@@ -5890,6 +6112,117 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.adviceFailed": "تعذر على SIRALOOM حساب كل اقتراحاته لهذا المتغير. قد ينقص شيء هنا؛ قرر من دونها وأخبر المسؤول لديكم.",
+    "review.othersFailed": "تعذر البحث عن مرضى آخرين لديهم هذا المتغير. ابحث عنهم بنفسك وأخبر المسؤول لديكم.",
+    "draft.unclear": "النمط الجيني للمريض عند المتغير {v} غير واضح.",
+    "draft.frequencyAll": "تكراره في gnomAD هو {f}.",
+    "draft.gnomadWarns": "يذكره gnomAD لكنه ينبّه إلى جودة هذا الموضع، لذا فإن تكراره غير مؤكد.",
+    "draft.notRead": "لم يقرأ gnomAD هذا الموضع جيدًا، لذا فإن تكراره غير معروف.",
+    "draft.button": "اكتب مسودة",
+    "draft.help": "يكتب الحقائق المحفوظة بلغة هذه الصفحة. اقرأها وصححها وأضف استنتاجك.",
+    "draft.replace": "هل تريد استبدال النص الذي كتبته بمسودة؟",
+    "draft.oneCopy": "لدى المريض نسخة واحدة من المتغير {v}.",
+    "draft.twoCopies": "لدى المريض نسختان من المتغير {v}.",
+    "draft.variant": "وُجد المتغير {v}.",
+    "draft.effect": "التأثير: {e}.",
+    "draft.frequency": "أعلى تكرار له في مجموعة سكانية من gnomAD هو {f}.",
+    "draft.absent": "لم يوجد في gnomAD.",
+    "draft.notListed": "غير مدرج في gnomAD.",
+    "draft.clinvar": "يذكره ClinVar بتصنيف: {c} ({s}).",
+    "draft.mother": "انتقل من الأم.",
+    "draft.father": "انتقل من الأب.",
+    "draft.both": "يوجد لدى كلا الوالدين.",
+    "draft.newConfirmed": "لم يوجد لدى أي من الوالدين، والأنماط الجينية للعائلة تتوافق مع الوالدين (طفرة جديدة).",
+    "draft.newOpen": "لم يوجد لدى أي من الوالدين؛ ولم يتأكد الوالدان بعد.",
+    "draft.motherOnly": "يوجد لدى الأم؛ ولم يُفحص الأب.",
+    "draft.fatherOnly": "يوجد لدى الأب؛ ولم تُفحص الأم.",
+    "draft.scores": "درجات التنبؤ: {s}.",
+    "draft.disease": "يصنف ClinGen الصلة بين {g} و{d}: {c}.",
+    "draft.findings": "علامات المريض المدرجة لمرض {d}: ‏{n} من {m} ({l}).",
+    "draft.criteria": "معايير ACMG/AMP: ‏{l}.",
+    "draft.class": "التصنيف: {c}.",
+    "review.othersTold": "أصبحت {n} حالة منتهية لمرضى آخرين لديهم هذا المتغير في صندوق إعادة التحليل.",
+    "reanalysis.change.LAB_CLASS": "تصنيف جديد في مختبركم",
+    "agreement.title": "كم مرة وافقتم SIRALOOM؟",
+    "agreement.lead": "محسوب من التصنيفات التي اعتمدها مختبركم. أرقام فقط، بلا مرضى.",
+    "agreement.show": "اعرض أرقامنا",
+    "agreement.none": "لم يُعتمد أي تصنيف بعد.",
+    "agreement.counted": "{v} متغيرًا معتمدًا في {c} حالة. تصنيفكم مقارنة بتصنيف المعايير الآلية وحدها:",
+    "agreement.criterion": "المعيار",
+    "agreement.share": "الموافقة",
+    "agreement.same": "مقبول",
+    "agreement.other_strength": "قوة أخرى",
+    "agreement.rejected": "مرفوض",
+    "agreement.not_looked_at": "لم يُنظر فيه",
+    "agreement.added": "أضفتموه",
+    "agreement.help": "«الموافقة» هي نسبة الاقتراحات المقبولة من بين ما قرره شخص. و«لم يُنظر فيه» هي اقتراحات لم يقبلها أو يرفضها أحد قبل اعتماد التصنيف. والعدد القليل من المتغيرات لا يدل على الكثير.",
+    "known.title": "اختبار بمرضى معروفين",
+    "reanalysis.moreChanges": "{n} تغييرات أخرى",
+    "reanalysis.change.NOW_DISEASE_CAUSING": "أصبح ClinVar يذكره كممرض",
+    "reanalysis.change.NO_LONGER_DISEASE_CAUSING": "لم يعد ClinVar يذكره كممرض",
+    "reanalysis.change.MORE_COMMON": "أكثر شيوعًا مما كان يُظن",
+    "reanalysis.change.RARE_NOW": "أندر مما كان يُظن",
+    "reanalysis.change.EFFECT": "تأثير مختلف على الجين",
+    "reanalysis.change.SCORE": "تغيرت درجة التنبؤ",
+    "reanalysis.change.NAME": "اسم مختلف للمتغير",
+    "reanalysis.change.GENE_DISEASE": "ClinGen: الصلة بين الجين والمرض",
+    "reanalysis.change.NEW_DISEASE": "OMIM: مرض جديد لهذا الجين",
+    "reanalysis.change.HGMD": "تصنيف HGMD",
+    "reanalysis.change.FINDING_FITS": "علامة لدى المريض أصبحت مدرجة لمرض",
+    "reanalysis.change.TERM": "تغير مصطلح إحدى العلامات",
+    "review.secondFault": "قد يكون هناك خلل ثانٍ مخفي",
+    "review.nextTitle": "ما الذي قد يغير التصنيف",
+    "review.nextPoints": "النقاط الناقصة للوصول إلى «{c}»: {n} (مقياس النقاط).",
+    "review.nextAccept": "مع {k} يصبح التصنيف «{c}».",
+    "review.nextParents": "افحص الوالدين: إذا لم يوجد المتغير لدى أي منهما وتأكدت أبوتهما، فقد يصبح التصنيف «{c}».",
+    "review.nextHelp": "محسوب بقواعد هذه الحالة. اقبل المعيار فقط إذا كان صحيحًا، لا للوصول إلى تصنيف معين.",
+    "review.clinvarDiffers": "يذكر ClinVar «{a}» ({s}). وتصنيفك هو «{b}». راجع الأدلة واكتب السبب.",
+    "review.clinvarDiffersAsk": "تصنيفك يختلف عن ClinVar. هل كتبت السبب وتريد الاعتماد؟",
+    "reanalysis.changedOf": "غيّرت البيانات الجديدة شيئًا في {n} من {m} حالة تمت مقارنتها.",
+    "reanalysis.changedHelp": "تمت مقارنة كل المصادر ما عدا المرجع الجينومي الجديد والقواعد الجديدة، فهي تخص كل الحالات المدرجة لها. ولا تُقارن المتغيرات التي تشير إلى أنها حميدة، لذا تبقى تغييرات صغيرة ممكنة في الحالات الأخرى.",
+    "reanalysis.onlyChanged": "اعرض هذه الحالات فقط",
+    "reanalysis.noneChanged": "تمت المقارنة: لم يتغير شيء مهم لهذا المريض.",
+    "nav.knownPatients": "فحص SIRALOOM",
+    "known.kicker": "التحقق",
+    "known.lead": "أدخل حالات تعرفون نتيجتها مسبقًا. يبيّن SIRALOOM هل يجد النتيجة نفسها. لا يُغيَّر شيء ولا يُحفظ؛ نزّل النتيجة لسجلاتكم.",
+    "known.list": "سطر لكل نتيجة: الحالة؛ المتغير؛ التصنيف",
+    "known.listHelp": "المتغير: الجين والتغير (ASXL1 c.1210C>T) أو الموضع في GRCh38 ‏(20-32433408-C-T). التصنيف: P أو LP أو VUS أو LB أو B، أو NEGATIVE لحالة بلا نتيجة.",
+    "known.file": "افتح ملفًا (CSV)",
+    "known.compare": "قارن",
+    "known.wrongLines": "يلزم ثلاثة أجزاء: الحالة؛ المتغير؛ التصنيف. راجع هذه الأسطر:",
+    "known.summary": "النتيجة",
+    "known.foundOf": "المتغيرات المعروفة التي وُجدت",
+    "known.sameSide": "المعنى نفسه",
+    "known.meaning": "التصنيف تحت «SIRALOOM» يأتي من المعايير الآلية وحدها، قبل أي قرار من شخص. و«غير محدد» شائع هنا لأن أدلة العائلة والأدبيات والتجارب تحتاج إلى شخص.",
+    "known.case": "الحالة",
+    "known.variant": "المتغير",
+    "known.expected": "التصنيف المعروف",
+    "known.result": "النتيجة",
+    "known.place": "الترتيب في القائمة",
+    "known.approved": "التصنيف المعتمد",
+    "known.agreement": "التوافق",
+    "known.download": "تنزيل (CSV)",
+    "known.print": "اطبع أو احفظ بصيغة PDF",
+    "known.agree.SAME": "التصنيف نفسه",
+    "known.agree.SAME_SIDE": "المعنى نفسه",
+    "known.agree.DIFFERENT": "مختلف",
+    "known.agree.OPPOSITE": "معاكس",
+    "known.status.FOUND": "وُجد",
+    "known.status.FOUND_NOT_A_CANDIDATE": "في الملف، لكنه لم يُختر للمراجعة",
+    "known.status.NOT_FOUND": "لم يوجد",
+    "known.status.SEVERAL_FOUND": "يناسبه أكثر من متغير؛ اذكر الموضع",
+    "known.status.CASE_NOT_FOUND": "هذه الحالة غير موجودة",
+    "known.status.NOT_ANALYZED": "لا يوجد تحليل منتهٍ",
+    "known.status.CLASS_NOT_UNDERSTOOD": "التصنيف غير مفهوم",
+    "known.status.VARIANT_NOT_UNDERSTOOD": "المتغير غير مفهوم",
+    "known.status.NEGATIVE": "متغيرات ممرضة وُجدت",
+    "review.twoCopies": "أشخاص لديهم نسختان",
+    "review.suggestTitle": "ما الذي تقوله بياناتكم",
+    "review.suggestHelp": "قرأ SIRALOOM ذلك من بياناتكم. ولا يُحتسب إلا بعد أن تقبله عند المعيار أدناه.",
+    "review.suggestNoStrength": "القرار لك",
+    "review.suggestCheck": "تحقق أولًا",
+    "review.suggestUse": "املأ عند {c}",
+    "review.suggestFilled": "تم الملء أدناه. اقرأه واضغط قبول عند {c}.",
     "license.trial": "تجربة مجانية، ليست للمرضى:",
     "get.custom": "خطة مخصصة: عدد الحسابات والتحاليل والأشهر الذي تختارونه",
     "get.wish": "ماذا تحتاجون؟",

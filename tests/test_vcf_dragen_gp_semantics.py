@@ -142,7 +142,7 @@ def _attestation_for(path, source_path) -> dict:
 
 
 def test_the_pinned_public_file_declares_a_patch_of_4_2_and_is_accepted(tmp_path, monkeypatch):
-    """N316: the pinned PrecisionFDA HG002 delivery declares DRAGEN 4.2.4, and the check took only 4.2 and 4.2.0.
+    """N334: the pinned PrecisionFDA HG002 delivery declares DRAGEN 4.2.4, and the check took only 4.2 and 4.2.0.
 
     Every run of the real-file job therefore ended with "GP semantic attestation conflicts with the VCF-declared caller
     release" on a file whose bytes the same attestation had just verified by MD5 and SHA-256.

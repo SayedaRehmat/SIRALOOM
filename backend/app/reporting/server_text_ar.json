@@ -3645,6 +3645,246 @@
    "صدرت هذه الرخصة لخادم آخر. تبدأ التحاليل الجديدة من جديد برخصة لهذا الخادم. أرسل إلى مورّد SIRALOOM رمز الجهاز: $1. وتبقى كل الحالات والتقارير متاحة."
   ],
   [
+   "^Not found in either parent, but the genotypes do not fit the parents who are named\\.$",
+   "غير موجود لدى أي من الوالدين، لكن الأنماط الجينية لا تتوافق مع الوالدين المذكورين."
+  ],
+  [
+   "^Check first whether the samples were exchanged and who the parents are\\.$",
+   "تحقق أولًا مما إذا كانت العينات قد تبدلت ومن هما الوالدان."
+  ],
+  [
+   "^Not found in either parent, but one parent has few reads or single reads with the variant\\.$",
+   "غير موجود لدى أي من الوالدين، لكن لدى أحدهما قراءات قليلة أو قراءات منفردة تحمل المتغير."
+  ],
+  [
+   "^Test the parents with a second method: a parent can carry the variant in part of the cells\\.$",
+   "افحص الوالدين بطريقة ثانية: قد يحمل أحد الوالدين المتغير في جزء من الخلايا."
+  ],
+  [
+   "^Not found in either parent, and both were read well: new in the patient\\.$",
+   "غير موجود لدى أي من الوالدين، وقد قُرئ كلاهما جيدًا: جديد لدى المريض."
+  ],
+  [
+   "^The genotypes of the family fit the parents who are named\\.$",
+   "الأنماط الجينية للعائلة تتوافق مع الوالدين المذكورين."
+  ],
+  [
+   "^The parents are not confirmed yet \\(([\\d.]+%) of the genotypes do not fit\\)\\. Set your limit for the trio check on the Quality page; when it is met, PS2 applies with one level more\\.$",
+   "لم يتأكد الوالدان بعد ($1 من الأنماط الجينية لا تتوافق). حدّد حدّ فحص الثلاثي في صفحة الجودة؛ وعند استيفائه ينطبق PS2 بدرجة أعلى."
+  ],
+  [
+   "^The parents are not confirmed yet\\. Set your limit for the trio check on the Quality page; when it is met, PS2 applies with one level more\\.$",
+   "لم يتأكد الوالدان بعد. حدّد حدّ فحص الثلاثي في صفحة الجودة؛ وعند استيفائه ينطبق PS2 بدرجة أعلى."
+  ],
+  [
+   "^The strength is for findings that fit the gene but are not specific\\. One level more when they are highly specific, less when many genes cause them\\.$",
+   "القوة محسوبة لعلامات تلائم الجين لكنها غير نوعية. درجة أعلى إذا كانت شديدة النوعية، وأقل إذا كانت جينات كثيرة تسببها."
+  ],
+  [
+   "^This gene is known for recessive disease: one new variant alone explains little\\.$",
+   "هذا الجين معروف بمرض متنحٍّ: متغير جديد واحد وحده لا يفسر الكثير."
+  ],
+  [
+   "^ClinGen names no inheritance for this gene: PM3 is only for recessive disease\\.$",
+   "لا يذكر ClinGen نمط وراثة لهذا الجين: PM3 للأمراض المتنحية فقط."
+  ],
+  [
+   "^The patient has two copies of the variant\\.$",
+   "لدى المريض نسختان من المتغير."
+  ],
+  [
+   "^When the parents are related, two copies are expected more often: give it less weight\\.$",
+   "إذا كان الوالدان قريبين فإن وجود نسختين متوقع أكثر: أعطه وزنًا أقل."
+  ],
+  [
+   "^A second disease-causing variant stands in the same gene: (.+)\\. One came from each parent\\.$",
+   "يوجد متغير ثانٍ مسبب للمرض في الجين نفسه: $1. وجاء واحد من كل والد."
+  ],
+  [
+   "^A second disease-causing variant stands in the same gene: (.+)\\. It is not known whether they are on different copies\\.$",
+   "يوجد متغير ثانٍ مسبب للمرض في الجين نفسه: $1. وليس معروفًا هل هما على نسختين مختلفتين."
+  ],
+  [
+   "^Check that the second variant has its class without help from this one\\.$",
+   "تأكد من أن المتغير الثاني صُنّف دون الاستناد إلى هذا المتغير."
+  ],
+  [
+   "^A disease-causing variant stands on the same copy of the gene: (.+)\\. Both came from one parent\\.$",
+   "يوجد متغير مسبب للمرض على النسخة نفسها من الجين: $1. وجاء كلاهما من والد واحد."
+  ],
+  [
+   "^A disease-causing variant stands on the other copy of this gene for dominant disease: (.+)\\.$",
+   "يوجد متغير مسبب للمرض على النسخة الأخرى من هذا الجين الخاص بمرض سائد: $1."
+  ],
+  [
+   "^Only when the disease always appears in carriers\\.$",
+   "فقط إذا كان المرض يظهر دائمًا لدى الحاملين."
+  ],
+  [
+   "^Ill relatives without the variant: (.+)\\.$",
+   "أقارب مصابون لا يحملون المتغير: $1."
+  ],
+  [
+   "^Check that they have the same disease and that the samples are right\\.$",
+   "تأكد من أن لديهم المرض نفسه وأن العينات صحيحة."
+  ],
+  [
+   "^ClinVar lists (\\d+) disease-causing variants in this gene that stop the protein early\\.$",
+   "يذكر ClinVar في هذا الجين متغيرات ممرضة توقف البروتين مبكرًا، عددها $1."
+  ],
+  [
+   "^PVS1 needs a gene in which loss of function causes the disease\\. If this is so, add the gene under Workspace settings\\.$",
+   "يحتاج PVS1 إلى جين يسبب فقدان وظيفته المرض. فإن كان كذلك فأضف الجين في إعدادات مساحة العمل."
+  ],
+  [
+   "^The limits for this line are SIRALOOM's own, not ClinGen's\\.$",
+   "حدود هذا السطر من وضع SIRALOOM وليست من ClinGen."
+  ],
+  [
+   "^The variant destroys a splice site, in a gene in which loss of function causes the disease\\.$",
+   "يعطل المتغير موقع تضفير في جين يسبب فقدان وظيفته المرض."
+  ],
+  [
+   "^The strength is the lowest one of this path in ClinGen's PVS1 rules\\.$",
+   "هذه أدنى قوة لهذا المسار في قواعد PVS1 من ClinGen."
+  ],
+  [
+   "^Very strong when the lost exon breaks the reading frame and the RNA is broken down\\. Strong when an important part or more than 10% of the protein is lost\\.$",
+   "قوي جدًا إذا كسر فقدان الإكسون إطار القراءة وتحلل الحمض النووي الريبي. وقوي إذا فُقد جزء مهم أو أكثر من 10% من البروتين."
+  ],
+  [
+   "^Strong when an important part or more than 10% of the protein is lost\\.$",
+   "قوي إذا فُقد جزء مهم أو أكثر من 10% من البروتين."
+  ],
+  [
+   "^Not usable when healthy people often have such variants in this exon, or when important transcripts do not use it\\.$",
+   "لا يُستخدم إذا كانت مثل هذه المتغيرات شائعة لدى الأصحاء في هذا الإكسون، أو إذا كانت النسخ المهمة لا تستخدمه."
+  ],
+  [
+   "^The protein stops early, but the RNA is probably not broken down\\.$",
+   "يتوقف البروتين مبكرًا، لكن الحمض النووي الريبي لا يتحلل على الأرجح."
+  ],
+  [
+   "^The variant destroys the start of the protein, in a gene in which loss of function causes the disease\\.$",
+   "يعطل المتغير بداية البروتين في جين يسبب فقدان وظيفته المرض."
+  ],
+  [
+   "^Moderate when disease-causing variants are known before the next possible start\\.$",
+   "متوسط إذا كانت هناك متغيرات ممرضة معروفة قبل البداية التالية الممكنة."
+  ],
+  [
+   "^Not usable when another transcript starts elsewhere\\.$",
+   "لا يُستخدم إذا كانت نسخة أخرى تبدأ في موضع آخر."
+  ],
+  [
+   "^ClinVar lists (\\d+) disease-causing and no harmless amino acid changes within (\\d+) positions of this one: (\\d+) times as many as in the rest of the gene\\.$",
+   "تغيرات الأحماض الأمينية الممرضة في ClinVar ضمن $2 مواضع من هذا التغير: $1، ولا يوجد بينها تغير حميد. وهذا $3 أضعاف ما في بقية الجين."
+  ],
+  [
+   "^PM1 needs a hot spot or an important part of the protein\\. Look up what this part does\\.$",
+   "يحتاج PM1 إلى بؤرة طفرات أو جزء مهم من البروتين. ابحث عن وظيفة هذا الجزء."
+  ],
+  [
+   "^Amino acid changes often cause disease in this gene: ClinVar lists (\\d+) disease-causing and (\\d+) harmless ones, and gnomAD has fewer than expected \\(missense Z score (\\S+)\\)\\.$",
+   "كثيرًا ما تسبب تغيرات الأحماض الأمينية المرض في هذا الجين: في ClinVar $1 ممرضة و$2 حميدة، وعددها في gnomAD أقل من المتوقع (درجة missense Z: $3)."
+  ],
+  [
+   "^Many expert panels do not use PP2 for their gene\\. Look whether yours does\\.$",
+   "كثير من لجان الخبراء لا تستخدم PP2 لجينها. تحقق هل تستخدمه لجنة جينك."
+  ],
+  [
+   "^gnomAD does not list this variant, but SIRALOOM cannot see how well gnomAD read this position\\.$",
+   "لا يذكر gnomAD هذا المتغير، لكن SIRALOOM لا يرى مدى جودة قراءة gnomAD لهذا الموضع."
+  ],
+  [
+   "^Look up the position in gnomAD: many people must have been read there\\.$",
+   "ابحث عن الموضع في gnomAD: يجب أن يكون قد قُرئ لدى عدد كبير من الأشخاص."
+  ],
+  [
+   "^With gnomAD's allele number file \\(all sites\\), SIRALOOM decides this by itself\\. Ask your administrator\\.$",
+   "مع ملف عدد الأليلات من gnomAD (لكل المواضع) يحدد SIRALOOM ذلك بنفسه. اسأل المسؤول لديكم."
+  ],
+  [
+   "^People in gnomAD with two copies of this variant: (\\d+)\\.$",
+   "عدد الأشخاص في gnomAD الذين لديهم نسختان من هذا المتغير: $1."
+  ],
+  [
+   "^On chromosome X, men with the variant are not in this number\\.$",
+   "على الكروموسوم X لا يشمل هذا العدد الرجال الحاملين للمتغير."
+  ],
+  [
+   "^Other patients of your laboratory with this variant: (\\d+)\\. Findings they share with this patient: (.+)\\.$",
+   "مرضى آخرون في مختبركم لديهم هذا المتغير: $1. علامات يشتركون فيها مع هذا المريض: $2."
+  ],
+  [
+   "^Count only patients who are not related, and each patient once\\.$",
+   "احسب فقط المرضى الذين لا تربطهم قرابة، وكل مريض مرة واحدة."
+  ],
+  [
+   "^The number needed is different for each gene and disease\\.$",
+   "يختلف العدد المطلوب بحسب الجين والمرض."
+  ],
+  [
+   "^In a stretch of (\\d+) million bases in which both copies are identical\\. The parents may be related, and two copies are then expected more often: give it less weight\\.$",
+   "في امتداد طوله $1 مليون قاعدة تتطابق فيه النسختان. قد يكون الوالدان قريبين، وعندها يُتوقع وجود نسختين أكثر: أعطه وزنًا أقل."
+  ],
+  [
+   "^ClinVar, (NM_\\d+): (\\d+) disease-causing early stops, (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.$",
+   "ClinVar، ‏$1: توقف مبكر ممرض: $2، تغيرات أحماض أمينية ممرضة: $3، حميدة: $4."
+  ],
+  [
+   "^Within (\\d+) positions of this one: (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.$",
+   "ضمن $1 مواضع من هذا التغير: تغيرات أحماض أمينية ممرضة: $2، حميدة: $3."
+  ],
+  [
+   "^ClinVar, (NM_\\d+): (\\d+) disease-causing early stops, (\\d+) disease-causing and (\\d+) harmless amino acid changes\\. Within (\\d+) positions of this one: (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.$",
+   "ClinVar، ‏$1: توقف مبكر ممرض: $2، تغيرات أحماض أمينية ممرضة: $3، حميدة: $4. ضمن $5 مواضع من هذا التغير: ممرضة: $6، حميدة: $7."
+  ],
+  [
+   "^Not found in either parent, but the patient's own reads are weak: it can be a reading error\\.$",
+   "لم يوجد لدى أي من الوالدين، لكن قراءات المريض نفسه ضعيفة: قد يكون خطأ في القراءة."
+  ],
+  [
+   "^Look at the reads and confirm the variant in the patient with a second method first\\.$",
+   "انظر إلى القراءات وأكّد المتغير لدى المريض بطريقة ثانية أولًا."
+  ],
+  [
+   "^(\\d+) ill relatives also carry the variant\\.$",
+   "عدد الأقارب المصابين الذين يحملون المتغير أيضًا: $1."
+  ],
+  [
+   "^Count again in the family tree: each relative must be a separate transmission\\.$",
+   "أعد العد في شجرة العائلة: يجب أن يمثل كل قريب انتقالًا مستقلًا."
+  ],
+  [
+   "^Healthy relatives carry the variant: (.+)\\.$",
+   "أقارب أصحاء يحملون المتغير: $1."
+  ],
+  [
+   "^This counts only when the disease always appears, and early in life\\.$",
+   "لا يُحتسب هذا إلا إذا كان المرض يظهر دائمًا وفي سن مبكرة."
+  ],
+  [
+   "^Another gene already explains the patient: (.+)\\.$",
+   "جين آخر يفسر حالة المريض بالفعل: $1."
+  ],
+  [
+   "^Only when it explains all findings\\. A patient can have two diseases\\.$",
+   "فقط إذا كان يفسر كل العلامات. وقد يكون لدى المريض مرضان."
+  ],
+  [
+   "^(\\d+) of (\\d+) findings of the patient are listed for (.+?): (.+)\\.$",
+   "علامات المريض المدرجة لمرض $3: ‏$1 من $2: $4."
+  ],
+  [
+   "^PP4 needs findings that hardly any other gene causes\\.$",
+   "يحتاج PP4 إلى علامات لا يكاد يسببها أي جين آخر."
+  ],
+  [
+   "^This gene has rules of its own from a ClinGen expert panel: their table goes first\\.$",
+   "لهذا الجين قواعد خاصة من لجنة خبراء ClinGen: جدولها مقدَّم."
+  ],
+  [
    "^SIRALOOM canceled this license\\. New analyses start again with a new license from your SIRALOOM supplier\\. All cases and reports stay open\\.$",
    "ألغت SIRALOOM هذه الرخصة. تبدأ التحاليل الجديدة من جديد برخصة جديدة من مورّد SIRALOOM. وتبقى كل الحالات والتقارير متاحة."
   ],
@@ -3663,6 +3903,66 @@
   [
    "^licensed until (\\S+)$",
    "مرخص حتى $1"
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has a deletion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على حذف في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has a duplication in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على تضاعف في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has an insertion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على إدراج في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has an inversion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على انقلاب في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. The file also has a change of the number of copies in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. يحتوي الملف أيضًا على تغير في عدد النسخ في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^([A-Za-z0-9.-]+) is a gene for recessive disease and one harmful copy was found\\. Only (\\S+)% of this gene was read at least (\\d+) times, so a second fault can be missed\\.$",
+   "$1 جين لمرض متنحٍّ، ووُجدت نسخة ضارة واحدة. لم يُقرأ سوى $2% من هذا الجين $3 مرة على الأقل، لذا قد يفوت خلل ثانٍ."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has a deletion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على حذف في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has a duplication in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على تضاعف في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has an insertion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على إدراج في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has an inversion in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على انقلاب في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. The file also has a change of the number of copies in this gene \\((\\S+)\\), which SIRALOOM does not interpret\\. Check it: it can be the second fault\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. يحتوي الملف أيضًا على تغير في عدد النسخ في هذا الجين (‎$2)، ولا يفسره SIRALOOM. راجعه: قد يكون هو الخلل الثاني."
+  ],
+  [
+   "^One harmful copy was found in ([A-Za-z0-9.-]+)\\. If the disease is recessive, there can be a second fault\\. Only (\\S+)% of this gene was read at least (\\d+) times, so a second fault can be missed\\.$",
+   "وُجدت نسخة ضارة واحدة في $1. وإذا كان المرض متنحيًا فقد يكون هناك خلل ثانٍ. لم يُقرأ سوى $2% من هذا الجين $3 مرة على الأقل، لذا قد يفوت خلل ثانٍ."
+  ],
+  [
+   "^Your laboratory now classifies (.+) as (.+?)\\. In this case it was approved as (.+?)\\.$",
+   "يصنف مختبركم الآن $1: {2}. وفي هذه الحالة اعتُمد تصنيفه: {3}."
+  ],
+  [
+   "^Your laboratory now classifies (.+) as (.+?)\\. In this case it has no class\\.$",
+   "يصنف مختبركم الآن $1: {2}. وفي هذه الحالة لا تصنيف له."
+  ],
+  [
+   "^New data changed something for this patient$",
+   "غيّرت بيانات جديدة شيئًا لهذا المريض"
   ],
   [
    "^Case reanalysis may be required$",
@@ -4797,6 +5097,7 @@
   "CLINICAL_CONTEXT_UPDATE": "تحديث المعلومات السريرية",
   "EVIDENCE_UPDATE": "تحديث الأدلة",
   "PEDIGREE_UPDATE": "تحديث شجرة العائلة",
+  "LAB_CLASS_UPDATE": "تصنيف جديد من مختبركم",
   "PHENOTYPE_UPDATE": "تحديث الأعراض",
   "POPULATION_UPDATE": "تحديث بيانات التكرار السكاني",
   "REFERENCE_UPDATE": "تحديث المرجع الجيني",

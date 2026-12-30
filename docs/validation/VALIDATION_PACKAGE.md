@@ -87,6 +87,24 @@ benchmark is repeated after the director approves the pack; the repeat result re
 Known limitation of the comparison: the expert-panel guard uses ClinVar expert-panel classifications, which
 overlap the truth set; its effect is reported separately and not counted as independent evidence.
 
+### 3a. Suggestions that a person decides on
+
+`scripts/benchmark/gene_suggestions.py` runs the program's own code for the box *What your data say* on the ClinGen Evidence
+Repository (export of 29 December 2026, 6,550 amino acid changes) with ClinVar's summary file of the same day.
+
+| Criterion | Suggested | Used by the panel | Used, where the panel wrote about the criterion | Share of the panel's uses that is found |
+|---|---|---|---|---|
+| PM1 | 622 | 60% | 88% | 32% |
+| PP2 | 810 | 66% | 92% | 87% |
+| BP1 (not suggested any more) | 747 | 7% | 24% | 100% |
+
+PVS1, lowest strength of the path: panels used PVS1 with at least that strength for 598 of 638 splice site variants (94%) and for
+56 of 62 start codon variants (90%).
+
+Limits: the numbers for PM1 and PP2 were chosen with the same data, so a new set can give lower values. ClinVar holds the panels'
+own classes, which helps PP2. Panels differ: many exclude PP2 or PM1 for their gene, and that counts as "not used" here. BS2, PS4,
+PM2 and the suggestions from the family cannot be measured this way; they need the laboratory's own cases.
+
 ## 4. Diagnostic ranking (Phenopacket Store)
 
 100 published cases (783 genes available; cases chosen at random among those with a causal SNV/indel on

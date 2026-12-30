@@ -39,6 +39,7 @@ export default function Home() {
             )}</p>
             <div className="hero-actions">
               <Link className="btn btn-primary btn-lg" href="/contact">{L("Request a demo", "اطلب عرضاً")}</Link>
+              <Link className="btn btn-quiet btn-lg" href="/demo">{L("Watch the video", "شاهد الفيديو")}</Link>
               <Link className="btn btn-quiet btn-lg" href="/services/variant">{L("SIRALOOM Germline", "SIRALOOM Germline")}</Link>
             </div>
           </div>
