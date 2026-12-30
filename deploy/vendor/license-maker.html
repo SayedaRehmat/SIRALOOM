@@ -80,7 +80,8 @@ const MONTHLY={"50,5":499,"150,10":999,"400,20":1799};   // launch prices; a yea
 const daysOf=months=>months%12?Math.ceil(months*30.44):months/12*365;
 const fill=()=>{
   const plan=$("plan").value,months=Number($("months").value),set=(...v)=>["edition","days","users","analyses","price"].forEach((id,i)=>{$(id).value=v[i]});
-  $("months").disabled=plan==="trial";$("custom").hidden=plan!=="custom";
+  $("months").parentElement.hidden=plan==="trial";   // a trial has its own number of days
+  $("custom").hidden=plan!=="custom";
   if(plan==="trial")return set("evaluation",7,5,10,0);
   if(!plan||!Number.isInteger(months)||months<1||months>60)return;
   if(plan==="custom"){const monthly=$("per-month-price").value;return set("clinical",daysOf(months),$("accounts").value,Number($("per-month").value)*months||"",monthly===""?"":Math.round(monthly*months*100)/100)}
