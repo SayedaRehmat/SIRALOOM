@@ -28,10 +28,10 @@ const SEL = "main button, main select, main input, main textarea, main a[href], 
   const settle = async (ms = 900) => { await p.waitForTimeout(ms); let quiet = 0; for (let i = 0; i < 60 && quiet < 2; i++) { quiet = pend <= 0 ? quiet + 1 : 0; await p.waitForTimeout(150); } };
   // ANALYSIS (and CASE for the /app/review, /app/pedigree and /app/triage pages) are chosen before the page is read.
   const choose = () => p.evaluate(([a, c]) => { if (a) localStorage.setItem("siraloom.analysis_id", a); if (c) localStorage.setItem("siraloom.case_id", c); }, [process.env.ANALYSIS, process.env.CASE]);
-  const open = async () => { pend = 0; await choose(); await p.goto(BASE + path); await settle(1200); await choose();
+  const open = async () => { pend = 0; await choose(); if (path.includes("#")) await p.goto("about:blank"); await p.goto(BASE + path); await settle(1200); await choose();
     if (caseTab) { await p.locator(".case-tabs a").nth(+caseTab).click(); pend = 0; await settle(1200); }
     if (process.env.PICK) { await p.locator(process.env.PICK).first().click({ timeout: 5000 }); await settle(900); }
-    for (const d of await p.locator("main details:not([open]) > summary").all()) await d.click({ timeout: 800 }).catch(() => {}); };
+    for (let r = 0; r < 4; r++) { const n = await p.evaluate(() => { const d = [...document.querySelectorAll("main details:not([open])")]; d.forEach(x => { x.removeAttribute("name"); x.open = true; }); return d.length; }); if (!n) break; await settle(400); } };
   await open(); const total = await p.locator(SEL).count(); const from = +(process.env.FROM || 0), to = Math.min(total, +(process.env.TO || 90));
   const seen = {}; fs.mkdirSync(OUT, { recursive: true }); const save = () => fs.writeFileSync(`${OUT}/partial_${process.pid}.json`, JSON.stringify(out));
   for (let i = from; i < to; i++) {
