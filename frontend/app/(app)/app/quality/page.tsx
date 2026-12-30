@@ -101,15 +101,16 @@ export default function QualityPage() {
         let binary = "";
         for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
         const result = await apiJson(`/analyses/${analysisId}/quality/gene-coverage-file`, { method: "POST", body: JSON.stringify({ min_depth: Number(minDepth), content_base64: btoa(binary), file_format: "MOSDEPTH_THRESHOLDS" }) });
-        setMessage(`${result.genes_recorded} ${t("quality.genesRecorded")}`); await load();
+        setMessage(`${t("quality.genesRecorded")} ${result.genes_recorded}`); await load();
         return;
       }
       const rows = (await file.text()).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^gene[\t,]/i.test(l) && !l.startsWith("#"))
-        .map(l => l.split(/[\t,]/)).map(([gene, pct, mean]) => ({ gene, pct_bases_at_min_depth: Number(pct), mean_depth: mean ? Number(mean) : null }));
-      const wrong = rows.findIndex(r => !r.gene || !(r.pct_bases_at_min_depth >= 0 && r.pct_bases_at_min_depth <= 100));
+        .map(l => l.split(/[\t,]/)).map(([gene, pct, mean]) => ({ gene, pct_bases_at_min_depth: pct?.trim() ? Number(pct) : NaN, mean_depth: mean ? Number(mean) : null }));
+      const wrong = rows.findIndex(r => !r.gene || Number.isNaN(r.pct_bases_at_min_depth) || !(r.pct_bases_at_min_depth >= 0 && r.pct_bases_at_min_depth <= 100));
       if (!rows.length || wrong >= 0) { setMessage(t("quality.coverageFormat").replace("{n}", String(wrong + 1))); return; }
+      setMessage("");
       const result = await apiJson(`/analyses/${analysisId}/quality/gene-coverage`, { method: "POST", body: JSON.stringify({ min_depth: Number(minDepth), rows }) });
-      setMessage(`${result.genes_recorded} ${t("quality.genesRecorded")}`); await load();
+      setMessage(`${t("quality.genesRecorded")} ${result.genes_recorded}`); await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
 
@@ -167,7 +168,7 @@ export default function QualityPage() {
         <RoleFence quiet><section className="panel"><h3>{t("quality.coverageImport")}</h3>
           <p><small>{t("quality.coverageHelp")}</small></p>
           <label>{t("quality.minDepth")}<input inputMode="numeric" value={minDepth} onChange={e => setMinDepth(e.target.value)} /></label>
-          <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt,.bed,.gz" onChange={e => void upload(e.target.files?.[0])} /></label>
+          <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt,.bed,.gz" onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
         </section></RoleFence>
       </div>
       <section className="panel">

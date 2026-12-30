@@ -156,3 +156,11 @@ def test_interpretable_prior_test_result_requires_traceable_result_content():
         source_reference="LAB-REPORT-2024-001",
     )
     assert result.source_reference == "LAB-REPORT-2024-001"
+
+
+def test_a_diagnosis_without_a_code_is_accepted_and_not_twice():
+    one = DifferentialDiagnosisInput(system="http://snomed.info/sct", display="Hyperekplexia")
+    assert one.code == ""
+    ClinicalIntakeInput(differential_diagnoses=[one, DifferentialDiagnosisInput(system="http://snomed.info/sct", display="Tetanus")])
+    with pytest.raises(ValidationError):
+        ClinicalIntakeInput(differential_diagnoses=[one, DifferentialDiagnosisInput(system="http://snomed.info/sct", display="hyperekplexia")])

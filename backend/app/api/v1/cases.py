@@ -28,7 +28,7 @@ from backend.app.domain.enums import CaseStatus
 from backend.app.domain.order_cancellation import cancellation, keep_lims_order
 from backend.app.domain.schemas import CaseCreate
 from backend.app.infrastructure.audit.service import AuditService
-from backend.app.infrastructure.db.models import Analysis, AnalysisResourceSnapshot, Assay, Case, CaseAccessGrant, Specimen, SpecimenPloidyEvidenceRevision, WorkflowStep
+from backend.app.infrastructure.db.models import Analysis, AnalysisResourceSnapshot, Assay, Case, CaseAccessGrant, Specimen, SpecimenPloidyEvidenceRevision
 from backend.app.infrastructure.db.session import get_db
 
 router = APIRouter(prefix="/cases", tags=["cases"])
@@ -119,12 +119,14 @@ def _stage(db: Session, case: Case, latest: Analysis | None) -> str:
 
 
 def _missing_sources(db: Session, analysis: Analysis) -> list[str]:
-    """Recommended sources that this analysis did not have when it collected the evidence."""
+    """Recommended sources that this analysis does not have, from its start on."""
     from backend.app.domain.data_sources import SOURCES
 
-    done = db.scalar(select(WorkflowStep.id).where(WorkflowStep.analysis_id == analysis.id, WorkflowStep.step_id == "build_evidence",
-                                                  WorkflowStep.status == "SUCCEEDED"))
-    used = set(db.scalars(select(AnalysisResourceSnapshot.provider).where(AnalysisResourceSnapshot.analysis_id == analysis.id))) if done else set()
+    used = set(db.scalars(select(AnalysisResourceSnapshot.provider).where(AnalysisResourceSnapshot.analysis_id == analysis.id)))
+    # The snapshot is written when the analysis ends; the person who reviews needs the warning before that.
+    if not used:
+        plan = (analysis.configuration or {}).get("resource_plan")
+        used = {str(item.get("provider")) for item in (plan.get("selected") or [])} if isinstance(plan, dict) else set()
     return [s.name for s in SOURCES if s.need == "RECOMMENDED" and s.provider not in used] if used else []
 
 

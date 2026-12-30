@@ -1909,6 +1909,22 @@
    "غيّر المختبر أرقامًا في $1 $2 بعد تحليل هذه الحالة."
   ],
   [
+   "^Another person changed this setting meanwhile\\. The page shows the new value: check it and save again\\.$",
+   "غيّر شخص آخر هذا الإعداد في هذه الأثناء. تعرض الصفحة القيمة الجديدة: راجعها ثم احفظ مرة أخرى."
+  ],
+  [
+   "^Write a complete email address, for example name@laboratory\\.org$",
+   "اكتب عنوان بريد إلكتروني كاملًا، مثل name@laboratory.org"
+  ],
+  [
+   "^(\\d+) chosen: points to disease or is being reviewed, needs a decision of its own\\. Take away the tick: (.*)$",
+   "المختار الذي يشير إلى مرض أو قيد المراجعة: $1، ويحتاج إلى قرار منفصل. أزل علامة التحديد عن: $2"
+  ],
+  [
+   "^This version is not approved yet, so no analysis would use it\\. Request the approval and approve it first\\.$",
+   "لم يُعتمد هذا الإصدار بعد، فلن يستخدمه أي تحليل. اطلب الاعتماد ثم اعتمده أولًا."
+  ],
+  [
    "^Family member context for case (.+?) changed; completed analyses may require reanalysis\\.$",
    "تغيرت بيانات العائلة للحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
   ],
@@ -2213,7 +2229,7 @@
    "تصنيف المتغير $1 لم يُعتمد نهائياً بعد"
   ],
   [
-   "^Variant (.+?) (?:has no reviewed confirmation or not-required decision|has an? (?:unreviewed|unresolved|completed|waived) .*|requires confirmation before .*)$",
+   "^Variant (.+?) (?:has no reviewed confirmation or not-required decision(?: \\(Review tab, Confirmation\\))?|has an? (?:unreviewed|unresolved|completed|waived) .*|requires confirmation before .*)$",
    "المتغير $1 يحتاج إلى قرار تأكيد مُراجَع (تبويب المراجعة، التأكيد)"
   ],
   [
@@ -3014,6 +3030,9 @@
   "VCF_NOT_CONVERTED": "متغيرات لم تُنقل",
   "ANALYSIS_READY": "تحليل جاهز",
   "REANALYSIS_CANDIDATE": "إعادة تحليل مقترحة",
+  "VALUE": "القيمة",
+  "UNIT": "الوحدة",
+  "AS_OF_DATE": "بتاريخ",
   "RESOURCE_RELEASE_DISCOVERED": "إصدار جديد لمصدر بيانات",
   "RESOURCE_UPDATE_DUE": "مصدر بيانات يحتاج تحديثًا",
   "SYSTEM_NOT_READY": "النظام غير جاهز",

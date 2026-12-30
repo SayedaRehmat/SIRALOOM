@@ -18,6 +18,7 @@ class PolicyUpdate(BaseModel):
     value: dict
     sop_reference: str = Field(min_length=1, max_length=200)
     reason: str = Field(min_length=10, max_length=2000)
+    seen_version: int | None = None   # the version the person had on the page; 0: none
 
 
 def _out(row) -> dict:
@@ -43,8 +44,22 @@ def update_policy(policy_key: str, body: PolicyUpdate, db: Session = Depends(get
     from backend.app.infrastructure.audit.service import AuditService
 
     require_role(principal, POLICY_ADMIN_ROLES)
+    key = policy_key.upper()
+    if body.seen_version is not None:
+        from backend.app.infrastructure.db.models import LaboratoryPolicy
+
+        now = db.scalar(select(LaboratoryPolicy.version).where(
+            LaboratoryPolicy.organization_id == principal.organization_id, LaboratoryPolicy.policy_key == key, LaboratoryPolicy.status == "ACTIVE"))
+        if (now or 0) != body.seen_version:   # two people at once: the later one would undo the change of the other without knowing
+            raise HTTPException(status_code=409, detail="Another person changed this setting meanwhile. The page shows the new value: check it and save again.")
+    from backend.app.domain.settings_consistency import findings_after_save
+
+    # Only settings that change the interpretation are answered with the interpretation check, and only with what is new.
+    other = {"RESULT_DELIVERY", "ORDER_TEST_CODES", "CASE_ACCESS", "PHENOTYPE_RANKING", "REPORT_LABORATORY_IDENTITY", "REVIEW_INDEPENDENCE", "CALLER_PIPELINES",
+             "READ_VIEWER", "READ_LIMITS", "SIGN_IN_SECURITY"}
+    known = set() if key in other else {(f["code"], f["where"]) for f in findings_after_save(db, principal)}
     try:
-        row = set_policy(db, organization_id=principal.organization_id, key=policy_key.upper(), value=body.value,
+        row = set_policy(db, organization_id=principal.organization_id, key=key, value=body.value,
                          sop_reference=body.sop_reference, reason=body.reason, actor_id=principal.user_id)
     except LaboratoryPolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -54,8 +69,5 @@ def update_policy(policy_key: str, body: PolicyUpdate, db: Session = Depends(get
         after_state=_out(row), reason=row.reason,
     )
     db.commit()
-    from backend.app.domain.settings_consistency import findings_after_save
-
-    # Only settings that change the interpretation are answered with the interpretation check.
-    other = {"RESULT_DELIVERY", "ORDER_TEST_CODES", "CASE_ACCESS", "PHENOTYPE_RANKING", "REPORT_LABORATORY_IDENTITY", "REVIEW_INDEPENDENCE", "CALLER_PIPELINES"}
-    return {**_out(row), "settings_findings": [] if row.policy_key in other else findings_after_save(db, principal)}
+    found = [] if key in other else findings_after_save(db, principal)
+    return {**_out(row), "settings_findings": [f for f in found if (f["code"], f["where"]) not in known]}

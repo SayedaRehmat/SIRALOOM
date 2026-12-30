@@ -244,7 +244,7 @@ def test_finalization_blocked_until_reportability_final():
         finalize_report(db, report_id=report.id, approver_id=user.id, reason="Attempted before reportability sign-out")
         assert False, "Expected finalization gate to reject incomplete reportability"
     except ReportFinalizationError as exc:
-        assert "reportability is not FINAL" in str(exc)
+        assert "reportability is not final yet (Reportability tab)" in str(exc)
 
 
 def _manifest(db, analysis, variant_ids):

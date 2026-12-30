@@ -161,11 +161,11 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
   async function save(key: string, value: any, sop: string, reason: string) {
     setSaving(true); setMessage("");
     try {
-      const result = await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim() }) });
+      const result = await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim(), seen_version: policies.find(p => p.policy_key === key && p.status === "ACTIVE")?.version ?? 0 }) });
       setMessage(savedMessage(t("policies.saved"), result));
       await load();
       return true;
-    } catch (e) { setMessage(e instanceof Error ? e.message : t("policies.saveFailed")); return false; }
+    } catch (e) { const text = e instanceof Error ? e.message : t("policies.saveFailed"); await load().catch(() => undefined); setMessage(text); return false; }
     finally { setSaving(false); }
   }
 

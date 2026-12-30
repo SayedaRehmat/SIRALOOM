@@ -181,8 +181,12 @@ def set_aside(db, analysis, *, variant_ids: list[UUID] | None, reason_code: str,
             if len(text) < 10:
                 raise SetAsideError("ClinVar lists this variant as disease causing: write why it is not reported (at least 10 characters)")
         elif refused:
+            from backend.app.review.awaiting import display_fields
+
+            shown = display_fields(db, analysis.id, list(refused)[:5])
+            names = ", ".join(sorted(" ".join(filter(None, (f["gene"], str(f["coding_change"] or "").rsplit(":", 1)[-1]))) for f in shown.values()))
             raise SetAsideError(
-                f"{len(refused)} of the chosen variants point to disease or are being reviewed; each needs its own decision")
+                f"{len(refused)} chosen: points to disease or is being reviewed, needs a decision of its own. Take away the tick: {names}")
         if not chosen or chosen - state["open"]:
             raise SetAsideError("Choose candidates that are still open in this analysis")
     now = datetime.now(timezone.utc)

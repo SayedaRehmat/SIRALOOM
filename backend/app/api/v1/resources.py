@@ -32,6 +32,7 @@ from backend.app.domain.resources import (
 )
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import (
+    OrganizationResourceBinding,
     AuditEvent,
     Resource,
     ResourceApproval,
@@ -982,6 +983,10 @@ def activate_resource(
     row = _require_resource_lifecycle_access(db.get(Resource, resource_id), principal)
     if (row.metadata_json or {}).get("files_removed"):
         raise HTTPException(status_code=409, detail="The files of this version were removed to free disk space. Install it again.")
+    if row.organization_id is not None and db.scalar(select(OrganizationResourceBinding.id).where(
+            OrganizationResourceBinding.organization_id == row.organization_id, OrganizationResourceBinding.resource_id == row.id)) is None:
+        # It would stand there as "in use", and no analysis would read it.
+        raise HTTPException(status_code=409, detail="This version is not approved yet, so no analysis would use it. Request the approval and approve it first.")
     before_state = {"resource_id": str(row.id), "version": row.version, "status": row.status}
     active_siblings = list(db.scalars(
         select(Resource).where(

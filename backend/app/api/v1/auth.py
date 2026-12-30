@@ -134,7 +134,7 @@ def _authenticate_bearer(authorization: str | None) -> tuple[str, dict]:
 def _normalize_email(email: str | None) -> str:
     normalized = (email or "").strip().casefold()
     if not normalized or "@" not in normalized:
-        raise HTTPException(status_code=403, detail=verified_email_message())
+        raise HTTPException(status_code=403, detail="Write a complete email address, for example name@laboratory.org")
     return normalized
 
 

@@ -42,7 +42,7 @@ async function apiFetch(path:string, init?:RequestInit) {
 }
 const statusClass=(v:string)=>["APPROVED","FINAL","COMPLETED","SUCCEEDED"].includes(v)?"success":["FAILED","REJECTED","BLOCKED"].includes(v)?"danger":["IN_REVIEW","PENDING","MORE_EVIDENCE","RUNNING"].includes(v)?"active":"neutral";
 // A nested record (patient, order) as readable "field: value" text instead of raw JSON.
-const plainValue=(v:any,label:(x:string)=>string):string=>v===null||v===undefined||v===""?"—":Array.isArray(v)?v.map(x=>plainValue(x,label)).join(", ")||"—":typeof v==="object"?Object.entries(v).filter(([,x])=>x!==null&&x!==undefined&&x!==""&&!(Array.isArray(x)&&!x.length)).map(([k,x])=>`${label(k)}: ${plainValue(x,label)}`).join(" · ")||"—":String(v);
+const plainValue=(v:any,label:(x:string)=>string):string=>v===null||v===undefined||v===""?"—":Array.isArray(v)?v.map(x=>plainValue(x,label)).join(", ")||"—":typeof v==="object"?Object.entries(v).filter(([,x])=>x!==null&&x!==undefined&&x!==""&&!(Array.isArray(x)&&!x.length)).map(([k,x])=>`${label(k)}: ${plainValue(x,label)}`).join(" · ")||"—":/^(MALE|FEMALE|YEARS|MONTHS|WEEKS|DAYS|UNKNOWN|DRAFT|COMPLETE|PENDING|NOT_APPLICABLE|NOT_ASSESSED)$/.test(String(v))?label(String(v)):String(v);
 // What counts so far first, then what a person has to judge; the many "not met" stay folded.
 const criterionGroups=(rows:any[])=>{const counts=(c:any)=>["PROPOSED","ACCEPTED","MODIFIED"].includes(c.state);const judge=(c:any)=>!counts(c)&&["REQUIRES_REVIEW","NEEDS_REVIEW","HUMAN_REVIEW","INSUFFICIENT_DATA","CONFLICTED"].includes(c.state);
  return [{key:"counting",rows:rows.filter(counts)},{key:"judgement",rows:rows.filter(judge)},{key:"notMet",rows:rows.filter(c=>!counts(c)&&!judge(c))}].filter(g=>g.rows.length)};

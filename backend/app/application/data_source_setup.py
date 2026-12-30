@@ -68,16 +68,18 @@ def listing() -> ds.Listing:
 
 
 def overview(db, organization_id: UUID) -> dict[str, Any]:
-    from backend.app.infrastructure.db.models import ClinGenSpecification, Resource, ResourceApproval, User
+    from backend.app.infrastructure.db.models import ClinGenSpecification, OrganizationResourceBinding, Resource, ResourceApproval, User
 
     found = listing()
     active: dict[str, Any] = {}
+    # Only an approved version is read by an analysis.
+    approved = set(db.scalars(select(OrganizationResourceBinding.resource_id).where(OrganizationResourceBinding.organization_id == organization_id)))
     stopped: dict[str, str] = {}   # a person stopped using it: "Not installed" would be wrong
     for row in db.scalars(select(Resource).where(Resource.status.in_(("ACTIVE", "SUPERSEDED")), (Resource.organization_id == organization_id)
                                                  | Resource.organization_id.is_(None)).order_by(Resource.created_at)):
         for source in ds.SOURCES:
             if row.provider in PROVIDER_ALIASES.get(source.key, {source.provider}) and not (row.metadata_json or {}).get("discovery_provider"):
-                if row.status == "ACTIVE":
+                if row.status == "ACTIVE" and (row.organization_id is None or row.id in approved):
                     active[source.key] = row
                 else:
                     stopped[source.key] = row.version

@@ -1587,6 +1587,11 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "workspace.chooseAssay"
+  | "workspace.chooseAssayHelp"
+  | "triage.frequencyRange"
+  | "triage.listFirst"
+  | "triage.listWithout"
   | "cases.variantFile"
   | "caseTabs.listNotReady"
   | "caseTabs.notReadyShort"
@@ -2969,6 +2974,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "workspace.chooseAssay": "Choose the test of this sample",
+    "workspace.chooseAssayHelp": "Your laboratory has several tests of this kind. Choose the one this sample was made with: its quality limits are used.",
+    "triage.frequencyRange": "Write the frequency as a number from 0 to 1, for example 0.01 for 1%.",
+    "triage.listFirst": "Your gene list is in use: variants in its genes come first. Other rare variants are in tier 3; known disease-causing variants stay in tier 1.",
+    "triage.listWithout": "No candidate variant in:",
     "cases.variantFile": "Variant file:",
     "caseTabs.listNotReady": "The analysis is not finished. The list of variants comes when it has ended.",
     "caseTabs.notReadyShort": "Not finished",
@@ -4304,7 +4314,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageHelp": "Your mosdepth --thresholds output (PREFIX.thresholds.bed.gz, regions named by gene), or a table: gene, % bases ≥ minimum depth, mean depth (optional); tab- or comma-separated.",
     "quality.minDepth": "Minimum depth",
     "quality.coverageFile": "Coverage file",
-    "quality.genesRecorded": "genes recorded",
+    "quality.genesRecorded": "Genes with coverage recorded:",
     "quality.records": "Records in the file",
     "quality.recordsHelp": "Every record of the delivered file, and what SIRALOOM did with it. Nothing is dropped silently.",
     "quality.recordsTotal": "records in the file",
@@ -5708,6 +5718,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "workspace.chooseAssay": "اختر الفحص الخاص بهذه العينة",
+    "workspace.chooseAssayHelp": "لدى مختبركم أكثر من فحص من هذا النوع. اختر الفحص الذي أُجري لهذه العينة: تُستخدم حدود جودته.",
+    "triage.frequencyRange": "اكتب التكرار رقمًا من 0 إلى 1، مثل 0.01 للدلالة على 1%.",
+    "triage.listFirst": "قائمة جيناتكم مستخدمة: تأتي متغيرات جيناتها أولًا. المتغيرات النادرة الأخرى في المستوى 3، وتبقى المتغيرات المعروفة بأنها ممرضة في المستوى 1.",
+    "triage.listWithout": "لا متغير مرشح في:",
     "cases.variantFile": "ملف المتغيرات:",
     "caseTabs.listNotReady": "لم ينته التحليل بعد. تظهر قائمة المتغيرات عند انتهائه.",
     "caseTabs.notReadyShort": "لم ينته بعد",
@@ -7043,7 +7058,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageHelp": "ملف mosdepth --thresholds (PREFIX.thresholds.bed.gz، المناطق مسماة بالجين)، أو جدول: الجين، نسبة القواعد ≥ الحد الأدنى للعمق، متوسط العمق (اختياري)؛ مفصولة بعلامة جدولة أو فاصلة.",
     "quality.minDepth": "الحد الأدنى للعمق",
     "quality.coverageFile": "ملف التغطية",
-    "quality.genesRecorded": "جين مسجل",
+    "quality.genesRecorded": "جينات سُجلت تغطيتها:",
     "quality.records": "سجلات الملف",
     "quality.recordsHelp": "كل سجل في الملف المُسلَّم وما فعله SIRALOOM به. لا يُحذف شيء دون إظهاره.",
     "quality.recordsTotal": "سجل في الملف",

@@ -356,7 +356,7 @@ def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, lis
         if decision is None:
             errors.append(f"Variant {variant_id} has no reportability decision")
         elif decision.status != "FINAL":
-            errors.append(f"Variant {variant_id} reportability is not FINAL")
+            errors.append(f"Variant {variant_id} reportability is not final yet (Reportability tab)")
         elif decision.classification_id != cls.id:
             errors.append(
                 f"Variant {variant_id} reportability is linked to a stale classification"

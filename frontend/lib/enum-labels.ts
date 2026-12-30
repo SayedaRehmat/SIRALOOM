@@ -227,7 +227,7 @@ export const ENUM_AR: Record<string, string> = {
   LIMS_RESULT_QUEUE_FAILED: "تعذر وضع النتيجة في قائمة الإرسال",
   LOCAL_ACCOUNT_DISABLED: "عُطل الحساب",
   PATIENT_DATA_ERASED: "مُحيت بيانات مريض", SECOND_FACTOR_SWITCHED_ON: "فُعّلت الخطوة الثانية للدخول", SECOND_FACTOR_SWITCHED_OFF: "أُوقفت الخطوة الثانية للدخول",
-  VCF_ORIGINAL_BUILD: "الملف الأصلي (GRCh37)", VCF_NOT_CONVERTED: "متغيرات لم تُنقل", ANALYSIS_READY: "تحليل جاهز", REANALYSIS_CANDIDATE: "إعادة تحليل مقترحة", RESOURCE_RELEASE_DISCOVERED: "إصدار جديد لمصدر بيانات", RESOURCE_UPDATE_DUE: "مصدر بيانات يحتاج تحديثًا", SYSTEM_NOT_READY: "النظام غير جاهز", ANALYSIS_STOPPED: "تحليل توقف", REPORT_READY_TO_SIGN: "تقرير جاهز للتوقيع",
+  VCF_ORIGINAL_BUILD: "الملف الأصلي (GRCh37)", VCF_NOT_CONVERTED: "متغيرات لم تُنقل", ANALYSIS_READY: "تحليل جاهز", REANALYSIS_CANDIDATE: "إعادة تحليل مقترحة", VALUE: "القيمة", UNIT: "الوحدة", AS_OF_DATE: "بتاريخ", RESOURCE_RELEASE_DISCOVERED: "إصدار جديد لمصدر بيانات", RESOURCE_UPDATE_DUE: "مصدر بيانات يحتاج تحديثًا", SYSTEM_NOT_READY: "النظام غير جاهز", ANALYSIS_STOPPED: "تحليل توقف", REPORT_READY_TO_SIGN: "تقرير جاهز للتوقيع",
   LOCAL_PASSWORD_CHANGED: "تغيرت كلمة المرور",
   LOCAL_PASSWORD_RESET: "أُعيد تعيين كلمة المرور",
   MANUAL_CLASSIFICATION_PROPOSED: "اقتُرح تصنيف يدوي",
