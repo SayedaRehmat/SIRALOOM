@@ -66,6 +66,10 @@ export const ENUM_AR: Record<string, string> = {
   SAMPLE_GENETIC_SEX_CHECK: "فحص الجنس الوراثي للعينة", TRIO_MENDELIAN_ERROR_RATE: "معدل مخالفة الوراثة المندلية في الثلاثي", ALLELE_BALANCE_CONTAMINATION_SCREEN: "فحص التلوث من توازن الأليلات",
   GENOTYPE_FINGERPRINT_MATCH: "مطابقة البصمة الجينية", RUNS_OF_HOMOZYGOSITY: "مقاطع متماثلة الزيجوت", MIDDLE_EASTERN: "الشرق الأوسط",
   // Classification and evidence
+  // the words ClinVar uses for its total class
+  "PATHOGENIC/LIKELY_PATHOGENIC": "ممرض/مرجح الإمراض", "BENIGN/LIKELY_BENIGN": "حميد/مرجح الحميدية",
+  CONFLICTING_CLASSIFICATIONS_OF_PATHOGENICITY: "تصنيفات متعارضة", UNCERTAIN_SIGNIFICANCE: "متغير غير محدد الأهمية",
+  RISK_FACTOR: "عامل خطورة", DRUG_RESPONSE: "استجابة للدواء", ASSOCIATION: "ارتباط بالمرض", PROTECTIVE: "واقٍ", NOT_PROVIDED: "لم يُذكر", AFFECTS: "يؤثر",
   PATHOGENIC: "ممرض", LIKELY_PATHOGENIC: "مرجح الإمراض", VUS: "متغير غير محدد الأهمية", LIKELY_BENIGN: "مرجح الحميدية",
   BENIGN: "حميد", STANDALONE: "مستقل", VERY_STRONG: "قوي جداً", STRONG: "قوي", MODERATE: "متوسط", SUPPORTING: "داعم", GLOBAL: "العالمي", GROUP_MAXIMUM: "الأعلى بين المجموعات", GREATER_THAN: "أكبر من", GREATER_THAN_OR_EQUAL: "أكبر من أو يساوي", LESS_THAN: "أصغر من", LESS_THAN_OR_EQUAL: "أصغر من أو يساوي", FILTERING_AF: "تكرار الترشيح (FAF)",
   SUPPORTS: "يدعم", CONTRADICTS: "يناقض", CONSISTENT: "متسق", INCONSISTENT: "غير متسق", NOT_CONSISTENT: "غير متسق",
