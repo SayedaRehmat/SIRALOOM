@@ -104,6 +104,8 @@ def build_manifest(db: Session, case: Case) -> dict:
                 "filename": a.filename,
                 "sha256": a.sha256,
                 "size_bytes": a.size_bytes,
+                # The file itself was removed when the analysis was archived; its fingerprint stays in the record.
+                **({"removed_when_archived": (a.metadata_json or {})["archived_at"]} if (a.metadata_json or {}).get("archived_at") else {}),
             }
             for a in artifacts
         ],
@@ -118,6 +120,7 @@ provenance.json      Every step of every analysis: when it ran, on what and with
 artifacts/           All files of the case. The files that end in provenance.json name the tools and the exact
                      release of each data source of that analysis.
 case_manifest.json   The list of these files with their fingerprints (SHA-256), and the program versions.
+                     "removed_when_archived": this file was removed when the analysis was archived.
 reports.json         All report versions and who approved them.
 evidence.json        Evidence, criteria, classes and review decisions for each variant.
 
@@ -250,6 +253,8 @@ def build_case_export(db: Session, *, export: CaseExport, store) -> Artifact:
             artifacts_root = root / "artifacts"
             artifacts_root.mkdir()
             for artifact in artifacts:
+                if (artifact.metadata_json or {}).get("archived_at"):
+                    continue
                 target = artifacts_root / f"{artifact.id}-{artifact.filename}"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 try:
