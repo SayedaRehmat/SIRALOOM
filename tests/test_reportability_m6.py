@@ -54,7 +54,7 @@ def test_evaluate_creates_first_class_decision():
     assert created[0].priority_band is None
     assert "classification alone does not determine reportability" in created[0].reasons[0]
     ok, errors = final_reportability_state(db, analysis.id)
-    assert not ok and any("not FINAL" in e for e in errors)
+    assert not ok and any("not final yet" in e for e in errors)
 
 
 @pytest.mark.parametrize(
