@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, aliased
 
 from backend.app.auth.authorization import case_read_recipient_user_ids
 from backend.app.domain.evidence import evidence_fingerprint
+from backend.app.domain.case_panels import interpretation_panel
 from backend.app.domain.release_changes import is_comparable
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import (
@@ -717,6 +718,8 @@ def create_reanalysis(db: Session, *, parent: Analysis, trigger_type: str, reque
         return duplicate, candidate
     case = db.get(Case, parent.case_id)
     child_configuration = dict(parent.configuration or {})
+    if STEP_ORDER[execution_start_step] <= STEP_ORDER["build_evidence"]:      # the variants to interpret are chosen again
+        child_configuration["interpretation_panel"] = interpretation_panel(db, parent.case_id)
     child_configuration["reanalysis"] = {
         "parent_analysis_id": str(parent.id),
         "trigger_type": trigger_type,
