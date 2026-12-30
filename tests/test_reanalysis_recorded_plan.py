@@ -121,3 +121,24 @@ def test_an_analysis_started_anew_from_the_same_file_applies_the_waiting_changes
     assert _included_in(db, rows) == ({rows[0].id: 2} if closed else {})
     reanalysis.mark_reanalysis_completed(db, run)
     assert rows[0].status == ("COMPLETED" if closed else "PENDING") and rows[0].child_analysis_id is None
+
+
+@pytest.mark.parametrize("trigger,changes,closed", [("PHENOTYPE_UPDATE", [], True), ("PHENOTYPE_UPDATE", ["PHENOTYPES"], False), ("EVIDENCE_UPDATE", [], False)])
+def test_a_finding_recorded_before_the_run_read_the_case_is_applied(lab, monkeypatch, trigger, changes, closed):
+    from datetime import timedelta
+
+    from backend.app.domain import clinical_input_snapshot as snapshot
+
+    monkeypatch.setattr(snapshot, "saved_case_clinical_input_snapshot", lambda *_a: {"phenotype_observations": []})
+    monkeypatch.setattr(snapshot, "clinical_changes_since", lambda *_a: changes)
+    analysis, release, scan = lab
+    old = analysis(_plan("VEP"))
+    release("NCBI ClinVar", "EVIDENCE")
+    _, rows = scan()
+    run = analysis(_plan("VEP"))
+    db = Session.object_session(run)
+    rows[0].trigger_type = trigger
+    run.analysis_version, run.created_at, old.created_at = 2, rows[0].created_at - timedelta(minutes=2), rows[0].created_at - timedelta(days=1)
+    db.commit()
+    reanalysis.mark_reanalysis_completed(db, run)
+    assert (rows[0].status == "COMPLETED") is closed
