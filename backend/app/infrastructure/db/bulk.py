@@ -128,3 +128,15 @@ def bulk_insert(db, model, rows: list[dict[str, Any]]) -> int:
                 if n in as_json and row[n] is not None else row[n]
                 for n in names])
     return len(rows)
+
+
+def read_to_the_end(db) -> None:
+    """Tell PostgreSQL that the next streamed query is read completely (for this transaction).
+
+    For a cursor it assumes that only the first tenth is wanted and takes the way with the fastest first row: with two
+    genomes stored side by side, reading the annotations of one was millions of single jumps on the disk (11 minutes).
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        from sqlalchemy import text
+
+        db.execute(text("SET LOCAL cursor_tuple_fraction = 1.0"))

@@ -58,7 +58,7 @@ from backend.app.domain.candidate_scope import SAME_CODON_CHANGE, can_be_candida
 from backend.app.domain.neighbour_variants import CodonPairs
 from backend.app.domain.variant_manifest import outside_manifest, partition_span
 from backend.app.domain.enums import AnalysisStatus, StepStatus
-from backend.app.infrastructure.db.bulk import bulk_insert, copy_insert
+from backend.app.infrastructure.db.bulk import bulk_insert, chunks, copy_insert, read_to_the_end
 from backend.app.workflows.partition_work import PreparedAnnotation, population_chunk
 from backend.app.domain.local_uri import local_path_from_uri
 from backend.app.domain.normalization import (
@@ -528,15 +528,21 @@ def _scoped_annotation_ids(db: Session, analysis_id, scope) -> tuple[list, str]:
     carry their own prefix so a checkpoint written for all-annotation positions is never taken for them.
     Without a candidate set (all variants in scope) the list and keys are exactly as before.
     """
+    if scope is not None and scope.variant_ids is not None:
+        # Asked for by variant: a genome has 5 million annotations and a few thousand candidates.
+        found = []
+        for batch in chunks(sorted(scope.variant_ids, key=str)):
+            found += db.execute(select(Annotation.created_at, Annotation.id).where(
+                Annotation.analysis_id == analysis_id, Annotation.variant_id.in_(batch))).all()
+        return [row[1] for row in sorted(found, key=lambda row: (row[0], row[1]))], SCOPED_BATCH_PREFIX
+    read_to_the_end(db)
     rows = db.execute(
-        select(Annotation.id, Annotation.variant_id)
+        select(Annotation.id)
         .where(Annotation.analysis_id == analysis_id)
         .order_by(Annotation.created_at, Annotation.id)
         .execution_options(yield_per=5000)
     )
-    if scope is None or scope.variant_ids is None:
-        return [row[0] for row in rows], ""
-    return [row[0] for row in rows if row[1] in scope.variant_ids], SCOPED_BATCH_PREFIX
+    return [row[0] for row in rows], ""
 
 
 def _hpoa_gene_diseases(db: Session, annotation_ids: list, *, hpoa_provider: Any, omim_source: dict | None) -> list[dict[str, str]]:

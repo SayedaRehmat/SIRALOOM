@@ -387,7 +387,7 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
     """Stream the analysis' annotations and population data; never loads every payload at once."""
     from sqlalchemy import case, select
 
-    from backend.app.infrastructure.db.bulk import chunks
+    from backend.app.infrastructure.db.bulk import chunks, read_to_the_end
     from backend.app.infrastructure.db.models import Annotation, PopulationObservation
     from backend.app.infrastructure.db.probe import variant_rows
 
@@ -396,6 +396,7 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
     _quarantined: set[UUID] = set()
     waiting: dict[UUID, str | None] = {}
     common = consequence = outside_panel = no_call = 0
+    read_to_the_end(db)
     stream = db.execute(
         # The full annotation is opened only for rows written before scope_facts existed.
         select(
