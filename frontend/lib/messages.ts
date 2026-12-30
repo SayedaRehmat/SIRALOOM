@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "dataSources.stopped"
   | "facts.notCompared"
   | "review.recordedReason"
   | "review.classified"
@@ -2956,6 +2957,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "dataSources.stopped": "No longer used",
     "facts.notCompared": "Not compared: the Human Phenotype Ontology was not used in this analysis.",
     "review.recordedReason": "Recorded reason:",
     "review.classified": "Variants with a class",
@@ -4430,7 +4432,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "auth.invalidCredentials": "The email address or password is incorrect.",
     "auth.invalidEmail": "Enter a valid email address.",
     "auth.weakPassword": "Choose a password that meets the account security requirements.",
-    "auth.accessRestricted": "Account not authorized for a SIRALOOM workspace.",
+    "auth.accessRestricted": "This account has no access to SIRALOOM now. It may be suspended: ask your SIRALOOM administrator.",
     "auth.sessionUnavailable": "Unable to verify workspace access. Sign in again.",
     "auth.enterEmail": "Enter your email address first.",
     "auth.resetSent": "If an account uses this address, a password-reset email will be sent.",
@@ -5682,6 +5684,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "dataSources.stopped": "لم يعد مستخدمًا",
     "facts.notCompared": "لم تُقارن الأعراض: لم تُستخدم أنطولوجيا النمط الظاهري البشري في هذا التحليل.",
     "review.recordedReason": "السبب المسجّل:",
     "review.classified": "متغيرات لها تصنيف",
@@ -7156,7 +7159,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "auth.invalidCredentials": "عنوان البريد الإلكتروني أو كلمة المرور غير صحيحة.",
     "auth.invalidEmail": "أدخل عنوان بريد إلكتروني صالحاً.",
     "auth.weakPassword": "اختر كلمة مرور تستوفي متطلبات أمان الحساب.",
-    "auth.accessRestricted": "الحساب غير مخوّل لمساحة عمل SIRALOOM.",
+    "auth.accessRestricted": "لا يملك هذا الحساب حق الدخول إلى SIRALOOM الآن. ربما عُلّق: اسأل مسؤول SIRALOOM لديكم.",
     "auth.sessionUnavailable": "تعذر التحقق من الصلاحية. سجّل الدخول مجدداً.",
     "auth.enterEmail": "أدخل عنوان بريدك الإلكتروني أولاً.",
     "auth.resetSent": "إذا كان هناك حساب يستخدم هذا العنوان، فسيتم إرسال رسالة لإعادة تعيين كلمة المرور.",
