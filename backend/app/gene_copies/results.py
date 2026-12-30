@@ -22,10 +22,11 @@ from typing import Any
 
 from backend.app.gene_copies import alleles as pairs
 from backend.app.gene_copies.alleles import AlleleError, GeneAlleles
+from backend.app.domain.laboratory_limits import default as limit
 
 FORM = "siraloom_gene_copies"
 GENES = ("SMN1", "HBA", pairs.CYP21A2, pairs.GBA1, pairs.PMS2)
-MAX_COPIES = 12
+MAX_COPIES = limit("gene_copies.most_copies")
 # One chromosome 16: working alpha-globin genes left on it. -(a)20.5 also removes a part of the second gene (Harteveld 2010).
 ALLELES = {
     "aa": 2, "-a3.7": 1, "-a4.2": 1, "-a": 1, "-a20.5": 0, "--": 0, "--SEA": 0, "--MED": 0, "--FIL": 0, "--THAI": 0, "aaa3.7": 3, "aaa4.2": 3, "aaa20.5": 3, "aaa": 3}

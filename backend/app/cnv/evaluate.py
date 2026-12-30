@@ -20,16 +20,18 @@ from backend.app.cnv.sources import (
     GeneModel,
     PopulationCnv,
 )
+from backend.app.domain.laboratory_limits import default as limit
 
 MOSAIC_NOTE = ("The caller marked this change as mosaic: only a part of the cells carries it. The points are for a change in all cells; "
                "consider a second tissue, because in blood it can be acquired")
-COMMON_FREQUENCY = 0.01     # "documented in >1% of the population" (Riggs 2020, Benign)
-POPULATION_COVERAGE = 0.8   # SIRALOOM's choice: how much of the call one population variant must cover
+# From backend/app/domain/laboratory_limits.py, which names the standard behind each.
+COMMON_FREQUENCY = limit("cnv.common_frequency")       # Riggs 2020, section 4O: ">1% of the population"
+POPULATION_COVERAGE = limit("cnv.population_coverage")  # no standard fixes this; the laboratory may change it
 # Genes in which a frequent change can still matter, although ClinGen's gene list does not name them: one missing copy is
 # tolerated and two cause disease, or a near-identical copy of the gene makes the frequencies unreliable (CBS). Genes that
 # ClinGen does name are treated the same. SIRALOOM's choice; about nine more calls to look at in a genome.
 FREQUENT_BUT_KNOWN_FOR_DISEASE = frozenset({"STRC", "OTOA", "SMN1", "NPHP1", "CBS"})
-LARGE_PART_OF_PROTEIN = 0.1  # ClinGen SVI PVS1 decision tree (Abou Tayoun 2018)
+LARGE_PART_OF_PROTEIN = limit("cnv.large_part_of_protein")  # ClinGen SVI PVS1 tree (Abou Tayoun 2018)
 
 
 @dataclass(frozen=True)

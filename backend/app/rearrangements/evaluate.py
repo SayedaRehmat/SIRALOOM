@@ -13,15 +13,16 @@ from backend.app.cnv.sources import RECESSIVE, SUFFICIENT, DosageMap, Gene, Gene
 from backend.app.domain.repeated_regions import in_repeated_region
 from backend.app.rearrangements.calls import INSERTION, INVERSION, INVERSION_JUNCTION, TRANSLOCATION, Rearrangement, is_mobile
 from backend.app.rearrangements.known_elements import KnownElement, known_at
+from backend.app.domain.laboratory_limits import default as limit
 
-COMMON_FREQUENCY = 0.01
+COMMON_FREQUENCY = limit("rearrangement.common_frequency")   # the 1% of Riggs 2020
 # One junction alone is often an error of the method. In gnomAD such calls are seen again in other people: with the limits below a
 # person has 0.3 of them to decide on, with those for complete changes 29 (docs/validation/REARRANGEMENT_POPULATION_2026-12-27.md).
-COMMON_JUNCTION = 0.0001
+COMMON_JUNCTION = limit("rearrangement.common_junction")
 # A mobile element in an intron can change the splicing. Payer 2019 (PMID 30418605) looked within 100 bases of an exon; there an average person has
 # about 0.7 rare ones, so between 50 and 100 bases only the genes that ClinGen lists are shown (docs/validation/MOBILE_ELEMENTS_2026-12-27.md).
 NEAR_EXON, NEAR_EXON_OF_LISTED_GENE = 50, 100
-SMALL_PART = 0.10            # as for PVS1 (Abou Tayoun 2018)
+SMALL_PART = limit("rearrangement.small_part")                # as for PVS1 (Abou Tayoun 2018)
 CANDIDATE, COMMON, NO_GENE, NO_EVIDENCE, OUTSIDE_PANEL = "CANDIDATE", "COMMON", "NO_GENE", "GENE_WITHOUT_EVIDENCE", "OUTSIDE_PANEL"
 SOURCE = "MANE, ClinGen dosage sensitivity"
 

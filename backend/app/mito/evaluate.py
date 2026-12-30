@@ -12,10 +12,15 @@ from backend.app.mito.calls import MitoCall
 from backend.app.mito.criteria import ALONE, BENIGN_ALONE, BENIGN_STRONG, MODERATE, RARE, STRONG, SUPPORTING
 from backend.app.mito.genome import PROTEIN, RRNA, TRNA, Effect
 from backend.app.mito.sources import MitoFrequencies, MitoFrequency
+from backend.app.domain.laboratory_limits import default as limit
 
-NUMT_BELOW = 0.10            # below this gnomAD reports nothing: nuclear copies of mitochondrial DNA look like low levels
-DEFAULT_MINIMUM_LEVEL = 0.10
-SMALL_LOSS = 0.10            # of the protein (PVS1 of Abou Tayoun 2018, without decay of the RNA)
+# Both from backend/app/domain/laboratory_limits.py, which names the standard behind each: gnomAD reports no
+# mitochondrial variant below 10%, where nuclear copies of mitochondrial DNA (NUMTs) imitate a low level, and the ACGS
+# best practice guidelines for mitochondrial disease (November 2020) treat 10% as the level that matters. The laboratory
+# sets its own lowest level, as ACMG 2021 (PMID 33927380) requires.
+NUMT_BELOW = limit("mito.minimum_level")
+DEFAULT_MINIMUM_LEVEL = limit("mito.minimum_level")
+SMALL_LOSS = limit("rearrangement.small_part")            # of the protein (PVS1 of Abou Tayoun 2018, without decay of the RNA)
 
 
 @dataclass(frozen=True)

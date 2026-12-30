@@ -75,3 +75,9 @@ of the cells, a read depth cannot be told from noise and nothing is reported.
 - Cell lines often show false changes of chromosomes 17, 19 and 22 (DRAGEN documentation).
 - Mosaicism of small variants is not part of this analysis. In the SNV/indel analysis, a variant with few reads gets a note that a mosaic is possible.
 - Not for the screening of fetal DNA in the blood of the mother, and not tried with prenatal samples.
+
+## The limits this analysis uses
+
+Every number in this analysis that decides something about a patient is listed in [docs/validation/LIMITS_AND_THEIR_STANDARDS.md](../validation/LIMITS_AND_THEIR_STANDARDS.md), with the published standard behind it and whether the standard fixes the value or leaves it to the laboratory. A value marked as SIRALOOM's default is **not** a validation of your laboratory.
+
+The smallest share of changed cells that may carry a class is **the laboratory's**, not ours: ACMG's 2021 technical standard for chromosomal microarray analysis (Shao 2021, PMID 34131312) leaves it to each laboratory's own validation. Set it in Settings, Interpretation, Chromosome number interpretation.

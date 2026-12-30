@@ -4,12 +4,13 @@ Two of the four lie far from the coding sequence, where nothing else in this ana
 descriptions (NM_001079802.2:c.*4392, NG_012771.2:g.79230, NM_000059.4:c.156, NM_001242957.3:c.1297), counted on GRCh38 with MANE 1.5.
 """
 from __future__ import annotations
+from backend.app.domain.laboratory_limits import default as limit
 
 import re
 from dataclasses import dataclass
 
 NAMES = {"ALU": "Alu", "LINE1": "LINE-1", "SVA": "SVA", "HERVK": "HERV-K", "ME": "Mobile element"}
-SAME_PLACE = 50        # callers place one insertion up to some dozen bases apart, because its ends repeat the sequence around it
+SAME_PLACE = limit("rearrangement.same_place")  #        # callers place one insertion up to some dozen bases apart, because its ends repeat the sequence around it
 
 
 @dataclass(frozen=True)

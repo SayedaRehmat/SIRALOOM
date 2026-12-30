@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 
 from backend.app.repeats.calls import Allele, RepeatCall
 from backend.app.repeats.loci import EXPANDED, INTERMEDIATE, NORMAL, OFTEN_HEALTHY, PREMUTATION, REDUCED, Locus
+from backend.app.domain.laboratory_limits import default as limit
 
 CARRIER, SIZE_UNCERTAIN, MOTIF_UNKNOWN, NO_RESULT = "CARRIER", "SIZE_UNCERTAIN", "MOTIF_UNKNOWN", "NO_RESULT"
-SHORT_READ = 150       # bases
+SHORT_READ = limit("repeats.short_read")   # bases: the laboratory's own read length (see laboratory_limits.py)
 _ORDER = (NORMAL, INTERMEDIATE, NO_RESULT, SIZE_UNCERTAIN, REDUCED, PREMUTATION, EXPANDED)
 CANDIDATES = {SIZE_UNCERTAIN, REDUCED, PREMUTATION, EXPANDED, CARRIER}
 UNSETTLED = {NO_RESULT, MOTIF_UNKNOWN}        # named in the report as "no reliable result"

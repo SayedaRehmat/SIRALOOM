@@ -74,3 +74,7 @@ ataxias among them.
 - An expansion of FXN on one allele is not linked automatically with a small variant on the other.
 - A length measured by PCR cannot be entered as a result. Write it in the confirmation and in the interpretation.
 - Relatives' lengths are not compared automatically. These findings are left out of the ClinVar submission file.
+
+## The limits this analysis uses
+
+Every number in this analysis that decides something about a patient is listed in [docs/validation/LIMITS_AND_THEIR_STANDARDS.md](../validation/LIMITS_AND_THEIR_STANDARDS.md), with the published standard behind it and whether the standard fixes the value or leaves it to the laboratory. A value marked as SIRALOOM's default is **not** a validation of your laboratory.

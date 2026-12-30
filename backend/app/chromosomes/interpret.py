@@ -31,10 +31,14 @@ SYNDROMES = {"21": ("Down syndrome", DOWN), "18": ("Edwards syndrome", T13_18), 
 NORMAL, CHANGED, UNSETTLED, NOT_READ = "NORMAL", "CHANGED", "UNSETTLED", "NOT_READ"
 PATHOGENIC, LIKELY, UNCERTAIN = "PATHOGENIC", "LIKELY_PATHOGENIC", "VUS"
 XY = "Chromosomes X and Y"
-# SIRALOOM's choices.
-WHOLE = 0.15           # this near to a whole number is "all cells"
-SMALL_SHARE = 0.2      # below, the class is uncertain until another method confirms it
-MANY = 3               # so many changed autosomes point to the sample, not to the patient
+from backend.app.domain.laboratory_limits import default as limit
+# No standard publishes these: ACMG's 2021 chromosomal microarray standard (Shao 2021, PMID 34131312) says the limits for
+# a mixture of cell lines are determined by each laboratory's own validation. The defaults below come from public genomes
+# and are named, with their measurement, in backend/app/domain/laboratory_limits.py. A laboratory sets its own smallest
+# share in Settings, Interpretation, Chromosome number interpretation.
+WHOLE = limit("chromosome.whole")                  # this near to a whole number is "all cells"
+SMALL_SHARE = limit("chromosome.smallest_share")   # below, the class is uncertain until another method confirms it
+MANY = limit("chromosome.many_changed")            # so many changed autosomes point to the sample, not to the patient
 
 SECOND = "Confirm it with a second method, for example a karyotype or FISH"
 TISSUE = "Test a second tissue, for example skin or cells of the mouth: in blood, changed cells can be acquired, and the share can differ from other tissues"
@@ -66,20 +70,21 @@ def percent(share: float) -> str:
     return f"about {max(5, round(share * 20) * 5)}% of the cells"
 
 
-def interpret(counts: Counts, *, recorded_sex: str | None = None) -> tuple[list[Statement], list[Finding]]:
+def interpret(counts: Counts, *, recorded_sex: str | None = None,
+              smallest_share: float | None = None) -> tuple[list[Statement], list[Finding]]:
     statements: list[Statement] = []
     findings: list[Finding] = []
     examined = [c for c in AUTOSOMES if c in counts.copies]
     changed = [c for c in examined if _is_changed(counts, c)]
     many = len(changed) >= MANY
     for name in changed:
-        statement, finding = _autosome(counts, name, many)
+        statement, finding = _autosome(counts, name, many, smallest_share)
         statements.append(statement)
         findings.append(finding)
     if examined:
         statements.append(_others(counts, examined, changed, many))
     if "X" in counts.copies:
-        statement, finding = _sex(counts, recorded_sex)
+        statement, finding = _sex(counts, recorded_sex, smallest_share)
         statements.append(statement)
         if finding:
             findings.append(finding)
@@ -113,7 +118,9 @@ def _others(counts: Counts, examined: list[str], changed: list[str], many: bool)
     return Statement(which, "2 copies of each" if rest else "changed, see above", UNSETTLED if many or unsure else NORMAL, text)
 
 
-def _autosome(counts: Counts, name: str, many: bool) -> tuple[Statement, Finding]:
+def _autosome(counts: Counts, name: str, many: bool,
+              smallest_share: float | None = None) -> tuple[Statement, Finding]:
+    smallest = SMALL_SHARE if smallest_share is None else smallest_share
     value = counts.copies[name]
     distance = abs(value - 2)
     gain = value > 2
@@ -137,7 +144,7 @@ def _autosome(counts: Counts, name: str, many: bool) -> tuple[Statement, Finding
         text.append(f"Three copies of chromosome {name} in {percent(share)}: mosaic {syndrome}")
         text.append("The share of changed cells in blood does not tell how strongly the patient is affected")
         text.append(TISSUE)
-        if share >= SMALL_SHARE:
+        if share >= smallest:
             proposed, category = PATHOGENIC, CHANGED
     elif copies == 3 and whole:
         text.append(f"Three copies of chromosome {name} in all cells are hardly ever found in a living patient. Look for another explanation: a blood disease, a cell line, a problem of the measurement")
@@ -159,7 +166,7 @@ def _autosome(counts: Counts, name: str, many: bool) -> tuple[Statement, Finding
         text.append(TISSUE)
     else:
         text.append("This result does not fit a living patient. A problem of the sample or the measurement is likely; repeat the test")
-    if not whole and share < SMALL_SHARE:
+    if not whole and share < smallest:
         text.append("Such a small share can be an error of the measurement")
     if unreliable:
         text.append("The caller marked this result as unreliable")
@@ -216,7 +223,9 @@ def _lines(counts: Counts) -> list[tuple[str, float]] | None:
     return None
 
 
-def _sex(counts: Counts, recorded_sex: str | None) -> tuple[Statement, Finding | None]:
+def _sex(counts: Counts, recorded_sex: str | None,
+         smallest_share: float | None = None) -> tuple[Statement, Finding | None]:
+    smallest = SMALL_SHARE if smallest_share is None else smallest_share
     lines = _lines(counts)
     sex = str(recorded_sex or "").upper()
     x, y = counts.copies["X"], counts.copies["Y"]
@@ -240,7 +249,7 @@ def _sex(counts: Counts, recorded_sex: str | None) -> tuple[Statement, Finding |
         return Statement(XY, shown, UNSETTLED if unreliable else NORMAL, ["The usual number of X and Y chromosomes", *unreliable]), None
 
     text, proposed, source = _meaning(first, share, mixed, other, sex)
-    if mixed and share < SMALL_SHARE:
+    if mixed and share < smallest:
         text.append("Such a small share can be an error of the measurement")
         proposed = UNCERTAIN
     if unreliable:

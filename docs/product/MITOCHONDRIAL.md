@@ -58,3 +58,9 @@ points between mother and child in 446 cases, so a report must give the child's 
 - Not tried with files of real patients yet.
 
 Comparison with ClinVar and gnomAD: [`MITOCHONDRIAL_CONCORDANCE_2026-12-27.md`](../validation/MITOCHONDRIAL_CONCORDANCE_2026-12-27.md).
+
+## The limits this analysis uses
+
+Every number in this analysis that decides something about a patient is listed in [docs/validation/LIMITS_AND_THEIR_STANDARDS.md](../validation/LIMITS_AND_THEIR_STANDARDS.md), with the published standard behind it and whether the standard fixes the value or leaves it to the laboratory. A value marked as SIRALOOM's default is **not** a validation of your laboratory.
+
+The lowest level of heteroplasmy is **the laboratory's**: the ACGS best practice guidelines for the molecular diagnosis of mitochondrial disease (November 2020) require the limit to be stated, and ACMG 2021 (PMID 33927380) requires the laboratory to establish it. SIRALOOM's default of 10% is the level below which gnomAD reports nothing.

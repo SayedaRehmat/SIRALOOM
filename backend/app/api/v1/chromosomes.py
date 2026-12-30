@@ -59,7 +59,7 @@ def availability(db: Session = Depends(get_db), principal: Principal = Depends(g
 
 def _add(db: Session, principal: Principal, case: Case, specimen_id: UUID, content: bytes, filename: str, entered: bool, confirmed: bool, sex_chromosomes: bool) -> dict:
     from backend.app.api.v1.artifacts import _store
-    from backend.app.chromosomes.workflow import recorded_sex
+    from backend.app.chromosomes.workflow import recorded_sex, smallest_share
     from backend.app.infrastructure.audit.service import AuditService
 
     specimen = db.get(Specimen, specimen_id)
@@ -70,7 +70,8 @@ def _add(db: Session, principal: Principal, case: Case, specimen_id: UUID, conte
         raise HTTPException(status_code=409, detail="The specimen has no sample name. Enter it with the specimen first")
     try:
         counts = parse(content, filename=filename, sample=sample, sex_chromosomes=sex_chromosomes)
-        statements, _findings = interpret(counts, recorded_sex=recorded_sex(case))
+        statements, _findings = interpret(counts, recorded_sex=recorded_sex(case),
+                                          smallest_share=smallest_share(db, case.organization_id))
     except ChromosomeResultError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if counts.sample is None and not entered and not confirmed:

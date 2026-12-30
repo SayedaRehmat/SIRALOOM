@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from backend.app.chromosomes.interpret import LENGTHS, interpret
+from backend.app.chromosomes.interpret import LENGTHS, SMALL_SHARE, interpret
 from backend.app.chromosomes.results import parse
+from backend.app.domain.laboratory_policy import CHROMOSOME_NUMBER_INTERPRETATION, active_policy
 from backend.app.infrastructure.db.models import Artifact
 from backend.app.workflows import known_changes, lane
 
@@ -19,6 +20,17 @@ def run_chromosome_analysis(analysis_id: UUID) -> None:
     lane.run(analysis_id, module_id=MODULE, compute=_compute)
 
 
+def smallest_share(db, organization_id: UUID) -> float:
+    """The smallest share of changed cells the laboratory validated.
+
+    ACMG's 2021 technical standard for chromosomal microarray analysis (Shao 2021, PMID 34131312) leaves this limit to each
+    laboratory's own validation, because it depends on the platform, the sample and the change. Until a laboratory sets one,
+    SIRALOOM carries the default of backend/app/domain/laboratory_limits.py, which is not a validation.
+    """
+    policy = active_policy(db, organization_id, CHROMOSOME_NUMBER_INTERPRETATION)
+    return float((policy.value if policy else {}).get("smallest_share") or SMALL_SHARE)
+
+
 def recorded_sex(case) -> str | None:
     return ((case.clinical_context or {}).get("patient") or {}).get("sex")
 
@@ -31,7 +43,8 @@ def _compute(run: lane.Lane) -> None:
     run.start("normalize")
     counts = parse(path.read_bytes(), filename=artifact.filename, sample=run.sample, sex_chromosomes=ordered)
     run.start("annotate")
-    statements, findings = interpret(counts, recorded_sex=recorded_sex(run.case))
+    share = smallest_share(db, run.case.organization_id)
+    statements, findings = interpret(counts, recorded_sex=recorded_sex(run.case), smallest_share=share)
     for name in ("population", "build_evidence", "acmg_assessment"):
         run.start(name)
     run.clear()

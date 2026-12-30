@@ -28,7 +28,8 @@ validated. Value: {"enabled": true | false, "validation": "...", "minimum_level"
 GENE_COPY_INTERPRETATION: the same for results of duplicated genes (SMN1, alpha-globin, CYP21A2, GBA1, PMS2).
 REPEAT_EXPANSION_INTERPRETATION: the same for repeat expansions.
 REARRANGEMENT_INTERPRETATION: the same for inversions, translocations and insertions.
-CHROMOSOME_NUMBER_INTERPRETATION: the same for missing and additional chromosomes.
+CHROMOSOME_NUMBER_INTERPRETATION: the same for missing and additional chromosomes, with the smallest share of changed
+cells the laboratory validated. Value: {"enabled": true | false, "validation": "...", "smallest_share": 0.20}
 PHARMACOGENOMIC_INTERPRETATION: the same for genes that change the effect of medicines.
 
 REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
@@ -183,6 +184,13 @@ def _validate(key: str, value: dict) -> dict:
             if isinstance(level, bool) or not isinstance(level, (int, float)) or not 0.01 <= level <= 0.5:
                 raise LaboratoryPolicyError("The lowest level of heteroplasmy must be between 1% and 50%")
             clean["minimum_level"] = round(float(level), 4)
+        if key == CHROMOSOME_NUMBER_INTERPRETATION:
+            # ACMG's 2021 technical standard for chromosomal microarray analysis (Shao 2021, PMID 34131312) leaves the limit
+            # for a mixture of cell lines to each laboratory's own validation. SIRALOOM's default is not a validation.
+            share = value.get("smallest_share", 0.20)
+            if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0.01 <= share <= 0.5:
+                raise LaboratoryPolicyError("The smallest share of changed cells must be between 1% and 50%")
+            clean["smallest_share"] = round(float(share), 4)
         return clean
     if key == REVIEW_INDEPENDENCE:
         clean = {}

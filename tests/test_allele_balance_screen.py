@@ -60,3 +60,10 @@ def test_too_few_sites_says_so_instead_of_passing():
 def test_rows_without_allele_depths_are_ignored_not_fatal():
     rows = [("0/1", "."), ("1/1", ""), ("0/1", "a,b")] + _rows(0.0)
     assert allele_balance_screen(rows)["status"] == "PASS"
+
+
+def test_the_result_names_the_standard_behind_the_default_limits():
+    """ACMG 2021 (PMID 33927380) puts the limit of detection on the laboratory; the result must say so."""
+    answer = allele_balance_screen(_rows(0.0))
+    assert answer["limits"]["set_by"].startswith("the default of the program")
+    assert "33927380" in answer["limits"]["standard"]

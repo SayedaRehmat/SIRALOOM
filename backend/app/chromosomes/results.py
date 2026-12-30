@@ -5,6 +5,7 @@ Read are DRAGEN's ploidy caller (``.ploidy.vcf.gz``) and ploidy estimator (``.pl
 X and Y are read only when they were ordered: they can show something nobody asked about.
 """
 from __future__ import annotations
+from backend.app.domain.laboratory_limits import default as limit
 
 import csv
 import io
@@ -21,7 +22,7 @@ MAX_TEXT = 20 * 1024 * 1024
 # SIRALOOM's choice: how far a copy number must be from the normal one, when the file itself does not say what is changed.
 GENOME, EXOME = 0.3, 0.7
 # A call that DRAGEN marks as unreliable, with a smaller shift of the depth, is noise: so were all 294 such calls in 3,202 public genomes.
-NOISE = 0.1
+NOISE = limit("chromosome.noise")
 
 
 class ChromosomeResultError(ValueError):

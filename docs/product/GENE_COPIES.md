@@ -95,3 +95,7 @@ samples, which is why a laboratory must set a quality floor of its own.
   one study, 69 of 74 harmful variants that short reads found there were not in PMS2 but in the pseudogene
   ([PMC11217311](https://pmc.ncbi.nlm.nih.gov/articles/PMC11217311/)). Confirm them by long-range PCR.
 - Other genes with a near copy (for example *STRC, NCF1, CFH, OTOA*) are not read.
+
+## The limits this analysis uses
+
+Every number in this analysis that decides something about a patient is listed in [docs/validation/LIMITS_AND_THEIR_STANDARDS.md](../validation/LIMITS_AND_THEIR_STANDARDS.md), with the published standard behind it and whether the standard fixes the value or leaves it to the laboratory. A value marked as SIRALOOM's default is **not** a validation of your laboratory.

@@ -88,3 +88,7 @@ Look at the sample before the call, and confirm every large change.
 - The pseudoautosomal regions of X and Y are not treated separately.
 
 First comparison with ClinVar: [`CNV_CONCORDANCE_2026-12-27.md`](../validation/CNV_CONCORDANCE_2026-12-27.md).
+
+## The limits this analysis uses
+
+Every number in this analysis that decides something about a patient is listed in [docs/validation/LIMITS_AND_THEIR_STANDARDS.md](../validation/LIMITS_AND_THEIR_STANDARDS.md), with the published standard behind it and whether the standard fixes the value or leaves it to the laboratory. A value marked as SIRALOOM's default is **not** a validation of your laboratory.

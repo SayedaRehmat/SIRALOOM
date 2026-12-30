@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import os
 import subprocess
+from backend.app.domain.laboratory_limits import default as limit
+from backend.app.domain.laboratory_limits import unvalidated_note
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -211,7 +213,11 @@ def run_trio_check(bcftools: str, vcf: str, *, child: str, father: str, mother: 
 
 
 # Real families gave 0.04% (GIAB, chromosome 20) and 1.4% (a noisier file); an unrelated man in place of the father gave 19.6%.
-TRIO_ALARM_RATE = 0.05
+# backend/app/domain/laboratory_limits.py names the standard behind each of these limits. ACMG's 2021 technical standard for
+# next-generation sequencing (Rehder 2021, PMID 33927380) requires the laboratory to establish and report the limits of its
+# own pipeline, and AMP with CAP (Roy 2018, PMID 29154853) requires it to validate them. No standard publishes a number, so
+# each value below is a default the laboratory replaces, and the result says which of the two it used.
+TRIO_ALARM_RATE = limit("identity.trio_error_rate")
 
 
 def evaluate_trio(result: TrioConsistency, *, max_error_rate: float | None) -> dict:
@@ -246,10 +252,10 @@ ALLELE_BALANCE_METRIC = "ALLELE_BALANCE_CONTAMINATION_SCREEN"
 # **They are a default, not a validation.** A laboratory sets its own from its own clean samples, as the sheet shows, and
 # passes them with the request. A screen, not a measurement: the laboratory's read-level estimate (e.g. VerifyBamID)
 # remains the reference method.
-AB_MIN_DEPTH = 20
-AB_HET_OUTLIER_LIMIT = 0.12
-AB_HOM_ALT_LOW_LIMIT = 0.12
-AB_MIN_SITES = 1000
+AB_MIN_DEPTH = limit("identity.least_depth")
+AB_HET_OUTLIER_LIMIT = limit("identity.heterozygous_outside_band")
+AB_HOM_ALT_LOW_LIMIT = limit("identity.homozygous_alt_low")
+AB_MIN_SITES = limit("identity.least_sites")
 
 
 def allele_balance_screen(rows, *, het_limit: float | None = None, hom_limit: float | None = None) -> dict:
@@ -290,7 +296,8 @@ def allele_balance_screen(rows, *, het_limit: float | None = None, hom_limit: fl
         "homozygous_alt_below_0.9": round(hom_fraction, 4),
         "limits": {"heterozygous_outside_0.3_0.7": het_limit, "homozygous_alt_below_0.9": hom_limit,
                    "set_by": "the laboratory" if (het_limit, hom_limit) != (AB_HET_OUTLIER_LIMIT, AB_HOM_ALT_LOW_LIMIT)
-                   else "the default of the program, not a laboratory's validation"},
+                   else "the default of the program, not a laboratory's validation",
+                   "standard": unvalidated_note("identity.heterozygous_outside_band")},
         "message": (
             "Allele balance is skewed: the sample may be contaminated or mixed. Confirm with the laboratory's "
             "read-level contamination estimate before reporting." if flagged else
@@ -303,7 +310,7 @@ FINGERPRINT_METRIC = "GENOTYPE_FINGERPRINT_MATCH"
 FINGERPRINT_STEP = 64          # sites whose position is a multiple of 64: the same sites in every VCF
 FINGERPRINT_MAX_SITES = 5000
 FINGERPRINT_MIN_SHARED = 50
-FINGERPRINT_SAME_PERSON = 0.9  # same person: 0.97-1.0 across callers; parent-child about 0.8 / 0.75, unrelated about 0.69 / 0.62
+FINGERPRINT_SAME_PERSON = limit("identity.same_person")   # same person: 0.97-1.0 across callers; parent-child about 0.8 / 0.75, unrelated about 0.69 / 0.62
 
 
 def genotype_fingerprint(rows) -> list[str]:
