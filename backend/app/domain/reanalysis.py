@@ -124,6 +124,15 @@ def applies_too(child: Analysis, waiting: ReanalysisCandidate) -> bool:
     return waiting.created_at <= child.created_at and started_at <= STEP_ORDER.get(waiting.earliest_affected_step, 0)
 
 
+def fresh_run_applies(run: Analysis, waiting: ReanalysisCandidate, concerned: Analysis | None) -> bool:
+    """Whether an analysis started anew from the file ("Start analysis") applies this waiting change: same file and
+    sample, made after the change. It runs every step with the case and the reference data as they are at its start."""
+    if concerned is None or run.parent_analysis_id is not None or run.id == concerned.id or run.case_id != concerned.case_id:
+        return False
+    same = lambda key: (run.configuration or {}).get(key) == (concerned.configuration or {}).get(key)  # noqa: E731
+    return same("input_artifact_id") and same("vcf_sample_name") and concerned.created_at < run.created_at and waiting.created_at <= run.created_at
+
+
 def mark_reanalysis_completed(db: Session, analysis: Analysis) -> bool:
     """Close a linked candidate when its child reaches successful completion.
 
@@ -147,6 +156,11 @@ def mark_reanalysis_completed(db: Session, analysis: Analysis) -> bool:
             if applies_too(analysis, waiting):
                 waiting.child_analysis_id = analysis.id
                 candidates.append(waiting)
+    else:
+        # The link to a child is kept for reanalyses only; the audit entry below names the run.
+        candidates += [waiting for waiting in db.scalars(select(ReanalysisCandidate).where(
+            ReanalysisCandidate.case_id == analysis.case_id, ReanalysisCandidate.child_analysis_id.is_(None),
+            ReanalysisCandidate.status == "PENDING")) if fresh_run_applies(analysis, waiting, db.get(Analysis, waiting.parent_analysis_id))]
     if not candidates:
         return False
     for candidate in candidates:

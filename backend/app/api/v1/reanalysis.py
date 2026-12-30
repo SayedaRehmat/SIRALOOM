@@ -18,6 +18,7 @@ from backend.app.auth.authorization import (
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.domain.reanalysis import (
     applies_too,
+    fresh_run_applies,
     RESOURCE_TRIGGER_TYPE,
     affected_step_for_trigger,
     create_reanalysis,
@@ -222,7 +223,15 @@ def _included_in(db: Session, candidates: list[ReanalysisCandidate]) -> dict[UUI
             Analysis.parent_analysis_id.in_({c.parent_analysis_id for c in waiting}),
             Analysis.status.not_in(("SUCCEEDED", "FAILED", "CANCELLED")))):
         running.setdefault(child.parent_analysis_id, []).append(child)
-    return {c.id: child.analysis_version for c in waiting for child in running.get(c.parent_analysis_id, []) if applies_too(child, c)}
+    included = {c.id: child.analysis_version for c in waiting for child in running.get(c.parent_analysis_id, []) if applies_too(child, c)}
+    # The pages also offer "Start a new analysis": such a run from the file applies the waiting changes as well.
+    fresh = db.scalars(select(Analysis).where(Analysis.case_id.in_({c.case_id for c in waiting}), Analysis.parent_analysis_id.is_(None),
+                                              Analysis.status.not_in(("SUCCEEDED", "FAILED", "CANCELLED")))).all()
+    for run in fresh:
+        for c in waiting:
+            if c.case_id == run.case_id and fresh_run_applies(run, c, db.get(Analysis, c.parent_analysis_id)):
+                included[c.id] = run.analysis_version
+    return included
 
 
 @router.get("/notifications")

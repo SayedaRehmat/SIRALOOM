@@ -97,3 +97,27 @@ def test_a_finished_run_closes_every_change_that_was_waiting(lab):
     child.configuration = {**child.configuration, "reanalysis": {"execution_start_step": "normalize"}}
     reanalysis.mark_reanalysis_completed(db, child)
     assert (rows[0].status, rows[0].child_analysis_id) == ("COMPLETED", child.id)
+
+
+@pytest.mark.parametrize("file,later,closed", [("same", True, True), ("other", True, False), ("same", False, False)])
+def test_an_analysis_started_anew_from_the_same_file_applies_the_waiting_changes(lab, file, later, closed):
+    """The page offers "Start a new analysis" too: the notices stayed and asked for one more reanalysis."""
+    from datetime import timedelta
+
+    from backend.app.api.v1.reanalysis import _included_in
+
+    analysis, release, scan = lab
+    old = analysis(_plan("VEP"))
+    release("NCBI ClinVar", "EVIDENCE")
+    _, rows = scan()
+    run = analysis(_plan("VEP"))
+    db = Session.object_session(run)
+    old.configuration = {**old.configuration, "input_artifact_id": "same", "vcf_sample_name": "S"}
+    run.configuration = {**run.configuration, "input_artifact_id": file, "vcf_sample_name": "S"}
+    run.case_id, run.analysis_version, run.status = old.case_id, 2, "REQUIRES_REVIEW"
+    run.created_at = rows[0].created_at + timedelta(minutes=5 if later else -5)
+    old.created_at = rows[0].created_at - timedelta(days=1)
+    db.commit()
+    assert _included_in(db, rows) == ({rows[0].id: 2} if closed else {})
+    reanalysis.mark_reanalysis_completed(db, run)
+    assert rows[0].status == ("COMPLETED" if closed else "PENDING") and rows[0].child_analysis_id is None
