@@ -70,6 +70,13 @@ def _clear_reference(parent: Relative, limits: ReadLimits) -> bool:
     return not ((depth and depth[0] < limits.depth) or (quality and quality[0] < limits.genotype_quality) or (len(reads) == 2 and reads[1] > 0))
 
 
+def _clear_carrier(patient: Relative, limits: ReadLimits) -> bool:
+    """Most variants that look new in a child are reading errors in the child. Values that the file does not have say nothing against it."""
+    depth, quality, reads = (_numbers(patient.reads.get(k)) for k in ("DP", "GQ", "AD"))
+    return not ((depth and depth[0] < limits.depth) or (quality and quality[0] < limits.genotype_quality)
+                or (len(reads) == 2 and sum(reads) > 0 and reads[1] / sum(reads) < limits.heterozygous_fraction))
+
+
 def _row(criterion: str, strength: str | None, reason: str, *check: str, evidence: str = "SEGREGATION") -> dict:
     return {"criterion": criterion, "strength": strength, "reason": reason, "check": [c for c in check if c], "evidence_type": evidence}
 
@@ -83,6 +90,9 @@ def _de_novo(f: CaseFacts, patient: Relative, mother: Relative, father: Relative
     if not (_clear_reference(mother, f.limits) and _clear_reference(father, f.limits)):
         return _row("PM6", None, "Not found in either parent, but one parent has few reads or single reads with the variant.",
                     "Test the parents with a second method: a parent can carry the variant in part of the cells.")
+    if not _clear_carrier(patient, f.limits):
+        return _row("PM6", None, "Not found in either parent, but the patient's own reads are weak: it can be a reading error.",
+                    "Look at the reads and confirm the variant in the patient with a second method first.")
     confirmed = f.trio_status == "CONSISTENT"
     criterion = "PS2" if confirmed else "PM6"
     second = any(n.disease_causing for n in f.neighbours)
@@ -144,7 +154,9 @@ def _segregation(f: CaseFacts, patient: Relative) -> list[dict]:
         return []
     rows = []
     score = score_segregation([SegregationObservation(r.name, r.status == "AFFECTED", copies(r.genotype)[0] > 0, r is patient) for r in known])
-    if score["criterion"] == "BS4":
+    if score["criterion"] == "BS4" and f.inheritance != {"AD"}:
+        pass          # the disease of this gene can also be recessive: an ill relative without this copy is no evidence against it
+    elif score["criterion"] == "BS4":
         rows.append(_row("BS4", "STRONG", f"Ill relatives without the variant: {', '.join(score['non_segregating'])}.",
                          "Check that they have the same disease and that the samples are right."))
     elif score["suggested_strength"]:
@@ -198,6 +210,28 @@ def findings_listed(evidence, phenotypes, members, gene: str | None = None) -> l
             if fits := tuple(label for term, label in present.items() if term in terms):
                 listed.append((str(payload.get("disease") or gene), fits, len(present)))
     return listed
+
+
+def _explaining(db, analysis_id, disease: dict, shown: dict) -> list:
+    """Approved disease-causing variants that can explain the patient: no carrier of one recessive copy, no secondary finding."""
+    from sqlalchemy import select
+
+    from backend.app.domain.sample_call import get_analysis_sample_calls
+    from backend.app.infrastructure.db.models import Evidence, ReportabilityDecision, SecondaryFindingDecision
+
+    if not disease:
+        return []
+    left_out = {row.variant_id for row in db.scalars(select(SecondaryFindingDecision).where(
+        SecondaryFindingDecision.analysis_id == analysis_id, SecondaryFindingDecision.variant_id.in_(disease)))}
+    latest = {row.variant_id: str(row.disposition or "").upper() for row in db.scalars(select(ReportabilityDecision).where(
+        ReportabilityDecision.analysis_id == analysis_id, ReportabilityDecision.variant_id.in_(disease)).order_by(ReportabilityDecision.version))}
+    left_out |= {v for v, disposition in latest.items() if disposition not in {"REPORT", "REVIEW"}}
+    dominant = {v for v, payload in db.execute(select(Evidence.variant_id, Evidence.payload).where(
+        Evidence.analysis_id == analysis_id, Evidence.variant_id.in_(disease), Evidence.evidence_type == "GENE_DISEASE"))
+        if any(way in str((payload or {}).get("moi") or "").upper() for way in ("AD", "XL", "SD", "DOMINANT", "X-LINKED"))}
+    calls, genes = get_analysis_sample_calls(db, analysis_id, list(disease)), [(shown.get(v) or {}).get("gene") for v in disease]
+    return [v for v in disease if v not in left_out and (gene := (shown.get(v) or {}).get("gene"))
+            and (v in dominant or (calls.get(v) or {}).get("selected_alt_dosage") == 2 or genes.count(gene) > 1)]
 
 
 def for_variant(db, *, analysis, variant, gene, normalized, population, members, observations, assessments, evidence, phenotypes, qc_observations, limits) -> list[dict]:
@@ -259,7 +293,7 @@ def for_variant(db, *, analysis, variant, gene, normalized, population, members,
         states={a.criterion: a.state for a in assessments}, trio_status=trio[-1].status if trio else None,
         trio_error_rate=float(trio[-1].metric_value) if trio and trio[-1].metric_value is not None else None,
         neighbours=tuple(Neighbour(name(v), class_of(v), one_parent(genotypes[v].get("MOTHER"), genotypes[v].get("FATHER"))) for v in same),
-        explained_by=tuple(name(v) for v in disease if (shown.get(v) or {}).get("gene") not in {None, gene}), findings=tuple(listed),
+        explained_by=tuple(name(v) for v in _explaining(db, analysis.id, disease, shown) if shown[v]["gene"] != gene), findings=tuple(listed),
         stretch=stretch_note(patient_stretches(db, analysis.id), variant.chromosome, variant.position),
         gene_specific_rules=any(a.specification_id and "GENERAL" not in str(a.specification_id) for a in assessments), limits=limits)
     ids: dict[str, list[str]] = {}

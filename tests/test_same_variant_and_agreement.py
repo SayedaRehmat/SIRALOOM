@@ -85,7 +85,36 @@ def test_draft_holds_stored_facts_only():
     base = dict(shown={"gene": "ASXL1", "coding_change": "NM_1:c.1A>C", "consequence": "splice_region_variant,stop_gained"}, call={"selected_alt_dosage": 1}, scores={"revel": 0.7, "cadd_phred": 20},
                 clinvar=None, relations={"MOTHER": "0/0", "FATHER": "0/0"}, trio_status=None, evidence=[], criteria=[{"criterion": "PM2", "strength": None}], result=None, findings=[])
     facts = draft_facts(population=[seen("GLOBAL", None, "NOT_FOUND")], **base)
-    assert (facts["effect"], facts["copies"], facts["frequency"], facts["absent_where_read"], facts["population_asked"]) == ("stop_gained", 1, None, False, True)
+    assert (facts["effect"], facts["copies"], facts["frequency"], facts["absent_where_read"], facts["population_status"]) == ("stop_gained", 1, None, False, "NOT_FOUND")
     assert facts["origin"] == "DE_NOVO_CANDIDATE" and facts["parents_confirmed"] is False and facts["scores"] == {"REVEL": 0.7} and facts["criteria"] == []
     assert draft_facts(population=[seen("GLOBAL", 0.0)], **base)["absent_where_read"] is True
     assert draft_facts(population=[], **{**base, "relations": {}})["origin"] is None
+    assert draft_facts(population=[seen("GLOBAL", 0.2, "SOURCE_QC_FAILED")], **base)["population_status"] == "SOURCE_QC_FAILED"
+    no_call = draft_facts(population=[], **{**base, "call": {"selected_alt_dosage": 0, "zygosity": "NO_CALL"}})
+    assert (no_call["copies"], no_call["unclear"]) == (None, True)          # "was found" would be wrong
+    man = draft_facts(population=[], **{**base, "call": {"selected_alt_dosage": 2, "zygosity": "HEMIZYGOUS_ALTERNATE"}})
+    assert (man["copies"], man["unclear"]) == (None, False)
+
+
+def test_only_a_variant_that_can_explain_the_patient_explains_the_patient(monkeypatch):
+    """A carrier of one recessive copy, or a secondary finding, must not speak against the variant of another gene (N326)."""
+    from backend.app.infrastructure.db.models import Evidence, ReportabilityDecision, SecondaryFindingDecision
+    from backend.app.review.suggestions import _explaining
+
+    engine, analysis = create_engine("sqlite://"), uuid4()
+    for model in (Evidence, ReportabilityDecision, SecondaryFindingDecision):
+        model.__table__.create(engine)
+    carrier, dominant, two_copies, secondary, unknown = (uuid4() for _ in range(5))
+    dosage = {two_copies: 2}
+    monkeypatch.setattr("backend.app.domain.sample_call.get_analysis_sample_calls", lambda _db, _a, ids: {v: {"selected_alt_dosage": dosage.get(v, 1)} for v in ids})
+    with Session(engine) as db:
+        for n, (v, moi) in enumerate(((carrier, "AR"), (dominant, "AD"), (two_copies, "AR"), (secondary, "AD"))):
+            db.add(Evidence(id=uuid4(), variant_id=v, analysis_id=analysis, evidence_type="GENE_DISEASE", statement="s", direction="NEUTRAL", source_name="ClinGen", payload={"moi": moi},
+                            created_by_type="SYSTEM", created_by_id="x", evidence_fingerprint=str(n)))
+        db.add(SecondaryFindingDecision(id=uuid4(), analysis_id=analysis, variant_id=secondary, version=1, policy_name="p", policy_version="1", eligibility="ELIGIBLE",
+                                        consent_status="ACCEPTED", disposition="REPORT", status="FINAL"))
+        db.commit()
+        shown = {v: {"gene": str(v)} for v in (carrier, dominant, two_copies, secondary, unknown)}
+        assert set(_explaining(db, analysis, dict.fromkeys(shown, "PATHOGENIC"), shown)) == {dominant, two_copies}
+        shown[carrier]["gene"] = shown[unknown]["gene"] = "SAME"                       # two disease-causing variants in one gene
+        assert set(_explaining(db, analysis, dict.fromkeys(shown, "PATHOGENIC"), shown)) == {carrier, unknown, dominant, two_copies}

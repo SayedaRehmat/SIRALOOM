@@ -427,6 +427,8 @@ export const SERVER_TEXT_RULES = [
   r("ClinVar, (NM_\\d+): (\\d+) disease-causing early stops, (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.", "ClinVar، ‏$1: توقف مبكر ممرض: $2، تغيرات أحماض أمينية ممرضة: $3، حميدة: $4."),
   r("Within (\\d+) positions of this one: (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.", "ضمن $1 مواضع من هذا التغير: تغيرات أحماض أمينية ممرضة: $2، حميدة: $3."),
   r("ClinVar, (NM_\\d+): (\\d+) disease-causing early stops, (\\d+) disease-causing and (\\d+) harmless amino acid changes\\. Within (\\d+) positions of this one: (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.", "ClinVar، ‏$1: توقف مبكر ممرض: $2، تغيرات أحماض أمينية ممرضة: $3، حميدة: $4. ضمن $5 مواضع من هذا التغير: ممرضة: $6، حميدة: $7."),
+  r("Not found in either parent, but the patient's own reads are weak: it can be a reading error\\.", "لم يوجد لدى أي من الوالدين، لكن قراءات المريض نفسه ضعيفة: قد يكون خطأ في القراءة."),
+  r("Look at the reads and confirm the variant in the patient with a second method first\\.", "انظر إلى القراءات وأكّد المتغير لدى المريض بطريقة ثانية أولًا."),
   r("(\\d+) ill relatives also carry the variant\\.", "عدد الأقارب المصابين الذين يحملون المتغير أيضًا: $1."),
   r("Count again in the family tree: each relative must be a separate transmission\\.", "أعد العد في شجرة العائلة: يجب أن يمثل كل قريب انتقالًا مستقلًا."),
   r("Healthy relatives carry the variant: (.+)\\.", "أقارب أصحاء يحملون المتغير: $1."),

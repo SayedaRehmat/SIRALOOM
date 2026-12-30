@@ -1587,6 +1587,12 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.adviceFailed"
+  | "review.othersFailed"
+  | "draft.unclear"
+  | "draft.frequencyAll"
+  | "draft.gnomadWarns"
+  | "draft.notRead"
   | "draft.button"
   | "draft.help"
   | "draft.replace"
@@ -2933,6 +2939,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.adviceFailed": "SIRALOOM could not calculate all of its suggestions for this variant. Something can be missing here; decide without them and tell your administrator.",
+    "review.othersFailed": "Other patients with this variant could not be looked up. Search for them yourself and tell your administrator.",
+    "draft.unclear": "The patient's genotype for the variant {v} is not clear.",
+    "draft.frequencyAll": "Its frequency in gnomAD is {f}.",
+    "draft.gnomadWarns": "gnomAD lists it, but warns about the quality at this position, so its frequency is not certain.",
+    "draft.notRead": "gnomAD did not read this position well, so its frequency is not known.",
     "draft.button": "Write a draft",
     "draft.help": "Writes the stored facts in the language of this page. Read it, correct it and add your conclusion.",
     "draft.replace": "Replace the text you have written with a draft?",
@@ -5636,6 +5648,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.adviceFailed": "تعذر على SIRALOOM حساب كل اقتراحاته لهذا المتغير. قد ينقص شيء هنا؛ قرر من دونها وأخبر المسؤول لديكم.",
+    "review.othersFailed": "تعذر البحث عن مرضى آخرين لديهم هذا المتغير. ابحث عنهم بنفسك وأخبر المسؤول لديكم.",
+    "draft.unclear": "النمط الجيني للمريض عند المتغير {v} غير واضح.",
+    "draft.frequencyAll": "تكراره في gnomAD هو {f}.",
+    "draft.gnomadWarns": "يذكره gnomAD لكنه ينبّه إلى جودة هذا الموضع، لذا فإن تكراره غير مؤكد.",
+    "draft.notRead": "لم يقرأ gnomAD هذا الموضع جيدًا، لذا فإن تكراره غير معروف.",
     "draft.button": "اكتب مسودة",
     "draft.help": "يكتب الحقائق المحفوظة بلغة هذه الصفحة. اقرأها وصححها وأضف استنتاجك.",
     "draft.replace": "هل تريد استبدال النص الذي كتبته بمسودة؟",

@@ -1685,6 +1685,14 @@
    "ClinVar، ‏$1: توقف مبكر ممرض: $2، تغيرات أحماض أمينية ممرضة: $3، حميدة: $4. ضمن $5 مواضع من هذا التغير: ممرضة: $6، حميدة: $7."
   ],
   [
+   "^Not found in either parent, but the patient's own reads are weak: it can be a reading error\\.$",
+   "لم يوجد لدى أي من الوالدين، لكن قراءات المريض نفسه ضعيفة: قد يكون خطأ في القراءة."
+  ],
+  [
+   "^Look at the reads and confirm the variant in the patient with a second method first\\.$",
+   "انظر إلى القراءات وأكّد المتغير لدى المريض بطريقة ثانية أولًا."
+  ],
+  [
    "^(\\d+) ill relatives also carry the variant\\.$",
    "عدد الأقارب المصابين الذين يحملون المتغير أيضًا: $1."
   ],

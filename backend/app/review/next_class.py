@@ -18,7 +18,7 @@ def _with(counted: list[dict], added: list[dict]) -> str | None:
     return {"UNCERTAIN_SIGNIFICANCE": "VUS"}.get(str(result), result)
 
 
-def next_class(counted: list[dict], suggestions: list[dict], *, points: int | None, parents_could_tell: bool) -> dict:
+def next_class(counted: list[dict], suggestions: list[dict], *, points: int | None, parents_could_tell: bool, recessive_only: bool = False) -> dict:
     """``counted``: criteria that count now, as in awaiting.proposed_criteria."""
     if any((c.get("combination_method") or STANDARD_ACMG) != STANDARD_ACMG for c in counted):
         return {}                         # the expert panel of this gene combines in its own way
@@ -31,7 +31,7 @@ def next_class(counted: list[dict], suggestions: list[dict], *, points: int | No
         if len(together) > 1 and (result := _with(counted, together)) in CLASSES and result != now and not any(r["class"] == result for r in rows):
             rows.append({"criteria": together, "class": result})
     parents = None
-    if parents_could_tell and not have & {"PS2", "PM6"}:
+    if parents_could_tell and not recessive_only and not have & {"PS2", "PM6"}:
         result = _with(counted, [{"criterion": "PS2", "strength": "MODERATE"}])
         parents = result if result in CLASSES and result != now else None
     goal = next(((need - points, name) for need, name in reversed(_NEXT) if points is not None and 0 <= points < need), None)

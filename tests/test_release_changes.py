@@ -97,3 +97,20 @@ def test_time_limit_leaves_the_rest_for_the_next_turn(inbox):
     row = inbox.entry()
     assert compare_waiting(inbox.db, inbox.resource, until=0.0) is False and inbox.titles(row) == []
     assert is_comparable(inbox.resource) and not is_comparable(SimpleNamespace(provider="CLINGEN")) and not is_comparable(None)
+
+
+def test_a_release_that_does_not_answer_is_not_called_unchanged(monkeypatch):
+    """A file with other chromosome names or only a part of the genome: "nothing changed" would be a false all-clear (N327)."""
+    from backend.app.domain.release_changes import CannotCompare, CaseVariants, Frequencies
+
+    subjects = [_subject() for _ in range(6)]
+    stored = [SimpleNamespace(variant_id=s.variant_id, population_level="GLOBAL", allele_frequency=1e-5, availability="AVAILABLE") for s in subjects]
+    comparison = Frequencies.__new__(Frequencies)
+    comparison.db = SimpleNamespace(scalars=lambda _q: stored)
+    comparison.ask = lambda _ids: None
+    case = CaseVariants(uuid4(), uuid4(), subjects)
+    comparison.answers = {s.variant_id: 1e-5 for s in subjects}
+    assert comparison.compare([case]) == {case.analysis_id: []}
+    comparison.answers = {subjects[0].variant_id: 1e-5}
+    with pytest.raises(CannotCompare):
+        comparison.compare([case])

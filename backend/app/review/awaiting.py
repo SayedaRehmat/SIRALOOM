@@ -6,6 +6,7 @@ display only. Nothing is stored, no class is proposed or approved, and it cannot
 """
 from __future__ import annotations
 
+import logging
 from collections import defaultdict
 from uuid import UUID
 
@@ -14,6 +15,8 @@ from sqlalchemy import select
 from backend.app.acmg.combination_method import STANDARD_ACMG
 from backend.app.acmg.engine import ACMGEngine, CriterionAssessment
 from backend.app.acmg.points import summarize_points
+
+logger = logging.getLogger(__name__)
 
 _ORDER = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1}
 
@@ -144,7 +147,12 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
 
     from backend.app.review.second_fault import second_fault_notes
 
-    second_fault = second_fault_notes(db, analysis, harmful={v for v, why in state["needs_own_decision"].items() if why in {"CLINVAR", "CRITERIA"}})
+    try:
+        with db.begin_nested():
+            second_fault = second_fault_notes(db, analysis, harmful={v for v, why in state["needs_own_decision"].items() if why in {"CLINVAR", "CRITERIA"}})
+    except Exception:  # noqa: BLE001 - the list must open; the page of the variant says that the note is missing
+        logger.exception("the notes about a second fault could not be calculated")
+        second_fault = {}
     return {
         "total": len(ranked),
         "items": [{**described(vid), "suggested_class": suggestion, "known_in_clinvar": state["needs_own_decision"].get(vid) == "CLINVAR", "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"], "closes_alone": state["needs_own_decision"].get(vid) == "CLINVAR", "set_aside_before": before.get(vid), "second_fault": second_fault.get(vid, []),

@@ -194,7 +194,7 @@ class Frequencies(Comparison):
         from backend.app.infrastructure.db.models import PopulationObservation
 
         self.ask(s.variant_id for c in cases for s in c.subjects)
-        result = {}
+        result, before, now = {}, 0, 0
         for case in cases:
             stored: dict[UUID, list] = defaultdict(list)
             for batch in chunks([s.variant_id for s in case.subjects], 5_000):
@@ -202,7 +202,13 @@ class Frequencies(Comparison):
                         PopulationObservation.analysis_id == case.analysis_id, PopulationObservation.variant_id.in_(batch),
                         (PopulationObservation.population_level == "SECONDARY") if self.own else (PopulationObservation.population_level != "SECONDARY"))):
                     stored[row.variant_id].append(row)
+            for s in case.subjects:
+                if frequency(stored[s.variant_id]) is not None:
+                    before += 1
+                    now += self.answers.get(s.variant_id) is not None
             result[case.analysis_id] = [row for s in case.subjects if (row := frequency_change(s, frequency(stored[s.variant_id]), self.answers.get(s.variant_id)))]
+        if before >= 5 and now < before / 2:      # "nothing changed" would be wrong: the new file does not answer (other names, a part of the genome)
+            raise CannotCompare(f"the new release knows only {now} of {before} variants that the earlier one listed")
         return result
 
 
@@ -261,7 +267,9 @@ class Annotations(Comparison):
                 stored.update({v: n or {} for v, n in self.db.execute(select(Annotation.variant_id, Annotation.payload["normalized"]).where(
                     Annotation.analysis_id == case.analysis_id, Annotation.variant_id.in_(batch), Annotation.provider_name == self.resource.provider)
                     .order_by(Annotation.created_at))})
-            result[case.analysis_id] = [row for s in case.subjects if s.variant_id in stored and s.variant_id in self.answers
+            if any(s.variant_id in stored and s.variant_id not in self.answers for s in case.subjects):
+                continue                  # not every variant was answered: this case is announced like before
+            result[case.analysis_id] = [row for s in case.subjects if s.variant_id in stored
                                         for row in annotation_changes(s, stored[s.variant_id], self.answers[s.variant_id])]
         return result
 

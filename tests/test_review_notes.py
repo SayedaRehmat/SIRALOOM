@@ -97,3 +97,16 @@ def test_only_criteria_that_count_are_read_and_no_candidate_is_lost():
         found = proposed_criteria(db, analysis)
         assert {v: [(c["criterion"], c["strength"]) for c in rows] for v, rows in found.items()} == {a: [("PM2", "SUPPORTING"), ("PS2", "MODERATE")], b: []}
         assert set(proposed_criteria(db, analysis, b)) == {b}
+
+
+def test_a_failing_suggestion_never_closes_the_page():
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
+
+    from backend.app.review.service import _advice
+
+    failed: list[str] = []
+    with Session(create_engine("sqlite://")) as db:
+        assert _advice(db, failed, "draft", None, lambda: db.execute(text("select * from no_such_table"))) is None
+        assert _advice(db, failed, "suggestions", [], lambda: ["x"]) == ["x"] and failed == ["draft"]
+        assert db.execute(text("select 1")).scalar() == 1          # the page goes on with the same connection
