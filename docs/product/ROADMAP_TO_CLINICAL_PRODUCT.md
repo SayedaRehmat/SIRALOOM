@@ -38,8 +38,10 @@ the validation package**, not "code exists".
    per caller.
 6. **Failure drills on the lab** (half a day): database restart mid-analysis, worker memory limit, disk full,
    the overnight web 502s.
-7. **Validation report** for laboratories (half a day): intended use, methods, results with numbers, limits,
-   and the laboratory's own verification plan (CAP/ISO 15189 style).
+7. **Validation report** for laboratories — **built** (`docs/product/VALIDATION_PACK.md`): intended use, materials,
+   exactly what was run with its versions and limits, agreement and predictive value per variant type with 95%
+   confidence intervals, repeatability, limit of detection, deviations, and two signature lines (CAP/ISO 15189 style).
+   Still to do: the study as a page in the app, stored beside the audit trail, linked to the lane it turns on.
 
 ## 3. What can be sold, and when
 
