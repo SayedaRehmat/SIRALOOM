@@ -91,10 +91,24 @@ def test_accepting_the_caller_for_all_files_covers_the_next_file_of_that_version
               "field_semantic_deviations": [{"field_id": "GP", "status": "HEADER_DECLARED_PHRED_SCALE"}]}
     artifact.metadata_json = {**artifact.metadata_json, "validation": {"sample_names": ["HG002"], "caller_provenance": caller}}
     db.commit()
+    # Two more files wait already: one of the same version, one of another. Only the first is accepted with it (N330).
+    waiting = {}
+    for version in ("4.2.4", "4.3.0"):
+        case = Case(id=uuid4(), organization_id=principal.organization_id, case_identifier="C" + version, status="ARTIFACT_UPLOADED", clinical_context={},
+                    language="en", created_by=principal.user_id)
+        db.add(case); db.flush()
+        waiting[version] = Artifact(id=uuid4(), case_id=case.id, artifact_type="VCF", filename="d.vcf.gz", media_type="application/gzip", size_bytes=1,
+                                    sha256=version.replace(".", "d") + "0" * 59, storage_uri="file:///" + version, genome_build="GRCh38", validation_status="VALID",
+                                    metadata_json={**artifact.metadata_json, "validation": {"caller_provenance": {**caller, "caller_version": version}}})
+        db.add(waiting[version])
+    db.commit()
     monkeypatch.setattr(api, "get_accessible_artifact", lambda aid, d, p, perm="read": d.get(Artifact, aid))
     monkeypatch.setattr(api, "require_role", lambda *_a, **_k: None)
-    api.review_caller_semantics(artifact.id, api.CallerSemanticReviewRequest(
+    done = api.review_caller_semantics(artifact.id, api.CallerSemanticReviewRequest(
         decision="ACCEPT", reason="validated by this laboratory", sop_reference="SOP-1", accept_pipeline=True), db, principal)
+    assert done["other_files_accepted"] == 1
+    assert {v: a.metadata_json["workflow_eligibility"] for v, a in waiting.items()} == {"4.2.4": "SAMPLE_LEVEL", "4.3.0": "REVIEW_REQUIRED"}
+    assert db.get(Case, waiting["4.2.4"].case_id).status == "READY_FOR_ANALYSIS"
     policy = active_policy(db, principal.organization_id, CALLER_PIPELINES)
     assert covered_by_caller_policy(policy, caller)
     assert not covered_by_caller_policy(policy, {**caller, "caller_version": "4.3.0"})
