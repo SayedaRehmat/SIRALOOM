@@ -161,7 +161,7 @@ export function CaseBar() {
         {notice && <span className="case-bar-note" role="alert">{notice}</span>}
       </div>
       {cancelled && <p className="case-bar-warning" role="alert"><strong>{t("order.cancelledOn")} {cancelled.at ? new Date(cancelled.at).toLocaleString(uiLocale()) : "—"}.</strong> {cancelled.reason && <>{t("order.cancelReason")} <bdi>{cancelled.reason}</bdi>. </>}{t("order.cancelledHelp")} {canGenerateOrEvaluateReports(role) && <button type="button" className="case-bar-action" onClick={() => void continueCase()}>{t("order.continue")}</button>}</p>}
-      {current?.gene_panel && <p className="case-bar-panel">{t("caseTabs.onlyPanel")} <bdi>{current.gene_panel.names.join(", ")}</bdi> ({current.gene_panel.gene_count} {t("panels.genesStored")}). {t("caseTabs.onlyPanelHelp")}</p>}
+      {current?.gene_panel && <p className="case-bar-panel">{t("caseTabs.onlyPanel")} <bdi>{current.gene_panel.names.join(", ")}</bdi> ({current.gene_panel.gene_count} {t("caseTabs.genes")}). {t("caseTabs.onlyPanelHelp")}</p>}
       {(current?.clinical_changes ?? []).length > 0 && <p className="case-bar-warning" role="status">{t("caseTabs.changed")} {(current?.clinical_changes ?? []).map((c) => t(`caseTabs.changed.${c}` as TranslationKey)).join(", ")}. {t("caseTabs.changedHelp")} <Link href="/app/case/analysis?start=1">{t("caseTabs.changedStart")}</Link></p>}
       {(current?.missing_sources ?? []).length > 0 && <p className="case-bar-warning" role="alert"><strong>{t("caseTabs.withoutSources")} <bdi>{(current?.missing_sources ?? []).join(", ")}</bdi>.</strong> {t("caseTabs.withoutSourcesHelp")}</p>}
       {unfinished && <p className="case-bar-warning" role="status">{t(unfinished)}</p>}

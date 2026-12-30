@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "caseTabs.genes"
   | "workspace.chooseAssay"
   | "workspace.chooseAssayHelp"
   | "triage.frequencyRange"
@@ -2974,6 +2975,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "caseTabs.genes": "genes",
     "workspace.chooseAssay": "Choose the test of this sample",
     "workspace.chooseAssayHelp": "Your laboratory has several tests of this kind. Choose the one this sample was made with: its quality limits are used.",
     "triage.frequencyRange": "Write the frequency as a number from 0 to 1, for example 0.01 for 1%.",
@@ -5718,6 +5720,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "caseTabs.genes": "جينًا",
     "workspace.chooseAssay": "اختر الفحص الخاص بهذه العينة",
     "workspace.chooseAssayHelp": "لدى مختبركم أكثر من فحص من هذا النوع. اختر الفحص الذي أُجري لهذه العينة: تُستخدم حدود جودته.",
     "triage.frequencyRange": "اكتب التكرار رقمًا من 0 إلى 1، مثل 0.01 للدلالة على 1%.",
