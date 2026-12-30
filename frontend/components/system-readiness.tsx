@@ -57,7 +57,7 @@ export function SystemReadiness({ apiFetch }: { apiFetch: ApiFetch }) {
                   <span className={`badge ${badge[check.status]}`}>{t(`readiness.check.${check.status}` as any)}</span>
                   <div>
                     <strong>{say(check.title)}</strong>
-                    <div className="muted">{say(check.detail)}</div>
+                    {String(check.detail??"").split("\n").map(line=><div className="muted" key={line}>{say(line)}</div>)}
                     {check.action && <div className="readiness-action">{t("readiness.fix")}: {say(check.action)}</div>}
                   </div>
                 </li>

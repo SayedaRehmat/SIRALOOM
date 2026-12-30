@@ -97,6 +97,10 @@
    "قواعد التفسير"
   ],
   [
+   "^Analysis profiles$",
+   "ملفات التحليل"
+  ],
+  [
    "^The text holds a character that cannot be stored\\..*$",
    "يحتوي النص على رمز لا يمكن حفظه. ينتج ذلك غالبًا عن النسخ من برنامج آخر: اكتب هذا النص من جديد أو الصقه نصًا عاديًا."
   ],
@@ -1381,8 +1385,8 @@
    "نفّذ ترقية قاعدة البيانات (siraloomctl upgrade) قبل تحليل المرضى."
   ],
   [
-   "^Register, qualify and activate the missing resource, or retire one of two active copies\\.$",
-   "سجّل المورد الناقص وأهّله وفعّله، أو أوقف إحدى النسختين المفعلتين."
+   "^Install the missing source on the page Reference data, or stop using one of two active copies\\.$",
+   "ثبّت المصدر الناقص في صفحة البيانات المرجعية، أو أوقف استخدام إحدى النسختين المفعلتين."
   ],
   [
    "^ready; optional sources not available: (.*)$",
