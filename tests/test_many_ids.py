@@ -30,7 +30,10 @@ def test_many_ids_find_the_same_rows_and_are_one_parameter_in_postgresql():
     assert "ANY (" in str(compiled) and len(compiled.params) == 1
 
 
-def test_reading_ahead_never_stops_a_page(caplog):
+def test_reading_ahead_never_stops_a_page(monkeypatch):
+    said = []
+    monkeypatch.setattr(warm.log, "warning", lambda message, *_: said.append(message))
+
     class Broken:
         dialect, url = SimpleNamespace(name="postgresql"), "x"
 
@@ -38,4 +41,4 @@ def test_reading_ahead_never_stops_a_page(caplog):
             raise RuntimeError("no connection left")
 
     warm.bring_into_memory(SimpleNamespace(get_bind=lambda: Broken()), uuid4(), [uuid4() for _ in range(warm.FEW)])
-    assert "not read ahead" in caplog.text
+    assert len(said) == 1 and "not read ahead" in said[0]
