@@ -134,6 +134,18 @@ def test_the_same_file_after_a_refusal_gets_its_own_version(folder, lab):
     assert fresh["metadata"]["execution"]["location"] == fresh["location"]
 
 
+def test_an_active_version_without_an_approval_is_installed_again_and_waits(folder, lab):
+    """Analyses do not read it and nobody could approve it any more: the install button did nothing at all."""
+    install = _start(lab, "hpo", folder / "hp.obo")
+    setup.advance(lab.db, install.id)
+    lab.db.get(Resource, install.resource_id).status = "ACTIVE"
+    install.status = "ACTIVE"
+    lab.db.commit()
+    again = _start(lab, "hpo", folder / "hp.obo")
+    assert setup.advance(lab.db, again.id) == "COPYING"
+    assert again.resource_id != install.resource_id and lab.db.get(Resource, again.resource_id).version == "2026-12-09-2"
+
+
 GENES = "ncbi_gene_id\tgene_symbol\tassociation_type\tdisease_id\tsource\nNCBIGene:1\tASXL1\tMENDELIAN\tOMIM:605039\tx\nNCBIGene:1\tASXL1\tUNKNOWN\tORPHA:1\tx\n"
 
 
