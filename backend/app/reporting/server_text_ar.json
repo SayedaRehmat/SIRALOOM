@@ -13,6 +13,10 @@
    "المتغير {1}: لم يُعتمد تصنيفه بعد (تبويب المراجعة، القرار)"
   ],
   [
+   "^The analysis is still running or was not finished: a file made now would miss results\\. Download it when the analysis has ended\\.$",
+   "التحليل ما زال جاريًا أو لم يكتمل: الملف الذي يُعد الآن تنقصه نتائج. نزّله عند انتهاء التحليل."
+  ],
+  [
    "^The analysis is still running or was not finished: the report can be made when it has ended$",
    "التحليل ما زال جاريًا أو لم يكتمل: يمكن إعداد التقرير بعد انتهائه"
   ],
