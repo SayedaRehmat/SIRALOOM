@@ -8,7 +8,7 @@ import type { TranslationKey } from "../lib/messages";
 
 type Variant = { variant_id: string; gene: string | null; consequence?: string | null; coding_change?: string | null; protein_change?: string | null;
   chromosome: string; position: number; reference: string; alternate: string };
-type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; known_in_clinvar?: boolean; second_fault?: string[]; closes_alone?: boolean; set_aside_before?: { reason_code: string; reason: string | null; evidence_unchanged: boolean } | null; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
+type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; known_in_clinvar?: boolean; no_result_in_patient?: boolean; second_fault?: string[]; closes_alone?: boolean; set_aside_before?: { reason_code: string; reason: string | null; evidence_unchanged: boolean } | null; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
 type Aside = Variant & { reason_code: string; reason: string | null; decided_at: string };
 type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; choose_yourself_total?: number; no_known_disease?: string[]; as_before_total?: number; set_aside: Aside[]; set_aside_total?: number };
 
@@ -79,6 +79,7 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, cha
             <a href={`/app/review?variant=${i.variant_id}`}>
               <VariantName v={i}/>
               <div className="queue-badges">{i.known_in_clinvar && <span className="badge danger">{t("review.knownInClinvar")}</span>}<span className="badge neutral">{i.criteria.length === 0 ? t("review.noCriterionYet") : `${t("review.suggested")}: ${i.suggested_class ? label(i.suggested_class) : t("review.suggestedNone")}`}</span></div>
+              {i.no_result_in_patient && <small className="earlier-class">⚠ {t("review.noResultInPatient")}</small>}
               {!!i.second_fault?.length && <small className="earlier-class">⚠ <strong>{t("review.secondFault")}</strong></small>}
               {(i.earlier ?? []).map(e => <small className="earlier-class" key={e.case_identifier + e.approved_at}>{t("review.earlier")}: <strong>{label(e.classification)}</strong> · <bdi style={{ whiteSpace: "nowrap" }}>{e.case_identifier}</bdi>{e.approved_at ? ` · ${new Date(e.approved_at).toLocaleDateString(uiLocale())}` : ""}</small>)}
               {i.set_aside_before && <small className="earlier-class">{t("review.asideBefore")}: {t(`review.aside.${i.set_aside_before.reason_code}` as TranslationKey)}{i.set_aside_before.reason ? ` · ${i.set_aside_before.reason}` : ""}{i.set_aside_before.evidence_unchanged ? "" : <strong> · {t("review.asideEvidenceChanged")}</strong>}</small>}

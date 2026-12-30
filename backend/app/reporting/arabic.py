@@ -43,7 +43,7 @@ TEXTS = {
     "Associated condition": "المرض المرتبط", "Associated condition:": "المرض المرتبط:", "Classification": "التصنيف",
     "Interpretation and recommendations": "التفسير والتوصيات", "Interpretation": "التفسير", "Clinical features": "العلامات السريرية",
     "Clinical question:": "السؤال السريري:", "Present:": "موجودة:", "Excluded:": "مستبعدة:", "Genomic:": "الموقع الجينومي:",
-    "Transcript:": "النسخة:", "Transcript selection:": "اختيار النسخة:", "Annotation provenance": "مصدر التعليق",
+    "Ensembl canonical": "النسخة المعتمدة لدى Ensembl", "Transcript:": "النسخة:", "Transcript selection:": "اختيار النسخة:", "Annotation provenance": "مصدر التعليق",
     "No annotation provenance recorded": "لم يُسجّل مصدر التعليق", "Reportability:": "قابلية الإبلاغ:", "Report": "يُدرج في التقرير",
     "Do not report": "لا يُدرج في التقرير", "Not determined": "غير محدد", "ACMG Evidence": "أدلة ACMG", "Criterion": "المعيار",
     "Status": "الحالة", "Strength": "القوة", "Basis": "الأساس", "Applied": "مطبّق", "Met (reviewed)": "مستوفى (بعد المراجعة)",

@@ -1587,6 +1587,10 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "review.noResultInPatient"
+  | "review.textNotCounted"
+  | "review.textNotCountedAsk"
+  | "review.criteriaLocked"
   | "review.adviceFailed"
   | "review.othersFailed"
   | "draft.unclear"
@@ -2939,6 +2943,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "review.noResultInPatient": "The file has no result for the patient here (./.); only a relative has this variant.",
+    "review.textNotCounted": "The text for the report names {codes}, but this does not count for the class. Write the draft again or correct the text.",
+    "review.textNotCountedAsk": "Approve with this text anyway?",
+    "review.criteriaLocked": "The class is approved, so the criteria cannot be changed now. To correct them, open the variant again under Decision.",
     "review.adviceFailed": "SIRALOOM could not calculate all of its suggestions for this variant. Something can be missing here; decide without them and tell your administrator.",
     "review.othersFailed": "Other patients with this variant could not be looked up. Search for them yourself and tell your administrator.",
     "draft.unclear": "The patient's genotype for the variant {v} is not clear.",
@@ -5648,6 +5656,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "review.noResultInPatient": "لا يحتوي الملف على نتيجة للمريض هنا (./.)؛ المتغير موجود لدى قريب فقط.",
+    "review.textNotCounted": "يذكر نص التقرير {codes}، لكنه غير محتسب في التصنيف. اكتب المسودة من جديد أو صحّح النص.",
+    "review.textNotCountedAsk": "هل تعتمد مع هذا النص رغم ذلك؟",
+    "review.criteriaLocked": "التصنيف معتمد، لذا لا يمكن تغيير المعايير الآن. لتصحيحها أعد فتح المتغير في خطوة القرار.",
     "review.adviceFailed": "تعذر على SIRALOOM حساب كل اقتراحاته لهذا المتغير. قد ينقص شيء هنا؛ قرر من دونها وأخبر المسؤول لديكم.",
     "review.othersFailed": "تعذر البحث عن مرضى آخرين لديهم هذا المتغير. ابحث عنهم بنفسك وأخبر المسؤول لديكم.",
     "draft.unclear": "النمط الجيني للمريض عند المتغير {v} غير واضح.",

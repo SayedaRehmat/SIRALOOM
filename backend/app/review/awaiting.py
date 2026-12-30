@@ -142,6 +142,11 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     wanted = [vid for vid, _, _ in shown] + [row.variant_id for row in aside]
     variants = {v.id: v for v in db.scalars(select(Variant).where(Variant.id.in_(wanted)))} if wanted else {}
 
+    from backend.app.domain.sample_call import get_analysis_sample_calls
+
+    # In a family file the caller can leave the patient without a result (./.) where only a relative has the variant.
+    calls = get_analysis_sample_calls(db, analysis_id, [vid for vid, _, _ in shown]) if shown else {}
+
     def described(vid):
         return described_variant(variants[vid], fields.get(vid, {}))
 
@@ -155,7 +160,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
         second_fault = {}
     return {
         "total": len(ranked),
-        "items": [{**described(vid), "suggested_class": suggestion, "known_in_clinvar": state["needs_own_decision"].get(vid) == "CLINVAR", "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"], "closes_alone": state["needs_own_decision"].get(vid) == "CLINVAR", "set_aside_before": before.get(vid), "second_fault": second_fault.get(vid, []),
+        "items": [{**described(vid), "suggested_class": suggestion, "known_in_clinvar": state["needs_own_decision"].get(vid) == "CLINVAR", "no_result_in_patient": str((calls.get(vid) or {}).get("zygosity") or "").upper() == "NO_CALL", "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"], "closes_alone": state["needs_own_decision"].get(vid) == "CLINVAR", "set_aside_before": before.get(vid), "second_fault": second_fault.get(vid, []),
                    "criteria": [{"criterion": c["criterion"], "strength": c["strength"]} for c in rows]}
                   for vid, suggestion, rows in shown if vid in variants],
         "open_total": len(state["open"]), "can_set_aside_total": len(state["can_set_aside"]),

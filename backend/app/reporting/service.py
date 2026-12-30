@@ -1252,8 +1252,7 @@ def _html_document(content: dict[str, Any]) -> str:
         tx = html.escape(str(finding.get("transcript") or "-"))
         transcript_selection = finding.get("transcript_selection") or {}
         transcript_selection_status = html.escape(
-            {"SELECTED_MANE_SELECT": "MANE Select", "SELECTED_MANE_PLUS_CLINICAL": "MANE Plus Clinical"}.get(
-                str(transcript_selection.get("status") or ""), _humanize(transcript_selection.get("status")) or "Not reported")
+            _transcript_choice(str(transcript_selection.get("status") or "")) if not full else _humanize(transcript_selection.get("status")) or "Not reported"
         )
         hgvs = finding.get("hgvs") or {}
         # Laboratories report the MANE Select RefSeq form (NM_) when available; the
@@ -1269,7 +1268,7 @@ def _html_document(content: dict[str, Any]) -> str:
         applied_ids = {str(x).upper() for x in (finding.get("acmg_applied_criteria") or [])}
         criterion_rows = _criterion_rows(criteria, applied_ids)
         not_used_html = ""
-        if applied_ids and not full:
+        if not full:
             criterion_rows, not_used_html = _applied_criteria(criteria, applied_ids)
         zygosity_text = html.escape(_zygosity_and_origin(finding))
         conditions_text = html.escape(_conditions_text(finding.get("conditions") or []))
@@ -1483,7 +1482,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 .finding {{ border-top:2px solid #94605A; padding-top:4mm; margin-top:7mm; }} .finding h2 {{ margin-top:0; }}
 h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 .small {{ color:#80695E; font-size:8.5pt; }}
-.footer {{ margin-top:8mm; padding-top:4mm; border-top:1px solid #D8CABC; }}
+.footer {{ margin-top:5mm; padding-top:3mm; border-top:1px solid #D8CABC; break-before:avoid; break-inside:avoid; }}
 </style>
 </head>
 <body>
@@ -1703,15 +1702,26 @@ def _criterion_rows(criteria: list[dict], applied_ids: set[str]) -> str:
 CLASSIFICATION_REFERENCE = "Richards S, et al. Standards and guidelines for the interpretation of sequence variants (ACMG/AMP). Genet Med. 2015;17:405-424."
 
 
+def _transcript_choice(status: str) -> str:
+    """The reader needs the kind of transcript; how VEP and SIRALOOM settled between several is in the analytical report."""
+    for kind, name in (("MANE_SELECT", "MANE Select"), ("MANE_PLUS_CLINICAL", "MANE Plus Clinical"), ("CANONICAL", "Ensembl canonical")):
+        if status.startswith("SELECTED_" + kind):
+            return name
+    return _humanize(status) or "Not reported"
+
+
 def _applied_criteria(criteria: list[dict], applied_ids: set[str]) -> tuple[str, str]:
     """The clinical report explains the criteria that made the class; the others are named in one line each."""
+    counted = applied_ids
+    if not applied_ids:       # the reviewer chose the class: the criteria that the reviewer accepted are the ones to explain
+        applied_ids = {str(c.get("criterion") or "").upper() for c in criteria if str(c.get("state") or "").upper() in {"ACCEPTED", "MODIFIED"}}
     codes: dict[str, list[str]] = {"Evaluated and not met:": [], "Not evaluated:": []}
     for item in criteria:
         code = str(item.get("criterion") or "").upper()
         if code and code not in applied_ids:
             open_one = str(item.get("state") or "").upper() in {"REQUIRES_REVIEW", "INSUFFICIENT_EVIDENCE", ""}
             codes["Not evaluated:" if open_one else "Evaluated and not met:"].append(code)
-    rows = "".join(_criterion_row(c, applied_ids) for c in criteria if str(c.get("criterion") or "").upper() in applied_ids)
+    rows = "".join(_criterion_row(c, counted) for c in criteria if str(c.get("criterion") or "").upper() in applied_ids)
     return rows, "".join(f"<p class='small'><strong>{name}</strong> <span>{html.escape(', '.join(listed))}</span></p>" for name, listed in codes.items() if listed)
 
 

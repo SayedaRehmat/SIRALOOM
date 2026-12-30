@@ -30,3 +30,9 @@ export function draftText(f: DraftFacts, t: (key: TranslationKey) => string, lab
   if (f.class) out.push(put("class", { c: label(f.class) }));
   return out.join(" ");
 }
+
+/** Criteria that the printed text names but that do not count for the class, for example rejected after the text was written. */
+export function criteriaNotCounted(text: string, counted: string[]): string[] {
+  const named = text.match(/\b(?:PVS1|PS[1-4]|PM[1-6]|PP[1-5]|BA1|BS[1-4]|BP[1-7])\b/g) ?? [];
+  return [...new Set(named)].filter(code => !counted.includes(code));
+}

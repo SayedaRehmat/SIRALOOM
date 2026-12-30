@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { draftText } from "./draft-text.ts";
+import { criteriaNotCounted, draftText } from "./draft-text.ts";
 import { messages } from "./messages.ts";
 
 const facts = { gene: "ASXL1", coding_change: "c.1210C>T", protein_change: "p.Arg404Ter", copies: 1, effect: "stop_gained", frequency: 0.0000261,
@@ -22,4 +22,9 @@ test("what is not known is not written", () => {
   assert.match(en({ gene: "G", population_status: "NOT_COVERED" }), /did not read/);
   assert.match(en({ gene: "G", copies: null, unclear: true }), /not clear/);
   assert.match(en({ gene: "G", frequency: 0.01, frequency_of_all: true }), /frequency in gnomAD is 0.01/);
+});
+
+test("criteria in the printed text that do not count are named", () => {
+  assert.deepEqual(criteriaNotCounted("ACMG/AMP criteria: PM2 (Supporting), PM6 (Supporting), PS2 (Moderate). PM6 again.", ["PM2", "PS2"]), ["PM6"]);
+  assert.deepEqual(criteriaNotCounted("No codes here", []), []);
 });

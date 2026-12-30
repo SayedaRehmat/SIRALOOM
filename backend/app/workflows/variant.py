@@ -19,7 +19,7 @@ from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -1530,11 +1530,17 @@ def _persist_canonical_variants(db: Session, batch: list, reference_build: str) 
             }
     if by_key:
         if db.get_bind().dialect.name == "postgresql":
-            from sqlalchemy.dialects.postgresql import insert as pg_insert
-
-            now = _now()
-            db.execute(pg_insert(Variant).values([{**row, "created_at": now} for row in by_key.values()])
-                       .on_conflict_do_nothing())
+            # Columns as arrays: a VALUES list with a parameter for every field was written anew for every partition, and a
+            # new whole genome waited half an hour for it, without a step that showed any progress.
+            rows = list(by_key.values())
+            column = lambda name: [row[name] for row in rows]  # noqa: E731
+            db.execute(text(
+                "INSERT INTO variants (id, genome_build, chromosome, position, reference, alternate, normalization_status, canonical_key, identifiers, created_at) "
+                "SELECT i, g, c, p, r, a, n, k, j::json, :now FROM unnest(CAST(:i AS uuid[]), CAST(:g AS text[]), CAST(:c AS text[]), CAST(:p AS bigint[]), "
+                "CAST(:r AS text[]), CAST(:a AS text[]), CAST(:n AS text[]), CAST(:k AS text[]), CAST(:j AS text[])) AS t(i, g, c, p, r, a, n, k, j) "
+                "ON CONFLICT DO NOTHING"),
+                {"now": _now(), "i": column("id"), "g": column("genome_build"), "c": column("chromosome"), "p": column("position"), "r": column("reference"),
+                 "a": column("alternate"), "n": column("normalization_status"), "k": column("canonical_key"), "j": [json.dumps(row["identifiers"]) for row in rows]})
             missing = list(by_key)
             for chunk_start in range(0, len(missing), 1000):
                 chunk = missing[chunk_start:chunk_start + 1000]
