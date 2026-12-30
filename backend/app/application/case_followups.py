@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from backend.app.infrastructure.db.one_at_a_time import wait_for_turn
+from backend.app.platform.workflows import SMALL_VARIANT_WORKFLOW, recorded_workflow
 
 logger = logging.getLogger(__name__)
 FINISHED = {"REQUIRES_REVIEW", "SUCCEEDED", "COMPLETED"}
@@ -38,6 +39,8 @@ def family_results_pending(db, analysis_id: UUID) -> bool:
     analysis = db.get(Analysis, analysis_id)
     if analysis is None or str(analysis.status) not in FINISHED or not linked_relatives(db, analysis.case_id):
         return False
+    if recorded_workflow(getattr(analysis, "workflow_id", None)) is not SMALL_VARIANT_WORKFLOW:
+        return False   # the relatives' genotypes are read for small variants only
     if family_import_state(db, analysis_id)["status"] != "NOT_RUN":
         return False
     return db.scalar(select(SegregationObservation.id).where(SegregationObservation.analysis_id == analysis_id,
@@ -79,17 +82,21 @@ def start_followups(db, analysis_id: UUID, *, family_task, prioritisation_task, 
     if analysis is None or str(analysis.status) not in FINISHED:
         return []
     started: list[str] = []
+    workflow = recorded_workflow(analysis.workflow_id)
+    small = workflow is SMALL_VARIANT_WORKFLOW     # only this one has the normalized file that relatives and ranking are read from
     # This runs each time the workflow goes on (after review, after reportability). What is already there is not read again:
     # rewriting it would change the source data of a draft report. A relative added later is imported by the Family page.
     imported = db.scalar(select(SegregationObservation.id).where(SegregationObservation.analysis_id == analysis.id,
                                                                  SegregationObservation.source == SOURCE).limit(1))
-    if imported is None and linked_relatives(db, analysis.case_id):
+    if small and imported is None and linked_relatives(db, analysis.case_id):
         family_task.delay(str(analysis.id), None)
         started.append("family_genotypes")
-    if identity_task is not None and not identity_checked(db, analysis.id):  # once: a repeat after review would put the approved QC gate out of date
+    if identity_task is not None and workflow.input_type == "VCF" and not identity_checked(db, analysis.id):  # once: a repeat after review would put the approved QC gate out of date
         # A swapped sample must be noticed without anyone remembering to press a button.
         identity_task.delay(str(analysis.id), only_if_missing=True)
         started.append("sample_identity")
+    if not small:
+        return started
     already = db.scalar(select(PhenotypePrioritisationRun.id).where(PhenotypePrioritisationRun.analysis_id == analysis.id).limit(1))
     if already is None and analysis.created_by is not None:
         case = db.get(Case, analysis.case_id)

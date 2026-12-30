@@ -77,6 +77,8 @@ class ReportCreate(BaseModel):
     include_full_evidence: bool = False
     # The laboratory's own interpretation and recommendations for this report, printed as written.
     comment: str | None = Field(default=None, max_length=8000)
+    # Further analyses of the same case, of another kind, that this report includes.
+    joined_analysis_ids: list[UUID] = Field(default_factory=list, max_length=10)
 
 class ReportabilityDecisionRequest(BaseModel):
     disposition: Literal["REPORT", "DO_NOT_REPORT", "REVIEW"]

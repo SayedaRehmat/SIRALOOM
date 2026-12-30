@@ -20,8 +20,10 @@ from backend.app.domain.resource_capabilities import (
     CLINICAL_DATABASE,
     COMPUTATIONAL_PREDICTOR,
     DISEASE_PHENOTYPE_ASSOCIATION,
+    DOSAGE_SENSITIVITY,
     FUNCTIONAL_EVIDENCE,
     GENE_DISEASE,
+    GENE_MODEL,
     GENE_PANEL,
     INTERNAL_LAB_EVIDENCE,
     LITERATURE_VARIANT_DATABASE,
@@ -31,6 +33,8 @@ from backend.app.domain.resource_capabilities import (
     POPULATION_SECONDARY,
     REFERENCE_PACKAGE,
     SPLICING_PREDICTOR,
+    MITOCHONDRIAL_POPULATION,
+    STRUCTURAL_POPULATION,
 )
 
 
@@ -67,7 +71,7 @@ WORKFLOW_STAGE_CONTRACTS: Final[tuple[WorkflowStageContract, ...]] = (
     WorkflowStageContract(
         "annotate", 3,
         "Produce consequence, transcript and HGVS annotation.",
-        (ANNOTATION_ENGINE,), (),
+        (ANNOTATION_ENGINE,), (GENE_MODEL,),
         ("normalized_variant", "reference_package"),
         ("gene", "transcript", "consequence", "hgvs"),
         False, False,
@@ -75,7 +79,7 @@ WORKFLOW_STAGE_CONTRACTS: Final[tuple[WorkflowStageContract, ...]] = (
     WorkflowStageContract(
         "population", 4,
         "Acquire population allele-frequency/count evidence with population context.",
-        (POPULATION,), (POPULATION_SECONDARY,),
+        (POPULATION,), (POPULATION_SECONDARY, STRUCTURAL_POPULATION, MITOCHONDRIAL_POPULATION),
         ("normalized_variant",),
         ("population_evidence",),
         False, False,
@@ -97,6 +101,7 @@ WORKFLOW_STAGE_CONTRACTS: Final[tuple[WorkflowStageContract, ...]] = (
             LITERATURE_PROVIDER,
             INTERNAL_LAB_EVIDENCE,
             LITERATURE_VARIANT_DATABASE,
+            DOSAGE_SENSITIVITY,
         ),
         ("normalized_variant", "annotation", "population", "case_context"),
         ("evidence_records", "evidence_gaps", "evidence_provenance"),

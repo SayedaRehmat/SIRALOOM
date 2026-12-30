@@ -19,6 +19,19 @@ active member, each limited to what their role allows. Value: {"mode": "ASSIGNED
 PHENOTYPE_RANKING: which gene-phenotype knowledge Exomiser compares with the patient. ALL_SPECIES (the default, also
 Exomiser's own default): human, mouse, fish and protein neighbors. Value: {"mode": "ALL_SPECIES" | "HUMAN_ONLY"}
 
+CNV_INTERPRETATION: whether copy-number variants are interpreted. Off until the laboratory has validated it for its own
+caller and samples. Value: {"enabled": true | false, "validation": "where the validation is documented"}
+
+MITOCHONDRIAL_INTERPRETATION: the same for mitochondrial variants, with the lowest level of heteroplasmy the laboratory has
+validated. Value: {"enabled": true | false, "validation": "...", "minimum_level": 0.10}
+
+GENE_COPY_INTERPRETATION: the same for results of duplicated genes (SMN1, alpha-globin, CYP21A2, GBA1, PMS2).
+REPEAT_EXPANSION_INTERPRETATION: the same for repeat expansions.
+REARRANGEMENT_INTERPRETATION: the same for inversions, translocations and insertions.
+CHROMOSOME_NUMBER_INTERPRETATION: the same for missing and additional chromosomes, with the smallest share of changed
+cells the laboratory validated. Value: {"enabled": true | false, "validation": "...", "smallest_share": 0.20}
+PHARMACOGENOMIC_INTERPRETATION: the same for genes that change the effect of medicines.
+
 REVIEW_INDEPENDENCE: whether a second person must approve what another prepared (four-eyes review,
 as CAP/ISO 15189 laboratories usually require for clinical reporting). Value:
 
@@ -93,6 +106,13 @@ from sqlalchemy import select
 CALLER_PIPELINES = "CALLER_PIPELINES"
 CANDIDATE_SCOPE = "CANDIDATE_SCOPE"
 REVIEW_INDEPENDENCE = "REVIEW_INDEPENDENCE"
+CNV_INTERPRETATION = "CNV_INTERPRETATION"
+MITOCHONDRIAL_INTERPRETATION = "MITOCHONDRIAL_INTERPRETATION"
+GENE_COPY_INTERPRETATION = "GENE_COPY_INTERPRETATION"
+REPEAT_EXPANSION_INTERPRETATION = "REPEAT_EXPANSION_INTERPRETATION"
+REARRANGEMENT_INTERPRETATION = "REARRANGEMENT_INTERPRETATION"
+CHROMOSOME_NUMBER_INTERPRETATION = "CHROMOSOME_NUMBER_INTERPRETATION"
+PHARMACOGENOMIC_INTERPRETATION = "PHARMACOGENOMIC_INTERPRETATION"
 CLINGEN_DISEASE_CONTEXT = "CLINGEN_DISEASE_CONTEXT"
 CLINGEN_DISEASE_CONTEXT_MODES = frozenset({"REQUIRE_CASE_DISEASE", "ASSUME_SPECIFICATION_SCOPE_WHEN_CASE_HAS_NONE"})
 CASE_ACCESS = "CASE_ACCESS"
@@ -110,13 +130,18 @@ RESULT_DELIVERY_FORMATS = frozenset({"HL7V2_ORU", "FHIR_BUNDLE"})
 RESULT_DELIVERY_TRANSPORTS = frozenset({"HTTPS", "MLLP"})
 GENE_LEVEL_CRITERIA_CODES = frozenset({"PP2", "BP1", "BS2", "PM1"})
 BS2_INHERITANCE = frozenset({"AR", "AD"})
+#: Every number a laboratory may set that decides something about a patient, on one page. The registry in
+#: `backend/app/domain/laboratory_limits.py` says which keys those are, what each one means and the range it may take;
+#: this policy holds the values a laboratory has set and the validation behind each one.
+LABORATORY_LIMITS = "LABORATORY_LIMITS"
 READ_LIMITS = "READ_LIMITS"
 SIGN_IN_SECURITY = "SIGN_IN_SECURITY"
 SIGN_IN_DEFAULTS = {"password_at_signing": True, "second_factor_required": False}
 READ_VIEWER = "READ_VIEWER"
-KNOWN_POLICIES = frozenset({READ_VIEWER, READ_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
+KNOWN_POLICIES = frozenset({READ_VIEWER, READ_LIMITS, LABORATORY_LIMITS, SIGN_IN_SECURITY, CALLER_PIPELINES, CANDIDATE_SCOPE, REVIEW_INDEPENDENCE, CLINGEN_DISEASE_CONTEXT,
                             REPORT_LABORATORY_IDENTITY, LOF_DISEASE_MECHANISM, GENE_LEVEL_CRITERIA,
-                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING})
+                            ORDER_TEST_CODES, RESULT_DELIVERY, CASE_ACCESS, PHENOTYPE_RANKING, CNV_INTERPRETATION, MITOCHONDRIAL_INTERPRETATION, GENE_COPY_INTERPRETATION,
+                            REPEAT_EXPANSION_INTERPRETATION, REARRANGEMENT_INTERPRETATION, CHROMOSOME_NUMBER_INTERPRETATION, PHARMACOGENOMIC_INTERPRETATION})
 
 
 class LaboratoryPolicyError(ValueError):
@@ -132,6 +157,12 @@ def active_policy(db, organization_id: UUID, key: str):
     ).order_by(LaboratoryPolicy.version.desc()).limit(1))
 
 
+def workflow_is_active(db, organization_id: UUID, key: str | None) -> bool:
+    """A workflow that needs the laboratory's own validation is off until the director turns it on."""
+    policy = active_policy(db, organization_id, key) if key else None
+    return key is None or (policy is not None and policy.value.get("enabled") is True)
+
+
 def sign_in_security(db, organization_id: UUID) -> dict:
     policy = active_policy(db, organization_id, SIGN_IN_SECURITY)
     return {**SIGN_IN_DEFAULTS, **(policy.value if policy is not None else {})}
@@ -140,6 +171,36 @@ def sign_in_security(db, organization_id: UUID) -> dict:
 def _validate(key: str, value: dict) -> dict:
     if key not in KNOWN_POLICIES:
         raise LaboratoryPolicyError(f"Unknown laboratory policy {key!r}")
+    if key in {CNV_INTERPRETATION, MITOCHONDRIAL_INTERPRETATION, GENE_COPY_INTERPRETATION, REPEAT_EXPANSION_INTERPRETATION, REARRANGEMENT_INTERPRETATION,
+               CHROMOSOME_NUMBER_INTERPRETATION, PHARMACOGENOMIC_INTERPRETATION}:
+        validation = str(value.get("validation") or "").strip()
+        if not isinstance(value.get("enabled"), bool):
+            raise LaboratoryPolicyError(f"{key}.enabled must be true or false")
+        if value["enabled"] and len(validation) < 10:
+            what = {CNV_INTERPRETATION: "copy-number interpretation", MITOCHONDRIAL_INTERPRETATION: "mitochondrial interpretation",
+                    REPEAT_EXPANSION_INTERPRETATION: "repeat expansion interpretation", REARRANGEMENT_INTERPRETATION: "rearrangement interpretation",
+                    CHROMOSOME_NUMBER_INTERPRETATION: "chromosome number interpretation", PHARMACOGENOMIC_INTERPRETATION: "pharmacogenomic interpretation"}.get(
+                key, "duplicated gene interpretation")
+            raise LaboratoryPolicyError(f"Name the laboratory's own validation of {what} before it is turned on")
+        clean = {"enabled": value["enabled"], "validation": validation[:2000]}
+        if value.get("validation_study_id"):
+            # Whether the study exists, belongs to this analysis and supports use needs the database: set_policy checks it.
+            clean["validation_study_id"] = str(value["validation_study_id"])
+        if key == MITOCHONDRIAL_INTERPRETATION:
+            level = value.get("minimum_level", 0.10)
+            if isinstance(level, bool) or not isinstance(level, (int, float)) or not 0.01 <= level <= 0.5:
+                raise LaboratoryPolicyError("The lowest level of heteroplasmy must be between 1% and 50%")
+            clean["minimum_level"] = round(float(level), 4)
+        if key == CHROMOSOME_NUMBER_INTERPRETATION:
+            # ACMG's 2021 technical standard for chromosomal microarray analysis (Shao 2021, PMID 34131312) leaves the limit
+            # for a mixture of cell lines to each laboratory's own validation. SIRALOOM's default is not a validation.
+            share = value.get("smallest_share", 0.20)
+            if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0.01 <= share <= 0.5:
+                raise LaboratoryPolicyError("The smallest share of changed cells must be between 1% and 50%")
+            clean["smallest_share"] = round(float(share), 4)
+        return clean
+    if key == LABORATORY_LIMITS:
+        return _validate_laboratory_limits(value)
     if key == REVIEW_INDEPENDENCE:
         clean = {}
         for field in ("classification_approval", "report_signout"):
@@ -251,12 +312,76 @@ def _validate(key: str, value: dict) -> dict:
     return {"pipelines": clean}
 
 
+def _validate_laboratory_limits(value: dict) -> dict:
+    """The limits a laboratory has set, each with the validation behind it.
+
+    A value outside the registry's range is refused, and so is a limit with no validation named: a number nobody can
+    account for is worse than the default, which at least says it is a default. ACMG's 2021 standard (Rehder 2021,
+    PMID 33927380) asks the laboratory to establish and report these, not merely to type them.
+    """
+    from backend.app.domain.laboratory_limits import BY_KEY
+
+    limits = value.get("limits")
+    if not isinstance(limits, dict) or not limits:
+        raise LaboratoryPolicyError("LABORATORY_LIMITS needs at least one limit")
+    clean: dict[str, dict] = {}
+    for key, entry in limits.items():
+        limit = BY_KEY.get(str(key))
+        if limit is None or limit.set_in != "LIMITS":
+            raise LaboratoryPolicyError(f"{key} is not a limit this page sets")
+        if not isinstance(entry, dict):
+            raise LaboratoryPolicyError(f"{key} needs a value and the validation behind it")
+        try:
+            number = limit.check(entry.get("value"))
+        except ValueError as exc:
+            raise LaboratoryPolicyError(str(exc)) from exc
+        validation = str(entry.get("validation") or "").strip()
+        if len(validation) < 10:
+            raise LaboratoryPolicyError(f"Name the laboratory's own validation of {limit.name.lower()}")
+        clean[limit.key] = {"value": number, "validation": validation[:2000]}
+    return {"limits": clean}
+
+
+def _check_validation_study(db, organization_id: UUID, key: str, clean: dict) -> None:
+    """A setting may name the validation study behind it. If it does, the study must really support what it is named for.
+
+    A laboratory that turns an analysis on and names a study is making a claim an inspector will check: that this
+    document exists, that it is approved, that it is about this analysis, and that its own conclusion supports
+    clinical use. SIRALOOM checks all four here rather than let a signed-looking reference stand for a study that says
+    the opposite. Naming a study stays optional: a laboratory that validated the analysis before it had this page
+    still describes its validation in its own words.
+    """
+    named = clean.get("validation_study_id")
+    if not named:
+        return
+    from uuid import UUID as _UUID
+
+    from backend.app.validation.store import APPROVED, get, supports_use
+
+    try:
+        study_id = _UUID(str(named))
+    except ValueError as exc:
+        raise LaboratoryPolicyError("The validation study named here is not a study identifier") from exc
+    row = get(db, organization_id=organization_id, study_id=study_id)
+    if row is None:
+        raise LaboratoryPolicyError("The validation study named here was not found in this laboratory")
+    if row.lane != key:
+        raise LaboratoryPolicyError("That validation study is about another analysis")
+    if row.status != APPROVED:
+        raise LaboratoryPolicyError("That validation study is not approved. The laboratory director approves the "
+                                    "study first, then turns the analysis on.")
+    if clean.get("enabled") and not supports_use(row):
+        raise LaboratoryPolicyError("That validation study concludes that clinical use is not supported, so it cannot "
+                                    "be the validation for turning this analysis on")
+
+
 def set_policy(db, *, organization_id: UUID, key: str, value: dict, sop_reference: str, reason: str, actor_id: UUID):
     from backend.app.infrastructure.db.models import LaboratoryPolicy
 
     if not sop_reference.strip() or len(reason.strip()) < 10:
         raise LaboratoryPolicyError("An SOP reference and a reason are required")
     clean = _validate(key, value)
+    _check_validation_study(db, organization_id, key, clean)
     current = active_policy(db, organization_id, key)
     version = 1
     if current is not None:

@@ -48,7 +48,7 @@ from backend.app.infrastructure.artifacts.compensation import (
 )
 from backend.app.infrastructure.artifacts.firebase_store import FirebaseArtifactStore
 from backend.app.infrastructure.audit.service import AuditService
-from backend.app.infrastructure.db.models import Analysis, Artifact, Case, CaseExport, Report, Variant
+from backend.app.infrastructure.db.models import Analysis, Artifact, Case, CaseExport, Report, ReportAnalysis, Variant
 from backend.app.infrastructure.db.session import get_db
 from backend.app.reporting.finalization import ReportFinalizationError, finalize_report
 from backend.app.reporting.reportability import (
@@ -56,9 +56,19 @@ from backend.app.reporting.reportability import (
     finalize_reportability,
     is_current_approved_reportability_decision,
 )
+from backend.app.reporting.joined import (
+    JoinedReportError,
+    check_joinable,
+    covers,
+    joined_ids,
+    lock_analyses,
+    lost_with_replacement,
+    replacement_refused,
+)
 from backend.app.reporting.service import (
     build_report_content,
     final_report_eligibility,
+    joined_report_errors,
     render_pdf,
 )
 
@@ -68,7 +78,7 @@ router = APIRouter(tags=["reports"])
 def name_variants(db: Session, errors: list[str]) -> list[str]:
     """The same reasons with the position of the variant instead of its internal number."""
     found = {UUID(value) for error in errors for value in re.findall(r"Variant ([0-9a-f-]{36})", error)}
-    names = {str(v.id): f"{v.chromosome}:{v.position} {v.reference}>{v.alternate}"
+    names = {str(v.id): _place(v)
              for v in db.scalars(select(Variant).where(Variant.id.in_(found)))} if found else {}
     named = [re.sub(r"(?<=Variant )[0-9a-f-]{36}", lambda m: names.get(m.group(), m.group()), error) for error in errors]
     return [f"{error} (Review tab, Confirmation)" if "confirmation" in error else error for error in named]
@@ -102,10 +112,23 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
     # Decision and evidence writers serialize on Analysis. Lock it before
     # checking eligibility or reading report inputs so the draft is one stable
     # analysis snapshot, rather than a mixture of concurrent reviewer writes.
+    further = list(dict.fromkeys(payload.joined_analysis_ids))
+    for other_id in further:
+        get_accessible_analysis(other_id, db, principal, "write")
+    try:
+        locked = lock_analyses(db, [analysis_id, *further]) if further else {}
+    except JoinedReportError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    joined = [locked[other_id] for other_id in further]
     analysis = db.get(Analysis, analysis_id, with_for_update=True)
     if analysis is None:
         raise HTTPException(status_code=404, detail="Analysis not found")
     db.refresh(analysis, with_for_update=True)
+    if joined:
+        try:
+            check_joinable(analysis, joined)
+        except JoinedReportError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     # Report version allocation and case-level source data are case-scoped.
     # Follow the sign-out lock order: Analysis, then Case.
@@ -115,10 +138,17 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
     db.refresh(case, with_for_update=True)
     require_case_permission(case, principal, db, "write")
 
-    eligible, errors = final_report_eligibility(
+    signed = db.scalar(select(Report).where(
+        Report.case_id == case.id, Report.report_type == payload.report_type, Report.status == "FINAL",
+    ).order_by(Report.report_version.desc()).limit(1))
+    lost = lost_with_replacement(db, signed, [analysis, *joined])
+    if lost:
+        raise HTTPException(status_code=409, detail=replacement_refused(lost))
+    _, errors = final_report_eligibility(
         db, analysis_id=analysis.id, report_type=payload.report_type
     )
-    if not eligible:
+    errors = [*errors, *joined_report_errors(db, joined, payload.report_type)]
+    if errors:
         raise HTTPException(status_code=409, detail="The report cannot be made yet: " + "; ".join(name_variants(db, errors)))
 
     try:
@@ -128,6 +158,7 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
             payload.language,
             report_type=payload.report_type,
             include_full_evidence=payload.include_full_evidence,
+            joined=joined,
         )
     except ValueError as exc:   # the reason is written for the person, not for a log
         raise HTTPException(status_code=409, detail=f"The report cannot be made yet: {exc}") from exc
@@ -163,6 +194,8 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
     )
     db.add(report)
     db.flush()
+    for other in joined:
+        db.add(ReportAnalysis(report_id=report.id, analysis_id=other.id))
 
     draft_artifact_id = uuid5(
         NAMESPACE_URL,
@@ -214,8 +247,15 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
             subject_id=str(report.id),
             operation="CREATE",
             output_artifacts=[{"artifact_id": str(artifact.id), "sha256": artifact.sha256}],
-            payload={"draft": True, "reportability_final": True},
+            payload={"draft": True, "reportability_final": True,
+                     **({"joined_analysis_ids": [str(other.id) for other in joined]} if joined else {})},
         )
+        for other in joined:
+            AuditService(db).record(
+                event_type="REPORT_GENERATED", case_id=analysis.case_id, analysis_id=other.id, actor_type="HUMAN",
+                actor_id=str(principal.user_id), subject_type="REPORT", subject_id=str(report.id), operation="CREATE",
+                payload={"draft": True, "report_of_analysis_id": str(analysis.id)},
+            )
     except Exception:
         # put_file may already have written external bytes. An audit-flush
         # failure aborts the report transaction, so remove those bytes only
@@ -238,7 +278,7 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
 @router.get("/analyses/{analysis_id}/reports")
 def list_reports(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     analysis = get_accessible_analysis(analysis_id, db, principal)
-    rows = list(db.scalars(select(Report).where(Report.analysis_id == analysis.id).order_by(Report.report_version.desc())))
+    rows = list(db.scalars(select(Report).where(covers(analysis.id)).order_by(Report.report_version.desc())))
     if any(row.case_id != analysis.case_id for row in rows):
         raise HTTPException(
             status_code=409,
@@ -255,7 +295,7 @@ def list_reports(analysis_id: UUID, db: Session = Depends(get_db), principal: Pr
                 status_code=409,
                 detail="Final or superseded report is missing a valid linked signed artifact",
             )
-    return {"analysis_id": str(analysis_id), "items": [{"report_id": str(r.id), "case_id": str(r.case_id), "version": r.report_version, "status": r.status, "language": r.language, "report_type": r.report_type, "artifact_id": str(r.artifact_id) if r.artifact_id else None, "signed_artifact_id": str(r.signed_artifact_id) if r.signed_artifact_id else None, "signed_sha256": r.signed_sha256, "signout_reason": r.signout_reason, "approved_by": str(r.approved_by) if r.approved_by else None, "approved_at": r.approved_at.isoformat() if r.approved_at else None, "supersedes_report_id": str(r.supersedes_report_id) if r.supersedes_report_id else None, "created_at": r.created_at.isoformat() if r.created_at else None} for r in rows]}
+    return {"analysis_id": str(analysis_id), "items": [{"report_id": str(r.id), "analysis_id": str(r.analysis_id), "joined_analysis_ids": [str(i) for i in joined_ids(r.content_json)], "case_id": str(r.case_id), "version": r.report_version, "status": r.status, "language": r.language, "report_type": r.report_type, "artifact_id": str(r.artifact_id) if r.artifact_id else None, "signed_artifact_id": str(r.signed_artifact_id) if r.signed_artifact_id else None, "signed_sha256": r.signed_sha256, "signout_reason": r.signout_reason, "approved_by": str(r.approved_by) if r.approved_by else None, "approved_at": r.approved_at.isoformat() if r.approved_at else None, "supersedes_report_id": str(r.supersedes_report_id) if r.supersedes_report_id else None, "created_at": r.created_at.isoformat() if r.created_at else None} for r in rows]}
 
 @router.get("/reports/{report_id}")
 def get_report(report_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
@@ -277,6 +317,19 @@ def report_fhir(report_id: UUID, db: Session = Depends(get_db), principal: Princ
                             subject_id=str(report.id), operation="EXPORT", reason="FHIR export of the signed report")
     db.commit()
     return bundle
+
+
+def _resume_joined(db: Session, report: Report) -> None:
+    """Close the further analyses of a signed report. The signature is already stored; signing again repeats this."""
+    for analysis_id in joined_ids(report.content_json):
+        other = db.get(Analysis, analysis_id)
+        if other is None or other.status != AnalysisStatus.REQUIRES_REVIEW:
+            continue
+        try:
+            resume_analysis(db, analysis_id)
+        except ValueError as exc:
+            db.rollback()
+            raise HTTPException(status_code=409, detail=f"The report is signed. A further analysis was not closed: {exc}") from exc
 
 
 @router.post("/reports/{report_id}/finalize")
@@ -301,6 +354,7 @@ def finalize(report_id: UUID, payload: ReportSignoutRequest, db: Session = Depen
             except ValueError as exc:
                 db.rollback()
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _resume_joined(db, report)
         return {
             "report_id": str(report.id),
             "version": report.report_version,
@@ -376,6 +430,7 @@ def finalize(report_id: UUID, payload: ReportSignoutRequest, db: Session = Depen
             if signed_artifact is None:
                 raise ReportFinalizationError("Final report signed artifact metadata is missing")
             commit_with_artifact_compensation(db, store, signed_artifact)
+        _resume_joined(db, r)
         return {"report_id":str(r.id),"version":r.report_version,"status":r.status,"approved_by":str(r.approved_by),"approved_at":r.approved_at.isoformat() if r.approved_at else None,"supersedes_report_id":str(r.supersedes_report_id) if r.supersedes_report_id else None,"workflow_resume_queued":resume_queued}
     except ReportFinalizationError as exc:
         compensate_uncommitted_artifact(db, store, signed_artifact_id, signed_uri)
@@ -395,6 +450,12 @@ def evaluate_reportability(analysis_id: UUID, db: Session = Depends(get_db), pri
     db.commit()
     return {"analysis_id": str(analysis_id), "created": len(decisions), "decisions": [{"decision_id": str(d.id), "variant_id": str(d.variant_id), "classification_id": str(d.classification_id), "version": d.version, "status": d.status, "disposition": d.disposition, "reasons": d.reasons} for d in decisions]}
 
+def _place(variant) -> str:
+    if variant.end_position is not None:   # a variant that covers a stretch is named with its end
+        return f"{variant.chromosome}:{variant.position}-{variant.end_position} {variant.alternate}"
+    return f"{variant.chromosome}:{variant.position} {variant.reference}>{variant.alternate}"
+
+
 def _variant_summary(db: Session, analysis_id: UUID, variant_id: UUID, classification_id: UUID | None) -> dict:
     """Gene, HGVS and classification for display, so reviewers never decide on bare identifiers."""
     from backend.app.infrastructure.db.models import Annotation, Classification, Variant
@@ -408,7 +469,7 @@ def _variant_summary(db: Session, analysis_id: UUID, variant_id: UUID, classific
         "gene": (normalized.get("gene") or {}).get("symbol"),
         "hgvs_c": hgvs.get("c"), "hgvs_p": hgvs.get("p"),
         "consequence": normalized.get("effect"),
-        "position": f"{variant.chromosome}:{variant.position} {variant.reference}>{variant.alternate}" if variant else None,
+        "position": _place(variant) if variant else None,
         "classification": getattr(classification, "result", None),
     }
 

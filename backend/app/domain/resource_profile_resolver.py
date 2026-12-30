@@ -36,6 +36,9 @@ from backend.app.infrastructure.db.models import (
 CAPABILITY_NAMES = {
     "REFERENCE_PACKAGE": "reference genome", "ANNOTATION_ENGINE": "annotation (VEP)", "POPULATION": "population frequencies (gnomAD)",
     "CLINICAL_DATABASE": "ClinVar", "PHENOTYPE_ONTOLOGY": "Human Phenotype Ontology", "ACMG_SPECIFICATION": "ACMG rules",
+    "GENE_MODEL": "gene list (MANE)", "DOSAGE_SENSITIVITY": "ClinGen dosage sensitivity",
+    "STRUCTURAL_POPULATION": "population frequencies of copy-number variants (gnomAD-SV)",
+    "MITOCHONDRIAL_POPULATION": "population frequencies of mitochondrial variants (gnomAD)",
 }
 
 

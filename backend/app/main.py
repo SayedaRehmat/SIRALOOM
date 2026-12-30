@@ -10,7 +10,7 @@ from backend.app.api.storable_text import StorableTextMiddleware
 from backend.app.auth.principal import get_current_principal
 from backend.app.api.v1 import (
     cases_router, artifacts_router, analyses_router, variants_router,
-    populations_router, review_router, reports_router, audit_router,
+    populations_router, cnv_router, mito_router, gene_copies_router, repeats_router, rearrangements_router, chromosomes_router, pharmacogenomics_router, review_router, reports_router, audit_router,
     health_router, evidence_router, acmg_router,
     auth_router, resources_router, storage_router, workflow_router, ploidy_router,
 )
@@ -20,6 +20,7 @@ from backend.app.api.v1.evidence_context import router as evidence_context_route
 from backend.app.api.v1.literature import router as literature_router
 from backend.app.api.v1.clingen import router as clingen_router
 from backend.app.api.v1.laboratory_policies import router as laboratory_policies_router
+from backend.app.api.v1.validation import router as validation_router
 from backend.app.api.v1.integration import admin_router as integration_admin_router
 from backend.app.api.v1.integration import machine_router as integration_machine_router
 from backend.app.api.v1.large_intake import router as large_intake_router
@@ -79,6 +80,13 @@ app.include_router(analyses_router, prefix="/api/v1", dependencies=secured)
 app.include_router(variants_router, prefix="/api/v1", dependencies=secured)
 app.include_router(populations_router, prefix="/api/v1", dependencies=secured)
 app.include_router(review_router, prefix="/api/v1", dependencies=secured)
+app.include_router(cnv_router, prefix="/api/v1", dependencies=secured)
+app.include_router(mito_router, prefix="/api/v1", dependencies=secured)
+app.include_router(gene_copies_router, prefix="/api/v1", dependencies=secured)
+app.include_router(repeats_router, prefix="/api/v1", dependencies=secured)
+app.include_router(pharmacogenomics_router, prefix="/api/v1", dependencies=secured)
+app.include_router(chromosomes_router, prefix="/api/v1", dependencies=secured)
+app.include_router(rearrangements_router, prefix="/api/v1", dependencies=secured)
 app.include_router(reports_router, prefix="/api/v1", dependencies=secured)
 app.include_router(audit_router, prefix="/api/v1", dependencies=secured)
 app.include_router(evidence_router, prefix="/api/v1", dependencies=secured)
@@ -90,6 +98,7 @@ app.include_router(system_router, prefix="/api/v1", dependencies=secured)
 app.include_router(membership_router, prefix="/api/v1")
 app.include_router(clingen_router, prefix="/api/v1", dependencies=secured)
 app.include_router(laboratory_policies_router, prefix="/api/v1", dependencies=secured)
+app.include_router(validation_router, prefix="/api/v1", dependencies=secured)
 app.include_router(integration_admin_router, prefix="/api/v1", dependencies=secured)
 # Machine endpoints authenticate with the laboratory's integration key, not a user session.
 app.include_router(integration_machine_router, prefix="/api/v1")

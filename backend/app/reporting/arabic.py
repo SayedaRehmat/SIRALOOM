@@ -69,6 +69,65 @@ TEXTS = {
     "Variant caller declared in the delivered file:": "برنامج استدعاء المتغيرات المذكور في الملف المسلَّم:",
     "SIRALOOM Germline Variant Interpretation (SNV/INDEL from VCF). The product's analytical scope is fixed to SNV and INDEL; the report records the exact reference, resource, and workflow versions used.":
         "تفسير المتغيرات الوراثية بواسطة SIRALOOM (متغيرات SNV وINDEL من ملف VCF). يقتصر نطاق المنتج على SNV وINDEL؛ ويسجل التقرير الإصدارات الدقيقة للجينوم المرجعي والمصادر وسير العمل.",
+    "SNV and INDEL from VCF. The report records the exact reference, resource, and workflow versions used.":
+        "متغيرات SNV وINDEL من ملف VCF. يسجل التقرير الإصدارات الدقيقة للجينوم المرجعي والمصادر وسير العمل المستخدمة.",
+    "Kind of change:": "نوع التغير:", "Copy-number loss": "فقد في عدد النسخ", "Copy-number gain": "زيادة في عدد النسخ", "Copy number:": "عدد النسخ:",
+    "Protein-coding genes:": "الجينات المشفرة للبروتين:", "Population frequency:": "التكرار في السكان:", "HGVS g.:": "HGVS g.:", "Points": "النقاط",
+    "Meaning": "المعنى", "Sum of points:": "مجموع النقاط:", "No protein-coding gene": "لا يوجد جين مشفر للبروتين",
+    "No population source for copy-number variants was installed": "لم يُثبَّت مصدر لتكرارات تغيرات عدد النسخ في السكان",
+    "No population variant that covers this one was found": "لم يُعثر على تغير سكاني يغطي هذا التغير",
+    "Copy-number losses and gains from VCF. The points of ACMG/ClinGen 2020 (PMID 31690835) for gene content, established dosage sensitivity, number of genes and common population variation were proposed from the data versions listed; points for published cases and for the family were entered by the reviewer, who decided on the class.":
+        "فقد وزيادة في عدد النسخ من ملف VCF. اقتُرحت نقاط ACMG/ClinGen 2020 (PMID 31690835) لمحتوى الجينات والحساسية المثبتة للجرعة وعدد الجينات والتغير الشائع في السكان من إصدارات البيانات المذكورة؛ وأدخل المراجع نقاط الحالات المنشورة والعائلة وقرر التصنيف.",
+    "Copy-number interpretation": "تفسير تغيرات عدد النسخ",
+    "Findings in the same gene": "نتائج في الجين نفسه", "Small variant": "المتغير الصغير", "Copy-number change": "تغير عدد النسخ", "Together": "معًا",
+    "Mitochondrial DNA interpretation": "تفسير DNA الميتوكوندريا",
+    "HGVS m.:": "HGVS m.:",
+    "Protein change:": "تغير البروتين:",
+    "Level of heteroplasmy:": "نسبة تغاير البلازما:",
+    "Measured in:": "قيست في:",
+    "The level can differ between tissues and change with age. A low level in blood does not exclude a high level in muscle or brain.": "قد تختلف النسبة بين الأنسجة وتتغير مع العمر. ولا تستبعد النسبة المنخفضة في الدم نسبة مرتفعة في العضلات أو الدماغ.",
+    "Criteria": "المعايير", "No criterion is met": "لم يتحقق أي معيار",
+    "not stated in the file": "غير مذكورة في الملف",
+    "Small variants of the mitochondrial genome (reference NC_012920.1) from VCF, with the level of heteroplasmy given by the variant caller. The ACMG/AMP criteria for mitochondrial DNA of 2020 (PMID 32906214, ClinGen GN015) for frequency, new stops, shifts of the reading frame and silent changes were proposed from the data versions listed; all other criteria were entered by the reviewer, who decided on the class.": "متغيرات صغيرة في جينوم الميتوكوندريا (المرجع NC_012920.1) من ملف VCF، مع نسبة تغاير البلازما التي ذكرها برنامج استدعاء المتغيرات. اقتُرحت معايير ACMG/AMP الخاصة بـ DNA الميتوكوندريا لعام 2020 (PMID 32906214، ClinGen GN015) للتكرار وكودونات التوقف الجديدة وانزياحات إطار القراءة والتغيرات الصامتة من إصدارات البيانات المذكورة؛ وأدخل المراجع جميع المعايير الأخرى وقرر التصنيف.",
+    "Duplicated gene interpretation": "تفسير الجينات المتكررة",
+    "Duplicated genes": "جينات متكررة",
+    "Method:": "الطريقة:",
+    "Result:": "النتيجة:",
+    "Basis of the class:": "أساس التصنيف:",
+    "Copy numbers and changes of genes that have a near copy in the genome were measured by the method named with the result, not by SIRALOOM. Their meaning was taken from the publications named with each gene. The reviewer decided on the class.": "قيست أعداد النسخ والتغيرات في جينات لها نسخة قريبة في الجينوم بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذ معناها من المنشورات المذكورة مع كل جين. وقرر المراجع التصنيف.",
+    "Repeat expansion interpretation": "تفسير تمدد التكرارات",
+    "Repeat expansions": "تمدد التكرارات",
+    "Repeats": "عدد التكرارات",
+    "Normal length:": "طول طبيعي:",
+    "No reliable result:": "لا نتيجة موثوقة:",
+    "Not in the file, not examined:": "غير موجود في الملف، لم يُفحص:",
+    "Repeat lengths at known disease loci were read from the VCF of the laboratory's repeat caller and compared with the ranges in STRchive (PMID 40140942). The reviewer decided on the class.": "قُرئت أطوال التكرارات في المواضع المرضية المعروفة من ملف VCF لبرنامج التكرارات في المختبر، وقورنت بالنطاقات في STRchive (PMID 40140942). وقرر المراجع التصنيف.",
+    "Rearrangement interpretation": "تفسير إعادة الترتيب",
+    "Inversions, translocations and insertions": "الانقلابات والانتقالات والإدراجات",
+    "Change": "التغير",
+    "No change of this kind is reported.": "لم يُبلَّغ عن أي تغير من هذا النوع.",
+    "Inversions, translocations and insertions were read from the VCF of the laboratory's structural-variant caller. Their ends were compared with the genes of MANE, with ClinGen dosage sensitivity and, when installed, with gnomAD-SV. There is no point system for these changes; the reviewer decided on the class.": "قُرئت الانقلابات والانتقالات والإدراجات من ملف VCF لبرنامج المتغيرات البنيوية في المختبر. وقورنت أطرافها بجينات MANE وبحساسية الجرعة لدى ClinGen وبـ gnomAD-SV إن كان مثبّتًا. لا يوجد نظام نقاط لهذه التغيرات؛ وقرر المراجع التصنيف.",
+    "Chromosome number interpretation": "تفسير عدد الكروموسومات",
+    "Number of chromosomes": "عدد الكروموسومات",
+    "Chromosome": "الكروموسوم",
+    "Mosaic:": "فسيفسائي:",
+    "Only a part of the cells carries this change": "يحمل جزء من الخلايا فقط هذا التغير",
+    "The number of copies of each chromosome was measured by the method named with the result, not by SIRALOOM. Its meaning was taken from the publications named with each chromosome. The reviewer decided on the class.": "قيس عدد نسخ كل كروموسوم بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذ معناه من المنشورات المذكورة مع كل كروموسوم. وقرر المراجع التصنيف.",
+    "Pharmacogenomic interpretation": "تفسير الجينات والأدوية",
+    "Genes and medicines": "الجينات والأدوية",
+    "Medicines with special advice": "أدوية لها نصيحة خاصة",
+    "Medicine": "الدواء",
+    "Advice of CPIC": "نصيحة CPIC (بالإنجليزية)",
+    "Strength": "القوة",
+    "Genes": "الجينات",
+    "No medicine with special advice by the examined genes.": "لا دواء له نصيحة خاصة بحسب الجينات المفحوصة.",
+    "Medicines with the usual advice": "أدوية لها النصيحة المعتادة",
+    "No advice, because a gene has no certain result:": "لا نصيحة، لأن أحد الجينات بلا نتيجة مؤكدة:",
+    "CPIC gives no advice for this result:": "لا يقدم CPIC نصيحة لهذه النتيجة:",
+    "Do not stop or change a medicine without the doctor who prescribed it.": "لا توقف دواءً ولا تغيّره دون الطبيب الذي وصفه.",
+    "The advice is quoted word for word from CPIC, in English. Newer advice may exist at www.clinpgx.org.": "النصيحة منقولة حرفيًا من CPIC بالإنجليزية. وقد توجد نصائح أحدث في www.clinpgx.org.",
+    "The genotypes were determined by the method named with the result, not by SIRALOOM. The function of the alleles, the phenotypes and the advice for medicines were taken unchanged from the CPIC database of the date named with the result.": "حُددت الأنماط الجينية بالطريقة المذكورة مع النتيجة، وليس بواسطة SIRALOOM. وأُخذت وظيفة الأليلات والأنماط الظاهرية ونصائح الأدوية دون تغيير من قاعدة بيانات CPIC بالتاريخ المذكور مع النتيجة.",
+    "Further analyses in this report": "تحاليل أخرى في هذا التقرير", "SNV and indel interpretation": "تفسير متغيرات SNV وindel",
     "Component": "المكوّن", "Resource": "المصدر", "Version": "الإصدار", "Qualification": "التأهيل",
     "ACMG rule specification": "مواصفة قواعد ACMG", "Annotation engine": "برنامج التعليق", "Clinical database": "قاعدة البيانات السريرية",
     "Phenotype ontology": "مصطلحات الأعراض", "Reference package": "الجينوم المرجعي", "Toolchain": "أدوات المعالجة", "Workflow": "سير العمل",
@@ -79,6 +138,11 @@ TEXTS = {
     "This report covers SNV and INDEL findings analyzed by SIRALOOM. CNV, structural variant, mitochondrial, and repeat-expansion findings are outside this product's analytical scope and were not analyzed.":
         "يغطي هذا التقرير متغيرات SNV وINDEL التي حللها SIRALOOM. أما تغيرات عدد النسخ (CNV) والمتغيرات البنيوية ومتغيرات الميتوكوندريا وتمدد التكرارات فهي خارج نطاق المنتج ولم تُحلَّل.",
     "Limitations": "القيود", "Residual risk:": "الخطر المتبقي:",
+    # The validation behind each analysis of this report.
+    "Validation of these analyses": "التحقق من هذه التحاليل", "Validation document": "مستند التحقق",
+    "Approved": "الاعتماد", "What the evidence supports": "ما يدعمه الدليل",
+    "The laboratory holds the validation study named here, with its measured agreement, repeatability and limit of detection. An analysis with no study named here is one this report makes no validation claim for.":
+        "يحتفظ المختبر بدراسة التحقق المسماة هنا، بما قاسته من مطابقة وقابلية للتكرار وحد للكشف. وأي تحليل لا تُسمى له دراسة هنا هو تحليل لا يدّعي هذا التقرير تحققًا له.",
     "A negative result does not exclude a genetic cause for the indication. Variants may be missed in regions of low coverage, in genes or variant classes outside the test scope, or when evidence available at the time of analysis is insufficient to classify them.":
         "لا تستبعد النتيجة السلبية وجود سبب جيني. قد تفوت متغيرات في مناطق منخفضة التغطية، أو في جينات أو أنواع متغيرات خارج نطاق الفحص، أو عندما لا تكفي الأدلة المتاحة وقت التحليل لتصنيفها.",
     "References": "المراجع", "No case-specific references recorded.": "لم تُسجّل مراجع خاصة بالحالة.",
@@ -108,7 +172,7 @@ ORIGINS = {
     "present in the mother; no genotype for the father": "موجود لدى الأم؛ لا يوجد نمط جيني للأب",
     "present in the father; no genotype for the mother": "موجود لدى الأب؛ لا يوجد نمط جيني للأم",
 }
-_ZYGOSITY = {"Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Not recorded": "غير مسجل"}
+_ZYGOSITY = {"Both alleles changed": "الأليلان متغيران", "Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Homoplasmic": "متجانس البلازما", "Heteroplasmic": "متغاير البلازما", "Not recorded": "غير مسجل"}
 _INHERITANCE = {"Autosomal dominant": "وراثة جسمية سائدة", "Autosomal recessive": "وراثة جسمية متنحية", "X-linked": "مرتبط بالكروموسوم X",
                 "Mitochondrial": "وراثة ميتوكوندرية"}
 
@@ -122,6 +186,19 @@ _RECORDS = {
     "symbolic allele(s) written in the same record as an interpreted variant": "أليلات رمزية مكتوبة في السجل نفسه مع متغير مفسَّر",
     "telomere coordinate record(s)": "سجلات عند أطراف الكروموسومات", "record(s) after the end of a chromosome": "سجلات بعد نهاية الكروموسوم",
 }
+
+
+_KINDS = {"SNV": "SNV", "INDEL": "INDEL", "CNV": "تغيرات عدد النسخ", "structural variant": "المتغيرات البنيوية",
+          "mitochondrial": "متغيرات الميتوكوندريا", "repeat-expansion": "تمدد التكرارات", "duplicated gene": "جينات متكررة",
+          "chromosome number": "عدد الكروموسومات", "drug response": "الاستجابة للأدوية"}
+
+
+def _kinds(text: str) -> str:
+    return "، ".join(_KINDS.get(k, k) for k in re.split(r", | and ", text))
+
+
+def _analyses(text: str) -> str:
+    return "، ".join(TEXTS.get(name, name) for name in text.split(", "))
 
 
 def _records(text: str) -> str:
@@ -152,6 +229,7 @@ def _zygosity(match: re.Match) -> str:
 PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (rf"({_CLASS})", lambda m: _class(m[1])),
     (rf"(\S+) — ({_CLASS})", lambda m: f"{m[1]} — {_class(m[2])}"),
+    (rf"(Chromosomes? .+?) — ({_CLASS})", lambda m: f"{translate(m[1])} — {_class(m[2])}"),
     (rf"({'|'.join(_ZYGOSITY)})( \([^)]*\))?(?:; ({'|'.join(re.escape(o) for o in ORIGINS)}))?", _zygosity),
     (r"(\d+) reportable variant\(s\); see Findings\.", lambda m: f"عدد المتغيرات المدرجة: {m[1]}؛ انظر النتائج."),
     (rf"— This report replaces report version (\d+)(?:, issued ({_TIME}))?\. Please do not use the earlier version\.",
@@ -161,6 +239,11 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (r"(.+): class changed from (.+) to (.+)",
      lambda m: f"{m[1]}: تغيّر التصنيف من «{_CLASS_WORDS.get(m[2].lower(), m[2])}» إلى «{_CLASS_WORDS.get(m[3].lower(), m[3])}»"),
     (r"(.+): associated condition changed", lambda m: f"{m[1]}: تغيّر المرض المرتبط"),
+    (r"(\S+) \((NM_[\d.]+|ENST[\d.]+)\), (?:exon (\S+) of (\d+)|intron only)", lambda m: f"{m[1]} ({m[2]})، " + (f"الإكسون {m[3]} من {m[4]}" if m[3] else "إنترون فقط")),
+    (r"(\d+): (.+) and (\d+) more", lambda m: f"{m[1]}: {m[2]} و{m[3]} غيرها"),
+    (r"(\S+): (\S+%) of (people|alleles) \((\d+) of (\d+)\)",
+     lambda m: f"{m[1]}: {m[2]} من {'الأشخاص' if m[3] == 'people' else 'الأليلات'} ({m[4]} من {m[5]})"),
+    (r"Analyses included: (.+) \(before: (.+)\)", lambda m: f"التحاليل المشمولة: {_analyses(m[1])} (سابقًا: {_analyses(m[2])})"),
     (r"(.+): version (\S+) \(before: (\S+)\)", lambda m: f"{m[1]}: الإصدار {m[2]} (سابقًا: {m[3]})"),
     (rf"({_TIME})", lambda m: _time(m[1])),
     (r"(.+) \((\S+; )?(Autosomal dominant|Autosomal recessive|X-linked|Mitochondrial)\)", lambda m: f"{m[1]} ({m[2] or ''}{_INHERITANCE[m[3]]})"),
@@ -168,6 +251,9 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (r"(Target|Genome) bases read (\d+)× or more \(%\)",
      lambda m: f"نسبة قواعد {'المنطقة المستهدفة' if m[1] == 'Target' else 'الجينوم'} المقروءة {m[2]}× أو أكثر (%)"),
     (rf"({'|'.join(_GATE)}) · (.+)", lambda m: f"{_GATE[m[1]]} · {m[2]}"),
+    (r"(\S+) \(read depth (\d+)\)", lambda m: f"{m[1]} (عمق القراءة {m[2]})"),
+    (r"(\d+) of (\d+) people in nearly all copies, (\d+) in a part of the copies \(gnomAD\)",
+     lambda m: f"{m[1]} من {m[2]} شخصًا في جميع النسخ تقريبًا، و{m[3]} في جزء من النسخ (gnomAD)"),
     (r"Genes examined \((\d+)\):", lambda m: f"الجينات المفحوصة ({m[1]}):"),
     (r"Laboratory director: (.+)", lambda m: f"مدير المختبر: {m[1]}"),
     (rf"(.*?)Interpretation software: SIRALOOM · Report schema (\S+) · Report version (\d+) · Generated ({_TIME})",
@@ -176,6 +262,65 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
 
 # Sentences that stand one after another in a paragraph.
 SENTENCES = [(re.compile(p), a) for p, a in (
+    (r"Genes and medicines: special advice for (\d+) medicine\(s\): ([^.]+)\.", r"الجينات والأدوية: نصيحة خاصة لعدد \1 من الأدوية: \2."),
+    (r"Genes and medicines: no special advice for a medicine by the examined genes\.", "الجينات والأدوية: لا نصيحة خاصة لأي دواء بحسب الجينات المفحوصة."),
+    (r"At least one gene has no certain result\.", "جين واحد على الأقل بلا نتيجة مؤكدة."),
+    (r"Not examined: (.+)", r"لم يُفحص: \1"),
+    (r"Only the genes named in this result were examined, and only the alleles that the method looks for; a rare allele can be missed and is then taken as normal\.", "فُحصت الجينات المذكورة في هذه النتيجة فقط، والأليلات التي تبحث عنها الطريقة فقط؛ قد يفوت أليل نادر فيُعد طبيعيًا."),
+    (r"The advice depends on genes alone: other medicines \(some block these enzymes\), the kidneys, the liver, age and weight were not taken into account\.", "تعتمد النصيحة على الجينات وحدها: لم تُراعَ الأدوية الأخرى (بعضها يثبط هذه الإنزيمات) ولا الكلى ولا الكبد ولا العمر ولا الوزن."),
+    (r"After a transplant of bone marrow or liver, blood does not show the genes that count\.", "بعد زرع نخاع العظم أو الكبد لا يُظهر الدم الجينات المؤثرة."),
+    (r"(\d+) mobile element\(s\) without a genotype for this sample were not assessed\.", r"لم تُقيَّم \1 من العناصر المتنقلة التي لا نمط جيني لها في هذه العينة."),
+    (r"The file names no mobile elements \(Alu, LINE-1, SVA\)\. The caller may not look for them, so they are not excluded\.", "لا يذكر الملف عناصر متنقلة (Alu وLINE-1 وSVA). ربما لا يبحث عنها برنامج الاستدعاء، لذلك لا تُستبعد."),
+    (r"The number of copies is an average over all cells of the sample\.", "عدد النسخ متوسط لكل خلايا العينة."),
+    (r"Different mixtures of cells can give the same average, and a change in a small part of the cells or only in another tissue is not found\.", "قد تعطي خلائط مختلفة من الخلايا المتوسط نفسه، ولا يُكتشف تغير في جزء صغير من الخلايا أو في نسيج آخر فقط."),
+    (r"Triploidy, translocations and changes of a part of a chromosome are not found by this analysis\.", "لا يكتشف هذا التحليل تثلث الصيغة الصبغية ولا الانتقالات ولا تغيرات جزء من كروموسوم."),
+    (r"(\d+) further result\(s\) about chromosomes are not part of this report\. The laboratory keeps them\.", r"\1 من النتائج الأخرى عن الكروموسومات ليست جزءًا من هذا التقرير. ويحتفظ بها المختبر."),
+    (r"Only the genes named in this result were examined, and only the changes that the method looks for\.", "فُحصت الجينات المذكورة في هذه النتيجة فقط، والتغيرات التي تبحث عنها الطريقة فقط."),
+    (r"Inversions, translocations and insertions often have their ends in repeated DNA, where short reads miss them; a result without a finding does not exclude them\.", "كثيرًا ما تقع أطراف الانقلابات والانتقالات والإدراجات في DNA مكرر لا تلتقطه القراءات القصيرة؛ لذلك لا تستبعدها نتيجة بلا اكتشاف."),
+    (r"Effects on the control of nearby genes, fusions of genes and insertions outside coding exons were not assessed, except mobile elements near a coding exon\.", "لم تُقيَّم الآثار في تنظيم الجينات المجاورة ولا اندماج الجينات ولا الإدراجات خارج الإكسونات المشفرة، باستثناء العناصر المتنقلة القريبة من إكسون مشفر."),
+    (r"(\d+) call\(s\) of the file were examined\.", r"عدد الاستدعاءات المفحوصة من الملف: \1."),
+    (r"(\d+) rearrangement\(s\) that are common in the population were not assessed further\.", r"لم تُقيَّم \1 من إعادات الترتيب الشائعة لدى السكان."),
+    (r"(\d+) rearrangement\(s\) that break no gene were not assessed further\.", r"لم تُقيَّم \1 من إعادات الترتيب التي لا تقطع جينًا."),
+    (r"(\d+) rearrangement\(s\) with only one junction, in genes that ClinGen does not list for a loss of one copy, were not assessed further\.", r"لم تُقيَّم \1 من إعادات الترتيب ذات الوصلة الواحدة في جينات لا يدرجها ClinGen لفقد نسخة واحدة."),
+    (r"(\d+) rearrangement\(s\) outside the selected gene panels were not assessed further\.", r"لم تُقيَّم \1 من إعادات الترتيب خارج لوحات الجينات المختارة."),
+    (r"(\d+) rearrangement\(s\) that the caller marked as unreliable were not assessed\.", r"لم تُقيَّم \1 من إعادات الترتيب التي وسمها برنامج الاستدعاء بأنها غير موثوقة."),
+    (r"(\d+) structural record\(s\) without a second end or of an unknown kind could not be read and were not assessed\.", r"تعذرت قراءة \1 من السجلات البنيوية بلا طرف ثانٍ أو من نوع غير معروف ولم تُقيَّم."),
+    (r"(\d+) pair record\(s\) that can stand for a loss or a gain were not interpreted\.", r"لم تُفسَّر \1 من سجلات الأزواج التي قد تعني فقدًا أو زيادة."),
+    (r"(\d+) record\(s\) of losses or gains were not interpreted here\.", r"لم تُفسَّر هنا \1 من سجلات الفقد أو الزيادة."),
+    (r"Only the loci named in this report were examined\.", "فُحصت المواضع المذكورة في هذا التقرير فقط."),
+    (r"Short reads cannot reach over a long repeat; its length is an estimate and has to be measured by another method\.", "لا تستطيع القراءات القصيرة تغطية تكرار طويل؛ فطوله تقديري ويجب قياسه بطريقة أخرى."),
+    (r"Interruptions of the repeat, methylation and mosaic expansions were not assessed\.", "لم تُقيَّم انقطاعات التكرار ولا المثيلة ولا التمددات الفسيفسائية."),
+    (r"A normal repeat length does not exclude another kind of variant in the same gene\.", "لا يستبعد طول التكرار الطبيعي نوعًا آخر من المتغيرات في الجين نفسه."),
+    (r"(\d+) further locus/loci were examined and are not part of this report\. The laboratory keeps the result\.", r"فُحصت مواضع أخرى (\1) وليست جزءًا من هذا التقرير. يحتفظ المختبر بالنتيجة."),
+    (r"A small variant inside SMN1 is not found by counting copies; about 5% of patients with spinal muscular atrophy have one\.", "لا يُكتشف متغير صغير داخل SMN1 بعدّ النسخ؛ ولدى نحو 5% من مرضى الضمور العضلي الشوكي متغير كهذا."),
+    (r"Two SMN1 copies on one chromosome \(silent carrier\) can look like a normal result\.", "قد تبدو نسختان من SMN1 على كروموسوم واحد (حامل صامت) كنتيجة طبيعية."),
+    (r"Rare deletions of the alpha-globin genes, deletions of their regulatory region and variants that the method does not examine are not excluded\.", "لا تُستبعد عمليات الحذف النادرة في جينات ألفا غلوبين أو في منطقتها التنظيمية أو المتغيرات التي لا تفحصها الطريقة."),
+    (r"Mitochondrial variants below a level of (\S+) were assessed only when ClinVar lists them as disease-causing\.", r"قُيّمت متغيرات الميتوكوندريا التي تقل نسبتها عن \1 فقط عندما يدرجها ClinVar كمسببة للمرض."),
+    (r"(\d+) mitochondrial variant\(s\) that are common in the population were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأنها شائعة في السكان."),
+    (r"(\d+) mitochondrial variant\(s\) outside the genes were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأنها خارج الجينات."),
+    (r"(\d+) mitochondrial variant\(s\) that do not change the protein were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأنها لا تغيّر البروتين."),
+    (r"(\d+) mitochondrial variant\(s\) below this level were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأن نسبتها أقل من هذا الحد."),
+    (r"(\d+) mitochondrial variant\(s\) that the caller marked as doubtful were not assessed further\.", r"لم تُقيَّم \1 من متغيرات الميتوكوندريا لأن برنامج الاستدعاء وسمها بأنها مشكوك فيها."),
+    (r"(\d+) mitochondrial record\(s\) could not be read \(large deletions, or another reference sequence\) and were not assessed\.", r"تعذرت قراءة \1 من سجلات الميتوكوندريا (حذف كبير أو تسلسل مرجعي آخر) ولم تُقيَّم."),
+    (r"SIRALOOM starts from the mitochondrial calls in the VCF\.", r"يبدأ SIRALOOM من استدعاءات الميتوكوندريا في ملف VCF."),
+    (r"Large deletions and duplications of mitochondrial DNA were not analyzed, and mitochondrial disease can also be caused by genes of the cell nucleus\.", r"لم تُحلَّل عمليات الحذف والتضاعف الكبيرة في DNA الميتوكوندريا، وقد تسبب جينات نواة الخلية أيضًا أمراض الميتوكوندريا."),
+    (r"The level applies to the tissue examined; in blood it can be lower than in the affected tissue or not detectable\.", r"تخص النسبة النسيج المفحوص؛ وقد تكون في الدم أقل منها في النسيج المصاب أو غير قابلة للكشف."),
+    (r"At low levels, copies of mitochondrial DNA in the cell nucleus can look like a variant\.", r"عند النسب المنخفضة قد تبدو نسخ DNA الميتوكوندريا الموجودة في نواة الخلية كأنها متغير."),
+    (r"The haplogroup of the patient was not determined\.", r"لم تُحدَّد المجموعة الفردانية للمريض."),
+    (r"(\d+) copy-number call\(s\) that are common in the population were not assessed further\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأنها شائعة في السكان."),
+    (r"(\d+) copy-number call\(s\) without an exon or a region known for dosage effects were not assessed further\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأنها لا تشمل إكسونًا ولا منطقة معروفة بتأثير الجرعة."),
+    (r"(\d+) copy-number call\(s\) outside the selected gene panels were not assessed\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأنها خارج لوحات الجينات المختارة."),
+    (r"(\d+) copy-number call\(s\) that the caller marked as unreliable were not assessed\.", r"لم تُقيَّم \1 من استدعاءات عدد النسخ لأن برنامج الاستدعاء وسمها بأنها غير موثوقة."),
+    (r"(\d+) copy-number record\(s\) could not be read \(no end, or not clear whether loss or gain\) and were not assessed\.", r"تعذرت قراءة \1 من سجلات عدد النسخ (دون نهاية أو غير واضح هل هي فقد أم زيادة) ولم تُقيَّم."),
+    (r"(\d+) structural record\(s\) of other kinds \(for example inversions\) were not interpreted\.", r"لم تُفسَّر \1 من السجلات البنيوية من أنواع أخرى (مثل الانقلابات)."),
+    (r"SIRALOOM starts from the copy-number calls in the VCF and does not detect copy-number changes itself\.", "يبدأ SIRALOOM من استدعاءات عدد النسخ في ملف VCF ولا يكتشف تغيرات عدد النسخ بنفسه."),
+    (r"A change the caller missed or filtered is not in this report\.", "أي تغير فات برنامج الاستدعاء أو استبعده غير موجود في هذا التقرير."),
+    (r"The limits of a call are uncertain, by exome sequencing up to the next examined exon\.", "حدود الاستدعاء غير مؤكدة، وفي تسلسل الإكسوم حتى الإكسون المفحوص التالي."),
+    (r"The place and orientation of an additional copy are not known\.", "موضع النسخة الإضافية واتجاهها غير معروفين."),
+    (r"Balanced rearrangements, mosaic changes and changes in genes that exist more than once in the genome can be missed\.", "قد تفوت إعادات الترتيب المتوازنة والتغيرات الفسيفسائية والتغيرات في جينات توجد أكثر من مرة في الجينوم."),
+    (r"Kinds of variants analyzed for this report: ([^.]+)\.", lambda m: f"أنواع المتغيرات التي حُللت لهذا التقرير: {_kinds(m[1])}."),
+    (r"Not analyzed, which does not mean that they are absent: ([^.]+)\.",
+     lambda m: f"أنواع لم تُحلَّل، ولا يعني ذلك غيابها: {_kinds(m[1])}."),
     (r"Only small variants \(SNV and indel\) were analyzed\. Copy number changes, structural variants, mitochondrial variants and repeat expansions were not analyzed, and this report does not exclude them\.",
      "حُلّلت المتغيرات الصغيرة فقط (SNV وindel). ولم تُحلَّل تغيرات عدد النسخ والمتغيرات البنيوية ومتغيرات الميتوكوندريا وتمدد التكرارات، ولا يستبعد هذا التقرير وجودها."),
     (r"The coverage of each gene was not available for this report\.", "لم تتوفر تغطية كل جين لهذا التقرير."),
@@ -272,6 +417,8 @@ def translate(text: str) -> str:
     found = _by_rule(plain) or _word(plain)
     if found:
         return found
+    if plain.endswith(".") and (found := _by_rule(plain[:-1])):   # the screens write these sentences without the last point
+        return f"{found}."
     for pattern, arabic in SENTENCES:
         plain = pattern.sub(arabic, plain)
     return plain

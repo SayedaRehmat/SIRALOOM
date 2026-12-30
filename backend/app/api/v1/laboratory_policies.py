@@ -36,6 +36,20 @@ def list_policies(db: Session = Depends(get_db), principal: Principal = Depends(
     return [_out(r) for r in rows]
 
 
+@router.get("/laboratory-limits")
+def list_limits(db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
+    """Every number that decides something about a patient: what it decides, who chose it, and its value here.
+
+    A laboratory must be able to answer one question about any limit in its software: who chose this, and on what
+    evidence? This is that page. A limit a published standard fixes is shown with the standard and cannot be changed
+    here; a limit the standards put on the laboratory can be set, with the validation behind it.
+    """
+    from backend.app.domain.limit_settings import rows
+
+    require_role(principal, READ_ROLES)
+    return {"limits": rows(db, principal.organization_id)}
+
+
 @router.put("/laboratory-policies/{policy_key}")
 def update_policy(policy_key: str, body: PolicyUpdate, db: Session = Depends(get_db),
                   principal: Principal = Depends(get_current_principal)):
@@ -57,5 +71,5 @@ def update_policy(policy_key: str, body: PolicyUpdate, db: Session = Depends(get
     from backend.app.domain.settings_consistency import findings_after_save
 
     # Only settings that change the interpretation are answered with the interpretation check.
-    other = {"RESULT_DELIVERY", "ORDER_TEST_CODES", "CASE_ACCESS", "PHENOTYPE_RANKING", "REPORT_LABORATORY_IDENTITY", "REVIEW_INDEPENDENCE", "CALLER_PIPELINES"}
+    other = {"RESULT_DELIVERY", "ORDER_TEST_CODES", "CASE_ACCESS", "PHENOTYPE_RANKING", "REPORT_LABORATORY_IDENTITY", "REVIEW_INDEPENDENCE", "CALLER_PIPELINES", "CNV_INTERPRETATION", "MITOCHONDRIAL_INTERPRETATION", "GENE_COPY_INTERPRETATION", "REPEAT_EXPANSION_INTERPRETATION", "REARRANGEMENT_INTERPRETATION", "CHROMOSOME_NUMBER_INTERPRETATION", "PHARMACOGENOMIC_INTERPRETATION"}
     return {**_out(row), "settings_findings": [] if row.policy_key in other else findings_after_save(db, principal)}

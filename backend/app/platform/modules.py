@@ -121,7 +121,187 @@ GERMLINE_VARIANT_INTERPRETATION = ModuleManifest(
     ),
 )
 
-BUILTIN_MODULES: tuple[ModuleManifest, ...] = (GERMLINE_VARIANT_INTERPRETATION,)
+GERMLINE_CNV_INTERPRETATION = ModuleManifest(
+    id="germline-cnv-interpretation",
+    name="SIRALOOM Germline Copy-Number Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of germline copy-number losses and gains from VCF by the ACMG/ClinGen points of 2020, with human review "
+        "and one report together with the SNV/indel analysis."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: no concordance study with expert-classified "
+        "copy-number variants has been done yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("VCF 4.0-4.4 with copy-number calls (GRCh38)",),
+    required_resource_kinds=("GENE_MODEL", "DOSAGE_SENSITIVITY"),
+    capabilities=("cnv_import", "dosage_sensitivity", "cnv_population_frequency", "acmg_clingen_cnv_points", "clinical_review_and_reportability"),
+    license_feature="module:germline-cnv-interpretation",
+    limitations=(
+        "Does not detect copy-number changes; it reads the calls of the laboratory's caller.",
+        "Balanced rearrangements and repeat expansions are not interpreted.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+GERMLINE_MITOCHONDRIAL_INTERPRETATION = ModuleManifest(
+    id="germline-mitochondrial-interpretation",
+    name="SIRALOOM Mitochondrial DNA Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of small variants of the mitochondrial genome from VCF, with their level of heteroplasmy, by the ACMG/AMP "
+        "criteria for mitochondrial DNA of 2020, with human review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("VCF 4.0-4.4 with calls on chrM, reference NC_012920.1 (GRCh38)",),
+    required_resource_kinds=("MITOCHONDRIAL_POPULATION", "EVIDENCE"),
+    capabilities=("heteroplasmy_level", "mitochondrial_population_frequency", "acmg_mtdna_criteria", "clinical_review_and_reportability"),
+    license_feature="module:germline-mitochondrial-interpretation",
+    limitations=(
+        "Large deletions of mitochondrial DNA are not interpreted.",
+        "The haplogroup of the patient is not determined.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+GERMLINE_GENE_COPY_INTERPRETATION = ModuleManifest(
+    id="germline-gene-copy-interpretation",
+    name="SIRALOOM Duplicated Gene Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of results for genes that have a near copy in the genome (SMN1, alpha-globin, CYP21A2, GBA1, PMS2), which a special caller "
+        "or a laboratory method measured, with human review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("DRAGEN targeted.json", "SMNCopyNumberCaller TSV or JSON", "Paraphase JSON", "Gauchian TSV", "Result entered by hand, for example MLPA"),
+    required_resource_kinds=(),
+    capabilities=("smn_copy_number", "alpha_globin_genotype", "cyp21a2_genotype", "gba1_genotype", "pms2_copy_number", "carrier_and_disease_statement", "clinical_review_and_reportability"),
+    license_feature="module:germline-gene-copy-interpretation",
+    limitations=(
+        "Does not count gene copies; it reads the result of a special caller or a laboratory method.",
+        "Small variants inside SMN1 are not part of this result.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+GERMLINE_REPEAT_EXPANSION_INTERPRETATION = ModuleManifest(
+    id="germline-repeat-expansion-interpretation",
+    name="SIRALOOM Repeat Expansion Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of repeat lengths at known disease loci (for example HTT, FMR1, FXN, C9orf72, DMPK) that a repeat caller measured, with "
+        "human review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("VCF of ExpansionHunter or DRAGEN", "VCF of TRGT"),
+    required_resource_kinds=(),
+    capabilities=("repeat_length_interpretation", "carrier_and_premutation_statement", "clinical_review_and_reportability"),
+    license_feature="module:germline-repeat-expansion-interpretation",
+    limitations=(
+        "Does not measure repeats; it reads the result of a repeat caller.",
+        "Short reads estimate long repeats; a second method must measure them.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+GERMLINE_REARRANGEMENT_INTERPRETATION = ModuleManifest(
+    id="germline-rearrangement-interpretation",
+    name="SIRALOOM Rearrangement Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of inversions, translocations and large insertions that a structural-variant caller found: which genes they break and "
+        "what that can mean, with human review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("VCF of a structural-variant caller, for example Manta, DRAGEN or DELLY", "VCF of a caller for mobile elements, for example MELT or xTea",),
+    required_resource_kinds=("gene_model", "dosage_sensitivity"),
+    capabilities=("breakpoint_gene_disruption", "reciprocal_translocation_statement", "clinical_review_and_reportability"),
+    license_feature="module:germline-rearrangement-interpretation",
+    limitations=(
+        "Does not find rearrangements; it reads the result of a structural-variant caller.",
+        "Effects on the control of nearby genes are not examined.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION = ModuleManifest(
+    id="germline-chromosome-number-interpretation",
+    name="SIRALOOM Chromosome Number Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Interpretation of missing and additional whole chromosomes (aneuploidy), in all cells or in a part of them (mosaicism), which a caller or a "
+        "laboratory method measured, with human review and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("DRAGEN ploidy VCF", "DRAGEN ploidy metrics CSV", "GATK contig ploidy TSV", "Result typed in, for example of a karyotype, FISH or QF-PCR"),
+    required_resource_kinds=(),
+    capabilities=("autosomal_aneuploidy", "sex_chromosome_aneuploidy", "whole_chromosome_mosaicism", "clinical_review_and_reportability"),
+    license_feature="module:germline-chromosome-number-interpretation",
+    limitations=(
+        "Does not count chromosomes; it reads the result of a caller or a laboratory method.",
+        "Triploidy, balanced changes and changes of a part of a chromosome are not found.",
+        "Not for prenatal screening of fetal DNA in the blood of the mother.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+GERMLINE_PHARMACOGENOMIC_INTERPRETATION = ModuleManifest(
+    id="germline-pharmacogenomic-interpretation",
+    name="SIRALOOM Pharmacogenomic Interpretation",
+    version=PLATFORM_VERSION,
+    summary=(
+        "Genotypes of genes that change the effect of medicines, and HLA alleles with a risk of severe drug reactions, with the phenotype and the "
+        "advice of CPIC, and one report together with the other analyses of the case."
+    ),
+    domain="clinical_genomics.germline",
+    maturity="research_preview",
+    intended_use=(
+        "Decision support for qualified laboratory professionals. Not for clinical use: it has not been compared with samples of "
+        "known result yet. A laboratory turns it on after its own validation."
+    ),
+    input_types=("DRAGEN targeted.json", "DRAGEN .hla.tsv", "PharmCAT calls-only TSV", "Table of genotypes (gene, genotype)", "Genotypes typed in"),
+    required_resource_kinds=(),
+    capabilities=("pharmacogene_phenotype", "cpic_advice", "hla_drug_risk"),
+    license_feature="module:germline-pharmacogenomic-interpretation",
+    limitations=(
+        "Does not call star alleles or HLA types; it reads the result of a caller or a laboratory method.",
+        "Other medicines, the kidneys, the liver and the age of the patient are not taken into account.",
+        "The dose of warfarin is not calculated.",
+        "Not a regulatory-cleared diagnostic device; laboratory validation is required.",
+    ),
+)
+
+BUILTIN_MODULES: tuple[ModuleManifest, ...] = (
+    GERMLINE_VARIANT_INTERPRETATION, GERMLINE_CNV_INTERPRETATION, GERMLINE_MITOCHONDRIAL_INTERPRETATION, GERMLINE_GENE_COPY_INTERPRETATION,
+    GERMLINE_REPEAT_EXPANSION_INTERPRETATION, GERMLINE_REARRANGEMENT_INTERPRETATION,
+    GERMLINE_CHROMOSOME_NUMBER_INTERPRETATION, GERMLINE_PHARMACOGENOMIC_INTERPRETATION)
 
 
 def _entry_point_modules() -> Iterable[ModuleManifest]:

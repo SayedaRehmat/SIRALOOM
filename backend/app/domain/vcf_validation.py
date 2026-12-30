@@ -1745,8 +1745,12 @@ def _verify_dragen_42_gp_attestation(
         )
     declared_release = provenance.get("caller_version")
     if declared_release:
+        # The pinned public file declares "4.2.4": DRAGEN writes the patch release of the 4.2 line, and the attestation
+        # pins that line ("caller_release": "4.2") together with the exact bytes by MD5 and SHA-256. A patch of 4.2 is the
+        # same line, so it is accepted; anything outside the line is not. Found by the real-file job on the pinned
+        # PrecisionFDA HG002 delivery (Zenodo record 8350256), which this check rejected outright.
         normalized_release = declared_release.removeprefix("v")
-        if normalized_release not in {"4.2", "4.2.0"}:
+        if not re.fullmatch(r"4\.2(?:\.\d+)?", normalized_release):
             raise StrictVCFValidationError(
                 "DRAGEN GP semantic attestation conflicts with the VCF-declared caller release",
                 code="VCF_CALLER_ATTESTATION_RELEASE_CONFLICT",

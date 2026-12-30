@@ -30,8 +30,10 @@ from backend.app.auth.principal import (
 )
 from backend.app.config import settings
 from backend.app.platform.license import require_module_license
+from backend.app.platform.workflows import UnknownWorkflowError, recorded_workflow, workflow_definition
+from backend.app.reporting.joined import covers
+from backend.app.domain.laboratory_policy import workflow_is_active
 from backend.app.platform.license_limits import require_room_for_analysis
-from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
 from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
 from backend.app.domain.schemas import AnalysisCreate
@@ -146,7 +148,19 @@ def create(
 
     require_case_permission(case, principal, db, "write")
     require_role(principal, CASE_WRITE_ROLES)
-    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
+    try:
+        workflow = workflow_definition(payload.workflow_id)
+    except UnknownWorkflowError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    require_module_license(workflow.module_id)
+    if not workflow_is_active(db, case.organization_id, workflow.needs_activation):
+        raise HTTPException(
+            status_code=409,
+            detail=f"{workflow.name} is not turned on in this laboratory. The laboratory director turns it on under "
+                   "Settings, after the laboratory's own validation.",
+        )
+    if workflow.resource_profile_id and payload.resource_profile_id not in {None, workflow.resource_profile_id}:
+        raise HTTPException(status_code=400, detail=f"{workflow.name} runs with the profile {workflow.resource_profile_id}")
     require_room_for_analysis(db)
 
     require_analysis_quota(
@@ -178,7 +192,7 @@ def create(
     configuration = dict(payload.configuration or {})
     # Never taken from the client: the scope must be the panels actually selected for the case.
     configuration.pop("interpretation_panel", None)
-    panel_genes, panels = case_panel_genes(db, cid)
+    panel_genes, panels = case_panel_genes(db, cid) if workflow.uses_gene_panel else (set(), [])
     # Recorded even without a panel, so a panel selected later does not change this analysis.
     configuration["interpretation_panel"] = {
         "restricted": bool(panels), "panels": panels, "genes": sorted(g.upper() for g in panel_genes),
@@ -197,7 +211,7 @@ def create(
             reference_build=payload.reference_build,
             configuration=configuration,
             created_by=principal.user_id,
-            resource_profile_id=payload.resource_profile_id,
+            resource_profile_id=workflow.resource_profile_id or payload.resource_profile_id,
             toolchain_profile_id=payload.toolchain_profile_id,
             commit=False,
         )
@@ -266,7 +280,7 @@ def cancel(
     # BLOCKED: waiting (e.g. for disk space); it would start by itself later, so it can be stopped too.
     # REQUIRES_REVIEW: a wrong sample or a superseded run; without this it could never be archived and kept its disk space.
     if before == "REQUIRES_REVIEW" and db.scalar(select(Report.id).where(
-            Report.analysis_id == analysis.id, Report.signed_artifact_id.is_not(None)).limit(1)):
+            covers(analysis.id), Report.signed_artifact_id.is_not(None)).limit(1)):
         raise HTTPException(status_code=409, detail="A report of this analysis is signed, so it cannot be canceled. Start a reanalysis instead.")
     if before not in {"CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW"}:
         raise HTTPException(status_code=409, detail=f"Analysis cannot be canceled from status {before}")
@@ -437,6 +451,7 @@ def start_analysis_run(db: Session, analysis: Analysis, organization_id: UUID) -
                 input_artifact,
                 analysis.reference_build,
                 str(expected_sample_name) if expected_sample_name else None,
+                input_type=recorded_workflow(analysis.workflow_id).input_type,
             )
         except ValueError as exc:
             db.rollback()

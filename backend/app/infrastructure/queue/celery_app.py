@@ -707,9 +707,10 @@ if Celery is not None:
         from uuid import UUID
         from backend.app.workflows.variant import (
             recover_interrupted_execution,
-            run_variant_analysis,
+            _record_unexpected_failure,
             TransientWorkflowError,
         )
+        from backend.app.platform.workflows import UnknownWorkflowError, workflow_definition
         from backend.app.infrastructure.db.session import SessionLocal, engine
 
         redelivered = bool((self.request.delivery_info or {}).get("redelivered"))
@@ -770,7 +771,14 @@ if Celery is not None:
                 finally:
                     recovery_db.close()
             try:
-                run_variant_analysis(UUID(analysis_id))
+                workflow_definition(persisted_analysis.workflow_id).run(UUID(analysis_id))
+            except UnknownWorkflowError as exc:
+                failure_db = SessionLocal()
+                try:
+                    _record_unexpected_failure(failure_db, UUID(analysis_id), exc)
+                finally:
+                    failure_db.close()
+                raise
             except TransientWorkflowError as exc:
                 if self.request.retries >= exc.max_retries:
                     terminal_db = SessionLocal()
@@ -2202,7 +2210,8 @@ if Celery is not None:
             return {"run_id": run_id, "status": getattr(run, "status", None)}
 
     @celery_app.task(name="siraloom.run_sample_identity_qc", autoretry_for=(), acks_late=True)
-    def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None, only_if_missing: bool = False):
+    def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None, only_if_missing: bool = False,
+                                    max_het_outlier_rate: float | None = None, max_hom_alt_low_rate: float | None = None):
         from uuid import UUID as _UUID
 
         from backend.app.application.case_followups import identity_checked
@@ -2217,7 +2226,9 @@ if Celery is not None:
                 if only_if_missing and identity_checked(db, _UUID(analysis_id)):
                     db.rollback()
                     return {"analysis_id": analysis_id, "status": "ALREADY_CHECKED"}  # delivered twice
-                return run_for_analysis(db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate)
+                return run_for_analysis(db, _UUID(analysis_id), max_trio_error_rate=max_trio_error_rate,
+                                        max_het_outlier_rate=max_het_outlier_rate,
+                                        max_hom_alt_low_rate=max_hom_alt_low_rate)
 
             try:
                 return repeat_on_deadlock(db, check_once)

@@ -40,6 +40,9 @@ const n=p.join(f,"node_modules");if(fs.existsSync(n))walk(n)}};if(fs.existsSync(
 """
 APK = "cat /lib/apk/db/installed 2>/dev/null || true"
 OWN = (("PostgreSQL 16", "PostgreSQL License"), ("Redis 7", "RSALv2 or SSPLv1 (used unchanged, as the internal queue)"), ("Caddy 2.11", "Apache-2.0"))
+DATA = (("STRchive (https://strchive.org, doi:10.1186/s13073-025-01454-4): a part of the fields of 50 disease loci, unchanged values", "CC BY 4.0"),
+        ("List of CYP21A2 variants of the EMQN guideline (doi:10.1038/s41431-020-0653-5): variant, class and form", "CC BY 4.0"),
+        ("CPIC database (https://www.clinpgx.org/cpic): functions of alleles, phenotypes and advice, unchanged texts", "CC0 1.0"))
 
 
 def run(image: str, *command: str) -> str:
@@ -69,13 +72,14 @@ def document(version: str, images: dict[str, list]) -> str:
              "SIRALOOM contains and starts the open-source programs listed here. They belong to their authors and are used under their own licenses; "
              "the full license texts are inside the images. The source code of programs under the GPL, LGPL or AGPL is available from the project named, in "
              "the version listed, and on request from the vendor of SIRALOOM.", "",
-             "Not delivered with SIRALOOM: Exomiser (AGPL-3.0; the laboratory installs it), and every data source (OMIM, HGMD, SpliceAI, CADD, gnomAD, "
+             "Not delivered with SIRALOOM: Exomiser (AGPL-3.0; the laboratory installs it), and the data sources a laboratory installs (OMIM, HGMD, SpliceAI, CADD, gnomAD, "
              "ClinVar and others; see LICENSED_DATA.md).", ""]
     for kind in sorted({k[0] for k in found}):
         rows = sorted((k, v) for k, v in found.items() if k[0] == kind)
         lines += [f"## {kind} ({len(rows)})", "", "| Program | Version | License | Part of |", "|---|---|---|---|",
                   *(f"| {k[1]} | {k[2]} | {k[3]} | {', '.join(sorted(v))} |" for k, v in rows), ""]
     lines += ["## Services started as they are", "", "| Program | License |", "|---|---|", *(f"| {n} | {t} |" for n, t in OWN), ""]
+    lines += ["## Data inside the program", "", "| Data | License |", "|---|---|", *(f"| {n} | {t} |" for n, t in DATA), ""]
     return "\n".join(lines)
 
 

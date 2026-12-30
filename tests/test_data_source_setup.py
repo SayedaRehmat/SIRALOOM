@@ -372,3 +372,56 @@ def test_scores_can_only_be_changed_with_a_license_and_an_installed_vep(folder, 
         _start(lab, "vep", setup.INSTALLED, predictors=["AlphaMissense", "CADD"])
     with pytest.raises(HTTPException, match="already in use"):
         _start(lab, "vep", setup.INSTALLED, predictors=["AlphaMissense"])
+
+
+def test_the_copy_number_sources_are_recognized_checked_and_read(tmp_path, monkeypatch):
+    """The three public files for copy-number variants: found by name, written as a contract, opened by the analysis with that contract."""
+    from backend.app.cnv import knowledge, probe
+    from tests.cnv_data import write_sources
+
+    refs = tmp_path / "refs"
+    refs.mkdir()
+    mane, genes, regions = write_sources(refs)
+    (refs / "gnomad.v4.1.sv.sites.vcf.gz").write_bytes(gzip.compress(b"##source=gnomad\n"))
+    listing = ds.scan([refs])
+    assert [(f["file"], f["release"]) for f in ds.find_files(ds.BY_KEY["mane"], listing)] == [(mane.name, "1.4")]
+    assert [f["release"] for f in ds.find_files(ds.BY_KEY["clingen_dosage"], listing)] == ["2026-12-20"]
+    assert [(f["release"], f["problem"]) for f in ds.find_files(ds.BY_KEY["gnomad_sv"], listing)] == [("4.1", "INDEX_MISSING")]
+    assert ds.find_files(ds.BY_KEY["gnomad"], listing) == []      # not offered as the source for SNV frequencies
+
+    for key, file, read in (("mane", mane, knowledge.open_genes), ("clingen_dosage", genes, knowledge.open_dosage)):
+        payload = ds.build(ds.BY_KEY[key], file, cache=tmp_path / "cache", listing=listing)
+        validate_source_contract(payload["metadata"]["source_contract"])
+        contract = validate_execution_contract(payload["metadata"]["execution"], resource_provider=payload["provider"], resource_access_method="LOCAL",
+                                               resource_location=payload["location"], resource_organization_id=uuid4())
+        placed = SimpleNamespace(location=str(file), toolchain=contract.toolchain)
+        assert read(placed)
+        file.write_bytes(file.read_bytes() + b"\n")                # changed after the approval
+        assert probe.probe(payload["provider"], placed)["blockers"] == [f"{payload['provider']}_RELEASE_UNREADABLE"]
+    regions.unlink()
+    with pytest.raises(ds.DataSourceError, match="region_curation_list"):
+        ds.build(ds.BY_KEY["clingen_dosage"], genes, cache=tmp_path / "cache", listing=ds.scan([refs]))
+
+
+def test_the_mitochondrial_file_of_gnomad_is_recognized_checked_and_read(tmp_path):
+    from backend.app.mito import probe
+    from tests.mito_data import gnomad
+
+    refs = tmp_path / "refs"
+    refs.mkdir()
+    file = gnomad(refs / "gnomad.genomes.v3.1.sites.chrM.vcf.bgz")
+    listing = ds.scan([refs])
+    assert [(f["file"], f["release"], f["problem"]) for f in ds.find_files(ds.BY_KEY["gnomad_mt"], listing)] == [(file.name, "3.1", None)]
+    assert ds.find_files(ds.BY_KEY["gnomad"], listing) == []      # not offered as the source for the other chromosomes
+    payload = ds.build(ds.BY_KEY["gnomad_mt"], file, cache=tmp_path / "cache", listing=listing)
+    validate_source_contract(payload["metadata"]["source_contract"])
+    contract = validate_execution_contract(payload["metadata"]["execution"], resource_provider=payload["provider"], resource_access_method="LOCAL",
+                                           resource_location=payload["location"], resource_organization_id=uuid4())
+    placed = SimpleNamespace(location=str(file), toolchain=contract.toolchain)
+    assert probe.probe(placed)["blockers"] == ["GNOMAD_MT_TOO_FEW_ENTRIES"]            # seven variants are not gnomAD
+    file.write_bytes(file.read_bytes() + b"\n")
+    assert probe.probe(placed)["blockers"] == ["GNOMAD_MT_RELEASE_UNREADABLE"]
+    from backend.app.domain.system_readiness import resource_data_issues
+
+    assert resource_data_issues(SimpleNamespace(provider="GNOMAD_MT", location=str(file))) == []       # read whole: no index is published or needed
+    assert resource_data_issues(SimpleNamespace(provider="gnomad-local-tabix", location=str(file)))

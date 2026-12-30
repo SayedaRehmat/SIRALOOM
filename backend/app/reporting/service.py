@@ -5,6 +5,7 @@ import hashlib
 import html
 import json
 import tempfile
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.platform.workflows import CHROMOSOME_WORKFLOW, GENE_COPY_WORKFLOW, PGX_WORKFLOW, REARRANGEMENT_WORKFLOW, REPEAT_WORKFLOW, SMALL_VARIANT_WORKFLOW, recorded_workflow
+from backend.app.application.combined_findings import for_report
+from backend.app.reporting import joined as joined_report
 from backend.app.reporting.revision import readable_time, report_revision, revision_html
 from backend.app.auth.authorization import get_analysis_variant
 from backend.app.domain.annotation_provenance import annotation_provenance_snapshot
@@ -105,6 +109,12 @@ def confirmation_snapshot(confirmation: ConfirmationRecord | None) -> dict[str, 
     }
 
 
+def joined_report_errors(db: Session, joined: Sequence[Analysis], report_type: str) -> list[str]:
+    """Every further analysis of a report must be ready by itself; the reason names the analysis."""
+    return [f"{recorded_workflow(other.workflow_id).name}: {error}" for other in joined
+            for error in final_report_eligibility(db, analysis_id=other.id, report_type=report_type)[1]]
+
+
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -149,7 +159,7 @@ def _resolve_report_specimen(
         if (
             artifact is None
             or artifact.case_id != case.id
-            or str(artifact_type).upper() != "VCF"
+            or str(artifact_type).upper() != recorded_workflow(analysis.workflow_id).input_type
             or artifact.specimen_id is None
             or artifact.analysis_id not in {None, analysis.id}
         ):
@@ -800,7 +810,16 @@ def _set_aside_disclosure(db: Session, analysis_id) -> str:
                "each was decided on its own." if known else ""))
 
 
-def _excluded_record_disclosure(db: Session, analysis_id) -> str:
+def _interpreted_elsewhere(analysis: Analysis, joined: Sequence[Analysis]) -> set[str]:
+    """Kinds of record of this file that another analysis in the same report interprets."""
+    same_file = [a for a in joined if (a.configuration or {}).get("input_artifact_id") == (analysis.configuration or {}).get("input_artifact_id")]
+    kinds = {c for a in same_file for c in recorded_workflow(a.workflow_id).variant_classes}
+    # The structural records of a file are losses and gains, and the others: only two analyses together read them all.
+    return ({"STRUCTURAL"} if {"CNV", "STRUCTURAL_VARIANT"} <= kinds else set()) | {
+        code for code, kind in (("REARRANGEMENT", "STRUCTURAL_VARIANT"), ("COPY_NUMBER", "CNV"), ("MITOCHONDRIAL", "MITOCHONDRIAL_VARIANT"), ("REPEAT_EXPANSION", "REPEAT_EXPANSION")) if kind in kinds}
+
+
+def _excluded_record_disclosure(db: Session, analysis_id, elsewhere: Collection[str] = ()) -> str:
     """Records set aside rather than interpreted: named in the report so absence is never implied."""
     steps = {
         step.step_id: step.metadata_json or {}
@@ -812,6 +831,20 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
         )
     }
     parts = []
+    left_out = (steps.get("normalize") or {}).get("cnv_left_out")
+    if left_out is not None:
+        from backend.app.cnv.scope import disclosure
+
+        parts.append(disclosure(db, analysis_id, left_out, elsewhere))
+    if "rearrangement_left_out" in (steps.get("normalize") or {}):
+        from backend.app.rearrangements.report import disclosure as rearrangement_disclosure
+
+        parts.append(rearrangement_disclosure(db, analysis_id, elsewhere))
+    left_out = (steps.get("normalize") or {}).get("mito_left_out")
+    if left_out is not None:
+        from backend.app.mito.scope import disclosure as mito_disclosure
+
+        parts.append(mito_disclosure(db, analysis_id, left_out, (steps.get("population") or {}).get("minimum_level")))
     unreadable_records = sum(
         int(((steps.get(step) or {}).get(key) or {}).get("set_aside_count") or 0)
         for step, key in (("validate_input", "record_sieve"), ("normalize", "record_sieve_reference"))
@@ -831,7 +864,7 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
     from backend.app.domain.predictor_coverage import disclosure as predictor_disclosure
 
     disposition = record_disposition(db, analysis_id)
-    outside = [g for g in disposition["groups"] if g.get("named_in_report")]
+    outside = [g for g in disposition["groups"] if g.get("named_in_report") and g["code"] not in elsewhere]
     if outside:
         parts.append(
             " The file also holds " + ", ".join(f"{g['count']} {g['text']}" for g in outside)
@@ -872,7 +905,8 @@ def _secondary_variant_names(db: Session, analysis_id: UUID, variant_ids: list[s
     return names
 
 
-def build_report_content(db: Session, analysis: Analysis, language: str, *, report_type: str = "CLINICAL_INTERPRETATION", include_full_evidence: bool = False) -> dict[str, Any]:
+def build_report_content(db: Session, analysis: Analysis, language: str, *, report_type: str = "CLINICAL_INTERPRETATION", include_full_evidence: bool = False,
+                         joined: Sequence[Analysis] = (), beside: Sequence[Analysis] = ()) -> dict[str, Any]:
     if language not in {"en", "ar", "bilingual"}:
         raise ValueError("Unsupported report language")
 
@@ -1006,7 +1040,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
                 "phase_set": sample_call.get("phase_set"),
             } if sample_call else None,
             "zygosity": sample_call.get("zygosity") if sample_call else None,
-            "repeated_region": in_repeated_region(variant.genome_build, variant.chromosome, variant.position, variant.reference),
+            "repeated_region": in_repeated_region(variant.genome_build, variant.chromosome, variant.position, variant.reference, variant.alternate),
             "classification": cls.result,
             "classification_version": cls.version,
             "classification_snapshot_sha256": _classification_snapshot_sha256(cls),
@@ -1060,6 +1094,34 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "confirmation_context": confirmation_snapshot(confirmation),
             "follow_up": [{"action_type": x.action_type, "status": x.status, "due_date": x.due_date.isoformat() if x.due_date else None, "responsible_role": x.responsible_role, "outcome": x.outcome, "notes": x.notes} for x in followups],
         }
+        if variant.variant_class == "CNV":
+            from backend.app.cnv.report import facts as cnv_facts
+
+            finding["cnv"] = cnv_facts(db, analysis.id, variant, normalized)
+        if variant.variant_class == "GENE_COPIES":
+            from backend.app.gene_copies.workflow import KIND
+            from backend.app.workflows.known_changes import report_facts
+
+            finding["measured"] = report_facts(db, analysis.id, variant, normalized, KIND)
+        if variant.variant_class == "ANEUPLOIDY":
+            from backend.app.chromosomes.workflow import KIND as CHROMOSOME_KIND
+            from backend.app.workflows.known_changes import report_facts
+
+            finding["measured"] = report_facts(db, analysis.id, variant, normalized, CHROMOSOME_KIND)
+        if variant.variant_class == "STRUCTURAL_VARIANT":
+            from backend.app.rearrangements.workflow import KIND as REARRANGEMENT_KIND
+            from backend.app.workflows.known_changes import report_facts
+
+            finding["measured"] = report_facts(db, analysis.id, variant, normalized, REARRANGEMENT_KIND)
+        if variant.variant_class == "REPEAT_EXPANSION":
+            from backend.app.repeats.workflow import KIND as REPEAT_KIND
+            from backend.app.workflows.known_changes import report_facts
+
+            finding["measured"] = report_facts(db, analysis.id, variant, normalized, REPEAT_KIND)
+        if variant.variant_class == "MITOCHONDRIAL":
+            from backend.app.mito.report import facts as mito_facts
+
+            finding["mito"] = mito_facts(db, analysis.id, variant, normalized)
         finding["annotations"] = annotations
         finding["acmg_applied_criteria"] = [a.get("criterion") for a in finding["acmg_assessment_snapshot"] if a.get("criterion")]
         finding["interpretation"] = _finding_interpretation(cls, finding["review_history"])
@@ -1073,7 +1135,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             finding["evidence"] = _evidence_summary(db, analysis.id, variant.id)
         finding["hgvs_check"] = _hgvs_check(finding, normalized)
         findings.append(finding)
-    findings.sort(key=lambda f: _CLASS_RANK.get(str(f["classification"]), len(_CLASS_RANK)))   # the finding that matters most is read first
+    findings.sort(key=_finding_rank)   # the finding that matters most is read first
 
     secondary_rows = list(db.scalars(select(SecondaryFindingDecision).where(SecondaryFindingDecision.analysis_id == analysis.id).order_by(SecondaryFindingDecision.variant_id, SecondaryFindingDecision.version)))
     reportable_secondary_ids = {
@@ -1205,7 +1267,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
             "points to them; other regulatory, untranslated and deep intronic variants can be missed."
             + _moved_build_disclosure(db, analysis)
             + _set_aside_disclosure(db, analysis.id)
-            + _excluded_record_disclosure(db, analysis.id)
+            + _excluded_record_disclosure(db, analysis.id, _interpreted_elsewhere(analysis, joined or beside))
         ),
         "recommendations": case.clinical_context.get("recommendations"),
         "references": case.clinical_context.get("references", []),
@@ -1227,8 +1289,92 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         },
         "generated_at": _utc_now().isoformat(),
     }
+    workflow = recorded_workflow(analysis.workflow_id)
+    if workflow is not SMALL_VARIANT_WORKFLOW:
+        content["product_scope"] = joined_report.product_scope([workflow], content["product_scope"]["excluded_record_types"])
+        content["methodology"] = workflow.methodology
+        if workflow is GENE_COPY_WORKFLOW:
+            from backend.app.gene_copies.report import reported_result
+
+            content["gene_copy_result"] = reported_result(db, analysis.id, findings)
+        if workflow is CHROMOSOME_WORKFLOW:
+            from backend.app.chromosomes.report import reported_result as reported_chromosomes
+
+            content["chromosome_result"] = reported_chromosomes(db, analysis.id, findings)
+        if workflow is PGX_WORKFLOW:
+            from backend.app.pharmacogenomics.report import results as pgx_results
+
+            content["pgx_result"] = pgx_results(db, analysis.id)
+        if workflow is REARRANGEMENT_WORKFLOW:
+            from backend.app.rearrangements.report import reported_result as reported_rearrangements
+
+            content["rearrangement_result"] = reported_rearrangements(db, analysis.id, findings)
+        if workflow is REPEAT_WORKFLOW:
+            from backend.app.repeats.report import reported_result as reported_repeats
+
+            content["repeat_result"] = reported_repeats(db, analysis.id, findings)
+        content["limitations"] = (workflow.limitations + _moved_build_disclosure(db, analysis) + _set_aside_disclosure(db, analysis.id)
+                                  + _excluded_record_disclosure(db, analysis.id, _interpreted_elsewhere(analysis, joined or beside)))
+    if joined:
+        joined_report.check_joinable(analysis, joined)
+        content = joined_report.join(content, analysis, [(other, build_report_content(
+            db, other, language, report_type=report_type, include_full_evidence=include_full_evidence,
+            beside=[a for a in (analysis, *joined) if a.id != other.id])) for other in joined])
+        content["findings"].sort(key=_finding_rank)
+        together = for_report(db, [analysis, *joined])
+        if together:
+            content["combined_findings"] = together
+    # Which validation study stood behind each analysis in this report. Named only where the laboratory named one
+    # itself (CAP, Aziz 2015, PMID 25152313: the laboratory keeps its validation and its version traceability).
+    from backend.app.validation.for_report import studies_for
+
+    studies = studies_for(db, getattr(case, "organization_id", None),
+                          [recorded_workflow(one.workflow_id) for one in (analysis, *(joined or ()))])
+    if studies:
+        content["validation_studies"] = studies
     revision = report_revision(db, case_id=case.id, report_type=report_type, content=content)
     return {**content, "revision": revision} if revision else content
+
+
+def _quality_html(quality: Any) -> str:
+    if isinstance(quality, dict):
+        no_rule_row = "<tr><td colspan='4'>No rules evaluated</td></tr>"
+        no_observation_row = "<tr><td colspan='4'>No observation provenance recorded</td></tr>"
+        rule_rows = "".join(
+            "<tr>"
+            f"<td>{html.escape(_metric_text(rule.get('metric')))}</td>"
+            f"<td>{html.escape(str(rule.get('value') if rule.get('value') is not None else 'Unavailable'))}</td>"
+            f"<td>{html.escape(_humanize(rule.get('status') or 'NOT_ASSESSED'))}</td>"
+            f"<td>{html.escape(_rule_text(rule))}</td>"
+            "</tr>"
+            for rule in quality.get("evaluated_rules", [])
+            if isinstance(rule, dict)
+        )
+        # One line per source: a trio with per-gene coverage otherwise filled pages with the same text.
+        provenance: dict[tuple[str, str, str], dict[str, set]] = {}
+        for observation in quality.get("observation_snapshot", []):
+            if isinstance(observation, dict):
+                key = (str(observation.get("source") or "Unspecified"), str(observation.get("source_version") or "-"),
+                       str((observation.get("artifact") or {}).get("sha256") or "-"))
+                names = provenance.setdefault(key, {})
+                about = observation.get("metadata") or {}
+                # A check that ran again is not a second sample or gene.
+                names.setdefault(str(observation.get("metric_name") or "-"), set()).add((str(about.get("sample") or ""), str(about.get("gene") or "")))
+        observation_rows = "".join(
+            f"<tr><td>{html.escape(', '.join(_metric_text(n) + (f' (×{len(c)})' if len(c) > 1 else '') for n, c in names.items()))}</td>"
+            f"<td>{html.escape(_metric_text(source))}</td><td>{html.escape(version)}</td><td style='word-break:break-all'>{html.escape(sha)}</td></tr>"
+            for (source, version, sha), names in provenance.items()
+        )
+        return (
+            f"<p><strong>Gate:</strong> {html.escape(_humanize(quality.get('gate_status') or 'NOT_ASSESSED'))} "
+            f"· {html.escape(str(quality.get('profile_name') or 'No assay profile'))} "
+            f"{html.escape(str(quality.get('profile_version') or ''))}</p>"
+            "<h3>Evaluated QC rules</h3><table><thead><tr><th>Metric</th><th>Value</th><th>Result</th><th>Rule</th></tr></thead>"
+            f"<tbody>{rule_rows or no_rule_row}</tbody></table>"
+            "<h3>QC observation provenance</h3><table><thead><tr><th>Metric</th><th>Source</th><th>Source version</th><th>Artifact SHA-256</th></tr></thead>"
+            f"<tbody>{observation_rows or no_observation_row}</tbody></table>"
+        )
+    return "<p>No technical QC assessment recorded for this report.</p>"
 
 
 def _html_document(content: dict[str, Any]) -> str:
@@ -1245,6 +1391,21 @@ def _html_document(content: dict[str, Any]) -> str:
             or "SIRALOOM first-product analytical scope: SNV and INDEL only."
         )
     )
+    from backend.app.chromosomes.report import result_html as chromosomes_html
+    from backend.app.gene_copies.report import result_html
+    from backend.app.pharmacogenomics.report import is_only_part as pgx_alone, result_html as pgx_html, summary as pgx_summary
+    from backend.app.rearrangements.report import result_html as rearrangements_html
+    from backend.app.repeats.report import result_html as repeats_html
+
+    # The headline of the small variants. A report that is only about medicines has no such finding, and says the medicines instead.
+    answer_html = "" if pgx_alone(content) else f"<p><strong>{html.escape(_result_headline(content.get('findings') or []))}</strong></p>"
+    medicines = pgx_summary(content)
+    if medicines:
+        answer_html += f"<p><strong>{html.escape(medicines)}</strong></p>"
+    # Also a normal result is a result: whoever ordered the SMA test must read it.
+    gene_copy_results_html = "".join(
+        chromosomes_html(part.get("chromosome_result"), bilingual=bilingual) + result_html(part.get("gene_copy_result"), bilingual=bilingual) + repeats_html(part.get("repeat_result"), bilingual=bilingual)
+        + rearrangements_html(part.get("rearrangement_result"), bilingual=bilingual) + pgx_html(part.get("pgx_result"), bilingual=bilingual) for part in (content, *(content.get("joined_analyses") or [])))
     findings_html: list[str] = []
     secondary_ids = {str(row.get("variant_id")) for row in content.get("secondary_findings") or [] if isinstance(row, dict)}
     for finding in content["findings"]:
@@ -1279,6 +1440,25 @@ def _html_document(content: dict[str, Any]) -> str:
         )
         if finding.get("repeated_region"):
             interpretation_html += f"<p>{html.escape(REPEATED_REGION_TEXT)}</p>"
+        if finding.get("cnv"):
+            from backend.app.cnv.report import finding_html
+
+            findings_html.append(finding_html(finding, title=f"{g} — {cls}", zygosity=zygosity_text, conditions=conditions_text,
+                                              interpretation_html=interpretation_html + _confirmation_html(finding.get("confirmation_context")), humanize=_humanize))
+            continue
+        if finding.get("measured"):
+            from backend.app.gene_copies.report import finding_html as gene_copy_html
+
+            findings_html.append(gene_copy_html(finding, title=f"{g} — {cls}", zygosity=zygosity_text, conditions=conditions_text, humanize=_humanize,
+                                                interpretation_html=interpretation_html + _confirmation_html(finding.get("confirmation_context"))))
+            continue
+        if finding.get("mito"):
+            from backend.app.mito.report import finding_html as mito_html
+
+            specimen = next((p.get("specimen") for p in content.get("joined_analyses") or [] if p.get("analysis_id") == finding.get("analysis_id")), content.get("specimen"))
+            findings_html.append(mito_html(finding, title=f"{g} — {cls}", specimen=_specimen_line(specimen), conditions=conditions_text, humanize=_humanize,
+                                           interpretation_html=interpretation_html + _confirmation_html(finding.get("confirmation_context"))))
+            continue
         pop_rows = "".join(
             f"<tr><td>{html.escape(str(p['population_label']))}</td><td>{html.escape(_frequency_text(p['allele_frequency']))}</td><td>{html.escape(_humanize(p['availability']))}</td><td>{html.escape(str(p['resource']['name']))} {html.escape(str(p['resource']['version']))}</td></tr>"
             for p in finding.get("population", [])
@@ -1444,7 +1624,7 @@ def _html_document(content: dict[str, Any]) -> str:
     signed = bool(final_result.get("signed_out_at"))
     release_line = f"<p><strong>{html.escape(release_words)}</strong>" + ("" if signed and not full else f" — {html.escape(release_notice)}") + "</p>"
     reportable = int(final_result.get("reportable_findings_count") or 0)
-    result_statement = "" if reportable and not full else f"<p>{html.escape(_result_statement(final_result))}</p>"
+    result_statement = "" if (reportable and not full) or pgx_alone(content) else f"<p>{html.escape(_result_statement(final_result))}</p>"
     specimen = content.get("specimen") if isinstance(content.get("specimen"), dict) else {}
     if full:
         last_cells = (f"<div><strong>Analysis:</strong> {html.escape(content['analysis_id'])}</div>", f"<div><strong>Findings:</strong> {final_result.get('findings_count', 0)}</div>")
@@ -1460,6 +1640,31 @@ def _html_document(content: dict[str, Any]) -> str:
     if full:
         scope_html += f"<h2>{title_of('Product Analytical Scope', 'نطاق المنتج التحليلي')}</h2><p>{product_scope_statement}</p>"
         scope_html += f"<h2>{title_of('Limitations', 'القيود')}</h2>"
+    elif (content.get("product_scope") or {}).get("included_variant_classes", []) != ["SNV", "INDEL"]:
+        # A report that covers more than the small variants must say which kinds it covers: its limitations no longer say it.
+        scope_html += f"<p>{product_scope_statement}</p>"
+    # The validation behind each analysis of this report. Only in the analytical report, where how each value was made
+    # belongs, and only where the laboratory named an approved study itself: silence here claims nothing.
+    validation_html = ""
+    if full and content.get("validation_studies"):
+        rows = "".join(
+            "<tr>"
+            f"<td>{html.escape(str(one.get('analysis') or one.get('lane') or '-'))}</td>"
+            f"<td>{html.escape(str(one.get('document_id') or '-'))}<br><span class='small'>{html.escape(str(one.get('title') or ''))}</span></td>"
+            f"<td>{html.escape(str(one.get('approved_at') or '-'))}{(' · ' + html.escape(str(one.get('sop_reference')))) if one.get('sop_reference') else ''}</td>"
+            f"<td>{html.escape(str(one.get('verdict') or '-'))}</td>"
+            "</tr>"
+            for one in content["validation_studies"] if isinstance(one, dict))
+        validation_html = (
+            "\n"
+            f"<h2>{title_of('Validation of these analyses', 'التحقق من هذه التحاليل')}</h2>"
+            f"<table><thead><tr><th>{title_of('Analysis', 'التحليل')}</th>"
+            f"<th>{title_of('Validation document', 'مستند التحقق')}</th>"
+            f"<th>{title_of('Approved', 'الاعتماد')}</th>"
+            f"<th>{title_of('What the evidence supports', 'ما يدعمه الدليل')}</th></tr></thead><tbody>{rows}</tbody></table>"
+            "<p class='small'>The laboratory holds the validation study named here, with its measured agreement, "
+            "repeatability and limit of detection. An analysis with no study named here is one this report makes no "
+            "validation claim for.</p>")
     references_html = "".join(f"<li>{html.escape(x)}</li>" for x in references) or ("<li>No case-specific references recorded.</li>" if full else "")
     if references_html:
         references_html = f"<h2>{title_of('References', 'المراجع')}</h2><ul>{references_html}</ul>"
@@ -1506,15 +1711,15 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {revision_html(content.get('revision'))}
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
 <div class='result'>{release_line}
-<p><strong>{html.escape(_result_headline(content.get('findings') or []))}</strong></p>
+{answer_html}
 {result_statement}</div>
 {_result_summary_html(content.get('findings') or [])}
 {signout_details}
 {f"<h2>{'Interpretation and recommendations' if not bilingual else 'Interpretation and recommendations / التفسير والتوصيات'}</h2><p>{html.escape(_recommendations_text(content))}</p>" if _recommendations_text(content) else ''}
 {_clinical_features_html(content)}
-{''.join(findings_html)}
-{_secondary_findings_html(content)}
-{family_context_html}
+{gene_copy_results_html}{''.join(findings_html)}
+{_secondary_findings_html(content)}{joined_report.combined_html(content, bilingual=bilingual)}
+{family_context_html}{joined_report.parts_html(content, bilingual=bilingual, specimen_line=_specimen_line, quality_html=_quality_html, resources_html=_resource_versions_html, gaps_text=_coverage_gap_statement)}
 <h2>{'Technical Quality Assessment' if not bilingual else 'Technical Quality Assessment / تقييم الجودة التقنية'}</h2>
 {quality_html}
 <h2>{'Methodology' if not bilingual else 'Methodology / المنهجية'}</h2>
@@ -1522,7 +1727,7 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {f"<p><strong>Variant caller declared in the delivered file:</strong> {html.escape(str(content['variant_caller']))}</p>" if content.get('variant_caller') else ''}
 <p>{html.escape(content['methodology'])}</p>
 {(_resource_versions_html if full else _data_sources_html)(content.get('resource_versions') or {})}
-{scope_html}
+{scope_html}{validation_html}
 <p>{html.escape(content['limitations'])}</p>
 <p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
 {_residual_risk_html(content)}
@@ -1574,6 +1779,10 @@ def render_html(content: dict[str, Any]) -> bytes:
 
 
 _CLASS_RANK = {"PATHOGENIC": 0, "LIKELY_PATHOGENIC": 1, "VUS": 2, "LIKELY_BENIGN": 3, "BENIGN": 4}
+
+
+def _finding_rank(finding: dict[str, Any]) -> int:
+    return _CLASS_RANK.get(str(finding["classification"]), len(_CLASS_RANK))
 
 
 def _confirmation_html(record: dict[str, Any] | None) -> str:
@@ -1779,7 +1988,7 @@ def _criterion_row(criterion: dict, applied_ids: set[str]) -> str:
 ZYGOSITY_LABELS = {"HOMOZYGOUS_ALTERNATE": "Homozygous", "HAPLOID_ALTERNATE": "Hemizygous",
                    "MULTIPLE_ALTERNATE_ALLELES": "Heterozygous, with a different change on the other copy",
                    "HETEROZYGOUS": "Heterozygous", "HOMOZYGOUS": "Homozygous", "HOMOZYGOUS_ALT": "Homozygous",
-                   "HEMIZYGOUS": "Hemizygous", "HET": "Heterozygous", "HOM": "Homozygous", "HEMI": "Hemizygous"}
+                   "HEMIZYGOUS": "Hemizygous", "BIALLELIC": "Both alleles changed", "HOMOPLASMIC": "Homoplasmic", "HETEROPLASMIC": "Heteroplasmic", "HET": "Heterozygous", "HOM": "Homozygous", "HEMI": "Hemizygous"}
 
 
 def _zygosity_text(finding: dict) -> str:
@@ -1787,6 +1996,8 @@ def _zygosity_text(finding: dict) -> str:
     raw = str(genotype.get("zygosity") or finding.get("zygosity") or "").upper()
     label = ZYGOSITY_LABELS.get(raw, _humanize(raw) or "Not recorded")
     gt = genotype.get("gt")
+    if gt and raw == "NOT_DETERMINED" and str(finding.get("gene") or "").startswith("Chromosome"):
+        return str(gt)      # "3 copies" says it all; a whole chromosome has no zygosity
     return f"{label} ({gt})" if gt else label
 
 
@@ -1817,11 +2028,11 @@ def _result_summary_html(findings: list[dict]) -> str:
     rows = []
     for finding in reportable:
         hgvs = finding.get("hgvs") or {}
-        c_text = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c") or "-"
+        c_text = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c") or hgvs.get("g") or (finding.get("measured") or {}).get("name") or "-"
         p_text = hgvs.get("protein") or hgvs.get("p_change") or hgvs.get("p") or ""
         rows.append(
             f"<tr><td>{html.escape(str(finding.get('gene') or '-'))}</td>"
-            f"<td>{_unbroken(str(c_text))}{('<br>' + html.escape(str(p_text))) if p_text else ''}</td>"
+            f"<td>{html.escape(str(c_text)) if finding.get('measured') else _unbroken(str(c_text))}{('<br>' + html.escape(str(p_text))) if p_text else ''}</td>"
             f"<td>{html.escape(_zygosity_and_origin(finding))}</td>"
             f"<td>{html.escape(_conditions_text(finding.get('conditions') or []))}</td>"
             f"<td><strong>{html.escape(str(finding.get('classification') or '-'))}</strong></td></tr>"
@@ -1856,7 +2067,7 @@ def _laboratory_footer_text(laboratory: dict) -> str:
 
 def _residual_risk_html(content: dict) -> str:
     final_result = content.get("final_result") or {}
-    if int(final_result.get("reportable_findings_count") or 0) > 0:
+    if int(final_result.get("reportable_findings_count") or 0) > 0 or (content.get("pgx_result") and not content.get("joined_analyses")):
         return ""
     statement = (content.get("laboratory") or {}).get("negative_result_statement")
     if not statement:

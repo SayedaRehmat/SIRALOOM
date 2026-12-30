@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
+from backend.app.platform.workflows import SMALL_VARIANT_WORKFLOW
+
 
 def readable_time(value) -> str:
     """22 December 2026, 23:11 UTC. An unreadable value is printed as it is."""
@@ -24,7 +26,8 @@ def _reported(content: dict | None) -> dict[str, dict]:
         if (finding.get("reportability") or {}).get("disposition") != "REPORT":
             continue
         hgvs = finding.get("hgvs") or {}
-        name = " ".join(str(p) for p in (finding.get("gene"), hgvs.get("c_mane_refseq") or hgvs.get("c")) if p)
+        name = " ".join(str(p) for p in (finding.get("gene"), hgvs.get("c_mane_refseq") or hgvs.get("c") or hgvs.get("g")
+                                 or (finding.get("measured") or {}).get("name")) if p)
         result[str(finding.get("canonical_key") or finding.get("variant_id"))] = {
             "name": name or str(finding.get("canonical_key")), "classification": str(finding.get("classification") or "-"),
             "condition": ", ".join(sorted(str(c.get("disease") or "") for c in finding.get("conditions") or [] if isinstance(c, dict)))}
@@ -65,6 +68,11 @@ def describe_other_changes(before: dict | None, after: dict | None) -> list[str]
     changes = [f"Patient or order details corrected: {', '.join(details)}"] if details else []
     if before.get("test_scope") is not None and scope_text(before) != scope_text(after):
         changes.append(f"Genes examined: {scope_text(after)} (before: {scope_text(before)})")
+    from backend.app.reporting.joined import analyses_text
+
+    if analyses_text(before) != analyses_text(after):
+        first = SMALL_VARIANT_WORKFLOW.name
+        changes.append(f"Analyses included: {analyses_text(after) or first} (before: {analyses_text(before) or first})")
     old_sources, new_sources = before.get("resource_versions") or {}, after.get("resource_versions") or {}
     for kind in sorted(_SOURCES & set(old_sources) & set(new_sources)):
         was, now = old_sources[kind].get("version"), new_sources[kind].get("version")

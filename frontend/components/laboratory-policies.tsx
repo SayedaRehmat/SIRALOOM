@@ -1,5 +1,6 @@
 "use client";
 
+import { LaneSetting } from "./lane-setting";
 import { ReadViewerPolicy } from "./read-viewer-policy";
 import { SignInPolicy } from "./sign-in-policy";
 import { ReadLimitsPolicy } from "./read-limits-policy";
@@ -24,7 +25,7 @@ const CALLER_PROFILES = ["dragen_snv_germline", "gatk_haplotypecaller", "deepvar
 const DEVIATIONS = ["HEADER_DECLARED_PHRED_SCALE"];
 
 const POLICY_NAMES: Record<string, TranslationKey> = {
-  CASE_ACCESS: "policies.caseAccess", PHENOTYPE_RANKING: "policies.ranking", CALLER_PIPELINES: "policies.callerPipelines", CANDIDATE_SCOPE: "policies.candidateScope", READ_LIMITS: "policies.readLimits", SIGN_IN_SECURITY: "policies.signIn", READ_VIEWER: "policies.readViewer",
+  CASE_ACCESS: "policies.caseAccess", CNV_INTERPRETATION: "policies.cnv", MITOCHONDRIAL_INTERPRETATION: "policies.mito", GENE_COPY_INTERPRETATION: "policies.genes", REPEAT_EXPANSION_INTERPRETATION: "policies.repeats", REARRANGEMENT_INTERPRETATION: "policies.rearrangements", CHROMOSOME_NUMBER_INTERPRETATION: "policies.chromosomes", PHARMACOGENOMIC_INTERPRETATION: "policies.pgx", PHENOTYPE_RANKING: "policies.ranking", CALLER_PIPELINES: "policies.callerPipelines", CANDIDATE_SCOPE: "policies.candidateScope", READ_LIMITS: "policies.readLimits", SIGN_IN_SECURITY: "policies.signIn", READ_VIEWER: "policies.readViewer",
   REVIEW_INDEPENDENCE: "policies.independence", CLINGEN_DISEASE_CONTEXT: "policies.diseaseContext", REPORT_LABORATORY_IDENTITY: "policies.labIdentity",
   LOF_DISEASE_MECHANISM: "policies.lofTitle", GENE_LEVEL_CRITERIA: "policies.geneCriteriaTitle",
 };
@@ -86,6 +87,13 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
   const scopePolicy = active("CANDIDATE_SCOPE");
   const rankingPolicy = active("PHENOTYPE_RANKING");
   const accessPolicy = active("CASE_ACCESS");
+  const cnvPolicy = active("CNV_INTERPRETATION");
+  const mitoPolicy = active("MITOCHONDRIAL_INTERPRETATION");
+  const genesPolicy = active("GENE_COPY_INTERPRETATION");
+  const repeatsPolicy = active("REPEAT_EXPANSION_INTERPRETATION");
+  const pgxPolicy = active("PHARMACOGENOMIC_INTERPRETATION");
+  const chromosomesPolicy = active("CHROMOSOME_NUMBER_INTERPRETATION");
+  const rearrangementsPolicy = active("REARRANGEMENT_INTERPRETATION");
   const independencePolicy = active("REVIEW_INDEPENDENCE");
   const diseasePolicy = active("CLINGEN_DISEASE_CONTEXT");
   const identityPolicy = active("REPORT_LABORATORY_IDENTITY");
@@ -210,6 +218,41 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
             onClick={() => void save("PHENOTYPE_RANKING", { mode: rankingMode }, rankingSop, rankingReason).then((ok) => { if (ok) setRankingReason(""); })}>{t("policies.approveRanking")}</button>
         </>}
       </div>
+      </SettingBlock>
+
+      <SettingBlock id="cnv" title={t("policies.cnv")} hidden={group !== "interpretation"} version={cnvPolicy?.version}>
+      <p className="muted">{t("policies.cnvHelp")}</p>
+      <LaneSetting policy={cnvPolicy as never} canEdit={canEdit} saving={saving} sopValid={sopValid} placeholder="SOP-CNV-001" onSave={(value, sop, reason) => save("CNV_INTERPRETATION", value, sop, reason)} />
+      </SettingBlock>
+
+      <SettingBlock id="mito" title={t("policies.mito")} hidden={group !== "interpretation"} version={mitoPolicy?.version}>
+      <p className="muted">{t("policies.mitoHelp")}</p>
+      <LaneSetting policy={mitoPolicy as never} canEdit={canEdit} saving={saving} sopValid={sopValid} placeholder="SOP-MT-001" level onSave={(value, sop, reason) => save("MITOCHONDRIAL_INTERPRETATION", value, sop, reason)} />
+      </SettingBlock>
+
+      <SettingBlock id="genes" title={t("policies.genes")} hidden={group !== "interpretation"} version={genesPolicy?.version}>
+      <p className="muted">{t("policies.genesHelp")}</p>
+      <LaneSetting policy={genesPolicy as never} canEdit={canEdit} saving={saving} sopValid={sopValid} placeholder="SOP-SMN-001" onSave={(value, sop, reason) => save("GENE_COPY_INTERPRETATION", value, sop, reason)} />
+      </SettingBlock>
+
+      <SettingBlock id="repeats" title={t("policies.repeats")} hidden={group !== "interpretation"} version={repeatsPolicy?.version}>
+      <p className="muted">{t("policies.repeatsHelp")}</p>
+      <LaneSetting policy={repeatsPolicy as never} canEdit={canEdit} saving={saving} sopValid={sopValid} placeholder="SOP-STR-001" onSave={(value, sop, reason) => save("REPEAT_EXPANSION_INTERPRETATION", value, sop, reason)} />
+      </SettingBlock>
+
+      <SettingBlock id="rearrangements" title={t("policies.rearrangements")} hidden={group !== "interpretation"} version={rearrangementsPolicy?.version}>
+      <p className="muted">{t("policies.rearrangementsHelp")}</p>
+      <LaneSetting policy={rearrangementsPolicy as never} canEdit={canEdit} saving={saving} sopValid={sopValid} placeholder="SOP-SV-001" onSave={(value, sop, reason) => save("REARRANGEMENT_INTERPRETATION", value, sop, reason)} />
+      </SettingBlock>
+
+      <SettingBlock id="chromosomes" title={t("policies.chromosomes")} hidden={group !== "interpretation"} version={chromosomesPolicy?.version}>
+      <p className="muted">{t("policies.chromosomesHelp")}</p>
+      <LaneSetting policy={chromosomesPolicy as never} canEdit={canEdit} saving={saving} sopValid={sopValid} placeholder="SOP-CHR-001" onSave={(value, sop, reason) => save("CHROMOSOME_NUMBER_INTERPRETATION", value, sop, reason)} />
+      </SettingBlock>
+
+      <SettingBlock id="pgx" title={t("policies.pgx")} hidden={group !== "interpretation"} version={pgxPolicy?.version}>
+      <p className="muted">{t("policies.pgxHelp")}</p>
+      <LaneSetting policy={pgxPolicy as never} canEdit={canEdit} saving={saving} sopValid={sopValid} placeholder="SOP-PGX-001" onSave={(value, sop, reason) => save("PHARMACOGENOMIC_INTERPRETATION", value, sop, reason)} />
       </SettingBlock>
 
       <SettingBlock id="case-access" title={t("policies.caseAccess")} hidden={group !== "security"} version={accessPolicy?.version}>

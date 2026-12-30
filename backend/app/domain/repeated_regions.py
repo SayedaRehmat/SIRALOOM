@@ -31,9 +31,10 @@ def _regions() -> dict[str, tuple[list[int], list[int]]]:
     return regions
 
 
-def in_repeated_region(genome_build: object, chromosome: object, position: object, reference: object = "N") -> bool:
-    """Whether a base the variant changes lies in such a region; the file is sorted and its regions do not overlap."""
-    if str(genome_build or "") != "GRCh38" or position is None:
+def in_repeated_region(genome_build: object, chromosome: object, position: object, reference: object = "N", alternate: object = "") -> bool:
+    """Whether a base the variant changes lies in such a region; the file is sorted and its regions do not overlap.
+    Results of a special caller or a laboratory method (SMN1, alpha-globin) were not read from single positions."""
+    if str(alternate or "").startswith(("<SMN1:", "<HBA:")) or str(genome_build or "") != "GRCh38" or position is None:
         return False
     starts, ends = _regions().get(str(chromosome or "").removeprefix("chr"), ([], []))
     first, last = int(position), int(position) + len(str(reference or "N")) - 1   # 1-based, both included

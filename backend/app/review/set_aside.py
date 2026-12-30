@@ -6,7 +6,8 @@ variants; it can be taken back, it is in the case history, and the report says h
 
 It is refused for a variant that points to disease by the criteria so far; that one needs a class. One that ClinVar lists
 as pathogenic can be closed only alone, with a written reason, and the report says how many there were. Closing "all others" at once also leaves out rare changes that probably destroy the
-protein (stop, frameshift, splice site, start lost): they may be closed too, but only when a person chooses them.
+protein (stop, frameshift, splice site, start lost), and changes in a gene that a copy-number
+change of the patient touches as well: they may be closed too, but only when a person chooses them.
 """
 from __future__ import annotations
 
@@ -87,6 +88,19 @@ def protein_destroying(db, analysis_id: UUID, variant_ids: set[UUID], fields: di
     return {vid for vid, shown in shown_fields.items() if consequence_impact(shown.get("consequence")) == "HIGH"}
 
 
+def in_a_pair(db, analysis) -> set[UUID]:
+    """Small variants and copy-number changes that may together change both copies of a gene."""
+    from backend.app.application.combined_findings import BOTH_COPIES_POSSIBLE, pairs_of
+
+    return {UUID(p[side]["variant_id"]) for p in pairs_of(db, analysis) if p["relation"] in BOTH_COPIES_POSSIBLE
+            for side in ("small_variant", "copy_number")}
+
+
+def not_closed_together(db, analysis, variant_ids: set[UUID], fields: dict | None = None) -> set[UUID]:
+    """Those a person must choose one by one."""
+    return protein_destroying(db, analysis.id, variant_ids, fields) | (in_a_pair(db, analysis) & variant_ids)
+
+
 @lru_cache(maxsize=4)
 def _genes_of(path: str) -> frozenset[str]:
     with open(path, encoding="utf-8") as handle:
@@ -139,8 +153,9 @@ def set_aside_before(db, analysis, candidates: set[UUID]) -> dict[UUID, dict]:
                       str((clinvar.get(vid) or ("",))[0] or "")) for vid in rows}
 
     then, now = evidence(earlier_id), evidence(analysis.id)
+    paired = in_a_pair(db, analysis) if rows else set()   # the other half may have been found since
     return {vid: {"reason_code": r.reason_code, "reason": r.reason, "decided_at": r.decided_at.isoformat(),
-                  "evidence_unchanged": then[vid] == now[vid]} for vid, r in rows.items()}
+                  "evidence_unchanged": then[vid] == now[vid] and vid not in paired} for vid, r in rows.items()}
 
 
 def repeat_set_aside(db, analysis, *, user) -> dict:
@@ -170,7 +185,7 @@ def set_aside(db, analysis, *, variant_ids: list[UUID] | None, reason_code: str,
         raise SetAsideError("Write the reason in a few words")
     state = undecided(db, analysis)
     if variant_ids is None:
-        chosen = state["can_set_aside"] - protein_destroying(db, analysis.id, state["can_set_aside"])
+        chosen = state["can_set_aside"] - not_closed_together(db, analysis, state["can_set_aside"])
         if not chosen:
             raise SetAsideError("No open candidate can be set aside together; choose the remaining ones yourself")
     else:

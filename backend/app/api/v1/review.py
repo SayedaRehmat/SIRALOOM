@@ -184,6 +184,7 @@ def review_queue(
             "genome_build": variant.genome_build,
             "chromosome": variant.chromosome,
             "position": variant.position,
+            "end_position": variant.end_position,
             "reference": variant.reference,
             "alternate": variant.alternate,
             "canonical_key": variant.canonical_key,

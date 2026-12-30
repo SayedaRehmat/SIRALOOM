@@ -7,7 +7,7 @@ import { uiLocale } from "../lib/locale";
 import type { TranslationKey } from "../lib/messages";
 
 type Variant = { variant_id: string; gene: string | null; consequence?: string | null; coding_change?: string | null; protein_change?: string | null;
-  chromosome: string; position: number; reference: string; alternate: string };
+  chromosome: string; position: number; end_position?: number | null; reference: string; alternate: string };
 type Item = Variant & { suggested_class: string | null; can_set_aside: boolean; known_in_clinvar?: boolean; second_fault?: string[]; closes_alone?: boolean; set_aside_before?: { reason_code: string; reason: string | null; evidence_unchanged: boolean } | null; earlier?: Array<{ classification: string; case_identifier: string; approved_at: string | null }>; criteria: Array<{ criterion: string; strength: string }> };
 type Aside = Variant & { reason_code: string; reason: string | null; decided_at: string };
 type Data = { total: number; items: Item[]; open_total: number; can_set_aside_total: number; choose_yourself_total?: number; no_known_disease?: string[]; as_before_total?: number; set_aside: Aside[]; set_aside_total?: number };
@@ -17,12 +17,15 @@ const afterColon = (v?: string | null) => (v ?? "").split(":").pop() ?? "";
 const short = (s: string) => (s.length > 12 ? `${s.slice(0, 10)}…(${s.length})` : s);
 
 export function VariantName({ v }: { v: Variant }) {
-  const { label } = useLanguage();
+  const { label, say, t } = useLanguage();
+  const copyNumber = Boolean(v.end_position);
+  const geneCopies = copyNumber && !["<DEL>", "<DUP>"].includes(v.alternate);
   return (
     <div className="queue-main">
-      <strong>{v.gene ?? "—"}{v.coding_change || v.protein_change ? ` · ${afterColon(v.coding_change)} ${v.protein_change ? `(${afterColon(v.protein_change)})` : ""}` : ""}</strong>
-      <small dir="ltr">{v.chromosome}:{v.position} {short(v.reference)} → {short(v.alternate)}</small>
-      {v.consequence && <small>{v.consequence.split(",").map(c => label(c.trim())).join(", ")}</small>}
+      <strong>{geneCopies && v.coding_change ? say(v.coding_change) : <>{v.gene ?? "—"}{v.coding_change || v.protein_change ? ` · ${afterColon(v.coding_change)} ${v.protein_change ? `(${afterColon(v.protein_change)})` : ""}` : ""}</>}</strong>
+      <small dir="ltr">{copyNumber ? `${v.chromosome}:${v.position}-${v.end_position}` : `${v.chromosome}:${v.position} ${short(v.reference)} → ${short(v.alternate)}`}</small>
+      {copyNumber && !geneCopies && <small>{t(v.alternate === "<DEL>" ? "cnv.loss" : "cnv.gain")}</small>}
+      {!copyNumber && v.consequence && <small>{v.consequence.split(",").map(c => label(c.trim())).join(", ")}</small>}
     </div>
   );
 }

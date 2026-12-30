@@ -10,6 +10,7 @@ run_analysis_task = SimpleNamespace(delay=lambda analysis_id: None)
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.app.platform.workflows import recorded_workflow
 from backend.app.domain.enums import AnalysisStatus, ArtifactType
 from backend.app.domain.ingestion import normalize_build
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
@@ -35,16 +36,20 @@ def validate_analysis_input_artifact(
     artifact: Artifact,
     reference_build: str,
     expected_sample_name: str | None = None,
+    *,
+    input_type: str = "VCF",
 ) -> None:
-    """Require a validated, specimen-matched, single-sample VCF.
+    """Require a validated, specimen-matched, single-sample VCF (or the kind of file the workflow reads).
 
     The current variant workflow does not select a proband from a multisample
     callset. Accepting such an input would treat family alleles as if they
     belonged to the case subject. The sample name is matched against the specimen's explicit
     VCF sample mapping; specimen identifiers are not assumed to equal VCF names.
     """
-    if artifact.artifact_type != ArtifactType.VCF:
-        raise ValueError("Analysis input must be a primary VCF artifact")
+    if artifact.artifact_type != input_type:
+        raise ValueError("Analysis input must be a primary VCF artifact" if input_type == ArtifactType.VCF else "This analysis needs a result about the number of chromosomes, not this file" if input_type == ArtifactType.CHROMOSOME_RESULT
+                         else "This analysis needs a result for pharmacogenes or HLA, not this file" if input_type == ArtifactType.PGX_RESULT
+                         else "This analysis needs a result for a duplicated gene, not this file")
     if artifact.validation_status != "VALID":
         raise ValueError("Analysis input VCF must pass ingestion validation")
 
@@ -135,7 +140,7 @@ def create_analysis(
         raise ValueError("The specimen must have an explicit VCF sample name mapping stored as a non-empty string")
     if expected_sample_name != expected_sample_name.strip():
         raise ValueError("The specimen VCF sample name mapping must be trimmed before analysis")
-    validate_analysis_input_artifact(artifact, reference_build, expected_sample_name)
+    validate_analysis_input_artifact(artifact, reference_build, expected_sample_name, input_type=recorded_workflow(workflow_id).input_type)
 
     analysis_configuration = dict(configuration or {})
     configured_toolchain_id = analysis_configuration.get("toolchain_profile_id")

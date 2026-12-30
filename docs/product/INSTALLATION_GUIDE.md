@@ -301,3 +301,29 @@ WantedBy=default.target
 storage that all nodes share, set `SIRALOOM_CLUSTER_ADDRESS=<private address of the main server>` in `.env`, restart, and
 submit extra workers with `sbatch --cpus-per-task=32 --mem=64G --wrap "./siraloomctl worker"`. The database and queue are
 then reachable from the cluster network with a password but without encryption: use a private network only.
+
+## Public knowledge files the laboratory installs (optional)
+
+SIRALOOM ships none of these files and fetches none of them. Each one is downloaded by the laboratory under its own
+license and installed with a setting. Without a file, the lane that would read it works exactly as before and says that
+the source is not installed. **None of these sources is turned into a class.** They are shown to the reviewer beside
+ClinVar and gnomAD, and the published rules (Riggs 2020 for copy numbers, McCormick 2020 for mitochondrial DNA) decide
+what counts as evidence.
+
+| Setting | File | License | What it adds |
+|---|---|---|---|
+| `MITOMAP_DISEASE_FILE` | MITOMAP's table of confirmed and reported mitochondrial disease variants, as CSV or TSV | free for academic use; **a commercial license is the laboratory's decision**, from mitomap.org | The disease a mitochondrial variant has been reported with, and MITOMAP's own status for that report ("Cfrm", "Reported"), printed in the report |
+| `DGV_VARIANTS_FILE` | The Database of Genomic Variants table, `GRCh38_hg38_variants_*.txt` | free with attribution (Lappalainen 2013, PMID 23193291; MacDonald 2014, PMID 24174537) | How many people in public studies carry a copy-number change like this one |
+| `DECIPHER_POPULATION_FILE` | DECIPHER's population copy-number file | **a license agreement is needed for commercial use** (Firth 2009, PMID 19344873) | The same, from DECIPHER's population set |
+
+A copy-number record counts as "the same change" when it and the call share at least half of each other. That share is
+`cnv.catalog_overlap` in `docs/validation/LIMITS_AND_THEIR_STANDARDS.md`: no standard publishes one, so the laboratory
+owns it.
+
+## Cytogenetic band file (optional)
+
+`CYTOGENETIC_BANDS_FILE` points at the `cytoBand.txt` or `cytoBand.txt.gz` of GRCh38. With it SIRALOOM writes the **ISCN 2020**
+name of a copy number and of a rearrangement beside the HGVS name, for example `arr[GRCh38] 7q11.23(72,726,578_74,139,390)x1`
+and `t(9;22)(q34.1;q11.23)`. ACMG's 2021 technical standard for chromosomal microarray analysis (Shao 2021, PMID 34131312)
+requires a report to use ISCN. Without the file SIRALOOM writes no band and no `arr` name: a band cannot be guessed. A result
+about the **number of chromosomes** carries its ISCN karyotype (`47,XY,+21`, `mos 47,XX,+21[25]/46,XX[75]`) with no extra file.

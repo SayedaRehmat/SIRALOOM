@@ -20,6 +20,9 @@ export default function QualityPage() {
   const [message, setMessage] = useState("");
   const [identity, setIdentity] = useState<any>(null);
   const [maxTrioError, setMaxTrioError] = useState("");
+  // The limits of the allele-balance screen. Empty means the program's default, which is not a laboratory's validation.
+  const [maxHetOutlier, setMaxHetOutlier] = useState("");
+  const [maxHomAltLow, setMaxHomAltLow] = useState("");
   const [metricName, setMetricName] = useState("");
   const [metricValue, setMetricValue] = useState("");
   const [metricSource, setMetricSource] = useState("");
@@ -116,7 +119,7 @@ export default function QualityPage() {
   const runIdentity = async () => {
     if (!analysisId) return;
     try {
-      await apiJson(`/analyses/${analysisId}/quality/sample-identity`, { method: "POST", body: JSON.stringify({ max_trio_error_rate: maxTrioError ? Number(maxTrioError) : null }) });
+      await apiJson(`/analyses/${analysisId}/quality/sample-identity`, { method: "POST", body: JSON.stringify({ max_trio_error_rate: maxTrioError ? Number(maxTrioError) : null, max_het_outlier_rate: maxHetOutlier ? Number(maxHetOutlier) : null, max_hom_alt_low_rate: maxHomAltLow ? Number(maxHomAltLow) : null }) });
       setMessage(t("quality.identityQueued"));
       const before = JSON.stringify(identity);
       for (let i = 0; i < 60; i++) {
@@ -172,8 +175,10 @@ export default function QualityPage() {
       </div>
       <section className="panel">
         <div className="panel-head"><h3>{t("quality.identity")}</h3>
-          <RoleFence quiet><span className="identity-run"><label className="inline">{t("quality.maxTrioError")} <input style={{ width: 80 }} value={maxTrioError} onChange={e => setMaxTrioError(e.target.value)} placeholder="0.02" /></label>
-          <button className="button" type="button" onClick={() => void runIdentity()}>{t("quality.runIdentity")}</button></span></RoleFence></div>
+          <RoleFence quiet><span className="identity-run"><label className="inline">{t("quality.maxTrioError")} <input style={{ width: 80 }} value={maxTrioError} onChange={e => setMaxTrioError(e.target.value)} placeholder="0.01" /></label>
+            <label className="inline">{t("quality.maxHetOutlier")} <input style={{ width: 80 }} value={maxHetOutlier} onChange={e => setMaxHetOutlier(e.target.value)} placeholder="0.12" /></label>
+            <label className="inline">{t("quality.maxHomAltLow")} <input style={{ width: 80 }} value={maxHomAltLow} onChange={e => setMaxHomAltLow(e.target.value)} placeholder="0.12" /></label>
+            <button className="button" type="button" onClick={() => void runIdentity()}>{t("quality.runIdentity")}</button></span></RoleFence></div>
         <p><small>{t("quality.identityHelp")}</small></p>
         {identity?.sex_check?.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("quality.sample")}</th><th>{t("quality.recordedSex")}</th><th>{t("quality.inferredSex")}</th><th>{t("quality.xSites")}</th><th>{t("quality.status")}</th></tr></thead>
           <tbody>{identity.sex_check.map((r: any) => <tr key={r.sample}><td>{r.sample}</td><td>{prettyLabel(r.recorded_sex ?? "—")}</td><td>{r.inferred_sex === "U" ? t("quality.sexNotKnown") : prettyLabel(r.inferred_sex)}</td><td>{r.x_sites}</td><td><span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></div> : <p>{t("quality.noIdentity")}</p>}

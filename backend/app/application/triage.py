@@ -248,8 +248,13 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
                 phenotype_scores: dict[str, dict] | None = None, phenotype_run: dict | None = None,
                 parental_origins: dict[str, str] | None = None, relatives: dict[str, list[dict]] | None = None,
                 parentage_doubtful: bool = False, read_together: dict[str, list[str]] | None = None,
-                read_limits: ReadLimits = ReadLimits(), identical_stretches: list[dict] | None = None) -> dict:
-    """Pure triage over pre-loaded data (kept separate for testing)."""
+                read_limits: ReadLimits = ReadLimits(), identical_stretches: list[dict] | None = None,
+                copy_number: dict[str, list[dict]] | None = None) -> dict:
+    """Pure triage over pre-loaded data (kept separate for testing).
+
+    ``copy_number``: per variant, the copy-number changes of the patient that touch the same gene.
+    """
+    from backend.app.application.combined_findings import BOTH_COPIES_POSSIBLE, IN_TRANS
     from backend.app.application.family_fit import compound_fit, impossible_homozygote, single_variant_fit
     from backend.app.domain.read_support import read_support
     from backend.app.domain.repeated_regions import NOTE, in_repeated_region
@@ -306,7 +311,7 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         if support:
             row = {**row, "read_support": support}
         checks = list(support["notes"]) if support else []
-        if in_repeated_region(row.get("genome_build"), row.get("chromosome"), row.get("position"), row.get("reference")):
+        if in_repeated_region(row.get("genome_build"), row.get("chromosome"), row.get("position"), row.get("reference"), row.get("alternate")):
             checks.append(NOTE)
         checks.extend(together)
         listed = secondary_finding_note(row.get("gene"), known_pathogenic=known, shortens_protein=IMPACT_ORDER[impact] >= IMPACT_ORDER["HIGH"])
@@ -366,8 +371,17 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
                     c.row = {**c.row, "compound_heterozygous_phase": "UNKNOWN"}
         elif model == "X_LINKED":
             fits = chrom == "X"
+        partners = (copy_number or {}).get(str(c.row["variant_id"])) or []
+        if model == "AUTOSOMAL_RECESSIVE" and _is_het(c.zygosity) and chrom not in {"X", "Y"}:
+            # The second hit can be a copy-number change, which this list of small variants does not show.
+            second = {p["relation"] for p in partners} & BOTH_COPIES_POSSIBLE
+            if second:
+                fits = True
+                if IN_TRANS in second or not c.row.get("compound_heterozygous_phase"):
+                    c.row = {**c.row, "compound_heterozygous_phase": "IN_TRANS" if IN_TRANS in second else "UNKNOWN"}
         if not fits:
             continue
+        c.reasons.extend(p["text"] for p in partners)
         family = relatives.get(str(c.row["variant_id"])) or []
         verdict, notes = None, []
         if c.row.get("compound_heterozygous_phase") == "IN_TRANS" and model == "AUTOSOMAL_RECESSIVE":
@@ -505,7 +519,7 @@ def triage_analysis(db: Session, analysis_id: UUID, request: TriageRequest) -> d
 def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest]) -> list[dict]:
     """Triage for several inheritance models; the case is read once."""
     from backend.app.domain.sample_call import get_analysis_sample_calls
-    from backend.app.infrastructure.db.models import PopulationObservation
+    from backend.app.infrastructure.db.models import Analysis, PopulationObservation
     from backend.app.reporting.variant_report import _only, build_variant_rows
 
     selections = [_triage_selection(db, analysis_id, request) for request in requests]
@@ -532,6 +546,9 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
 
     from backend.app.domain.homozygosity import patient_stretches
 
+    from backend.app.application.combined_findings import by_variant, pairs_of
+
+    copy_number = {str(k): v for k, v in by_variant(pairs_of(db, db.get(Analysis, analysis_id)), "small_variant").items()}
     limits, stretches = laboratory_read_limits(db, analysis_id), patient_stretches(db, analysis_id)
 
     together = {str(k): [e.statement for e in v] for k, v in read_together(db, analysis_id).items()}
@@ -544,7 +561,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     merged_file = bool(parents) and bool(family_import_state(db, analysis_id).get("merged_file"))
     results = []
     for request in requests:
-        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful, together, limits, stretches)
+        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful, together, limits, stretches, copy_number)
         for v in result["variants"]:
             if str(v["variant_id"]) in parents:
                 v["parent_calls"] = parents[str(v["variant_id"])]

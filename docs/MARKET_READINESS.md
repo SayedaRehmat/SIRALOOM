@@ -50,10 +50,15 @@ laboratory from switching today:
 | Reports to laboratory standard | Yes | Yes; with frozen resource versions; FHIR R4 Genomics export |
 | Reanalysis when sources update | Some | Yes; every resource type raises reanalysis candidates; staleness reminders |
 | Secondary findings (ACMG SF) | Yes | Yes |
-| CNV / SV interpretation | Yes | **No** |
-| Mitochondrial variants, repeat expansions | Some | **No** |
+| CNV / SV interpretation | Yes | CNV: research preview, turned off (`docs/product/COPY_NUMBER.md`); SV: **No** |
+| Mitochondrial variants | Some | Research preview, turned off (`docs/product/MITOCHONDRIAL.md`) |
+| Duplicated genes: SMN1, alpha-globin, CYP21A2, GBA1, PMS2 (copies) | Some | Research preview, turned off; reads the result of a special caller or MLPA (`docs/product/GENE_COPIES.md`) |
+| Repeat expansions | Some | Research preview, turned off; reads ExpansionHunter, DRAGEN and TRGT (`docs/product/REPEAT_EXPANSIONS.md`) |
+| Inversions, translocations, insertions, mobile elements (Alu, LINE-1, SVA) | Some | Research preview, turned off; needs the VCF of a structural-variant caller, or of MELT or xTea (`docs/product/REARRANGEMENTS.md`) |
+| Missing or additional whole chromosomes, also mosaic | Some | Research preview, turned off; needs the ploidy result of DRAGEN or GATK, or a laboratory result (`docs/product/CHROMOSOMES.md`) |
+| Repeat expansions | Some | **No** |
 | Somatic / tumour (AMP/ASCO/CAP) | QCI, VarSome | No (germline product) |
-| Pharmacogenomics | Some | No |
+| Pharmacogenomics and HLA | Some | Research preview, turned off; reads the genotypes of DRAGEN or PharmCAT and quotes CPIC (`docs/product/PHARMACOGENOMICS.md`) |
 | LIMS / EHR integration | HL7/FHIR, APIs | REST API, FHIR export; no HL7 v2 or LIMS connectors |
 | Multi-language | English | English and Arabic |
 | Regulatory marking (CE-IVDR, FDA) | Some | None |

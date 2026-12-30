@@ -13,6 +13,13 @@ mkdir -p "$TOOLS/plugins"
 curl -fsSL -o "$TOOLS/plugins/docker-compose" https://github.com/docker/compose/releases/download/v2.40.3/docker-compose-linux-x86_64
 chmod +x "$TOOLS/plugins/docker-compose"
 DATA=/srv/siraloom-kinds failed=0
+# A customer installs on 443. Some computers that run this test already have a web server there, and the installer then
+# refuses, which is right; the test moves to its own ports so that it still proves the installation.
+HTTPS_PORT=443 HTTP_PORT=80 SITE=https://localhost
+if (exec 3<>/dev/tcp/127.0.0.1/443) 2>/dev/null; then
+  HTTPS_PORT=8443 HTTP_PORT=8080 SITE="https://localhost:8443"
+  echo "Port 443 of this computer is used by another program; installing on $HTTPS_PORT instead."
+fi
 for image in "${KINDS[@]}"; do
   echo "::group::$image"
   rm -rf "${DATA:?}" "$PACKAGE/.env"; mkdir -p "$DATA"
@@ -22,9 +29,10 @@ for image in "${KINDS[@]}"; do
       { if command -v apt-get; then apt-get -qq update && apt-get -qq install -y curl python3 openssl iproute2 gawk;
         elif command -v zypper; then zypper -nq install curl python3 openssl iproute2 gawk gzip tar;
         else dnf -yq install --allowerasing curl python3 openssl iproute gawk gzip tar findutils procps-ng; fi; } > /tmp/tools.log 2>&1 || { tail -5 /tmp/tools.log; exit 9; }
-      SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_DATA_DIR='"$DATA"' INSTALL_SITE_ADDRESS=:443 INSTALL_TLS=internal INSTALL_AUTH_PROVIDER=local \
+      SIRALOOM_NONINTERACTIVE=1 INSTALL_ACCEPT_LICENSE=yes INSTALL_DATA_DIR='"$DATA"' INSTALL_SITE_ADDRESS=:'"$HTTPS_PORT"' INSTALL_TLS=internal \
+        INSTALL_HTTPS_PORT='"$HTTPS_PORT"' INSTALL_HTTP_PORT='"$HTTP_PORT"' INSTALL_AUTH_PROVIDER=local \
         ./siraloomctl install < /dev/null > /tmp/install.log 2>&1 || { tail -25 /tmp/install.log; exit 1; }
-      ./smoke-test.sh https://localhost '"$VCF"' | grep -v TOKEN
+      ./smoke-test.sh '"$SITE"' '"$VCF"' | grep -v TOKEN
       ./siraloomctl doctor > /tmp/doctor.log 2>&1 || true   # without a license, which is right here, it reports that one point
       [ "$(grep -c " FAIL " /tmp/doctor.log)" = 1 ] && grep -q "^license  *FAIL" /tmp/doctor.log || { tail -15 /tmp/doctor.log; exit 1; }
       ./siraloomctl backup > /tmp/backup.log 2>&1 || { tail -15 /tmp/backup.log; exit 1; }

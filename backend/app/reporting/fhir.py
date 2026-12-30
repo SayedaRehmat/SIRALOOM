@@ -14,6 +14,11 @@ import hashlib
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
+from backend.app.chromosomes.report import results_text as chromosomes_text
+from backend.app.gene_copies.report import results_text as gene_copies_text
+from backend.app.pharmacogenomics.report import is_only_part as pgx_alone, results_text as pgx_text
+from backend.app.repeats.report import results_text as repeats_text
+
 LOINC = "http://loinc.org"
 SIRALOOM = "https://siraloom.example/fhir"
 
@@ -57,7 +62,7 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
         hgvs = finding.get("hgvs") or {}
         genotype = finding.get("genotype") or {}
         components = []
-        if finding.get("gene"):
+        if finding.get("gene") and not str(finding["gene"]).startswith("Chromosome"):     # a whole chromosome is no gene
             components.append(_component("48018-6", "Gene studied [ID]", _text(finding["gene"])))
         coding = hgvs.get("c_mane_refseq") or hgvs.get("coding") or hgvs.get("c")
         if coding:
@@ -69,7 +74,22 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
         if zygosity:
             components.append(_component("53034-5", "Allelic state", _text(str(zygosity).lower())))
         genomic = finding.get("genomic") or {}
-        components.append(_component("81252-9", "Discrete genetic variant", _text(
+        place = None
+        if finding.get("cnv"):   # its end is part of what it is
+            from backend.app.cnv.report import name, place_text
+
+            components.append(_component("81290-9", "Genomic DNA change (gHGVS)", _text(name(finding))))
+            place = place_text(finding)
+        if finding.get("measured"):
+            place = finding["measured"]["name"]
+        if finding.get("mito"):
+            mito = finding["mito"]
+            place = mito.get("hgvs_g")
+            components.append(_component("81290-9", "Genomic DNA change (gHGVS)", _text(place)))
+            if mito.get("level") is not None:
+                components.append(_component("81258-6", "Sample variant allelic frequency", {"valueQuantity": {
+                    "value": round(mito["level"], 4), "unit": "relative frequency of a particular allele in the specimen", "system": "http://unitsofmeasure.org", "code": "1"}}))
+        components.append(_component("81252-9", "Discrete genetic variant", _text(place or
             f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
             f"{genomic.get('reference')}>{genomic.get('alternate')}")))
         conditions = "; ".join(" ".join(str(p) for p in (c.get("disease"), c.get("omim_id") or c.get("mondo_id")) if p)
@@ -97,8 +117,8 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
         "subject": {"reference": f"Patient/{patient_id}"},
         "issued": final.get("signed_out_at"),
         "result": observation_refs,
-        "conclusion": ("No reportable variant." if not observation_refs
-                       else f"{len(observation_refs)} reportable variant(s)."),
+        "conclusion": (" ".join(filter(None, [None if pgx_alone(content) else "No reportable variant.", chromosomes_text(content), gene_copies_text(content), repeats_text(content), pgx_text(content)])) if not observation_refs
+                       else " ".join([f"{len(observation_refs)} reportable variant(s).", *(f"{p['text']}." for p in content.get("combined_findings") or []), *filter(None, [chromosomes_text(content), gene_copies_text(content), repeats_text(content), pgx_text(content)])])),
         "identifier": [{"system": f"{SIRALOOM}/report", "value": f"{rid}/v{report.report_version}"},
                        # the same on a corrected report, so that it replaces the first one
                        {"type": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v2-0203", "code": "FILL"}]},

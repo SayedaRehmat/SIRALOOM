@@ -545,8 +545,16 @@ class Variant(Base):
     normalization_status: Mapped[str] = mapped_column(Text)
     canonical_key: Mapped[str] = mapped_column(Text, unique=True)
     identifiers: Mapped[dict] = mapped_column(JSON, default=dict)
+    # SMALL_VARIANT: a sequence change, fully described by its alleles. Other kinds: domain.variant_identity.
+    variant_class: Mapped[str] = mapped_column(Text, default="SMALL_VARIANT", server_default="SMALL_VARIANT")
+    end_position: Mapped[int | None] = mapped_column(BigInteger)  # last base of a variant that covers a stretch
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    __table_args__ = (UniqueConstraint("genome_build", "chromosome", "position", "reference", "alternate"),)
+    __table_args__ = (
+        # Two deletions can have the same start and different ends, so only sequence variants are held to this.
+        Index("uq_variants_small_position", "genome_build", "chromosome", "position", "reference", "alternate",
+              unique=True, sqlite_where=text("variant_class = 'SMALL_VARIANT'"),
+              postgresql_where=text("variant_class = 'SMALL_VARIANT'")),
+    )
 
 class Annotation(Base):
     __tablename__ = "annotations"
@@ -1163,6 +1171,14 @@ class Report(Base):
     )
 
 
+class ReportAnalysis(Base):
+    """A further analysis of the case that the report includes, beside ``reports.analysis_id``."""
+    __tablename__ = "report_analyses"
+    report_id: Mapped[UUID] = mapped_column(ForeignKey("reports.id"), primary_key=True)
+    analysis_id: Mapped[UUID] = mapped_column(ForeignKey("analyses.id"), primary_key=True)
+    __table_args__ = (Index("ix_report_analyses_analysis", "analysis_id"),)
+
+
 class CaseExport(Base):
     __tablename__ = "case_exports"
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -1493,6 +1509,34 @@ class LaboratoryPolicy(Base):
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     approved_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ValidationStudy(Base):
+    """One analytical validation study: the evidence behind one analysis, and the director's decision on it.
+
+    A laboratory may not run a clinical test it has not validated (CAP, Aziz 2015, PMID 25152313; ACMG, Rehder 2021,
+    PMID 33927380). This row is that validation: what was measured, against what material, with which versions and
+    limits, what came out, and who approved it. A draft may be edited; an approved study never is, because an analysis
+    must be able to show the validation exactly as it stood when the analysis ran. A changed study is a new study,
+    naming the one it supersedes.
+    """
+    __tablename__ = "validation_studies"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    lane: Mapped[str] = mapped_column(Text, nullable=False)           # the analysis it validates, as a policy key
+    document_id: Mapped[str] = mapped_column(Text, nullable=False, default="")   # the laboratory's own document number
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="DRAFT")   # DRAFT | APPROVED | WITHDRAWN
+    study: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)      # the whole study as it was written
+    conclusion: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)  # frozen at approval
+    supersedes_id: Mapped[UUID | None] = mapped_column(ForeignKey("validation_studies.id"), nullable=True)
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    approved_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sop_reference: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")        # the director's own words
 
 
 class IntegrationCredential(Base):

@@ -115,8 +115,8 @@ def resolve_resource_execution(
 # Which profile capabilities each workflow step may execute.
 PROFILE_STEP_CAPABILITIES: dict[str, set[str]] = {
     "normalize": {"REFERENCE_PACKAGE"},
-    "annotate": {"ANNOTATION_ENGINE"},
-    "population": {"POPULATION", "POPULATION_SECONDARY"},
+    "annotate": {"ANNOTATION_ENGINE", "GENE_MODEL"},
+    "population": {"POPULATION", "POPULATION_SECONDARY", "STRUCTURAL_POPULATION", "MITOCHONDRIAL_POPULATION"},
     "build_evidence": {
         "CLINICAL_DATABASE",
         "CLINGEN_VARIANT_ASSERTION",
@@ -130,6 +130,7 @@ PROFILE_STEP_CAPABILITIES: dict[str, set[str]] = {
         "LITERATURE_PROVIDER",
         "INTERNAL_LAB_EVIDENCE",
         "LITERATURE_VARIANT_DATABASE",
+        "DOSAGE_SENSITIVITY",
     },
     "acmg_assessment": {"ACMG_RULE_SPECIFICATION"},
 }

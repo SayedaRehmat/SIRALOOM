@@ -119,7 +119,7 @@ def test_interrupted_worker_recovery_requeues_running_step_and_partition():
                 parent_analysis_id=None,
                 assay_id=None,
                 analysis_type="VARIANT_INTERPRETATION",
-                workflow_id="siraloom.variant",
+                workflow_id="variant-v1",
                 workflow_version="1.0",
                 status=AnalysisStatus.RUNNING,
                 queue_task_id="lost-worker-task",
@@ -409,7 +409,7 @@ def test_transient_genebe_failure_requeues_annotation_partition_and_checkpoints(
                 parent_analysis_id=None,
                 assay_id=None,
                 analysis_type="VARIANT_INTERPRETATION",
-                workflow_id="siraloom.variant",
+                workflow_id="variant-v1",
                 workflow_version="1.0",
                 status=AnalysisStatus.RUNNING,
                 queue_task_id="transient-provider-test",
@@ -553,7 +553,7 @@ def test_celery_task_retries_transient_workflow_error_with_production_countdown(
             from backend.app.domain.enums import AnalysisStatus
             if kwargs:
                 assert kwargs == {"with_for_update": True}
-            return type("Analysis", (), {"id": received_analysis_id, "status": AnalysisStatus.QUEUED, "queue_task_id": task_id})()
+            return type("Analysis", (), {"id": received_analysis_id, "status": AnalysisStatus.QUEUED, "queue_task_id": task_id, "workflow_id": "variant-v1"})()
 
         def add(self, _row):
             pass
@@ -600,6 +600,7 @@ def test_celery_redelivery_recovers_before_resuming_analysis(monkeypatch):
             from backend.app.domain.enums import AnalysisStatus
             status = AnalysisStatus.QUEUED
             queue_task_id = "redelivery-recovery-test"
+            workflow_id = "variant-v1"
 
         def __init__(self):
             self.analysis = self.Analysis()
@@ -757,7 +758,7 @@ def test_celery_redelivery_with_real_durable_recovery_state(monkeypatch):
                 parent_analysis_id=None,
                 assay_id=None,
                 analysis_type="VARIANT_INTERPRETATION",
-                workflow_id="siraloom.variant",
+                workflow_id="variant-v1",
                 workflow_version="1.0",
                 status=AnalysisStatus.RUNNING,
                 queue_task_id="redelivered-worker-task",
@@ -982,7 +983,7 @@ def test_celery_recovery_requeues_partition_for_scheduler_resume():
             parent_analysis_id=None,
             assay_id=None,
             analysis_type="VARIANT_INTERPRETATION",
-            workflow_id="siraloom.variant",
+            workflow_id="variant-v1",
             workflow_version="1.0",
             status=AnalysisStatus.RUNNING,
             queue_task_id="scheduler-recovery-test",
@@ -1138,7 +1139,7 @@ def test_partition_scheduler_reports_capacity_exhaustion_without_claiming_work()
             parent_analysis_id=None,
             assay_id=None,
             analysis_type="VARIANT_INTERPRETATION",
-            workflow_id="siraloom.variant",
+            workflow_id="variant-v1",
             workflow_version="1.0",
             status=AnalysisStatus.RUNNING,
             queue_task_id="capacity-test",
@@ -1315,7 +1316,7 @@ def test_celery_redelivery_then_exhausted_transient_persists_terminal_state(monk
             parent_analysis_id=None,
             assay_id=None,
             analysis_type="VARIANT_INTERPRETATION",
-            workflow_id="siraloom.variant",
+            workflow_id="variant-v1",
             workflow_version="1.0",
             status=AnalysisStatus.RUNNING,
             queue_task_id="redelivery-exhaustion-test",
@@ -1440,6 +1441,7 @@ def test_celery_first_delivery_skips_interrupted_worker_recovery(monkeypatch):
         def __init__(self):
             self.status = AnalysisStatus.QUEUED
             self.queue_task_id = task_id
+            self.workflow_id = "variant-v1"
 
     fake_analysis = FakeAnalysis()
 
@@ -1512,6 +1514,7 @@ def test_celery_redelivery_closes_recovery_session_when_recovery_fails(monkeypat
         class Analysis:
             status = AnalysisStatus.QUEUED
             queue_task_id = "recovery-failure-test"
+            workflow_id = "variant-v1"
 
         def get(self, model, received_analysis_id, **kwargs):
             if kwargs:
@@ -1653,7 +1656,7 @@ def test_celery_retry_exhaustion_persists_terminal_failure(step_id, error_code):
                 parent_analysis_id=None,
                 assay_id=None,
                 analysis_type="VARIANT",
-                workflow_id="variant-analysis",
+                workflow_id="variant-v1",
                 workflow_version="v1",
                 status=AnalysisStatus.RUNNING,
                 queue_task_id=dispatch_id,
@@ -1836,6 +1839,7 @@ def test_celery_retry_exhaustion_finalizes_before_propagating_transient(monkeypa
         class Analysis:
             status = AnalysisStatus.QUEUED
             queue_task_id = "retry-exhaustion-test"
+            workflow_id = "variant-v1"
 
         def get(self, model, received_analysis_id, **kwargs):
             if kwargs:
@@ -1995,7 +1999,7 @@ def test_celery_successful_retry_resumes_durable_annotation_state(monkeypatch):
             parent_analysis_id=None,
             assay_id=None,
             analysis_type="VARIANT_INTERPRETATION",
-            workflow_id="siraloom.variant",
+            workflow_id="variant-v1",
             workflow_version="1.0",
             status=AnalysisStatus.QUEUED,
             queue_task_id="successful-retry-test",
@@ -2253,7 +2257,7 @@ def test_worker_loss_after_execution_claim_resumes_on_redelivery(monkeypatch):
                 parent_analysis_id=None,
                 assay_id=None,
                 analysis_type="VARIANT_INTERPRETATION",
-                workflow_id="siraloom.variant",
+                workflow_id="variant-v1",
                 workflow_version="1.0",
                 status=AnalysisStatus.QUEUED,
                 queue_task_id="worker-loss-task",
@@ -2353,7 +2357,7 @@ def test_unexpected_error_fails_running_step_with_cause_and_audit():
         db.add(Case(id=case, organization_id=org, case_identifier="C-1", status="ACTIVE", clinical_context={},
                     language="en", created_by=user))
         db.add(Analysis(id=analysis, case_id=case, parent_analysis_id=None, assay_id=None,
-                        analysis_type="VARIANT_INTERPRETATION", workflow_id="siraloom.variant", workflow_version="1.0",
+                        analysis_type="VARIANT_INTERPRETATION", workflow_id="variant-v1", workflow_version="1.0",
                         status=AnalysisStatus.RUNNING, queue_task_id="t", reference_build="GRCh38",
                         configuration={}, created_by=user))
         for order, (name, status) in enumerate((("ingest", StepStatus.SUCCEEDED), ("normalize", StepStatus.RUNNING))):
@@ -2401,7 +2405,7 @@ def test_a_failed_step_gives_its_capacity_back(text, expected, code):
         db.add(Case(id=case, organization_id=org, case_identifier="C-1", status="ACTIVE", clinical_context={},
                     language="en", created_by=user))
         db.add(Analysis(id=analysis, case_id=case, parent_analysis_id=None, assay_id=None,
-                        analysis_type="VARIANT_INTERPRETATION", workflow_id="siraloom.variant", workflow_version="1.0",
+                        analysis_type="VARIANT_INTERPRETATION", workflow_id="variant-v1", workflow_version="1.0",
                         status=AnalysisStatus.RUNNING, queue_task_id="t", reference_build="GRCh38",
                         configuration={}, created_by=user))
         for order, (name, status) in enumerate((("ingest", StepStatus.SUCCEEDED), ("normalize", StepStatus.RUNNING))):
@@ -2443,7 +2447,7 @@ def test_disk_full_mid_run_pauses_for_resume_instead_of_failing():
         db.add(Case(id=case, organization_id=org, case_identifier="C-1", status="ACTIVE", clinical_context={},
                     language="en", created_by=user))
         db.add(Analysis(id=analysis, case_id=case, parent_analysis_id=None, assay_id=None,
-                        analysis_type="VARIANT_INTERPRETATION", workflow_id="siraloom.variant", workflow_version="1.0",
+                        analysis_type="VARIANT_INTERPRETATION", workflow_id="variant-v1", workflow_version="1.0",
                         status=AnalysisStatus.RUNNING, queue_task_id="t", reference_build="GRCh38",
                         configuration={}, created_by=user))
         for order, (name, status) in enumerate((("ingest", StepStatus.SUCCEEDED), ("normalize", StepStatus.RUNNING))):

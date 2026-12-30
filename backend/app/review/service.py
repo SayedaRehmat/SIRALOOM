@@ -700,6 +700,7 @@ def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, r
     report point to the old version, so both must be made again and cannot be signed by accident.
     """
     from backend.app.infrastructure.db.models import Report
+    from backend.app.reporting.joined import covers
 
     require_reviewer(reviewer)
     if not reason.strip():
@@ -708,7 +709,7 @@ def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, r
     if analysis is None:
         raise ReviewError("Analysis not found")
     _require_analysis_variant(db, analysis, variant_id)
-    if db.scalar(select(Report.id).where(Report.analysis_id == analysis_id, Report.status == "FINAL").limit(1)):
+    if db.scalar(select(Report.id).where(covers(analysis_id), Report.status == "FINAL").limit(1)):
         raise ReviewError("The report is signed. Start a reanalysis to change the class; it will replace the signed report.")
     current = db.scalar(
         select(Classification)
@@ -757,6 +758,23 @@ def review_criterion(
     criterion = criterion.strip().upper()
     if not criterion or not mutation.reason.strip():
         raise ReviewError("Criterion and review reason are required")
+    from backend.app.cnv.points import FRAMEWORK as CNV_FRAMEWORK
+    from backend.app.platform.workflows import CHROMOSOME_WORKFLOW, GENE_COPY_WORKFLOW, MITO_WORKFLOW, REARRANGEMENT_WORKFLOW, REPEAT_WORKFLOW
+
+    if db.scalar(select(ACMGAssessment.id).where(ACMGAssessment.analysis_id == analysis_id, ACMGAssessment.variant_id == variant_id,
+                                                 ACMGAssessment.framework_name == CNV_FRAMEWORK).limit(1)):
+        raise ReviewError("A copy-number variant is scored with points, not with the strengths of ACMG/AMP 2015")
+    workflow_id = db.scalar(select(Analysis.workflow_id).where(Analysis.id == analysis_id))
+    if workflow_id == REARRANGEMENT_WORKFLOW.id:
+        raise ReviewError("A rearrangement has no ACMG criteria; choose its class")
+    if workflow_id == REPEAT_WORKFLOW.id:
+        raise ReviewError("A repeat expansion has no ACMG criteria; choose its class")
+    if workflow_id == CHROMOSOME_WORKFLOW.id:
+        raise ReviewError("A number of chromosomes has no ACMG criteria; choose its class")
+    if workflow_id == GENE_COPY_WORKFLOW.id:
+        raise ReviewError("A result of a duplicated gene has no ACMG criteria; choose its class")
+    if workflow_id == MITO_WORKFLOW.id:
+        raise ReviewError("The criteria of a mitochondrial variant are saved together, by the rules for mitochondrial DNA")
     if mutation.decision in {"ACCEPT", "MODIFY"} and mutation.strength is None:
         raise ReviewError("Accepting or modifying a criterion requires an explicit valid strength")
     if mutation.decision in {"ACCEPT", "MODIFY"} or mutation.strength is not None:

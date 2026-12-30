@@ -154,6 +154,47 @@ Open **Workspace Settings**. The laboratory director makes the changes, and earl
 
 If your license has limits, **People** shows how many accounts and analyses are used.
 
+### Limits
+
+**Settings, Limits** holds every number in SIRALOOM that decides something about a patient: the lowest read depth the
+contamination screen trusts, the read length beyond which a repeat cannot be spanned, the agreement at which two files
+are called one person, and the rest. Each row says what the number decides and **who chose it**:
+
+- **Fixed by a published standard.** For example the 5% of BA1 or the 1% of the copy-number standard. These are shown with the standard and cannot be changed: moving one would leave the standard.
+- **Set by this laboratory.** The standards (ACMG 2021, PMID 33927380; AMP and CAP 2018, PMID 29154853) say that a laboratory establishes these on its own samples, and none of them publishes a number. SIRALOOM carries a default until you set yours, and says in the result that it is only a default.
+
+To change one, type the value, write the validation behind it, give the SOP reference and the reason, and approve. A
+value outside its range is refused. **Typing a number is not a validation**: the number must come from your own data.
+
+Two limits are set where their own analysis is set, so that no limit has two places: the lowest level of heteroplasmy
+(**Interpretation, Mitochondrial interpretation**) and the smallest share of changed cells
+(**Interpretation, Chromosome number interpretation**). The limits page points at both.
+
+### Validation studies
+
+**Settings, Validation** holds the evidence behind each analysis. A laboratory may not run a clinical test it has not
+validated, and no inspector accepts software because its maker says it works (CAP, PMID 25152313; ACMG, PMID
+33927380). This page is where that validation lives.
+
+- **Write a new study.** A scientist or bioinformatician records what the analysis is used for, what it is not
+  validated for, the versions that were run, the reference material, and, per variant type, how much of the material
+  SIRALOOM found and how much it reported that the material does not hold. Saving it shows what the study would
+  conclude, before anyone signs.
+- **Open the report.** The document itself, in the sections an accreditation checklist asks for, with every number
+  beside its 95% confidence interval. Agreement and predictive value are used in place of sensitivity and specificity,
+  because a reference material is a comparator and not the truth of nature (AMP and CAP, PMID 28341590).
+- **The laboratory director approves it**, with the SOP and their own reason. The conclusion is frozen with the
+  signature, the approval is in the audit trail, and the study can never be changed again. A correction is a new study
+  that names the one it replaces.
+- **Turning the analysis on.** In **Settings, Interpretation** the director may name an approved study as the
+  validation behind the analysis. A study that is not approved, that is about another analysis, or that concludes
+  clinical use is not supported, is refused there.
+- **On the report.** The analytical report then names that study: its document number, when it was approved, and what
+  the evidence supports. Where no study is named, the report says nothing about validation rather than imply one.
+
+SIRALOOM states what the evidence supports. Whether an analysis is used on patients, and for what, is the director's
+decision.
+
 ## Problems and solutions
 
 | What you see | What to do |

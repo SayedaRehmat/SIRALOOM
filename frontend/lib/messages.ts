@@ -184,6 +184,236 @@ export type TranslationKey =
   | "workspace.preflightDetails"
   | "workspace.preflightIssues"
   | "workspace.preflightNoIssues"
+  | "cnv.kind"
+  | "cnv.kindSmall"
+  | "cnv.kindCnv"
+  | "cnv.kindHelp"
+  | "cnv.facts"
+  | "cnv.change"
+  | "cnv.loss"
+  | "cnv.gain"
+  | "cnv.copies"
+  | "cnv.place"
+  | "cnv.uncertain"
+  | "cnv.population"
+  | "cnv.populationMissing"
+  | "cnv.populationNone"
+  | "cnv.regions"
+  | "cnv.region"
+  | "cnv.covered"
+  | "cnv.hi"
+  | "cnv.ts"
+  | "cnv.genes"
+  | "cnv.part"
+  | "cnv.whole"
+  | "cnv.exon"
+  | "cnv.intron"
+  | "cnv.all"
+  | "cnv.fewer"
+  | "cnv.scoreHelp"
+  | "cnv.points"
+  | "cnv.total"
+  | "cnv.limits"
+  | "cnv.criterion"
+  | "cnv.meaning"
+  | "cnv.value"
+  | "cnv.basis"
+  | "cnv.basisHelp"
+  | "cnv.proposed"
+  | "cnv.check"
+  | "cnv.counts"
+  | "cnv.remove"
+  | "cnv.removed"
+  | "cnv.add"
+  | "cnv.why"
+  | "cnv.save"
+  | "cnv.manual"
+  | "cnv.calls"
+  | "cnv.toDecide"
+  | "cnv.decision"
+  | "cnv.decision.CANDIDATE"
+  | "cnv.decision.COMMON"
+  | "cnv.decision.NO_EXON"
+  | "cnv.decision.OUTSIDE_PANEL"
+  | "cnv.leftOut"
+  | "pgx.title"
+  | "pgx.add"
+  | "pgx.addHelp"
+  | "pgx.allGenes"
+  | "pgx.formHelp"
+  | "pgx.change"
+  | "pgx.noChange"
+  | "pgx.medicine"
+  | "pgx.advice"
+  | "pgx.strength"
+  | "pgx.strength.Optional"
+  | "pgx.strength.Moderate"
+  | "pgx.strength.Strong"
+  | "pgx.notExamined"
+  | "pgx.usual"
+  | "pgx.uncertain"
+  | "pgx.noAdvice"
+  | "pgx.quoted"
+  | "genes.category.USUAL"
+  | "genes.category.CHANGES_MEDICINES"
+  | "policies.pgx"
+  | "policies.pgxHelp"
+  | "chromosomes.title"
+  | "chromosomes.chromosome"
+  | "chromosomes.classHelp"
+  | "chromosomes.add"
+  | "chromosomes.addHelp"
+  | "chromosomes.sexOrdered"
+  | "chromosomes.methodExample"
+  | "chromosomes.examined"
+  | "chromosomes.all"
+  | "chromosomes.none"
+  | "chromosomes.changes"
+  | "chromosomes.noChanges"
+  | "chromosomes.copies"
+  | "chromosomes.percent"
+  | "chromosomes.addChange"
+  | "chromosomes.sexLines"
+  | "chromosomes.karyotype"
+  | "chromosomes.addLine"
+  | "genes.category.CHANGED"
+  | "genes.category.NOT_READ"
+  | "policies.chromosomes"
+  | "policies.chromosomesHelp"
+  | "genes.ordered"
+  | "genes.name.SMN1"
+  | "genes.name.HBA"
+  | "genes.name.CYP21A2"
+  | "genes.name.GBA1"
+  | "genes.name.PMS2"
+  | "genes.side1"
+  | "genes.side2"
+  | "genes.sideHelp"
+  | "genes.phased"
+  | "genes.total.CYP21A2"
+  | "genes.total.GBA1"
+  | "genes.total.PMS2"
+  | "rearrangements.kind"
+  | "rearrangements.noElements"
+  | "rearrangements.kindHelp"
+  | "rearrangements.change"
+  | "rearrangements.others"
+  | "rearrangements.notShown"
+  | "rearrangements.noPopulation"
+  | "rearrangements.classHelp"
+  | "policies.rearrangements"
+  | "policies.rearrangementsHelp"
+  | "repeats.kind"
+  | "repeats.kindHelp"
+  | "repeats.count"
+  | "repeats.ranges"
+  | "repeats.normalTo"
+  | "repeats.diseaseFrom"
+  | "repeats.missing"
+  | "repeats.category.NORMAL"
+  | "repeats.category.INTERMEDIATE"
+  | "repeats.category.REDUCED"
+  | "repeats.category.PREMUTATION"
+  | "repeats.category.EXPANDED"
+  | "repeats.category.CARRIER"
+  | "repeats.category.SIZE_UNCERTAIN"
+  | "repeats.category.MOTIF_UNKNOWN"
+  | "repeats.category.NO_RESULT"
+  | "policies.repeats"
+  | "policies.repeatsHelp"
+  | "genes.title"
+  | "genes.method"
+  | "genes.result"
+  | "genes.meaning"
+  | "genes.category.NORMAL"
+  | "genes.category.NOT_CARRIER"
+  | "genes.category.CARRIER"
+  | "genes.category.AFFECTED"
+  | "genes.category.PREDISPOSITION"
+  | "genes.category.RISK_RAISED"
+  | "genes.category.NO_RESULT"
+  | "genes.category.UNSETTLED"
+  | "genes.category.EXTRA_COPY"
+  | "genes.class"
+  | "genes.why"
+  | "genes.save"
+  | "genes.classHelp"
+  | "genes.add"
+  | "genes.addHelp"
+  | "genes.way"
+  | "genes.wayFile"
+  | "genes.wayForm"
+  | "genes.file"
+  | "genes.unknown"
+  | "genes.smn1"
+  | "genes.smn2"
+  | "genes.marker"
+  | "genes.notExamined"
+  | "genes.notFound"
+  | "genes.found"
+  | "genes.modifier"
+  | "genes.first"
+  | "genes.second"
+  | "genes.examined"
+  | "genes.variant"
+  | "genes.onCopies"
+  | "genes.addVariant"
+  | "genes.confirmSample"
+  | "genes.start"
+  | "policies.genes"
+  | "policies.genesHelp"
+  | "mito.kind"
+  | "mito.kindHelp"
+  | "mito.facts"
+  | "mito.level"
+  | "mito.depth"
+  | "mito.effect"
+  | "mito.population"
+  | "mito.populationText"
+  | "mito.levelHelp"
+  | "mito.criteria"
+  | "mito.class"
+  | "mito.conflict"
+  | "mito.strength"
+  | "mito.none"
+  | "mito.why"
+  | "mito.save"
+  | "mito.manual"
+  | "mito.calls"
+  | "mito.limit"
+  | "mito.decision.CANDIDATE"
+  | "mito.decision.COMMON"
+  | "mito.decision.NO_GENE"
+  | "mito.decision.SYNONYMOUS"
+  | "mito.decision.LOW_LEVEL"
+  | "mito.decision.FILTERED_BY_THE_CALLER"
+  | "policies.mito"
+  | "policies.mitoHelp"
+  | "policies.mitoLevel"
+  | "dataSources.use.gnomad_mt"
+  | "combined.title"
+  | "combined.small"
+  | "combined.aside"
+  | "combined.all"
+  | "combined.help"
+  | "combined.phaseHelp"
+  | "combined.pm3"
+  | "combined.half"
+  | "combined.inside"
+  | "combined.insideNone"
+  | "combined.insideAgainst"
+  | "reports.joined"
+  | "reports.joinedHelp"
+  | "policies.cnv"
+  | "policies.cnvHelp"
+  | "policies.cnvState"
+  | "policies.cnvOff"
+  | "policies.cnvOn"
+  | "policies.cnvValidation"
+  | "policies.approveCnv"
+  | "dataSources.use.mane"
+  | "dataSources.use.clingen_dosage"
+  | "dataSources.use.gnomad_sv"
   | "workspace.profileWes38"
   | "workspace.profileWgs38"
   | "workspace.profileWes37"
@@ -461,6 +691,8 @@ export type TranslationKey =
   | "quality.identity"
   | "quality.identityHelp"
   | "quality.maxTrioError"
+  | "quality.maxHetOutlier"
+  | "quality.maxHomAltLow"
   | "quality.runIdentity"
   | "quality.identityQueued"
   | "quality.sample"
@@ -1993,6 +2225,102 @@ export type TranslationKey =
   | "policies.scopeUtr"
   | "policies.readLimits"
   | "policies.readLimitsDefault"
+  | "limits.title"
+  | "limits.intro"
+  | "limits.defaultIsNotAValidation"
+  | "limits.whatItDecides"
+  | "limits.value"
+  | "limits.whoChoseIt"
+  | "limits.validation"
+  | "limits.fixedByStandard"
+  | "limits.setByLaboratory"
+  | "limits.programDefault"
+  | "limits.setElsewhere"
+  | "limits.notHere"
+  | "limits.defaultWas"
+  | "limits.approve"
+  | "limits.saved"
+  | "limits.saveFailed"
+  | "limits.loadFailed"
+  | "limits.groupCnv"
+  | "limits.groupMito"
+  | "limits.groupChromosome"
+  | "limits.groupIdentity"
+  | "limits.groupGeneCopies"
+  | "limits.groupRepeats"
+  | "limits.groupRearrangement"
+  | "limits.groupSnv"
+  | "limits.groupOther"
+  | "settings.tab.limits"
+  | "validation.title"
+  | "validation.intro"
+  | "validation.softwareDoesNotDecide"
+  | "validation.none"
+  | "validation.study"
+  | "validation.studyTitle"
+  | "validation.status"
+  | "validation.statusDRAFT"
+  | "validation.statusAPPROVED"
+  | "validation.statusWITHDRAWN"
+  | "validation.whatItConcluded"
+  | "validation.document"
+  | "validation.openReport"
+  | "validation.approveThis"
+  | "validation.sign"
+  | "validation.withdraw"
+  | "validation.approved"
+  | "validation.withdrawn"
+  | "validation.written"
+  | "validation.writeNew"
+  | "validation.saveDraft"
+  | "validation.draftIsNotApproved"
+  | "validation.replacesAnother"
+  | "validation.analysis"
+  | "validation.author"
+  | "validation.siraloomVersion"
+  | "validation.caller"
+  | "validation.build"
+  | "validation.intendedUse"
+  | "validation.notValidatedFor"
+  | "validation.comparison"
+  | "validation.materials"
+  | "validation.material"
+  | "validation.version"
+  | "validation.source"
+  | "validation.regions"
+  | "validation.samples"
+  | "validation.note"
+  | "validation.agreements"
+  | "validation.variantType"
+  | "validation.expected"
+  | "validation.found"
+  | "validation.wrongGenotype"
+  | "validation.extra"
+  | "validation.repeats"
+  | "validation.repeatKind"
+  | "validation.compared"
+  | "validation.same"
+  | "validation.detection"
+  | "validation.level"
+  | "validation.replicates"
+  | "validation.detected"
+  | "validation.deviations"
+  | "validation.confirmationPolicy"
+  | "validation.addRow"
+  | "validation.removeRow"
+  | "validation.loadFailed"
+  | "validation.saveFailed"
+  | "validation.reportFailed"
+  | "validation.laneSnv"
+  | "validation.laneCnv"
+  | "validation.laneMito"
+  | "validation.laneGeneCopies"
+  | "validation.laneRepeats"
+  | "validation.laneRearrangements"
+  | "validation.laneChromosomes"
+  | "validation.laneMedicines"
+  | "validation.laneOther"
+  | "settings.tab.validation"
   | "policies.readDepth"
   | "policies.readDepthOne"
   | "policies.readQuality"
@@ -3206,7 +3534,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.fromFile": "as in the file",
     "workspace.fileMadeWith": "Genome version of the file",
     "integration.directorApproves": "The laboratory director approves this part.",
-    "review.asideChooseYourself": "{n} of them probably destroy the protein (stop, frameshift, splice site). They are not closed together: look at each and tick it.",
+    "review.asideChooseYourself": "{n} of them probably destroy the protein (stop, frameshift, splice site) or share a gene with a copy-number change. They are not closed together: look at each and tick it.",
     "caseTabs.stillRunning": "The analysis is still running. What is shown here is not complete: frequencies, ClinVar classes and variants can be missing. Do not decide yet.",
     "caseTabs.notFinished": "This analysis did not finish. What is shown here is not complete.",
     "caseTabs.nowFinished": "The analysis has finished.",
@@ -3345,6 +3673,102 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.scopeUtr": "Clinical candidates and untranslated regions (5' and 3' UTR)",
     "policies.readLimits": "Limits for weak calls",
     "policies.readLimitsDefault": "No laboratory limits: gnomAD's published limits are used. A call below a limit gets a warning; it is never removed.",
+    "limits.title": "Limits that decide a result",
+    "limits.intro": "Every number in SIRALOOM that decides something about a patient, in one place. Each one says who chose it: a published standard, or your laboratory.",
+    "limits.defaultIsNotAValidation": "A default is not a validation. Until your laboratory establishes a limit on its own samples, the program says that the number is only its default.",
+    "limits.whatItDecides": "What it decides",
+    "limits.value": "Value",
+    "limits.whoChoseIt": "Who chose it",
+    "limits.validation": "The validation behind it",
+    "limits.fixedByStandard": "Fixed by a published standard",
+    "limits.setByLaboratory": "Set by this laboratory",
+    "limits.programDefault": "The program's default, not a validation",
+    "limits.setElsewhere": "Set with this lane's own settings:",
+    "limits.notHere": "Not set here",
+    "limits.defaultWas": "The program's default:",
+    "limits.approve": "Approve {count} changed limit(s)",
+    "limits.saved": "The limits are saved. New analyses use them.",
+    "limits.saveFailed": "The limits were not saved",
+    "limits.loadFailed": "The limits could not be read",
+    "limits.groupCnv": "Copy numbers",
+    "limits.groupMito": "Mitochondrial variants",
+    "limits.groupChromosome": "Chromosome numbers",
+    "limits.groupIdentity": "Sample identity and contamination",
+    "limits.groupGeneCopies": "Duplicated genes",
+    "limits.groupRepeats": "Repeat expansions",
+    "limits.groupRearrangement": "Rearrangements",
+    "limits.groupSnv": "Small variants",
+    "limits.groupOther": "Other",
+    "settings.tab.limits": "Limits",
+    "validation.title": "Validation studies",
+    "validation.intro": "The evidence behind each analysis: what was measured, against which reference material, with which versions and limits, and what came out. A draft may be changed; an approved study never is, so a report can always show its validation as it stood when it was signed.",
+    "validation.softwareDoesNotDecide": "SIRALOOM states what the evidence supports. Whether an analysis is used on patients, and for what, is the laboratory director's decision.",
+    "validation.none": "No validation study has been written yet.",
+    "validation.study": "Study",
+    "validation.studyTitle": "Title of the study",
+    "validation.status": "Status",
+    "validation.statusDRAFT": "Draft",
+    "validation.statusAPPROVED": "Approved",
+    "validation.statusWITHDRAWN": "Withdrawn",
+    "validation.whatItConcluded": "What it concluded",
+    "validation.document": "Document",
+    "validation.openReport": "Open the report",
+    "validation.approveThis": "Approve this study",
+    "validation.sign": "Sign the approval",
+    "validation.withdraw": "Withdraw",
+    "validation.approved": "The study is approved. It is now fixed and can be named as the validation of this analysis.",
+    "validation.withdrawn": "The study is withdrawn. It stays readable, and no setting may name it.",
+    "validation.written": "The draft is saved. The laboratory director approves it before it counts as a validation.",
+    "validation.writeNew": "Write a new study",
+    "validation.saveDraft": "Save the draft",
+    "validation.draftIsNotApproved": "A draft is not a validation. It becomes one when the laboratory director signs it.",
+    "validation.replacesAnother": "Replaces an earlier study",
+    "validation.analysis": "Analysis validated",
+    "validation.author": "Written by",
+    "validation.siraloomVersion": "SIRALOOM version",
+    "validation.caller": "Variant caller and version",
+    "validation.build": "Reference genome",
+    "validation.intendedUse": "What this analysis is used for: the specimen, the patients, the question",
+    "validation.notValidatedFor": "Not validated for (one per line)",
+    "validation.comparison": "How the comparison was made",
+    "validation.materials": "Reference material",
+    "validation.material": "Material",
+    "validation.version": "Version",
+    "validation.source": "Source",
+    "validation.regions": "Regions",
+    "validation.samples": "Samples",
+    "validation.note": "Note",
+    "validation.agreements": "What came out, per variant type",
+    "validation.variantType": "Variant type",
+    "validation.expected": "In the material",
+    "validation.found": "Found",
+    "validation.wrongGenotype": "Wrong genotype",
+    "validation.extra": "Extra",
+    "validation.repeats": "Repeat measurements",
+    "validation.repeatKind": "Kind",
+    "validation.compared": "Compared",
+    "validation.same": "Identical",
+    "validation.detection": "Dilution or mixture series",
+    "validation.level": "Level (a share, e.g. 0.05)",
+    "validation.replicates": "Replicates",
+    "validation.detected": "Detected",
+    "validation.deviations": "What was not tested, or went differently (one per line)",
+    "validation.confirmationPolicy": "How a reported result is confirmed",
+    "validation.addRow": "Add a row",
+    "validation.removeRow": "Remove",
+    "validation.loadFailed": "The validation studies could not be loaded.",
+    "validation.saveFailed": "That could not be saved.",
+    "validation.reportFailed": "The report could not be opened.",
+    "validation.laneSnv": "SNV and indel interpretation",
+    "validation.laneCnv": "Copy-number interpretation",
+    "validation.laneMito": "Mitochondrial interpretation",
+    "validation.laneGeneCopies": "Duplicated gene interpretation",
+    "validation.laneRepeats": "Repeat expansion interpretation",
+    "validation.laneRearrangements": "Rearrangement interpretation",
+    "validation.laneChromosomes": "Chromosome number interpretation",
+    "validation.laneMedicines": "Medicines and HLA interpretation",
+    "validation.laneOther": "Other analysis",
+    "settings.tab.validation": "Validation",
     "policies.readDepth": "Minimum reads",
     "policies.readDepthOne": "Minimum reads on a single copy (male X and Y)",
     "policies.readQuality": "Minimum genotype quality (GQ)",
@@ -4335,6 +4759,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.identity": "Sample identity (sex and trio checks)",
     "quality.identityHelp": "Checks the genetic sex against the recorded sex and, for a family, whether the child's genotypes fit the parents.",
     "quality.maxTrioError": "Max trio error rate",
+    "quality.maxHetOutlier": "Max heterozygous outside 0.3-0.7",
+    "quality.maxHomAltLow": "Max homozygous-alt below 0.9",
     "quality.runIdentity": "Run checks",
     "quality.identityQueued": "Sample identity checks are running.",
     "quality.sample": "Sample",
@@ -5372,6 +5798,236 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.preflightDetails": "Inspect stage readiness and selected resources",
     "workspace.preflightIssues": "Resource issues",
     "workspace.preflightNoIssues": "All reference data needed is ready.",
+    "cnv.kind": "What is analyzed",
+    "cnv.kindSmall": "Small variants (SNV and indel)",
+    "cnv.kindCnv": "Copy-number variants",
+    "cnv.kindHelp": "The file must hold the copy-number calls of your caller. Sources: gene list, ClinGen dosage sensitivity, gnomAD-SV.",
+    "cnv.facts": "Copy-number variant",
+    "cnv.change": "Change",
+    "cnv.loss": "Loss",
+    "cnv.gain": "Gain",
+    "cnv.copies": "copies:",
+    "cnv.place": "Position",
+    "cnv.uncertain": "Uncertainty of start / end",
+    "cnv.population": "Population",
+    "cnv.populationMissing": "gnomAD-SV is not installed",
+    "cnv.populationNone": "No population variant that covers this one",
+    "cnv.regions": "Regions curated by ClinGen",
+    "cnv.region": "Region",
+    "cnv.covered": "Covered",
+    "cnv.hi": "Loss score",
+    "cnv.ts": "Gain score",
+    "cnv.genes": "Protein-coding genes",
+    "cnv.part": "Affected part",
+    "cnv.whole": "Whole gene",
+    "cnv.exon": "Exon",
+    "cnv.intron": "Intron only",
+    "cnv.all": "Show all genes",
+    "cnv.fewer": "Show fewer",
+    "cnv.scoreHelp": "ClinGen scores: 3 sufficient evidence, 2 some, 1 little, 0 none, 30 recessive disease, 40 dosage sensitivity unlikely.",
+    "cnv.points": "Points (ACMG/ClinGen 2020)",
+    "cnv.total": "Sum",
+    "cnv.limits": "0.99 or more: pathogenic. 0.90 to 0.98: likely pathogenic. -0.90 to -0.98: likely benign. -0.99 or less: benign. Between: uncertain significance.",
+    "cnv.criterion": "Criterion",
+    "cnv.meaning": "Meaning",
+    "cnv.value": "Points",
+    "cnv.basis": "Basis",
+    "cnv.basisHelp": "Publications, cases or family findings",
+    "cnv.proposed": "proposed",
+    "cnv.check": "please check",
+    "cnv.counts": "counts",
+    "cnv.remove": "Remove",
+    "cnv.removed": "Removed by the reviewer:",
+    "cnv.add": "Add a criterion",
+    "cnv.why": "Why are the points changed?",
+    "cnv.save": "Save points",
+    "cnv.manual": "SIRALOOM proposes points from gene content, ClinGen and population data only. Enter published cases (section 4), predictors (2H) and the family (section 5) yourself.",
+    "cnv.calls": "Copy-number calls",
+    "cnv.toDecide": "to decide",
+    "cnv.decision": "Decision",
+    "cnv.decision.CANDIDATE": "Needs a decision",
+    "cnv.decision.COMMON": "Common in the population",
+    "cnv.decision.NO_EXON": "No exon or known region",
+    "cnv.decision.OUTSIDE_PANEL": "Outside the gene panel",
+    "cnv.leftOut": "Records that were not read as a call",
+    "pgx.title": "Genes and medicines",
+    "pgx.add": "Add a result for genes and medicines (pharmacogenomics, HLA)",
+    "pgx.addHelp": "Files: DRAGEN targeted.json or .hla.tsv, the calls table of PharmCAT (.report.tsv), or a table with gene and genotype. Or type in the genotypes.",
+    "pgx.allGenes": "All",
+    "pgx.formHelp": "Both chromosomes with a slash, for example *1/*2. HLA also as \"*57:01 negative\".",
+    "pgx.change": "Medicines with special advice",
+    "pgx.noChange": "No medicine with special advice by the examined genes.",
+    "pgx.medicine": "Medicine",
+    "pgx.advice": "Advice of CPIC",
+    "pgx.strength": "Strength",
+    "pgx.strength.Optional": "Optional",
+    "pgx.strength.Moderate": "Moderate",
+    "pgx.strength.Strong": "Strong",
+    "pgx.notExamined": "Not examined",
+    "pgx.usual": "Medicines with the usual advice",
+    "pgx.uncertain": "No advice, because a gene has no certain result",
+    "pgx.noAdvice": "CPIC gives no advice for this result",
+    "pgx.quoted": "The advice is quoted word for word from CPIC, in English. Newer advice may exist at www.clinpgx.org. A person decides and signs the report.",
+    "genes.category.USUAL": "Usual",
+    "genes.category.CHANGES_MEDICINES": "Changes medicines",
+    "policies.pgx": "Pharmacogenomic interpretation",
+    "policies.pgxHelp": "Genes that change the effect of medicines, and HLA alleles with a risk of severe reactions. Off until your laboratory has compared its caller or method with samples of known result.",
+    "chromosomes.title": "Number of chromosomes",
+    "chromosomes.chromosome": "Chromosome",
+    "chromosomes.classHelp": "The proposal comes from publications about this chromosome; you decide.",
+    "chromosomes.add": "Add a result about the number of chromosomes",
+    "chromosomes.addHelp": "Missing or additional whole chromosomes, also in a part of the cells. Files: DRAGEN ploidy.vcf.gz or ploidy_estimation_metrics.csv, GATK contig_ploidy.tsv. Or type in the result, for example of a karyotype, FISH or QF-PCR.",
+    "chromosomes.sexOrdered": "X and Y were ordered too. Without this mark their result is not read.",
+    "chromosomes.methodExample": "Karyotype, 30 cells",
+    "chromosomes.examined": "Examined chromosomes (without X and Y)",
+    "chromosomes.all": "1 to 22",
+    "chromosomes.none": "None, only X and Y",
+    "chromosomes.changes": "Changed chromosomes",
+    "chromosomes.noChanges": "None entered: all examined chromosomes have two copies.",
+    "chromosomes.copies": "Copies",
+    "chromosomes.percent": "Share of the cells, %",
+    "chromosomes.addChange": "Add a chromosome",
+    "chromosomes.sexLines": "Cell lines of X and Y (together 100%)",
+    "chromosomes.karyotype": "Karyotype",
+    "chromosomes.addLine": "Add a second cell line",
+    "genes.category.CHANGED": "Abnormal number",
+    "genes.category.NOT_READ": "Not read",
+    "policies.chromosomes": "Chromosome number interpretation",
+    "policies.chromosomesHelp": "Missing and additional whole chromosomes, also in a part of the cells. Off until your laboratory has compared its caller or method with samples of known result.",
+    "genes.ordered": "Which genes were ordered? Nothing is read of the others",
+    "genes.name.SMN1": "SMN1 (spinal muscular atrophy)",
+    "genes.name.HBA": "Alpha-globin (alpha-thalassemia)",
+    "genes.name.CYP21A2": "CYP21A2 (congenital adrenal hyperplasia)",
+    "genes.name.GBA1": "GBA1 (Gaucher; risk of Parkinson)",
+    "genes.name.PMS2": "PMS2 (Lynch syndrome; cancer risk)",
+    "genes.side1": "Changes, first chromosome",
+    "genes.side2": "Changes, second chromosome",
+    "genes.sideHelp": "For example c.955C>T, or deletion. Several with a comma. Empty: none found.",
+    "genes.phased": "It is proven that they lie on two chromosomes (for example by testing the parents)",
+    "genes.total.CYP21A2": "Copies of CYP21A2 and CYP21A1P together",
+    "genes.total.GBA1": "Copies of GBA1 and GBAP1 together",
+    "genes.total.PMS2": "Copies of PMS2 (exons 11 to 15)",
+    "rearrangements.kind": "Inversions, translocations, insertions, mobile elements",
+    "rearrangements.kindHelp": "Needs the VCF of a structural-variant caller, for example Manta, DRAGEN or DELLY, or of a caller for mobile elements, for example MELT or xTea. Losses and gains belong to the copy-number analysis.",
+    "rearrangements.noElements": "The file names no mobile elements (Alu, LINE-1, SVA). Your caller may not look for them; MELT and xTea do.",
+    "rearrangements.change": "Change",
+    "rearrangements.others": "Others that were examined",
+    "rearrangements.notShown": "Nobody has to decide on these",
+    "rearrangements.noPopulation": "gnomAD-SV is not installed, so common changes and frequent errors stay in the list.",
+    "rearrangements.classHelp": "There is no point system for these changes. The proposal depends on the broken gene; you decide.",
+    "policies.rearrangements": "Rearrangement interpretation",
+    "policies.rearrangementsHelp": "Inversions, translocations and insertions. Off until your laboratory has compared its caller with samples of known result.",
+    "repeats.kind": "Repeat expansions",
+    "repeats.kindHelp": "Needs the VCF of a repeat caller: ExpansionHunter, DRAGEN or TRGT. With a gene panel only its genes are examined.",
+    "repeats.count": "Repeats",
+    "repeats.ranges": "Limits",
+    "repeats.normalTo": "Normal up to",
+    "repeats.diseaseFrom": "Disease from",
+    "repeats.missing": "Not in the file, not examined",
+    "repeats.category.NORMAL": "Normal",
+    "repeats.category.INTERMEDIATE": "Between normal and disease",
+    "repeats.category.REDUCED": "Uncertain disease range",
+    "repeats.category.PREMUTATION": "Premutation",
+    "repeats.category.EXPANDED": "Disease range",
+    "repeats.category.CARRIER": "Carrier",
+    "repeats.category.SIZE_UNCERTAIN": "Length uncertain",
+    "repeats.category.MOTIF_UNKNOWN": "Motif unknown",
+    "repeats.category.NO_RESULT": "No reliable result",
+    "policies.repeats": "Repeat expansion interpretation",
+    "policies.repeatsHelp": "Off until your laboratory has compared its repeat caller with samples of known repeat length.",
+    "genes.title": "Duplicated genes",
+    "genes.method": "Method",
+    "genes.result": "Result",
+    "genes.meaning": "Meaning",
+    "genes.category.NORMAL": "Normal",
+    "genes.category.NOT_CARRIER": "Not a carrier by copies",
+    "genes.category.CARRIER": "Carrier",
+    "genes.category.AFFECTED": "Disease",
+    "genes.category.PREDISPOSITION": "Cancer predisposition",
+    "genes.category.RISK_RAISED": "Higher risk of being a carrier",
+    "genes.category.NO_RESULT": "No result",
+    "genes.category.UNSETTLED": "Needs clarification",
+    "genes.category.EXTRA_COPY": "Extra gene copy",
+    "genes.class": "Class",
+    "genes.why": "Why is the class changed?",
+    "genes.save": "Save class",
+    "genes.classHelp": "These are known changes, so no criteria are counted. The proposed class comes from the source below; you decide.",
+    "genes.add": "Add a result for SMN1, alpha-globin, CYP21A2, GBA1 or PMS2",
+    "genes.addHelp": "These genes need a special caller or a laboratory method. Files: DRAGEN targeted.json, SMNCopyNumberCaller, Gauchian, Paraphase. Or type in the result, for example of MLPA.",
+    "genes.way": "How?",
+    "genes.wayFile": "File of a caller",
+    "genes.wayForm": "Type in",
+    "genes.file": "File",
+    "genes.unknown": "No result",
+    "genes.smn1": "SMN1 copies (exon 7)",
+    "genes.smn2": "SMN2 copies (exon 7)",
+    "genes.marker": "Marker of a silent carrier (c.*3+80T>G, c.*211_*212del)",
+    "genes.notExamined": "Not examined",
+    "genes.notFound": "Not found",
+    "genes.found": "Found",
+    "genes.modifier": "SMN2 copies with c.859G>C",
+    "genes.first": "Alpha-globin, first chromosome",
+    "genes.second": "Alpha-globin, second chromosome",
+    "genes.examined": "Non-deletional variants were examined",
+    "genes.variant": "Variant of HBA1 or HBA2",
+    "genes.onCopies": "On how many copies",
+    "genes.addVariant": "Add a variant",
+    "genes.confirmSample": "I have checked that this file belongs to this patient",
+    "genes.start": "Add and interpret",
+    "policies.genes": "Duplicated gene interpretation",
+    "policies.genesHelp": "SMN1, alpha-globin, CYP21A2, GBA1, PMS2. Off until your laboratory has compared its caller or method with samples of known result.",
+    "mito.kind": "Mitochondrial DNA",
+    "mito.kindHelp": "Reads the chrM calls of the file with their level. Sources: gnomAD mitochondrial variants and ClinVar.",
+    "mito.facts": "Mitochondrial variant",
+    "mito.level": "Level of heteroplasmy",
+    "mito.depth": "depth",
+    "mito.effect": "Effect",
+    "mito.population": "gnomAD",
+    "mito.populationText": "{a} of {n} people in nearly all copies, {b} in a part of the copies",
+    "mito.levelHelp": "The level can differ between tissues. In blood it can be lower than in muscle or urine and fall with age.",
+    "mito.criteria": "Criteria for mitochondrial DNA (ACMG/AMP 2020)",
+    "mito.class": "Class from the criteria",
+    "mito.conflict": "Criteria for and against stand side by side. The class stays uncertain until you settle it.",
+    "mito.strength": "Strength",
+    "mito.none": "No criterion yet",
+    "mito.why": "Why are the criteria changed?",
+    "mito.save": "Save criteria",
+    "mito.manual": "SIRALOOM proposes only frequency, new stops, shifts of the frame, changes of length and silent changes. Enter patients, family, functional studies and predictors yourself.",
+    "mito.calls": "Mitochondrial calls",
+    "mito.limit": "Lowest level assessed, except for disease variants known to ClinVar:",
+    "mito.decision.CANDIDATE": "Needs a decision",
+    "mito.decision.COMMON": "Common in the population",
+    "mito.decision.NO_GENE": "Outside the genes",
+    "mito.decision.SYNONYMOUS": "Protein unchanged",
+    "mito.decision.LOW_LEVEL": "Below the lowest level",
+    "mito.decision.FILTERED_BY_THE_CALLER": "Marked as doubtful by the caller",
+    "policies.mito": "Mitochondrial interpretation",
+    "policies.mitoHelp": "Off until your laboratory has validated it with its own caller and samples with known results, for each tissue you test.",
+    "policies.mitoLevel": "Lowest validated level",
+    "dataSources.use.gnomad_mt": "How often mitochondrial variants occur. Needed for mitochondrial DNA.",
+    "combined.title": "Small variant and copy-number change in the same gene",
+    "combined.small": "Small variant",
+    "combined.aside": "considered, not reported",
+    "combined.all": "Show all",
+    "combined.help": "Compared with the newest finished analysis of the other kind. This changes no class. Changes classed as benign are left out.",
+    "combined.phaseHelp": "To know whether they are on different copies, enter the genotypes of the parents for both variants (step 1, family). For the copy-number change enter 0/1 or 0/0 yourself.",
+    "combined.pm3": "The other copy carries a change classed as disease-causing. For a recessive disease, look at PM3 for the small variant.",
+    "combined.half": "This report would show only one side of these pairs. Include the other analysis, or make sure that the other side is rightly left out.",
+    "combined.inside": "{h} of {n} well-read small variants inside this loss are heterozygous.",
+    "combined.insideNone": "No well-read small variant lies inside this loss, so the small variants cannot confirm it.",
+    "combined.insideAgainst": "With one copy left there should be none: this speaks against the loss, or for a mosaic change. Check the reads.",
+    "reports.joined": "Include in the same report",
+    "reports.joinedHelp": "Each analysis must be reviewed and ready by itself.",
+    "policies.cnv": "Copy-number interpretation",
+    "policies.cnvHelp": "Off until your laboratory has validated it with its own caller and samples with known results. No concordance study by SIRALOOM exists yet.",
+    "policies.cnvState": "State",
+    "policies.cnvOff": "Off",
+    "policies.cnvOn": "On",
+    "policies.cnvValidation": "Where is your validation documented?",
+    "policies.approveCnv": "Approve",
+    "dataSources.use.mane": "Protein-coding genes with one agreed transcript each. Needed for copy-number variants.",
+    "dataSources.use.clingen_dosage": "Genes and regions for which a missing or an additional copy is known to cause disease. Needed for copy-number variants.",
+    "dataSources.use.gnomad_sv": "How often losses and gains occur in the population. Without it common copy-number variants stay in the list.",
     "workspace.profileWes38": "Standard WES · GRCh38",
     "workspace.profileWgs38": "Standard WGS · GRCh38",
     "workspace.profileWes37": "Standard WES · GRCh37",
@@ -5915,7 +6571,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.fromFile": "كما في الملف",
     "workspace.fileMadeWith": "إصدار الجينوم في الملف",
     "integration.directorApproves": "يعتمد مدير المختبر هذا الجزء.",
-    "review.asideChooseYourself": "{n} منها يُرجح أن يُتلف البروتين (توقف أو انزياح إطار أو موقع تضفير). لا تُغلق دفعة واحدة: انظر في كل منها ثم حدده.",
+    "review.asideChooseYourself": "{n} منها يُرجح أن يُتلف البروتين (توقف أو انزياح إطار أو موقع تضفير) أو يشترك في جين مع تغير في عدد النسخ. لا تُغلق دفعة واحدة: انظر في كل منها ثم حدده.",
     "caseTabs.stillRunning": "التحليل ما زال جاريًا. المعروض هنا غير مكتمل: قد تنقص تكرارات أو تصنيفات ClinVar أو متغيرات. لا تتخذ قرارًا بعد.",
     "caseTabs.notFinished": "لم يكتمل هذا التحليل. المعروض هنا غير مكتمل.",
     "caseTabs.nowFinished": "انتهى التحليل.",
@@ -6054,6 +6710,102 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.scopeUtr": "المرشحات السريرية والمناطق غير المترجمة (5' و3' UTR)",
     "policies.readLimits": "حدود الاستدعاءات الضعيفة",
     "policies.readLimitsDefault": "لا توجد حدود خاصة بالمختبر: تُستخدم حدود gnomAD المنشورة. يحصل الاستدعاء الأدنى من الحد على تنبيه ولا يُحذف أبدًا.",
+    "limits.title": "الحدود التي تقرر النتيجة",
+    "limits.intro": "كل رقم في سيرالوم يقرر شيئًا عن المريض، في مكان واحد. يوضح كل رقم من اختاره: معيار منشور، أو مختبرك.",
+    "limits.defaultIsNotAValidation": "القيمة الافتراضية ليست تحققًا. إلى أن يثبت مختبرك الحد على عيناته، يذكر البرنامج أن الرقم افتراضي فقط.",
+    "limits.whatItDecides": "ما الذي يقرره",
+    "limits.value": "القيمة",
+    "limits.whoChoseIt": "من اختاره",
+    "limits.validation": "التحقق الذي يستند إليه",
+    "limits.fixedByStandard": "يحدده معيار منشور",
+    "limits.setByLaboratory": "حدده هذا المختبر",
+    "limits.programDefault": "القيمة الافتراضية للبرنامج، وليست تحققًا",
+    "limits.setElsewhere": "يُضبط مع إعدادات هذا المسار:",
+    "limits.notHere": "لا يُضبط هنا",
+    "limits.defaultWas": "القيمة الافتراضية للبرنامج:",
+    "limits.approve": "اعتماد {count} حد/حدود معدلة",
+    "limits.saved": "تم حفظ الحدود. ستستخدمها التحليلات الجديدة.",
+    "limits.saveFailed": "لم يتم حفظ الحدود",
+    "limits.loadFailed": "تعذر قراءة الحدود",
+    "limits.groupCnv": "أعداد النسخ",
+    "limits.groupMito": "متغيرات الميتوكوندريا",
+    "limits.groupChromosome": "أعداد الكروموسومات",
+    "limits.groupIdentity": "هوية العينة والتلوث",
+    "limits.groupGeneCopies": "الجينات المكررة",
+    "limits.groupRepeats": "التوسعات التكرارية",
+    "limits.groupRearrangement": "إعادة الترتيب",
+    "limits.groupSnv": "المتغيرات الصغيرة",
+    "limits.groupOther": "أخرى",
+    "settings.tab.limits": "الحدود",
+    "validation.title": "دراسات التحقق",
+    "validation.intro": "الدليل خلف كل تحليل: ما الذي قيس، مقابل أي مادة مرجعية، بأي إصدارات وحدود، وما الذي ظهر. يمكن تغيير المسودة؛ أما الدراسة المعتمدة فلا تُغيَّر أبدًا، حتى يظل بإمكان أي تقرير أن يُظهر تحققه كما كان عند التوقيع.",
+    "validation.softwareDoesNotDecide": "سيرالوم يذكر ما يدعمه الدليل. أما استخدام التحليل على المرضى، ولأي غرض، فهو قرار مدير المختبر.",
+    "validation.none": "لم تُكتب أي دراسة تحقق بعد.",
+    "validation.study": "الدراسة",
+    "validation.studyTitle": "عنوان الدراسة",
+    "validation.status": "الحالة",
+    "validation.statusDRAFT": "مسودة",
+    "validation.statusAPPROVED": "معتمدة",
+    "validation.statusWITHDRAWN": "مسحوبة",
+    "validation.whatItConcluded": "ما خلصت إليه",
+    "validation.document": "المستند",
+    "validation.openReport": "افتح التقرير",
+    "validation.approveThis": "اعتمد هذه الدراسة",
+    "validation.sign": "وقّع الاعتماد",
+    "validation.withdraw": "اسحب",
+    "validation.approved": "اعتُمدت الدراسة. صارت الآن ثابتة ويمكن تسميتها تحققًا لهذا التحليل.",
+    "validation.withdrawn": "سُحبت الدراسة. تبقى قابلة للقراءة، ولا يجوز لأي إعداد أن يسميها.",
+    "validation.written": "حُفظت المسودة. يعتمدها مدير المختبر قبل أن تُعد تحققًا.",
+    "validation.writeNew": "اكتب دراسة جديدة",
+    "validation.saveDraft": "احفظ المسودة",
+    "validation.draftIsNotApproved": "المسودة ليست تحققًا. تصير تحققًا حين يوقّعها مدير المختبر.",
+    "validation.replacesAnother": "تحل محل دراسة سابقة",
+    "validation.analysis": "التحليل الذي جرى التحقق منه",
+    "validation.author": "كتبها",
+    "validation.siraloomVersion": "إصدار سيرالوم",
+    "validation.caller": "برنامج استدعاء المتغيرات وإصداره",
+    "validation.build": "الجينوم المرجعي",
+    "validation.intendedUse": "فيم يُستخدم هذا التحليل: العينة، المرضى، السؤال",
+    "validation.notValidatedFor": "لم يجر التحقق منه لأجل (سطر لكل بند)",
+    "validation.comparison": "كيف جرت المقارنة",
+    "validation.materials": "المادة المرجعية",
+    "validation.material": "المادة",
+    "validation.version": "الإصدار",
+    "validation.source": "المصدر",
+    "validation.regions": "المناطق",
+    "validation.samples": "العينات",
+    "validation.note": "ملاحظة",
+    "validation.agreements": "ما ظهر، لكل نوع من المتغيرات",
+    "validation.variantType": "نوع المتغير",
+    "validation.expected": "في المادة",
+    "validation.found": "وُجد",
+    "validation.wrongGenotype": "نمط وراثي خاطئ",
+    "validation.extra": "زائد",
+    "validation.repeats": "القياسات المكررة",
+    "validation.repeatKind": "النوع",
+    "validation.compared": "قُورن",
+    "validation.same": "مطابق",
+    "validation.detection": "سلسلة التخفيف أو الخلط",
+    "validation.level": "المستوى (نسبة، مثل 0.05)",
+    "validation.replicates": "المكررات",
+    "validation.detected": "كُشف",
+    "validation.deviations": "ما لم يُختبر، أو ما جرى على خلاف الخطة (سطر لكل بند)",
+    "validation.confirmationPolicy": "كيف تُؤكَّد النتيجة المبلّغ عنها",
+    "validation.addRow": "أضف صفًا",
+    "validation.removeRow": "احذف",
+    "validation.loadFailed": "تعذر تحميل دراسات التحقق.",
+    "validation.saveFailed": "تعذر الحفظ.",
+    "validation.reportFailed": "تعذر فتح التقرير.",
+    "validation.laneSnv": "تفسير المتغيرات المفردة والإدخال والحذف",
+    "validation.laneCnv": "تفسير أعداد النسخ",
+    "validation.laneMito": "تفسير الميتوكوندريا",
+    "validation.laneGeneCopies": "تفسير الجينات المكررة",
+    "validation.laneRepeats": "تفسير التوسعات المتكررة",
+    "validation.laneRearrangements": "تفسير إعادة الترتيب",
+    "validation.laneChromosomes": "تفسير أعداد الكروموسومات",
+    "validation.laneMedicines": "تفسير الأدوية و HLA",
+    "validation.laneOther": "تحليل آخر",
+    "settings.tab.validation": "التحقق",
     "policies.readDepth": "أقل عدد للقراءات",
     "policies.readDepthOne": "أقل عدد للقراءات على نسخة واحدة (X وY لدى الذكور)",
     "policies.readQuality": "أقل جودة للنمط الجيني (GQ)",
@@ -7044,6 +7796,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.identity": "هوية العينة (فحص الجنس والثلاثي)",
     "quality.identityHelp": "يتحقق من تطابق الجنس الجيني مع الجنس المسجل، وفي حالة العائلة من توافق أنماط الطفل الجينية مع الوالدين.",
     "quality.maxTrioError": "أقصى معدل خطأ للثلاثي",
+    "quality.maxHetOutlier": "أقصى نسبة متغايرة خارج 0.3-0.7",
+    "quality.maxHomAltLow": "أقصى نسبة متماثلة بديلة تحت 0.9",
     "quality.runIdentity": "تشغيل الفحوص",
     "quality.identityQueued": "جارٍ فحص هوية العينات.",
     "quality.sample": "العينة",
@@ -8081,6 +8835,236 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.preflightDetails": "افحص جاهزية المراحل والموارد المحددة",
     "workspace.preflightIssues": "مشكلات الموارد",
     "workspace.preflightNoIssues": "جميع البيانات المرجعية المطلوبة جاهزة.",
+    "cnv.kind": "ما الذي يُحلَّل",
+    "cnv.kindSmall": "متغيرات صغيرة (SNV وindel)",
+    "cnv.kindCnv": "تغيرات عدد النسخ",
+    "cnv.kindHelp": "يجب أن يحوي الملف استدعاءات عدد النسخ من برنامجكم. المصادر: قائمة الجينات، والحساسية للجرعة من ClinGen، وgnomAD-SV.",
+    "cnv.facts": "تغير عدد النسخ",
+    "cnv.change": "التغير",
+    "cnv.loss": "فقد",
+    "cnv.gain": "زيادة",
+    "cnv.copies": "عدد النسخ:",
+    "cnv.place": "الموضع",
+    "cnv.uncertain": "عدم اليقين في البداية / النهاية",
+    "cnv.population": "السكان",
+    "cnv.populationMissing": "‏gnomAD-SV غير مثبت",
+    "cnv.populationNone": "لا يوجد تغير سكاني يغطي هذا التغير",
+    "cnv.regions": "مناطق قيّمها ClinGen",
+    "cnv.region": "المنطقة",
+    "cnv.covered": "المغطى",
+    "cnv.hi": "درجة الفقد",
+    "cnv.ts": "درجة الزيادة",
+    "cnv.genes": "الجينات المشفرة للبروتين",
+    "cnv.part": "الجزء المتأثر",
+    "cnv.whole": "الجين كاملًا",
+    "cnv.exon": "إكسون",
+    "cnv.intron": "إنترون فقط",
+    "cnv.all": "عرض جميع الجينات",
+    "cnv.fewer": "عرض أقل",
+    "cnv.scoreHelp": "درجات ClinGen: ‏3 أدلة كافية، 2 بعض الأدلة، 1 أدلة قليلة، 0 لا أدلة، 30 مرض متنحٍ، 40 الحساسية للجرعة غير مرجحة.",
+    "cnv.points": "النقاط (ACMG/ClinGen 2020)",
+    "cnv.total": "المجموع",
+    "cnv.limits": "‏0.99 أو أكثر: ممرض. من 0.90 إلى 0.98: مرجح الإمراض. من ‎-0.90 إلى ‎-0.98: مرجح الحميدية. ‎-0.99 أو أقل: حميد. وما بينها: غير محدد الأهمية.",
+    "cnv.criterion": "المعيار",
+    "cnv.meaning": "المعنى",
+    "cnv.value": "النقاط",
+    "cnv.basis": "الأساس",
+    "cnv.basisHelp": "منشورات أو حالات أو نتائج عائلية",
+    "cnv.proposed": "مقترح",
+    "cnv.check": "يرجى التحقق",
+    "cnv.counts": "يُحتسب",
+    "cnv.remove": "إزالة",
+    "cnv.removed": "أزالها المراجع:",
+    "cnv.add": "إضافة معيار",
+    "cnv.why": "لماذا تُغيَّر النقاط؟",
+    "cnv.save": "حفظ النقاط",
+    "cnv.manual": "يقترح SIRALOOM النقاط من محتوى الجينات وClinGen وبيانات السكان فقط. أدخل بنفسك الحالات المنشورة (القسم 4) وأدوات التنبؤ (2H) والعائلة (القسم 5).",
+    "cnv.calls": "استدعاءات عدد النسخ",
+    "cnv.toDecide": "بحاجة إلى قرار",
+    "cnv.decision": "القرار",
+    "cnv.decision.CANDIDATE": "بحاجة إلى قرار",
+    "cnv.decision.COMMON": "شائع في السكان",
+    "cnv.decision.NO_EXON": "لا إكسون ولا منطقة معروفة",
+    "cnv.decision.OUTSIDE_PANEL": "خارج لوحة الجينات",
+    "cnv.leftOut": "سجلات لم تُقرأ كاستدعاء",
+    "pgx.title": "الجينات والأدوية",
+    "pgx.add": "إضافة نتيجة للجينات والأدوية (علم الأدوية الجيني، HLA)",
+    "pgx.addHelp": "الملفات: DRAGEN targeted.json أو .hla.tsv، أو جدول الاستدعاءات من PharmCAT (.report.tsv)، أو جدول بالجين والنمط الجيني. أو أدخل الأنماط الجينية.",
+    "pgx.allGenes": "الكل",
+    "pgx.formHelp": "الكروموسومان بشرطة مائلة، مثل *1/*2. ويمكن كتابة HLA أيضًا هكذا: \"*57:01 negative\".",
+    "pgx.change": "أدوية لها نصيحة خاصة",
+    "pgx.noChange": "لا دواء له نصيحة خاصة بحسب الجينات المفحوصة.",
+    "pgx.medicine": "الدواء",
+    "pgx.advice": "نصيحة CPIC",
+    "pgx.strength": "القوة",
+    "pgx.strength.Optional": "اختيارية",
+    "pgx.strength.Moderate": "متوسطة",
+    "pgx.strength.Strong": "قوية",
+    "pgx.notExamined": "لم يُفحص",
+    "pgx.usual": "أدوية لها النصيحة المعتادة",
+    "pgx.uncertain": "لا نصيحة، لأن أحد الجينات بلا نتيجة مؤكدة",
+    "pgx.noAdvice": "لا يقدم CPIC نصيحة لهذه النتيجة",
+    "pgx.quoted": "النصيحة منقولة حرفيًا من CPIC بالإنجليزية. وقد توجد نصائح أحدث في www.clinpgx.org. يقرر شخص ويوقّع التقرير.",
+    "genes.category.USUAL": "معتاد",
+    "genes.category.CHANGES_MEDICINES": "يؤثر في الأدوية",
+    "policies.pgx": "تفسير الجينات والأدوية",
+    "policies.pgxHelp": "جينات تغير تأثير الأدوية، وأليلات HLA المرتبطة بتفاعلات شديدة. غير مفعّل حتى يقارن مختبركم برنامجه أو طريقته بعينات معروفة النتائج.",
+    "chromosomes.title": "عدد الكروموسومات",
+    "chromosomes.chromosome": "الكروموسوم",
+    "chromosomes.classHelp": "يأتي الاقتراح من منشورات عن هذا الكروموسوم، والقرار لك.",
+    "chromosomes.add": "إضافة نتيجة عن عدد الكروموسومات",
+    "chromosomes.addHelp": "كروموسومات كاملة مفقودة أو زائدة، أيضًا في جزء من الخلايا. الملفات: DRAGEN ploidy.vcf.gz أو ploidy_estimation_metrics.csv، وGATK contig_ploidy.tsv. أو أدخل النتيجة، مثل نتيجة النمط النووي أو FISH أو QF-PCR.",
+    "chromosomes.sexOrdered": "طُلب فحص X وY أيضًا. من دون هذه العلامة لا تُقرأ نتيجتهما.",
+    "chromosomes.methodExample": "نمط نووي، 30 خلية",
+    "chromosomes.examined": "الكروموسومات المفحوصة (دون X وY)",
+    "chromosomes.all": "من 1 إلى 22",
+    "chromosomes.none": "لا شيء، فقط X وY",
+    "chromosomes.changes": "الكروموسومات المتغيرة",
+    "chromosomes.noChanges": "لم يُدخل شيء: لكل الكروموسومات المفحوصة نسختان.",
+    "chromosomes.copies": "النسخ",
+    "chromosomes.percent": "نسبة الخلايا، %",
+    "chromosomes.addChange": "إضافة كروموسوم",
+    "chromosomes.sexLines": "السلالات الخلوية لـ X وY (المجموع 100%)",
+    "chromosomes.karyotype": "النمط النووي",
+    "chromosomes.addLine": "إضافة سلالة خلوية ثانية",
+    "genes.category.CHANGED": "عدد غير طبيعي",
+    "genes.category.NOT_READ": "لم يُقرأ",
+    "policies.chromosomes": "تفسير عدد الكروموسومات",
+    "policies.chromosomesHelp": "الكروموسومات الكاملة المفقودة والزائدة، أيضًا في جزء من الخلايا. غير مفعّل حتى يقارن مختبركم برنامجه أو طريقته بعينات معروفة النتائج.",
+    "genes.ordered": "ما الجينات المطلوبة؟ لا يُقرأ شيء من غيرها",
+    "genes.name.SMN1": "SMN1 (الضمور العضلي الشوكي)",
+    "genes.name.HBA": "ألفا غلوبين (ثلاسيميا ألفا)",
+    "genes.name.CYP21A2": "CYP21A2 (فرط تنسج الكظر الخلقي)",
+    "genes.name.GBA1": "GBA1 (غوشيه؛ احتمال باركنسون)",
+    "genes.name.PMS2": "PMS2 (متلازمة لينش؛ احتمال السرطان)",
+    "genes.side1": "التغيرات، الكروموسوم الأول",
+    "genes.side2": "التغيرات، الكروموسوم الثاني",
+    "genes.sideHelp": "مثل c.955C>T أو deletion. افصل بين عدة تغيرات بفاصلة. فارغ: لم يُعثر على شيء.",
+    "genes.phased": "ثبت أنها على كروموسومين مختلفين (مثلًا بفحص الوالدين)",
+    "genes.total.CYP21A2": "نسخ CYP21A2 وCYP21A1P معًا",
+    "genes.total.GBA1": "نسخ GBA1 وGBAP1 معًا",
+    "genes.total.PMS2": "نسخ PMS2 (الإكسونات 11 إلى 15)",
+    "rearrangements.kind": "الانقلابات والانتقالات والإدراجات والعناصر المتنقلة",
+    "rearrangements.kindHelp": "يحتاج إلى ملف VCF من برنامج للمتغيرات البنيوية، مثل Manta أو DRAGEN أو DELLY، أو من برنامج للعناصر المتنقلة مثل MELT أو xTea. أما الفقد والزيادة فيتبعان تحليل عدد النسخ.",
+    "rearrangements.noElements": "لا يذكر الملف عناصر متنقلة (Alu وLINE-1 وSVA). ربما لا يبحث عنها برنامجكم؛ أما MELT وxTea فيبحثان عنها.",
+    "rearrangements.change": "التغير",
+    "rearrangements.others": "أخرى جرى فحصها",
+    "rearrangements.notShown": "لا حاجة إلى قرار بشأن هذه",
+    "rearrangements.noPopulation": "gnomAD-SV غير مثبّت، لذلك تبقى التغيرات الشائعة والأخطاء المتكررة في القائمة.",
+    "rearrangements.classHelp": "لا يوجد نظام نقاط لهذه التغيرات. يعتمد الاقتراح على الجين المقطوع، والقرار لك.",
+    "policies.rearrangements": "تفسير إعادة الترتيب",
+    "policies.rearrangementsHelp": "الانقلابات والانتقالات والإدراجات. غير مفعّل حتى يقارن مختبركم برنامجه بعينات معروفة النتائج.",
+    "repeats.kind": "تمدد التكرارات",
+    "repeats.kindHelp": "يحتاج إلى ملف VCF من برنامج للتكرارات: ExpansionHunter أو DRAGEN أو TRGT. ومع لوحة جينات تُفحص جيناتها فقط.",
+    "repeats.count": "عدد التكرارات",
+    "repeats.ranges": "الحدود",
+    "repeats.normalTo": "طبيعي حتى",
+    "repeats.diseaseFrom": "مرضي من",
+    "repeats.missing": "غير موجود في الملف، لم يُفحص",
+    "repeats.category.NORMAL": "طبيعي",
+    "repeats.category.INTERMEDIATE": "بين الطبيعي والمرضي",
+    "repeats.category.REDUCED": "نطاق مرضي غير مؤكد",
+    "repeats.category.PREMUTATION": "طفرة أولية",
+    "repeats.category.EXPANDED": "نطاق مرضي",
+    "repeats.category.CARRIER": "حامل",
+    "repeats.category.SIZE_UNCERTAIN": "الطول غير مؤكد",
+    "repeats.category.MOTIF_UNKNOWN": "النمط غير معروف",
+    "repeats.category.NO_RESULT": "لا نتيجة موثوقة",
+    "policies.repeats": "تفسير تمدد التكرارات",
+    "policies.repeatsHelp": "غير مفعّل حتى يقارن مختبركم برنامج التكرارات بعينات معروفة طول التكرار.",
+    "genes.title": "الجينات المتكررة",
+    "genes.method": "الطريقة",
+    "genes.result": "النتيجة",
+    "genes.meaning": "المعنى",
+    "genes.category.NORMAL": "طبيعي",
+    "genes.category.NOT_CARRIER": "ليس حاملًا بحسب النسخ",
+    "genes.category.CARRIER": "حامل",
+    "genes.category.AFFECTED": "مرض",
+    "genes.category.PREDISPOSITION": "استعداد للسرطان",
+    "genes.category.RISK_RAISED": "احتمال أعلى لأن يكون حاملًا",
+    "genes.category.NO_RESULT": "لا نتيجة",
+    "genes.category.UNSETTLED": "يحتاج إلى توضيح",
+    "genes.category.EXTRA_COPY": "نسخة جين إضافية",
+    "genes.class": "التصنيف",
+    "genes.why": "لماذا يُغيَّر التصنيف؟",
+    "genes.save": "حفظ التصنيف",
+    "genes.classHelp": "هذه تغيرات معروفة، لذلك لا تُحسب معايير. التصنيف المقترح مأخوذ من المصدر أدناه، والقرار لك.",
+    "genes.add": "إضافة نتيجة لـ SMN1 أو ألفا غلوبين أو CYP21A2 أو GBA1 أو PMS2",
+    "genes.addHelp": "تحتاج هذه الجينات إلى برنامج خاص أو طريقة مخبرية. الملفات: DRAGEN targeted.json وSMNCopyNumberCaller وGauchian وParaphase. أو أدخل النتيجة يدويًا، مثل نتيجة MLPA.",
+    "genes.way": "كيف؟",
+    "genes.wayFile": "ملف من برنامج",
+    "genes.wayForm": "إدخال يدوي",
+    "genes.file": "الملف",
+    "genes.unknown": "لا نتيجة",
+    "genes.smn1": "نسخ SMN1 (الإكسون 7)",
+    "genes.smn2": "نسخ SMN2 (الإكسون 7)",
+    "genes.marker": "علامة الحامل الصامت (c.*3+80T>G وc.*211_*212del)",
+    "genes.notExamined": "لم تُفحص",
+    "genes.notFound": "لم يُعثر عليها",
+    "genes.found": "عُثر عليها",
+    "genes.modifier": "نسخ SMN2 التي تحمل c.859G>C",
+    "genes.first": "ألفا غلوبين، الكروموسوم الأول",
+    "genes.second": "ألفا غلوبين، الكروموسوم الثاني",
+    "genes.examined": "فُحصت المتغيرات غير الحذفية",
+    "genes.variant": "متغير في HBA1 أو HBA2",
+    "genes.onCopies": "على كم نسخة",
+    "genes.addVariant": "إضافة متغير",
+    "genes.confirmSample": "تحققت من أن هذا الملف يخص هذا المريض",
+    "genes.start": "إضافة وتفسير",
+    "policies.genes": "تفسير الجينات المتكررة",
+    "policies.genesHelp": "SMN1 وألفا غلوبين وCYP21A2 وGBA1 وPMS2. غير مفعّل حتى يقارن مختبركم برنامجه أو طريقته بعينات معروفة النتائج.",
+    "mito.kind": "DNA الميتوكوندريا",
+    "mito.kindHelp": "يقرأ استدعاءات chrM في الملف مع نسبتها. المصادر: متغيرات الميتوكوندريا في gnomAD وClinVar.",
+    "mito.facts": "متغير ميتوكوندري",
+    "mito.level": "نسبة تغاير البلازما",
+    "mito.depth": "العمق",
+    "mito.effect": "الأثر",
+    "mito.population": "gnomAD",
+    "mito.populationText": "{a} من {n} شخصًا في جميع النسخ تقريبًا، و{b} في جزء من النسخ",
+    "mito.levelHelp": "قد تختلف النسبة بين الأنسجة. وقد تكون في الدم أقل منها في العضلات أو البول وتنخفض مع العمر.",
+    "mito.criteria": "معايير DNA الميتوكوندريا (ACMG/AMP 2020)",
+    "mito.class": "التصنيف من المعايير",
+    "mito.conflict": "توجد معايير مؤيدة وأخرى معارضة. يبقى التصنيف غير محدد حتى تحسم الأمر.",
+    "mito.strength": "القوة",
+    "mito.none": "لا يوجد معيار بعد",
+    "mito.why": "لماذا تُغيَّر المعايير؟",
+    "mito.save": "حفظ المعايير",
+    "mito.manual": "يقترح SIRALOOM فقط التكرار وكودونات التوقف الجديدة وانزياحات الإطار وتغيرات الطول والتغيرات الصامتة. أدخل بنفسك المرضى والعائلة والدراسات الوظيفية وأدوات التنبؤ.",
+    "mito.calls": "استدعاءات الميتوكوندريا",
+    "mito.limit": "أدنى نسبة قُيّمت، باستثناء المتغيرات الممرضة المعروفة في ClinVar:",
+    "mito.decision.CANDIDATE": "يحتاج إلى قرار",
+    "mito.decision.COMMON": "شائع في السكان",
+    "mito.decision.NO_GENE": "خارج الجينات",
+    "mito.decision.SYNONYMOUS": "البروتين لا يتغير",
+    "mito.decision.LOW_LEVEL": "أقل من أدنى نسبة",
+    "mito.decision.FILTERED_BY_THE_CALLER": "وسمه برنامج الاستدعاء بأنه مشكوك فيه",
+    "policies.mito": "تفسير متغيرات الميتوكوندريا",
+    "policies.mitoHelp": "غير مفعّل حتى يتحقق منه مختبركم باستخدام برنامج الاستدعاء لديه وعينات معروفة النتائج، لكل نسيج تفحصونه.",
+    "policies.mitoLevel": "أدنى نسبة تم التحقق منها",
+    "dataSources.use.gnomad_mt": "مدى تكرار متغيرات الميتوكوندريا. مطلوب لتحليل DNA الميتوكوندريا.",
+    "combined.title": "متغير صغير وتغير في عدد النسخ في الجين نفسه",
+    "combined.small": "المتغير الصغير",
+    "combined.aside": "نُظر فيه ولن يُدرج",
+    "combined.all": "عرض الكل",
+    "combined.help": "قورن بأحدث تحليل مكتمل من النوع الآخر. لا يغيّر هذا أي تصنيف. لا تظهر التغيرات المصنفة حميدة.",
+    "combined.phaseHelp": "لمعرفة هل هما على نسختين مختلفتين، أدخل الأنماط الجينية للوالدين لكلا المتغيرين (الخطوة 1، العائلة). لتغير عدد النسخ أدخل 0/1 أو 0/0 بنفسك.",
+    "combined.pm3": "تحمل النسخة الأخرى تغيرًا مصنفًا مسببًا للمرض. إذا كان المرض متنحيًا، فانظر في المعيار PM3 للمتغير الصغير.",
+    "combined.half": "سيُظهر هذا التقرير طرفًا واحدًا فقط من هذه الأزواج. أدرج التحليل الآخر، أو تأكد من أن استبعاد الطرف الآخر صحيح.",
+    "combined.inside": "{h} من {n} من المتغيرات الصغيرة المقروءة جيدًا داخل هذا الفقد متغايرة الزيجوت.",
+    "combined.insideNone": "لا يوجد داخل هذا الفقد متغير صغير مقروء جيدًا، فلا يمكن للمتغيرات الصغيرة أن تؤكده.",
+    "combined.insideAgainst": "مع بقاء نسخة واحدة يجب ألا يوجد أي منها: هذا يعارض وجود الفقد، أو يشير إلى تغير فسيفسائي. افحص القراءات.",
+    "reports.joined": "تضمين في التقرير نفسه",
+    "reports.joinedHelp": "يجب أن يكون كل تحليل قد رُوجع وأصبح جاهزًا بذاته.",
+    "policies.cnv": "تفسير تغيرات عدد النسخ",
+    "policies.cnvHelp": "غير مفعّل حتى يتحقق منه مختبركم باستخدام برنامج الاستدعاء لديه وعينات معروفة النتائج. لا توجد بعد دراسة توافق من SIRALOOM.",
+    "policies.cnvState": "الحالة",
+    "policies.cnvOff": "غير مفعّل",
+    "policies.cnvOn": "مفعّل",
+    "policies.cnvValidation": "أين وُثّق التحقق لديكم؟",
+    "policies.approveCnv": "اعتماد",
+    "dataSources.use.mane": "الجينات المشفرة للبروتين مع نسخة متفق عليها لكل جين. مطلوبة لتغيرات عدد النسخ.",
+    "dataSources.use.clingen_dosage": "الجينات والمناطق المعروف أن نقص نسخة منها أو زيادتها يسبب المرض. مطلوبة لتغيرات عدد النسخ.",
+    "dataSources.use.gnomad_sv": "مدى تكرار الفقد والزيادة في السكان. بدونه تبقى التغيرات الشائعة في القائمة.",
     "workspace.profileWes38": "تسلسل الإكسوم القياسي · GRCh38",
     "workspace.profileWgs38": "تسلسل الجينوم القياسي · GRCh38",
     "workspace.profileWes37": "تسلسل الإكسوم القياسي · GRCh37",

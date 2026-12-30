@@ -23,6 +23,13 @@ import PatientOrder from "./patient-order";
 import { CallerAcceptance } from "./caller-acceptance";
 import { FindingsNotice } from "./findings-notice";
 import { VariantTable } from "./variant-table";
+import { CnvCalls } from "./cnv-calls";
+import { AddChromosomeResult } from "./chromosomes";
+import { AddGeneResult, GeneCopyResult } from "./gene-copies";
+import { MitoCalls } from "./mito-calls";
+import { AddPgxResult, PgxResult } from "./pharmacogenomics";
+import { RearrangementResults } from "./rearrangements";
+import { RepeatResults } from "./repeats";
 import { uiLocale } from "../lib/locale";
 
 type Step = {
@@ -283,6 +290,9 @@ const linkedEvidence = (item: any): string[] => {
   return [];
 };
 
+/** The kinds of analysis: version of the program and, where only one fits, the data profile. */
+const LANES = { "variant-v1": { version: "2.1", profile: null }, "cnv-v1": { version: "1", profile: "CNV_GRCh38_STANDARD" }, "mito-v1": { version: "1", profile: "MITO_GRCh38_STANDARD" }, "repeats-v1": { version: "1", profile: "REPEATS_GRCh38_STANDARD" }, "rearrangements-v1": { version: "1", profile: "REARRANGEMENTS_GRCh38_STANDARD" } } as const;
+
 export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const show = (...views: WorkspaceView[]) => view === "all" || views.includes(view);
   const { label: prettyStatus, say } = useLanguage();
@@ -302,6 +312,15 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [genomeBuild, setGenomeBuild] = useState("GRCh38");
   const [resourceProfileId, setResourceProfileId] = useState("");   // empty until a person or the order has chosen
   const [toolchainProfileId, setToolchainProfileId] = useState("");
+  const [cnvOffered, setCnvOffered] = useState(false);
+  const [analysisKind, setAnalysisKind] = useState<keyof typeof LANES>("variant-v1");
+  const [mitoOffered, setMitoOffered] = useState(false);
+  const [repeatsOffered, setRepeatsOffered] = useState(false);
+  const [rearrangementsOffered, setRearrangementsOffered] = useState(false);
+  useEffect(() => { apiFetch("/rearrangements/availability").then((a: any) => setRearrangementsOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setRearrangementsOffered(false)); }, []);
+  useEffect(() => { apiFetch("/repeats/availability").then((a: any) => setRepeatsOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setRepeatsOffered(false)); }, []);
+  useEffect(() => { apiFetch("/mito/availability").then((a: any) => setMitoOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setMitoOffered(false)); }, []);
+  useEffect(() => { apiFetch("/cnv/availability").then((a: any) => setCnvOffered(Boolean(a?.turned_on && a?.licensed))).catch(() => setCnvOffered(false)); }, []);
   const [toolchainProfiles, setToolchainProfiles] = useState<ToolchainProfile[]>([]);
   const [toolchainProfilesUnavailable, setToolchainProfilesUnavailable] = useState(false);
   const selectedToolchain = toolchainProfiles.find((profile) => profile.id === toolchainProfileId) ?? toolchainProfiles.find((profile) => profile.is_default);
@@ -915,10 +934,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           input_artifact_id: artifactId,
           assay_id: usedAssayId || null,
           analysis_type: "VARIANT_INTERPRETATION",
-          workflow_id: "variant-v1",
-          workflow_version: "2.1",
+          workflow_id: usedKind,
+          workflow_version: LANES[usedKind].version,
           reference_build: fileBuild,
-          resource_profile_id: fileProfile,
+          resource_profile_id: LANES[usedKind].profile ?? fileProfile,
           ...(toolchainProfileId ? { toolchain_profile_id: toolchainProfileId } : {}),
         }),
       });
@@ -1310,7 +1329,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     );
   };
   // What the laboratory delivered and what it signs come first; the files SIRALOOM makes on the way are folded.
-  const isWorkingFile = (a: CaseArtifact) => a.artifact_type !== "VCF" && !/report/i.test(a.artifact_type) && !a.validation_dispatch_status;
+  const isWorkingFile = (a: CaseArtifact) => !["VCF", "GENE_RESULT", "CHROMOSOME_RESULT", "PGX_RESULT"].includes(a.artifact_type) && !/report/i.test(a.artifact_type) && !a.validation_dispatch_status;
   const fileRow = (artifact: CaseArtifact) => <article className="artifact-row" key={artifact.artifact_id}>
     <div className="artifact-main"><strong>{artifact.filename}</strong><span>{prettyStatus(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} · {artifact.genome_build ?? "—"}</span>
       <small>{artifact.validation_dispatch_status ? `${t("workspace.validationStatus")}: ${prettyStatus(artifact.validation_status ?? "UNKNOWN")} · ` : ""}{t("workspace.createdAt")}: {formatDate(artifact.created_at)}</small>
@@ -1322,6 +1341,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
   // The file says which genome version it holds (GRCh37 uploads are moved to GRCh38); a person cannot choose another one here.
   const fileBuild = String(inputFiles.find(item => item.artifact_id === artifactId)?.genome_build ?? "GRCh38");
+  const usedKind = fileBuild === "GRCh38" && ({ "variant-v1": true, "cnv-v1": cnvOffered, "mito-v1": mitoOffered, "repeats-v1": repeatsOffered, "rearrangements-v1": rearrangementsOffered })[analysisKind] ? analysisKind : "variant-v1";
   // Nobody has chosen the test yet: a file with more than a million variants is a genome, and its quality limits are those of a genome.
   const fileRecords = Number((inputFiles.find(item => item.artifact_id === artifactId)?.metadata as any)?.validation?.record_count ?? 0);
   const fileProfile = fileBuild === "GRCh37" ? "WES_GRCh37_STANDARD" : (resourceProfileId || (fileRecords > 1_000_000 ? "WGS_GRCh38_STANDARD" : "")) === "WGS_GRCh38_STANDARD" ? "WGS_GRCh38_STANDARD" : "WES_GRCh38_STANDARD";
@@ -1460,13 +1480,19 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               ))}
             </select>
           </label>
-          <label>{t("workspace.analysisProfile")}
+          {(cnvOffered || mitoOffered || repeatsOffered || rearrangementsOffered) && fileBuild === "GRCh38" && <label>{t("cnv.kind")}
+            <select value={analysisKind} onChange={(e) => setAnalysisKind(e.target.value as typeof analysisKind)}>
+              <option value="variant-v1">{t("cnv.kindSmall")}</option>{cnvOffered && <option value="cnv-v1">{t("cnv.kindCnv")}</option>}{mitoOffered && <option value="mito-v1">{t("mito.kind")}</option>}{repeatsOffered && <option value="repeats-v1">{t("repeats.kind")}</option>}{rearrangementsOffered && <option value="rearrangements-v1">{t("rearrangements.kind")}</option>}
+            </select>
+            {usedKind === "cnv-v1" && <small>{t("cnv.kindHelp")}</small>}{usedKind === "mito-v1" && <small>{t("mito.kindHelp")}</small>}{usedKind === "repeats-v1" && <small>{t("repeats.kindHelp")}</small>}{usedKind === "rearrangements-v1" && <small>{t("rearrangements.kindHelp")}</small>}
+          </label>}
+          {usedKind === "variant-v1" && <label>{t("workspace.analysisProfile")}
             <select value={fileProfile} onChange={(e) => setResourceProfileId(e.target.value)}>
               {fileBuild === "GRCh37" ? <option value="WES_GRCh37_STANDARD">{t("workspace.profileWes37")}</option> : <>
                 <option value="WES_GRCh38_STANDARD">{t("workspace.profileWes38")}</option>
                 <option value="WGS_GRCh38_STANDARD">{t("workspace.profileWgs38")}</option></>}
             </select>
-          </label>
+          </label>}
           <div className="pipeline-summary">
             <span className="field-label">{t("workspace.pipeline")}</span>
             <strong>{t("workspace.pipelineName")}</strong>
@@ -1508,6 +1534,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             {caseId && <FindingsNotice caseId={caseId} />}
             <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId}>{t("workspace.startAnalysis")}</button>
           </div>
+          {caseId && <AddGeneResult caseId={caseId} specimenId={selectedSpecimenId} assayId={usedAssayId} disabled={busy} onStarted={(id) => { window.localStorage.setItem("siraloom.analysis_id", id); window.location.reload(); }} />}
+          {caseId && <AddChromosomeResult caseId={caseId} specimenId={selectedSpecimenId} assayId={usedAssayId} disabled={busy} onStarted={(id) => { window.localStorage.setItem("siraloom.analysis_id", id); window.location.reload(); }} />}
+          {caseId && <AddPgxResult caseId={caseId} specimenId={selectedSpecimenId} assayId={usedAssayId} disabled={busy} onStarted={(id) => { window.localStorage.setItem("siraloom.analysis_id", id); window.location.reload(); }} />}
           <details open={!inputFiles.length}><summary>{t(caseArtifacts.some(item => item.artifact_type === "VCF") ? "workspace.addFile" : "workspace.addFirstFile")}</summary>
           <label>{t("workspace.fileMadeWith")}
             <select value={genomeBuild} onChange={(e) => setGenomeBuild(e.target.value)}>
@@ -1608,12 +1637,26 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         </>}
       </section>}
 
-      {show("variants") && <VariantTable fetchPage={fetchVariantPage}
+      {show("variants") && analysis?.workflow_id === "cnv-v1" && <CnvCalls analysisId={analysisId} selectedId={selectedVariantId} onSelect={setSelectedVariantId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && analysis?.workflow_id === "pgx-v1" && <PgxResult analysisId={analysisId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && analysis?.workflow_id === "chromosomes-v1" && <GeneCopyResult kind="chromosomes" analysisId={analysisId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && analysis?.workflow_id === "gene-copies-v1" && <GeneCopyResult analysisId={analysisId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && analysis?.workflow_id === "rearrangements-v1" && <RearrangementResults analysisId={analysisId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && analysis?.workflow_id === "repeats-v1" && <RepeatResults analysisId={analysisId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && analysis?.workflow_id === "mito-v1" && <MitoCalls analysisId={analysisId} selectedId={selectedVariantId} onSelect={setSelectedVariantId}
+        refreshKey={["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""} />}
+      {show("variants") && !["cnv-v1", "mito-v1", "gene-copies-v1", "repeats-v1", "rearrangements-v1", "chromosomes-v1", "pgx-v1"].includes(analysis?.workflow_id ?? "") && <VariantTable fetchPage={fetchVariantPage}
         refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
         selectedId={selectedVariantId} onSelect={setSelectedVariantId}
         onDownload={(format) => { if (!analysisId) return; setMessage(t("workspace.fileBeingMade")); void downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`).then((saved) => { if (saved) setMessage(""); }); }} />}
 
-      {show("variants") && <section className="detail-grid">
+      {show("variants") && !["gene-copies-v1", "repeats-v1", "rearrangements-v1", "chromosomes-v1", "pgx-v1"].includes(analysis?.workflow_id ?? "") && <section className="detail-grid">
         <section id="evidence" className="panel evidence-panel">
           <div className="panel-head"><div><div className="section-kicker">{t("workspace.evidenceSection")}</div><h3>{t("workspace.variantEvidence")}</h3></div></div>
           {variantDetail && <div className="literature-search">

@@ -95,20 +95,20 @@ def display_fields(db, analysis_id: UUID, ids: list[UUID]) -> dict[UUID, dict]:
             if gene or variant_id not in found:
                 hgvs = normalized.get("hgvs") if isinstance(normalized.get("hgvs"), dict) else {}
                 found[variant_id] = {"gene": str(gene) if gene else None, "consequence": str(consequence or ""),
-                                     "coding_change": hgvs.get("c"), "protein_change": str(protein) if protein else None}
+                                     "coding_change": hgvs.get("c") or (hgvs.get("g") if ":m." in str(hgvs.get("g")) else normalized.get("allele_name")), "protein_change": str(protein) if protein else None}
     return found
 
 
 def described_variant(variant, fields: dict) -> dict:
     return {"variant_id": str(variant.id), "genome_build": variant.genome_build, "gene": None, "consequence": None, **fields, "chromosome": variant.chromosome,
-            "position": variant.position, "reference": variant.reference, "alternate": variant.alternate}
+            "position": variant.position, "end_position": variant.end_position, "reference": variant.reference, "alternate": variant.alternate}
 
 
 def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     from backend.app.application.triage import IMPACT_ORDER, consequence_impact
     from backend.app.infrastructure.db.candidate_set_asides import CandidateSetAside
     from backend.app.infrastructure.db.models import Analysis, Case, Variant
-    from backend.app.review.set_aside import protein_destroying, set_aside_before, set_aside_ids, undecided, without_known_disease
+    from backend.app.review.set_aside import in_a_pair, not_closed_together, set_aside_before, set_aside_ids, undecided, without_known_disease
 
     aside = list(db.scalars(select(CandidateSetAside).where(
         CandidateSetAside.analysis_id == analysis_id, CandidateSetAside.withdrawn_at.is_(None),
@@ -130,9 +130,10 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
         return 0 if known else min(_ORDER.get(suggestion, 2), 2), -points, -impact, str(vid)
 
     before = set_aside_before(db, analysis, state["can_set_aside"])
-    destroying = protein_destroying(db, analysis_id, state["can_set_aside"], fields)
+    destroying = not_closed_together(db, analysis, state["can_set_aside"], fields)
+    paired = in_a_pair(db, analysis)
     case = db.get(Case, analysis.case_id)
-    no_disease = without_known_disease(db, getattr(case, "organization_id", None), destroying, fields)
+    no_disease = without_known_disease(db, getattr(case, "organization_id", None), destroying - paired, fields)
     ranked = sorted(((vid, suggested_class(rows), rows) for vid, rows in criteria.items()), key=rank)
     shown = ranked[:limit]
     from backend.app.domain.lab_history import lab_history

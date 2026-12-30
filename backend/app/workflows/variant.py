@@ -150,6 +150,7 @@ from backend.app.partition_scheduler import (
     PartitionScheduler,
     configure_partition,
 )
+from backend.app.reporting.joined import covers
 
 WORKFLOW_STEPS = [
     ("validate_input", 1),
@@ -1982,6 +1983,433 @@ def _bind_reference_fasta_for_hgvs(db, analysis, provider) -> None:
     if fasta and Path(fasta).is_file() and (Path(fasta + ".fai").is_file()):
         provider.fasta = fasta
         provider.fasta_sha256 = metadata.get("fasta_sha256") or None
+
+
+def record_cancellation(db: Session, analysis_id: UUID) -> None:
+    """End a canceled analysis at the point it had reached."""
+    db.rollback()
+    analysis = db.get(Analysis, analysis_id)
+    if analysis:
+        for step in db.scalars(select(WorkflowStep).where(
+            WorkflowStep.analysis_id == analysis_id,
+            WorkflowStep.status.in_([StepStatus.RUNNING, StepStatus.RETRYING, StepStatus.PENDING]),
+        )).all():
+            step.status = StepStatus.CANCELLED
+            step.updated_at = _now()
+        analysis.status = AnalysisStatus.CANCELLED
+        analysis.completed_at = _now()
+        AuditService(db).record(
+            event_type="WORKFLOW_CANCELLED",
+            case_id=analysis.case_id,
+            analysis_id=analysis.id,
+            actor_type="SYSTEM",
+            actor_id="workflow",
+            reason="Cancellation requested by a user; stopped at the next safe point.",
+        )
+        db.commit()
+
+
+def run_human_stages(db: Session, *, analysis: Analysis, artifacts: ArtifactStore, audit: AuditService) -> None:
+    """Review, reportability, report draft and provenance: the same for every kind of variant.
+
+    Stops at the first gate that waits for a person; the workflow is started again when the person has decided.
+    """
+    analysis_id = analysis.id
+    # 7. Human-review gate. Classification approval is distinct from
+    # reportability disposition so the workflow can route the reviewer to
+    # the exact next clinical action instead of dead-ending at review.
+    review_step = _step(db, analysis.id, "review")
+    if not _classification_review_gate_ready(db, analysis.id):
+        if review_step.status != StepStatus.REQUIRES_REVIEW:
+            mark_step(
+                db,
+                review_step,
+                StepStatus.REQUIRES_REVIEW,
+                metadata={"reason": "Awaiting required human classification review.", "next_step": "review"},
+            )
+        analysis.status = AnalysisStatus.REQUIRES_REVIEW
+        analysis.completed_at = None
+        db.commit()
+        audit.record(
+            event_type="WORKFLOW_REQUIRES_REVIEW",
+            case_id=analysis.case_id,
+            analysis_id=analysis.id,
+            actor_type="SYSTEM",
+            actor_id="workflow",
+            payload={"next_step": "review", "state": "AWAITING_HUMAN_CLASSIFICATION"},
+        )
+        db.commit()
+        return
+
+    if review_step.status != StepStatus.SUCCEEDED:
+        mark_step(
+            db,
+            review_step,
+            StepStatus.SUCCEEDED,
+            metadata={"review_gate": "PASSED", "next_step": "reportability"},
+        )
+        audit.record(
+            event_type="REVIEW_GATE_COMPLETED",
+            case_id=analysis.case_id,
+            analysis_id=analysis.id,
+            actor_type="SYSTEM",
+            actor_id="workflow",
+            payload={"next_step": "reportability"},
+        )
+        db.commit()
+
+    # 8. Reportability is an explicit human gate. Proposed decisions are
+    # created automatically, but release cannot proceed until each latest
+    # decision is explicitly finalized by an authorized reviewer.
+    reportability_step = _step(db, analysis.id, "reportability")
+    if reportability_step.status != StepStatus.SUCCEEDED:
+        mark_step(db, reportability_step, StepStatus.RUNNING)
+        try:
+            from backend.app.reporting.reportability import (
+                evaluate_analysis,
+                final_reportability_state,
+            )
+
+            evaluate_analysis(db, analysis)
+            reportability_ready, reportability_errors = final_reportability_state(db, analysis.id)
+            if not reportability_ready:
+                mark_step(
+                    db,
+                    reportability_step,
+                    StepStatus.REQUIRES_REVIEW,
+                    metadata={
+                        "reason": "Awaiting final reportability disposition for all classified variants.",
+                        "next_step": "reportability",
+                        "errors": reportability_errors,
+                    },
+                )
+                analysis.status = AnalysisStatus.REQUIRES_REVIEW
+                analysis.completed_at = None
+                audit.record(
+                    event_type="WORKFLOW_AWAITING_REPORTABILITY",
+                    case_id=analysis.case_id,
+                    analysis_id=analysis.id,
+                    actor_type="SYSTEM",
+                    actor_id="workflow",
+                    reason="Final reportability disposition is required before report generation.",
+                    payload={"next_step": "reportability", "errors": reportability_errors},
+                )
+                db.commit()
+                return
+
+            mark_step(
+                db,
+                reportability_step,
+                StepStatus.SUCCEEDED,
+                metadata={"reportability_gate": "PASSED", "next_step": "report"},
+            )
+            audit.record(
+                event_type="REPORTABILITY_GATE_COMPLETED",
+                case_id=analysis.case_id,
+                analysis_id=analysis.id,
+                actor_type="SYSTEM",
+                actor_id="workflow",
+                payload={"next_step": "report"},
+            )
+            db.commit()
+        except SQLAlchemyError as exc:
+            raise_if_database_lost(exc)
+            _schedule_transient_step_retry(
+                db,
+                analysis_id=analysis.id,
+                step_id="reportability",
+                error_code="REPORTABILITY_PERSISTENCE_RETRYING",
+                error_message=str(exc),
+                event_type="REPORTABILITY_PERSISTENCE_RETRY_SCHEDULED",
+                actor_id="workflow",
+                next_step="reportability",
+            )
+            raise TransientWorkflowError(
+                "Reportability persistence failed; retrying without creating a report.",
+                countdown=10,
+                max_retries=3,
+                error_code="REPORTABILITY_PERSISTENCE_RETRY_EXHAUSTED",
+            ) from exc
+        except Exception as exc:
+            raise_if_database_lost(exc)
+            mark_step(
+                db,
+                reportability_step,
+                StepStatus.FAILED,
+                error_code="REPORTABILITY_EVALUATION_FAILED",
+                error_message=str(exc),
+                metadata={"next_step": "reportability"},
+            )
+            analysis.status = AnalysisStatus.FAILED
+            analysis.completed_at = _now()
+            audit.record(
+                event_type="REPORTABILITY_FAILED",
+                case_id=analysis.case_id,
+                analysis_id=analysis.id,
+                actor_type="SYSTEM",
+                actor_id="workflow",
+                reason=str(exc),
+                payload={"error_code": "REPORTABILITY_EVALUATION_FAILED", "next_step": "reportability"},
+            )
+            db.commit()
+            return
+
+    # 9. Generate an immutable report draft after classification and
+    # reportability gates have passed. Final clinical release remains a
+    # separate human approval.
+    report_step = _step(db, analysis.id, "report")
+    if report_step.status != StepStatus.SUCCEEDED:
+        mark_step(db, report_step, StepStatus.RUNNING)
+        try:
+            from backend.app.reporting.service import build_report_content, render_pdf
+            # Serialize report inputs against analysis-level decisions and
+            # mutations before taking the case-wide report-version lock.
+            # Keep the same Analysis -> Case lock order as the report API
+            # and sign-out path so a draft cannot snapshot mixed state.
+            analysis_for_report = db.get(
+                Analysis,
+                analysis.id,
+                with_for_update=True,
+            )
+            if analysis_for_report is None:
+                raise RuntimeError("Report analysis is missing during draft generation")
+            db.refresh(analysis_for_report, with_for_update=True)
+            analysis = analysis_for_report
+            # Match the API's case-scoped lock: report versions are unique
+            # across every analysis for a case and report type. Without
+            # this lock, concurrent worker runs can allocate the same next
+            # version before either report row commits.
+            case_for_report = db.get(
+                Case,
+                analysis.case_id,
+                with_for_update=True,
+            )
+            if case_for_report is None:
+                raise RuntimeError("Report case is missing during version allocation")
+            db.refresh(case_for_report, with_for_update=True)
+            existing_report = db.scalar(
+                select(Report)
+                .where(
+                    covers(analysis.id),
+                    Report.status == "DRAFT",
+                )
+                .order_by(Report.report_version.desc())
+                .limit(1)
+            )
+            if existing_report is None:
+                content = build_report_content(
+                    db,
+                    analysis,
+                    str(analysis.configuration.get("report_language") or "en"),
+                    report_type=str(
+                        analysis.configuration.get(
+                            "report_type", "CLINICAL_INTERPRETATION"
+                        )
+                    ),
+                    include_full_evidence=bool(
+                        analysis.configuration.get("report_include_full_evidence", False)
+                    ),
+                )
+                last_version = db.scalar(
+                    select(func.max(Report.report_version)).where(
+                        Report.case_id == analysis.case_id,
+                        # all kinds of report: the database allows a number once for each case
+                    )
+                ) or 0
+                version = int(last_version) + 1
+                content["report_version"] = version
+                pdf = render_pdf(content)
+                with NamedTemporaryFile(
+                    prefix="siraloom-report-", suffix=".pdf", delete=False,
+                    dir=analysis_scratch_dir(analysis.id),
+                ) as report_tmp:
+                    report_tmp.write(pdf)
+                    report_tmp_path = Path(report_tmp.name)
+                # The draft carries the same identity and content digest as a draft generated
+                # from the API, so report listing and sign-out accept it.
+                from backend.app.domain.report_integrity import (
+                    REPORT_CONTENT_INTEGRITY_VERSION,
+                    report_content_sha256,
+                )
+
+                report_id = uuid5(analysis.id, f"siraloom:report:draft:v1:{version}")
+                try:
+                    artifact = _put_idempotent_stage_artifact(
+                        artifacts,
+                        artifact_id=uuid5(
+                            analysis.id,
+                            f"siraloom:report-pdf:draft:v1:{version}",
+                        ),
+                        db=db,
+                        case_id=analysis.case_id,
+                        analysis_id=analysis.id,
+                        source_path=report_tmp_path,
+                        filename=f"report_v{version}.pdf",
+                        artifact_type="REPORT_PDF",
+                        media_type="application/pdf",
+                        genome_build=analysis.reference_build,
+                        metadata={
+                            "rendered_format": "PDF",
+                            "report_schema_version": content["report_schema_version"],
+                            "report_state": "DRAFT",
+                            "report_id": str(report_id),
+                            "report_version": version,
+                            "report_content_integrity": REPORT_CONTENT_INTEGRITY_VERSION,
+                            "report_content_sha256": report_content_sha256(content),
+                        },
+                        validation_status="VALID",
+                    )
+                finally:
+                    report_tmp_path.unlink(missing_ok=True)
+
+                report = Report(
+                    id=report_id,
+                    case_id=analysis.case_id,
+                    analysis_id=analysis.id,
+                    report_version=version,
+                    language=content["language"],
+                    report_type=content["report_type"],
+                    status="DRAFT",
+                    artifact_id=artifact.id,
+                    content_json=content,
+                )
+                db.add(report)
+                db.flush()
+                audit.record(
+                    event_type="REPORT_GENERATED",
+                    case_id=analysis.case_id,
+                    analysis_id=analysis.id,
+                    actor_type="SYSTEM",
+                    actor_id="reporting",
+                    subject_type="REPORT",
+                    subject_id=str(report.id),
+                    operation="CREATE",
+                    output_artifacts=[{"artifact_id": str(artifact.id), "sha256": artifact.sha256}],
+                    payload={"draft": True, "next_step": "export_provenance"},
+                )
+            report_step.output_artifacts = (
+                [str(existing_report.artifact_id)]
+                if existing_report is not None and existing_report.artifact_id
+                else [str(report.artifact_id)]
+            )
+            mark_step(
+                db,
+                report_step,
+                StepStatus.SUCCEEDED,
+                metadata={"report_status": "DRAFT", "next_step": "export_provenance"},
+            )
+            db.commit()
+        except Exception as exc:
+            raise_if_database_lost(exc)
+            _schedule_transient_step_retry(
+                db,
+                analysis_id=analysis.id,
+                step_id="report",
+                error_code="REPORT_GENERATION_RETRYING",
+                error_message=str(exc),
+                event_type="REPORT_GENERATION_RETRY_SCHEDULED",
+                actor_id="reporting",
+                next_step="report",
+            )
+            raise TransientWorkflowError(
+                "Report generation failed; retrying from the durable report checkpoint.",
+                countdown=10,
+                max_retries=3,
+                error_code="REPORT_GENERATION_RETRY_EXHAUSTED",
+            ) from exc
+
+    # 9. Final report sign-out is the terminal human gate. Provenance is
+    # exported only after the report itself is FINAL, so the terminal
+    # provenance package contains the actual sign-out event and report lineage.
+    report_for_release = db.scalar(
+        select(Report)
+        .where(
+            covers(analysis.id),
+            Report.status == "FINAL",
+        )
+        .order_by(Report.report_version.desc())
+        .limit(1)
+    )
+    if report_for_release is None:
+        provenance_step = _step(db, analysis.id, "export_provenance")
+        if provenance_step.status != StepStatus.REQUIRES_REVIEW:
+            mark_step(
+                db,
+                provenance_step,
+                StepStatus.REQUIRES_REVIEW,
+                metadata={"reason": "Awaiting final report sign-out.", "next_step": "report_finalization"},
+            )
+        analysis.status = AnalysisStatus.REQUIRES_REVIEW
+        analysis.completed_at = None
+        db.commit()
+        audit.record(
+            event_type="WORKFLOW_AWAITING_REPORT_SIGNOUT",
+            case_id=analysis.case_id,
+            analysis_id=analysis.id,
+            actor_type="SYSTEM",
+            actor_id="workflow",
+            payload={"next_step": "report_finalization"},
+        )
+        db.commit()
+        return
+
+    # Persist a standalone provenance manifest for the fully completed
+    # computational + human-review + report-signout workflow. This is
+    # separate from the optional case-export ZIP.
+    provenance_step = _step(db, analysis.id, "export_provenance")
+    if provenance_step.status != StepStatus.SUCCEEDED:
+        mark_step(db, provenance_step, StepStatus.RUNNING)
+        try:
+            _persist_terminal_provenance(
+                db,
+                artifacts=artifacts,
+                analysis=analysis,
+                provenance_step=provenance_step,
+                audit=audit,
+            )
+        except Exception as exc:
+            raise_if_database_lost(exc)
+            # Provenance storage/database failures are retried through the
+            # same bounded Celery retry path as other transient workflow
+            # failures. Do not terminally fail the analysis on the first
+            # failure after the clinical report has already been signed out.
+            db.rollback()
+            analysis = db.get(Analysis, analysis_id)
+            provenance_step = _step(db, analysis_id, "export_provenance")
+            if analysis is not None:
+                analysis.status = AnalysisStatus.RUNNING
+                analysis.completed_at = None
+            mark_step(
+                db,
+                provenance_step,
+                StepStatus.RETRYING,
+                error_code="PROVENANCE_EXPORT_RETRYING",
+                error_message=str(exc),
+                metadata={
+                    "next_step": "export_provenance",
+                    "retry_policy": "bounded_transient_retry",
+                },
+            )
+            audit.record(
+                event_type="PROVENANCE_EXPORT_RETRY_SCHEDULED",
+                case_id=analysis.case_id,
+                analysis_id=analysis.id,
+                actor_type="SYSTEM",
+                actor_id="provenance",
+                reason=str(exc),
+                payload={
+                    "error_code": "PROVENANCE_EXPORT_RETRYING",
+                    "next_step": "export_provenance",
+                    "max_retries": 3,
+                },
+            )
+            db.commit()
+            raise TransientWorkflowError(
+                str(exc),
+                countdown=10,
+                max_retries=3,
+                error_code="PROVENANCE_EXPORT_RETRY_EXHAUSTED",
+            ) from exc
 
 
 def run_variant_analysis(analysis_id: UUID) -> None:
@@ -6181,424 +6609,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 db.commit()
                 return
 
-        # 7. Human-review gate. Classification approval is distinct from
-        # reportability disposition so the workflow can route the reviewer to
-        # the exact next clinical action instead of dead-ending at review.
-        review_step = _step(db, analysis.id, "review")
-        if not _classification_review_gate_ready(db, analysis.id):
-            if review_step.status != StepStatus.REQUIRES_REVIEW:
-                mark_step(
-                    db,
-                    review_step,
-                    StepStatus.REQUIRES_REVIEW,
-                    metadata={"reason": "Awaiting required human classification review.", "next_step": "review"},
-                )
-            analysis.status = AnalysisStatus.REQUIRES_REVIEW
-            analysis.completed_at = None
-            db.commit()
-            audit.record(
-                event_type="WORKFLOW_REQUIRES_REVIEW",
-                case_id=analysis.case_id,
-                analysis_id=analysis.id,
-                actor_type="SYSTEM",
-                actor_id="workflow",
-                payload={"next_step": "review", "state": "AWAITING_HUMAN_CLASSIFICATION"},
-            )
-            db.commit()
-            return
-
-        if review_step.status != StepStatus.SUCCEEDED:
-            mark_step(
-                db,
-                review_step,
-                StepStatus.SUCCEEDED,
-                metadata={"review_gate": "PASSED", "next_step": "reportability"},
-            )
-            audit.record(
-                event_type="REVIEW_GATE_COMPLETED",
-                case_id=analysis.case_id,
-                analysis_id=analysis.id,
-                actor_type="SYSTEM",
-                actor_id="workflow",
-                payload={"next_step": "reportability"},
-            )
-            db.commit()
-
-        # 8. Reportability is an explicit human gate. Proposed decisions are
-        # created automatically, but release cannot proceed until each latest
-        # decision is explicitly finalized by an authorized reviewer.
-        reportability_step = _step(db, analysis.id, "reportability")
-        if reportability_step.status != StepStatus.SUCCEEDED:
-            mark_step(db, reportability_step, StepStatus.RUNNING)
-            try:
-                from backend.app.reporting.reportability import (
-                    evaluate_analysis,
-                    final_reportability_state,
-                )
-
-                evaluate_analysis(db, analysis)
-                reportability_ready, reportability_errors = final_reportability_state(db, analysis.id)
-                if not reportability_ready:
-                    mark_step(
-                        db,
-                        reportability_step,
-                        StepStatus.REQUIRES_REVIEW,
-                        metadata={
-                            "reason": "Awaiting final reportability disposition for all classified variants.",
-                            "next_step": "reportability",
-                            "errors": reportability_errors,
-                        },
-                    )
-                    analysis.status = AnalysisStatus.REQUIRES_REVIEW
-                    analysis.completed_at = None
-                    audit.record(
-                        event_type="WORKFLOW_AWAITING_REPORTABILITY",
-                        case_id=analysis.case_id,
-                        analysis_id=analysis.id,
-                        actor_type="SYSTEM",
-                        actor_id="workflow",
-                        reason="Final reportability disposition is required before report generation.",
-                        payload={"next_step": "reportability", "errors": reportability_errors},
-                    )
-                    db.commit()
-                    return
-
-                mark_step(
-                    db,
-                    reportability_step,
-                    StepStatus.SUCCEEDED,
-                    metadata={"reportability_gate": "PASSED", "next_step": "report"},
-                )
-                audit.record(
-                    event_type="REPORTABILITY_GATE_COMPLETED",
-                    case_id=analysis.case_id,
-                    analysis_id=analysis.id,
-                    actor_type="SYSTEM",
-                    actor_id="workflow",
-                    payload={"next_step": "report"},
-                )
-                db.commit()
-            except SQLAlchemyError as exc:
-                raise_if_database_lost(exc)
-                _schedule_transient_step_retry(
-                    db,
-                    analysis_id=analysis.id,
-                    step_id="reportability",
-                    error_code="REPORTABILITY_PERSISTENCE_RETRYING",
-                    error_message=str(exc),
-                    event_type="REPORTABILITY_PERSISTENCE_RETRY_SCHEDULED",
-                    actor_id="workflow",
-                    next_step="reportability",
-                )
-                raise TransientWorkflowError(
-                    "Reportability persistence failed; retrying without creating a report.",
-                    countdown=10,
-                    max_retries=3,
-                    error_code="REPORTABILITY_PERSISTENCE_RETRY_EXHAUSTED",
-                ) from exc
-            except Exception as exc:
-                raise_if_database_lost(exc)
-                mark_step(
-                    db,
-                    reportability_step,
-                    StepStatus.FAILED,
-                    error_code="REPORTABILITY_EVALUATION_FAILED",
-                    error_message=str(exc),
-                    metadata={"next_step": "reportability"},
-                )
-                analysis.status = AnalysisStatus.FAILED
-                analysis.completed_at = _now()
-                audit.record(
-                    event_type="REPORTABILITY_FAILED",
-                    case_id=analysis.case_id,
-                    analysis_id=analysis.id,
-                    actor_type="SYSTEM",
-                    actor_id="workflow",
-                    reason=str(exc),
-                    payload={"error_code": "REPORTABILITY_EVALUATION_FAILED", "next_step": "reportability"},
-                )
-                db.commit()
-                return
-
-        # 9. Generate an immutable report draft after classification and
-        # reportability gates have passed. Final clinical release remains a
-        # separate human approval.
-        report_step = _step(db, analysis.id, "report")
-        if report_step.status != StepStatus.SUCCEEDED:
-            mark_step(db, report_step, StepStatus.RUNNING)
-            try:
-                from backend.app.reporting.service import build_report_content, render_pdf
-                # Serialize report inputs against analysis-level decisions and
-                # mutations before taking the case-wide report-version lock.
-                # Keep the same Analysis -> Case lock order as the report API
-                # and sign-out path so a draft cannot snapshot mixed state.
-                analysis_for_report = db.get(
-                    Analysis,
-                    analysis.id,
-                    with_for_update=True,
-                )
-                if analysis_for_report is None:
-                    raise RuntimeError("Report analysis is missing during draft generation")
-                db.refresh(analysis_for_report, with_for_update=True)
-                analysis = analysis_for_report
-                # Match the API's case-scoped lock: report versions are unique
-                # across every analysis for a case and report type. Without
-                # this lock, concurrent worker runs can allocate the same next
-                # version before either report row commits.
-                case_for_report = db.get(
-                    Case,
-                    analysis.case_id,
-                    with_for_update=True,
-                )
-                if case_for_report is None:
-                    raise RuntimeError("Report case is missing during version allocation")
-                db.refresh(case_for_report, with_for_update=True)
-                existing_report = db.scalar(
-                    select(Report)
-                    .where(
-                        Report.analysis_id == analysis.id,
-                        Report.status == "DRAFT",
-                    )
-                    .order_by(Report.report_version.desc())
-                    .limit(1)
-                )
-                if existing_report is None:
-                    content = build_report_content(
-                        db,
-                        analysis,
-                        str(analysis.configuration.get("report_language") or "en"),
-                        report_type=str(
-                            analysis.configuration.get(
-                                "report_type", "CLINICAL_INTERPRETATION"
-                            )
-                        ),
-                        include_full_evidence=bool(
-                            analysis.configuration.get("report_include_full_evidence", False)
-                        ),
-                    )
-                    last_version = db.scalar(
-                        select(func.max(Report.report_version)).where(
-                            Report.case_id == analysis.case_id,
-                            # all kinds of report: the database allows a number once for each case
-                        )
-                    ) or 0
-                    version = int(last_version) + 1
-                    content["report_version"] = version
-                    pdf = render_pdf(content)
-                    with NamedTemporaryFile(
-                        prefix="siraloom-report-", suffix=".pdf", delete=False,
-                        dir=analysis_scratch_dir(analysis.id),
-                    ) as report_tmp:
-                        report_tmp.write(pdf)
-                        report_tmp_path = Path(report_tmp.name)
-                    # The draft carries the same identity and content digest as a draft generated
-                    # from the API, so report listing and sign-out accept it.
-                    from backend.app.domain.report_integrity import (
-                        REPORT_CONTENT_INTEGRITY_VERSION,
-                        report_content_sha256,
-                    )
-
-                    report_id = uuid5(analysis.id, f"siraloom:report:draft:v1:{version}")
-                    try:
-                        artifact = _put_idempotent_stage_artifact(
-                            artifacts,
-                            artifact_id=uuid5(
-                                analysis.id,
-                                f"siraloom:report-pdf:draft:v1:{version}",
-                            ),
-                            db=db,
-                            case_id=analysis.case_id,
-                            analysis_id=analysis.id,
-                            source_path=report_tmp_path,
-                            filename=f"report_v{version}.pdf",
-                            artifact_type="REPORT_PDF",
-                            media_type="application/pdf",
-                            genome_build=analysis.reference_build,
-                            metadata={
-                                "rendered_format": "PDF",
-                                "report_schema_version": content["report_schema_version"],
-                                "report_state": "DRAFT",
-                                "report_id": str(report_id),
-                                "report_version": version,
-                                "report_content_integrity": REPORT_CONTENT_INTEGRITY_VERSION,
-                                "report_content_sha256": report_content_sha256(content),
-                            },
-                            validation_status="VALID",
-                        )
-                    finally:
-                        report_tmp_path.unlink(missing_ok=True)
-
-                    report = Report(
-                        id=report_id,
-                        case_id=analysis.case_id,
-                        analysis_id=analysis.id,
-                        report_version=version,
-                        language=content["language"],
-                        report_type=content["report_type"],
-                        status="DRAFT",
-                        artifact_id=artifact.id,
-                        content_json=content,
-                    )
-                    db.add(report)
-                    db.flush()
-                    audit.record(
-                        event_type="REPORT_GENERATED",
-                        case_id=analysis.case_id,
-                        analysis_id=analysis.id,
-                        actor_type="SYSTEM",
-                        actor_id="reporting",
-                        subject_type="REPORT",
-                        subject_id=str(report.id),
-                        operation="CREATE",
-                        output_artifacts=[{"artifact_id": str(artifact.id), "sha256": artifact.sha256}],
-                        payload={"draft": True, "next_step": "export_provenance"},
-                    )
-                report_step.output_artifacts = (
-                    [str(existing_report.artifact_id)]
-                    if existing_report is not None and existing_report.artifact_id
-                    else [str(report.artifact_id)]
-                )
-                mark_step(
-                    db,
-                    report_step,
-                    StepStatus.SUCCEEDED,
-                    metadata={"report_status": "DRAFT", "next_step": "export_provenance"},
-                )
-                db.commit()
-            except Exception as exc:
-                raise_if_database_lost(exc)
-                _schedule_transient_step_retry(
-                    db,
-                    analysis_id=analysis.id,
-                    step_id="report",
-                    error_code="REPORT_GENERATION_RETRYING",
-                    error_message=str(exc),
-                    event_type="REPORT_GENERATION_RETRY_SCHEDULED",
-                    actor_id="reporting",
-                    next_step="report",
-                )
-                raise TransientWorkflowError(
-                    "Report generation failed; retrying from the durable report checkpoint.",
-                    countdown=10,
-                    max_retries=3,
-                    error_code="REPORT_GENERATION_RETRY_EXHAUSTED",
-                ) from exc
-
-        # 9. Final report sign-out is the terminal human gate. Provenance is
-        # exported only after the report itself is FINAL, so the terminal
-        # provenance package contains the actual sign-out event and report lineage.
-        report_for_release = db.scalar(
-            select(Report)
-            .where(
-                Report.analysis_id == analysis.id,
-                Report.status == "FINAL",
-            )
-            .order_by(Report.report_version.desc())
-            .limit(1)
-        )
-        if report_for_release is None:
-            provenance_step = _step(db, analysis.id, "export_provenance")
-            if provenance_step.status != StepStatus.REQUIRES_REVIEW:
-                mark_step(
-                    db,
-                    provenance_step,
-                    StepStatus.REQUIRES_REVIEW,
-                    metadata={"reason": "Awaiting final report sign-out.", "next_step": "report_finalization"},
-                )
-            analysis.status = AnalysisStatus.REQUIRES_REVIEW
-            analysis.completed_at = None
-            db.commit()
-            audit.record(
-                event_type="WORKFLOW_AWAITING_REPORT_SIGNOUT",
-                case_id=analysis.case_id,
-                analysis_id=analysis.id,
-                actor_type="SYSTEM",
-                actor_id="workflow",
-                payload={"next_step": "report_finalization"},
-            )
-            db.commit()
-            return
-
-        # Persist a standalone provenance manifest for the fully completed
-        # computational + human-review + report-signout workflow. This is
-        # separate from the optional case-export ZIP.
-        provenance_step = _step(db, analysis.id, "export_provenance")
-        if provenance_step.status != StepStatus.SUCCEEDED:
-            mark_step(db, provenance_step, StepStatus.RUNNING)
-            try:
-                _persist_terminal_provenance(
-                    db,
-                    artifacts=artifacts,
-                    analysis=analysis,
-                    provenance_step=provenance_step,
-                    audit=audit,
-                )
-            except Exception as exc:
-                raise_if_database_lost(exc)
-                # Provenance storage/database failures are retried through the
-                # same bounded Celery retry path as other transient workflow
-                # failures. Do not terminally fail the analysis on the first
-                # failure after the clinical report has already been signed out.
-                db.rollback()
-                analysis = db.get(Analysis, analysis_id)
-                provenance_step = _step(db, analysis_id, "export_provenance")
-                if analysis is not None:
-                    analysis.status = AnalysisStatus.RUNNING
-                    analysis.completed_at = None
-                mark_step(
-                    db,
-                    provenance_step,
-                    StepStatus.RETRYING,
-                    error_code="PROVENANCE_EXPORT_RETRYING",
-                    error_message=str(exc),
-                    metadata={
-                        "next_step": "export_provenance",
-                        "retry_policy": "bounded_transient_retry",
-                    },
-                )
-                audit.record(
-                    event_type="PROVENANCE_EXPORT_RETRY_SCHEDULED",
-                    case_id=analysis.case_id,
-                    analysis_id=analysis.id,
-                    actor_type="SYSTEM",
-                    actor_id="provenance",
-                    reason=str(exc),
-                    payload={
-                        "error_code": "PROVENANCE_EXPORT_RETRYING",
-                        "next_step": "export_provenance",
-                        "max_retries": 3,
-                    },
-                )
-                db.commit()
-                raise TransientWorkflowError(
-                    str(exc),
-                    countdown=10,
-                    max_retries=3,
-                    error_code="PROVENANCE_EXPORT_RETRY_EXHAUSTED",
-                ) from exc
-
+        # 7.-10. The steps that wait for people.
+        run_human_stages(db, analysis=analysis, artifacts=artifacts, audit=audit)
         return
     except AnalysisCancelled:
-        db.rollback()
-        analysis = db.get(Analysis, analysis_id)
-        if analysis:
-            for step in db.scalars(select(WorkflowStep).where(
-                WorkflowStep.analysis_id == analysis_id,
-                WorkflowStep.status.in_([StepStatus.RUNNING, StepStatus.RETRYING, StepStatus.PENDING]),
-            )).all():
-                step.status = StepStatus.CANCELLED
-                step.updated_at = _now()
-            analysis.status = AnalysisStatus.CANCELLED
-            analysis.completed_at = _now()
-            AuditService(db).record(
-                event_type="WORKFLOW_CANCELLED",
-                case_id=analysis.case_id,
-                analysis_id=analysis.id,
-                actor_type="SYSTEM",
-                actor_id="workflow",
-                reason="Cancellation requested by a user; stopped at the next safe point.",
-            )
-            db.commit()
+        record_cancellation(db, analysis_id)
         return
     except TransientWorkflowError:
         db.rollback()
@@ -6829,9 +6844,10 @@ def _classification_review_gate_ready(db: Session, analysis_id: UUID) -> bool:
         .where(Annotation.analysis_id == analysis_id)
         .distinct()
     ).all())
-    if not annotated_variant_ids:
-        return False
     manifest_variant_ids = _manifest_variant_membership(db, analysis_id)
+    if not annotated_variant_ids:
+        # Only a file that is known to hold no variant has nothing to review.
+        return manifest_variant_ids == set()
     return manifest_variant_ids is None or annotated_variant_ids == manifest_variant_ids
 
 

@@ -89,7 +89,7 @@ def reads_at(variant, call: dict[str, Any] | None, read_together: list[str] | tu
 
     support = read_support(call, limits)
     extra = [NOTE] if variant is not None and in_repeated_region(
-        variant.genome_build, variant.chromosome, variant.position, variant.reference) else []
+        variant.genome_build, variant.chromosome, variant.position, variant.reference, getattr(variant, "alternate", None)) else []
     extra.extend(read_together)
     if not extra:
         return support

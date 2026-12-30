@@ -24,6 +24,10 @@ class VCFRecord:
     raw: str
     sample_calls: dict[str, dict] = field(default_factory=dict)
 
+# Bases, a symbolic allele with any name (<DEL>, <CN0>, <STR43>, <NON_REF>), or a breakend that names its other place (]13:123]T).
+_ALLELE = re.compile(r"[A-Za-z*.]+|<[^<>,\s]+>|[A-Za-z.]*[\[\]][^\[\]\s,]+[\[\]][A-Za-z.]*")
+
+
 class VCFValidationError(ValueError):
     pass
 
@@ -95,7 +99,7 @@ def parse_vcf(
                 raise VCFValidationError(f"Invalid POS at line {line_no}: {pos_s!r}") from exc
             if pos < 0:
                 raise VCFValidationError(f"POS must be non-negative at line {line_no}")
-            if not re.fullmatch(r"[A-Za-z*.]+", ref) or not re.fullmatch(r"[A-Za-z*.,<>\[\]():]+", alt):
+            if not re.fullmatch(r"[A-Za-z*.]+", ref) or not all(_ALLELE.fullmatch(a) for a in alt.split(",")):
                 raise VCFValidationError(f"Invalid REF/ALT allele syntax at line {line_no}")
             if not ref or not alt:
                 raise VCFValidationError(f"REF/ALT missing at line {line_no}")
