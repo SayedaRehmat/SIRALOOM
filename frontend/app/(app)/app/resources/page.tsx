@@ -486,7 +486,7 @@ export default function ResourcesPage() {
         <div className="panel-head resources-catalog-header">
           <div><p className="eyebrow">{t("resources.catalog")}</p><h2>{visibleResources.length} / {resources.length} {t("resources.resourcesCount")}</h2></div>
           <div className="resources-filters">
-            <label>{t("resources.status")}<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="ALL">{t("resources.allStatuses")}</option>{["CANDIDATE","DISCOVERED","READY_TO_STAGE","STAGING","STAGED","QUALIFIED","ACTIVE","REJECTED","INTEGRITY_FAILED","PREFLIGHT_FAILED","INVALID","REMOVED"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select></label>
+            <label>{t("resources.status")}<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="ALL">{t("resources.allStatuses")}</option>{["CANDIDATE","DISCOVERED","READY_TO_STAGE","STAGING","STAGED","QUALIFIED","ACTIVE","SUPERSEDED","REJECTED","INTEGRITY_FAILED","PREFLIGHT_FAILED","INVALID","REMOVED"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select></label>
             <label>{t("resources.type")}<select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="ALL">{t("resources.allTypes")}</option>{RESOURCE_TYPES.map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select></label>
           </div>
         </div>

@@ -481,6 +481,7 @@ export const SERVER_TEXT_RULES = [
   r("Not ready: (.+)", "غير جاهز: {1}"),
   r("The caller writes a field differently from the VCF standard\\. Open the case and accept it, once for this file or for all files of this caller version\\.", "تكتب أداة الاستدعاء حقلًا بطريقة تختلف عن معيار VCF. افتح الحالة واقبلها، مرة لهذا الملف أو لكل ملفات هذا الإصدار من الأداة."),
   r("(\\S+): variant file waits for your acceptance", "$1: ملف متغيرات ينتظر قبولك"),
+  r("The laboratory changed numbers of (.+) (\\S+) after this case was analyzed\\.", "غيّر المختبر أرقامًا في $1 $2 بعد تحليل هذه الحالة."),
   r("Family member context for case (.+?) changed; completed analyses may require reanalysis\\.", "تغيرت بيانات العائلة للحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."),
   r("This case was analyzed with (.+?) (\\S+); (.+) is in use now\\.", "حُللت هذه الحالة باستخدام $1 $2؛ والإصدار المستخدم الآن هو $3."),
   r("(.+) was not installed when this case was analyzed\\.", "لم يكن $1 مثبتًا عند تحليل هذه الحالة."),

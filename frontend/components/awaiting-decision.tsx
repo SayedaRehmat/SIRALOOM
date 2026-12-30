@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiJson } from "../lib/api-client";
 import { useLanguage } from "../lib/i18n";
+import { useAnalysisFinished } from "../lib/analysis-state";
 import { uiLocale } from "../lib/locale";
 import type { TranslationKey } from "../lib/messages";
 
@@ -30,6 +31,7 @@ export function VariantName({ v }: { v: Variant }) {
 /** Candidates without a class yet, strongest first, and the ones a reviewer has set aside as "not reported". */
 export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, changed, onChanged }: { analysisId: string; noneYet?: boolean; changed?: string; selected?: string; canDecide?: boolean; onChanged?: () => void }) {
   const { t, label } = useLanguage();
+  const finished = useAnalysisFinished();
   const [data, setData] = useState<Data | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [reasonCode, setReasonCode] = useState("PHENOTYPE_DOES_NOT_FIT");
@@ -64,7 +66,7 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, cha
   const known = chosen.length === 1 && alone.has(chosen[0]);
 
   if (!data) return <p className="quiet" role="status">{t("variants.loading")}</p>;   // nothing here would look like nothing to decide
-  if ((!data.items.length && !data.set_aside.length && !data.open_total)) return noneYet ? <p>{t("review.nothingToClassify")}</p> : null;
+  if ((!data.items.length && !data.set_aside.length && !data.open_total)) return noneYet ? <p>{t(finished === false ? "caseTabs.listNotReady" : finished ? "review.nothingToClassify" : "variants.loading")}</p> : null;
   return (
     <section className="awaiting-decision">
       {noneYet && data.items.length > 0 && <p className="muted">{t("review.refreshHelp")}</p>}

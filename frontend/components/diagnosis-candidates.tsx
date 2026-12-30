@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { apiJson } from "../lib/api-client";
 import { useLanguage } from "../lib/i18n";
+import { useAnalysisFinished } from "../lib/analysis-state";
 
 type Candidate = {
   rank: number; gene: string; score: number; components: Record<string, number>; fitting_models: string[];
@@ -16,6 +17,7 @@ type Candidate = {
 export function DiagnosisCandidates({ analysisId, version = 0 }: { analysisId: string; version?: number }) {
   const { t, label, say } = useLanguage();
   const [rows, setRows] = useState<Candidate[] | null>(null);
+  const finished = useAnalysisFinished();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -32,7 +34,7 @@ export function DiagnosisCandidates({ analysisId, version = 0 }: { analysisId: s
       <div className="panel-head"><div><h3>{t("candidates.title")}</h3><p className="muted">{t("candidates.intro")}</p></div>
         <button className="button secondary" type="button" disabled={busy} onClick={() => void load()}>{busy ? t("auth.working") : t("candidates.run")}</button></div>
       {message && <p className="form-message" role="status">{message}</p>}
-      {rows && !rows.length && <p className="muted">{t("candidates.none")}</p>}
+      {rows && !rows.length && <p className="muted">{t(finished === false ? "caseTabs.listNotReady" : "candidates.none")}</p>}
       {rows && rows.length > 0 && <ol className="candidate-list">
         {rows.map(c => (
           <li key={c.gene}>

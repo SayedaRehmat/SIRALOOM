@@ -1905,6 +1905,10 @@
    "$1: ملف متغيرات ينتظر قبولك"
   ],
   [
+   "^The laboratory changed numbers of (.+) (\\S+) after this case was analyzed\\.$",
+   "غيّر المختبر أرقامًا في $1 $2 بعد تحليل هذه الحالة."
+  ],
+  [
    "^Family member context for case (.+?) changed; completed analyses may require reanalysis\\.$",
    "تغيرت بيانات العائلة للحالة $1؛ قد تحتاج التحليلات المكتملة إلى إعادة تحليل."
   ],

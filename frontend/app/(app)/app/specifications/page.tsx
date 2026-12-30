@@ -1,7 +1,7 @@
 "use client";
 
 import { useLive } from "../../../../lib/live";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
 import { useLanguage } from "../../../../lib/i18n";
 import { uiLocale } from "../../../../lib/locale";
@@ -129,11 +129,13 @@ export default function SpecificationsPage() {
 
   const [applied, setApplied] = useState("");  // the filter in use, not the letters being typed
   const load = async (filter = gene) => { setApplied(filter); setSpecs(await apiJson(`/clingen/specifications${filter ? `?gene=${encodeURIComponent(filter)}` : ""}`)); };
-  const open = async (id: string) => setSelected(await apiJson(`/clingen/specifications/${id}`));
+  const opened = useRef<HTMLHeadingElement>(null);
+  // The details stand below the list: without this, "Open" seemed to do nothing.
+  const open = async (id: string) => { setSelected(await apiJson(`/clingen/specifications/${id}`)); window.setTimeout(() => opened.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 60); };
   useEffect(() => { load("").catch(e => setMessage(e instanceof Error ? e.message : String(e))); }, []);
   useLive(() => load(applied).catch(() => undefined), 30);
 
-  const saved = async (text: string) => { setMessage(text); if (selected) await open(selected.id); await load(); setGeneralChanges(n => n + 1); };
+  const saved = async (text: string) => { setMessage(text); if (selected) setSelected(await apiJson(`/clingen/specifications/${selected.id}`)); await load(); setGeneralChanges(n => n + 1); };
   const reapprove = async (event: FormEvent) => {
     event.preventDefault();
     if (!selected) return;
@@ -158,7 +160,7 @@ export default function SpecificationsPage() {
       <div className="spec-list"><table className="sl-table">
         <thead><tr><th>{t("specs.title")}</th><th>{t("specs.gene")}</th><th>{t("specs.status")}</th><th>{t("specs.configured")}</th><th /></tr></thead>
         <tbody>
-          {specs.length === 0 && <tr><td colSpan={5}>{t("specs.none")}</td></tr>}
+          {specs.length === 0 && <tr><td colSpan={5}>{applied ? t("specs.noneForGene").replace("{gene}", applied) : t("specs.none")}</td></tr>}
           {specs.map(s => (
             <tr key={s.id}>
               <td>{s.specification_id} v{s.version}</td>
@@ -171,10 +173,9 @@ export default function SpecificationsPage() {
         </tbody>
       </table></div>
       </section>
-      <CutoffPack key={changes} onApplied={() => void load()} />
       {selected && (
         <>
-          <h2>{selected.specification_id} v{selected.version} · {selected.gene_scope.join(", ")}</h2>
+          <h2 ref={opened} tabIndex={-1}>{selected.specification_id} v{selected.version} · {selected.gene_scope.join(", ")}</h2>
           {!selected.validated_for_automation && (
             <form className="panel" onSubmit={reapprove}>
               <p>{t("specs.reapprovalRequired")}</p>
@@ -189,6 +190,7 @@ export default function SpecificationsPage() {
           </div>
         </>
       )}
+      <CutoffPack key={changes} onApplied={() => void load()} />
     </section>
   );
 }

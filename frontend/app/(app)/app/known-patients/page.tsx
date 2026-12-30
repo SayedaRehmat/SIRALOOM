@@ -8,7 +8,7 @@ import { confidence, readKnown, type KnownRow } from "../../../../lib/known-pati
 import { uiLocale } from "../../../../lib/locale";
 import type { TranslationKey } from "../../../../lib/messages";
 
-type Result = { case: string; variant: string; expected: string | null; status: string; found: boolean | number | null; place: number | null; class_siraloom: string | null; class_approved: string | null; agreement: string | null; others?: string[] };
+type Result = { case: string; variant: string; expected: string | null; status: string; found: boolean | number | null; place: number | null; class_siraloom: string | null; class_approved: string | null; agreement: string | null; closed?: boolean; others?: string[] };
 const EXAMPLE = "CASE-001;ASXL1 c.1210C>T;P\nCASE-002;20-34292357-C-T;LP\nCASE-003;;NEGATIVE";
 
 /** The laboratory's own verification: known answers beside what SIRALOOM found. */
@@ -44,7 +44,7 @@ export default function KnownPatients() {
   const download = () => {
     const cell = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
     const head = [t("known.case"), t("known.variant"), t("known.expected"), t("known.result"), t("known.place"), "SIRALOOM", t("known.approved"), t("known.agreement")];
-    const lines = results.map(r => [r.case, r.variant, r.expected && label(r.expected), status(r) + (r.status === "NEGATIVE" ? `: ${r.found}` : ""), r.place, r.class_siraloom && label(r.class_siraloom), r.class_approved && label(r.class_approved), r.agreement && t(`known.agree.${r.agreement}` as TranslationKey)]);
+    const lines = results.map(r => [r.case, r.variant, r.expected && label(r.expected), status(r) + (r.status === "NEGATIVE" ? `: ${r.found}` : ""), r.place ?? (r.class_approved || r.closed ? t("known.decided") : ""), r.class_siraloom && label(r.class_siraloom), r.class_approved && label(r.class_approved), r.agreement && t(`known.agree.${r.agreement}` as TranslationKey)]);
     const a = document.createElement("a"), url = URL.createObjectURL(new Blob(["\ufeff" + [head, ...lines].map(l => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
     a.href = url; a.download = `known-patients-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url);
   };
@@ -74,7 +74,7 @@ export default function KnownPatients() {
           <tbody>{results.map((r, i) => <tr key={i}>
             <td>{r.case}</td><td><bdi>{r.variant || "—"}</bdi></td><td>{r.expected ? label(r.expected) : "—"}</td>
             <td>{status(r)}{r.status === "NEGATIVE" && <>: {String(r.found)}{r.others?.length ? <><br /><small><bdi>{r.others.join(", ")}</bdi></small></> : null}</>}</td>
-            <td>{r.place ?? "—"}</td><td>{r.class_siraloom ? label(r.class_siraloom) : "—"}</td><td>{r.class_approved ? label(r.class_approved) : "—"}</td>
+            <td>{r.place ?? (r.class_approved || r.closed ? t("known.decided") : "—")}</td><td>{r.class_siraloom ? label(r.class_siraloom) : "—"}</td><td>{r.class_approved ? label(r.class_approved) : "—"}</td>
             <td>{r.agreement ? <span className={`badge ${r.agreement.startsWith("SAME") ? "success" : r.agreement === "OPPOSITE" ? "danger" : "neutral"}`}>{t(`known.agree.${r.agreement}` as TranslationKey)}</span> : "—"}</td>
           </tr>)}</tbody></table></div>
         <div className="actions-row no-print"><button className="secondary" disabled={!!progress} onClick={download}>{t("known.download")}</button><button className="secondary" disabled={!!progress} onClick={() => window.print()}>{t("known.print")}</button></div>

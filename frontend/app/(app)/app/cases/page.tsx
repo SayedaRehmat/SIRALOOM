@@ -249,7 +249,7 @@ export default function Cases() {
   useEffect(() => {
     if (!primaryArtifact || step !== 2) return;
     if (primaryStatus === "VALID") {
-      setMessage(`${t("cases.upload")} ${t("cases.validatedSuccessfully")}`);
+      setMessage(t("cases.fileReady"));
       loadCases();
     } else if (primaryStatus === "INVALID") {
       setMessage(`${t("cases.upload")} ${t("cases.failedValidation")}`);
@@ -404,9 +404,9 @@ export default function Cases() {
         }
       }
 
-      setMessage(["PENDING", "VALIDATING", "QUEUED"].includes(String(result.validation_status)) ? `${isIndex ? t("cases.indexLabel") : t("cases.upload")} · ${t("cases.validationInProgress")}` : uploadValidationMessage({
+      setMessage(["PENDING", "VALIDATING", "QUEUED"].includes(String(result.validation_status)) ? `${isIndex ? t("cases.indexLabel") : t("cases.variantFile")} · ${t("cases.validationInProgress")}` : uploadValidationMessage({
         status: result.validation_status,
-        label: isIndex ? t("cases.indexLabel") : t("cases.upload"),
+        label: isIndex ? t("cases.indexLabel") : t("cases.variantFile"),
         successText: t("cases.validatedSuccessfully"),
         warningLabel: t("cases.validationWarnings"),
         failureText: t("cases.failedValidation"),
@@ -725,7 +725,7 @@ export default function Cases() {
                 const nextPrimary = selectPrimaryAfterUpload(primaryArtifact, artifact);
                 setPrimaryArtifact(nextPrimary);
                 if (nextPrimary?.artifact_id === artifact.artifact_id) { setIndexArtifact(null); setIndexFile(null); }
-                setMessage(`${t("cases.upload")} · ${t("cases.validationInProgress")}`);
+                setMessage(`${t("cases.variantFile")} · ${t("cases.validationInProgress")}`);
                 await refreshCase();
               }}
             />

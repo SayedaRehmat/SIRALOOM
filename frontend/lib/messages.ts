@@ -1587,6 +1587,18 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "cases.variantFile"
+  | "caseTabs.listNotReady"
+  | "caseTabs.notReadyShort"
+  | "phenotypeIntake.reasonNeeded"
+  | "clinicalIntake.ageDateNeeded"
+  | "clinicalIntake.testNameNeeded"
+  | "clinicalIntake.diagnosisNameNeeded"
+  | "cases.fileReady"
+  | "assays.numberNeeded"
+  | "panels.idIsNumber"
+  | "specs.noneForGene"
+  | "known.decided"
   | "dataSources.stopped"
   | "facts.notCompared"
   | "review.recordedReason"
@@ -2893,7 +2905,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.build": "Genome version",
     "cases.primaryValidation": "Primary validation",
     "cases.indexLabel": "Index",
-    "cases.validatedSuccessfully": "validated successfully.",
+    "cases.validatedSuccessfully": "checked, it can be used.",
     "cases.validationWarnings": "Warnings",
     "cases.sourceOnlyFormatFields": "Source-only FORMAT fields",
     "cases.sourceOnlyFormatFieldsPolicy": "Retained in the source VCF; not propagated to normalized records.",
@@ -2957,6 +2969,18 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "cases.variantFile": "Variant file:",
+    "caseTabs.listNotReady": "The analysis is not finished. The list of variants comes when it has ended.",
+    "caseTabs.notReadyShort": "Not finished",
+    "phenotypeIntake.reasonNeeded": "Not removed: write why the finding is removed.",
+    "clinicalIntake.ageDateNeeded": "Enter the date of the age as well (Age as of).",
+    "clinicalIntake.testNameNeeded": "Write the name of the earlier test, or remove it.",
+    "clinicalIntake.diagnosisNameNeeded": "Write the name of the diagnosis next to its code.",
+    "cases.fileReady": "The file was checked and can be used.",
+    "assays.numberNeeded": "Write a number as the limit of {metric}.",
+    "panels.idIsNumber": "The PanelApp panel ID is a number, for example 285.",
+    "specs.noneForGene": "No expert panel has rules for {gene}. The general rules are used for it.",
+    "known.decided": "Decided",
     "dataSources.stopped": "No longer used",
     "facts.notCompared": "Not compared: the Human Phenotype Ontology was not used in this analysis.",
     "review.recordedReason": "Recorded reason:",
@@ -3523,7 +3547,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.listApproved": "Approved list",
     "policies.findGene": "Find a gene",
     "policies.findMore": "Type a gene name to find the others.",
-    "panels.genesStored": "genes",
+    "panels.genesStored": "genes:",
     "panels.renamed": "Old names replaced",
     "panels.removedFromCase": "Panel taken off the case. Analyses already made keep the panel they were made with.",
     "panels.currentCase": "Open case",
@@ -4256,7 +4280,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.genes": "Genes",
     "panels.create": "Create panel",
     "panels.library": "Panel library",
-    "panels.greenGenes": "green genes",
+    "panels.greenGenes": "green genes:",
     "panels.selected": "Selected for case",
     "panels.useForCase": "Use for current case",
     "triage.panelOverride": "Gene list override",
@@ -4737,7 +4761,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.parent": "Parent",
     "pedigree.child": "Child",
     "pedigree.addRelationship": "Link parent and child",
-    "pedigree.memberSaved": "Family member recorded.",
+    "pedigree.memberSaved": "Family member saved.",
     "pedigree.relationshipSaved": "Parent-child link recorded.",
     "settings.you": "you",
     "settings.ownRole": "You cannot change your own role. Ask another administrator or director.",
@@ -5620,7 +5644,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.build": "إصدار الجينوم",
     "cases.primaryValidation": "التحقق الأساسي",
     "cases.indexLabel": "الفهرس",
-    "cases.validatedSuccessfully": "تم التحقق بنجاح.",
+    "cases.validatedSuccessfully": "فُحص ويمكن استخدامه.",
     "cases.validationWarnings": "تحذيرات",
     "cases.sourceOnlyFormatFields": "حقول FORMAT المحفوظة في المصدر فقط",
     "cases.sourceOnlyFormatFieldsPolicy": "محفوظة في ملف VCF المصدر؛ لا تُنقل إلى السجلات المُطبّعة.",
@@ -5684,6 +5708,18 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "cases.variantFile": "ملف المتغيرات:",
+    "caseTabs.listNotReady": "لم ينته التحليل بعد. تظهر قائمة المتغيرات عند انتهائه.",
+    "caseTabs.notReadyShort": "لم ينته بعد",
+    "phenotypeIntake.reasonNeeded": "لم تُزل العلامة: اكتب سبب الإزالة.",
+    "clinicalIntake.ageDateNeeded": "أدخل أيضًا تاريخ العمر (العمر بتاريخ).",
+    "clinicalIntake.testNameNeeded": "اكتب اسم الفحص السابق أو أزله.",
+    "clinicalIntake.diagnosisNameNeeded": "اكتب اسم التشخيص بجانب رمزه.",
+    "cases.fileReady": "فُحص الملف ويمكن استخدامه.",
+    "assays.numberNeeded": "اكتب رقمًا حدًا للمقياس {metric}.",
+    "panels.idIsNumber": "معرّف لوحة PanelApp رقم، مثل 285.",
+    "specs.noneForGene": "لا توجد قواعد من لجنة خبراء للجين {gene}. تُستخدم له القواعد العامة.",
+    "known.decided": "اتُّخذ القرار",
     "dataSources.stopped": "لم يعد مستخدمًا",
     "facts.notCompared": "لم تُقارن الأعراض: لم تُستخدم أنطولوجيا النمط الظاهري البشري في هذا التحليل.",
     "review.recordedReason": "السبب المسجّل:",
@@ -6250,7 +6286,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.listApproved": "القائمة المعتمدة",
     "policies.findGene": "ابحث عن جين",
     "policies.findMore": "اكتب اسم الجين للعثور على البقية.",
-    "panels.genesStored": "جينًا",
+    "panels.genesStored": "عدد الجينات:",
     "panels.renamed": "أسماء قديمة استُبدلت",
     "panels.removedFromCase": "أُزيلت اللوحة من الحالة. تحتفظ التحليلات السابقة باللوحة التي أُجريت بها.",
     "panels.currentCase": "الحالة المفتوحة",
@@ -6983,7 +7019,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.genes": "الجينات",
     "panels.create": "إنشاء اللوحة",
     "panels.library": "مكتبة اللوحات",
-    "panels.greenGenes": "جينات خضراء",
+    "panels.greenGenes": "الجينات الخضراء:",
     "panels.selected": "مختارة للحالة",
     "panels.useForCase": "استخدام للحالة الحالية",
     "triage.panelOverride": "قائمة جينات بديلة",
@@ -7464,7 +7500,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.parent": "الوالد",
     "pedigree.child": "الابن أو الابنة",
     "pedigree.addRelationship": "ربط الوالد بالابن",
-    "pedigree.memberSaved": "سُجّل فرد العائلة.",
+    "pedigree.memberSaved": "حُفظ فرد العائلة.",
     "pedigree.relationshipSaved": "سُجّلت العلاقة بين الوالد والابن.",
     "settings.you": "أنت",
     "settings.ownRole": "لا يمكنك تغيير دورك بنفسك. اطلب ذلك من مسؤول أو مدير آخر.",

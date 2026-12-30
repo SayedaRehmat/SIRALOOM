@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useLive } from "../lib/live";
+import { setAnalysisFinished } from "../lib/analysis-state";
 import { uiLocale } from "../lib/locale";
 import { useLanguage } from "../lib/i18n";
 import { apiJson } from "../lib/api-client";
@@ -99,6 +100,7 @@ export function CaseBar() {
   useEffect(() => { if (active) setSeenUnfinished(analysisId); }, [active, analysisId]);
   const showsResults = ["/app/quality", "/app/triage", "/app/case/variants", "/app/review", "/app/reports"].some((r) => pathname.startsWith(r));
   const unfinished = !showsResults || !currentStatus ? null : active ? "caseTabs.stillRunning" : ["FAILED", "CANCELLED"].includes(currentStatus) ? "caseTabs.notFinished" : null;
+  useEffect(() => { setAnalysisFinished(currentStatus ? !active && !["FAILED", "CANCELLED"].includes(currentStatus) : null); return () => setAnalysisFinished(null); }, [active, currentStatus]);
   useEffect(() => {
     if (!active) return;
     const timer = window.setInterval(() => setRefresh((n) => n + 1), 15000);

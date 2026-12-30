@@ -1611,7 +1611,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       </section>}
 
       {show("analysis") && <section id="artifacts" className="panel artifacts-panel">
-        <div className="panel-head"><div><div className="section-kicker">{t("workspace.files")}</div><h3>{caseArtifacts.length} {t("workspace.files")}</h3><p className="muted">{t("workspace.filesLead")}</p></div><button type="button" className="secondary" onClick={() => void refreshCaseArtifacts()}>{t("workspace.refreshFiles")}</button></div>
+        <div className="panel-head"><div><div className="section-kicker">{t("workspace.files")}</div><h3>{t("workspace.files")}: {caseArtifacts.length}</h3><p className="muted">{t("workspace.filesLead")}</p></div><button type="button" className="secondary" onClick={() => void refreshCaseArtifacts()}>{t("workspace.refreshFiles")}</button></div>
         {!caseArtifacts.length ? <div className="empty small"><strong>{t("workspace.noFiles")}</strong></div> : <>
           <div className="artifacts-list">{caseArtifacts.filter(a => !isWorkingFile(a)).map(fileRow)}</div>
           {caseArtifacts.some(isWorkingFile) && <details className="working-files"><summary>{t("workspace.workingFiles")} ({caseArtifacts.filter(isWorkingFile).length})</summary><div className="artifacts-list">{caseArtifacts.filter(isWorkingFile).map(fileRow)}</div></details>}

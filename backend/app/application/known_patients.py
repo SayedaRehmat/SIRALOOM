@@ -66,7 +66,7 @@ def compare_case(db, principal, *, case_identifier: str, rows: list[dict[str, st
     listed = [item["variant_id"] for item in awaiting_decision(db, analysis.id, limit=500)["items"]]
     signed = {v: str(c.result) for v, c in _latest_classes(db, analysis.id).items() if c.review_status == "APPROVED"}
     aside = set_aside_ids(db, analysis.id)
-    results = []
+    results, assessed = [], None
     for a in asked:
         result = {**blank, **a, "analysis_version": analysis.analysis_version}
         if a["expected"] is None:
@@ -89,7 +89,13 @@ def compare_case(db, principal, *, case_identifier: str, rows: list[dict[str, st
         else:
             if wanted["gene"] and not wanted["gene"].startswith(("NM_", "ENST")):
                 query = query.where(Annotation.scope_facts["gene"]["symbol"].as_string().in_({wanted["gene"], official(wanted["gene"])}))
-                shown = display_fields(db, analysis.id, list(db.scalars(query)))
+                # First among the assessed variants: to look through the whole genome by gene name takes a minute.
+                symbols = {wanted["gene"], official(wanted["gene"])}
+                candidates = assessed if assessed is not None else (assessed := display_fields(db, analysis.id, list(alone)))
+                shown = {v: s for v, s in candidates.items() if str(s["gene"] or "").upper() in symbols}
+                key = "coding_change" if wanted["change"].startswith("c.") else "protein_change"
+                if not any(str(s[key] or "").rsplit(":", 1)[-1] == wanted["change"] for s in shown.values()):
+                    shown = display_fields(db, analysis.id, list(db.scalars(query)))
             else:
                 shown = display_fields(db, analysis.id, list(alone))      # without a gene only among the variants that were assessed
             key = "coding_change" if wanted["change"].startswith("c.") else "protein_change"
