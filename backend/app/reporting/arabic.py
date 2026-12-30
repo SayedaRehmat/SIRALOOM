@@ -138,6 +138,11 @@ TEXTS = {
     "This report covers SNV and INDEL findings analyzed by SIRALOOM. CNV, structural variant, mitochondrial, and repeat-expansion findings are outside this product's analytical scope and were not analyzed.":
         "يغطي هذا التقرير متغيرات SNV وINDEL التي حللها SIRALOOM. أما تغيرات عدد النسخ (CNV) والمتغيرات البنيوية ومتغيرات الميتوكوندريا وتمدد التكرارات فهي خارج نطاق المنتج ولم تُحلَّل.",
     "Limitations": "القيود", "Residual risk:": "الخطر المتبقي:",
+    # The validation behind each analysis of this report.
+    "Validation of these analyses": "التحقق من هذه التحاليل", "Validation document": "مستند التحقق",
+    "Approved": "الاعتماد", "What the evidence supports": "ما يدعمه الدليل",
+    "The laboratory holds the validation study named here, with its measured agreement, repeatability and limit of detection. An analysis with no study named here is one this report makes no validation claim for.":
+        "يحتفظ المختبر بدراسة التحقق المسماة هنا، بما قاسته من مطابقة وقابلية للتكرار وحد للكشف. وأي تحليل لا تُسمى له دراسة هنا هو تحليل لا يدّعي هذا التقرير تحققًا له.",
     "A negative result does not exclude a genetic cause for the indication. Variants may be missed in regions of low coverage, in genes or variant classes outside the test scope, or when evidence available at the time of analysis is insufficient to classify them.":
         "لا تستبعد النتيجة السلبية وجود سبب جيني. قد تفوت متغيرات في مناطق منخفضة التغطية، أو في جينات أو أنواع متغيرات خارج نطاق الفحص، أو عندما لا تكفي الأدلة المتاحة وقت التحليل لتصنيفها.",
     "References": "المراجع", "No case-specific references recorded.": "لم تُسجّل مراجع خاصة بالحالة.",

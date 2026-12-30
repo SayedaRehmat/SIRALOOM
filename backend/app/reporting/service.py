@@ -1324,6 +1324,14 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         together = for_report(db, [analysis, *joined])
         if together:
             content["combined_findings"] = together
+    # Which validation study stood behind each analysis in this report. Named only where the laboratory named one
+    # itself (CAP, Aziz 2015, PMID 25152313: the laboratory keeps its validation and its version traceability).
+    from backend.app.validation.for_report import studies_for
+
+    studies = studies_for(db, getattr(case, "organization_id", None),
+                          [recorded_workflow(one.workflow_id) for one in (analysis, *(joined or ()))])
+    if studies:
+        content["validation_studies"] = studies
     revision = report_revision(db, case_id=case.id, report_type=report_type, content=content)
     return {**content, "revision": revision} if revision else content
 
@@ -1635,6 +1643,28 @@ def _html_document(content: dict[str, Any]) -> str:
     elif (content.get("product_scope") or {}).get("included_variant_classes", []) != ["SNV", "INDEL"]:
         # A report that covers more than the small variants must say which kinds it covers: its limitations no longer say it.
         scope_html += f"<p>{product_scope_statement}</p>"
+    # The validation behind each analysis of this report. Only in the analytical report, where how each value was made
+    # belongs, and only where the laboratory named an approved study itself: silence here claims nothing.
+    validation_html = ""
+    if full and content.get("validation_studies"):
+        rows = "".join(
+            "<tr>"
+            f"<td>{html.escape(str(one.get('analysis') or one.get('lane') or '-'))}</td>"
+            f"<td>{html.escape(str(one.get('document_id') or '-'))}<br><span class='small'>{html.escape(str(one.get('title') or ''))}</span></td>"
+            f"<td>{html.escape(str(one.get('approved_at') or '-'))}{(' · ' + html.escape(str(one.get('sop_reference')))) if one.get('sop_reference') else ''}</td>"
+            f"<td>{html.escape(str(one.get('verdict') or '-'))}</td>"
+            "</tr>"
+            for one in content["validation_studies"] if isinstance(one, dict))
+        validation_html = (
+            "\n"
+            f"<h2>{title_of('Validation of these analyses', 'التحقق من هذه التحاليل')}</h2>"
+            f"<table><thead><tr><th>{title_of('Analysis', 'التحليل')}</th>"
+            f"<th>{title_of('Validation document', 'مستند التحقق')}</th>"
+            f"<th>{title_of('Approved', 'الاعتماد')}</th>"
+            f"<th>{title_of('What the evidence supports', 'ما يدعمه الدليل')}</th></tr></thead><tbody>{rows}</tbody></table>"
+            "<p class='small'>The laboratory holds the validation study named here, with its measured agreement, "
+            "repeatability and limit of detection. An analysis with no study named here is one this report makes no "
+            "validation claim for.</p>")
     references_html = "".join(f"<li>{html.escape(x)}</li>" for x in references) or ("<li>No case-specific references recorded.</li>" if full else "")
     if references_html:
         references_html = f"<h2>{title_of('References', 'المراجع')}</h2><ul>{references_html}</ul>"
@@ -1697,7 +1727,7 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {f"<p><strong>Variant caller declared in the delivered file:</strong> {html.escape(str(content['variant_caller']))}</p>" if content.get('variant_caller') else ''}
 <p>{html.escape(content['methodology'])}</p>
 {(_resource_versions_html if full else _data_sources_html)(content.get('resource_versions') or {})}
-{scope_html}
+{scope_html}{validation_html}
 <p>{html.escape(content['limitations'])}</p>
 <p>{html.escape(_coverage_gap_statement(content.get('coverage_gaps') or {}))}</p>
 {_residual_risk_html(content)}

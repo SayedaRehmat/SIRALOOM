@@ -189,6 +189,8 @@ validated, and no inspector accepts software because its maker says it works (CA
 - **Turning the analysis on.** In **Settings, Interpretation** the director may name an approved study as the
   validation behind the analysis. A study that is not approved, that is about another analysis, or that concludes
   clinical use is not supported, is refused there.
+- **On the report.** The analytical report then names that study: its document number, when it was approved, and what
+  the evidence supports. Where no study is named, the report says nothing about validation rather than imply one.
 
 SIRALOOM states what the evidence supports. Whether an analysis is used on patients, and for what, is the director's
 decision.

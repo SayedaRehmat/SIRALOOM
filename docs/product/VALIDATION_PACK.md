@@ -63,7 +63,17 @@ The same report can also be produced outside the app:
 `scripts/validation/validation_report.py --template > study.json`, fill it in, then
 `scripts/validation/validation_report.py --study study.json --out validation-cnv-001.html`.
 
+## What the report says
+
+The **analytical report** names the validation study behind each analysis it covers: the document number, the title,
+when it was approved and under which SOP, and what the evidence supports. It is printed only where the laboratory
+itself named an approved study in the setting that turned the analysis on, so silence claims nothing: an analysis with
+no study named is one the report makes no validation claim for. Small variants are the one exception, because they
+have no setting to turn on; there the laboratory's most recently approved study of that analysis is named.
+
+The clinical report does not carry it. How each value was made belongs in the analytical report, which is part of the
+stored record; the clinical report holds what the ordering physician needs.
+
 ## What is not built yet
 
-The limits and knowledge-source versions of a study are typed in rather than read from the running system, and a
-patient report does not yet print which validation study stood behind its analysis.
+The limits and knowledge-source versions of a study are typed in rather than read from the running system.
