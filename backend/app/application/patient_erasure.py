@@ -115,7 +115,8 @@ def _belongs(table: Table, case_id: UUID, owned: set[str]):
 
 
 # Tables of the size of a genome; they hold nothing that names another case.
-BULK = frozenset({"annotations", "population_observations", "archived_variants", "resource_execution_records", "acmg_assessments"})
+BULK = frozenset({"annotations", "population_observations", "archived_variants", "resource_execution_records", "acmg_assessments",
+                  "analysis_partitions"})        # its lists of genotypes are the largest values of the database
 ERASED_NAME = "(erased case)"
 
 
