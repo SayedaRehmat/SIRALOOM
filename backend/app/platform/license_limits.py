@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.models import Analysis, OrganizationMembership
 from backend.app.infrastructure.db.organization_invitations import OrganizationInvitation
+from backend.app.infrastructure.db.patient_erasures import PatientErasure
 from backend.app.platform.license import LicenseState, current_license_state
 from backend.app.platform.license_place import require_license_place
 
@@ -22,8 +23,11 @@ NOT_COUNTED = ("FAILED", "BLOCKED", "CANCELED", "CANCELLED")
 def analyses_used(db: Session, state: LicenseState) -> int:
     start = datetime.fromisoformat(state.valid_from)
     start = start if start.tzinfo else start.replace(tzinfo=timezone.utc)
-    return int(db.scalar(select(func.count(Analysis.id)).where(
+    there = int(db.scalar(select(func.count(Analysis.id)).where(
         Analysis.created_at >= start, Analysis.status.not_in(NOT_COUNTED))) or 0)
+    # Erasing a patient does not give analyses back: only their dates are kept.
+    dates = (d for removed in db.scalars(select(PatientErasure.removed)) for d in (removed or {}).get("analysis_dates") or [])
+    return there + sum(datetime.fromisoformat(d) >= start for d in dates)
 
 
 def users_used(db: Session, *, invited: bool = False) -> int:

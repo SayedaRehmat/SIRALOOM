@@ -369,6 +369,10 @@ def compute_candidate_scope(db, analysis, *, refresh: bool = False) -> Candidate
     if not refresh:
         if kept.get("key") == key and "variant_ids" in kept:
             ids = kept["variant_ids"]
+            if ids is not None:
+                from backend.app.infrastructure.db.warm import bring_into_memory
+
+                bring_into_memory(db, getattr(analysis, "id", None), ids)
             return CandidateScope(mode, threshold, None if ids is None else frozenset(UUID(i) for i in ids), *kept["counts"])
     scope = _select_candidates(db, analysis, mode, threshold, panel)
     if refresh:

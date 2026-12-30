@@ -3,9 +3,12 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
+from types import SimpleNamespace
+
 from sqlalchemy import create_engine, event, func, select
 from sqlalchemy.orm import Session
 
+from backend.app.platform.license_limits import analyses_used
 from backend.app.application import patient_erasure as erasure
 from backend.app.infrastructure.artifacts.store import ArtifactStore
 from backend.app.infrastructure.audit import service as audit
@@ -105,7 +108,11 @@ def test_everything_of_one_case_goes_and_nothing_of_another(db):
     row = erasure.request_erasure(db, second, typed_identifier="PATIENT-TWO", legal_basis="PATIENT_REQUEST", user_id=user)
     db.commit()
     gone, row_id = str(second.id), row.id
+    license_state = SimpleNamespace(valid_from="2000-01-01")
+    counted = analyses_used(db, license_state)
     assert erasure.advance_erasure(db, row_id) == "DONE"
+    assert analyses_used(db, license_state) == counted == 2, "erasing a patient must not give analyses of the license back"
+    assert analyses_used(db, SimpleNamespace(valid_from="2999-01-01")) == 0
     assert _counts(db) == before and db.get(Case, first.id) is not None
     for table in Base.metadata.sorted_tables:
         for found in db.execute(select(table)).all():

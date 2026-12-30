@@ -35,7 +35,7 @@ def _case(db: Session, case_id: UUID, principal: Principal) -> Case:
 
 def _out(row: PatientErasure, names: dict[UUID, str]) -> dict:
     return {"erasure_id": str(row.id), "status": row.status, "error": row.error, "legal_basis": row.legal_basis,
-            "removed": {k: v for k, v in (row.removed or {}).items() if k != "tables"}, "requested_by": names.get(row.requested_by),
+            "removed": {k: v for k, v in (row.removed or {}).items() if k not in {"tables", "analysis_dates"}}, "requested_by": names.get(row.requested_by),
             "created_at": row.created_at.isoformat(), "finished_at": row.finished_at.isoformat() if row.finished_at else None}
 
 

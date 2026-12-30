@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "app.stillReading"
   | "quality.kind_PATIENT_WITHOUT_VARIANT"
   | "review.noResultInPatient"
   | "review.textNotCounted"
@@ -2944,6 +2945,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "app.stillReading": "SIRALOOM is still working on this. A whole genome can take up to a minute when it is opened for the first time.",
     "quality.kind_PATIENT_WITHOUT_VARIANT": "Changes in the file that the patient does not have (genotype 0/0): tested and not found, or only in a relative",
     "review.noResultInPatient": "The file has no result for the patient here (./.); only a relative has this variant.",
     "review.textNotCounted": "The text for the report names {codes}, but this does not count for the class. Write the draft again or correct the text.",
@@ -5658,6 +5660,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "app.stillReading": "ما زال SIRALOOM يعمل على هذا. قد يستغرق فتح الجينوم الكامل أول مرة ما يصل إلى دقيقة.",
     "quality.kind_PATIENT_WITHOUT_VARIANT": "تغيرات في الملف لا يحملها المريض (النمط الجيني 0/0): فُحصت ولم توجد، أو لدى قريب فقط",
     "review.noResultInPatient": "لا يحتوي الملف على نتيجة للمريض هنا (./.)؛ المتغير موجود لدى قريب فقط.",
     "review.textNotCounted": "يذكر نص التقرير {codes}، لكنه غير محتسب في التصنيف. اكتب المسودة من جديد أو صحّح النص.",
