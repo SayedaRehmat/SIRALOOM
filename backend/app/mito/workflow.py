@@ -108,7 +108,8 @@ def _store(db, analysis: Analysis, found: list[Evaluation], assertions: dict[int
                          "people": knowledge.population.number,
                          "population": None if e.frequency is None else {
                              "homoplasmic": e.frequency.homoplasmic, "heteroplasmic": e.frequency.heteroplasmic, "number": e.frequency.number,
-                             "highest_level": e.frequency.highest_level, "haplogroup_marker": e.frequency.haplogroup_marker}}}}))
+                             "highest_level": e.frequency.highest_level, "haplogroup_marker": e.frequency.haplogroup_marker},
+                         **({"mitomap": [one.as_dict() for one in mitomap_rows]} if (mitomap_rows := _mitomap(call)) else {})}}}))
         if e.frequency is not None:
             db.add(PopulationObservation(
                 id=uuid4(), analysis_id=analysis.id, variant_id=variant_id, resource_id=source.resource_id, population_level="GLOBAL", population_code="GLOBAL",
@@ -119,6 +120,18 @@ def _store(db, analysis: Analysis, found: list[Evaluation], assertions: dict[int
             _clinvar_evidence(db, analysis, variant_id, assertions[id(call)], knowledge, engine)
             _propose(db, analysis, variant_id, e, knowledge)
     db.flush()
+
+
+def _mitomap(call: MitoCall) -> tuple:
+    """What MITOMAP has recorded about this variant, when the laboratory installed its licensed copy of the table.
+
+    This is shown to the reviewer beside ClinVar, with its status in MITOMAP's own words. It proposes no criterion and
+    changes no class: the ClinGen mitochondrial rules (McCormick 2020, PMID 32906214) decide what counts as evidence.
+    """
+    from backend.app.mito.mitomap import installed
+
+    table = installed()
+    return () if table is None else table.get(call.position, call.reference, call.alternate)
 
 
 def _sample_call(variant_id: UUID, call: MitoCall, analysis: Analysis) -> dict:

@@ -47,6 +47,23 @@ def hgvs(call: CnvCall) -> str:
     return f"{REFSEQ[call.chromosome]}.{REFSEQ_38[call.chromosome]}:g.{call.start}_{call.end}{'del' if call.kind == points.LOSS else 'dup'}"
 
 
+def _catalogs(call: CnvCall) -> list[dict]:
+    """What the public catalogs the laboratory installed hold about this change: DGV and DECIPHER.
+
+    Shown to the reviewer beside gnomAD-SV. These catalogs score nothing: the ACMG/ClinGen standard (Riggs 2020,
+    PMID 31690835) scores curated regions and a defensible frequency, and a catalog of many heterogeneous studies is
+    neither. Without the files this is empty and the lane works exactly as before.
+    """
+    from backend.app.cnv.catalogs import installed_catalogs
+
+    found = []
+    for catalog in installed_catalogs():
+        seen = catalog.seen_in(call.chromosome, call.start, call.end, kind=call.kind)
+        if seen:
+            found.append(seen)
+    return found
+
+
 def iscn_of(call: CnvCall) -> str | None:
     """The ISCN 2020 name of the change, for example `arr[GRCh38] 7q11.23(72,726,578_74,139,390)x1`.
 
@@ -163,6 +180,7 @@ def _store(db, analysis: Analysis, calls: dict[str, CnvCall], found: dict[str, E
                 else "copy_number_loss" if call.kind == points.LOSS else "copy_number_gain",
                 "cnv": {**call.as_dict(), "genes": genes, "regions": evaluation.regions, "notes": evaluation.notes,
                         "population_searched": knowledge.population is not None,
+                        **({"catalogs": catalogs} if (catalogs := _catalogs(call)) else {}),
                         "population": _population_dict(evaluation), "proposals": [vars(p) for p in evaluation.proposals]}}}))
         if evaluation.population is not None:
             best, source = evaluation.population, knowledge.sources["POPULATION"]

@@ -26,6 +26,7 @@ def facts(db, analysis_id: UUID, variant, normalized: dict) -> dict:
                   for g in cnv.get("genes") or []],
         "regions": [{k: r.get(k) for k in ("name", "identifier", "covered")} for r in cnv.get("regions") or []],
         "population_searched": cnv.get("population_searched"), "population": cnv.get("population"),
+        **({"catalogs": cnv["catalogs"]} if cnv.get("catalogs") else {}),
         "points": [{"criterion": e["code"], "text": texts[e["code"]].text, "points": points.points_text(score.counted[e["code"]]), "basis": e["reason"]}
                    for e in entries],
         **({"mosaic": True} if cnv.get("mosaic") else {}),
@@ -85,6 +86,8 @@ def finding_html(finding: dict, *, title: str, zygosity: str, conditions: str, i
         + (f"<br><strong>ISCN:</strong> {e(cnv['iscn'])}" if cnv.get("iscn") else "") + "</p>"
         f"<p><strong>Protein-coding genes:</strong> {e(_genes(cnv))}</p>"
         f"<p><strong>Population frequency:</strong> {e(_population(cnv))}</p>"
-        f"<p><strong>Reportability:</strong> {e(humanize((finding.get('reportability') or {}).get('disposition') or 'NOT_DETERMINED'))}</p>"
-        f"<h3>Points</h3><table><thead><tr><th>Criterion</th><th>Meaning</th><th>Points</th><th>Basis</th></tr></thead><tbody>{rows}</tbody></table>"
-        f"<p><strong>Sum of points:</strong> {e(cnv['total'])}</p><p class='small'>{e(cnv['reference'])}</p></section>")
+        + ("" if not cnv.get("catalogs") else
+           "".join(f"<p><strong>{e(one['catalog'])}:</strong> {e(one['statement'])}</p>" for one in cnv["catalogs"]))
+        + f"<p><strong>Reportability:</strong> {e(humanize((finding.get('reportability') or {}).get('disposition') or 'NOT_DETERMINED'))}</p>"
+        + f"<h3>Points</h3><table><thead><tr><th>Criterion</th><th>Meaning</th><th>Points</th><th>Basis</th></tr></thead><tbody>{rows}</tbody></table>"
+        + f"<p><strong>Sum of points:</strong> {e(cnv['total'])}</p><p class='small'>{e(cnv['reference'])}</p></section>")

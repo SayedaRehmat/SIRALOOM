@@ -109,6 +109,18 @@ class Settings(BaseSettings):
     # The cytogenetic band file of GRCh38 (`cytoBand.txt` or `cytoBand.txt.gz`), which the laboratory installs. With it,
     # SIRALOOM writes the ISCN 2020 name of a copy number and of a rearrangement beside the HGVS name. Without it, it writes
     # no band and no `arr` name: a band cannot be guessed.
+    # The MITOMAP table of mitochondrial disease variants, which the laboratory downloads under its own MITOMAP license
+    # (free for academic use; a commercial license is the laboratory's decision). Without it SIRALOOM shows no MITOMAP
+    # status and the mitochondrial lane works as before. A status is never turned into a class.
+    # Public catalogs of copy numbers the laboratory installs: the DGV variants table (free, with attribution) and
+    # DECIPHER's population file (a license agreement for commercial use). They are shown to the reviewer beside
+    # gnomAD-SV and never score: the ACMG/ClinGen point system stays on ClinGen's curated regions and on a frequency the
+    # laboratory can defend.
+    dgv_variants_file: str | None = None
+    decipher_population_file: str | None = None
+
+    mitomap_disease_file: str | None = None
+
     cytogenetic_bands_file: str | None = None
 
     reference_fasta: str | None = None

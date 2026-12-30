@@ -124,6 +124,10 @@ LIMITS: tuple[Limit, ...] = (
           LABORATORY, AMP_CAP_2018,
           measured_on="SIRALOOM's own choice, kept because the copy-number standard (Riggs 2020) scores a partial "
                       "overlap by judgment and publishes no share"),
+    Limit("cnv.catalog_overlap", "How much of a call and of a catalog record must be shared to show the record", 0.5,
+          LABORATORY, AMP_CAP_2018,
+          measured_on="half of each is the convention public comparisons of structural variants use; DGV and DECIPHER "
+                      "publish no share, and these records are shown to a reviewer, never scored"),
     Limit("rearrangement.common_junction", "A junction this common in the population is an artifact", 0.0001, LABORATORY,
           AMP_CAP_2018,
           measured_on="51 public genomes with gnomAD-SV (docs/validation/REARRANGEMENT_POPULATION_2026-12-27.md)"),

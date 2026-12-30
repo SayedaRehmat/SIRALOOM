@@ -332,3 +332,140 @@ def _population_record(cells: list[str], chromosome: str, kind: str) -> Populati
 
 def _whole(value: Any) -> int | None:
     return int(value) if str(value).isdigit() else None
+
+
+@dataclass(frozen=True)
+class CatalogEntry(Interval):
+    """One record of a public catalog of copy numbers seen in other people."""
+
+    kind: str = LOSS
+    identifier: str = ""
+    observed: int = 0          # people (or samples) in whom the record was seen
+    studied: int = 0           # people the study looked at, when the file states it
+    study: str = ""
+
+    @property
+    def frequency(self) -> float:
+        return self.observed / self.studied if self.studied else 0.0
+
+
+@dataclass(frozen=True)
+class CnvCatalog:
+    """A public catalog of copy numbers: the Database of Genomic Variants (DGV) or DECIPHER's population file.
+
+    Both say the same kind of thing in different words: a region, whether copies were lost or gained, and in how many
+    people it was seen. **SIRALOOM shows what a catalog holds; it does not score with it.** The ACMG/ClinGen standard
+    (Riggs 2020, PMID 31690835) scores section 2 against ClinGen's curated regions and section 4O against a population
+    frequency the laboratory can defend, and a catalog of heterogeneous studies is not that. A reviewer reads these
+    counts the way they read a publication.
+
+    DGV: the `GRCh38_hg38_variants_*.txt` table (Lappalainen 2013, PMID 23193291, MacDonald 2014, PMID 24174537), free
+    to use with attribution. DECIPHER: the population copy-number file (Firth 2009, PMID 19344873), which needs a
+    license agreement for commercial use: the laboratory's decision, never the software's.
+    """
+
+    name: str                                   # DGV or DECIPHER, as the laboratory installed it
+    version: str
+    by_chromosome: dict[str, tuple[CatalogEntry, ...]] = field(default_factory=dict)
+
+    def overlapping(self, chromosome: str, start: int, end: int, *, kind: str | None = None,
+                    share: float | None = None) -> tuple[CatalogEntry, ...]:
+        """Records that cover at least `share` of the call and are at least `share` covered by it (both directions).
+
+        Half of each is the convention public comparisons of structural variants use; it is not a published threshold,
+        so it sits with every other limit in `backend/app/domain/laboratory_limits.py` as `cnv.catalog_overlap`, where
+        the laboratory can see it and change it.
+        """
+        from backend.app.domain.laboratory_limits import default as limit
+
+        share = limit("cnv.catalog_overlap") if share is None else share
+        mine = end - start + 1
+        found = []
+        for entry in self.by_chromosome.get(str(chromosome).removeprefix("chr"), ()):
+            if kind is not None and entry.kind != kind:
+                continue
+            shared = min(end, entry.end) - max(start, entry.start) + 1
+            if shared > 0 and shared >= share * mine and shared >= share * (entry.end - entry.start + 1):
+                found.append(entry)
+        return tuple(found)
+
+    def seen_in(self, chromosome: str, start: int, end: int, *, kind: str | None = None) -> dict | None:
+        """What to show a reviewer: how many records match, in how many people, and the largest study behind them."""
+        entries = self.overlapping(chromosome, start, end, kind=kind)
+        if not entries:
+            return None
+        studied = max((e.studied for e in entries), default=0)
+        observed = max((e.observed for e in entries), default=0)
+        return {"catalog": self.name, "version": self.version, "records": len(entries), "people": observed,
+                "studied": studied or None, "frequency": round(observed / studied, 5) if studied else None,
+                "examples": [e.identifier for e in entries[:5] if e.identifier],
+                "statement": (f"{self.name}: {len(entries)} record(s) covering this change, seen in up to {observed} "
+                              + (f"of {studied} people" if studied else "people")
+                              + ". A catalog of many studies is read like a publication, not as a frequency that scores.")}
+
+    @classmethod
+    def read_dgv(cls, path: str | Path, *, version: str = "") -> CnvCatalog:
+        """The DGV variants table: tab separated, with a header naming `variantsubtype`, `chr`, `start`, `end`."""
+        rows: dict[str, list[CatalogEntry]] = {}
+        for row in _table(path, "DGV"):
+            subtype = (row.get("variantsubtype") or row.get("varianttype") or "").strip().lower()
+            kind = LOSS if "loss" in subtype or "deletion" in subtype else GAIN if (
+                "gain" in subtype or "duplication" in subtype or "insertion" in subtype) else ""
+            place, start, end = row.get("chr"), row.get("start"), row.get("end")
+            if not kind or not place or not str(start).isdigit() or not str(end).isdigit():
+                continue
+            rows.setdefault(str(place).removeprefix("chr"), []).append(CatalogEntry(
+                str(place).removeprefix("chr"), int(start), int(end), kind=kind,
+                identifier=str(row.get("variantaccession") or "").strip(),
+                observed=_whole(row.get("observedgains") if kind == GAIN else row.get("observedlosses")),
+                studied=_whole(row.get("samplesize")), study=str(row.get("reference") or "").strip()))
+        if not rows:
+            raise SourceError("The DGV table holds no record that this reader understands")
+        return cls("DGV", version or "as installed", {c: tuple(v) for c, v in rows.items()})
+
+    @classmethod
+    def read_decipher(cls, path: str | Path, *, version: str = "") -> CnvCatalog:
+        """DECIPHER's population copy-number file: tab separated, with `#population_cnv_id`, `chr`, `start`, `end`,
+        `deletion_observations`, `duplication_observations`, `observations`."""
+        rows: dict[str, list[CatalogEntry]] = {}
+        for row in _table(path, "DECIPHER"):
+            place, start, end = row.get("chr") or row.get("chromosome"), row.get("start"), row.get("end")
+            if not place or not str(start).isdigit() or not str(end).isdigit():
+                continue
+            studied = _whole(row.get("observations") or row.get("sample_size"))
+            identifier = str(row.get("#population_cnv_id") or row.get("population_cnv_id") or "").strip()
+            for kind, column in ((LOSS, "deletion_observations"), (GAIN, "duplication_observations")):
+                observed = _whole(row.get(column))
+                if observed:
+                    rows.setdefault(str(place).removeprefix("chr"), []).append(CatalogEntry(
+                        str(place).removeprefix("chr"), int(start), int(end), kind=kind, identifier=identifier,
+                        observed=observed, studied=studied, study="DECIPHER population"))
+        if not rows:
+            raise SourceError("The DECIPHER population file holds no record that this reader understands")
+        return cls("DECIPHER", version or "as installed", {c: tuple(v) for c, v in rows.items()})
+
+
+def _whole(value) -> int:
+    text = str(value or "").strip()
+    return int(text) if text.isdigit() else 0
+
+
+def _table(path: str | Path, what: str):
+    """Rows of a tab-separated public table, with lowercase column names. Reads a plain or gzipped file."""
+    import csv as _csv
+    import gzip as _gzip
+    import io as _io
+
+    file = Path(path)
+    if not file.is_file():
+        raise SourceError(f"The {what} file is not on the server: {path}")
+    try:
+        opener = _gzip.open(file, "rt", encoding="utf-8", errors="replace") if file.suffix == ".gz" \
+            else file.open("rt", encoding="utf-8", errors="replace")
+        with opener as handle:
+            text = handle.read()
+    except (OSError, EOFError) as exc:
+        raise SourceError(f"The {what} file cannot be read: {exc}") from exc
+    reader = _csv.DictReader(_io.StringIO(text), delimiter="\t")
+    for row in reader:
+        yield {str(k or "").strip().lower(): v for k, v in row.items()}

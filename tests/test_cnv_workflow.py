@@ -307,3 +307,33 @@ def test_it_is_off_until_the_director_turns_it_on(lab, monkeypatch):
     turn({"enabled": False, "validation": ""})
     with pytest.raises(HTTPException, match="not turned on"):
         ask()
+
+
+def test_installed_catalogs_reach_the_report_as_records_not_as_a_frequency(lab, tmp_path, monkeypatch):
+    """DGV and DECIPHER are shown to the reviewer beside gnomAD-SV. They score nothing: the points do not move."""
+    from backend.app.cnv import catalogs
+    from backend.app.config import settings
+    from backend.app.reporting.service import render_html
+
+    dgv = tmp_path / "dgv.txt"
+    dgv.write_text("variantaccession\tchr\tstart\tend\tvarianttype\tvariantsubtype\treference\tsamplesize\t"
+                   "observedgains\tobservedlosses\nnsv7\t1\t880\t5320\tCNV\tloss\tStudy A\t1000\t0\t11\n")
+    decipher = tmp_path / "dec.txt"
+    decipher.write_text("#population_cnv_id\tchr\tstart\tend\tdeletion_observations\tduplication_observations\t"
+                        "observations\nP7\t1\t890\t5310\t4\t0\t9625\n")
+    monkeypatch.setattr(settings, "dgv_variants_file", str(dgv), raising=False)
+    monkeypatch.setattr(settings, "decipher_population_file", str(decipher), raising=False)
+    catalogs._CACHE.clear()
+
+    lab.run()
+    _decide_all(lab)
+    made = reports_api.create_report(lab.analysis.id, ReportCreate(), lab.db, lab.principal)
+    content = lab.db.get(Report, UUID(made["report_id"])).content_json
+    finding = content["findings"][0]
+    seen = {one["catalog"]: one for one in finding["cnv"]["catalogs"]}
+    assert seen["DGV"]["people"] == 11 and seen["DGV"]["records"] == 1
+    assert seen["DECIPHER"]["people"] == 4 and seen["DECIPHER"]["studied"] == 9625
+    assert finding["cnv"]["total"] == "1.00" and finding["classification"] == "PATHOGENIC"   # the points are unchanged
+    page = render_html(content).decode()
+    assert "DGV:</strong> DGV: 1 record(s)" in page and "DECIPHER:</strong> DECIPHER: 1 record(s)" in page
+    assert "read like a publication, not as a frequency that scores" in page

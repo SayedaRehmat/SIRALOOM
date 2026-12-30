@@ -89,6 +89,14 @@ Look at the sample before the call, and confirm every large change.
 
 First comparison with ClinVar: [`CNV_CONCORDANCE_2026-12-27.md`](../validation/CNV_CONCORDANCE_2026-12-27.md).
 
+## DGV and DECIPHER (optional, installed by the laboratory)
+
+With `DGV_VARIANTS_FILE` or `DECIPHER_POPULATION_FILE` installed, the report shows how many people in those public
+studies carry a change like this one, beside the gnomAD-SV frequency. **These counts score nothing.** The point system
+(Riggs 2020, PMID 31690835) scores ClinGen's curated regions and a frequency the laboratory can defend; a catalog built
+from many studies of different kinds is neither, so a reviewer reads it the way they read a publication. A record counts
+as the same change when it and the call share at least half of each other (`cnv.catalog_overlap`).
+
 ## The limits this analysis uses
 
 Every number in this analysis that decides something about a patient is listed in [docs/validation/LIMITS_AND_THEIR_STANDARDS.md](../validation/LIMITS_AND_THEIR_STANDARDS.md), with the published standard behind it and whether the standard fixes the value or leaves it to the laboratory. A value marked as SIRALOOM's default is **not** a validation of your laboratory.

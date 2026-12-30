@@ -39,13 +39,27 @@ proposal a person must check, which is exactly how SIRALOOM behaves.
    `inv(3)(p21.1q27.1)`, `47,XY,+21`, `mos 47,XX,+21[25]/46,XX[75]`. A chromosome-number result carries its karyotype with no
    extra file. A band name for a copy number or a rearrangement needs the band file of the build, which **the laboratory
    installs** (`CYTOGENETIC_BANDS_FILE`): without it SIRALOOM writes no band rather than guess one.
-2. **MITOMAP for mitochondrial variants.** Emedgene shows the MITOMAP status of each variant. SIRALOOM uses gnomAD and
-   ClinVar and does not read MITOMAP. **Open.**
-3. **DGV and DECIPHER frequency tracks for copy numbers.** SIRALOOM compares with gnomAD-SV only. **Open.**
-4. **A literature engine.** Franklin searches publications per gene and per variant, including for structural variants.
-   SIRALOOM links PubMed identifiers it was given and does not search. **Open.**
-5. **A community variant database.** Franklin shares classifications between laboratories. SIRALOOM is self-hosted on
-   purpose, so this would have to be a deliberate export, never automatic. **Not planned without the customer's consent.**
+2. **MITOMAP for mitochondrial variants — now built.** Emedgene shows the MITOMAP status of each variant. SIRALOOM now
+   reads the MITOMAP table the laboratory installs (`MITOMAP_DISEASE_FILE`) and prints the disease and MITOMAP's own
+   status beside ClinVar. SIRALOOM ships no MITOMAP data and fetches none: MITOMAP is free for academic use and needs a
+   license for commercial use, which is the laboratory's decision. The status is never turned into a class; the ClinGen
+   mitochondrial rules (McCormick 2020, PMID 32906214) still decide.
+3. **DGV and DECIPHER for copy numbers — now built.** SIRALOOM reads either table when the laboratory installs it
+   (`DGV_VARIANTS_FILE`, `DECIPHER_POPULATION_FILE`) and shows, beside gnomAD-SV, how many people in those studies carry
+   a change like this one. It does **not** score with them: the ACMG/ClinGen point system (Riggs 2020, PMID 31690835)
+   scores ClinGen's curated regions and a frequency the laboratory can defend, and a catalog of many heterogeneous
+   studies is neither. A reviewer reads these counts the way they read a publication.
+4. **A literature search — it was already there, and now reaches every lane.** This document first said SIRALOOM does not
+   search; that was wrong. SIRALOOM has searched PubMed per gene since before these lanes, behind an organization-approved
+   resource, storing each candidate with the search terms. What was missing is that only a small variant's own gene could
+   be searched. A gene **inside a copy-number change** and a gene of a **mitochondrial effect** can now be searched too,
+   which is where the published evidence for a region usually is. The search still proposes no class and asserts nothing.
+5. **A shared variant database — the standard one, built the deliberate way.** Franklin shares classifications between
+   laboratories automatically. For a self-hosted product that must never happen by itself, so SIRALOOM writes a **ClinVar
+   submission file** from its own signed reports: the laboratory reviews it and submits it with its own ClinVar account.
+   That existed for small variants; **copy numbers are now in it too**, by chromosome coordinates with the copies counted,
+   in the form NCBI's submission schema defines, citing the ACMG/ClinGen copy-number standard. Nothing leaves the server
+   on its own, and no patient identifier is in the file.
 
 ## What SIRALOOM has that they do not
 

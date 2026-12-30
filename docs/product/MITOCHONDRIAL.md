@@ -59,6 +59,15 @@ points between mother and child in 446 cases, so a report must give the child's 
 
 Comparison with ClinVar and gnomAD: [`MITOCHONDRIAL_CONCORDANCE_2026-12-27.md`](../validation/MITOCHONDRIAL_CONCORDANCE_2026-12-27.md).
 
+## MITOMAP (optional, installed by the laboratory)
+
+When the laboratory installs its licensed copy of MITOMAP's disease table (`MITOMAP_DISEASE_FILE`), the report shows, for
+each mitochondrial variant, the disease MITOMAP records for it and the status MITOMAP's curators gave that report
+("Cfrm", "Reported"). SIRALOOM ships no MITOMAP data and fetches none; MITOMAP is free for academic use and needs a
+license for commercial use, which is the laboratory's decision. **A MITOMAP status is not a class**: it is shown the way
+ClinVar is, and the ClinGen rules for mitochondrial DNA (McCormick 2020, PMID 32906214) decide what counts as evidence.
+Without the file nothing changes and nothing is said.
+
 ## The limits this analysis uses
 
 Every number in this analysis that decides something about a patient is listed in [docs/validation/LIMITS_AND_THEIR_STANDARDS.md](../validation/LIMITS_AND_THEIR_STANDARDS.md), with the published standard behind it and whether the standard fixes the value or leaves it to the laboratory. A value marked as SIRALOOM's default is **not** a validation of your laboratory.

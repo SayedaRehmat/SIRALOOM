@@ -173,3 +173,29 @@ def test_a_joined_report_does_not_call_the_mitochondrial_records_uninterpreted()
     small = analysis("variant-v1", "a")
     assert _interpreted_elsewhere(small, [analysis("mito-v1", "a")]) == {"MITOCHONDRIAL"}
     assert _interpreted_elsewhere(small, [analysis("mito-v1", "b"), analysis("cnv-v1", "a")]) == {"COPY_NUMBER"}     # the records of another file stay unread
+
+
+def test_an_installed_mitomap_table_reaches_the_report_as_a_report_not_as_a_class(mt, tmp_path, monkeypatch):
+    """MITOMAP is shown beside ClinVar, in MITOMAP's own words. It proposes no criterion and changes no class."""
+    from backend.app.config import settings
+    from backend.app.mito import mitomap
+    from backend.app.reporting.service import render_html
+
+    table = tmp_path / "mitomap.csv"
+    table.write_text("Position,Locus,Disease,Allele,Status,Homoplasmy,Heteroplasmy\n"
+                     "3243,MT-TL1,MELAS,m.3243A>G,Cfrm,+,+\n")
+    monkeypatch.setattr(settings, "mitomap_disease_file", str(table), raising=False)
+    mitomap._CACHE.clear()
+
+    mt.run()
+    _put(mt, _by_gene(mt)["MT-TL1"], KNOWN)
+    _decide_all(mt, report=("MT-TL1",))
+    made = reports_api.create_report(mt.analysis.id, ReportCreate(), mt.db, mt.principal)
+    content = mt.db.get(Report, UUID(made["report_id"])).content_json
+    finding = content["findings"][0]
+    assert finding["mito"]["mitomap"] == [{"disease": "MELAS", "status": "Cfrm", "confirmed": True,
+                                          "homoplasmy": "+", "heteroplasmy": "+"}]
+    assert finding["classification"] == "LIKELY_PATHOGENIC"      # the class is the one the criteria give, unchanged
+    page = render_html(content).decode()
+    assert "MITOMAP:</strong> MELAS (Cfrm)" in page
+    assert "MITOMAP records what has been reported, not a class" in page

@@ -500,3 +500,30 @@ def test_literature_search_commits_evidence_execution_and_audit_to_database(tmp_
         assert any(item.event_type == "PUBMED_LITERATURE_SEARCH_RECOVERED" for item in audits)
         assert all(item.resource_versions["pubmed"]["qualification_id"] == str(qualification_id) for item in audits)
     engine.dispose()
+
+
+# A reviewer must be able to search for a gene inside a copy-number change or a mitochondrial effect, not only for the
+# one gene a small variant sits in: that is where the published evidence for a region usually is. The search is still
+# bound to the stored annotation, so only a gene this analysis actually recorded can be searched.
+
+def test_a_gene_inside_a_copy_number_can_be_searched():
+    from backend.app.api.v1.literature import _annotated_gene_symbols
+
+    payload = {"gene": {"symbol": "7q11.23 region"},
+               "cnv": {"genes": [{"gene": "ELN", "exons": 3}, {"gene": "LIMK1"}],
+                       "regions": [{"name": "Williams syndrome region", "identifier": "ISCA-37400"}]}}
+    assert {"ELN", "LIMK1"} <= _annotated_gene_symbols(payload)
+
+
+def test_a_gene_of_a_mitochondrial_effect_can_be_searched():
+    from backend.app.api.v1.literature import _annotated_gene_symbols
+
+    payload = {"mito": {"effects": [{"gene": "MT-TL1", "kind": "tRNA"}, {"gene": "MT-ND1"}]}}
+    assert _annotated_gene_symbols(payload) == {"MT-TL1", "MT-ND1"}
+
+
+def test_a_region_name_is_not_taken_for_a_gene():
+    from backend.app.api.v1.literature import _annotated_gene_symbols
+
+    payload = {"cnv": {"regions": [{"name": "Williams syndrome region", "identifier": "ISCA-37400"}]}}
+    assert _annotated_gene_symbols(payload) == set()

@@ -52,7 +52,10 @@ def _annotated_gene_symbols(value) -> set[str]:
     names: set[str] = set()
     if isinstance(value, dict):
         for key, item in value.items():
-            if str(key).casefold() in {"gene_symbol", "gene_name", "symbol"} and isinstance(item, str):
+            # "gene" is how the copy-number lane names each gene a change covers and how the mitochondrial lane names
+            # each gene an effect falls in. Without it a reviewer could search the literature for a small variant's gene
+            # but not for a gene inside a deletion, which is where the published evidence for a region usually is.
+            if str(key).casefold() in {"gene_symbol", "gene_name", "symbol", "gene"} and isinstance(item, str):
                 normalized = item.strip()
                 if _GENE_SYMBOL.fullmatch(normalized):
                     names.add(normalized.upper())
