@@ -45,10 +45,11 @@ def test_summary_counts_overdue_and_turnaround():
 def test_reanalysed_signed_case_waits_for_review_again():
     now = datetime(2026, 12, 15, tzinfo=timezone.utc)
     case = SimpleNamespace(id=uuid4(), case_identifier="A", created_at=now - timedelta(days=20))
-    old, new = (SimpleNamespace(id=uuid4(), case_id=case.id, status="REQUIRES_REVIEW") for _ in range(2))
+    old, new = (SimpleNamespace(id=uuid4(), case_id=case.id, status="REQUIRES_REVIEW", created_at=now - timedelta(days=d)) for d in (19, 1))
     signed = SimpleNamespace(case_id=case.id, analysis_id=old.id, report_version=2, status="FINAL", approved_at=now - timedelta(days=5))
     out = wd.work_summary(_DB([case], [old, new], [signed]), uuid4(), now=now)
     assert out["stages"]["IN_REVIEW"] == 1 and out["open_cases"][0]["case_identifier"] == "A"
+    assert (out["open_cases"][0]["age_days"], out["overdue"]) == (1.0, 0)   # counted from the reanalysis, not from the old order
 
 
 def test_only_administrators_list_pending_invitations():

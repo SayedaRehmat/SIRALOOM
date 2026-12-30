@@ -102,7 +102,9 @@ def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datet
             finished.append({"case_id": str(case.id), "case_identifier": case.case_identifier, "analysis_id": str(last.analysis_id),
                              "report_version": last.report_version, "signed_at": _aware(last.approved_at).isoformat()})
         if stage != "SIGNED" and created:
-            age = (now - created).total_seconds() / 86400
+            # A signed case that is analysed again starts anew: a reanalysis after a year is not a year late.
+            again = _aware(analysis.created_at) if signed and analysis is not None else None
+            age = (now - (again or created)).total_seconds() / 86400
             open_cases.append({"case_id": str(case.id), "case_identifier": case.case_identifier, "stage": stage,
                                "waiting_for": "DIRECTOR_ACCEPTANCE" if director else None,
                                "age_days": round(age, 1), "overdue": age > target_days,
