@@ -1621,28 +1621,20 @@
    "لا يُستخدم إذا كانت نسخة أخرى تبدأ في موضع آخر."
   ],
   [
-   "^ClinVar lists (\\d+) disease-causing and no harmless amino acid changes within (\\d+) positions of this one\\.$",
-   "تغيرات الأحماض الأمينية الممرضة في ClinVar ضمن $2 مواضع من هذا التغير: $1، ولا يوجد بينها تغير حميد."
+   "^ClinVar lists (\\d+) disease-causing and no harmless amino acid changes within (\\d+) positions of this one: (\\d+) times as many as in the rest of the gene\\.$",
+   "تغيرات الأحماض الأمينية الممرضة في ClinVar ضمن $2 مواضع من هذا التغير: $1، ولا يوجد بينها تغير حميد. وهذا $3 أضعاف ما في بقية الجين."
   ],
   [
    "^PM1 needs a hot spot or an important part of the protein\\. Look up what this part does\\.$",
    "يحتاج PM1 إلى بؤرة طفرات أو جزء مهم من البروتين. ابحث عن وظيفة هذا الجزء."
   ],
   [
-   "^Amino acid changes often cause disease in this gene: ClinVar lists (\\d+) disease-causing and (\\d+) harmless ones\\.$",
-   "كثيرًا ما تسبب تغيرات الأحماض الأمينية المرض في هذا الجين: في ClinVar $1 ممرضة و$2 حميدة."
+   "^Amino acid changes often cause disease in this gene: ClinVar lists (\\d+) disease-causing and (\\d+) harmless ones, and gnomAD has fewer than expected \\(missense Z score (\\S+)\\)\\.$",
+   "كثيرًا ما تسبب تغيرات الأحماض الأمينية المرض في هذا الجين: في ClinVar $1 ممرضة و$2 حميدة، وعددها في gnomAD أقل من المتوقع (درجة missense Z: $3)."
   ],
   [
-   "^Check in gnomAD that the gene has fewer amino acid changes than expected \\(missense Z score\\)\\.$",
-   "تحقق في gnomAD من أن تغيرات الأحماض الأمينية في الجين أقل من المتوقع (درجة missense Z)."
-  ],
-  [
-   "^Mostly early stops cause disease in this gene: ClinVar lists (\\d+) of them and (\\d+) disease-causing amino acid changes\\.$",
-   "يسبب المرضَ في هذا الجين غالبًا توقفُ البروتين مبكرًا: في ClinVar $1 منها و$2 من تغيرات الأحماض الأمينية الممرضة."
-  ],
-  [
-   "^Not usable in a part of the protein where amino acid changes are known to cause disease\\.$",
-   "لا يُستخدم في جزء من البروتين يُعرف أن تغيرات الأحماض الأمينية فيه تسبب المرض."
+   "^Many expert panels do not use PP2 for their gene\\. Look whether yours does\\.$",
+   "كثير من لجان الخبراء لا تستخدم PP2 لجينها. تحقق هل تستخدمه لجنة جينك."
   ],
   [
    "^gnomAD does not list this variant, but SIRALOOM cannot see how well gnomAD read this position\\.$",
@@ -1691,6 +1683,14 @@
   [
    "^ClinVar, (NM_\\d+): (\\d+) disease-causing early stops, (\\d+) disease-causing and (\\d+) harmless amino acid changes\\. Within (\\d+) positions of this one: (\\d+) disease-causing and (\\d+) harmless amino acid changes\\.$",
    "ClinVar، ‏$1: توقف مبكر ممرض: $2، تغيرات أحماض أمينية ممرضة: $3، حميدة: $4. ضمن $5 مواضع من هذا التغير: ممرضة: $6، حميدة: $7."
+  ],
+  [
+   "^Not found in either parent, but the patient's own reads are weak: it can be a reading error\\.$",
+   "لم يوجد لدى أي من الوالدين، لكن قراءات المريض نفسه ضعيفة: قد يكون خطأ في القراءة."
+  ],
+  [
+   "^Look at the reads and confirm the variant in the patient with a second method first\\.$",
+   "انظر إلى القراءات وأكّد المتغير لدى المريض بطريقة ثانية أولًا."
   ],
   [
    "^(\\d+) ill relatives also carry the variant\\.$",

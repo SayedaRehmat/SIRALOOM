@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
@@ -54,6 +56,9 @@ class ReviewConflictError(ReviewError):
 
 class ReviewAuthorizationError(ReviewError):
     pass
+
+
+logger = logging.getLogger(__name__)
 
 
 def _require_analysis_variant(db: Session, analysis: Analysis, variant_id: UUID) -> Variant:
@@ -202,6 +207,23 @@ def _parents_could_tell(members, observations, call: dict | None) -> bool:
     known = {relation.get(o.pedigree_member_id): copies(o.genotype) for o in observations}
     tested = [known.get(p) for p in ("MOTHER", "FATHER")]
     return None in tested and not any(c and c[0] for c in tested)
+
+
+def _advice(db: Session, failed: list[str], name: str, nothing, work):
+    try:
+        with db.begin_nested():
+            return work()
+    except Exception:  # noqa: BLE001 - shown on the page as missing
+        logger.exception("the review page could not calculate %s", name)
+        failed.append(name)
+        return nothing
+
+
+def _ways(gene_context) -> set[str]:
+    """How the diseases of the gene are inherited, from ClinGen's established entries."""
+    return {code for e in gene_context for payload in [e.payload if isinstance(e.payload, dict) else {}]
+            if str(payload.get("classification") or "").upper() in {"DEFINITIVE", "STRONG", "MODERATE"}
+            for code in ("AD", "AR", "XL") if code in str(payload.get("moi") or "").upper()}
 
 
 def _identical_stretch(db: Session, analysis_id: UUID, variant, call: dict | None) -> list[str]:
@@ -361,9 +383,12 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
     points = _review_points(assessments)
     counting = proposed_criteria(db, analysis_id, variant_id).get(variant_id, [])
     opinion = clinvar_opinion(db, analysis_id, variant_id)
-    suggestions = suggestions_for_variant(
+    # Help for the reviewer must never keep the reviewer from the case: when a part fails, the page says so and shows the rest.
+    failed: list[str] = []
+    suggestions = _advice(db, failed, "suggestions", [], lambda: suggestions_for_variant(
         db, analysis=analysis, variant=variant, gene=gene, normalized=normalized, population=population, members=pedigree_members, observations=segregation_rows, assessments=assessments,
-        evidence=evidence, phenotypes=phenotypes, qc_observations=qc_observations, limits=laboratory_read_limits(db, analysis_id))
+        evidence=evidence, phenotypes=phenotypes, qc_observations=qc_observations, limits=laboratory_read_limits(db, analysis_id)))
+
     return {
         "analysis_id": str(analysis_id),
         "case_id": str(analysis.case_id),
@@ -377,19 +402,21 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "classification": _classification_dict(classification),
         "criteria": [_assessment_dict(x) for x in assessments],
         "points": points,
-        "second_fault": second_fault_notes(db, analysis, variant_ids={variant_id}).get(variant_id, []),
+        "second_fault": _advice(db, failed, "second_fault", [], lambda: second_fault_notes(db, analysis, variant_ids={variant_id}).get(variant_id, [])),
         "clinvar_opinion": {**opinion, "differs": differs_from_clinvar(opinion, classification.result if classification else None)} if opinion else None,
-        "next_class": next_class(counting, suggestions, points=points.get("total"),
-                                 parents_could_tell=_parents_could_tell(pedigree_members, segregation_rows, sample_call)),
+        "next_class": _advice(db, failed, "next_class", {}, lambda: next_class(
+            counting, suggestions, points=points.get("total"), parents_could_tell=_parents_could_tell(pedigree_members, segregation_rows, sample_call),
+            recessive_only=_ways(gene_context) == {"AR"})),
         "suggestions": suggestions,
-        "draft": draft_facts(
+        "draft": _advice(db, failed, "draft", None, lambda: draft_facts(
             shown=display_fields(db, analysis_id, [variant_id]).get(variant_id, {}), call=sample_call, population=population,
             scores={**(normalized.get("computational") or {}), **(normalized.get("splice") or {})}, clinvar=_clinvar_class(db, analysis_id, variant_id),
             relations={r: o.genotype for o in segregation_rows for r in [str(member_by_id[o.pedigree_member_id].relationship_to_proband or "").upper().removeprefix("BIOLOGICAL_")]
                        if r in {"MOTHER", "FATHER"}},
             trio_status=next((q.status for q in reversed(qc_observations) if q.metric_name == "TRIO_MENDELIAN_ERROR_RATE"), None),
             evidence=evidence, criteria=counting, result=classification.result if classification else None,
-            findings=findings_listed(evidence, phenotypes, pedigree_members)),
+            findings=findings_listed(evidence, phenotypes, pedigree_members))),
+        "advice_failed": failed,
         "history": [_review_action_dict(x) for x in actions],
         "clinical_context": clinical_context,
         "clinical_indication": clinical_context.get("clinical_indication") or clinical_context.get("indication") or clinical_context.get("clinical_question"),
@@ -1112,7 +1139,12 @@ def approve_classification(
     db.flush()
     from backend.app.review.same_variant import tell_other_patients
 
-    new.other_patients_told = tell_other_patients(db, analysis=analysis, variant=db.get(Variant, variant_id), result=new.result)
+    try:
+        with db.begin_nested():
+            new.other_patients_told = tell_other_patients(db, analysis=analysis, variant=db.get(Variant, variant_id), result=new.result)
+    except Exception:  # noqa: BLE001 - the approval of this patient's class must not depend on it
+        logger.exception("other patients with variant %s could not be looked up", variant_id)
+        new.other_patients_told = -1
     return new
 
 

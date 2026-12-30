@@ -7,7 +7,7 @@ READ = {"DP": 30, "GQ": 90, "AD": "30,0"}
 
 
 def _facts(child="0/1", mother="0/0", father="0/0", *more, **facts):
-    people = (Relative("Child", "PROBAND", "AFFECTED", child, READ), Relative("Mother", "MOTHER", "UNAFFECTED", mother, facts.pop("mother_reads", READ)),
+    people = (Relative("Child", "PROBAND", "AFFECTED", child, facts.pop("child_reads", {"DP": 30, "GQ": 90, "AD": "15,15"})), Relative("Mother", "MOTHER", "UNAFFECTED", mother, facts.pop("mother_reads", READ)),
               Relative("Father", "FATHER", "UNAFFECTED", father, READ), *more)
     return CaseFacts(**{"chromosome": "20", "relatives": people, "inheritance": frozenset({"AD"}), "states": {"PM2": "PROPOSED"}, **facts})
 
@@ -26,6 +26,17 @@ def test_new_in_the_child_is_ps2_only_with_confirmed_parents():
 @pytest.mark.parametrize("reads", [{"DP": 4, "GQ": 90, "AD": "4,0"}, {"DP": 30, "GQ": 5, "AD": "30,0"}, {"DP": 30, "GQ": 90, "AD": "28,2"}])
 def test_a_parent_read_badly_or_with_single_reads_gives_no_strength(reads):
     assert _found(_facts(trio_status="CONSISTENT", mother_reads=reads)) == {"PM6": None}
+
+
+@pytest.mark.parametrize("reads", [{"DP": 4, "GQ": 90, "AD": "2,2"}, {"DP": 30, "GQ": 5, "AD": "15,15"}, {"DP": 30, "GQ": 90, "AD": "28,2"}])
+def test_a_child_read_badly_gives_no_strength(reads):
+    """Most variants that look new are reading errors in the child itself (N325)."""
+    assert _found(_facts(trio_status="CONSISTENT", child_reads=reads)) == {"PM6": None}
+
+
+def test_an_ill_relative_without_the_variant_speaks_against_it_only_in_a_dominant_gene():
+    ill = Relative("Aunt", "AUNT", "AFFECTED", "0/0", READ)
+    assert "BS4" in _found(_facts("0/1", "0/1", "0/0", ill)) and "BS4" not in _found(_facts("0/1", "0/1", "0/0", ill, inheritance=frozenset({"AD", "AR"})))
 
 
 def test_an_untested_parent_or_a_relative_without_a_call_says_nothing():
@@ -83,7 +94,7 @@ def test_every_sentence_has_its_arabic_text():
     ill = lambda n, gt: Relative(n, "AUNT", "AFFECTED", gt, READ)  # noqa: E731
     known = lambda side: (Neighbour("PAH c.1222C>T", "PATHOGENIC", side),)  # noqa: E731
     recessive = frozenset({"AR"})
-    cases = [_facts(trio_status="CONSISTENT", gene_specific_rules=True), _facts(trio_status="INCONSISTENT"), _facts(), _facts(trio_error_rate=0.014, inheritance=recessive),
+    cases = [_facts(child_reads={"DP": 30, "GQ": 90, "AD": "28,2"}), _facts(trio_status="CONSISTENT", gene_specific_rules=True), _facts(trio_status="INCONSISTENT"), _facts(), _facts(trio_error_rate=0.014, inheritance=recessive),
              _facts(mother_reads={"DP": 3}), _facts("1/1", "0/1", "0/1", inheritance=frozenset()), _facts(mother="0/1", inheritance=recessive, neighbours=known("P")),
              _facts(mother="0/1", inheritance=recessive, neighbours=known(None)), _facts(mother="0/1", neighbours=known("P")), _facts(mother="0/1", neighbours=known("M")),
              _facts("0/1", "0/1", "0/0", ill("A", "0/1"), ill("B", "0/1"), ill("C", "0/1")), _facts("0/1", "0/1", "0/0", ill("A", "0/0")),

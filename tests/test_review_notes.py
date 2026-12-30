@@ -74,3 +74,39 @@ def test_known_answers_are_read_as_laboratories_write_them():
     assert wanted_variant("NM_015338.6(ASXL1):c.1210C>T") == {"gene": None, "change": "c.1210C>T"}
     assert wanted_variant("ASXL1 (p.Arg404Ter)") == {"gene": "ASXL1", "change": "p.Arg404Ter"} and wanted_variant("ASXL1") is None
     assert [agreement("PATHOGENIC", x) for x in ("PATHOGENIC", "LIKELY_PATHOGENIC", None, "BENIGN")] == ["SAME", "SAME_SIDE", "DIFFERENT", "OPPOSITE"]
+
+
+def test_only_criteria_that_count_are_read_and_no_candidate_is_lost():
+    from uuid import uuid4
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.infrastructure.db.models import ACMGAssessment
+    from backend.app.review.awaiting import proposed_criteria
+
+    engine, analysis, a, b = create_engine("sqlite://"), uuid4(), uuid4(), uuid4()
+    ACMGAssessment.__table__.create(engine)
+    with Session(engine) as db:
+        for variant, criterion, state, automated, final in (
+                (a, "PM2", "PROPOSED", {"strength": "SUPPORTING"}, None), (a, "PS2", "ACCEPTED", {}, {"strength": "MODERATE"}), (a, "PP3", "REJECTED", {"strength": "STRONG"}, None),
+                (b, "PM2", "REQUIRES_REVIEW", {}, None)):
+            db.add(ACMGAssessment(id=uuid4(), analysis_id=analysis, variant_id=variant, criterion=criterion, state=state, automated_assessment=automated, final_assessment=final,
+                                  framework_name="ACMG", framework_version="1"))
+        db.commit()
+        found = proposed_criteria(db, analysis)
+        assert {v: [(c["criterion"], c["strength"]) for c in rows] for v, rows in found.items()} == {a: [("PM2", "SUPPORTING"), ("PS2", "MODERATE")], b: []}
+        assert set(proposed_criteria(db, analysis, b)) == {b}
+
+
+def test_a_failing_suggestion_never_closes_the_page():
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
+
+    from backend.app.review.service import _advice
+
+    failed: list[str] = []
+    with Session(create_engine("sqlite://")) as db:
+        assert _advice(db, failed, "draft", None, lambda: db.execute(text("select * from no_such_table"))) is None
+        assert _advice(db, failed, "suggestions", [], lambda: ["x"]) == ["x"] and failed == ["draft"]
+        assert db.execute(text("select 1")).scalar() == 1          # the page goes on with the same connection

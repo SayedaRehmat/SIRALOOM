@@ -88,24 +88,46 @@ def notes(gene: str, recessive: bool, changes: list[LargeChange], read_well: flo
     return out
 
 
-def second_fault_notes(db, analysis, *, variant_ids=None) -> dict[UUID, list[str]]:
-    """Notes for the harmful variants of which the patient has one copy, when no second one was found in the same gene."""
+def _harmful_in_gene_of(db, analysis_id: UUID, variant_id: UUID) -> set[UUID]:
+    """The harmful variants in the gene of one variant; empty when that one is not harmful itself. Reads nothing of the other genes."""
+    from backend.app.infrastructure.db.models import Annotation
+    from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
+    from backend.app.review.awaiting import proposed_criteria, suggested_class
+    from backend.app.review.set_aside import _DISEASE, _latest_classes, set_aside_ids
+
+    classes, aside = _latest_classes(db, analysis_id), set_aside_ids(db, analysis_id)
+
+    def harmful(ids: set[UUID]) -> set[UUID]:
+        clinvar = clinvar_by_variant(db, analysis_id, ids)
+        return {v for v in ids if is_known_pathogenic((clinvar.get(v) or ("",))[0]) or str(getattr(classes.get(v), "result", "") or "").upper() in _DISEASE
+                or suggested_class(proposed_criteria(db, analysis_id, v).get(v, [])) in _DISEASE}
+    if not harmful({variant_id}):
+        return set()
+    symbol = Annotation.scope_facts["gene"]["symbol"].as_string()
+    gene = db.scalar(select(symbol).where(Annotation.analysis_id == analysis_id, Annotation.variant_id == variant_id, symbol.is_not(None)).limit(1))
+    others = set(db.scalars(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id, symbol == gene))) if gene else set()
+    return harmful((others - aside) | {variant_id})
+
+
+def second_fault_notes(db, analysis, *, variant_ids=None, harmful: set[UUID] | None = None) -> dict[UUID, list[str]]:
+    """Notes for the harmful variants of which the patient has one copy, when no second one was found in the same gene.
+
+    ``variant_ids``: one opened variant. Otherwise ``harmful`` names the open candidates that point to disease.
+    """
     from backend.app.domain.gene_names import official
     from backend.app.domain.gene_spans import gene_span
     from backend.app.infrastructure.db.models import Artifact, Case, Evidence, TechnicalQCObservation, Variant
     from backend.app.domain.sample_call import get_analysis_sample_calls
     from backend.app.domain.storage_profiles import artifact_store_for_organization
-    from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
-    from backend.app.review.awaiting import display_fields, proposed_criteria, suggested_class
+    from backend.app.review.awaiting import display_fields
     from backend.app.review.set_aside import _DISEASE, _latest_classes, undecided
 
-    if variant_ids is not None:      # one opened variant: most are not harmful, and then the whole list need not be read
-        clinvar, classes = clinvar_by_variant(db, analysis.id, set(variant_ids)), _latest_classes(db, analysis.id)
-        if not any(is_known_pathogenic((clinvar.get(v) or ("",))[0]) or str(getattr(classes.get(v), "result", "") or "").upper() in _DISEASE
-                   or suggested_class(proposed_criteria(db, analysis.id, v).get(v, [])) in _DISEASE for v in variant_ids):
-            return {}
-    harmful = {v for v, why in undecided(db, analysis)["needs_own_decision"].items() if why in {"CLINVAR", "CRITERIA"}}
-    harmful |= {v for v, row in _latest_classes(db, analysis.id).items() if str(row.result or "").upper() in _DISEASE}
+    if variant_ids is not None:
+        harmful = set().union(*(_harmful_in_gene_of(db, analysis.id, v) for v in variant_ids))
+    elif harmful is None:
+        harmful = {v for v, why in undecided(db, analysis)["needs_own_decision"].items() if why in {"CLINVAR", "CRITERIA"}}
+    if variant_ids is None:
+        harmful = harmful | {v for v, row in _latest_classes(db, analysis.id).items() if str(row.result or "").upper() in _DISEASE}
     if not harmful or (variant_ids is not None and not harmful & set(variant_ids)):
         return {}
     shown = display_fields(db, analysis.id, list(harmful))

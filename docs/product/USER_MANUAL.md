@@ -105,7 +105,7 @@ Open the **Quality** tab before you look at variants.
 Choose a variant on the left and go through the four steps: **Patient and family**, **Evidence**, **Criteria and class**, **Decision**.
 
 1. Check each ACMG criterion. **Met** was proposed from the data. **Needs your judgment** waits for your decision, strength and reason. The box *What your data say* suggests criteria, for example for a variant that is new in the child, or for a gene in which ClinVar lists many disease-causing variants of this kind. A suggestion does not count until you accept it.
-2. Enter the condition and the text for the report. *Write a draft* puts the stored facts into the text; correct it and add your conclusion.
+2. Enter the condition and the text for the report. *Write a draft* puts the stored facts into the text, and the condition when the gene has only one; correct it and add your conclusion.
 3. Read the calculated class. If you do not agree, choose another class and give the reason.
 4. Press *Approve classification*. If your laboratory requires it, a second person approves.
 

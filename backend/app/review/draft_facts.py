@@ -24,12 +24,18 @@ def draft_facts(*, shown: dict[str, Any], call: dict | None, population, scores:
         if e.evidence_type == "GENE_DISEASE" and str(payload.get("classification") or "").upper() in ESTABLISHED and payload.get("disease"):
             diseases.setdefault(str(payload["disease"]), str(payload["classification"]))
     best = max(findings, key=lambda f: len(f[1]), default=None)
+    dosage, zygosity = (call or {}).get("selected_alt_dosage"), str((call or {}).get("zygosity") or "").upper()
+    one_chromosome = zygosity.startswith(("HEMI", "HAPLOID"))
     tail = lambda text: str(text or "").rsplit(":", 1)[-1] or None  # noqa: E731
     return {
         "gene": shown.get("gene"), "coding_change": tail(shown.get("coding_change")), "protein_change": tail(shown.get("protein_change")),
-        "copies": (call or {}).get("selected_alt_dosage") if (call or {}).get("selected_alt_dosage") in {1, 2} else None,
+        # On the only X of a man the caller writes one or two copies for the same thing: no number is written then.
+        "copies": dosage if dosage in {1, 2} and not one_chromosome else None,
+        "unclear": dosage == 0,        # the caller gave the patient no genotype here, for example ./.
         "effect": next((t for t in SEVERITY_ORDER if t in terms), None),
-        "frequency": value, "population_asked": bool(main),
+        "frequency": value, "frequency_of_all": value is not None and not any(p.population_level == "GROUP_MAXIMUM" and p.availability == "AVAILABLE" for p in main),
+        # What gnomAD says about the place: NOT_FOUND, SOURCE_QC_FAILED (listed, but gnomAD itself warns) or NOT_COVERED (not read well).
+        "population_status": next((str(p.availability) for p in main if p.population_level == "GLOBAL"), None),
         # Listed as absent at a place that was read, or not listed without knowing how well it was read.
         "absent_where_read": value == 0,
         "clinvar": {"class": clinvar["class"], "review_status": clinvar["review_status"]} if clinvar else None,

@@ -2,7 +2,7 @@ import type { TranslationKey } from "./messages";
 
 export type DraftFacts = {
   gene?: string | null; coding_change?: string | null; protein_change?: string | null; copies?: number | null; effect?: string | null;
-  frequency?: number | null; population_asked?: boolean; absent_where_read?: boolean; clinvar?: { class: string; review_status: string } | null;
+  unclear?: boolean; frequency?: number | null; frequency_of_all?: boolean; population_status?: string | null; absent_where_read?: boolean; clinvar?: { class: string; review_status: string } | null;
   origin?: string | null; parents_confirmed?: boolean; scores?: Record<string, number>; diseases?: { name: string; class: string }[];
   findings?: { disease: string; fits: string[]; total: number } | null; criteria?: { criterion: string; strength: string }[]; class?: string | null;
 };
@@ -13,10 +13,11 @@ export function draftText(f: DraftFacts, t: (key: TranslationKey) => string, lab
     Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), t(`draft.${key}` as TranslationKey));
   const name = [f.gene, f.coding_change, f.protein_change ? `(${f.protein_change})` : ""].filter(Boolean).join(" ");
   const out: string[] = [];
-  out.push(put(f.copies === 2 ? "twoCopies" : f.copies === 1 ? "oneCopy" : "variant", { v: name }));
+  out.push(put(f.unclear ? "unclear" : f.copies === 2 ? "twoCopies" : f.copies === 1 ? "oneCopy" : "variant", { v: name }));
   if (f.effect) out.push(put("effect", { e: label(f.effect) }));
-  if (f.frequency) out.push(put("frequency", { f: f.frequency < 0.001 ? f.frequency.toExponential(1) : String(Number(f.frequency.toPrecision(2))) }));
-  else if (f.population_asked) out.push(put(f.absent_where_read ? "absent" : "notListed"));
+  if (f.frequency) out.push(put(f.frequency_of_all ? "frequencyAll" : "frequency", { f: f.frequency < 0.001 ? f.frequency.toExponential(1) : String(Number(f.frequency.toPrecision(2))) }));
+  else if (f.absent_where_read) out.push(put("absent"));
+  else if (f.population_status) out.push(put(({ NOT_FOUND: "notListed", SOURCE_QC_FAILED: "gnomadWarns" } as Record<string, string>)[f.population_status] ?? "notRead"));
   if (f.clinvar) out.push(put("clinvar", { c: f.clinvar.class.split("/").map(label).join(" / "), s: say(f.clinvar.review_status) }));
   const origin: Record<string, string> = { MATERNAL: "mother", PATERNAL: "father", AMBIGUOUS: "both", DE_NOVO_CANDIDATE: f.parents_confirmed ? "newConfirmed" : "newOpen",
     MATERNAL_ONE_PARENT_TESTED: "motherOnly", PATERNAL_ONE_PARENT_TESTED: "fatherOnly" };

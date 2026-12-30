@@ -14,6 +14,7 @@ freezes the exact version into each analysis, and prints it in the report's reso
 | REVEL 1.3 (VEP plugin) | Confirm the terms on the REVEL site before use | VEP plugin `REVEL` | Calibrated PP3/BP4 (Pejaver et al. 2022, Table 2) when the specification configures it. |
 | Exomiser program and data | Program: AGPL-3.0. The data combine several sources with their own terms. A lawyer should confirm the use inside a sold product; the laboratory installs it itself | phenotype prioritization resource | Ranking of genes by the patient's phenotype. Never an ACMG criterion. |
 | HGNC gene names | Free to use; confirm on genenames.org | gene name table | Older gene names in panels, files and policies. |
+| gnomAD missense constraint | Free to use (CC0); confirm on gnomad.broadinstitute.org | gene constraint table | Whether a gene has fewer amino acid changes than expected, for the suggestion PP2. |
 | MANE gene positions (NCBI, EMBL-EBI) | Free to use; confirm on ncbi.nlm.nih.gov/refseq/MANE | gene position table | First and last base of each gene, to see whether a large deletion touches it. |
 | NMD (VEP plugin) | Ensembl, Apache-2.0, no data file | VEP plugin `NMD` | NMD prediction for the PVS1 nonsense/frameshift branch. |
 
