@@ -1453,6 +1453,10 @@
    "لا توجد رخصة SIRALOOM صالحة على هذا الخادم ($1). تبدأ التحاليل الجديدة وإعادات التحليل من جديد بعد تثبيت ملف الرخصة الجديد. تبقى السجلات الحالية متاحة."
   ],
   [
+   "^(\\d+) staff accounts are active, but this SIRALOOM license includes (\\d+)\\. New analyses cannot start until an administrator suspends the accounts that are too many \\(Settings, People\\), or your SIRALOOM supplier gives you a larger license\\.$",
+   "عدد حسابات الموظفين النشطة $1، بينما تتضمن رخصة SIRALOOM هذه $2 فقط. لا يمكن بدء تحاليل جديدة حتى يعلّق المسؤول الحسابات الزائدة (الإعدادات، الأشخاص)، أو يمنحك مورّد SIRALOOM رخصة أكبر."
+  ],
+  [
    "^This SIRALOOM license includes (\\d+) staff accounts and all are used or invited\\. Suspend an account or revoke an invitation that is not needed, or ask your SIRALOOM supplier for a larger license\\.$",
    "تشمل رخصة SIRALOOM هذه $1 من حسابات الموظفين وكلها مستخدمة أو مدعوة. أوقف حسابًا أو ألغِ دعوة لا حاجة إليها، أو اطلب من مورّد SIRALOOM رخصة أكبر."
   ],

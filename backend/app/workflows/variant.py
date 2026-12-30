@@ -5121,6 +5121,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 if clinvar_provider is not None:
                     mark_known_disease_variants(db, analysis, clinvar_provider.known_disease_keys())
                 candidate_scope = compute_candidate_scope(db, analysis, refresh=True)
+                from backend.app.infrastructure.db.warm import refresh_statistics
+
+                refresh_statistics(db, ("annotations", "population_observations"))
                 batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(evidence_step)
                 # One ordered id list (no OFFSET re-scan per batch), restricted to the clinical candidates.

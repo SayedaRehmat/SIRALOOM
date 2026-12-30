@@ -67,3 +67,20 @@ def bring_into_memory(db, analysis_id: UUID | None, variant_ids) -> None:
                 _read_at[key] = time.monotonic()
         except Exception as exc:  # noqa: BLE001 - only speed is lost
             log.warning("The candidates of analysis %s were not read ahead: %s", analysis_id, exc)
+
+
+BULK_TABLES = ("annotations", "population_observations", "evidence", "acmg_assessments", "segregation_observations")
+
+
+def refresh_statistics(db, tables: tuple[str, ...] = BULK_TABLES) -> None:
+    """PostgreSQL counts the rows of a table again by itself only after a tenth of it has changed. Beside genomes the rows of a
+    new exome are far less, so it took the new analysis for empty and read all of it for each question (45 ms instead of 2)."""
+    engine = db.get_bind()
+    if engine.dialect.name != "postgresql":
+        return
+    try:
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            for table in tables:
+                connection.execute(text(f"ANALYZE {table}"))
+    except Exception as exc:  # noqa: BLE001 - only speed is lost
+        log.warning("The statistics of the database were not refreshed: %s", exc)

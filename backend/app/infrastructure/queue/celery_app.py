@@ -704,6 +704,7 @@ if Celery is not None:
                     raise RuntimeError("The database connection was lost too often.") from exc
 
     def _run_analysis_once(self, analysis_id: str, *, after_database_loss: bool):
+        import time
         from uuid import UUID
         from backend.app.workflows.variant import (
             recover_interrupted_execution,
@@ -770,7 +771,12 @@ if Celery is not None:
                 finally:
                     recovery_db.close()
             try:
+                started = time.monotonic()
                 run_variant_analysis(UUID(analysis_id))
+                if time.monotonic() - started > 30:          # not after a short step such as a signature
+                    from backend.app.infrastructure.db.warm import refresh_statistics
+
+                    refresh_statistics(claim_db)
             except TransientWorkflowError as exc:
                 if self.request.retries >= exc.max_retries:
                     terminal_db = SessionLocal()

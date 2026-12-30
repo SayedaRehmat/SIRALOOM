@@ -47,5 +47,6 @@ export function LicenseUsage({ version }: { version: unknown }) {
   return <div className="notice"><strong>{t("license.usage")}</strong>
     {usage.users && <p style={over(usage.users)}>{fill(t("license.users"), usage.users)}</p>}
     {usage.analyses && <p style={over(usage.analyses)}>{fill(t("license.analyses"), usage.analyses).replace("{date}", usage.analyses.until)}</p>}
+    {usage.users && usage.users.used > usage.users.limit && <p style={over(usage.users)}>{t("license.tooMany")}</p>}
   </div>;
 }

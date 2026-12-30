@@ -78,7 +78,7 @@ def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datet
     waiting = waiting_for_director(db, case_ids)
     worked_on = ready_for_signature(db, [a.id for a in latest.values()])
     stage_counts: Counter = Counter()
-    open_cases, turnaround = [], []
+    open_cases, turnaround, finished = [], [], []
     for case in cases:
         analysis = latest.get(case.id)
         # The reports of the latest analysis: a signed case that was analysed again waits for review again.
@@ -97,6 +97,10 @@ def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datet
             first = min(signed)
             if first >= now - timedelta(days=90):
                 turnaround.append((first - created).total_seconds() / 86400)
+        if signed:
+            last = max((r for r in reports[case.id] if r.status == "FINAL" and r.approved_at), key=lambda r: _aware(r.approved_at))
+            finished.append({"case_id": str(case.id), "case_identifier": case.case_identifier, "analysis_id": str(last.analysis_id),
+                             "report_version": last.report_version, "signed_at": _aware(last.approved_at).isoformat()})
         if stage != "SIGNED" and created:
             age = (now - created).total_seconds() / 86400
             open_cases.append({"case_id": str(case.id), "case_identifier": case.case_identifier, "stage": stage,
@@ -104,12 +108,14 @@ def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datet
                                "age_days": round(age, 1), "overdue": age > target_days,
                                "analysis_id": str(analysis.id) if analysis else None,
                                "analysis_status": str(analysis.status) if analysis else None})
+    finished.sort(key=lambda c: c["signed_at"], reverse=True)
     open_cases.sort(key=lambda c: (-c["age_days"]))
     tat = sorted(turnaround)
     return {
         "generated_at": now.isoformat(), "target_days": target_days,
         "stages": {s: stage_counts.get(s, 0) for s in STAGES},
         "open_cases": open_cases[:200], "open_total": len(open_cases),
+        "signed": finished[:100], "signed_total": len(finished),
         "overdue": sum(1 for c in open_cases if c["overdue"]),
         "turnaround_90_days": {
             "signed_cases": len(tat),

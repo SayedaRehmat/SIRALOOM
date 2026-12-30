@@ -1,7 +1,8 @@
 """What a license includes: staff accounts, and analyses until its end date. A license without a number has no limit.
 
 Every analysis that is started counts, also a second one or a reanalysis of the same patient; one without a result does not.
-A limit only stops something new: nobody who has an account loses it, and every case and report stays open.
+A limit only stops something new: nobody who has an account loses it, and every case and report stays open. With more accounts than
+the license includes, no new analysis starts until some are suspended.
 """
 from __future__ import annotations
 
@@ -67,6 +68,11 @@ def require_room_for_analysis(db: Session) -> None:
     """Asked by every way to start an analysis: the license is for this server, the clock is right, and analyses are left."""
     require_license_place(db)
     state = current_license_state()
+    if state.enforcement == "enforce" and state.max_users and (people := users_used(db)) > state.max_users:
+        # Accounts made before the license was installed, or under a larger one: nobody is locked out, but work does not go on with them.
+        raise HTTPException(status_code=402, detail=(
+            f"{people} staff accounts are active, but this SIRALOOM license includes {state.max_users}. New analyses cannot start until an "
+            "administrator suspends the accounts that are too many (Settings, People), or your SIRALOOM supplier gives you a larger license."))
     if state.enforcement != "enforce" or not state.max_analyses or not state.valid_from:
         return
     if db.bind is not None and db.bind.dialect.name == "postgresql":

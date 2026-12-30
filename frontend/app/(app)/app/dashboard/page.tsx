@@ -17,7 +17,7 @@ import { uiLocale } from "../../../../lib/locale";
 
 type Analysis = { analysis_id: string; status: string; analysis_type?: string; reference_build?: string; analysis_version?: number; created_at?: string };
 type CaseRow = { case_id: string; case_identifier: string; status: string; created_at?: string; updated_at?: string; specimens?: Array<{ specimen_id: string }>; analyses?: Analysis[] };
-type NotificationRow = { notification_id: string; notification_type: string; status: string; title: string; body: string; case_id?: string | null; analysis_id?: string | null; candidate_id?: string | null; metadata?: Record<string, unknown>; created_at?: string };
+type NotificationRow = { notification_id: string; notification_type: string; status: string; title: string; body: string; case_id?: string | null; case_identifier?: string | null; analysis_id?: string | null; candidate_id?: string | null; metadata?: Record<string, unknown>; created_at?: string };
 
 async function apiFetch(path: string, init?: RequestInit) {
   const token = await getAccessToken();
@@ -115,8 +115,10 @@ export default function Dashboard() {
 
   const notificationTitle = (notification: NotificationRow) => {
     const arabic = String(notification.metadata?.title_ar ?? "");
-    if (language === "ar") return arabic || say(notification.title);
-    return notification.title;
+    const title = language === "ar" ? arabic || say(notification.title) : notification.title;
+    // "This case was analyzed with ..." did not say which case.
+    const name = notification.case_identifier;
+    return name && !title.includes(name) ? `${name}: ${title}` : title;
   };
 
   const notificationBody = (notification: NotificationRow) => {

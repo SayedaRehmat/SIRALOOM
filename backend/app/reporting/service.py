@@ -1762,6 +1762,10 @@ def _secondary_findings_html(content: dict) -> str:
             f"<tbody>{''.join(rows)}</tbody></table>") if rows else ""
 
 
+USUAL_SOURCES = {"CLINICAL_DATABASE": "NCBI ClinVar", "CLINGEN_GENE_DISEASE_VALIDITY": "ClinGen Gene-Disease Validity",
+                 "DISEASE_PHENOTYPE_ASSOCIATION": "HPO disease annotations"}
+
+
 def _data_sources_html(versions: dict) -> str:
     """Name and version of each data source in one line; the table with checks and tools is in the analytical report."""
     named = []
@@ -1769,7 +1773,12 @@ def _data_sources_html(versions: dict) -> str:
         if capability not in {"TOOLCHAIN", "WORKFLOW"}:
             item = item if isinstance(item, dict) else {"version": item}
             named.append(" ".join(str(x) for x in (item.get("name") or _humanize(capability), item.get("version")) if x))
-    return f"<p><strong>Data sources:</strong> <span>{html.escape('; '.join(dict.fromkeys(named)))}</span></p>" if named else ""
+    if not named:
+        return ""
+    # A physician must see that a database was not asked: "not in ClinVar" and "ClinVar was not there" look the same otherwise.
+    missing = [name for kind, name in USUAL_SOURCES.items() if kind not in versions]
+    return (f"<p><strong>Data sources:</strong> <span>{html.escape('; '.join(dict.fromkeys(named)))}</span></p>"
+            + (f"<p><strong>Not used in this analysis:</strong> <span>{html.escape(', '.join(missing))}</span></p>" if missing else ""))
 
 
 def _criterion_row(criterion: dict, applied_ids: set[str]) -> str:

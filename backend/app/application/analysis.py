@@ -180,6 +180,8 @@ def create_analysis(
         id=uuid4(),
         case_id=case_id,
         parent_analysis_id=None,
+        # Counted within the case, also after a reanalysis: a third analysis was called "v1" again.
+        analysis_version=1 + (db.scalar(select(func.max(Analysis.analysis_version)).where(Analysis.case_id == case_id)) or 0),
         assay_id=assay_id,
         analysis_type=analysis_type,
         workflow_id=workflow_id,

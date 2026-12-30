@@ -189,7 +189,7 @@ export default function QualityPage() {
         <p>{gaps.panels.length ? gaps.panels.map(p => `${p.name} v${p.version}`).join(", ") : t("quality.noPanel")} · {gaps.genes_with_coverage}/{gaps.genes_in_scope} {t("quality.genesWithCoverage")}</p>
         {gaps.below_threshold.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("triage.col.gene")}</th><th>% ≥ {t("quality.minDepth")}</th><th>{t("quality.meanDepth")}</th></tr></thead>
           <tbody>{gaps.below_threshold.map(g => <tr key={g.gene}><td><strong>{g.gene}</strong></td><td>{g.pct_bases_at_min_depth.toFixed(1)}% (≥{g.min_depth}x)</td><td>{g.mean_depth ?? "—"}</td></tr>)}</tbody></table></div> : gaps.genes_with_coverage === 0 ? <p><span className="badge active">{t("quality.noCoverageYet")}</span></p> : <p><span className="badge success">{t("quality.noGaps")}</span></p>}
-        {gaps.not_reported.length > 0 && <p><strong>{t("quality.notReported")}:</strong> {gaps.not_reported.join(", ")}</p>}
+        {gaps.not_reported.length > 0 && <details open={gaps.not_reported.length <= 40}><summary><strong>{t("quality.notReported")}</strong> ({gaps.not_reported.length})</summary><p>{gaps.not_reported.join(", ")}</p></details>}
         <small>{t("quality.reportNote")}</small>
       </section>}
     </section>

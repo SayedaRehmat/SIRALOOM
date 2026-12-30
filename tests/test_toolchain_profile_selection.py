@@ -59,6 +59,9 @@ def _create_analysis_with_fake_db(monkeypatch, requested_profile):
     specimen = SimpleNamespace(id=specimen_id, case_id=case_id, metadata_json={"vcf_sample_name": "SAMPLE"})
 
     class FakeDB:
+        def scalar(self, _query):
+            return None      # the first analysis of the case
+
         def get(self, model, _identifier):
             return artifact if model is Artifact else specimen if model is Specimen else None
 

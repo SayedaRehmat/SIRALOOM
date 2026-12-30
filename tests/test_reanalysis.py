@@ -78,7 +78,7 @@ def test_manual_reanalysis_is_idempotent_and_consumes_one_quota_unit(
             id=parent_id, case_id=case_id, parent_analysis_id=None, assay_id=None,
             analysis_type="VARIANT_INTERPRETATION", workflow_id="variant-v1",
             workflow_version="2.1", status="SUCCEEDED", queue_task_id=None,
-            reference_build="GRCh38", configuration={}, started_at=None,
+            reference_build="GRCh38", configuration={"capacity_preflight": {"status": "READY"}}, started_at=None,
             completed_at=None, created_by=user_id, analysis_version=1,
             toolchain_profile_id=profile_id,
             toolchain_bcftools_version=bcftools_version,
@@ -200,6 +200,7 @@ def test_manual_reanalysis_is_idempotent_and_consumes_one_quota_unit(
         db.commit()
         again, _ = create_reanalysis(db, parent=parent, trigger_type="MANUAL", requested_by=user_id, reason="With the new data release.")
         assert again.id != retry.id and again.analysis_version == 3 and again.status == "CREATED"
+        assert "capacity_preflight" not in again.configuration, "the free disk space of the first analysis is not that of today"
 
 
 def test_reanalysis_trigger_dependency_contract():

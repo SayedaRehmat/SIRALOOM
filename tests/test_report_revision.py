@@ -54,3 +54,21 @@ def test_a_physician_reads_the_class_in_words():
     assert _classes_in_words(page) == ("<strong>Likely pathogenic</strong><h2>ASXL1 — Variant of uncertain significance (VUS)</h2><td>MET</td>"
                                        "<p>A text about PATHOGENIC changes</p><td>Benign</td>")
     assert _unbroken("NM_015338.6:c.1210C>T") == "<bdi dir='ltr'>NM_015338.6:<span style='white-space:nowrap'>c.1210C&gt;T</span></bdi>"
+
+
+def test_a_source_that_is_missing_now_the_criteria_and_the_findings_are_named():
+    """Pilot validation: ClinVar had been switched off by mistake, and the new report said that nothing had changed."""
+    from backend.app.reporting.arabic import PATTERNS
+    from backend.app.reporting.revision import describe_other_changes
+    from backend.app.reporting.service import _data_sources_html
+
+    before = {"findings": [{**_finding("a", "VUS"), "acmg_applied_criteria": ["PS2", "PM2"]}], "phenotype_context": [{"hpo_id": "HP:1", "label": "Seizure"}],
+              "resource_versions": {"CLINICAL_DATABASE": {"name": "NCBI ClinVar VCV XML", "version": "2026-12"}, "TOOLCHAIN": {"name": "t", "version": "1"}}}
+    after = {"findings": [{**_finding("a", "VUS"), "acmg_applied_criteria": ["PM6", "PM2"]}], "phenotype_context": [{"hpo_id": "HP:2", "label": "Hypotonia"}],
+             "resource_versions": {"POPULATION_SECONDARY": {"name": "Own population frequencies", "version": "2026-12-30"}, "TOOLCHAIN": {"name": "t", "version": "2"}}}
+    changes = describe_other_changes(before, after)
+    assert changes == ["NCBI ClinVar VCV XML: not used any more (before: 2026-12)", "Own population frequencies: used now, not before (2026-12-30)",
+                       "ASXL1 NM_1:c.1A>G: criteria PM2, PM6 (before: PM2, PS2)", "Clinical findings added: Hypotonia", "Clinical findings removed: Seizure"]
+    assert all(any(p.match(c) for p, _ in PATTERNS) for c in changes)
+    assert "Not used in this analysis:</strong> <span>NCBI ClinVar," in _data_sources_html(after["resource_versions"])
+    assert "Not used" not in _data_sources_html({"CLINICAL_DATABASE": {"name": "c"}, "CLINGEN_GENE_DISEASE_VALIDITY": {"name": "v"}, "DISEASE_PHENOTYPE_ASSOCIATION": {"name": "h"}})
