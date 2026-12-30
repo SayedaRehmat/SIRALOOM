@@ -47,6 +47,18 @@ def hgvs(call: CnvCall) -> str:
     return f"{REFSEQ[call.chromosome]}.{REFSEQ_38[call.chromosome]}:g.{call.start}_{call.end}{'del' if call.kind == points.LOSS else 'dup'}"
 
 
+def iscn_of(call: CnvCall) -> str | None:
+    """The ISCN 2020 name of the change, for example `arr[GRCh38] 7q11.23(72,726,578_74,139,390)x1`.
+
+    A cytogenetic laboratory reports in ISCN, as ACMG's 2021 microarray standard requires (Shao 2021, PMID 34131312). The
+    name needs the band file of the build, which the laboratory installs: without it SIRALOOM writes no band.
+    """
+    from backend.app.domain import iscn
+
+    copies = call.copy_number if call.copy_number is not None else (1 if call.kind == points.LOSS else 3)
+    return iscn.array_name(iscn.installed_bands(), chromosome=call.chromosome, start=call.start, end=call.end, copies=copies)
+
+
 def display_name(found: Evaluation) -> str | None:
     """What a person calls the change: the known region, else the gene that matters most and how many more."""
     strongest = max((p for p in found.proposals if p.code.startswith("2") and p.points > 0), key=lambda p: p.points, default=None)
@@ -213,7 +225,7 @@ def _variant_ids(db, build: str, calls: dict[str, CnvCall]) -> dict[str, UUID]:
     now = datetime.now(timezone.utc)
     rows = [{"id": stable_variant_uuid(key), "genome_build": build, "chromosome": call.chromosome, "position": call.start, "end_position": call.end,
              "reference": "N", "alternate": call.alternate, "variant_class": "CNV", "normalization_status": "NORMALIZED", "canonical_key": key,
-             "identifiers": {"hgvs_g": hgvs(call)}, "created_at": now} for key, call in calls.items() if key not in ids]
+             "identifiers": {"hgvs_g": hgvs(call), **({"iscn": name} if (name := iscn_of(call)) else {})}, "created_at": now} for key, call in calls.items() if key not in ids]
     if rows and db.get_bind().dialect.name == "postgresql":
         from sqlalchemy.dialects.postgresql import insert
 

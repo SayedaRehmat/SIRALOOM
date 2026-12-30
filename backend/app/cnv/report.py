@@ -20,7 +20,8 @@ def facts(db, analysis_id: UUID, variant, normalized: dict) -> dict:
     score = points.score(kind, [(e["code"], e["points"]) for e in entries])
     return {
         "kind": kind, "end": variant.end_position, "length": variant.end_position - variant.position + 1, "copy_number": cnv.get("copy_number"),
-        "hgvs_g": (normalized.get("hgvs") or {}).get("g"), "start_uncertainty": cnv.get("start_uncertainty"), "end_uncertainty": cnv.get("end_uncertainty"),
+        "hgvs_g": (normalized.get("hgvs") or {}).get("g"), "iscn": (getattr(variant, "identifiers", None) or {}).get("iscn"),
+        "start_uncertainty": cnv.get("start_uncertainty"), "end_uncertainty": cnv.get("end_uncertainty"),
         "genes": [{k: g.get(k) for k in ("gene", "transcript", "contained", "exons", "exon_count", "haploinsufficiency", "triplosensitivity")}
                   for g in cnv.get("genes") or []],
         "regions": [{k: r.get(k) for k in ("name", "identifier", "covered")} for r in cnv.get("regions") or []],
@@ -80,7 +81,8 @@ def finding_html(finding: dict, *, title: str, zygosity: str, conditions: str, i
         f"<section class='finding'><h2>{title}</h2>"
         f"<p><strong>Kind of change:</strong> {'Copy-number loss' if cnv['kind'] == points.LOSS else 'Copy-number gain'}{copies}<br>"
         f"<strong>Zygosity:</strong> {zygosity}<br><strong>Associated condition:</strong> {conditions}</p>{interpretation_html}"
-        f"<p><strong>Genomic:</strong> {e(place_text(finding))}<br><strong>HGVS g.:</strong> {e(cnv.get('hgvs_g') or '-')}</p>"
+        f"<p><strong>Genomic:</strong> {e(place_text(finding))}<br><strong>HGVS g.:</strong> {e(cnv.get('hgvs_g') or '-')}"
+        + (f"<br><strong>ISCN:</strong> {e(cnv['iscn'])}" if cnv.get("iscn") else "") + "</p>"
         f"<p><strong>Protein-coding genes:</strong> {e(_genes(cnv))}</p>"
         f"<p><strong>Population frequency:</strong> {e(_population(cnv))}</p>"
         f"<p><strong>Reportability:</strong> {e(humanize((finding.get('reportability') or {}).get('disposition') or 'NOT_DETERMINED'))}</p>"

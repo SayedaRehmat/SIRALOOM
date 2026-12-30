@@ -287,3 +287,64 @@ def _meaning(first: str, share: float, mixed: bool, other: str, sex: str) -> tup
     if first in {"46,XX", "46,XY"}:
         return (["Cells with XX and cells with XY were found together. Possible are mixed samples, a transplant of bone marrow, or two cell lines from birth (chimerism)"], UNCERTAIN, SEX_CHROMOSOMES)
     return ([f"More than one extra sex chromosome{part}. This is rare; the patient should see a clinical geneticist"], LIKELY if mixed else PATHOGENIC, SEX_CHROMOSOMES)
+
+def iscn_name(counts: Counts, findings: list[Finding], *, smallest_share: float | None = None) -> str | None:
+    """The whole result as one ISCN 2020 karyotype, for example `47,XY,+21` or `mos 47,XX,+21[25]/46,XX[75]`.
+
+    ACMG's 2021 technical standard for chromosomal microarray analysis (Shao 2021, PMID 34131312) requires the result to be
+    reported in ISCN, and a clinical geneticist reads this name before anything else. A whole chromosome needs no band file.
+    Written from the copies SIRALOOM read: where the result is a mixture of cell lines, the share stands where ISCN writes the
+    number of counted cells, and the report says that it is a share and not a count.
+    """
+    from backend.app.domain import iscn
+
+    if not counts.sex_chromosomes:
+        return None
+    if "X" in counts.copies:
+        x, y = _sex_copies(counts)
+        x_copies, y_copies = int(round(x)), int(round(y))
+    elif counts.lines:
+        from backend.app.chromosomes.results import KARYOTYPES
+
+        typed = KARYOTYPES.get(counts.lines[0][0])
+        if typed is None:
+            return None
+        x_copies, y_copies = typed
+    else:
+        return None
+    changes: dict[str, int] = {}
+    share = 0.0
+    for finding in findings:
+        name = finding.place
+        if name in ("X", "Y", XY):
+            continue
+        copies = counts.stated.get(name, (None, None))[0]
+        if copies is None:
+            value = counts.copies.get(name)
+            if value is None:
+                continue
+            copies = int(round(value))
+        if copies != 2:
+            changes[name] = copies
+            given = counts.stated.get(name)
+            if given:
+                share = max(share, given[1])
+            else:
+                value = counts.copies.get(name, 2.0)
+                distance = abs(value - 2)
+                if copies != 2:
+                    share = max(share, min(1.0, distance / abs(copies - 2)))
+    if len(counts.lines) > 1:
+        # Several lines of sex chromosomes were typed in. ISCN writes them as they were counted; with an autosome change on
+        # top of them SIRALOOM does not guess which line carries it, and writes no name.
+        if changes:
+            return None
+        return iscn.mosaic([(name, share * 100) for name, share in counts.lines])
+    if not changes:
+        return iscn.karyotype(x_copies=x_copies, y_copies=y_copies)
+    changed = iscn.karyotype(x_copies=x_copies, y_copies=y_copies, autosome_changes=changes)
+    whole = iscn.karyotype(x_copies=x_copies, y_copies=y_copies)
+    near = WHOLE if smallest_share is None else WHOLE
+    if share >= 1 - near or not counts.shows_mosaic:
+        return changed
+    return iscn.mosaic([(changed, share * 100), (whole, (1 - share) * 100)])

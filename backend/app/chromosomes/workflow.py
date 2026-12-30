@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from backend.app.chromosomes.interpret import LENGTHS, SMALL_SHARE, interpret
+from backend.app.chromosomes.interpret import LENGTHS, SMALL_SHARE, interpret, iscn_name
 from backend.app.chromosomes.results import parse
 from backend.app.domain.laboratory_policy import CHROMOSOME_NUMBER_INTERPRETATION, active_policy
 from backend.app.infrastructure.db.models import Artifact
@@ -51,7 +51,7 @@ def _compute(run: lane.Lane) -> None:
     known_changes.store(db, analysis, KIND, (known_changes.KnownChange(
         f.gene, (f.place, 1, LENGTHS[f.place]), f.symbol, f.name, "NOT_DETERMINED", f.measured, f.proposed, f.basis, f.source) for f in findings), method=counts.source)
     run.finish({
-        "normalize": {"partition_count": 1 if findings else 0, "record_count": len(findings), "source": counts.source, "chromosome_result": counts.as_dict()},
+        "normalize": {"partition_count": 1 if findings else 0, "record_count": len(findings), "source": counts.source, "chromosome_result": counts.as_dict(), "iscn": iscn_name(counts, findings, smallest_share=share)},
         "annotate": {"references": sorted({s.source for s in statements if s.source})},
         "population": {"not_used": True},
         "build_evidence": {"candidates": {"CANDIDATE": len(findings)}},

@@ -106,6 +106,11 @@ class Settings(BaseSettings):
     gnomad_dataset_id: str = "gnomad_r4"
     gnomad_graphql_delay_seconds: float = 0.0
 
+    # The cytogenetic band file of GRCh38 (`cytoBand.txt` or `cytoBand.txt.gz`), which the laboratory installs. With it,
+    # SIRALOOM writes the ISCN 2020 name of a copy number and of a rearrangement beside the HGVS name. Without it, it writes
+    # no band and no `arr` name: a band cannot be guessed.
+    cytogenetic_bands_file: str | None = None
+
     reference_fasta: str | None = None
     reference_fai: str | None = None
     reference_remote_enabled: bool = False

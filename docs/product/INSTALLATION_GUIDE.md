@@ -301,3 +301,11 @@ WantedBy=default.target
 storage that all nodes share, set `SIRALOOM_CLUSTER_ADDRESS=<private address of the main server>` in `.env`, restart, and
 submit extra workers with `sbatch --cpus-per-task=32 --mem=64G --wrap "./siraloomctl worker"`. The database and queue are
 then reachable from the cluster network with a password but without encryption: use a private network only.
+
+## Cytogenetic band file (optional)
+
+`CYTOGENETIC_BANDS_FILE` points at the `cytoBand.txt` or `cytoBand.txt.gz` of GRCh38. With it SIRALOOM writes the **ISCN 2020**
+name of a copy number and of a rearrangement beside the HGVS name, for example `arr[GRCh38] 7q11.23(72,726,578_74,139,390)x1`
+and `t(9;22)(q34.1;q11.23)`. ACMG's 2021 technical standard for chromosomal microarray analysis (Shao 2021, PMID 34131312)
+requires a report to use ISCN. Without the file SIRALOOM writes no band and no `arr` name: a band cannot be guessed. A result
+about the **number of chromosomes** carries its ISCN karyotype (`47,XY,+21`, `mos 47,XX,+21[25]/46,XX[75]`) with no extra file.

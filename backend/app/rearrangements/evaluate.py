@@ -54,9 +54,22 @@ class Result:
 
     def as_dict(self) -> dict:
         c, p = self.call, self.population
-        return {"symbol": c.symbol, "chromosome": c.chromosome, "position": c.position, "name": c.name, "kind": c.kind, "genotype": c.genotype, "both_junctions": c.both_junctions,
+        return {"symbol": c.symbol, "chromosome": c.chromosome, "position": c.position, "name": c.name, "kind": c.kind,
+                **({"iscn": iscn} if (iscn := iscn_of(c)) else {}), "genotype": c.genotype, "both_junctions": c.both_junctions,
                 "length": c.length, "genes": [vars(g) for g in self.genes], "reason": self.reason, "text": self.text,
                 "population": p and {"identifier": p.identifier, "frequency": p.frequency, "count": p.count, "number": p.number}}
+
+
+def iscn_of(call: Rearrangement) -> str | None:
+    """`t(9;22)(q34.1;q11.23)` or `inv(3)(p21.1q27.1)`: the name a cytogenetic laboratory writes (ISCN 2020, chapters 8-9).
+
+    Needs the band file of the build, which the laboratory installs; without it SIRALOOM writes no band.
+    """
+    from backend.app.domain import iscn
+
+    return iscn.rearrangement_name(iscn.installed_bands(), kind=call.kind, chromosome=call.chromosome, position=call.position,
+                                   other_chromosome=getattr(call, "other_chromosome", None),
+                                   other_position=getattr(call, "other_position", None))
 
 
 def _place(gene: Gene, position: int) -> str:
