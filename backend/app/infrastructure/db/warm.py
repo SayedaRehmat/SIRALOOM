@@ -29,6 +29,7 @@ READS = (
     f"SELECT sum(octet_length(availability)) FROM population_observations {_MINE}",
     f"SELECT sum(octet_length(payload::text)) FROM evidence {_MINE}",
     f"SELECT sum(octet_length(automated_assessment::text)) FROM acmg_assessments {_MINE}",
+    f"SELECT count(criterion) FROM acmg_assessments {_MINE}",       # answered from another index than the line before
     f"SELECT sum(octet_length(metadata::text)) FROM segregation_observations {_MINE}",
     "SELECT sum(octet_length(canonical_key)) FROM variants WHERE id = ANY(:ids) AND CAST(:a AS uuid) IS NOT NULL",
     # How many other cases of the laboratory have the variant.
