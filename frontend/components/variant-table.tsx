@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
+import { scrollToPart } from "../lib/scroll-to";
 
 type Row = Record<string, string | number | null | unknown>;
 
@@ -63,7 +64,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   const short = (value: unknown) => { const v = String(value ?? ""); return v.length > 8 ? `${v.slice(0, 6)}…(${v.length})` : v; };
 
   // The details stand below a list of fifty rows: without this a click looked as if nothing had happened.
-  const show = (id: string) => { onSelect(id, visible.find((r) => String(r.variant_id) === id)); document.getElementById("evidence")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const show = (id: string) => { onSelect(id, visible.find((r) => String(r.variant_id) === id)); scrollToPart(document.getElementById("evidence")); };
 
   return (
     <section id="variants" className="panel variants-panel">

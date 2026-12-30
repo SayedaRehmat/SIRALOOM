@@ -66,6 +66,8 @@ export const ENUM_AR: Record<string, string> = {
   SAMPLE_GENETIC_SEX_CHECK: "فحص الجنس الوراثي للعينة", TRIO_MENDELIAN_ERROR_RATE: "معدل مخالفة الوراثة المندلية في الثلاثي", ALLELE_BALANCE_CONTAMINATION_SCREEN: "فحص التلوث من توازن الأليلات",
   GENOTYPE_FINGERPRINT_MATCH: "مطابقة البصمة الجينية", RUNS_OF_HOMOZYGOSITY: "مقاطع متماثلة الزيجوت", MIDDLE_EASTERN: "الشرق الأوسط",
   // Classification and evidence
+  // fields of an expert-panel rule
+  COMPARISON: "المقارنة", MAX_ALLELE_FREQUENCY: "أعلى تكرار للأليل", MINIMUM_ALLELE_FREQUENCY: "أدنى تكرار للأليل", MINIMUM_ALLELE_NUMBER: "أقل عدد من الأليلات المرصودة", POPULATION_CODES: "رموز المجموعات السكانية", POPULATION_LEVEL: "مستوى التكرار السكاني", STRENGTH: "القوة", PREDICTOR: "المتنبئ", MINIMUM_SCORE: "أدنى درجة", MAXIMUM_SCORE: "أعلى درجة", MINIMUM_OBSERVATIONS: "أقل عدد من المشاهدات", INHERITANCE: "نمط الوراثة", LOF_MECHANISM_ESTABLISHED: "فقدان الوظيفة آلية مثبتة للمرض", ALLOWED_CONSEQUENCES: "التأثيرات المسموحة", CALIBRATION_ID: "معرّف المعايرة", MODEL_VERSION: "إصدار النموذج", VALIDATION_DATASET: "بيانات التحقق", CALIBRATION_REFERENCE: "مرجع المعايرة",
   // the words ClinVar uses for its total class
   "PATHOGENIC/LIKELY_PATHOGENIC": "ممرض/مرجح الإمراض", "BENIGN/LIKELY_BENIGN": "حميد/مرجح الحميدية",
   CONFLICTING_CLASSIFICATIONS_OF_PATHOGENICITY: "تصنيفات متعارضة", UNCERTAIN_SIGNIFICANCE: "متغير غير محدد الأهمية",

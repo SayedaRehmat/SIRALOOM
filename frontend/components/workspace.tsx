@@ -1625,7 +1625,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
 
       {show("variants") && <VariantTable fetchPage={fetchVariantPage}
         refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
-        selectedId={selectedVariantId} onSelect={(id, row) => { setSelectedVariantId(id); setSelectedRow(row ?? null); }}
+        selectedId={selectedVariantId} onSelect={(id, row) => { setSelectedVariantId(id); setSelectedRow(row ?? null); if (!id) { setVariantDetail(null); setReview(null); } }}
         onDownload={(format) => { if (!analysisId) return; setMessage(t("workspace.fileBeingMade")); void downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`).then((saved) => { if (saved) setMessage(""); }); }} />}
 
       {show("variants") && <section className="detail-grid">

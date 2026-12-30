@@ -90,7 +90,7 @@ function CriterionForm({ spec, code, onSaved }: { spec: Detail; code: string; on
         {(entry.specification_text ?? []).map((item, i) => <blockquote key={i}>{item.strength ? `${item.strength}: ` : ""}{item.text}</blockquote>)}
         {entry.instructionsToUse && <blockquote>{entry.instructionsToUse}</blockquote>}
       </div>
-      {existing && <p className="form-hint">{t("specs.configured")}: {new Date(existing.configured_at).toLocaleString(uiLocale())}{existing.laboratory_defined_parameters.length ? ` · ${t("specs.laboratoryDefined")}: ${existing.laboratory_defined_parameters.join(", ")}` : ""}</p>}
+      {existing && <p className="form-hint">{t("specs.configured")}: {new Date(existing.configured_at).toLocaleString(uiLocale())}{existing.laboratory_defined_parameters.length ? ` · ${t("specs.laboratoryDefined")}: ${existing.laboratory_defined_parameters.map(prettyLabel).join(", ")}` : ""}</p>}
       {params.map(p => (
         <fieldset key={p}>
           {p === "intervals" ? <IntervalFields value={values[p] ?? ""} onChange={raw => setValues({ ...values, [p]: raw })} />
@@ -153,7 +153,7 @@ export default function SpecificationsPage() {
       <ExpertPanels onChanged={() => { setChanges(n => n + 1); void load(); }} />
       <section className="panel">
       <h2>{t("specs.allTitle")}</h2>
-      <form className="spec-filter" onSubmit={e => { e.preventDefault(); load().catch(err => setMessage(String(err))); }}>
+      <form className="spec-filter" onSubmit={e => { e.preventDefault(); setSelected(null); load().catch(err => setMessage(String(err))); }}>
         <label>{t("specs.gene")}<input value={gene} onChange={e => setGene(e.target.value)} placeholder="PAH" /></label>
         <button className="button">{t("specs.filter")}</button>
       </form>

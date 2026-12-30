@@ -8,6 +8,7 @@ import { getAccessToken } from "../../../../lib/auth-client";
 import { apiJson } from "../../../../lib/api-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { scrollToPart } from "../../../../lib/scroll-to";
 import { OpenReads } from "../../../../components/open-reads";
 import { ReadSupport, type Support } from "../../../../components/read-support";
 import { DiagnosisCandidates } from "../../../../components/diagnosis-candidates";
@@ -56,7 +57,7 @@ export default function TriagePage() {
       setResult(body); if (!keepMessage) setShown(50);
       setAsked(panel.toUpperCase().split(/[\s,;]+/).filter(Boolean));
       // The list stands below the ranking: without this the button seemed to do nothing.
-      if (event) window.setTimeout(() => results.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+      if (event) window.setTimeout(() => scrollToPart(results.current), 60);
     } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }
     finally { setBusy(false); }
   };

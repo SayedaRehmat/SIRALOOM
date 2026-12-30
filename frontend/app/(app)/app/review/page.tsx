@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { scrollToPart } from "../../../../lib/scroll-to";
 import { isWorkspaceAnalysisReady } from "../../../../lib/workspace-context.mjs";
 import { phenotypeContextView } from "../../../../lib/phenotype-context.mjs";
 import { latestQualityAssessment, qualityMetricsFromObservations } from "../../../../lib/quality-review.mjs";
@@ -116,7 +117,7 @@ export default function ReviewQueuePage(){
  const { t, say } = useLanguage();
  const [step,showStep]=useState<Step|"all">("patient"); const setStep=(x:Step|"all")=>{showStep(x);try{sessionStorage.setItem("review-step",x)}catch{}};
  useEffect(()=>{try{const x=sessionStorage.getItem("review-step") as Step|"all"|null;if(x&&["all",...STEPS].includes(x))showStep(x==="decision"?"evidence":x)}catch{}},[]);
- const goTo=(x:Step)=>{setStep(x);document.querySelector(".review-steps")?.scrollIntoView({block:"start"})};
+ const goTo=(x:Step)=>{setStep(x);scrollToPart(document.querySelector(".review-steps"))};
  const phenotypeStateLabel=(state:string)=>({PRESENT:t("review.present"),ABSENT:t("review.stateAbsent"),EXCLUDED:t("review.stateExcluded"),UNKNOWN:t("review.stateUnknown"),NOT_ASSESSED:t("review.stateNotAssessed")} as Record<string,string>)[state]??state;
  const [analysisId,setAnalysisId]=useState(""); const [queue,setQueue]=useState<QueueItem[]>([]); const [queueOffset,setQueueOffset]=useState(0); const [queueTotal,setQueueTotal]=useState(0); const [selected,setSelected]=useState<QueueItem|null>(null); const [review,setReview]=useState<Bundle|null>(null);
  const [loadedAnalysisId,setLoadedAnalysisId]=useState(""); const analysisIdRef=useRef(analysisId); const selectedVariantRef=useRef(selected?.variant_id??""); const queueRequest=useRef(0); const detailRequest=useRef(0); const governanceRequest=useRef(0); const familyRequest=useRef(0); analysisIdRef.current=analysisId; selectedVariantRef.current=selected?.variant_id??"";

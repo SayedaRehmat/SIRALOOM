@@ -43,7 +43,7 @@ export default function AssaysPage() {
     event.preventDefault(); setMessage("");
     // An empty limit was read as 0, which every sample passes.
     const bad = rules.find(r => r.metric.trim() && (r.direction === "RANGE" ? [r.minimum, r.maximum] : [r.threshold]).some(v => !v.trim() || !Number.isFinite(Number(v))));
-    if (bad) { setMessage(t("assays.numberNeeded").replace("{metric}", bad.metric.trim())); return; }
+    if (bad) { setMessage(t("assays.numberNeeded").replace("{metric}", qcMetricName(bad.metric.trim(), t))); return; }
     setBusy(true);
     try {
       const payload = rules.filter(r => r.metric.trim()).map(r => r.direction === "RANGE"
