@@ -1,5 +1,7 @@
 "use client";
 
+import { FarNotice } from "./far-notice";
+import { SlowNotice } from "./slow-notice";
 import { useSessionSecurity } from "./signing-password";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -155,7 +157,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="app-content">
-        <div key={workspaceIdentityKey(authUid)}><LicenseNotice active={backendSession === "ACTIVE"} /><CaseBar />{children}</div>
+        <div key={workspaceIdentityKey(authUid)}><SlowNotice /><FarNotice /><LicenseNotice active={backendSession === "ACTIVE"} /><CaseBar />{children}</div>
       </main>
     </div>
   );

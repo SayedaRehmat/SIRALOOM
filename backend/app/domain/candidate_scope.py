@@ -369,6 +369,10 @@ def compute_candidate_scope(db, analysis, *, refresh: bool = False) -> Candidate
     if not refresh:
         if kept.get("key") == key and "variant_ids" in kept:
             ids = kept["variant_ids"]
+            if ids is not None:
+                from backend.app.infrastructure.db.warm import bring_into_memory
+
+                bring_into_memory(db, getattr(analysis, "id", None), ids)
             return CandidateScope(mode, threshold, None if ids is None else frozenset(UUID(i) for i in ids), *kept["counts"])
     scope = _select_candidates(db, analysis, mode, threshold, panel)
     if refresh:
@@ -387,7 +391,7 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
     """Stream the analysis' annotations and population data; never loads every payload at once."""
     from sqlalchemy import case, select
 
-    from backend.app.infrastructure.db.bulk import chunks
+    from backend.app.infrastructure.db.bulk import chunks, read_to_the_end
     from backend.app.infrastructure.db.models import Annotation, PopulationObservation
     from backend.app.infrastructure.db.probe import variant_rows
 
@@ -396,6 +400,7 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
     _quarantined: set[UUID] = set()
     waiting: dict[UUID, str | None] = {}
     common = consequence = outside_panel = no_call = 0
+    read_to_the_end(db)
     stream = db.execute(
         # The full annotation is opened only for rows written before scope_facts existed.
         select(

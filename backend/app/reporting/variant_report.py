@@ -6,7 +6,7 @@ import json
 from collections import OrderedDict
 from collections.abc import Iterator
 from uuid import UUID
-from backend.app.infrastructure.db.bulk import rows_by_ids, variant_sort_key
+from backend.app.infrastructure.db.bulk import Among, rows_by_ids, variant_sort_key
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -37,7 +37,7 @@ CSV_COLUMNS = [
 
 def _only(column, variant_ids: set[UUID] | None) -> tuple:
     """Extra WHERE clause restricting a query to a page of variants (none for the full report)."""
-    return () if variant_ids is None else (column.in_(list(variant_ids)),)
+    return () if variant_ids is None else (Among(column, variant_ids),)
 
 
 def _variant_genes(normalized: dict) -> set[str]:

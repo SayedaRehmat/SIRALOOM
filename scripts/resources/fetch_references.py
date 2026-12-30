@@ -12,6 +12,7 @@ import datetime
 import hashlib
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -61,8 +62,18 @@ def _open(url: str, headers: dict[str, str] | None = None, method: str = "GET"):
     return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "siraloom-reference-data", **(headers or {})}, method=method), timeout=90)
 
 
+def _pause(attempt: int) -> float:
+    """Longer each time, and different for each connection: refused together, they must not come back together."""
+    return min(60, 3 * 2 ** attempt) * random.uniform(0.4, 1.4)  # noqa: S311 - no secret
+
+
+def _connections(url: str) -> int:
+    """Publishers limit the speed of each connection; NCBI answers 503 when one address opens many."""
+    return 3 if ".ncbi.nlm.nih.gov/" in url else 16
+
+
 def _range(url: str, target: Path, start: int, end: int) -> None:
-    for attempt in range(8):
+    for attempt in range(12):
         try:
             with _open(url, {"Range": f"bytes={start}-{end}"}) as answer, target.open("r+b") as out:
                 if answer.status != 206:
@@ -77,10 +88,11 @@ def _range(url: str, target: Path, start: int, end: int) -> None:
                     left -= len(block)
             return
         except OSError as error:
-            if attempt == 7:
+            if attempt == 11:
                 raise
-            say(f"  {target.name}: {error}; trying again")
-            time.sleep(min(60, 3 * 2 ** attempt))
+            if attempt >= 3:                       # a short refusal is normal and needs no line for each connection
+                say(f"  {target.name}: {error}; trying again")
+            time.sleep(_pause(attempt))
 
 
 def download(url: str, target: Path, *, md5: str | None = None) -> Path:
@@ -106,7 +118,7 @@ def download(url: str, target: Path, *, md5: str | None = None) -> Path:
                 if attempt == 7:
                     raise
                 say(f"  {target.name}: {error}; trying again")
-                time.sleep(min(60, 3 * 2 ** attempt))
+                time.sleep(_pause(attempt))
     else:
         done = set(json.loads(done_file.read_text())["done"]) if done_file.is_file() and partial.is_file() and json.loads(done_file.read_text())["size"] == size else set()
         if not done:
@@ -124,7 +136,7 @@ def download(url: str, target: Path, *, md5: str | None = None) -> Path:
                     told = time.time()
                     say(f"  {target.name}: {100 * len(done) * PART // size} %")
 
-        with cf.ThreadPoolExecutor(16) as pool:   # publishers limit each connection, and some refuse many
+        with cf.ThreadPoolExecutor(_connections(url)) as pool:
             for future in [pool.submit(one, s) for s in starts if s not in done]:
                 future.result()
     if md5 and _digest(partial, "md5") != md5:

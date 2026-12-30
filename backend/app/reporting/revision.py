@@ -49,7 +49,18 @@ def describe_changes(before: dict | None, after: dict | None) -> list[str]:
 
 _DETAILS = {"full_name": "name", "date_of_birth": "date of birth", "sex": "sex", "medical_record_number": "medical record number",
             "ordering_clinician": "ordering clinician", "ordering_institution": "ordering institution", "requisition_id": "requisition number"}
-_SOURCES = {"CLINICAL_DATABASE", "POPULATION", "ANNOTATION_ENGINE", "ACMG_RULE_SPECIFICATION", "GENE_DISEASE"}
+_NOT_SOURCES = {"TOOLCHAIN", "WORKFLOW"}
+
+
+def _criteria(content: dict) -> dict[str, tuple[str, str]]:
+    """Reported variant: its name and the criteria that counted."""
+    names = _reported(content)
+    return {key: (names[key]["name"], ", ".join(sorted(str(c) for c in f.get("acmg_applied_criteria") or [])) or "none")
+            for f in content.get("findings") or [] if (key := str(f.get("canonical_key") or f.get("variant_id"))) in names}
+
+
+def _findings_of_the_patient(content: dict) -> dict[str, str]:
+    return {str(r.get("hpo_id")): str(r.get("label") or r.get("hpo_id")) for r in content.get("phenotype_context") or [] if isinstance(r, dict)}
 
 
 def scope_text(content: dict | None) -> str:
@@ -66,10 +77,23 @@ def describe_other_changes(before: dict | None, after: dict | None) -> list[str]
     if before.get("test_scope") is not None and scope_text(before) != scope_text(after):
         changes.append(f"Genes examined: {scope_text(after)} (before: {scope_text(before)})")
     old_sources, new_sources = before.get("resource_versions") or {}, after.get("resource_versions") or {}
-    for kind in sorted(_SOURCES & set(old_sources) & set(new_sources)):
-        was, now = old_sources[kind].get("version"), new_sources[kind].get("version")
-        if was != now:
-            changes.append(f"{new_sources[kind].get('name')}: version {now} (before: {was})")
+    # A source that is missing now matters more than another version of it: its evidence is no longer in the report.
+    for kind in sorted((set(old_sources) | set(new_sources)) - _NOT_SOURCES) if old_sources and new_sources else ():
+        was, now = old_sources.get(kind) or {}, new_sources.get(kind) or {}
+        if not now:
+            changes.append(f"{was.get('name')}: not used any more (before: {was.get('version')})")
+        elif not was:
+            changes.append(f"{now.get('name')}: used now, not before ({now.get('version')})")
+        elif was.get("version") != now.get("version"):
+            changes.append(f"{now.get('name')}: version {now.get('version')} (before: {was.get('version')})")
+    old_criteria, new_criteria = _criteria(before), _criteria(after)
+    for key in (k for k in new_criteria if k in old_criteria and new_criteria[k][1] != old_criteria[k][1]):
+        changes.append(f"{new_criteria[key][0]}: criteria {new_criteria[key][1]} (before: {old_criteria[key][1]})")
+    if before.get("phenotype_context") is not None and after.get("phenotype_context") is not None:
+        had, has = _findings_of_the_patient(before), _findings_of_the_patient(after)
+        for words, rows in (("Clinical findings added", [has[k] for k in has if k not in had]), ("Clinical findings removed", [had[k] for k in had if k not in has])):
+            if rows:
+                changes.append(f"{words}: {', '.join(rows)}")
     return changes
 
 

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, aliased
 
 from backend.app.auth.authorization import case_read_recipient_user_ids
 from backend.app.domain.evidence import evidence_fingerprint
+from backend.app.domain.case_panels import interpretation_panel
 from backend.app.domain.release_changes import is_comparable
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.models import (
@@ -709,14 +710,17 @@ def create_reanalysis(db: Session, *, parent: Analysis, trigger_type: str, reque
                           .order_by(Analysis.analysis_version.desc()).limit(1))
     if duplicate is not None and _given_up(db, duplicate, change_event_id):
         duplicate = None
-    # A canceled analysis keeps its number, so the next one is counted from the newest analysis of this line.
+    # A canceled analysis keeps its number, so the next one is counted from the newest analysis of the case.
     next_version = 1 + max(parent.analysis_version or 1, db.scalar(select(func.max(Analysis.analysis_version)).where(
-        Analysis.case_id == parent.case_id, Analysis.parent_analysis_id == parent.id)) or 0)
+        Analysis.case_id == parent.case_id)) or 0)
     if duplicate:
         candidate = db.scalar(select(ReanalysisCandidate).where(ReanalysisCandidate.child_analysis_id == duplicate.id)) if change_event_id else None
         return duplicate, candidate
     case = db.get(Case, parent.case_id)
     child_configuration = dict(parent.configuration or {})
+    child_configuration.pop("capacity_preflight", None)      # the free space of that day; it was shown as if measured now
+    if STEP_ORDER[execution_start_step] <= STEP_ORDER["build_evidence"]:      # the variants to interpret are chosen again
+        child_configuration["interpretation_panel"] = interpretation_panel(db, parent.case_id)
     child_configuration["reanalysis"] = {
         "parent_analysis_id": str(parent.id),
         "trigger_type": trigger_type,

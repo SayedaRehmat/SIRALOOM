@@ -72,11 +72,15 @@ def overview(db, organization_id: UUID) -> dict[str, Any]:
 
     found = listing()
     active: dict[str, Any] = {}
-    for row in db.scalars(select(Resource).where(Resource.status == "ACTIVE", (Resource.organization_id == organization_id)
+    stopped: dict[str, str] = {}   # a person stopped using it: "Not installed" would be wrong
+    for row in db.scalars(select(Resource).where(Resource.status.in_(("ACTIVE", "SUPERSEDED")), (Resource.organization_id == organization_id)
                                                  | Resource.organization_id.is_(None)).order_by(Resource.created_at)):
         for source in ds.SOURCES:
             if row.provider in PROVIDER_ALIASES.get(source.key, {source.provider}) and not (row.metadata_json or {}).get("discovery_provider"):
-                active[source.key] = row
+                if row.status == "ACTIVE":
+                    active[source.key] = row
+                else:
+                    stopped[source.key] = row.version
     installs: dict[str, DataSourceInstall] = {}
     for row in db.scalars(select(DataSourceInstall).where(DataSourceInstall.organization_id == organization_id)
                           .order_by(DataSourceInstall.created_at)):
@@ -99,7 +103,7 @@ def overview(db, organization_id: UUID) -> dict[str, Any]:
             "active": {"resource_id": str(row.id), "name": row.name, "version": row.version, "since": row.created_at,
                        "predictors": [p.get("name") for p in ((row.metadata_json or {}).get("execution") or {}).get("toolchain", {}).get("plugins", [])]
                        if source.key == "vep" else None} if row else None,
-            "install": None}
+            "stopped": None if row else stopped.get(source.key), "install": None}
         if install is not None and install.status != "ACTIVE":   # without a row: a person stopped using it
             approval = db.scalar(select(ResourceApproval).where(ResourceApproval.resource_id == install.resource_id,
                                  ResourceApproval.organization_id == organization_id, ResourceApproval.status == "PENDING")

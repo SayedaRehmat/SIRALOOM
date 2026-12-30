@@ -92,6 +92,11 @@ def test_a_file_is_installed_and_used_only_after_the_director_approved(folder, l
     done = setup.decide(lab.db, install_id=install.id, principal=lab.person("lab_director"), approve=True, reason="Reviewed under SOP-1")
     resource = lab.db.get(Resource, install.resource_id)
     assert (done.status, resource.status, resource.version) == ("ACTIVE", "ACTIVE", "2026-12-09")
+    source = lambda: next(s for s in setup.overview(lab.db, install.organization_id)["sources"] if s["key"] == "hpo")  # noqa: E731
+    assert source()["active"]["version"] == "2026-12-09" and source()["stopped"] is None
+    resource.status = "SUPERSEDED"          # the director stopped using it: "Not installed" would be wrong
+    lab.db.commit()
+    assert source()["active"] is None and source()["stopped"] == "2026-12-09"
     assert resource.location != str(folder / "hp.obo") and hashlib.sha256(HPO.encode()).hexdigest() == resource.checksum
 
 

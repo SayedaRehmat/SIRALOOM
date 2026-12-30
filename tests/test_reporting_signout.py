@@ -652,6 +652,17 @@ def test_gvcf_reference_blocks_do_not_stop_a_report():
     assert "4 mitochondrial record(s)" in _excluded_record_disclosure(db, analysis.id)
 
 
+def test_places_where_the_patient_has_no_variant_are_counted_on_the_quality_page():
+    """N337: DeepVariant writes 42,000 places called 0/0 in an exome; the page said that every record was interpreted."""
+    db, _reviewer, analysis, _report = seed_finalizable_report()
+    step = _normalized(db, analysis, {"source_record_count": 104123})
+    step.metadata_json = {**step.metadata_json, "excluded_reference_only_genotype_allele_count": 42403, "record_count": 62208}
+    db.commit()
+    shown = record_disposition(db, analysis.id)
+    assert [(g["code"], g["count"], g["statement_required"]) for g in shown["groups"]] == [("PATIENT_WITHOUT_VARIANT", 42403, False)]
+    assert final_report_eligibility(db, analysis_id=analysis.id) == (True, [])
+
+
 def test_a_signatory_statement_opens_the_report_and_is_printed_in_it():
     db, reviewer, analysis, _report = seed_finalizable_report()
     step = _normalized(db, analysis, {"structural_variant_records": 3, "cnv_variant_records": 2})

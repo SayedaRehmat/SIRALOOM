@@ -348,7 +348,7 @@ def remove_relationship(case_id: UUID, relationship_id: UUID, db: Session=Depend
     if not row or row.case_id!=case_id: raise HTTPException(404,"Pedigree relationship not found")
     before=_relationship(row); db.delete(row)
     AuditService(db).record(event_type="PEDIGREE_RELATIONSHIP_REMOVED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_RELATIONSHIP",subject_id=str(relationship_id),operation="DELETE",before_state=before)
-    create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family relationships for case {case_id} changed; completed analyses may require reanalysis.",metadata={"change_type":"RELATIONSHIP_REMOVED","relationship_id":str(relationship_id)})
+    create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family relationships for case {case.case_identifier} changed; completed analyses may require reanalysis.",metadata={"change_type":"RELATIONSHIP_REMOVED","relationship_id":str(relationship_id)})
     db.commit()
 
 
@@ -383,7 +383,7 @@ def add_relationship(case_id: UUID, body: RelationshipInput, db: Session=Depends
         db,
         case=case,
         trigger_type="PEDIGREE_UPDATE",
-        reason=f"Family relationships for case {case_id} changed; completed analyses may require reanalysis.",
+        reason=f"Family relationships for case {case.case_identifier} changed; completed analyses may require reanalysis.",
         metadata={"change_type": "RELATIONSHIP_ADDED", "relationship_id": str(row.id)},
     )
     db.commit(); return _relationship(row)

@@ -510,8 +510,8 @@ def laboratory_readiness(db, organization_id: UUID) -> dict[str, Any]:
             if required:
                 checks.append(_check(
                     f"profile:{profile_id}:{build}", "Analysis profiles", f"{profile_id} ({build})", FAIL,
-                    "; ".join(f"{i.capability}: {i.message}" for i in required)[:1200],
-                    "Register, qualify and activate the missing resource, or retire one of two active copies."))
+                    "\n".join(dict.fromkeys(i.message for i in required))[:1200],
+                    "Install the missing source on the page Reference data, or stop using one of two active copies."))
             else:
                 checks.append(_check(
                     f"profile:{profile_id}:{build}", "Analysis profiles", f"{profile_id} ({build})",

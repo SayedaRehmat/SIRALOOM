@@ -30,6 +30,8 @@ type Step = {
   status: string;
   attempt: number;
   last_heartbeat?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
   duration_seconds?: number | null;
   progress_percent?: number | null;
   error_code?: string | null;
@@ -37,10 +39,17 @@ type Step = {
   metadata?: Record<string, unknown>;
 };
 
-function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.round(seconds)} s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
-  return `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`;
+function formatDuration(exact: number): string {
+  const seconds = Math.round(exact);
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  return `${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`;
+}
+
+/** The newest moment at which any step said something; the start time looked as if nothing had happened since. */
+function latestSign(analysis: { started_at?: unknown; steps?: unknown }): string {
+  const times = ((analysis.steps as Step[] | undefined) ?? []).flatMap(s => [s.started_at, s.last_heartbeat, s.completed_at]);
+  return [String(analysis.started_at), ...times].filter((x): x is string => !!x).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
 }
 
 type Variant = {
@@ -1550,7 +1559,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
                 && all.find((item) => item.status === "PENDING")?.step_id === id;
               return <div key={id} className={`timeline-row ${statusTone(status)} ${index === currentStepIndex ? "current" : ""}`}>
                 <div className="timeline-mark">{status === "SUCCEEDED" ? "✓" : status === "FAILED" || status === "BLOCKED" ? "!" : index === currentStepIndex ? "•" : "○"}</div>
-                <div className="timeline-label"><strong>{t(label)}</strong><span>{id === "export_provenance" && status === "REQUIRES_REVIEW" ? t("workspace.waitsForSignature") : preparing ? t("workspace.preparingStep") : prettyStatus(status)}{step?.attempt ? ` · ${t("workspace.attempt")} ${step.attempt}` : ""}{typeof step?.progress_percent === "number" ? ` · ${t("workspace.stepProgress").replace("{n}", String(step.progress_percent))}` : ""}{typeof step?.duration_seconds === "number" ? ` · ${formatDuration(step.duration_seconds)}` : ""}{(() => { const scope = step?.metadata?.candidate_scope as { in_scope?: number; total_variants?: number } | undefined; return scope && typeof scope.in_scope === "number" ? ` · ${scope.in_scope.toLocaleString(uiLocale())} / ${(scope.total_variants ?? 0).toLocaleString(uiLocale())} ${t("workspace.candidatesInScope")}` : ""; })()}</span>{step?.error_message && <small className={["SUCCEEDED", "SKIPPED"].includes(status) ? "step-note" : undefined}>{say(step.error_message)}</small>}
+                <div className="timeline-label"><strong>{t(label)}</strong><span>{id === "export_provenance" && status === "REQUIRES_REVIEW" ? t("workspace.waitsForSignature") : preparing ? t("workspace.preparingStep") : prettyStatus(status)}{step?.attempt ? ` · ${t("workspace.attempt")} ${step.attempt}` : ""}{typeof step?.progress_percent === "number" ? ` · ${t("workspace.stepProgress").replace("{n}", String(step.progress_percent))}` : ""}{status === "RUNNING" && step?.started_at ? ` · ${t("workspace.soFar").replace("{time}", formatDuration(Math.max(0, (Date.now() - Date.parse(step.started_at)) / 1000)))}` : typeof step?.duration_seconds === "number" ? ` · ${formatDuration(step.duration_seconds)}` : ""}{(() => { const scope = step?.metadata?.candidate_scope as { in_scope?: number; total_variants?: number } | undefined; return scope && typeof scope.in_scope === "number" ? ` · ${scope.in_scope.toLocaleString(uiLocale())} / ${(scope.total_variants ?? 0).toLocaleString(uiLocale())} ${t("workspace.candidatesInScope")}` : ""; })()}</span>{step?.error_message && <small className={["SUCCEEDED", "SKIPPED"].includes(status) ? "step-note" : undefined}>{say(step.error_message)}</small>}
                 {step?.metadata && (id === "validate_input" || id === "normalize") && Object.keys(step.metadata).length > 0 && (
                   <details className="workflow-step-details">
                     <summary>{t("workflow.stageDetails")}</summary>
@@ -1585,7 +1594,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>}
           <SourceUseTable rows={(((analysis?.steps as Step[] | undefined) ?? []).find(step => step.step_id === "build_evidence")?.metadata?.source_use as never[] | undefined) ?? []} />
           {annotationProgress && <div className="run-meta"><span>{t("workspace.annotationCheckpoints")} {annotationProgress.completed}/{annotationProgress.total}</span></div>}
-          {analysis?.started_at && <div className="run-meta"><span>{t("workspace.started")} {formatDate(analysis.started_at)}</span><span>{t("workspace.lastUpdate")} {formatDate(analysis.completed_at ?? analysis.started_at)}</span></div>}
+          {analysis?.started_at && <div className="run-meta"><span>{t("workspace.started")} {formatDate(analysis.started_at)}</span><span>{t("workspace.lastUpdate")} {formatDate(analysis.completed_at ?? latestSign(analysis))}</span></div>}
+          {analysis?.status === "RUNNING" && <p className="muted">{t("workspace.takesTime")}</p>}
           {analysis?.next_step && ["REQUIRES_REVIEW", "BLOCKED", "FAILED", "RESOURCE_FAILURE"].includes(String(analysis?.status)) && (
             <div className="ready-callout">
               <strong>{t("workspace.nextRequiredAction")}</strong>

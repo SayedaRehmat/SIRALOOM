@@ -66,6 +66,10 @@ export const ENUM_AR: Record<string, string> = {
   SAMPLE_GENETIC_SEX_CHECK: "فحص الجنس الوراثي للعينة", TRIO_MENDELIAN_ERROR_RATE: "معدل مخالفة الوراثة المندلية في الثلاثي", ALLELE_BALANCE_CONTAMINATION_SCREEN: "فحص التلوث من توازن الأليلات",
   GENOTYPE_FINGERPRINT_MATCH: "مطابقة البصمة الجينية", RUNS_OF_HOMOZYGOSITY: "مقاطع متماثلة الزيجوت", MIDDLE_EASTERN: "الشرق الأوسط",
   // Classification and evidence
+  // the words ClinVar uses for its total class
+  "PATHOGENIC/LIKELY_PATHOGENIC": "ممرض/مرجح الإمراض", "BENIGN/LIKELY_BENIGN": "حميد/مرجح الحميدية",
+  CONFLICTING_CLASSIFICATIONS_OF_PATHOGENICITY: "تصنيفات متعارضة", UNCERTAIN_SIGNIFICANCE: "متغير غير محدد الأهمية",
+  RISK_FACTOR: "عامل خطورة", DRUG_RESPONSE: "استجابة للدواء", ASSOCIATION: "ارتباط بالمرض", PROTECTIVE: "واقٍ", NOT_PROVIDED: "لم يُذكر", AFFECTS: "يؤثر",
   PATHOGENIC: "ممرض", LIKELY_PATHOGENIC: "مرجح الإمراض", VUS: "متغير غير محدد الأهمية", LIKELY_BENIGN: "مرجح الحميدية",
   BENIGN: "حميد", STANDALONE: "مستقل", VERY_STRONG: "قوي جداً", STRONG: "قوي", MODERATE: "متوسط", SUPPORTING: "داعم", GLOBAL: "العالمي", GROUP_MAXIMUM: "الأعلى بين المجموعات", GREATER_THAN: "أكبر من", GREATER_THAN_OR_EQUAL: "أكبر من أو يساوي", LESS_THAN: "أصغر من", LESS_THAN_OR_EQUAL: "أصغر من أو يساوي", FILTERING_AF: "تكرار الترشيح (FAF)",
   SUPPORTS: "يدعم", CONTRADICTS: "يناقض", CONSISTENT: "متسق", INCONSISTENT: "غير متسق", NOT_CONSISTENT: "غير متسق",
@@ -223,7 +227,7 @@ export const ENUM_AR: Record<string, string> = {
   LIMS_RESULT_QUEUE_FAILED: "تعذر وضع النتيجة في قائمة الإرسال",
   LOCAL_ACCOUNT_DISABLED: "عُطل الحساب",
   PATIENT_DATA_ERASED: "مُحيت بيانات مريض", SECOND_FACTOR_SWITCHED_ON: "فُعّلت الخطوة الثانية للدخول", SECOND_FACTOR_SWITCHED_OFF: "أُوقفت الخطوة الثانية للدخول",
-  VCF_ORIGINAL_BUILD: "الملف الأصلي (GRCh37)", VCF_NOT_CONVERTED: "متغيرات لم تُنقل", ANALYSIS_READY: "تحليل جاهز", ANALYSIS_STOPPED: "تحليل توقف", REPORT_READY_TO_SIGN: "تقرير جاهز للتوقيع",
+  VCF_ORIGINAL_BUILD: "الملف الأصلي (GRCh37)", VCF_NOT_CONVERTED: "متغيرات لم تُنقل", ANALYSIS_READY: "تحليل جاهز", REANALYSIS_CANDIDATE: "إعادة تحليل مقترحة", RESOURCE_RELEASE_DISCOVERED: "إصدار جديد لمصدر بيانات", RESOURCE_UPDATE_DUE: "مصدر بيانات يحتاج تحديثًا", SYSTEM_NOT_READY: "النظام غير جاهز", ANALYSIS_STOPPED: "تحليل توقف", REPORT_READY_TO_SIGN: "تقرير جاهز للتوقيع",
   LOCAL_PASSWORD_CHANGED: "تغيرت كلمة المرور",
   LOCAL_PASSWORD_RESET: "أُعيد تعيين كلمة المرور",
   MANUAL_CLASSIFICATION_PROPOSED: "اقتُرح تصنيف يدوي",

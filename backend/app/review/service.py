@@ -389,6 +389,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         db, analysis=analysis, variant=variant, gene=gene, normalized=normalized, population=population, members=pedigree_members, observations=segregation_rows, assessments=assessments,
         evidence=evidence, phenotypes=phenotypes, qc_observations=qc_observations, limits=laboratory_read_limits(db, analysis_id)))
 
+    names = {u.id: u.display_name or u.email for u in db.scalars(select(User).where(User.id.in_({x.reviewer_id for x in actions})))} if actions else {}
     return {
         "analysis_id": str(analysis_id),
         "case_id": str(analysis.case_id),
@@ -417,7 +418,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
             evidence=evidence, criteria=counting, result=classification.result if classification else None,
             findings=findings_listed(evidence, phenotypes, pedigree_members))),
         "advice_failed": failed,
-        "history": [_review_action_dict(x) for x in actions],
+        "history": [{**_review_action_dict(x), "reviewer_name": names.get(x.reviewer_id)} for x in actions],
         "clinical_context": clinical_context,
         "clinical_indication": clinical_context.get("clinical_indication") or clinical_context.get("indication") or clinical_context.get("clinical_question"),
         "phenotypes": [{
@@ -843,6 +844,7 @@ def review_criterion(
         reason=mutation.reason.strip(),
         before_state=before,
         after_state={
+            "criterion": criterion,
             "reviewed_assessment": assessment.reviewed_assessment,
             "final_assessment": assessment.final_assessment,
             "state": assessment.state,

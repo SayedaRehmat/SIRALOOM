@@ -1587,6 +1587,24 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "dataSources.stopped"
+  | "facts.notCompared"
+  | "review.recordedReason"
+  | "review.classified"
+  | "waiting.signed"
+  | "waiting.signedOn"
+  | "workspace.soFar"
+  | "workspace.takesTime"
+  | "license.tooMany"
+  | "caseTabs.withoutSources"
+  | "caseTabs.withoutSourcesHelp"
+  | "app.nothingChanged"
+  | "app.stillReading"
+  | "quality.kind_PATIENT_WITHOUT_VARIANT"
+  | "review.noResultInPatient"
+  | "review.textNotCounted"
+  | "review.textNotCountedAsk"
+  | "review.criteriaLocked"
   | "review.adviceFailed"
   | "review.othersFailed"
   | "draft.unclear"
@@ -2904,7 +2922,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.finalize": "Finalize reportability",
     "reports.versions": "REPORT VERSIONS",
     "reports.lineage": "Drafts and signed reports",
-    "reports.noReports": "No reports generated",
+    "reports.noReports": "This analysis has no report yet",
     "reports.reportHelp": "Generate a clinical or analytical draft.",
     "reports.pdf": "PDF",
     "reports.signout": "Approve / sign out",
@@ -2939,6 +2957,24 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "dataSources.stopped": "No longer used",
+    "facts.notCompared": "Not compared: the Human Phenotype Ontology was not used in this analysis.",
+    "review.recordedReason": "Recorded reason:",
+    "review.classified": "Variants with a class",
+    "waiting.signed": "Signed reports",
+    "waiting.signedOn": "Signed on",
+    "workspace.soFar": "{time} so far",
+    "workspace.takesTime": "An exome takes minutes, a whole genome several hours. You can close this page; the work goes on.",
+    "license.tooMany": "More staff accounts are active than the license includes. New analyses cannot start until the accounts that are too many are suspended.",
+    "caseTabs.withoutSources": "This analysis was made without:",
+    "caseTabs.withoutSourcesHelp": "What they would say about a variant is missing here and in the report. Install them under Reference data and start a reanalysis.",
+    "app.nothingChanged": "Checked again: nothing has changed.",
+    "app.stillReading": "SIRALOOM is still working. Please wait: this can take up to a minute, for example when a whole genome is opened for the first time.",
+    "quality.kind_PATIENT_WITHOUT_VARIANT": "Changes in the file that the patient does not have (genotype 0/0): tested and not found, or only in a relative",
+    "review.noResultInPatient": "The file has no result for the patient here (./.); only a relative has this variant.",
+    "review.textNotCounted": "The text for the report names {codes}, but this does not count for the class. Write the draft again or correct the text.",
+    "review.textNotCountedAsk": "Approve with this text anyway?",
+    "review.criteriaLocked": "The class is approved, so the criteria cannot be changed now. To correct them, open the variant again under Decision.",
     "review.adviceFailed": "SIRALOOM could not calculate all of its suggestions for this variant. Something can be missing here; decide without them and tell your administrator.",
     "review.othersFailed": "Other patients with this variant could not be looked up. Search for them yourself and tell your administrator.",
     "draft.unclear": "The patient's genotype for the variant {v} is not clear.",
@@ -3425,7 +3461,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "sourceUse.NO_ANSWER": "No answer",
     "sourceUse.FAILED": "Failed",
     "review.databases": "CLINVAR / HGMD",
-    "review.databasesNone": "This variant is not in ClinVar or in another installed variant database.",
+    "review.databasesNone": "None of the variant databases used in this analysis lists this variant.",
     "review.singleSubmissions": "Single submissions",
     "review.gateNotAssessed": "Not assessed yet",
     "common.fingerprint": "File fingerprint (proves that the file did not change)",
@@ -4396,7 +4432,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "auth.invalidCredentials": "The email address or password is incorrect.",
     "auth.invalidEmail": "Enter a valid email address.",
     "auth.weakPassword": "Choose a password that meets the account security requirements.",
-    "auth.accessRestricted": "Account not authorized for a SIRALOOM workspace.",
+    "auth.accessRestricted": "This account has no access to SIRALOOM now. It may be suspended: ask your SIRALOOM administrator.",
     "auth.sessionUnavailable": "Unable to verify workspace access. Sign in again.",
     "auth.enterEmail": "Enter your email address first.",
     "auth.resetSent": "If an account uses this address, a password-reset email will be sent.",
@@ -5159,7 +5195,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.generateReport": "Generate report",
     "workspace.noReviewActions": "No review actions yet.",
     "workspace.finalReport": "Final report",
-    "workspace.noReportGenerated": "No report generated",
+    "workspace.noReportGenerated": "This analysis has no report yet. Reports of an earlier analysis are on the Overview tab.",
     "workspace.reportPending": "Create the draft on the Reportability tab when the review is finished.",
     "workspace.reportSignoutReason": "Report sign-out rationale",
     "workspace.reportSignoutReasonRequired": "Enter the rationale for authorizing this report version.",
@@ -5613,7 +5649,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.finalize": "اعتماد قابلية الإبلاغ نهائيًا",
     "reports.versions": "إصدارات التقرير",
     "reports.lineage": "المسودات والتقارير الموقعة",
-    "reports.noReports": "لم يتم إنشاء تقارير",
+    "reports.noReports": "لا يوجد تقرير لهذا التحليل بعد",
     "reports.reportHelp": "أنشئ مسودة سريرية أو تحليلية.",
     "reports.pdf": "PDF",
     "reports.signout": "اعتماد / اعتماد نهائي",
@@ -5648,6 +5684,24 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "dataSources.stopped": "لم يعد مستخدمًا",
+    "facts.notCompared": "لم تُقارن الأعراض: لم تُستخدم أنطولوجيا النمط الظاهري البشري في هذا التحليل.",
+    "review.recordedReason": "السبب المسجّل:",
+    "review.classified": "متغيرات لها تصنيف",
+    "waiting.signed": "التقارير الموقّعة",
+    "waiting.signedOn": "تاريخ التوقيع",
+    "workspace.soFar": "{time} حتى الآن",
+    "workspace.takesTime": "يستغرق الإكسوم دقائق، والجينوم الكامل عدة ساعات. يمكنك إغلاق هذه الصفحة، فالعمل يستمر.",
+    "license.tooMany": "عدد حسابات الموظفين النشطة أكبر مما تتضمنه الرخصة. لا يمكن بدء تحاليل جديدة حتى تُعلَّق الحسابات الزائدة.",
+    "caseTabs.withoutSources": "أُجري هذا التحليل من دون:",
+    "caseTabs.withoutSourcesHelp": "ما كانت ستذكره عن أي متغير غير موجود هنا ولا في التقرير. ثبّتها من صفحة البيانات المرجعية ثم ابدأ إعادة التحليل.",
+    "app.nothingChanged": "تم التحقق مرة أخرى: لم يتغير شيء.",
+    "app.stillReading": "ما زال SIRALOOM يعمل. يُرجى الانتظار: قد يستغرق ذلك ما يصل إلى دقيقة، مثلًا عند فتح جينوم كامل أول مرة.",
+    "quality.kind_PATIENT_WITHOUT_VARIANT": "تغيرات في الملف لا يحملها المريض (النمط الجيني 0/0): فُحصت ولم توجد، أو لدى قريب فقط",
+    "review.noResultInPatient": "لا يحتوي الملف على نتيجة للمريض هنا (./.)؛ المتغير موجود لدى قريب فقط.",
+    "review.textNotCounted": "يذكر نص التقرير {codes}، لكنه غير محتسب في التصنيف. اكتب المسودة من جديد أو صحّح النص.",
+    "review.textNotCountedAsk": "هل تعتمد مع هذا النص رغم ذلك؟",
+    "review.criteriaLocked": "التصنيف معتمد، لذا لا يمكن تغيير المعايير الآن. لتصحيحها أعد فتح المتغير في خطوة القرار.",
     "review.adviceFailed": "تعذر على SIRALOOM حساب كل اقتراحاته لهذا المتغير. قد ينقص شيء هنا؛ قرر من دونها وأخبر المسؤول لديكم.",
     "review.othersFailed": "تعذر البحث عن مرضى آخرين لديهم هذا المتغير. ابحث عنهم بنفسك وأخبر المسؤول لديكم.",
     "draft.unclear": "النمط الجيني للمريض عند المتغير {v} غير واضح.",
@@ -6134,7 +6188,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "sourceUse.NO_ANSWER": "لا إجابة",
     "sourceUse.FAILED": "فشل",
     "review.databases": "ClinVar / HGMD",
-    "review.databasesNone": "هذا المتغير غير موجود في ClinVar أو في أي قاعدة بيانات متغيرات أخرى مثبتة.",
+    "review.databasesNone": "لا تذكر أي من قواعد بيانات المتغيرات المستخدمة في هذا التحليل هذا المتغير.",
     "review.singleSubmissions": "التقديمات الفردية",
     "review.gateNotAssessed": "لم يُقيَّم بعد",
     "common.fingerprint": "بصمة الملف (تثبت أن الملف لم يتغير)",
@@ -7105,7 +7159,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "auth.invalidCredentials": "عنوان البريد الإلكتروني أو كلمة المرور غير صحيحة.",
     "auth.invalidEmail": "أدخل عنوان بريد إلكتروني صالحاً.",
     "auth.weakPassword": "اختر كلمة مرور تستوفي متطلبات أمان الحساب.",
-    "auth.accessRestricted": "الحساب غير مخوّل لمساحة عمل SIRALOOM.",
+    "auth.accessRestricted": "لا يملك هذا الحساب حق الدخول إلى SIRALOOM الآن. ربما عُلّق: اسأل مسؤول SIRALOOM لديكم.",
     "auth.sessionUnavailable": "تعذر التحقق من الصلاحية. سجّل الدخول مجدداً.",
     "auth.enterEmail": "أدخل عنوان بريدك الإلكتروني أولاً.",
     "auth.resetSent": "إذا كان هناك حساب يستخدم هذا العنوان، فسيتم إرسال رسالة لإعادة تعيين كلمة المرور.",
@@ -7868,7 +7922,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.generateReport": "إنشاء التقرير",
     "workspace.noReviewActions": "لا توجد إجراءات مراجعة بعد.",
     "workspace.finalReport": "التقرير النهائي",
-    "workspace.noReportGenerated": "لم يتم إنشاء تقرير",
+    "workspace.noReportGenerated": "لا يوجد تقرير لهذا التحليل بعد. تقارير التحليل السابق موجودة في تبويب النظرة العامة.",
     "workspace.reportPending": "أنشئ المسودة في تبويب قابلية الإبلاغ عند انتهاء المراجعة.",
     "workspace.reportSignoutReason": "مبرر اعتماد التقرير",
     "workspace.reportSignoutReasonRequired": "أدخل مبرر اعتماد إصدار هذا التقرير.",

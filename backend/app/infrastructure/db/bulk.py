@@ -11,7 +11,9 @@ import json
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
 
-from sqlalchemy import JSON, insert
+from sqlalchemy import JSON, Boolean, insert
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql.expression import ColumnElement
 
 CHUNK_SIZE = 10_000
 
@@ -25,6 +27,35 @@ def chunks(ids: Iterable[Any], size: int = CHUNK_SIZE) -> Iterator[list[Any]]:
             batch = []
     if batch:
         yield batch
+
+
+class Among(ColumnElement):
+    """``column IN (many ids)``. PostgreSQL gets the ids as one array, which it looks up by hash; with a parameter for
+    each id it compared every row with every id (4 seconds for the 155,000 criteria of a genome)."""
+
+    inherit_cache = False
+    type = Boolean()
+
+    def __init__(self, column, ids: Iterable[Any]):
+        self.column, self.ids = column, list(ids)
+
+    @property
+    def _from_objects(self):
+        return self.column._from_objects
+
+
+@compiles(Among)
+def _among_list(element, compiler, **kw):
+    return compiler.process(element.column.in_(element.ids), **kw)
+
+
+@compiles(Among, "postgresql")
+def _among_array(element, compiler, **kw):
+    from sqlalchemy import any_, bindparam
+    from sqlalchemy.dialects.postgresql import ARRAY
+
+    ids = bindparam(None, element.ids, type_=ARRAY(element.column.type), unique=True)
+    return compiler.process(element.column == any_(ids), **kw)
 
 
 def rows_by_ids(db, model, column, ids: Iterable[Any], *, size: int = CHUNK_SIZE) -> list[Any]:
@@ -128,3 +159,15 @@ def bulk_insert(db, model, rows: list[dict[str, Any]]) -> int:
                 if n in as_json and row[n] is not None else row[n]
                 for n in names])
     return len(rows)
+
+
+def read_to_the_end(db) -> None:
+    """Tell PostgreSQL that the next streamed query is read completely (for this transaction).
+
+    For a cursor it assumes that only the first tenth is wanted and takes the way with the fastest first row: with two
+    genomes stored side by side, reading the annotations of one was millions of single jumps on the disk (11 minutes).
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        from sqlalchemy import text
+
+        db.execute(text("SET LOCAL cursor_tuple_fraction = 1.0"))

@@ -35,7 +35,7 @@ def test_summary_counts_overdue_and_turnaround():
     analyses = [SimpleNamespace(id=uuid4(), case_id=c1.id, status="REQUIRES_REVIEW"),
                 SimpleNamespace(id=uuid4(), case_id=c2.id, status="REQUIRES_REVIEW"),
                 SimpleNamespace(id=uuid4(), case_id=c3.id, status="BLOCKED")]
-    reports = [SimpleNamespace(case_id=c2.id, status="FINAL", approved_at=now - timedelta(days=20))]
+    reports = [SimpleNamespace(case_id=c2.id, analysis_id=analyses[1].id, report_version=1, status="FINAL", approved_at=now - timedelta(days=20))]
     out = wd.work_summary(_DB([c1, c2, c3], analyses, reports), uuid4(), target_days=14, now=now)
     assert out["stages"]["IN_REVIEW"] == 1 and out["stages"]["SIGNED"] == 1 and out["stages"]["NEEDS_ATTENTION"] == 1
     assert out["overdue"] == 1 and out["open_cases"][0]["case_identifier"] == "A"
@@ -46,7 +46,7 @@ def test_reanalysed_signed_case_waits_for_review_again():
     now = datetime(2026, 12, 15, tzinfo=timezone.utc)
     case = SimpleNamespace(id=uuid4(), case_identifier="A", created_at=now - timedelta(days=20))
     old, new = (SimpleNamespace(id=uuid4(), case_id=case.id, status="REQUIRES_REVIEW") for _ in range(2))
-    signed = SimpleNamespace(case_id=case.id, analysis_id=old.id, status="FINAL", approved_at=now - timedelta(days=5))
+    signed = SimpleNamespace(case_id=case.id, analysis_id=old.id, report_version=2, status="FINAL", approved_at=now - timedelta(days=5))
     out = wd.work_summary(_DB([case], [old, new], [signed]), uuid4(), now=now)
     assert out["stages"]["IN_REVIEW"] == 1 and out["open_cases"][0]["case_identifier"] == "A"
 
@@ -85,3 +85,13 @@ def test_the_rules_step_needs_the_general_rules_and_the_expert_panels():
             db.commit()
             assert rules(db)["missing"] == (["general rules"] if number == 0 else [])
         assert rules(db)["done"] is True
+
+
+def test_signed_reports_are_listed_newest_first():
+    now = datetime(2026, 12, 31, tzinfo=timezone.utc)
+    cases = [SimpleNamespace(id=uuid4(), case_identifier=n, created_at=now - timedelta(days=9)) for n in "AB"]
+    analyses = [SimpleNamespace(id=uuid4(), case_id=c.id, status="SUCCEEDED") for c in cases]
+    reports = [SimpleNamespace(case_id=c.id, analysis_id=a.id, report_version=v, status="FINAL", approved_at=now - timedelta(days=d))
+               for c, a, v, d in ((cases[0], analyses[0], 2, 5), (cases[1], analyses[1], 1, 3), (cases[0], analyses[0], 4, 1))]
+    out = wd.work_summary(_DB(cases, analyses, reports), uuid4(), now=now)
+    assert [(r["case_identifier"], r["report_version"]) for r in out["signed"]] == [("A", 4), ("B", 1)] and out["signed_total"] == 2

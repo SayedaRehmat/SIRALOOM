@@ -15,6 +15,7 @@ from backend.app.domain.reanalysis import (
 )
 from backend.app.domain.resources import register_resource_version
 from backend.app.infrastructure.db.base import Base
+from backend.app.infrastructure.db.gene_panels import CaseGenePanel, GenePanel
 from backend.app.infrastructure.db.models import (
     Analysis,
     AnalysisDispatch,
@@ -56,7 +57,7 @@ def test_manual_reanalysis_is_idempotent_and_consumes_one_quota_unit(
         engine,
         tables=[
             Organization.__table__, Case.__table__, Analysis.__table__,
-            AnalysisDispatch.__table__, WorkflowStep.__table__, OrganizationEntitlement.__table__, ResourceDeploymentProfile.__table__, AuditEvent.__table__,
+            GenePanel.__table__, CaseGenePanel.__table__, AnalysisDispatch.__table__, WorkflowStep.__table__, OrganizationEntitlement.__table__, ResourceDeploymentProfile.__table__, AuditEvent.__table__,
         ],
     )
 
@@ -77,7 +78,7 @@ def test_manual_reanalysis_is_idempotent_and_consumes_one_quota_unit(
             id=parent_id, case_id=case_id, parent_analysis_id=None, assay_id=None,
             analysis_type="VARIANT_INTERPRETATION", workflow_id="variant-v1",
             workflow_version="2.1", status="SUCCEEDED", queue_task_id=None,
-            reference_build="GRCh38", configuration={}, started_at=None,
+            reference_build="GRCh38", configuration={"capacity_preflight": {"status": "READY"}}, started_at=None,
             completed_at=None, created_by=user_id, analysis_version=1,
             toolchain_profile_id=profile_id,
             toolchain_bcftools_version=bcftools_version,
@@ -96,6 +97,11 @@ def test_manual_reanalysis_is_idempotent_and_consumes_one_quota_unit(
         db.commit()
 
         parent = db.get(Analysis, parent_id)
+        # A panel selected after the first analysis limits the reanalysis; the first analysis keeps its own scope.
+        panel = GenePanel(id=uuid4(), organization_id=organization_id, source="LABORATORY", source_panel_id="p", name="Epilepsy", version="1",
+                          genes=[{"symbol": "SCN1A", "confidence_level": 3}], content_sha256="0" * 64, created_by=user_id)
+        db.add_all([panel, CaseGenePanel(id=uuid4(), case_id=case_id, gene_panel_id=panel.id, selected_by=user_id)])
+        db.commit()
         first, first_candidate = create_reanalysis(
             db, parent=parent, trigger_type="MANUAL", requested_by=user_id,
             reason="Laboratory-requested repeat analysis.",
@@ -103,6 +109,7 @@ def test_manual_reanalysis_is_idempotent_and_consumes_one_quota_unit(
         entitlement = db.scalar(select(OrganizationEntitlement).where(OrganizationEntitlement.organization_id == organization_id))
         assert first.analysis_version == 2
         assert first.parent_analysis_id == parent_id
+        assert first.configuration["interpretation_panel"]["genes"] == ["SCN1A"] and "interpretation_panel" not in parent.configuration
         assert first.toolchain_profile_id == parent.toolchain_profile_id
         assert first.toolchain_bcftools_version == parent.toolchain_bcftools_version
         assert first.toolchain_htslib_version == parent.toolchain_htslib_version
@@ -193,6 +200,7 @@ def test_manual_reanalysis_is_idempotent_and_consumes_one_quota_unit(
         db.commit()
         again, _ = create_reanalysis(db, parent=parent, trigger_type="MANUAL", requested_by=user_id, reason="With the new data release.")
         assert again.id != retry.id and again.analysis_version == 3 and again.status == "CREATED"
+        assert "capacity_preflight" not in again.configuration, "the free disk space of the first analysis is not that of today"
 
 
 def test_reanalysis_trigger_dependency_contract():
@@ -703,7 +711,7 @@ def test_reanalysis_child_reuses_only_upstream_outputs_and_preserves_parent():
         engine,
         tables=[
             Organization.__table__, User.__table__, OrganizationMembership.__table__, CaseAccessGrant.__table__, LaboratoryPolicy.__table__,
-            Case.__table__, Analysis.__table__, WorkflowStep.__table__,
+            GenePanel.__table__, CaseGenePanel.__table__, Case.__table__, Analysis.__table__, WorkflowStep.__table__,
             Artifact.__table__, AnalysisPartition.__table__, Variant.__table__,
             Annotation.__table__, AnalysisResourceSnapshot.__table__,
             ReanalysisChangeEvent.__table__, ReanalysisCandidate.__table__, Notification.__table__, AuditEvent.__table__,

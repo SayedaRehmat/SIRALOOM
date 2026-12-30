@@ -1,7 +1,8 @@
 """What a license includes: staff accounts, and analyses until its end date. A license without a number has no limit.
 
 Every analysis that is started counts, also a second one or a reanalysis of the same patient; one without a result does not.
-A limit only stops something new: nobody who has an account loses it, and every case and report stays open.
+A limit only stops something new: nobody who has an account loses it, and every case and report stays open. With more accounts than
+the license includes, no new analysis starts until some are suspended.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.models import Analysis, OrganizationMembership
 from backend.app.infrastructure.db.organization_invitations import OrganizationInvitation
+from backend.app.infrastructure.db.patient_erasures import PatientErasure
 from backend.app.platform.license import LicenseState, current_license_state
 from backend.app.platform.license_place import require_license_place
 
@@ -22,8 +24,11 @@ NOT_COUNTED = ("FAILED", "BLOCKED", "CANCELED", "CANCELLED")
 def analyses_used(db: Session, state: LicenseState) -> int:
     start = datetime.fromisoformat(state.valid_from)
     start = start if start.tzinfo else start.replace(tzinfo=timezone.utc)
-    return int(db.scalar(select(func.count(Analysis.id)).where(
+    there = int(db.scalar(select(func.count(Analysis.id)).where(
         Analysis.created_at >= start, Analysis.status.not_in(NOT_COUNTED))) or 0)
+    # Erasing a patient does not give analyses back: only their dates are kept.
+    dates = (d for removed in db.scalars(select(PatientErasure.removed)) for d in (removed or {}).get("analysis_dates") or [])
+    return there + sum(datetime.fromisoformat(d) >= start for d in dates)
 
 
 def users_used(db: Session, *, invited: bool = False) -> int:
@@ -63,6 +68,11 @@ def require_room_for_analysis(db: Session) -> None:
     """Asked by every way to start an analysis: the license is for this server, the clock is right, and analyses are left."""
     require_license_place(db)
     state = current_license_state()
+    if state.enforcement == "enforce" and state.max_users and (people := users_used(db)) > state.max_users:
+        # Accounts made before the license was installed, or under a larger one: nobody is locked out, but work does not go on with them.
+        raise HTTPException(status_code=402, detail=(
+            f"{people} staff accounts are active, but this SIRALOOM license includes {state.max_users}. New analyses cannot start until an "
+            "administrator suspends the accounts that are too many (Settings, People), or your SIRALOOM supplier gives you a larger license."))
     if state.enforcement != "enforce" or not state.max_analyses or not state.valid_from:
         return
     if db.bind is not None and db.bind.dialect.name == "postgresql":

@@ -152,7 +152,7 @@ Open **Workspace Settings**. The laboratory director makes the changes, and earl
 | Gene lists for PVS1, PP2, BP1, BS2 and PM1 | Empty; the reviewer decides |
 | LIMS and email | Off |
 
-If your license has limits, **People** shows how many accounts and analyses are used.
+If your license has limits, **People** shows how many accounts and analyses are used. With more active accounts than the license includes, no new analysis starts until the extra accounts are suspended.
 
 ## Problems and solutions
 

@@ -135,3 +135,16 @@ def test_the_second_readers_note_does_not_replace_the_geneticists_reason():
     assert _finding_interpretation(manual, history) == {"text": "Stop codon; loss of function causes disease.", "source": "CLASSIFICATION_REASON"}
     manual.metadata_json["interpretation_summary"] = "Text for the report."
     assert _finding_interpretation(manual, history)["text"] == "Text for the report."
+
+
+def test_a_class_chosen_by_the_reviewer_is_explained_like_any_other():
+    """N334: with an own class the clinical report listed all 28 criteria, on two more pages."""
+    from backend.app.reporting.service import _applied_criteria, _transcript_choice
+
+    criteria = [{"criterion": "BP4", "state": "ACCEPTED", "assessment": {"strength": "MODERATE", "reason": "REVEL 0.16"}},
+                {"criterion": "BA1", "state": "NOT_MET", "assessment": {}}, {"criterion": "PS3", "state": "REQUIRES_REVIEW", "assessment": {}}]
+    rows, others = _applied_criteria(criteria, set())
+    assert "BP4" in rows and "Met (reviewed)" in rows and "BA1" not in rows and "PS3" not in rows
+    assert "BA1" in others and "PS3" in others
+    assert _transcript_choice("SELECTED_MANE_SELECT_BY_CONSEQUENCE") == "MANE Select"
+    assert _transcript_choice("SELECTED_CANONICAL") == "Ensembl canonical"

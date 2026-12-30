@@ -59,7 +59,7 @@ def compare_case(db, principal, *, case_identifier: str, rows: list[dict[str, st
     if case is None:
         return [{**blank, **a, "status": "CASE_NOT_FOUND"} for a in asked]
     analysis = db.scalar(select(Analysis).where(Analysis.case_id == case.id, Analysis.status.in_(("SUCCEEDED", "REQUIRES_REVIEW")))
-                         .order_by(Analysis.analysis_version.desc()).limit(1))
+                         .order_by(Analysis.created_at.desc()).limit(1))
     if analysis is None:
         return [{**blank, **a, "status": "NOT_ANALYZED"} for a in asked]
     alone = _automatic_classes(db, analysis.id)

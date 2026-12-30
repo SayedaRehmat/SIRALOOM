@@ -95,6 +95,19 @@ def test_staff_accounts_stop_at_the_limit_and_a_suspended_one_makes_room(local_c
     assert client.get("/api/v1/auth/session", headers=admin).status_code == 200
 
 
+def test_more_accounts_than_the_license_stop_new_analyses_until_some_are_suspended(local_client, monkeypatch, tmp_path):  # noqa: F811
+    """Pilot validation: six accounts were made before a license for five was installed, and all went on working."""
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path, max_users=5)
+    with SessionLocal() as db:
+        monkeypatch.setattr(license_limits, "users_used", lambda *_a, **_k: 6)
+        with pytest.raises(HTTPException) as stop:
+            license_limits.require_room_for_analysis(db)
+        assert stop.value.status_code == 402 and "6 staff accounts" in stop.value.detail and "includes 5" in stop.value.detail
+        monkeypatch.setattr(license_limits, "users_used", lambda *_a, **_k: 5)
+        license_limits.require_room_for_analysis(db)
+
+
 def test_every_way_to_start_an_analysis_asks_for_room():
     api = Path(__file__).resolve().parents[1] / "backend/app/api/v1"
     if (api / "analyses.py").exists():   # the compiled package has no source files

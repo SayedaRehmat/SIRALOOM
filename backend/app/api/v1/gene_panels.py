@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.auth.authorization import CASE_WRITE_ROLES, require_case_permission, require_role
 from backend.app.auth.principal import Principal, get_current_principal
+from backend.app.domain.case_panels import case_panel_genes, case_panel_match_names, panel_gene_names  # noqa: F401
 from backend.app.infrastructure.audit.service import AuditService
 from backend.app.infrastructure.db.gene_panels import CaseGenePanel, GenePanel
 from backend.app.infrastructure.db.models import Case
@@ -197,27 +198,6 @@ def get_panel(panel_id: UUID, db: Session = Depends(get_db), principal: Principa
 
 class CasePanelSelection(BaseModel):
     panel_id: UUID
-
-
-def panel_gene_names(panels: list[dict]) -> set[str]:
-    """Every name (current and previous) under which an annotation source may give a gene of these panels."""
-    from backend.app.domain.gene_names import names_of
-
-    return {name for gene in panels for name in names_of(gene["symbol"], gene.get("hgnc_id"))}
-
-
-def case_panel_match_names(db: Session, case_id: UUID, *, minimum_confidence: int = 3) -> set[str]:
-    rows = db.scalars(select(GenePanel).join(CaseGenePanel, CaseGenePanel.gene_panel_id == GenePanel.id).where(CaseGenePanel.case_id == case_id))
-    return panel_gene_names([g for p in rows for g in p.genes if int(g.get("confidence_level") or 0) >= minimum_confidence])
-
-
-def case_panel_genes(db: Session, case_id: UUID, *, minimum_confidence: int = 3) -> tuple[set[str], list[dict]]:
-    """Genes (at or above the PanelApp confidence level) of every panel selected for the case."""
-    rows = db.execute(
-        select(GenePanel).join(CaseGenePanel, CaseGenePanel.gene_panel_id == GenePanel.id).where(CaseGenePanel.case_id == case_id)
-    ).scalars().all()
-    genes = {g["symbol"] for p in rows for g in p.genes if int(g.get("confidence_level") or 0) >= minimum_confidence}
-    return genes, [{"panel_id": str(p.id), "name": p.name, "version": p.version, "source": p.source} for p in rows]
 
 
 @router.post("/cases/{case_id}/gene-panels", status_code=201)

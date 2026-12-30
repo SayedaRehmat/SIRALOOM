@@ -274,6 +274,7 @@ def notifications(
     candidate_ids = [row.candidate_id for row in visible_rows if row.candidate_id]
     candidates = [row for (row,) in db.execute(select(ReanalysisCandidate).where(ReanalysisCandidate.id.in_(candidate_ids))).all()] if candidate_ids else []
     included = _included_in(db, candidates)
+    names = dict(db.execute(select(Case.id, Case.case_identifier).where(Case.id.in_({row.case_id for row in visible_rows if row.case_id}))).all())
     candidate_status = {c.id: "STARTED" if c.id in included else c.status for c in candidates}
     return [{
         "notification_id": str(row.id),
@@ -284,6 +285,7 @@ def notifications(
         "title": row.title,
         "body": row.body,
         "case_id": str(row.case_id) if row.case_id else None,
+        "case_identifier": names.get(row.case_id),
         "analysis_id": str(row.analysis_id) if row.analysis_id else None,
         "candidate_id": str(row.candidate_id) if row.candidate_id else None,
         "metadata": row.metadata_json,

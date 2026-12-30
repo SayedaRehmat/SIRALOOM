@@ -19,7 +19,7 @@ from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -58,7 +58,7 @@ from backend.app.domain.candidate_scope import SAME_CODON_CHANGE, can_be_candida
 from backend.app.domain.neighbour_variants import CodonPairs
 from backend.app.domain.variant_manifest import outside_manifest, partition_span
 from backend.app.domain.enums import AnalysisStatus, StepStatus
-from backend.app.infrastructure.db.bulk import bulk_insert, copy_insert
+from backend.app.infrastructure.db.bulk import bulk_insert, chunks, copy_insert, read_to_the_end
 from backend.app.workflows.partition_work import PreparedAnnotation, population_chunk
 from backend.app.domain.local_uri import local_path_from_uri
 from backend.app.domain.normalization import (
@@ -528,15 +528,21 @@ def _scoped_annotation_ids(db: Session, analysis_id, scope) -> tuple[list, str]:
     carry their own prefix so a checkpoint written for all-annotation positions is never taken for them.
     Without a candidate set (all variants in scope) the list and keys are exactly as before.
     """
+    if scope is not None and scope.variant_ids is not None:
+        # Asked for by variant: a genome has 5 million annotations and a few thousand candidates.
+        found = []
+        for batch in chunks(sorted(scope.variant_ids, key=str)):
+            found += db.execute(select(Annotation.created_at, Annotation.id).where(
+                Annotation.analysis_id == analysis_id, Annotation.variant_id.in_(batch))).all()
+        return [row[1] for row in sorted(found, key=lambda row: (row[0], row[1]))], SCOPED_BATCH_PREFIX
+    read_to_the_end(db)
     rows = db.execute(
-        select(Annotation.id, Annotation.variant_id)
+        select(Annotation.id)
         .where(Annotation.analysis_id == analysis_id)
         .order_by(Annotation.created_at, Annotation.id)
         .execution_options(yield_per=5000)
     )
-    if scope is None or scope.variant_ids is None:
-        return [row[0] for row in rows], ""
-    return [row[0] for row in rows if row[1] in scope.variant_ids], SCOPED_BATCH_PREFIX
+    return [row[0] for row in rows], ""
 
 
 def _hpoa_gene_diseases(db: Session, annotation_ids: list, *, hpoa_provider: Any, omim_source: dict | None) -> list[dict[str, str]]:
@@ -1530,11 +1536,17 @@ def _persist_canonical_variants(db: Session, batch: list, reference_build: str) 
             }
     if by_key:
         if db.get_bind().dialect.name == "postgresql":
-            from sqlalchemy.dialects.postgresql import insert as pg_insert
-
-            now = _now()
-            db.execute(pg_insert(Variant).values([{**row, "created_at": now} for row in by_key.values()])
-                       .on_conflict_do_nothing())
+            # Columns as arrays: a VALUES list with a parameter for every field was written anew for every partition, and a
+            # new whole genome waited half an hour for it, without a step that showed any progress.
+            rows = list(by_key.values())
+            column = lambda name: [row[name] for row in rows]  # noqa: E731
+            db.execute(text(
+                "INSERT INTO variants (id, genome_build, chromosome, position, reference, alternate, normalization_status, canonical_key, identifiers, created_at) "
+                "SELECT i, g, c, p, r, a, n, k, j::json, :now FROM unnest(CAST(:i AS uuid[]), CAST(:g AS text[]), CAST(:c AS text[]), CAST(:p AS bigint[]), "
+                "CAST(:r AS text[]), CAST(:a AS text[]), CAST(:n AS text[]), CAST(:k AS text[]), CAST(:j AS text[])) AS t(i, g, c, p, r, a, n, k, j) "
+                "ON CONFLICT DO NOTHING"),
+                {"now": _now(), "i": column("id"), "g": column("genome_build"), "c": column("chromosome"), "p": column("position"), "r": column("reference"),
+                 "a": column("alternate"), "n": column("normalization_status"), "k": column("canonical_key"), "j": [json.dumps(row["identifiers"]) for row in rows]})
             missing = list(by_key)
             for chunk_start in range(0, len(missing), 1000):
                 chunk = missing[chunk_start:chunk_start + 1000]
@@ -5109,6 +5121,9 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 if clinvar_provider is not None:
                     mark_known_disease_variants(db, analysis, clinvar_provider.known_disease_keys())
                 candidate_scope = compute_candidate_scope(db, analysis, refresh=True)
+                from backend.app.infrastructure.db.warm import refresh_statistics
+
+                refresh_statistics(db, ("annotations", "population_observations"))
                 batch_size = int(analysis.configuration.get("evidence_batch_size", 250) or 250)
                 completed_batches = _completed_batch_keys(evidence_step)
                 # One ordered id list (no OFFSET re-scan per batch), restricted to the clinical candidates.

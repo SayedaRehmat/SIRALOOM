@@ -173,18 +173,12 @@ def create(
 
     # The test scope ordered for the case is fixed when the analysis is created: the green genes
     # of the case's selected panels at that time decide which variants are interpreted.
-    from backend.app.api.v1.gene_panels import case_panel_genes, case_panel_match_names
+    from backend.app.domain.case_panels import interpretation_panel
 
     configuration = dict(payload.configuration or {})
     # Never taken from the client: the scope must be the panels actually selected for the case.
     configuration.pop("interpretation_panel", None)
-    panel_genes, panels = case_panel_genes(db, cid)
-    # Recorded even without a panel, so a panel selected later does not change this analysis.
-    configuration["interpretation_panel"] = {
-        "restricted": bool(panels), "panels": panels, "genes": sorted(g.upper() for g in panel_genes),
-        # Current and previous names: PanelApp still says AARS where VEP says AARS1.
-        "gene_names": sorted(case_panel_match_names(db, cid)) if panels else [],
-    }
+    configuration["interpretation_panel"] = interpretation_panel(db, cid)
     try:
         analysis = create_analysis(
             db,

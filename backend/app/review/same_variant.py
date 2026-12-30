@@ -37,7 +37,7 @@ def tell_other_patients(db, *, analysis, variant, result: str) -> int:
     for other, call, facts in db.execute(select(Analysis, Annotation.sample_call, Annotation.scope_facts).join(Annotation, Annotation.analysis_id == Analysis.id)
                                          .join(Case, Case.id == Analysis.case_id).where(
             Annotation.variant_id == variant.id, Case.organization_id == organization, Analysis.case_id != analysis.case_id, Analysis.status == "SUCCEEDED")
-            .order_by(Analysis.analysis_version)):
+            .order_by(Analysis.created_at)):
         if isinstance(call, dict) and call.get("selected_alt_dosage") == 0:
             continue                       # only a relative in the same file has it
         newest[other.case_id] = other

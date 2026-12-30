@@ -472,3 +472,15 @@ def test_the_history_can_be_read_by_a_person():
     rows = list(csv.reader(io.StringIO(audit_history_csv([event(reason='=HYPERLINK("x")'), event(actor_type="SYSTEM", after_state={"a": 1})], {"u1": "Dr. Dana"}).lstrip("\ufeff"))))
     assert rows[1][:5] == ["2026-12-27T00:00:00+00:00", "Report approved", "Dr. Dana", "REPORT", '\'=HYPERLINK("x")']
     assert rows[2][2] == "SIRALOOM (automatic)" and rows[2][6] == '{"a": 1}'
+
+
+def test_a_case_with_an_archived_analysis_can_still_be_exported(tmp_path):
+    db, case, export = _case_export_fixture()
+    db.add(Artifact(id=uuid4(), case_id=case.id, filename="answers.json", artifact_type="ANNOTATION_PROVIDER_RESPONSE", media_type="application/json",
+                    storage_uri=(tmp_path / "removed.json").as_uri(), sha256="a" * 64, size_bytes=5, metadata_json={"archived_at": "2026-12-30T15:04:45+00:00"}))
+    db.commit()
+    package = build_case_export(db, export=export, store=ArtifactStore(str(tmp_path)))
+    with zipfile.ZipFile(local_path_from_uri(package.storage_uri)) as archive:
+        assert not [n for n in archive.namelist() if n.startswith("artifacts/")]
+        listed = json.loads(archive.read("case_manifest.json"))["artifacts"][0]
+    assert listed["removed_when_archived"] and listed["sha256"] == "a" * 64

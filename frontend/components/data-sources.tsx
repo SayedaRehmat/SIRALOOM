@@ -9,7 +9,7 @@ type SourceFile = { path: string; file: string | null; release: string | null; s
 type Install = { install_id: string; status: string; step: string | null; percent: number | null; error: string | null; file: string; started_at: string; requested_by: string | null; version: string | null; checks: string[] };
 type Source = {
   key: string; name: string; publisher: string; need: "REQUIRED" | "RECOMMENDED" | "OPTIONAL"; licensed: boolean; download_url: string; file_hint: string;
-  files: SourceFile[]; active: { resource_id: string; name: string; version: string; since: string; predictors: string[] | null } | null; install: Install | null;
+  files: SourceFile[]; active: { resource_id: string; name: string; version: string; since: string; predictors: string[] | null } | null; stopped?: string | null; install: Install | null;
 };
 type Offer = { release: string | null; error: string | null; newer: boolean; can_download: boolean; note: string | null };
 type Offers = Record<string, Offer>;
@@ -67,6 +67,7 @@ export function DataSources({ onChanged }: { onChanged?: () => void }) {
           <p className="muted">{t(`dataSources.use.${s.key}` as never)}</p></div>
         <div className="data-source-state">{s.active
           ? <><span className="badge success">{t("dataSources.inUse")}</span><small dir="ltr">{s.active.version}</small></>
+          : s.stopped ? <><span className={`badge ${s.need === "OPTIONAL" ? "neutral" : "danger"}`}>{t("dataSources.stopped")}</span><small dir="ltr">{s.stopped}</small></>
           : <span className={`badge ${s.need === "REQUIRED" ? "danger" : "neutral"}`}>{t("dataSources.notInstalled")}</span>}
           {data.may_install && !(s.install && [...RUNNING, "AWAITING_APPROVAL"].includes(s.install.status)) && open !== s.key &&
             <button type="button" className={s.active ? "secondary small" : "primary small"} onClick={() => setOpen(s.key)}>{t(s.active ? "dataSources.newRelease" : "dataSources.install")}</button>}

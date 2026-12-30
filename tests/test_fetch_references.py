@@ -156,3 +156,12 @@ def test_exomiser_as_downloaded_can_be_installed_from_the_page(tmp_path, monkeyp
     assert found[0]["problem"] is None
     assert ds.exomiser_parts(jar, ds.scan([tmp_path]))["java"] == "/usr/bin/java"
     assert "openjdk-21-jre-headless" in (ROOT / "docker/backend.Dockerfile").read_text()
+
+
+def test_few_connections_to_ncbi_and_retries_at_different_times():
+    """N331: found when a new laboratory was installed; 16 connections were refused, and came back together."""
+    from scripts.resources import fetch_references as f
+
+    assert f._connections("https://ftp.ncbi.nlm.nih.gov/a.gz") <= 4 < f._connections("https://ftp.ensembl.org/a.gz")
+    pauses = [f._pause(3) for _ in range(20)]
+    assert len(set(pauses)) > 10 and max(f._pause(11) for _ in range(20)) <= 90

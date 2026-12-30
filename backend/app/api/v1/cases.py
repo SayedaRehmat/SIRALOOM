@@ -28,7 +28,7 @@ from backend.app.domain.enums import CaseStatus
 from backend.app.domain.order_cancellation import cancellation, keep_lims_order
 from backend.app.domain.schemas import CaseCreate
 from backend.app.infrastructure.audit.service import AuditService
-from backend.app.infrastructure.db.models import Analysis, Assay, Case, CaseAccessGrant, Specimen, SpecimenPloidyEvidenceRevision
+from backend.app.infrastructure.db.models import Analysis, AnalysisResourceSnapshot, Assay, Case, CaseAccessGrant, Specimen, SpecimenPloidyEvidenceRevision, WorkflowStep
 from backend.app.infrastructure.db.session import get_db
 
 router = APIRouter(prefix="/cases", tags=["cases"])
@@ -118,6 +118,16 @@ def _stage(db: Session, case: Case, latest: Analysis | None) -> str:
     return "DIRECTOR_ACCEPTANCE" if waiting_for_director(db, [case.id]) else str(case.status)
 
 
+def _missing_sources(db: Session, analysis: Analysis) -> list[str]:
+    """Recommended sources that this analysis did not have when it collected the evidence."""
+    from backend.app.domain.data_sources import SOURCES
+
+    done = db.scalar(select(WorkflowStep.id).where(WorkflowStep.analysis_id == analysis.id, WorkflowStep.step_id == "build_evidence",
+                                                  WorkflowStep.status == "SUCCEEDED"))
+    used = set(db.scalars(select(AnalysisResourceSnapshot.provider).where(AnalysisResourceSnapshot.analysis_id == analysis.id))) if done else set()
+    return [s.name for s in SOURCES if s.need == "RECOMMENDED" and s.provider not in used] if used else []
+
+
 def _case_payload(db: Session, case: Case) -> dict:
     specimens = db.scalars(select(Specimen).where(Specimen.case_id == case.id).order_by(Specimen.created_at)).all()
     analyses = db.scalars(select(Analysis).where(Analysis.case_id == case.id).order_by(Analysis.created_at.desc())).all()
@@ -137,7 +147,8 @@ def _case_payload(db: Session, case: Case) -> dict:
             "has_qc_rules": bool((assay.configuration or {}).get("rules")),
         } for assay in assays],
         "specimens": [_specimen_fields(s) for s in specimens],
-        "analyses": [{**_analysis_fields(a), "gene_panel": _analysis_panel(a), "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else []} for a in analyses],
+        "analyses": [{**_analysis_fields(a), "gene_panel": _analysis_panel(a), "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else [],
+                      "missing_sources": _missing_sources(db, a)} for a in analyses],
     }
 
 

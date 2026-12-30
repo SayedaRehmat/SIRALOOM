@@ -786,6 +786,7 @@ def review_caller_semantics(
         "covered_deviations": reason.get("field_semantic_deviations", []),
         "compatibility_status": reason.get("compatibility_status"),
     }
+    policy = None
     if body.decision == "ACCEPT" and body.accept_pipeline:
         from backend.app.domain.laboratory_policy import LaboratoryPolicyError, add_caller_pipeline
 
@@ -825,5 +826,32 @@ def review_caller_semantics(
     if case is not None:
         _refresh_case_intake(db, case)
         db.add(case)
+    others = _accept_waiting_files(db, case.organization_id, policy, principal, review["reason"]) if policy is not None and case is not None else 0
     db.commit()
-    return {"artifact_id": str(artifact.id), "workflow_eligibility": metadata["workflow_eligibility"], "review": review}
+    return {"artifact_id": str(artifact.id), "workflow_eligibility": metadata["workflow_eligibility"], "review": review, "other_files_accepted": others}
+
+
+def _accept_waiting_files(db: Session, organization_id: UUID, policy, principal: Principal, reason: str) -> int:
+    """"For all files of this caller version" means the files that already wait too, not only later ones."""
+    from backend.app.domain.laboratory_policy import CALLER_PIPELINES, covered_by_caller_policy
+    from backend.app.infrastructure.audit.service import AuditService
+
+    done = 0
+    for other, case in db.execute(select(Artifact, Case).join(Case, Case.id == Artifact.case_id).where(
+            Case.organization_id == organization_id, Artifact.artifact_type == ArtifactType.VCF, Artifact.validation_status == "VALID")).all():
+        metadata = dict(other.metadata_json or {})
+        provenance = (metadata.get("validation") or {}).get("caller_provenance") or {}
+        if metadata.get("workflow_eligibility") != "REVIEW_REQUIRED" or not covered_by_caller_policy(policy, provenance):
+            continue
+        review = {"decision": "ACCEPT", "by_policy": CALLER_PIPELINES, "policy_id": str(policy.id), "policy_version": policy.version,
+                  "sop_reference": policy.sop_reference, "covered_deviations": provenance.get("field_semantic_deviations", [])}
+        other.metadata_json = {**metadata, "workflow_eligibility": "SAMPLE_LEVEL", "caller_semantic_review": review}
+        AuditService(db).record(
+            event_type="CALLER_SEMANTIC_REVIEW_RECORDED", case_id=other.case_id, analysis_id=None, actor_type="HUMAN",
+            actor_id=str(principal.user_id), subject_type="ARTIFACT", subject_id=str(other.id), operation="UPDATE",
+            before_state={"workflow_eligibility": "REVIEW_REQUIRED"}, after_state={"workflow_eligibility": "SAMPLE_LEVEL"},
+            reason=reason, payload=review)
+        db.flush()
+        _refresh_case_intake(db, case)
+        done += 1
+    return done

@@ -59,7 +59,7 @@ def test_the_list_says_the_same_as_the_page_of_the_case():
         full = api._case_payload(db, case)
         full.pop("assays")
         for analysis in full["analyses"]:
-            analysis.pop("clinical_changes"), analysis.pop("gene_panel")
+            analysis.pop("clinical_changes"), analysis.pop("gene_panel"), analysis.pop("missing_sources")
         assert short == full
     assert len({c["stage"] for c in listed}) >= 5
 

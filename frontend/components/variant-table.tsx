@@ -59,6 +59,9 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   const protein = (value: unknown) => String(value ?? "").split(":").pop() || "—";
   const short = (value: unknown) => { const v = String(value ?? ""); return v.length > 8 ? `${v.slice(0, 6)}…(${v.length})` : v; };
 
+  // The details stand below a list of fifty rows: without this a click looked as if nothing had happened.
+  const show = (id: string) => { onSelect(id); document.getElementById("evidence")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+
   return (
     <section id="variants" className="panel variants-panel">
       <div className="panel-head">
@@ -91,7 +94,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
               {visible.map((r) => {
                 const id = String(r.variant_id);
                 return (
-                  <tr key={id} className={selectedId === id ? "selected" : ""} onClick={() => onSelect(id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onSelect(id); }}>
+                  <tr key={id} className={selectedId === id ? "selected" : ""} onClick={() => show(id)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") show(id); }}>
                     <td><strong>{String(r.gene || "—")}</strong></td>
                     <td><code title={`${r.reference}>${r.alternate}`}>{String(r.chromosome)}:{Number(r.position).toLocaleString("en-US")} {short(r.reference)}&gt;{short(r.alternate)}</code></td>
                     <td>{r.consequence ? label(String(r.consequence).split(",")[0]) : "—"}</td>

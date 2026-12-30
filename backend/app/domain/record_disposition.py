@@ -42,6 +42,9 @@ def record_disposition(db, analysis_id) -> dict:
     groups = [{"code": code, "count": int(routing.get(key) or 0), "text": text, "statement_required": required,
                "named_in_report": required or code == "MITOCHONDRIAL"}
               for code, key, text, required in KINDS]
+    # DeepVariant writes the places it looked at and called 0/0; a family file has the variants of the relatives alone.
+    groups.append({"code": "PATIENT_WITHOUT_VARIANT", "count": int(normalize.get("excluded_reference_only_genotype_allele_count") or 0),
+                   "text": "change(s) in the file that the patient does not have", "statement_required": False})
     unreadable = [entry for step, key in (("validate_input", "record_sieve"), ("normalize", "record_sieve_reference"))
                   for entry in [(steps.get(step) or {}).get(key) or {}]]
     groups.append({"code": "UNREADABLE", "count": sum(int(u.get("set_aside_count") or 0) for u in unreadable),

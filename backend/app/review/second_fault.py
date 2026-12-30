@@ -90,7 +90,9 @@ def notes(gene: str, recessive: bool, changes: list[LargeChange], read_well: flo
 
 def _harmful_in_gene_of(db, analysis_id: UUID, variant_id: UUID) -> set[UUID]:
     """The harmful variants in the gene of one variant; empty when that one is not harmful itself. Reads nothing of the other genes."""
-    from backend.app.infrastructure.db.models import Annotation
+    from backend.app.domain.candidate_scope import compute_candidate_scope
+    from backend.app.infrastructure.db.bulk import chunks
+    from backend.app.infrastructure.db.models import Analysis, Annotation
     from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
     from backend.app.review.awaiting import proposed_criteria, suggested_class
     from backend.app.review.set_aside import _DISEASE, _latest_classes, set_aside_ids
@@ -105,7 +107,12 @@ def _harmful_in_gene_of(db, analysis_id: UUID, variant_id: UUID) -> set[UUID]:
         return set()
     symbol = Annotation.scope_facts["gene"]["symbol"].as_string()
     gene = db.scalar(select(symbol).where(Annotation.analysis_id == analysis_id, Annotation.variant_id == variant_id, symbol.is_not(None)).limit(1))
-    others = set(db.scalars(select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id, symbol == gene))) if gene else set()
+    in_gene = select(Annotation.variant_id).where(Annotation.analysis_id == analysis_id, symbol == gene)
+    candidates = compute_candidate_scope(db, db.get(Analysis, analysis_id)).variant_ids if gene else frozenset()
+    if candidates is None:       # the laboratory interprets every variant
+        others = set(db.scalars(in_gene))
+    else:                        # only candidates have ClinVar records, criteria or a class; a genome has 5 million other rows
+        others = {v for batch in chunks(sorted({*candidates, *classes}, key=str)) for v in db.scalars(in_gene.where(Annotation.variant_id.in_(batch)))} if gene else set()
     return harmful((others - aside) | {variant_id})
 
 
