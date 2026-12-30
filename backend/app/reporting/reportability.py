@@ -269,7 +269,8 @@ def _nothing_to_interpret(db: Session, analysis: Analysis) -> bool:
     """True when the analysis is complete and no variant is in the laboratory's scope (a negative result)."""
     from backend.app.review.set_aside import interpretation_scope
 
-    return get_analysis_variant_ids(analysis, db) is not None and not interpretation_scope(db, analysis)[0]
+    # The scope first: the list of all variants of a genome is 7 million names (20 seconds for each opening of the page).
+    return not interpretation_scope(db, analysis)[0] and get_analysis_variant_ids(analysis, db) is not None
 
 
 def final_reportability_state(db: Session, analysis_id: UUID) -> tuple[bool, list[str]]:

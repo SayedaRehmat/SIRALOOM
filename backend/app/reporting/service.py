@@ -1479,7 +1479,7 @@ th,td {{ border:1px solid #D8CABC; padding:4px 5px; vertical-align:top; text-ali
 .result {{ border-left:3px solid #94605A; padding:2mm 4mm; background:#F9F5F0; }}
 .details th {{ width:32mm; }}
 {"" if full else "p { margin:1.6mm 0; } h2 { margin:5mm 0 2mm; } h3 { margin:3.5mm 0 1.5mm; } table { margin:2mm 0 3mm; } td p { margin:0; } .meta + .result { margin-top:3mm; } ul { margin:1.5mm 0; } th,td { padding:3px 5px; line-height:1.35; } .footer { margin-top:4mm; padding-top:2mm; } h2 { margin:4.5mm 0 2mm; }"}
-.finding {{ border-top:2px solid #94605A; padding-top:4mm; margin-top:7mm; }} .finding h2 {{ margin-top:0; }}
+.finding {{ border-top:2px solid #94605A; padding-top:4mm; margin-top:7mm; }} .finding h2 {{ margin-top:0; }} .finding table.family {{ break-inside:avoid; }}
 h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 .small {{ color:#80695E; font-size:8.5pt; }}
 .footer {{ margin-top:5mm; padding-top:3mm; border-top:1px solid #D8CABC; break-before:avoid; break-inside:avoid; }}
@@ -1743,7 +1743,7 @@ def _clinical_finding_html(title: str, text: str, genomic: str, transcript: str,
             "<h3>ACMG Evidence</h3><table><thead><tr><th>Criterion</th><th>Status</th><th>Strength</th><th>Basis</th></tr></thead>"
             f"<tbody>{criterion_rows or '<tr><td colspan=4>No criterion records</td></tr>'}</tbody></table>{not_used}"
             + (f"<h3>Population Context</h3><table><thead><tr><th>Population</th><th>AF</th><th>Source</th></tr></thead><tbody>{population_rows}</tbody></table>" if population_rows else "")
-            + (f"<h3>Family observations</h3><table><thead><tr><th>Family member</th><th>GT</th><th>Zygosity</th><th>Phenotype status</th></tr></thead><tbody>{family_rows}</tbody></table>" if family_rows else "")
+            + (f"<h3>Family observations</h3><table class='family'><thead><tr><th>Family member</th><th>GT</th><th>Zygosity</th><th>Phenotype status</th></tr></thead><tbody>{family_rows}</tbody></table>" if family_rows else "")
             + "</section>")
 
 
