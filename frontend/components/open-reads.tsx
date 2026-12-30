@@ -18,5 +18,5 @@ export function OpenReads({ analysisId, variantId }: { analysisId: string; varia
       setNote([found.note && say(found.note), !view && t("reads.blocked"), found.url && !found.own_viewer && t("reads.igv")].filter(Boolean).join(" · "));
     } catch (e) { view?.close(); setNote(e instanceof Error ? say(e.message) : t("reads.failed")); }
   };
-  return <><button type="button" className="text-button" onClick={() => void open()}>{t("reads.open")}</button>{note && <small role="status" style={{ display: "block" }}>{note}</small>}</>;
+  return <><button type="button" className="text-button" data-opens="elsewhere" onClick={() => void open()}>{t("reads.open")}</button>{note && <small role="status" style={{ display: "block" }}>{note}</small>}</>;
 }
