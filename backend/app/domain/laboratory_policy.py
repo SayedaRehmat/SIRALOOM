@@ -183,6 +183,9 @@ def _validate(key: str, value: dict) -> dict:
                 key, "duplicated gene interpretation")
             raise LaboratoryPolicyError(f"Name the laboratory's own validation of {what} before it is turned on")
         clean = {"enabled": value["enabled"], "validation": validation[:2000]}
+        if value.get("validation_study_id"):
+            # Whether the study exists, belongs to this analysis and supports use needs the database: set_policy checks it.
+            clean["validation_study_id"] = str(value["validation_study_id"])
         if key == MITOCHONDRIAL_INTERPRETATION:
             level = value.get("minimum_level", 0.10)
             if isinstance(level, bool) or not isinstance(level, (int, float)) or not 0.01 <= level <= 0.5:
@@ -339,12 +342,46 @@ def _validate_laboratory_limits(value: dict) -> dict:
     return {"limits": clean}
 
 
+def _check_validation_study(db, organization_id: UUID, key: str, clean: dict) -> None:
+    """A setting may name the validation study behind it. If it does, the study must really support what it is named for.
+
+    A laboratory that turns an analysis on and names a study is making a claim an inspector will check: that this
+    document exists, that it is approved, that it is about this analysis, and that its own conclusion supports
+    clinical use. SIRALOOM checks all four here rather than let a signed-looking reference stand for a study that says
+    the opposite. Naming a study stays optional: a laboratory that validated the analysis before it had this page
+    still describes its validation in its own words.
+    """
+    named = clean.get("validation_study_id")
+    if not named:
+        return
+    from uuid import UUID as _UUID
+
+    from backend.app.validation.store import APPROVED, get, supports_use
+
+    try:
+        study_id = _UUID(str(named))
+    except ValueError as exc:
+        raise LaboratoryPolicyError("The validation study named here is not a study identifier") from exc
+    row = get(db, organization_id=organization_id, study_id=study_id)
+    if row is None:
+        raise LaboratoryPolicyError("The validation study named here was not found in this laboratory")
+    if row.lane != key:
+        raise LaboratoryPolicyError("That validation study is about another analysis")
+    if row.status != APPROVED:
+        raise LaboratoryPolicyError("That validation study is not approved. The laboratory director approves the "
+                                    "study first, then turns the analysis on.")
+    if clean.get("enabled") and not supports_use(row):
+        raise LaboratoryPolicyError("That validation study concludes that clinical use is not supported, so it cannot "
+                                    "be the validation for turning this analysis on")
+
+
 def set_policy(db, *, organization_id: UUID, key: str, value: dict, sop_reference: str, reason: str, actor_id: UUID):
     from backend.app.infrastructure.db.models import LaboratoryPolicy
 
     if not sop_reference.strip() or len(reason.strip()) < 10:
         raise LaboratoryPolicyError("An SOP reference and a reason are required")
     clean = _validate(key, value)
+    _check_validation_study(db, organization_id, key, clean)
     current = active_policy(db, organization_id, key)
     version = 1
     if current is not None:

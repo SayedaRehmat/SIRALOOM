@@ -35,8 +35,9 @@ A purchase is usually decided by four people, and each has a different question:
 1. **"I cannot use software I have not validated."** True, and no vendor can remove it. SIRALOOM's answer is to make
    validating it cheap: the analytical validation pack (see `VALIDATION_PACK.md`) runs reference material through the
    real pipeline and prints the validation report, with agreement, predictive value, repeatability and limit of
-   detection per variant type, each with its confidence interval. **Built.** What the laboratory still supplies is the
-   material and the signature.
+   detection per variant type, each with its confidence interval. **Built**, and in the app: the scientist writes the
+   study in Settings, Validation; the director signs it there; an approved study can then be named as the validation
+   that turns the analysis on. What the laboratory still supplies is the material and the signature.
 2. **"Who is accountable when it is wrong?"** SIRALOOM never classifies alone: every lane proposes and a person
    decides, every decision is in the audit trail, and every lane is off until the director turns it on. **Built**, and
    it is the strongest thing we have against the cloud vendors, because it is also what the standards ask for.

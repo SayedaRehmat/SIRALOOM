@@ -2252,6 +2252,75 @@ export type TranslationKey =
   | "limits.groupSnv"
   | "limits.groupOther"
   | "settings.tab.limits"
+  | "validation.title"
+  | "validation.intro"
+  | "validation.softwareDoesNotDecide"
+  | "validation.none"
+  | "validation.study"
+  | "validation.studyTitle"
+  | "validation.status"
+  | "validation.statusDRAFT"
+  | "validation.statusAPPROVED"
+  | "validation.statusWITHDRAWN"
+  | "validation.whatItConcluded"
+  | "validation.document"
+  | "validation.openReport"
+  | "validation.approveThis"
+  | "validation.sign"
+  | "validation.withdraw"
+  | "validation.approved"
+  | "validation.withdrawn"
+  | "validation.written"
+  | "validation.writeNew"
+  | "validation.saveDraft"
+  | "validation.draftIsNotApproved"
+  | "validation.replacesAnother"
+  | "validation.analysis"
+  | "validation.author"
+  | "validation.siraloomVersion"
+  | "validation.caller"
+  | "validation.build"
+  | "validation.intendedUse"
+  | "validation.notValidatedFor"
+  | "validation.comparison"
+  | "validation.materials"
+  | "validation.material"
+  | "validation.version"
+  | "validation.source"
+  | "validation.regions"
+  | "validation.samples"
+  | "validation.note"
+  | "validation.agreements"
+  | "validation.variantType"
+  | "validation.expected"
+  | "validation.found"
+  | "validation.wrongGenotype"
+  | "validation.extra"
+  | "validation.repeats"
+  | "validation.repeatKind"
+  | "validation.compared"
+  | "validation.same"
+  | "validation.detection"
+  | "validation.level"
+  | "validation.replicates"
+  | "validation.detected"
+  | "validation.deviations"
+  | "validation.confirmationPolicy"
+  | "validation.addRow"
+  | "validation.removeRow"
+  | "validation.loadFailed"
+  | "validation.saveFailed"
+  | "validation.reportFailed"
+  | "validation.laneSnv"
+  | "validation.laneCnv"
+  | "validation.laneMito"
+  | "validation.laneGeneCopies"
+  | "validation.laneRepeats"
+  | "validation.laneRearrangements"
+  | "validation.laneChromosomes"
+  | "validation.laneMedicines"
+  | "validation.laneOther"
+  | "settings.tab.validation"
   | "policies.readDepth"
   | "policies.readDepthOne"
   | "policies.readQuality"
@@ -3631,6 +3700,75 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "limits.groupSnv": "Small variants",
     "limits.groupOther": "Other",
     "settings.tab.limits": "Limits",
+    "validation.title": "Validation studies",
+    "validation.intro": "The evidence behind each analysis: what was measured, against which reference material, with which versions and limits, and what came out. A draft may be changed; an approved study never is, so a report can always show its validation as it stood when it was signed.",
+    "validation.softwareDoesNotDecide": "SIRALOOM states what the evidence supports. Whether an analysis is used on patients, and for what, is the laboratory director's decision.",
+    "validation.none": "No validation study has been written yet.",
+    "validation.study": "Study",
+    "validation.studyTitle": "Title of the study",
+    "validation.status": "Status",
+    "validation.statusDRAFT": "Draft",
+    "validation.statusAPPROVED": "Approved",
+    "validation.statusWITHDRAWN": "Withdrawn",
+    "validation.whatItConcluded": "What it concluded",
+    "validation.document": "Document",
+    "validation.openReport": "Open the report",
+    "validation.approveThis": "Approve this study",
+    "validation.sign": "Sign the approval",
+    "validation.withdraw": "Withdraw",
+    "validation.approved": "The study is approved. It is now fixed and can be named as the validation of this analysis.",
+    "validation.withdrawn": "The study is withdrawn. It stays readable, and no setting may name it.",
+    "validation.written": "The draft is saved. The laboratory director approves it before it counts as a validation.",
+    "validation.writeNew": "Write a new study",
+    "validation.saveDraft": "Save the draft",
+    "validation.draftIsNotApproved": "A draft is not a validation. It becomes one when the laboratory director signs it.",
+    "validation.replacesAnother": "Replaces an earlier study",
+    "validation.analysis": "Analysis validated",
+    "validation.author": "Written by",
+    "validation.siraloomVersion": "SIRALOOM version",
+    "validation.caller": "Variant caller and version",
+    "validation.build": "Reference genome",
+    "validation.intendedUse": "What this analysis is used for: the specimen, the patients, the question",
+    "validation.notValidatedFor": "Not validated for (one per line)",
+    "validation.comparison": "How the comparison was made",
+    "validation.materials": "Reference material",
+    "validation.material": "Material",
+    "validation.version": "Version",
+    "validation.source": "Source",
+    "validation.regions": "Regions",
+    "validation.samples": "Samples",
+    "validation.note": "Note",
+    "validation.agreements": "What came out, per variant type",
+    "validation.variantType": "Variant type",
+    "validation.expected": "In the material",
+    "validation.found": "Found",
+    "validation.wrongGenotype": "Wrong genotype",
+    "validation.extra": "Extra",
+    "validation.repeats": "Repeat measurements",
+    "validation.repeatKind": "Kind",
+    "validation.compared": "Compared",
+    "validation.same": "Identical",
+    "validation.detection": "Dilution or mixture series",
+    "validation.level": "Level (a share, e.g. 0.05)",
+    "validation.replicates": "Replicates",
+    "validation.detected": "Detected",
+    "validation.deviations": "What was not tested, or went differently (one per line)",
+    "validation.confirmationPolicy": "How a reported result is confirmed",
+    "validation.addRow": "Add a row",
+    "validation.removeRow": "Remove",
+    "validation.loadFailed": "The validation studies could not be loaded.",
+    "validation.saveFailed": "That could not be saved.",
+    "validation.reportFailed": "The report could not be opened.",
+    "validation.laneSnv": "SNV and indel interpretation",
+    "validation.laneCnv": "Copy-number interpretation",
+    "validation.laneMito": "Mitochondrial interpretation",
+    "validation.laneGeneCopies": "Duplicated gene interpretation",
+    "validation.laneRepeats": "Repeat expansion interpretation",
+    "validation.laneRearrangements": "Rearrangement interpretation",
+    "validation.laneChromosomes": "Chromosome number interpretation",
+    "validation.laneMedicines": "Medicines and HLA interpretation",
+    "validation.laneOther": "Other analysis",
+    "settings.tab.validation": "Validation",
     "policies.readDepth": "Minimum reads",
     "policies.readDepthOne": "Minimum reads on a single copy (male X and Y)",
     "policies.readQuality": "Minimum genotype quality (GQ)",
@@ -6599,6 +6737,75 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "limits.groupSnv": "المتغيرات الصغيرة",
     "limits.groupOther": "أخرى",
     "settings.tab.limits": "الحدود",
+    "validation.title": "دراسات التحقق",
+    "validation.intro": "الدليل خلف كل تحليل: ما الذي قيس، مقابل أي مادة مرجعية، بأي إصدارات وحدود، وما الذي ظهر. يمكن تغيير المسودة؛ أما الدراسة المعتمدة فلا تُغيَّر أبدًا، حتى يظل بإمكان أي تقرير أن يُظهر تحققه كما كان عند التوقيع.",
+    "validation.softwareDoesNotDecide": "سيرالوم يذكر ما يدعمه الدليل. أما استخدام التحليل على المرضى، ولأي غرض، فهو قرار مدير المختبر.",
+    "validation.none": "لم تُكتب أي دراسة تحقق بعد.",
+    "validation.study": "الدراسة",
+    "validation.studyTitle": "عنوان الدراسة",
+    "validation.status": "الحالة",
+    "validation.statusDRAFT": "مسودة",
+    "validation.statusAPPROVED": "معتمدة",
+    "validation.statusWITHDRAWN": "مسحوبة",
+    "validation.whatItConcluded": "ما خلصت إليه",
+    "validation.document": "المستند",
+    "validation.openReport": "افتح التقرير",
+    "validation.approveThis": "اعتمد هذه الدراسة",
+    "validation.sign": "وقّع الاعتماد",
+    "validation.withdraw": "اسحب",
+    "validation.approved": "اعتُمدت الدراسة. صارت الآن ثابتة ويمكن تسميتها تحققًا لهذا التحليل.",
+    "validation.withdrawn": "سُحبت الدراسة. تبقى قابلة للقراءة، ولا يجوز لأي إعداد أن يسميها.",
+    "validation.written": "حُفظت المسودة. يعتمدها مدير المختبر قبل أن تُعد تحققًا.",
+    "validation.writeNew": "اكتب دراسة جديدة",
+    "validation.saveDraft": "احفظ المسودة",
+    "validation.draftIsNotApproved": "المسودة ليست تحققًا. تصير تحققًا حين يوقّعها مدير المختبر.",
+    "validation.replacesAnother": "تحل محل دراسة سابقة",
+    "validation.analysis": "التحليل الذي جرى التحقق منه",
+    "validation.author": "كتبها",
+    "validation.siraloomVersion": "إصدار سيرالوم",
+    "validation.caller": "برنامج استدعاء المتغيرات وإصداره",
+    "validation.build": "الجينوم المرجعي",
+    "validation.intendedUse": "فيم يُستخدم هذا التحليل: العينة، المرضى، السؤال",
+    "validation.notValidatedFor": "لم يجر التحقق منه لأجل (سطر لكل بند)",
+    "validation.comparison": "كيف جرت المقارنة",
+    "validation.materials": "المادة المرجعية",
+    "validation.material": "المادة",
+    "validation.version": "الإصدار",
+    "validation.source": "المصدر",
+    "validation.regions": "المناطق",
+    "validation.samples": "العينات",
+    "validation.note": "ملاحظة",
+    "validation.agreements": "ما ظهر، لكل نوع من المتغيرات",
+    "validation.variantType": "نوع المتغير",
+    "validation.expected": "في المادة",
+    "validation.found": "وُجد",
+    "validation.wrongGenotype": "نمط وراثي خاطئ",
+    "validation.extra": "زائد",
+    "validation.repeats": "القياسات المكررة",
+    "validation.repeatKind": "النوع",
+    "validation.compared": "قُورن",
+    "validation.same": "مطابق",
+    "validation.detection": "سلسلة التخفيف أو الخلط",
+    "validation.level": "المستوى (نسبة، مثل 0.05)",
+    "validation.replicates": "المكررات",
+    "validation.detected": "كُشف",
+    "validation.deviations": "ما لم يُختبر، أو ما جرى على خلاف الخطة (سطر لكل بند)",
+    "validation.confirmationPolicy": "كيف تُؤكَّد النتيجة المبلّغ عنها",
+    "validation.addRow": "أضف صفًا",
+    "validation.removeRow": "احذف",
+    "validation.loadFailed": "تعذر تحميل دراسات التحقق.",
+    "validation.saveFailed": "تعذر الحفظ.",
+    "validation.reportFailed": "تعذر فتح التقرير.",
+    "validation.laneSnv": "تفسير المتغيرات المفردة والإدخال والحذف",
+    "validation.laneCnv": "تفسير أعداد النسخ",
+    "validation.laneMito": "تفسير الميتوكوندريا",
+    "validation.laneGeneCopies": "تفسير الجينات المكررة",
+    "validation.laneRepeats": "تفسير التوسعات المتكررة",
+    "validation.laneRearrangements": "تفسير إعادة الترتيب",
+    "validation.laneChromosomes": "تفسير أعداد الكروموسومات",
+    "validation.laneMedicines": "تفسير الأدوية و HLA",
+    "validation.laneOther": "تحليل آخر",
+    "settings.tab.validation": "التحقق",
     "policies.readDepth": "أقل عدد للقراءات",
     "policies.readDepthOne": "أقل عدد للقراءات على نسخة واحدة (X وY لدى الذكور)",
     "policies.readQuality": "أقل جودة للنمط الجيني (GQ)",

@@ -1511,6 +1511,34 @@ class LaboratoryPolicy(Base):
     approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class ValidationStudy(Base):
+    """One analytical validation study: the evidence behind one analysis, and the director's decision on it.
+
+    A laboratory may not run a clinical test it has not validated (CAP, Aziz 2015, PMID 25152313; ACMG, Rehder 2021,
+    PMID 33927380). This row is that validation: what was measured, against what material, with which versions and
+    limits, what came out, and who approved it. A draft may be edited; an approved study never is, because an analysis
+    must be able to show the validation exactly as it stood when the analysis ran. A changed study is a new study,
+    naming the one it supersedes.
+    """
+    __tablename__ = "validation_studies"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    lane: Mapped[str] = mapped_column(Text, nullable=False)           # the analysis it validates, as a policy key
+    document_id: Mapped[str] = mapped_column(Text, nullable=False, default="")   # the laboratory's own document number
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="DRAFT")   # DRAFT | APPROVED | WITHDRAWN
+    study: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)      # the whole study as it was written
+    conclusion: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)  # frozen at approval
+    supersedes_id: Mapped[UUID | None] = mapped_column(ForeignKey("validation_studies.id"), nullable=True)
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    approved_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sop_reference: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")        # the director's own words
+
+
 class IntegrationCredential(Base):
     """A machine credential for the laboratory's LIMS or interface engine (only its SHA-256 is stored)."""
     __tablename__ = "integration_credentials"

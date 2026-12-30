@@ -40,18 +40,30 @@ One report per lane, in the sections an accreditation checklist asks for (CAP, A
 The weakest variant type decides, never the average. A pack that is 100% on SNVs and 94% on indels is a pack that is
 not ready for indels.
 
-## How a laboratory runs one
+## How a laboratory runs one, in the app
+
+**Settings, Validation.**
 
 1. Run the reference material through SIRALOOM exactly as a patient sample is run.
-2. Count the agreement with the scripts in `scripts/validation/` (for example `truth_set_report.py` for SNV and indel,
-   `cnv_concordance.py` for copy numbers, `repeat_concordance.py` for repeats) or from its own confirmed cases.
-3. Write the study file: `scripts/validation/validation_report.py --template > study.json`, then fill it in.
-4. Print the report: `scripts/validation/validation_report.py --study study.json --out validation-cnv-001.html`.
-5. The director reads it, signs it, and — if the evidence supports it — turns the lane on in Settings, naming this
-   document as the validation.
+2. Count the agreement: from SIRALOOM's own result against the material's truth set (the scripts in
+   `scripts/validation/` do this, for example `truth_set_report.py` for SNV and indel, `cnv_concordance.py` for copy
+   numbers, `repeat_concordance.py` for repeats), or from the laboratory's own confirmed cases.
+3. **Write a new study** on the Validation page: the analysis, what it is used for, what it is *not* validated for, the
+   versions, the reference material, and the counts per variant type. A scientist or bioinformatician may write it.
+   Saving it shows, before anyone signs, what the study would conclude.
+4. **Open the report** to read the document itself, exactly as it will be signed.
+5. **The laboratory director approves it**, with the SOP and their own reason. The conclusion is frozen with the
+   signature, the approval goes into the audit trail, and the study can never be changed again — a correction is a new
+   study that names the one it replaces.
+6. In **Settings, Interpretation**, the director turns the analysis on and may name this study as its validation.
+   A study that is not approved, or is about another analysis, or concludes that clinical use is not supported, is
+   refused there.
+
+The same report can also be produced outside the app:
+`scripts/validation/validation_report.py --template > study.json`, fill it in, then
+`scripts/validation/validation_report.py --study study.json --out validation-cnv-001.html`.
 
 ## What is not built yet
 
-The study is written in a file and run from the command line. It is not yet a page in the app, the studies are not yet
-stored in the database beside the audit trail, and turning a lane on does not yet link to its study automatically. The
-numbers, the report and the standards behind them are built and tested.
+The limits and knowledge-source versions of a study are typed in rather than read from the running system, and a
+patient report does not yet print which validation study stood behind its analysis.

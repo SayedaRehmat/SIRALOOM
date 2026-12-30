@@ -170,6 +170,29 @@ Two limits are set where their own analysis is set, so that no limit has two pla
 (**Interpretation, Mitochondrial interpretation**) and the smallest share of changed cells
 (**Interpretation, Chromosome number interpretation**). The limits page points at both.
 
+### Validation studies
+
+**Settings, Validation** holds the evidence behind each analysis. A laboratory may not run a clinical test it has not
+validated, and no inspector accepts software because its maker says it works (CAP, PMID 25152313; ACMG, PMID
+33927380). This page is where that validation lives.
+
+- **Write a new study.** A scientist or bioinformatician records what the analysis is used for, what it is not
+  validated for, the versions that were run, the reference material, and, per variant type, how much of the material
+  SIRALOOM found and how much it reported that the material does not hold. Saving it shows what the study would
+  conclude, before anyone signs.
+- **Open the report.** The document itself, in the sections an accreditation checklist asks for, with every number
+  beside its 95% confidence interval. Agreement and predictive value are used in place of sensitivity and specificity,
+  because a reference material is a comparator and not the truth of nature (AMP and CAP, PMID 28341590).
+- **The laboratory director approves it**, with the SOP and their own reason. The conclusion is frozen with the
+  signature, the approval is in the audit trail, and the study can never be changed again. A correction is a new study
+  that names the one it replaces.
+- **Turning the analysis on.** In **Settings, Interpretation** the director may name an approved study as the
+  validation behind the analysis. A study that is not approved, that is about another analysis, or that concludes
+  clinical use is not supported, is refused there.
+
+SIRALOOM states what the evidence supports. Whether an analysis is used on patients, and for what, is the director's
+decision.
+
 ## Problems and solutions
 
 | What you see | What to do |
