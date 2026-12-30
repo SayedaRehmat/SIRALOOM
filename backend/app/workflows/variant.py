@@ -6381,7 +6381,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                     content = build_report_content(
                         db,
                         analysis,
-                        str(analysis.configuration.get("report_language") or "en"),
+                        _draft_language(analysis.configuration, case_for_report),
                         report_type=str(
                             analysis.configuration.get(
                                 "report_type", "CLINICAL_INTERPRETATION"
@@ -7260,6 +7260,12 @@ def _put_idempotent_stage_artifact(
         validation_status=validation_status,
         artifact_id=artifact_id,
     )
+
+
+def _draft_language(configuration: dict | None, case: Case) -> str:
+    """The automatic draft speaks the language of the case; an Arabic case got an English draft that could be signed."""
+    wanted = str((configuration or {}).get("report_language") or case.language or "en")
+    return wanted if wanted in {"en", "ar", "bilingual"} else "en"
 
 
 def _step(db: Session, analysis_id: UUID, step_id: str) -> WorkflowStep:
