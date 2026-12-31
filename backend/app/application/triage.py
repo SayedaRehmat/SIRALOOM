@@ -103,14 +103,16 @@ _ALT_RE = __import__("re").compile(r"[/|]")
 
 
 def _carries_alt(genotype: str | None) -> bool | None:
-    """True if a VCF GT carries a non-reference allele, False if hom-ref, None if missing/unknown."""
+    """True if a VCF GT carries a non-reference allele, False if every copy was read without one, None if not known.
+
+    A half-read ``0/.`` was taken as "does not carry it": a variant looked new in the child, or from the other parent."""
     gt = str(genotype or "").strip()
     if not gt or gt in {".", "./.", ".|."}:
         return None
-    alleles = [a for a in _ALT_RE.split(gt) if a != "."]
-    if not alleles:
-        return None
-    return any(a != "0" for a in alleles)
+    alleles = [a for a in _ALT_RE.split(gt) if a]
+    if any(a not in {"0", "."} for a in alleles):
+        return True
+    return None if not alleles or "." in alleles else False
 
 
 def parental_origin(mother_genotype: str | None, father_genotype: str | None) -> str:
@@ -324,7 +326,8 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         if origin:
             c.row = {**c.row, "parental_origin": origin}
     # Mode-of-inheritance fit (recessive needs homozygous, or >= 2 heterozygous candidates per gene).
-    het_per_gene = Counter(c.row.get("gene") for c in candidates if _is_het(c.zygosity) and c.row.get("gene"))
+    het_per_gene = Counter(c.row.get("gene") for c in candidates
+                           if (_is_het(c.zygosity) or c.zygosity == "PARTIAL_CALL") and c.row.get("gene"))
     sides_per_gene: dict[str, set[str]] = defaultdict(set)
     likely_sides: dict[str, set[str]] = defaultdict(set)
     for c in candidates:
@@ -340,11 +343,11 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         fits = True
         if model == "AUTOSOMAL_DOMINANT":
             # Two different changes at one place (GT 1/2): the patient has one copy of each.
-            fits = (_is_het(c.zygosity) or c.zygosity == "MULTIPLE_ALTERNATE_ALLELES") and chrom not in {"X", "Y"}
+            fits = (_is_het(c.zygosity) or c.zygosity in {"MULTIPLE_ALTERNATE_ALLELES", "PARTIAL_CALL"}) and chrom not in {"X", "Y"}
             if fits and c.row.get("parental_origin") == "DE_NOVO_CANDIDATE" and not parentage_doubtful:
                 c.reasons.append("Absent from both tested parents: de novo candidate (confirm parentage and the variant before PS2/PM6)")
         elif model == "AUTOSOMAL_RECESSIVE":
-            fits = chrom not in {"X", "Y"} and (_is_hom(c.zygosity) or (_is_het(c.zygosity) and het_per_gene[gene] >= 2))
+            fits = chrom not in {"X", "Y"} and (_is_hom(c.zygosity) or c.zygosity == "PARTIAL_CALL" or (_is_het(c.zygosity) and het_per_gene[gene] >= 2))
             if fits and _is_het(c.zygosity):
                 sides = sides_per_gene.get(gene, set())
                 side = _origin_side(c.row.get("parental_origin"))
@@ -368,6 +371,9 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
             fits = chrom == "X"
         if not fits:
             continue
+        if c.zygosity == "PARTIAL_CALL":
+            # GT ./1: carried, but the list for dominant or recessive disease left it out without a word.
+            c.reasons.append("The file gives only one of the patient's two copies here; the other can be the same, normal or deleted: check the reads")
         family = relatives.get(str(c.row["variant_id"])) or []
         verdict, notes = None, []
         if c.row.get("compound_heterozygous_phase") == "IN_TRANS" and model == "AUTOSOMAL_RECESSIVE":

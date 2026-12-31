@@ -286,3 +286,14 @@ def test_no_de_novo_candidate_from_a_merged_file(tmp_path, monkeypatch):
         assert sorted(o.genotype for o in kept) == ["./.", "./.", "0/1"]
         assert [o.metadata_json.get("genotype_in_file") for o in kept if o.genotype == "./."] == ["0/0", "0/0"]
         assert family_import_state(db, analysis.id)["merged_file"] is True
+
+
+@pytest.mark.parametrize("separated, in_file, stored", [
+    ("0/.", "0/2", "0/0"), ("./.", "2/3", "0/0"), ("1/.", "1/2", "1/0"), (".|1", "2|1", "0|1"),      # read completely: another allele is not this one
+    ("0/.", "./0", "./."), ("0/.", "0/.", "./."), ("./1", "./1", "./1"), ("./.", "./2", "./."),       # one copy was not read
+    ("0/.", ".", "0/."), ("0/1", "0/1", "0/1"), ("0", "0", "0"), (".", "2", "0")])
+def test_a_point_in_a_separated_record_is_read_with_the_genotype_of_the_file(separated, in_file, stored):
+    """GLnexus and DRAGEN write ./0 where one copy of a parent was not read: the variant was then shown as new in the child."""
+    from backend.app.domain.family_genotypes import for_this_allele
+
+    assert for_this_allele(separated, in_file) == stored

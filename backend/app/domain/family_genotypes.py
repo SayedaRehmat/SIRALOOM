@@ -37,6 +37,7 @@ class SampleGenotype:
     genotype_quality: int | None
     allele_depths: str | None
     position: tuple[str, str] = ("", "")
+    in_file: str | None = None      # the genotype before the alleles of the record were separated, where it says more
 
 
 def _value(text: str) -> str | None:
@@ -79,12 +80,25 @@ def _filled_in(call: SampleGenotype) -> bool:
         and call.genotype_quality is None and call.allele_depths is None
 
 
+def for_this_allele(genotype: str, source: str) -> str:
+    """A point in a separated record has two meanings, and only the genotype of the file (`source`) tells which.
+
+    ``0/2`` or ``2/2`` in the file: the person was read completely and has another allele there, so not this one (0).
+    ``./0`` in the file: one copy was not read. Without this allele on the other copy nothing is known about it."""
+    if "." not in genotype or source in {"", "."}:
+        return genotype
+    if "." not in source:
+        return genotype.replace(".", "0")
+    alleles = genotype.replace("|", "/").split("/")
+    return genotype if any(a not in {"0", "."} for a in alleles) else "./."
+
+
 def read_family_genotypes(bcftools: str, vcf_path: str, samples: list[str], genome_build: str):
     """Yield every listed sample's call at every record, keyed by SIRALOOM's canonical variant id."""
     if not samples:
         return
     # Not every caller writes GQ or AD: a field the header does not define is read as missing.
-    fmt = "%CHROM\t%POS\t%REF\t%ALT[\t%GT\t%DP\t%GQ\t%AD]\n"
+    fmt = "%CHROM\t%POS\t%REF\t%ALT[\t%GT\t%DP\t%GQ\t%AD\t%SIRALOOM_SOURCE_GT]\n"
     proc = subprocess.Popen(
         [bcftools, "query", "--allow-undef-tags", "-s", ",".join(samples), "-f", fmt, vcf_path],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -99,8 +113,10 @@ def read_family_genotypes(bcftools: str, vcf_path: str, samples: list[str], geno
             variant_id = stable_variant_uuid(canonical_key(genome_build, chrom, int(pos), ref, alt))
             calls = fields[4:]
             for index, sample in enumerate(samples):
-                gt, dp, gq, ad = (calls[index * 4: index * 4 + 4] + ["."] * 4)[:4]
-                yield SampleGenotype(variant_id, sample, _value(gt), _int(dp), _int(gq), _value(ad), (chrom, pos))
+                gt, dp, gq, ad, source = (calls[index * 5: index * 5 + 5] + ["."] * 5)[:5]
+                genotype = for_this_allele(gt, source)
+                yield SampleGenotype(variant_id, sample, _value(genotype), _int(dp), _int(gq), _value(ad), (chrom, pos),
+                                     source if genotype != gt else None)
     finally:
         proc.stdout.close()
         stderr = proc.stderr.read() if proc.stderr else ""
@@ -217,7 +233,7 @@ def import_family_genotypes(db, analysis_id: UUID, *, actor_id: str | None = Non
                 metadata_json={"vcf_sample_name": call.sample, "DP": call.depth, "GQ": call.genotype_quality,
                                "AD": call.allele_depths, "artifact_id": str(artifact.id),
                                "artifact_sha256": artifact.sha256,
-                               **({"genotype_in_file": call.genotype} if filled else {}),
+                               **({"genotype_in_file": call.in_file or call.genotype} if filled or call.in_file else {}),
                                **({"repeated_record_genotypes": repeated} if repeated else {})},
             ))
             if len(batch) >= _BATCH:

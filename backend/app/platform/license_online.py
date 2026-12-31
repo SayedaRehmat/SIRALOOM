@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 from fastapi import HTTPException
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,7 @@ from backend.app.infrastructure.outgoing_tls import outgoing_tls
 from backend.app.licensing.service import verify_entitlement
 from backend.app.platform import license as platform_license
 from backend.app.platform.license import LicenseState
+from backend.app.platform.license_clock import write_once
 
 LIST = "https://siraloom.vercel.app/licenses/canceled.json"
 KIND = "canceled-licenses"
@@ -117,9 +119,10 @@ def _compare_clock(db: Session, state: LicenseState, clock: str | None, now: dat
         return
     name = f"clock-behind:{state.license_id}"
     if real - now > CLOCK_MAY_DIFFER:
-        db.merge(LicenseContact(license_id=name, first_at=now, read_at=real))
-    elif (wrong := db.get(LicenseContact, name)) is not None:
-        db.delete(wrong)
+        if db.get(LicenseContact, name) is None:
+            write_once(db, LicenseContact(license_id=name, first_at=now, read_at=real))
+    else:
+        db.execute(delete(LicenseContact).where(LicenseContact.license_id == name))
 
 
 def clock_is_behind(db: Session, state: LicenseState) -> bool:

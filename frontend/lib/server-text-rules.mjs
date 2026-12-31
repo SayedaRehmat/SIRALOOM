@@ -613,6 +613,7 @@ export const SERVER_TEXT_RULES = [
   r("annotation \\(VEP\\)", "التعليق التوضيحي (VEP)"),
   r("population frequencies \\(gnomAD\\)", "التكرارات السكانية (gnomAD)"),
   r("gnomAD (FAF95 max|group max AF|global AF) (\\S+) ≤ threshold (\\S+)", "تكرار gnomAD ($1) هو $2 ولا يتجاوز الحد $3"),
+  r("The file gives only one of the patient's two copies here; the other can be the same, normal or deleted: check the reads", "يعطي الملف نسخة واحدة فقط من نسختي المريض هنا؛ قد تكون الأخرى مماثلة أو طبيعية أو محذوفة: افحص القراءات"),
   r("The patient has no genotype call at this known disease variant: check the reads", "لا يوجد نمط جيني للمريض عند هذا المتغير المعروف بالإمراض: افحص القراءات"),
   r("Absent from both tested parents: de novo candidate \\(.*\\)", "غائب لدى كلا الوالدين المفحوصين: طفرة مستجدة محتملة (أكد البنوّة والمتغير قبل تطبيق PS2/PM6)"),
   r("Compound heterozygote in trans in (\\S+): .*", "متغاير مركب على نسختي $1: أليل من الأم وأليل من الأب، مثبت من أنماط الوالدين الجينية"),

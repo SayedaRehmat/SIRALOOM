@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.license_contacts import LicenseContact
@@ -29,6 +30,15 @@ def _names(state: LicenseState) -> tuple[str, str]:
     return f"clock:{state.license_id}", f"clock-back:{state.license_id}:"
 
 
+def write_once(db: Session, row: LicenseContact) -> None:
+    """Two people press Start in the same moment: the second one finds the row, and that is no error."""
+    try:
+        with db.begin_nested():
+            db.add(row)
+    except IntegrityError:
+        pass
+
+
 def note_clock(db: Session, state: LicenseState, now: datetime | None = None) -> None:
     if state.enforcement != "enforce" or not state.license_id:
         return
@@ -36,7 +46,7 @@ def note_clock(db: Session, state: LicenseState, now: datetime | None = None) ->
     seen, back = _names(state)
     row = db.scalar(select(LicenseContact).where(LicenseContact.license_id == seen).with_for_update())
     if row is None:
-        db.merge(LicenseContact(license_id=seen, first_at=now, tried_at=now))
+        write_once(db, LicenseContact(license_id=seen, first_at=now, tried_at=now))
     elif _aware(row.tried_at) - now > NOT_WORTH_A_NOTE:
         db.add(LicenseContact(license_id=f"{back}{uuid4()}", first_at=now, tried_at=row.tried_at))
         row.tried_at = now

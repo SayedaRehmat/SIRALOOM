@@ -2417,6 +2417,10 @@
    "تكرار gnomAD ($1) هو $2 ولا يتجاوز الحد $3"
   ],
   [
+   "^The file gives only one of the patient's two copies here; the other can be the same, normal or deleted: check the reads$",
+   "يعطي الملف نسخة واحدة فقط من نسختي المريض هنا؛ قد تكون الأخرى مماثلة أو طبيعية أو محذوفة: افحص القراءات"
+  ],
+  [
    "^The patient has no genotype call at this known disease variant: check the reads$",
    "لا يوجد نمط جيني للمريض عند هذا المتغير المعروف بالإمراض: افحص القراءات"
   ],

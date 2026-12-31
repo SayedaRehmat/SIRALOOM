@@ -2031,7 +2031,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 "_aware _download read_list _contact applies check_online _compare_clock clock_is_behind days_left "
                 "online_notices require_online",
             "backend.app.platform.license_clock":
-                "_aware _names note_clock set_back_too_often database_is_later",
+                "_aware _names write_once note_clock set_back_too_often database_is_later",
             "backend.app.platform.license_notes":
                 "notes_file _all read_notes write_notes",
             "backend.app.licensing.service":
