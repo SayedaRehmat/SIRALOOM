@@ -28,7 +28,7 @@ from backend.app.domain.enums import CaseStatus
 from backend.app.domain.order_cancellation import cancellation, keep_lims_order
 from backend.app.domain.schemas import CaseCreate
 from backend.app.infrastructure.audit.service import AuditService
-from backend.app.infrastructure.db.models import Analysis, AnalysisResourceSnapshot, Assay, Case, CaseAccessGrant, Specimen, SpecimenPloidyEvidenceRevision
+from backend.app.infrastructure.db.models import Analysis, AnalysisResourceSnapshot, Assay, Case, CaseAccessGrant, Specimen, SpecimenPloidyEvidenceRevision, WorkflowStep
 from backend.app.infrastructure.db.session import get_db
 
 router = APIRouter(prefix="/cases", tags=["cases"])
@@ -141,6 +141,10 @@ def _case_payload(db: Session, case: Case) -> dict:
         )
         .order_by(Assay.name, Assay.version)
     ).all()
+    # Running again after the review: only the report is being written, the variants are complete.
+    assessed = set(db.scalars(select(WorkflowStep.analysis_id).where(WorkflowStep.analysis_id.in_([a.id for a in analyses]),
+                                                                     WorkflowStep.step_id == "acmg_assessment",
+                                                                     WorkflowStep.status.in_(("SUCCEEDED", "REQUIRES_REVIEW"))))) if analyses else set()
     return {
         **_case_fields(case, _stage(db, case, analyses[0] if analyses else None)),
         "assays": [{
@@ -150,7 +154,7 @@ def _case_payload(db: Session, case: Case) -> dict:
         } for assay in assays],
         "specimens": [_specimen_fields(s) for s in specimens],
         "analyses": [{**_analysis_fields(a), "gene_panel": _analysis_panel(a), "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else [],
-                      "missing_sources": _missing_sources(db, a)} for a in analyses],
+                      "missing_sources": _missing_sources(db, a), "results_complete": a.id in assessed} for a in analyses],
     }
 
 

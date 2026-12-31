@@ -1587,6 +1587,7 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "caseTabs.writingReport"
   | "license.title"
   | "license.state"
   | "license.for"
@@ -2986,6 +2987,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "caseTabs.writingReport": "The review is recorded. SIRALOOM is preparing the draft of the report; this takes one to a few minutes.",
     "license.title": "SIRALOOM license",
     "license.state": "Status",
     "license.for": "Licensed to",
@@ -5742,6 +5744,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "caseTabs.writingReport": "سُجّلت المراجعة. يُعدّ SIRALOOM مسودة التقرير؛ يستغرق ذلك دقيقة إلى بضع دقائق.",
     "license.title": "ترخيص SIRALOOM",
     "license.state": "الحالة",
     "license.for": "مرخّص لـ",
