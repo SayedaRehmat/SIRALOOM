@@ -1493,6 +1493,18 @@
    "ساعة هذا الخادم متأخرة عن تواريخ عمل أُنجز هنا بالفعل. تبدأ التحاليل الجديدة من جديد عندما يصحح قسم تقنية المعلومات تاريخ الخادم ووقته. وتبقى كل الحالات والتقارير متاحة."
   ],
   [
+   "^The clock of this server was set back many times\\. New analyses start again with a new license from your SIRALOOM supplier\\. All cases and reports stay open\\.$",
+   "أُعيدت ساعة هذا الخادم إلى الوراء مرات كثيرة. تبدأ التحاليل الجديدة من جديد برخصة جديدة من مورّد SIRALOOM. وتبقى كل الحالات والتقارير متاحة."
+  ],
+  [
+   "^This license does not name a server, so it cannot be used\\. Ask your SIRALOOM supplier for a license with the machine code (.+)\\. All cases and reports stay open\\.$",
+   "لا تذكر هذه الرخصة أي خادم، لذلك لا يمكن استخدامها. اطلب من مورّد SIRALOOM رخصة برمز الجهاز $1. وتبقى كل الحالات والتقارير متاحة."
+  ],
+  [
+   "^The license check of this program was changed\\. Install the original SIRALOOM package again\\. All cases and reports stay open\\.$",
+   "جرى تغيير فحص الرخصة في هذا البرنامج. ثبّت حزمة SIRALOOM الأصلية من جديد. وتبقى كل الحالات والتقارير متاحة."
+  ],
+  [
    "^This license was made for another server\\. New analyses stop in (\\d+) days\\. Ask your SIRALOOM supplier for a license for this server and send the machine code: (.+)\\.$",
    "صدرت هذه الرخصة لخادم آخر. تتوقف التحاليل الجديدة بعد $1 يومًا. اطلب من مورّد SIRALOOM رخصة لهذا الخادم وأرسل رمز الجهاز: $2."
   ],

@@ -286,6 +286,12 @@ def test_the_machine_code_is_written_and_a_command_without_root_does_not_change_
     (tmp_path / "id").write_text("0123456789abcdef\n")
     (tmp_path / "uuid").write_text("4C4C4544-0001\n")
     _install(tmp_path, tmp_path / "data", **numbers)
+    docker = tmp_path / "bin/docker"
+    said = docker.read_text() if docker.exists() else "#!/bin/sh\n"
+    first_line, _, rest = said.partition("\n")
+    # The program adds the part of the database; siraloomctl shows what it answers.
+    docker.write_text(first_line + '\ncase "$*" in *"license codes"*) echo "Installation ID: x"; '
+                      f'echo "Machine code: $(cat {tmp_path}/data/license/machine)-DDDDDDDDDDDD"; exit 0;; esac\n' + rest)
     code = tmp_path / "data/license/machine"
     first = code.read_text().strip()
     from backend.app.platform.license_place import CODE
@@ -298,7 +304,7 @@ def test_the_machine_code_is_written_and_a_command_without_root_does_not_change_
 
     (tmp_path / "uuid").unlink()
     shown = again()
-    assert code.read_text().strip() == first and first in shown.stderr and len(shown.stdout.splitlines()) == 1
+    assert code.read_text().strip() == first and first + "-DDDDDDDDDDDD" in shown.stderr and len(shown.stdout.splitlines()) == 1
     (tmp_path / "id").write_text("another computer\n")
     again()
     assert code.read_text().strip() != first and code.read_text().strip().endswith("-0")

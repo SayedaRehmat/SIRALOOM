@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
@@ -28,6 +29,7 @@ DAYS_WITHOUT_CONTACT = 14
 NOTICE_AFTER = 3              # days: a short failure of the internet is not worth a notice
 READ_AGAIN = timedelta(hours=20)
 TRY_AGAIN = timedelta(minutes=10)
+CLOCK_MAY_DIFFER = timedelta(days=2)
 
 CANCELED_TEXT = ("SIRALOOM canceled this license. New analyses start again with a new license from your SIRALOOM supplier. "
                  "All cases and reports stay open.")
@@ -39,10 +41,10 @@ def _aware(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
-def _download() -> bytes:
+def _download() -> tuple[bytes, str | None]:
     request = urllib.request.Request(LIST, headers={"User-Agent": "SIRALOOM", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(request, timeout=8, context=outgoing_tls()) as answer:
-        return answer.read(4_000_000)
+        return answer.read(4_000_000), answer.headers.get("Date")
 
 
 def read_list(content: bytes, public_key: str) -> tuple[datetime, set[str]]:
@@ -82,15 +84,18 @@ def check_online(db: Session, state: LicenseState | None = None, now: datetime |
         return None
     now = now or datetime.now(timezone.utc)
     row = _contact(db, str(state.license_id), now)
-    recent = lambda value, span: value is not None and abs(now - _aware(value)) < span  # noqa: E731
+    recent = lambda value, span: value is not None and timedelta() <= now - _aware(value) < span  # noqa: E731
+    always = always or clock_is_behind(db, state)      # corrected in the meantime?
     if row.canceled_at or (not always and (recent(row.read_at, READ_AGAIN) or recent(row.tried_at, TRY_AGAIN))):
         return row
     row.tried_at = now
     db.commit()              # no lock is held while the internet is slow
     try:
-        date, numbers = read_list(_download(), platform_license.SEALED_KEY or settings.license_public_key or "")
+        content, clock = _download()
+        date, numbers = read_list(content, platform_license.SEALED_KEY or settings.license_public_key or "")
     except (OSError, ValueError):
         return row
+    _compare_clock(db, state, clock, now)
     if row.list_of and date < _aware(row.list_of):
         return row           # an old copy of the list, not the one of today
     row.read_at, row.list_of = now, date
@@ -102,6 +107,23 @@ def check_online(db: Session, state: LicenseState | None = None, now: datetime |
             after_state={"licensee": state.licensee, "list_of": date.isoformat()})
     db.commit()
     return row
+
+
+def _compare_clock(db: Session, state: LicenseState, clock: str | None, now: datetime) -> None:
+    """The website says what time it is. A server that is more than two days behind would use its license longer than agreed."""
+    try:
+        real = _aware(parsedate_to_datetime(clock or ""))
+    except (TypeError, ValueError):
+        return
+    name = f"clock-behind:{state.license_id}"
+    if real - now > CLOCK_MAY_DIFFER:
+        db.merge(LicenseContact(license_id=name, first_at=now, read_at=real))
+    elif (wrong := db.get(LicenseContact, name)) is not None:
+        db.delete(wrong)
+
+
+def clock_is_behind(db: Session, state: LicenseState) -> bool:
+    return applies(state) and db.get(LicenseContact, f"clock-behind:{state.license_id}") is not None
 
 
 def days_left(row: LicenseContact, state: LicenseState, now: datetime | None = None) -> int:

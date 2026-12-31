@@ -29,7 +29,7 @@ code{display:block;background:#f4e9e2;padding:10px;border-radius:6px;overflow-wr
 <label>For how many months <small>(any number from 1 to 60)</small><input id="months" type="number" min="1" max="60" value="12"></label>
 <label>Name of the laboratory <small>(it is printed on every report)</small><input id="licensee" maxlength="160"></label>
 <label>Installation ID <small>(the laboratory sends it: ./siraloomctl installation-id)</small><input id="installation" maxlength="80"></label>
-<label>Machine code <small>(the same command shows it; the license then works only on that server or Kubernetes cluster; leave it empty for versions before rc96)</small><input id="machine" maxlength="40" placeholder="for example 1A2B3C4D5E6F-A1B2C3D4E5F6"></label>
+<label>Machine code <small>(three parts; the same command shows it, and the page Settings, About this installation; the license works only on that server or Kubernetes cluster, with that database)</small><input id="machine" maxlength="40" placeholder="for example 1A2B3C4D5E6F-A1B2C3D4E5F6-9F8E7D6C5B4A"></label>
 <label>Online check <small>(lets you cancel the license in Part 5; from version rc96 on)</small><select id="online"><option value="yes">Yes: the server must reach your website, or new analyses stop after 14 days</option><option value="no">No: the hospital allows no internet. You cannot cancel it directly</option></select></label>
 <label>Kind of license<select id="edition"><option value="clinical">Clinical laboratory</option><option value="evaluation">Test period</option><option value="research">Research only</option><option value="enterprise">Several sites</option></select></label>
 <label>Valid for how many days<input id="days" type="number" min="1" max="3660" value="365"></label>
@@ -155,7 +155,8 @@ $("issue").onclick=guard($("issued"),async out=>{
   if(!licensee)throw new Error("Write the name of the laboratory.");
   if(!/^[A-Za-z0-9-]{8,80}$/.test(installation))throw new Error("The installation ID has only letters, digits and hyphens. Copy it again.");
   const machine=$("machine").value.trim().toUpperCase();
-  if(machine&&!/^([0-9A-F]{12}|0)-([0-9A-F]{12}|0)$/.test(machine)||machine==="0-0")throw new Error("The machine code is not complete. Copy it again, or leave the field empty.");
+  if(!machine)throw new Error("Write the machine code. Without it the license would work on every computer, so SIRALOOM refuses it.");
+  if(!/^([0-9A-F]{12}|0)-([0-9A-F]{12}|0)-[0-9A-F]{12}$/.test(machine))throw new Error("The machine code is not complete. It has three parts with a line between them. Copy it again.");
   if(!Number.isInteger(days)||days<1||days>3660)throw new Error("Write the number of days, from 1 to 3660.");
   const limit=(id,what)=>{const box=$(id),v=box.value.trim();if(box.validity.badInput||(v&&(!/^[0-9]+$/.test(v)||Number(v)<1||Number(v)>Number(box.max))))throw new Error(`Write the number of ${what}, or leave the field empty.`);return v?Number(v):0};
   const users=limit("users","staff accounts"),analyses=limit("analyses","analyses");
@@ -164,10 +165,10 @@ $("issue").onclick=guard($("issued"),async out=>{
   if(online&&!await listNow(key))throw new Error("Your website has no list of canceled licenses yet. Make the first, empty list in Part 5 and put it on the website, or choose No at Online check.");
   const now=new Date(Math.floor(Date.now()/1000)*1000),iso=d=>d.toISOString().replace(".000Z","+00:00"),end=new Date(+now+days*864e5);
   const payload={license_id:crypto.randomUUID(),licensee,installation_id:installation,edition:$("edition").value,modules:["*"],valid_from:iso(now),valid_until:iso(end),status:"ACTIVE",issued_at:iso(now)};
-  if(users)payload.max_users=users;if(analyses)payload.max_analyses=analyses;if(machine)payload.machine=machine;if(online)payload.online_check=true;
+  if(users)payload.max_users=users;if(analyses)payload.max_analyses=analyses;payload.machine=machine;if(online)payload.online_check=true;
   const signature=b64(await crypto.subtle.sign("Ed25519",key,new TextEncoder().encode(canonical(payload))));
   save("license.json",JSON.stringify({payload,signature},null,2)+"\n");
-  text(out,el("p",`Done. license.json for ${licensee} was saved. It is valid until ${end.toISOString().slice(0,10)}, for ${users||"any number of"} staff accounts and ${analyses||"any number of"} analyses${machine?", only on this server":". It is not tied to one server"}${online?", with the online check":""}. Send this file to the laboratory. They install it with:`),
+  text(out,el("p",`Done. license.json for ${licensee} was saved. It is valid until ${end.toISOString().slice(0,10)}, for ${users||"any number of"} staff accounts and ${analyses||"any number of"} analyses, only on this server and database${online?", with the online check":""}. Send this file to the laboratory. They install it with:`),
     el("code","sudo ./siraloomctl license install license.json"),el("p","Your public key, to compare with GitHub:"),el("code",await publicOf(key)));
 });
 </script></body></html>

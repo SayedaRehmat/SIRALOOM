@@ -297,7 +297,7 @@ def _license(private, installation="inst-1", days=30, modules=("*",), **override
         "license_id": str(uuid4()), "licensee": "Example Hospital", "installation_id": installation,
         "edition": "clinical", "modules": list(modules), "max_organizations": 1, "max_users": 25,
         "valid_from": (now - timedelta(days=1)).isoformat(),
-        "valid_until": (now + timedelta(days=days)).isoformat(), "status": "ACTIVE",
+        "valid_until": (now + timedelta(days=days)).isoformat(), "status": "ACTIVE", "machine": "AAAAAAAAAAAA-BBBBBBBBBBBB-0",
     }
     payload.update(overrides)
     return platform_license.issue_license(platform_license.load_private_key(private), payload)
@@ -363,6 +363,7 @@ def test_unset_provider_keeps_existing_hosted_firebase_deployments(monkeypatch):
 def _installed(monkeypatch, tmp_path, document, *, sealed="", enforcement="off", key=None):
     path = tmp_path / "license.json"
     path.write_text(json.dumps(document) if document else "")
+    (tmp_path / "machine").write_text("AAAAAAAAAAAA-BBBBBBBBBBBB")
     monkeypatch.setattr(platform_license, "SEALED_KEY", sealed)
     monkeypatch.setattr(settings, "license_public_key", key)
     monkeypatch.setattr(settings, "installation_id", "inst-1")

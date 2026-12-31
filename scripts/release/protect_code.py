@@ -32,6 +32,7 @@ SCRIPTS = ("scripts/__init__.py", "scripts/start_api.sh", "scripts/start_worker.
            "scripts/generate_vep_cache_manifest.py", "scripts/reference/build_ncbi_grch38_reference_package.py")
 DIRECTIVES = "language_level=3,binding=True,annotation_typing=False,embedsignature=False,emit_code_comments=False"
 LICENSE = "backend/app/platform/license.py"
+WORK = "backend/app/workflows/variant.py"        # the same key a second time, inside the function that makes the results
 CANCELED = "deploy/vendor/canceled-licenses.txt"
 CANCELED_ONLINE = "frontend/public/licenses/canceled.json"   # the list on the website, made with the license maker
 
@@ -52,6 +53,13 @@ def seal(text: str, key: str, canceled: tuple[str, ...] = (), built: str = "") -
             raise SystemExit(f"{LICENSE}: the line {line} was not found exactly once")
         text = text.replace(line, value)
     return text
+
+
+def seal_work(text: str, key: str) -> str:
+    line = 'sealed = "NOT SEALED"'
+    if text.count(line) != 1:
+        raise SystemExit(f"{WORK}: the line {line} was not found exactly once")
+    return text.replace(line, f"sealed = {key!r}") if key else text
 
 
 def is_compiled(relative: Path) -> bool:
@@ -80,6 +88,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cython", default="cython")
     parser.add_argument("--key", default=os.environ.get("SIRALOOM_LICENSE_PUBLIC_KEY", ""))
+    parser.add_argument("--tests-out", type=Path, help="Where the one module that the tests need in an open form is written")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     args = parser.parse_args()
     key = args.key.strip()
@@ -99,11 +108,19 @@ def main() -> int:
     license_file.write_text(seal(license_file.read_text(encoding="utf-8"), key, canceled_licenses(args.source),
                                  time.strftime("%Y-%m-%d", time.gmtime()) if key else ""), encoding="utf-8")
 
+    work = args.out / WORK
+    if args.tests_out:      # the tests seal and open the license themselves; this one module lets them. It is in no package.
+        target = args.tests_out / WORK
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(work, target)
+    work.write_text(seal_work(work.read_text(encoding="utf-8"), key), encoding="utf-8")
+
     started = time.monotonic()
     files = [p.relative_to(args.out) for p in sorted((args.out / "backend").rglob("*.py"))]
     chosen = sorted((f for f in files if is_compiled(f)), key=lambda f: -(args.out / f).stat().st_size)   # the largest first
     with ThreadPoolExecutor(args.jobs) as pool:
-        problems = [p for p in pool.map(lambda f: compile_module(args.out, f, args.cython), chosen) if p]
+        open_copy = [pool.submit(compile_module, args.tests_out, Path(WORK), args.cython)] if args.tests_out else []
+        problems = [p for p in pool.map(lambda f: compile_module(args.out, f, args.cython), chosen) if p] + [p for f in open_copy if (p := f.result())]
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1

@@ -51,6 +51,8 @@ jobs:
           SIRALOOM_LICENSE_PUBLIC_KEY: ${{ vars.SIRALOOM_LICENSE_PUBLIC_KEY }}
         run: deploy/build-release.sh "${{ steps.version.outputs.version }}"
       - name: All tests on the compiled program inside the worker image
+        env:
+          SIRALOOM_LICENSE_PUBLIC_KEY: ${{ vars.SIRALOOM_LICENSE_PUBLIC_KEY }}
         run: bash scripts/release/test_delivered_program.sh "siraloom/siraloom-worker:${{ steps.version.outputs.version }}"
       - name: Smoke-test bundle contents
         run: |
@@ -82,6 +84,7 @@ jobs:
           address="$(hostname -I | awk '{print $1}')"
           curl -skf "https://$address/api/v1/platform" | grep -F "\"$v\""
           echo "PASS  opened with the IP address, and it reports version $v"
+          sudo ./siraloomctl installation-id 2>&1 | grep -E '^Machine code: ([0-9A-F]{12}|0)-([0-9A-F]{12}|0)-[0-9A-F]{12}$'
           # The same installation with a named server, and everything still there after a restart.
           sudo sed -i 's/^SIRALOOM_SITE_ADDRESS=.*/SIRALOOM_SITE_ADDRESS="localhost"/' .env
           sudo ./siraloomctl restart
@@ -279,6 +282,7 @@ jobs:
           helm install lab helm/siraloom "${set_values[@]}" --wait --timeout 12m
           # The license can name this cluster: its machine code was read when the chart was installed.
           kubectl get configmap -o jsonpath='{range .items[*]}{.data.SIRALOOM_MACHINE}{end}' | grep -Ex '[0-9A-F]{12}-0'
+          kubectl exec deploy/lab-siraloom-api -- siraloom license codes | grep -Ex 'Machine code: [0-9A-F]{12}-0-[0-9A-F]{12}'
           forward() {   # an upgrade replaces the pod behind it, so each time a new one
             [ -z "${tunnel:-}" ] || { kill "$tunnel" || true; wait "$tunnel" 2>/dev/null || true; }
             kubectl port-forward svc/lab-siraloom-api 8000:8000 > /dev/null 2>&1 & tunnel=$!

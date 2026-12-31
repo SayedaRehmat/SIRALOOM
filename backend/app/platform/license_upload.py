@@ -14,7 +14,7 @@ from backend.app.infrastructure.audit.service import AuditService
 from backend.app.platform import license as platform_license
 from backend.app.platform.license import LicenseState, current_license_state, evaluate_license, uploaded_license_file
 from backend.app.platform.license_online import CANCELED_TEXT, check_online
-from backend.app.platform.license_place import REMOVED_TEXT, machine_code, same_machine, was_removed
+from backend.app.platform.license_place import REMOVED_TEXT, machine_code, moved_text, same_machine, was_removed
 
 NO_LICENSE_FILE = "This is not a SIRALOOM license file. Choose the file license.json that your supplier sent."
 
@@ -38,8 +38,11 @@ def install_license(db: Session, document: dict, principal: Principal) -> Licens
                 if "identity" in state.detail else "This license file is damaged or was not signed by SIRALOOM. Ask your supplier to send it again.")
     if was_removed(db, state.license_id):
         _refuse(REMOVED_TEXT)
-    if state.machine and machine_code() and not same_machine(state.machine, machine_code()):
-        _refuse(f"This license was made for another server. Send your SIRALOOM supplier the machine code of this server: {machine_code()}.")
+    if not state.machine:
+        _refuse(moved_text(db, state, 0))
+    if not same_machine(state.machine, machine_code(db)):
+        _refuse(f"This license was made for another server. Send your SIRALOOM supplier the machine code of this server: "
+                f"{machine_code(db) or 'not known; your IT department runs: siraloomctl restart'}.")
     contact = check_online(db, state, always=True)
     if contact is not None and contact.canceled_at:
         _refuse(CANCELED_TEXT)

@@ -318,7 +318,7 @@ ENV
   cmd_start
   log "Send these two to SIRALOOM to receive your license:"
   log "  Installation ID: $INSTALLATION_ID"
-  log "  Machine code:    $(cat "$data_dir/license/machine" 2>/dev/null || echo "not known")"
+  log "  Machine code:    $(whole_machine_code)"
   log "License agreement: $(tail -1 "$data_dir/license/agreement-accepted.txt")"
   if [[ "$identity" == "local" ]]; then
     log "Open https://$scheme_host/setup to create your laboratory and first administrator."
@@ -359,9 +359,14 @@ cmd_logs() { require_env; "${COMPOSE[@]}" logs --tail=200 -f "$@"; }
 cmd_doctor() { require_env; "${COMPOSE[@]}" exec -T api siraloom doctor; }
 cmd_create_admin() { require_env; "${COMPOSE[@]}" exec api siraloom create-admin "$@"; }
 cmd_reset_password() { require_env; "${COMPOSE[@]}" exec api siraloom reset-password "$@"; }
+# The last part belongs to the database, which only the running program can ask.
+whole_machine_code() {
+  local answer; answer="$("${COMPOSE[@]}" exec -T api siraloom license codes 2>/dev/null | sed -n 's/^Machine code: //p')" || true
+  echo "${answer:-not known while SIRALOOM is stopped; run ./siraloomctl start, then ./siraloomctl installation-id}"
+}
 cmd_installation_id() {
   require_env; echo "$INSTALLATION_ID"
-  echo "Machine code: $(cat "$SIRALOOM_DATA_DIR/license/machine" 2>/dev/null || echo "not known")" >&2
+  echo "Machine code: $(whole_machine_code)" >&2
   # For the person who asks for the license: who accepted the agreement, and when. Not part of the number.
   tail -1 "$SIRALOOM_DATA_DIR/license/agreement-accepted.txt" 2>/dev/null >&2 || true
 }
@@ -377,7 +382,7 @@ cmd_license() {
       if ! answer="$("${COMPOSE[@]}" exec -T api siraloom license verify --here --file /etc/siraloom/license/new-license.json 2>&1)"; then
         rm -f "${folder:?}/new-license.json"
         printf '%s\n' "$answer" >&2
-        die "This license was not installed; the one before stays in use. It must be made for the installation ID $INSTALLATION_ID and the machine code $(cat "$folder/machine" 2>/dev/null || echo "of this server")."
+        die "This license was not installed; the one before stays in use. It must be made for the installation ID $INSTALLATION_ID and the machine code $(whole_machine_code)."
       fi
       mv -f "$folder/new-license.json" "$folder/license.json"
       "${COMPOSE[@]}" exec -T api siraloom license status ;;
