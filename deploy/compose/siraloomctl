@@ -436,7 +436,8 @@ cmd_backup() {
     esac
     shift
   done
-  local dest="$base/siraloom-backup-$(date -u +%Y%m%dT%H%M%SZ)"
+  # Written under another name until it is complete: a backup that broke off never counts as one, and never pushes a good one out.
+  local name="siraloom-backup-$(date -u +%Y%m%dT%H%M%SZ)"; local dest="$base/.incomplete-$name"
   # What is copied, and why the size stays small over time:
   #  - database: a compressed dump every time (the only thing an upgrade changes);
   #  - artifacts and license: content-addressed files that are never modified, so each backup is an
@@ -446,6 +447,7 @@ cmd_backup() {
   local paths=(artifacts license) need_kb free_kb prev=""
   [[ $include_resources == 1 ]] && paths+=(resource-cache)
   mkdir -p "$base"
+  find "$base" -maxdepth 1 -type d -name '.incomplete-siraloom-backup-*' -mmin +2880 -exec rm -rf {} + 2>/dev/null || true
   prev=$( { ls -1d "$base"/siraloom-backup-* 2>/dev/null || true; } | sort | while read -r d; do if [[ -d "$d/files" ]]; then echo "$d"; fi; done | tail -1)
   local db_kb new_kb
   db_kb=$(du -sk "$SIRALOOM_DATA_DIR/postgres" 2>/dev/null | awk '{print int($1/2)+0}')   # a compressed dump is well under half the data directory
@@ -490,6 +492,8 @@ cmd_backup() {
   (cd "$dest" && sha256sum database.dump env resource-cache-manifest.tsv FILES.SHA256 > SHA256SUMS)
   echo "$SIRALOOM_VERSION" > "$dest/VERSION"
   [[ $include_resources == 1 ]] && echo full > "$dest/SCOPE" || echo patient-data-and-configuration > "$dest/SCOPE"
+  mv "$dest" "$base/$name" || die "The backup is complete but could not get its name: $dest"
+  dest="$base/$name"
   # Retention: keep the newest SIRALOOM_BACKUP_RETAIN (default 5). Hard-linked files stay as long as
   # any kept backup refers to them.
   { ls -1d "$base"/siraloom-backup-* 2>/dev/null || true; } | sort | head -n -"${SIRALOOM_BACKUP_RETAIN:-5}" | xargs -r rm -rf
@@ -522,15 +526,19 @@ cmd_restore() {
   [[ -d "$src" && -f "$src/database.dump" ]] || die "Usage: siraloomctl restore <backup-directory>"
   src="$(cd "$src" && pwd)"
   (cd "$src" && sha256sum -c SHA256SUMS) || die "Backup checksum verification failed."
+  # Everything is checked before anything is changed. An installation without any file yet has an empty list, which sha256sum calls an error.
+  if [[ -d "$src/files" && -s "$src/FILES.SHA256" ]]; then
+    log "Checking the files of the backup"
+    (cd "$src/files" && sha256sum -c --quiet "$src/FILES.SHA256") || die "Backup file verification failed. Nothing was changed; use another backup."
+  fi
   local orgs
   orgs=$("${COMPOSE[@]}" exec -T postgres psql -U siraloom -d siraloom -tAc "SELECT count(*) FROM organizations" 2>/dev/null || echo 0)
   [[ "${orgs// /}" == "0" || -z "${orgs// /}" ]] || die "Refusing to restore over an installation that already contains data."
   [[ -z "${LIMS_MLLP_PORT:-}" ]] || "${COMPOSE[@]}" stop lims   # no order may arrive while data are replaced
   "${COMPOSE[@]}" stop api worker beat frontend proxy
-  "${COMPOSE[@]}" exec -T postgres pg_restore -U siraloom -d siraloom --clean --if-exists --no-owner < "$src/database.dump"
+  "${COMPOSE[@]}" exec -T postgres pg_restore -U siraloom -d siraloom --clean --if-exists --no-owner --single-transaction --exit-on-error < "$src/database.dump" \
+    || die "The database could not be restored. It is as it was before; the message above says why. Run ./siraloomctl start, or restore again."
   if [[ -d "$src/files" ]]; then
-    # An installation without any file yet has an empty list, which sha256sum reports as an error.
-    [[ ! -s "$src/FILES.SHA256" ]] || (cd "$src/files" && sha256sum -c --quiet "$src/FILES.SHA256") || die "Backup file verification failed."
     cp -a "$src/files/." "$SIRALOOM_DATA_DIR/"
   else
     tar -C "$SIRALOOM_DATA_DIR" -xzf "$src/data.tar.gz"   # backups written before incremental snapshots

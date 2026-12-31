@@ -110,3 +110,33 @@ def test_upgrade_dumps_the_database_even_when_the_data_backup_cannot_fit(tmp_pat
     result = subprocess.run(["bash", str(app / "siraloomctl"), "upgrade", "1.0.1"], capture_output=True, text=True, env=environment)
     assert list((data / "backups").glob("siraloom-pre-upgrade-*/database.dump")), result.stderr
     assert "incremental data backup did not run" in result.stderr
+
+
+def test_a_backup_that_breaks_off_does_not_count_and_pushes_no_good_one_out(tmp_path):
+    app, _ = _install(tmp_path)
+    assert _run(app, tmp_path).returncode == 0
+    base = tmp_path / "data/backups"
+    good = sorted(p.name for p in base.glob("siraloom-backup-*"))
+    assert len(good) == 1
+    docker = tmp_path / "bin/docker"
+    works = docker.read_text()
+    docker.write_text("#!/bin/sh\necho half-a-dump\nexit 1\n")
+    broken = _run(app, tmp_path)
+    assert broken.returncode != 0
+    assert sorted(p.name for p in base.glob("siraloom-backup-*")) == good      # before: the broken one stood beside it like a real one
+    docker.write_text(works)
+    subprocess.run(["sleep", "1.1"])
+    assert _run(app, tmp_path).returncode == 0 and len(list(base.glob("siraloom-backup-*"))) == 2
+
+
+def test_a_damaged_backup_is_refused_before_anything_is_changed(tmp_path):
+    app, _ = _install(tmp_path)
+    assert _run(app, tmp_path).returncode == 0
+    backup = next((tmp_path / "data/backups").glob("siraloom-backup-*"))
+    next(p for p in (backup / "files").rglob("case.vcf")).write_text("damaged\n")
+    calls = tmp_path / "calls"
+    (tmp_path / "bin/docker").write_text(f'#!/bin/sh\necho "$*" >> {calls}\n')
+    result = subprocess.run(["bash", str(app / "siraloomctl"), "restore", str(backup)], capture_output=True, text=True,
+                            env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"})
+    assert result.returncode != 0 and "Nothing was changed" in result.stdout + result.stderr
+    assert "pg_restore" not in (calls.read_text() if calls.exists() else "")
