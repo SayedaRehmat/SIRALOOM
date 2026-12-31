@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useLanguage } from "../lib/i18n";
-import type { Text } from "../lib/site-evidence";
+import { CAPABILITIES, type Text } from "../lib/site-evidence";
 
 export function useText() {
   const { language } = useLanguage();
@@ -19,12 +19,21 @@ export function Screen({ name, width, height, alt, caption, eager }: { name: str
   </figure>;
 }
 
+export function Capabilities() {
+  const { L, T } = useText();
+  return <section className="section"><div className="sl-wrap">
+    <div className="section-head"><h2>{L("What your laboratory can do with it.", "ما الذي يستطيع مختبرك فعله به.")}</h2>
+      <p className="body">{L("Everything between the variant file and the signed report, in one program. All functions are in every plan.", "كل ما بين ملف المتغيرات والتقرير الموقّع، في برنامج واحد. وكل الوظائف متاحة في كل خطة.")}</p></div>
+    <div className="abilities">{CAPABILITIES.map(({ title, text }) => <div key={title[0]}><h3>{T(title)}</h3><p className="body">{T(text)}</p></div>)}</div>
+  </div></section>;
+}
+
 export function PilotBand() {
   const { L } = useText();
   return <section className="section section-last"><div className="sl-wrap"><div className="band">
-    <div><h2>{L("Compare it with your own method.", "قارنه بطريقتك الحالية.")}</h2>
-      <p className="band-body">{L("Pilot laboratories run finished, de-identified cases in SIRALOOM and compare each result with what they already know. The trial is free.",
-        "تشغّل المختبرات التجريبية حالات منتهية مجهولة الهوية في SIRALOOM وتقارن كل نتيجة بما تعرفه مسبقًا. التجربة مجانية.")}</p></div>
+    <div><h2>{L("See it with your own cases.", "جرّبه بحالاتك.")}</h2>
+      <p className="band-body">{L("Install SIRALOOM on your server, run finished, de-identified cases and compare. The trial is free, and we answer your questions.",
+        "ثبّت SIRALOOM على خادمك وشغّل حالات منتهية مجهولة الهوية وقارن النتائج. التجربة مجانية، ونجيب عن أسئلتك.")}</p></div>
     <Link className="btn btn-primary btn-lg" href="/contact">{L("Ask for a free pilot", "اطلب تجربة مجانية")}</Link>
   </div></div></section>;
 }

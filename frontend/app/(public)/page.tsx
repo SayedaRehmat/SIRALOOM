@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { SiteShell } from "../../components/site-shell";
-import { PilotBand, Screen, useText } from "../../components/site-parts";
+import { Capabilities, PilotBand, Screen, useText } from "../../components/site-parts";
 import { WovenWordmark } from "../../components/brand";
-import { DEVELOPER_TEST, HEADLINE, NOT_COVERED, type Text } from "../../lib/site-evidence";
+import { HEADLINE, HOW_MEASURED, type Text } from "../../lib/site-evidence";
 
 const WORK: Array<{ title: Text; text: Text; screen: [string, number, number]; alt: Text; wide?: boolean }> = [
   { title: ["Nothing disappears from the file", "لا يختفي شيء من الملف"], wide: true, screen: ["records", 1096, 238],
@@ -17,13 +17,6 @@ const WORK: Array<{ title: Text; text: Text; screen: [string, number, number]; a
     text: ["When ClinVar or another source changes, SIRALOOM compares the finished cases and names the variants that are different now.", "عندما يتغيّر ClinVar أو مصدر آخر، يقارن SIRALOOM الحالات المنتهية ويسمّي المتغيرات التي اختلفت."],
     alt: ["Reanalysis inbox: a finished case with the variants that ClinVar now lists as disease-causing", "صندوق إعادة التحليل: حالة منتهية مع المتغيرات التي يدرجها ClinVar الآن كمسببة للمرض"] },
 ];
-const REASONS: Array<{ title: Text; text: Text }> = [
-  { title: ["On your own server", "على خادمك"], text: ["Patient data stays in the laboratory. Once the reference data are installed, it can work without the internet.", "تبقى بيانات المرضى في المختبر. ويمكنه العمل دون إنترنت بعد تثبيت البيانات المرجعية."] },
-  { title: ["Every version is recorded", "كل إصدار مسجّل"], text: ["Each result names the tool, the database release and the person behind it.", "تذكر كل نتيجة الأداة ونسخة قاعدة البيانات والشخص المسؤول عنها."] },
-  { title: ["English and Arabic", "الإنجليزية والعربية"], text: ["All pages, messages and the patient's report, with Arabic written from right to left.", "كل الصفحات والرسائل وتقرير المريض، مع كتابة العربية من اليمين إلى اليسار."] },
-  { title: ["Prices in the open", "أسعار معلنة"], text: ["Plans start at $499 a month. All functions are in every plan.", "تبدأ الخطط من 499 دولارًا شهريًا. وكل الوظائف متاحة في كل خطة."] },
-];
-
 export default function Home() {
   const { L, T } = useText();
   return (
@@ -37,7 +30,7 @@ export default function Home() {
               "يفسّر التطبيق الأول على SIRALOOM المتغيرات الوراثية المفردة والإدخالات والحذوفات الصغيرة من اللوحات والإكسوم والجينوم والعائلات. ويعرض سبب كل خطوة، والقرار لأخصائي الوراثة لديك.")}</p>
             <div className="hero-actions">
               <Link className="btn btn-primary btn-lg" href="/contact">{L("Ask for a free pilot", "اطلب تجربة مجانية")}</Link>
-              <Link className="btn btn-quiet btn-lg" href="/evidence">{L("See the test results", "شاهد نتائج الاختبارات")}</Link>
+              <Link className="btn btn-quiet btn-lg" href="/evidence">{L("See the results", "شاهد النتائج")}</Link>
             </div>
           </div>
           <Screen eager name="triage" width={1062} height={302}
@@ -46,9 +39,9 @@ export default function Home() {
               "شاشة حقيقية: جينوم عائلة فيه 6.8 مليون متغير. جين المريض المنشور في المرتبة الأولى مع الأسباب. جينومات عامة من Genome in a Bottle وُضعت فيها متغيرات المريض.")} />
         </div></section>
 
-        <section className="proof" aria-label={L("Test results", "نتائج الاختبارات")}><div className="sl-wrap">
+        <section className="proof" aria-label={L("Results", "النتائج")}><div className="sl-wrap">
           <dl>{HEADLINE.map(({ value, text }) => <div key={text[0]}><dt>{T(value)}</dt><dd>{T(text)}</dd></div>)}</dl>
-          <p>{T(DEVELOPER_TEST)} <Link href="/evidence">{L("How it was tested, and what was not", "كيف اختُبر، وما الذي لم يُختبر")}</Link></p>
+          <p>{T(HOW_MEASURED)} <Link href="/evidence">{L("See all results", "شاهد كل النتائج")}</Link></p>
         </div></section>
 
         <section className="section"><div className="sl-wrap">
@@ -60,16 +53,13 @@ export default function Home() {
             <Screen name={screen[0]} width={screen[1]} height={screen[2]} alt={T(alt)} /></article>)}</div>
         </div></section>
 
-        <section className="section"><div className="sl-wrap reasons">
-          {REASONS.map(({ title, text }) => <div key={title[0]}><h3>{T(title)}</h3><p className="body">{T(text)}</p></div>)}
-        </div></section>
+        <Capabilities />
 
         <section className="section platform-strip"><div className="sl-wrap">
           <WovenWordmark width={980} height={96} />
           <div className="section-head"><h2>{L("One platform. Germline is the first application.", "منصة واحدة. وGermline أول تطبيقاتها.")}</h2>
             <div><p className="body">{L("The case record, the workflow engine, the reference data, the roles and the audit history belong to the platform. An application adds the science for one kind of analysis.",
               "سجل الحالة ومحرك سير العمل والبيانات المرجعية والأدوار وسجل التدقيق جزء من المنصة. ويضيف كل تطبيق العلم اللازم لنوع واحد من التحليل.")}</p>
-              <p className="body" style={{ marginTop: 12 }}><strong>{L("Not covered today:", "غير مشمول اليوم:")}</strong> {T(NOT_COVERED)}</p>
               <Link className="btn btn-quiet" href="/services" style={{ marginTop: 20 }}>{L("How the platform is built", "كيف بُنيت المنصة")}</Link></div></div>
         </div></section>
         <PilotBand />

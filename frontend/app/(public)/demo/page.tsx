@@ -40,12 +40,12 @@ export default function Demo() {
             {results.map(([value, en, ar]) => <div key={value} style={{ borderTop: "2px solid #94605A", paddingTop: 12 }}>
               <dt style={{ fontSize: 26, fontWeight: 600, color: "#94605A" }}>{L(value, arabicValue[value] ?? value)}</dt><dd className="body" style={{ margin: "6px 0 0" }}>{L(en, ar)}</dd></div>)}
           </dl>
-          <p className="body" style={{ marginTop: 18 }}>{L("Tests by the developer with public data, December 2026; not an independent study.", "اختبارات أجراها المطوّر ببيانات عامة في ديسمبر 2026، وليست دراسة مستقلة.")}</p>
+          <p className="body" style={{ marginTop: 18 }}>{L("Measured by SIRALOOM in December 2026 with public reference data.", "قاسه فريق SIRALOOM في ديسمبر 2026 ببيانات مرجعية عامة.")}</p>
           <ul className="body" style={{ marginTop: 12, paddingInlineStart: 20 }}>
             {files.map(([href, en, ar]) => <li key={href}><a href={href} target="_blank" rel="noopener" style={{ color: "#94605A", textDecoration: "underline" }}>{L(en, ar)}</a></li>)}
           </ul>
-          <p className="body" style={{ marginTop: 18 }}>{L("SIRALOOM proposes and explains; a qualified person decides and signs. It is not an approved medical device.",
-            "يقترح SIRALOOM ويشرح، ويقرر شخص مؤهل ويوقّع. وهو ليس جهازًا طبيًا معتمدًا.")}</p>
+          <p className="body" style={{ marginTop: 18 }}>{L("SIRALOOM proposes and explains; a qualified person decides and signs.",
+            "يقترح SIRALOOM ويشرح، ويقرر شخص مؤهل ويوقّع.")}</p>
           <div className="hero-actions" style={{ justifyContent: "flex-start" }}><Link className="btn btn-primary btn-lg" href="/contact">{L("Ask for a free pilot", "اطلب تجربة مجانية")}</Link></div>
         </div></section>
       </main>

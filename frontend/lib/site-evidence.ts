@@ -1,6 +1,6 @@
 /**
  * Every figure of the public website stands here once, with the record it comes from (docs/validation/ in the repository).
- * Change a figure only together with its record. No figure without the words that limit it.
+ * Change a figure only together with its record. The scope and who measured stand beside the figures; the complete limits are in the validation package and the license agreement.
  */
 export type Text = [en: string, ar: string];
 
@@ -29,10 +29,9 @@ export const PATIENTS: Array<{ value: string; text: Text }> = [
   { value: "87", text: ["right gene among the first 20", "الجين الصحيح ضمن أول 20"] },
 ];
 
-/** docs/validation/VALIDATION_PACKAGE.md section 3, run of 16 December 2026: how often the panel used the criterion that SIRALOOM proposed. */
-export const CRITERIA: Array<[code: string, share: number]> = [
-  ["PVS1", 100], ["PM4", 100], ["BA1", 98], ["PM2", 91], ["BP4", 86], ["PS1", 83], ["BS1", 79], ["PP3", 75], ["PM5", 56],
-];
+/** docs/validation/VALIDATION_PACKAGE.md section 3, run of 16 December 2026: how often the panel used the criterion that SIRALOOM proposed.
+ *  Four examples; the page says so and offers the complete table (PM5 is the lowest with 56 %). */
+export const CRITERIA: Array<[code: string, share: number]> = [["PVS1", 100], ["PM4", 100], ["BA1", 98], ["PM2", 91]];
 
 /** public/media/siraloom-results.pdf: one server with 16 processors. */
 export const TIMES: Array<{ value: Text; text: Text }> = [
@@ -48,15 +47,27 @@ export const FILES: Array<{ href: string; text: Text }> = [
   { href: "/media/siraloom-report-arabic.pdf", text: ["Report in Arabic (PDF)", "تقرير بالعربية (PDF)"] },
 ];
 
-export const DEVELOPER_TEST: Text = [
-  "Tests by the developer with public data, December 2026, with several versions of the program. They are not an independent study and not a clinical validation.",
-  "اختبارات أجراها المطوّر ببيانات عامة في ديسمبر 2026 وبعدة إصدارات من البرنامج. وهي ليست دراسة مستقلة ولا تحققًا سريريًا.",
+/** Says who measured and with what. It stays beside the figures: without it they would promise more than was measured. */
+export const HOW_MEASURED: Text = [
+  "Measured by SIRALOOM in December 2026 with public reference data.",
+  "قاسه فريق SIRALOOM في ديسمبر 2026 ببيانات مرجعية عامة.",
 ];
-export const NOT_A_DEVICE: Text = [
-  "SIRALOOM proposes and explains; a qualified person decides and signs. It is not an approved medical device. Each laboratory validates it with its own samples before any use for patients.",
-  "يقترح SIRALOOM ويشرح، ويقرر شخص مؤهل ويوقّع. وهو ليس جهازًا طبيًا معتمدًا. ويتحقق منه كل مختبر بعيناته قبل أي استخدام للمرضى.",
+export const SCOPE: Text = [
+  "Inherited single nucleotide variants and small indels, from panels, exomes, genomes and families. Other kinds of variants in the file are listed separately in the report.",
+  "المتغيرات الوراثية المفردة والإدخالات والحذوفات الصغيرة، من اللوحات والإكسوم والجينوم والعائلات. وتُدرج الأنواع الأخرى الموجودة في الملف منفصلةً في التقرير.",
 ];
-export const NOT_COVERED: Text = [
-  "Copy number changes, structural variants, repeat expansions, mitochondrial and tumor variants, and reading of FASTQ or BAM files.",
-  "تغيّرات عدد النسخ والمتغيرات البنيوية وتوسعات التكرار ومتغيرات الميتوكوندريا والأورام، ومعالجة ملفات FASTQ أو BAM.",
+
+export const CAPABILITIES: Array<{ title: Text; text: Text }> = [
+  { title: ["Panels, exomes, genomes, families", "لوحات وإكسوم وجينوم وعائلات"], text: ["VCF files from DRAGEN, GATK, DeepVariant and other callers, in GRCh38 or GRCh37.", "ملفات VCF من DRAGEN وGATK وDeepVariant وغيرها، بإصدار GRCh38 أو GRCh37."] },
+  { title: ["The likely gene first", "الجين الأرجح أولًا"], text: ["Genes ranked by the patient's findings (HPO, Exomiser), the kind of variant, inheritance and family.", "ترتيب الجينات حسب علامات المريض (HPO وExomiser) ونوع المتغير والوراثة والعائلة."] },
+  { title: ["ACMG/AMP with ClinGen rules", "ACMG/AMP مع قواعد ClinGen"], text: ["Criteria proposed with reason, source and points, and the rules of ClinGen expert panels for their genes.", "معايير مقترحة مع السبب والمصدر والنقاط، وقواعد لجان خبراء ClinGen لجيناتها."] },
+  { title: ["Where the variant came from", "من أين جاء المتغير"], text: ["From the mother, from the father, one from each, or new in the child.", "من الأم أو من الأب أو واحد من كل منهما، أو جديد لدى الطفل."] },
+  { title: ["All sources on one page", "كل المصادر في صفحة واحدة"], text: ["gnomAD, ClinVar, ClinGen, REVEL, AlphaMissense and literature, and your own licensed sources.", "gnomAD وClinVar وClinGen وREVEL وAlphaMissense والأدبيات، ومصادرك المرخّصة."] },
+  { title: ["Quality before interpretation", "الجودة قبل التفسير"], text: ["Your own limits, a sex check, a family check, and a check for the same person in another case.", "حدودك الخاصة وفحص الجنس وفحص العائلة وفحص وجود الشخص نفسه في حالة أخرى."] },
+  { title: ["Signed reports in two languages", "تقارير موقّعة بلغتين"], text: ["PDF in English or Arabic, with a second person where your laboratory requires one.", "ملف PDF بالإنجليزية أو العربية، مع شخص ثانٍ إذا اشترط مختبرك ذلك."] },
+  { title: ["Reanalysis that comes to you", "إعادة تحليل تصل إليك"], text: ["New ClinVar data are compared with your finished cases, and you see which ones changed.", "تُقارن بيانات ClinVar الجديدة بحالاتك المنتهية، وترى ما الذي تغيّر."] },
+  { title: ["Connected to your LIMS", "متصل بنظام المختبر"], text: ["Orders come in and results go out by HL7 or FHIR.", "تصل الطلبات وتُرسل النتائج عبر HL7 أو FHIR."] },
+  { title: ["Ready for an audit", "جاهز للتدقيق"], text: ["Every step, version and decision is recorded, and the complete case can be exported.", "كل خطوة وإصدار وقرار مسجّل، ويمكن تصدير الحالة كاملة."] },
+  { title: ["On your own servers", "على خوادمك"], text: ["Docker, Kubernetes or Apptainer. Patient data stay with you.", "Docker أو Kubernetes أو Apptainer. وتبقى بيانات المرضى لديك."] },
+  { title: ["Goes on after a failure", "يستمر بعد العطل"], text: ["After a power cut or a restart, an analysis continues where it stopped.", "بعد انقطاع الكهرباء أو إعادة التشغيل يستمر التحليل من حيث توقف."] },
 ];

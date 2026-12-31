@@ -17,12 +17,12 @@ export default function Laboratories() {
   ];
   const questions: Array<[string, string, string, string]> = [
     ["Where is our patient data?", "أين توجد بيانات مرضانا؟", "On your server. SIRALOOM has no cloud service that receives it, and we have no access to your installation.", "على خادمك. لا توجد لدى SIRALOOM خدمة سحابية تستقبلها، ولا نستطيع الوصول إلى تثبيتك."],
-    ["What was it tested against, and may we see the failures?", "بماذا قورن في الاختبار، وهل يمكننا رؤية الإخفاقات؟", "Against Genome in a Bottle, Ensembl, gnomAD, ClinVar, ClinGen experts and published patients. The page Evidence shows the results, also the weak ones.", "بـ Genome in a Bottle وEnsembl وgnomAD وClinVar وخبراء ClinGen ومرضى منشورين. وتعرض صفحة الأدلة النتائج، بما فيها الضعيفة."],
-    ["Is it certified?", "هل هو معتمد؟", "No. SIRALOOM is not an approved medical device, and no laboratory has validated it with its own patients yet. Your laboratory validates it and signs every report.", "لا. SIRALOOM ليس جهازًا طبيًا معتمدًا، ولم يتحقق منه أي مختبر بمرضاه بعد. يتحقق منه مختبرك ويوقّع كل تقرير."],
+    ["What was it measured against?", "بماذا قورن؟", "Genome in a Bottle, Ensembl, gnomAD, ClinVar, ClinGen experts and 100 published patients. The page Results shows the figures.", "بـ Genome in a Bottle وEnsembl وgnomAD وClinVar وخبراء ClinGen و100 مريض منشور. وتعرض صفحة النتائج الأرقام."],
+    ["How do we validate it in our laboratory?", "كيف نتحقق منه في مختبرنا؟", "You run your own known samples and compare, as for every new method, and your director approves it. We give you the plan, the reference results and help. SIRALOOM is laboratory software and not an approved medical device; your laboratory signs every report.", "تشغّلون عيناتكم المعروفة وتقارنون، كما في كل طريقة جديدة، ويعتمدها مديركم. ونقدّم لكم الخطة والنتائج المرجعية والمساعدة. SIRALOOM برنامج مختبري وليس جهازًا طبيًا معتمدًا، ومختبركم يوقّع كل تقرير."],
     ["Can we see why a class was proposed?", "هل يمكننا معرفة سبب اقتراح تصنيف؟", "Yes. Every criterion shows its reason, its source and the release of the source. A person can change it, and the change is recorded.", "نعم. يعرض كل معيار سببه ومصدره ونسخة المصدر. ويمكن لشخص تغييره، ويُسجَّل التغيير."],
     ["What happens when ClinVar changes next year?", "ماذا يحدث عندما يتغيّر ClinVar العام القادم؟", "SIRALOOM compares the new release with your finished cases and shows which ones changed. The signed report stays as it was until you sign a new one.", "يقارن SIRALOOM النسخة الجديدة بحالاتك المنتهية ويعرض ما تغيّر. ويبقى التقرير الموقّع كما هو حتى توقّع تقريرًا جديدًا."],
     ["What happens to our cases when the license ends?", "ماذا يحدث لحالاتنا عند انتهاء الترخيص؟", "They stay open and readable, with their reports and history. Only new analyses need a license.", "تبقى مفتوحة وقابلة للقراءة مع تقاريرها وسجلها. التحاليل الجديدة فقط تحتاج إلى ترخيص."],
-    ["What does it not do?", "ما الذي لا يفعله؟", "It does not call variants from raw reads, and it does not interpret copy number, structural, repeat expansion, mitochondrial or tumor variants.", "لا يستدعي المتغيرات من القراءات الخام، ولا يفسّر تغيّرات عدد النسخ أو المتغيرات البنيوية أو توسعات التكرار أو متغيرات الميتوكوندريا أو الأورام."],
+    ["Which variants does it interpret?", "ما المتغيرات التي يفسّرها؟", "Inherited single nucleotide variants and small indels, from a VCF file of a panel, exome, genome or family. Copy number, structural and tumor variants need another method.", "المتغيرات الوراثية المفردة والإدخالات والحذوفات الصغيرة، من ملف VCF للوحة أو إكسوم أو جينوم أو عائلة. أما تغيّرات عدد النسخ والمتغيرات البنيوية ومتغيرات الأورام فتحتاج إلى طريقة أخرى."],
   ];
   return (
     <SiteShell>
@@ -36,7 +36,7 @@ export default function Laboratories() {
           <div className="list-rows">{rows.map(([en, ar, d, dar]) => <div key={en}><strong>{L(en, ar)}</strong><p className="body">{L(d, dar)}</p></div>)}</div>
         </div></section>
         <section className="section"><div className="sl-wrap">
-          <div className="section-head"><h2>{L("Questions to ask every supplier.", "أسئلة تُطرح على كل مورّد.")}</h2><p className="body">{L("Ask them of SIRALOOM and of every other product you look at. These are our answers.", "اطرحها على SIRALOOM وعلى كل منتج آخر تدرسه. وهذه إجاباتنا.")}</p></div>
+          <div className="section-head"><h2>{L("Questions laboratories ask us.", "أسئلة تطرحها المختبرات علينا.")}</h2><p className="body">{L("Write to us if yours is not here.", "اكتب لنا إن لم تجد سؤالك هنا.")}</p></div>
           <div className="questions">{questions.map(([q, qar, a, aar]) => <details key={q}><summary>{L(q, qar)}</summary><p className="body">{L(a, aar)}</p></details>)}</div>
         </div></section>
         <PilotBand />

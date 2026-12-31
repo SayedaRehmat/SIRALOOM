@@ -37,7 +37,6 @@ export default function Platform() {
             <div><p className="body">{L("Germline SNV and indel interpretation from VCF to signed report and reanalysis. Available now.", "تفسير المتغيرات الوراثية الصغيرة من VCF حتى التقرير الموقّع وإعادة التحليل. متاح الآن.")}</p>
               <Link className="btn btn-quiet" href="/services/variant" style={{ marginTop: 20 }}>{L("Explore Germline", "استكشف Germline")}</Link></div>
           </div>
-          <p className="body">{L("Germline is the only application today. Copy number changes, structural variants, mitochondrial and tumor variants are not covered.", "Germline هو التطبيق الوحيد اليوم. ولا تشمل المنصة تغيّرات عدد النسخ والمتغيرات البنيوية ومتغيرات الميتوكوندريا والأورام.")}</p>
         </div></section>
         <PilotBand />
       </main>

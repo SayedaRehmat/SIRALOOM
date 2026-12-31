@@ -249,3 +249,8 @@ html[dir="rtl"] .ev-table td.start { text-align: right; }
 .section-last .band .band-body { color: var(--sl-text); }
 .section-last .band .btn-primary { background: var(--sl-lilac-800); color: #fff !important; }
 @media (max-width: 640px) { .sl-header .wordmark { font-size: 22px !important; } }
+.abilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; }
+.abilities > div { border-top: 2px solid var(--sl-lilac-400); padding-top: 18px; }
+.abilities h3 { margin-bottom: 8px; }
+@media (max-width: 900px) { .abilities { grid-template-columns: 1fr 1fr; gap: 32px; } }
+@media (max-width: 560px) { .abilities { grid-template-columns: 1fr; } }
