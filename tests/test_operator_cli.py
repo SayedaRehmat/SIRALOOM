@@ -20,10 +20,12 @@ def test_vendor_license_roundtrip(tmp_path, capsys, monkeypatch):
     out = tmp_path / "license.json"
     assert cli.main([
         "license", "issue", "--private-key", str(key), "--licensee", "Example Hospital",
-        "--installation-id", "inst-42", "--days", "30", "--out", str(out),
+        "--installation-id", "inst-42", "--machine", "AAAAAAAAAAAA-0-DDDDDDDDDDDD", "--days", "30", "--out", str(out),
     ]) == 0
     capsys.readouterr()
     assert json.loads(out.read_text())["payload"]["installation_id"] == "inst-42"
+    assert cli.main(["license", "issue", "--private-key", str(key), "--licensee", "X", "--installation-id", "inst-42", "--machine", "AAAAAAAAAAAA-0",
+                     "--out", str(tmp_path / "short.json")]) == 2 and not (tmp_path / "short.json").exists()
     # The key is URL-safe base64 and may begin with '-', so it is passed with '=' or from its file.
     assert cli.main(["license", "verify", "--file", str(out), f"--public-key={public}", "--installation-id", "inst-42"]) == 0
     assert cli.main(["license", "verify", "--file", str(out), "--public-key-file", str(key) + ".pub", "--installation-id", "inst-42"]) == 0

@@ -14,6 +14,7 @@ import argparse
 import getpass
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -266,6 +267,9 @@ def cmd_license_keygen(args) -> int:
 def cmd_license_issue(args) -> int:
     from backend.app.platform.license import issue_license, load_private_key
 
+    if not re.fullmatch(r"([0-9A-F]{12}|0)-([0-9A-F]{12}|0)-[0-9A-F]{12}", args.machine):
+        print("The machine code is not complete. It has three parts: siraloomctl installation-id shows it.", file=sys.stderr)
+        return 2
     private = load_private_key(Path(args.private_key).read_text(encoding="utf-8"))
     now = datetime.now(timezone.utc).replace(microsecond=0)
     payload = {
@@ -307,7 +311,7 @@ def cmd_license_verify(args) -> int:
     if state.status == "VALID" and args.here:
         from backend.app.infrastructure.db.session import SessionLocal
         from backend.app.platform.license_online import CANCELED_TEXT, check_online
-        from backend.app.platform.license_place import REMOVED_TEXT, machine_code, same_machine, was_removed
+        from backend.app.platform.license_place import REMOVED_TEXT, machine_code, moved_text, same_machine, was_removed
 
         with SessionLocal() as db:
             if was_removed(db, state.license_id):
@@ -317,9 +321,13 @@ def cmd_license_verify(args) -> int:
             if contact is not None and contact.canceled_at:
                 print(CANCELED_TEXT, file=sys.stderr)
                 return 1
-        if state.machine and machine_code() and not same_machine(state.machine, machine_code()):
-            print(f"This license is for the machine code {state.machine}. This server has the machine code {machine_code()}.", file=sys.stderr)
-            return 1
+            here = machine_code(db)
+            if not state.machine:
+                print(moved_text(db, state, 0), file=sys.stderr)
+                return 1
+            if not same_machine(state.machine, here):
+                print(f"This license is for the machine code {state.machine}. This server has the machine code {here}.", file=sys.stderr)
+                return 1
     return 0 if state.status == "VALID" else 1
 
 
@@ -339,6 +347,17 @@ def cmd_license_status(_args) -> int:
                 print("Online check: " + (CANCELED_TEXT if contact.canceled_at else "this server can read the list." if reached else
                       f"this server cannot read {LIST}. Allow this address, or new analyses stop after 14 days without contact."), file=sys.stderr)
     return 0 if state.status == "VALID" or state.enforcement != "enforce" else 1
+
+
+def cmd_license_codes(_args) -> int:
+    """What the laboratory sends to the seller."""
+    from backend.app.config import settings
+    from backend.app.infrastructure.db.session import SessionLocal
+    from backend.app.platform.license_place import machine_code
+
+    with SessionLocal() as db:
+        print(f"Installation ID: {settings.installation_id}\nMachine code: {machine_code(db) or 'not known; run: siraloomctl restart'}")
+    return 0
 
 
 def cmd_license_remove(_args) -> int:
@@ -392,11 +411,12 @@ def build_parser() -> argparse.ArgumentParser:
     issue.add_argument("--max-organizations", type=int, default=1)
     issue.add_argument("--max-users", type=int, default=0, help="Staff accounts; 0 = no limit")
     issue.add_argument("--max-analyses", type=int, default=0, help="Analyses until the end of the license; 0 = no limit")
-    issue.add_argument("--machine", help="Machine code of the server (siraloomctl installation-id); without it the license is not tied to a computer")
+    issue.add_argument("--machine", required=True, help="Machine code of the installation (siraloomctl installation-id): three parts")
     issue.add_argument("--accept-clock", action="store_true", help="The history of the installation holds later dates by mistake: accept them")
     issue.add_argument("--online-check", action="store_true", help="The license can be canceled over the internet; the server must reach the website")
     issue.add_argument("--out", required=True)
     issue.set_defaults(func=cmd_license_issue)
+    lic.add_parser("codes", help="Print the installation ID and the machine code for the seller").set_defaults(func=cmd_license_codes)
     remove = lic.add_parser("remove", help="End the license in use for good and print the removal code (used by siraloomctl)")
     remove.set_defaults(func=cmd_license_remove)
     verify = lic.add_parser("verify", help="Verify a license file")

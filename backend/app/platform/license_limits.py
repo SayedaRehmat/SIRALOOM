@@ -9,12 +9,7 @@ the license includes, no new analysis starts until some are suspended.
 from __future__ import annotations
 
 import hashlib
-import json
-import logging
-import os
-import tempfile
 from datetime import datetime, timezone
-from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -25,9 +20,9 @@ from backend.app.infrastructure.db.models import Analysis, OrganizationMembershi
 from backend.app.infrastructure.db.organization_invitations import OrganizationInvitation
 from backend.app.infrastructure.db.patient_erasures import PatientErasure
 from backend.app.platform.license import LicenseState, current_license_state
+from backend.app.platform.license_notes import read_notes, write_notes
 from backend.app.platform.license_place import require_license_place
 
-logger = logging.getLogger(__name__)
 NOT_COUNTED = ("FAILED", "BLOCKED", "RESOURCE_FAILURE", "CANCELED", "CANCELLED")
 CANCELED = ("CANCELED", "CANCELLED")
 # After these steps the pages show something to read: genes and effects, frequencies, evidence, classes.
@@ -60,12 +55,6 @@ def counted_analyses(db: Session, *conditions) -> list[UUID]:
     return [*db.scalars(select(Analysis.id).where(Analysis.status.not_in(NOT_COUNTED), *conditions)), *_ended_after_a_result(db, *conditions)]
 
 
-def _marks_file() -> Path:
-    from backend.app.config import settings
-
-    return Path(settings.resource_cache_root).expanduser() / "license-use.json"
-
-
 def _seal(license_id: str, marks: list[str]) -> str:
     return hashlib.sha256(f"siraloom-use:{license_id}:{','.join(marks)}".encode()).hexdigest()
 
@@ -73,12 +62,10 @@ def _seal(license_id: str, marks: list[str]) -> str:
 def _with_marks(state: LicenseState, counted: list[UUID]) -> int:
     """Together with the analyses this license counted before. The file is outside the backup, so an older backup gives nothing back."""
     now = {hashlib.sha256(str(i).encode()).hexdigest()[:16] for i in counted}
-    file, license_id = _marks_file(), str(state.license_id)
-    try:
-        kept = json.loads(file.read_text(encoding="utf-8")).get(license_id) or {}
-        before = set(kept["marks"]) if kept and kept.get("seal") == _seal(license_id, kept["marks"]) else set()
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
-        before = set()       # lost or damaged: the database alone counts, a laboratory is never stopped by this file
+    kept = read_notes(state.license_id)
+    marks = kept.get("marks") if isinstance(kept.get("marks"), list) else []
+    # Lost or damaged: the database alone counts, a laboratory is never stopped by this file.
+    before = {str(m) for m in marks} if kept.get("seal") == _seal(str(state.license_id), [str(m) for m in marks]) else set()
     together = before | now
     return len(together)
 
@@ -90,26 +77,11 @@ def keep_marks(db: Session, state: LicenseState | None = None) -> None:
         return
     finished = counted_analyses(db, Analysis.created_at >= _start(state), Analysis.status.in_(("REQUIRES_REVIEW", "SUCCEEDED", *NOT_COUNTED)))
     marks = {hashlib.sha256(str(i).encode()).hexdigest()[:16] for i in finished}
-    file, license_id = _marks_file(), str(state.license_id)
-    try:
-        try:
-            all_kept = json.loads(file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            all_kept = {}
-        all_kept = all_kept if isinstance(all_kept, dict) else {}
-        kept = all_kept.get(license_id) if isinstance(all_kept.get(license_id), dict) else {}
-        before = kept.get("marks") if isinstance(kept.get("marks"), list) else []
-        together = sorted({str(m) for m in before} | marks) if kept.get("seal") == _seal(license_id, before) else sorted(marks)
-        if together == before:
-            return
-        all_kept[license_id] = {"marks": together, "seal": _seal(license_id, together)}
-        file.parent.mkdir(parents=True, exist_ok=True)
-        handle, name = tempfile.mkstemp(dir=file.parent, prefix=".license-use-")
-        with os.fdopen(handle, "w", encoding="utf-8") as out:
-            json.dump(all_kept, out)
-        os.replace(name, file)
-    except OSError as exc:
-        logger.warning("The use of the license could not be written down: %s", type(exc).__name__)
+    license_id, kept = str(state.license_id), read_notes(state.license_id)
+    before = [str(m) for m in kept["marks"]] if isinstance(kept.get("marks"), list) else []
+    together = sorted(set(before) | marks) if kept.get("seal") == _seal(license_id, before) else sorted(marks)
+    if together != before:
+        write_notes(license_id, marks=together, seal=_seal(license_id, together))
 
 
 def _start(state: LicenseState) -> datetime:

@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, defer
@@ -283,7 +283,7 @@ def approve_general_rules(payload: GeneralRulesApproval, db: Session = Depends(g
 
 @router.get("/clingen/specifications/select")
 def select_specification(
-    gene: str,
+    gene: Annotated[str, Query(min_length=1, pattern=r"\S")],
     disease: str | None = None,
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),

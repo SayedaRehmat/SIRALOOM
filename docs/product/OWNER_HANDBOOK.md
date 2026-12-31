@@ -17,7 +17,7 @@ GitHub, the website (Vercel) and the packages go on without a Claude subscriptio
 ## A new laboratory
 
 1. Send the package, `INSTALLATION_GUIDE.md` and the license agreement.
-2. They install it and send you the **Installation ID** and the **Machine code** (shown in SIRALOOM under Settings, About this installation).
+2. They install it and send you the **Installation ID** and the **Machine code** (shown in SIRALOOM under Settings, About this installation). The machine code has three parts, for example `1A2B3C4D5E6F-A1B2C3D4E5F6-9F8E7D6C5B4A`; on Kubernetes the middle part is `0`.
 3. Open `license-maker.html`, Part 2. Choose the plan, paste both numbers, choose your secret key file, press **Make the license file**.
 4. Send them `license.json`. They install it on the same page of SIRALOOM.
 5. Write down: laboratory, license number, end date, price, date of payment.

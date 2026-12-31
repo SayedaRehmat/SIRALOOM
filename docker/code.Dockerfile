@@ -21,7 +21,11 @@ COPY frontend/public/licenses ./frontend/public/licenses
 COPY migrations ./migrations
 COPY workflows ./workflows
 COPY configs ./configs
-RUN python scripts/release/protect_code.py --out /protected --key "${SIRALOOM_LICENSE_PUBLIC_KEY}"
+RUN python scripts/release/protect_code.py --out /protected --tests-out /for-tests --key "${SIRALOOM_LICENSE_PUBLIC_KEY}"
+
+# Only for scripts/release/test_delivered_program.sh (docker build --target tests); no package holds it.
+FROM ${CODE_BASE_IMAGE} AS tests
+COPY --from=build /for-tests /for-tests
 
 FROM scratch
 COPY --from=build /protected /app

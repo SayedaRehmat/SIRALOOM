@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib
 import contextlib
 import gzip
 import hashlib
@@ -2012,6 +2013,39 @@ def run_variant_analysis(analysis_id: UUID) -> None:
     temporary_artifact_paths.append(scratch)
     try:
         analysis = db.get(Analysis, analysis_id)
+        # The license check could be switched off by a few lines of Python that somebody puts beside the program. Here, inside one
+        # compiled function, its parts are compared with what was built. protect_code.py writes the key into this line.
+        sealed = "NOT SEALED"
+        license_parts = {
+            "backend.app.platform.license":
+                "_b64decode encode_public_key encode_private_key load_public_key load_private_key generate_keypair "
+                "issue_license _limit evaluate_license _read_document uploaded_license_file installed_license "
+                "current_license_state license_mark mark_text require_license_for_work require_module_license",
+            "backend.app.platform.license_place":
+                "database_part machine_code computer_code same_machine days_left_after_move clock_was_set_back "
+                "removal_code was_removed remove_license moved_text license_notices require_license_place",
+            "backend.app.platform.license_limits":
+                "_ended_after_a_result counted_analyses _seal _with_marks keep_marks _start analyses_used users_used "
+                "license_usage require_room_for_user require_room_for_analysis require_room_for_work",
+            "backend.app.platform.license_online":
+                "_aware _download read_list _contact applies check_online _compare_clock clock_is_behind days_left "
+                "online_notices require_online",
+            "backend.app.platform.license_clock":
+                "_aware _names write_once note_clock set_back_too_often database_is_later",
+            "backend.app.platform.license_notes":
+                "notes_file _all read_notes write_notes",
+            "backend.app.licensing.service":
+                "canonical sign_entitlement verify_entitlement entitlement_fingerprint validate_entitlement",
+        }
+        if sealed[:3] != "NOT":
+            parts = {name: importlib.import_module(name) for name in license_parts}
+            signed = parts["backend.app.licensing.service"].verify_entitlement
+            if (parts["backend.app.platform.license"].SEALED_KEY != sealed
+                    or any(type(getattr(parts[name], function, None)).__name__ != "cython_function_or_method"
+                           for name, functions in license_parts.items() for function in functions.split())
+                    or signed(parts["backend.app.platform.license"].load_public_key(sealed), {"license": str(analysis_id)}, "A" * 86)):
+                raise RuntimeError("The license check of this program was changed. Install the original SIRALOOM package again. "
+                                   "All cases and reports stay open.")
         if not analysis:
             raise RuntimeError(f"Analysis not found: {analysis_id}")
 

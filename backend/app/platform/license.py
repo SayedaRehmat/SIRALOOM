@@ -21,7 +21,7 @@ from __future__ import annotations
 import base64
 import json
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
@@ -35,6 +35,9 @@ from backend.app.licensing.service import (
     validate_entitlement,
     verify_entitlement,
 )
+
+# How long after its end a license still finishes an analysis that waited, was interrupted or failed.
+DAYS_TO_FINISH = 30
 
 # Written into the program when a package is built (scripts/release/protect_code.py), before it is compiled.
 # With a key in it the program accepts only licenses signed by SIRALOOM and always enforces them: no setting of the
@@ -237,7 +240,8 @@ def require_license_for_work(module_id: str, started: datetime | None) -> None:
         return
     if started is not None:
         started = started if started.tzinfo else started.replace(tzinfo=timezone.utc)
-        if current_license_state(now=started).allows_module(module_id):
+        until = datetime.fromisoformat(state.valid_until) if state.status == "EXPIRED" and state.valid_until else None
+        if until and datetime.now(timezone.utc) < until + timedelta(days=DAYS_TO_FINISH) and current_license_state(now=started).allows_module(module_id):
             return
     raise LicenseError(f"SIRALOOM has no valid license for new analyses ({state.detail}). Install the license, then resume "
                        "this analysis. Existing cases and reports stay open.")

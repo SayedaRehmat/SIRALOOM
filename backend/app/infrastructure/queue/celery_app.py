@@ -82,6 +82,11 @@ if Celery is not None:
                 "task": "siraloom.check_license_online",
                 "schedule": 21600.0,
             },
+            "note-the-clock-for-the-license": {
+                "task": "siraloom.note_clock",
+                "schedule": 900.0,
+                "options": {"expires": 900},
+            },
             "check-resource-currency-daily": {
                 "task": "siraloom.check_resource_currency",
                 "schedule": 86400.0,
@@ -1460,6 +1465,16 @@ if Celery is not None:
             keep_marks(db)
             contact = check_online(db, always=True)
             return {"asked": contact is not None, "canceled": bool(contact and contact.canceled_at)}
+
+    @celery_app.task(name="siraloom.note_clock", autoretry_for=(), acks_late=True)
+    def note_the_clock():
+        """A clock that is set back every evening never reaches the end of a license (platform/license_clock.py)."""
+        from backend.app.infrastructure.db.session import SessionLocal
+        from backend.app.platform.license import current_license_state
+        from backend.app.platform.license_clock import note_clock
+
+        with SessionLocal() as db:
+            note_clock(db, current_license_state())
 
     @celery_app.task(name="siraloom.check_resource_currency", autoretry_for=(), acks_late=True)
     def check_resource_currency():

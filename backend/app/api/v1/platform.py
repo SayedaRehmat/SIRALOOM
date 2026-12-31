@@ -82,7 +82,7 @@ def platform_modules(_: Principal = Depends(get_current_principal)):
 def platform_license(_: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
     state = current_license_state()
     return {**state.as_dict(), "mark": license_mark(state), "usage": license_usage(db, state),
-            "notices": license_notices(db, state), "machine_code": machine_code(), "installation_id": settings.installation_id}
+            "notices": license_notices(db, state), "machine_code": machine_code(db), "installation_id": settings.installation_id}
 
 
 @router.post("/license")

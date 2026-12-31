@@ -23,6 +23,8 @@ def _install(monkeypatch, tmp_path, **payload):
     private, public = platform_license.generate_keypair()
     path = tmp_path / "license.json"
     path.write_text(json.dumps(_license(private, **{"max_users": 0, **payload})))
+    if not (tmp_path / "machine").exists():
+        (tmp_path / "machine").write_text(HERE)
     monkeypatch.setattr(platform_license, "SEALED_KEY", public)
     monkeypatch.setattr(settings, "installation_id", "inst-1")
     monkeypatch.setattr(settings, "license_file", str(path))
@@ -137,7 +139,7 @@ def test_a_license_of_another_server_works_for_some_days_and_then_stops_new_anal
     from backend.app.infrastructure.db.models import AuditEvent
 
     _, SessionLocal = local_client
-    _install(monkeypatch, tmp_path, machine=HERE)
+    _install(monkeypatch, tmp_path, machine=HERE + "-0")
     code = tmp_path / "machine"
     with SessionLocal() as db:
         code.write_text(HERE + "\n")
@@ -166,7 +168,10 @@ def test_a_license_of_another_server_works_for_some_days_and_then_stops_new_anal
 @pytest.mark.parametrize("here, same", [(HERE, True), ("AAAAAAAAAAAA-0", True), ("0-BBBBBBBBBBBB", True), (OTHER, False),
                                         ("AAAAAAAAAAAA-DDDDDDDDDDDD", False), ("0-0", False), (None, False)])
 def test_a_part_of_the_machine_code_that_cannot_be_read_says_nothing(here, same):
-    assert license_place.same_machine(HERE, here) is same
+    assert license_place.same_machine(HERE + "-DDDDDDDDDDDD", here and here + "-DDDDDDDDDDDD") is same
+    assert not license_place.same_machine(HERE + "-DDDDDDDDDDDD", here and here + "-EEEEEEEEEEEE")     # another database
+    assert not license_place.same_machine(HERE + "-DDDDDDDDDDDD", here and here + "-0")
+    assert not license_place.same_machine(HERE, here)                                                 # an old, shorter code
 
 
 def test_a_clock_that_is_set_back_is_noticed_and_one_wrong_day_is_not(local_client, monkeypatch, tmp_path):  # noqa: F811
@@ -198,21 +203,23 @@ def test_a_trial_is_marked_on_every_page(monkeypatch, tmp_path):
         assert words in platform_license.mark_text(platform_license.license_mark())
 
 
-def test_on_kubernetes_the_code_of_the_cluster_counts(monkeypatch, tmp_path):
-    _install(monkeypatch, tmp_path, machine="AAAAAAAAAAAA-0")
+def test_on_kubernetes_the_code_of_the_cluster_counts(local_client, monkeypatch, tmp_path):  # noqa: F811
+    db = local_client[1]()
+    _install(monkeypatch, tmp_path, machine="AAAAAAAAAAAA-0-0")
     monkeypatch.setattr(settings, "siraloom_machine", "AAAAAAAAAAAA-0")
-    assert license_place.same_machine("AAAAAAAAAAAA-0", license_place.machine_code())
+    assert license_place.same_machine("AAAAAAAAAAAA-0-0", license_place.machine_code(db))
     monkeypatch.setattr(settings, "siraloom_machine", "BBBBBBBBBBBB-0")
-    assert not license_place.same_machine("AAAAAAAAAAAA-0", license_place.machine_code())
+    assert not license_place.same_machine("AAAAAAAAAAAA-0-0", license_place.machine_code(db))
     monkeypatch.setattr(settings, "siraloom_machine", "")
-    assert license_place.machine_code() is None
+    (tmp_path / "machine").unlink()
+    assert license_place.computer_code() is None and license_place.machine_code(db) is None
 
 
 def test_a_removed_license_is_ended_for_good_and_its_code_is_the_one_the_seller_checks(local_client, monkeypatch, tmp_path):  # noqa: F811
     from backend.app.infrastructure.db.models import AuditEvent
 
     _, SessionLocal = local_client
-    _install(monkeypatch, tmp_path, machine=HERE)
+    _install(monkeypatch, tmp_path, machine=HERE + "-0")
     (tmp_path / "machine").write_text(HERE)
     with SessionLocal() as db:
         license_limits.require_room_for_analysis(db)
@@ -227,7 +234,7 @@ def test_a_removed_license_is_ended_for_good_and_its_code_is_the_one_the_seller_
             line = next(x for x in page.splitlines() if x.startswith("const removalCode="))
             script = line + f"removalCode({(tmp_path / 'license.json').read_text()}).then(x=>console.log(x))"
             assert subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout.strip() == code
-        _install(monkeypatch, tmp_path, machine=HERE, license_id="LIC-NEXT")      # a new license works again
+        _install(monkeypatch, tmp_path, machine=HERE + "-0", license_id="LIC-NEXT")      # a new license works again
         license_limits.require_room_for_analysis(db)
         (tmp_path / "machine").write_text(OTHER)                                  # a second server cannot prove it for the first
         assert license_place.remove_license(db)[0] is None
@@ -327,10 +334,10 @@ def test_a_license_file_from_the_settings_page(local_client, monkeypatch, tmp_pa
     (tmp_path / "machine").write_text(HERE)
     admin = {"Authorization": f"Bearer {_bootstrap(client)['access_token']}"}
     send = lambda document, who=admin: client.post("/api/v1/platform/license", json=document, headers=who)  # noqa: E731
-    good = _license(private, max_users=0, machine=HERE, license_id="FIRST", issued_at=(NOW - timedelta(days=1)).isoformat())
+    good = _license(private, max_users=0, machine=HERE + "-0", license_id="FIRST", issued_at=(NOW - timedelta(days=1)).isoformat())
     forged = _license(platform_license.generate_keypair()[0], max_users=0)
     changed = {**good, "payload": {**good["payload"], "max_users": 9999}}
-    for document in ({}, {"payload": 1, "signature": 2}, forged, changed, _license(private, max_users=0, machine=OTHER),
+    for document in ({}, {"payload": 1, "signature": 2}, forged, changed, _license(private, max_users=0, machine=OTHER + "-0"),
                      _license(private, max_users=0, installation_id="another"), _license(private, max_users="5"),
                      _license(private, max_users=0, valid_from=(NOW - timedelta(days=9)).isoformat(), valid_until=(NOW - timedelta(days=1)).isoformat())):
         assert send(document).status_code == 422, document
@@ -338,7 +345,7 @@ def test_a_license_file_from_the_settings_page(local_client, monkeypatch, tmp_pa
     assert client.post("/api/v1/platform/license", json=good).status_code == 401
     assert send(good).json()["status"] == "VALID"
     assert platform_license.current_license_state().license_id == "FIRST"
-    renewed = _license(private, max_users=0, machine=HERE, license_id="SECOND", issued_at=NOW.isoformat())
+    renewed = _license(private, max_users=0, machine=HERE + "-0", license_id="SECOND", issued_at=NOW.isoformat())
     assert send(renewed).json()["license_id"] == "SECOND"
     assert send(good).status_code == 200                                   # the owner may go back; the file is replaced
     with SessionLocal() as db:
@@ -365,3 +372,105 @@ def test_the_valid_and_newest_of_two_licenses_is_in_use(local_client, monkeypatc
     assert current() == "PAGE"                                             # an ended one never hides a valid one
     page.write_text("broken")
     assert platform_license.current_license_state().status == "EXPIRED"
+
+
+def test_a_license_that_names_no_server_is_refused_everywhere(local_client, monkeypatch, tmp_path):  # noqa: F811
+    from backend.app.infrastructure.db.models import AuditEvent
+    from backend.app.licensing.service import LicenseError
+
+    client, SessionLocal = local_client
+    admin = {"Authorization": f"Bearer {_bootstrap(client)['access_token']}"}
+    _install(monkeypatch, tmp_path, machine=None)
+    with SessionLocal() as db:
+        before = db.query(AuditEvent).count()
+        _analysis(db, uuid4(), "QUEUED")
+        with pytest.raises(HTTPException) as stop:
+            license_limits.require_room_for_analysis(db)
+        assert stop.value.status_code == 402 and "does not name a server" in stop.value.detail and HERE + "-0" in stop.value.detail
+        with pytest.raises(LicenseError):
+            license_limits.require_room_for_work(db, db.query(Analysis).one())
+        assert "does not name a server" in license_place.license_notices(db)[0] and db.query(AuditEvent).count() == before
+    document = json.loads((tmp_path / "license.json").read_text())
+    (tmp_path / "license.json").unlink()
+    answer = client.post("/api/v1/platform/license", json=document, headers=admin)
+    assert answer.status_code == 422 and "does not name a server" in answer.json()["detail"]
+
+
+def test_an_older_backup_does_not_bring_a_removed_license_or_the_days_after_a_move_back(local_client, monkeypatch, tmp_path):  # noqa: F811
+    from backend.app.infrastructure.db.models import AuditEvent
+
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path, license_id="GONE")
+    with SessionLocal() as db:
+        _analysis(db, uuid4())
+        license_limits.require_room_for_analysis(db)
+        assert license_place.remove_license(db)[0]
+        db.query(AuditEvent).delete(), db.commit()                          # the database of last month
+        assert license_place.was_removed(db, "GONE")
+        _install(monkeypatch, tmp_path, license_id="MOVED", machine=OTHER + "-0")
+        assert license_place.days_left_after_move(db, platform_license.current_license_state()) == 14
+        db.query(AuditEvent).delete(), db.commit()
+        later = NOW + timedelta(days=10)
+        assert license_place.days_left_after_move(db, platform_license.current_license_state(), later) in (4, 5)
+        assert license_place.days_left_after_move(db, platform_license.current_license_state(), NOW + timedelta(days=16)) == 0
+
+
+def test_a_clock_that_is_set_back_every_evening_does_not_make_a_license_longer(local_client, monkeypatch, tmp_path):  # noqa: F811
+    from backend.app.platform import license_clock
+
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path)
+    state = platform_license.current_license_state()
+    with SessionLocal() as db:
+        day = NOW
+        for _ in range(60):                                                   # honest work, and small corrections
+            day += timedelta(days=1)
+            license_clock.note_clock(db, state, day + timedelta(hours=1))
+            license_clock.note_clock(db, state, day)
+        assert not license_clock.set_back_too_often(db, state)
+        license_clock.note_clock(db, state, day + timedelta(days=900))        # one wrong year, corrected
+        license_clock.note_clock(db, state, day)
+        assert not license_clock.set_back_too_often(db, state)
+        for number in range(30):
+            license_clock.note_clock(db, state, day + timedelta(hours=10))
+            license_clock.note_clock(db, state, day)
+        assert not license_clock.set_back_too_often(db, state)                # 12 and a half days
+        for number in range(8):
+            license_clock.note_clock(db, state, day + timedelta(hours=10))
+            license_clock.note_clock(db, state, day)
+        assert license_clock.set_back_too_often(db, state)
+        with pytest.raises(HTTPException) as stop:
+            license_limits.require_room_for_analysis(db)
+        assert stop.value.detail == license_clock.SET_BACK_TEXT == license_place.license_notices(db)[0]
+        _install(monkeypatch, tmp_path, license_id="NEXT")
+        license_limits.require_room_for_analysis(db)
+
+
+def test_an_old_row_does_not_use_a_license_that_ended_long_ago(monkeypatch, tmp_path):
+    from backend.app.licensing.service import LicenseError
+
+    began = NOW - timedelta(days=90)
+    for ended, allowed in ((5, True), (40, False)):
+        _install(monkeypatch, tmp_path, valid_from=(NOW - timedelta(days=100)).isoformat(), valid_until=(NOW - timedelta(days=ended)).isoformat())
+        if allowed:
+            platform_license.require_license_for_work("germline-variant-interpretation", began)
+        else:
+            with pytest.raises(LicenseError):
+                platform_license.require_license_for_work("germline-variant-interpretation", began)
+
+
+def test_the_worker_looks_at_every_function_of_the_license_check():
+    """A function that is missing in this list could be replaced from outside without a word (scripts/release/license_attacks.py)."""
+    import ast
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    source = root / "backend/app/workflows/variant.py"
+    if not source.exists():
+        pytest.skip("a package has no source text")
+    listed = re.search(r"license_parts = (\{.*?\n        \})", source.read_text(encoding="utf-8"), re.S).group(1)
+    for module, names in ast.literal_eval(listed).items():
+        tree = ast.parse((root / (module.replace(".", "/") + ".py")).read_text(encoding="utf-8"))
+        assert set(names.split()) == {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}, module
+    files = {f"backend.app.platform.{p.stem}" for p in (root / "backend/app/platform").glob("license*.py")}
+    assert files - set(ast.literal_eval(listed)) == {"backend.app.platform.license_upload"}       # it only puts the file in its place

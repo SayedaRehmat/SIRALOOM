@@ -60,6 +60,7 @@ def test_every_registered_application_task_has_an_explicit_scope_classification(
         "siraloom.compare_new_releases",
         "siraloom.check_resource_currency",
         "siraloom.check_license_online",
+        "siraloom.note_clock",
         "siraloom.check_system_readiness",
         "siraloom.deliver_integration_messages",
         "siraloom.prepare_derived_resource_indexes",

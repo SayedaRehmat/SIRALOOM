@@ -295,3 +295,21 @@ def test_an_rna_gene_is_not_called_protein_altering():
     result = _run([row("RNU4-2", "non_coding_transcript_exon_variant")], [pop(None)], ["HETEROZYGOUS"])
     assert result["variants"][0]["tier"] == "TIER_2"
     assert result["variants"][0]["tier_reasons"][0] == "Changes the RNA of a gene that causes disease through its RNA"
+
+
+@pytest.mark.parametrize("model, others, kept", [("AUTOSOMAL_DOMINANT", [], 1), ("AUTOSOMAL_RECESSIVE", [], 1), ("AUTOSOMAL_RECESSIVE", ["HETEROZYGOUS"], 2)])
+def test_a_half_read_genotype_of_the_patient_stays_in_the_list_and_says_so(model, others, kept):
+    """GT ./1: the patient carries it. The dominant and the recessive list left it out without a word."""
+    rows = [row("CFTR", "stop_gained") for _ in range(1 + len(others))]
+    result = _run(rows, [pop(1e-5)] * len(rows), ["PARTIAL_CALL", *others], inheritance_model=model)
+    assert len(result["variants"]) == kept
+    assert sum("only one of the patient's two copies" in " ".join(v["tier_reasons"]) for v in result["variants"]) == 1
+
+
+@pytest.mark.parametrize("mother, father, origin", [
+    ("0/0", "0/0", "DE_NOVO_CANDIDATE"), ("0/0", "./0", "UNKNOWN"), ("0/.", "0|0", "UNKNOWN"), ("0/1", "0/.", "MATERNAL_ONE_PARENT_TESTED"),
+    ("./1", "0/0", "MATERNAL"), ("0/.", "1/1", "PATERNAL_ONE_PARENT_TESTED"), ("0/0", "0", "DE_NOVO_CANDIDATE")])
+def test_a_half_read_parent_does_not_count_as_free_of_the_variant(mother, father, origin):
+    from backend.app.application.triage import parental_origin
+
+    assert parental_origin(mother, father) == origin

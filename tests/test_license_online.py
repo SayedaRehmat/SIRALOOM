@@ -28,12 +28,14 @@ def lab(local_client, monkeypatch, tmp_path):  # noqa: F811
     monkeypatch.setattr(platform_license, "SEALED_KEY", public)
     monkeypatch.setattr(settings, "installation_id", "inst-1")
     monkeypatch.setattr(settings, "license_file", str(path))
+    monkeypatch.setattr(settings, "resource_cache_root", str(tmp_path / "cache"))
+    (tmp_path / "machine").write_text("AAAAAAAAAAAA-BBBBBBBBBBBB")
     asked = []
 
     def install(number="LIC-1", online=True):
         path.write_text(json.dumps(_license(private, license_id=number, max_users=0, **({"online_check": True} if online else {}))))
 
-    def website(*numbers, issued=NOW, key=private, answer=None):
+    def website(*numbers, issued=NOW, key=private, answer=None, clock=None):
         payload = {"kind": license_online.KIND, "issued_at": issued.isoformat(), "licenses": list(numbers)}
         content = json.dumps({"payload": payload, "signature": sign_entitlement(platform_license.load_private_key(key), payload)}).encode()
 
@@ -41,7 +43,7 @@ def lab(local_client, monkeypatch, tmp_path):  # noqa: F811
             asked.append(1)
             if isinstance(answer, Exception):
                 raise answer
-            return content if answer is None else answer
+            return content if answer is None else answer, clock
         monkeypatch.setattr(license_online, "_download", download)
 
     def later(db, **hours):
@@ -112,12 +114,25 @@ def test_an_old_copy_of_the_list_is_no_contact(lab):
     assert _refused(lab.db) == license_online.NO_CONTACT_TEXT
 
 
+def test_the_website_tells_a_server_whose_clock_stands_still(lab):
+    http = lambda time: time.strftime("%a, %d %b %Y %H:%M:%S GMT")  # noqa: E731
+    lab.website(clock=http(NOW + timedelta(days=1)))
+    license_limits.require_room_for_analysis(lab.db)                                  # a wrong day is no offense
+    lab.website(clock=http(NOW + timedelta(days=40)))
+    lab.later(lab.db, hours=21)
+    assert _refused(lab.db) == license_place.CLOCK_TEXT == license_place.license_notices(lab.db)[0]
+    lab.website(clock=http(NOW))                                                      # corrected
+    lab.later(lab.db, minutes=11)
+    license_limits.require_room_for_analysis(lab.db)
+    assert license_place.license_notices(lab.db) == []
+
+
 def test_a_license_without_the_check_never_asks(lab):
     lab.install(online=False)
     lab.website("LIC-1")
     license_limits.require_room_for_analysis(lab.db)
     assert license_online.check_online(lab.db, always=True) is None
-    assert license_place.license_notices(lab.db) == [] and not lab.asked and not lab.db.query(LicenseContact).count()
+    assert license_place.license_notices(lab.db) == [] and not lab.asked and not lab.db.query(LicenseContact).filter(LicenseContact.license_id.not_like("clock%")).count()
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")

@@ -92,6 +92,9 @@ class ACMGEngine:
                 self.profile.profile_id, self.profile.version, tuple(assessments), tuple(rationale)
             )
 
+        # The table of 2015 names only strong and supporting benign criteria. Criteria used at another strength (BP4 moderate or
+        # very strong, from the ClinGen calibration of predictors) say at least as much as the next lower one that it names.
+        b = {**b, "STRONG": b["STRONG"] + b["VERY_STRONG"], "SUPPORTING": b["SUPPORTING"] + b["MODERATE"]}
         if b["STRONG"] >= 2:
             rationale.append("At least two strong benign criteria are present.")
             return ClassificationResult(
@@ -117,7 +120,9 @@ class ACMGEngine:
         pathogenic = False
         likely_pathogenic = False
 
-        if p["VERY_STRONG"] >= 1 and p["STRONG"] >= 1:
+        if p["VERY_STRONG"] >= 2:      # PVS1 with PM3 or PS2 raised to very strong: more than the very strong + strong of the table
+            pathogenic = True; rationale.append("At least two very strong pathogenic criteria.")
+        elif p["VERY_STRONG"] >= 1 and p["STRONG"] >= 1:
             pathogenic = True; rationale.append("Very strong + strong pathogenic evidence.")
         elif p["VERY_STRONG"] >= 1 and p["MODERATE"] >= 2:
             pathogenic = True; rationale.append("Very strong + at least two moderate pathogenic criteria.")

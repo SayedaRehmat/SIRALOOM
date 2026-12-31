@@ -120,9 +120,11 @@ installed again. No new analysis starts after that. Cases, reports and the audit
 deleted by this command; deleting patient data is a separate decision of your laboratory. On Kubernetes, run
 `kubectl exec deploy/<release>-siraloom-api -- siraloom license remove`, then delete the license secret.
 
-The license belongs to one server. When you move SIRALOOM to another computer, new analyses go on for 14 days; ask for a new
+The license belongs to one server and its database. When you move SIRALOOM to another computer, restore a backup on a new installation or
+move the database to another PostgreSQL server, new analyses go on for 14 days; ask for a new
 license file in this time and send the new machine code. Cases and reports always stay open. The machine code is a short
-fingerprint of the numbers of the operating system and the computer; it holds no patient data.
+fingerprint of the numbers of the operating system, the computer and the database; it holds no patient data. SIRALOOM must be running
+to show it.
 
 Some licenses need an **online check** (your offer says so). The server then reads the public file
 `https://siraloom.vercel.app/licenses/canceled.json` a few times a day; allow this address in the firewall (HTTPS, port 443). Nothing
@@ -269,7 +271,8 @@ Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure
 volume must be writable for the user with number 10001 (on NFS: `chown 10001:10001` on the server); if it is not, the pods
 say so in the log of the container `folders`.
 
-The license belongs to one cluster. Its machine code (`SIRALOOM_MACHINE` in the ConfigMap of the release) is a short fingerprint of
+The license belongs to one cluster and its database. `kubectl exec deploy/<release>-siraloom-api -- siraloom license codes`, or the page
+Settings, About this installation, shows the whole machine code. Its first part (`SIRALOOM_MACHINE` in the ConfigMap) is a short fingerprint of
 the number that Kubernetes gave the cluster; nodes can be added or replaced without a new license. Tools that only render the chart,
 such as Argo CD, cannot read it: set `licensing.machineCode` there to the first twelve capital letters and digits of
 `printf 'siraloom %s' "$(kubectl get namespace kube-system -o jsonpath='{.metadata.uid}')" | sha256sum`, followed by `-0`.
