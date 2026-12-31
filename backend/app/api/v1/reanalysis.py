@@ -18,6 +18,7 @@ from backend.app.auth.authorization import (
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.domain.reanalysis import (
     applies_too,
+    carry_waiting_changes,
     fresh_run_applies,
     read_anyway,
     RESOURCE_TRIGGER_TYPE,
@@ -569,6 +570,15 @@ def execute_reanalysis_candidate(
             status_code=409,
             detail="Reanalysis candidate case does not match its parent analysis",
         )
+    if candidate.child_analysis_id is None and candidate.status == "PENDING":
+        newest = db.scalar(select(Analysis).where(Analysis.case_id == parent.case_id, Analysis.status == "SUCCEEDED").order_by(
+            Analysis.created_at.desc()).limit(1))
+        if newest is not None and newest.id != parent.id:      # entries made before version 1.0.0-rc101
+            carry_waiting_changes(db, newest)
+            if candidate.status != "PENDING":
+                db.commit()
+                raise HTTPException(status_code=409, detail="This change already waits for the newest analysis of the case. Start the reanalysis there.")
+            parent = db.get(Analysis, candidate.parent_analysis_id)
     if parent.status != "SUCCEEDED":
         raise HTTPException(status_code=409, detail="Only a successfully completed parent analysis can be reanalyzed.")
     require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
@@ -599,6 +609,10 @@ def execute_reanalysis_candidate(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if linked_candidate is not None and linked_candidate.id != candidate.id and str(child.status) in {"QUEUED", "RUNNING"}:
+            # It gave back the reanalysis of another change, and the page said "started".
+            raise HTTPException(status_code=409, detail=(
+                "Another reanalysis of this case is still under way. When its report is signed, start this one with the new data."))
         candidate = linked_candidate or candidate
 
     # A candidate can be retried after queue infrastructure failure. Once the

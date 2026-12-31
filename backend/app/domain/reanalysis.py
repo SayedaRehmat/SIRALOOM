@@ -151,7 +151,34 @@ def fresh_run_applies(run: Analysis, waiting: ReanalysisCandidate, concerned: An
     return same("input_artifact_id") and same("vcf_sample_name") and concerned.created_at < run.created_at and (read or waiting.created_at <= run.created_at)
 
 
+def carry_waiting_changes(db: Session, newest: Analysis) -> None:
+    """What still waits belongs to the newest finished analysis. It stayed on the one before, which already had its reanalysis:
+    "Start reanalysis" then only gave that one back, and nothing was started."""
+    waiting = db.scalars(select(ReanalysisCandidate).where(
+        ReanalysisCandidate.case_id == newest.case_id, ReanalysisCandidate.parent_analysis_id != newest.id,
+        ReanalysisCandidate.child_analysis_id.is_(None), ReanalysisCandidate.status == "PENDING")).all()
+    same = lambda a, b, key: (a.configuration or {}).get(key) == (b.configuration or {}).get(key)  # noqa: E731
+    for row in waiting:
+        before = db.get(Analysis, row.parent_analysis_id)
+        if before is None or before.created_at >= newest.created_at or not same(before, newest, "input_artifact_id") or not same(before, newest, "vcf_sample_name"):
+            continue
+        twice = row.change_event_id is not None and db.scalar(select(ReanalysisCandidate.id).where(
+            ReanalysisCandidate.parent_analysis_id == newest.id, ReanalysisCandidate.change_event_id == row.change_event_id).limit(1))
+        if twice:
+            row.status, row.acted_at = "NOT_NEEDED", _now()
+        else:
+            row.parent_analysis_id = newest.id
+        db.flush()
+
+
 def mark_reanalysis_completed(db: Session, analysis: Analysis) -> bool:
+    done = _close_applied_changes(db, analysis)
+    if str(analysis.status) == "SUCCEEDED":
+        carry_waiting_changes(db, analysis)
+    return done
+
+
+def _close_applied_changes(db: Session, analysis: Analysis) -> bool:
     """Close a linked candidate when its child reaches successful completion.
 
     A queue recovery path can return a candidate to PENDING while retaining its

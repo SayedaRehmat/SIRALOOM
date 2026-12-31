@@ -441,6 +441,8 @@ export const SERVER_TEXT_RULES = [
   r("PP4 needs findings that hardly any other gene causes\\.", "يحتاج PP4 إلى علامات لا يكاد يسببها أي جين آخر."),
   r("This gene has rules of its own from a ClinGen expert panel: their table goes first\\.", "لهذا الجين قواعد خاصة من لجنة خبراء ClinGen: جدولها مقدَّم."),
   r("Ask the administrator of your laboratory for an invitation\\. Nobody can open a workspace here without one\\.", "اطلب دعوة من مسؤول مختبرك. لا يمكن لأحد فتح مساحة عمل هنا من دونها."),
+  r("Another reanalysis of this case is still under way\\. When its report is signed, start this one with the new data\\.", "ما زالت إعادة تحليل أخرى لهذه الحالة جارية. بعد توقيع تقريرها ابدأ هذه بالبيانات الجديدة."),
+  r("This change already waits for the newest analysis of the case\\. Start the reanalysis there\\.", "هذا التغيير ينتظر بالفعل عند أحدث تحليل للحالة. ابدأ إعادة التحليل من هناك."),
   r("This is not a SIRALOOM license file\\. Choose the file license\\.json that your supplier sent\\.", "هذا ليس ملف ترخيص SIRALOOM. اختر الملف license.json الذي أرسله المورّد."),
   r("This license is not valid today: it has ended, or it has not begun yet\\. Ask your SIRALOOM supplier for a new one\\.", "هذا الترخيص غير صالح اليوم: انتهى أو لم يبدأ بعد. اطلب ترخيصًا جديدًا من مورّد SIRALOOM."),
   r("This license was not made for this installation\\. Send your SIRALOOM supplier the installation ID: (.+)\\.", "لم يُعدّ هذا الترخيص لهذا التثبيت. أرسل إلى مورّد SIRALOOM معرّف التثبيت: $1."),

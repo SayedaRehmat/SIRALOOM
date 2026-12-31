@@ -94,6 +94,8 @@ def test_a_finished_run_closes_every_change_that_was_waiting(lab):
     child.configuration = {**child.configuration, "reanalysis": {"execution_start_step": "generate_draft_report"}}
     reanalysis.mark_reanalysis_completed(db, child)
     assert rows[0].status == "PENDING"  # it began after the evidence step, so the new ClinVar was not used
+    assert rows[0].parent_analysis_id == child.id   # and waits for the newest analysis now: the old one has had its reanalysis
+    rows[0].parent_analysis_id = old.id
     child.configuration = {**child.configuration, "reanalysis": {"execution_start_step": "normalize"}}
     reanalysis.mark_reanalysis_completed(db, child)
     assert (rows[0].status, rows[0].child_analysis_id) == ("COMPLETED", child.id)
@@ -142,3 +144,23 @@ def test_a_finding_recorded_before_the_run_read_the_case_is_applied(lab, monkeyp
     db.commit()
     reanalysis.mark_reanalysis_completed(db, run)
     assert (rows[0].status == "COMPLETED") is closed
+
+
+def test_a_change_after_a_reanalysis_starts_from_the_newest_analysis(lab):
+    """The entry stayed on the first analysis: "Start reanalysis" said started and gave back the finished one (N390)."""
+    from datetime import timedelta
+
+    analysis, release, scan = lab
+    old = analysis(_plan("VEP"))
+    db = Session.object_session(old)
+    old.created_at -= timedelta(days=9)
+    second = analysis(_plan("VEP"), parent=old)
+    second.created_at -= timedelta(days=5)
+    release("NCBI ClinVar", "EVIDENCE")
+    row = reanalysis.ReanalysisCandidate(id=uuid4(), organization_id=db.get(Case, old.case_id).organization_id, case_id=old.case_id, parent_analysis_id=old.id,
+                                         trigger_type="EVIDENCE_UPDATE", earliest_affected_step="build_evidence", reason="new", status="PENDING")
+    db.add(row), db.commit()
+    reanalysis.carry_waiting_changes(db, second)
+    assert row.parent_analysis_id == second.id and row.status == "PENDING"
+    child, _ = reanalysis.create_reanalysis(db, parent=second, trigger_type="EVIDENCE_UPDATE", requested_by=uuid4(), reason="new")
+    assert child.id not in {old.id, second.id} and child.analysis_version == 3
