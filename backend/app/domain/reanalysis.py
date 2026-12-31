@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -168,6 +168,7 @@ def carry_waiting_changes(db: Session, newest: Analysis) -> None:
             row.status, row.acted_at = "NOT_NEEDED", _now()
         else:
             row.parent_analysis_id = newest.id
+            db.execute(update(Notification).where(Notification.candidate_id == row.id).values(analysis_id=newest.id))
         db.flush()
 
 

@@ -5,9 +5,10 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from backend.app.api.v1.reanalysis import _validate_notification_lineage
 from backend.app.domain import reanalysis
 from backend.app.infrastructure.db.base import Base
-from backend.app.infrastructure.db.models import Analysis, Case, Organization, ReanalysisCandidate, Resource, User
+from backend.app.infrastructure.db.models import Analysis, Case, Notification, Organization, ReanalysisCandidate, Resource, User
 
 
 def _plan(provider, resource_id=None, checksum="a" * 64, toolchain=None, version="1"):
@@ -160,7 +161,15 @@ def test_a_change_after_a_reanalysis_starts_from_the_newest_analysis(lab):
     row = reanalysis.ReanalysisCandidate(id=uuid4(), organization_id=db.get(Case, old.case_id).organization_id, case_id=old.case_id, parent_analysis_id=old.id,
                                          trigger_type="EVIDENCE_UPDATE", earliest_affected_step="build_evidence", reason="new", status="PENDING")
     db.add(row), db.commit()
+    note = Notification(id=uuid4(), organization_id=row.organization_id, user_id=db.query(User).one().id, notification_type="REANALYSIS_CANDIDATE",
+                        status="UNREAD", title="t", body="b", case_id=old.case_id, analysis_id=old.id, candidate_id=row.id, metadata_json={})
+    db.add(note), db.commit()
     reanalysis.carry_waiting_changes(db, second)
     assert row.parent_analysis_id == second.id and row.status == "PENDING"
+    db.refresh(note)
+    assert note.analysis_id == second.id               # otherwise the list of notifications of every person was refused
+    _validate_notification_lineage(note, db)
+    note.analysis_id = old.id
+    _validate_notification_lineage(note, db)           # the same patient: an old link does not close the list either
     child, _ = reanalysis.create_reanalysis(db, parent=second, trigger_type="EVIDENCE_UPDATE", requested_by=uuid4(), reason="new")
     assert child.id not in {old.id, second.id} and child.analysis_version == 3

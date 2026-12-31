@@ -101,8 +101,9 @@ def _validate_notification_lineage(row: Notification, db: Session) -> None:
             or candidate_parent.case_id != candidate.case_id
             or (case is not None and candidate.case_id != case.id)
             or (
+                # The entry moves to the newest finished analysis of the case (carry_waiting_changes); the patient must be the same.
                 analysis is not None
-                and candidate.parent_analysis_id != analysis.id
+                and candidate.case_id != analysis.case_id
             )
         ):
             raise HTTPException(
