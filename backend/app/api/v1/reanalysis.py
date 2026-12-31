@@ -570,6 +570,7 @@ def execute_reanalysis_candidate(
             status_code=409,
             detail="Reanalysis candidate case does not match its parent analysis",
         )
+    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
     if candidate.child_analysis_id is None and candidate.status == "PENDING":
         newest = db.scalar(select(Analysis).where(Analysis.case_id == parent.case_id, Analysis.status == "SUCCEEDED").order_by(
             Analysis.created_at.desc()).limit(1))
@@ -581,7 +582,6 @@ def execute_reanalysis_candidate(
             parent = db.get(Analysis, candidate.parent_analysis_id)
     if parent.status != "SUCCEEDED":
         raise HTTPException(status_code=409, detail="Only a successfully completed parent analysis can be reanalyzed.")
-    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
 
     child = db.get(Analysis, candidate.child_analysis_id) if candidate.child_analysis_id else None
     if child is not None and (
