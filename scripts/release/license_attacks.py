@@ -42,6 +42,9 @@ except Exception as exc:
 
 
 def main() -> int:
+    if Path("backend/app/platform/license.py").exists() or not list(Path("backend/app/platform").glob("license.*.so")):
+        print("FAIL  license: this folder holds the source text, not the delivered program:", os.getcwd())
+        return 1
     failed = 0
     with tempfile.TemporaryDirectory() as folder:
         for number, (name, (attack, words)) in enumerate(LINES.items()):
