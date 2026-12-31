@@ -173,3 +173,18 @@ def test_a_change_after_a_reanalysis_starts_from_the_newest_analysis(lab):
     _validate_notification_lineage(note, db)           # the same patient: an old link does not close the list either
     child, _ = reanalysis.create_reanalysis(db, parent=second, trigger_type="EVIDENCE_UPDATE", requested_by=uuid4(), reason="new")
     assert child.id not in {old.id, second.id} and child.analysis_version == 3
+
+
+def test_a_release_flags_only_the_newest_analysis_of_a_file_also_without_a_link(lab):
+    analysis, release, scan = lab
+    old = analysis(_plan("VEP"))
+    db = Session.object_session(old)
+    new, other = analysis(_plan("VEP")), analysis(_plan("VEP"))
+    from datetime import timedelta
+
+    old.created_at -= timedelta(days=9)
+    for row, file in ((old, "A"), (new, "A"), (other, "B")):
+        row.configuration = {**row.configuration, "input_artifact_id": file, "vcf_sample_name": "S"}
+    db.commit()
+    release("NCBI ClinVar", "EVIDENCE")
+    assert {r.parent_analysis_id for r in scan()[1]} == {new.id, other.id}

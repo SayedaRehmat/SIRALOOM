@@ -51,6 +51,12 @@ def create_case_change_candidates(
         ).order_by(Analysis.created_at.desc())
     ).all()
     replaced = {row.parent_analysis_id for row in parents}   # a finished reanalysis replaced these: only the newest is worth repeating
+    seen = set()
+    for row in parents:   # newest first; one started anew from the same file replaced the one before, too
+        file = ((row.configuration or {}).get("input_artifact_id"), (row.configuration or {}).get("vcf_sample_name"))
+        if file[0] is not None and file in seen:
+            replaced.add(row.id)
+        seen.add(file)
     parents = [row for row in parents if row.id not in replaced]
     if not parents:
         return []

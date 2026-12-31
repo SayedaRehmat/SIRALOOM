@@ -472,8 +472,19 @@ def _content(contract: dict | None, checksum: str | None) -> tuple:
 def _superseded_analysis_ids(db: Session, organization_id: UUID) -> set[UUID]:
     """Analyses that a finished reanalysis has replaced: only the newest one of a case is worth repeating."""
     child, parent = aliased(Analysis), aliased(Analysis)
-    return set(db.scalars(select(parent.id).join(child, child.parent_analysis_id == parent.id).join(Case, Case.id == parent.case_id)
-                          .where(Case.organization_id == organization_id, child.status == "SUCCEEDED")))
+    replaced = set(db.scalars(select(parent.id).join(child, child.parent_analysis_id == parent.id).join(Case, Case.id == parent.case_id)
+                              .where(Case.organization_id == organization_id, child.status == "SUCCEEDED")))
+    # Started anew from the same file and sample, without a link to the one before: that one is replaced as well.
+    seen = set()
+    for row in db.execute(select(Analysis.id, Analysis.case_id, Analysis.configuration["input_artifact_id"].as_string(),
+                                 Analysis.configuration["vcf_sample_name"].as_string()).join(Case, Case.id == Analysis.case_id).where(
+            Case.organization_id == organization_id, Analysis.status == "SUCCEEDED").order_by(Analysis.created_at.desc())):
+        if row[2] is None:
+            continue
+        if tuple(row[1:]) in seen:
+            replaced.add(row[0])
+        seen.add(tuple(row[1:]))
+    return replaced
 
 
 @dataclass(frozen=True)
