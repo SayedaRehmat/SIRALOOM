@@ -91,7 +91,8 @@ also in the menu of SIRALOOM).
 ## 4. License
 
 Send the Installation ID and the machine code (`./siraloomctl installation-id` shows both) to SIRALOOM, then install
-the license file you receive:
+the license file you receive. The administrator or the laboratory director can do this in the browser: **Settings, About this
+installation, Install a license file**. The same page shows both numbers. Or on the server:
 
 ```bash
 sudo ./siraloomctl license install license.json
