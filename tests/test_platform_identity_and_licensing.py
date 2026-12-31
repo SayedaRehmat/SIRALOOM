@@ -442,3 +442,17 @@ def test_an_ended_license_refuses_a_reanalysis_before_anything_is_made(tmp_path,
             call()
         assert refused.value.status_code == 402
         assert f"ended on {(now - timedelta(days=2)).date()}" in refused.value.detail
+
+
+def test_nobody_opens_a_workspace_on_the_server_of_a_laboratory(local_client, monkeypatch):
+    """With the sign-in of a hospital everybody has an identity: the free trial of the website was open there (N389)."""
+    from backend.app.config import settings
+
+    client, _ = local_client
+    monkeypatch.setattr("backend.app.api.v1.auth._authenticate_bearer", lambda _header: ("someone-of-the-hospital", {"email": "x@hospital.example"}))
+    body = {"laboratory_name": "Mine", "organization_name": "Mine", "accepted_terms": "1.1"}
+    _bootstrap(client)
+    monkeypatch.setattr(settings, "organization_self_signup_enabled", False)
+    for path in ("trial", "organization"):
+        answer = client.post(f"/api/v1/auth/onboarding/{path}", json=body, headers={"Authorization": "Bearer hospital"})
+        assert answer.status_code == 403, answer.text

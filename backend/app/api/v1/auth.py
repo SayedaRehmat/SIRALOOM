@@ -329,6 +329,10 @@ class TrialOnboarding(BaseModel):
 @router.post("/onboarding/trial", status_code=201)
 def start_free_trial(payload: TrialOnboarding, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
     """Creates a time-boxed, usage-capped Trial Workspace for a verified Firebase identity."""
+    # On the server of a laboratory everybody with a sign-in of the hospital, also one whose access was taken away, could
+    # have opened a workspace of their own and been its administrator.
+    if not settings.organization_self_signup_enabled:
+        raise HTTPException(status_code=403, detail="Ask the administrator of your laboratory for an invitation. Nobody can open a workspace here without one.")
     subject, claims = _authenticate_bearer(authorization)
     require_terms(payload.accepted_terms)
     owner_label = (payload.display_name or claims.get("name") or claims.get("email") or "Your").strip()

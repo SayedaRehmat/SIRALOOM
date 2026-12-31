@@ -1741,6 +1741,10 @@
    "لهذا الجين قواعد خاصة من لجنة خبراء ClinGen: جدولها مقدَّم."
   ],
   [
+   "^Ask the administrator of your laboratory for an invitation\\. Nobody can open a workspace here without one\\.$",
+   "اطلب دعوة من مسؤول مختبرك. لا يمكن لأحد فتح مساحة عمل هنا من دونها."
+  ],
+  [
    "^This is not a SIRALOOM license file\\. Choose the file license\\.json that your supplier sent\\.$",
    "هذا ليس ملف ترخيص SIRALOOM. اختر الملف license.json الذي أرسله المورّد."
   ],
