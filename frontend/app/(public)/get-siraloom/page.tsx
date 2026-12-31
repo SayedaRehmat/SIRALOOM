@@ -3,9 +3,10 @@
 import { FormEvent, useState } from "react";
 import { LicenseConsent, TERMS_VERSION } from "../../../components/license-consent";
 import { SiteShell } from "../../../components/site-shell";
+import { EMAIL } from "../../../lib/contact";
 import { useLanguage } from "../../../lib/i18n";
 
-const MAIL = "siralooms@gmail.com";
+const MAIL = EMAIL;
 
 /** The download link is sent only after this: the laboratory accepts the agreement, and its own email is the proof. */
 export default function GetSiraloom() {

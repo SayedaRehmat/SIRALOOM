@@ -22,7 +22,7 @@ export function SiteShell({ children, showLanguageSwitcher = true }: { children:
     <div className="site">
       <header className="sl-header" role="banner">
         <div className="sl-wrap">
-          <Link href="/" aria-label="SIRALOOM"><Wordmark size={17} /></Link>
+          <Link href="/" aria-label="SIRALOOM"><Wordmark size={25} color="var(--sl-lilac-800)" /></Link>
           <nav className="sl-nav" aria-label={L("Main", "الرئيسية")}>
             {nav.map(([href, en, ar]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{L(en, ar)}</Link>)}
           </nav>
@@ -40,7 +40,7 @@ export function SiteShell({ children, showLanguageSwitcher = true }: { children:
       <footer className="sl-footer">
         <div className="sl-wrap">
           <div>
-            <Wordmark size={15} />
+            <Wordmark size={25} color="#F5F0EA" />
             <p>{L("The genomic laboratory platform. Separate tools, data and decisions, woven into one record.", "منصة المختبر الجينومي. أدوات وبيانات وقرارات منفصلة، منسوجة في سجل واحد.")}</p>
           </div>
           <div><h4>{L("Platform", "المنصة")}</h4><Link href="/services">{L("Overview", "نظرة عامة")}</Link><Link href="/services/variant">SIRALOOM Germline</Link><Link href="/evidence">{L("Evidence", "الأدلة")}</Link><Link href="/demo">{L("Video", "الفيديو")}</Link></div>

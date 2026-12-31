@@ -237,3 +237,15 @@ html[dir="rtl"] .ev-table td.start { text-align: right; }
 }
 .site .ev-table td { white-space: normal; }
 @media (max-width: 640px) { .site .ev-table, .site .ev-table table { min-width: 0; max-width: 100%; } .sl-legal { flex-direction: column; gap: 8px; } }
+/* The name in the head and the foot of the website: larger and stronger than inside the program */
+.site .wordmark { font-weight: 640; letter-spacing: .16em; }
+.sl-footer { background: var(--sl-lilac-800); border-top: 0; margin-top: 72px; padding: 72px 0 36px; }
+.sl-footer h4 { color: #FFFFFF; }
+.sl-footer p, .sl-footer a { color: #EADFD6; }
+.sl-footer a:hover { color: #FFFFFF; text-decoration: underline; text-underline-offset: 3px; }
+.sl-footer .sl-legal { color: #EADFD6; border-top-color: rgba(245, 240, 234, .28); }
+.section-last .band { background: var(--sl-lilac-200); color: var(--sl-ink); }
+.section-last .band h2 { color: var(--sl-ink); }
+.section-last .band .band-body { color: var(--sl-text); }
+.section-last .band .btn-primary { background: var(--sl-lilac-800); color: #fff !important; }
+@media (max-width: 640px) { .sl-header .wordmark { font-size: 22px !important; } }
