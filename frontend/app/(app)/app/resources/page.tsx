@@ -115,6 +115,7 @@ const METADATA_TEMPLATE = JSON.stringify({
 // and says who may, instead of failing after the click.
 const RESOURCE_ACTION_ROLES = {
   qualify: ["platform_admin", "lab_director", "bioinformatician"],
+  register: ["platform_admin", "organization_admin", "lab_director", "bioinformatician"],
   requestApproval: ["platform_admin", "organization_admin", "lab_director", "bioinformatician"],
   decide: ["platform_admin", "organization_admin", "lab_director"],
   activate: ["platform_admin", "lab_director"],
@@ -442,7 +443,7 @@ export default function ResourcesPage() {
       <details className="panel resources-advanced"><summary><strong>{t("resources.advanced")}</strong> <span className="muted">{t("resources.advancedHelp")}</span></summary>
       <section className="panel resources-governance-note">
         <button type="button" className="secondary" onClick={() => void load()} disabled={loading}>{loading ? t("cases.refreshing") : t("resources.refresh")}</button>{" "}
-        <button type="button" className="secondary" onClick={() => setShowRegister(value => !value)}>{showRegister ? t("cases.back") : t("resources.register")}</button>
+        <button type="button" className="secondary" disabled={!may("register")} title={why("register")} onClick={() => setShowRegister(value => !value)}>{showRegister ? t("cases.back") : t("resources.register")}</button>
         <strong>{t("resources.lifecycleNote")}</strong>
         <p>{t("resources.stagingGap")}</p>
         <label className="resources-qualification-version">{t("resources.qualificationVersion")}<input value={qualificationVersion} onChange={e => setQualificationVersion(e.target.value)} /></label>
@@ -486,7 +487,7 @@ export default function ResourcesPage() {
         <div className="panel-head resources-catalog-header">
           <div><p className="eyebrow">{t("resources.catalog")}</p><h2>{visibleResources.length} / {resources.length} {t("resources.resourcesCount")}</h2></div>
           <div className="resources-filters">
-            <label>{t("resources.status")}<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="ALL">{t("resources.allStatuses")}</option>{["CANDIDATE","DISCOVERED","READY_TO_STAGE","STAGING","STAGED","QUALIFIED","ACTIVE","REJECTED","INTEGRITY_FAILED","PREFLIGHT_FAILED","INVALID","REMOVED"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select></label>
+            <label>{t("resources.status")}<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="ALL">{t("resources.allStatuses")}</option>{["CANDIDATE","DISCOVERED","READY_TO_STAGE","STAGING","STAGED","QUALIFIED","ACTIVE","SUPERSEDED","REJECTED","INTEGRITY_FAILED","PREFLIGHT_FAILED","INVALID","REMOVED"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select></label>
             <label>{t("resources.type")}<select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="ALL">{t("resources.allTypes")}</option>{RESOURCE_TYPES.map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select></label>
           </div>
         </div>

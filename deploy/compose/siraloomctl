@@ -87,7 +87,13 @@ preflight() {
   else
   command -v docker >/dev/null || die "Docker Engine is required (https://docs.docker.com/engine/install/)."
   docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required."
-  docker info >/dev/null 2>&1 || die "Cannot talk to the Docker daemon (are you in the docker group or root?)."
+  if ! docker info >/dev/null 2>&1; then
+    # Red Hat 10 and its relatives come without the network module Docker needs, and Docker does not start.
+    if [[ -f /etc/redhat-release ]] && ! modinfo xt_addrtype >/dev/null 2>&1; then
+      die "Docker does not run: this Red Hat system has no kernel module xt_addrtype. Run: sudo dnf install kernel kernel-modules-extra, restart the server, and try again."
+    fi
+    die "Cannot talk to the Docker daemon (are you in the docker group or root?)."
+  fi
   fi
   local cpus mem_gb
   cpus=$(nproc 2>/dev/null || echo 0)
@@ -380,7 +386,7 @@ cmd_license() {
       # The laboratory stops using SIRALOOM. Nothing but the license is touched. The same license cannot be installed again, and the
       # removal code proves it to the seller.
       local folder="$SIRALOOM_DATA_DIR/license" word="${2:-}" kept code
-      [[ -f "$folder/license.json" ]] || die "No license is installed."
+      [[ -f "$folder/license.json" || -f "$SIRALOOM_DATA_DIR/artifacts/license/license.json" ]] || die "No license is installed."
       if [[ "$word" != "--yes" ]]; then
         echo "Without a license no new analysis or reanalysis can start. Cases, results, reports and the audit trail stay readable."
         echo "This cannot be undone: the same license file cannot be installed again."
@@ -391,7 +397,9 @@ cmd_license() {
       [[ "$code" == *"emoval code: "* ]] \
         || die "The license could not be removed: SIRALOOM did not answer. Start it (./siraloomctl start) and try again. Nothing was changed."
       kept="removed-license-$(date +%Y%m%d-%H%M%S).json"
-      mv "$folder/license.json" "$folder/$kept"
+      [[ ! -f "$folder/license.json" ]] || mv "$folder/license.json" "$folder/$kept"
+      # The one from the Settings page, too.
+      [[ ! -f "$SIRALOOM_DATA_DIR/artifacts/license/license.json" ]] || mv "$SIRALOOM_DATA_DIR/artifacts/license/license.json" "$folder/page-$kept"
       log "The license was removed."
       log "$code"
       if [[ "$code" == "Removal code: "* ]]; then

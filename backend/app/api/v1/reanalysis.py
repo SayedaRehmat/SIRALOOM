@@ -18,6 +18,9 @@ from backend.app.auth.authorization import (
 from backend.app.auth.principal import Principal, get_current_principal
 from backend.app.domain.reanalysis import (
     applies_too,
+    carry_waiting_changes,
+    fresh_run_applies,
+    read_anyway,
     RESOURCE_TRIGGER_TYPE,
     affected_step_for_trigger,
     create_reanalysis,
@@ -98,8 +101,9 @@ def _validate_notification_lineage(row: Notification, db: Session) -> None:
             or candidate_parent.case_id != candidate.case_id
             or (case is not None and candidate.case_id != case.id)
             or (
+                # The entry moves to the newest finished analysis of the case (carry_waiting_changes); the patient must be the same.
                 analysis is not None
-                and candidate.parent_analysis_id != analysis.id
+                and candidate.case_id != analysis.case_id
             )
         ):
             raise HTTPException(
@@ -222,7 +226,15 @@ def _included_in(db: Session, candidates: list[ReanalysisCandidate]) -> dict[UUI
             Analysis.parent_analysis_id.in_({c.parent_analysis_id for c in waiting}),
             Analysis.status.not_in(("SUCCEEDED", "FAILED", "CANCELLED")))):
         running.setdefault(child.parent_analysis_id, []).append(child)
-    return {c.id: child.analysis_version for c in waiting for child in running.get(c.parent_analysis_id, []) if applies_too(child, c)}
+    included = {c.id: child.analysis_version for c in waiting for child in running.get(c.parent_analysis_id, []) if applies_too(child, c, read=read_anyway(db, child, c))}
+    # The pages also offer "Start a new analysis": such a run from the file applies the waiting changes as well.
+    fresh = db.scalars(select(Analysis).where(Analysis.case_id.in_({c.case_id for c in waiting}), Analysis.parent_analysis_id.is_(None),
+                                              Analysis.status.not_in(("SUCCEEDED", "FAILED", "CANCELLED")))).all()
+    for run in fresh:
+        for c in waiting:
+            if c.case_id == run.case_id and fresh_run_applies(run, c, db.get(Analysis, c.parent_analysis_id), read=read_anyway(db, run, c)):
+                included[c.id] = run.analysis_version
+    return included
 
 
 @router.get("/notifications")
@@ -559,9 +571,18 @@ def execute_reanalysis_candidate(
             status_code=409,
             detail="Reanalysis candidate case does not match its parent analysis",
         )
+    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
+    if candidate.child_analysis_id is None and candidate.status == "PENDING":
+        newest = db.scalar(select(Analysis).where(Analysis.case_id == parent.case_id, Analysis.status == "SUCCEEDED").order_by(
+            Analysis.created_at.desc()).limit(1))
+        if newest is not None and newest.id != parent.id:      # entries made before version 1.0.0-rc101
+            carry_waiting_changes(db, newest)
+            if candidate.status != "PENDING":
+                db.commit()
+                raise HTTPException(status_code=409, detail="This change already waits for the newest analysis of the case. Start the reanalysis there.")
+            parent = db.get(Analysis, candidate.parent_analysis_id)
     if parent.status != "SUCCEEDED":
         raise HTTPException(status_code=409, detail="Only a successfully completed parent analysis can be reanalyzed.")
-    require_module_license(GERMLINE_VARIANT_INTERPRETATION.id)
 
     child = db.get(Analysis, candidate.child_analysis_id) if candidate.child_analysis_id else None
     if child is not None and (
@@ -589,6 +610,10 @@ def execute_reanalysis_candidate(
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if linked_candidate is not None and linked_candidate.id != candidate.id and str(child.status) in {"QUEUED", "RUNNING"}:
+            # It gave back the reanalysis of another change, and the page said "started".
+            raise HTTPException(status_code=409, detail=(
+                "Another reanalysis of this case is still under way. When its report is signed, start this one with the new data."))
         candidate = linked_candidate or candidate
 
     # A candidate can be retried after queue infrastructure failure. Once the

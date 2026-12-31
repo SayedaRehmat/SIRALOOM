@@ -177,8 +177,9 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
 
   const remove = async (id: string) => {
     const reason = window.prompt(t("phenotypeIntake.removeReason"));
-    if (!reason?.trim()) return;
+    if (reason === null) return;
     setError(""); setNotice("");
+    if (!reason.trim()) { setError(t("phenotypeIntake.reasonNeeded")); return; }
     try {
       await apiFetch(`/cases/${caseId}/phenotypes/${id}/remove`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: reason.trim() }) });
       setNoteAdded({}); await refresh(); setNotice(t("phenotypeIntake.removed"));
@@ -341,6 +342,15 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
           <label>{t("phenotypeIntake.termSearch")}
             <input value={termQuery} onChange={event => { setTermQuery(event.target.value); setHpoId(""); setLabel(""); }} placeholder={t("phenotypeIntake.termSearchPlaceholder")} />
           </label>
+        {terms.length > 0 && (
+          <div className="stack" style={{ gridColumn: "1 / -1" }} role="listbox" aria-label={t("phenotypeIntake.searchResults")}>
+            {terms.map(term => (
+              <button type="button" className="secondary" key={term.hpo_id} onClick={() => selectTerm(term)}>
+                <strong>{term.hpo_id}</strong> · {term.label}
+              </button>
+            ))}
+          </div>
+        )}
           <label>{t("phenotypeIntake.hpoId")}
             <input value={hpoId} onChange={event => setHpoId(event.target.value.toUpperCase())} placeholder="HP:0000000" />
           </label>
@@ -362,15 +372,6 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
             <input type="datetime-local" value={observedAt} onChange={event => setObservedAt(event.target.value)} />
           </label>
         </div>
-        {terms.length > 0 && (
-          <div className="stack" role="listbox" aria-label={t("phenotypeIntake.searchResults")}>
-            {terms.map(term => (
-              <button type="button" className="secondary" key={term.hpo_id} onClick={() => selectTerm(term)}>
-                <strong>{term.hpo_id}</strong> · {term.label}
-              </button>
-            ))}
-          </div>
-        )}
         {ontologyAvailability === "UNAVAILABLE" && <p className="quiet">{t("phenotypeIntake.ontologyUnavailable")}</p>}
         {selectedMember && <p className="quiet">{t("phenotypeIntake.familyMemberSubject")}: {selectedMember.member_identifier}</p>}
       </div>

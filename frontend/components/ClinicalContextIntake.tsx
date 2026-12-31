@@ -35,6 +35,7 @@ type Revision = {
   context: Record<string, any>;
   recorded_at: string;
   recorded_by: string;
+  recorded_by_name?: string | null;
 };
 
 const REVIEW_STATES = ["PENDING", "COMPLETE", "NOT_ASSESSED", "NOT_APPLICABLE"];
@@ -142,9 +143,13 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
   };
 
   const save = async (intakeStatus: "DRAFT" | "COMPLETE" | "NOT_APPLICABLE") => {
-    setSaving(true);
     setError("");
     setNotice("");
+    // Said here in the words of the page; a test without a name was left out without a word.
+    if (ageValue.trim() && !ageAsOfDate) { setError(t("clinicalIntake.ageDateNeeded")); return; }
+    if (priorTests.some(item => !item.test_type.trim() && [item.performed_at, item.laboratory, item.accession_reference, item.result_summary, item.source_reference, item.artifact_id].some(v => v.trim()))) { setError(t("clinicalIntake.testNameNeeded")); return; }
+    if (differentials.some(item => item.code.trim() && !item.display.trim())) { setError(t("clinicalIntake.diagnosisNameNeeded")); return; }
+    setSaving(true);
     try {
       const priorTesting = priorTests
         .filter(item => item.test_type.trim())
@@ -192,7 +197,7 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
         body: JSON.stringify(payload),
       });
       await refresh();
-      setNotice(`${t("clinicalIntake.revision")} v${result.version} · ${result.intake_status} · ${t("clinicalIntake.savedNotice")}`);
+      setNotice(`${t("clinicalIntake.revision")} v${result.version} · ${label(result.intake_status)} · ${t("clinicalIntake.savedNotice")}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("clinicalIntake.saveFailed"));
     } finally {
@@ -208,7 +213,7 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
           <h3>{t("clinicalIntake.title")}</h3>
         </div>
         <span className="badge neutral">
-          {latest ? `${t("clinicalIntake.revision")} v${latest.version} · ${latest.intake_status}` : t("clinicalIntake.noRevision")}
+          {latest ? `${t("clinicalIntake.revision")} v${latest.version} · ${label(latest.intake_status)}` : t("clinicalIntake.noRevision")}
         </span>
       </div>
 
@@ -348,9 +353,9 @@ export default function ClinicalContextIntake({ caseId, apiFetch }: Props) {
             {history.map(revision => (
               <article className="keyline" key={revision.revision_id}>
                 <div>
-                  <strong>{t("clinicalIntake.revision")} v{revision.version} · {revision.intake_status}</strong>
-                  <div>{t("clinicalIntake.phenotypeReview")}: {revision.phenotype_review_status} · {t("clinicalIntake.familyReview")}: {revision.family_history_review_status}</div>
-                  <small>{new Date(revision.recorded_at).toLocaleString(uiLocale())} · {t("clinicalIntake.recordedBy")} {revision.recorded_by}</small>
+                  <strong>{t("clinicalIntake.revision")} v{revision.version} · {label(revision.intake_status)}</strong>
+                  <div>{t("clinicalIntake.phenotypeReview")}: {label(revision.phenotype_review_status)} · {t("clinicalIntake.familyReview")}: {label(revision.family_history_review_status)}</div>
+                  <small>{new Date(revision.recorded_at).toLocaleString(uiLocale())} · {t("clinicalIntake.recordedBy")} {revision.recorded_by_name ?? revision.recorded_by}</small>
                   {revision.context?.referral_indication && <p>{revision.context.referral_indication}</p>}
                 </div>
               </article>

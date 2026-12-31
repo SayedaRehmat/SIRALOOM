@@ -866,7 +866,7 @@ def test_reportability_is_created_only_after_approved_final_classification():
     assert decisions[0].status == "PROPOSED"
     ready, errors = final_reportability_state(db, analysis.id)
     assert ready is False
-    assert any("reportability is not FINAL" in error for error in errors)
+    assert any("reportability is not final yet (Reportability tab)" in error for error in errors)
 
 
 def test_review_bundle_rejects_variant_not_in_analysis():

@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { scrollToPart } from "../../../../lib/scroll-to";
 import { isWorkspaceAnalysisReady } from "../../../../lib/workspace-context.mjs";
 import { phenotypeContextView } from "../../../../lib/phenotype-context.mjs";
 import { latestQualityAssessment, qualityMetricsFromObservations } from "../../../../lib/quality-review.mjs";
@@ -42,7 +43,7 @@ async function apiFetch(path:string, init?:RequestInit) {
 }
 const statusClass=(v:string)=>["APPROVED","FINAL","COMPLETED","SUCCEEDED"].includes(v)?"success":["FAILED","REJECTED","BLOCKED"].includes(v)?"danger":["IN_REVIEW","PENDING","MORE_EVIDENCE","RUNNING"].includes(v)?"active":"neutral";
 // A nested record (patient, order) as readable "field: value" text instead of raw JSON.
-const plainValue=(v:any,label:(x:string)=>string):string=>v===null||v===undefined||v===""?"—":Array.isArray(v)?v.map(x=>plainValue(x,label)).join(", ")||"—":typeof v==="object"?Object.entries(v).filter(([,x])=>x!==null&&x!==undefined&&x!==""&&!(Array.isArray(x)&&!x.length)).map(([k,x])=>`${label(k)}: ${plainValue(x,label)}`).join(" · ")||"—":String(v);
+const plainValue=(v:any,label:(x:string)=>string):string=>v===null||v===undefined||v===""?"—":Array.isArray(v)?v.map(x=>plainValue(x,label)).join(", ")||"—":typeof v==="object"?Object.entries(v).filter(([,x])=>x!==null&&x!==undefined&&x!==""&&!(Array.isArray(x)&&!x.length)).map(([k,x])=>`${label(k)}: ${plainValue(x,label)}`).join(" · ")||"—":/^(MALE|FEMALE|YEARS|MONTHS|WEEKS|DAYS|UNKNOWN|DRAFT|COMPLETE|PENDING|NOT_APPLICABLE|NOT_ASSESSED)$/.test(String(v))?label(String(v)):String(v);
 // What counts so far first, then what a person has to judge; the many "not met" stay folded.
 const criterionGroups=(rows:any[])=>{const counts=(c:any)=>["PROPOSED","ACCEPTED","MODIFIED"].includes(c.state);const judge=(c:any)=>!counts(c)&&["REQUIRES_REVIEW","NEEDS_REVIEW","HUMAN_REVIEW","INSUFFICIENT_DATA","CONFLICTED"].includes(c.state);
  return [{key:"counting",rows:rows.filter(counts)},{key:"judgement",rows:rows.filter(judge)},{key:"notMet",rows:rows.filter(c=>!counts(c)&&!judge(c))}].filter(g=>g.rows.length)};
@@ -116,7 +117,7 @@ export default function ReviewQueuePage(){
  const { t, say } = useLanguage();
  const [step,showStep]=useState<Step|"all">("patient"); const setStep=(x:Step|"all")=>{showStep(x);try{sessionStorage.setItem("review-step",x)}catch{}};
  useEffect(()=>{try{const x=sessionStorage.getItem("review-step") as Step|"all"|null;if(x&&["all",...STEPS].includes(x))showStep(x==="decision"?"evidence":x)}catch{}},[]);
- const goTo=(x:Step)=>{setStep(x);document.querySelector(".review-steps")?.scrollIntoView({block:"start"})};
+ const goTo=(x:Step)=>{setStep(x);scrollToPart(document.querySelector(".review-steps"))};
  const phenotypeStateLabel=(state:string)=>({PRESENT:t("review.present"),ABSENT:t("review.stateAbsent"),EXCLUDED:t("review.stateExcluded"),UNKNOWN:t("review.stateUnknown"),NOT_ASSESSED:t("review.stateNotAssessed")} as Record<string,string>)[state]??state;
  const [analysisId,setAnalysisId]=useState(""); const [queue,setQueue]=useState<QueueItem[]>([]); const [queueOffset,setQueueOffset]=useState(0); const [queueTotal,setQueueTotal]=useState(0); const [selected,setSelected]=useState<QueueItem|null>(null); const [review,setReview]=useState<Bundle|null>(null);
  const [loadedAnalysisId,setLoadedAnalysisId]=useState(""); const analysisIdRef=useRef(analysisId); const selectedVariantRef=useRef(selected?.variant_id??""); const queueRequest=useRef(0); const detailRequest=useRef(0); const governanceRequest=useRef(0); const familyRequest=useRef(0); analysisIdRef.current=analysisId; selectedVariantRef.current=selected?.variant_id??"";
@@ -177,7 +178,9 @@ export default function ReviewQueuePage(){
  const useEarlier=(d:EarlierDecision)=>{const r=d.reported??{};setReported(v=>({interpretation:r.interpretation??v.interpretation,condition:r.condition??v.condition,condition_id:r.condition_id??v.condition_id,condition_inheritance:r.condition_inheritance??v.condition_inheritance,recommendation:r.recommendation??v.recommendation}));
   const rows=(d.criteria??[]).filter(c=>c.strength);const why=`${t("review.earlierReason")} ${d.case_identifier}`;
   if(d.same_case&&selected&&!governance?.confirmation)apiFetch(`/analyses/${d.analysis_id}/variants/${selected.variant_id}/clinical-governance`).then((g:any)=>{const c=g?.confirmation;if(!c)return;setConfirmationRequired(!!c.required);setConfirmationStatus(c.status||"PENDING");setConfirmationMethod(c.method||"");setConfirmationResult(c.result||"");setConfirmationLab(c.laboratory||"");setConfirmationAccession(c.accession||"");setConfirmationPerformedAt(c.performed_at?new Date(new Date(c.performed_at).getTime()-new Date(c.performed_at).getTimezoneOffset()*60000).toISOString().slice(0,16):"");setConfirmationNotes(c.notes||"")}).catch(()=>undefined);
-  setCriterionStrengths(v=>({...Object.fromEntries(rows.map(c=>[c.criterion,c.strength])),...v}));setCriterionReasons(v=>({...Object.fromEntries(rows.map(c=>[c.criterion,c.reason||why])),...v}));
+  setCriterionStrengths(v=>({...Object.fromEntries(rows.map(c=>[c.criterion,c.strength])),...v}));// What SIRALOOM reads from today's data for the same criterion replaces the old words (findings may have been added), with its evidence ticked.
+  const today=new Map((review?.suggestions??[]).map(x=>[x.criterion,x]));setCriterionReasons(v=>({...Object.fromEntries(rows.map(c=>[c.criterion,today.has(c.criterion)?say(today.get(c.criterion)!.reason):c.reason||why])),...v}));
+  setCriterionEvidence(v=>({...Object.fromEntries(rows.filter(c=>today.get(c.criterion)?.evidence_ids?.length).map(c=>[c.criterion,today.get(c.criterion)!.evidence_ids])),...v}));
   // Family criteria rest on the genotypes of the relatives: tick them, the reviewer still confirms.
   const family=(review?.variant_context?.segregation??[]).map((e:Evidence)=>e.id);
   if(family.length)setCriterionEvidence(v=>({...Object.fromEntries(rows.filter(c=>["PS2","PM6","PM3","PP1","BS4","BP2"].includes(c.criterion)).map(c=>[c.criterion,family])),...v}));};

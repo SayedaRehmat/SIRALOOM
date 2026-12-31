@@ -30,7 +30,7 @@
 .siraloom-workspace .shell{width:min(1540px,100%);padding:4px 0 30px}
 .siraloom-workspace .shell>.topbar{padding-bottom:18px}
 .siraloom-workspace .shell>.topbar h1{font-size:clamp(27px,2.7vw,38px)}
-.siraloom-workspace .panel,.siraloom-workspace .hero-card,.siraloom-workspace .metric-card{border-radius:10px;box-shadow:0 1px 4px rgba(47, 37, 64, .035);border-color:var(--sl-line)}
+.siraloom-workspace .panel,.siraloom-workspace .hero-card,.siraloom-workspace .metric-card{border-radius:10px;box-shadow:0 1px 4px rgba(62, 42, 32, .035);border-color:var(--sl-line)}
 .siraloom-workspace .panel{padding:15px}
 .siraloom-workspace .panel-head{margin-bottom:11px}
 .siraloom-workspace .panel-head h3{font-size:14px}

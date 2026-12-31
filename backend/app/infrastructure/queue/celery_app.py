@@ -664,10 +664,22 @@ if Celery is not None:
 
             logging.getLogger(__name__).warning("The next analysis could not be handed over now", exc_info=True)
 
+    def _is_the_turn_of(analysis_id: str, task_id: str | None) -> bool:
+        """The analysis waits for exactly this message."""
+        from uuid import UUID
+
+        from backend.app.infrastructure.db.models import Analysis
+        from backend.app.infrastructure.db.session import SessionLocal
+
+        with SessionLocal() as db:
+            analysis = db.get(Analysis, UUID(analysis_id))
+            return analysis is not None and str(analysis.status) == "QUEUED" and bool(task_id) and analysis.queue_task_id == task_id
+
     @celery_app.task(bind=True, autoretry_for=(), acks_late=True, max_retries=3)
     def run_analysis_task(self, analysis_id: str):
         """One execution of an analysis; it waits for a database that went away and goes on from the last saved part."""
         import logging
+        import time
         from uuid import UUID
 
         from celery.exceptions import Reject, Retry
@@ -677,10 +689,17 @@ if Celery is not None:
         )
         from backend.app.infrastructure.db.session import SessionLocal, engine
 
-        losses = 0
+        losses, give_back = 0, time.monotonic() + 900
         while True:
             try:
-                return _run_analysis_once(self, analysis_id, after_database_loss=losses > 0)
+                result = _run_analysis_once(self, analysis_id, after_database_loss=losses > 0)
+                if result.get("status") != "ALREADY_CLAIMED_OR_TERMINAL" or not _is_the_turn_of(analysis_id, self.request.id):
+                    return result
+                # Signed (or continued) in the seconds in which the part before was still finishing: it holds the analysis, and
+                # this is the only message for the next part. Dropped, the case stayed "queued" for ever.
+                if time.monotonic() > give_back:
+                    raise Reject("The part before is still running", requeue=True)
+                time.sleep(2)
             except (Exception, DatabaseConnectionLost) as exc:
                 if not database_was_lost(exc) or isinstance(exc, (Retry, Reject)):
                     raise
@@ -1435,7 +1454,10 @@ if Celery is not None:
         from backend.app.infrastructure.db.session import SessionLocal
         from backend.app.platform.license_online import check_online
 
+        from backend.app.platform.license_limits import keep_marks
+
         with SessionLocal() as db:
+            keep_marks(db)
             contact = check_online(db, always=True)
             return {"asked": contact is not None, "canceled": bool(contact and contact.canceled_at)}
 
@@ -1634,6 +1656,26 @@ if Celery is not None:
         with SessionLocal() as db:
             return {"started": start_waiting_analyses(db)}
 
+    def _message_was_used_up(db, analysis) -> bool:
+        """The task of the current dispatch ended normally, and the analysis still waits for it: nobody else will come."""
+        from datetime import datetime, timedelta, timezone
+        from uuid import UUID
+
+        from backend.app.infrastructure.db.models import AnalysisDispatch
+
+        try:
+            dispatch = db.get(AnalysisDispatch, UUID(str(analysis.queue_task_id)))
+        except ValueError:
+            return False
+        if dispatch is None or dispatch.status != "PUBLISHED" or dispatch.published_at is None or str(analysis.status) != "QUEUED":
+            return False
+        published = dispatch.published_at if dispatch.published_at.tzinfo else dispatch.published_at.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) - published < timedelta(minutes=2) or celery_app.AsyncResult(str(dispatch.id)).state != "SUCCESS":
+            return False
+        dispatch.status = "PENDING"
+        db.commit()
+        return True
+
     @celery_app.task(name="siraloom.recover_orphaned_analysis_dispatches", autoretry_for=(), acks_late=True)
     def recover_orphaned_analysis_dispatches():
         """Recover only definitively failed/revoked Celery dispatches.
@@ -1654,6 +1696,7 @@ if Celery is not None:
 
         db = SessionLocal()
         recovered = 0
+        stuck: list[str] = []
         inspected = 0
         try:
             queued_ids = list(db.scalars(
@@ -1674,6 +1717,8 @@ if Celery is not None:
                     )
                 ).first()
                 if dispatch_exists is not None:
+                    if _message_was_used_up(db, analysis):
+                        stuck.append(analysis.queue_task_id)
                     continue
                 if (
                     analysis.status != AnalysisStatus.QUEUED
@@ -1756,6 +1801,12 @@ if Celery is not None:
                     recovered += 1
 
             db.commit()
+            for dispatch_id in stuck:
+                from uuid import UUID
+
+                celery_app.AsyncResult(str(dispatch_id)).forget()
+                if publish_analysis_dispatch(UUID(str(dispatch_id))):
+                    recovered += 1
             return {"inspected": inspected, "recovered": recovered}
         finally:
             db.close()

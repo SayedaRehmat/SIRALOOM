@@ -35,6 +35,12 @@ def variant_table(analysis_id: UUID, view: str = "candidates", gene: str = "", m
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _finished(analysis: Analysis) -> None:
+    """A file leaves SIRALOOM without the warning on the screen: made before the end, it would miss results without a word."""
+    if analysis.status not in {"REQUIRES_REVIEW", "SUCCEEDED"}:
+        raise HTTPException(status_code=409, detail="The analysis is still running or was not finished: a file made now would miss results. Download it when the analysis has ended.")
+
+
 def _as_file(make, analysis_id: UUID, db: Session, media_type: str, ending: str) -> StreamingResponse:
     """Sent while it is made. If a later part fails, the connection breaks, so a cut file is never taken for a complete one."""
     def parts():
@@ -47,13 +53,13 @@ def _as_file(make, analysis_id: UUID, db: Session, media_type: str, ending: str)
 
 @router.get("/analyses/{analysis_id}/complete-variant-report.csv")
 def download_complete_variant_csv(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    get_accessible_analysis(analysis_id, db, principal)
+    _finished(get_accessible_analysis(analysis_id, db, principal))
     return _as_file(stream_csv, analysis_id, db, "text/csv; charset=utf-8", "csv")
 
 
 @router.get("/analyses/{analysis_id}/complete-variant-report.json")
 def download_complete_variant_json(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
-    get_accessible_analysis(analysis_id, db, principal)
+    _finished(get_accessible_analysis(analysis_id, db, principal))
     return _as_file(stream_json, analysis_id, db, "application/json", "json")
 
 

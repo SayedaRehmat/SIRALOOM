@@ -28,7 +28,7 @@ from backend.app.infrastructure.audit.service import ERASED_VERSION, AuditServic
 from backend.app.infrastructure.db.base import Base
 from backend.app.infrastructure.db.models import Analysis, Artifact, AuditEvent, Case
 from backend.app.infrastructure.db.patient_erasures import OPEN, PatientErasure
-from backend.app.platform.license_limits import NOT_COUNTED
+from backend.app.platform.license_limits import counted_analyses
 
 log = logging.getLogger(__name__)
 
@@ -212,8 +212,8 @@ def _erase_rows(db: Session, row: PatientErasure) -> None:
     tables, owned = _tables(), set(patient_tables())
     analyses = [str(i) for i in db.scalars(select(Analysis.id).where(Analysis.case_id == case.id))]
     # The license counts them also after the patient is gone.
-    dates = [(d if d.tzinfo else d.replace(tzinfo=UTC)).isoformat() for d in db.scalars(select(Analysis.created_at).where(
-        Analysis.case_id == case.id, Analysis.status.not_in(NOT_COUNTED)))]
+    counted = counted_analyses(db, Analysis.case_id == case.id)
+    dates = [(d if d.tzinfo else d.replace(tzinfo=UTC)).isoformat() for d in db.scalars(select(Analysis.created_at).where(Analysis.id.in_(counted)))]
     uris = sorted(set(db.scalars(select(Artifact.storage_uri).where(Artifact.case_id == case.id, Artifact.storage_uri.is_not(None)))))
     known: set[str] = {str(case.id)}
     for name in ("artifacts", "specimens", "reports", "classifications", "case_exports", "pedigree_members", "integration_messages"):

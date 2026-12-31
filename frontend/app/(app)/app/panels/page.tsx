@@ -49,9 +49,10 @@ export default function PanelsPage() {
 
   const importPanelApp = async (event: FormEvent) => {
     event.preventDefault(); setMessage("");
+    if (!/^\s*\d+\s*$/.test(panelId)) { setMessage(t("panels.idIsNumber")); return; }
     try {
       const panel = await api("/gene-panels/panelapp", { method: "POST", body: JSON.stringify({ source, panel_id: Number(panelId), version: version || null, document }) });
-      setMessage(`${panel.name} v${panel.version}: ${panel.green_gene_count} ${t("panels.greenGenes")}`); await reload();
+      setMessage(`${panel.name} v${panel.version}: ${t("panels.greenGenes")} ${panel.green_gene_count}`); await reload();
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
   const createLabPanel = async (event: FormEvent) => {
@@ -60,7 +61,7 @@ export default function PanelsPage() {
       const genes = labGenes.split(/[\s,;]+/).filter(Boolean);
       const panel = await api("/gene-panels/laboratory", { method: "POST", body: JSON.stringify({ name: labName, version: labVersion, genes, accept_unknown: keepUnknown }) });
       const renamed = (panel.renamed ?? []).map((r: { from: string; to: string }) => `${r.from} → ${r.to}`).join(", ");
-      setMessage(`${panel.name} v${panel.version}: ${panel.gene_count} ${t("panels.genesStored")}${renamed ? ` · ${t("panels.renamed")}: ${renamed}` : ""}`);
+      setMessage(`${panel.name} v${panel.version}: ${t("panels.genesStored")} ${panel.gene_count}${renamed ? ` · ${t("panels.renamed")}: ${renamed}` : ""}`);
       setLabName(""); setLabVersion(""); setLabGenes(""); setKeepUnknown(false); setAskUnknown(false); await reload();
     } catch (e) { const text = e instanceof Error ? e.message : String(e); setMessage(text); setAskUnknown(text.includes("HGNC")); }
   };

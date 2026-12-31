@@ -326,6 +326,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [variantDetail, setVariantDetail] = useState<VariantDetail | null>(null);
   const [literatureGene, setLiteratureGene] = useState("");
+  const [selectedRow, setSelectedRow] = useState<Record<string, unknown> | null>(null);   // the line of the table: its gene names the variant
   const [literatureResult, setLiteratureResult] = useState<LiteratureSearchResult | null>(null);
   const [literatureBusy, setLiteratureBusy] = useState(false);
   const literatureSearchKeyRef = useRef<{ key: string; storageKey: string; fingerprint: string } | null>(null);
@@ -436,8 +437,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       setLiteratureGene("");
       return;
     }
-    setLiteratureGene((current) => annotatedGeneSymbols.includes(current) ? current : annotatedGeneSymbols[0]);
-  }, [selectedVariantId, annotatedGeneSymbols]);
+    setLiteratureGene((current) => annotatedGeneSymbols.includes(String(selectedRow?.gene ?? "")) ? String(selectedRow?.gene) : annotatedGeneSymbols.includes(current) ? current : annotatedGeneSymbols[0]);
+  }, [selectedVariantId, annotatedGeneSymbols, selectedRow]);
 
   useEffect(() => {
     setLiteratureResult(null);
@@ -1335,7 +1336,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const fileRecords = Number((inputFiles.find(item => item.artifact_id === artifactId)?.metadata as any)?.validation?.record_count ?? 0);
   const fileProfile = fileBuild === "GRCh37" ? "WES_GRCh37_STANDARD" : (resourceProfileId || (fileRecords > 1_000_000 ? "WGS_GRCh38_STANDARD" : "")) === "WGS_GRCh38_STANDARD" ? "WGS_GRCh38_STANDARD" : "WES_GRCh38_STANDARD";
   const withLimits = (caseWorkspace?.assays ?? []).filter((assay) => assay.has_qc_rules);
-  const usedAssayId = assayId ?? withLimits.find((assay) => assay.assay_type === (fileProfile.startsWith("WGS") ? "WGS" : "WES"))?.assay_id ?? withLimits[0]?.assay_id ?? "";
+  const fitting = withLimits.filter((assay) => assay.assay_type === (fileProfile.startsWith("WGS") ? "WGS" : "WES"));
+  // Several tests of one kind: the first of the alphabet was taken without a word, with the limits of another test.
+  const mustChooseAssay = assayId === null && fitting.length > 1;
+  const usedAssayId = assayId ?? (mustChooseAssay ? "" : fitting[0]?.assay_id ?? withLimits[0]?.assay_id ?? "");
   const caseContextReady = isWorkspaceCaseReady(caseId, caseWorkspace?.case_id);
   if (caseId && !caseContextReady) {
     return (
@@ -1502,7 +1506,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           </div>
           <p className="field-fact"><span>{t("workspace.referenceGenome")}</span> <strong><bdi>{fileBuild}</bdi></strong> <small>{t("workspace.fromFile")}</small></p>
           <label>{t("workspace.assayProfile")}
-            <select value={usedAssayId} onChange={(event) => setAssayId(event.target.value)}>
+            <select value={mustChooseAssay ? "?" : usedAssayId} onChange={(event) => setAssayId(event.target.value)}>
+              {mustChooseAssay && <option value="?" disabled>{t("workspace.chooseAssay")}</option>}
               <option value="">{t("workspace.noClinicalAssay")}</option>
               {withLimits.map((assay) => (
                 <option key={assay.assay_id} value={assay.assay_id}>
@@ -1510,12 +1515,12 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
                 </option>
               ))}
             </select>
-            {!usedAssayId && <small>{t("workspace.assayQcGateNotice")}</small>}
+            {!usedAssayId && <small>{t(mustChooseAssay ? "workspace.chooseAssayHelp" : "workspace.assayQcGateNotice")}</small>}
           </label>
           {caseId && <CasePanels caseId={caseId} />}
           <div className="actions-row">
             {caseId && <FindingsNotice caseId={caseId} />}
-            <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId}>{t("workspace.startAnalysis")}</button>
+            <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId || mustChooseAssay}>{t("workspace.startAnalysis")}</button>
           </div>
           <details open={!inputFiles.length}><summary>{t(caseArtifacts.some(item => item.artifact_type === "VCF") ? "workspace.addFile" : "workspace.addFirstFile")}</summary>
           <label>{t("workspace.fileMadeWith")}
@@ -1548,7 +1553,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         </RoleFence></details>
 
         <section id="analysis-workflow" className="panel workflow-panel">
-          <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div><div className="panel-actions">{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}{analysisId && ["CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW"].includes(String(analysis?.status)) && <button type="button" className="secondary" disabled={busy} onClick={cancelAnalysis}>{t("workspace.cancelAnalysis")}</button>}{analysisId && ["FAILED", "RESOURCE_FAILURE", "BLOCKED"].includes(String(analysis?.status)) && <button type="button" className="primary" disabled={busy} onClick={resumeAnalysis} title={t("workspace.resumeAnalysisHelp")}>{t("workspace.resumeAnalysis")}</button>}</div></div>
+          <div className="panel-head"><div><div className="section-kicker">{t("workspace.executionSection")}</div><h3>{t("workspace.durableWorkflow")}</h3></div><div className="panel-actions">{analysis?.status && <span className={`badge ${statusTone(analysis.status)}`}>{prettyStatus(analysis.status)}</span>}{analysisId && ["CREATED", "QUEUED", "RUNNING", "BLOCKED", "REQUIRES_REVIEW"].includes(String(analysis?.status)) && <RoleFence quiet><button type="button" className="secondary" disabled={busy} onClick={cancelAnalysis}>{t("workspace.cancelAnalysis")}</button></RoleFence>}{analysisId && ["FAILED", "RESOURCE_FAILURE", "BLOCKED"].includes(String(analysis?.status)) && <button type="button" className="primary" disabled={busy} onClick={resumeAnalysis} title={t("workspace.resumeAnalysisHelp")}>{t("workspace.resumeAnalysis")}</button>}</div></div>
           <div className="timeline">
             {steps.map(([id, label], index) => {
               const step = (analysis?.steps as Step[] | undefined)?.find((item) => item.step_id === id);
@@ -1611,7 +1616,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       </section>}
 
       {show("analysis") && <section id="artifacts" className="panel artifacts-panel">
-        <div className="panel-head"><div><div className="section-kicker">{t("workspace.files")}</div><h3>{caseArtifacts.length} {t("workspace.files")}</h3><p className="muted">{t("workspace.filesLead")}</p></div><button type="button" className="secondary" onClick={() => void refreshCaseArtifacts()}>{t("workspace.refreshFiles")}</button></div>
+        <div className="panel-head"><div><div className="section-kicker">{t("workspace.files")}</div><h3>{t("workspace.files")}: {caseArtifacts.length}</h3><p className="muted">{t("workspace.filesLead")}</p></div><button type="button" className="secondary" onClick={() => void refreshCaseArtifacts()}>{t("workspace.refreshFiles")}</button></div>
         {!caseArtifacts.length ? <div className="empty small"><strong>{t("workspace.noFiles")}</strong></div> : <>
           <div className="artifacts-list">{caseArtifacts.filter(a => !isWorkingFile(a)).map(fileRow)}</div>
           {caseArtifacts.some(isWorkingFile) && <details className="working-files"><summary>{t("workspace.workingFiles")} ({caseArtifacts.filter(isWorkingFile).length})</summary><div className="artifacts-list">{caseArtifacts.filter(isWorkingFile).map(fileRow)}</div></details>}
@@ -1620,12 +1625,12 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
 
       {show("variants") && <VariantTable fetchPage={fetchVariantPage}
         refreshKey={analysisId && ["SUCCEEDED", "REQUIRES_REVIEW"].includes(analysis?.status ?? "") ? `${analysisId}:${reportRefresh}` : ""}
-        selectedId={selectedVariantId} onSelect={setSelectedVariantId}
+        selectedId={selectedVariantId} onSelect={(id, row) => { setSelectedVariantId(id); setSelectedRow(row ?? null); if (!id) { setVariantDetail(null); setReview(null); } }}
         onDownload={(format) => { if (!analysisId) return; setMessage(t("workspace.fileBeingMade")); void downloadAuthenticated(`/analyses/${analysisId}/complete-variant-report.${format}`, `siraloom-variants-${analysisId}.${format}`).then((saved) => { if (saved) setMessage(""); }); }} />}
 
       {show("variants") && <section className="detail-grid">
         <section id="evidence" className="panel evidence-panel">
-          <div className="panel-head"><div><div className="section-kicker">{t("workspace.evidenceSection")}</div><h3>{t("workspace.variantEvidence")}</h3></div></div>
+          <div className="panel-head"><div><div className="section-kicker">{t("workspace.evidenceSection")}</div><h3>{t("workspace.variantEvidence")}</h3>{selectedVariantId && selectedRow && <p><strong>{String(selectedRow.gene || "—")}</strong> <bdi>{String(selectedRow.chromosome)}:{Number(selectedRow.position).toLocaleString("en-US")} {String(selectedRow.reference).slice(0, 20)}&gt;{String(selectedRow.alternate).slice(0, 20)}</bdi></p>}</div></div>
           {variantDetail && <div className="literature-search">
             <div>
               <strong>{t("workspace.literatureDiscovery")}</strong>
@@ -1652,7 +1657,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             </div>}
           </div>}
           {!variantDetail ? <div className="empty"><strong>{t("workspace.noVariantSelected")}</strong><p>{t("workspace.selectVariantAfterAnalysis")}</p></div> : <div className="evidence-stack">
-            <div className="identity-card"><div><span>{t("workspace.canonical")}</span><strong>{String(variantDetail.variant.canonical_key ?? "—")}</strong></div><div><span>{t("workspace.normalization")}</span><strong>{String(variantDetail.variant.normalization_status ?? "—")}</strong></div></div>
+            <div className="identity-card"><div><span>{t("workspace.canonical")}</span><strong>{String(variantDetail.variant.canonical_key ?? "—")}</strong></div><div><span>{t("workspace.normalization")}</span><strong>{prettyStatus(String(variantDetail.variant.normalization_status ?? "—"))}</strong></div></div>
             <div className="evidence-list">
               {variantDetail.population.map((item, index) => <div className="evidence-item" key={`pop-${index}`}><div><strong>{t("workspace.population")} · {say(String(item.label ?? item.population ?? t("workspace.unknown")))}</strong><span>{prettyStatus(item.availability ?? "—")}</span></div><code>{item.af == null ? t("workspace.noData") : Number(item.af) === 0 ? "0" : Number(item.af).toExponential(2)}</code></div>)}
               {variantDetail.evidence.map((item, index) => { const key = `ev-${index}`; const open = expandedEvidence === key; return <div className="evidence-item evidence-click" key={key} onClick={() => setExpandedEvidence(open ? null : key)}><div><strong>{item.type ? prettyStatus(item.type) : t("workspace.evidence")}</strong><span>{say(String(item.source ?? t("workspace.unknownSource")))} · {String(item.source_version ?? t("workspace.unversioned"))}</span></div><span>{open ? "−" : "+"}</span>{open && !!item.statement && <p>{say(String(item.statement))}</p>}{open && <pre className="evidence-json">{JSON.stringify(item.payload ?? item.statement ?? {}, null, 2)}</pre>}</div>; })}

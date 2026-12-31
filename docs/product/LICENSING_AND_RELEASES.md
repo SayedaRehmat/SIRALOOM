@@ -38,10 +38,13 @@ uv run siraloom license keygen --private-key-out ~/siraloom-license-signing.key
    ```
 
 `--max-users` limits the active staff accounts and `--max-analyses` the analyses until the end of the license (0 = no limit).
-   Every start counts, also a second analysis or a reanalysis of the same patient; one that failed, was blocked or canceled does not.
+   Every start counts, also a second analysis or a reanalysis of the same patient; one that failed or was blocked before its result, or was canceled before
+   anything could be read, does not. Canceling after the result, erasing the patient or restoring an older backup gives no analysis back.
    The page `deploy/vendor/license-maker.html` makes the same file without commands and has the plans, with the free trial, ready to choose.
 
-3. Send the JSON file. The customer runs `./siraloomctl license install <file>`.
+3. Send the JSON file. The customer installs it in one of two ways, both with the same checks: in the browser under
+   **Settings, About this installation, Install a license file** (administrator or laboratory director), or on the server with
+   `./siraloomctl license install <file>`. Of two valid licenses the one made last is used.
 
 | Edition | Intended for |
 |---|---|

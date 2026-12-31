@@ -23,6 +23,7 @@ from backend.app.infrastructure.db.models import (
     ClinicalIntakeRevision,
     PedigreeMember,
     PhenotypeObservation,
+    User,
 )
 from backend.app.infrastructure.db.session import get_db
 
@@ -77,7 +78,7 @@ class DifferentialDiagnosisInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     system: str = Field(min_length=3, max_length=500)
-    code: str = Field(min_length=1, max_length=200)
+    code: str = Field(default="", max_length=200)   # a laboratory without a code list writes the name alone
     display: str = Field(min_length=1, max_length=1000)
     certainty: Literal["CONFIRMED", "SUSPECTED", "CONSIDERED", "RULED_OUT", "UNKNOWN"] = "CONSIDERED"
     clinical_status: Literal["ACTIVE", "RULED_OUT", "RESOLVED", "UNKNOWN"] = "ACTIVE"
@@ -134,7 +135,7 @@ class ClinicalIntakeInput(BaseModel):
             raise ValueError("source_document_references must be unique")
         self.source_document_references = references
         diagnosis_keys = [
-            (item.system.casefold(), item.code.casefold())
+            (item.system.casefold(), (item.code or item.display).casefold())
             for item in self.differential_diagnoses
         ]
         if len(diagnosis_keys) != len(set(diagnosis_keys)):
@@ -171,8 +172,9 @@ def clinical_intake_fingerprint(body: ClinicalIntakeInput, recorded_by: UUID | N
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _revision_payload(row: ClinicalIntakeRevision) -> dict[str, Any]:
+def _revision_payload(row: ClinicalIntakeRevision, names: dict | None = None) -> dict[str, Any]:
     return {
+        "recorded_by_name": (names or {}).get(row.recorded_by),
         "revision_id": str(row.id),
         "case_id": str(row.case_id),
         "version": row.version,
@@ -263,11 +265,12 @@ def get_case_clinical_intake(
         .order_by(ClinicalIntakeRevision.version.desc())
         .limit(100)
     ).all()
+    names = {u.id: u.display_name for u in db.scalars(select(User).where(User.id.in_({r.recorded_by for r in revisions})))} if revisions else {}
     return {
         "case_id": str(case.id),
-        "latest": _revision_payload(revisions[0]) if revisions else None,
+        "latest": _revision_payload(revisions[0], names) if revisions else None,
         "revision_count": len(revisions),
-        "revisions": [_revision_payload(row) for row in revisions],
+        "revisions": [_revision_payload(row, names) for row in revisions],
         "legacy_clinical_context": case.clinical_context or {},
     }
 

@@ -43,10 +43,11 @@ def canceled_licenses(source: Path) -> tuple[str, ...]:
     return tuple(sorted({line for line in lines if line} | {str(n) for n in numbers}))
 
 
-def seal(text: str, key: str, canceled: tuple[str, ...] = ()) -> str:
+def seal(text: str, key: str, canceled: tuple[str, ...] = (), built: str = "") -> str:
     """The key goes into the license module before it is compiled."""
     for line, value in (('SEALED_KEY = ""', f"SEALED_KEY = {key!r}"), ("TEST_PACKAGE = False", f"TEST_PACKAGE = {not key}"),
-                        ("CANCELED_LICENSES = ()", f"CANCELED_LICENSES = {canceled!r}")):
+                        ("CANCELED_LICENSES = ()", f"CANCELED_LICENSES = {canceled!r}"),
+                        ('BUILT_ON = ""', f"BUILT_ON = {built!r}")):
         if text.count(line) != 1:
             raise SystemExit(f"{LICENSE}: the line {line} was not found exactly once")
         text = text.replace(line, value)
@@ -95,7 +96,8 @@ def main() -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(origin, target, ignore=ignore) if origin.is_dir() else shutil.copy2(origin, target)
     license_file = args.out / LICENSE
-    license_file.write_text(seal(license_file.read_text(encoding="utf-8"), key, canceled_licenses(args.source)), encoding="utf-8")
+    license_file.write_text(seal(license_file.read_text(encoding="utf-8"), key, canceled_licenses(args.source),
+                                 time.strftime("%Y-%m-%d", time.gmtime()) if key else ""), encoding="utf-8")
 
     started = time.monotonic()
     files = [p.relative_to(args.out) for p in sorted((args.out / "backend").rglob("*.py"))]

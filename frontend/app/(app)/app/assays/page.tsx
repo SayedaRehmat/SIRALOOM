@@ -40,7 +40,11 @@ export default function AssaysPage() {
 
   const update = (index: number, patch: Partial<Rule>) => setRules(rows => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   const save = async (event: React.FormEvent) => {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault(); setMessage("");
+    // An empty limit was read as 0, which every sample passes.
+    const bad = rules.find(r => r.metric.trim() && (r.direction === "RANGE" ? [r.minimum, r.maximum] : [r.threshold]).some(v => !v.trim() || !Number.isFinite(Number(v))));
+    if (bad) { setMessage(t("assays.numberNeeded").replace("{metric}", qcMetricName(bad.metric.trim(), t))); return; }
+    setBusy(true);
     try {
       const payload = rules.filter(r => r.metric.trim()).map(r => r.direction === "RANGE"
         ? { metric: r.metric.trim(), direction: r.direction, minimum: Number(r.minimum), maximum: Number(r.maximum), severity: r.severity }

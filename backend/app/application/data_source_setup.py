@@ -68,16 +68,18 @@ def listing() -> ds.Listing:
 
 
 def overview(db, organization_id: UUID) -> dict[str, Any]:
-    from backend.app.infrastructure.db.models import ClinGenSpecification, Resource, ResourceApproval, User
+    from backend.app.infrastructure.db.models import ClinGenSpecification, OrganizationResourceBinding, Resource, ResourceApproval, User
 
     found = listing()
     active: dict[str, Any] = {}
+    # Only an approved version is read by an analysis.
+    approved = set(db.scalars(select(OrganizationResourceBinding.resource_id).where(OrganizationResourceBinding.organization_id == organization_id)))
     stopped: dict[str, str] = {}   # a person stopped using it: "Not installed" would be wrong
     for row in db.scalars(select(Resource).where(Resource.status.in_(("ACTIVE", "SUPERSEDED")), (Resource.organization_id == organization_id)
                                                  | Resource.organization_id.is_(None)).order_by(Resource.created_at)):
         for source in ds.SOURCES:
             if row.provider in PROVIDER_ALIASES.get(source.key, {source.provider}) and not (row.metadata_json or {}).get("discovery_provider"):
-                if row.status == "ACTIVE":
+                if row.status == "ACTIVE" and (row.organization_id is None or row.id in approved):
                     active[source.key] = row
                 else:
                     stopped[source.key] = row.version
@@ -326,8 +328,11 @@ def _register(db, row: DataSourceInstall) -> None:
 
 def _free_version(db, organization_id: UUID, payload: dict[str, Any]) -> dict[str, Any]:
     """A registered version never changes. The same file with other settings, or installed again, gets its own version."""
-    from backend.app.infrastructure.db.models import Resource
+    from backend.app.infrastructure.db.models import OrganizationResourceBinding, Resource
 
+    # Active without an approval (made active on the detailed page by an older version of SIRALOOM): analyses do not
+    # read it, and nobody could approve it any more. It is installed as a new version, which waits for the approval.
+    approved = set(db.scalars(select(OrganizationResourceBinding.resource_id).where(OrganizationResourceBinding.organization_id == organization_id)))
     base, number = payload["version"], 1
     while True:
         taken = db.scalar(select(Resource).where(Resource.organization_id == organization_id, Resource.name == payload["name"],
@@ -335,7 +340,7 @@ def _free_version(db, organization_id: UUID, payload: dict[str, Any]) -> dict[st
         if taken is None:
             return payload
         same = ((taken.metadata_json or {}).get("execution") or {}).get("toolchain") == payload["metadata"]["execution"].get("toolchain")
-        if same and taken.checksum == payload["checksum"] and taken.status in {"CANDIDATE", "QUALIFIED", "ACTIVE"}:
+        if same and taken.checksum == payload["checksum"] and (taken.status in {"CANDIDATE", "QUALIFIED"} or (taken.status == "ACTIVE" and taken.id in approved)):
             return payload
         number += 1
         version, old = f"{base}-{number}", payload["version"]

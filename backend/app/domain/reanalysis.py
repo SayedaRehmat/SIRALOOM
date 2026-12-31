@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -118,13 +118,68 @@ def _effective_reanalysis_start_step(
     return earliest_affected_step, None
 
 
-def applies_too(child: Analysis, waiting: ReanalysisCandidate) -> bool:
+CASE_INPUT_OF_TRIGGER = {"PHENOTYPE_UPDATE": "PHENOTYPES", "CLINICAL_CONTEXT_UPDATE": "REFERRAL", "PEDIGREE_UPDATE": "FAMILY"}
+
+
+def read_anyway(db: Session, run: Analysis, waiting: ReanalysisCandidate) -> bool:
+    """A finding recorded while the run was still before its evidence step was read by it. The same comparison as the note on the case."""
+    from backend.app.domain.clinical_input_snapshot import clinical_changes_since, saved_case_clinical_input_snapshot
+
+    kind = CASE_INPUT_OF_TRIGGER.get(waiting.trigger_type)
+    if kind is None:
+        return False
+    try:
+        if saved_case_clinical_input_snapshot(db, run.id) is None:
+            return False
+    except ValueError:
+        return False
+    return kind not in clinical_changes_since(db, run)
+
+
+def applies_too(child: Analysis, waiting: ReanalysisCandidate, *, read: bool = False) -> bool:
     """Whether a reanalysis applies this waiting change as well: made later, and run from the changed step or before it."""
     started_at = STEP_ORDER.get(str(((child.configuration or {}).get("reanalysis") or {}).get("execution_start_step")), 99)
-    return waiting.created_at <= child.created_at and started_at <= STEP_ORDER.get(waiting.earliest_affected_step, 0)
+    return (read or waiting.created_at <= child.created_at) and started_at <= STEP_ORDER.get(waiting.earliest_affected_step, 0)
+
+
+def fresh_run_applies(run: Analysis, waiting: ReanalysisCandidate, concerned: Analysis | None, *, read: bool = False) -> bool:
+    """Whether an analysis started anew from the file ("Start analysis") applies this waiting change: same file and
+    sample, made after the change. It runs every step with the case and the reference data as they are at its start."""
+    if concerned is None or run.parent_analysis_id is not None or run.id == concerned.id or run.case_id != concerned.case_id:
+        return False
+    same = lambda key: (run.configuration or {}).get(key) == (concerned.configuration or {}).get(key)  # noqa: E731
+    return same("input_artifact_id") and same("vcf_sample_name") and concerned.created_at < run.created_at and (read or waiting.created_at <= run.created_at)
+
+
+def carry_waiting_changes(db: Session, newest: Analysis) -> None:
+    """What still waits belongs to the newest finished analysis. It stayed on the one before, which already had its reanalysis:
+    "Start reanalysis" then only gave that one back, and nothing was started."""
+    waiting = db.scalars(select(ReanalysisCandidate).where(
+        ReanalysisCandidate.case_id == newest.case_id, ReanalysisCandidate.parent_analysis_id != newest.id,
+        ReanalysisCandidate.child_analysis_id.is_(None), ReanalysisCandidate.status == "PENDING")).all()
+    same = lambda a, b, key: (a.configuration or {}).get(key) == (b.configuration or {}).get(key)  # noqa: E731
+    for row in waiting:
+        before = db.get(Analysis, row.parent_analysis_id)
+        if before is None or before.created_at >= newest.created_at or not same(before, newest, "input_artifact_id") or not same(before, newest, "vcf_sample_name"):
+            continue
+        twice = row.change_event_id is not None and db.scalar(select(ReanalysisCandidate.id).where(
+            ReanalysisCandidate.parent_analysis_id == newest.id, ReanalysisCandidate.change_event_id == row.change_event_id).limit(1))
+        if twice:
+            row.status, row.acted_at = "NOT_NEEDED", _now()
+        else:
+            row.parent_analysis_id = newest.id
+            db.execute(update(Notification).where(Notification.candidate_id == row.id).values(analysis_id=newest.id))
+        db.flush()
 
 
 def mark_reanalysis_completed(db: Session, analysis: Analysis) -> bool:
+    done = _close_applied_changes(db, analysis)
+    if str(analysis.status) == "SUCCEEDED":
+        carry_waiting_changes(db, analysis)
+    return done
+
+
+def _close_applied_changes(db: Session, analysis: Analysis) -> bool:
     """Close a linked candidate when its child reaches successful completion.
 
     A queue recovery path can return a candidate to PENDING while retaining its
@@ -142,11 +197,16 @@ def mark_reanalysis_completed(db: Session, analysis: Analysis) -> bool:
         # started at or before the step the change affects.
         for waiting in db.scalars(select(ReanalysisCandidate).where(
                 ReanalysisCandidate.parent_analysis_id == analysis.parent_analysis_id,
-                ReanalysisCandidate.child_analysis_id.is_(None), ReanalysisCandidate.status == "PENDING",
-                ReanalysisCandidate.created_at <= analysis.created_at)):
-            if applies_too(analysis, waiting):
+                ReanalysisCandidate.child_analysis_id.is_(None), ReanalysisCandidate.status == "PENDING")):
+            if applies_too(analysis, waiting, read=read_anyway(db, analysis, waiting)):
                 waiting.child_analysis_id = analysis.id
                 candidates.append(waiting)
+    else:
+        # The link to a child is kept for reanalyses only; the audit entry below names the run.
+        candidates += [waiting for waiting in db.scalars(select(ReanalysisCandidate).where(
+            ReanalysisCandidate.case_id == analysis.case_id, ReanalysisCandidate.child_analysis_id.is_(None),
+            ReanalysisCandidate.status == "PENDING")) if fresh_run_applies(
+                analysis, waiting, db.get(Analysis, waiting.parent_analysis_id), read=read_anyway(db, analysis, waiting))]
     if not candidates:
         return False
     for candidate in candidates:
@@ -412,8 +472,19 @@ def _content(contract: dict | None, checksum: str | None) -> tuple:
 def _superseded_analysis_ids(db: Session, organization_id: UUID) -> set[UUID]:
     """Analyses that a finished reanalysis has replaced: only the newest one of a case is worth repeating."""
     child, parent = aliased(Analysis), aliased(Analysis)
-    return set(db.scalars(select(parent.id).join(child, child.parent_analysis_id == parent.id).join(Case, Case.id == parent.case_id)
-                          .where(Case.organization_id == organization_id, child.status == "SUCCEEDED")))
+    replaced = set(db.scalars(select(parent.id).join(child, child.parent_analysis_id == parent.id).join(Case, Case.id == parent.case_id)
+                              .where(Case.organization_id == organization_id, child.status == "SUCCEEDED")))
+    # Started anew from the same file and sample, without a link to the one before: that one is replaced as well.
+    seen = set()
+    for row in db.execute(select(Analysis.id, Analysis.case_id, Analysis.configuration["input_artifact_id"].as_string(),
+                                 Analysis.configuration["vcf_sample_name"].as_string()).join(Case, Case.id == Analysis.case_id).where(
+            Case.organization_id == organization_id, Analysis.status == "SUCCEEDED").order_by(Analysis.created_at.desc())):
+        if row[2] is None:
+            continue
+        if tuple(row[1:]) in seen:
+            replaced.add(row[0])
+        seen.add(tuple(row[1:]))
+    return replaced
 
 
 @dataclass(frozen=True)
@@ -506,6 +577,7 @@ def detect_change(db: Session, *, organization_id: UUID, trigger_type: str, reso
             continue
         candidate = ReanalysisCandidate(id=uuid4(), organization_id=organization_id, case_id=parent.case_id, parent_analysis_id=parent.id, change_event_id=event.id, trigger_type=trigger_type, earliest_affected_step=affected_step_for_trigger(trigger_type), reason=(
             f"{resource_name} {new_version or ''} was not installed when this case was analyzed." if snapshot.added else
+            f"The laboratory changed numbers of {resource_name} {new_version} after this case was analyzed." if new_version and snapshot.version == new_version else
             f"This case was analyzed with {resource_name} {snapshot.version or '(no version)'}; {new_version or 'another release'} is in use now."), status="PENDING")
         created_candidate = False
         try:

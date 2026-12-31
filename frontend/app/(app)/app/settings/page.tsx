@@ -11,6 +11,7 @@ import { EmailSettings } from "../../../../components/email-settings";
 import { LaboratoryPolicies } from "../../../../components/laboratory-policies";
 import { IntegrationSettings } from "../../../../components/integration-settings";
 import { LicenseUsage } from "../../../../components/license-mark";
+import { LicensePanel } from "../../../../components/license-panel";
 
 
 const INVITATION_ROLES = ["lab_director", "clinical_geneticist", "reviewer", "bioinformatician", "lab_scientist", "read_only"] as const;
@@ -159,16 +160,17 @@ export default function SettingsPage() {
       {session && tab === "connections" && <IntegrationSettings apiFetch={apiFetch} canEdit={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} canApprove={["lab_director", "platform_admin"].includes(session.role)} />}
 
       <div className="settings-meta" hidden={tab !== "about"}>
+        {session && tab === "about" && <LicensePanel canInstall={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} />}
         <section className="panel">
           <h2>{t("settings.currentSession")}</h2>
           {session ? <div className="context-list">
             <div className="keyline"><span>{t("settings.email")}</span><strong>{session.email ?? "—"}</strong></div>
             <div className="keyline"><span>{t("settings.role")}</span><strong>{label(session.role)}</strong></div>
-            <div className="keyline"><span>{t("settings.organization")}</span><code>{session.organization_id}</code></div>
+            <div className="keyline"><span>{t("settings.organization")}</span><code dir="ltr">{session.organization_id}</code></div>
             {session.entitlement?.plan && <div className="keyline"><span>{t("settings.entitlement")}</span><strong>{session.entitlement.plan} · {session.entitlement?.status ?? "—"}</strong></div>}
           </div> : <p className="muted">{t("settings.loadingSession")}</p>}
         </section>
-        <section className="panel"><h2>{t("settings.backendConnection")}</h2>{session?.program_version && <div className="keyline"><span>{t("settings.programVersion")}</span><strong>SIRALOOM {session.program_version}</strong></div>}<div className="keyline"><span>{t("settings.api")}</span><code>{API_BASE}</code></div><div className="keyline"><span>{t("settings.health")}</span><strong>{health?.status ? label(health.status) : t("settings.checking")}</strong></div></section>
+        <section className="panel"><h2>{t("settings.backendConnection")}</h2>{session?.program_version && <div className="keyline"><span>{t("settings.programVersion")}</span><strong>SIRALOOM {session.program_version}</strong></div>}<div className="keyline"><span>{t("settings.api")}</span><code dir="ltr">{API_BASE}</code></div><div className="keyline"><span>{t("settings.health")}</span><strong>{health?.status ? label(health.status) : t("settings.checking")}</strong></div></section>
       </div>
     </div>
   );

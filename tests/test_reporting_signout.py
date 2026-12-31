@@ -269,7 +269,7 @@ def test_report_is_not_eligible_until_reportability_is_final():
     eligible, errors = final_report_eligibility(db, analysis_id=analysis.id)
 
     assert eligible is False
-    assert any("reportability is not FINAL" in error for error in errors)
+    assert any("reportability is not final yet (Reportability tab)" in error for error in errors)
 
 
 @pytest.mark.parametrize(

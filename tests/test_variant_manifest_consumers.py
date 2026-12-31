@@ -200,3 +200,20 @@ def test_variant_table_honours_a_successful_empty_manifest():
     db.commit()
     page = variant_table_page(db, analysis.id, view="all")
     assert page["total"] == 0 and page["variants"] == []
+
+
+@pytest.mark.parametrize("status,allowed", [("RUNNING", False), ("FAILED", False), ("CANCELLED", False), ("REQUIRES_REVIEW", True), ("SUCCEEDED", True)])
+def test_a_file_with_all_variants_is_made_of_a_finished_analysis_only(status, allowed):
+    from fastapi import HTTPException
+    from backend.app.api.v1 import variant_reports
+
+    db, principal, analysis, _variant = seed()
+    analysis.status = status
+    db.commit()
+    for download in (variant_reports.download_complete_variant_csv, variant_reports.download_complete_variant_json):
+        if allowed:
+            assert download(analysis.id, db=db, principal=principal).status_code == 200
+        else:
+            with pytest.raises(HTTPException) as refused:
+                download(analysis.id, db=db, principal=principal)
+            assert refused.value.status_code == 409

@@ -58,10 +58,10 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
   const deliveryPolicy = active("RESULT_DELIVERY");
   const when = (value: string | null) => (value ? new Date(value).toLocaleString(uiLocale()) : "—");
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>): Promise<boolean> {
     setBusy(true); setNotice("");
-    try { await action(); await load(); }
-    catch (e) { setNotice(e instanceof Error ? e.message : t("integration.actionFailed")); }
+    try { await action(); await load(); return true; }
+    catch (e) { const text = e instanceof Error ? e.message : t("integration.actionFailed"); await load().catch(() => undefined); setNotice(text); return false; }
     finally { setBusy(false); }
   }
   const createKey = () => run(async () => {
@@ -71,7 +71,7 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
   const revoke = (id: string) => run(async () => { await apiFetch(`/integration/credentials/${id}/revoke`, { method: "POST" }); });
   const retry = (id: string) => run(async () => { await apiFetch(`/integration/messages/${id}/retry`, { method: "POST" }); setNotice(t("integration.retryQueued")); });
   const savePolicy = (key: string, value: any, sop: string, reason: string) => run(async () => {
-    const result = await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim() }) });
+    const result = await apiFetch(`/laboratory-policies/${key}`, { method: "PUT", body: JSON.stringify({ value, sop_reference: sop.trim(), reason: reason.trim(), seen_version: active(key)?.version ?? 0 }) });
     setNotice(savedMessage(t("policies.saved"), result));
   });
   function addCode() {
@@ -144,7 +144,7 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
       <label>{t("policies.sop")}<input value={codesSop} onChange={(e) => setCodesSop(e.target.value)} maxLength={200} placeholder="SOP-IT-001" /></label>
       <label>{t("policies.reason")}<input value={codesReason} onChange={(e) => setCodesReason(e.target.value)} maxLength={2000} /></label>
       <button type="button" className="primary" disabled={busy || !codes.length || !sopValid(codesSop, codesReason)}
-        onClick={() => void savePolicy("ORDER_TEST_CODES", { codes }, codesSop, codesReason).then(() => { setCodes([]); setCodesReason(""); })}>{t("integration.approveCodes")}</button>
+        onClick={() => void savePolicy("ORDER_TEST_CODES", { codes }, codesSop, codesReason).then(ok => { if (ok) { setCodes([]); setCodesReason(""); } })}>{t("integration.approveCodes")}</button>
     </div>
     </fieldset>
 
@@ -168,7 +168,7 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
       <label>{t("policies.sop")}<input value={deliverySop} onChange={(e) => setDeliverySop(e.target.value)} maxLength={200} placeholder="SOP-IT-002" /></label>
       <label>{t("policies.reason")}<input value={deliveryReason} onChange={(e) => setDeliveryReason(e.target.value)} maxLength={2000} /></label>
       <button type="button" className="primary" disabled={busy || !sopValid(deliverySop, deliveryReason)}
-        onClick={() => void savePolicy("RESULT_DELIVERY", deliveryValue(), deliverySop, deliveryReason).then(() => setDeliveryReason(""))}>{t("integration.approveDelivery")}</button>
+        onClick={() => void savePolicy("RESULT_DELIVERY", deliveryValue(), deliverySop, deliveryReason).then(ok => { if (ok) setDeliveryReason(""); })}>{t("integration.approveDelivery")}</button>
     </div>
     </fieldset>
 

@@ -29,6 +29,13 @@ AlmaLinux with SELinux the installer marks the data folder for containers; mark 
 (`SIRALOOM_LAB_STORAGE_DIR`, `SIRALOOM_EXISTING_REFERENCES_DIR`) yourself. Updates of the operating system do not change the
 scientific programs or results: they are part of the images and change only with a new SIRALOOM version.
 
+**Red Hat 10, Rocky 10, AlmaLinux 10:** when Docker does not start and its log says `Extension addrtype revision 0 not supported`, a
+part of the operating system is missing. Install it and restart the server once:
+
+```bash
+sudo dnf install kernel kernel-modules-extra && sudo reboot
+```
+
 Which form to choose:
 
 | Your site | Use |
@@ -91,7 +98,8 @@ also in the menu of SIRALOOM).
 ## 4. License
 
 Send the Installation ID and the machine code (`./siraloomctl installation-id` shows both) to SIRALOOM, then install
-the license file you receive:
+the license file you receive. The administrator or the laboratory director can do this in the browser: **Settings, About this
+installation, Install a license file**. The same page shows both numbers. Or on the server:
 
 ```bash
 sudo ./siraloomctl license install license.json

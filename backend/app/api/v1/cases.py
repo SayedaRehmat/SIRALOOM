@@ -119,12 +119,14 @@ def _stage(db: Session, case: Case, latest: Analysis | None) -> str:
 
 
 def _missing_sources(db: Session, analysis: Analysis) -> list[str]:
-    """Recommended sources that this analysis did not have when it collected the evidence."""
+    """Recommended sources that this analysis does not have, from its start on."""
     from backend.app.domain.data_sources import SOURCES
 
-    done = db.scalar(select(WorkflowStep.id).where(WorkflowStep.analysis_id == analysis.id, WorkflowStep.step_id == "build_evidence",
-                                                  WorkflowStep.status == "SUCCEEDED"))
-    used = set(db.scalars(select(AnalysisResourceSnapshot.provider).where(AnalysisResourceSnapshot.analysis_id == analysis.id))) if done else set()
+    used = set(db.scalars(select(AnalysisResourceSnapshot.provider).where(AnalysisResourceSnapshot.analysis_id == analysis.id)))
+    # The snapshot is written when the analysis ends; the person who reviews needs the warning before that.
+    if not used:
+        plan = (analysis.configuration or {}).get("resource_plan")
+        used = {str(item.get("provider")) for item in (plan.get("selected") or [])} if isinstance(plan, dict) else set()
     return [s.name for s in SOURCES if s.need == "RECOMMENDED" and s.provider not in used] if used else []
 
 
@@ -139,6 +141,10 @@ def _case_payload(db: Session, case: Case) -> dict:
         )
         .order_by(Assay.name, Assay.version)
     ).all()
+    # Running again after the review: only the report is being written, the variants are complete.
+    assessed = set(db.scalars(select(WorkflowStep.analysis_id).where(WorkflowStep.analysis_id.in_([a.id for a in analyses]),
+                                                                     WorkflowStep.step_id == "acmg_assessment",
+                                                                     WorkflowStep.status.in_(("SUCCEEDED", "REQUIRES_REVIEW"))))) if analyses else set()
     return {
         **_case_fields(case, _stage(db, case, analyses[0] if analyses else None)),
         "assays": [{
@@ -148,7 +154,7 @@ def _case_payload(db: Session, case: Case) -> dict:
         } for assay in assays],
         "specimens": [_specimen_fields(s) for s in specimens],
         "analyses": [{**_analysis_fields(a), "gene_panel": _analysis_panel(a), "clinical_changes": clinical_changes_since(db, a) if a is analyses[0] else [],
-                      "missing_sources": _missing_sources(db, a)} for a in analyses],
+                      "missing_sources": _missing_sources(db, a), "results_complete": a.id in assessed} for a in analyses],
     }
 
 

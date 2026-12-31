@@ -52,3 +52,32 @@ def test_new_version_retires_previous_and_policy_needs_sop(tmp_path):
     with pytest.raises(LaboratoryPolicyError):
         set_policy(db, organization_id=org, key=CALLER_PIPELINES, actor_id=user, sop_reference="", reason="x" * 20,
                    value={"pipelines": []})
+
+
+def test_two_people_cannot_overwrite_each_other(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    import pytest
+    from fastapi import HTTPException
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.api.v1.laboratory_policies import PolicyUpdate, update_policy
+    from backend.app.infrastructure.db.models import Base, Organization
+
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        organization = uuid4()
+        db.add(Organization(id=organization, name="Lab", external_identifier="lab"))
+        db.commit()
+        director = SimpleNamespace(role="lab_director", organization_id=organization, user_id=uuid4())
+        limits = {"depth": 10, "depth_one_copy": 5, "genotype_quality": 20, "heterozygous_fraction": 0.2}
+        save = lambda depth, seen: update_policy("read_limits", PolicyUpdate(  # noqa: E731
+            value={**limits, "depth": depth}, sop_reference="SOP-1", reason="Limits of our validation", seen_version=seen), db, director)
+        assert save(11, 0)["version"] == 1
+        with pytest.raises(HTTPException) as refused:
+            save(12, 0)                     # the page of this person was opened before the first change
+        assert refused.value.status_code == 409 and "Another person" in refused.value.detail
+        assert save(12, 1)["version"] == 2

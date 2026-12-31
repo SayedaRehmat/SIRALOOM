@@ -104,8 +104,10 @@ def check_online(db: Session, state: LicenseState | None = None, now: datetime |
     return row
 
 
-def days_left(row: LicenseContact, now: datetime | None = None) -> int:
-    return max(0, DAYS_WITHOUT_CONTACT - ((now or datetime.now(timezone.utc)) - _aware(row.read_at or row.first_at)).days)
+def days_left(row: LicenseContact, state: LicenseState, now: datetime | None = None) -> int:
+    """Without any contact yet, the days count from the start of the license: a new installation does not start them again."""
+    first = min(_aware(row.first_at), _aware(datetime.fromisoformat(state.valid_from))) if state.valid_from else _aware(row.first_at)
+    return max(0, DAYS_WITHOUT_CONTACT - ((now or datetime.now(timezone.utc)) - (_aware(row.read_at) if row.read_at else first)).days)
 
 
 def online_notices(db: Session, state: LicenseState) -> list[str]:
@@ -114,7 +116,7 @@ def online_notices(db: Session, state: LicenseState) -> list[str]:
         return []
     if row.canceled_at:
         return [CANCELED_TEXT]
-    days = days_left(row)
+    days = days_left(row, state)
     if days == 0:
         return [NO_CONTACT_TEXT]
     if days > DAYS_WITHOUT_CONTACT - NOTICE_AFTER:
@@ -129,5 +131,5 @@ def require_online(db: Session, state: LicenseState) -> None:
         return
     if row.canceled_at:
         raise HTTPException(status_code=402, detail=CANCELED_TEXT)
-    if days_left(row) == 0:
+    if days_left(row, state) == 0:
         raise HTTPException(status_code=402, detail=NO_CONTACT_TEXT)

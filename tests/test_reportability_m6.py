@@ -54,7 +54,7 @@ def test_evaluate_creates_first_class_decision():
     assert created[0].priority_band is None
     assert "classification alone does not determine reportability" in created[0].reasons[0]
     ok, errors = final_reportability_state(db, analysis.id)
-    assert not ok and any("not FINAL" in e for e in errors)
+    assert not ok and any("not final yet" in e for e in errors)
 
 
 @pytest.mark.parametrize(
@@ -244,7 +244,7 @@ def test_finalization_blocked_until_reportability_final():
         finalize_report(db, report_id=report.id, approver_id=user.id, reason="Attempted before reportability sign-out")
         assert False, "Expected finalization gate to reject incomplete reportability"
     except ReportFinalizationError as exc:
-        assert "reportability is not FINAL" in str(exc)
+        assert "reportability is not final yet (Reportability tab)" in str(exc)
 
 
 def _manifest(db, analysis, variant_ids):

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
+import { scrollToPart } from "../lib/scroll-to";
 
 type Row = Record<string, string | number | null | unknown>;
 
@@ -12,7 +13,7 @@ const PAGE = 50;
 export type VariantPage = { total: number; variants: Row[]; queryKey?: string };
 export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDownload }: {
   fetchPage: (params: { view: string; gene: string; maxAf: string; offset: number; limit: number }) => Promise<VariantPage>;
-  refreshKey: string; selectedId: string; onSelect: (id: string) => void; onDownload: (format: "csv" | "json") => void;
+  refreshKey: string; selectedId: string; onSelect: (id: string, row?: Record<string, unknown>) => void; onDownload: (format: "csv" | "json") => void;
 }) {
   const { t, label, say } = useLanguage();
   const [scope, setScope] = useState<"candidates" | "coding" | "all">("candidates");
@@ -49,9 +50,12 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   const [autoSelectedFor, setAutoSelectedFor] = useState("");
   useEffect(() => {
     // Only rows fetched for the current query count; rows of the previous query are ignored.
-    if (!visible.length || result?.queryKey !== queryKey || autoSelectedFor === queryKey) return;
+    if (!result || result.queryKey !== queryKey || autoSelectedFor === queryKey) return;
     setAutoSelectedFor(queryKey);
-    if (!visible.some((r) => String(r.variant_id) === selectedId)) onSelect(String(visible[0].variant_id));
+    if (!visible.length) { onSelect(""); return; }   // nothing found: the variant opened before must not stay below
+    const same = visible.find((r) => String(r.variant_id) === selectedId);
+    if (same) onSelect(selectedId, same);
+    else onSelect(String(visible[0].variant_id), visible[0]);
   }, [visible, selectedId, onSelect, queryKey, autoSelectedFor, result?.queryKey]);
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const current = Math.min(page, pages - 1);
@@ -60,7 +64,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
   const short = (value: unknown) => { const v = String(value ?? ""); return v.length > 8 ? `${v.slice(0, 6)}…(${v.length})` : v; };
 
   // The details stand below a list of fifty rows: without this a click looked as if nothing had happened.
-  const show = (id: string) => { onSelect(id); document.getElementById("evidence")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const show = (id: string) => { onSelect(id, visible.find((r) => String(r.variant_id) === id)); scrollToPart(document.getElementById("evidence")); };
 
   return (
     <section id="variants" className="panel variants-panel">

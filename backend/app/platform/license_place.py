@@ -19,7 +19,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.audit.service import AuditService
-from backend.app.infrastructure.db.models import AuditEvent
+from backend.app.infrastructure.db.models import Analysis, AuditEvent
+from backend.app.platform import license as platform_license
 from backend.app.platform.license import LicenseState, current_license_state
 from backend.app.platform.license_online import online_notices, require_online
 
@@ -55,6 +56,8 @@ def days_left_after_move(db: Session, state: LicenseState, now: datetime | None 
     if state.enforcement != "enforce" or not state.machine or same_machine(state.machine, machine_code()):
         return None
     now = now or datetime.now(timezone.utc)
+    if db.scalar(select(Analysis.id).limit(1)) is None:
+        return 0      # an empty installation did not move: this is a copy of the license, and each new copy would have got the days again
     first = db.scalar(select(func.min(AuditEvent.occurred_at)).where(
         AuditEvent.event_type == MOVED, AuditEvent.subject_id == str(state.license_id)))
     if first is None:
@@ -71,7 +74,12 @@ def days_left_after_move(db: Session, state: LicenseState, now: datetime | None 
 def clock_was_set_back(db: Session, state: LicenseState, now: datetime | None = None) -> bool:
     """The history holds work of at least three days that, by the clock of the server, have not come yet.
     A clock that was wrong for a day or two does not count. A new license can accept the history as it is."""
-    if state.enforcement != "enforce" or state.accept_clock:
+    if state.enforcement != "enforce":
+        return False
+    built = platform_license.BUILT_ON
+    if built and (now or datetime.now(timezone.utc)) < datetime.fromisoformat(built).replace(tzinfo=timezone.utc) - timedelta(days=2):
+        return True   # before this package existed
+    if state.accept_clock:
         return False
     later = (now or datetime.now(timezone.utc)) + timedelta(days=2)
     return len(db.scalars(select(func.date(AuditEvent.occurred_at)).where(AuditEvent.occurred_at > later).distinct().limit(3)).all()) >= 3
@@ -92,12 +100,9 @@ def was_removed(db: Session, license_id: str | None) -> bool:
 
 def remove_license(db: Session) -> tuple[str | None, str]:
     """Ends the license in use on this installation for good. Gives the code that proves it, or the reason why there is none."""
-    from backend.app.config import settings
-
-    state = current_license_state()
-    if state.status != "VALID":
+    state, document = platform_license.installed_license()
+    if state.status != "VALID" or document is None:
         return None, "the license was not in force"
-    document = json.loads(Path(settings.license_file or "").read_text(encoding="utf-8"))
     if not was_removed(db, state.license_id):
         AuditService(db).record(
             event_type="LICENSE_REMOVED", case_id=None, analysis_id=None, actor_type="SYSTEM", actor_id="siraloomctl",

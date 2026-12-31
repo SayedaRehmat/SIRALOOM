@@ -101,15 +101,16 @@ export default function QualityPage() {
         let binary = "";
         for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
         const result = await apiJson(`/analyses/${analysisId}/quality/gene-coverage-file`, { method: "POST", body: JSON.stringify({ min_depth: Number(minDepth), content_base64: btoa(binary), file_format: "MOSDEPTH_THRESHOLDS" }) });
-        setMessage(`${result.genes_recorded} ${t("quality.genesRecorded")}`); await load();
+        setMessage(`${t("quality.genesRecorded")} ${result.genes_recorded}`); await load();
         return;
       }
       const rows = (await file.text()).split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^gene[\t,]/i.test(l) && !l.startsWith("#"))
-        .map(l => l.split(/[\t,]/)).map(([gene, pct, mean]) => ({ gene, pct_bases_at_min_depth: Number(pct), mean_depth: mean ? Number(mean) : null }));
-      const wrong = rows.findIndex(r => !r.gene || !(r.pct_bases_at_min_depth >= 0 && r.pct_bases_at_min_depth <= 100));
+        .map(l => l.split(/[\t,]/)).map(([gene, pct, mean]) => ({ gene, pct_bases_at_min_depth: pct?.trim() ? Number(pct) : NaN, mean_depth: mean ? Number(mean) : null }));
+      const wrong = rows.findIndex(r => !r.gene || Number.isNaN(r.pct_bases_at_min_depth) || !(r.pct_bases_at_min_depth >= 0 && r.pct_bases_at_min_depth <= 100));
       if (!rows.length || wrong >= 0) { setMessage(t("quality.coverageFormat").replace("{n}", String(wrong + 1))); return; }
+      setMessage("");
       const result = await apiJson(`/analyses/${analysisId}/quality/gene-coverage`, { method: "POST", body: JSON.stringify({ min_depth: Number(minDepth), rows }) });
-      setMessage(`${result.genes_recorded} ${t("quality.genesRecorded")}`); await load();
+      setMessage(`${t("quality.genesRecorded")} ${result.genes_recorded}`); await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
 
@@ -143,7 +144,7 @@ export default function QualityPage() {
           {current ? <><p><span className={`badge ${current.clinical_gate_status === "PASS" ? "success" : current.clinical_gate_status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(current.clinical_gate_status)}</span></p>
             <table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("quality.value")}</th><th>{t("assays.rules")}</th><th>{t("quality.status")}</th></tr></thead>
               <tbody>{(current.evaluated_rules ?? []).map((r: any, i: number) => <tr key={i}><td>{qcMetricName(r.metric, t)}</td><td>{String(r.value ?? "—")}</td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td><td><span className={`badge ${r.status === "PASS" ? "success" : r.status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></> : (quality?.assessments ?? []).length ? <p className="danger-text">{t("quality.checkAgain")}</p> : <p>{t("quality.noAssessment")}</p>}
-          {others.length > 0 && <><h4 className="settings-subhead">{t("quality.observations")}</h4><table className="sl-table"><tbody>{others.map((o: any) => <tr key={o.id}><td>{prettyLabel(o.metric_name)}{o.metadata?.sample ? ` · ${o.metadata.sample}` : ""}</td><td>{String(o.metric_value ?? prettyLabel(o.metadata?.status ?? o.status) ?? "—")} {o.metric_value == null ? "" : o.metric_unit ?? ""}</td><td className="muted">{o.source}</td></tr>)}</tbody></table></>}
+          {others.length > 0 && <><h4 className="settings-subhead">{t("quality.observations")}</h4><table className="sl-table"><tbody>{others.map((o: any) => <tr key={o.id}><td>{prettyLabel(o.metric_name)}{o.metadata?.sample ? ` · ${o.metadata.sample}` : ""}</td><td>{String(o.metric_value ?? prettyLabel(o.metadata?.status ?? o.status) ?? "—")} {o.metric_value == null || !o.metric_unit ? "" : say(o.metric_unit)}</td><td className="muted">{o.source}</td></tr>)}</tbody></table></>}
           {earlier?.analysis_id && !copied && !current && <div className="earlier-decisions"><p>{t("quality.earlierHelp")}</p>
             <RoleFence quiet><button type="button" className="secondary" onClick={() => void copyEarlier()}>{t("quality.earlierCopy")} ({earlier.values})</button></RoleFence></div>}
           {rules.length > 0 && <details className="qc-enter" key={current ? "done" : "open"} open={!current}><summary>{t(current ? "quality.changeValues" : "quality.enterValues")}</summary><div className="qc-profile">
@@ -167,7 +168,7 @@ export default function QualityPage() {
         <RoleFence quiet><section className="panel"><h3>{t("quality.coverageImport")}</h3>
           <p><small>{t("quality.coverageHelp")}</small></p>
           <label>{t("quality.minDepth")}<input inputMode="numeric" value={minDepth} onChange={e => setMinDepth(e.target.value)} /></label>
-          <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt,.bed,.gz" onChange={e => void upload(e.target.files?.[0])} /></label>
+          <label>{t("quality.coverageFile")}<input type="file" accept=".tsv,.csv,.txt,.bed,.gz" onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
         </section></RoleFence>
       </div>
       <section className="panel">

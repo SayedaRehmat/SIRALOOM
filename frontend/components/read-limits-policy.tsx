@@ -16,7 +16,8 @@ export function ReadLimitsPolicy({ policy, canEdit, saving, save }: {
   const [reason, setReason] = useState("");
   const current = policy?.value ?? GNOMAD;
   const shown = (key: keyof Limits) => draft[key] ?? String(current[key]);
-  const value = Object.fromEntries(Object.keys(GNOMAD).map(k => [k, Number(shown(k as keyof Limits))])) as Limits;
+  // An empty field is not 0: 0 would switch the warning off.
+  const value = Object.fromEntries(Object.keys(GNOMAD).map(k => [k, shown(k as keyof Limits).trim() === "" ? NaN : Number(shown(k as keyof Limits))])) as Limits;
   const valid = [value.depth, value.depth_one_copy, value.genotype_quality].every(n => Number.isInteger(n) && n >= 0)
     && value.heterozygous_fraction >= 0 && value.heterozygous_fraction < 0.5 && sop.trim() !== "" && reason.trim().length >= 10;
   const field = (key: keyof Limits, text: string) => (

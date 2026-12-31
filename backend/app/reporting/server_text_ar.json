@@ -13,6 +13,10 @@
    "المتغير {1}: لم يُعتمد تصنيفه بعد (تبويب المراجعة، القرار)"
   ],
   [
+   "^The analysis is still running or was not finished: a file made now would miss results\\. Download it when the analysis has ended\\.$",
+   "التحليل ما زال جاريًا أو لم يكتمل: الملف الذي يُعد الآن تنقصه نتائج. نزّله عند انتهاء التحليل."
+  ],
+  [
    "^The analysis is still running or was not finished: the report can be made when it has ended$",
    "التحليل ما زال جاريًا أو لم يكتمل: يمكن إعداد التقرير بعد انتهائه"
   ],
@@ -1737,6 +1741,46 @@
    "لهذا الجين قواعد خاصة من لجنة خبراء ClinGen: جدولها مقدَّم."
   ],
   [
+   "^Ask the administrator of your laboratory for an invitation\\. Nobody can open a workspace here without one\\.$",
+   "اطلب دعوة من مسؤول مختبرك. لا يمكن لأحد فتح مساحة عمل هنا من دونها."
+  ],
+  [
+   "^Another reanalysis of this case is still under way\\. When its report is signed, start this one with the new data\\.$",
+   "ما زالت إعادة تحليل أخرى لهذه الحالة جارية. بعد توقيع تقريرها ابدأ هذه بالبيانات الجديدة."
+  ],
+  [
+   "^This change already waits for the newest analysis of the case\\. Start the reanalysis there\\.$",
+   "هذا التغيير ينتظر بالفعل عند أحدث تحليل للحالة. ابدأ إعادة التحليل من هناك."
+  ],
+  [
+   "^This is not a SIRALOOM license file\\. Choose the file license\\.json that your supplier sent\\.$",
+   "هذا ليس ملف ترخيص SIRALOOM. اختر الملف license.json الذي أرسله المورّد."
+  ],
+  [
+   "^This license is not valid today: it has ended, or it has not begun yet\\. Ask your SIRALOOM supplier for a new one\\.$",
+   "هذا الترخيص غير صالح اليوم: انتهى أو لم يبدأ بعد. اطلب ترخيصًا جديدًا من مورّد SIRALOOM."
+  ],
+  [
+   "^This license was not made for this installation\\. Send your SIRALOOM supplier the installation ID: (.+)\\.$",
+   "لم يُعدّ هذا الترخيص لهذا التثبيت. أرسل إلى مورّد SIRALOOM معرّف التثبيت: $1."
+  ],
+  [
+   "^This license file is damaged or was not signed by SIRALOOM\\. Ask your supplier to send it again\\.$",
+   "ملف الترخيص تالف أو غير موقّع من SIRALOOM. اطلب من المورّد إرساله مرة أخرى."
+  ],
+  [
+   "^This license was made for another server\\. Send your SIRALOOM supplier the machine code of this server: (.+)\\.$",
+   "أُعدّ هذا الترخيص لخادم آخر. أرسل إلى مورّد SIRALOOM رمز هذا الخادم: $1."
+  ],
+  [
+   "^The license could not be saved: the disk of the server is full or cannot be written\\.$",
+   "تعذر حفظ الترخيص: قرص الخادم ممتلئ أو لا يمكن الكتابة عليه."
+  ],
+  [
+   "^A newer license is already in use\\. Nothing was changed\\.$",
+   "يوجد ترخيص أحدث قيد الاستخدام. لم يتغير شيء."
+  ],
+  [
    "^SIRALOOM canceled this license\\. New analyses start again with a new license from your SIRALOOM supplier\\. All cases and reports stay open\\.$",
    "ألغت SIRALOOM هذه الرخصة. تبدأ التحاليل الجديدة من جديد برخصة جديدة من مورّد SIRALOOM. وتبقى كل الحالات والتقارير متاحة."
   ],
@@ -1903,6 +1947,26 @@
   [
    "^(\\S+): variant file waits for your acceptance$",
    "$1: ملف متغيرات ينتظر قبولك"
+  ],
+  [
+   "^The laboratory changed numbers of (.+) (\\S+) after this case was analyzed\\.$",
+   "غيّر المختبر أرقامًا في $1 $2 بعد تحليل هذه الحالة."
+  ],
+  [
+   "^Another person changed this setting meanwhile\\. The page shows the new value: check it and save again\\.$",
+   "غيّر شخص آخر هذا الإعداد في هذه الأثناء. تعرض الصفحة القيمة الجديدة: راجعها ثم احفظ مرة أخرى."
+  ],
+  [
+   "^Write a complete email address, for example name@laboratory\\.org$",
+   "اكتب عنوان بريد إلكتروني كاملًا، مثل name@laboratory.org"
+  ],
+  [
+   "^(\\d+) chosen: points to disease or is being reviewed, needs a decision of its own\\. Take away the tick: (.*)$",
+   "المختار الذي يشير إلى مرض أو قيد المراجعة: $1، ويحتاج إلى قرار منفصل. أزل علامة التحديد عن: $2"
+  ],
+  [
+   "^This version is not approved yet, so no analysis would use it\\. Request the approval and approve it first\\.$",
+   "لم يُعتمد هذا الإصدار بعد، فلن يستخدمه أي تحليل. اطلب الاعتماد ثم اعتمده أولًا."
   ],
   [
    "^Family member context for case (.+?) changed; completed analyses may require reanalysis\\.$",
@@ -2209,7 +2273,7 @@
    "تصنيف المتغير $1 لم يُعتمد نهائياً بعد"
   ],
   [
-   "^Variant (.+?) (?:has no reviewed confirmation or not-required decision|has an? (?:unreviewed|unresolved|completed|waived) .*|requires confirmation before .*)$",
+   "^Variant (.+?) (?:has no reviewed confirmation or not-required decision(?: \\(Review tab, Confirmation\\))?|has an? (?:unreviewed|unresolved|completed|waived) .*|requires confirmation before .*)$",
    "المتغير $1 يحتاج إلى قرار تأكيد مُراجَع (تبويب المراجعة، التأكيد)"
   ],
   [
@@ -2686,6 +2750,24 @@
   "GENOTYPE_FINGERPRINT_MATCH": "مطابقة البصمة الجينية",
   "RUNS_OF_HOMOZYGOSITY": "مقاطع متماثلة الزيجوت",
   "MIDDLE_EASTERN": "الشرق الأوسط",
+  "COMPARISON": "المقارنة",
+  "MAX_ALLELE_FREQUENCY": "أعلى تكرار للأليل",
+  "MINIMUM_ALLELE_FREQUENCY": "أدنى تكرار للأليل",
+  "MINIMUM_ALLELE_NUMBER": "أقل عدد من الأليلات المرصودة",
+  "POPULATION_CODES": "رموز المجموعات السكانية",
+  "POPULATION_LEVEL": "مستوى التكرار السكاني",
+  "STRENGTH": "القوة",
+  "PREDICTOR": "المتنبئ",
+  "MINIMUM_SCORE": "أدنى درجة",
+  "MAXIMUM_SCORE": "أعلى درجة",
+  "MINIMUM_OBSERVATIONS": "أقل عدد من المشاهدات",
+  "INHERITANCE": "نمط الوراثة",
+  "LOF_MECHANISM_ESTABLISHED": "فقدان الوظيفة آلية مثبتة للمرض",
+  "ALLOWED_CONSEQUENCES": "التأثيرات المسموحة",
+  "CALIBRATION_ID": "معرّف المعايرة",
+  "MODEL_VERSION": "إصدار النموذج",
+  "VALIDATION_DATASET": "بيانات التحقق",
+  "CALIBRATION_REFERENCE": "مرجع المعايرة",
   "PATHOGENIC/LIKELY_PATHOGENIC": "ممرض/مرجح الإمراض",
   "BENIGN/LIKELY_BENIGN": "حميد/مرجح الحميدية",
   "CONFLICTING_CLASSIFICATIONS_OF_PATHOGENICITY": "تصنيفات متعارضة",
@@ -3010,6 +3092,9 @@
   "VCF_NOT_CONVERTED": "متغيرات لم تُنقل",
   "ANALYSIS_READY": "تحليل جاهز",
   "REANALYSIS_CANDIDATE": "إعادة تحليل مقترحة",
+  "VALUE": "القيمة",
+  "UNIT": "الوحدة",
+  "AS_OF_DATE": "بتاريخ",
   "RESOURCE_RELEASE_DISCOVERED": "إصدار جديد لمصدر بيانات",
   "RESOURCE_UPDATE_DUE": "مصدر بيانات يحتاج تحديثًا",
   "SYSTEM_NOT_READY": "النظام غير جاهز",
@@ -3030,6 +3115,7 @@
   "ORGANIZATION_MEMBERSHIP_UPDATED": "حُدّثت عضوية المؤسسة",
   "ORGANIZATION_PROVISIONED": "أُنشئت المؤسسة",
   "LICENSE_CANCELED": "ألغت SIRALOOM الرخصة",
+  "LICENSE_INSTALLED": "ثُبّت الترخيص",
   "LICENSE_REMOVED": "أُزيلت الرخصة نهائيًا",
   "REMOVE_LICENSE": "إزالة الرخصة",
   "LICENSE_ON_ANOTHER_SERVER": "الرخصة صادرة لخادم آخر",

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useLive } from "../lib/live";
+import { setAnalysisFinished } from "../lib/analysis-state";
 import { uiLocale } from "../lib/locale";
 import { useLanguage } from "../lib/i18n";
 import { apiJson } from "../lib/api-client";
@@ -20,7 +21,7 @@ export function CaseBar() {
   const router = useRouter();
   const [caseId, setCaseId] = useState("");
   const [identifier, setIdentifier] = useState("");
-  const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string; archive?: { status?: string } | null; clinical_changes?: string[]; missing_sources?: string[]; gene_panel?: { names: string[]; gene_count: number } | null }>>([]);
+  const [analyses, setAnalyses] = useState<Array<{ analysis_id: string; analysis_version?: number; status?: string; created_at?: string; archive?: { status?: string } | null; clinical_changes?: string[]; missing_sources?: string[]; results_complete?: boolean; gene_panel?: { names: string[]; gene_count: number } | null }>>([]);
   const [role, setRole] = useState("");
   const [priority, setPriority] = useState("ROUTINE");
   const [cancelled, setCancelled] = useState<{ at?: string; reason?: string | null } | null>(null);
@@ -98,7 +99,8 @@ export function CaseBar() {
   const [seenUnfinished, setSeenUnfinished] = useState("");
   useEffect(() => { if (active) setSeenUnfinished(analysisId); }, [active, analysisId]);
   const showsResults = ["/app/quality", "/app/triage", "/app/case/variants", "/app/review", "/app/reports"].some((r) => pathname.startsWith(r));
-  const unfinished = !showsResults || !currentStatus ? null : active ? "caseTabs.stillRunning" : ["FAILED", "CANCELLED"].includes(currentStatus) ? "caseTabs.notFinished" : null;
+  const unfinished = !showsResults || !currentStatus ? null : active ? (current?.results_complete ? "caseTabs.writingReport" : "caseTabs.stillRunning") : ["FAILED", "CANCELLED"].includes(currentStatus) ? "caseTabs.notFinished" : null;
+  useEffect(() => { setAnalysisFinished(currentStatus ? !active && !["FAILED", "CANCELLED"].includes(currentStatus) : null); return () => setAnalysisFinished(null); }, [active, currentStatus]);
   useEffect(() => {
     if (!active) return;
     const timer = window.setInterval(() => setRefresh((n) => n + 1), 15000);
@@ -159,7 +161,7 @@ export function CaseBar() {
         {notice && <span className="case-bar-note" role="alert">{notice}</span>}
       </div>
       {cancelled && <p className="case-bar-warning" role="alert"><strong>{t("order.cancelledOn")} {cancelled.at ? new Date(cancelled.at).toLocaleString(uiLocale()) : "—"}.</strong> {cancelled.reason && <>{t("order.cancelReason")} <bdi>{cancelled.reason}</bdi>. </>}{t("order.cancelledHelp")} {canGenerateOrEvaluateReports(role) && <button type="button" className="case-bar-action" onClick={() => void continueCase()}>{t("order.continue")}</button>}</p>}
-      {current?.gene_panel && <p className="case-bar-panel">{t("caseTabs.onlyPanel")} <bdi>{current.gene_panel.names.join(", ")}</bdi> ({current.gene_panel.gene_count} {t("panels.genesStored")}). {t("caseTabs.onlyPanelHelp")}</p>}
+      {current?.gene_panel && <p className="case-bar-panel">{t("caseTabs.onlyPanel")} <bdi>{current.gene_panel.names.join(", ")}</bdi> ({current.gene_panel.gene_count} {t("caseTabs.genes")}). {t("caseTabs.onlyPanelHelp")}</p>}
       {(current?.clinical_changes ?? []).length > 0 && <p className="case-bar-warning" role="status">{t("caseTabs.changed")} {(current?.clinical_changes ?? []).map((c) => t(`caseTabs.changed.${c}` as TranslationKey)).join(", ")}. {t("caseTabs.changedHelp")} <Link href="/app/case/analysis?start=1">{t("caseTabs.changedStart")}</Link></p>}
       {(current?.missing_sources ?? []).length > 0 && <p className="case-bar-warning" role="alert"><strong>{t("caseTabs.withoutSources")} <bdi>{(current?.missing_sources ?? []).join(", ")}</bdi>.</strong> {t("caseTabs.withoutSourcesHelp")}</p>}
       {unfinished && <p className="case-bar-warning" role="status">{t(unfinished)}</p>}

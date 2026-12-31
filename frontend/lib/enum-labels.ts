@@ -66,6 +66,8 @@ export const ENUM_AR: Record<string, string> = {
   SAMPLE_GENETIC_SEX_CHECK: "فحص الجنس الوراثي للعينة", TRIO_MENDELIAN_ERROR_RATE: "معدل مخالفة الوراثة المندلية في الثلاثي", ALLELE_BALANCE_CONTAMINATION_SCREEN: "فحص التلوث من توازن الأليلات",
   GENOTYPE_FINGERPRINT_MATCH: "مطابقة البصمة الجينية", RUNS_OF_HOMOZYGOSITY: "مقاطع متماثلة الزيجوت", MIDDLE_EASTERN: "الشرق الأوسط",
   // Classification and evidence
+  // fields of an expert-panel rule
+  COMPARISON: "المقارنة", MAX_ALLELE_FREQUENCY: "أعلى تكرار للأليل", MINIMUM_ALLELE_FREQUENCY: "أدنى تكرار للأليل", MINIMUM_ALLELE_NUMBER: "أقل عدد من الأليلات المرصودة", POPULATION_CODES: "رموز المجموعات السكانية", POPULATION_LEVEL: "مستوى التكرار السكاني", STRENGTH: "القوة", PREDICTOR: "المتنبئ", MINIMUM_SCORE: "أدنى درجة", MAXIMUM_SCORE: "أعلى درجة", MINIMUM_OBSERVATIONS: "أقل عدد من المشاهدات", INHERITANCE: "نمط الوراثة", LOF_MECHANISM_ESTABLISHED: "فقدان الوظيفة آلية مثبتة للمرض", ALLOWED_CONSEQUENCES: "التأثيرات المسموحة", CALIBRATION_ID: "معرّف المعايرة", MODEL_VERSION: "إصدار النموذج", VALIDATION_DATASET: "بيانات التحقق", CALIBRATION_REFERENCE: "مرجع المعايرة",
   // the words ClinVar uses for its total class
   "PATHOGENIC/LIKELY_PATHOGENIC": "ممرض/مرجح الإمراض", "BENIGN/LIKELY_BENIGN": "حميد/مرجح الحميدية",
   CONFLICTING_CLASSIFICATIONS_OF_PATHOGENICITY: "تصنيفات متعارضة", UNCERTAIN_SIGNIFICANCE: "متغير غير محدد الأهمية",
@@ -227,7 +229,7 @@ export const ENUM_AR: Record<string, string> = {
   LIMS_RESULT_QUEUE_FAILED: "تعذر وضع النتيجة في قائمة الإرسال",
   LOCAL_ACCOUNT_DISABLED: "عُطل الحساب",
   PATIENT_DATA_ERASED: "مُحيت بيانات مريض", SECOND_FACTOR_SWITCHED_ON: "فُعّلت الخطوة الثانية للدخول", SECOND_FACTOR_SWITCHED_OFF: "أُوقفت الخطوة الثانية للدخول",
-  VCF_ORIGINAL_BUILD: "الملف الأصلي (GRCh37)", VCF_NOT_CONVERTED: "متغيرات لم تُنقل", ANALYSIS_READY: "تحليل جاهز", REANALYSIS_CANDIDATE: "إعادة تحليل مقترحة", RESOURCE_RELEASE_DISCOVERED: "إصدار جديد لمصدر بيانات", RESOURCE_UPDATE_DUE: "مصدر بيانات يحتاج تحديثًا", SYSTEM_NOT_READY: "النظام غير جاهز", ANALYSIS_STOPPED: "تحليل توقف", REPORT_READY_TO_SIGN: "تقرير جاهز للتوقيع",
+  VCF_ORIGINAL_BUILD: "الملف الأصلي (GRCh37)", VCF_NOT_CONVERTED: "متغيرات لم تُنقل", ANALYSIS_READY: "تحليل جاهز", REANALYSIS_CANDIDATE: "إعادة تحليل مقترحة", VALUE: "القيمة", UNIT: "الوحدة", AS_OF_DATE: "بتاريخ", RESOURCE_RELEASE_DISCOVERED: "إصدار جديد لمصدر بيانات", RESOURCE_UPDATE_DUE: "مصدر بيانات يحتاج تحديثًا", SYSTEM_NOT_READY: "النظام غير جاهز", ANALYSIS_STOPPED: "تحليل توقف", REPORT_READY_TO_SIGN: "تقرير جاهز للتوقيع",
   LOCAL_PASSWORD_CHANGED: "تغيرت كلمة المرور",
   LOCAL_PASSWORD_RESET: "أُعيد تعيين كلمة المرور",
   MANUAL_CLASSIFICATION_PROPOSED: "اقتُرح تصنيف يدوي",
@@ -243,7 +245,7 @@ export const ENUM_AR: Record<string, string> = {
   ORGANIZATION_MEMBERSHIP_UPDATED: "حُدّثت عضوية المؤسسة",
   ORGANIZATION_PROVISIONED: "أُنشئت المؤسسة",
   LICENSE_CANCELED: "ألغت SIRALOOM الرخصة",
-  LICENSE_REMOVED: "أُزيلت الرخصة نهائيًا",
+  LICENSE_INSTALLED: "ثُبّت الترخيص", LICENSE_REMOVED: "أُزيلت الرخصة نهائيًا",
   REMOVE_LICENSE: "إزالة الرخصة",
   LICENSE_ON_ANOTHER_SERVER: "الرخصة صادرة لخادم آخر",
   CHECK_LICENSE: "فحص الرخصة",

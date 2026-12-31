@@ -59,7 +59,7 @@ def test_the_list_says_the_same_as_the_page_of_the_case():
         full = api._case_payload(db, case)
         full.pop("assays")
         for analysis in full["analyses"]:
-            analysis.pop("clinical_changes"), analysis.pop("gene_panel"), analysis.pop("missing_sources")
+            analysis.pop("clinical_changes"), analysis.pop("gene_panel"), analysis.pop("missing_sources"), analysis.pop("results_complete")
         assert short == full
     assert len({c["stage"] for c in listed}) >= 5
 
@@ -82,3 +82,20 @@ def test_more_cases_do_not_mean_more_questions():
 def test_no_cases():
     db, _, _ = _open(0)
     assert api._case_list(db, []) == []
+
+
+def test_the_missing_sources_are_named_while_the_case_is_reviewed():
+    """The snapshot is written at the end; the reviewer decides before that."""
+    from backend.app.api.v1.cases import _missing_sources
+    from backend.app.domain.data_sources import SOURCES
+
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        needed = [s for s in SOURCES if s.need == "RECOMMENDED"]
+        plan = {"selected": [{"provider": s.provider} for s in needed[1:]]}
+        analysis = Analysis(id=uuid4(), case_id=uuid4(), analysis_type="GERMLINE", workflow_id="w", workflow_version="1", status="REQUIRES_REVIEW",
+                            reference_build="GRCh38", configuration={"resource_plan": plan}, created_at=NOW)
+        assert _missing_sources(db, analysis) == [needed[0].name]
+        analysis.configuration = {}
+        assert _missing_sources(db, analysis) == []

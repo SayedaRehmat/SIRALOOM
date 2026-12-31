@@ -8,7 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.base import Base
-from backend.app.infrastructure.db.models import Organization, Resource
+from backend.app.infrastructure.db.models import Organization, OrganizationResourceBinding, Resource
 
 
 def _resource(org, name, status):
@@ -28,6 +28,10 @@ def setup(tmp_path, monkeypatch):
     old = _resource(org, "Ensembl VEP 116 GRCh38 offline cache", "ACTIVE")
     new = _resource(org, "Ensembl VEP 116 GRCh38 with NMD, REVEL and AlphaMissense", "QUALIFIED")
     db.add_all([old, new])
+    db.flush()
+    db.add(OrganizationResourceBinding(
+        id=uuid4(), organization_id=org, resource_id=new.id, resource_name=new.name, provider=new.provider, resource_type=new.resource_type,
+        genome_build=new.genome_build, identity_key="k", bound_by=uuid4(), reason="Approved under SOP-1", version=1))
     db.commit()
 
     def activate(db, *, resource_id, qualification_version):
@@ -54,3 +58,14 @@ def test_director_confirms_supersede(setup):
     resources, db, principal, old, new = setup
     resources.activate_resource(new.id, {"qualification_version": "q1", "supersede_conflicting": True}, db, principal)
     assert db.get(Resource, new.id).status == "ACTIVE" and db.get(Resource, old.id).status == "SUPERSEDED"
+
+
+def test_a_version_without_approval_is_not_activated(setup):
+    """It stood on the page as "in use", and no analysis read it."""
+    resources, db, principal, old, new = setup
+    db.query(OrganizationResourceBinding).delete()
+    db.commit()
+    with pytest.raises(HTTPException) as refused:
+        resources.activate_resource(new.id, {"qualification_version": "v1", "supersede_conflicting": True}, db, principal)
+    assert refused.value.status_code == 409 and "not approved yet" in refused.value.detail
+    assert db.get(Resource, new.id).status == "QUALIFIED" and db.get(Resource, old.id).status == "ACTIVE"

@@ -3,11 +3,12 @@
 import { RoleFence } from "../../../../components/role-fence";
 import { refusalText } from "../../../../lib/server-text";
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { apiJson } from "../../../../lib/api-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { scrollToPart } from "../../../../lib/scroll-to";
 import { OpenReads } from "../../../../components/open-reads";
 import { ReadSupport, type Support } from "../../../../components/read-support";
 import { DiagnosisCandidates } from "../../../../components/diagnosis-candidates";
@@ -39,8 +40,11 @@ export default function TriagePage() {
   useEffect(() => { setAnalysisId(window.localStorage.getItem("siraloom.analysis_id") ?? ""); }, []);
 
   const [shown, setShown] = useState(50);   // an exome has thousands: one endless page was slow to open and to scroll
+  const results = useRef<HTMLElement>(null);
+  const [asked, setAsked] = useState<string[]>([]);   // the genes of the list in use
   const run = async (event?: FormEvent, keepMessage = false) => {
     event?.preventDefault();
+    if (maxAf.trim() && !(Number(maxAf) >= 0 && Number(maxAf) <= 1)) { setMessage(t("triage.frequencyRange")); return; }
     if (!analysisId) { setMessage(t("triage.noAnalysis")); return; }
     setBusy(true); if (!keepMessage) setMessage("");
     try {
@@ -51,6 +55,9 @@ export default function TriagePage() {
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(refusalText(body, response.status));
       setResult(body); if (!keepMessage) setShown(50);
+      setAsked(panel.toUpperCase().split(/[\s,;]+/).filter(Boolean));
+      // The list stands below the ranking: without this the button seemed to do nothing.
+      if (event) window.setTimeout(() => scrollToPart(results.current), 60);
     } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }
     finally { setBusy(false); }
   };
@@ -99,10 +106,11 @@ export default function TriagePage() {
         {message && <p className="form-message" role="status">{message}</p>}
       </form>
       <DiagnosisCandidates analysisId={analysisId} version={rankingVersion} />
-      {result && <section className="panel">
+      {result && <section className="panel" ref={results}>
         <div className="panel-head"><h3>{result.variants.length} {t("triage.candidates")} · {result.analysed_variants} {t("triage.analysed")}</h3>
           <div className="queue-badges">{["TIER_1", "TIER_2", "TIER_3", "UNTIERED"].map(tier => <span key={tier} className={`badge ${tierClass(tier)}`}>{pretty(tier)}: {result.tier_counts[tier] ?? 0}</span>)}</div></div>
         {result.phenotype_prioritisation ? <p><strong>{t("triage.prioritisation")}:</strong> Exomiser {result.phenotype_prioritisation.exomiser_version} · {t("triage.dataVersion")} {result.phenotype_prioritisation.genome_data_version}/{result.phenotype_prioritisation.phenotype_data_version}{result.phenotype_prioritisation.phenotype_evidence ? ` · ${t(result.phenotype_prioritisation.phenotype_evidence === "HUMAN_ONLY" ? "policies.rankingHuman" : "policies.rankingAll")}` : ""} · HPO {result.phenotype_prioritisation.hpo_terms?.present?.join(", ")}</p> : <p><small>{t("triage.noPrioritisation")}</small></p>}{result.case_panels?.length ? <p><strong>{t("nav.panels")}:</strong> {result.case_panels.map(p => `${p.name} v${p.version}`).join(", ")}</p> : null}<small>{t("triage.basis")}: {say(result.basis.impact)} · {say(result.basis.tiering)} · {say(result.basis.frequency)} ({t("triage.threshold")} {result.request.frequency_threshold})</small>
+        {asked.length > 0 && <p className="notice">{t("triage.listFirst")}{asked.some(g => !result.variants.some(v => String(v.gene ?? "").toUpperCase() === g)) && <> {t("triage.listWithout")} <bdi>{asked.filter(g => !result.variants.some(v => String(v.gene ?? "").toUpperCase() === g)).join(", ")}</bdi></>}</p>}
         {Boolean(result.no_call_variants) && <p className="quiet">{result.no_call_variants} {t("triage.noCall")}</p>}
         {result.family_results === "PENDING" && <p className="notice" role="alert">{t("triage.familyPending")}</p>}
         {result.family_results === "FAILED" && <p className="notice error-notice" role="alert">{t("triage.familyFailed")} <Link href="/app/pedigree">{t("triage.openFamily")}</Link></p>}

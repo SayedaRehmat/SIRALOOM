@@ -1587,6 +1587,37 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "reanalysis.starting"
+  | "caseTabs.writingReport"
+  | "license.title"
+  | "license.state"
+  | "license.for"
+  | "license.until"
+  | "license.installationId"
+  | "license.machineCode"
+  | "license.sendBoth"
+  | "license.install"
+  | "license.installing"
+  | "license.installed"
+  | "license.notAFile"
+  | "caseTabs.genes"
+  | "workspace.chooseAssay"
+  | "workspace.chooseAssayHelp"
+  | "triage.frequencyRange"
+  | "triage.listFirst"
+  | "triage.listWithout"
+  | "cases.variantFile"
+  | "caseTabs.listNotReady"
+  | "caseTabs.notReadyShort"
+  | "phenotypeIntake.reasonNeeded"
+  | "clinicalIntake.ageDateNeeded"
+  | "clinicalIntake.testNameNeeded"
+  | "clinicalIntake.diagnosisNameNeeded"
+  | "cases.fileReady"
+  | "assays.numberNeeded"
+  | "panels.idIsNumber"
+  | "specs.noneForGene"
+  | "known.decided"
   | "dataSources.stopped"
   | "facts.notCompared"
   | "review.recordedReason"
@@ -2893,7 +2924,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.build": "Genome version",
     "cases.primaryValidation": "Primary validation",
     "cases.indexLabel": "Index",
-    "cases.validatedSuccessfully": "validated successfully.",
+    "cases.validatedSuccessfully": "checked, it can be used.",
     "cases.validationWarnings": "Warnings",
     "cases.sourceOnlyFormatFields": "Source-only FORMAT fields",
     "cases.sourceOnlyFormatFieldsPolicy": "Retained in the source VCF; not propagated to normalized records.",
@@ -2957,6 +2988,37 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "reanalysis.starting": "Preparing the reanalysis. For a whole genome this takes up to a few minutes.",
+    "caseTabs.writingReport": "The review is recorded. SIRALOOM is preparing the draft of the report; this takes one to a few minutes.",
+    "license.title": "SIRALOOM license",
+    "license.state": "Status",
+    "license.for": "Licensed to",
+    "license.until": "Valid until",
+    "license.installationId": "Installation ID",
+    "license.machineCode": "Machine code",
+    "license.sendBoth": "To receive or renew a license, send the installation ID and the machine code to your SIRALOOM supplier. Neither is secret.",
+    "license.install": "Install a license file",
+    "license.installing": "Checking the license…",
+    "license.installed": "The license is installed and in force.",
+    "license.notAFile": "This is not a SIRALOOM license file. Choose the file license.json that your supplier sent.",
+    "caseTabs.genes": "genes",
+    "workspace.chooseAssay": "Choose the test of this sample",
+    "workspace.chooseAssayHelp": "Your laboratory has several tests of this kind. Choose the one this sample was made with: its quality limits are used.",
+    "triage.frequencyRange": "Write the frequency as a number from 0 to 1, for example 0.01 for 1%.",
+    "triage.listFirst": "Your gene list is in use: variants in its genes come first. All other variants, known ones too, are in tier 3.",
+    "triage.listWithout": "No candidate variant in:",
+    "cases.variantFile": "Variant file:",
+    "caseTabs.listNotReady": "The analysis is not finished. The list of variants comes when it has ended.",
+    "caseTabs.notReadyShort": "Not finished",
+    "phenotypeIntake.reasonNeeded": "Not removed: write why the finding is removed.",
+    "clinicalIntake.ageDateNeeded": "Enter the date of the age as well (Age as of).",
+    "clinicalIntake.testNameNeeded": "Write the name of the earlier test, or remove it.",
+    "clinicalIntake.diagnosisNameNeeded": "Write the name of the diagnosis next to its code.",
+    "cases.fileReady": "The file was checked and can be used.",
+    "assays.numberNeeded": "Write a number as the limit of {metric}.",
+    "panels.idIsNumber": "The PanelApp panel ID is a number, for example 285.",
+    "specs.noneForGene": "No expert panel has rules for {gene}. The general rules are used for it.",
+    "known.decided": "Decided",
     "dataSources.stopped": "No longer used",
     "facts.notCompared": "Not compared: the Human Phenotype Ontology was not used in this analysis.",
     "review.recordedReason": "Recorded reason:",
@@ -3523,7 +3585,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.listApproved": "Approved list",
     "policies.findGene": "Find a gene",
     "policies.findMore": "Type a gene name to find the others.",
-    "panels.genesStored": "genes",
+    "panels.genesStored": "genes:",
     "panels.renamed": "Old names replaced",
     "panels.removedFromCase": "Panel taken off the case. Analyses already made keep the panel they were made with.",
     "panels.currentCase": "Open case",
@@ -4256,7 +4318,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.genes": "Genes",
     "panels.create": "Create panel",
     "panels.library": "Panel library",
-    "panels.greenGenes": "green genes",
+    "panels.greenGenes": "green genes:",
     "panels.selected": "Selected for case",
     "panels.useForCase": "Use for current case",
     "triage.panelOverride": "Gene list override",
@@ -4280,7 +4342,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageHelp": "Your mosdepth --thresholds output (PREFIX.thresholds.bed.gz, regions named by gene), or a table: gene, % bases ≥ minimum depth, mean depth (optional); tab- or comma-separated.",
     "quality.minDepth": "Minimum depth",
     "quality.coverageFile": "Coverage file",
-    "quality.genesRecorded": "genes recorded",
+    "quality.genesRecorded": "Genes with coverage recorded:",
     "quality.records": "Records in the file",
     "quality.recordsHelp": "Every record of the delivered file, and what SIRALOOM did with it. Nothing is dropped silently.",
     "quality.recordsTotal": "records in the file",
@@ -4611,7 +4673,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "work.overdueOne": "past target",
     "work.case": "Case",
     "work.stage": "Stage",
-    "work.age": "Waiting",
+    "work.age": "Open for",
     "work.days": "days",
     "reports.signingOut": "Signing out: the signed PDF is being produced and recorded. This can take a minute while analyses are running.",
     "integration.title": "LIMS and hospital integration",
@@ -4737,7 +4799,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.parent": "Parent",
     "pedigree.child": "Child",
     "pedigree.addRelationship": "Link parent and child",
-    "pedigree.memberSaved": "Family member recorded.",
+    "pedigree.memberSaved": "Family member saved.",
     "pedigree.relationshipSaved": "Parent-child link recorded.",
     "settings.you": "you",
     "settings.ownRole": "You cannot change your own role. Ask another administrator or director.",
@@ -5620,7 +5682,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.build": "إصدار الجينوم",
     "cases.primaryValidation": "التحقق الأساسي",
     "cases.indexLabel": "الفهرس",
-    "cases.validatedSuccessfully": "تم التحقق بنجاح.",
+    "cases.validatedSuccessfully": "فُحص ويمكن استخدامه.",
     "cases.validationWarnings": "تحذيرات",
     "cases.sourceOnlyFormatFields": "حقول FORMAT المحفوظة في المصدر فقط",
     "cases.sourceOnlyFormatFieldsPolicy": "محفوظة في ملف VCF المصدر؛ لا تُنقل إلى السجلات المُطبّعة.",
@@ -5684,6 +5746,37 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "reanalysis.starting": "يجري تحضير إعادة التحليل. يستغرق ذلك للجينوم الكامل حتى بضع دقائق.",
+    "caseTabs.writingReport": "سُجّلت المراجعة. يُعدّ SIRALOOM مسودة التقرير؛ يستغرق ذلك دقيقة إلى بضع دقائق.",
+    "license.title": "ترخيص SIRALOOM",
+    "license.state": "الحالة",
+    "license.for": "مرخّص لـ",
+    "license.until": "صالح حتى",
+    "license.installationId": "معرّف التثبيت",
+    "license.machineCode": "رمز الخادم",
+    "license.sendBoth": "للحصول على ترخيص أو تجديده، أرسل معرّف التثبيت ورمز الخادم إلى مورّد SIRALOOM. كلاهما غير سري.",
+    "license.install": "تثبيت ملف ترخيص",
+    "license.installing": "جارٍ فحص الترخيص…",
+    "license.installed": "ثُبّت الترخيص وهو ساري المفعول.",
+    "license.notAFile": "هذا ليس ملف ترخيص SIRALOOM. اختر الملف license.json الذي أرسله المورّد.",
+    "caseTabs.genes": "جينًا",
+    "workspace.chooseAssay": "اختر الفحص الخاص بهذه العينة",
+    "workspace.chooseAssayHelp": "لدى مختبركم أكثر من فحص من هذا النوع. اختر الفحص الذي أُجري لهذه العينة: تُستخدم حدود جودته.",
+    "triage.frequencyRange": "اكتب التكرار رقمًا من 0 إلى 1، مثل 0.01 للدلالة على 1%.",
+    "triage.listFirst": "قائمة جيناتكم مستخدمة: تأتي متغيرات جيناتها أولًا. جميع المتغيرات الأخرى، حتى المعروفة منها، في المستوى 3.",
+    "triage.listWithout": "لا متغير مرشح في:",
+    "cases.variantFile": "ملف المتغيرات:",
+    "caseTabs.listNotReady": "لم ينته التحليل بعد. تظهر قائمة المتغيرات عند انتهائه.",
+    "caseTabs.notReadyShort": "لم ينته بعد",
+    "phenotypeIntake.reasonNeeded": "لم تُزل العلامة: اكتب سبب الإزالة.",
+    "clinicalIntake.ageDateNeeded": "أدخل أيضًا تاريخ العمر (العمر بتاريخ).",
+    "clinicalIntake.testNameNeeded": "اكتب اسم الفحص السابق أو أزله.",
+    "clinicalIntake.diagnosisNameNeeded": "اكتب اسم التشخيص بجانب رمزه.",
+    "cases.fileReady": "فُحص الملف ويمكن استخدامه.",
+    "assays.numberNeeded": "اكتب رقمًا حدًا للمقياس {metric}.",
+    "panels.idIsNumber": "معرّف لوحة PanelApp رقم، مثل 285.",
+    "specs.noneForGene": "لا توجد قواعد من لجنة خبراء للجين {gene}. تُستخدم له القواعد العامة.",
+    "known.decided": "اتُّخذ القرار",
     "dataSources.stopped": "لم يعد مستخدمًا",
     "facts.notCompared": "لم تُقارن الأعراض: لم تُستخدم أنطولوجيا النمط الظاهري البشري في هذا التحليل.",
     "review.recordedReason": "السبب المسجّل:",
@@ -6250,7 +6343,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.listApproved": "القائمة المعتمدة",
     "policies.findGene": "ابحث عن جين",
     "policies.findMore": "اكتب اسم الجين للعثور على البقية.",
-    "panels.genesStored": "جينًا",
+    "panels.genesStored": "عدد الجينات:",
     "panels.renamed": "أسماء قديمة استُبدلت",
     "panels.removedFromCase": "أُزيلت اللوحة من الحالة. تحتفظ التحليلات السابقة باللوحة التي أُجريت بها.",
     "panels.currentCase": "الحالة المفتوحة",
@@ -6983,7 +7076,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "panels.genes": "الجينات",
     "panels.create": "إنشاء اللوحة",
     "panels.library": "مكتبة اللوحات",
-    "panels.greenGenes": "جينات خضراء",
+    "panels.greenGenes": "الجينات الخضراء:",
     "panels.selected": "مختارة للحالة",
     "panels.useForCase": "استخدام للحالة الحالية",
     "triage.panelOverride": "قائمة جينات بديلة",
@@ -7007,7 +7100,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageHelp": "ملف mosdepth --thresholds (PREFIX.thresholds.bed.gz، المناطق مسماة بالجين)، أو جدول: الجين، نسبة القواعد ≥ الحد الأدنى للعمق، متوسط العمق (اختياري)؛ مفصولة بعلامة جدولة أو فاصلة.",
     "quality.minDepth": "الحد الأدنى للعمق",
     "quality.coverageFile": "ملف التغطية",
-    "quality.genesRecorded": "جين مسجل",
+    "quality.genesRecorded": "جينات سُجلت تغطيتها:",
     "quality.records": "سجلات الملف",
     "quality.recordsHelp": "كل سجل في الملف المُسلَّم وما فعله SIRALOOM به. لا يُحذف شيء دون إظهاره.",
     "quality.recordsTotal": "سجل في الملف",
@@ -7338,7 +7431,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "work.overdueOne": "تجاوز الهدف",
     "work.case": "الحالة",
     "work.stage": "المرحلة",
-    "work.age": "مدة الانتظار",
+    "work.age": "مفتوحة منذ",
     "work.days": "أيام",
     "reports.signingOut": "جارٍ التوقيع: يتم إنشاء ملف PDF الموقّع وتسجيله. قد يستغرق ذلك دقيقة أثناء تشغيل التحليلات.",
     "integration.title": "التكامل مع نظام المختبر والمستشفى",
@@ -7464,7 +7557,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "pedigree.parent": "الوالد",
     "pedigree.child": "الابن أو الابنة",
     "pedigree.addRelationship": "ربط الوالد بالابن",
-    "pedigree.memberSaved": "سُجّل فرد العائلة.",
+    "pedigree.memberSaved": "حُفظ فرد العائلة.",
     "pedigree.relationshipSaved": "سُجّلت العلاقة بين الوالد والابن.",
     "settings.you": "أنت",
     "settings.ownRole": "لا يمكنك تغيير دورك بنفسك. اطلب ذلك من مسؤول أو مدير آخر.",

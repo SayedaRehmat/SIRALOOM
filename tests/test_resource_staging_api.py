@@ -17,6 +17,7 @@ from backend.app.infrastructure.db.base import Base
 from backend.app.infrastructure.db.models import (
     AuditEvent,
     Organization,
+    OrganizationResourceBinding,
     Resource,
     ResourceQualification,
     ResourceStaging,
@@ -282,6 +283,10 @@ def test_resource_activation_is_recorded_with_lifecycle_before_and_after(monkeyp
             checks_json={"passed": True}, qualified_by=user_id,
         )
         db.add_all([resource, qualification])
+        db.flush()
+        db.add(OrganizationResourceBinding(
+        id=uuid4(), organization_id=organization_id, resource_id=resource.id, resource_name=resource.name, provider=resource.provider, resource_type=resource.resource_type,
+        genome_build=resource.genome_build, identity_key="k", bound_by=uuid4(), reason="Approved under SOP-1", version=1))
         db.commit()
         principal = _principal(organization_id)
         scheduled_scans = []
@@ -328,6 +333,10 @@ def test_resource_activation_survives_reanalysis_dispatch_failure(monkeypatch, t
             checks_json={"passed": True}, qualified_by=user_id,
         )
         db.add_all([resource, qualification])
+        db.flush()
+        db.add(OrganizationResourceBinding(
+        id=uuid4(), organization_id=organization_id, resource_id=resource.id, resource_name=resource.name, provider=resource.provider, resource_type=resource.resource_type,
+        genome_build=resource.genome_build, identity_key="k", bound_by=uuid4(), reason="Approved under SOP-1", version=1))
         db.commit()
 
         log_calls = []

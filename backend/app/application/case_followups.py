@@ -45,7 +45,7 @@ def family_results_pending(db, analysis_id: UUID) -> bool:
 
 
 def lost_followups(db, *, older_than, limit: int = 20) -> list[UUID]:
-    """Analyses waiting for review whose family results never came: the queue lost the message, or its worker stopped."""
+    """Analyses waiting for review whose family results or sample check never came: the queue lost the message, or its worker stopped."""
     from backend.app.infrastructure.db.models import Analysis, PedigreeMember
 
     with_family = select(PedigreeMember.case_id).where(PedigreeMember.is_proband.is_(False), PedigreeMember.specimen_id.is_not(None))
@@ -56,8 +56,22 @@ def lost_followups(db, *, older_than, limit: int = 20) -> list[UUID]:
         if family_results_pending(db, analysis_id):
             out.append(analysis_id)
             if len(out) == limit:
-                break
-    return out
+                return out
+    return out + [i for i in _without_identity_check(db, older_than=older_than, limit=limit - len(out)) if i not in out]
+
+
+def _without_identity_check(db, *, older_than, limit: int) -> list[UUID]:
+    """The check for a swapped sample never came and left no failure either: the restart of the server took its message."""
+    from backend.app.infrastructure.db.models import Analysis, AuditEvent, TechnicalQCObservation, WorkflowStep
+
+    answered = select(TechnicalQCObservation.analysis_id).where(TechnicalQCObservation.metric_name == "SAMPLE_GENETIC_SEX_CHECK",
+                                                                TechnicalQCObservation.analysis_id.is_not(None))
+    failed = select(AuditEvent.analysis_id).where(AuditEvent.event_type == "SAMPLE_IDENTITY_QC_FAILED", AuditEvent.analysis_id.is_not(None))
+    # Counted from the end of the automatic part: a genome runs for hours, and its check has only just been asked for then.
+    ended = select(WorkflowStep.analysis_id).where(WorkflowStep.step_id == "acmg_assessment", WorkflowStep.updated_at < older_than)
+    return list(db.scalars(select(Analysis.id).where(
+        Analysis.status == "REQUIRES_REVIEW", Analysis.archive.is_(None), Analysis.id.in_(ended),
+        Analysis.id.not_in(answered), Analysis.id.not_in(failed)).order_by(Analysis.started_at.desc()).limit(limit)))
 
 
 def identity_checked(db, analysis_id: UUID) -> bool:

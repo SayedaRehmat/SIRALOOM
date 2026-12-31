@@ -30,7 +30,8 @@ export function FarNotice() {
       if (event.type === "click" && !(event.target as HTMLElement).closest?.("button:not(.toast button)")) return;
       pressed = Date.now(); page = window.location.pathname; before = new Set(read().map(e => e.innerText.trim())); setText("");
       window.clearTimeout(waiting);
-      if (event.type === "click") { const text = shown(), started = readings.started, other = readings.other; waiting = window.setTimeout(() => unchanged(text, started, other, window.location.href), 500); }
+      // The answer of such a button is in another window: "nothing has changed" would be wrong.
+      if (event.type === "click" && !(event.target as HTMLElement).closest("[data-opens]")) { const text = shown(), started = readings.started, other = readings.other; waiting = window.setTimeout(() => unchanged(text, started, other, window.location.href), 500); }
     };
     const look = () => {
       if (!pressed || Date.now() - pressed > ANSWER_WITHIN || page !== window.location.pathname) return;
