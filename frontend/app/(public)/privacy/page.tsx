@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { LegalPage } from "../../../components/legal-page";
+import { EMAIL } from "../../../lib/contact";
 
-const MAIL = <a href="mailto:siralooms@gmail.com">siralooms@gmail.com</a>;
+const MAIL = <a href={`mailto:${EMAIL}`}>{EMAIL}</a>;
 
 export default function Privacy() {
   return (

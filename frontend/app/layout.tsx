@@ -16,8 +16,10 @@ import "./site.css";
 import { LanguageProvider, type AppLanguage } from "../lib/i18n";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://siraloom.vercel.app"),
   title: "SIRALOOM",
-  description: "SIRALOOM — one platform for genomic laboratory work, from VCF to report.",
+  description: "The platform for genomic laboratories. Germline SNV and indel interpretation from VCF to signed report, on your own server.",
+  openGraph: { siteName: "SIRALOOM", type: "website", images: [{ url: "/media/site/share.jpg", width: 1200, height: 630 }] },
 };
 
 function cookieLanguage(value: string | undefined): AppLanguage {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { SiteShell } from "../../../components/site-shell";
+import { PilotBand } from "../../../components/site-parts";
 import { useLanguage } from "../../../lib/i18n";
 
 export default function Platform() {
@@ -23,6 +24,11 @@ export default function Platform() {
           <p className="lede">{L("SIRALOOM is a platform first. Each application — beginning with SIRALOOM Germline — uses the same case record, workflow engine, resources and governance.", "SIRALOOM منصة أولاً. يستخدم كل تطبيق — بدءاً بـ SIRALOOM Germline — نفس سجل الحالة ومحرك سير العمل والموارد والحوكمة.")}</p>
         </div></section>
         <section className="section"><div className="sl-wrap">
+          <div className="stack" aria-hidden="true">
+            <div className="stack-app">SIRALOOM Germline<small>{L("Inherited SNVs and small indels", "المتغيرات الوراثية الصغيرة")}</small></div>
+            <div className="stack-layers">{layers.map(([en, ar]) => <span key={en}>{L(en, ar)}</span>)}</div>
+            <div className="stack-base">{L("Your server: Docker, Kubernetes or Apptainer", "خادمك: Docker أو Kubernetes أو Apptainer")}</div>
+          </div>
           <div className="list-rows">{layers.map(([en, ar, d, dar]) => <div key={en}><strong>{L(en, ar)}</strong><p className="body">{L(d, dar)}</p></div>)}</div>
         </div></section>
         <section className="section"><div className="sl-wrap">
@@ -31,8 +37,9 @@ export default function Platform() {
             <div><p className="body">{L("Germline SNV and indel interpretation from VCF to signed report and reanalysis. Available now.", "تفسير المتغيرات الوراثية الصغيرة من VCF حتى التقرير الموقّع وإعادة التحليل. متاح الآن.")}</p>
               <Link className="btn btn-quiet" href="/services/variant" style={{ marginTop: 20 }}>{L("Explore Germline", "استكشف Germline")}</Link></div>
           </div>
-          <p className="body">{L("Further applications are in development on the same platform.", "تطبيقات أخرى قيد التطوير على المنصة نفسها.")}</p>
+          <p className="body">{L("Germline is the only application today. Copy number changes, structural variants, mitochondrial and tumor variants are not covered.", "Germline هو التطبيق الوحيد اليوم. ولا تشمل المنصة تغيّرات عدد النسخ والمتغيرات البنيوية ومتغيرات الميتوكوندريا والأورام.")}</p>
         </div></section>
+        <PilotBand />
       </main>
     </SiteShell>
   );

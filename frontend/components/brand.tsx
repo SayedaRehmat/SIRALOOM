@@ -50,13 +50,13 @@ export function WovenWordmark({ width = 960, height = 150, label = "SIRALOOM" }:
       }
       g.globalCompositeOperation = "destination-in"; g.fillStyle = "#000"; g.textAlign = "center";
       const ls = 0.08; let fp = 200;
-      g.font = `expanded 420 ${fp}px "Archivo Variable"`; (g as any).letterSpacing = `${fp * ls}px`;
+      g.font = `expanded 680 ${fp}px "Archivo Variable"`; (g as any).letterSpacing = `${fp * ls}px`;
       fp = (fp * W * 0.96) / g.measureText(label).width;
-      g.font = `expanded 420 ${fp}px "Archivo Variable"`; (g as any).letterSpacing = `${fp * ls}px`;
+      g.font = `expanded 680 ${fp}px "Archivo Variable"`; (g as any).letterSpacing = `${fp * ls}px`;
       const m = g.measureText(label); g.fillText(label, W / 2 + (fp * ls) / 2, (H + m.actualBoundingBoxAscent) / 2);
       g.globalCompositeOperation = "source-over";
     };
-    document.fonts.load('expanded 420 100px "Archivo Variable"').then(draw).catch(draw);
+    document.fonts.load('expanded 680 100px "Archivo Variable"').then(draw).catch(draw);
     window.addEventListener("resize", draw);
     return () => { cancelled = true; window.removeEventListener("resize", draw); };
   }, [width, height, label]);
