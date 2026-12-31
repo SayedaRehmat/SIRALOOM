@@ -22,8 +22,8 @@ for name in sorted(names):
     delivered_script(name)
     print("PASS  delivered script", name)
 PY
+if [ -n "$SOLD" ]; then python /repo/scripts/release/license_attacks.py < /dev/null; fi       # still in /app: the program as it is delivered
 mkdir /work && cd /repo && tar -c --exclude=./.git --exclude=node_modules --exclude=./.venv --exclude=./backend --exclude=.next --exclude=./dist . | tar -x -C /work
-if [ -n "$SOLD" ]; then python /repo/scripts/release/license_attacks.py; fi
 cp -r /app/backend /work/backend && cd /work
 cp /for-tests/backend/app/workflows/variant*.so backend/app/workflows/
 /usr/local/bin/python -m pip install -q --disable-pip-version-check --root-user-action=ignore --target /tmp/tools --no-deps pytest==8.4.2 pytest-asyncio==0.26.0 pluggy==1.7.0 iniconfig==2.3.1 pygments==2.21.0
