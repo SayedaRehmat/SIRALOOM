@@ -30,7 +30,7 @@ from backend.app.auth.principal import (
 )
 from backend.app.config import settings
 from backend.app.platform.license import require_module_license
-from backend.app.platform.license_limits import require_room_for_analysis
+from backend.app.platform.license_limits import NOT_COUNTED, require_room_for_analysis
 from backend.app.platform.modules import GERMLINE_VARIANT_INTERPRETATION
 from backend.app.domain.order_cancellation import BLOCKED_TEXT, cancellation
 from backend.app.domain.resource_deployment import resolve_resource_deployment_policy
@@ -395,6 +395,8 @@ def start_analysis_run(db: Session, analysis: Analysis, organization_id: UUID) -
 
     if cancellation(db.get(Case, analysis.case_id)):
         raise HTTPException(status_code=409, detail=BLOCKED_TEXT)
+    if current_status in NOT_COUNTED:      # it did not count while it was stopped; from here on it does again
+        require_room_for_analysis(db)
 
     try:
         plan = preflight_analysis_resources(

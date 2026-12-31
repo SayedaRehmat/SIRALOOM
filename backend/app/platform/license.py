@@ -43,6 +43,8 @@ SEALED_KEY = ""
 TEST_PACKAGE = False
 # License numbers SIRALOOM canceled before their end date (deploy/vendor/canceled-licenses.txt), written here in the same way.
 CANCELED_LICENSES = ()
+# The day the package was built, written here in the same way. No clock of a server is right before this day.
+BUILT_ON = ""
 
 EDITIONS = ("evaluation", "research", "clinical", "enterprise")
 REQUIRED_FIELDS = ("license_id", "licensee", "installation_id", "edition", "modules", "valid_from", "valid_until", "status")
@@ -121,8 +123,13 @@ def issue_license(private_key: Ed25519PrivateKey, payload: dict) -> dict:
 
 
 def _limit(payload: dict, name: str) -> int | None:
+    """None: the license has no such limit (0, or nothing written). Anything that is no number is a damaged license, never "no limit"."""
     value = payload.get(name)
-    return value if type(value) is int and value > 0 else None
+    if value is None or (type(value) is int and value == 0):
+        return None
+    if type(value) is not int or value < 0:
+        raise ValueError(f"{name} is not a number")
+    return value
 
 
 def evaluate_license(document: dict | None, *, public_key: str | None, installation_id: str | None,
@@ -140,12 +147,15 @@ def evaluate_license(document: dict | None, *, public_key: str | None, installat
             return LicenseState("INVALID", "License signature is not valid", enforcement)
     except ValueError:
         return LicenseState("INVALID", "License verification key is malformed", enforcement)
+    try:
+        limits = {name: _limit(payload, name) for name in ("max_users", "max_analyses")}
+    except ValueError as exc:
+        return LicenseState("INVALID", f"License payload is invalid: {exc}", enforcement, license_id=payload.get("license_id"))
     common = dict(
         enforcement=enforcement, license_id=payload.get("license_id"), licensee=payload.get("licensee"),
         edition=payload.get("edition"), valid_until=payload.get("valid_until"),
         modules=tuple(payload.get("modules") or ()), fingerprint=entitlement_fingerprint(payload, signature),
-        valid_from=payload.get("valid_from"), max_users=_limit(payload, "max_users"),
-        max_analyses=_limit(payload, "max_analyses"),
+        valid_from=payload.get("valid_from"), **limits,
         machine=str(payload["machine"]) if payload.get("machine") else None, accept_clock=payload.get("accept_clock") is True,
         online_check=payload.get("online_check") is True,
     )
@@ -173,16 +183,30 @@ def _read_document(path: str | None) -> dict | None:
         return {"malformed": True}
 
 
-def current_license_state(now: datetime | None = None) -> LicenseState:
+def uploaded_license_file() -> Path:
+    """Where the Settings page puts a license. The folder of siraloomctl can only be read by the program."""
+    from backend.app.config import settings
+
+    return Path(settings.artifact_root).expanduser() / "license" / "license.json"
+
+
+def installed_license(now: datetime | None = None) -> tuple[LicenseState, dict | None]:
+    """The license in use: of the file from siraloomctl and the one from the Settings page, the valid one that was made last."""
     from backend.app.config import settings   # not at the top: the vendor makes keys and licenses without an installation
 
-    return evaluate_license(
-        _read_document(settings.license_file),
-        public_key=SEALED_KEY or settings.license_public_key,
-        installation_id=settings.installation_id,
-        enforcement="enforce" if SEALED_KEY else settings.license_enforcement.strip().lower(),
-        now=now,
-    )
+    def look(document: dict | None) -> LicenseState:
+        return evaluate_license(document, public_key=SEALED_KEY or settings.license_public_key, installation_id=settings.installation_id,
+                                enforcement="enforce" if SEALED_KEY else settings.license_enforcement.strip().lower(), now=now)
+
+    found = [(look(document), document) for document in (_read_document(settings.license_file), _read_document(str(uploaded_license_file()))) if document]
+    if not found:
+        return look(None), None
+    made = lambda document: str((document.get("payload") or {}).get("issued_at") or "") if isinstance(document.get("payload"), dict) else ""  # noqa: E731
+    return max(found, key=lambda pair: (pair[0].status == "VALID", pair[0].status == "EXPIRED", made(pair[1])))
+
+
+def current_license_state(now: datetime | None = None) -> LicenseState:
+    return installed_license(now)[0]
 
 
 def license_mark(state: LicenseState | None = None) -> dict | None:

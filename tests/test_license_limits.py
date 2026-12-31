@@ -26,6 +26,8 @@ def _install(monkeypatch, tmp_path, **payload):
     monkeypatch.setattr(platform_license, "SEALED_KEY", public)
     monkeypatch.setattr(settings, "installation_id", "inst-1")
     monkeypatch.setattr(settings, "license_file", str(path))
+    monkeypatch.setattr(settings, "artifact_root", str(tmp_path / "artifacts"))
+    monkeypatch.setattr(settings, "resource_cache_root", str(tmp_path / "cache"))
 
 
 def _analysis(db, case, status="SUCCEEDED", created=NOW):
@@ -111,7 +113,7 @@ def test_more_accounts_than_the_license_stop_new_analyses_until_some_are_suspend
 def test_every_way_to_start_an_analysis_asks_for_room():
     api = Path(__file__).resolve().parents[1] / "backend/app/api/v1"
     if (api / "analyses.py").exists():   # the compiled package has no source files
-        assert (api / "analyses.py").read_text(encoding="utf-8").count("require_room_for_analysis(db)") == 1
+        assert (api / "analyses.py").read_text(encoding="utf-8").count("require_room_for_analysis(db)") == 2   # new, and started again
         assert (api / "reanalysis.py").read_text(encoding="utf-8").count("require_room_for_analysis(db)") == 2
 
 
@@ -142,6 +144,9 @@ def test_a_license_of_another_server_works_for_some_days_and_then_stops_new_anal
         license_limits.require_room_for_analysis(db)
         assert license_place.license_notices(db) == [] and not db.query(AuditEvent).count()
         code.write_text(OTHER)
+        with pytest.raises(HTTPException):                                # an empty installation did not move: it is a copy
+            license_limits.require_room_for_analysis(db)
+        _analysis(db, uuid4())
         license_limits.require_room_for_analysis(db)                      # a new server after a failure: the work goes on
         assert "stop in 14 days" in license_place.license_notices(db)[0]
         event = db.query(AuditEvent).one()
@@ -226,3 +231,137 @@ def test_a_removed_license_is_ended_for_good_and_its_code_is_the_one_the_seller_
         license_limits.require_room_for_analysis(db)
         (tmp_path / "machine").write_text(OTHER)                                  # a second server cannot prove it for the first
         assert license_place.remove_license(db)[0] is None
+
+
+def _steps(db, analysis_id, *names, status="SUCCEEDED"):
+    from backend.app.infrastructure.db.models import WorkflowStep
+
+    for order, name in enumerate(names):
+        db.add(WorkflowStep(id=uuid4(), analysis_id=analysis_id, step_id=name, step_order=order, status=status, attempt=1))
+    db.commit()
+
+
+def test_a_result_that_was_read_counts_also_when_the_analysis_is_canceled(local_client, monkeypatch, tmp_path):  # noqa: F811
+    """Before: wait for the result, download it, cancel the analysis, and the license counted nothing."""
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path, max_analyses=9)
+    with SessionLocal() as db:
+        used = lambda: license_limits.license_usage(db)["analyses"]["used"]  # noqa: E731
+        made = {}
+        for name, status in (("early", "CANCELLED"), ("read", "CANCELLED"), ("broken", "FAILED"), ("late", "BLOCKED"), ("copy", "CANCELLED")):
+            _analysis(db, uuid4(), status)
+            made[name] = db.query(Analysis).order_by(Analysis.created_at.desc()).filter(Analysis.id.not_in(list(made.values()))).one().id
+        assert used() == 0
+        _steps(db, made["early"], "validate_input", "normalize")
+        _steps(db, made["broken"], "annotate", "population")               # a fault of the program after a part: no result
+        db.get(Analysis, made["copy"]).configuration = {"reanalysis": {"execution_start_step": "acmg_assessment"}}
+        _steps(db, made["copy"], "annotate", "population", "build_evidence")   # taken over from the analysis before
+        assert used() == 0
+        _steps(db, made["read"], "annotate")
+        _steps(db, made["late"], "acmg_assessment", status="REQUIRES_REVIEW")
+        assert used() == 2
+
+
+def test_an_older_backup_does_not_give_analyses_back(local_client, monkeypatch, tmp_path):  # noqa: F811
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path, max_analyses=3, license_id="ONE")
+    with SessionLocal() as db:
+        used = lambda: license_limits.license_usage(db)["analyses"]["used"]  # noqa: E731
+        for _ in range(3):
+            _analysis(db, uuid4())
+        assert used() == 3
+        db.query(Analysis).delete(), db.commit()                           # the database of last month
+        assert used() == 3
+        with pytest.raises(HTTPException):
+            license_limits.require_room_for_analysis(db)
+        marks = tmp_path / "cache" / "license-use.json"
+        marks.write_text(marks.read_text().replace('"seal": "', '"seal": "0'))
+        assert used() == 0                                                 # damaged: the database alone counts
+        _install(monkeypatch, tmp_path, max_analyses=3, license_id="TWO")   # the next license starts at its own number
+        assert used() == 0
+
+
+def test_a_row_written_past_the_program_gets_no_result(local_client, monkeypatch, tmp_path):  # noqa: F811
+    from backend.app.licensing.service import LicenseError
+
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path, max_analyses=1)
+    with SessionLocal() as db:
+        _analysis(db, uuid4())
+        license_limits.require_room_for_work(db, db.query(Analysis).one())
+        _analysis(db, uuid4(), "QUEUED")
+        extra = db.query(Analysis).filter(Analysis.status == "QUEUED").one()
+        with pytest.raises(LicenseError):
+            license_limits.require_room_for_work(db, extra)
+        _steps(db, extra.id, "validate_input")                            # it had begun: always finished
+        license_limits.require_room_for_work(db, extra)
+
+
+@pytest.mark.parametrize("name", ["max_users", "max_analyses"])
+@pytest.mark.parametrize("value", ["5", -1, 2.5, True, [5]])
+def test_a_limit_that_is_no_number_is_never_read_as_no_limit(monkeypatch, tmp_path, name, value):
+    _install(monkeypatch, tmp_path, **{name: value})
+    assert platform_license.current_license_state().status == "INVALID"
+
+
+def test_no_clock_is_right_before_the_package_was_built(local_client, monkeypatch, tmp_path):  # noqa: F811
+    _, SessionLocal = local_client
+    _install(monkeypatch, tmp_path, accept_clock=True)
+    with SessionLocal() as db:
+        monkeypatch.setattr(platform_license, "BUILT_ON", NOW.date().isoformat())
+        license_limits.require_room_for_analysis(db)
+        monkeypatch.setattr(platform_license, "BUILT_ON", (NOW + timedelta(days=30)).date().isoformat())
+        with pytest.raises(HTTPException) as stop:
+            license_limits.require_room_for_analysis(db)
+        assert "clock" in stop.value.detail
+
+
+def test_a_license_file_from_the_settings_page(local_client, monkeypatch, tmp_path):  # noqa: F811
+    from backend.app.infrastructure.db.models import AuditEvent
+
+    client, SessionLocal = local_client
+    _install(monkeypatch, tmp_path)
+    (tmp_path / "license.json").unlink()                                  # no license from siraloomctl
+    private, public = platform_license.generate_keypair()
+    monkeypatch.setattr(platform_license, "SEALED_KEY", public)
+    (tmp_path / "machine").write_text(HERE)
+    admin = {"Authorization": f"Bearer {_bootstrap(client)['access_token']}"}
+    send = lambda document, who=admin: client.post("/api/v1/platform/license", json=document, headers=who)  # noqa: E731
+    good = _license(private, max_users=0, machine=HERE, license_id="FIRST", issued_at=(NOW - timedelta(days=1)).isoformat())
+    forged = _license(platform_license.generate_keypair()[0], max_users=0)
+    changed = {**good, "payload": {**good["payload"], "max_users": 9999}}
+    for document in ({}, {"payload": 1, "signature": 2}, forged, changed, _license(private, max_users=0, machine=OTHER),
+                     _license(private, max_users=0, installation_id="another"), _license(private, max_users="5"),
+                     _license(private, max_users=0, valid_from=(NOW - timedelta(days=9)).isoformat(), valid_until=(NOW - timedelta(days=1)).isoformat())):
+        assert send(document).status_code == 422, document
+        assert platform_license.current_license_state().status == "UNLICENSED"
+    assert client.post("/api/v1/platform/license", json=good).status_code == 401
+    assert send(good).json()["status"] == "VALID"
+    assert platform_license.current_license_state().license_id == "FIRST"
+    renewed = _license(private, max_users=0, machine=HERE, license_id="SECOND", issued_at=NOW.isoformat())
+    assert send(renewed).json()["license_id"] == "SECOND"
+    assert send(good).status_code == 200                                   # the owner may go back; the file is replaced
+    with SessionLocal() as db:
+        assert db.query(AuditEvent).filter(AuditEvent.event_type == "LICENSE_INSTALLED").count() == 3
+        code, _ = license_place.remove_license(db)
+        assert code
+    assert send(good).status_code == 422                                   # removed for good
+
+
+def test_the_valid_and_newest_of_two_licenses_is_in_use(local_client, monkeypatch, tmp_path):  # noqa: F811
+    _install(monkeypatch, tmp_path)
+    private, public = platform_license.generate_keypair()
+    monkeypatch.setattr(platform_license, "SEALED_KEY", public)
+    of = lambda name, days, **more: json.dumps(_license(private, max_users=0, license_id=name, issued_at=(NOW - timedelta(days=days)).isoformat(), **more))  # noqa: E731
+    page = platform_license.uploaded_license_file()
+    page.parent.mkdir(parents=True)
+    file = tmp_path / "license.json"
+    current = lambda: platform_license.current_license_state().license_id  # noqa: E731
+    file.write_text(of("CTL", 5)), page.write_text(of("PAGE", 1))
+    assert current() == "PAGE"
+    file.write_text(of("CTL", 0))
+    assert current() == "CTL"
+    file.write_text(of("CTL", 0, valid_until=(NOW - timedelta(hours=1)).isoformat()))
+    assert current() == "PAGE"                                             # an ended one never hides a valid one
+    page.write_text("broken")
+    assert platform_license.current_license_state().status == "EXPIRED"

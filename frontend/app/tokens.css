@@ -52,3 +52,8 @@
 }
 html[lang="ar"] { --sl-font: var(--sl-font-ar); }
 body { font-family: var(--sl-font); color: var(--sl-text); background: var(--sl-canvas); }
+/* A link without a class of its own: the browser would paint it blue, and violet after a visit. */
+:where(a), :where(a:visited) { color: var(--sl-primary); }
+:where(a:hover) { color: var(--sl-primary-hover); }
+:where(input, select, textarea, progress) { accent-color: var(--sl-primary); }
+::selection { background: var(--sl-lilac-200); color: var(--sl-ink); }

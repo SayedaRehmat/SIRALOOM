@@ -11,6 +11,7 @@ import { EmailSettings } from "../../../../components/email-settings";
 import { LaboratoryPolicies } from "../../../../components/laboratory-policies";
 import { IntegrationSettings } from "../../../../components/integration-settings";
 import { LicenseUsage } from "../../../../components/license-mark";
+import { LicensePanel } from "../../../../components/license-panel";
 
 
 const INVITATION_ROLES = ["lab_director", "clinical_geneticist", "reviewer", "bioinformatician", "lab_scientist", "read_only"] as const;
@@ -159,6 +160,7 @@ export default function SettingsPage() {
       {session && tab === "connections" && <IntegrationSettings apiFetch={apiFetch} canEdit={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} canApprove={["lab_director", "platform_admin"].includes(session.role)} />}
 
       <div className="settings-meta" hidden={tab !== "about"}>
+        {session && tab === "about" && <LicensePanel canInstall={["lab_director", "organization_admin", "platform_admin"].includes(session.role)} />}
         <section className="panel">
           <h2>{t("settings.currentSession")}</h2>
           {session ? <div className="context-list">

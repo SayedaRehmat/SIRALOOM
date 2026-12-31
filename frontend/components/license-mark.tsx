@@ -43,7 +43,7 @@ export function LicenseUsage({ version }: { version: unknown }) {
   useEffect(() => { apiJson("/platform/license").then(s => setUsage(s.usage ?? {})).catch(() => undefined); }, [version]);
   if (!usage.users && !usage.analyses) return null;
   const fill = (text: string, row: { used: number; limit: number }) => text.replace("{used}", String(row.used)).replace("{limit}", String(row.limit));
-  const over = (row: { used: number; limit: number }, full = row.limit + 1) => (row.used >= full ? { color: "#a12b2b", fontWeight: 600 } : undefined);
+  const over = (row: { used: number; limit: number }, full = row.limit + 1) => (row.used >= full ? { color: "var(--sl-danger)", fontWeight: 600 } : undefined);
   return <div className="notice"><strong>{t("license.usage")}</strong>
     {usage.users && <p style={over(usage.users)}>{fill(t("license.users"), usage.users)}</p>}
     {usage.analyses && <p style={over(usage.analyses, usage.analyses.limit)}>{fill(t("license.analyses"), usage.analyses).replace("{date}", usage.analyses.until)}</p>}

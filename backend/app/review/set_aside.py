@@ -4,7 +4,8 @@ An exome leaves hundreds of rare protein-changing variants. Laboratories classif
 record that the others were considered and are not reported. That decision is a person's, with a reason, for named
 variants; it can be taken back, it is in the case history, and the report says how many there were.
 
-It is refused for a variant that points to disease by the criteria so far; that one needs a class. One that ClinVar lists
+It is refused for a variant that points to disease by the criteria so far, or that this laboratory signed as disease causing before;
+that one needs a class. One that ClinVar lists
 as pathogenic can be closed only alone, with a written reason, and the report says how many there were. Closing "all others" at once also leaves out rare changes that probably destroy the
 protein (stop, frameshift, splice site, start lost): they may be closed too, but only when a person chooses them.
 """
@@ -54,6 +55,20 @@ def _latest_classes(db, analysis_id: UUID) -> dict[UUID, object]:
     return latest
 
 
+def signed_before(db, analysis, ids: set[UUID]) -> dict[UUID, str]:
+    """Of these variants, the ones this laboratory approved a class for in another analysis, with the newest class."""
+    from backend.app.infrastructure.db.models import Analysis, Case, Classification
+
+    case = db.get(Case, analysis.case_id)
+    found: dict[UUID, str] = {}
+    for part in chunks(sorted(ids, key=str)) if case else ():
+        found.update((row[0], str(row[1])) for row in db.execute(select(Classification.variant_id, Classification.result).join(Analysis, Analysis.id == Classification.analysis_id).join(
+            Case, Case.id == Analysis.case_id).where(
+            Classification.variant_id.in_(part), Classification.analysis_id != analysis.id, Classification.review_status == "APPROVED",
+            Case.organization_id == case.organization_id).order_by(Classification.approved_at, Classification.version)))
+    return found
+
+
 def undecided(db, analysis) -> dict:
     """Candidates without an approved class and not set aside, split into those that may be set aside and those that may not."""
     from backend.app.reporting.variant_report import clinvar_by_variant, is_known_pathogenic
@@ -67,11 +82,12 @@ def undecided(db, analysis) -> dict:
     open_ids = {vid for vid in scope_ids | set(classes) | set(suggestions)
                 if vid not in aside and getattr(classes.get(vid), "review_status", None) != "APPROVED"}
     clinvar = clinvar_by_variant(db, analysis.id, open_ids) if open_ids else {}
+    signed = signed_before(db, analysis, open_ids) if open_ids else {}
     needs_own_decision: dict[UUID, str] = {}
     for vid in open_ids:
         if is_known_pathogenic((clinvar.get(vid) or ("",))[0]):
             needs_own_decision[vid] = "CLINVAR"
-        elif str(getattr(classes.get(vid), "result", "") or "").upper() in _DISEASE or suggestions.get(vid) in _DISEASE:
+        elif str(getattr(classes.get(vid), "result", "") or "").upper() in _DISEASE or suggestions.get(vid) in _DISEASE or signed.get(vid) in _DISEASE:
             needs_own_decision[vid] = "CRITERIA"
         elif str(getattr(classes.get(vid), "review_status", "") or "") == "IN_REVIEW":
             needs_own_decision[vid] = "IN_REVIEW"

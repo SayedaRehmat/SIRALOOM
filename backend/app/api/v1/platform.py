@@ -1,5 +1,7 @@
 """Public platform descriptor used by the web client and by operators."""
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -8,7 +10,9 @@ from backend.app.config import settings
 from backend.app.infrastructure.db.models import Organization
 from backend.app.infrastructure.db.session import get_db
 from backend.app.platform import PLATFORM_NAME, PLATFORM_VERSION
+from backend.app.auth.authorization import require_role
 from backend.app.platform.license import current_license_state, license_mark
+from backend.app.platform.license_upload import install_license
 from backend.app.platform.license_limits import license_usage
 from backend.app.platform.license_place import license_notices, machine_code
 from backend.app.platform.terms import TERMS_VERSION
@@ -79,3 +83,13 @@ def platform_license(_: Principal = Depends(get_current_principal), db: Session 
     state = current_license_state()
     return {**state.as_dict(), "mark": license_mark(state), "usage": license_usage(db, state),
             "notices": license_notices(db, state), "machine_code": machine_code(), "installation_id": settings.installation_id}
+
+
+@router.post("/license")
+def upload_license(document: Annotated[dict, Body()], principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)):
+    """The same as ``siraloomctl license install``, for a laboratory without a command line at hand. Only a license signed for this
+    installation and this server is taken; the one in use stays when the new one is refused."""
+    require_role(principal, frozenset({"platform_admin", "organization_admin", "lab_director"}))
+    if len(document) > 10:
+        raise HTTPException(status_code=422, detail="This is not a SIRALOOM license file. Choose the file license.json that your supplier sent.")
+    return install_license(db, document, principal).as_dict()

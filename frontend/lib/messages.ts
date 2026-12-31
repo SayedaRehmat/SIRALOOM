@@ -1587,6 +1587,17 @@ export type TranslationKey =
   | "review.suggested"
   | "review.suggestedNone"
   | "review.awaitingMore"
+  | "license.title"
+  | "license.state"
+  | "license.for"
+  | "license.until"
+  | "license.installationId"
+  | "license.machineCode"
+  | "license.sendBoth"
+  | "license.install"
+  | "license.installing"
+  | "license.installed"
+  | "license.notAFile"
   | "caseTabs.genes"
   | "workspace.chooseAssay"
   | "workspace.chooseAssayHelp"
@@ -2975,6 +2986,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "Suggested",
     "review.suggestedNone": "cannot be combined automatically",
     "review.awaitingMore": "Only the strongest are listed. The others are in the Variants tab.",
+    "license.title": "SIRALOOM license",
+    "license.state": "Status",
+    "license.for": "Licensed to",
+    "license.until": "Valid until",
+    "license.installationId": "Installation ID",
+    "license.machineCode": "Machine code",
+    "license.sendBoth": "To receive or renew a license, send the installation ID and the machine code to your SIRALOOM supplier. Neither is secret.",
+    "license.install": "Install a license file",
+    "license.installing": "Checking the license…",
+    "license.installed": "The license is installed and in force.",
+    "license.notAFile": "This is not a SIRALOOM license file. Choose the file license.json that your supplier sent.",
     "caseTabs.genes": "genes",
     "workspace.chooseAssay": "Choose the test of this sample",
     "workspace.chooseAssayHelp": "Your laboratory has several tests of this kind. Choose the one this sample was made with: its quality limits are used.",
@@ -5720,6 +5742,17 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.suggested": "مقترح",
     "review.suggestedNone": "لا يمكن الجمع آلياً",
     "review.awaitingMore": "تُعرض الأقوى فقط. البقية في تبويب المتغيرات.",
+    "license.title": "ترخيص SIRALOOM",
+    "license.state": "الحالة",
+    "license.for": "مرخّص لـ",
+    "license.until": "صالح حتى",
+    "license.installationId": "معرّف التثبيت",
+    "license.machineCode": "رمز الخادم",
+    "license.sendBoth": "للحصول على ترخيص أو تجديده، أرسل معرّف التثبيت ورمز الخادم إلى مورّد SIRALOOM. كلاهما غير سري.",
+    "license.install": "تثبيت ملف ترخيص",
+    "license.installing": "جارٍ فحص الترخيص…",
+    "license.installed": "ثُبّت الترخيص وهو ساري المفعول.",
+    "license.notAFile": "هذا ليس ملف ترخيص SIRALOOM. اختر الملف license.json الذي أرسله المورّد.",
     "caseTabs.genes": "جينًا",
     "workspace.chooseAssay": "اختر الفحص الخاص بهذه العينة",
     "workspace.chooseAssayHelp": "لدى مختبركم أكثر من فحص من هذا النوع. اختر الفحص الذي أُجري لهذه العينة: تُستخدم حدود جودته.",

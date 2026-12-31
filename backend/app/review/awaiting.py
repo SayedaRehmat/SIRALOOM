@@ -108,7 +108,7 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     from backend.app.application.triage import IMPACT_ORDER, consequence_impact
     from backend.app.infrastructure.db.candidate_set_asides import CandidateSetAside
     from backend.app.infrastructure.db.models import Analysis, Case, Variant
-    from backend.app.review.set_aside import protein_destroying, set_aside_before, set_aside_ids, undecided, without_known_disease
+    from backend.app.review.set_aside import protein_destroying, set_aside_before, set_aside_ids, signed_before, undecided, without_known_disease
 
     aside = list(db.scalars(select(CandidateSetAside).where(
         CandidateSetAside.analysis_id == analysis_id, CandidateSetAside.withdrawn_at.is_(None),
@@ -123,12 +123,22 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
         vid, suggestion, rows = item
         impact = IMPACT_ORDER[consequence_impact(fields.get(vid, {}).get("consequence"))]
         points = net_points(rows)
-        if impact == 3 and points <= 0 and not any(c["direction"] == "BENIGN" for c in rows):
-            points = 2  # a truncating change without a criterion yet stands above the many with one weak criterion
-        # Known as disease causing in ClinVar comes first, also when no criterion counts yet.
-        known = state["needs_own_decision"].get(vid) == "CLINVAR"
+        if impact == 3 and points < 3 and not any(c["direction"] == "BENIGN" for c in rows):
+            points = 2 + max(points, 0) / 10  # a truncating change without a strong criterion yet stands above the many with one weak criterion
+        # Known as disease causing in ClinVar comes first, also when no criterion counts yet; so does what this laboratory gave a
+        # class before, and the possible second change in the gene of a harmful one: they were out of sight below 50 others.
+        known = state["needs_own_decision"].get(vid) == "CLINVAR" or vid in signed or bool(second_fault.get(vid))
         return 0 if known else min(_ORDER.get(suggestion, 2), 2), -points, -impact, str(vid)
 
+    from backend.app.review.second_fault import second_fault_notes
+
+    try:
+        with db.begin_nested():
+            second_fault = second_fault_notes(db, analysis, harmful={v for v, why in state["needs_own_decision"].items() if why in {"CLINVAR", "CRITERIA"}})
+    except Exception:  # noqa: BLE001 - the list must open; the page of the variant says that the note is missing
+        logger.exception("the notes about a second fault could not be calculated")
+        second_fault = {}
+    signed = signed_before(db, analysis, set(criteria))
     before = set_aside_before(db, analysis, state["can_set_aside"])
     destroying = protein_destroying(db, analysis_id, state["can_set_aside"], fields)
     case = db.get(Case, analysis.case_id)
@@ -150,14 +160,6 @@ def awaiting_decision(db, analysis_id: UUID, *, limit: int = 50) -> dict:
     def described(vid):
         return described_variant(variants[vid], fields.get(vid, {}))
 
-    from backend.app.review.second_fault import second_fault_notes
-
-    try:
-        with db.begin_nested():
-            second_fault = second_fault_notes(db, analysis, harmful={v for v, why in state["needs_own_decision"].items() if why in {"CLINVAR", "CRITERIA"}})
-    except Exception:  # noqa: BLE001 - the list must open; the page of the variant says that the note is missing
-        logger.exception("the notes about a second fault could not be calculated")
-        second_fault = {}
     return {
         "total": len(ranked),
         "items": [{**described(vid), "suggested_class": suggestion, "known_in_clinvar": state["needs_own_decision"].get(vid) == "CLINVAR", "no_result_in_patient": str((calls.get(vid) or {}).get("zygosity") or "").upper() == "NO_CALL", "earlier": _latest_per_case(earlier.get(str(vid), {}).get("lab_prior_classifications") or []), "can_set_aside": vid in state["can_set_aside"], "closes_alone": state["needs_own_decision"].get(vid) == "CLINVAR", "set_aside_before": before.get(vid), "second_fault": second_fault.get(vid, []),

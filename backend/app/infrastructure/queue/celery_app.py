@@ -1435,7 +1435,10 @@ if Celery is not None:
         from backend.app.infrastructure.db.session import SessionLocal
         from backend.app.platform.license_online import check_online
 
+        from backend.app.platform.license_limits import keep_marks
+
         with SessionLocal() as db:
+            keep_marks(db)
             contact = check_online(db, always=True)
             return {"asked": contact is not None, "canceled": bool(contact and contact.canceled_at)}
 

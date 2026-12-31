@@ -2016,8 +2016,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
             raise RuntimeError(f"Analysis not found: {analysis_id}")
 
         from backend.app.platform.license import require_license_for_work
+        from backend.app.platform.license_limits import require_room_for_work
 
         require_license_for_work("germline-variant-interpretation", analysis.created_at)
+        require_room_for_work(db, analysis)
 
         case = db.get(Case, analysis.case_id)
         if case is None:
