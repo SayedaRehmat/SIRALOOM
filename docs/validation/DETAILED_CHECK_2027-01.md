@@ -57,7 +57,12 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 
 ## Group 5: everything else
 
-Not checked in this round: users and rights, settings, storage, archive, installation, update, license, hospital connection.
+| Step | Compared with | Result | State |
+|---|---|---|---|
+| Sign-in, roles, one laboratory cannot see another | code of `auth/` read; a second laboratory with four of its roles asked all 96 reading addresses with the numbers of the first one, three roles tried 86 writing addresses; nobody signed in tried all 220 | nothing of the first laboratory was shown or changed; without sign-in only the version and health pages answer. The ClinGen rule sets belong to the installation: two laboratories on one installation would share them, so each laboratory needs its own | checked in detail |
+| Starting and recovering analyses, storage, archive, settings, installation, update, license, hospital connection, screens | not read in this round | older tests only | not checked |
+
+How much was read: about one million of the 4.3 million characters of the server code, chosen by what decides a patient's result first.
 
 ## What this does not prove
 
