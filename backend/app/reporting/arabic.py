@@ -95,6 +95,8 @@ TEXTS = {
     "Allele balance contamination screen": "فحص التلوث من توازن الأليلات",
     "Final report": "التقرير النهائي", "Test scope and limitations": "نطاق الفحص والقيود", "Collected:": "تاريخ أخذ العينة:", "Received:": "تاريخ استلام العينة:", "Variant details": "تفاصيل المتغير",
     "Genomic position": "الموقع الجينومي", "Transcript": "النسخة", "DNA change": "التغير في DNA", "Protein change": "التغير في البروتين",
+    "Found by the software, not used for this classification:": "وجدها البرنامج ولم تُستخدم في هذا التصنيف:",
+    "Accepted, not counted for this classification:": "مقبولة ولم تُحتسب في هذا التصنيف:",
     "Evaluated and not met:": "قُيّمت ولم تُستوفَ:", "Not evaluated:": "لم تُقيَّم:", "Data sources:": "مصادر البيانات:", "Not used in this analysis:": "لم تُستخدم في هذا التحليل:", "Sample quality:": "جودة العينة:", "Analysis": "التحليل",
     "Secondary finding": "نتيجة ثانوية", "Secondary findings": "النتائج الثانوية",
     "Small variants (SNV and indel) in the laboratory's variant file were annotated, filtered and reviewed, and classified with the ACMG/AMP criteria.":

@@ -995,6 +995,9 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         contextual_evidence = [e for e in _evidence_summary(db, analysis.id, variant.id) if e.get("type") in {"PHENOTYPE", "GENE_DISEASE", "LITERATURE"}]
         sample_call = sample_calls.get(variant.id)
         segregation_rows = list(db.scalars(select(SegregationObservation).where(SegregationObservation.analysis_id == analysis.id, SegregationObservation.variant_id == variant.id).order_by(SegregationObservation.created_at)))
+        # The patient first, then the relatives by name: the order of storing differed from finding to finding.
+        segregation_rows.sort(key=lambda o: ((m := pedigree_member_by_id.get(o.pedigree_member_id)) is None, not (m and m.is_proband),
+                                             str(m.member_identifier) if m else ""))
         inheritance_rows = list(db.scalars(select(InheritanceAssessment).where(InheritanceAssessment.analysis_id == analysis.id, InheritanceAssessment.variant_id == variant.id).order_by(InheritanceAssessment.created_at.desc())))
         confirmation = db.scalar(select(ConfirmationRecord).where(ConfirmationRecord.analysis_id == analysis.id, ConfirmationRecord.variant_id == variant.id).order_by(ConfirmationRecord.version.desc()))
         followups = list(db.scalars(select(FollowUpPlan).where(FollowUpPlan.analysis_id == analysis.id, FollowUpPlan.variant_id == variant.id).order_by(FollowUpPlan.created_at.desc())))
@@ -1733,12 +1736,17 @@ def _applied_criteria(criteria: list[dict], applied_ids: set[str]) -> tuple[str,
     counted = applied_ids
     if not applied_ids:       # the reviewer chose the class: the criteria that the reviewer accepted are the ones to explain
         applied_ids = {str(c.get("criterion") or "").upper() for c in criteria if str(c.get("state") or "").upper() in {"ACCEPTED", "MODIFIED"}}
-    codes: dict[str, list[str]] = {"Evaluated and not met:": [], "Not evaluated:": []}
+    # A criterion that the software found and nobody used (the reviewer chose the class) is not "not met": PVS1 of a clear
+    # loss of function stood among the criteria that were not met.
+    unused = {"PROPOSED": "Found by the software, not used for this classification:",
+              "ACCEPTED": "Accepted, not counted for this classification:", "MODIFIED": "Accepted, not counted for this classification:"}
+    codes: dict[str, list[str]] = {**{name: [] for name in unused.values()}, "Evaluated and not met:": [], "Not evaluated:": []}
     for item in criteria:
         code = str(item.get("criterion") or "").upper()
         if code and code not in applied_ids:
-            open_one = str(item.get("state") or "").upper() in {"REQUIRES_REVIEW", "INSUFFICIENT_EVIDENCE", ""}
-            codes["Not evaluated:" if open_one else "Evaluated and not met:"].append(code)
+            state = str(item.get("state") or "").upper()
+            open_one = state in {"REQUIRES_REVIEW", "INSUFFICIENT_EVIDENCE", ""}
+            codes[unused.get(state) or ("Not evaluated:" if open_one else "Evaluated and not met:")].append(code)
     rows = "".join(_criterion_row(c, counted) for c in criteria if str(c.get("criterion") or "").upper() in applied_ids)
     return rows, "".join(f"<p class='small'><strong>{name}</strong> <span>{html.escape(', '.join(listed))}</span></p>" for name, listed in codes.items() if listed)
 
