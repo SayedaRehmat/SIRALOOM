@@ -98,7 +98,7 @@ main.auth-page a, main.auth-page .text-button { color: var(--sl-lilac-700) !impo
 .price-card h3 { margin: 0; }
 .price-aud { color: var(--sl-muted); font-size: 14px; margin: 0; min-height: 40px; }
 .price-amount { margin: 8px 0 0; font-size: 15px; color: var(--sl-muted); }
-.price-amount strong { font: 500 32px/1 var(--sl-display); color: var(--sl-ink); letter-spacing: -0.01em; }
+.price-amount strong { font: 500 32px/1 var(--sl-font); color: var(--sl-ink); letter-spacing: -0.01em; }
 .price-annual { margin: 0; font-size: 13px; color: var(--sl-muted); }
 .price-limits, .price-features { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; font-size: 14px; color: var(--sl-text); }
 .price-limits { padding: 14px 0; border-block: 1px solid var(--sl-line); font-weight: 500; color: var(--sl-ink); }
@@ -238,7 +238,7 @@ html[dir="rtl"] .ev-table td.start { text-align: right; }
 .site .ev-table td { white-space: normal; }
 @media (max-width: 640px) { .site .ev-table, .site .ev-table table { min-width: 0; max-width: 100%; } .sl-legal { flex-direction: column; gap: 8px; } }
 /* The name in the head and the foot of the website: larger and stronger than inside the program */
-.site .wordmark { font-weight: 640; letter-spacing: .16em; }
+.site .wordmark { letter-spacing: .13em; }
 .sl-footer { background: var(--sl-lilac-800); border-top: 0; margin-top: 72px; padding: 72px 0 36px; }
 .sl-footer h4 { color: #FFFFFF; }
 .sl-footer p, .sl-footer a { color: #EADFD6; }
@@ -248,7 +248,7 @@ html[dir="rtl"] .ev-table td.start { text-align: right; }
 .section-last .band h2 { color: var(--sl-ink); }
 .section-last .band .band-body { color: var(--sl-text); }
 .section-last .band .btn-primary { background: var(--sl-lilac-800); color: #fff !important; }
-@media (max-width: 640px) { .sl-header .wordmark { font-size: 22px !important; } }
+@media (max-width: 640px) { .sl-header .wordmark { font-size: 27px !important; } }
 .abilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; }
 .abilities > div { border-top: 2px solid var(--sl-lilac-400); padding-top: 18px; }
 .abilities h3 { margin-bottom: 8px; }
@@ -290,3 +290,7 @@ html[lang="ar"] .numbers dt { letter-spacing: 0; }
 .show-wide article:nth-child(even) { grid-template-columns: 3fr 2fr; }
 @media (max-width: 900px) { .show-wide article:nth-child(even) { grid-template-columns: 1fr; } }
 .secure + .section-last { padding-top: 88px; }
+.hero3 { padding-top: 72px; }
+.hero3 .woven-wordmark { margin: 0 auto 52px; }
+@media (max-width: 560px) { .hero3 { padding-top: 32px; } .hero3 .woven-wordmark { margin-bottom: 12px; } }
+main.auth-page .auth-brand { text-align: center; }

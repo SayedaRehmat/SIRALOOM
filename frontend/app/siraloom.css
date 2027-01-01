@@ -1,6 +1,6 @@
 /* SIRALOOM component layer: loaded last, built only on tokens.css. */
 .brand { display: inline-flex !important; align-items: center !important; text-decoration: none; gap: 0 !important; }
-.wordmark { font-family: var(--sl-display); font-stretch: 125%; font-weight: 420; letter-spacing: .24em; line-height: 1; white-space: nowrap; }
+.wordmark { font-family: var(--sl-display); font-weight: 400; -webkit-text-stroke: .024em currentColor; letter-spacing: .16em; line-height: 1; white-space: nowrap; }
 .woven-wordmark { display: block; margin: 0 auto; }
 .language-switcher { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--sl-line); border-radius: 999px; background: var(--sl-surface); }
 .language-switcher button { border: 0; background: transparent; color: var(--sl-muted); font: 500 12px/1 var(--sl-font); padding: 6px 12px; border-radius: 999px; cursor: pointer; }

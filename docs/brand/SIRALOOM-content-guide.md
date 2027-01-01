@@ -6,10 +6,10 @@ SIRALOOM is the genomic laboratory platform that brings separate tools, data, ev
 **SIRALOOM Germline** is its first application: germline SNV and indel interpretation from VCF to signed report and reanalysis.
 
 ## Identity
-- **Wordmark:** SIRALOOM in wide, light capitals (Archivo Expanded, weight 420, tracking 0.24em). Rose clay on light, travertine on dark.
+- **Wordmark:** SIRALOOM in capitals of the font Forum (SIL Open Font License), slightly strengthened; woven where the name is large. Rose clay on light, travertine on dark.
 - **Woven wordmark:** the same letters cut from cloth whose strips pass over and under fine threads, dyed in a zigzag of the palette. Used large (homepage, sign-in, documents); never below 240 px wide.
 - **Palette — Clay and Travertine:** rose clay #A9706B (buttons use the deeper #94605A for contrast), blush #E6C3B7, travertine #ECE6DC, taupe #B9A89C, walnut #6E4B36, ink #3E2A20, canvas #F5F0EA.
-- **Type:** Inter for interface text; IBM Plex Sans Arabic for Arabic; Archivo Expanded only for the wordmark and large display lines.
+- **Type:** Inter for interface text; IBM Plex Sans Arabic for Arabic; Forum only for the wordmark.
 
 ## Who reads it
 Laboratory directors and clinical scientists (they need method, standards, traceability), bioinformaticians and IT (deployment, integration, data control), and purchasing (scope, support). One page serves all three: the claim first, the method second, the specification third.
