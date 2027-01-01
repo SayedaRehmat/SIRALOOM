@@ -479,6 +479,11 @@ def queue_result(db: Session, report) -> Any | None:
     control_id = f"SLR{str(report.id).replace('-', '')[:20].upper()}"
     if _existing_message(db, case.organization_id, "OUTBOUND", control_id) is not None:
         return None
+    # An earlier result that still waits for the connection would arrive after this one and take its place at the hospital.
+    for waiting in db.scalars(select(IntegrationMessage).where(
+            IntegrationMessage.direction == "OUTBOUND", IntegrationMessage.case_id == case.id,
+            IntegrationMessage.status.in_(("PENDING", "FAILED"))).with_for_update()):
+        waiting.status, waiting.next_attempt_at, waiting.updated_at = "SUPERSEDED", None, _now()
     content = report.content_json or {}
     pdf = _signed_pdf_bytes(db, report) if delivery.get("include_pdf", True) else None
     if delivery.get("format") == "FHIR_BUNDLE":
@@ -511,7 +516,8 @@ def _signed_pdf_bytes(db: Session, report) -> bytes | None:
         return None
     try:
         store = artifact_store_for_organization(db, organization_id=case.organization_id)
-        return store.read_bytes(artifact.storage_uri)
+        data = store.read_bytes(artifact.storage_uri)
+        return data if hashlib.sha256(data).hexdigest() == report.signed_sha256 else None
     except Exception:  # the PDF is optional in the message; the report reference is always sent
         return None
 

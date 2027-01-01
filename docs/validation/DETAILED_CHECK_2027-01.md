@@ -59,17 +59,22 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | A new ClinVar release | own comparison of the two releases | 2 of 2 changed variants named | not checked: ClinVar only, not the other sources |
 | What a revised report says | code read | fault N426 corrected | checked in detail |
 | Result line, secondary findings, coverage list, Arabic words | code read completely | faults N436 and N437 corrected | checked in detail |
-| Message to the hospital (FHIR, HL7) | code read; every LOINC code asked at HL7's own terminology server | faults N436 and N437 corrected. No real hospital system was there | checked in detail |
-| Sign-out | code read: every class, criterion, evidence and source is compared again and a change stops it | older tests only | not checked |
+| Message to the hospital (FHIR, HL7) | code read; every LOINC code asked at HL7's own terminology server | faults N436, N437 and N440 corrected. No real hospital system was there | checked in detail |
+| Signed report | code read; one bit of the PDF changed, the PDF removed, a class changed in the database | the first two were refused; the third was not noticed (N439), corrected | checked in detail |
 
 ## Group 5: everything else
 
 | Step | Compared with | Result | State |
 |---|---|---|---|
 | Sign-in, roles, one laboratory cannot see another | code of `auth/` read; a second laboratory with four of its roles asked all 96 reading addresses with the numbers of the first one, three roles tried 86 writing addresses; nobody signed in tried all 220 | nothing of the first laboratory was shown or changed; without sign-in only the version and health pages answer. The ClinGen rule sets belong to the installation: two laboratories on one installation would share them, so each laboratory needs its own | checked in detail |
-| Starting and recovering analyses, storage, archive, settings, installation, update, license, hospital connection, screens | not read in this round | older tests only | not checked |
+| An analysis whose program is killed in the middle | the same file three times, twice with the worker killed during annotation | went on by itself after the waiting time; annotation, frequencies, family genotypes, evidence and criteria equal to the undisturbed run | checked in detail |
+| Archiving an old analysis | code read; 38 pages of a signed analysis before and after | 34 equal; the list of all variants says that it is archived; 18,603 of 18,767 annotation rows removed | checked in detail |
+| Erasing a patient | code read; one practice patient, then the whole database searched | rows and files gone, wrong number and wrong password refused; the number of the erased case still stood in reports of other patients (N441), corrected for new reports | checked in detail |
+| License file: signature, dates, server, module | 14 altered or wrong licenses | all refused | checked in detail |
+| License: moved server, clock, online check | code read | older tests only | not checked |
+| Storage, settings, installation, update, screens, rest of the workflow code | not read in this round | older tests only | not checked |
 
-How much was read: about one million of the 4.3 million characters of the server code, chosen by what decides a patient's result first.
+How much was read: about 1.3 million of the 4.3 million characters of the server code, chosen by what decides a patient's result first.
 
 ## What this does not prove
 

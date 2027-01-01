@@ -282,3 +282,23 @@ def test_an_hl7_message_with_nul_characters_is_refused(db):
     credential, _ = _credential(db)
     ack, code = service.receive_hl7_bytes(db, credential=credential, data=OML.encode("utf-16"))
     assert code == "AR"
+
+
+def test_an_earlier_result_never_arrives_after_its_correction(db):
+    """The line was down when the first report was signed; its repeat would replace the corrected result at the hospital (N440)."""
+    first = _signed_report(db)
+    waiting = service.queue_result(db, first)
+    db.commit()
+    corrected = SimpleNamespace(**{**vars(first), "id": uuid4(), "supersedes_report_id": first.id})
+    newest = service.queue_result(db, corrected)
+    db.commit()
+    sent = []
+
+    def sender(url, payload, content_type):
+        sent.append(hl7v2.parse(payload).control_id)
+        return 200, hl7v2.acknowledgement(hl7v2.parse(payload), code="AA", control_id="X")
+
+    service.deliver_pending(db, now=datetime.now(UTC) + timedelta(days=2), https_sender=sender)
+    assert sent == [newest.control_id] and db.get(IntegrationMessage, waiting.id).status == "SUPERSEDED"
+    with pytest.raises(ValueError):
+        service.retry_message(db, waiting)

@@ -436,6 +436,13 @@ def final_report_eligibility(
     return not errors, errors
 
 
+def _without_other_patients(snapshot: list | None) -> list | None:
+    """The check for exchanged samples keeps the cases it compared with, and genotypes. They stay on the Quality page: a report of
+    one patient must not hold the number of another one (it also stayed there after that patient was erased)."""
+    return None if snapshot is None else [
+        {**row, "metadata": {k: v for k, v in (row.get("metadata") or {}).items() if k not in {"matches", "fingerprint"}}} for row in snapshot]
+
+
 def technical_quality_snapshot(db: Session, analysis_id: UUID) -> dict[str, Any] | None:
     assessment = db.scalar(
         select(QCAssessment)
@@ -453,7 +460,7 @@ def technical_quality_snapshot(db: Session, analysis_id: UUID) -> dict[str, Any]
         "profile_version": assessment.profile_version,
         "metrics": assessment.metrics_json or {},
         "evaluated_rules": assessment.evaluated_rules or [],
-        "observation_snapshot": assessment.observation_snapshot,
+        "observation_snapshot": _without_other_patients(assessment.observation_snapshot),
         "reviewed_by": assessment.reviewed_by,
         "reviewed_at": datetime_snapshot(assessment.reviewed_at),
     }
