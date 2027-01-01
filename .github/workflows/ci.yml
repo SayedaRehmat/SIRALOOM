@@ -264,6 +264,9 @@ jobs:
           helm template demo deploy/helm/siraloom --set identity.provider=oidc --set identity.oidc.issuer=https://sso.example.invalid/realms/lab --set identity.oidc.clientId=siraloom --set database.bundled=false --set database.externalUrl=postgresql+psycopg://u:p@db:5432/siraloom > /tmp/siraloom-helm-oidc.yaml
           grep -q "kind: Ingress" /tmp/siraloom-helm.yaml
           ! grep -q "siraloom-postgres" /tmp/siraloom-helm-oidc.yaml
+          ! grep -q "u:p@db" /tmp/siraloom-helm-oidc.yaml                       # the address of the database only in a Secret
+          grep -A12 "kind: ConfigMap" /tmp/siraloom-helm.yaml | grep -q "resource-policy: keep"   # the installation number stays
+          helm template demo deploy/helm/siraloom --set image.postgres=own.example/pg:16 --set image.redis=own.example/redis:7 | grep -c "image: own.example/" | grep -qx 2
       - name: Build runtime-configured web image (no build-time identity secrets)
         run: docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_SIRALOOM_DEPLOYMENT_MODE=lab -t siraloom-web:ci .
 

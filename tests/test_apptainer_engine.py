@@ -98,3 +98,28 @@ def test_missing_image_is_named(site):
     (app / "images/sif/redis_7-alpine.sif").unlink()
     result = run("start")
     assert result.returncode != 0 and "redis:7-alpine" in result.stderr
+
+
+def test_the_supervisor_revives_what_died_and_leaves_what_was_stopped(site):
+    """N448: under `supervise`, stop, restore and upgrade were undone within ten seconds."""
+    app, data, _, run = site
+    engine = ["bash", str(app / "apptainer-engine")]
+    env = {**os.environ, "PATH": f"{app.parent / 'bin'}:{os.environ['PATH']}", "FAKE_LOG": str(app.parent / "calls"), "SIRALOOM_STOP_SECONDS": "1"}
+
+    def revive():
+        return subprocess.run([*engine, "revive"], capture_output=True, text=True, env=env, timeout=60)
+
+    assert run("start").returncode == 0
+    os.killpg(int((data / "run" / "worker.pid").read_text().split()[0]), 9)
+    time.sleep(0.3)
+    assert "worker stopped; starting it again" in revive().stdout
+    assert "worker running" in run("status").stdout
+    assert subprocess.run([*engine, "stop", "api", "worker"], env=env, timeout=60, capture_output=True).returncode == 0
+    assert revive().returncode == 0
+    status = run("status").stdout
+    assert "api stopped" in status and "worker stopped" in status and "beat running" in status
+    (data / "run" / "version").write_text("2\n")  # an upgrade runs the services of another version
+    os.killpg(int((data / "run" / "beat.pid").read_text().split()[0]), 9)
+    time.sleep(0.3)
+    assert revive().returncode == 3
+    assert "beat stopped" in run("status").stdout

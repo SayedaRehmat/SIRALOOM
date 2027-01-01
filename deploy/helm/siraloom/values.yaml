@@ -6,6 +6,8 @@ image:
   tag: "1.0.0-rc1"
   pullPolicy: IfNotPresent
   workerVariant: ""             # "-vep115" | "-vep114" | "-vep113" | "-vep112" for older Ensembl releases
+  postgres: postgres:16-alpine  # the bundled database and queue: name them in your own registry when the cluster has no
+  redis: redis:7-alpine         # internet access, for example registry.hospital.example/postgres:16-alpine (both are in the image bundle)
 imagePullSecrets: []
 
 ingress:
@@ -32,12 +34,15 @@ policy:
   archiveAfterDays: 0           # finished analyses are archived after this many days; 0 = only by hand
 
 # Secrets: provide an existing Secret (recommended, managed by your secret store) with keys
-# POSTGRES_PASSWORD, REDIS_PASSWORD, LOCAL_AUTH_SECRET; otherwise random values are generated once.
+# POSTGRES_PASSWORD, REDIS_PASSWORD (letters and digits only), LOCAL_AUTH_SECRET; otherwise random values are generated once.
+# Tools that only render the chart, such as Argo CD, would generate new ones each time: with them, set existingSecret,
+# licensing.installationId and licensing.machineCode.
 existingSecret: ""
 
 database:
   bundled: true                 # false = use the hospital's managed PostgreSQL 15+
-  externalUrl: ""               # postgresql+psycopg://user:pass@host:5432/siraloom (when bundled=false)
+  externalUrl: ""               # postgresql+psycopg://user:pass@host:5432/siraloom (when bundled=false; kept in a Secret)
+                                # or leave it empty and put it in existingSecret, key DATABASE_URL
   storageSize: 50Gi             # a whole genome needs about 45 GB until it is archived: use 500Gi+ for genomes
   storageClass: ""
   memoryGb: 4                   # memory the bundled database may use; 8 to 32 for whole genomes

@@ -79,10 +79,12 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | Backup and restore | code read; restore on a new server, damaged, newer and older backups with a stand-in for Docker | fault N445 corrected | checked in detail |
 | All menu pages and case tabs, director, English and Arabic | looked at | no text out of its box, no error | checked in detail |
 | Every button, other roles, phone | not done in this round | older tests only | not checked |
-| Installation and upgrade | code read; GitHub installs the package at every change | not tried by hand in this round | not checked |
-| Kubernetes, Apptainer, rest of the workflow code | not read in this round | older tests only | not checked |
+| Installation, backup, restore, upgrade with Docker | code read; done by hand with real Docker, PostgreSQL, Redis and web server, with small stand-ins for SIRALOOM's own programs; 13 wrong answers, a killed service, lost data | fault N452 corrected. GitHub installs the real package at every release | checked in detail |
+| The same with Apptainer | code read; done by hand with real Apptainer and the same stand-ins, also a worker at another address and killed services | fault N448 corrected | checked in detail |
+| Kubernetes chart | every line read; installed, upgraded, removed and installed again at a real Kubernetes API server, which starts no containers; eleven kinds of settings | faults N449 to N451 corrected. GitHub starts the real package on a small cluster at every release | checked in detail |
+| The program that runs the steps of an analysis (workflow) | code read completely; nine difficult files, among them no variant carried, only large changes, a wrong reference base, unknown genotypes; the gnomAD index removed before and during an analysis | the wrong file and the missing index were refused; faults N446 and N447 corrected | checked in detail |
 
-How much was read: about 1.5 million of the 4.3 million characters of the server code, chosen by what decides a patient's result first.
+How much was read: about 1.9 million of the 4.3 million characters of the server code, chosen by what decides a patient's result first.
 
 ## What this does not prove
 

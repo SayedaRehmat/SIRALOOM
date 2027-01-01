@@ -308,3 +308,22 @@ def test_the_machine_code_is_written_and_a_command_without_root_does_not_change_
     (tmp_path / "id").write_text("another computer\n")
     again()
     assert code.read_text().strip() != first and code.read_text().strip().endswith("-0")
+
+
+@pytest.mark.parametrize("name,value,words", [
+    ("INSTALL_DATA_DIR", "data", "whole path"), ("INSTALL_DATA_DIR", "/srv/my data", "without spaces"),
+    ("INSTALL_SITE_ADDRESS", "lab.example:8443", "INSTALL_HTTPS_PORT"), ("INSTALL_SITE_ADDRESS", "a b", "only the name"),
+    ("INSTALL_TLS", "cert.pem key.pem", "put both files in"), ("INSTALL_TLS", "/etc/siraloom/tls/a.pem /etc/siraloom/tls/b.pem", "is not there"),
+    ("INSTALL_AUTH_PROVIDER", "ldap", "local or oidc"), ("INSTALL_HTTPS_PORT", "abc", "not a port")])
+def test_an_answer_that_cannot_work_is_refused_before_anything_is_written(tmp_path, name, value, words):
+    """N452: these were accepted; the installation was written and then did not start, or had an address nobody can open."""
+    result, env_file = _install(tmp_path, tmp_path / "data", SIRALOOM_NONINTERACTIVE="1", **{name: value})
+    assert result.returncode != 0 and not env_file.exists()
+    assert words in result.stderr and name in result.stderr
+
+
+def test_an_address_copied_from_the_browser_is_used_as_a_name(tmp_path):
+    _, env_file = _install(tmp_path, tmp_path / "data", "https://Lab.Example/", INSTALL_AUTH_PROVIDER="OIDC",
+                           INSTALL_OIDC_ISSUER="https://sso.example/realms/x")
+    text = env_file.read_text()
+    assert "PUBLIC_BASE_URL=https://lab.example\n" in text and "AUTH_PROVIDER=oidc" in text

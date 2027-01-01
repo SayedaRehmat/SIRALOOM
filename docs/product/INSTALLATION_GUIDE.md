@@ -252,8 +252,8 @@ helm install siraloom ./helm/siraloom -n siraloom --create-namespace \
 | Setting | Meaning |
 |---|---|
 | `identity.provider=oidc` with `identity.oidc.issuer` and `identity.oidc.clientId` | Sign in through the hospital's identity provider. |
-| `database.bundled=false` with `database.externalUrl` | Use the hospital's managed PostgreSQL. |
-| `existingSecret` | Use secrets from your own secret store instead of chart-generated ones. |
+| `database.bundled=false` with `database.externalUrl` | Use the hospital's managed PostgreSQL. The address, with its password, is kept in a Secret; or leave it empty and put it in `existingSecret` under the key `DATABASE_URL`. |
+| `existingSecret` | Use secrets from your own secret store instead of chart-generated ones. Passwords of the database and the queue: letters and digits only. |
 | `image.workerVariant=-vep112` (or `-vep113`, `-vep114`, `-vep115`) | Laboratories on an older Ensembl release. |
 | `worker.replicas` | Scale analysis capacity. |
 | `licensing.existingLicenseSecret` | Mount the activated license. |
@@ -265,7 +265,8 @@ helm install siraloom ./helm/siraloom -n siraloom --create-namespace \
 An upgrade is `helm upgrade` with the chart of the new package. The installation number and all data are kept, the
 database is migrated once, and a changed setting restarts the services that use it.
 
-Without internet access, load `images/siraloom-images-<version>.tar.gz` into your own registry and set `image.registry`.
+Without internet access, load `images/siraloom-images-<version>.tar.gz` into your own registry and set `image.registry`,
+`image.postgres` and `image.redis` (the database and the queue are in the same file).
 
 Shared data and reference volumes must support ReadWriteMany: NFS, CephFS, Azure Files or EFS. The root folder of the data
 volume must be writable for the user with number 10001 (on NFS: `chown 10001:10001` on the server); if it is not, the pods
@@ -274,7 +275,7 @@ say so in the log of the container `folders`.
 The license belongs to one cluster and its database. `kubectl exec deploy/<release>-siraloom-api -- siraloom license codes`, or the page
 Settings, About this installation, shows the whole machine code. Its first part (`SIRALOOM_MACHINE` in the ConfigMap) is a short fingerprint of
 the number that Kubernetes gave the cluster; nodes can be added or replaced without a new license. Tools that only render the chart,
-such as Argo CD, cannot read it: set `licensing.machineCode` there to the first twelve capital letters and digits of
+such as Argo CD, cannot read it. Set `existingSecret` and `licensing.installationId` with them too, because they would make new ones each time, and set `licensing.machineCode` there to the first twelve capital letters and digits of
 `printf 'siraloom %s' "$(kubectl get namespace kube-system -o jsonpath='{.metadata.uid}')" | sha256sum`, followed by `-0`.
 
 ## 10. Apptainer / Singularity installation (no Docker, no root)
@@ -307,6 +308,9 @@ Restart=on-failure
 [Install]
 WantedBy=default.target
 ```
+
+What you stop with `./siraloomctl stop` stays stopped until you start it. Before an upgrade, `systemctl --user stop siraloom`; afterwards
+write the new folder in the file, `systemctl --user daemon-reload` and start it again.
 
 **More computing power from a Slurm cluster (preview, not yet validated on a real cluster).** Put the data directory on
 storage that all nodes share, set `SIRALOOM_CLUSTER_ADDRESS=<private address of the main server>` in `.env`, restart, and
