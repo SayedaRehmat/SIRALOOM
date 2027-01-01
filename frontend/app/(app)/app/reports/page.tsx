@@ -185,7 +185,7 @@ export default function ReportsPage() {
     if (!artifactId) return;
     const token = await getAccessToken();
     const response = await fetch(`${API_BASE}/artifacts/${artifactId}/download`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    if (!response.ok) { setMessage(`Download failed: HTTP ${response.status}`); return; }
+    if (!response.ok) { setMessage(refusalText(null, response.status)); return; }
     const blob = await response.blob(); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = reportFileName(localStorage.getItem("siraloom.case_identifier"), version); a.click(); URL.revokeObjectURL(url);
   };
 
@@ -206,7 +206,7 @@ export default function ReportsPage() {
     try {
       const token = await getAccessToken();
       const response = await fetch(`${API_BASE}/clinvar-submission`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(refusalText(null, response.status));
       const body = await response.json();
       const url = URL.createObjectURL(new Blob([JSON.stringify(body.submission, null, 2)], { type: "application/json" }));
       const link = document.createElement("a"); link.href = url; link.download = "clinvar-submission.json"; link.click(); URL.revokeObjectURL(url);

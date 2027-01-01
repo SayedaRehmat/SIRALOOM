@@ -67,7 +67,9 @@ def test_every_fixed_text_of_the_report_has_arabic():
 
 
 def test_the_kind_of_specimen_is_arabic_beside_its_number():
-    assert "RG-S1 · دم" in arabic_page("<html><head></head><body><p>RG-S1 · Blood</p></body></html>")
+    for number in ("RG-S1", "SP--01-Child"):  # seen in a report: "Child--01-SP"
+        page = arabic_page(f"<html><head></head><body><p><strong>Specimen:</strong> {number} · Blood</p></body></html>")
+        assert f"> <bdi dir='ltr'>{number}</bdi> · دم<" in page
 
 
 def test_a_list_of_quality_values_is_translated_only_as_a_whole():

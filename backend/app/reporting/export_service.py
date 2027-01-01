@@ -106,6 +106,7 @@ def build_manifest(db: Session, case: Case) -> dict:
                 "size_bytes": a.size_bytes,
                 # The file itself was removed when the analysis was archived; its fingerprint stays in the record.
                 **({"removed_when_archived": (a.metadata_json or {})["archived_at"]} if (a.metadata_json or {}).get("archived_at") else {}),
+                **({"not_included": "an earlier history package of this case"} if a.artifact_type == "AUDIT_PACKAGE" else {}),
             }
             for a in artifacts
         ],
@@ -255,6 +256,8 @@ def build_case_export(db: Session, *, export: CaseExport, store) -> Artifact:
             for artifact in artifacts:
                 if (artifact.metadata_json or {}).get("archived_at"):
                     continue
+                if artifact.artifact_type == "AUDIT_PACKAGE":
+                    continue  # an earlier package of this case: a package in a package doubled the size each time
                 target = artifacts_root / f"{artifact.id}-{artifact.filename}"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 try:

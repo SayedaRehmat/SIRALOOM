@@ -9,6 +9,14 @@
    "الملف غير مكتمل: ينتهي في منتصفه (البايت {1}). انسخه مرة أخرى من جهاز التسلسل أو من برنامج استدعاء المتغيرات. (Truncated BGZF)"
   ],
   [
+   "^The laboratory's database does not answer at the moment. What was saved before is safe; what you just sent was not saved. Try again in a minute. If it stays so, tell your administrator$",
+   "قاعدة بيانات المختبر لا تستجيب الآن. ما حُفظ من قبل سليم، وما أرسلته الآن لم يُحفظ. حاول مرة أخرى بعد دقيقة، وإن استمر ذلك فأبلغ المسؤول عن النظام"
+  ],
+  [
+   "^The server had a fault with this request. What was saved before is safe. Try again in a minute. If it stays so, tell your administrator$",
+   "حدث خلل في الخادم عند هذا الطلب. ما حُفظ من قبل سليم. حاول مرة أخرى بعد دقيقة، وإن استمر ذلك فأبلغ المسؤول عن النظام"
+  ],
+  [
    "^Somebody else changed this while you were working. Nothing of yours was saved. Open the variant again and look at the new decision first$",
    "غيّر شخص آخر هذا أثناء عملك. لم يُحفظ شيء مما كتبته. افتح المتغير من جديد وانظر إلى القرار الجديد أولًا"
   ],

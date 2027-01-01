@@ -284,7 +284,7 @@ def translate(text: str) -> str:
 
 
 _ARABIC = re.compile(r"[\u0600-\u06ff]")
-_SIGNED = re.compile(r"(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d[\d./+\-]*\d|(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d")
+_SIGNED = re.compile(r"(?<![\w.:\-])(?:[+\-≥≤=]|&[lg]t;) ?\d[\d./+\-]*\d|(?<![\w.:\-])(?:[+\-≥≤=]|&[lg]t;) ?\d")
 _LATIN_GROUP = re.compile(r"\(([A-Za-z][^()\u0600-\u06ff]*[A-Za-z0-9])\)")
 # "GDF5 (91.2% ≥20x)" and "OMIM:605039" are read as one piece.
 _GENE_VALUE = re.compile(r"\b[A-Z][A-Za-z0-9-]* \(\d[^()\u0600-\u06ff]*\)|\b(?:OMIM|MONDO|HP|ORPHA):\d+")
@@ -292,7 +292,7 @@ _VERSION = re.compile(r"^(.+) \(version (.+)\)$")
 _NODE = re.compile(r">([^<]+)<")
 
 
-_SPECIMEN = re.compile(r"^(.+ · )(Whole blood|Blood|Saliva|Buccal|Tissue)$")
+_SPECIMEN = re.compile(r"^(.+) · (Whole blood|Blood|Saliva|Buccal|Tissue)$")
 
 
 def _list(text: str) -> str:
@@ -316,7 +316,10 @@ def arabic_page(page: str) -> str:
         raw = match[1]
         if not raw.strip():
             return match[0]
-        text = _SPECIMEN.sub(lambda m: m[1] + translate(m[2]), _list(html.unescape(raw)).strip())
+        specimen = _SPECIMEN.match(html.unescape(raw).strip())
+        if specimen:  # the number of the tube is one piece, whatever signs it has: SP--01-Child, not Child--01-SP
+            return f">{' ' if raw[0].isspace() else ''}<bdi dir='ltr'>{html.escape(specimen[1])}</bdi> · {html.escape(translate(specimen[2]))}<"
+        text = _list(html.unescape(raw)).strip()
         before, after = raw[: len(raw) - len(raw.lstrip())], raw[len(raw.rstrip()):]
         shown = html.escape(text.strip())
         if _ARABIC.search(shown):

@@ -1699,6 +1699,7 @@ export type TranslationKey =
   | "review.secondFault"
   | "review.nextTitle"
   | "review.nextPoints"
+  | "review.conditionOtherGene"
   | "review.twoClasses"
   | "review.nextAccept"
   | "review.nextParents"
@@ -3102,6 +3103,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.secondFault": "A second fault may be hidden",
     "review.nextTitle": "What would change the class",
     "review.nextPoints": "Points missing for “{c}”: {n} (points scale).",
+    "review.conditionOtherGene": "This condition is not among the ones recorded for {gene} ({known}). Check that it belongs to this gene: it is printed in the report and written into the ClinVar file.",
     "review.twoClasses": "The class is calculated with the combining rules of ACMG/AMP 2015: “{a}” now. The points scale gives “{b}” and is shown for comparison.",
     "review.nextAccept": "With {k} the class is “{c}”.",
     "review.nextParents": "Test the parents: if neither has the variant and both are confirmed, the class can be “{c}”.",
@@ -4407,7 +4409,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.origin": "Inherited from",
     "triage.inTrans": "In trans",
     "triage.mother": "Mother",
-    "triage.noCall": "rare variants of the family have no genotype for the patient. They are not listed as findings.",
+    "triage.noCall": "rare variants of the file have no genotype for the patient. They are not listed as findings.",
     "triage.father": "Father",
     "triage.origin.MATERNAL": "Mother",
     "triage.origin.PATERNAL": "Father",
@@ -5863,6 +5865,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.secondFault": "قد يكون هناك خلل ثانٍ مخفي",
     "review.nextTitle": "ما الذي قد يغير التصنيف",
     "review.nextPoints": "النقاط الناقصة للوصول إلى «{c}»: {n} (مقياس النقاط).",
+    "review.conditionOtherGene": "هذه الحالة ليست من الحالات المسجلة للجين {gene} ({known}). تحقق من أنها تخص هذا الجين: فهي تُطبع في التقرير وتُكتب في ملف ClinVar.",
     "review.twoClasses": "يُحسب التصنيف بقواعد الجمع في ACMG/AMP 2015: «{a}» الآن. ويعطي مقياس النقاط «{b}»، وهو معروض للمقارنة.",
     "review.nextAccept": "مع {k} يصبح التصنيف «{c}».",
     "review.nextParents": "افحص الوالدين: إذا لم يوجد المتغير لدى أي منهما وتأكدت أبوتهما، فقد يصبح التصنيف «{c}».",
@@ -7168,7 +7171,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.origin": "مصدر الوراثة",
     "triage.inTrans": "متقابل",
     "triage.mother": "الأم",
-    "triage.noCall": "متغيرات نادرة في العائلة ليس للمريض نمط جيني فيها، ولا تُعرض كنتائج.",
+    "triage.noCall": "متغيرات نادرة في الملف ليس للمريض نمط جيني فيها، ولا تُعرض كنتائج.",
     "triage.father": "الأب",
     "triage.origin.MATERNAL": "الأم",
     "triage.origin.PATERNAL": "الأب",
