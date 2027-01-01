@@ -5,10 +5,10 @@ import { SiteShell } from "../../../components/site-shell";
 import { useLanguage } from "../../../lib/i18n";
 
 const results = [
-  ["5 of 6", "cases with the right gene first, and one second", "حالات كان الجين الصحيح فيها في المرتبة الأولى، وفي حالة واحدة في الثانية"],
-  ["0 lost", "of 5.0 and 6.8 million variants in two genome files", "من 5.0 و6.8 مليون متغير في ملفي جينوم"],
-  ["18 minutes", "until an exome is ready for review, with six cases running at once", "حتى يصبح الإكسوم جاهزًا للمراجعة، مع تشغيل ست حالات معًا"],
-  ["2.5 hours", "until a whole genome is ready for review, alone on one server with 16 processors", "حتى يصبح الجينوم الكامل جاهزًا للمراجعة، وحده على خادم واحد به 16 معالجًا"],
+  ["5 of 6", "cases with the causal gene ranked first, and second in the sixth", "حالات كان الجين الصحيح فيها في المرتبة الأولى، وفي حالة واحدة في الثانية"],
+  ["0 lost", "of 11.8 million variants in two whole-genome files", "من 11.8 مليون متغير في ملفي جينوم كامل"],
+  ["18 minutes", "to an exome ready for review, with six cases running at once", "حتى يصبح الإكسوم جاهزًا للمراجعة، مع تشغيل ست حالات معًا"],
+  ["2.5 hours", "to a whole genome ready for review, on one server with 16 processors", "حتى يصبح الجينوم الكامل جاهزًا للمراجعة، وحده على خادم واحد به 16 معالجًا"],
 ];
 const arabicValue: Record<string, string> = { "5 of 6": "5 من 6", "0 lost": "لم يُفقد أي متغير", "18 minutes": "18 دقيقة", "2.5 hours": "ساعتان ونصف" };
 const files = [
@@ -26,9 +26,9 @@ export default function Demo() {
       <main>
         <section className="page-head"><div className="sl-wrap">
           <p className="kicker">SIRALOOM Germline</p>
-          <h1>{L("A family genome, from the VCF file to the signed report. Video, under two minutes.", "جينوم عائلة، من ملف VCF إلى التقرير الموقّع. فيديو في أقل من دقيقتين.")}</h1>
-          <p className="lede">{L("Public genomes of Genome in a Bottle, called with DRAGEN. The variants and findings of a published patient were placed into them. The video has no sound.",
-            "جينومات عامة من Genome in a Bottle، استُدعيت متغيراتها ببرنامج DRAGEN، ووُضعت فيها متغيرات مريض منشور وعلاماته. الفيديو بلا صوت، ونصوصه بالإنجليزية.")}</p>
+          <h1>{L("See a family genome go from VCF to signed report.", "شاهد جينوم عائلة من ملف VCF إلى التقرير الموقّع.")}</h1>
+          <p className="lede">{L("The complete workflow in under two minutes, on public Genome in a Bottle genomes that carry the variants of a published patient. With captions, without sound.",
+            "سير العمل الكامل في أقل من دقيقتين، على جينومات عامة من Genome in a Bottle تحمل متغيرات مريض منشور. مع نصوص بالإنجليزية ودون صوت.")}</p>
         </div></section>
         <section className="section"><div className="sl-wrap">
           <video controls playsInline preload="none" poster="/media/siraloom-demo.jpg" style={{ width: "100%", height: "auto", aspectRatio: "16 / 9", borderRadius: 8 }}
@@ -44,9 +44,9 @@ export default function Demo() {
           <ul className="body" style={{ marginTop: 12, paddingInlineStart: 20 }}>
             {files.map(([href, en, ar]) => <li key={href}><a href={href} target="_blank" rel="noopener" style={{ color: "#94605A", textDecoration: "underline" }}>{L(en, ar)}</a></li>)}
           </ul>
-          <p className="body" style={{ marginTop: 18 }}>{L("SIRALOOM proposes and explains; a qualified person decides and signs.",
+          <p className="body" style={{ marginTop: 18 }}>{L("SIRALOOM proposes and explains. Your geneticist decides and signs.",
             "يقترح SIRALOOM ويشرح، ويقرر شخص مؤهل ويوقّع.")}</p>
-          <div className="hero-actions" style={{ justifyContent: "flex-start" }}><Link className="btn btn-primary btn-lg" href="/contact">{L("Ask for a free pilot", "اطلب تجربة مجانية")}</Link></div>
+          <div className="hero-actions" style={{ justifyContent: "flex-start" }}><Link className="btn btn-primary btn-lg" href="/contact">{L("Request a pilot", "اطلب تجربة")}</Link></div>
         </div></section>
       </main>
     </SiteShell>

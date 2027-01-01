@@ -3,64 +3,66 @@
 import Link from "next/link";
 import { SiteShell } from "../../components/site-shell";
 import { Capabilities, PilotBand, Screen, useText } from "../../components/site-parts";
-import { WovenWordmark } from "../../components/brand";
-import { HEADLINE, HOW_MEASURED, type Text } from "../../lib/site-evidence";
+import { HEADLINE, HOW_MEASURED, ROLES, WORKS_WITH, type Text } from "../../lib/site-evidence";
 
-const WORK: Array<{ title: Text; text: Text; screen: [string, number, number]; alt: Text; wide?: boolean }> = [
-  { title: ["Nothing disappears from the file", "لا يختفي شيء من الملف"], wide: true, screen: ["records", 1096, 238],
-    text: ["Every record is interpreted, or listed with the reason why not. Files from DRAGEN, GATK and DeepVariant were tested.", "يُفسَّر كل سجل، أو يُدرج مع سبب عدم تفسيره. اختُبرت ملفات من DRAGEN وGATK وDeepVariant."],
-    alt: ["Table: 6,721,277 records in the file, 6,800,079 variants interpreted, the others listed by kind", "جدول: 6,721,277 سجلًا في الملف، و6,800,079 متغيرًا فُسّر، والباقي مدرج حسب النوع"] },
-  { title: ["Each criterion with its reason", "كل معيار مع سببه"], screen: ["points", 736, 318],
-    text: ["ACMG/AMP criteria are proposed from the evidence. The geneticist accepts, changes or rejects each one, and sees what would change the class.", "تُقترح معايير ACMG/AMP من الأدلة. يقبل أخصائي الوراثة كل معيار أو يغيّره أو يرفضه، ويرى ما الذي قد يغيّر التصنيف."],
+const WORK: Array<{ title: Text; text: Text; screen: [string, number, number]; alt: Text }> = [
+  { title: ["Classification you can defend", "تصنيف يمكنك الدفاع عنه"], screen: ["points", 736, 318],
+    text: ["Every ACMG/AMP criterion shows its evidence, strength and source. Your geneticist accepts, adjusts or rejects it, and sees what would change the class.", "يعرض كل معيار ACMG/AMP دليله وقوته ومصدره. ويقبله أخصائي الوراثة أو يعدّله أو يرفضه، ويرى ما الذي قد يغيّر التصنيف."],
     alt: ["ACMG/AMP evidence points: total 5; one point is missing for likely pathogenic", "نقاط أدلة ACMG/AMP: المجموع 5؛ تنقص نقطة واحدة لتصنيف مرجح الإمراض"] },
-  { title: ["New data finds old cases", "البيانات الجديدة تصل إلى الحالات القديمة"], screen: ["inbox", 1096, 366],
-    text: ["When ClinVar or another source changes, SIRALOOM compares the finished cases and names the variants that are different now.", "عندما يتغيّر ClinVar أو مصدر آخر، يقارن SIRALOOM الحالات المنتهية ويسمّي المتغيرات التي اختلفت."],
+  { title: ["Reports ready for the clinician", "تقارير جاهزة للطبيب"], screen: ["report", 910, 1287],
+    text: ["Findings, interpretation, methods and sources in one signed document, in English or Arabic, drafted from the decisions your geneticist made.", "النتائج والتفسير والطرق والمصادر في مستند واحد موقّع، بالإنجليزية أو العربية، يُصاغ من قرارات أخصائي الوراثة لديك."],
+    alt: ["First page of a signed report of a demonstration patient", "الصفحة الأولى من تقرير موقّع لمريض توضيحي"] },
+  { title: ["Cases that stay current", "حالات تبقى محدّثة"], screen: ["inbox", 1096, 366],
+    text: ["When ClinVar changes, SIRALOOM checks your finished cases and names the patients and variants that deserve a second look.", "عندما يتغيّر ClinVar، يفحص SIRALOOM حالاتك المنتهية ويسمّي المرضى والمتغيرات التي تستحق نظرة ثانية."],
     alt: ["Reanalysis inbox: a finished case with the variants that ClinVar now lists as disease-causing", "صندوق إعادة التحليل: حالة منتهية مع المتغيرات التي يدرجها ClinVar الآن كمسببة للمرض"] },
 ];
+
 export default function Home() {
   const { L, T } = useText();
   return (
     <SiteShell showLanguageSwitcher>
       <main>
-        <section className="hero2"><div className="sl-wrap">
-          <div className="hero2-text">
-            <p className="kicker">{L("The platform for genomic laboratories", "منصة المختبرات الجينومية")}</p>
-            <h1>{L("From VCF to signed report, on your own server.", "من ملف VCF إلى التقرير الموقّع، على خادمك.")}</h1>
-            <p className="lede">{L("The first application on SIRALOOM interprets inherited single nucleotide variants and small indels from panels, exomes, genomes and families. It shows the reason for every step, and your geneticist decides.",
-              "يفسّر التطبيق الأول على SIRALOOM المتغيرات الوراثية المفردة والإدخالات والحذوفات الصغيرة من اللوحات والإكسوم والجينوم والعائلات. ويعرض سبب كل خطوة، والقرار لأخصائي الوراثة لديك.")}</p>
-            <div className="hero-actions">
-              <Link className="btn btn-primary btn-lg" href="/contact">{L("Ask for a free pilot", "اطلب تجربة مجانية")}</Link>
-              <Link className="btn btn-quiet btn-lg" href="/evidence">{L("See the results", "شاهد النتائج")}</Link>
-            </div>
+        <section className="hero3"><div className="sl-wrap">
+          <h1>{L("Genomic interpretation your laboratory can stand behind.", "تفسير جينومي يقف مختبرك خلفه بثقة.")}</h1>
+          <p className="lede">{L("SIRALOOM takes panels, exomes, genomes and families from VCF to signed report, on your own infrastructure, with the evidence behind every classification.",
+            "ينقل SIRALOOM اللوحات والإكسوم والجينوم والعائلات من ملف VCF إلى التقرير الموقّع، على بنيتك التحتية، مع الأدلة وراء كل تصنيف.")}</p>
+          <div className="hero-actions">
+            <Link className="btn btn-light btn-lg" href="/contact">{L("Request a pilot", "اطلب تجربة")}</Link>
+            <Link className="btn btn-outline btn-lg" href="/demo">{L("Watch the video", "شاهد الفيديو")}</Link>
           </div>
-          <Screen eager name="triage" width={1062} height={302}
-            alt={L("Most likely diagnosis: CAD in first place, with the reasons, and one variant from each parent", "التشخيص الأرجح: جين CAD في المرتبة الأولى مع الأسباب، ومتغير من كل والد")}
-            caption={L("A real screen: a family genome with 6.8 million variants. The gene of the published patient is first, with the reasons. Public genomes of Genome in a Bottle; the variants of the patient were placed into them.",
-              "شاشة حقيقية: جينوم عائلة فيه 6.8 مليون متغير. جين المريض المنشور في المرتبة الأولى مع الأسباب. جينومات عامة من Genome in a Bottle وُضعت فيها متغيرات المريض.")} />
+          <Screen eager name="workspace" width={1130} height={700}
+            alt={L("The SIRALOOM case workspace: filters for inheritance, genes and frequency, and the most likely diagnosis with its reasons", "مساحة عمل الحالة في SIRALOOM: مرشحات الوراثة والجينات والتكرار، والتشخيص الأرجح مع أسبابه")} />
         </div></section>
 
-        <section className="proof" aria-label={L("Results", "النتائج")}><div className="sl-wrap">
+        <section className="works"><div className="sl-wrap">
+          <p>{L("Works with the callers, databases and standards your laboratory already uses", "يعمل مع أدوات الاستدعاء وقواعد البيانات والمعايير التي يستخدمها مختبرك")}</p>
+          <ul dir="ltr">{WORKS_WITH.map((name) => <li key={name}>{name}</li>)}</ul>
+        </div></section>
+
+        <section className="section numbers"><div className="sl-wrap">
+          <h2>{L("Accuracy measured against the sources you trust.", "دقة مقيسة مقابل المصادر التي تثق بها.")}</h2>
           <dl>{HEADLINE.map(({ value, text }) => <div key={text[0]}><dt>{T(value)}</dt><dd>{T(text)}</dd></div>)}</dl>
-          <p>{T(HOW_MEASURED)} <Link href="/evidence">{L("See all results", "شاهد كل النتائج")}</Link></p>
+          <p className="body">{T(HOW_MEASURED)} {L("Published patients: their variants in public reference genomes.", "المرضى المنشورون: متغيراتهم في جينومات مرجعية عامة.")} <Link className="text-link" href="/evidence">{L("See all results", "شاهد كل النتائج")}</Link></p>
         </div></section>
 
-        <section className="section"><div className="sl-wrap">
-          <div className="section-head"><h2>{L("A decision you can explain to anyone.", "قرار يمكنك شرحه لأي شخص.")}</h2>
-            <p className="body">{L("Interpretation is a long chain: a file, databases, rules, people. SIRALOOM keeps the whole chain in one place, so a question asked years later still has an answer.",
-              "التفسير سلسلة طويلة: ملف وقواعد بيانات وقواعد وأشخاص. يحفظ SIRALOOM السلسلة كاملة في مكان واحد، فيبقى للسؤال جواب حتى بعد سنوات.")}</p></div>
-          <div className="work">{WORK.map(({ title, text, screen, alt, wide }) => <article key={title[0]} className={wide ? "wide" : undefined}>
-            <div><h3>{T(title)}</h3><p className="body">{T(text)}</p></div>
-            <Screen name={screen[0]} width={screen[1]} height={screen[2]} alt={T(alt)} /></article>)}</div>
+        <section className="section"><div className="sl-wrap show show-wide">
+          {WORK.map(({ title, text, screen, alt }) => <article key={title[0]}>
+            <div><h2>{T(title)}</h2><p className="body">{T(text)}</p></div>
+            <Screen name={screen[0]} width={screen[1]} height={screen[2]} alt={T(alt)} /></article>)}
         </div></section>
 
         <Capabilities />
 
-        <section className="section platform-strip"><div className="sl-wrap">
-          <WovenWordmark width={980} height={96} />
-          <div className="section-head"><h2>{L("One platform. Germline is the first application.", "منصة واحدة. وGermline أول تطبيقاتها.")}</h2>
-            <div><p className="body">{L("The case record, the workflow engine, the reference data, the roles and the audit history belong to the platform. An application adds the science for one kind of analysis.",
-              "سجل الحالة ومحرك سير العمل والبيانات المرجعية والأدوار وسجل التدقيق جزء من المنصة. ويضيف كل تطبيق العلم اللازم لنوع واحد من التحليل.")}</p>
-              <Link className="btn btn-quiet" href="/services" style={{ marginTop: 20 }}>{L("How the platform is built", "كيف بُنيت المنصة")}</Link></div></div>
+        <section className="section"><div className="sl-wrap">
+          <div className="section-head"><h2>{L("Built for everyone who signs, runs or answers for a case.", "مصمم لكل من يوقّع الحالة أو يشغّلها أو يُسأل عنها.")}</h2></div>
+          <div className="reasons">{ROLES.map(({ title, text }) => <div key={title[0]}><h3>{T(title)}</h3><p className="body">{T(text)}</p></div>)}</div>
+        </div></section>
+
+        <section className="proof secure"><div className="sl-wrap">
+          <div><h2>{L("Patient data never leave your laboratory.", "بيانات المرضى لا تغادر مختبرك أبدًا.")}</h2>
+            <p>{L("SIRALOOM is installed on your servers with Docker, Kubernetes or Apptainer, with single sign-on, roles for every case and an audit trail that reveals tampering.",
+              "يُثبَّت SIRALOOM على خوادمك باستخدام Docker أو Kubernetes أو Apptainer، مع دخول موحد وأدوار لكل حالة وسجل تدقيق يكشف العبث.")}</p></div>
+          <Link className="btn btn-light btn-lg" href="/security">{L("Security and privacy", "الأمن والخصوصية")}</Link>
         </div></section>
         <PilotBand />
       </main>
