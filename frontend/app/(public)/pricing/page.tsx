@@ -113,8 +113,8 @@ export default function Pricing() {
   const copy = isArabic
     ? {
         eyebrow: "الأسعار",
-        title: "ترخيص برمجيات المختبر، دون تكلفة البنية التحتية",
-        lead: "توفر SIRALOOM منصة لإدارة سير العمل المخبري وتفسير المتغيرات الجينية، من إدارة المؤسسة والحالات إلى مراجعة الأدلة والتقارير والاعتماد وإعادة التحليل.",
+        title: "خطط تنمو مع مختبرك",
+        lead: "تشمل كل خطة البرنامج كاملًا. اختر حسب عدد المستخدمين والتحاليل.",
         monthly: "شهرياً",
         annual: "سنوياً",
         launch: "سعر الإطلاق. السعر العادي لاحقاً: {price} شهرياً",
@@ -124,49 +124,45 @@ export default function Pricing() {
         enterpriseBody: "ترخيص سنوي مخصص للمؤسسات متعددة المواقع، مع نطاق مستخدمين وحالات مخصص، ونشر محلي أو سحابة خاصة، وتكاملات ودعم وفق اتفاقية.",
         quote: "اطلب عرض سعر",
         contact: "تواصل مع المبيعات",
-        deployment: "بنيتك التحتية. بياناتك. سير عملك.",
+        deployment: "بنيتك التحتية وبرنامجنا، معًا.",
         customer: "يوفر المختبر ويدير",
-        customerItems: ["الخوادم والمعالج والذاكرة وموارد الحوسبة", "التخزين والنسخ الاحتياطي", "نظام التشغيل وبيئة الحاويات والشبكة", "المراجع الجينومية وقواعد البيانات والتراخيص الخارجية المطلوبة"],
+        customerItems: ["الخوادم والمعالج والذاكرة وموارد الحوسبة", "التخزين والنسخ الاحتياطي", "نظام التشغيل وبيئة الحاويات والشبكة", "استدعاء المتغيرات من القراءات الخام (FASTQ وBAM)", "تراخيص قواعد البيانات الخارجية عند الحاجة"],
         vendor: "توفر SIRALOOM",
         vendorItems: ["ترخيص البرنامج ومكونات سير العمل المدعومة", "إدارة المؤسسات والمستخدمين والصلاحيات والحالات", "استقبال VCF وتفسير المتغيرات وإدارة الأدلة", "المراجعة البشرية والتقارير والاعتماد وسجلات التدقيق", "إدارة إعادة التحليل والتحديثات والدعم حسب الخطة"],
         usage: "ما الذي يُحتسب تحليلاً؟",
         usageBody: "كل تحليل يبدأ يُحتسب تحليلاً واحداً، بما في ذلك التحليل الثاني أو إعادة التحليل للمريض نفسه. والحالة العائلية التي تُحلَّل معاً تُحتسب تحليلاً واحداً. ولا يُحتسب التحليل الذي فشل أو مُنع أو أُلغي. ومع الدفع السنوي تحصل على تحاليل السنة كلها دفعة واحدة.",
         addOn: "التحاليل الإضافية",
-        addOnBody: "10 دولارات لكل تحليل، في ملف رخصة جديد حتى تاريخ الانتهاء نفسه.",
+        addOnBody: "10 دولارات لكل تحليل، تُضاف إلى فترة الترخيص الحالية.",
         implementation: "خدمات التنفيذ الاختيارية",
         implementationBody: "مساعدة التثبيت القياسي تبدأ من $750. التثبيت المتقدم والتهيئة يبدأان من $1,500. تنفيذ المؤسسات ومتعددة المواقع حسب عرض سعر.",
-        exclusions: "غير مشمول في الاشتراك",
-        exclusionsBody: "لا تشمل الأسعار الحوسبة أو التخزين أو النسخ الاحتياطي أو الاستضافة أو تسلسل FASTQ واستدعاء المتغيرات من القراءات الخام أو تراخيص قواعد البيانات الخارجية. كما لا تشمل تفسيراً طبياً بشرياً أو اعتماداً تنظيمياً أو تحققاً سريرياً لم تحصل عليه المنصة.",
-        note: "الأسعار بالدولار الأمريكي. الضرائب، شروط الفوترة، حدود الملفات والأحجام المدعومة، والميزات المتاحة تخضع لاتفاقية الخطة وإصدار البرنامج المؤهل. لا تُعرض ميزة للبيع قبل إتاحتها واجتياز بوابة الإصدار ذات الصلة.",
+        note: "الأسعار بالدولار الأمريكي قبل الضرائب. وتسري اتفاقية الترخيص.",
         contactLine: "للاستفسارات وعروض المؤسسات: ",
       }
     : {
         eyebrow: "Pricing",
-        title: "Laboratory software licensing. Infrastructure not included.",
-        lead: "SIRALOOM is a laboratory genomic workflow and variant interpretation platform covering organization and access management, case processing, evidence review, reporting, sign-out, auditability and reanalysis.",
+        title: "Plans that grow with your laboratory.",
+        lead: "Every plan includes the complete software. Choose by the number of users and analyses.",
         monthly: "Monthly",
         annual: "Annual",
-        launch: "Launch price. Regular price later: {price} per month",
-        annualNote: "Licenses are available for 1 month, 3 months, 6 months or 1 year. A year costs the same as 10 months. Do you need other numbers? Ask for a custom plan with your own accounts, analyses and months.",
+        launch: "Launch price. {price} per month after the launch period",
+        annualNote: "Licenses are available for 1 month, 3 months, 6 months or 1 year. An annual license costs the same as 10 months. Custom plans are available for other numbers of users, analyses or months.",
         limits: "Plan limits",
         enterprise: "Enterprise and laboratory networks",
         enterpriseBody: "Custom annual licensing for multi-site organizations, with negotiated user and case allowances, on-premises or customer-managed private-cloud deployment, integrations and support agreements.",
         quote: "Request a quotation",
         contact: "Contact sales",
-        deployment: "Your infrastructure. Your data. Your genomic workflow.",
+        deployment: "Your infrastructure and our software, working together.",
         customer: "The laboratory provides and manages",
-        customerItems: ["Servers, CPU, memory and compute capacity", "Storage and backups", "Operating system, container runtime and network", "Reference genomes, databases and required third-party licenses"],
+        customerItems: ["Servers, CPU, memory and compute capacity", "Storage and backups", "Operating system, container runtime and network", "Variant calling from raw reads (FASTQ, BAM)", "Third-party database licenses, where required"],
         vendor: "SIRALOOM provides",
         vendorItems: ["Software license and supported workflow components", "Organization, user, access and case management", "VCF intake, variant interpretation and evidence management", "Human review, reports, sign-out and audit history", "Reanalysis lifecycle, software updates and plan-based support"],
         usage: "What counts as an analysis?",
-        usageBody: "Every analysis that is started counts as one, also a second analysis or a reanalysis of the same patient. A family case that is analyzed together is one analysis. An analysis that failed, was blocked or was canceled is not counted. With annual billing you receive the analyses of the whole year at once.",
+        usageBody: "Each started analysis or reanalysis counts as one, and a family analyzed together counts as one. Failed, blocked and canceled analyses are free. Annual licenses include the whole year's analyses from the first day.",
         addOn: "Additional analyses",
-        addOnBody: "$10 per analysis, in a new license file until the same end date.",
-        implementation: "Optional implementation services",
+        addOnBody: "$10 per analysis, added to your current license period.",
+        implementation: "Implementation services",
         implementationBody: "Standard installation assistance from $750. Advanced installation and configuration from $1,500. Enterprise and multi-site implementation by quotation.",
-        exclusions: "Not included in the subscription",
-        exclusionsBody: "Compute, storage, backups, hosting, FASTQ sequencing or variant calling from raw reads, and third-party database licenses are not included. Human medical interpretation, regulatory certification and clinical validation not achieved by the platform are also excluded.",
-        note: "Prices are in USD. Taxes, billing terms, supported file-size and workload limits, and available features are governed by the plan agreement and qualified software release. Features are not offered for sale until available and through their applicable release gate.",
+        note: "Prices in USD, before taxes. The license agreement applies.",
         contactLine: "For questions and enterprise quotations: ",
       };
 
@@ -218,7 +214,6 @@ export default function Pricing() {
             <div><strong>{copy.usage}</strong><p className="body">{copy.usageBody}</p></div>
             <div><strong>{copy.addOn}</strong><p className="body">{copy.addOnBody}</p></div>
             <div><strong>{copy.implementation}</strong><p className="body">{copy.implementationBody}</p></div>
-            <div><strong>{copy.exclusions}</strong><p className="body">{copy.exclusionsBody}</p></div>
           </div>
           <p className="price-note" style={{ marginTop: 32 }}>{copy.note}</p>
         </div></section>

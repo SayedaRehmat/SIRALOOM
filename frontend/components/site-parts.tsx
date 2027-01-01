@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useLanguage } from "../lib/i18n";
-import type { Text } from "../lib/site-evidence";
+import { CAPABILITIES, type Text } from "../lib/site-evidence";
 
 export function useText() {
   const { language } = useLanguage();
@@ -19,12 +19,21 @@ export function Screen({ name, width, height, alt, caption, eager }: { name: str
   </figure>;
 }
 
+export function Capabilities() {
+  const { L, T } = useText();
+  return <section className="section"><div className="sl-wrap">
+    <div className="section-head"><h2>{L("Everything between the variant file and the signed report.", "كل ما بين ملف المتغيرات والتقرير الموقّع.")}</h2>
+      <p className="body">{L("One platform in place of separate pipelines, databases, spreadsheets and report templates.", "منصة واحدة بدلًا من خطوط معالجة وقواعد بيانات وجداول وقوالب تقارير منفصلة.")}</p></div>
+    <div className="abilities">{CAPABILITIES.map(({ title, text }) => <div key={title[0]}><h3>{T(title)}</h3><p className="body">{T(text)}</p></div>)}</div>
+  </div></section>;
+}
+
 export function PilotBand() {
   const { L } = useText();
   return <section className="section section-last"><div className="sl-wrap"><div className="band">
-    <div><h2>{L("Compare it with your own method.", "قارنه بطريقتك الحالية.")}</h2>
-      <p className="band-body">{L("Pilot laboratories run finished, de-identified cases in SIRALOOM and compare each result with what they already know. The trial is free.",
-        "تشغّل المختبرات التجريبية حالات منتهية مجهولة الهوية في SIRALOOM وتقارن كل نتيجة بما تعرفه مسبقًا. التجربة مجانية.")}</p></div>
-    <Link className="btn btn-primary btn-lg" href="/contact">{L("Ask for a free pilot", "اطلب تجربة مجانية")}</Link>
+    <div><h2>{L("See SIRALOOM on your own cases.", "شاهد SIRALOOM على حالاتك.")}</h2>
+      <p className="band-body">{L("Run a free pilot on your infrastructure with de-identified cases, and compare the results with your current method.",
+        "أجرِ تجربة مجانية على بنيتك التحتية بحالات مجهولة الهوية، وقارن النتائج بطريقتك الحالية.")}</p></div>
+    <Link className="btn btn-primary btn-lg" href="/contact">{L("Request a pilot", "اطلب تجربة")}</Link>
   </div></div></section>;
 }

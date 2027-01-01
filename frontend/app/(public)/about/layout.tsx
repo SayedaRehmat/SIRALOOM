@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "For laboratories | SIRALOOM",
-  description: "Installation, data, roles, validation and the questions to ask every supplier of variant interpretation software.",
+  description: "Installation, data, roles, validation and the questions laboratories ask about variant interpretation software.",
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
