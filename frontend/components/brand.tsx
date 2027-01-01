@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
-/** SIRALOOM wordmark: wide, light capitals. Used wherever the name is small. */
+/** SIRALOOM wordmark in Forum, made slightly stronger so that it reads at small sizes. */
 export function Wordmark({ size = 17, color = "var(--sl-lilac-700)" }: { size?: number; color?: string }) {
   return (
-    <span className="wordmark" style={{ fontSize: size, color }} aria-label="SIRALOOM" dir="ltr">SIRALOOM</span>
+    <span className="wordmark" style={{ fontSize: Math.round(size * 1.3), color }} aria-label="SIRALOOM" dir="ltr">SIRALOOM</span>
   );
 }
 
@@ -36,7 +36,7 @@ export function WovenWordmark({ width = 960, height = 150, label = "SIRALOOM", l
       canvas.width = W * d; canvas.height = H * d;
       const g = canvas.getContext("2d"); if (!g) return;
       g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
-      const s = Math.max(2.2, W / 420), gap = s * 0.28, warp = s * 2, unit = s * 2, period = W / 8, amp = H * 0.28;
+      const s = Math.max(1.4, W / 400), gap = s * 0.28, warp = s * 2, unit = s * 2, period = W / 8, amp = H * 0.28;
       const cyc = bands.reduce((a, b) => a + b[1], 0) * unit;
       const col = (v: number) => { let r = ((v % cyc) + cyc) % cyc; for (const [c, h] of bands) { if (r < h * unit) return c; r -= h * unit; } return bands[0][0]; };
       for (let y = 0, j = 0; y < H; y += s + gap, j++) {
@@ -51,15 +51,19 @@ export function WovenWordmark({ width = 960, height = 150, label = "SIRALOOM", l
           }
         }
       }
-      g.globalCompositeOperation = "destination-in"; g.fillStyle = "#000"; g.textAlign = "center";
-      const ls = 0.08; let fp = 200;
-      g.font = `expanded 680 ${fp}px "Archivo Variable"`; (g as any).letterSpacing = `${fp * ls}px`;
-      fp = (fp * W * 0.96) / g.measureText(label).width;
-      g.font = `expanded 680 ${fp}px "Archivo Variable"`; (g as any).letterSpacing = `${fp * ls}px`;
-      const m = g.measureText(label); g.fillText(label, W / 2 + (fp * ls) / 2, (H + m.actualBoundingBoxAscent) / 2);
+      // The letters are drawn on their own canvas, a little fatter than the font, so that the threads have room in the thin strokes.
+      const mask = document.createElement("canvas"); mask.width = canvas.width; mask.height = canvas.height;
+      const m = mask.getContext("2d"); if (!m) return;
+      m.setTransform(d, 0, 0, d, 0, 0); m.textAlign = "center"; m.lineJoin = "round";
+      const ls = 0.07; let fp = 200;
+      const font = () => { m.font = `400 ${fp}px "Forum"`; (m as any).letterSpacing = `${fp * ls}px`; };
+      font(); fp = (fp * W * 0.95) / m.measureText(label).width; font();
+      const x = W / 2 + (fp * ls) / 2, y = (H + m.measureText(label).actualBoundingBoxAscent) / 2;
+      m.fillText(label, x, y); m.lineWidth = fp * 0.05; m.strokeText(label, x, y);
+      g.globalCompositeOperation = "destination-in"; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(mask, 0, 0);
       g.globalCompositeOperation = "source-over";
     };
-    document.fonts.load('expanded 680 100px "Archivo Variable"').then(draw).catch(draw);
+    document.fonts.load('400 100px "Forum"').then(draw).catch(draw);
     window.addEventListener("resize", draw);
     return () => { cancelled = true; window.removeEventListener("resize", draw); };
   }, [width, height, label, bands]);
