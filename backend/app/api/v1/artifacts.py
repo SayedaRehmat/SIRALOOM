@@ -139,8 +139,14 @@ def _store(db: Session, organization_id: UUID):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+MAX_NAME_BYTES = 180       # a disk takes 255; SIRALOOM adds to the name (".tbi", "normalized"), and an Arabic letter has two bytes
+
+
 def _safe_filename(filename: str) -> str:
-    return Path(filename).name
+    name = Path(filename).name
+    if len(name.encode("utf-8", "surrogateescape")) > MAX_NAME_BYTES:
+        raise HTTPException(status_code=400, detail="The name of this file is too long. Give it a shorter name (at most 180 Latin or 90 Arabic letters) and try again.")
+    return name
 
 
 def _refresh_case_vcf_intake_status(db: Session, case_id: UUID) -> tuple[Case, str]:

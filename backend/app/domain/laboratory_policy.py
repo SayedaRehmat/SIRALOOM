@@ -137,9 +137,26 @@ def sign_in_security(db, organization_id: UUID) -> dict:
     return {**SIGN_IN_DEFAULTS, **(policy.value if policy is not None else {})}
 
 
+_LISTS = {LOF_DISEASE_MECHANISM: "genes", GENE_LEVEL_CRITERIA: "genes", ORDER_TEST_CODES: "codes", CALLER_PIPELINES: "pipelines"}
+_TEXTS = ("gene", "basis", "reference", "code", "system", "description", "resource_profile_id", "gene_panel_id", "caller_profile_id", "caller_version", "label")
+
+
+def _check_entries(entries, name: str) -> None:
+    """Each entry of a list is a group of named values, and what is a text is given as a text: {"a": 1} was stored as its spelling."""
+    for item in entries if isinstance(entries, list) else []:
+        if not isinstance(item, dict):
+            raise LaboratoryPolicyError(f"Each entry of '{name}' must be a group of named values")
+        for field in _TEXTS:
+            if item.get(field) is not None and not isinstance(item[field], str):
+                raise LaboratoryPolicyError(f"'{field}' in '{name}' must be text")
+        _check_entries(item.get("pm1_regions"), "pm1_regions")
+
+
 def _validate(key: str, value: dict) -> dict:
     if key not in KNOWN_POLICIES:
         raise LaboratoryPolicyError(f"Unknown laboratory policy {key!r}")
+    if key in _LISTS:
+        _check_entries(value.get(_LISTS[key]), _LISTS[key])
     if key == REVIEW_INDEPENDENCE:
         clean = {}
         for field in ("classification_approval", "report_signout"):
@@ -227,6 +244,8 @@ def _validate(key: str, value: dict) -> dict:
     if key == CANDIDATE_SCOPE:
         from backend.app.domain.candidate_scope import scope_policy
 
+        if isinstance(value.get("max_population_frequency"), bool):
+            raise LaboratoryPolicyError("max_population_frequency must be a number")
         try:
             mode, threshold = scope_policy({"candidate_scope": value})
         except (TypeError, ValueError) as exc:
@@ -412,6 +431,8 @@ def gene_level_criteria_entry(db, organization_id: UUID | None, gene: str | None
 
 
 def _validate_order_test_codes(value: dict) -> dict:
+    from backend.app.domain.analysis_resource_profiles import supported_analysis_resource_profiles
+
     codes = value.get("codes")
     if not isinstance(codes, list) or not codes:
         raise LaboratoryPolicyError("ORDER_TEST_CODES requires a non-empty 'codes' list")
@@ -423,6 +444,8 @@ def _validate_order_test_codes(value: dict) -> dict:
         profile = str(item.get("resource_profile_id") or "").strip()
         if not code or not profile:
             raise LaboratoryPolicyError("Each test code needs code and resource_profile_id")
+        if profile not in supported_analysis_resource_profiles():
+            raise LaboratoryPolicyError(f"{code}: {profile} is not a kind of analysis that SIRALOOM knows: {', '.join(supported_analysis_resource_profiles())}")
         if (code, system) in seen:
             raise LaboratoryPolicyError(f"Test code {code} is listed twice")
         seen.add((code, system))

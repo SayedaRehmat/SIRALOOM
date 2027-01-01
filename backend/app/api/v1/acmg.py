@@ -209,7 +209,7 @@ def assess(analysis_id: UUID, variant_id: UUID, payload: ACMGAssessRequest, db: 
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 class ACMGAutoAssessRequest(BaseModel):
-    gene: str = Field(min_length=1)
+    gene: str = Field(min_length=1, pattern=r"\S")      # a blank ended in a server error
     disease: str | None = None
 
 

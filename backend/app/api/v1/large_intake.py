@@ -115,7 +115,9 @@ def create_upload_session(
     principal: Principal = Depends(get_current_principal),
 ):
     _writable_case(db, principal, case_id)
-    if classify_filename(payload.filename) == "UNSUPPORTED":
+    from backend.app.api.v1.artifacts import _safe_filename
+
+    if classify_filename(_safe_filename(payload.filename)) == "UNSUPPORTED":
         raise HTTPException(status_code=400, detail="Unsupported input. Use .vcf, .vcf.gz, .vcf.bgz, .tbi, or .csi.")
     if payload.size_bytes > settings.max_large_artifact_bytes:
         raise HTTPException(status_code=413, detail=f"File exceeds the configured maximum of {settings.max_large_artifact_bytes} bytes")
@@ -295,13 +297,13 @@ def import_from_lab_storage(
     db: Session = Depends(get_db),
     principal: Principal = Depends(get_current_principal),
 ):
-    from backend.app.api.v1.artifacts import ingest_artifact
+    from backend.app.api.v1.artifacts import _safe_filename, ingest_artifact
 
     _writable_case(db, principal, case_id)
     _, real = resolve_import_path(payload.path)
     if not real.is_file():
         raise HTTPException(status_code=404, detail="File not found in laboratory storage")
-    if classify_filename(real.name) == "UNSUPPORTED":
+    if classify_filename(_safe_filename(real.name)) == "UNSUPPORTED":
         raise HTTPException(status_code=400, detail="Unsupported input. Use .vcf, .vcf.gz, .vcf.bgz, .tbi, or .csi.")
     return ingest_artifact(
         case_id=case_id, response=response, file=_upload_file_for(real, real.name),

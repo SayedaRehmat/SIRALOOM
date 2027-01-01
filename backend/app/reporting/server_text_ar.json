@@ -2225,6 +2225,10 @@
    "يحتاج BP7 إلى قرارك: المتغير مترادف لكنه يقع في أول أو آخر ثلاث قواعد من الإكسون، حيث يمكن أن يغيّر التضفير."
   ],
   [
+   "^The name of this file is too long\\. Give it a shorter name \\(at most 180 Latin or 90 Arabic letters\\) and try again\\.$",
+   "اسم هذا الملف طويل جدًا. اختر اسمًا أقصر (180 حرفًا لاتينيًا أو 90 حرفًا عربيًا على الأكثر) ثم أعد المحاولة."
+  ],
+  [
    "^PS1 needs your decision: ClinVar lists the same amino acid change, but only as likely pathogenic: (.+)\\. Expert panels then mostly use a lower strength or none\\.$",
    "يحتاج PS1 إلى قرارك: تذكر ClinVar التغيّر نفسه في الحمض الأميني، لكن كمرجح الإمراض فقط: $1. وتستخدم لجان الخبراء عندئذ غالبًا قوة أقل أو لا تستخدمه."
   ],

@@ -24,7 +24,7 @@ class CanonicalVariant(BaseModel):
     sample_call: dict[str, Any] | None = None
 
 class CaseCreate(BaseModel):
-    case_identifier: str = Field(min_length=1, max_length=200)
+    case_identifier: str = Field(min_length=1, max_length=200, pattern=r"\S")      # a blank one gave a case without a link in the list
     language: Literal["en", "ar", "bilingual"] = "en"
     clinical_context: dict[str, Any] = Field(default_factory=dict)
 

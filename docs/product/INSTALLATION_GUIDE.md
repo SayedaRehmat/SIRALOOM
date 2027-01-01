@@ -202,7 +202,7 @@ test order. Every LIMS uses its own codes and message variants: plan a connectio
 | Health check | `./siraloomctl doctor` |
 | Status / logs | `./siraloomctl status`, `./siraloomctl logs api` |
 | Backup (database dump, case artifacts, license and configuration; checksummed; incremental: unchanged files are hard links to the previous backup, so a daily backup costs only what was added that day; keeps the newest 5; the laboratory can go on working meanwhile) | `./siraloomctl backup` (to `SIRALOOM_BACKUP_DIR`, or a directory given on the command line; add `--include-resources` to also copy staged scientific resources) |
-| Restore into a new, empty installation | `./siraloomctl restore /mnt/backup/siraloom-backup-…` |
+| Restore into a new, empty installation of the same or a newer version. The installation ID and the sign-in secret of the old server are taken over, so the license and the second sign-in step go on working. Connections to the LIMS and the mail server are named but not taken over: a test copy sends nothing | `./siraloomctl restore /mnt/backup/siraloom-backup-…` |
 | Upgrade | see below |
 | Newer reference data | On the page Reference data press *Look for new releases*, then *Install a new release* (ClinVar, HPO, disease annotations, ClinGen validity). Without internet: `./siraloomctl fetch-references clinvar` on another computer, copy the file, then *Install a new release* |
 | Reset a built-in account password | `./siraloomctl reset-password --email …` (`--remove-second-factor` when the phone is lost) |

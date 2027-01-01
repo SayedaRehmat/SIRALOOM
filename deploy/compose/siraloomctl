@@ -520,12 +520,32 @@ cmd_backup_database() {
   log "Pre-upgrade database dump written to $dest"
 }
 
+# These two belong to the laboratory and not to this computer: without them the license and the second sign-in step of every
+# account stopped working after a restore on a new server. The connections are only named: a copy made to test the backup must not
+# send results or emails.
+take_over_settings() {   # the env file of the backup
+  local key line others
+  for key in INSTALLATION_ID LOCAL_AUTH_SECRET; do
+    line="$(grep -E "^${key}=." "$1" | tail -1 || true)"
+    [[ -n "$line" ]] || continue
+    (umask 077; { grep -vE "^${key}=" "$ENV_FILE" || true; echo "$line"; } > "$ENV_FILE.new") && mv -f "$ENV_FILE.new" "$ENV_FILE"
+  done
+  set -a; source "$ENV_FILE"; set +a
+  others="$(grep -oE "^(OIDC|INTEGRATION|LIMS|SMTP|MAIL)_[A-Z_]+=." "$1" | sed 's/=.$//' | while read -r key; do
+    [[ "$(grep -E "^${key}=" "$1" | tail -1)" == "$(grep -E "^${key}=" "$ENV_FILE" | tail -1)" ]] || echo "$key"; done | paste -sd' ' - || true)"
+  [[ -z "$others" ]] || warn "Connections of the old server are not taken over, so that a test copy sends nothing. If this is the new main server, copy these lines from $1 to $ENV_FILE and restart: $others"
+}
+is_newer() { [[ "$1" != "$2" && "$(printf '%s\n' "${1//-/\~}" "${2//-/\~}" | sort -V | tail -1)" == "${1//-/\~}" ]]; }   # 1.0.0 comes after 1.0.0-rc9
+
 cmd_restore() {
   require_env
   local src="${1:-}"
   [[ -d "$src" && -f "$src/database.dump" ]] || die "Usage: siraloomctl restore <backup-directory>"
   src="$(cd "$src" && pwd)"
   (cd "$src" && sha256sum -c SHA256SUMS) || die "Backup checksum verification failed."
+  local made; made="$(cat "$src/VERSION" 2>/dev/null || true)"
+  ! is_newer "${made:-$SIRALOOM_VERSION}" "$SIRALOOM_VERSION" \
+    || die "This backup was made with SIRALOOM $made, which is newer than this installation ($SIRALOOM_VERSION). Install $made or later, then restore. Nothing was changed."
   # Everything is checked before anything is changed. An installation without any file yet has an empty list, which sha256sum calls an error.
   if [[ -d "$src/files" && -s "$src/FILES.SHA256" ]]; then
     log "Checking the files of the backup"
@@ -538,6 +558,7 @@ cmd_restore() {
   "${COMPOSE[@]}" stop api worker beat frontend proxy
   "${COMPOSE[@]}" exec -T postgres pg_restore -U siraloom -d siraloom --clean --if-exists --no-owner --single-transaction --exit-on-error < "$src/database.dump" \
     || die "The database could not be restored. It is as it was before; the message above says why. Run ./siraloomctl start, or restore again."
+  [[ ! -f "$src/env" ]] || take_over_settings "$src/env"
   if [[ -d "$src/files" ]]; then
     cp -a "$src/files/." "$SIRALOOM_DATA_DIR/"
   else

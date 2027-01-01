@@ -56,7 +56,8 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | Step | Compared with | Result | State |
 |---|---|---|---|
 | Names, parents and classes of four variants in a signed report | Ensembl, ClinVar, the file | equal | not checked: only one report |
-| A new ClinVar release | own comparison of the two releases | 2 of 2 changed variants named | not checked: ClinVar only, not the other sources |
+| A new release of ClinVar | own comparison of the two releases | 2 of 2 changed variants named | checked in detail |
+| A new release of gnomAD, own frequencies, VEP, OMIM, HGMD, HPO, HPO annotations, ClinGen validity | code read; each source once unchanged and once with changes made by hand | unchanged: nothing reported; every change that was made was named. The text claimed too much (N442), corrected | checked in detail |
 | What a revised report says | code read | fault N426 corrected | checked in detail |
 | Result line, secondary findings, coverage list, Arabic words | code read completely | faults N436 and N437 corrected | checked in detail |
 | Message to the hospital (FHIR, HL7) | code read; every LOINC code asked at HL7's own terminology server | faults N436, N437 and N440 corrected. No real hospital system was there | checked in detail |
@@ -71,10 +72,17 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | Archiving an old analysis | code read; 38 pages of a signed analysis before and after | 34 equal; the list of all variants says that it is archived; 18,603 of 18,767 annotation rows removed | checked in detail |
 | Erasing a patient | code read; one practice patient, then the whole database searched | rows and files gone, wrong number and wrong password refused; the number of the erased case still stood in reports of other patients (N441), corrected for new reports | checked in detail |
 | License file: signature, dates, server, module | 14 altered or wrong licenses | all refused | checked in detail |
-| License: moved server, clock, online check | code read | older tests only | not checked |
-| Storage, settings, installation, update, screens, rest of the workflow code | not read in this round | older tests only | not checked |
+| License: moved server, clock, online check | code read; 28 tests with a moved server, a clock set back, no contact, an old list | no fault found | checked in detail |
+| Settings of the laboratory | code read; every setting with a good value and 876 wrong ones | fault N444 corrected, no server error is left | checked in detail |
+| Wrong requests to the program | 6,501 requests with wrong values to one practice case | one server error, corrected (N444) | checked in detail |
+| Files on the disk, free space | code read; ten difficult file names | fault N443 corrected | checked in detail |
+| Backup and restore | code read; restore on a new server, damaged, newer and older backups with a stand-in for Docker | fault N445 corrected | checked in detail |
+| All menu pages and case tabs, director, English and Arabic | looked at | no text out of its box, no error | checked in detail |
+| Every button, other roles, phone | not done in this round | older tests only | not checked |
+| Installation and upgrade | code read; GitHub installs the package at every change | not tried by hand in this round | not checked |
+| Kubernetes, Apptainer, rest of the workflow code | not read in this round | older tests only | not checked |
 
-How much was read: about 1.3 million of the 4.3 million characters of the server code, chosen by what decides a patient's result first.
+How much was read: about 1.5 million of the 4.3 million characters of the server code, chosen by what decides a patient's result first.
 
 ## What this does not prove
 
