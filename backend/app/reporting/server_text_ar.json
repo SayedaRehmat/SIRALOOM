@@ -2802,6 +2802,7 @@
   "TISSUE": "نسيج",
   "NEUTRAL": "محايد",
   "NOT_REVIEWED": "لم يُراجع",
+  "CLOSED_NOT_REPORTED": "أُغلق دون إدراجه في التقرير",
   "REVIEW": "المراجعة",
   "CONSEQUENCE": "العاقبة",
   "DEFINITIVE": "قاطع",
