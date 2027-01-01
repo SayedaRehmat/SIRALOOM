@@ -16,6 +16,7 @@ freezes the exact version into each analysis, and prints it in the report's reso
 | HGNC gene names | Free to use; confirm on genenames.org | gene name table | Older gene names in panels, files and policies. |
 | gnomAD missense constraint | Free to use (CC0); confirm on gnomad.broadinstitute.org | gene constraint table | Whether a gene has fewer amino acid changes than expected, for the suggestion PP2. |
 | MANE gene positions (NCBI, EMBL-EBI) | Free to use; confirm on ncbi.nlm.nih.gov/refseq/MANE | gene position table | First and last base of each gene, to see whether a large deletion touches it. |
+| MANE exon junctions (NCBI, EMBL-EBI) | Free to use; confirm on ncbi.nlm.nih.gov/refseq/MANE | last junction table | Last exon junction of each transcript, to see whether a new stop leads to breakdown of the RNA (PVS1). |
 | NMD (VEP plugin) | Ensembl, Apache-2.0, no data file | VEP plugin `NMD` | NMD prediction for the PVS1 nonsense/frameshift branch. |
 
 ## Registering a licensed source

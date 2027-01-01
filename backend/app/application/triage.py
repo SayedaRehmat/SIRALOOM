@@ -193,9 +193,12 @@ class TriagedVariant:
 
 
 def _frequency(populations: dict[str, object]) -> tuple[float | None, str | None]:
+    from backend.app.domain.population import may_filter
+
     for code, label in (("FAF95_MAX", "gnomAD FAF95 max"), ("GRPMAX", "gnomAD group max AF"), ("GLOBAL", "gnomAD global AF")):
         obs = populations.get(code)
-        if obs is not None and getattr(obs, "availability", "AVAILABLE") == "AVAILABLE" and obs.allele_frequency is not None:
+        if obs is not None and getattr(obs, "availability", "AVAILABLE") == "AVAILABLE" and obs.allele_frequency is not None \
+                and may_filter(code, getattr(obs, "allele_count", None), getattr(obs, "allele_number", None)):
             return float(obs.allele_frequency), label
     return None, None
 
@@ -435,25 +438,18 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
                  "exomiser_combined_score": score.get("combined_score") if score else None,
                  "exomiser_moi": score.get("mode_of_inheritance") if score else None}
     order = {"TIER_1": 0, "TIER_2": 1, "TIER_3": 2, "UNTIERED": 3}
-    # Within a tier: known disease variants, Exomiser's combined score (when run), family support, impact, rarity.
-    def family_support(c: TriagedVariant) -> int:
-        if c.row.get("family_fit") == "CONTRADICTS":
-            return -1
-        proven = not parentage_doubtful and (c.row.get("parental_origin") == "DE_NOVO_CANDIDATE"
-                                             or c.row.get("compound_heterozygous_phase") == "IN_TRANS")
-        return int(proven or c.row.get("family_fit") == "SUPPORTS")
-
+    # Within a tier Exomiser's rank decides. Without it: known disease variants, VEP's impact, rarity. No points of SIRALOOM's own.
     def is_known(c: TriagedVariant) -> bool:
         return is_known_pathogenic(c.row.get("clinvar_significance")) or str(c.row.get("classification") or "").upper() in KNOWN_PATHOGENIC
 
-    triaged.sort(key=lambda c: (order[c.tier], not is_known(c), -(c.row.get("exomiser_combined_score") or 0), -family_support(c), -IMPACT_ORDER[c.impact],
+    triaged.sort(key=lambda c: (order[c.tier], c.row.get("phenotype_rank") or float("inf"), not is_known(c), -IMPACT_ORDER[c.impact],
                                 c.frequency if c.frequency is not None else -1))
     return {
         "basis": {
             "impact": "Ensembl VEP IMPACT categories",
             "tiering": "Genomics England rare-disease tiering (Tier 1-3)",
             "frequency": "gnomAD FAF95 max → group max → global; threshold is laboratory policy",
-            "phenotype": "Exomiser combined score within tier (when a prioritization run exists)",
+            "phenotype": "Exomiser rank within tier (when a prioritization run exists)",
             "phase": "Parental origin from recorded mother/father genotypes (Mendelian transmission)",
         },
         "phenotype_prioritisation": phenotype_run,
@@ -532,6 +528,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     for obs in db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.availability, PopulationObservation.allele_frequency,
+        PopulationObservation.allele_count, PopulationObservation.allele_number,
     ).where(PopulationObservation.analysis_id == analysis_id,
             *_only(PopulationObservation.variant_id, selection))).all():
         populations[obs.variant_id][obs.population_code] = obs

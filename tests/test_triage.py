@@ -170,7 +170,8 @@ def test_no_call_and_non_coding_splice_sites_do_not_stand_above_the_patients_var
     calls = {ids[0]: {"zygosity": "NO_CALL"}, ids[1]: {"zygosity": "HETEROZYGOUS"}, ids[2]: {"zygosity": "NO_CALL"},
              ids[3]: {"zygosity": "HETEROZYGOUS"}}
     result = triage_rows(rows, {}, calls, TriageRequest(), parental_origins={str(ids[3]): "DE_NOVO_CANDIDATE"})
-    assert [v["variant_id"] for v in result["variants"]] == [str(ids[2]), str(ids[3]), str(ids[1])]
+    shown = [v["variant_id"] for v in result["variants"]]
+    assert shown[0] == str(ids[2]) and set(shown[1:]) == {str(ids[3]), str(ids[1])}
     assert result["no_call_variants"] == 2
 
 
@@ -281,14 +282,14 @@ def test_a_harmless_looking_utr_variant_does_not_confirm_a_compound_pair():
         result = triage_rows(rows, {}, {UUID(r["variant_id"]): {"zygosity": "HETEROZYGOUS"} for r in rows},
                              TriageRequest(inheritance_model="AUTOSOMAL_RECESSIVE"),
                              parental_origins={rows[0]["variant_id"]: "MATERNAL", rows[1]["variant_id"]: "PATERNAL"})
-        return result["variants"], rank_candidates({"AUTOSOMAL_RECESSIVE": result})[0]["components"]["family"]
+        return result["variants"], any("in trans" in r for r in rank_candidates({"AUTOSOMAL_RECESSIVE": result})[0]["reasons"])
     from uuid import UUID
 
-    variants, family = ranked("5_prime_UTR_variant")
-    assert len(variants) == 2 and family == 0 and not any(v.get("compound_heterozygous_phase") for v in variants)
+    variants, trans = ranked("5_prime_UTR_variant")
+    assert len(variants) == 2 and not trans and not any(v.get("compound_heterozygous_phase") for v in variants)
     assert any("no proven effect" in r for r in variants[0]["tier_reasons"])
-    variants, family = ranked("missense_variant")
-    assert family == 1 and {v["compound_heterozygous_phase"] for v in variants} == {"IN_TRANS"}
+    variants, trans = ranked("missense_variant")
+    assert trans and {v["compound_heterozygous_phase"] for v in variants} == {"IN_TRANS"}
 
 
 def test_an_rna_gene_is_not_called_protein_altering():
@@ -344,3 +345,11 @@ def test_known_variants_of_one_parent_are_named_as_one_copy():
     rows = [{**row("CEP250", "stop_gained", clinvar="Pathogenic"), "position": p} for p in (1, 2)]
     reasons = rank_candidates({"AUTOSOMAL_DOMINANT": _run_trio(rows, ["MATERNAL", "MATERNAL"], inheritance_model="AUTOSOMAL_DOMINANT")})[0]["reasons"]
     assert any("same copy of the gene, all from the mother: chr1:1 and chr1:2" in r for r in reasons)
+
+
+def test_within_a_tier_exomisers_rank_decides():
+    rows = [row("AAA1", "stop_gained", clinvar="Pathogenic"), row("BBB1", "stop_gained"), row("CCC1", "stop_gained")]
+    calls = {__import__("uuid").UUID(r["variant_id"]): {"zygosity": "HETEROZYGOUS"} for r in rows}
+    scores = {"AAA1": {"rank": 9, "combined_score": 0.2}, "BBB1": {"rank": 1, "combined_score": 0.9}}
+    found = triage_rows(rows, {}, calls, TriageRequest(), phenotype_scores=scores)["variants"]
+    assert [v["gene"] for v in found] == ["BBB1", "AAA1", "CCC1"]

@@ -268,6 +268,13 @@ def evaluate_pm2(
     qualifying = [o for o in eligible if o["an"] >= min_an and rare(o["af"])]
     # If an observation is common above the configured threshold, PM2 is not met.
     disqualifying = [o for o in eligible if o["an"] >= min_an and not rare(o["af"])]
+    if disqualifying and all(o.get("ac") == 1 for o in disqualifying):
+        # One person in a group of which few people were read: gnomAD gives no filtering frequency for it either.
+        return EvaluatorResult(
+            "PM2", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+            "Only one person of the group has the variant, and few people of it were read: its frequency says nothing certain, so the reviewer decides PM2.",
+            metadata={"threshold_af": max_af, "minimum_an": min_an, "single_carrier": disqualifying},
+        )
     if disqualifying:
         return EvaluatorResult(
             "PM2", False, None, "PATHOGENIC", "NOT_MET",
@@ -337,7 +344,7 @@ def evaluate_ba1_bs1(
             "Available population observations contain invalid frequency metrics; this criterion cannot be proposed.",
             metadata={"invalid_population_observations": invalid},
         )
-    candidates = []
+    candidates, single = [], []
     for obs in selected:
         if obs.get("availability", "AVAILABLE") != "AVAILABLE":
             continue
@@ -348,7 +355,7 @@ def evaluate_ba1_bs1(
         # The specification text decides whether the bound is inclusive ("≥") or strict (">").
         common = af > threshold if cfg.get("comparison") == "GREATER_THAN" else af >= threshold
         if an >= min_an and common:
-            candidates.append({**obs, "af": af, "an": an})
+            (single if _ac == 1 else candidates).append({**obs, "af": af, "an": an})
 
     if not candidates and _absent_at_called_site(observations, minimum_allele_number=min_an):
         return EvaluatorResult(
@@ -374,6 +381,12 @@ def evaluate_ba1_bs1(
             metadata={"threshold_af": threshold, "minimum_an": min_an, "observations": candidates},
         )
 
+    if single:
+        return EvaluatorResult(
+            criterion, False, None, "BENIGN", "REQUIRES_REVIEW",
+            f"Only one person of the group has the variant, and few people of it were read: that is no proof that it is common, so the reviewer decides {criterion}.",
+            metadata={"threshold_af": threshold, "minimum_an": min_an, "single_carrier": single},
+        )
     incomplete = _incomplete_observations(selected, minimum_allele_number=min_an)
     if incomplete:
         return EvaluatorResult(
@@ -638,6 +651,7 @@ def evaluate_pvs1(
         "allowed_consequences": sorted(allowed),
         "nmd_predicted": nmd_predicted,
         "nmd_method": nmd.get("method"),
+        "nmd_reason": nmd.get("reason"),
         "transcript": variant.get("transcript"),
         "mane_select": mane_select,
         "decision_tree": "ClinGen SVI PVS1 decision tree (Abou Tayoun et al. 2018, doi:10.1002/humu.23626, Figure 1)",
@@ -653,8 +667,8 @@ def evaluate_pvs1(
         return EvaluatorResult(
             "PVS1", True, "VERY_STRONG", "PATHOGENIC", "PROPOSED",
             f"PVS1: {', '.join(null_terms)} on the MANE Select transcript {variant.get('transcript') or ''}".rstrip()
-            + "; NMD is predicted (the premature termination codon is not in the 3'-most exon or the 3'-most 50 bp "
-            f"of the penultimate exon; VEP NMD plugin), and {mechanism_source}. "
+            + f"; NMD is predicted ({nmd.get('reason') or 'the premature stop is not in the last exon or the last 50 bases before the last exon junction'}), "
+            f"and {mechanism_source}. "
             "ClinGen SVI decision tree, nonsense/frameshift branch. The reviewer confirms the exon is "
             "present in all biologically relevant transcripts and is not enriched for frequent LoF variants in the "
             "general population.",
@@ -666,9 +680,11 @@ def evaluate_pvs1(
     elif not null_terms:
         why = "the consequence is not nonsense or frameshift (splice, initiation codon and deletion branches need review)"
     elif nmd_predicted is None:
-        why = "NMD prediction is unavailable (the laboratory's VEP contract does not include the NMD plugin)"
+        why = (f"whether the RNA is broken down (NMD) is not known: {nmd['reason']}" if nmd.get("reason") else
+               "NMD prediction is unavailable (the laboratory's VEP contract does not include the NMD plugin)")
     elif nmd_predicted is False:
-        why = ("NMD is not predicted (premature stop in the 3'-most exon, the 3'-most 50 bp of the penultimate exon or the first 100 coding "
+        why = (f"NMD is not predicted: {nmd['reason']}; the tree then depends on whether the truncated region is critical to protein function"
+               if nmd.get("reason") else "NMD is not predicted (premature stop in the 3'-most exon, the 3'-most 50 bp of the penultimate exon or the first 100 coding "
                "bases, or a gene with one exon); "
                "the tree then depends on whether the truncated region is critical to protein function")
     else:

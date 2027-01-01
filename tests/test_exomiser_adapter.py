@@ -246,3 +246,11 @@ def test_human_only_script_of_the_publisher_is_used_when_installed(tmp_path):
     assert ExomiserRunner(default).provenance("GRCh38")["phenotype_evidence"] == "ALL_SPECIES"
     with pytest.raises(ExomiserError):
         ExomiserRunner({**base, "phenotype_evidence": "mouse"})
+
+
+def test_exomisers_own_rank_is_kept_when_two_genes_have_the_same_score():
+    from backend.app.adapters.phenotype.exomiser import parse_gene_tsv
+
+    head = "#RANK\tGENE_SYMBOL\tMOI\tP-VALUE\tEXOMISER_GENE_COMBINED_SCORE\tEXOMISER_GENE_PHENO_SCORE\tEXOMISER_GENE_VARIANT_SCORE"
+    lines = [head, "3\tAAA1\tAD\t0.02\t0.90\t0.9\t1.0", "2\tBBB1\tAD\t0.01\t0.90\t0.9\t1.0", "1\tCCC1\tAR\t0.001\t0.95\t0.9\t1.0"]
+    assert [(r.gene_symbol, r.rank) for r in parse_gene_tsv(lines)] == [("CCC1", 1), ("BBB1", 2), ("AAA1", 3)]

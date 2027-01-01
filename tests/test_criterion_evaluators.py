@@ -406,7 +406,8 @@ def test_vep_nmd_plugin_normalization():
     from backend.app.adapters.annotation.normalizer import normalize_annotation_payload
     from backend.app.adapters.annotation.vep import vep_plugin_arguments
 
-    assert normalize_annotation_payload("VEP", {"effect": "stop_gained", "predictors": {"NMD": None}})["nmd"]["predicted"] is True
+    assert normalize_annotation_payload("VEP", {"effect": "stop_gained", "transcript": "ENST00000375687.10", "hgvsp": "ENSP00000364839.4:p.Arg404Ter",
+                                                   "predictors": {"NMD": None}})["nmd"]["predicted"] is True
     escaping = normalize_annotation_payload("VEP", {"effect": "frameshift_variant", "predictors": {"NMD": {"nmd": "NMD_escaping_variant"}}})
     assert escaping["nmd"] == {"predicted": False, "escaping": True, "method": "VEP NMD plugin"}
     assert normalize_annotation_payload("VEP", {"effect": "missense_variant", "predictors": {"NMD": None}})["nmd"]["predicted"] is None
@@ -419,3 +420,15 @@ def test_pvs1_not_met_for_non_null_consequence_regardless_of_mechanism(configure
     profile = {"PVS1": {"lof_mechanism_established": True, "allowed_consequences": ["frameshift_variant"]}} if configured else {}
     result = evaluate_pvs1({"consequence": "missense_variant"}, profile=profile)
     assert result.status == "NOT_MET" and result.applicable is False
+
+
+@pytest.mark.parametrize("carriers, pm2, bs1", [(1, "REQUIRES_REVIEW", "REQUIRES_REVIEW"), (2, "NOT_MET", "PROPOSED")])
+def test_one_carrier_in_a_small_group_is_neither_rare_nor_common(carriers, pm2, bs1):
+    """gnomAD gives no filtering frequency for one carrier: 1 of 2,400 alleles was BS1 strong evidence against disease."""
+    from backend.app.acmg.evaluators import evaluate_ba1_bs1, evaluate_pm2
+
+    seen = [{"observation_id": "o", "population_level": "GROUP_MAXIMUM", "population_code": "GRPMAX", "availability": "AVAILABLE",
+             "allele_count": carriers, "allele_number": 2400, "allele_frequency": carriers / 2400}]
+    rule = {"population_level": "GROUP_MAXIMUM", "minimum_allele_number": 2000}
+    assert evaluate_pm2(seen, profile={"PM2": {**rule, "max_allele_frequency": 0.0001}}).status == pm2
+    assert evaluate_ba1_bs1(seen, criterion="BS1", profile={"BS1": {**rule, "minimum_allele_frequency": 0.0003}}).status == bs1

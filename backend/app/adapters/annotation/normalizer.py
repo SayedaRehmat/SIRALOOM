@@ -77,9 +77,9 @@ NMD_PLUGIN_TERMS = {"stop_gained", "frameshift_variant", "splice_donor_variant",
 def _vep_nmd(raw: dict[str, Any]) -> dict[str, Any] | None:
     """NMD prediction for the selected transcript from the VEP NMD plugin, when the plugin ran.
 
-    The plugin evaluates only stop_gained, frameshift and canonical splice variants and adds
-    NMD_escaping_variant when a rule matches; on those consequences an absent flag means NMD is
-    predicted. Without the plugin no prediction is made.
+    The plugin evaluates only stop_gained, frameshift and canonical splice variants, by the place of the variant, and
+    adds NMD_escaping_variant when a rule matches. Without that flag the place of the new stop decides (domain/nmd.py).
+    Without the plugin no prediction is made.
     """
     predictors = raw.get("predictors") if isinstance(raw.get("predictors"), dict) else {}
     if "NMD" not in predictors:
@@ -88,8 +88,15 @@ def _vep_nmd(raw: dict[str, Any]) -> dict[str, Any] | None:
     if not terms & NMD_PLUGIN_TERMS:
         return {"predicted": None, "method": "VEP NMD plugin", "reason": "consequence not evaluated by the plugin"}
     flag = str((predictors.get("NMD") or {}).get("nmd") or "")
-    escaping = "NMD_escaping_variant" in flag
-    return {"predicted": not escaping, "escaping": escaping, "method": "VEP NMD plugin"}
+    if "NMD_escaping_variant" in flag:
+        return {"predicted": False, "escaping": True, "method": "VEP NMD plugin"}
+    if not terms & {"stop_gained", "frameshift_variant"}:
+        return {"predicted": None, "method": "VEP NMD plugin", "reason": "a splice variant changes the RNA itself: the place of a new stop is not known"}
+    # No flag means only that the variant itself lies early enough. What counts is the new stop.
+    from backend.app.domain.nmd import breaks_down
+
+    predicted, reason = breaks_down(raw.get("transcript"), raw.get("hgvsp"), length_change=len(str(raw.get("alt") or "")) - len(str(raw.get("ref") or "")))
+    return {"predicted": predicted, **({} if predicted is None else {"escaping": not predicted}), "method": "VEP NMD plugin and position of the new stop", "reason": reason}
 
 
 def _vep_hgvs(raw: dict[str, Any]) -> dict[str, Any]:

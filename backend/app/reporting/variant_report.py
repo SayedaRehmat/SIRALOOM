@@ -346,6 +346,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     frequency = scope_frequencies(db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.availability, PopulationObservation.allele_frequency,
+        PopulationObservation.allele_count, PopulationObservation.allele_number,
     ).where(PopulationObservation.analysis_id == analysis_id, *_only(PopulationObservation.variant_id, variant_ids))))
     panel = case_scope_panel_genes(db, analysis)
     for row in rows:

@@ -750,12 +750,10 @@ export type TranslationKey =
   | "candidates.intro"
   | "candidates.run"
   | "candidates.none"
-  | "candidates.score"
-  | "candidates.part.classification"
-  | "candidates.part.tier"
-  | "candidates.part.phenotype"
-  | "candidates.part.inheritance"
-  | "candidates.part.family"
+  | "candidates.ranked"
+  | "candidates.notRanked"
+  | "candidates.noExomiser"
+  | "candidates.exomiserScore"
   | "phenotypeIntake.noteSection"
   | "phenotypeIntake.noteHelp"
   | "phenotypeIntake.noteFind"
@@ -2101,7 +2099,6 @@ export type TranslationKey =
   | "review.followupCancel"
   | "review.followupChanged"
   | "triage.parentsDoNotFit"
-  | "candidates.part.known"
   | "facts.classification"
   | "facts.reviewStatus"
   | "facts.condition"
@@ -3505,7 +3502,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.followupCancel": "Cancel plan",
     "review.followupChanged": "The follow-up plan was updated.",
     "triage.parentsDoNotFit": "The patient's genotypes do not fit the recorded parents. A sample may be swapped, or a person in the family tree is not the biological parent. Do not use \"de novo\" or \"one variant from each parent\" until this is solved.",
-    "candidates.part.known": "known variant",
     "facts.classification": "Classification",
     "facts.reviewStatus": "Review status",
     "facts.condition": "Condition",
@@ -4646,16 +4642,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cutoffs.apply": "Approve {n} cut-offs",
     "cutoffs.applied": "{n} cut-offs configured and approved",
     "cutoffs.notApplied": "Not applied",
-    "candidates.title": "Most likely diagnosis",
-    "candidates.intro": "Genes ranked for curation across dominant, recessive and X-linked inheritance. Every point of the score is shown with its reason. This orders your review; it is not a diagnosis.",
-    "candidates.run": "Rank candidate genes",
+    "candidates.title": "Genes to look at first",
+    "candidates.intro": "The order is Exomiser's own; SIRALOOM does not change it. A missing number is a gene that did not pass the filters of this case. Under each gene stand the facts of this patient. This is not a diagnosis.",
+    "candidates.run": "Load the list again",
     "candidates.none": "No candidate passed triage.",
-    "candidates.score": "Score",
-    "candidates.part.classification": "classification",
-    "candidates.part.tier": "tier",
-    "candidates.part.phenotype": "phenotype",
-    "candidates.part.inheritance": "inheritance",
-    "candidates.part.family": "family",
+    "candidates.ranked": "Ranked by Exomiser",
+    "candidates.notRanked": "Not ranked by Exomiser: look at these too",
+    "candidates.noExomiser": "Exomiser has not ranked this case. The genes stand in the order of the Genomics England tiers, known disease variants first.",
+    "candidates.exomiserScore": "Exomiser combined score",
     "phenotypeIntake.noteSection": "From the clinical note",
     "phenotypeIntake.noteHelp": "Paste the referral or clinic note. SIRALOOM finds HPO terms written in it (negations and relatives' findings are recognized). Nothing is recorded until you accept a term; then only its sentence is kept, not the whole note.",
     "phenotypeIntake.noteFind": "Find HPO terms",
@@ -6267,7 +6261,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.followupCancel": "إلغاء الخطة",
     "review.followupChanged": "تم تحديث خطة المتابعة.",
     "triage.parentsDoNotFit": "أنماط المريض الجينية لا تتوافق مع الوالدين المسجلين. قد تكون عينة قد بُدّلت، أو أن شخصًا في شجرة العائلة ليس الوالد البيولوجي. لا تعتمد على \"متغير جديد\" أو \"متغير من كل والد\" قبل حل ذلك.",
-    "candidates.part.known": "متغير معروف",
     "facts.classification": "التصنيف",
     "facts.reviewStatus": "حالة المراجعة",
     "facts.condition": "الحالة المرضية",
@@ -7408,16 +7401,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cutoffs.apply": "اعتماد {n} حدود",
     "cutoffs.applied": "تم ضبط {n} حدود واعتمادها",
     "cutoffs.notApplied": "لم تُطبق",
-    "candidates.title": "التشخيص الأكثر احتمالاً",
-    "candidates.intro": "الجينات مرتبة للمراجعة عبر الوراثة السائدة والمتنحية والمرتبطة بالكروموسوم X. تظهر كل نقطة من الدرجة مع سببها. هذا يرتب مراجعتك وليس تشخيصاً.",
-    "candidates.run": "ترتيب الجينات المرشحة",
+    "candidates.title": "الجينات التي تُراجع أولًا",
+    "candidates.intro": "الترتيب هو ترتيب Exomiser نفسه ولا يغيّره SIRALOOM. الرقم الناقص يعني جينًا لم يجتز مرشحات هذه الحالة. تحت كل جين حقائق هذا المريض. هذا ليس تشخيصًا.",
+    "candidates.run": "تحميل القائمة من جديد",
     "candidates.none": "لم يجتز أي مرشح الفرز.",
-    "candidates.score": "الدرجة",
-    "candidates.part.classification": "التصنيف",
-    "candidates.part.tier": "المستوى",
-    "candidates.part.phenotype": "النمط الظاهري",
-    "candidates.part.inheritance": "الوراثة",
-    "candidates.part.family": "العائلة",
+    "candidates.ranked": "مرتبة بواسطة Exomiser",
+    "candidates.notRanked": "لم يرتبها Exomiser: انظر إليها أيضًا",
+    "candidates.noExomiser": "لم يرتب Exomiser هذه الحالة. الجينات مرتبة حسب مستويات Genomics England، والمتغيرات المعروفة بأنها ممرضة أولًا.",
+    "candidates.exomiserScore": "الدرجة المجمعة من Exomiser",
     "phenotypeIntake.noteSection": "من الملاحظة السريرية",
     "phenotypeIntake.noteHelp": "الصق ملاحظة الإحالة أو العيادة. يجد SIRALOOM مصطلحات HPO المكتوبة فيها (مع تمييز النفي ونتائج الأقارب). لا يُسجل شيء حتى تقبل المصطلح؛ عندها تُحفظ جملته فقط، وليس الملاحظة كاملة.",
     "phenotypeIntake.noteFind": "البحث عن مصطلحات HPO",

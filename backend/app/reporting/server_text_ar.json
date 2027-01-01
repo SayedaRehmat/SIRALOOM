@@ -653,6 +653,30 @@
    "لا يُتوقع NMD؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
   ],
   [
+   "^NMD is not predicted: the new stop \\(codon (\\d+)\\) lies in the last exon; the tree then depends on .*$",
+   "لا يُتوقع NMD: يقع التوقف الجديد (الكودون $1) في الإكسون الأخير؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
+  ],
+  [
+   "^NMD is not predicted: the new stop \\(codon (\\d+)\\) lies (\\d+) bases before the last exon junction; the tree then depends on .*$",
+   "لا يُتوقع NMD: يقع التوقف الجديد (الكودون $1) قبل آخر وصلة بين الإكسونات بمقدار $2 قاعدة فقط؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
+  ],
+  [
+   "^NMD is not predicted: the gene has one exon; the tree then depends on .*$",
+   "لا يُتوقع NMD: للجين إكسون واحد؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
+  ],
+  [
+   "^whether the RNA is broken down \\(NMD\\) is not known: .*$",
+   "لا يُعرف هل يتحلل الرنا المرسال (NMD): موضع التوقف الجديد غير معروف"
+  ],
+  [
+   "^Only one person of the group has the variant, and few people of it were read: its frequency says nothing certain, so the reviewer decides PM2\\.$",
+   "شخص واحد فقط من المجموعة يحمل المتغير، وقُرئ عدد قليل من أفرادها: لا يعطي التكرار نتيجة مؤكدة، لذا يقرر المراجع PM2."
+  ],
+  [
+   "^Only one person of the group has the variant, and few people of it were read: that is no proof that it is common, so the reviewer decides (BA1|BS1|PM2)\\.$",
+   "شخص واحد فقط من المجموعة يحمل المتغير، وقُرئ عدد قليل من أفرادها: لا يثبت ذلك أنه شائع، لذا يقرر المراجع $1."
+  ],
+  [
    "^another variant of this patient can change the effect of this one$",
    "قد يغيّر متغير آخر لدى هذا المريض تأثير هذا المتغير"
   ],

@@ -1,4 +1,6 @@
 """Evidence and classification are collected for clinical candidates, as laboratories do."""
+import pytest
+
 from uuid import uuid4
 
 from sqlalchemy import create_engine
@@ -30,7 +32,7 @@ def _variant(db, analysis, effect, af=None):
     if af is not None:
         db.add(PopulationObservation(id=uuid4(), analysis_id=analysis.id, variant_id=vid, resource_id=analysis._resource_id,
                                      population_level="GLOBAL", population_code="GLOBAL", population_label="Global",
-                                     allele_count=1, allele_number=100, allele_frequency=af, availability="AVAILABLE"))
+                                     allele_count=round(af * 100_000), allele_number=100_000, allele_frequency=af, availability="AVAILABLE"))
     return vid
 
 
@@ -326,3 +328,20 @@ def test_a_position_where_the_caller_found_no_genotype_needs_no_decision(tmp_pat
         scope = compute_candidate_scope(db, a)
     assert {n for n, v in ids.items() if scope.includes(v)} == {"found", "known", "sites only"}
     assert scope.metadata()["excluded_no_call"] == 1
+
+
+@pytest.mark.parametrize("rows, expected", [
+    ([("GRPMAX", 0.0263, 1, 38), ("GLOBAL", 1 / 23626, 1, 23626)], 1 / 23626),       # chr20:32432249 G>A: one carrier is not 2.6 %
+    ([("GRPMAX", 0.002, 2, 492), ("GLOBAL", 2 / 81508, 2, 81508)], 2 / 81508),
+    ([("GLOBAL", 3 / 56, 3, 56)], None),                                              # gnomAD read 28 people: nobody knows
+    ([("GRPMAX", 0.06, 300, 5000), ("GLOBAL", 0.001, 300, 300000)], 0.06),
+    ([("FAF95_MAX", 0.07, None, 800), ("GLOBAL", 0.2, 200, 1000)], 0.07)])
+def test_a_few_read_people_never_make_a_variant_common(rows, expected):
+    from types import SimpleNamespace
+
+    from backend.app.application.triage import _frequency
+    from backend.app.domain.candidate_scope import scope_frequencies
+
+    assert scope_frequencies([("v", code, "AVAILABLE", af, ac, an) for code, af, ac, an in rows]).get("v") == expected
+    seen = {code: SimpleNamespace(availability="AVAILABLE", allele_frequency=af, allele_count=ac, allele_number=an) for code, af, ac, an in rows}
+    assert _frequency(seen)[0] == expected

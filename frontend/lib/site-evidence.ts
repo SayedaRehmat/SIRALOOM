@@ -22,11 +22,12 @@ export const AGAINST_SOURCES: Array<{ what: Text; source: string; result: Text }
   { what: ["Pathogenic stop, frameshift, splice and missense variants brought to review without using ClinVar's classification", "أنواع معروفة من المتغيرات المسببة للمرض (توقف، إزاحة الإطار، موقع التضفير، مغلّطة) عُرضت للمراجعة دون استخدام تصنيف ClinVar"], source: "ClinVar", result: ["2,061 of 2,061 found", "2,061 من 2,061 عُرضت"] },
 ];
 
-/** docs/validation/FIRST_CUSTOMER_RUN_2026-12-26.md: the first run, before the ranking was corrected with these patients in view. */
-export const PATIENTS: Array<{ value: string; text: Text }> = [
-  { value: "61", text: ["causal gene ranked first", "الجين الصحيح في المرتبة الأولى"] },
-  { value: "80", text: ["causal gene in the top 5", "الجين الصحيح ضمن أول 5"] },
-  { value: "87", text: ["causal gene in the top 20", "الجين الصحيح ضمن أول 20"] },
+/** docs/validation/FIRST_CUSTOMER_RUN_2026-12-26.md. No figures about the order of the genes: they were measured with the list
+ *  that was replaced by Exomiser's own order on 1 January 2027 (FAILURE_MODES N418). */
+export const PATIENTS: Array<{ value: Text; text: Text }> = [
+  { value: ["117 of 117", "117 من 117"], text: ["disease-causing variants found", "متغيرًا مسببًا للمرض عُثر عليها"] },
+  { value: ["117 of 117", "117 من 117"], text: ["with the published zygosity", "بنفس حالة الزيجوت المنشورة"] },
+  { value: ["100 of 100", "100 من 100"], text: ["cases taken to a signed report", "حالة وصلت إلى تقرير موقّع"] },
 ];
 
 /** docs/validation/VALIDATION_PACKAGE.md section 3, run of 16 December 2026: how often the panel used the criterion that SIRALOOM proposed.
@@ -57,7 +58,7 @@ export const WORKS_WITH = ["DRAGEN", "GATK", "DeepVariant", "Ensembl VEP", "gnom
 
 export const CAPABILITIES: Array<{ title: Text; text: Text }> = [
   { title: ["Panels, exomes, genomes, trios", "لوحات وإكسوم وجينوم وعائلات"], text: ["One workflow for inherited SNVs and small indels, in GRCh38 or GRCh37.", "سير عمل واحد للمتغيرات الوراثية المفردة والإدخالات والحذوفات الصغيرة، بإصدار GRCh38 أو GRCh37."] },
-  { title: ["Phenotype-driven ranking", "ترتيب حسب النمط الظاهري"], text: ["HPO terms, inheritance and variant effect bring the most likely genes to the top.", "ترفع مصطلحات HPO ونمط الوراثة وتأثير المتغير الجينات الأرجح إلى الأعلى."] },
+  { title: ["Phenotype-driven ranking", "ترتيب حسب النمط الظاهري"], text: ["Exomiser compares the patient's HPO terms with every gene. ClinVar, family and inheritance stand beside its ranking.", "يقارن Exomiser مصطلحات HPO للمريض بكل جين، وتظهر معلومات ClinVar والعائلة ونمط الوراثة بجانب ترتيبه."] },
   { title: ["ACMG/AMP with ClinGen rules", "ACMG/AMP مع قواعد ClinGen"], text: ["Criteria proposed with their evidence, strength and points, and expert panel rules for their genes.", "معايير مقترحة مع أدلتها وقوتها ونقاطها، وقواعد لجان الخبراء لجيناتها."] },
   { title: ["Family analysis", "تحليل العائلة"], text: ["De novo, inherited and compound heterozygous variants, resolved from the parents' genotypes.", "المتغيرات الجديدة والموروثة والمتغاير المركّب، محددة من الأنماط الجينية للوالدين."] },
   { title: ["Evidence in one place", "الأدلة في مكان واحد"], text: ["Population, clinical, predictor and literature evidence on one page, next to your own licensed sources.", "أدلة السكان والأدلة السريرية والمتنبئات والأدبيات في صفحة واحدة، إلى جانب مصادرك المرخّصة."] },

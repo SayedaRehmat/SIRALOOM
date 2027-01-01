@@ -122,6 +122,12 @@ def parse_gene_results(lines: Iterable[str]) -> list[ExomiserGeneResult]:
     return [ExomiserGeneResult(**{**r.__dict__, "rank": i + 1}) for i, r in enumerate(ranked)]
 
 
+def _own_order(result: ExomiserGeneResult) -> tuple[float, float]:
+    """Exomiser's RANK column decides; the combined score only where a file has no rank. One gene has a row for each way of inheritance."""
+    rank = _number(result.raw.get("RANK"))
+    return (rank if rank is not None else float("inf"), -(result.combined_score or 0))
+
+
 def parse_gene_tsv(lines: Iterable[str]) -> list[ExomiserGeneResult]:
     """Parse Exomiser's TSV_GENE output by header name, keeping the best-scoring row per gene.
 
@@ -153,11 +159,11 @@ def parse_gene_tsv(lines: Iterable[str]) -> list[ExomiserGeneResult]:
                                          "EXOMISER_GENE_PHENO_SCORE", "EXOMISER_GENE_VARIANT_SCORE")},
         )
         current = best.get(symbol)
-        if current is None or (result.combined_score or 0) > (current.combined_score or 0):
+        if current is None or _own_order(result) < _own_order(current):
             best[symbol] = result
     if header is None:
         raise ExomiserError("Exomiser TSV_GENE output is empty")
-    ranked = sorted(best.values(), key=lambda r: -(r.combined_score or 0))
+    ranked = sorted(best.values(), key=_own_order)
     return [ExomiserGeneResult(**{**r.__dict__, "rank": i + 1}) for i, r in enumerate(ranked)]
 
 
