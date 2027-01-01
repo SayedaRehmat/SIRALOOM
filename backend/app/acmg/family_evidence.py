@@ -184,9 +184,10 @@ def score_pm3(observations: Iterable[InTransObservation]) -> FamilyEvidenceSugge
 
 # --- PP1 / BS4: co-segregation (Jarvik & Browning, Am J Hum Genet 2016;98:1077-1081) ----------------------
 # Each informative meiosis in which the variant co-segregates halves the odds of chance co-segregation.
-# Dominant: LOD = meioses x log10(2). Supporting LOD >= 0.9 (3 meioses, 1/8), moderate >= 1.5 (5 meioses,
-# 1/32), strong >= 2.1 (7 meioses, 1/128).
-SEGREGATION_THRESHOLDS = ((7, "STRONG"), (5, "MODERATE"), (3, "SUPPORTING"))
+# For one family: supporting up to 1/8 (3 meioses), moderate up to 1/16 (4), strong up to 1/32 (5). Several families together need
+# one meiosis less (1/4, 1/8, 1/16); this calculator counts one family, the reviewer adds the others. 3/5/7 stood here before:
+# these are the numbers of one expert panel (MYH7), not of this paper.
+SEGREGATION_THRESHOLDS = ((5, "STRONG"), (4, "MODERATE"), (3, "SUPPORTING"))
 
 
 @dataclass(frozen=True)
@@ -215,7 +216,8 @@ def score_segregation(observations: Iterable[SegregationObservation], *, inherit
     non = [o for o in relatives if o.affected and not o.carrier and not o.obligate_carrier]
     unaffected_carriers = [o for o in relatives if not o.affected and o.carrier]
     notes = ["Jarvik & Browning 2016: each co-segregating affected relative is one informative meiosis "
-             "(confirm with the pedigree; relatives in one sibship are counted correctly only if each is a separate meiosis)."]
+             "(confirm with the pedigree; relatives in one sibship are counted correctly only if each is a separate meiosis).",
+             "These steps are for one family. With a second family that also shows it, one meiosis less is enough for each step."]
     if unaffected_carriers:
         notes.append(f"{len(unaffected_carriers)} unaffected carrier(s): consider penetrance and age before applying PP1.")
     if non:

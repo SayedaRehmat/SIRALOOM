@@ -145,7 +145,10 @@ def _canonical(variant):
 
 def frequency(rows: Iterable[Any]) -> float | None:
     """The highest frequency of a group, else of everybody. None when nothing usable is listed."""
-    usable = [r for r in rows if r.availability == "AVAILABLE" and r.allele_frequency is not None]
+    from backend.app.domain.population import may_filter
+
+    usable = [r for r in rows if r.availability == "AVAILABLE" and r.allele_frequency is not None and (
+        r.population_level != "GROUP_MAXIMUM" or may_filter("GRPMAX", getattr(r, "allele_count", None), getattr(r, "allele_number", None)))]
     for level in ("GROUP_MAXIMUM", "GLOBAL", "SECONDARY"):
         values = [float(r.allele_frequency) for r in usable if r.population_level == level]
         if values:

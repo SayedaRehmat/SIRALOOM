@@ -86,17 +86,19 @@ def near_splice_site(consequence: object) -> bool:
     return bool(terms & NEAR_SPLICE_TERMS) and not any(term.startswith("non_coding_transcript") for term in terms)
 
 
+TWO_CHANGES = "MULTIPLE_ALTERNATE_ALLELES"     # GT 1/2: one copy with this change, the other copy with another one
+
+
 def _is_het(zygosity: str) -> bool:
-    return zygosity in {"HETEROZYGOUS", "HET"}
+    """One copy carries the change."""
+    return zygosity in {"HETEROZYGOUS", "HET", TWO_CHANGES}
 
 
 def _is_hom(zygosity: str) -> bool:
-    # Biallelic or single-copy alternate calls. HOMOZYGOUS_ALTERNATE and HAPLOID_ALTERNATE
-    # (e.g. a male's non-PAR chrX call from DRAGEN) are the values the VCF extractor emits
-    # (backend.app.domain.vcf._zygosity); MULTIPLE_ALTERNATE_ALLELES (GT 1/2) carries a
-    # different alternate allele on each chromosome.
+    # Every copy carries the change. HOMOZYGOUS_ALTERNATE and HAPLOID_ALTERNATE (e.g. a male's non-PAR chrX call
+    # from DRAGEN) are the values the VCF extractor emits (backend.app.domain.vcf._zygosity).
     return zygosity in {"HOMOZYGOUS", "HOMOZYGOUS_ALT", "HOM_ALT", "HEMIZYGOUS", "HOMOZYGOUS_ALTERNATE",
-                        "HAPLOID_ALTERNATE", "MULTIPLE_ALTERNATE_ALLELES"}
+                        "HAPLOID_ALTERNATE"}
 
 
 _ALT_RE = __import__("re").compile(r"[/|]")
@@ -355,12 +357,17 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         fits = True
         if model == "AUTOSOMAL_DOMINANT":
             # Two different changes at one place (GT 1/2): the patient has one copy of each.
-            fits = (_is_het(c.zygosity) or c.zygosity in {"MULTIPLE_ALTERNATE_ALLELES", "PARTIAL_CALL"}) and chrom not in {"X", "Y"}
+            fits = (_is_het(c.zygosity) or c.zygosity == "PARTIAL_CALL") and chrom not in {"X", "Y"}
             if fits and c.row.get("parental_origin") == "DE_NOVO_CANDIDATE" and not parentage_doubtful:
                 c.reasons.append("Absent from both tested parents: de novo candidate (confirm parentage and the variant before PS2/PM6)")
         elif model == "AUTOSOMAL_RECESSIVE":
             fits = chrom not in {"X", "Y"} and (_is_hom(c.zygosity) or c.zygosity == "PARTIAL_CALL" or (_is_het(c.zygosity) and het_per_gene[gene] >= 2))
-            if fits and _is_het(c.zygosity):
+            other_change = c.zygosity == TWO_CHANGES and (
+                "The other copy has a different change at this place that is not in this list (common, or a kind that SIRALOOM does not interpret): check it")
+            if not fits and other_change and chrom not in {"X", "Y"}:
+                fits = True      # a large deletion on the other copy would make it both copies: only the reads can tell
+                c.reasons.append(other_change)
+            elif fits and _is_het(c.zygosity):
                 sides = sides_per_gene.get(gene, set())
                 side = _origin_side(c.row.get("parental_origin"))
                 if sides == {"M", "P"} and side and likely_sides.get(gene) != {"M", "P"}:
@@ -370,12 +377,19 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
                 elif sides == {"M", "P"} and side:
                     c.reasons.append(f"Compound heterozygote in trans in {gene}: maternal and paternal alleles confirmed from parental genotypes")
                     c.row = {**c.row, "compound_heterozygous_phase": "IN_TRANS"}
+                elif c.zygosity == TWO_CHANGES and any(
+                    o is not c and o.zygosity == TWO_CHANGES and str(o.row.get("gene") or "") == gene
+                    and (o.row.get("chromosome"), o.row.get("position")) == (c.row.get("chromosome"), c.row.get("position")) for o in candidates
+                ):
+                    c.reasons.append(f"Two different changes at the same place in {gene}: one on each copy")
                 elif side and len(sides) == 1 and het_per_gene[gene] >= 2 and all(
                     _origin_side(o.row.get("parental_origin")) for o in candidates
                     if str(o.row.get("gene") or "") == gene and _is_het(o.zygosity)
                 ):
                     # Every rare het allele in the gene came from the same parent: in cis, not a compound het.
-                    fits = False
+                    fits = bool(other_change)
+                    if other_change:
+                        c.reasons.append(other_change)
                 else:
                     c.reasons.append(f"Possible compound heterozygote: {het_per_gene[gene]} rare candidates in {gene} (phase not established)")
                     c.row = {**c.row, "compound_heterozygous_phase": "UNKNOWN"}

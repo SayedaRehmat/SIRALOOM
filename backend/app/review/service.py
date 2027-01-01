@@ -1237,12 +1237,22 @@ COUNTED_TWICE = (
     ("PS2", "PM6", "PS2 is a new variant with confirmed parents, PM6 the same without confirmation: use one of them"),
     ("PVS1", "PM4", "both describe the damaged protein: use PVS1 alone"),
     ("PVS1", "PP3", "a prediction score is already part of PVS1: use PVS1 alone"),
+    ("PM1", "PM5", "use both only when each rests on its own evidence, not on the same known variants"),
+    ("PM1", "PP2", "use both only when each rests on its own evidence, not on the same missing harmless changes"),
 )
 CONTRADICTING = (("PP3", "BP4"), ("PP1", "BS4"), ("PS3", "BS3"), ("PM2", "BA1"), ("PM2", "BS1"), ("PP2", "BP1"), ("PM1", "BP3"))
 
 
-def combination_notes(criteria: set[str]) -> list[str]:
-    return [*(f"{a} and {b} are both counted: {why}" for a, b, why in COUNTED_TWICE if {a, b} <= criteria),
+# Together at most this many points: Pejaver et al. 2022 (strong) and Biesecker et al. 2024.
+LIMITED_TOGETHER = (("PP3", "PM1", 4, "ClinGen allows them at most strong (4 points) together, because both look at the same part of the protein"),
+                    ("PP1", "PP4", 5, "ClinGen allows at most 5 points for them together, because both show that this gene is the cause"))
+
+
+def combination_notes(criteria: set[str], points: dict[str, int] | None = None) -> list[str]:
+    points = points or {}
+    return [*(f"{a} and {b} have {points[a] + points[b]} points together: {why}" for a, b, limit, why in LIMITED_TOGETHER
+              if {a, b} <= criteria and {a, b} <= points.keys() and points[a] + points[b] > limit),
+            *(f"{a} and {b} are both counted: {why}" for a, b, why in COUNTED_TWICE if {a, b} <= criteria),
             *(f"{a} and {b} contradict each other: check which one is right" for a, b in CONTRADICTING if {a, b} <= criteria)]
 
 
@@ -1252,7 +1262,7 @@ def _review_points(rows) -> dict:
     Rejected criteria are excluded; accepted/modified criteria use the reviewer's final
     assessment; untouched criteria count only when the automated assessment proposed them as met.
     """
-    from backend.app.acmg.points import summarize_points
+    from backend.app.acmg.points import STRENGTH_POINTS, summarize_points
 
     counted: list[CriterionAssessment] = []
     for row in rows:
@@ -1273,7 +1283,8 @@ def _review_points(rows) -> dict:
             status="PROPOSED",
         ))
     try:
-        return {**summarize_points(counted).as_dict(), "combination_notes": combination_notes({c.criterion for c in counted})}
+        return {**summarize_points(counted).as_dict(), "combination_notes": combination_notes(
+            {c.criterion for c in counted}, {c.criterion: STRENGTH_POINTS.get(c.strength, 0) for c in counted})}
     except ValueError as exc:
         return {"method": "TAVTIGIAN_2020_POINTS", "error": str(exc)}
 

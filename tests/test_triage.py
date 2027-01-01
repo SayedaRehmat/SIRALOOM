@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -353,3 +353,32 @@ def test_within_a_tier_exomisers_rank_decides():
     scores = {"AAA1": {"rank": 9, "combined_score": 0.2}, "BBB1": {"rank": 1, "combined_score": 0.9}}
     found = triage_rows(rows, {}, calls, TriageRequest(), phenotype_scores=scores)["variants"]
     assert [v["gene"] for v in found] == ["BBB1", "AAA1", "CCC1"]
+
+
+def _with_two_changes(pairs, origins=()):
+    """pairs: (position, zygosity) of rare variants in GJB2."""
+    rows = [{**row("GJB2", "frameshift_variant"), "chromosome": "chr13", "position": position} for position, _ in pairs]
+    result = triage_rows(rows, {}, {UUID(r["variant_id"]): {"zygosity": z} for r, (_, z) in zip(rows, pairs)},
+                         TriageRequest(inheritance_model="AUTOSOMAL_RECESSIVE"),
+                         parental_origins={r["variant_id"]: o for r, o in zip(rows, origins)})
+    return {v["position"]: " ".join(v["tier_reasons"]) + str(v.get("compound_heterozygous_phase")) for v in result["variants"]}
+
+
+def test_a_variant_whose_partner_stands_beside_another_change_is_not_lost():
+    """GT 0/1 in EIF2S2 and GT 1/2 (one rare, one common change) further on: the 0/1 was missing from the recessive list."""
+    two = "MULTIPLE_ALTERNATE_ALLELES"
+    found = _with_two_changes([(100, "HETEROZYGOUS"), (900, two)])
+    assert set(found) == {100, 900} and "Possible compound heterozygote" in found[100]
+    assert found.keys() == {100, 900} and "IN_TRANS" in _with_two_changes([(100, "HETEROZYGOUS"), (900, two)], ["MATERNAL", "PATERNAL"])[100]
+    same_copy = _with_two_changes([(100, "HETEROZYGOUS"), (900, two)], ["MATERNAL", "MATERNAL"])
+    assert set(same_copy) == {900} and "different change at this place" in same_copy[900]
+    assert "different change at this place" in _with_two_changes([(900, two)])[900]
+
+
+def test_two_rare_changes_at_one_place_are_on_different_copies():
+    from backend.app.application import triage
+
+    rows = [{**row("GJB2", "frameshift_variant"), "chromosome": "chr13", "position": 900} for _ in range(2)]
+    out = triage.triage_rows(rows, {}, {UUID(r["variant_id"]): {"zygosity": "MULTIPLE_ALTERNATE_ALLELES"} for r in rows},
+                             TriageRequest(inheritance_model="AUTOSOMAL_RECESSIVE"))["variants"]
+    assert len(out) == 2 and all("Two different changes at the same place in GJB2: one on each copy" in v["tier_reasons"] for v in out)

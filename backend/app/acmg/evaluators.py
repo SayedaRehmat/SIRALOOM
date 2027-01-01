@@ -749,6 +749,26 @@ def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, An
     cited = ", ".join(f"{m['accession']} {m['protein_change']} ({m['classification']}; {m['review_status']})"
                       for m in chosen[:5])
     metadata = {"protein": protein, "matches": chosen[:20], "residue_records_seen": len(residue_matches)}
+    if criterion == "PM5" and chosen:
+        from backend.app.acmg.grantham import distance
+
+        # Richards et al. 2015 ask for a pathogenic neighbor; ACGS 2024: with a likely pathogenic one at most supporting, and
+        # the new change must be as severe. Expert panels of ClinGen used PM5 for 69 % of the variants that pass here, for 26 to 55 % of the others.
+        pathogenic = [m for m in chosen if str(m.get("classification") or "").strip().lower() != "likely pathogenic"]
+        own = distance(protein.get("reference_aa"), protein.get("alternate_aa"))
+        known = [d for m in pathogenic if (d := distance(protein.get("reference_aa"), m.get("alternate_aa"))) is not None]
+        metadata.update(grantham=own, grantham_of_known=sorted(known))
+        if not pathogenic:
+            return EvaluatorResult(
+                "PM5", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                f"PM5 needs your decision: ClinVar lists a different change at this amino acid, but only as likely pathogenic: {cited}. "
+                "Then PM5 counts at most as supporting (ACGS 2024).", metadata=metadata)
+        if own is None or not known or own < min(known):
+            return EvaluatorResult(
+                "PM5", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                f"PM5 needs your decision: ClinVar lists a pathogenic change at this amino acid ({cited}), but this one is milder: Grantham distance "
+                f"{'unknown' if own is None else own}, of the known change {min(known) if known else 'unknown'}. The new change must be at least as severe (ACGS 2024).",
+                metadata=metadata)
     if chosen:
         strength = "STRONG" if criterion == "PS1" else "MODERATE"
         what = ("the same amino acid change" if criterion == "PS1"

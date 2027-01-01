@@ -27,8 +27,23 @@ def test_ps1_needs_same_amino_acid_change_from_another_nucleotide_change():
 
 
 def test_pm5_needs_a_different_pathogenic_missense_and_yields_to_ps1():
-    assert evaluate_ps1_pm5(ctx(), [match("Gln")], criterion="PM5").strength == "MODERATE"
+    assert evaluate_ps1_pm5(ctx(), [match("Gln")], criterion="PM5").strength == "MODERATE"      # Trp is further from Arg (101) than Gln (43)
     assert evaluate_ps1_pm5(ctx(), [match("Gln"), match("Trp")], criterion="PM5").status == "NOT_MET"
+
+
+def test_pm5_is_left_open_when_the_known_change_is_only_likely_pathogenic_or_more_severe():
+    """ACGS 2024: likely pathogenic gives at most supporting; the new change must be as severe. Both counted as moderate before."""
+    likely = evaluate_ps1_pm5(ctx(), [match("Gln", classification="Likely pathogenic")], criterion="PM5")
+    milder = evaluate_ps1_pm5(ctx(), [match("Cys")], criterion="PM5")                        # Cys is 180 from Arg, Trp 101
+    assert (likely.status, likely.strength) == (milder.status, milder.strength) == ("REQUIRES_REVIEW", None)
+    assert "supporting" in likely.reason and "101" in milder.reason and "180" in milder.reason
+    assert evaluate_ps1_pm5(ctx(), [match("Cys"), match("Gln", key="other")], criterion="PM5").strength == "MODERATE"
+
+
+def test_grantham_distances_are_the_published_ones():
+    from backend.app.acmg.grantham import distance
+
+    assert [distance(*pair) for pair in (("Leu", "Ile"), ("Trp", "Cys"), ("Ser", "Arg"), ("Gly", "Asp"), ("Ala", "Ala"), ("Ter", "Arg"))] == [5, 215, 110, 94, 0, None]
 
 
 def test_one_star_or_vus_records_do_not_count_and_missing_inputs_go_to_review():

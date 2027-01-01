@@ -2173,6 +2173,30 @@
    "يُحسب PVS1 وPM4 معًا: كلاهما يصف البروتين المتضرر. استخدم PVS1 وحده."
   ],
   [
+   "^PM1 and PM5 are both counted: .+$",
+   "يُحسب PM1 وPM5 معًا: استخدمهما معًا فقط إذا استند كل منهما إلى دليل خاص به، لا إلى المتغيرات المعروفة نفسها."
+  ],
+  [
+   "^PM1 and PP2 are both counted: .+$",
+   "يُحسب PM1 وPP2 معًا: استخدمهما معًا فقط إذا استند كل منهما إلى دليل خاص به، لا إلى غياب التغيّرات غير الضارة نفسها."
+  ],
+  [
+   "^PP3 and PM1 have (\\d+) points together: .+$",
+   "مجموع نقاط PP3 وPM1 هو $1: تسمح ClinGen لهما معًا بمستوى قوي كحد أقصى (4 نقاط)، لأن كليهما ينظر إلى الجزء نفسه من البروتين."
+  ],
+  [
+   "^PP1 and PP4 have (\\d+) points together: .+$",
+   "مجموع نقاط PP1 وPP4 هو $1: تسمح ClinGen لهما معًا بخمس نقاط كحد أقصى، لأن كليهما يُظهر أن هذا الجين هو السبب."
+  ],
+  [
+   "^PM5 needs your decision: ClinVar lists a different change at this amino acid, but only as likely pathogenic: (.+)\\. Then PM5 counts at most as supporting \\(ACGS 2024\\)\\.$",
+   "يحتاج PM5 إلى قرارك: تذكر ClinVar تغيّرًا آخر في هذا الحمض الأميني، لكن كمرجح الإمراض فقط: $1. عندئذ يُحسب PM5 كداعم على الأكثر (ACGS 2024)."
+  ],
+  [
+   "^PM5 needs your decision: ClinVar lists a pathogenic change at this amino acid \\((.+)\\), but this one is milder: Grantham distance (\\S+), of the known change (\\S+)\\. The new change must be at least as severe \\(ACGS 2024\\)\\.$",
+   "يحتاج PM5 إلى قرارك: تذكر ClinVar تغيّرًا ممرضًا في هذا الحمض الأميني ($1)، لكن هذا التغيّر أخف: مسافة Grantham هي $2، وللتغيّر المعروف $3. يجب أن يكون التغيّر الجديد بالشدة نفسها على الأقل (ACGS 2024)."
+  ],
+  [
    "^PVS1 and PP3 are both counted: .+$",
    "يُحسب PVS1 وPP3 معًا: درجة التنبؤ جزء من PVS1 بالفعل. استخدم PVS1 وحده."
   ],
@@ -2491,6 +2515,14 @@
   [
    "^Possible compound heterozygote: (\\d+) rare candidates in (\\S+) \\(phase not established\\)$",
    "احتمال تغاير مركب: $1 متغيرات نادرة في $2 (لم يُحدد هل هي على النسخة نفسها)"
+  ],
+  [
+   "^Two different changes at the same place in (\\S+): one on each copy$",
+   "تغيّران مختلفان في الموضع نفسه في $1: واحد على كل نسخة"
+  ],
+  [
+   "^The other copy has a different change at this place that is not in this list \\(common, or a kind that SIRALOOM does not interpret\\): check it$",
+   "تحمل النسخة الأخرى تغيّرًا مختلفًا في هذا الموضع ليس في هذه القائمة (شائع، أو من نوع لا يفسره SIRALOOM): تحقق منه"
   ],
   [
    "^Known pathogenic\\/likely pathogenic assertion$",

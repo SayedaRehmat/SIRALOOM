@@ -10,3 +10,11 @@ def test_double_and_opposite_criteria_are_named():
 
 def test_usual_combinations_are_silent():
     assert combination_notes({"PVS1", "PM2", "PS2", "PP1", "PP4"}) == [] == combination_notes({"BA1", "BP4"}) == combination_notes(set())
+
+
+def test_published_limits_for_two_criteria_together():
+    """PP3 and PM1: at most strong (Pejaver et al. 2022). PP1 and PP4: at most five points (Biesecker et al. 2024)."""
+    assert "at most strong" in combination_notes({"PP3", "PM1"}, {"PP3": 4, "PM1": 2})[0]
+    assert combination_notes({"PP3", "PM1"}, {"PP3": 2, "PM1": 2}) == []
+    assert "at most 5" in combination_notes({"PP1", "PP4"}, {"PP1": 4, "PP4": 2})[0]
+    assert combination_notes({"PP1", "PP4"}, {"PP1": 4, "PP4": 1}) == []
