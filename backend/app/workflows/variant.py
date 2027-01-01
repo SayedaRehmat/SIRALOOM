@@ -36,6 +36,7 @@ from backend.app.adapters.clingen.gene_disease_validity import (
 from backend.app.adapters.clingen.variant_pathogenicity import (
     ClinGenVariantPathogenicityError,
     ClinGenVariantPathogenicityProvider,
+    names_of,
 )
 from backend.app.adapters.evidence.clinvar import ClinVarProviderError, ClinVarVCVProvider
 from backend.app.adapters.phenotype.hpo_obo import HPOOntologyError
@@ -5410,28 +5411,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             ))
 
                         gene = gene_symbol or ((normalized.get("gene") or {}).get("symbol")) or normalized.get("gene_symbol")
-                        hgvs_values: list[str] = []
-                        for consequence in normalized.get("hgvs_consequences") or []:
-                            if isinstance(consequence, str):
-                                hgvs_values.append(consequence)
-                            elif isinstance(consequence, dict):
-                                hgvs_values.extend(
-                                    value
-                                    for key in ("hgvs", "hgvsc", "hgvsp")
-                                    if isinstance((value := consequence.get(key)), str)
-                                    and value.strip()
-                                )
-                        raw_hgvs = normalized.get("hgvs")
-                        if isinstance(raw_hgvs, str) and raw_hgvs.strip():
-                            hgvs_values.append(raw_hgvs)
-                        elif isinstance(raw_hgvs, dict):
-                            hgvs_values.extend(
-                                value
-                                for key in ("c", "p", "hgvsc", "hgvsp")
-                                if isinstance((value := raw_hgvs.get(key)), str)
-                                and value.strip()
-                            )
-                        hgvs_values = list(dict.fromkeys(hgvs_values))
+                        hgvs_values = names_of(row, normalized)
                         if clingen_vp_provider is not None and clingen_vp_resource is not None and clingen_vp_execution is not None and gene:
                             query_material = {"analysis_id": str(analysis.id), "variant_id": str(row.id), "gene": gene, "hgvs": hgvs_values, "resource_id": str(clingen_vp_execution.resource_id), "resource_version": clingen_vp_execution.resource_version, "contract_hash": clingen_vp_execution.contract_hash}
                             request_fingerprint = hashlib.sha256(json.dumps(query_material, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

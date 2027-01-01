@@ -190,11 +190,38 @@ def _linked_genes(linked: dict[str, Any]) -> list[str]:
         for gene in rule_set.get("genes") or []:
             if isinstance(gene, dict) and isinstance(gene.get("gene"), str):
                 genes.append(gene["gene"].strip())
-    for gene in _linked_items(linked, "Gene"):
+    # The registry also links genes that only the text names (GN014 links MECP2, which has rules of its own).
+    for gene in [] if genes else _linked_items(linked, "Gene"):
         symbol = (gene.get("HGNC") or {}).get("symbol") if isinstance(gene.get("HGNC"), dict) else None
         if isinstance(symbol, str):
             genes.append(symbol.strip())
     return list(dict.fromkeys(g for g in genes if g))
+
+
+def rules_of_each_gene(entity: dict[str, Any]) -> list[dict[str, Any]]:
+    """A document with other rules for each of its genes (GN014: SLC19A3, ETHE1, POLG, PDHA1) as one document for each gene.
+
+    Read as one, the limits of the last gene stood for all of them (N435). Every other document comes back as it is.
+    """
+    linked = entity.get("ld") if isinstance(entity.get("ld"), dict) else {}
+    codes = [i for i in linked.get("CriteriaCode") or [] if isinstance(i, dict) and isinstance(i.get("entContent"), dict)]
+    genes_of: dict[str, set[str]] = {}
+    for item in codes:
+        genes_of.setdefault(str(item["entContent"].get("label")), set()).add(str(item["entContent"].get("gene")))
+    if all(len(genes) == 1 for genes in genes_of.values()):
+        return [entity]
+    out = []
+    for gene in _linked_genes(linked):
+        def own(item: dict[str, Any], gene: str = gene) -> bool:
+            content = item.get("entContent") or {}
+            named = content.get("gene") or [g.get("gene") for g in content.get("genes") or [] if isinstance(g, dict)]
+            return gene in ([named] if isinstance(named, str) else named)
+
+        part = {"RuleSet": [i for i in linked.get("RuleSet") or [] if own(i)], "CriteriaCode": [i for i in codes if own(i)]}
+        if not part["CriteriaCode"]:
+            raise ValueError(f"{entity.get('entId')} has no rules for {gene}")
+        out.append({**entity, "entId": f"{entity.get('entId')}-{gene}", "ld": part})
+    return out
 
 
 def _linked_diseases(linked: dict[str, Any]) -> list[str]:
@@ -289,6 +316,8 @@ def _snapshot_entity(entity: CSpecEntity) -> ClinGenSpecificationSnapshot:
         # CSpec labels ACMG/AMP 2015-based specifications "Richards et.al., 2015 - ...".
         framework = "ACMG/AMP"
     linked = entity.raw.get("ld") if isinstance(entity.raw, dict) and isinstance(entity.raw.get("ld"), dict) else {}
+    if isinstance(entity.raw, dict) and len(rules_of_each_gene(entity.raw)) > 1:
+        raise ValueError(f"{entity.ent_id} has other rules for each of its genes: import it with all expert-panel rule sets")
     genes = tuple(_extract_scope_values(content, ("genes", "gene", "geneScope")) or _linked_genes(linked))
     diseases = tuple(
         _extract_scope_values(content, ("diseases", "disease", "diseaseScope")) or _linked_diseases(linked)

@@ -16,7 +16,7 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
-from backend.app.acmg.clingen_registry import ClinGenSpecificationSnapshot, _version_from_entity, current_state, snapshot_sequence_variant_interpretation
+from backend.app.acmg.clingen_registry import ClinGenSpecificationSnapshot, _version_from_entity, current_state, rules_of_each_gene, snapshot_sequence_variant_interpretation
 from backend.app.adapters.clingen.cspec import CSpecClient, CSpecClientError
 
 SCHEMA = "siraloom.clingen-expert-panels.v1"
@@ -126,7 +126,7 @@ def newest_copy(folders: list[Path]) -> Path:
 
 def snapshots(document: dict[str, Any]) -> list[ClinGenSpecificationSnapshot]:
     out = []
-    for raw in document["entities"]:
+    for raw in (part for entity in document["entities"] for part in rules_of_each_gene(entity)):
         snapshot = snapshot_sequence_variant_interpretation(CSpecClient._parse_entity(raw, fallback_type=_TYPE))
         if snapshot.gene_scope and snapshot.criteria:
             out.append(snapshot)
@@ -139,6 +139,12 @@ def import_all(db, document: dict[str, Any], *, actor: str, origin: str) -> dict
     from backend.app.infrastructure.db.models import ClinGenSpecification
 
     added = present = completed = 0
+    for entity in document["entities"]:
+        if len(rules_of_each_gene(entity)) > 1:       # kept by an older SIRALOOM as one rule set with the limits of one gene
+            for old in db.scalars(select(ClinGenSpecification).where(ClinGenSpecification.specification_id == str(entity.get("entId")),
+                                                                     ClinGenSpecification.validation_status != "SUPERSEDED")):
+                old.validated_for_automation, old.validation_status = False, "SUPERSEDED"
+                completed += 1
     for snapshot in snapshots(document):
         rows = list(db.scalars(select(ClinGenSpecification).where(ClinGenSpecification.specification_id == snapshot.specification_id)
                                .order_by(ClinGenSpecification.retrieved_at.desc())))

@@ -812,6 +812,7 @@ def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, An
 
 
 INFRAME_LENGTH_CHANGE = frozenset({"inframe_insertion", "inframe_deletion", "stop_lost"})
+IN_FRAME = frozenset({"inframe_insertion", "inframe_deletion", "protein_altering_variant"})
 
 
 def evaluate_pm4(variant: dict[str, Any], *, pvs1_proposed: bool) -> EvaluatorResult:
@@ -819,6 +820,15 @@ def evaluate_pm4(variant: dict[str, Any], *, pvs1_proposed: bool) -> EvaluatorRe
     terms = {t.strip() for t in str(variant.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
     hits = sorted(terms & INFRAME_LENGTH_CHANGE)
     mane = str(variant.get("transcript_selection_status") or "").startswith("SELECTED_MANE_SELECT")
+    if terms & PVS1_NULL_CANDIDATES and (hits or "protein_altering_variant" in terms) and not pvs1_proposed:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM4 needs your decision: this variant also destroys a splice site or the start, a stop or the reading frame. "
+                               "Decide PVS1 first: PM4 is not counted together with it (Abou Tayoun et al. 2018).",
+                               metadata={"consequence": variant.get("consequence")})
+    if "protein_altering_variant" in terms and not hits:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM4 needs your decision: VEP says only that the protein changes. Look whether its length changes.",
+                               metadata={"consequence": variant.get("consequence")})
     if not hits:
         return EvaluatorResult("PM4", False, None, "PATHOGENIC", "NOT_MET",
                                "PM4 not met: the consequence is not an in-frame insertion/deletion or stop-loss.",
@@ -924,15 +934,19 @@ def evaluate_pm1(variant: dict[str, Any], gene_entry: dict[str, Any] | None) -> 
     variation. Other genes, and regions the laboratory has not curated, stay with the reviewer.
     """
     terms = _consequence_terms(variant.get("consequence"))
-    if terms and "missense_variant" not in terms:
+    if terms and not terms & ({"missense_variant"} | IN_FRAME):
         return EvaluatorResult("PM1", False, None, "PATHOGENIC", "NOT_MET",
-                               f"PM1 not met: it is applied to missense changes and this variant is "
+                               f"PM1 not met: it is applied to missense and in-frame changes and this variant is "
                                f"{_in_words(variant.get('consequence'))}.", metadata={"consequence": variant.get("consequence")})
     regions = (gene_entry or {}).get("pm1_regions") if "PM1" in ((gene_entry or {}).get("criteria") or []) else None
     if not regions:
         return EvaluatorResult("PM1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
                                "PM1 needs the laboratory's hot-spot or functional-domain curation for this gene "
                                "(Settings: gene list for PP2, BP1, BS2 and PM1); the reviewer decides.",
+                               metadata={"gene_curation": gene_entry})
+    if "missense_variant" not in terms:
+        return EvaluatorResult("PM1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM1 needs your decision: amino acids are lost or added in the reading frame. Look whether they lie in a curated region of this gene.",
                                metadata={"gene_curation": gene_entry})
     protein = variant.get("protein") if isinstance(variant.get("protein"), dict) else None
     position = _int((protein or {}).get("position"))
@@ -1001,17 +1015,12 @@ def evaluate_splicing_pp3_bp4(variant_context: dict[str, Any], splice: dict[str,
     raise ValueError("criterion must be PP3 or BP4")
 
 
-_INTRON_OFFSET = re.compile(r"c\.[-*]?\d+([+-])(\d+)")
+_INTRON_OFFSET = re.compile(r"\d([+-])(\d+)")
 
 
-def _intronic_offset(hgvs_c: str | None) -> int | None:
-    """Signed distance into the intron from the nearest exon (c.123+8 -> 8, c.124-25 -> -25)."""
-    if not hgvs_c:
-        return None
-    match = _INTRON_OFFSET.search(str(hgvs_c).split(":")[-1])
-    if not match:
-        return None
-    return int(match.group(2)) * (1 if match.group(1) == "+" else -1)
+def _intronic_offsets(hgvs_c: str | None) -> list[int]:
+    """Signed distances into the intron from the nearest exon, one for each end of the change (c.123+8 -> 8, c.124-25_124-9del -> -25, -9)."""
+    return [int(n) * (1 if sign == "+" else -1) for sign, n in _INTRON_OFFSET.findall(str(hgvs_c or "").split(":")[-1])]
 
 
 def evaluate_bp7(variant_context: dict[str, Any], splice: dict[str, Any]) -> EvaluatorResult:
@@ -1021,13 +1030,16 @@ def evaluate_bp7(variant_context: dict[str, Any], splice: dict[str, Any]) -> Eva
     maximum delta score <= 0.1. Without a SpliceAI result BP7 is left to the reviewer.
     """
     terms = {t.strip() for t in str(variant_context.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
-    splice_terms = terms & {"splice_region_variant", "splice_donor_variant", "splice_acceptor_variant",
-                            "splice_donor_5th_base_variant", "splice_donor_region_variant",
-                            "splice_polypyrimidine_tract_variant"}
-    offset = _intronic_offset(variant_context.get("hgvs_c"))
+    offsets = _intronic_offsets(variant_context.get("hgvs_c"))
+    offset = offsets[0] if offsets else None
     synonymous = "synonymous_variant" in terms
-    deep_intronic = "intron_variant" in terms and offset is not None and (offset >= 7 or offset <= -21)
-    if splice_terms or not (synonymous or deep_intronic):
+    # Both ends of a deletion must lie outside; +7 and +8 still carry VEP's name splice_region_variant.
+    deep_intronic = "intron_variant" in terms and bool(offsets) and all(o >= 7 for o in offsets) | all(o <= -21 for o in offsets)
+    if synonymous and "splice_region_variant" in terms:
+        return EvaluatorResult("BP7", False, None, "BENIGN", "REQUIRES_REVIEW",
+                               "BP7 needs your decision: the variant is synonymous but lies in the first or last three bases of the exon, where it can "
+                               "change splicing.")
+    if terms & PVS1_NULL_CANDIDATES or not (synonymous or deep_intronic):
         return EvaluatorResult("BP7", False, None, "BENIGN", "NOT_MET",
                                "BP7 applies to synonymous variants and intronic variants at or beyond +7/-21 outside splice "
                                "regions (ClinGen SVI splicing, Walker et al. 2023).")
