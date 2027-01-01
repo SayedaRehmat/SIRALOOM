@@ -815,7 +815,7 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
         for step in db.scalars(
             select(WorkflowStep).where(
                 WorkflowStep.analysis_id == analysis_id,
-                WorkflowStep.step_id.in_(("validate_input", "normalize", "annotate", "population")),
+                WorkflowStep.step_id.in_(("validate_input", "normalize", "annotate", "population", "build_evidence")),
             )
         )
     }
@@ -861,6 +861,13 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
             f" For {unreadable} variant(s) the population frequency source record could not be read; their "
             "frequency is treated as unknown (not absent) and frequency-based criteria were left to the reviewer."
         )
+    if (steps.get("population") or {}).get("population_data_available") is False and (steps.get("population") or {}).get("scientific_limitation"):
+        parts.append(" The population frequencies could not be read during this analysis; how common a variant is was decided by the reviewer.")
+    failed = sorted({str(x.get("resource_capability") or "") for x in (steps.get("build_evidence") or {}).get("provider_limitations") or []
+                     if isinstance(x, dict) and str(x.get("code") or "").endswith("_FAILED")})
+    if failed:
+        parts.append(f" A source gave no answer for some variants of this analysis ({', '.join(_humanize(f) for f in failed if f) or 'see the analysis record'}); "
+                     "the reviewer was told which.")
     return "".join(parts)
 
 
