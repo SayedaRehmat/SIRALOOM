@@ -313,3 +313,34 @@ def test_a_half_read_parent_does_not_count_as_free_of_the_variant(mother, father
     from backend.app.application.triage import parental_origin
 
     assert parental_origin(mother, father) == origin
+
+
+@pytest.mark.parametrize("mother_reads, father_reads, origin", [
+    ({"DP": 30, "GQ": 90, "AD": "30,0"}, {"DP": 30, "GQ": 90, "AD": "30,0"}, "DE_NOVO_CANDIDATE"), ({}, {}, "DE_NOVO_CANDIDATE"),
+    ({"DP": 3, "GQ": 9, "AD": "3,0"}, {"DP": 30, "GQ": 90, "AD": "30,0"}, "NOT_SEEN_PARENT_UNCLEAR"),
+    ({"DP": 30, "GQ": 90, "AD": "30,0"}, {"DP": 30, "GQ": 90, "AD": "28,2"}, "NOT_SEEN_PARENT_UNCLEAR")])
+def test_three_reads_of_a_parent_do_not_prove_a_new_variant(mother_reads, father_reads, origin):
+    """Seen on the screen: GDF5 was called de novo although the mother had three reads there; the page for PM6 said the opposite."""
+    from backend.app.application.triage import origin_with_reads
+
+    assert origin_with_reads("0/0", "0/0", mother_reads, father_reads) == origin
+    assert origin_with_reads("0/1", "0/0", {}, {"DP": 3}) == "MATERNAL"
+    assert origin_with_reads("0/0", "0", {"DP": 30}, {"DP": 7}) == "DE_NOVO_CANDIDATE"      # the only X of the father
+
+
+def test_a_pair_is_in_trans_only_when_both_parents_were_read():
+    """Seen on the screen: "confirmed in trans" for CEP250, where the mother had no genotype at the variant that the father carries."""
+    rows = [row("CEP250", "stop_gained"), row("CEP250", "missense_variant")]
+    result = _run_trio(rows, ["MATERNAL", "PATERNAL_ONE_PARENT_TESTED"], inheritance_model="AUTOSOMAL_RECESSIVE")
+    assert [v["compound_heterozygous_phase"] for v in result["variants"]] == ["UNKNOWN", "UNKNOWN"]
+    # and two variants of one tested parent can still stand on different copies: the pair stays in the list
+    result = _run_trio([row("CEP250", "stop_gained"), row("CEP250", "missense_variant")], ["MATERNAL_ONE_PARENT_TESTED"] * 2, inheritance_model="AUTOSOMAL_RECESSIVE")
+    assert len(result["variants"]) == 2
+
+
+def test_known_variants_of_one_parent_are_named_as_one_copy():
+    from backend.app.application.diagnosis_candidates import rank_candidates
+
+    rows = [{**row("CEP250", "stop_gained", clinvar="Pathogenic"), "position": p} for p in (1, 2)]
+    reasons = rank_candidates({"AUTOSOMAL_DOMINANT": _run_trio(rows, ["MATERNAL", "MATERNAL"], inheritance_model="AUTOSOMAL_DOMINANT")})[0]["reasons"]
+    assert any("same copy of the gene, all from the mother: chr1:1 and chr1:2" in r for r in reasons)

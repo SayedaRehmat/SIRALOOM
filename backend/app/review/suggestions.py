@@ -12,7 +12,7 @@ from backend.app.acmg.family_evidence import (
     DeNovoObservation, InTransObservation, SegregationObservation, score_de_novo, score_pm3, score_segregation,
 )
 from backend.app.application.triage import KNOWN_PATHOGENIC, parental_origin
-from backend.app.domain.read_support import ReadLimits, _numbers
+from backend.app.domain.read_support import ReadLimits, _numbers, reference_read_well
 
 DECIDED = {"ACCEPTED", "MODIFIED", "REJECTED"}
 COUNTING = {"PROPOSED", "ACCEPTED", "MODIFIED"}
@@ -65,9 +65,7 @@ def copies(genotype: str | None) -> tuple[int, int] | None:
 
 
 def _clear_reference(parent: Relative, limits: ReadLimits) -> bool:
-    """The parent was read well and no read shows the variant. Values that the file does not have say nothing against it."""
-    depth, quality, reads = (_numbers(parent.reads.get(k)) for k in ("DP", "GQ", "AD"))
-    return not ((depth and depth[0] < limits.depth) or (quality and quality[0] < limits.genotype_quality) or (len(reads) == 2 and reads[1] > 0))
+    return reference_read_well(parent.genotype, parent.reads, limits)
 
 
 def _clear_carrier(patient: Relative, limits: ReadLimits) -> bool:

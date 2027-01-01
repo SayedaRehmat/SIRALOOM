@@ -95,12 +95,23 @@ def rank_candidates(triage_by_model: dict[str, dict], *, limit: int = 20) -> lis
                        + (f" Exomiser links the gene's disease to {MODEL_WORDS[exomiser_moi]} inheritance." if exomiser_moi else ""))
         trusted = entry["family"][3]
         reasons.extend(r for r in entry["family"][2] if r.startswith(("The healthy", "The ill")))
+        place = lambda v: f"{v.get('chromosome')}:{v.get('position')}"  # noqa: E731
+        known_by_parent = {side: [place(v) for v in variants if v.get("parental_origin") == side and v.get("zygosity") in {"HETEROZYGOUS", "HET"}
+                                  and is_known_pathogenic(v.get("clinvar_significance"))] for side in ("MATERNAL", "PATERNAL")}
+        for side, places in known_by_parent.items():
+            if len(places) > 1 and trusted:
+                reasons.append(f"Known disease variants on the same copy of the gene, all from the {'mother' if side == 'MATERNAL' else 'father'}: "
+                               f"{' and '.join(places)}. The other copy does not carry them.")
         for v in variants:
+            if v.get("parental_origin") == "NOT_SEEN_PARENT_UNCLEAR":
+                reasons.append("Not seen in the parents, but a parent was not read well here: whether it is new in the child is open.")
             if v.get("parental_origin") == "DE_NOVO_CANDIDATE":
                 reasons.append("De novo candidate (absent from both tested parents)." if trusted
                                else "Not seen in the recorded parents, but the family check says that they do not fit the child.")
             if v.get("compound_heterozygous_phase") == "IN_TRANS" and trusted:
-                reasons.append("Compound heterozygote confirmed in trans from parental genotypes.")
+                reasons.append("Compound heterozygote confirmed in trans from parental genotypes: " + " and ".join(
+                    " or ".join(place(x) for x in variants if x.get("compound_heterozygous_phase") == "IN_TRANS" and x.get("parental_origin") == side) + f" ({word})"
+                    for side, word in (("MATERNAL", "mother"), ("PATERNAL", "father"))) + ".")
         out.append({
             "gene": gene, "score": round(sum(components.values()), 2), "components": components,
             "best_classification": best_class or None, "best_tier": best_tier,

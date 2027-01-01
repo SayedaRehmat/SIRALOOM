@@ -139,12 +139,21 @@ def parental_origin(mother_genotype: str | None, father_genotype: str | None) ->
     return "UNKNOWN"
 
 
+def origin_with_reads(mother_genotype: str | None, father_genotype: str | None, mother_reads: dict | None, father_reads: dict | None,
+                      limits: ReadLimits = ReadLimits()) -> str:
+    """The same, but "new in the child" only when both parents were read well: three reads without the variant prove nothing."""
+    from backend.app.domain.read_support import reference_read_well
+
+    origin = parental_origin(mother_genotype, father_genotype)
+    if origin == "DE_NOVO_CANDIDATE" and not (reference_read_well(mother_genotype, mother_reads, limits)
+                                              and reference_read_well(father_genotype, father_reads, limits)):
+        return "NOT_SEEN_PARENT_UNCLEAR"
+    return origin
+
+
 def _origin_side(origin: str | None) -> str | None:
-    if origin in {"MATERNAL", "MATERNAL_ONE_PARENT_TESTED"}:
-        return "M"
-    if origin in {"PATERNAL", "PATERNAL_ONE_PARENT_TESTED"}:
-        return "P"
-    return None
+    """The parent an allele came from, only when both were tested: with one parent tested it can still come from the other one."""
+    return {"MATERNAL": "M", "PATERNAL": "P"}.get(str(origin))
 
 
 @dataclass
@@ -550,7 +559,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     merged_file = bool(parents) and bool(family_import_state(db, analysis_id).get("merged_file"))
     results = []
     for request in requests:
-        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful, together, limits, stretches)
+        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents, limits), relatives, doubtful, together, limits, stretches)
         for v in result["variants"]:
             if str(v["variant_id"]) in parents:
                 v["parent_calls"] = parents[str(v["variant_id"])]
@@ -603,14 +612,15 @@ def analysis_relative_calls(db: Session, analysis_id: UUID) -> dict[str, list[di
         SegregationObservation.genotype, SegregationObservation.metadata_json,
     ).where(SegregationObservation.analysis_id == analysis_id,
             SegregationObservation.pedigree_member_id.in_(list(members)))):
-        calls[str(variant_id)].append({**members[member_id], "genotype": genotype, "depth": (meta or {}).get("DP"), "quality": (meta or {}).get("GQ")})
+        calls[str(variant_id)].append({**members[member_id], "genotype": genotype, "depth": (meta or {}).get("DP"), "quality": (meta or {}).get("GQ"),
+                                       "allele_reads": (meta or {}).get("AD")})
     return dict(calls)
 
 
 def _parents_of(relatives: dict[str, list[dict]]) -> dict[str, dict[str, dict]]:
     out = {}
     for variant_id, calls in relatives.items():
-        parents = {c["relation"].lower(): {k: c[k] for k in ("genotype", "depth", "quality")} for c in calls if c["relation"] in {"MOTHER", "FATHER"}}
+        parents = {c["relation"].lower(): {k: c.get(k) for k in ("genotype", "depth", "quality", "allele_reads")} for c in calls if c["relation"] in {"MOTHER", "FATHER"}}
         if parents:
             out[variant_id] = parents
     return out
@@ -631,11 +641,14 @@ def parentage_doubtful(db: Session, analysis_id: UUID) -> bool:
     ).order_by(TechnicalQCObservation.created_at.desc()).limit(1)) == "INCONSISTENT"
 
 
-def _origins(calls: dict[str, dict[str, dict]]) -> dict[str, str]:
-    return {vid: parental_origin((c.get("mother") or {}).get("genotype"), (c.get("father") or {}).get("genotype"))
-            for vid, c in calls.items()}
+def _origins(calls: dict[str, dict[str, dict]], limits: ReadLimits = ReadLimits()) -> dict[str, str]:
+    reads = lambda c: {"DP": c.get("depth"), "GQ": c.get("quality"), "AD": c.get("allele_reads")}  # noqa: E731
+    return {vid: origin_with_reads(m.get("genotype"), f.get("genotype"), reads(m), reads(f), limits)
+            for vid, c in calls.items() for m, f in [(c.get("mother") or {}, c.get("father") or {})]}
 
 
 def analysis_parental_origins(db: Session, analysis_id: UUID) -> dict[str, str]:
     """Parental origin per variant from recorded segregation genotypes of the proband's mother and father."""
-    return _origins(analysis_parent_calls(db, analysis_id))
+    from backend.app.domain.read_support import laboratory_read_limits
+
+    return _origins(analysis_parent_calls(db, analysis_id), laboratory_read_limits(db, analysis_id))

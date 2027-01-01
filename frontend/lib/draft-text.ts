@@ -20,7 +20,7 @@ export function draftText(f: DraftFacts, t: (key: TranslationKey) => string, lab
   else if (f.population_status) out.push(put(({ NOT_FOUND: "notListed", SOURCE_QC_FAILED: "gnomadWarns" } as Record<string, string>)[f.population_status] ?? "notRead"));
   if (f.clinvar) out.push(put("clinvar", { c: f.clinvar.class.split("/").map(label).join(" / "), s: say(f.clinvar.review_status) }));
   const origin: Record<string, string> = { MATERNAL: "mother", PATERNAL: "father", AMBIGUOUS: "both", DE_NOVO_CANDIDATE: f.parents_confirmed ? "newConfirmed" : "newOpen",
-    MATERNAL_ONE_PARENT_TESTED: "motherOnly", PATERNAL_ONE_PARENT_TESTED: "fatherOnly" };
+    NOT_SEEN_PARENT_UNCLEAR: "newUnclear", MATERNAL_ONE_PARENT_TESTED: "motherOnly", PATERNAL_ONE_PARENT_TESTED: "fatherOnly" };
   if (f.origin && origin[f.origin]) out.push(put(origin[f.origin]));
   const scores = Object.entries(f.scores ?? {});
   if (scores.length) out.push(put("scores", { s: scores.map(([n, v]) => `${n} ${v}`).join(", ") }));

@@ -5,6 +5,10 @@ const r = (pattern, arabic) => [new RegExp(`^${pattern}$`, "s"), arabic];
 export const SERVER_TEXT_RULES = [
   r("No phenotype match of its own \\(Exomiser phenotype score (\\S+)\\)\\.", "لا يوجد توافق خاص بهذا الجين مع الأعراض (درجة Exomiser هي {1})."),
   r("The file is not complete: it ends in the middle \\(byte (\\d+)\\)\\. Copy it again from the sequencer or the caller\\. \\(Truncated BGZF\\)", "الملف غير مكتمل: ينتهي في منتصفه (البايت {1}). انسخه مرة أخرى من جهاز التسلسل أو من برنامج استدعاء المتغيرات. (Truncated BGZF)"),
+  r("Somebody else changed this while you were working. Nothing of yours was saved. Open the variant again and look at the new decision first", "غيّر شخص آخر هذا أثناء عملك. لم يُحفظ شيء مما كتبته. افتح المتغير من جديد وانظر إلى القرار الجديد أولًا"),
+  r("Not enough free disk space: about (\\S+) GB needed \\(of which (\\S+) GB is kept for analyses already queued or running\\), (\\S+) GB free\\..*", "المساحة المتاحة على القرص غير كافية: نحتاج نحو $1 غيغابايت (منها $2 محجوزة لتحليلات قيد الانتظار أو التشغيل) والمتاح $3. أرشف حالات قديمة أو وسّع القرص. لم يبدأ شيء ولم يُفقد شيء."),
+  r("The ##fileformat line must be the first line in a VCF file", "يجب أن يكون السطر ##fileformat أول سطر في ملف VCF: هذا ليس ملف VCF أو أن بدايته ناقصة"),
+  r("VCF header contains conflicting reference assembly declarations: (.+)", "يذكر رأس ملف VCF إصدارات مرجعية متعارضة: $1"),
   r("Variant (.+?):? its class is not approved yet \\(Review tab, Decision\\)", "المتغير {1}: لم يُعتمد تصنيفه بعد (تبويب المراجعة، القرار)"),
   r("The analysis is still running or was not finished: a file made now would miss results\\. Download it when the analysis has ended\\.", "التحليل ما زال جاريًا أو لم يكتمل: الملف الذي يُعد الآن تنقصه نتائج. نزّله عند انتهاء التحليل."),
   r("The analysis is still running or was not finished: the report can be made when it has ended", "التحليل ما زال جاريًا أو لم يكتمل: يمكن إعداد التقرير بعد انتهائه"),
@@ -27,7 +31,7 @@ export const SERVER_TEXT_RULES = [
   r("Ensembl VEP IMPACT categories", "فئات الأثر IMPACT من Ensembl VEP"),
   r("Genomics England rare-disease tiering \\(Tier 1-3\\)", "مستويات Genomics England للأمراض النادرة (1-3)"),
   r("gnomAD FAF95 max → group max → global; threshold is laboratory policy", "gnomAD: أعلى FAF95 ثم أعلى مجموعة ثم العالمي؛ والحد من سياسة المختبر"),
-  r("Platform", "المنصة"),
+  r("Platform", "المنصة"), r("Operations", "التشغيل"),
   r("Interpretation rules", "قواعد التفسير"), r("Analysis profiles", "ملفات التحليل"),
   r("The text holds a character that cannot be stored\\..*", "يحتوي النص على رمز لا يمكن حفظه. ينتج ذلك غالبًا عن النسخ من برنامج آخر: اكتب هذا النص من جديد أو الصقه نصًا عاديًا."),
   r("(?:No clinical findings are recorded for this patient|No resolved PRESENT, ABSENT, or EXCLUDED patient terms are available)\\.", "لم تُسجَّل علامات سريرية لهذا المريض."),
@@ -73,6 +77,7 @@ export const SERVER_TEXT_RULES = [
   r("The server could not download this release from the publisher\\. Download it on another computer, copy it to the references folder and install from there\\.", "لم يتمكن الخادم من تنزيل هذا الإصدار من الناشر. نزّله على حاسوب آخر، وانسخه إلى مجلد المراجع، ثم ثبّته من هناك."),
   r("Register, qualify and activate gnomAD\\.", "سجّل gnomAD وأهّله وفعّله."),
   r("BS1 \\((.+?)\\) is not below BA1 \\((.+?)\\): every BA1 variant would also be counted for BS1\\.", "قيمة BS1 ($1) ليست أقل من BA1 ($2): سيُحتسب كل متغير يستوفي BA1 ضمن BS1 أيضًا."),
+  r("The PM2 ceiling \\((.+?)\\) is not below BA1 \\((.+?)\\): a variant could be called rare and too common at once\\.", "حد PM2 ($1) ليس أقل من BA1 ($2): قد يوصف متغير واحد بأنه نادر وشائع جدًا في الوقت نفسه."),
   r("The PM2 ceiling \\((.+?)\\) is not below BS1 \\((.+?)\\): a variant could meet a rarity criterion and a benign frequency criterion at once\\.", "حد PM2 ($1) ليس أقل من BS1 ($2): قد يستوفي متغير واحد معيار الندرة ومعيار التكرار الحميد معًا."),
   r("Correct the cut-offs to the specification's text\\.", "صحّح القيم الحدية وفق نص المواصفة."),
   r("(.+?) is installed; its scores are shown to reviewers but no automated criterion uses them\\.", "$1 مثبت؛ تُعرض درجاته للمراجعين لكن لا يستخدمها أي معيار آلي."),
@@ -644,6 +649,11 @@ export const SERVER_TEXT_RULES = [
   r("The relatives' genotypes have not been read yet: .*", "لم تُقرأ أنماط الأقارب الجينية بعد: انتظر بضع دقائق، أو اقرأها من صفحة العائلة"),
   r("De novo candidate \\(absent from both tested parents\\)\\.", "طفرة مستجدة محتملة (غائبة لدى كلا الوالدين المفحوصين)."),
   r("Compound heterozygote confirmed in trans from parental genotypes\\.", "تغاير مركب على النسختين مثبت من أنماط الوالدين الجينية."),
+  r("Compound heterozygote confirmed in trans from parental genotypes: (\\S+) \\(mother\\) and (\\S+) \\(father\\)\\.", "تغاير مركب على النسختين مثبت من أنماط الوالدين الجينية: $1 (الأم) و$2 (الأب)."),
+  r("Compound heterozygote confirmed in trans from parental genotypes: (.+) \\(mother\\) and (.+) \\(father\\)\\.", "تغاير مركب على النسختين مثبت من أنماط الوالدين الجينية: من الأم $1، ومن الأب $2."),
+  r("Known disease variants on the same copy of the gene, all from the mother: (.+)\\. The other copy does not carry them\\.", "متغيرات معروفة مسببة للمرض على النسخة نفسها من الجين، وكلها من الأم: $1. ولا تحملها النسخة الأخرى."),
+  r("Known disease variants on the same copy of the gene, all from the father: (.+)\\. The other copy does not carry them\\.", "متغيرات معروفة مسببة للمرض على النسخة نفسها من الجين، وكلها من الأب: $1. ولا تحملها النسخة الأخرى."),
+  r("Not seen in the parents, but a parent was not read well here: whether it is new in the child is open\\.", "لم يُر لدى الوالدين، لكن أحدهما لم يُقرأ جيدًا في هذا الموضع: ولم يتضح إن كان جديدًا لدى الطفل."),
 ];
 
 // Texts stored before December 2026 were written in British spelling; they are shown and translated like the new ones.

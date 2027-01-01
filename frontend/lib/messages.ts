@@ -436,6 +436,7 @@ export type TranslationKey =
   | "triage.origin.MATERNAL"
   | "triage.origin.PATERNAL"
   | "triage.origin.DE_NOVO_CANDIDATE"
+  | "triage.origin.NOT_SEEN_PARENT_UNCLEAR"
   | "triage.origin.AMBIGUOUS"
   | "triage.origin.UNKNOWN"
   | "triage.origin.MATERNAL_ONE_PARENT_TESTED"
@@ -1658,6 +1659,7 @@ export type TranslationKey =
   | "draft.both"
   | "draft.newConfirmed"
   | "draft.newOpen"
+  | "draft.newUnclear"
   | "draft.motherOnly"
   | "draft.fatherOnly"
   | "draft.scores"
@@ -1697,6 +1699,7 @@ export type TranslationKey =
   | "review.secondFault"
   | "review.nextTitle"
   | "review.nextPoints"
+  | "review.twoClasses"
   | "review.nextAccept"
   | "review.nextParents"
   | "review.nextHelp"
@@ -3059,6 +3062,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "draft.both": "Both parents have it.",
     "draft.newConfirmed": "It was not found in either parent, and the genotypes of the family fit the parents (de novo).",
     "draft.newOpen": "It was not found in either parent; the parents are not confirmed.",
+    "draft.newUnclear": "It was not seen in either parent, but one parent was not read well here; whether it is new is open.",
     "draft.motherOnly": "The mother has it; the father was not tested.",
     "draft.fatherOnly": "The father has it; the mother was not tested.",
     "draft.scores": "Prediction scores: {s}.",
@@ -3098,6 +3102,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.secondFault": "A second fault may be hidden",
     "review.nextTitle": "What would change the class",
     "review.nextPoints": "Points missing for “{c}”: {n} (points scale).",
+    "review.twoClasses": "The class is calculated with the combining rules of ACMG/AMP 2015: “{a}” now. The points scale gives “{b}” and is shown for comparison.",
     "review.nextAccept": "With {k} the class is “{c}”.",
     "review.nextParents": "Test the parents: if neither has the variant and both are confirmed, the class can be “{c}”.",
     "review.nextHelp": "Calculated with the rules of this case. Accept a criterion only when it is true, not to reach a class.",
@@ -4407,6 +4412,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.origin.MATERNAL": "Mother",
     "triage.origin.PATERNAL": "Father",
     "triage.origin.DE_NOVO_CANDIDATE": "De novo candidate",
+    "triage.origin.NOT_SEEN_PARENT_UNCLEAR": "Not seen in the parents, but a parent was not read well",
     "triage.origin.AMBIGUOUS": "Both parents",
     "triage.origin.UNKNOWN": "Unknown",
     "triage.origin.MATERNAL_ONE_PARENT_TESTED": "Mother (no genotype for the father)",
@@ -5817,6 +5823,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "draft.both": "يوجد لدى كلا الوالدين.",
     "draft.newConfirmed": "لم يوجد لدى أي من الوالدين، والأنماط الجينية للعائلة تتوافق مع الوالدين (طفرة جديدة).",
     "draft.newOpen": "لم يوجد لدى أي من الوالدين؛ ولم يتأكد الوالدان بعد.",
+    "draft.newUnclear": "لم يُر لدى أي من الوالدين، لكن أحدهما لم يُقرأ جيدًا في هذا الموضع؛ ولم يتضح بعد إن كان جديدًا.",
     "draft.motherOnly": "يوجد لدى الأم؛ ولم يُفحص الأب.",
     "draft.fatherOnly": "يوجد لدى الأب؛ ولم تُفحص الأم.",
     "draft.scores": "درجات التنبؤ: {s}.",
@@ -5856,6 +5863,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.secondFault": "قد يكون هناك خلل ثانٍ مخفي",
     "review.nextTitle": "ما الذي قد يغير التصنيف",
     "review.nextPoints": "النقاط الناقصة للوصول إلى «{c}»: {n} (مقياس النقاط).",
+    "review.twoClasses": "يُحسب التصنيف بقواعد الجمع في ACMG/AMP 2015: «{a}» الآن. ويعطي مقياس النقاط «{b}»، وهو معروض للمقارنة.",
     "review.nextAccept": "مع {k} يصبح التصنيف «{c}».",
     "review.nextParents": "افحص الوالدين: إذا لم يوجد المتغير لدى أي منهما وتأكدت أبوتهما، فقد يصبح التصنيف «{c}».",
     "review.nextHelp": "محسوب بقواعد هذه الحالة. اقبل المعيار فقط إذا كان صحيحًا، لا للوصول إلى تصنيف معين.",
@@ -7165,6 +7173,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.origin.MATERNAL": "الأم",
     "triage.origin.PATERNAL": "الأب",
     "triage.origin.DE_NOVO_CANDIDATE": "طفرة مستجدة محتملة",
+    "triage.origin.NOT_SEEN_PARENT_UNCLEAR": "لم يُر لدى الوالدين، لكن أحدهما لم يُقرأ جيدًا",
     "triage.origin.AMBIGUOUS": "كلا الوالدين",
     "triage.origin.UNKNOWN": "غير معروف",
     "triage.origin.MATERNAL_ONE_PARENT_TESTED": "الأم (لا يوجد نمط جيني للأب)",

@@ -209,7 +209,7 @@ def finalize_reportability(
 
     if decision.review_version != expected_version:
         raise ValueError(
-            f"Reportability review version conflict: expected {expected_version}, current {decision.review_version}"
+            "Somebody else changed this while you were working. Nothing of yours was saved. Open the variant again and look at the new decision first"
         )
     before = {"status": decision.status, "disposition": decision.disposition, "review_version": decision.review_version}
     decision.disposition = disposition

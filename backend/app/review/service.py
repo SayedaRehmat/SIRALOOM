@@ -389,6 +389,8 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         db, analysis=analysis, variant=variant, gene=gene, normalized=normalized, population=population, members=pedigree_members, observations=segregation_rows, assessments=assessments,
         evidence=evidence, phenotypes=phenotypes, qc_observations=qc_observations, limits=laboratory_read_limits(db, analysis_id)))
 
+    of_parents = [(r, o) for o in segregation_rows for r in [str(member_by_id[o.pedigree_member_id].relationship_to_proband or "").upper().removeprefix("BIOLOGICAL_")]
+                  if r in {"MOTHER", "FATHER"}]
     names = {u.id: u.display_name or u.email for u in db.scalars(select(User).where(User.id.in_({x.reviewer_id for x in actions})))} if actions else {}
     return {
         "analysis_id": str(analysis_id),
@@ -412,8 +414,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "draft": _advice(db, failed, "draft", None, lambda: draft_facts(
             shown=display_fields(db, analysis_id, [variant_id]).get(variant_id, {}), call=sample_call, population=population,
             scores={**(normalized.get("computational") or {}), **(normalized.get("splice") or {})}, clinvar=_clinvar_class(db, analysis_id, variant_id),
-            relations={r: o.genotype for o in segregation_rows for r in [str(member_by_id[o.pedigree_member_id].relationship_to_proband or "").upper().removeprefix("BIOLOGICAL_")]
-                       if r in {"MOTHER", "FATHER"}},
+            relations={r: o.genotype for r, o in of_parents}, reads={r: o.metadata_json or {} for r, o in of_parents}, limits=laboratory_read_limits(db, analysis_id),
             trio_status=next((q.status for q in reversed(qc_observations) if q.metric_name == "TRIO_MENDELIAN_ERROR_RATE"), None),
             evidence=evidence, criteria=counting, result=classification.result if classification else None,
             findings=findings_listed(evidence, phenotypes, pedigree_members))),
@@ -784,7 +785,7 @@ def review_criterion(
         raise ReviewError("ACMG assessment not found")
     if assessment.review_version != mutation.expected_version:
         raise ReviewConflictError(
-            f"Review version conflict: expected {mutation.expected_version}, current {assessment.review_version}"
+            CHANGED_MEANWHILE
         )
 
     if db.get(Variant, variant_id) is None:
@@ -1067,7 +1068,7 @@ def approve_classification(
         )
     if current.review_version != expected_version:
         raise ReviewConflictError(
-            f"Classification review version conflict: expected {expected_version}, current {current.review_version}"
+            CHANGED_MEANWHILE
         )
     from backend.app.domain.laboratory_policy import independent_review_required
 
@@ -1178,7 +1179,7 @@ def request_more_evidence(
         raise ReviewError("Classification not found")
     if current.review_version != expected_version:
         raise ReviewConflictError(
-            f"Classification review version conflict: expected {expected_version}, current {current.review_version}"
+            CHANGED_MEANWHILE
         )
     before = _classification_dict(current)
     current.review_status = ReviewStatus.MORE_EVIDENCE
@@ -1227,6 +1228,9 @@ def _next_review_sequence(db: Session, analysis_id: UUID, variant_id: UUID) -> i
     )
     return int(latest or 0) + 1
 
+
+# Two people decided at the same time: the second one is told in plain words.
+CHANGED_MEANWHILE = "Somebody else changed this while you were working. Nothing of yours was saved. Open the variant again and look at the new decision first"
 
 # Pairs that count one observation twice, or that contradict each other. Shown to the reviewer; nothing is changed for them.
 COUNTED_TWICE = (

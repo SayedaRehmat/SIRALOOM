@@ -47,6 +47,9 @@ def test_frequency_cut_offs_in_the_wrong_order():
                   "PM2": _configured(max_allele_frequency=0.0001)})
     codes = [i["code"] for i in check_specifications([spec], set(), True)]
     assert codes == ["CUTOFF_ORDER_INVALID"]
+    # general rules without BS1: BA1 typed as 0.001 % instead of 5 % stood in use without a word (seen on the screen)
+    spec = _spec({"BA1": _configured(minimum_allele_frequency=0.00001), "PM2": _configured(max_allele_frequency=0.0001)})
+    assert [i["code"] for i in check_specifications([spec], set(), True)] == ["CUTOFF_ORDER_INVALID"]
     spec = _spec({"BS1": _configured(minimum_allele_frequency=0.001), "PM2": _configured(max_allele_frequency=0.002)})
     assert [i["code"] for i in check_specifications([spec], set(), True)] == ["CUTOFF_ORDER_INVALID"]
 

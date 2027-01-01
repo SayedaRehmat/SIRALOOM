@@ -16,6 +16,11 @@ from typing import Any
 from backend.app.config import settings
 
 
+def _gb(size: float) -> str:
+    """One digit said "2.3 GB needed, 2.3 GB free"."""
+    return f"{size / 1e9:.2f}" if size < 10e9 else f"{size / 1e9:.0f}"
+
+
 def enforce_laboratory_capacity_policy(
     capacity: dict[str, Any],
     *,
@@ -403,10 +408,10 @@ def preflight_analysis_capacity(
             issues.append({
                 "code": "INSUFFICIENT_STORAGE_CAPACITY",
                 "message": (
-                    f"Not enough free disk space: about {group['required_bytes'] / 1e9:.1f} GB needed"
+                    f"Not enough free disk space: about {_gb(group['required_bytes'])} GB needed"
                     + (f" (of which {reserved_bytes / 1e9:.1f} GB is kept for analyses already queued or running)"
                        if reserved_bytes else "")
-                    + f", {group['available_bytes'] / 1e9:.1f} GB free. Archive old cases or "
+                    + f", {_gb(group['available_bytes'])} GB free. Archive old cases or "
                     "extend the disk. Nothing was started and nothing is lost."
                 ),
                 "storage": ", ".join(group["labels"]),

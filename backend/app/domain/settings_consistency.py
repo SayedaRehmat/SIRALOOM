@@ -110,6 +110,10 @@ def check_specifications(specifications: list, installed: set[str], has_populati
             issues.append(_issue("CUTOFF_ORDER_INVALID", "ERROR", label,
                                  f"BS1 ({bs1}) is not below BA1 ({ba1}): every BA1 variant would also be counted for BS1.",
                                  "Correct the cut-offs to the specification's text."))
+        if ba1 is not None and pm2 is not None and float(pm2) >= float(ba1):
+            issues.append(_issue("CUTOFF_ORDER_INVALID", "ERROR", label,
+                                 f"The PM2 ceiling ({pm2}) is not below BA1 ({ba1}): a variant could be called rare and too common at once.",
+                                 "Correct the cut-offs to the specification's text."))
         if bs1 is not None and pm2 is not None and float(pm2) >= float(bs1):
             issues.append(_issue("CUTOFF_ORDER_INVALID", "ERROR", label,
                                  f"The PM2 ceiling ({pm2}) is not below BS1 ({bs1}): a variant could meet a rarity "

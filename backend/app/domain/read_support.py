@@ -52,6 +52,14 @@ def _numbers(value: object) -> list[float]:
         return []
 
 
+def reference_read_well(genotype: object, reads: dict[str, Any] | None, limits: ReadLimits = ReadLimits()) -> bool:
+    """A relative's 0/0 rests on enough reads, and no read shows the variant. Values that the file does not have say nothing against it."""
+    depth, quality, alleles = (_numbers((reads or {}).get(key)) for key in ("DP", "GQ", "AD"))
+    one_copy = len([a for a in str(genotype or "").replace("|", "/").split("/") if a]) == 1
+    return not ((depth and depth[0] < (limits.depth_one_copy if one_copy else limits.depth))
+                or (quality and quality[0] < limits.genotype_quality) or (len(alleles) == 2 and alleles[1] > 0))
+
+
 def read_support(call: dict[str, Any] | None, limits: ReadLimits = ReadLimits()) -> dict[str, Any] | None:
     """Depth, reads with the variant, fraction, genotype quality, failed filters and notes; None without any of them."""
     call = call or {}

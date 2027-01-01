@@ -618,6 +618,7 @@ REPEATED_REGION_TEXT = ("This position also exists elsewhere in the genome (a ge
                         "sequencing can place reads wrongly.")
 ORIGIN_TEXT = {"MATERNAL": "inherited from the mother", "PATERNAL": "inherited from the father", "AMBIGUOUS": "present in both parents",
                "DE_NOVO_CANDIDATE": "not found in either parent (de novo)",
+               "NOT_SEEN_PARENT_UNCLEAR": "not found in either parent, but a parent was not read well here, so de novo is not established",
                "DE_NOVO_PARENTS_DOUBTFUL": "not found in the recorded parents; the family check says that they do not fit the patient, so de novo is not established", "MATERNAL_ONE_PARENT_TESTED": "present in the mother; no genotype for the father",
                "PATERNAL_ONE_PARENT_TESTED": "present in the father; no genotype for the mother"}
 
@@ -628,15 +629,15 @@ def _parentage_doubtful(db: Session, analysis_id: UUID) -> bool:
     return parentage_doubtful(db, analysis_id)
 
 
-def _finding_origin(segregation_rows, members: dict) -> str | None:
-    from backend.app.application.triage import parental_origin
+def _finding_origin(segregation_rows, members: dict, limits) -> str | None:
+    from backend.app.application.triage import origin_with_reads
 
-    genotypes = {}
+    genotypes, reads = {}, {}
     for row in segregation_rows:
         relation = str(getattr(members.get(row.pedigree_member_id), "relationship_to_proband", "") or "").upper().removeprefix("BIOLOGICAL_")
         if relation in {"MOTHER", "FATHER"}:
-            genotypes[relation] = row.genotype
-    origin = parental_origin(genotypes.get("MOTHER"), genotypes.get("FATHER")) if genotypes else None
+            genotypes[relation], reads[relation] = row.genotype, row.metadata_json or {}
+    origin = origin_with_reads(genotypes.get("MOTHER"), genotypes.get("FATHER"), reads.get("MOTHER"), reads.get("FATHER"), limits) if genotypes else None
     return origin if origin in ORIGIN_TEXT else None
 
 
@@ -951,6 +952,9 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
     }
     reportability_complete, reportability_errors = final_reportability_state(db, analysis.id)
     sample_calls = get_analysis_sample_calls(db, analysis.id, [cls.variant_id for cls in latest_rows])
+    from backend.app.domain.read_support import laboratory_read_limits
+
+    read_limits = laboratory_read_limits(db, analysis.id)
     for cls in latest_rows:
         decision = latest_decision(db, analysis.id, cls.variant_id)
         # Analytical reports retain the full reviewed variant set. Clinical reports
@@ -1066,7 +1070,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         reported = (cls.metadata_json or {}).get("reported") or {}
         finding["conditions"] = _finding_conditions(contextual_evidence, reported)
         finding["recommendation"] = reported.get("recommendation")
-        finding["parental_origin"] = _finding_origin(segregation_rows, pedigree_member_by_id)
+        finding["parental_origin"] = _finding_origin(segregation_rows, pedigree_member_by_id, read_limits)
         if finding["parental_origin"] == "DE_NOVO_CANDIDATE" and _parentage_doubtful(db, analysis.id):
             finding["parental_origin"] = "DE_NOVO_PARENTS_DOUBTFUL"
         if include_full_evidence:

@@ -941,7 +941,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       setAnalysis(current);
       setPollingEpoch(epoch => epoch + 1);
       if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
-        const issueText = (started.resource_issues ?? []).map((issue: any) => say(issue.message)).join(" · ");
+        const issueText = [...(started.resource_issues ?? []), ...(started.capacity_preflight?.issues ?? [])].map((issue: any) => say(issue.message)).join(" · ");
         setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
       } else {
         setMessage(t("workspace.analysisQueued"));
@@ -962,7 +962,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       setAnalysis(await apiFetch(`/analyses/${analysisId}`));
       setPollingEpoch(epoch => epoch + 1);
       if (started.status === "BLOCKED" || started.resource_plan_status === "BLOCKED") {
-        const issueText = (started.resource_issues ?? []).map((issue: any) => say(issue.message)).join(" · ");
+        const issueText = [...(started.resource_issues ?? []), ...(started.capacity_preflight?.issues ?? [])].map((issue: any) => say(issue.message)).join(" · ");
         setMessage(issueText ? `${t("workspace.preflightBlocked")}: ${issueText}` : t("workspace.preflightBlocked"));
       } else {
         setMessage(t("workspace.analysisResumed"));
@@ -1324,6 +1324,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const fileRow = (artifact: CaseArtifact) => <article className="artifact-row" key={artifact.artifact_id}>
     <div className="artifact-main"><strong>{artifact.filename}</strong><span>{prettyStatus(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} · {artifact.genome_build ?? "—"}</span>
       <small>{artifact.validation_dispatch_status ? `${t("workspace.validationStatus")}: ${prettyStatus(artifact.validation_status ?? "UNKNOWN")} · ` : ""}{t("workspace.createdAt")}: {formatDate(artifact.created_at)}</small>
+      {artifact.validation_status === "INVALID" && ((artifact.metadata?.validation as { errors?: string[] } | undefined)?.errors ?? []).map(reason => <small className="notice error-notice" key={reason}>{say(reason)}</small>)}
       {artifact.validation_dispatch_status === "FAILED" && artifact.validation_dispatch_error && <small className="notice error-notice">{artifact.validation_dispatch_error}</small>}
       <details><summary>{t("workspace.technicalDetails")}</summary><code>{artifact.sha256}</code>{artifact.metadata && <pre>{JSON.stringify(artifact.metadata, null, 2)}</pre>}</details></div>
     <div className="artifact-actions"><button type="button" className="secondary small" onClick={() => void downloadAuthenticated(`/artifacts/${artifact.artifact_id}/download`, artifact.filename)}>{t("workspace.downloadArtifact")}</button></div>
@@ -1394,7 +1395,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         <a href="#audit">{t("workspace.auditSection")}</a>
       </nav></>}
 
-      {message && <div ref={messageBox} className="notice" role="status">{message}</div>}
+      {message && <div ref={messageBox} className={message.startsWith(t("workspace.preflightBlocked")) ? "notice todo" : "notice"} role="status">{message}</div>}
 
       {show("analysis") && caseNotices.length > 0 && (
         <section className="panel">
@@ -1591,7 +1592,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <div className="capacity-preflight-summary"><span>{t("workspace.inputSize")}: <strong>{formatBytes(capacityPreflight.input_size_bytes)}</strong></span><span>{t("workspace.capacityEstimate")}: <strong>{formatBytes(capacityPreflight.estimated_required_bytes)}</strong></span></div>
               {capacityPreflight.status === "NOT_CONFIGURED" && <p className="muted">{t("workspace.capacityNotConfigured")}</p>}
               {(capacityPreflight.roots ?? []).map((root: any) => <div className="capacity-root-row" key={root.label}><strong>{prettyStatus(root.label)}</strong><span>{t("workspace.availableStorage")}: {formatBytes(root.free_bytes)} / {t("workspace.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>{t("workspace.estimatedForStep")}: {formatBytes(root.estimated_required_bytes)}</small>{root.error_message && <small className="preflight-stage-issue">{root.error_message}</small>}</div>)}
-              {(capacityPreflight.issues ?? []).map((issue: any, index: number) => <p className="preflight-stage-issue" key={`${issue.code ?? "capacity"}-${index}`}>{issue.code}: {say(issue.message)}</p>)}
+              {(capacityPreflight.issues ?? []).map((issue: any, index: number) => <p className="preflight-stage-issue" key={`${issue.code ?? "capacity"}-${index}`}>{say(issue.message)}</p>)}
               <p className="capacity-reservation-note">{t("workspace.capacityReservationNotProvided")}</p>
             </div>}
             {preflightIssues.length ? <div className="preflight-issues"><strong>{t("workspace.preflightIssues")}</strong>{preflightIssues.map((issue: any, index: number) => <div className="preflight-issue" key={`${issue.capability ?? "resource"}-${issue.code ?? index}`}><b>{issue.capability ?? t("workspace.resource")}{issue.required ? ` · ${t("workspace.required")}` : ""}</b><span>{issue.message ?? issue.code ?? t("workspace.preflightIssues")}</span>{issue.code && <small>{issue.code}</small>}</div>)}</div> : <p className="muted">{t("workspace.preflightNoIssues")}</p>}

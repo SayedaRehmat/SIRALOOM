@@ -38,17 +38,19 @@ def world(monkeypatch):
     db.close()
 
 
-def test_only_variants_that_became_or_stopped_being_disease_causing(world):
+@pytest.mark.parametrize("result, listed", [("PATHOGENIC", True), ("VUS", True), ("LIKELY_BENIGN", False)])
+def test_only_variants_that_became_or_stopped_being_disease_causing(world, result, listed):
+    """An uncertain variant can stand in the signed report too: "nothing important changed" was wrong for it (seen on the screen)."""
     world.release["keys"] = ["GRCh38:1:1:A:C", "GRCh38:1:2:A:C"]
     new, same, relative, nothing, lost = world.case((0, False, 1)), world.case((1, True, 1)), world.case((0, False, 0)), world.case((3, False, 1)), world.case((2, True, 1))
     signed = world.case((2, True, 1))
-    world.db.add(Classification(id=uuid4(), variant_id=world.variants[2], analysis_id=signed, version=1, framework_name="ACMG", framework_version="1", result="PATHOGENIC",
+    world.db.add(Classification(id=uuid4(), variant_id=world.variants[2], analysis_id=signed, version=1, framework_name="ACMG", framework_version="1", result=result,
                                 specification_provider="x", specification_id="x", specification_version="1", criterion_ids=[], metadata_json={}, state="FINAL",
                                 review_status="APPROVED", review_version=1))
     world.db.flush()
     found = changed_variants(world.db, world.resource, {new, same, relative, nothing, lost, signed})
     assert {a: [(r["gene"], r["change"]) for r in rows] for a, rows in found.items()} == {
-        new: [("G0", NEW)], same: [], relative: [], nothing: [], lost: [], signed: [("G2", GONE)]}
+        new: [("G0", NEW)], same: [], relative: [], nothing: [], lost: [], signed: [("G2", GONE)] if listed else []}
 
 
 def test_what_cannot_be_compared_is_left_out(world):

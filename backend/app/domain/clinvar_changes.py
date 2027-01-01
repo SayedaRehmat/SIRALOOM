@@ -40,7 +40,7 @@ def changed_variants(db, resource, analysis_ids) -> dict[UUID, list[dict]]:
         now.update(db.scalars(select(Variant.id).where(Variant.canonical_key.in_(batch))))
     signed = {(a, v) for a, v in db.execute(select(Classification.analysis_id, Classification.variant_id).where(
         Classification.analysis_id.in_(wanted), Classification.review_status == "APPROVED",
-        Classification.result.in_(("PATHOGENIC", "LIKELY_PATHOGENIC"))))}
+        Classification.result.not_in(("BENIGN", "LIKELY_BENIGN"))))}
     marked: dict[tuple[UUID, UUID], bool] = {}
     for batch in chunks(now | {v for _, v in signed}, 5_000):
         for analysis_id, variant_id, facts, call in db.execute(select(
@@ -55,7 +55,7 @@ def changed_variants(db, resource, analysis_ids) -> dict[UUID, list[dict]]:
         if variant_id in now and not known:
             found[analysis_id].append((variant_id, NEW))
         elif variant_id not in now and known and (analysis_id, variant_id) in signed:
-            found[analysis_id].append((variant_id, GONE))   # only what was signed as disease-causing: the rest reached no report
+            found[analysis_id].append((variant_id, GONE))   # only what a person signed, uncertain ones too: they can stand in the report
     result: dict[UUID, list[dict]] = {a: [] for a in wanted}
     for analysis_id, rows in found.items():
         shown = display_fields(db, analysis_id, [v for v, _ in rows])
