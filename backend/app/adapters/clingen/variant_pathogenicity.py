@@ -1,10 +1,10 @@
 """ClinGen Evidence Repository: what an expert panel decided for a variant, with the criteria it used.
 
-Two ways, both with the layout that ClinGen publishes: the tab-separated download of all classifications, and the summary
+Three layouts that ClinGen publishes: the tab-separated download of all classifications, the table of the website, and the summary
 service of the same site (https://erepo.genome.network/evrepo/api/summary/classifications). Retracted classifications are
 left out. A record is source evidence for the reviewer and never becomes the class of SIRALOOM.
 
-Before 2027-01-01 (N432) this file expected column names that ClinGen does not use: neither way ever gave a record.
+Before 2027-01-01 (N432) only the table of the website was understood: the download and the service gave no record.
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ FIELDS = {
     "unmet_codes": ("appliedevidencecodesnotmet", "unmetcodes"),
     "version": ("docversion", "version"),
     "published_date": ("publisheddate", "approvaldate", "approveddate"),
-    "mondo_id": ("mondoid",),
+    "mondo_id": ("mondoid", "mondo"),
     "preferred_variant_title": ("variation", "preferredvartitle", "preferredvarianttitle"),
     "summary": ("summaryofinterpretation", "summarydesc"),
     "pmids": ("pubmedarticles",),
@@ -212,6 +212,8 @@ class ClinGenVariantPathogenicityProvider:
         for field, names in FIELDS.items():
             value = next((given[n] for n in names if given.get(n) not in (None, "", [])), None)
             out[field] = _items(value) if field in _LISTS else None if value is None else str(value).strip()
+        # The table of the website names the variant in its title and has no or few other names.
+        out["hgvs"] = tuple(dict.fromkeys([*out["hgvs"], *([out["preferred_variant_title"]] if out["preferred_variant_title"] else [])]))
         out["retracted"] = str(out["retracted"] or "").lower() == "true"
         return out
 
