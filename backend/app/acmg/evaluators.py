@@ -753,7 +753,7 @@ def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, An
         from backend.app.acmg.grantham import distance
 
         # Richards et al. 2015 ask for a pathogenic neighbor; ACGS 2024: with a likely pathogenic one at most supporting, and
-        # the new change must be as severe. Expert panels of ClinGen used PM5 for 69 % of the variants that pass here, for 26 to 55 % of the others.
+        # the new change must be as severe. Expert panels of ClinGen used PM5 for 69 % of the variants that pass here, for 36 to 56 % of the others.
         pathogenic = [m for m in chosen if str(m.get("classification") or "").strip().lower() != "likely pathogenic"]
         own = distance(protein.get("reference_aa"), protein.get("alternate_aa"))
         known = [d for m in pathogenic if (d := distance(protein.get("reference_aa"), m.get("alternate_aa"))) is not None]
