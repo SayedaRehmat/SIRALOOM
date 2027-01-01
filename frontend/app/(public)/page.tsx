@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WovenWordmark } from "../../components/brand";
 import { SiteShell } from "../../components/site-shell";
 import { Capabilities, PilotBand, Screen, useText } from "../../components/site-parts";
 import { HEADLINE, HOW_MEASURED, ROLES, WORKS_WITH, type Text } from "../../lib/site-evidence";
@@ -23,6 +24,7 @@ export default function Home() {
     <SiteShell showLanguageSwitcher>
       <main>
         <section className="hero3"><div className="sl-wrap">
+          <WovenWordmark light width={860} height={112} />
           <h1>{L("Genomic interpretation your laboratory can stand behind.", "تفسير جينومي يقف مختبرك خلفه بثقة.")}</h1>
           <p className="lede">{L("SIRALOOM takes panels, exomes, genomes and families from VCF to signed report, on your own infrastructure, with the evidence behind every classification.",
             "ينقل SIRALOOM اللوحات والإكسوم والجينوم والعائلات من ملف VCF إلى التقرير الموقّع، على بنيتك التحتية، مع الأدلة وراء كل تصنيف.")}</p>

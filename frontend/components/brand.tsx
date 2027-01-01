@@ -16,6 +16,8 @@ export function Brand({ href = "/" }: { href?: string; tagline?: boolean; tone?:
 
 // Woven band colours: rose clay, walnut, blush, travertine, taupe (heights in units).
 const BANDS: Array<[number[], number]> = [[[169, 112, 107], 4], [[110, 75, 54], 1], [[230, 195, 183], 3], [[236, 230, 220], 2], [[185, 168, 156], 3]];
+/** The same cloth for the dark opening of the website: cream, blush and travertine instead of clay and walnut. */
+const LIGHT_BANDS: Array<[number[], number]> = [[[245, 236, 226], 4], [[196, 148, 138], 1], [[236, 204, 192], 3], [[255, 250, 244], 2], [[222, 196, 180], 3]];
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const rgb = (c: number[]) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
@@ -23,8 +25,9 @@ const rgb = (c: number[]) => `rgb(${c[0]},${c[1]},${c[2]})`;
  * The SIRALOOM woven wordmark: the letters are cut from cloth whose strips pass over and under
  * fine warp threads, dyed so a zigzag runs through the name. Drawn once on a canvas.
  */
-export function WovenWordmark({ width = 960, height = 150, label = "SIRALOOM" }: { width?: number; height?: number; label?: string }) {
+export function WovenWordmark({ width = 960, height = 150, label = "SIRALOOM", light = false }: { width?: number; height?: number; label?: string; light?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const bands = light ? LIGHT_BANDS : BANDS;
   useEffect(() => {
     let cancelled = false;
     const draw = () => {
@@ -34,8 +37,8 @@ export function WovenWordmark({ width = 960, height = 150, label = "SIRALOOM" }:
       const g = canvas.getContext("2d"); if (!g) return;
       g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
       const s = Math.max(2.2, W / 420), gap = s * 0.28, warp = s * 2, unit = s * 2, period = W / 8, amp = H * 0.28;
-      const cyc = BANDS.reduce((a, b) => a + b[1], 0) * unit;
-      const col = (v: number) => { let r = ((v % cyc) + cyc) % cyc; for (const [c, h] of BANDS) { if (r < h * unit) return c; r -= h * unit; } return BANDS[0][0]; };
+      const cyc = bands.reduce((a, b) => a + b[1], 0) * unit;
+      const col = (v: number) => { let r = ((v % cyc) + cyc) % cyc; for (const [c, h] of bands) { if (r < h * unit) return c; r -= h * unit; } return bands[0][0]; };
       for (let y = 0, j = 0; y < H; y += s + gap, j++) {
         for (let x = 0, k = 0; x < W; x += warp, k++) {
           const tz = Math.abs((((x + warp / 2) / period) % 1) - 0.5) * 2; const c = col(y + s / 2 + amp * tz);
@@ -59,6 +62,6 @@ export function WovenWordmark({ width = 960, height = 150, label = "SIRALOOM" }:
     document.fonts.load('expanded 680 100px "Archivo Variable"').then(draw).catch(draw);
     window.addEventListener("resize", draw);
     return () => { cancelled = true; window.removeEventListener("resize", draw); };
-  }, [width, height, label]);
+  }, [width, height, label, bands]);
   return <canvas ref={ref} className="woven-wordmark" role="img" aria-label={label} style={{ width: "100%", maxWidth: width, height }} />;
 }

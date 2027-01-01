@@ -290,3 +290,6 @@ html[lang="ar"] .numbers dt { letter-spacing: 0; }
 .show-wide article:nth-child(even) { grid-template-columns: 3fr 2fr; }
 @media (max-width: 900px) { .show-wide article:nth-child(even) { grid-template-columns: 1fr; } }
 .secure + .section-last { padding-top: 88px; }
+.hero3 { padding-top: 72px; }
+.hero3 .woven-wordmark { margin: 0 auto 52px; }
+@media (max-width: 560px) { .hero3 { padding-top: 32px; } .hero3 .woven-wordmark { margin-bottom: 12px; } }
