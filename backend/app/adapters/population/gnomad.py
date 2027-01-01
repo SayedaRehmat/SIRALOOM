@@ -560,8 +560,10 @@ class LocalGnomADTabixProvider:
                 raise GnomADProviderError("tabix timed out and its process group was terminated") from exc
         except FileNotFoundError as exc:
             raise GnomADProviderError("tabix executable is not available") from exc
-        if proc.returncode not in (0, 1):
-            raise GnomADProviderError((stderr or "").strip() or f"tabix failed with code {proc.returncode}")
+        from backend.app.adapters.tabix_result import why_it_failed
+
+        if failure := why_it_failed(proc.returncode, stderr):
+            raise GnomADProviderError(f"The gnomAD file could not be read: {failure}")
         return stdout
 
     def query_variant(self, variant: CanonicalVariant) -> list[PopulationObservationData]:

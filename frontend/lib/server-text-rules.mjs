@@ -657,6 +657,7 @@ export const SERVER_TEXT_RULES = [
   r("(autosomal dominant|autosomal recessive|X-linked) and (.+)", "{1} و{2}"),
   r("autosomal dominant", "جسمية سائدة"), r("autosomal recessive", "جسمية متنحية"), r("X-linked", "مرتبطة بالكروموسوم X"),
   r("Some records hold more than one alternate allele\\..*", "تحتوي بعض السجلات على أكثر من أليل بديل. يفصلها SIRALOOM قبل التحليل."),
+  r("Some texts of the file do not follow the VCF standard: (.+)\\. SIRALOOM does not use these texts; all variants are kept\\.", "بعض نصوص الملف لا تتبع معيار VCF: $1. لا يستخدم SIRALOOM هذه النصوص؛ وتبقى جميع المتغيرات."),
   r("The caller writes a field differently from the VCF standard; .*", "تكتب أداة الاستدعاء حقلًا بطريقة تختلف عن معيار VCF؛ يقبل مدير المختبر ذلك مرة واحدة لكل إصدار من الأداة."),
   r("(\\S+) header Description declares Phred scale", "يذكر رأس الملف أن الحقل $1 مكتوب بمقياس Phred"),
   r("(\\S+) of (\\S+) variants are not in the population data\\..*", "$1 من أصل $2 متغير غير موجودة في البيانات السكانية. هذا متوقع خارج المناطق التي تغطيها؛ ولا يُقرأ غياب التكرار كصفر أبدًا."),

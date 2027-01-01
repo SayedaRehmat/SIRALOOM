@@ -2605,6 +2605,10 @@
    "تحتوي بعض السجلات على أكثر من أليل بديل. يفصلها SIRALOOM قبل التحليل."
   ],
   [
+   "^Some texts of the file do not follow the VCF standard: (.+)\\. SIRALOOM does not use these texts; all variants are kept\\.$",
+   "بعض نصوص الملف لا تتبع معيار VCF: $1. لا يستخدم SIRALOOM هذه النصوص؛ وتبقى جميع المتغيرات."
+  ],
+  [
    "^The caller writes a field differently from the VCF standard; .*$",
    "تكتب أداة الاستدعاء حقلًا بطريقة تختلف عن معيار VCF؛ يقبل مدير المختبر ذلك مرة واحدة لكل إصدار من الأداة."
   ],
