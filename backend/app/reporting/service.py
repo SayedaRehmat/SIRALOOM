@@ -1509,7 +1509,7 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {revision_html(content.get('revision'))}
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
 <div class='result'>{release_line}
-<p><strong>{html.escape(_result_headline(content.get('findings') or []))}</strong></p>
+<p><strong>{html.escape(result_summary(content))}</strong></p>
 {result_statement}</div>
 {_result_summary_html(content.get('findings') or [])}
 {signout_details}
@@ -1751,19 +1751,31 @@ def _clinical_finding_html(title: str, text: str, genomic: str, transcript: str,
             + "</section>")
 
 
-def _secondary_findings_html(content: dict) -> str:
-    """A secondary finding that the laboratory decided to report and that is not among the findings above."""
-    printed = {str(f.get("variant_id")) for f in content.get("findings") or []}
+def reported_secondary(content: dict) -> list[dict[str, Any]]:
+    """The secondary findings that the laboratory decided to report and that are not among the findings for the indication."""
+    printed = {str(f.get("variant_id")) for f in content.get("findings") or [] if (f.get("reportability") or {}).get("disposition") == "REPORT"}
     names = content.get("secondary_variants") or {}
-    rows = []
-    for row in content.get("secondary_findings") or []:
-        if not isinstance(row, dict) or str(row.get("variant_id")) in printed:
-            continue
-        about = names.get(str(row.get("variant_id"))) or {}
-        rows.append(f"<tr><td>{html.escape(str(about.get('gene') or '-'))}</td><td>{_unbroken(str(about.get('name') or '-'))}</td>"
-                    f"<td>{html.escape(str(about.get('classification') or '-'))}</td><td>{html.escape(str(row.get('rationale') or '-'))}</td></tr>")
+    return [{**(names.get(str(row.get("variant_id"))) or {}), "variant_id": str(row.get("variant_id")), "rationale": row.get("rationale")}
+            for row in content.get("secondary_findings") or [] if isinstance(row, dict) and str(row.get("variant_id")) not in printed]
+
+
+def _secondary_findings_html(content: dict) -> str:
+    rows = [f"<tr><td>{html.escape(str(row.get('gene') or '-'))}</td><td>{_unbroken(str(row.get('name') or '-'))}</td>"
+            f"<td>{html.escape(str(row.get('classification') or '-'))}</td><td>{html.escape(str(row.get('rationale') or '-'))}</td></tr>"
+            for row in reported_secondary(content)]
     return ("<h2>Secondary findings</h2><table><thead><tr><th>Gene</th><th>Variant</th><th>Classification</th><th>Basis</th></tr></thead>"
             f"<tbody>{''.join(rows)}</tbody></table>") if rows else ""
+
+
+def result_summary(content: dict) -> str:
+    """The answer of the whole report in one line: for the head of the page and for the hospital's system."""
+    line = _result_headline(content.get("findings") or [])
+    number = len(reported_secondary(content))
+    if not number:
+        return line
+    if not any((f.get("reportability") or {}).get("disposition") == "REPORT" for f in content.get("findings") or []):
+        line = "Result: no reportable variant for the indication"
+    return f"{line}. Secondary findings reported: {number}"
 
 
 USUAL_SOURCES = {"CLINICAL_DATABASE": "NCBI ClinVar", "CLINGEN_GENE_DISEASE_VALIDITY": "ClinGen Gene-Disease Validity",
@@ -2022,7 +2034,9 @@ def _coverage_gap_statement(gaps: dict) -> str:
     parts = []
     if below:
         listed = ", ".join(f"{g['gene']} ({g['pct_bases_at_min_depth']:.1f}% ≥{g.get('min_depth')}x)" for g in below[:50])
-        parts.append(f"Genes below the coverage threshold ({gaps.get('threshold_pct')}%): {listed}.")
+        more = f" The list is cut here: {len(below)} genes are below it in all; the laboratory can name the others." if len(below) > 50 else ""
+        parts.append(f"Genes below the coverage threshold ({gaps.get('threshold_pct')}%): {listed}.{more}")
     if missing:
-        parts.append("No coverage reported for: " + ", ".join(missing[:50]) + ".")
+        more = f" The list is cut here: {len(missing)} genes have no value in all; the laboratory can name the others." if len(missing) > 50 else ""
+        parts.append("No coverage reported for: " + ", ".join(missing[:50]) + "." + more)
     return " ".join(parts) or "All genes in scope met the coverage threshold."

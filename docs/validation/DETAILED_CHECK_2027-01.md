@@ -27,7 +27,7 @@ older tests say; there is nothing in between. Practice data: chromosome 20 and p
 | Dominant, recessive, X, new in the child | own calculation, 104 rare variants of the practice trio | fault N422 corrected, then all four lists equal (62, 85, 3, 1) | checked in detail |
 | Rare or common | code read; gnomAD's file | fault N420 corrected | checked in detail |
 | Order of the genes | Exomiser's own rank | SIRALOOM's own points removed (N418) | not checked: Exomiser itself was not run after the change (its data do not fit on this computer) |
-| Stretches with identical copies | code read | no fault found | not checked: no patient with a known stretch was run here |
+| Stretches with identical copies | ten made-up genomes and exomes with known stretches: none, parents who are cousins, many reading errors, one whole chromosome, short ones | 169 to 176 of 176 million bases found, at most 0.1 million too much; both copies from one parent recognized on chromosome 15; stretches under 3 million bases are left out by design | checked in detail |
 
 ## Group 3: ACMG rules
 
@@ -38,10 +38,15 @@ older tests say; there is nothing in between. Practice data: chromosome 20 and p
 | PM5 | ClinGen expert panels, 1,750 variants | fault N423. The panels used PM5 for 56 % before; for 69 % where it now counts by itself | checked in detail |
 | PP1 | the British guideline, which uses Jarvik and Browning 2016 (the paper itself was not open to me) | fault N424 corrected | checked in detail (dominant disease, one family; a person counts the others) |
 | PP3 with PM1, PP1 with PP4 | Pejaver et al. 2022, Biesecker et al. 2024 (summary only) | N425: now named on the review page | checked in detail |
-| PVS1, PS1, PM4, PP2, BP1, BS2, PM1, BP7, splicing, PS2, PM6, PM3 | code read | no further fault found by reading | not checked: no new comparison with experts |
+| PVS1 | 13,933 published changes of the Evidence Repository, read by Ensembl's VEP | where SIRALOOM gives very strong and the panel used PVS1: 1,651 of 1,680 the same strength. 41 more were refused or not named by the panel, mostly genes such as MYOC in which loss of function is not the cause; those genes are on no list, so SIRALOOM does not apply it there. 188 other changes, mostly near a splice site, got PVS1 from the panel, for example after an RNA study; a person must add that | checked in detail |
+| PS1 | 136 variants with the same amino acid change in ClinVar | fault N434 corrected. With a pathogenic one the panels used PS1 for 30 and refused it for 19 | checked in detail |
+| PM4, PM1, BP7 | the same 13,933 changes | fault N433 corrected. PM4: used by the panels for 187, refused for 36; for one amino acid nearly half used supporting, which the text now says. BP7 (the splicing score itself is not here): 1,002 used, 143 refused | checked in detail |
+| PS2, PM6, PM3 | ClinGen's two documents, every cell of the tables | tables equal; the rule for one tested parent was missing (N438), corrected | checked in detail |
+| PP2, BP1, BS2 | code read | count only for genes that the laboratory has put on its list | not checked: the lists are the laboratory's |
+| Splicing score (PP3, BP4) | code read | the licensed scores are not on this computer | not checked |
 | Frequency limits of the expert panels | the text of all 130 rule sets, read one by one | every limit that SIRALOOM proposes stands in the text; "less than or equal" was read as "less than"; the condition "no homozygotes" of eleven sets was not looked at (N430). Both corrected. For seven sets of heart genes the list of choices also holds numbers that are no limit; the director chooses | checked in detail |
 | How the expert panels combine criteria | the registry's own table and 6,887 published variants | fault N431 corrected: 6,744 equal to the panel's class, 6,658 before; 38 sets with their own points or document are left to the reviewer, and two sets for one gene too | checked in detail |
-| Import of the rule sets, assertions of the Evidence Repository | not read completely | older tests only | not checked |
+| Import of the rule sets, Evidence Repository | all 130 documents; the real download and the real service of ClinGen | faults N432 and N435 corrected | checked in detail |
 
 PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's own limit. The published one is 3.09. On 3,120 amino acid changes
 2.0 agreed with the panels in 68 % and 3.09 in 56 %. The line never counts by itself.
@@ -53,7 +58,9 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | Names, parents and classes of four variants in a signed report | Ensembl, ClinVar, the file | equal | not checked: only one report |
 | A new ClinVar release | own comparison of the two releases | 2 of 2 changed variants named | not checked: ClinVar only, not the other sources |
 | What a revised report says | code read | fault N426 corrected | checked in detail |
-| Building the PDF, Arabic report, sign-out, hospital message | not read completely | older tests only | not checked |
+| Result line, secondary findings, coverage list, Arabic words | code read completely | faults N436 and N437 corrected | checked in detail |
+| Message to the hospital (FHIR, HL7) | code read; every LOINC code asked at HL7's own terminology server | faults N436 and N437 corrected. No real hospital system was there | checked in detail |
+| Sign-out | code read: every class, criterion, evidence and source is compared again and a change stops it | older tests only | not checked |
 
 ## Group 5: everything else
 

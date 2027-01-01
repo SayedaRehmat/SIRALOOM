@@ -36,6 +36,7 @@ TEXTS = {
     "Result: variant of uncertain significance found": "النتيجة: وُجد متغير غير محدد الأهمية",
     "Result: no pathogenic variant reported": "النتيجة: لم يُدرج أي متغير ممرض",
     "Result: negative, no reportable variant found": "النتيجة: سلبية، لم يوجد متغير يستوجب الإدراج",
+    "Result: no reportable variant for the indication": "النتيجة: لم يوجد متغير يستوجب الإدراج لدواعي الفحص",
     "No variant in the laboratory's interpretation scope met the reporting criteria. This result does not exclude variants outside the analytical scope or in regions of insufficient coverage.":
         "لم يستوفِ أي متغير ضمن نطاق تفسير المختبر معايير الإدراج. لا تستبعد هذه النتيجة وجود متغيرات خارج نطاق الفحص أو في مناطق تغطيتها غير كافية.",
     "Gene": "الجين", "Variant": "المتغير", "Zygosity": "حالة الزيجوت", "Zygosity:": "حالة الزيجوت:",
@@ -109,7 +110,8 @@ ORIGINS = {
     "present in the mother; no genotype for the father": "موجود لدى الأم؛ لا يوجد نمط جيني للأب",
     "present in the father; no genotype for the mother": "موجود لدى الأب؛ لا يوجد نمط جيني للأم",
 }
-_ZYGOSITY = {"Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Not recorded": "غير مسجل"}
+_ZYGOSITY = {"Heterozygous, with a different change on the other copy": "متغاير الزيجوت، مع تغيّر مختلف في النسخة الأخرى",
+             "Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Not recorded": "غير مسجل"}
 _INHERITANCE = {"Autosomal dominant": "وراثة جسمية سائدة", "Autosomal recessive": "وراثة جسمية متنحية", "X-linked": "مرتبط بالكروموسوم X",
                 "Mitochondrial": "وراثة ميتوكوندرية"}
 
@@ -154,6 +156,7 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (rf"({_CLASS})", lambda m: _class(m[1])),
     (rf"(\S+) — ({_CLASS})", lambda m: f"{m[1]} — {_class(m[2])}"),
     (rf"({'|'.join(_ZYGOSITY)})( \([^)]*\))?(?:; ({'|'.join(re.escape(o) for o in ORIGINS)}))?", _zygosity),
+    (r"(Result: .+)\. Secondary findings reported: (\d+)", lambda m: f"{TEXTS.get(m[1], m[1])}. عدد النتائج الثانوية المدرجة: {m[2]}"),
     (r"(\d+) reportable variant\(s\); see Findings\.", lambda m: f"عدد المتغيرات المدرجة: {m[1]}؛ انظر النتائج."),
     (rf"— This report replaces report version (\d+)(?:, issued ({_TIME}))?\. Please do not use the earlier version\.",
      lambda m: f"— يحل هذا التقرير محل الإصدار {m[1]}" + (f" الصادر في {_time(m[2])}" if m[2] else "") + ". يُرجى عدم استخدام الإصدار السابق."),
@@ -223,6 +226,8 @@ SENTENCES = [(re.compile(p), a) for p, a in (
      "لم تُقدَّم إلى SIRALOOM تغطية كل جين؛ يجب تقييم قيود التغطية من ضوابط الجودة في المختبر."),
     (r"Genes below the coverage threshold \((\S+?)%\): ([^:]+?)\.(?= |$)", r"جينات تغطيتها أقل من الحد (\1%): \2."),
     (r"No coverage reported for: ([^:]+?)\.(?= |$)", r"لا توجد تغطية مسجلة للجينات: \1."),
+    (r"The list is cut here: (\d+) genes are below it in all; the laboratory can name the others\.", r"القائمة مختصرة هنا: عدد الجينات دون الحد \1؛ ويمكن للمختبر ذكر البقية."),
+    (r"The list is cut here: (\d+) genes have no value in all; the laboratory can name the others\.", r"القائمة مختصرة هنا: عدد الجينات بلا قيمة \1؛ ويمكن للمختبر ذكر البقية."),
     (r"All genes in scope met the coverage threshold\.", "استوفت جميع الجينات ضمن النطاق حد التغطية."),
 )]
 

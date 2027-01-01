@@ -26,6 +26,27 @@ def test_ps1_needs_same_amino_acid_change_from_another_nucleotide_change():
     assert evaluate_ps1_pm5(ctx(), [match("Trp", key=OWN)], criterion="PS1").status == "NOT_MET"  # itself
 
 
+def test_ps1_is_left_open_when_the_same_change_is_only_likely_pathogenic():
+    """Richards et al. 2015: established as pathogenic. It counted as strong before (N434)."""
+    likely = evaluate_ps1_pm5(ctx(), [match("Trp", classification="Likely pathogenic")], criterion="PS1")
+    assert (likely.status, likely.strength) == ("REQUIRES_REVIEW", None) and "VCV000000586" in likely.reason
+    both = [match("Trp", classification="Likely pathogenic"), match("Trp", key="other", classification="Pathogenic/Likely pathogenic")]
+    assert evaluate_ps1_pm5(ctx(), both, criterion="PS1").strength == "STRONG"
+
+
+def test_in_frame_changes_that_need_a_person():
+    """PM1 was "not met" for lost amino acids in a critical region, and PM4 counted beside an open PVS1 (N433)."""
+    from backend.app.acmg.evaluators import evaluate_pm1
+
+    lost = {"consequence": "inframe_deletion", "transcript_selection_status": "SELECTED_MANE_SELECT"}
+    regions = {"criteria": ["PM1"], "pm1_regions": [{"start": 1, "end": 9, "label": "x"}], "basis": "b"}
+    assert {evaluate_pm1(lost, entry).status for entry in (None, regions)} == {"REQUIRES_REVIEW"}
+    exon = {**lost, "consequence": "splice_acceptor_variant,splice_donor_variant,inframe_deletion,intron_variant"}
+    assert evaluate_pm4(lost, pvs1_proposed=False).strength == "MODERATE"
+    assert evaluate_pm4(exon, pvs1_proposed=False).status == "REQUIRES_REVIEW"
+    assert evaluate_pm4({**lost, "consequence": "protein_altering_variant"}, pvs1_proposed=False).status == "REQUIRES_REVIEW"
+
+
 def test_pm5_needs_a_different_pathogenic_missense_and_yields_to_ps1():
     assert evaluate_ps1_pm5(ctx(), [match("Gln")], criterion="PM5").strength == "MODERATE"      # Trp is further from Arg (101) than Gln (43)
     assert evaluate_ps1_pm5(ctx(), [match("Gln"), match("Trp")], criterion="PM5").status == "NOT_MET"

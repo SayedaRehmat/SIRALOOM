@@ -1018,7 +1018,7 @@
   ],
   [
    "^PM4: (.+?) on the MANE Select transcript changes the protein length .*$",
-   "PM4: يغير $1 على نسخة MANE Select طول البروتين (Richards et al. 2015). يؤكد المراجع أن المنطقة ليست متكررة."
+   "PM4: يغير $1 على نسخة MANE Select طول البروتين (Richards et al. 2015). يؤكد المراجع أن المنطقة ليست متكررة. وعند تغيّر حمض أميني واحد تستخدم لجان خبراء كثيرة قوة داعمة فقط."
   ],
   [
    "^([A-Z]{2,3}\\d) needs the variant consequence, which is unavailable\\.$",
@@ -1621,6 +1621,10 @@
    "إذا كان الوالدان قريبين فإن وجود نسختين متوقع أكثر: أعطه وزنًا أقل."
   ],
   [
+   "^A second disease-causing variant stands in the same gene: (.+)\\. The tested parent carries only one of the two: they are on different copies\\.$",
+   "يوجد متغير ثانٍ مسبب للمرض في الجين نفسه: $1. ويحمل الوالد المفحوص واحدًا فقط منهما: فهما على نسختين مختلفتين."
+  ],
+  [
    "^A second disease-causing variant stands in the same gene: (.+)\\. One came from each parent\\.$",
    "يوجد متغير ثانٍ مسبب للمرض في الجين نفسه: $1. وجاء واحد من كل والد."
   ],
@@ -2219,6 +2223,10 @@
   [
    "^BP7 needs your decision: the variant is synonymous but lies in the first or last three bases of the exon, where it can change splicing\\.$",
    "يحتاج BP7 إلى قرارك: المتغير مترادف لكنه يقع في أول أو آخر ثلاث قواعد من الإكسون، حيث يمكن أن يغيّر التضفير."
+  ],
+  [
+   "^PS1 needs your decision: ClinVar lists the same amino acid change, but only as likely pathogenic: (.+)\\. Expert panels then mostly use a lower strength or none\\.$",
+   "يحتاج PS1 إلى قرارك: تذكر ClinVar التغيّر نفسه في الحمض الأميني، لكن كمرجح الإمراض فقط: $1. وتستخدم لجان الخبراء عندئذ غالبًا قوة أقل أو لا تستخدمه."
   ],
   [
    "^PM5 needs your decision: ClinVar lists a different change at this amino acid, but only as likely pathogenic: (.+)\\. Then PM5 counts at most as supporting \\(ACGS 2024\\)\\.$",

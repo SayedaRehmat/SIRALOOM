@@ -769,6 +769,13 @@ def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, An
     cited = ", ".join(f"{m['accession']} {m['protein_change']} ({m['classification']}; {m['review_status']})"
                       for m in chosen[:5])
     metadata = {"protein": protein, "matches": chosen[:20], "residue_records_seen": len(residue_matches)}
+    if criterion == "PS1" and chosen and all(str(m.get("classification") or "").strip().lower() == "likely pathogenic" for m in chosen):
+        # Richards et al. 2015 ask for an established pathogenic variant. With a likely pathogenic one, expert panels of ClinGen
+        # used PS1 as strong for 2 of 53 variants, as moderate for 12.
+        return EvaluatorResult(
+            "PS1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+            f"PS1 needs your decision: ClinVar lists the same amino acid change, but only as likely pathogenic: {cited}. "
+            "Expert panels then mostly use a lower strength or none.", metadata=metadata)
     if criterion == "PM5" and chosen:
         from backend.app.acmg.grantham import distance
 
@@ -844,7 +851,7 @@ def evaluate_pm4(variant: dict[str, Any], *, pvs1_proposed: bool) -> EvaluatorRe
     return EvaluatorResult(
         "PM4", True, "MODERATE", "PATHOGENIC", "PROPOSED",
         f"PM4: {', '.join(hits)} on the MANE Select transcript changes the protein length (Richards et al. 2015). "
-        "The reviewer confirms the region is not a repeat.",
+        "The reviewer confirms the region is not a repeat. For a single amino acid many expert panels use only supporting.",
         metadata={"consequence": variant.get("consequence")},
     )
 
