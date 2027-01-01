@@ -432,3 +432,19 @@ def test_one_carrier_in_a_small_group_is_neither_rare_nor_common(carriers, pm2, 
     rule = {"population_level": "GROUP_MAXIMUM", "minimum_allele_number": 2000}
     assert evaluate_pm2(seen, profile={"PM2": {**rule, "max_allele_frequency": 0.0001}}).status == pm2
     assert evaluate_ba1_bs1(seen, criterion="BS1", profile={"BS1": {**rule, "minimum_allele_frequency": 0.0003}}).status == bs1
+
+
+def test_pm2_follows_the_panels_condition_on_people_with_two_copies():
+    """ADA, RAG1, OTC and eight other rule sets: rare AND no homozygotes. Only the frequency was looked at."""
+    from backend.app.acmg.evaluators import evaluate_pm2
+
+    def status(text, **counts):
+        seen = {"observation_id": "o", "availability": "AVAILABLE", "allele_number": 1_600_000, "allele_frequency": counts["allele_count"] / 1_600_000, **counts}
+        return evaluate_pm2([{**seen, "population_level": "GLOBAL", "population_code": "GLOBAL"}], profile={"PM2": {
+            "max_allele_frequency": 0.0001742, "minimum_allele_number": 2000, "population_level": "GLOBAL",
+            "specification_text": [{"strength": "Supporting", "text": text}]}}).status
+
+    ada = "gnomAD popmax filtering allele frequency <0.0001742. An additional requirement is that **no homozygotes** have been observed in gnomAD."
+    assert status(ada, allele_count=40, homozygote_count=0) == "PROPOSED" and status(ada, allele_count=40, homozygote_count=1) == "REQUIRES_REVIEW"
+    assert status("absent in hemizygotes AND a frequency <0.00017%", allele_count=1, homozygote_count=0) == "REQUIRES_REVIEW"
+    assert status("Allele frequency <0.0001742", allele_count=40, homozygote_count=3) == "PROPOSED"

@@ -20,6 +20,8 @@ from backend.app.domain.vcf_validation import (
     StrictVCFValidationError,
     _base_modification_field_kind,
     _parse_field_definition,
+    _reserved_base_modification_format_definition,
+    _reserved_vcf45_info_definition,
     compute_vcf45_record_span,
     declared_vcf_contig_lengths,
 )
@@ -2136,7 +2138,11 @@ def _missing_header_lines(complaints: str) -> str:
         elif kind in {"Contig", "contig"}:
             line = f"##contig=<ID={name}>"
         else:
+            # The names that the standard itself defines keep their meaning (DP is a number, END a place).
+            known = _reserved_vcf45_info_definition(name) if kind == "INFO" else _reserved_base_modification_format_definition(name)
             number, value_type = _USUAL_FORMAT.get(name, (".", "String")) if kind == "FORMAT" else (".", "String")
+            if known:
+                number, value_type = known["Number"], known["Type"]
             line = f'##{kind}=<ID={name},Number={number},Type={value_type},Description="Not described in the delivered file">'
         lines.setdefault((kind.lower(), name), line + "\n")
     return "".join(lines.values())

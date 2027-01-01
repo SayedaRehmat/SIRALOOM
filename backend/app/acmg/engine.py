@@ -7,7 +7,7 @@ Important boundary:
   versioned baseline rules.
 - The result is a PROPOSED classification until a human reviewer approves it.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .rules import (
@@ -40,8 +40,29 @@ class ClassificationResult:
     rationale: tuple[str, ...]
 
 class ACMGEngine:
-    def __init__(self, profile: RuleProfile = ACMG2015BaselineProfile):
-        self.profile = profile
+    def __init__(self, profile: RuleProfile = ACMG2015BaselineProfile, rules: list | None = None):
+        """``rules``: an expert panel's own table of combinations (combination_method.published_rules).
+
+        They are added to the table of 2015, not put in its place. Measured with 6,887 variants of the ClinGen Evidence Repository: the
+        panels themselves still use the combinations of 2015 that their table in the registry leaves out (one very strong with one
+        supporting), but for 38 of their rule sets one strong benign criterion is enough for likely benign.
+        """
+        self.profile, self.rules = profile, rules or []
+
+    def _by_panel_rules(self, p: dict[str, int], b: dict[str, int]) -> tuple[str, str]:
+        """The strongest class whose combination is reached. More evidence than a rule names still reaches it."""
+        b = dict(b)
+        named = {strength for _, needs in self.rules for side, strength, _ in needs if side == CriterionDirection.BENIGN}
+        for strength, instead in (("VERY_STRONG", "STRONG"), ("MODERATE", "SUPPORTING")):
+            if strength not in named:
+                b[instead] += b[strength]
+        counts = {CriterionDirection.PATHOGENIC: p, CriterionDirection.BENIGN: b}
+        for name in ("PATHOGENIC", "LIKELY_PATHOGENIC", "BENIGN", "LIKELY_BENIGN"):
+            for result, needs in self.rules:
+                if result == name and all(counts[side].get(strength, 0) >= number for side, strength, number in needs):
+                    words = " and ".join(f"{number} {strength.replace('_', ' ').lower()} {side.lower()}" for side, strength, number in needs)
+                    return name, f"Combining rule of the expert panel: {words}."
+        return "VUS", "No combining rule of the expert panel is reached."
 
     def validate_assessments(self, assessments: list[CriterionAssessment]) -> None:
         if not assessments:
@@ -71,6 +92,13 @@ class ACMGEngine:
         return result
 
     def classify(self, assessments: list[CriterionAssessment]) -> ClassificationResult:
+        result = self._classify_2015(assessments)
+        if not self.rules or result.classification != "VUS" or result.state != "PROPOSED":
+            return result
+        name, why = self._by_panel_rules(self._counts(assessments, CriterionDirection.PATHOGENIC), self._counts(assessments, CriterionDirection.BENIGN))
+        return replace(result, classification=name, rationale=(why,)) if name != "VUS" else result
+
+    def _classify_2015(self, assessments: list[CriterionAssessment]) -> ClassificationResult:
         self.validate_assessments(assessments)
         p = self._counts(assessments, CriterionDirection.PATHOGENIC)
         b = self._counts(assessments, CriterionDirection.BENIGN)

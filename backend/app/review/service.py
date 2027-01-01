@@ -959,7 +959,8 @@ def _refresh_classification_after_criterion_review(
         return
 
     try:
-        result = ACMGEngine().classify(combined)
+        rules = next((a["combining_rules"] for row in assessment_rows if (a := row.automated_assessment or {}).get("combining_rules")), None)
+        result = ACMGEngine(rules=rules).classify(combined)
     except ValueError as exc:
         needs_reassessment(str(exc))
         return

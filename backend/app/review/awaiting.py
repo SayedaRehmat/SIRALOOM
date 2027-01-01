@@ -47,7 +47,7 @@ def suggested_class(criteria: list[dict]) -> str | None:
     if not criteria or any((c.get("combination_method") or STANDARD_ACMG) != STANDARD_ACMG for c in criteria):
         return None
     try:
-        result = ACMGEngine().classify([
+        result = ACMGEngine(rules=next((c["combining_rules"] for c in criteria if c.get("combining_rules")), None)).classify([
             CriterionAssessment(criterion=c["criterion"], strength=c["strength"], direction=c["direction"]) for c in criteria])
     except (KeyError, ValueError):
         return None
@@ -77,7 +77,8 @@ def proposed_criteria(db, analysis_id: UUID, variant_id: UUID | None = None) -> 
         if direction not in {"PATHOGENIC", "BENIGN"}:
             direction = "BENIGN" if criterion.startswith("B") else "PATHOGENIC"
         rows.append({"criterion": criterion, "strength": detail.get("strength"), "direction": direction,
-                     "combination_method": automated.get("combination_method")})
+                     "combination_method": automated.get("combination_method"),
+                     **({"combining_rules": automated["combining_rules"]} if automated.get("combining_rules") else {})})
     return criteria
 
 

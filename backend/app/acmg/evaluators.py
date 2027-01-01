@@ -192,6 +192,24 @@ def _in_words(consequence: Any) -> str:
     return str(consequence or "of another kind").replace("_", " ")
 
 
+_TWO_COPIES = re.compile(r"\bhomo(?:zygotes?|zygous)?\b|\bhemi(?:zygotes?|zygous)?\b|homo- or hemi", re.I)
+
+
+def _people_the_panel_excludes(cfg: dict[str, Any], observations: list[dict[str, Any]]) -> str | None:
+    """Eleven rule sets of ClinGen panels allow PM2 only without (or with at most one) person who has two copies, or the only copy of X."""
+    text = " ".join(str(t.get("text") or "") for t in cfg.get("specification_text") or [] if isinstance(t, dict))
+    if not _TWO_COPIES.search(text):
+        return None
+    listed = [o for o in observations if o.get("population_level") == "GLOBAL" and o.get("availability") == "AVAILABLE"]
+    two = max((_int(o.get("homozygote_count")) or 0 for o in listed), default=0)
+    carriers = max((_int(o.get("allele_count")) or 0 for o in listed), default=0)
+    if two:
+        return f"Rare enough, but the expert panel also limits the people with two copies, and gnomAD lists {two}: the reviewer decides PM2."
+    if carriers and re.search(r"hemi", text, re.I):
+        return "Rare enough, but the expert panel also limits the men with the variant on their only X chromosome: look them up in gnomAD, then decide PM2."
+    return None
+
+
 def evaluate_pm2(
     observations: list[dict[str, Any]],
     *,
@@ -301,6 +319,8 @@ def evaluate_pm2(
             metadata={"threshold_af": max_af, "minimum_an": min_an},
         )
 
+    if two_copies := _people_the_panel_excludes(cfg, observations):
+        return EvaluatorResult("PM2", False, None, "PATHOGENIC", "REQUIRES_REVIEW", two_copies, metadata={"threshold_af": max_af, "minimum_an": min_an})
     evidence_ids = tuple(str(o["observation_id"]) for o in qualifying if o.get("observation_id"))
     return EvaluatorResult(
         "PM2", True, strength, "PATHOGENIC", "PROPOSED",

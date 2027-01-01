@@ -92,8 +92,9 @@ def _population_level(text: str) -> str:
 def _comparison(criterion: str, sentence: str, value: float) -> str:
     lowered = _clean(sentence).casefold()
     if criterion == "PM2":
-        return "LESS_THAN_OR_EQUAL" if ("≤" in lowered or "<=" in lowered or "or less" in lowered) else "LESS_THAN"
-    if "≥" in lowered or ">=" in lowered or "or greater" in lowered or "or higher" in lowered or "at least" in lowered:
+        return "LESS_THAN_OR_EQUAL" if ("≤" in lowered or "<=" in lowered or "or less" in lowered or "less than or equal" in lowered) else "LESS_THAN"
+    if "≥" in lowered or ">=" in lowered or "or greater" in lowered or "or higher" in lowered or "or equal to" in lowered \
+            or re.search(r"at least\s+[\d.]+\s*%", lowered):   # not "at least 2,000 alleles": that is the number of people read
         return "GREATER_THAN_OR_EQUAL"
     return "GREATER_THAN"
 

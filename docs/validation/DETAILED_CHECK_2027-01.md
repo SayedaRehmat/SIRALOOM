@@ -1,8 +1,8 @@
 # Detailed check, January 2027
 
 Each step is compared with its source or with a calculation written separately. "Checked in detail" means: the code of the step was
-read, and real examples with a known answer were run. "Partly" says what is missing. Everything else is "not checked" here, whatever
-older tests say. Practice data: chromosome 20 and parts of X; the gnomAD practice file ends at position 33,000,000 of chromosome 20.
+read, and real examples with a known answer were run, also difficult and wrong ones. Everything else is "not checked" here, whatever
+older tests say; there is nothing in between. Practice data: chromosome 20 and parts of X; the gnomAD practice file ends at position 33,000,000 of chromosome 20.
 
 ## Group 1: reading the file, VEP, gnomAD, ClinVar
 
@@ -11,12 +11,12 @@ older tests say. Practice data: chromosome 20 and parts of X; the gnomAD practic
 | Splitting and moving indels to the standard place | own program (method of Tan et al. 2015), 1,500 difficult records, 1,832 alleles | 1,832 of 1,832 equal | checked in detail |
 | A family file from upload to the list of variants | bcftools run separately, 19,407 alleles | 18,767 carried by somebody, all there; 640 missing, all of them alleles nobody carries | checked in detail |
 | Sorting records by kind (large deletions, mitochondrial, `*`, gVCF) | code read | no fault | checked in detail |
-| Strict check of the file format, caller profiles, compression | not read completely | older tests only | not checked |
+| Strict check of the file format, caller profiles, index | the VCF standard and what bcftools 1.25 accepts: 28 kinds of odd records, 3,000 annotated records, 6 kinds of undeclared tags | faults N427 and N428 corrected, then no variant lost | checked in detail |
 | Chromosome names | NCBI assembly reports | 50 of 50 chromosomes equal | checked in detail |
-| GRCh37 to GRCh38 | ClinVar's two files, chromosomes 9 and X | 405,171 equal; 10 different: 2 are written differently in ClinVar, 8 lie in a part of X that exists twice; 252 set aside by name, 111 rewritten for a new reference base (not compared) | checked in detail |
+| GRCh37 to GRCh38 | ClinVar's two files, chromosomes 9 and X | 405,171 equal; 10 different: 2 are written differently in ClinVar, 8 lie in a part of X that exists twice; 252 set aside by name; 111 places with a new reference base, 242 genotypes rewritten there, all right | checked in detail |
 | VEP: effect, DNA and protein name | Ensembl's server, release 116, 406 ClinVar variants, mostly indels, stops and splice sites | 406 of 406 equal | checked in detail |
 | Breakdown of the RNA (PVS1) | own calculation from the RNA sequence, 173 variants | fault N419 corrected, then 173 of 173 equal | checked in detail |
-| gnomAD numbers | official file 4.1, 150 variants, 579 values | 579 of 579 equal | checked in detail for chromosome 20; men on chromosome X not compared |
+| gnomAD numbers | official file 4.1, 150 variants, 579 values | 579 of 579 equal; chromosome X, 1,500 variants, 2,612 of 2,612 equal. With the file or its index gone every variant was "not listed": N429 corrected | checked in detail |
 | ClinVar class and stars | NCBI's VCF of 28 December, chromosome 20, 18,400 variants | 8 classes differ: 3 changed between the releases, 5 belong to combinations of variants, which SIRALOOM keeps apart | checked in detail |
 
 ## Group 2: filters and family
@@ -26,8 +26,8 @@ older tests say. Practice data: chromosome 20 and parts of X; the gnomAD practic
 | Genotypes of the parents | the file, 56,301 genotypes | 54,379 equal; 1,923 written 0 because the person has another allele there; 2 from a place that the file lists twice | checked in detail |
 | Dominant, recessive, X, new in the child | own calculation, 104 rare variants of the practice trio | fault N422 corrected, then all four lists equal (62, 85, 3, 1) | checked in detail |
 | Rare or common | code read; gnomAD's file | fault N420 corrected | checked in detail |
-| Order of the genes | Exomiser's own rank | SIRALOOM's own points removed (N418) | the order is checked; a real Exomiser run after the change is not |
-| Stretches with identical copies | code read | no fault found | partly: no patient with a known stretch was run here |
+| Order of the genes | Exomiser's own rank | SIRALOOM's own points removed (N418) | not checked: Exomiser itself was not run after the change (its data do not fit on this computer) |
+| Stretches with identical copies | code read | no fault found | not checked: no patient with a known stretch was run here |
 
 ## Group 3: ACMG rules
 
@@ -36,10 +36,12 @@ older tests say. Practice data: chromosome 20 and parts of X; the gnomAD practic
 | Combining criteria to a class | table 5 of Richards et al. 2015, 359 combinations | 358 equal; the other one (very strong with one supporting is likely pathogenic) is ClinGen's recommendation with PM2 supporting | checked in detail |
 | PM2, BA1, BS1 | code and text read | fault N421 corrected | checked in detail |
 | PM5 | ClinGen expert panels, 1,750 variants | fault N423. The panels used PM5 for 56 % before; for 69 % where it now counts by itself | checked in detail |
-| PP1 | the British guideline, which uses Jarvik and Browning 2016 (the paper itself was not open to me) | fault N424 corrected | checked in detail for dominant disease in one family; others are counted by a person |
+| PP1 | the British guideline, which uses Jarvik and Browning 2016 (the paper itself was not open to me) | fault N424 corrected | checked in detail (dominant disease, one family; a person counts the others) |
 | PP3 with PM1, PP1 with PP4 | Pejaver et al. 2022, Biesecker et al. 2024 (summary only) | N425: now named on the review page | checked in detail |
-| PVS1, PS1, PM4, PP2, BP1, BS2, PM1, BP7, splicing, PS2, PM6, PM3 | code read | no further fault found by reading | partly: no new comparison with experts |
-| Rules of the expert panels for single genes | not read | older tests only | not checked |
+| PVS1, PS1, PM4, PP2, BP1, BS2, PM1, BP7, splicing, PS2, PM6, PM3 | code read | no further fault found by reading | not checked: no new comparison with experts |
+| Frequency limits of the expert panels | the text of all 130 rule sets, read one by one | every limit that SIRALOOM proposes stands in the text; "less than or equal" was read as "less than"; the condition "no homozygotes" of eleven sets was not looked at (N430). Both corrected. For seven sets of heart genes the list of choices also holds numbers that are no limit; the director chooses | checked in detail |
+| How the expert panels combine criteria | the registry's own table and 6,887 published variants | fault N431 corrected: 6,744 equal to the panel's class, 6,658 before; 38 sets with their own points or document are left to the reviewer, and two sets for one gene too | checked in detail |
+| Import of the rule sets, assertions of the Evidence Repository | not read completely | older tests only | not checked |
 
 PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's own limit. The published one is 3.09. On 3,120 amino acid changes
 2.0 agreed with the panels in 68 % and 3.09 in 56 %. The line never counts by itself.
@@ -48,8 +50,8 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 
 | Step | Compared with | Result | State |
 |---|---|---|---|
-| Names, parents and classes of four variants in a signed report | Ensembl, ClinVar, the file | equal | partly: one report |
-| A new ClinVar release | own comparison of the two releases | 2 of 2 changed variants named | partly: ClinVar only, not the other sources |
+| Names, parents and classes of four variants in a signed report | Ensembl, ClinVar, the file | equal | not checked: only one report |
+| A new ClinVar release | own comparison of the two releases | 2 of 2 changed variants named | not checked: ClinVar only, not the other sources |
 | What a revised report says | code read | fault N426 corrected | checked in detail |
 | Building the PDF, Arabic report, sign-out, hospital message | not read completely | older tests only | not checked |
 

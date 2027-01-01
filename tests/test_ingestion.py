@@ -222,28 +222,10 @@ def test_vcf_intake_accepts_spec_valid_underscore_and_legacy_info_keys(tmp_path:
     assert result.record_count == 1
 
 
-def test_vcf_intake_rejects_unescaped_equals_inside_info_value(tmp_path: Path):
-    path = tmp_path / "unescaped-info-equals.vcf"
-    path.write_text(
-        "##fileformat=VCFv4.3\n"
-        "##reference=GRCh38\n"
-        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
-        "chr1\t100\t.\tA\tG\t.\tPASS\tNOTE=a=b\n",
-        encoding="utf-8",
-    )
-
-    result = validate_vcf(path)
-
-    assert result.status == "INVALID"
-    assert result.record_count == 0
-    assert "INFO" in result.errors[0]
-
-
-@pytest.mark.parametrize("info_value", ["NOTE=100%", "NOTE=%GG", "NOTE=a%3db"])
-def test_vcf_intake_rejects_malformed_or_lowercase_percent_escapes(
-    tmp_path: Path, info_value: str
-):
-    path = tmp_path / "invalid-info-percent-escape.vcf"
+@pytest.mark.parametrize("info_value", ["NOTE=a=b", "NOTE=100%", "NOTE=%GG", "NOTE=a%3db"])
+def test_vcf_intake_keeps_the_variant_beside_an_unusual_text(tmp_path: Path, info_value: str):
+    """Nobody reads NOTE: the variant stays, and a note names the text (N427)."""
+    path = tmp_path / "unusual-info-text.vcf"
     path.write_text(
         "##fileformat=VCFv4.3\n"
         "##reference=GRCh38\n"
@@ -251,12 +233,9 @@ def test_vcf_intake_rejects_malformed_or_lowercase_percent_escapes(
         f"chr1\t100\t.\tA\tG\t.\tPASS\t{info_value}\n",
         encoding="utf-8",
     )
-
     result = validate_vcf(path)
-
-    assert result.status == "INVALID"
-    assert result.record_count == 0
-    assert "INFO" in result.errors[0]
+    assert result.status == "VALID" and result.record_count == 1
+    assert any("INFO/NOTE (1)" in w and "all variants are kept" in w for w in result.warnings)
 
 
 @pytest.mark.parametrize("failure", ["timeout", "executable_unavailable"])

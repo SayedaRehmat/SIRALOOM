@@ -124,6 +124,6 @@ def _automatic_classes(db, analysis_id) -> dict:
             ACMGAssessment.variant_id, ACMGAssessment.criterion, ACMGAssessment.automated_assessment).where(ACMGAssessment.analysis_id == analysis_id)):
         rows, automated = criteria[variant_id], automated or {}
         if str(automated.get("status") or "").upper() in {"PROPOSED", "MET"} and automated.get("strength"):
-            rows.append({"criterion": criterion, "strength": automated["strength"], "combination_method": automated.get("combination_method"),
+            rows.append({"criterion": criterion, "strength": automated["strength"], "combination_method": automated.get("combination_method"), "combining_rules": automated.get("combining_rules"),
                          "direction": "BENIGN" if criterion.startswith("B") else "PATHOGENIC"})
     return {v: suggested_class(rows) for v, rows in criteria.items()}
