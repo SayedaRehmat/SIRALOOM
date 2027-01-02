@@ -578,11 +578,11 @@
   ],
   [
    "^Group maximum(?: \\((\\w+)\\))?$",
-   "أعلى مجموعة سكانية ($1)"
+   "أعلى مجموعة سكانية $1"
   ],
   [
    "^FAF95 maximum(?: \\((\\w+)\\))?$",
-   "أعلى تكرار FAF95 ($1)"
+   "أعلى تكرار FAF95 $1"
   ],
   [
    "^A criterion review decision changed the aggregate classification proposal\\.$",
@@ -1242,7 +1242,7 @@
   ],
   [
    "^Two copies in the patient, but the (mother|father) has none: .*$",
-   "نسختان لدى المريض، لكن {1} لا يحمل أي نسخة: تحقق من حذف النسخة الأخرى، أو نسختين من والد واحد، أو عينة خاطئة، أو نداء خاطئ."
+   "نسختان لدى المريض، لكن {1} لا يحمل أي نسخة: تحقق من حذف النسخة الأخرى، أو نسختين من والد واحد، أو عينة خاطئة، أو استدعاء خاطئ."
   ],
   [
    "^ClinVar lists a variant of this gene in the patient as pathogenic or likely pathogenic\\.$",

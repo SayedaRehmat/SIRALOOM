@@ -10,11 +10,9 @@ export type CatalogLanguage = "en" | "ar";
  */
 export type TranslationKey =
   | "app.workspace"
-  | "app.governance"
   | "nav.dashboard"
   | "nav.operations"
   | "nav.cases"
-  | "nav.variantWorkspace"
   | "nav.reviewQueue"
   | "nav.reports"
   | "nav.audit"
@@ -23,28 +21,14 @@ export type TranslationKey =
   | "nav.signOut"
   | "nav.signOutFailed"
   | "language.label"
-  | "language.english"
-  | "language.arabic"
   | "language.bilingual"
   | "session.checking"
   | "session.unavailable"
   | "session.retry"
-  | "development.notice"
   | "dashboard.eyebrow"
   | "dashboard.title"
-  | "dashboard.lead"
-  | "dashboard.operationalView"
-  | "dashboard.totalCases"
-  | "dashboard.totalCasesHint"
-  | "dashboard.activeAnalyses"
-  | "dashboard.activeAnalysesHint"
-  | "dashboard.needsAttention"
-  | "dashboard.needsAttentionHint"
-  | "dashboard.unreadNotifications"
-  | "dashboard.unreadNotificationsHint"
   | "dashboard.worklist"
   | "dashboard.recentCases"
-  | "dashboard.recentCasesHint"
   | "dashboard.viewAllCases"
   | "dashboard.lastUpdated"
   | "dashboard.createCase"
@@ -55,43 +39,21 @@ export type TranslationKey =
   | "dashboard.openNotification"
   | "dashboard.markRead"
   | "dashboard.notificationsPreviewLimit"
-  | "dashboard.infrastructure"
   | "dashboard.capacityUnavailable"
-  | "dashboard.capacityUnavailableHint"
   | "dashboard.storageNotWritable"
   | "dashboard.caseDataUnavailable"
   | "dashboard.notificationDataUnavailable"
   | "dashboard.actionFailed"
-  | "dashboard.cases.title"
-  | "dashboard.cases.body"
-  | "dashboard.cases.link"
-  | "dashboard.variant.title"
-  | "dashboard.variant.body"
-  | "dashboard.variant.link"
-  | "dashboard.review.title"
-  | "dashboard.review.body"
-  | "dashboard.review.link"
-  | "settings.eyebrow"
   | "settings.title"
-  | "settings.lead"
-  | "settings.identity"
   | "settings.currentSession"
   | "settings.email"
   | "settings.role"
-  | "settings.userId"
   | "settings.organization"
   | "settings.entitlement"
   | "settings.loadingSession"
-  | "settings.service"
   | "settings.backendConnection"
   | "settings.api"
   | "settings.health"
-  | "settings.serverControlled"
-  | "settings.activeContext"
-  | "settings.browserContext"
-  | "settings.caseId"
-  | "settings.analysisId"
-  | "settings.contextNote"
   | "settings.unableToLoad"
   | "resources.eyebrow"
   | "resources.title"
@@ -110,7 +72,6 @@ export type TranslationKey =
   | "resources.checksum"
   | "resources.license"
   | "resources.populationDefinition"
-  | "resources.metadata"
   | "resources.registerCandidate"
   | "resources.pendingApprovals"
   | "resources.noResources"
@@ -134,15 +95,12 @@ export type TranslationKey =
   | "resources.approvalRequested"
   | "resources.approvalDecided"
   | "resources.activated"
-  | "resources.apiUnavailable"
   | "resources.lifecycleNote"
   | "resources.stagingGap"
   | "resources.profiles"
   | "resources.profileHelp"
   | "resources.requiredCapabilities"
-  | "resources.accessPolicy"
   | "resources.candidateOnly"
-  | "resources.organization"
   | "resources.sourceExecutionMetadata"
   | "resources.sourceExecutionHelp"
   | "resources.loadError"
@@ -155,10 +113,8 @@ export type TranslationKey =
   | "resources.noProviderFailures"
   | "resources.failureType"
   | "resources.failureTime"
-  | "resources.auditHash"
   | "workspace.fileBeingChecked"
   | "workspace.gateRequired"
-  | "workspace.resolveGate"
   | "workspace.gateDecision"
   | "workspace.gateAccept"
   | "workspace.gateOverride"
@@ -193,8 +149,6 @@ export type TranslationKey =
   | "workspace.refreshFiles"
   | "workspace.noFiles"
   | "workspace.downloadArtifact"
-  | "workspace.size"
-  | "workspace.sha256"
   | "workspace.validationStatus"
   | "workspace.createdAt"
   | "resources.stagingReady"
@@ -216,12 +170,9 @@ export type TranslationKey =
   | "resources.remoteStagingDisabled"
   | "resources.noStagingRecords"
   | "resources.stagingQueued"
-  | "resources.stagingRunning"
   | "resources.stagingCompleted"
   | "resources.stagingBlocked"
-  | "resources.stagingError"
   | "resources.resourceCacheRoot"
-  | "resources.retryStaging"
   | "resources.stagingPolicy"
   | "resources.observedSize"
   | "resources.observedSha256"
@@ -231,100 +182,9 @@ export type TranslationKey =
   | "workspace.capacityReservationNotProvided"
   | "workspace.availableStorage"
   | "workspace.totalStorage"
-  | "workspace.storageCapacityIssue"
-  | "resources.storageCapacity"
-  | "resources.uploadLimit"
-  | "resources.capacityPreflightEnabled"
-  | "resources.capacityPreflightDisabled"
-  | "resources.totalStorage"
-  | "resources.usedStorage"
-  | "resources.freeStorage"
-  | "resources.storageWritable"
-  | "public.about"
-  | "public.services"
-  | "public.contact"
-  | "public.signIn"
-  | "public.startTrial"
-  | "public.privacy"
-  | "public.terms"
-  | "public.brand.tagline"
-  | "public.home.eyebrow"
-  | "public.home.title"
-  | "public.home.lead"
-  | "public.home.traceable.title"
-  | "public.home.platform.eyebrow"
-  | "public.home.platform.title"
-  | "public.home.platform.body"
-  | "public.home.lifecycle.eyebrow"
-  | "public.home.lifecycle.title"
-  | "public.home.lifecycle.body"
-  | "public.home.lifecycle.steps"
-  | "public.home.product.eyebrow"
-  | "public.home.product.title"
-  | "public.home.product.body"
-  | "public.home.traceable.body"
-  | "public.home.review.title"
-  | "public.home.review.body"
-  | "public.home.extend.title"
-  | "public.home.extend.body"
-  | "public.about.eyebrow"
-  | "public.about.title"
-  | "public.about.lead"
-  | "public.about.core.title"
-  | "public.about.core.body"
-  | "public.about.review.title"
-  | "public.about.review.body"
-  | "public.services.eyebrow"
-  | "public.services.title"
-  | "public.services.variant.eyebrow"
-  | "public.services.variant.title"
-  | "public.services.variant.body"
-  | "public.services.variant.link"
-  | "public.services.future"
-  | "public.variant.eyebrow"
-  | "public.variant.title"
-  | "public.variant.lead"
-  | "public.variant.case"
-  | "public.variant.validate"
-  | "public.variant.normalize"
-  | "public.variant.evidence"
-  | "public.variant.review"
-  | "public.variant.report"
-  | "public.variant.note"
-  | "public.variant.create"
-  | "public.contact.eyebrow"
-  | "public.contact.title"
-  | "public.contact.lead"
-  | "public.contact.note"
-  | "public.privacy.eyebrow"
-  | "public.privacy.title"
-  | "public.privacy.body"
-  | "public.terms.eyebrow"
-  | "public.terms.title"
-  | "public.terms.body"
-  | "public.pricing"
-  | "public.platform.eyebrow"
-  | "public.platform.title"
-  | "public.platform.lead"
-  | "public.platform.caseTitle"
-  | "public.platform.caseBody"
-  | "public.platform.workflowTitle"
-  | "public.platform.workflowBody"
-  | "public.platform.governanceTitle"
-  | "public.platform.governanceBody"
-  | "public.pricing.eyebrow"
-  | "public.pricing.title"
-  | "public.pricing.lead"
   | "public.pricing.trialTitle"
   | "public.pricing.trialBody"
   | "public.pricing.trialCta"
-  | "public.pricing.labTitle"
-  | "public.pricing.labBody"
-  | "public.pricing.labCta"
-  | "public.pricing.enterpriseTitle"
-  | "public.pricing.enterpriseBody"
-  | "public.pricing.enterpriseCta"
-  | "public.pricing.note"
   | "auth.workspaceContext"
   | "auth.secure"
   | "auth.login.title"
@@ -358,9 +218,7 @@ export type TranslationKey =
   | "auth.googleFailed"
   | "auth.signOutFailed"
   | "auth.orgSwitch"
-  | "nav.quality"
   | "nav.reanalysis"
-  | "nav.pedigree"
   | "quality.kicker"
   | "quality.title"
   | "quality.lead"
@@ -493,9 +351,7 @@ export type TranslationKey =
   | "reanalysis.execute"
   | "reanalysis.started"
   | "reanalysis.none"
-  | "pedigree.kicker"
   | "pedigree.title"
-  | "pedigree.lead"
   | "pedigree.noCase"
   | "pedigree.none"
   | "pedigree.legend"
@@ -529,10 +385,6 @@ export type TranslationKey =
   | "specs.saved"
   | "specs.reapprove"
   | "specs.invalidJson"
-  | "specs.generalInstalled"
-  | "specs.generalExists"
-  | "specs.generalHelp"
-  | "specs.installGeneral"
   | "specs.allOtherGenes"
   | "specs.reapproveReason"
   | "specs.reapprovalRequired"
@@ -556,7 +408,6 @@ export type TranslationKey =
   | "panels.greenGenes"
   | "panels.selected"
   | "panels.useForCase"
-  | "nav.triage"
   | "triage.kicker"
   | "triage.title"
   | "triage.lead"
@@ -678,10 +529,8 @@ export type TranslationKey =
   | "workspace.caseIdentifier"
   | "workspace.clinicalIndication"
   | "workspace.registerSpecimen"
-  | "workspace.vcfIntake"
   | "workspace.selectSpecimen"
   | "workspace.vcfSpecimenOptional"
-  | "workspace.inputPersisted"
   | "workspace.registerInput"
   | "workspace.startAnalysis"
   | "workspace.durableWorkflow"
@@ -869,7 +718,6 @@ export type TranslationKey =
   | "quality.source"
   | "quality.recordMetric"
   | "quality.reviewNote"
-  | "quality.assess"
   | "assays.title"
   | "assays.name"
   | "assays.version"
@@ -951,8 +799,6 @@ export type TranslationKey =
   | "workspace.productName"
   | "cases.validationInProgress"
   | "workspace.candidatesInScope"
-  | "policies.eyebrow"
-  | "policies.title"
   | "policies.loadFailed"
   | "policies.saved"
   | "policies.saveFailed"
@@ -979,7 +825,6 @@ export type TranslationKey =
   | "policies.maxAf"
   | "policies.approveScope"
   | "policies.history"
-  | "audit.analysesCount"
   | "dashboard.apiError"
   | "triage.dataVersion"
   | "audit.casesCount"
@@ -1003,7 +848,6 @@ export type TranslationKey =
   | "resources.retire"
   | "resources.retired"
   | "resources.retireReasonPrompt"
-  | "resources.stagingMax"
   | "resources.notBuildSpecific"
   | "resources.locationCachePlaceholder"
   | "resources.resourcesCount"
@@ -1038,16 +882,13 @@ export type TranslationKey =
   | "settings.membershipUpdated"
   | "settings.membershipFailed"
   | "settings.membersRefreshFailed"
-  | "settings.orgAccess"
   | "settings.labMembers"
   | "settings.noMembers"
-  | "settings.adminProtected"
   | "settings.inviteStaff"
   | "settings.expiresIn"
   | "settings.invitationLink"
   | "cases.invalidPrimaryShort"
   | "cases.continueToIndex"
-  | "cases.callerReviewReason"
   | "cases.loadFailed"
   | "cases.created"
   | "cases.loaded"
@@ -1057,15 +898,11 @@ export type TranslationKey =
   | "cases.uploadingIndex"
   | "cases.uploadingVcf"
   | "cases.uploadFailed"
-  | "cases.specimenSelect"
   | "cases.notSupplied"
   | "review.rationaleRequired"
   | "review.proband"
   | "review.sampled"
-  | "review.sex"
   | "review.parent"
-  | "review.parentMember"
-  | "review.childMember"
   | "review.currentVersion"
   | "review.noConfirmationRecord"
   | "review.due"
@@ -1074,14 +911,11 @@ export type TranslationKey =
   | "review.unspecifiedSource"
   | "review.governanceLoadFailed"
   | "review.pedigreeLoadFailed"
-  | "review.startFailed"
   | "review.criterionFailed"
   | "review.reasonFirst"
   | "review.approvedVersioned"
   | "review.moreEvidenceRequested"
   | "review.actionFailed"
-  | "review.memberFailed"
-  | "review.relationshipFailed"
   | "review.segregationFailed"
   | "review.inheritanceFailed"
   | "review.phenotypeFailed"
@@ -1091,7 +925,6 @@ export type TranslationKey =
   | "review.s01"
   | "review.s02"
   | "review.s03"
-  | "review.addMember"
   | "review.noGenotype"
   | "review.caseInheritanceContext"
   | "review.noCaseInheritance"
@@ -1108,7 +941,6 @@ export type TranslationKey =
   | "workspace.reanalysisQueued"
   | "workspace.criterionSaved"
   | "workspace.reportDraftGenerated"
-  | "workspace.unread"
   | "workspace.analysisVersion"
   | "workspace.attempt"
   | "workspace.inputSize"
@@ -1230,7 +1062,6 @@ export type TranslationKey =
   | "clinicalIntake.complete"
   | "clinicalIntake.markNotApplicable"
   | "clinicalIntake.noHistory"
-  | "phenotypeIntake.ontology"
   | "phenotypeIntake.saved"
   | "phenotypeIntake.savedUnresolved"
   | "phenotypeIntake.familyMemberSubject"
@@ -1306,13 +1137,8 @@ export type TranslationKey =
   | "phenotypeIntake.needsReview"
   | "phenotypeIntake.attributes"
   | "phenotypeIntake.evidence"
-  | "cases.callerReviewRequired"
   | "cases.sameFileTitle"
   | "cases.sameFileExplain"
-  | "cases.callerReviewExplain"
-  | "cases.callerReviewAccept"
-  | "cases.callerReviewSopPrompt"
-  | "cases.callerReviewRecorded"
   | "workspace.cancelAnalysis"
   | "workspace.downloadFhir"
   | "workspace.resumeAnalysis"
@@ -1322,18 +1148,8 @@ export type TranslationKey =
   | "workspace.cancelRequested"
   | "workspace.analysisCancelled"
   | "workspace.analysisCancelFailed"
-  | "workspace.checkpointPersisted"
-  | "workspace.analyzedVariants"
   | "workspace.waitingAnalysis"
-  | "workspace.variantsWillPopulate"
   | "workspace.completeReport"
-  | "workspace.allAnalyzedVariants"
-  | "workspace.completeReportLead"
-  | "workspace.downloadCsv"
-  | "workspace.downloadJson"
-  | "workspace.noCompleteDataset"
-  | "workspace.completeDatasetPending"
-  | "workspace.first100Note"
   | "workspace.variantEvidence"
   | "workspace.noVariantSelected"
   | "workspace.selectVariantAfterAnalysis"
@@ -1368,11 +1184,8 @@ export type TranslationKey =
   | "workspace.finalReport"
   | "workspace.noReportGenerated"
   | "workspace.reportPending"
-  | "workspace.reportSignoutReason"
   | "workspace.reportSignoutReasonRequired"
   | "workspace.reportSignoutRoleHelp"
-  | "workspace.reportSignoutRoleChecking"
-  | "workspace.finalizeReport"
   | "workspace.downloadPdf"
   | "workspace.caseTimeline"
   | "workspace.auditReconstructable"
@@ -1407,11 +1220,9 @@ export type TranslationKey =
   | "workspace.classBenign"
   | "workspace.noClassification"
   | "workspace.noAutomatedRationale"
-  | "workspace.reportArtifact"
   | "workspace.queued"
   | "workspace.caseAndVcfFirst"
   | "workspace.errorLoadCase"
-  | "workspace.errorCompleteReport"
   | "workspace.errorExportState"
   | "workspace.errorVariantDetails"
   | "workspace.caseCreated"
@@ -1420,7 +1231,6 @@ export type TranslationKey =
   | "workspace.caseSpecimenRequired"
   | "workspace.specimenRegistered"
   | "workspace.specimenRegistrationFailed"
-  | "workspace.specimenRequired"
   | "workspace.vcfSampleName"
   | "workspace.sampleNameUnavailable"
   | "workspace.uploadFailed"
@@ -1443,9 +1253,6 @@ export type TranslationKey =
   | "workspace.connectionUnavailable"
   | "workspace.inputRegisteredPrefix"
   | "workspace.inputValidationFailedPrefix"
-  | "workspace.downloadFailedPrefix"
-  | "workspace.variantsCount"
-  | "workspace.rowsCount"
   | "workspace.eventsCount"
   | "workspace.unknown"
   | "workspace.noData"
@@ -1461,18 +1268,10 @@ export type TranslationKey =
   | "workspace.saliva"
   | "workspace.buccal"
   | "workspace.other"
-  | "workspace.inputSection"
-  | "workspace.phaseOne"
   | "workspace.choose"
-  | "workspace.artifactId"
   | "workspace.executionSection"
   | "workspace.interpretationSection"
-  | "workspace.position"
-  | "workspace.refAlt"
-  | "workspace.build"
-  | "workspace.review"
   | "workspace.selected"
-  | "workspace.open"
   | "workspace.evidenceSection"
   | "workspace.reviewSection"
   | "workspace.decisionHistory"
@@ -1486,19 +1285,12 @@ export type TranslationKey =
   | "workspace.reanalysisNotification"
   | "workspace.reanalysisAffected"
   | "workspace.markRead"
-  | "cases.eyebrow"
   | "cases.title"
-  | "cases.lead"
   | "cases.back"
   | "cases.registry"
-  | "cases.existing"
-  | "cases.registryHelp"
   | "cases.none"
-  | "cases.createHelp"
   | "cases.actionFailed"
   | "cases.info"
-  | "cases.identifier"
-  | "cases.indication"
   | "cases.create"
   | "cases.specimen"
   | "cases.specimenIdentifier"
@@ -1506,14 +1298,11 @@ export type TranslationKey =
   | "cases.vcfSampleName"
   | "cases.registered"
   | "cases.addSpecimen"
-  | "cases.typeUnspecified"
   | "cases.upload"
-  | "cases.reference"
   | "cases.index"
   | "cases.ready"
   | "cases.caseState"
   | "cases.readyAnalysis"
-  | "cases.validationDiagnostics"
   | "cases.blood"
   | "cases.saliva"
   | "cases.buccal"
@@ -1581,9 +1370,7 @@ export type TranslationKey =
   | "review.status"
   | "review.classification"
   | "review.reportability"
-  | "review.refresh"
   | "review.queue"
-  | "review.none"
   | "review.awaiting"
   | "review.awaitingHelp"
   | "review.suggested"
@@ -2510,7 +2297,6 @@ export type TranslationKey =
   | "review.hpoaPatientComparisonMethod"
   | "review.hpoaOntologyRelease"
   | "review.hpoaPresentVsNot"
-  | "review.hpoaPresentVsZeroFrequency"
   | "review.hpoaPresentVsNotAndFrequency"
   | "review.hpoaPresentVsHpoExcluded"
   | "review.hpoaPresentVsZeroPercent"
@@ -2531,13 +2317,11 @@ export type TranslationKey =
   | "review.responseDigest"
   | "review.sourceRecord"
   | "review.geneDiseaseNone"
-  | "review.inheritance"
   | "review.family"
   | "review.familyHelp"
   | "review.familyNone"
   | "review.parentChild"
   | "review.relationshipNone"
-  | "review.addRelationship"
   | "review.segregation"
   | "review.segregationNone"
   | "review.familyMember"
@@ -2549,7 +2333,6 @@ export type TranslationKey =
   | "review.inheritanceHelp"
   | "review.assessModels"
   | "review.noModel"
-  | "review.context"
   | "review.variant"
   | "review.gene"
   | "review.transcriptSelection"
@@ -2560,7 +2343,6 @@ export type TranslationKey =
   | "review.populationNone"
   | "review.qc"
   | "review.qcNone"
-  | "review.assay"
   | "review.assayProfile"
   | "review.assayHelp"
   | "review.profile"
@@ -2594,9 +2376,7 @@ export type TranslationKey =
   | "review.permissionsUnavailable"
   | "review.caseWriteRoleHelp"
   | "review.signatoryRoleHelp"
-  | "review.evidence"
   | "review.evidenceNone"
-  | "review.acmg"
   | "review.linkEvidence"
   | "review.selectStrength"
   | "review.strengthRequired"
@@ -2605,7 +2385,6 @@ export type TranslationKey =
   | "review.modify"
   | "review.reject"
   | "review.criteriaNone"
-  | "review.relevance"
   | "review.reportabilityNone"
   | "review.confirmation"
   | "review.confirmationHelp"
@@ -2619,9 +2398,7 @@ export type TranslationKey =
   | "review.secondaryHelp"
   | "review.current"
   | "review.saveDecision"
-  | "review.signout"
   | "review.signoutHelp"
-  | "review.start"
   | "review.approve"
   | "review.more"
   | "review.actionsNone"
@@ -2633,8 +2410,6 @@ export type TranslationKey =
   | "cases.registering"
   | "review.analysisPlaceholder"
   | "review.hpoLabelPlaceholder"
-  | "review.memberPlaceholder"
-  | "review.linkSpecimen"
   | "review.genotypePlaceholder"
   | "review.inheritancePlaceholder"
   | "review.rationalePlaceholder"
@@ -2652,40 +2427,24 @@ export type TranslationKey =
   | "review.signoutPlaceholder"
   | "reports.rationalePlaceholder"
   | "cases.refresh"
-  | "cases.orgHelp"
   | "cases.specimenHelp"
-  | "cases.uploadHelp"
-  | "cases.validationHelp"
-  | "cases.indexHelp"
   | "cases.continue"
-  | "cases.continueIndex"
   | "cases.skipIndex"
   | "cases.openWorkspace"
-  | "cases.openDossier"
   | "cases.dossierTitle"
   | "cases.dossierNotFound"
   | "cases.dossierNoSpecimens"
   | "cases.dossierNoFiles"
   | "cases.dossierNoAnalyses"
-  | "cases.dossierStartFromWorkspace"
   | "cases.dossierNoReports"
   | "cases.dossierReportsLead"
-  | "cases.dossierSignedHash"
   | "cases.dossierOpenReports"
-  | "cases.dossierProvenanceNote"
   | "cases.dossierReportsUnavailable"
   | "cases.dossierLargeDownloadRequiresStreaming"
   | "cases.dossierDownloadComplete"
-  | "workspace.updatedAt"
   | "workspace.downloading"
-  | "cases.readyHelp"
-  | "cases.readyDetail"
-  | "cases.invalidPrimary"
   | "cases.chooseVcf"
   | "cases.chooseIndex"
-  | "cases.expectedPairing"
-  | "cases.validationPassed"
-  | "cases.backDashboard"
   | "cases.caseIdentifier"
   | "cases.clinicalIndication"
   | "cases.phaseOneStep"
@@ -2694,29 +2453,15 @@ export type TranslationKey =
   | "cases.phaseFourOptionalIndex"
   | "cases.phaseFiveReady"
   | "cases.specimenNotSpecified"
-  | "cases.specimenCount"
-  | "cases.analysis"
-  | "cases.noAnalysis"
   | "cases.referenceGenome"
-  | "cases.validationUploadHelp"
-  | "cases.supportedFiles"
-  | "cases.originalArtifact"
-  | "cases.indexPairing"
-  | "cases.indexExtension"
-  | "cases.readyCheckHelp"
-  | "cases.readyDetailText"
-  | "cases.invalidPrimaryText"
   | "reports.loading"
   | "reports.refresh"
   | "reports.finalized"
   | "reports.reviewRequired"
-  | "reports.decisions"
-  | "reports.reportable"
   | "reports.selectedDecision"
   | "reports.selectDecision"
   | "reports.versionLabel"
   | "reports.supersedes"
-  | "reports.downloadFailed"
   | "reports.messageLoadCase"
   | "reports.messageAnalysisRequired"
   | "reports.messageLoad"
@@ -2733,8 +2478,6 @@ export type TranslationKey =
   | "review.all"
   | "review.loading"
   | "review.refreshQueue"
-  | "review.visibleVariants"
-  | "review.totalVariants"
   | "review.queuePagination"
   | "review.of"
   | "review.previousPage"
@@ -2746,9 +2489,6 @@ export type TranslationKey =
   | "review.loadQueueFailed"
   | "review.loadClinicalFailed"
   | "review.resolveCaseFailed"
-  | "review.startMessage"
-  | "review.pedigreeMemberAdded"
-  | "review.pedigreeRelationshipAdded"
   | "review.segregationRecorded"
   | "review.inheritanceRecorded"
   | "review.phenotypeAdded"
@@ -2790,8 +2530,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.all": "All",
     "review.loading": "Loading…",
     "review.refreshQueue": "Refresh clinical queue",
-    "review.visibleVariants": "visible variants",
-    "review.totalVariants": "total",
     "review.queuePagination": "Review queue pages",
     "review.of": "of",
     "review.previousPage": "Previous page",
@@ -2803,16 +2541,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.loadQueueFailed": "Unable to load review queue.",
     "review.loadClinicalFailed": "Unable to load clinical interpretation.",
     "review.resolveCaseFailed": "Unable to resolve the selected case.",
-    "review.startMessage": "Human review started.",
-    "review.pedigreeMemberAdded": "Pedigree member added.",
-    "review.pedigreeRelationshipAdded": "Pedigree relationship added.",
     "review.segregationRecorded": "Segregation observation recorded.",
     "review.inheritanceRecorded": "Inheritance assessment recorded. No ACMG strength assigned.",
     "review.phenotypeAdded": "Phenotype observation added to the case context.",
     "review.confirmationVersioned": "Confirmation record versioned.",
     "review.followupRecorded": "Follow-up plan recorded.",
     "review.secondaryVersioned": "Secondary-finding decision versioned.",
-    "cases.backDashboard": "Back to dashboard",
     "cases.caseIdentifier": "Case identifier",
     "cases.clinicalIndication": "Clinical indication",
     "cases.phaseOneStep": "STEP 01",
@@ -2821,29 +2555,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.phaseFourOptionalIndex": "STEP 04 · OPTIONAL INDEX",
     "cases.phaseFiveReady": "STEP 05 · READY CHECK",
     "cases.specimenNotSpecified": "Type not specified",
-    "cases.specimenCount": "specimen(s)",
-    "cases.analysis": "Analysis",
-    "cases.noAnalysis": "No analysis yet",
     "cases.referenceGenome": "Reference genome",
-    "cases.validationUploadHelp": "Validated against the uploaded file.",
-    "cases.supportedFiles": "Supported:",
-    "cases.originalArtifact": "The original file is kept unchanged.",
-    "cases.indexPairing": "Expected pairing:",
-    "cases.indexExtension": ".tbi or .csi",
-    "cases.readyCheckHelp": "Review the case before analysis.",
-    "cases.readyDetailText": "Primary VCF validated; genome build confirmed.",
-    "cases.invalidPrimaryText": "Primary VCF failed validation.",
     "reports.loading": "Loading…",
     "reports.refresh": "Refresh",
     "reports.finalized": "FINALIZED",
     "reports.reviewRequired": "REVIEW REQUIRED",
-    "reports.decisions": "decisions",
-    "reports.reportable": "reportable",
     "reports.selectedDecision": "Selected decision",
     "reports.selectDecision": "Select a decision",
     "reports.versionLabel": "Version",
     "reports.supersedes": "Supersedes",
-    "reports.downloadFailed": "Download failed",
     "reports.messageLoadCase": "Unable to resolve the selected case.",
     "reports.messageAnalysisRequired": "Enter or open an Analysis ID first.",
     "reports.messageLoad": "Unable to load reporting workspace.",
@@ -2858,53 +2578,31 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.messageErrorFinalize": "Report finalization failed.",
     "reports.messageRefreshFailed": "Action completed; status refresh failed.",
     "cases.refresh": "Refresh",
-    "cases.orgHelp": "Created in your organization.",
     "cases.specimenHelp": "Register the specimen for this VCF.",
-    "cases.uploadHelp": "VCF · VCF.GZ · VCF.BGZ",
-    "cases.validationHelp": "Validated against the uploaded file.",
-    "cases.indexHelp": "Optional TBI or CSI index for the primary VCF.",
     "cases.continue": "Continue",
-    "cases.continueIndex": "Continue to index",
     "cases.skipIndex": "Skip index & review",
     "cases.openWorkspace": "Open analysis",
-    "cases.openDossier": "Open case dossier",
     "cases.dossierTitle": "Case dossier",
     "cases.dossierNotFound": "This case could not be loaded.",
     "cases.dossierNoSpecimens": "No specimens are registered for this case.",
     "cases.dossierNoFiles": "No files are stored for this case yet.",
     "cases.dossierNoAnalyses": "No analyses have been created for this case.",
-    "cases.dossierStartFromWorkspace": "Continue setup in the workspace.",
     "cases.dossierNoReports": "No reports are available for this case yet.",
     "cases.dossierReportsLead": "Reports by analysis and version, with signed hashes.",
-    "cases.dossierSignedHash": "Signed SHA-256",
     "cases.dossierOpenReports": "Open report workflow",
-    "cases.dossierProvenanceNote": "Full event history is available in Audit.",
     "cases.dossierReportsUnavailable": "Report records could not be loaded",
     "cases.dossierLargeDownloadRequiresStreaming": "Files over 512 MiB require a browser with streaming save-to-disk.",
     "cases.dossierDownloadComplete": "Download completed.",
     "workspace.fileBeingChecked": "The new file is being checked…",
-    "workspace.updatedAt": "Last updated",
     "workspace.downloading": "Preparing download…",
-    "cases.readyHelp": "Review the case before analysis.",
-    "cases.readyDetail": "Primary VCF validated; genome build confirmed.",
-    "cases.invalidPrimary": "Primary VCF failed validation.",
     "cases.chooseVcf": "Choose a VCF / VCF.GZ / VCF.BGZ file",
     "cases.chooseIndex": "Choose .tbi or .csi",
-    "cases.expectedPairing": "Expected pairing: ",
-    "cases.validationPassed": "Primary VCF validated; genome build confirmed.",
-    "cases.eyebrow": "CASE INTAKE",
     "cases.title": "Cases",
-    "cases.lead": "Case, specimen and VCF intake.",
     "cases.back": "Back to dashboard",
     "cases.registry": "CASE REGISTRY",
-    "cases.existing": "Existing cases",
-    "cases.registryHelp": "Select a case to continue.",
     "cases.none": "No cases found",
-    "cases.createHelp": "Cases are stored in your organization.",
     "cases.actionFailed": "Action could not be completed",
     "cases.info": "Case information",
-    "cases.identifier": "Case identifier",
-    "cases.indication": "Clinical indication",
     "cases.create": "Create case",
     "cases.specimen": "Register specimen",
     "cases.specimenIdentifier": "Specimen identifier",
@@ -2912,14 +2610,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.vcfSampleName": "VCF sample name",
     "cases.registered": "Registered specimens",
     "cases.addSpecimen": "Register another specimen (for example a parent in a trio)",
-    "cases.typeUnspecified": "Type not specified",
     "cases.upload": "Upload variant dataset",
-    "cases.reference": "Reference genome",
     "cases.index": "Add an index file (.tbi or .csi)",
     "cases.ready": "Review ingestion",
     "cases.caseState": "Case state",
     "cases.readyAnalysis": "Ready for analysis",
-    "cases.validationDiagnostics": "Validation diagnostics",
     "cases.blood": "Blood",
     "cases.saliva": "Saliva",
     "cases.buccal": "Buccal",
@@ -2987,7 +2682,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.status": "Review status",
     "review.classification": "Classification",
     "review.reportability": "Reportability",
-    "review.refresh": "Refresh clinical queue",
     "review.queue": "CLINICAL QUEUE",
     "review.awaiting": "Waiting for your class",
     "review.awaitingHelp": "No class was recorded for these, because a person must decide. The class shown is what the criteria point to so far; it is not stored.",
@@ -3881,7 +3575,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.criteria.counting": "Counting now",
     "review.criteria.judgement": "Needs your judgment",
     "review.criteria.notMet": "Not met or not applicable",
-    "review.none": "No review candidates",
     "review.refreshHelp": "No variant has a class yet. Choose one of the variants below to decide its criteria and class.",
     "review.select": "Select a variant",
     "review.dossier": "The clinical review dossier will appear here.",
@@ -3916,7 +3609,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.hpoaPatientComparisonMethod": "Comparison method",
     "review.hpoaOntologyRelease": "Pinned HPO release",
     "review.hpoaPresentVsNot": "Present patient finding overlaps a source NOT assertion",
-    "review.hpoaPresentVsZeroFrequency": "Present patient finding overlaps a zero-frequency source observation",
     "review.hpoaPresentVsNotAndFrequency": "Present patient finding overlaps a source NOT assertion and frequency context",
     "review.hpoaPresentVsHpoExcluded": "Present patient finding overlaps the HPO Excluded frequency category (0%)",
     "review.hpoaPresentVsZeroPercent": "Present patient finding overlaps a source frequency of 0%",
@@ -3937,13 +3629,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.responseDigest": "Fingerprint of the answer received",
     "review.sourceRecord": "Source record",
     "review.geneDiseaseNone": "No gene–disease context evidence attached.",
-    "review.inheritance": "INHERITANCE, PEDIGREE & SEGREGATION",
     "review.family": "Family structure",
     "review.familyHelp": "Family members and relationships.",
     "review.familyNone": "No pedigree members recorded.",
     "review.parentChild": "Parent–child relationships",
     "review.relationshipNone": "No parent–child relationships recorded.",
-    "review.addRelationship": "Add relationship",
     "review.segregation": "Variant segregation observations",
     "review.segregationNone": "No variant-specific family observations recorded.",
     "review.familyMember": "Family member",
@@ -3955,7 +3645,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.inheritanceHelp": "Recorded for review; no ACMG criterion is derived automatically.",
     "review.assessModels": "Record for review",
     "review.noModel": "No model assessment has been recorded.",
-    "review.context": "VARIANT, POPULATION & TECHNICAL CONTEXT",
     "review.variant": "Variant",
     "review.gene": "Gene",
     "review.transcriptSelection": "Transcript selection",
@@ -3966,7 +3655,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.populationNone": "No population observations.",
     "review.qc": "Technical QC",
     "review.qcNone": "The caller gave no quality values for this variant.",
-    "review.assay": "ASSAY & TECHNICAL QUALITY GATE",
     "review.assayProfile": "Assay profile",
     "review.assayHelp": "QC thresholds come from the assigned assay profile.",
     "review.profile": "Profile",
@@ -4000,9 +3688,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.permissionsUnavailable": "Permissions could not be confirmed. Editing controls are unavailable.",
     "review.caseWriteRoleHelp": "Requires case write access.",
     "review.signatoryRoleHelp": "Secondary-finding decisions require an authorized laboratory signatory role.",
-    "review.evidence": "CLINVAR / CLINGEN / LITERATURE / FUNCTIONAL",
     "review.evidenceNone": "No literature or functional evidence attached.",
-    "review.acmg": "ACMG / CLINGEN HUMAN ASSESSMENT",
     "review.linkEvidence": "Link supporting/contradictory evidence",
     "review.selectStrength": "Select criterion strength",
     "review.strengthRequired": "Select an explicit criterion strength before accepting or modifying it.",
@@ -4011,7 +3697,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.modify": "Modify",
     "review.reject": "Reject",
     "review.criteriaNone": "No ACMG criteria recorded.",
-    "review.relevance": "CLINICAL RELEVANCE, CONFIRMATION & FOLLOW-UP",
     "review.reportabilityNone": "No reportability decision has been generated.",
     "review.confirmation": "Orthogonal confirmation",
     "review.confirmationHelp": "Required confirmations block report release until completed or waived.",
@@ -4025,9 +3710,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.secondaryHelp": "Governed by the laboratory secondary-findings policy.",
     "review.current": "Current",
     "review.saveDecision": "Save decision",
-    "review.signout": "SIGN-OUT GATE & AUDIT TRAIL",
     "review.signoutHelp": "Report finalization requires final classifications and reportability decisions.",
-    "review.start": "Start review",
     "review.approve": "Approve classification",
     "review.more": "Request more evidence",
     "review.actionsNone": "No reviewer actions yet.",
@@ -4039,8 +3722,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.registering": "Registering…",
     "review.analysisPlaceholder": "Analysis UUID",
     "review.hpoLabelPlaceholder": "Optional phenotype label",
-    "review.memberPlaceholder": "Member ID e.g. FATHER",
-    "review.linkSpecimen": "Link case specimen (optional)",
     "review.genotypePlaceholder": "Genotype e.g. 0/1, 1/1, 0/0",
     "review.inheritancePlaceholder": "Optional reviewer note on inheritance interpretation",
     "review.rationalePlaceholder": "Reviewer rationale",
@@ -4058,11 +3739,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.signoutPlaceholder": "Document the classification approval or request-for-evidence rationale.",
     "reports.rationalePlaceholder": "Document the laboratory basis for the final reportability decision.",
     "app.workspace": "Clinical Workspace",
-    "app.governance": "Review & Governance",
     "nav.dashboard": "Overview",
     "nav.operations": "Operations",
     "nav.cases": "Cases",
-    "nav.variantWorkspace": "Variant Workbench",
     "nav.reviewQueue": "Review Queue",
     "nav.reports": "Reports",
     "nav.audit": "Audit & Provenance",
@@ -4070,28 +3749,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "nav.signOut": "Sign out",
     "nav.signOutFailed": "Sign out failed. Please retry.",
     "language.label": "Language",
-    "language.english": "English",
-    "language.arabic": "Arabic",
     "language.bilingual": "Bilingual",
     "session.checking": "Checking secure session…",
     "session.unavailable": "Unable to verify laboratory access. Case data is hidden until the connection is restored.",
     "session.retry": "Retry access check",
-    "development.notice": "Development mode: Firebase configuration absent.",
     "dashboard.eyebrow": "DASHBOARD",
     "dashboard.title": "Laboratory workspace",
-    "dashboard.lead": "Open a case, continue an analysis, or resolve the next review task.",
-    "dashboard.operationalView": "Operational overview",
-    "dashboard.totalCases": "Cases",
-    "dashboard.totalCasesHint": "Cases visible to your organization",
-    "dashboard.activeAnalyses": "Active analyses",
-    "dashboard.activeAnalysesHint": "Queued, running, blocked, or awaiting review",
-    "dashboard.needsAttention": "Needs attention",
-    "dashboard.needsAttentionHint": "Blocked, failed, or review-required analyses",
-    "dashboard.unreadNotifications": "Unread notifications",
-    "dashboard.unreadNotificationsHint": "Resource and reanalysis notices",
     "dashboard.worklist": "Worklist",
     "dashboard.recentCases": "Recent cases",
-    "dashboard.recentCasesHint": "Open a case for files, analyses, reports and history.",
     "dashboard.viewAllCases": "View all cases",
     "dashboard.lastUpdated": "Updated",
     "dashboard.createCase": "Create a case",
@@ -4102,129 +3767,25 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "dashboard.openNotification": "Open",
     "dashboard.markRead": "Mark read",
     "dashboard.notificationsPreviewLimit": "Latest eight notifications.",
-    "dashboard.infrastructure": "Infrastructure",
     "dashboard.capacityUnavailable": "Storage telemetry unavailable",
-    "dashboard.capacityUnavailableHint": "Capacity metrics unavailable. Check deployment health.",
     "dashboard.storageNotWritable": "Not writable",
     "dashboard.caseDataUnavailable": "Case worklist unavailable",
     "dashboard.notificationDataUnavailable": "Notifications unavailable",
     "dashboard.actionFailed": "Action failed",
-    "dashboard.cases.title": "Cases",
-    "dashboard.cases.body": "Case intake and analysis history.",
-    "dashboard.cases.link": "Open cases →",
-    "dashboard.variant.title": "Variant service",
-    "dashboard.variant.body": "Analysis, review, reports and audit.",
-    "dashboard.variant.link": "Open workspace →",
-    "dashboard.review.title": "Clinical review",
-    "dashboard.review.body": "Prioritized interpretation queue with ACMG review.",
-    "dashboard.review.link": "Open review queue →",
-    "settings.eyebrow": "GOVERNANCE · CONFIGURATION",
     "settings.title": "Settings",
-    "settings.lead": "Manage organization access and inspect the active service connection.",
-    "settings.identity": "IDENTITY",
     "settings.currentSession": "Current session",
     "settings.email": "Email",
     "settings.role": "Role",
-    "settings.userId": "User ID",
     "settings.organization": "Organization",
     "settings.entitlement": "Entitlement",
     "settings.loadingSession": "Loading authenticated session…",
-    "settings.service": "SERVICE",
     "settings.backendConnection": "Backend connection",
     "settings.api": "API",
     "settings.health": "Health",
-    "settings.serverControlled": "Reference data and analysis steps are managed on the page Reference data.",
-    "settings.activeContext": "ACTIVE CONTEXT",
-    "settings.browserContext": "Browser workflow context",
-    "settings.caseId": "Case ID",
-    "settings.analysisId": "Analysis ID",
-    "settings.contextNote": "Updated when a case is selected.",
     "settings.unableToLoad": "Unable to load settings.",
-    "public.about": "About SIRALOOM",
-    "public.services": "Platform",
-    "public.contact": "Contact",
-    "public.signIn": "Sign in",
-    "public.startTrial": "Start free trial",
-    "public.privacy": "Privacy",
-    "public.terms": "Terms",
-    "public.brand.tagline": "Turning complexity into coherence.",
-    "public.home.eyebrow": "GENOMIC PLATFORM",
-    "public.home.title": "A connected platform for genomic laboratory work.",
-    "public.home.lead": "Case-centered software for genomic analysis, evidence review, reporting, and controlled reanalysis.",
-    "public.home.platform.eyebrow": "THE SIRALOOM PLATFORM",
-    "public.home.platform.title": "Built to bring the genomic laboratory together.",
-    "public.home.platform.body": "A case-centered platform for VCF intake, analysis orchestration, variant interpretation, human review, reporting, and reanalysis.",
-    "public.home.lifecycle.eyebrow": "THE LIFECYCLE",
-    "public.home.lifecycle.title": "From case to reanalysis.",
-    "public.home.lifecycle.body": "A continuous record that carries the case through analysis, interpretation, review, reporting, and back into reanalysis as knowledge and clinical context change.",
-    "public.home.lifecycle.steps": "CASE · ANALYSIS · ANNOTATION · EVIDENCE · CLASSIFICATION · REVIEW · REPORT · REANALYSIS",
-    "public.home.product.eyebrow": "THE FIRST PRODUCT",
-    "public.home.product.title": "SIRALOOM Variant",
-    "public.home.product.body": "Manage the variant lifecycle from case intake and normalization through annotation, evidence, classification, review, reporting, and reanalysis.",
-    "public.home.traceable.title": "Traceable by design",
-    "public.home.traceable.body": "Case context, artifacts, workflow state, evidence, review actions, and report versions remain connected to the record.",
-    "public.home.review.title": "Built for review",
-    "public.home.review.body": "Computational outputs support interpretation; qualified reviewers retain the decision-making role and its rationale.",
-    "public.home.extend.title": "Designed to extend",
-    "public.home.extend.body": "Variant is the first product on a stable platform core—not an isolated tool.",
-    "public.about.eyebrow": "ABOUT SIRALOOM",
-    "public.about.title": "Software for the genomic laboratory workflow.",
-    "public.about.lead": "SIRALOOM is a connected software environment for genomic laboratories, bringing the systems, records, and workflow stages surrounding interpretation into a coherent, case-centered workspace.",
-    "public.about.core.title": "Why SIRALOOM",
-    "public.about.core.body": "Genomic work spans intake, analysis, annotation, evidence review, classification, reporting, and reanalysis. SIRALOOM connects these stages around the case so scientific context and operational state remain visible together.",
-    "public.about.review.title": "Human judgment remains central",
-    "public.about.review.body": "The platform organizes computational evidence and workflow state to support qualified laboratory review. It does not replace professional interpretation, laboratory validation, or clinical governance.",
-    "public.services.eyebrow": "THE PLATFORM",
-    "public.services.title": "A shared foundation for genomic laboratory workflows.",
-    "public.services.variant.eyebrow": "THE FIRST PRODUCT",
-    "public.services.variant.title": "SIRALOOM Variant",
-    "public.services.variant.body": "A case-centered workflow for variant interpretation, from VCF intake and quality gates through normalization, annotation, population context, evidence, ACMG assessment, human review, reporting, and reanalysis.",
-    "public.services.variant.link": "Explore SIRALOOM Variant →",
-    "public.services.future": "The platform is designed to extend to additional genomic workflows as validated capabilities are introduced.",
-    "public.variant.eyebrow": "SIRALOOM VARIANT",
-    "public.variant.title": "A controlled workflow for variant interpretation.",
-    "public.variant.lead": "Keep the original input, computational processing, evidence, interpretation, review decisions, report versions, and provenance connected to the same case record.",
-    "public.variant.case": "Case",
-    "public.variant.validate": "Validation",
-    "public.variant.normalize": "Normalization",
-    "public.variant.evidence": "Evidence",
-    "public.variant.review": "Review",
-    "public.variant.report": "Report",
-    "public.variant.note": "Workflow execution and scientific outputs remain subject to configured resources, laboratory validation, applicable guidance, and qualified review.",
-    "public.variant.create": "Start free trial",
-    "public.contact.eyebrow": "CONTACT SIRALOOM",
-    "public.contact.title": "Talk to the SIRALOOM team.",
-    "public.contact.lead": "Questions about the platform, laboratory evaluation, deployment, or collaboration can be directed to the SIRALOOM team.",
-    "public.contact.note": "Direct contact handling has not yet been configured for this deployment.",
-    "public.privacy.eyebrow": "PRIVACY",
-    "public.privacy.title": "Privacy principles",
-    "public.privacy.body": "SIRALOOM is designed around controlled access, organization-scoped records, and auditable activity. Laboratories and organizations using the platform are responsible for configuring access, retention, governance, and applicable regulatory obligations for their intended use.",
-    "public.terms.eyebrow": "TERMS",
-    "public.terms.title": "Use of SIRALOOM",
-    "public.terms.body": "SIRALOOM provides software for genomic laboratory workflows and decision support. The platform itself is not a substitute for laboratory validation, qualified professional interpretation, or jurisdiction-specific regulatory requirements.",
-    "public.pricing": "Pricing",
-    "public.platform.eyebrow": "THE SIRALOOM PLATFORM",
-    "public.platform.title": "One connected foundation for the work surrounding genomic interpretation.",
-    "public.platform.lead": "SIRALOOM organizes the operational and scientific record around the case, carrying workflow state, artifacts, evidence, review, reporting, and provenance through the lifecycle.",
-    "public.platform.caseTitle": "Case-centered",
-    "public.platform.caseBody": "The case remains the anchor for specimens, analyses, variants, evidence, review actions, reports, and subsequent reanalysis.",
-    "public.platform.workflowTitle": "Workflow-aware",
-    "public.platform.workflowBody": "Validation, normalization, annotation, population context, evidence, classification, review, and reporting are represented as controlled stages rather than disconnected screens.",
-    "public.platform.governanceTitle": "Reviewable and traceable",
-    "public.platform.governanceBody": "Important computational and human actions are retained within the case record so the interpretation state can be reconstructed.",
-    "public.pricing.eyebrow": "PRICING",
-    "public.pricing.title": "Choose the SIRALOOM model for your laboratory.",
-    "public.pricing.lead": "SIRALOOM pricing is structured around how a laboratory evaluates, operates, and deploys the platform. Exact commercial terms are provided according to the selected deployment model.",
     "public.pricing.trialTitle": "Free Trial",
     "public.pricing.trialBody": "Try SIRALOOM in your own laboratory, on your own server and with your own files. No data leaves your laboratory.",
     "public.pricing.trialCta": "Ask for a trial",
-    "public.pricing.labTitle": "Laboratory",
-    "public.pricing.labBody": "For laboratories moving from evaluation to an operational variant interpretation workflow with organizational access and controlled case work.",
-    "public.pricing.labCta": "Talk to us",
-    "public.pricing.enterpriseTitle": "Enterprise / On-Premise",
-    "public.pricing.enterpriseBody": "For organizations requiring enterprise deployment, governed infrastructure, or an on-premise operating model.",
-    "public.pricing.enterpriseCta": "Contact SIRALOOM",
-    "public.pricing.note": "Pricing and deployment terms depend on the selected service model, infrastructure requirements, and organizational scope.",
     "auth.local.body": "Sign in with the account issued by your laboratory administrator.",
     "auth.local.help": "Forgotten your password or locked out? Contact your SIRALOOM administrator.",
     "auth.oidc.body": "This SIRALOOM installation uses your organization's single sign-on.",
@@ -4250,7 +3811,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.pointsScale": "Tavtigian 2020: P ≥10 · LP 6–9 · VUS 0–5 · LB −1 to −6 · B ≤−7",
     "review.ruleSet": "Rule set",
     "review.ruleSetBaseline": "ACMG/AMP 2015 + ClinGen SVI",
-    "nav.triage": "Variant triage",
     "triage.kicker": "PRIORITIZATION",
     "triage.title": "Variant triage",
     "triage.lead": "Inheritance-aware filters and tiers. Triage does not classify or remove variants.",
@@ -4302,10 +3862,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "specs.saved": "configuration saved; re-approval required",
     "specs.reapprove": "Approve for automation",
     "specs.invalidJson": "Intervals and calibration must be valid JSON.",
-    "specs.generalInstalled": "General ACMG/AMP specification installed. Configure its criteria with citations, then approve it for automation.",
-    "specs.generalExists": "The general ACMG/AMP specification is already installed.",
-    "specs.generalHelp": "Genes without a ClinGen expert-panel specification can be assessed with the general ACMG/AMP criteria as refined by the ClinGen SVI Working Group (BA1, PM2_Supporting, calibrated REVEL intervals for PP3/BP4). It is used only after the director configures and approves it.",
-    "specs.installGeneral": "Install general ACMG/AMP + ClinGen SVI specification",
     "specs.allOtherGenes": "All genes without a specific specification",
     "specs.reapproveReason": "Approval reason",
     "specs.reapprovalRequired": "Not approved for automated assessment.",
@@ -4337,9 +3893,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.phenotype": "Phenotype rank",
     "triage.combined": "combined",
     "triage.phenotypeScore": "phenotype",
-    "nav.quality": "QC & coverage",
     "nav.reanalysis": "Reanalysis inbox",
-    "nav.pedigree": "Pedigree",
     "quality.kicker": "TECHNICAL QUALITY",
     "quality.title": "QC & coverage",
     "quality.lead": "Analysis QC gate and panel gene coverage.",
@@ -4472,9 +4026,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reanalysis.execute": "Start reanalysis",
     "reanalysis.started": "Reanalysis started.",
     "reanalysis.none": "No reanalysis candidates.",
-    "pedigree.kicker": "FAMILY",
     "pedigree.title": "Pedigree",
-    "pedigree.lead": "Family structure for inheritance and segregation.",
     "pedigree.noCase": "Select a case first.",
     "pedigree.none": "No family members recorded.",
     "pedigree.legend": "Square male · circle female · diamond sex unknown · filled affected · hatched status unknown · arrow proband · ✓ sampled",
@@ -4577,10 +4129,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.caseIdentifier": "Case identifier",
     "workspace.clinicalIndication": "Clinical indication",
     "workspace.registerSpecimen": "Register specimen",
-    "workspace.vcfIntake": "VCF intake",
     "workspace.selectSpecimen": "Select a registered specimen…",
     "workspace.vcfSpecimenOptional": "Specimen for this VCF (optional for sites-only files)",
-    "workspace.inputPersisted": "The file is saved before the analysis begins.",
     "workspace.registerInput": "Register input",
     "workspace.startAnalysis": "Start analysis",
     "workspace.durableWorkflow": "Workflow",
@@ -4768,7 +4318,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.source": "Source",
     "quality.recordMetric": "Record metric",
     "quality.reviewNote": "Reviewer note",
-    "quality.assess": "Assess against profile",
     "assays.title": "Assay QC profiles",
     "assays.name": "Assay",
     "assays.version": "Version",
@@ -4850,8 +4399,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.productName": "Variant",
     "cases.validationInProgress": "validation in progress…",
     "workspace.candidatesInScope": "candidates",
-    "policies.eyebrow": "LABORATORY POLICY",
-    "policies.title": "Validated pipelines and interpretation scope",
     "policies.loadFailed": "Unable to load laboratory policies.",
     "policies.saved": "Policy version approved.",
     "policies.saveFailed": "Unable to approve policy.",
@@ -4878,7 +4425,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.maxAf": "Maximum population AF",
     "policies.approveScope": "Approve scope",
     "policies.history": "Version history",
-    "audit.analysesCount": "analyses",
     "dashboard.apiError": "API error",
     "triage.dataVersion": "data",
     "audit.casesCount": "cases",
@@ -4902,7 +4448,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.retire": "Retire",
     "resources.retired": "Resource retired.",
     "resources.retireReasonPrompt": "Reason for retirement (minimum 10 characters)",
-    "resources.stagingMax": "Resource staging max",
     "resources.notBuildSpecific": "Not build-specific",
     "resources.locationCachePlaceholder": "Blank = lab-managed resource cache",
     "resources.resourcesCount": "resources",
@@ -4937,16 +4482,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "settings.membershipUpdated": "Membership updated.",
     "settings.membershipFailed": "Unable to update membership.",
     "settings.membersRefreshFailed": "Unable to refresh members.",
-    "settings.orgAccess": "ORGANIZATION ACCESS",
     "settings.labMembers": "Laboratory members",
     "settings.noMembers": "No members.",
-    "settings.adminProtected": "Managed by another organization administrator.",
     "settings.inviteStaff": "Invite staff",
     "settings.expiresIn": "Expires in",
     "settings.invitationLink": "Invitation link",
     "cases.invalidPrimaryShort": "Primary VCF failed validation.",
     "cases.continueToIndex": "Continue to index",
-    "cases.callerReviewReason": "Caller pipeline validated by the laboratory; documented field convention accepted.",
     "cases.loadFailed": "Unable to load case.",
     "cases.created": "Case created.",
     "cases.loaded": "Case loaded.",
@@ -4956,15 +4498,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.uploadingIndex": "Uploading and validating index…",
     "cases.uploadingVcf": "Uploading and validating VCF…",
     "cases.uploadFailed": "Upload failed.",
-    "cases.specimenSelect": "Specimen",
     "cases.notSupplied": "Not supplied",
     "review.rationaleRequired": "Rationale required",
     "review.proband": "Proband",
     "review.sampled": "Sampled",
-    "review.sex": "Sex",
     "review.parent": "Parent",
-    "review.parentMember": "Parent",
-    "review.childMember": "Child",
     "review.currentVersion": "Current version",
     "review.noConfirmationRecord": "No confirmation record",
     "review.due": "due",
@@ -4973,14 +4511,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.unspecifiedSource": "Unspecified source",
     "review.governanceLoadFailed": "Unable to load clinical governance.",
     "review.pedigreeLoadFailed": "Unable to load pedigree.",
-    "review.startFailed": "Unable to start review.",
     "review.criterionFailed": "Criterion review failed.",
     "review.reasonFirst": "Decision reason required.",
     "review.approvedVersioned": "Classification approved.",
     "review.moreEvidenceRequested": "Additional evidence requested.",
     "review.actionFailed": "Review action failed.",
-    "review.memberFailed": "Unable to add family member.",
-    "review.relationshipFailed": "Unable to add relationship.",
     "review.segregationFailed": "Unable to save segregation observation.",
     "review.inheritanceFailed": "Unable to assess inheritance.",
     "review.phenotypeFailed": "Unable to add phenotype.",
@@ -4990,7 +4525,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.s01": "01 · CLINICAL QUESTION",
     "review.s02": "02 · PHENOTYPE & DISEASE",
     "review.s03": "03 · INHERITANCE & SEGREGATION",
-    "review.addMember": "Add member",
     "review.noGenotype": "No genotype",
     "review.caseInheritanceContext": "Case inheritance context",
     "review.noCaseInheritance": "None recorded.",
@@ -5007,7 +4541,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.reanalysisQueued": "Reanalysis queued",
     "workspace.criterionSaved": "review saved",
     "workspace.reportDraftGenerated": "Report draft generated",
-    "workspace.unread": "unread",
     "workspace.analysisVersion": "Analysis",
     "workspace.attempt": "Attempt",
     "workspace.inputSize": "Input",
@@ -5129,7 +4662,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "clinicalIntake.complete": "Complete",
     "clinicalIntake.markNotApplicable": "Not applicable",
     "clinicalIntake.noHistory": "No revisions recorded.",
-    "phenotypeIntake.ontology": "HPO ontology",
     "phenotypeIntake.saved": "Observation saved",
     "phenotypeIntake.savedUnresolved": "Observation saved; HPO term requires review",
     "phenotypeIntake.familyMemberSubject": "Family member",
@@ -5205,13 +4737,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.needsReview": "Terminology review required",
     "phenotypeIntake.attributes": "Clinical attributes",
     "phenotypeIntake.evidence": "Source evidence",
-    "cases.callerReviewRequired": "Caller review required before analysis",
     "cases.sameFileTitle": "This exact file is already used in another case",
     "cases.sameFileExplain": "Expected when one family VCF is shared by relatives' cases; otherwise check that this is the right patient's file. Other cases:",
-    "cases.callerReviewExplain": "Caller-specific field convention (e.g. DRAGEN Phred-scaled GP). Requires laboratory director acceptance under the pipeline SOP.",
-    "cases.callerReviewAccept": "Accept as laboratory director",
-    "cases.callerReviewSopPrompt": "SOP reference for the validated caller pipeline:",
-    "cases.callerReviewRecorded": "Caller review recorded. The file can now be analyzed.",
     "workspace.cancelAnalysis": "Cancel analysis",
     "workspace.downloadFhir": "Download FHIR (EHR/LIS)",
     "workspace.resumeAnalysis": "Resume analysis",
@@ -5221,18 +4748,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.cancelRequested": "Cancellation requested. The analysis stops at the next safe point.",
     "workspace.analysisCancelled": "Analysis canceled.",
     "workspace.analysisCancelFailed": "Unable to cancel the analysis.",
-    "workspace.checkpointPersisted": "Progress is saved; a restart continues from here",
-    "workspace.analyzedVariants": "Analyzed variants",
     "workspace.waitingAnalysis": "Waiting for a completed analysis",
-    "workspace.variantsWillPopulate": "Populated after annotation.",
     "workspace.completeReport": "COMPLETE VARIANT REPORT",
-    "workspace.allAnalyzedVariants": "All analyzed variants",
-    "workspace.completeReportLead": "Laboratory inspection view; separate from the clinical report.",
-    "workspace.downloadCsv": "Download CSV",
-    "workspace.downloadJson": "Download JSON",
-    "workspace.noCompleteDataset": "No complete variant dataset yet",
-    "workspace.completeDatasetPending": "Available after annotation.",
-    "workspace.first100Note": "First 100 rows. Download CSV/JSON for the full dataset.",
     "workspace.variantEvidence": "Variant evidence",
     "workspace.noVariantSelected": "No variant selected",
     "workspace.selectVariantAfterAnalysis": "Select a variant after analysis completion.",
@@ -5267,11 +4784,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.finalReport": "Final report",
     "workspace.noReportGenerated": "This analysis has no report yet. Reports of an earlier analysis are on the Overview tab.",
     "workspace.reportPending": "Create the draft on the Reportability tab when the review is finished.",
-    "workspace.reportSignoutReason": "Report sign-out rationale",
     "workspace.reportSignoutReasonRequired": "Enter the rationale for authorizing this report version.",
     "workspace.reportSignoutRoleHelp": "Your laboratory role cannot authorize report sign-out.",
-    "workspace.reportSignoutRoleChecking": "Checking report authorization…",
-    "workspace.finalizeReport": "Finalize report",
     "workspace.downloadPdf": "Download PDF",
     "workspace.caseTimeline": "Case timeline",
     "workspace.auditReconstructable": "Workflow actions are recorded in the case history.",
@@ -5306,11 +4820,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.classBenign": "Benign",
     "workspace.noClassification": "No classification",
     "workspace.noAutomatedRationale": "No automated rationale recorded.",
-    "workspace.reportArtifact": "Interpretation available in report artifact.",
     "workspace.queued": "Queued",
     "workspace.caseAndVcfFirst": "Create/select a case and choose a VCF first.",
     "workspace.errorLoadCase": "Unable to load case.",
-    "workspace.errorCompleteReport": "Unable to load complete variant report.",
     "workspace.errorExportState": "Unable to read export state.",
     "workspace.errorVariantDetails": "Unable to load variant details.",
     "workspace.caseCreated": "Case created.",
@@ -5319,7 +4831,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.caseSpecimenRequired": "A case and specimen identifier are required.",
     "workspace.specimenRegistered": "Specimen registered to the case.",
     "workspace.specimenRegistrationFailed": "Specimen registration failed.",
-    "workspace.specimenRequired": "Register or select a specimen before uploading the VCF.",
     "workspace.vcfSampleName": "Exact VCF sample name",
     "workspace.sampleNameUnavailable": "not mapped",
     "workspace.uploadFailed": "Upload failed.",
@@ -5342,9 +4853,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.connectionUnavailable": "connection unavailable",
     "workspace.inputRegisteredPrefix": "File received and saved.",
     "workspace.inputValidationFailedPrefix": "Input was stored but failed VCF validation; analysis cannot start. ",
-    "workspace.downloadFailedPrefix": "Download failed: ",
-    "workspace.variantsCount": "variants",
-    "workspace.rowsCount": "rows",
     "workspace.eventsCount": "events",
     "workspace.unknown": "Unknown",
     "workspace.noData": "No data",
@@ -5360,18 +4868,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.saliva": "Saliva",
     "workspace.buccal": "Buccal",
     "workspace.other": "Other",
-    "workspace.inputSection": "INPUT",
-    "workspace.phaseOne": "Phase 1",
     "workspace.choose": "Choose",
-    "workspace.artifactId": "Artifact ID",
     "workspace.executionSection": "Analyses",
     "workspace.interpretationSection": "INTERPRETATION",
-    "workspace.position": "Position",
-    "workspace.refAlt": "Ref / Alt",
-    "workspace.build": "Genome version",
-    "workspace.review": "Review",
     "workspace.selected": "Selected",
-    "workspace.open": "Open",
     "workspace.evidenceSection": "EVIDENCE",
     "workspace.reviewSection": "Review",
     "workspace.decisionHistory": "DECISION HISTORY",
@@ -5404,7 +4904,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.checksum": "SHA-256 checksum (if applicable)",
     "resources.license": "License / terms summary",
     "resources.populationDefinition": "Population definition (optional)",
-    "resources.metadata": "Metadata JSON",
     "resources.registerCandidate": "Register candidate",
     "resources.pendingApprovals": "Pending resource approvals",
     "resources.noResources": "No resources match the current registry filter.",
@@ -5428,15 +4927,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.approvalRequested": "Approval request created.",
     "resources.approvalDecided": "Approval decision recorded.",
     "resources.activated": "Resource activation requested.",
-    "resources.apiUnavailable": "The resource API could not be reached.",
     "resources.lifecycleNote": "Register → stage → qualify → approve → activate",
     "resources.stagingGap": "A download needs three things from the publisher: an allowed address, the file fingerprint (SHA-256) and the file size.",
     "resources.profiles": "Built-in analysis profiles",
     "resources.profileHelp": "Profiles define the capabilities each analysis requires.",
     "resources.requiredCapabilities": "Required capabilities",
-    "resources.accessPolicy": "Lab resource policy",
     "resources.candidateOnly": "Candidate only",
-    "resources.organization": "Organization",
     "resources.sourceExecutionMetadata": "Source and execution metadata",
     "resources.sourceExecutionHelp": "Source and execution contracts as JSON. No secrets.",
     "resources.loadError": "Unable to load resource data.",
@@ -5449,9 +4945,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.noProviderFailures": "No provider failures are recorded.",
     "resources.failureType": "Failure type",
     "resources.failureTime": "Recorded at",
-    "resources.auditHash": "Audit event hash",
     "workspace.gateRequired": "Workflow steps awaiting human action",
-    "workspace.resolveGate": "Resolve workflow gate",
     "workspace.gateDecision": "Decision",
     "workspace.gateAccept": "Accept and continue",
     "workspace.gateOverride": "Override with documented rationale",
@@ -5486,8 +4980,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.refreshFiles": "Refresh files",
     "workspace.noFiles": "No files are registered for this case yet.",
     "workspace.downloadArtifact": "Download",
-    "workspace.size": "Size",
-    "workspace.sha256": "SHA-256",
     "workspace.validationStatus": "Validation",
     "workspace.createdAt": "Created",
     "resources.stagingReady": "Storage preflight passed; release is ready to stage.",
@@ -5509,12 +5001,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.remoteStagingDisabled": "Remote staging disabled: no approved publisher hosts.",
     "resources.noStagingRecords": "No staging attempts for this resource version.",
     "resources.stagingQueued": "Staging queued.",
-    "resources.stagingRunning": "Staging is running",
     "resources.stagingCompleted": "Staging and integrity verification completed",
     "resources.stagingBlocked": "Staging is blocked. Review the preflight or integrity error.",
-    "resources.stagingError": "Staging error",
     "resources.resourceCacheRoot": "Resource cache",
-    "resources.retryStaging": "Retry staging",
     "resources.stagingPolicy": "Remote staging: approved public HTTPS releases only.",
     "resources.observedSize": "Observed size",
     "resources.observedSha256": "Observed SHA-256",
@@ -5524,25 +5013,16 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.capacityReservationNotProvided": "Estimate only; space is not reserved.",
     "workspace.availableStorage": "Available",
     "workspace.totalStorage": "Total",
-    "workspace.storageCapacityIssue": "Capacity issue",
-    "resources.storageCapacity": "Deployment storage capacity",
-    "resources.uploadLimit": "Configured upload limit",
-    "resources.capacityPreflightEnabled": "Disk space is checked before each analysis",
-    "resources.capacityPreflightDisabled": "Disk space is not checked before an analysis",
-    "resources.totalStorage": "Total",
-    "resources.usedStorage": "Used",
-    "resources.freeStorage": "Free",
-    "resources.storageWritable": "Writable",
   },
   ar: {
     "review.pending": "قيد الانتظار",
     "review.inReview": "قيد المراجعة",
     "review.moreEvidence": "مزيد من الأدلة",
     "review.approved": "معتمد",
-    "review.pathogenic": "مُمرض",
-    "review.likelyPathogenic": "مرجح الإمراضية",
+    "review.pathogenic": "ممرض",
+    "review.likelyPathogenic": "مرجح الإمراض",
     "review.vus": "متغير غير محدد الأهمية",
-    "review.likelyBenign": "مرجح الحميدة",
+    "review.likelyBenign": "مرجح الحميدية",
     "review.benign": "حميد",
     "review.report": "إبلاغ",
     "review.reviewDisposition": "مراجعة",
@@ -5551,8 +5031,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.all": "الكل",
     "review.loading": "جارٍ التحميل…",
     "review.refreshQueue": "تحديث قائمة المراجعة السريرية",
-    "review.visibleVariants": "متغيرات ظاهرة",
-    "review.totalVariants": "الإجمالي",
     "review.queuePagination": "صفحات قائمة المراجعة",
     "review.of": "من",
     "review.previousPage": "الصفحة السابقة",
@@ -5564,16 +5042,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.loadQueueFailed": "تعذر تحميل قائمة المراجعة.",
     "review.loadClinicalFailed": "تعذر تحميل التفسير السريري.",
     "review.resolveCaseFailed": "تعذر تحديد الحالة المحددة.",
-    "review.startMessage": "بدأت المراجعة البشرية.",
-    "review.pedigreeMemberAdded": "تمت إضافة فرد إلى شجرة النسب.",
-    "review.pedigreeRelationshipAdded": "تمت إضافة علاقة النسب.",
     "review.segregationRecorded": "تم تسجيل ملاحظة الانفصال الوراثي.",
     "review.inheritanceRecorded": "تم تسجيل تقييم الوراثة. لم تُحدَّد قوة ACMG.",
     "review.phenotypeAdded": "تمت إضافة ملاحظة النمط الظاهري إلى سياق الحالة.",
     "review.confirmationVersioned": "تم إنشاء إصدار لسجل التأكيد.",
     "review.followupRecorded": "تم تسجيل خطة المتابعة.",
     "review.secondaryVersioned": "تم إنشاء إصدار لقرار النتائج الثانوية.",
-    "cases.backDashboard": "العودة إلى لوحة المعلومات",
     "cases.caseIdentifier": "معرّف الحالة",
     "cases.clinicalIndication": "الاستطباب السريري",
     "cases.phaseOneStep": "الخطوة 01",
@@ -5582,29 +5056,15 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.phaseFourOptionalIndex": "الخطوة 04 · الفهرس اختياري",
     "cases.phaseFiveReady": "الخطوة 05 · فحص الجاهزية",
     "cases.specimenNotSpecified": "النوع غير محدد",
-    "cases.specimenCount": "عينة",
-    "cases.analysis": "التحليل",
-    "cases.noAnalysis": "لا يوجد تحليل بعد",
     "cases.referenceGenome": "الجينوم المرجعي",
-    "cases.validationUploadHelp": "يتم التحقق مقابل الملف المرفوع.",
-    "cases.supportedFiles": "المدعوم:",
-    "cases.originalArtifact": "يُحفظ الملف الأصلي دون تغيير.",
-    "cases.indexPairing": "الاقتران المتوقع:",
-    "cases.indexExtension": ".tbi أو .csi",
-    "cases.readyCheckHelp": "راجع الحالة قبل التحليل.",
-    "cases.readyDetailText": "تم التحقق من ملف VCF الأساسي وتأكيد إصدار الجينوم.",
-    "cases.invalidPrimaryText": "فشل التحقق من ملف VCF الأساسي.",
     "reports.loading": "جارٍ التحميل…",
     "reports.refresh": "تحديث",
     "reports.finalized": "نهائي",
     "reports.reviewRequired": "تتطلب المراجعة",
-    "reports.decisions": "قرارات",
-    "reports.reportable": "قابلة للإبلاغ",
     "reports.selectedDecision": "القرار المحدد",
     "reports.selectDecision": "حدد قرارًا",
     "reports.versionLabel": "الإصدار",
     "reports.supersedes": "يحل محل",
-    "reports.downloadFailed": "فشل التنزيل",
     "reports.messageLoadCase": "تعذر تحديد الحالة المحددة.",
     "reports.messageAnalysisRequired": "أدخل معرّف تحليل أو افتح تحليلًا أولًا.",
     "reports.messageLoad": "تعذر تحميل مساحة إعداد التقارير.",
@@ -5619,52 +5079,30 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reports.messageErrorFinalize": "فشل اعتماد التقرير النهائي.",
     "reports.messageRefreshFailed": "اكتمل الإجراء؛ تعذر تحديث الحالة.",
     "cases.refresh": "تحديث",
-    "cases.orgHelp": "تُنشأ ضمن مؤسستك.",
     "cases.specimenHelp": "سجّل العينة الخاصة بملف VCF هذا.",
-    "cases.uploadHelp": "VCF · VCF.GZ · VCF.BGZ",
-    "cases.validationHelp": "يتم التحقق مقابل الملف المرفوع.",
-    "cases.indexHelp": "فهرس TBI أو CSI اختياري لملف VCF الأساسي.",
     "cases.continue": "متابعة",
-    "cases.continueIndex": "المتابعة إلى الفهرس",
     "cases.skipIndex": "تخطي الفهرس والمراجعة",
     "cases.openWorkspace": "فتح التحليل",
-    "cases.openDossier": "فتح ملف الحالة",
     "cases.dossierTitle": "ملف الحالة",
     "cases.dossierNotFound": "تعذر تحميل هذه الحالة.",
     "cases.dossierNoSpecimens": "لم تُسجّل عينات لهذه الحالة.",
     "cases.dossierNoFiles": "لا توجد ملفات محفوظة لهذه الحالة حتى الآن.",
     "cases.dossierNoAnalyses": "لم تُنشأ تحليلات لهذه الحالة.",
-    "cases.dossierStartFromWorkspace": "تابع الإعداد في مساحة العمل.",
     "cases.dossierNoReports": "لا تتوفر تقارير لهذه الحالة حتى الآن.",
     "cases.dossierReportsLead": "التقارير حسب التحليل والنسخة مع البصمات الموقّعة.",
-    "cases.dossierSignedHash": "بصمة SHA-256 للتقرير الموقّع",
     "cases.dossierOpenReports": "فتح سير عمل التقرير",
-    "cases.dossierProvenanceNote": "سجل الأحداث الكامل متاح في التدقيق.",
     "cases.dossierReportsUnavailable": "تعذر تحميل سجلات التقارير",
     "cases.dossierLargeDownloadRequiresStreaming": "الملفات الأكبر من 512 ميغابايت تتطلب متصفحاً يدعم الحفظ المباشر على القرص.",
     "cases.dossierDownloadComplete": "اكتمل التنزيل.",
-    "workspace.updatedAt": "آخر تحديث",
     "workspace.downloading": "جارٍ تجهيز التنزيل…",
-    "cases.readyHelp": "راجع الحالة قبل التحليل.",
-    "cases.readyDetail": "تم التحقق من ملف VCF الأساسي وتأكيد إصدار الجينوم.",
-    "cases.invalidPrimary": "فشل التحقق من ملف VCF الأساسي.",
     "cases.chooseVcf": "اختر ملف VCF / VCF.GZ / VCF.BGZ",
     "cases.chooseIndex": "اختر ‎.tbi أو ‎.csi",
-    "cases.expectedPairing": "الاقتران المتوقع: ",
-    "cases.validationPassed": "تم التحقق من ملف VCF الأساسي وتأكيد إصدار الجينوم.",
-    "cases.eyebrow": "إدخال الحالة",
     "cases.title": "الحالات",
-    "cases.lead": "استقبال الحالة والعينة وملف VCF.",
     "cases.back": "العودة إلى لوحة المعلومات",
     "cases.registry": "سجل الحالات",
-    "cases.existing": "الحالات الحالية",
-    "cases.registryHelp": "اختر حالة للمتابعة.",
     "cases.none": "لم يتم العثور على حالات",
-    "cases.createHelp": "تُحفظ الحالات ضمن مؤسستك.",
     "cases.actionFailed": "تعذر إكمال الإجراء",
     "cases.info": "معلومات الحالة",
-    "cases.identifier": "معرّف الحالة",
-    "cases.indication": "الداعي السريري",
     "cases.create": "إنشاء الحالة",
     "cases.specimen": "تسجيل العينة",
     "cases.specimenIdentifier": "معرّف العينة",
@@ -5672,14 +5110,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.vcfSampleName": "اسم العينة في ملف VCF",
     "cases.registered": "العينات المسجلة",
     "cases.addSpecimen": "تسجيل عيّنة أخرى (مثل أحد الوالدين في الثلاثي)",
-    "cases.typeUnspecified": "النوع غير محدد",
     "cases.upload": "رفع مجموعة بيانات المتغيرات",
-    "cases.reference": "الجينوم المرجعي",
     "cases.index": "إضافة ملف الفهرس (.tbi أو .csi)",
     "cases.ready": "مراجعة الإدخال",
     "cases.caseState": "حالة الحالة",
     "cases.readyAnalysis": "جاهز للتحليل",
-    "cases.validationDiagnostics": "تشخيصات التحقق",
     "cases.blood": "دم",
     "cases.saliva": "لعاب",
     "cases.buccal": "مسحة شدقية",
@@ -5747,7 +5182,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.status": "حالة المراجعة",
     "review.classification": "التصنيف",
     "review.reportability": "قابلية الإبلاغ",
-    "review.refresh": "تحديث قائمة المراجعة السريرية",
     "review.queue": "قائمة المراجعة السريرية",
     "review.awaiting": "بانتظار تصنيفك",
     "review.awaitingHelp": "لم يُسجَّل تصنيف لهذه المتغيرات لأن القرار يحتاج إلى شخص. التصنيف المعروض هو ما تشير إليه المعايير حتى الآن ولا يُحفظ.",
@@ -5868,7 +5302,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.conditionOtherGene": "هذه الحالة ليست من الحالات المسجلة للجين {gene} ({known}). تحقق من أنها تخص هذا الجين: فهي تُطبع في التقرير وتُكتب في ملف ClinVar.",
     "review.twoClasses": "يُحسب التصنيف بقواعد الجمع في ACMG/AMP 2015: «{a}» الآن. ويعطي مقياس النقاط «{b}»، وهو معروض للمقارنة.",
     "review.nextAccept": "مع {k} يصبح التصنيف «{c}».",
-    "review.nextParents": "افحص الوالدين: إذا لم يوجد المتغير لدى أي منهما وتأكدت أبوتهما، فقد يصبح التصنيف «{c}».",
+    "review.nextParents": "افحص الوالدين: إذا لم يوجد المتغير لدى أي منهما وتأكدت صلتهما بالطفل، فقد يصبح التصنيف «{c}».",
     "review.nextHelp": "محسوب بقواعد هذه الحالة. اقبل المعيار فقط إذا كان صحيحًا، لا للوصول إلى تصنيف معين.",
     "review.clinvarDiffers": "يذكر ClinVar «{a}» ({s}). وتصنيفك هو «{b}». راجع الأدلة واكتب السبب.",
     "review.clinvarDiffersAsk": "تصنيفك يختلف عن ClinVar. هل كتبت السبب وتريد الاعتماد؟",
@@ -6641,7 +6075,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.criteria.counting": "محسوب الآن",
     "review.criteria.judgement": "يحتاج إلى حكمك",
     "review.criteria.notMet": "غير مستوفى أو غير منطبق",
-    "review.none": "لا توجد متغيرات مرشحة للمراجعة",
     "review.refreshHelp": "لا يوجد متغير مصنف بعد. اختر أحد المتغيرات أدناه لتقرر معاييره وتصنيفه.",
     "review.select": "اختر متغيرًا",
     "review.dossier": "سيظهر ملف المراجعة السريرية هنا.",
@@ -6676,7 +6109,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.hpoaPatientComparisonMethod": "طريقة المقارنة",
     "review.hpoaOntologyRelease": "إصدار HPO المثبت",
     "review.hpoaPresentVsNot": "تتداخل ملاحظة موجودة لدى المريض مع تأكيد NOT في المصدر",
-    "review.hpoaPresentVsZeroFrequency": "تتداخل ملاحظة موجودة لدى المريض مع رصد تواتر صفري في المصدر",
     "review.hpoaPresentVsNotAndFrequency": "تتداخل ملاحظة موجودة لدى المريض مع تأكيد NOT وسياق التواتر",
     "review.hpoaPresentVsHpoExcluded": "تتداخل ملاحظة موجودة لدى المريض مع فئة التواتر المستبعد في HPO (0٪)",
     "review.hpoaPresentVsZeroPercent": "تتداخل ملاحظة موجودة لدى المريض مع تواتر مصدر مقداره 0٪",
@@ -6697,13 +6129,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.responseDigest": "بصمة الإجابة المستلمة",
     "review.sourceRecord": "سجل المصدر",
     "review.geneDiseaseNone": "لا توجد أدلة سياقية مرفقة لعلاقة الجين بالمرض.",
-    "review.inheritance": "الوراثة، شجرة النسب، والتشارك",
     "review.family": "بنية الأسرة",
     "review.familyHelp": "أفراد العائلة والعلاقات.",
     "review.familyNone": "لم يتم تسجيل أفراد في شجرة النسب.",
     "review.parentChild": "علاقات الوالد–الطفل",
     "review.relationshipNone": "لم تُسجل علاقات والد–طفل.",
-    "review.addRelationship": "إضافة علاقة",
     "review.segregation": "ملاحظات تشارك المتغير",
     "review.segregationNone": "لم تُسجل ملاحظات أسرية خاصة بالمتغير.",
     "review.familyMember": "فرد الأسرة",
@@ -6715,7 +6145,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.inheritanceHelp": "مسجلة للمراجعة؛ لا يُشتق معيار ACMG تلقائياً.",
     "review.assessModels": "تسجيل للمراجعة",
     "review.noModel": "لم يتم تسجيل تقييم للنموذج.",
-    "review.context": "سياق المتغير والسكان والجوانب التقنية",
     "review.variant": "المتغير",
     "review.gene": "الجين",
     "review.transcriptSelection": "اختيار النسخة الجينية",
@@ -6726,7 +6155,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.populationNone": "لا توجد ملاحظات سكانية.",
     "review.qc": "ضبط الجودة التقني",
     "review.qcNone": "لم يقدم برنامج استدعاء المتغيرات قيم جودة لهذا المتغير.",
-    "review.assay": "بوابة الفحص والجودة التقنية",
     "review.assayProfile": "ملف الفحص",
     "review.assayHelp": "تأتي عتبات الجودة من ملف الفحص المعيّن.",
     "review.profile": "الملف",
@@ -6760,9 +6188,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.permissionsUnavailable": "تعذر تأكيد الصلاحيات. أدوات التعديل غير متاحة.",
     "review.caseWriteRoleHelp": "يتطلب صلاحية الكتابة على الحالة.",
     "review.signatoryRoleHelp": "تتطلب قرارات النتائج الثانوية دور موقّع مختبري مخول.",
-    "review.evidence": "ClinVar / ClinGen / الأدبيات / الوظائف",
     "review.evidenceNone": "لا توجد أدلة أدبية أو وظيفية مرفقة.",
-    "review.acmg": "التقييم البشري لـ ACMG / ClinGen",
     "review.linkEvidence": "ربط الأدلة الداعمة/المتعارضة",
     "review.selectStrength": "اختر قوة المعيار",
     "review.strengthRequired": "اختر قوة المعيار صراحةً قبل قبوله أو تعديله.",
@@ -6771,7 +6197,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.modify": "تعديل",
     "review.reject": "رفض",
     "review.criteriaNone": "لا توجد معايير ACMG مسجلة.",
-    "review.relevance": "الصلة السريرية، التأكيد، والمتابعة",
     "review.reportabilityNone": "لم يتم إنشاء قرار لقابلية الإبلاغ.",
     "review.confirmation": "التأكيد بوسيلة مستقلة",
     "review.confirmationHelp": "التأكيدات المطلوبة تمنع إصدار التقرير حتى تكتمل أو يُعفى منها.",
@@ -6785,9 +6210,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.secondaryHelp": "تخضع لسياسة المختبر للنتائج الثانوية.",
     "review.current": "الحالي",
     "review.saveDecision": "حفظ القرار",
-    "review.signout": "بوابة الاعتماد النهائي وسجل التدقيق",
     "review.signoutHelp": "يتطلب إنهاء التقرير تصنيفات وقرارات قابلية إبلاغ نهائية.",
-    "review.start": "بدء المراجعة",
     "review.approve": "اعتماد التصنيف",
     "review.more": "طلب مزيد من الأدلة",
     "review.actionsNone": "لا توجد إجراءات للمراجع بعد.",
@@ -6799,8 +6222,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.registering": "جارٍ التسجيل…",
     "review.analysisPlaceholder": "معرّف UUID للتحليل",
     "review.hpoLabelPlaceholder": "تسمية النمط الظاهري اختيارية",
-    "review.memberPlaceholder": "معرّف الفرد، مثال: FATHER",
-    "review.linkSpecimen": "ربط بعينة الحالة (اختياري)",
     "review.genotypePlaceholder": "النمط الجيني، مثال: 0/1 أو 1/1 أو 0/0",
     "review.inheritancePlaceholder": "ملاحظة اختيارية للمراجع حول تفسير الوراثة",
     "review.rationalePlaceholder": "مبررات المراجع",
@@ -6818,11 +6239,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.signoutPlaceholder": "وثّق مبررات اعتماد التصنيف أو طلب مزيد من الأدلة.",
     "reports.rationalePlaceholder": "وثّق الأساس المختبري لقرار قابلية الإبلاغ النهائي.",
     "app.workspace": "مساحة العمل السريرية",
-    "app.governance": "المراجعة والحوكمة",
     "nav.dashboard": "نظرة عامة",
     "nav.operations": "العمليات",
     "nav.cases": "الحالات",
-    "nav.variantWorkspace": "مساحة عمل المتغيرات",
     "nav.reviewQueue": "قائمة المراجعة",
     "nav.reports": "التقارير",
     "nav.audit": "التدقيق وسلسلة المصدر",
@@ -6830,28 +6249,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "nav.signOut": "تسجيل الخروج",
     "nav.signOutFailed": "تعذر تسجيل الخروج. يرجى المحاولة مرة أخرى.",
     "language.label": "اللغة",
-    "language.english": "الإنجليزية",
-    "language.arabic": "العربية",
     "language.bilingual": "ثنائي اللغة",
     "session.checking": "جارٍ التحقق من الجلسة الآمنة…",
     "session.unavailable": "تعذر التحقق من صلاحية المختبر. بيانات الحالات مخفية حتى استعادة الاتصال.",
     "session.retry": "إعادة التحقق من الصلاحية",
-    "development.notice": "وضع التطوير: إعدادات Firebase غير موجودة.",
     "dashboard.eyebrow": "لوحة المعلومات",
     "dashboard.title": "مساحة عمل المختبر",
-    "dashboard.lead": "افتح حالة أو تابع تحليلًا أو أنجز مهمة المراجعة التالية.",
-    "dashboard.operationalView": "نظرة تشغيلية",
-    "dashboard.totalCases": "الحالات",
-    "dashboard.totalCasesHint": "الحالات المتاحة لمؤسستك",
-    "dashboard.activeAnalyses": "التحليلات النشطة",
-    "dashboard.activeAnalysesHint": "قيد الانتظار أو التنفيذ أو الحظر أو المراجعة",
-    "dashboard.needsAttention": "تحتاج إلى متابعة",
-    "dashboard.needsAttentionHint": "تحليلات محظورة أو فاشلة أو تتطلب مراجعة",
-    "dashboard.unreadNotifications": "الإشعارات غير المقروءة",
-    "dashboard.unreadNotificationsHint": "إشعارات الموارد وإعادة التحليل",
     "dashboard.worklist": "قائمة العمل",
     "dashboard.recentCases": "الحالات الأخيرة",
-    "dashboard.recentCasesHint": "افتح حالة لعرض الملفات والتحليلات والتقارير والسجل.",
     "dashboard.viewAllCases": "عرض جميع الحالات",
     "dashboard.lastUpdated": "آخر تحديث",
     "dashboard.createCase": "إنشاء حالة",
@@ -6862,129 +6267,25 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "dashboard.openNotification": "فتح",
     "dashboard.markRead": "تحديد كمقروء",
     "dashboard.notificationsPreviewLimit": "أحدث ثمانية تنبيهات.",
-    "dashboard.infrastructure": "البنية التحتية",
     "dashboard.capacityUnavailable": "بيانات التخزين غير متاحة",
-    "dashboard.capacityUnavailableHint": "مقاييس السعة غير متاحة. تحقق من حالة النشر.",
     "dashboard.storageNotWritable": "غير قابل للكتابة",
     "dashboard.caseDataUnavailable": "قائمة الحالات غير متاحة",
     "dashboard.notificationDataUnavailable": "الإشعارات غير متاحة",
     "dashboard.actionFailed": "فشل الإجراء",
-    "dashboard.cases.title": "الحالات",
-    "dashboard.cases.body": "استقبال الحالات وسجل التحليلات.",
-    "dashboard.cases.link": "فتح الحالات ←",
-    "dashboard.variant.title": "خدمة المتغيرات",
-    "dashboard.variant.body": "التحليل والمراجعة والتقارير والتدقيق.",
-    "dashboard.variant.link": "فتح مساحة العمل ←",
-    "dashboard.review.title": "المراجعة السريرية",
-    "dashboard.review.body": "قائمة تفسير مرتبة حسب الأولوية مع مراجعة ACMG.",
-    "dashboard.review.link": "فتح قائمة المراجعة ←",
-    "settings.eyebrow": "الحوكمة · الإعدادات",
     "settings.title": "الإعدادات",
-    "settings.lead": "أدر صلاحيات المؤسسة وافحص اتصال الخدمة النشط.",
-    "settings.identity": "الهوية",
     "settings.currentSession": "الجلسة الحالية",
     "settings.email": "البريد الإلكتروني",
     "settings.role": "الدور",
-    "settings.userId": "معرّف المستخدم",
     "settings.organization": "المؤسسة",
     "settings.entitlement": "الاستحقاق",
     "settings.loadingSession": "جارٍ تحميل الجلسة الموثقة…",
-    "settings.service": "الخدمة",
     "settings.backendConnection": "اتصال الخادم",
     "settings.api": "واجهة API",
     "settings.health": "الحالة",
-    "settings.serverControlled": "تُدار البيانات المرجعية وخطوات التحليل في صفحة البيانات المرجعية.",
-    "settings.activeContext": "السياق النشط",
-    "settings.browserContext": "سياق سير العمل في المتصفح",
-    "settings.caseId": "معرّف الحالة",
-    "settings.analysisId": "معرّف التحليل",
-    "settings.contextNote": "تُحدَّث عند اختيار حالة.",
     "settings.unableToLoad": "تعذر تحميل الإعدادات.",
-    "public.about": "عن SIRALOOM",
-    "public.services": "الخدمات",
-    "public.contact": "اتصل بنا",
-    "public.signIn": "تسجيل الدخول",
-    "public.startTrial": "ابدأ التجربة المجانية",
-    "public.privacy": "الخصوصية",
-    "public.terms": "الشروط",
-    "public.brand.tagline": "تحويل التعقيد إلى ترابط متماسك.",
-    "public.home.eyebrow": "منصة جينومية",
-    "public.home.title": "منصة مترابطة للعمل الجينومي في المختبرات.",
-    "public.home.lead": "برمجيات تتمحور حول الحالة للتحليل الجينومي ومراجعة الأدلة وإعداد التقارير وإعادة التحليل المنضبطة.",
-    "public.home.platform.eyebrow": "منصة SIRALOOM",
-    "public.home.platform.title": "مصممة لجمع العمل الجينومي في صورة متماسكة.",
-    "public.home.platform.body": "منصة تتمحور حول الحالة لاستقبال ملفات VCF وتنسيق التحليل وتفسير المتغيرات والمراجعة البشرية وإعداد التقارير وإعادة التحليل.",
-    "public.home.lifecycle.eyebrow": "دورة العمل",
-    "public.home.lifecycle.title": "من الحالة إلى إعادة التحليل.",
-    "public.home.lifecycle.body": "سجل مستمر يحمل الحالة عبر التحليل والتفسير والمراجعة وإعداد التقارير، ثم يعيدها إلى إعادة التحليل مع تغير المعرفة والسياق السريري.",
-    "public.home.lifecycle.steps": "الحالة · التحليل · التعليق الجينومي · الأدلة · التصنيف · المراجعة · التقرير · إعادة التحليل",
-    "public.home.product.eyebrow": "المنتج الأول",
-    "public.home.product.title": "SIRALOOM Variant",
-    "public.home.product.body": "أدر دورة المتغير من استقبال الحالة والتطبيع إلى التعليق الجينومي والأدلة والتصنيف والمراجعة وإعداد التقارير وإعادة التحليل.",
-    "public.home.traceable.title": "قابل للتتبع منذ التصميم",
-    "public.home.traceable.body": "تحافظ القطع والأدلة والقرارات والموارد والتقارير على سجلها التاريخي.",
-    "public.home.review.title": "مصمم للمراجعة",
-    "public.home.review.body": "تبقى الملاحظات الحاسوبية منفصلة عن التفسير السريري.",
-    "public.home.extend.title": "مصمم للتوسع",
-    "public.home.extend.body": "SIRALOOM Variant هو المنتج الأول على منصة مصممة للتوسع إلى ما هو أبعد من سير عمل أو نمط واحد.",
-    "public.about.eyebrow": "عن SIRALOOM",
-    "public.about.title": "بنية تحتية لتفسير جينومي مدروس.",
-    "public.about.lead": "ننشئ منصة قابلة للتوسع للمختبرات التي تحتاج إلى التتبع العلمي والأدلة المترابطة وسير العمل المستمر من استقبال الحالة حتى إعداد التقرير.",
-    "public.about.core.title": "نواة المنصة أولاً",
-    "public.about.core.body": "الهوية والحالات والقطع وحالة سير العمل والأدلة والمراجعة والتقارير والتدقيق هي أسس مشتركة للخدمات العلمية الحالية والمستقبلية.",
-    "public.about.review.title": "تبقى المراجعة البشرية محورية",
-    "public.about.review.body": "تدعم SIRALOOM الخبراء بسياق حاسوبي شفاف. ولا تحل محل الحكم السريري ولا تدعي الاعتماد السريري.",
-    "public.services.eyebrow": "الخدمات",
-    "public.services.title": "خدمات علمية على منصة مختبرية مشتركة.",
-    "public.services.variant.eyebrow": "الخدمة 01",
-    "public.services.variant.title": "SIRALOOM Variant",
-    "public.services.variant.body": "سير عمل لتفسير VCF يشمل التحقق والتطبيع ودمج الأدلة والتقييم المتوافق مع ACMG والمراجعة والتقارير والتتبع.",
-    "public.services.variant.link": "عرض الخدمة ←",
-    "public.services.future": "قد تشمل الخدمات المستقبلية CNV وSV وRNA والتحليل الجسدي وعلم الصيدلة الجيني والنمط الظاهري وإعادة التحليل عبر نواة المنصة نفسها.",
-    "public.variant.eyebrow": "SIRALOOM VARIANT",
-    "public.variant.title": "من استقبال VCF إلى تفسير قابل للمراجعة والتدقيق.",
-    "public.variant.lead": "خدمة متمحورة حول الحالة مصممة للحفاظ على المدخلات الأصلية وسياق سير العمل ومصدر الموارد وقرارات المراجعين وسجل التقارير.",
-    "public.variant.case": "الحالة",
-    "public.variant.validate": "التحقق",
-    "public.variant.normalize": "التطبيع",
-    "public.variant.evidence": "الأدلة",
-    "public.variant.review": "المراجعة",
-    "public.variant.report": "التقرير",
-    "public.variant.note": "تبقى الموارد الخارجية والمخرجات العلمية معتمدة على الإعداد وتتطلب تحقق المختبر للاستخدام المقصود.",
-    "public.variant.create": "إنشاء حساب",
-    "public.contact.eyebrow": "اتصل بنا",
-    "public.contact.title": "تحدث مع فريق SIRALOOM.",
-    "public.contact.lead": "لاستفسارات المنصة وسير عمل المختبر والتنفيذ، تواصل مع ممثل SIRALOOM.",
-    "public.contact.note": "خدمة استقبال الاتصالات غير مهيأة في هذه البيئة؛ ولا يتم جمع أي إرساليات من النماذج هنا.",
-    "public.privacy.eyebrow": "الخصوصية",
-    "public.privacy.title": "مبادئ الخصوصية",
-    "public.privacy.body": "صُممت SIRALOOM بحيث يكون الوصول إلى بيانات المختبر محصوراً بالمستأجر وخاضعاً للتفويض الموثق. وتتحمل المؤسسات الناشرة مسؤولية إعداد الوصول والاحتفاظ والالتزامات التنظيمية المناسبة لاستخدامها.",
-    "public.terms.eyebrow": "الشروط",
-    "public.terms.title": "استخدام SIRALOOM",
-    "public.terms.body": "SIRALOOM منصة لسير العمل الجينومي ودعم القرار. ولا يمثل هذا البرنامج نفسه على أنه مُتحقق سريرياً أو معتمد أو بديلاً عن المراجعة المهنية المؤهلة.",
-    "public.pricing": "الأسعار",
-    "public.platform.eyebrow": "منصة SIRALOOM",
-    "public.platform.title": "أساس مترابط واحد للعمل المحيط بالتفسير الجينومي.",
-    "public.platform.lead": "تنظم SIRALOOM السجل التشغيلي والعلمي حول الحالة، مع انتقال حالة سير العمل والقطع والأدلة والمراجعة وإعداد التقارير وسلسلة المصدر عبر دورة الحياة.",
-    "public.platform.caseTitle": "متمحورة حول الحالة",
-    "public.platform.caseBody": "تبقى الحالة هي المحور للعينات والتحليلات والقطع والأدلة وإجراءات المراجعة والتقارير وإعادة التحليل اللاحق.",
-    "public.platform.workflowTitle": "واعية بسير العمل",
-    "public.platform.workflowBody": "يتم تمثيل التحقق والتطبيع والتعليق الجينومي والسياق السكاني والأدلة والتصنيف والمراجعة وإعداد التقارير كمراحل منضبطة بدلاً من شاشات منفصلة.",
-    "public.platform.governanceTitle": "قابلة للمراجعة والتتبع",
-    "public.platform.governanceBody": "تُحفظ الإجراءات الحاسوبية والبشرية المهمة ضمن سجل الحالة بحيث يمكن إعادة بناء حالة التفسير.",
-    "public.pricing.eyebrow": "الأسعار",
-    "public.pricing.title": "اختر نموذج SIRALOOM الذي يناسب مختبرك.",
-    "public.pricing.lead": "تُبنى أسعار SIRALOOM حول طريقة تقييم المختبر للمنصة وتشغيلها ونشرها. ويتم تقديم الشروط التجارية الدقيقة وفق نموذج النشر المختار.",
     "public.pricing.trialTitle": "التجربة المجانية",
     "public.pricing.trialBody": "جرّب SIRALOOM في مختبرك، على خادمك وبملفاتك. لا تغادر أي بيانات مختبرك.",
     "public.pricing.trialCta": "اطلب تجربة",
-    "public.pricing.labTitle": "المختبر",
-    "public.pricing.labBody": "للمختبرات التي تنتقل من التقييم إلى سير عمل تشغيلي لتفسير المتغيرات مع وصول مؤسسي وعمل منضبط على الحالات.",
-    "public.pricing.labCta": "تحدث معنا",
-    "public.pricing.enterpriseTitle": "المؤسسات / النشر المحلي",
-    "public.pricing.enterpriseBody": "للمؤسسات التي تتطلب نشراً مؤسسياً أو بنية تحتية محكومة أو نموذج تشغيل محلي.",
-    "public.pricing.enterpriseCta": "اتصل بـ SIRALOOM",
-    "public.pricing.note": "تعتمد الأسعار وشروط النشر على نموذج الخدمة المختار ومتطلبات البنية التحتية ونطاق المؤسسة.",
     "auth.local.body": "سجّل الدخول بالحساب الذي أصدره مسؤول المختبر.",
     "auth.local.help": "هل نسيت كلمة المرور أو تم قفل حسابك؟ تواصل مع مسؤول SIRALOOM.",
     "auth.oidc.body": "يستخدم نظام SIRALOOM هذا تسجيل الدخول الموحّد الخاص بمؤسستك.",
@@ -7011,7 +6312,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.pointsScale": "Tavtigian 2020: ممرض \u2066≥10\u2069 · مرجح الإمراض \u20666–9\u2069 · غير محدد \u20660–5\u2069 · مرجح الحميدية \u2066−1\u2069 إلى \u2066−6\u2069 · حميد \u2066≤−7\u2069",
     "review.ruleSet": "مجموعة القواعد",
     "review.ruleSetBaseline": "ACMG/AMP 2015 + توصيات ClinGen SVI",
-    "nav.triage": "فرز المتغيرات",
     "triage.kicker": "تحديد الأولويات",
     "triage.title": "فرز المتغيرات",
     "triage.lead": "مرشحات ومستويات حسب نمط الوراثة. لا يصنف الفرز المتغيرات ولا يحذفها.",
@@ -7063,10 +6363,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "specs.saved": "تم حفظ التهيئة؛ يلزم إعادة الاعتماد",
     "specs.reapprove": "اعتماد للأتمتة",
     "specs.invalidJson": "يجب أن تكون الفترات وبيانات المعايرة بصيغة JSON صحيحة.",
-    "specs.generalInstalled": "تم تثبيت مواصفة ACMG/AMP العامة. اضبط معاييرها مع الاستشهادات ثم اعتمدها للأتمتة.",
-    "specs.generalExists": "مواصفة ACMG/AMP العامة مثبتة بالفعل.",
-    "specs.generalHelp": "يمكن تقييم الجينات التي لا توجد لها مواصفة من لجنة خبراء ClinGen بمعايير ACMG/AMP العامة كما حدّثها فريق ClinGen SVI (BA1 وPM2_Supporting وفترات REVEL المعايرة لـ PP3/BP4). لا تُستخدم إلا بعد أن يضبطها مدير المختبر ويعتمدها.",
-    "specs.installGeneral": "تثبيت مواصفة ACMG/AMP العامة مع توصيات ClinGen SVI",
     "specs.allOtherGenes": "جميع الجينات التي لا توجد لها مواصفة خاصة",
     "specs.reapproveReason": "سبب الاعتماد",
     "specs.reapprovalRequired": "غير معتمدة للتقييم الآلي.",
@@ -7098,9 +6394,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "triage.col.phenotype": "ترتيب النمط الظاهري",
     "triage.combined": "المجمّع",
     "triage.phenotypeScore": "النمط الظاهري",
-    "nav.quality": "الجودة والتغطية",
     "nav.reanalysis": "صندوق إعادة التحليل",
-    "nav.pedigree": "شجرة العائلة",
     "quality.kicker": "الجودة التقنية",
     "quality.title": "الجودة والتغطية",
     "quality.lead": "بوابة جودة التحليل وتغطية جينات اللوحة.",
@@ -7147,7 +6441,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.coverageGaps": "فجوات التغطية في الجينات ضمن النطاق",
     "quality.threshold": "الحد",
     "quality.noPanel": "لم تُختر لوحة: كل الجينات المبلغ عنها ضمن النطاق",
-    "family.kicker": "06ب · أدلة العائلة وفق ClinGen",
+    "family.kicker": "أدلة العائلة وفق ClinGen",
     "family.title": "حاسبة نقاط الطفرات المستجدة والتموضع المتقابل",
     "family.denovoHelp": "نقاط ClinGen SVI PS2/PM6 v1.1. 0.5 داعم · 1 متوسط · 2 قوي · 4 قوي جداً.",
     "pedigree.edit": "تصحيح",
@@ -7233,9 +6527,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "reanalysis.execute": "بدء إعادة التحليل",
     "reanalysis.started": "بدأت إعادة التحليل.",
     "reanalysis.none": "لا توجد حالات مرشحة لإعادة التحليل.",
-    "pedigree.kicker": "العائلة",
     "pedigree.title": "شجرة العائلة",
-    "pedigree.lead": "البنية العائلية للوراثة والانعزال.",
     "pedigree.noCase": "اختر حالة أولاً.",
     "pedigree.none": "لا يوجد أفراد عائلة مسجلون.",
     "pedigree.legend": "مربع ذكر · دائرة أنثى · معين جنس غير معروف · ممتلئ مصاب · مخطط حالة غير معروفة · سهم الحالة الدالة · ✓ أُخذت عينة",
@@ -7339,10 +6631,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.caseIdentifier": "معرّف الحالة",
     "workspace.clinicalIndication": "الداعي السريري",
     "workspace.registerSpecimen": "تسجيل العينة",
-    "workspace.vcfIntake": "إدخال VCF",
     "workspace.selectSpecimen": "اختر عينة مسجلة…",
     "workspace.vcfSpecimenOptional": "العينة لهذا الملف (اختيارية لملفات المواقع فقط)",
-    "workspace.inputPersisted": "يُحفظ الملف قبل بدء التحليل.",
     "workspace.registerInput": "تسجيل الإدخال",
     "workspace.startAnalysis": "بدء التحليل",
     "workspace.durableWorkflow": "سير العمل",
@@ -7530,7 +6820,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "quality.source": "المصدر",
     "quality.recordMetric": "تسجيل المقياس",
     "quality.reviewNote": "ملاحظة المراجع",
-    "quality.assess": "التقييم وفق الملف",
     "assays.title": "ملفات ضبط الجودة للفحوص",
     "assays.name": "الفحص",
     "assays.version": "الإصدار",
@@ -7612,8 +6901,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.productName": "Variant",
     "cases.validationInProgress": "جارٍ التحقق…",
     "workspace.candidatesInScope": "مرشحة",
-    "policies.eyebrow": "سياسة المختبر",
-    "policies.title": "خطوط المعالجة المعتمدة ونطاق التفسير",
     "policies.loadFailed": "تعذر تحميل سياسات المختبر.",
     "policies.saved": "تم اعتماد نسخة السياسة.",
     "policies.saveFailed": "تعذر اعتماد السياسة.",
@@ -7640,7 +6927,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "policies.maxAf": "الحد الأقصى للتكرار السكاني",
     "policies.approveScope": "اعتماد النطاق",
     "policies.history": "سجل النسخ",
-    "audit.analysesCount": "تحليلات",
     "dashboard.apiError": "خطأ في الواجهة البرمجية",
     "triage.dataVersion": "البيانات",
     "audit.casesCount": "حالات",
@@ -7664,7 +6950,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.retire": "إيقاف",
     "resources.retired": "تم إيقاف المورد.",
     "resources.retireReasonPrompt": "سبب الإيقاف (10 أحرف على الأقل)",
-    "resources.stagingMax": "الحد الأقصى لتجهيز الموارد",
     "resources.notBuildSpecific": "غير مرتبط بإصدار جينوم",
     "resources.locationCachePlaceholder": "فارغ = ذاكرة الموارد التي يديرها المختبر",
     "resources.resourcesCount": "موارد",
@@ -7699,16 +6984,13 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "settings.membershipUpdated": "تم تحديث العضوية.",
     "settings.membershipFailed": "تعذر تحديث العضوية.",
     "settings.membersRefreshFailed": "تعذر تحديث قائمة الأعضاء.",
-    "settings.orgAccess": "صلاحيات المؤسسة",
     "settings.labMembers": "أعضاء المختبر",
     "settings.noMembers": "لا يوجد أعضاء.",
-    "settings.adminProtected": "يديره مسؤول آخر في المؤسسة.",
     "settings.inviteStaff": "دعوة موظف",
     "settings.expiresIn": "تنتهي خلال",
     "settings.invitationLink": "رابط الدعوة",
     "cases.invalidPrimaryShort": "فشل التحقق من ملف VCF الأساسي.",
     "cases.continueToIndex": "المتابعة إلى الفهرس",
-    "cases.callerReviewReason": "خط استدعاء المتغيرات معتمد من المختبر؛ تم قبول اصطلاح الحقول الموثق.",
     "cases.loadFailed": "تعذر تحميل الحالة.",
     "cases.created": "تم إنشاء الحالة.",
     "cases.loaded": "تم تحميل الحالة.",
@@ -7718,15 +7000,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.uploadingIndex": "جارٍ رفع الفهرس والتحقق منه…",
     "cases.uploadingVcf": "جارٍ رفع ملف VCF والتحقق منه…",
     "cases.uploadFailed": "فشل الرفع.",
-    "cases.specimenSelect": "العينة",
     "cases.notSupplied": "غير مقدم",
     "review.rationaleRequired": "المبرر مطلوب",
     "review.proband": "المريض الأساسي",
     "review.sampled": "مأخوذ منه عينة",
-    "review.sex": "الجنس",
     "review.parent": "الوالد",
-    "review.parentMember": "الوالد",
-    "review.childMember": "الابن",
     "review.currentVersion": "النسخة الحالية",
     "review.noConfirmationRecord": "لا يوجد سجل تأكيد",
     "review.due": "الاستحقاق",
@@ -7735,14 +7013,11 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.unspecifiedSource": "مصدر غير محدد",
     "review.governanceLoadFailed": "تعذر تحميل الحوكمة السريرية.",
     "review.pedigreeLoadFailed": "تعذر تحميل شجرة العائلة.",
-    "review.startFailed": "تعذر بدء المراجعة.",
     "review.criterionFailed": "فشلت مراجعة المعيار.",
     "review.reasonFirst": "سبب القرار مطلوب.",
     "review.approvedVersioned": "تم اعتماد التصنيف.",
     "review.moreEvidenceRequested": "تم طلب أدلة إضافية.",
     "review.actionFailed": "فشل إجراء المراجعة.",
-    "review.memberFailed": "تعذر إضافة فرد العائلة.",
-    "review.relationshipFailed": "تعذر إضافة العلاقة.",
     "review.segregationFailed": "تعذر حفظ ملاحظة الانعزال.",
     "review.inheritanceFailed": "تعذر تقييم نمط الوراثة.",
     "review.phenotypeFailed": "تعذر إضافة النمط الظاهري.",
@@ -7752,7 +7027,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "review.s01": "01 · السؤال السريري",
     "review.s02": "02 · النمط الظاهري والمرض",
     "review.s03": "03 · الوراثة والانعزال",
-    "review.addMember": "إضافة فرد",
     "review.noGenotype": "لا يوجد نمط جيني",
     "review.caseInheritanceContext": "سياق الوراثة في الحالة",
     "review.noCaseInheritance": "لا يوجد سجل.",
@@ -7769,7 +7043,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.reanalysisQueued": "تمت جدولة إعادة التحليل",
     "workspace.criterionSaved": "تم حفظ المراجعة",
     "workspace.reportDraftGenerated": "تم إنشاء مسودة التقرير",
-    "workspace.unread": "غير مقروءة",
     "workspace.analysisVersion": "التحليل",
     "workspace.attempt": "المحاولة",
     "workspace.inputSize": "المدخلات",
@@ -7891,7 +7164,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "clinicalIntake.complete": "إكمال",
     "clinicalIntake.markNotApplicable": "غير منطبق",
     "clinicalIntake.noHistory": "لا توجد مراجعات مسجلة.",
-    "phenotypeIntake.ontology": "أنطولوجيا HPO",
     "phenotypeIntake.saved": "تم حفظ الملاحظة",
     "phenotypeIntake.savedUnresolved": "تم حفظ الملاحظة؛ مصطلح HPO يتطلب مراجعة",
     "phenotypeIntake.familyMemberSubject": "فرد العائلة",
@@ -7967,13 +7239,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "phenotypeIntake.needsReview": "تتطلب مراجعة المصطلحات",
     "phenotypeIntake.attributes": "السمات السريرية",
     "phenotypeIntake.evidence": "دليل المصدر",
-    "cases.callerReviewRequired": "مطلوب مراجعة أداة الاستدعاء قبل التحليل",
     "cases.sameFileTitle": "هذا الملف نفسه مستخدم بالفعل في حالة أخرى",
     "cases.sameFileExplain": "هذا متوقع عندما يُستخدم ملف VCF عائلي واحد لحالات الأقارب؛ وإلا فتحقق من أن هذا ملف المريض الصحيح. الحالات الأخرى:",
-    "cases.callerReviewExplain": "اصطلاح حقول خاص بأداة الاستدعاء (مثل GP بمقياس Phred في DRAGEN). يتطلب قبول مدير المختبر وفق إجراء خط المعالجة.",
-    "cases.callerReviewAccept": "القبول بصفة مدير المختبر",
-    "cases.callerReviewSopPrompt": "مرجع إجراء التشغيل القياسي لمسار أداة الاستدعاء المعتمد:",
-    "cases.callerReviewRecorded": "سُجلت مراجعة أداة الاستدعاء. يمكن الآن تحليل الملف.",
     "workspace.cancelAnalysis": "إلغاء التحليل",
     "workspace.downloadFhir": "تنزيل FHIR (السجل الصحي/نظام المختبر)",
     "workspace.resumeAnalysis": "استئناف التحليل",
@@ -7983,18 +7250,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.cancelRequested": "طُلب الإلغاء. سيتوقف التحليل عند أقرب نقطة آمنة.",
     "workspace.analysisCancelled": "أُلغي التحليل.",
     "workspace.analysisCancelFailed": "تعذّر إلغاء التحليل.",
-    "workspace.checkpointPersisted": "التقدم محفوظ؛ تُستأنف العملية من هنا بعد إعادة التشغيل",
-    "workspace.analyzedVariants": "المتغيرات التي تم تحليلها",
     "workspace.waitingAnalysis": "بانتظار اكتمال التحليل",
-    "workspace.variantsWillPopulate": "تُملأ بعد التوصيف.",
     "workspace.completeReport": "تقرير المتغيرات الكامل",
-    "workspace.allAnalyzedVariants": "جميع المتغيرات المحللة",
-    "workspace.completeReportLead": "عرض الفحص المختبري؛ منفصل عن التقرير السريري.",
-    "workspace.downloadCsv": "تنزيل CSV",
-    "workspace.downloadJson": "تنزيل JSON",
-    "workspace.noCompleteDataset": "لا توجد مجموعة بيانات كاملة للمتغيرات بعد",
-    "workspace.completeDatasetPending": "متاح بعد التوصيف.",
-    "workspace.first100Note": "أول 100 صف. نزّل CSV/JSON للبيانات الكاملة.",
     "workspace.variantEvidence": "أدلة المتغير",
     "workspace.noVariantSelected": "لم يتم اختيار متغير",
     "workspace.selectVariantAfterAnalysis": "اختر متغيرًا بعد اكتمال التحليل.",
@@ -8029,11 +7286,8 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.finalReport": "التقرير النهائي",
     "workspace.noReportGenerated": "لا يوجد تقرير لهذا التحليل بعد. تقارير التحليل السابق موجودة في تبويب النظرة العامة.",
     "workspace.reportPending": "أنشئ المسودة في تبويب قابلية الإبلاغ عند انتهاء المراجعة.",
-    "workspace.reportSignoutReason": "مبرر اعتماد التقرير",
     "workspace.reportSignoutReasonRequired": "أدخل مبرر اعتماد إصدار هذا التقرير.",
     "workspace.reportSignoutRoleHelp": "دورك في المختبر لا يملك صلاحية اعتماد التقرير.",
-    "workspace.reportSignoutRoleChecking": "جارٍ التحقق من صلاحية اعتماد التقرير…",
-    "workspace.finalizeReport": "اعتماد التقرير",
     "workspace.downloadPdf": "تنزيل PDF",
     "workspace.caseTimeline": "الخط الزمني للحالة",
     "workspace.auditReconstructable": "تُسجَّل إجراءات سير العمل في سجل الحالة.",
@@ -8063,16 +7317,14 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.selectEvidence": "اختر سجل دليل",
     "workspace.classPathogenic": "ممرض",
     "workspace.classLikelyPathogenic": "مرجح الإمراض",
-    "workspace.classVus": "متغير ذو دلالة غير مؤكدة (VUS)",
-    "workspace.classLikelyBenign": "مرجح الحميدة",
+    "workspace.classVus": "متغير غير محدد الأهمية (VUS)",
+    "workspace.classLikelyBenign": "مرجح الحميدية",
     "workspace.classBenign": "حميد",
     "workspace.noClassification": "لا يوجد تصنيف",
     "workspace.noAutomatedRationale": "لا يوجد تبرير آلي مسجل.",
-    "workspace.reportArtifact": "التفسير متاح في أثر التقرير.",
     "workspace.queued": "في قائمة الانتظار",
     "workspace.caseAndVcfFirst": "أنشئ/اختر حالة واختر VCF أولًا.",
     "workspace.errorLoadCase": "تعذر تحميل الحالة.",
-    "workspace.errorCompleteReport": "تعذر تحميل تقرير المتغيرات الكامل.",
     "workspace.errorExportState": "تعذر قراءة حالة التصدير.",
     "workspace.errorVariantDetails": "تعذر تحميل تفاصيل المتغير.",
     "workspace.caseCreated": "تم إنشاء الحالة.",
@@ -8081,7 +7333,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.caseSpecimenRequired": "يلزم إدخال معرّف الحالة ومعرّف العينة.",
     "workspace.specimenRegistered": "تم تسجيل العينة للحالة.",
     "workspace.specimenRegistrationFailed": "فشل تسجيل العينة.",
-    "workspace.specimenRequired": "سجّل عينة أو اخترها قبل رفع VCF.",
     "workspace.vcfSampleName": "اسم العينة المطابق تمامًا في ملف VCF",
     "workspace.sampleNameUnavailable": "غير محدد",
     "workspace.uploadFailed": "فشل الرفع.",
@@ -8104,9 +7355,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.connectionUnavailable": "الاتصال غير متاح",
     "workspace.inputRegisteredPrefix": "تم استلام الملف وحفظه.",
     "workspace.inputValidationFailedPrefix": "تم حفظ الملف لكن فشل التحقق من VCF؛ لا يمكن بدء التحليل. ",
-    "workspace.downloadFailedPrefix": "فشل التنزيل: ",
-    "workspace.variantsCount": "متغيرات",
-    "workspace.rowsCount": "صفوف",
     "workspace.eventsCount": "أحداث",
     "workspace.unknown": "غير معروف",
     "workspace.noData": "لا توجد بيانات",
@@ -8122,18 +7370,10 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.saliva": "لعاب",
     "workspace.buccal": "مسحة شدقية",
     "workspace.other": "أخرى",
-    "workspace.inputSection": "الإدخال",
-    "workspace.phaseOne": "المرحلة 1",
     "workspace.choose": "اختيار",
-    "workspace.artifactId": "معرّف الأثر",
     "workspace.executionSection": "التحاليل",
     "workspace.interpretationSection": "التفسير",
-    "workspace.position": "الموضع",
-    "workspace.refAlt": "المرجع / البديل",
-    "workspace.build": "إصدار الجينوم",
-    "workspace.review": "المراجعة",
     "workspace.selected": "محدد",
-    "workspace.open": "فتح",
     "workspace.evidenceSection": "الأدلة",
     "workspace.reviewSection": "المراجعة",
     "workspace.decisionHistory": "سجل القرارات",
@@ -8166,7 +7406,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.checksum": "بصمة SHA-256 (إن وجدت)",
     "resources.license": "ملخص الترخيص / الشروط",
     "resources.populationDefinition": "تعريف المجموعة (اختياري)",
-    "resources.metadata": "بيانات وصفية بصيغة JSON",
     "resources.registerCandidate": "تسجيل المورد المرشّح",
     "resources.pendingApprovals": "موافقات الموارد المعلّقة",
     "resources.noResources": "لا توجد موارد تطابق مرشح السجل الحالي.",
@@ -8190,15 +7429,12 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.approvalRequested": "تم إنشاء طلب الموافقة.",
     "resources.approvalDecided": "تم تسجيل قرار الموافقة.",
     "resources.activated": "تم طلب تفعيل المورد.",
-    "resources.apiUnavailable": "تعذر الوصول إلى واجهة الموارد.",
     "resources.lifecycleNote": "تسجيل ← تجهيز ← تأهيل ← اعتماد ← تفعيل",
     "resources.stagingGap": "يتطلب التنزيل ثلاثة أشياء من الناشر: عنوانًا مسموحًا به وبصمة الملف (SHA-256) وحجم الملف.",
     "resources.profiles": "ملفات التحليل المضمنة",
     "resources.profileHelp": "تحدد الملفات القدرات المطلوبة لكل تحليل.",
     "resources.requiredCapabilities": "القدرات المطلوبة",
-    "resources.accessPolicy": "سياسة موارد المختبر",
     "resources.candidateOnly": "مرشّح فقط",
-    "resources.organization": "المؤسسة",
     "resources.sourceExecutionMetadata": "بيانات المصدر والتنفيذ",
     "resources.sourceExecutionHelp": "عقود المصدر والتنفيذ بصيغة JSON. بدون أسرار.",
     "resources.loadError": "تعذر تحميل بيانات الموارد.",
@@ -8211,9 +7447,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.noProviderFailures": "لا توجد إخفاقات مسجلة للمزوّدين.",
     "resources.failureType": "نوع الإخفاق",
     "resources.failureTime": "وقت التسجيل",
-    "resources.auditHash": "بصمة حدث التدقيق",
     "workspace.gateRequired": "خطوات سير العمل التي تنتظر إجراءً بشريًا",
-    "workspace.resolveGate": "حسم بوابة سير العمل",
     "workspace.gateDecision": "القرار",
     "workspace.gateAccept": "قبول ومتابعة",
     "workspace.gateOverride": "تجاوز مع توثيق المبررات",
@@ -8248,8 +7482,6 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.refreshFiles": "تحديث الملفات",
     "workspace.noFiles": "لم تُسجّل ملفات لهذه الحالة بعد.",
     "workspace.downloadArtifact": "تنزيل",
-    "workspace.size": "الحجم",
-    "workspace.sha256": "SHA-256",
     "workspace.validationStatus": "التحقق",
     "workspace.createdAt": "تاريخ الإنشاء",
     "resources.stagingReady": "اجتاز فحص التخزين؛ الإصدار جاهز للتجهيز.",
@@ -8271,12 +7503,9 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "resources.remoteStagingDisabled": "التجهيز عن بُعد معطل: لا يوجد ناشرون معتمدون.",
     "resources.noStagingRecords": "لا توجد محاولات تجهيز لهذا الإصدار.",
     "resources.stagingQueued": "تمت جدولة التجهيز.",
-    "resources.stagingRunning": "التجهيز قيد التنفيذ",
     "resources.stagingCompleted": "اكتمل التجهيز والتحقق من السلامة",
     "resources.stagingBlocked": "التجهيز محظور. راجع خطأ الجاهزية أو سلامة البيانات.",
-    "resources.stagingError": "خطأ التجهيز",
     "resources.resourceCacheRoot": "مخزن الموارد المؤقت",
-    "resources.retryStaging": "إعادة محاولة التجهيز",
     "resources.stagingPolicy": "التجهيز عن بُعد: إصدارات HTTPS العامة المعتمدة فقط.",
     "resources.observedSize": "الحجم الفعلي",
     "resources.observedSha256": "بصمة SHA-256 الفعلية",
@@ -8286,14 +7515,5 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workspace.capacityReservationNotProvided": "تقدير فقط؛ المساحة غير محجوزة.",
     "workspace.availableStorage": "المتاح",
     "workspace.totalStorage": "الإجمالي",
-    "workspace.storageCapacityIssue": "مشكلة في السعة",
-    "resources.storageCapacity": "سعة تخزين النشر",
-    "resources.uploadLimit": "حد الرفع المضبوط",
-    "resources.capacityPreflightEnabled": "تُفحص مساحة القرص قبل كل تحليل",
-    "resources.capacityPreflightDisabled": "لا تُفحص مساحة القرص قبل التحليل",
-    "resources.totalStorage": "الإجمالي",
-    "resources.usedStorage": "المستخدم",
-    "resources.freeStorage": "المتاح",
-    "resources.storageWritable": "قابل للكتابة",
   },
 };

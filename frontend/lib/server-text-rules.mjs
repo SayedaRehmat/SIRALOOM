@@ -147,8 +147,8 @@ export const SERVER_TEXT_RULES = [
   r("No open candidate was closed in an earlier analysis with the same evidence", "لم يُغلق أي متغير مرشح مفتوح في تحليل سابق بالأدلة نفسها"),
   r("These are not official gene names \\(HGNC\\): (.*)", "هذه ليست أسماء جينات رسمية (HGNC): $1"),
   // Population names
-  r("Global", "عالمي"), r("Middle Eastern", "الشرق الأوسط"), r("Group maximum(?: \\((\\w+)\\))?", "أعلى مجموعة سكانية ($1)"),
-  r("FAF95 maximum(?: \\((\\w+)\\))?", "أعلى تكرار FAF95 ($1)"),
+  r("Global", "عالمي"), r("Middle Eastern", "الشرق الأوسط"), r("Group maximum(?: \\((\\w+)\\))?", "أعلى مجموعة سكانية $1"),
+  r("FAF95 maximum(?: \\((\\w+)\\))?", "أعلى تكرار FAF95 $1"),
   r("A criterion review decision changed the aggregate classification proposal\\.", "غيّر قرار مراجعة أحد المعايير التصنيف المقترح."),
   // Automatic ACMG reasons
   r("This configured specification criterion is not executable by the current SIRALOOM ruleset and has no source assessment\\.", "هذا المعيار غير قابل للتنفيذ آلياً بقواعد SIRALOOM الحالية، ولا يوجد له تقييم من مصدر. يقرره المراجع."),
@@ -314,7 +314,7 @@ export const SERVER_TEXT_RULES = [
   r("The (healthy|ill) (\\S+(?: \\S+)*) does not have both variants\\.", "ليس لديه كلا المتغيرين قريب: {2} ({1})."),
   r("The (healthy|ill) (\\S+(?: \\S+)*) also carries it on the only X chromosome\\.", "يحمله أيضًا على كروموسوم X الوحيد قريب: {2} ({1})."),
   r("The (healthy|ill) (\\S+(?: \\S+)*) does not carry it on the only X chromosome\\.", "لا يحمله على كروموسوم X الوحيد قريب: {2} ({1})."),
-  r("Two copies in the patient, but the (mother|father) has none: .*", "نسختان لدى المريض، لكن {1} لا يحمل أي نسخة: تحقق من حذف النسخة الأخرى، أو نسختين من والد واحد، أو عينة خاطئة، أو نداء خاطئ."),
+  r("Two copies in the patient, but the (mother|father) has none: .*", "نسختان لدى المريض، لكن {1} لا يحمل أي نسخة: تحقق من حذف النسخة الأخرى، أو نسختين من والد واحد، أو عينة خاطئة، أو استدعاء خاطئ."),
   r("ClinVar lists a variant of this gene in the patient as pathogenic or likely pathogenic\\.", "يذكر ClinVar أن أحد متغيرات هذا الجين لدى المريض ممرض أو مرجح أن يكون ممرضًا."),
   r("Not seen in the recorded parents, but the family check .*", "لم يظهر لدى الوالدين المسجلين، لكن فحص العائلة يبين أنهما لا يتوافقان مع المريض."),
   r("BP7: (.+?) variant with SpliceAI maximum delta (\\S+) ≤ (\\S+) .*", "BP7: متغير $1 بأعلى قيمة دلتا من SpliceAI $2 ≤ $3 (ClinGen SVI، Walker et al. 2023)."),

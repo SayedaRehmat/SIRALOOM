@@ -112,7 +112,7 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | Other automatic tests that check nothing | every test that searches files or addresses | the two found before (N476) were the only ones | checked in detail |
 | Code of the pages in the browser | all pages, their parts and the helper programs read; in the practice laboratory: a case without an analysis, the file of a relative, changing the browser tab while typing, a server that is away, numbers with a comma, saving one setting while typing in another | faults N489 to N502 corrected, several of them serious | checked in detail |
 | Public website | code of all pages read; each figure has its record named beside it | the results PDF, the video and some pictures still show the old gene order | not checked |
-| Texts of the pages and the server in English and Arabic (two lists, about 630,000 characters) | the names of states and events read; the rest not read as a whole | being read next | not checked |
+| Texts of the pages and the server in English and Arabic (two lists, about 580,000 characters) | read from beginning to end, each English text beside its Arabic one; no native speaker has read them | faults N503 and N504 corrected | checked in detail |
 
 How much was read: 99.6 % of the characters of the server code, counted by a program from what was shown during this check. The rest are mostly
 long Arabic sentences cut at the edge of the screen. Reading finds many faults, not all: the wrong cut-offs (N479, N480) stood in code that had
