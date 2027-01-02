@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from backend.app.review.signed import refuse_after_signature
 from backend.app.auth.authorization import (
     CASE_WRITE_ROLES,
     READ_ROLES,
@@ -445,6 +446,7 @@ def add_segregation(analysis_id: UUID,variant_id: UUID,body: SegregationInput,db
     analysis=get_accessible_analysis(analysis_id,db,principal)
     require_role(principal, CASE_WRITE_ROLES)
     analysis = _lock_analysis_for_pedigree(db, analysis_id, principal, "write")
+    refuse_after_signature(db, analysis_id)
     get_analysis_variant(analysis,variant_id,db)
     member=db.get(PedigreeMember,body.pedigree_member_id)
     if not member or member.case_id!=analysis.case_id: raise HTTPException(400,"Variant and pedigree member must belong to this analysis/case")
@@ -475,6 +477,7 @@ def assess_inheritance(analysis_id: UUID,variant_id: UUID,body: AssessmentInput,
             raise HTTPException(400, f"Duplicate inheritance model: {model}")
         models.append(model)
     analysis = _lock_analysis_for_pedigree(db, analysis_id, principal, "review")
+    refuse_after_signature(db, analysis_id)
     get_analysis_variant(analysis,variant_id,db)
     rows=list(db.scalars(select(SegregationObservation).where(SegregationObservation.analysis_id==analysis_id,SegregationObservation.variant_id==variant_id)))
     members={m.id:m for m in db.scalars(select(PedigreeMember).where(PedigreeMember.case_id==analysis.case_id))}
@@ -535,6 +538,7 @@ def request_family_genotypes(analysis_id: UUID, db: Session = Depends(get_db), p
 
     analysis = get_accessible_analysis(analysis_id, db, principal, "write")
     require_role(principal, CASE_WRITE_ROLES)
+    refuse_after_signature(db, analysis_id)
     from backend.app.infrastructure.queue.celery_app import import_family_genotypes_task
 
     try:

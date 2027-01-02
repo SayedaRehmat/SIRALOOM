@@ -30,6 +30,8 @@ from backend.app.inheritance import (
     normalize_model,
 )
 
+pytestmark = pytest.mark.usefixtures("no_signed_report")
+
 
 def test_pedigree_report_mutations_lock_the_analysis_row(monkeypatch):
     analysis_id, case_id = uuid4(), uuid4()

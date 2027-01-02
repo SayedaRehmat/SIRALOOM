@@ -2157,6 +2157,18 @@
    "لا يوجد نص لحفظه"
   ],
   [
+   "^The class is approved\\. Open it again to change a criterion$",
+   "التصنيف معتمد. أعد فتحه لتغيير معيار"
+  ],
+  [
+   "^The report is signed\\. Start a reanalysis to change the class; it will replace the signed report\\.$",
+   "التقرير موقّع. ابدأ إعادة تحليل لتغيير التصنيف، وسيحل تقريرها محل التقرير الموقّع."
+  ],
+  [
+   "^The report of this analysis was replaced by a newer one\\. It stays as it was signed; work in the newest analysis of the case\\.$",
+   "حلّ تقرير أحدث محل تقرير هذا التحليل. يبقى كما وُقّع؛ اعمل في أحدث تحليل للحالة."
+  ],
+  [
    "^The class is approved\\. Open it again to change the text$",
    "التصنيف معتمد. أعد فتحه لتغيير النص"
   ],

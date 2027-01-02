@@ -95,10 +95,13 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | Orders from a hospital system: characters that cannot be stored | code read; a good order, one with NUL and one with half of a character, in FHIR and HL7 | fault N474 corrected: one order could make the case list unreadable | checked in detail |
 | Sign-in through the hospital's identity service | code read; tokens with the word "true", "false", nothing and a number, a wrong key, another program | fault N472 corrected. No real hospital service was used | checked in detail |
 | Opening the reads in another program | code read; known positions in GRCh38, GRCh37 and a moved file | fault N473 corrected | checked in detail |
+| What can change after the signature | code of all 27 addresses that change a decision or the quality of an analysis, watched by an automatic test; eight of them tried on signed and replaced reports in the practice laboratory | fault N475 corrected | checked in detail |
+| Addresses without a sign-in | all 221 called on the running practice laboratory | no gap; the automatic test for this was blind and is corrected (N476) | checked in detail |
+| ClinVar's words as evidence | code read; eleven wordings with a known meaning | fault N477 corrected | checked in detail |
 | Server code that was not read in this round | automatic tests only | being read next | not checked |
 
-How much was read: about 80 % of the lines of the server code, counted by a program from what was shown during this check (3.3 of
-4.2 million characters). The other 20 % were read earlier in the project, but not again in this check, so they stay "not checked".
+How much was read: about 87 % of the lines of the server code, counted by a program from what was shown during this check (3.6 of
+4.2 million characters). The other 13 % were read earlier in the project, but not again in this check, so they stay "not checked".
 
 ## What this does not prove
 

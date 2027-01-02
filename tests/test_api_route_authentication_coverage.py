@@ -1,40 +1,37 @@
-from fastapi.routing import APIRoute
+"""Every address asks who the person is, except the few that cannot.
+
+Before 2027-01-02 this test looked only at the outermost list of routes, which holds none of SIRALOOM's own, and so it always passed (N476).
+"""
+import re
+from uuid import uuid4
+
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from backend.app.auth.principal import get_current_principal
 from backend.app.main import app
 
-
-PUBLIC_AUTH_ROUTES = {
-    ("POST", "/api/v1/auth/onboarding/organization"),
-    ("POST", "/api/v1/auth/onboarding/trial"),
-    ("POST", "/api/v1/auth/invitations/accept"),
+PUBLIC = {
+    "GET /", "GET /api/v1/health", "GET /api/v1/ready", "GET /api/v1/platform",
+    # Before the sign-in: these check a password, an invitation or that the installation is still empty themselves.
+    "POST /api/v1/auth/onboarding/organization", "POST /api/v1/auth/onboarding/trial", "POST /api/v1/auth/invitations/accept",
+    "POST /api/v1/auth/local/login", "POST /api/v1/auth/local/bootstrap", "POST /api/v1/auth/local/invitations/accept",
+    # The hospital system brings a key of its own.
+    "POST /api/v1/integration/hl7v2", "POST /api/v1/integration/fhir/orders",
 }
-PUBLIC_HEALTH_PATHS = {"/api/v1/health", "/api/v1/ready"}
-
-
-def _dependency_tree_contains_principal(dependant) -> bool:
-    if dependant.call is get_current_principal:
-        return True
-    return any(
-        _dependency_tree_contains_principal(child)
-        for child in dependant.dependencies
-    )
 
 
 def test_every_non_public_api_route_requires_server_resolved_principal():
-    missing = []
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith("/api/v1"):
-            continue
-        methods = route.methods or set()
-        if route.path in PUBLIC_HEALTH_PATHS:
-            continue
-        if all((method, route.path) in PUBLIC_AUTH_ROUTES for method in methods):
-            continue
-        if not _dependency_tree_contains_principal(route.dependant):
-            missing.append(f"{','.join(sorted(methods))} {route.path}")
+    def nobody():
+        raise HTTPException(status_code=401, detail="nobody is signed in")
 
-    assert not missing, (
-        "API routes are missing server-resolved authentication or an explicit "
-        "public-route exception: " + "; ".join(sorted(missing))
-    )
+    app.dependency_overrides[get_current_principal] = nobody
+    try:
+        client = TestClient(app, raise_server_exceptions=False)
+        answers = {f"{method.upper()} {path}": client.request(method, re.sub(r"\{[^}]+\}", str(uuid4()), path))
+                   for path, methods in app.openapi()["paths"].items() for method in methods}
+    finally:
+        del app.dependency_overrides[get_current_principal]
+    assert len(answers) > 200
+    open_to_all = {address for address, answer in answers.items() if "nobody is signed in" not in answer.text}
+    assert open_to_all == PUBLIC

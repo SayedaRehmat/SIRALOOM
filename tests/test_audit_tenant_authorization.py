@@ -19,6 +19,8 @@ from backend.app.api.v1.audit import audit
 from backend.app.auth.principal import Principal
 from backend.app.domain.enums import AnalysisStatus
 
+pytestmark = pytest.mark.usefixtures("no_signed_report")
+
 
 class _Db:
     def __init__(self, case):

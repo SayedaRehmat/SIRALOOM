@@ -701,7 +701,7 @@ def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, r
     The approved record stays as it was; a new version is opened. The reportability decision and any draft
     report point to the old version, so both must be made again and cannot be signed by accident.
     """
-    from backend.app.infrastructure.db.models import Report
+    from backend.app.review.signed import signature_refusal
 
     require_reviewer(reviewer)
     if not reason.strip():
@@ -710,8 +710,8 @@ def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, r
     if analysis is None:
         raise ReviewError("Analysis not found")
     _require_analysis_variant(db, analysis, variant_id)
-    if db.scalar(select(Report.id).where(Report.analysis_id == analysis_id, Report.status == "FINAL").limit(1)):
-        raise ReviewError("The report is signed. Start a reanalysis to change the class; it will replace the signed report.")
+    if refusal := signature_refusal(db, analysis_id):
+        raise ReviewError(refusal)
     current = db.scalar(
         select(Classification)
         .where(Classification.analysis_id == analysis_id, Classification.variant_id == variant_id)
@@ -772,6 +772,10 @@ def review_criterion(
         raise ReviewError("Analysis not found")
     _require_analysis_variant(db, analysis, variant_id)
 
+    status = db.scalar(select(Classification.review_status).where(
+        Classification.analysis_id == analysis_id, Classification.variant_id == variant_id).order_by(Classification.version.desc()).limit(1))
+    if status == ReviewStatus.APPROVED:
+        raise ReviewConflictError("The class is approved. Open it again to change a criterion")
     assessment = db.scalar(
         select(ACMGAssessment)
         .where(

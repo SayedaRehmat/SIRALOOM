@@ -416,7 +416,7 @@ def render_csv(rows: list[dict[str, object]], *, header: bool = True) -> bytes:
     if header:
         writer.writeheader()
     # A spreadsheet runs a cell that begins with one of these as a formula; text of a VCF can hold anything.
-    writer.writerows({k: f"'{v}" if isinstance(v, str) and v[:1] in {"=", "+", "@"} else v for k, v in row.items()} for row in rows)
+    writer.writerows({k: f"'{v}" if isinstance(v, str) and (v[:1] in {"=", "+", "@", "\t", "\r"} or (v[:1] == "-" and len(v) > 1)) else v for k, v in row.items()} for row in rows)
     return buffer.getvalue().encode("utf-8")
 
 

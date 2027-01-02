@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from backend.app.review.signed import refuse_after_signature
 from backend.app.review.gate import classification_gate_complete
 from backend.app.application.analysis import resume_analysis
 from backend.app.auth.authorization import (
@@ -233,6 +234,7 @@ def set_candidates_aside(analysis_id: UUID, payload: SetAsideRequest, db: Sessio
 
     analysis = get_accessible_analysis(analysis_id, db, principal, "review")
     reviewer = _reviewer(db, principal)
+    refuse_after_signature(db, analysis_id)
     try:
         if payload.as_before:
             result = repeat_set_aside(db, analysis, user=reviewer)
@@ -258,6 +260,7 @@ def bring_candidate_back(analysis_id: UUID, variant_id: UUID, db: Session = Depe
 
     analysis = get_accessible_analysis(analysis_id, db, principal, "review")
     reviewer = _reviewer(db, principal)
+    refuse_after_signature(db, analysis_id)
     try:
         bring_back(db, analysis, variant_id, user=reviewer)
         db.commit()
@@ -296,6 +299,7 @@ def propose_manual(
 ):
     get_accessible_analysis(analysis_id, db, principal, "review")
     reviewer = _reviewer(db, principal)
+    refuse_after_signature(db, analysis_id)
     try:
         classification = propose_manual_classification(
             db,
@@ -331,6 +335,7 @@ def reopen(analysis_id: UUID, variant_id: UUID, payload: ReopenRequest, db: Sess
     """Correct an approved class before the report is signed."""
     get_accessible_analysis(analysis_id, db, principal, "review")
     reviewer = _reviewer(db, principal)
+    refuse_after_signature(db, analysis_id)
     try:
         row = reopen_classification(db, analysis_id=analysis_id, variant_id=variant_id, reviewer=reviewer, reason=payload.reason)
         db.commit()
@@ -348,6 +353,7 @@ def save_text(analysis_id: UUID, variant_id: UUID, payload: ReportTextDraft, db:
               principal: Principal = Depends(get_current_principal)):
     get_accessible_analysis(analysis_id, db, principal, "review")
     reviewer = _reviewer(db, principal)
+    refuse_after_signature(db, analysis_id)
     try:
         save_report_text(db, analysis_id=analysis_id, variant_id=variant_id, reviewer=reviewer, text=payload.model_dump())
         db.commit()
@@ -363,6 +369,7 @@ def save_text(analysis_id: UUID, variant_id: UUID, payload: ReportTextDraft, db:
 @router.post("/analyses/{analysis_id}/variants/{variant_id}/review/start")
 def start(analysis_id: UUID, variant_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     get_accessible_analysis(analysis_id, db, principal, "review"); reviewer = _reviewer(db, principal)
+    refuse_after_signature(db, analysis_id)
     try:
         classification = start_review(db, analysis_id=analysis_id, variant_id=variant_id, reviewer=reviewer)
         db.commit()
@@ -388,6 +395,7 @@ def review(
     db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal),
 ):
     get_accessible_analysis(analysis_id, db, principal, "review"); reviewer = _reviewer(db, principal)
+    refuse_after_signature(db, analysis_id)
     try:
         assessment = review_criterion(
             db,
@@ -430,6 +438,7 @@ def approve(
     db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal),
 ):
     get_accessible_analysis(analysis_id, db, principal, "review"); reviewer = _reviewer(db, principal)
+    refuse_after_signature(db, analysis_id)
     try:
         classification = approve_classification(
             db,
@@ -490,6 +499,7 @@ def more_evidence(
     db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal),
 ):
     get_accessible_analysis(analysis_id, db, principal, "review"); reviewer = _reviewer(db, principal)
+    refuse_after_signature(db, analysis_id)
     try:
         classification = request_more_evidence(
             db,

@@ -1,9 +1,12 @@
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
 from backend.app.api.v1 import acmg
 from backend.app.auth.principal import Principal
 from backend.app.infrastructure.db.models import ACMGAssessment, Analysis, Classification, Evidence
+
+pytestmark = pytest.mark.usefixtures("no_signed_report")
 
 
 def test_manual_acmg_assessment_audit_identifies_authenticated_reviewer(monkeypatch):

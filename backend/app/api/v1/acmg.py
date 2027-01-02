@@ -1,6 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
+from backend.app.review.signed import refuse_after_signature
 from backend.app.acmg.points import summarize_points
 from backend.app.acmg.engine import CriterionAssessment as _PointInput
 from fastapi import APIRouter, Depends, HTTPException
@@ -45,6 +46,7 @@ def assess(analysis_id: UUID, variant_id: UUID, payload: ACMGAssessRequest, db: 
     if analysis is None:
         raise HTTPException(status_code=404, detail="Analysis not found")
     db.refresh(analysis, with_for_update=True)
+    refuse_after_signature(db, analysis_id)
     variant = get_analysis_variant(analysis, variant_id, db)
     if not analysis or not variant:
         raise HTTPException(status_code=404, detail="Analysis or variant not found")
@@ -230,6 +232,7 @@ def auto_assess(
     from backend.app.infrastructure.db.models import Annotation, PopulationObservation, Resource
 
     analysis = get_accessible_analysis(analysis_id, db, principal, "review"); require_role(principal, REVIEW_ROLES)
+    refuse_after_signature(db, analysis_id)
     variant = get_analysis_variant(analysis, variant_id, db)
     if not analysis or analysis.id != analysis_id or not variant:
         raise HTTPException(status_code=404, detail="Analysis or variant not found")
