@@ -55,7 +55,7 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 
 | Step | Compared with | Result | State |
 |---|---|---|---|
-| Names, parents and classes of four variants in a signed report | Ensembl, ClinVar, the file | equal | not checked: only one report |
+| Names, parents, classes and family table of 39 variants in a signed report | Ensembl's server (release 116), ClinVar, the family file; made-up parents with known answers | gene, DNA and protein name, transcript, zygosity, class and parents: 39 of 39 equal, also in the PDF. The list of criteria called PVS1 "not met" although the software had found it (N453), corrected | checked in detail |
 | A new release of ClinVar | own comparison of the two releases | 2 of 2 changed variants named | checked in detail |
 | A new release of gnomAD, own frequencies, VEP, OMIM, HGMD, HPO, HPO annotations, ClinGen validity | code read; each source once unchanged and once with changes made by hand | unchanged: nothing reported; every change that was made was named. The text claimed too much (N442), corrected | checked in detail |
 | What a revised report says | code read | fault N426 corrected | checked in detail |
@@ -77,8 +77,9 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | Wrong requests to the program | 6,501 requests with wrong values to one practice case | one server error, corrected (N444) | checked in detail |
 | Files on the disk, free space | code read; ten difficult file names | fault N443 corrected | checked in detail |
 | Backup and restore | code read; restore on a new server, damaged, newer and older backups with a stand-in for Docker | fault N445 corrected | checked in detail |
-| All menu pages and case tabs, director, English and Arabic | looked at | no text out of its box, no error | checked in detail |
-| Every button, other roles, phone | not done in this round | older tests only | not checked |
+| All menu pages and case tabs, director, English and Arabic | looked at; limits in Arabic were drawn in the wrong order (N455) | corrected | checked in detail |
+| Every button, all six roles | every page and case tab: about 1,900 controls pressed or filled by a program, the review of one variant for three roles; each refusal looked at by hand | no server error. One button that a reviewer may not use was not switched off (N456), corrected. Buttons that send a file or need a text first were switched off in this run | checked in detail |
+| Phone width | 24 pages for five roles, English and Arabic, looked at | fault N454 corrected | checked in detail |
 | Installation, backup, restore, upgrade with Docker | code read; done by hand with real Docker, PostgreSQL, Redis and web server, with small stand-ins for SIRALOOM's own programs; 13 wrong answers, a killed service, lost data | fault N452 corrected. GitHub installs the real package at every release | checked in detail |
 | The same with Apptainer | code read; done by hand with real Apptainer and the same stand-ins, also a worker at another address and killed services | fault N448 corrected | checked in detail |
 | Kubernetes chart | every line read; installed, upgraded, removed and installed again at a real Kubernetes API server, which starts no containers; eleven kinds of settings | faults N449 to N451 corrected. GitHub starts the real package on a small cluster at every release | checked in detail |

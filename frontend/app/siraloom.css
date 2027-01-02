@@ -311,4 +311,8 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 
 /* On a phone the rules of a test keep their width and the table is moved sideways. */
 .assay-rules { overflow-x: auto; }
-@media (max-width: 760px) { .assay-rules .sl-table { min-width: 640px; } }
+@media (max-width: 760px) {
+  .siraloom-workspace .assay-rules .sl-table { min-width: 760px !important; }
+  .siraloom-workspace .assay-rules .sl-table select { min-width: 124px; }
+  .siraloom-workspace .resources-governance-note { grid-template-columns: minmax(0, 1fr); }
+}

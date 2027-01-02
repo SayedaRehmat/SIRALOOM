@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (security?.second_factor_setup_required && window.location.pathname !== "/app/account") window.location.assign("/app/account");
   }, [security]);
 
-  useEffect(() => { showActiveTab(".app-nav-links"); }, [pathname, backendSession]);
+  useEffect(() => { showActiveTab(".app-nav-links"); }, [pathname, backendSession, role]);   // the role adds entries before the open one
 
   // After an outage the page comes back by itself; nobody has to press the button.
   useEffect(() => {

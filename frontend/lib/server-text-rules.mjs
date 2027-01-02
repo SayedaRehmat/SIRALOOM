@@ -585,7 +585,7 @@ export const SERVER_TEXT_RULES = [
   r("No active resource satisfies (\\S+) for profile (\\S+?)\\.", "لا يوجد مورد نشط من نوع $1 لملف التحليل $2."),
   r("No licensed active resource is available for (\\S+?)\\.", "لا يوجد مورد نشط ومرخّص من نوع $1."),
   r("Ordering clinician is not recorded", "لم يُسجَّل الطبيب الطالب للفحص"),
-  r("NOT_APPLICABLE clinical intake requires a documented reason", "اختيار «غير منطبق» يحتاج إلى سبب موثق"),
+  r("\"Not applicable\" needs a documented reason", "اختيار «غير منطبق» يحتاج إلى سبب موثق"),
   r("Clinical context is frozen for an active analysis .*", "البيانات السريرية مجمدة أثناء تشغيل التحليل لأنه استخدمها بالفعل. انتظر انتهاء التحليل قبل تسجيل نسخة جديدة."),
   r("matching successful qualification is required before approval", "يلزم تأهيل ناجح مطابق قبل طلب الاعتماد"),
   r("No approved phenotype prioritization resource .*", "لا يوجد مورد معتمد لترتيب المتغيرات حسب النمط الظاهري (مثل Exomiser). سجّله وأهّله واعتمده في الموارد أولاً."),

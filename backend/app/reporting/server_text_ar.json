@@ -2321,7 +2321,7 @@
    "لم يُسجَّل الطبيب الطالب للفحص"
   ],
   [
-   "^NOT_APPLICABLE clinical intake requires a documented reason$",
+   "^\"Not applicable\" needs a documented reason$",
    "اختيار «غير منطبق» يحتاج إلى سبب موثق"
   ],
   [
