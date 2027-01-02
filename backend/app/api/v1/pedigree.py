@@ -28,6 +28,7 @@ from backend.app.infrastructure.db.models import (
     PedigreeMember,
     PedigreeRelationship,
     PhenotypeObservation,
+    Report,
     SegregationObservation,
     Specimen,
 )
@@ -324,6 +325,10 @@ def _editable_pedigree_case(db: Session, case_id: UUID, principal: Principal) ->
     return case
 
 
+def _signed(case_id: UUID):
+    return select(Report.analysis_id).where(Report.case_id==case_id,Report.status=="FINAL",Report.analysis_id.is_not(None))
+
+
 @router.put("/cases/{case_id}/pedigree/members/{member_id}")
 def update_member(case_id: UUID, member_id: UUID, body: MemberInput, db: Session=Depends(get_db), principal: Principal=Depends(get_current_principal)):
     """Correct a family member (a wrong sex, status or specimen would give wrong inheritance results)."""
@@ -344,7 +349,8 @@ def update_member(case_id: UUID, member_id: UUID, body: MemberInput, db: Session
     redraw=role(row.relationship_to_proband)!=role(body.relationship_to_proband) or row.is_proband!=body.is_proband
     if row.specimen_id!=body.specimen_id:
         # Genotypes read for the earlier specimen belong to another person's sample.
-        db.execute(delete(SegregationObservation).where(SegregationObservation.pedigree_member_id==row.id,SegregationObservation.source==VCF_SOURCE))
+        db.execute(delete(SegregationObservation).where(SegregationObservation.pedigree_member_id==row.id,SegregationObservation.source==VCF_SOURCE,
+            SegregationObservation.analysis_id.not_in(_signed(case_id))))      # a signed analysis keeps what its report rests on
     row.member_identifier=body.member_identifier.strip(); row.relationship_to_proband=body.relationship_to_proband
     row.sex=body.sex; row.affected_status=body.affected_status; row.is_proband=body.is_proband
     row.sampled=body.sampled or bool(body.specimen_id); row.specimen_id=body.specimen_id
@@ -365,6 +371,8 @@ def remove_member(case_id: UUID, member_id: UUID, db: Session=Depends(get_db), p
         raise HTTPException(409,"A reviewer recorded genotypes for this family member; correct the member instead of removing it")
     if db.scalar(select(PhenotypeObservation.id).where(PhenotypeObservation.subject_member_id==row.id).limit(1)):
         raise HTTPException(409,"Clinical features are recorded for this family member; correct the member instead of removing it")
+    if db.scalar(select(SegregationObservation.id).where(SegregationObservation.pedigree_member_id==row.id,SegregationObservation.analysis_id.in_(_signed(case_id))).limit(1)):
+        raise HTTPException(409,"A signed report uses the genotypes of this family member; correct the member instead of removing it")
     before=_member(row)
     db.execute(delete(PedigreeRelationship).where((PedigreeRelationship.parent_member_id==row.id)|(PedigreeRelationship.child_member_id==row.id)))
     db.execute(delete(SegregationObservation).where(SegregationObservation.pedigree_member_id==row.id))

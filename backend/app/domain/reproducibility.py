@@ -145,7 +145,7 @@ def build_reproducibility_manifest(db: Session, analysis_id: UUID) -> dict[str, 
     input_artifact_valid = bool(
         input_artifact
         and input_artifact.case_id == analysis.case_id
-        and input_artifact.validation_status in {"VALIDATED", "ACCEPTED", "ACCEPTED_WITH_WARNINGS"}
+        and input_artifact.validation_status in {"VALID", "VALIDATED", "ACCEPTED", "ACCEPTED_WITH_WARNINGS"}
         and _is_sha256(input_artifact.sha256)
     )
     provenance_issues = []

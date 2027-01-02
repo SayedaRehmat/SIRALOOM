@@ -25,6 +25,8 @@ from backend.app.domain.resource_staging import (
     prepare_staging,
 )
 from backend.app.domain.resources import (
+    APPROVABLE_RESOURCE_STATUSES,
+    OPEN_APPROVALS,
     ResourceRegistryError,
     decide_resource_approval,
     register_resource_version,
@@ -513,7 +515,8 @@ def list_pending_resource_approvals(
     rows = db.scalars(
         select(ResourceApproval).where(
             ResourceApproval.organization_id == principal.organization_id,
-            ResourceApproval.status == "PENDING",
+            ResourceApproval.status.in_(OPEN_APPROVALS),
+            ResourceApproval.resource_id.in_(select(Resource.id).where(Resource.status.in_(APPROVABLE_RESOURCE_STATUSES))),
         ).order_by(ResourceApproval.requested_at)
     ).all()
     return [{

@@ -3,7 +3,7 @@ import gzip
 import hashlib
 import json
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
@@ -389,3 +389,32 @@ def test_scores_can_only_be_changed_with_a_license_and_an_installed_vep(folder, 
         _start(lab, "vep", setup.INSTALLED, predictors=["AlphaMissense", "CADD"])
     with pytest.raises(HTTPException, match="already in use"):
         _start(lab, "vep", setup.INSTALLED, predictors=["AlphaMissense"])
+
+
+def test_a_deferred_source_still_waits_and_can_be_approved_later(folder, lab):
+    """N470: "Defer" ended the request for good: the source could never be approved afterwards."""
+    from backend.app.infrastructure.db.models import OrganizationResourceBinding, ResourceApproval
+
+    install = _start(lab, "hpo", folder / "hp.obo")
+    setup.advance(lab.db, install.id)
+    _copy(lab)
+    setup.advance(lab.db, install.id)
+    _qualify(lab, install, "QUALIFIED", {"passed": True})
+    setup.advance(lab.db, install.id)
+    director = lab.person("lab_director")
+    request = api.list_pending_resource_approvals(lab.db, director)[0]
+    answer = api.decide_resource_approval_endpoint(UUID(request["approval_id"]), {"decision": "DEFERRED", "expected_version": 1, "reason": "Next meeting"}, lab.db, director)
+    assert answer["status"] == "DEFERRED" and [r["status"] for r in api.list_pending_resource_approvals(lab.db, director)] == ["DEFERRED"]
+    setup.advance(lab.db, install.id)
+    done = setup.decide(lab.db, install_id=install.id, principal=director, approve=True, reason="Reviewed under SOP-1")
+    assert done.status == "ACTIVE" and lab.db.scalar(select(ResourceApproval.status)) == "APPROVED"
+    assert lab.db.scalar(select(OrganizationResourceBinding.resource_id)) == done.resource_id
+    # A request whose version was retired in the meantime cannot be decided any more and is not listed.
+    left = ResourceApproval(id=uuid4(), resource_id=done.resource_id, organization_id=director.organization_id, status="PENDING", version=1,
+                            qualification_id=lab.db.scalar(select(ResourceQualification.id)))
+    lab.db.delete(lab.db.scalar(select(ResourceApproval)))
+    lab.db.flush()
+    lab.db.add(left)
+    lab.db.get(Resource, done.resource_id).status = "RETIRED"
+    lab.db.commit()
+    assert api.list_pending_resource_approvals(lab.db, director) == []

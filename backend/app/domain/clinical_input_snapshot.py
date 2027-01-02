@@ -403,11 +403,11 @@ def clinical_changes_since(db: Session, analysis: Analysis) -> list[str]:
                for row in saved.get("phenotype_observations") or []}:
         changes.append("PHENOTYPES")
     pedigree = saved.get("pedigree_context") or {}
-    members = {(str(m.id), m.relationship_to_proband, m.sex, m.affected_status, m.is_proband) for m in db.scalars(
+    members = {(str(m.id), m.relationship_to_proband, m.sex, m.affected_status, m.is_proband, str(m.specimen_id) if m.specimen_id else None) for m in db.scalars(
         select(PedigreeMember).where(PedigreeMember.case_id == analysis.case_id))}
     links = {(str(r.parent_member_id), str(r.child_member_id)) for r in db.scalars(
         select(PedigreeRelationship).where(PedigreeRelationship.case_id == analysis.case_id))}
-    if (members != {(m["member_id"], m["relationship_to_proband"], m["sex"], m["affected_status"], m["is_proband"])
+    if (members != {(m["member_id"], m["relationship_to_proband"], m["sex"], m["affected_status"], m["is_proband"], m.get("specimen_id"))
                     for m in pedigree.get("members") or []}
             or links != {(r["parent_member_id"], r["child_member_id"]) for r in pedigree.get("relationships") or []}):
         changes.append("FAMILY")

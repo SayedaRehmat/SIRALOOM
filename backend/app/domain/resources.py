@@ -37,7 +37,9 @@ _ALLOWED_TYPES = frozenset({
 RESOURCE_STATUSES = frozenset({
     "CANDIDATE", "QUALIFIED", "ACTIVE", "SUPERSEDED", "REJECTED", "QUARANTINED",
 })
-_APPROVABLE_RESOURCE_STATUSES = frozenset({"ACTIVE", "QUALIFIED", "SUPERSEDED"})
+# Deferred means "later": the request stays open until somebody approves or rejects it.
+OPEN_APPROVALS = ("PENDING", "DEFERRED")
+APPROVABLE_RESOURCE_STATUSES = frozenset({"ACTIVE", "QUALIFIED", "SUPERSEDED"})
 
 
 class ResourceRegistryError(ValueError):
@@ -45,7 +47,7 @@ class ResourceRegistryError(ValueError):
 
 
 def _require_approvable_resource_status(resource: Resource) -> None:
-    if resource.status not in _APPROVABLE_RESOURCE_STATUSES:
+    if resource.status not in APPROVABLE_RESOURCE_STATUSES:
         raise ResourceRegistryError(
             f"resource status {resource.status!r} cannot be approved for organization use"
         )
@@ -366,7 +368,7 @@ def decide_resource_approval(
     ).with_for_update())
     if approval is None:
         raise ResourceRegistryError("approval request not found")
-    if approval.status != "PENDING":
+    if approval.status not in OPEN_APPROVALS:
         raise ResourceRegistryError(f"approval request is already {approval.status}")
     if approval.version != expected_version:
         raise ResourceRegistryError("approval request changed; refresh before deciding")
@@ -386,11 +388,11 @@ def decide_resource_approval(
     ):
         raise ResourceRegistryError("approval requires a successful technical qualification")
 
-    next_version = expected_version + 1
+    next_version, before = expected_version + 1, approval.status
     result = db.execute(update(ResourceApproval).where(
         ResourceApproval.id == approval_id,
         ResourceApproval.organization_id == organization_id,
-        ResourceApproval.status == "PENDING",
+        ResourceApproval.status.in_(OPEN_APPROVALS),
         ResourceApproval.version == expected_version,
     ).values(
         status=decision, version=next_version, decided_at=datetime.now(UTC),
@@ -401,7 +403,7 @@ def decide_resource_approval(
 
     db.add(ResourceApprovalAction(
         id=uuid4(), approval_id=approval_id, organization_id=organization_id, actor_id=actor_id,
-        action="DECIDE", before_status="PENDING", after_status=decision,
+        action="DECIDE", before_status=before, after_status=decision,
         expected_version=expected_version, resulting_version=next_version, reason=reason,
     ))
 

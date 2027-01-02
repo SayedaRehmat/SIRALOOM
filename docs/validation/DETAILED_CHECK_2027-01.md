@@ -87,9 +87,14 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | Background jobs (queue, restarts, retries) | read completely; the worker killed during the check of an upload, and a gene ranking left behind | faults N457 and N458 corrected: both go on one to two minutes after the start | checked in detail |
 | Entries: case, patient, specimen, family, findings, follow-up | read completely; families and findings with known, difficult and wrong entries, two persons who save at the same time | faults N459 to N462 corrected | checked in detail |
 | Reanalysis inbox, gene panels, access to cases, work list, emails, monitoring, command line, registration of data sources | read completely; 600 wrong requests; turnaround times with a known answer | faults N463 and N464 corrected | checked in detail |
+| Installing and approving reference data: finding the files, copying, checksums, tests before use, approval, choice for an analysis | read completely; files of the wrong kind, a source deferred, decided from an old page, approved later; the bcftools test on the practice genome with a wrong checksum and a wrong version | faults N465, N466, N470 and N471 corrected | checked in detail |
+| What an analysis keeps of the patient and family | read completely; another sample for a relative, before and after signing | faults N467 and N468 corrected | checked in detail |
+| Identity of the reference genome | read completely; the published GA4GH checksum of a short sequence | equal | checked in detail |
+| Comparing two analyses of one case (program for the command line) | read completely; run on a real pair of analyses | fault N469 corrected. That pair still cannot be compared row by row, because two of its sources carry no checksum; the program says so | checked in detail |
+| Storage in Google's cloud, the GeneBe service | code read | neither is reachable from here; laboratories do not need them | not checked |
 | Server code that was not read in this round | automatic tests only | being read next | not checked |
 
-How much was read: about 2.4 million of the 4.4 million characters of the server code, chosen by what decides a patient's result first.
+How much was read: about 3.0 million of the 4.4 million characters of the server code, chosen by what decides a patient's result first.
 
 ## What this does not prove
 

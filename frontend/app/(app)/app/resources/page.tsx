@@ -566,7 +566,7 @@ export default function ResourcesPage() {
           <div className="resources-approval-list">{approvals.map(approval => {
             const resource = resourcesById.get(approval.resource_id);
             return <article className="resources-approval-row" key={approval.approval_id}>
-              <div><strong>{resource?.name ?? approval.resource_id}</strong><p>{resource ? `${resource.provider} · ${resource.version} · ${pretty(resource.resource_type)}` : approval.qualification_id}</p><small>{t("resources.qualification")} {approval.qualification_id} · v{approval.version}</small></div>
+              <div><strong>{resource?.name ?? approval.resource_id}</strong><p>{resource ? `${resource.provider} · ${resource.version} · ${pretty(resource.resource_type)}` : approval.qualification_id}</p><small>{t("resources.qualification")} {approval.qualification_id} · v{approval.version}{approval.status === "DEFERRED" && ` · ${pretty(approval.status)}`}</small></div>
               <div className="resources-row-actions">
                 <button className="primary small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "APPROVED")}>{t("resources.approve")}</button>
                 <button className="secondary small" disabled={busy === approval.approval_id || !may("decide")} title={why("decide")} onClick={() => void decideApproval(approval, "DEFERRED")}>{t("resources.defer")}</button>

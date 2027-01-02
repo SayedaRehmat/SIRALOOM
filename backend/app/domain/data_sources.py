@@ -258,6 +258,15 @@ def gnomad_dataset(path: Path, text: str) -> str:
     return "GENOMES" if "genomes" in path.name.lower() else "EXOMES"
 
 
+# Also published by gnomAD, but not small variants of GRCh38: they would be read without an error and answer "not listed" to everything.
+_OTHER_GNOMAD = re.compile(r"[._-](sv|cnv|str|mtdna)s?[._-]|(?<![a-z\d])[rv]2\.\d", re.I)
+
+
+def _usable_gnomad(name: str) -> bool:
+    lowered = name.lower()
+    return "hgmd" not in lowered and "spliceai" not in lowered and (not _OTHER_GNOMAD.search(name) or "liftover_grch38" in lowered)
+
+
 def find_files(source: DataSource, listing: Listing) -> list[dict[str, Any]]:
     out = []
     for path in listing.files:
@@ -265,7 +274,7 @@ def find_files(source: DataSource, listing: Listing) -> list[dict[str, Any]]:
             continue
         text = _head(path) if source.key not in {"vep", "clinvar", "exomiser", "reference"} else ""
         release = read_release(source, path, text)
-        if release is None or (source.key == "gnomad" and "hgmd" in path.name.lower()):
+        if release is None or (source.key == "gnomad" and not _usable_gnomad(path.name)):
             continue
         item = {"path": str(path), "file": path.name, "release": release or None, "size_bytes": path.stat().st_size, "problem": None}
         if source.indexed and not _index(path):
@@ -303,7 +312,8 @@ def _join_chromosomes(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for item in items:
         members = chromosome_set(Path(item["path"]), paths)
         if len(members) < 2:
-            out.append(item)
+            if "chrM" not in members:      # the mitochondrial file alone answers none of the questions asked here
+                out.append(item)
             continue
         first = str(next(iter(members.values())))
         if first in done:
@@ -319,7 +329,12 @@ def find_predictors(listing: Listing, everything: bool = False) -> list[dict[str
     """Score files that the annotation tool can read together with the VEP cache."""
     out = []
     for name, files in PREDICTOR_FILES.items():
-        found = {key: next((p for p in listing.files if rx.search(p.name)), None) for key, rx in files.items()}
+        candidates = {key: [p for p in listing.files if rx.search(p.name)] for key, rx in files.items()}
+        found = {key: next(iter(paths), None) for key, paths in candidates.items()}
+        if name == "SpliceAI" and any(found.values()):
+            # Published twice, "raw" and "masked", with other numbers: both files must be of the same kind; raw is the one asked for.
+            kinds = {kind: {k: next((p for p in paths if f".{kind}." in p.name.lower()), None) for k, paths in candidates.items()} for kind in ("raw", "masked")}
+            found = next((pair for pair in kinds.values() if all(pair.values())), None) or next((pair for pair in kinds.values() if any(pair.values())), found)
         if not any(found.values()):
             if everything:
                 out.append({"name": name, "licensed": name in LICENSED_PREDICTORS, "problem": "NOT_FOUND", "files": {}})

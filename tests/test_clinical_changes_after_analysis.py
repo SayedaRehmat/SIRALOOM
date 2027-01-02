@@ -6,14 +6,18 @@ recorded by mistake could not be taken back.
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from backend.app.api.v1 import pedigree
 from backend.app.api.v1 import phenotypes as api
 from backend.app.domain.clinical_input_snapshot import capture_or_reuse_case_clinical_input_snapshot, clinical_changes_since
 from backend.app.infrastructure.db.base import Base
 from backend.app.infrastructure.db.models import (
-    Analysis, AuditEvent, Case, Organization, PedigreeMember, PhenotypeObservation, User, WorkflowStep,
+    Analysis, AuditEvent, Case, Organization, PedigreeMember, PhenotypeObservation, Report,
+    SegregationObservation, Specimen, User, Variant, WorkflowStep,
 )
 
 
@@ -76,9 +80,6 @@ def test_a_changed_gene_panel_is_shown_as_unused(tmp_path):
 def test_a_code_that_does_not_exist_and_a_contradiction_are_refused(tmp_path, monkeypatch):
     from datetime import UTC, datetime
 
-    import pytest
-    from fastapi import HTTPException
-
     from backend.app.application.phenotype_prioritisation import case_hpo_terms
 
     monkeypatch.setattr(api, "require_case_permission", lambda *_a: None)
@@ -108,3 +109,34 @@ def test_a_code_that_does_not_exist_and_a_contradiction_are_refused(tmp_path, mo
                                 record_fingerprint="old", source="TEST", ontology_resolution={"primary_term": {"status": "UNKNOWN"}}))
     db.commit()
     assert case_hpo_terms(db, case.id)["present"] == ["HP:0001250"]
+
+
+@pytest.mark.parametrize("signed", [True, False])
+def test_another_sample_of_a_relative_is_shown_and_a_signed_analysis_keeps_its_genotypes(tmp_path, monkeypatch, signed):
+    """N467, N468: the earlier file stays with a signed report; an open analysis loses it."""
+    db, case, analysis, principal = _case(tmp_path)
+    monkeypatch.setattr(pedigree, "_editable_pedigree_case", lambda *_a: case)
+    tubes = [Specimen(id=uuid4(), case_id=case.id, specimen_identifier=f"T{n}", specimen_type="BLOOD", metadata_json={"vcf_sample_name": f"S{n}"}) for n in (1, 2)]
+    mother = PedigreeMember(id=uuid4(), case_id=case.id, member_identifier="M", relationship_to_proband="MOTHER", sex="FEMALE",
+                            affected_status="UNAFFECTED", is_proband=False, sampled=True, specimen_id=tubes[0].id)
+    variant = Variant(id=uuid4(), canonical_key="GRCh38:chr1:1:A:G", genome_build="GRCh38", chromosome="chr1", position=1, reference="A", alternate="G", normalization_status="NORMALIZED")
+    db.add_all([*tubes, variant]); db.flush()
+    db.add(mother); db.flush()
+    step = db.scalar(select(WorkflowStep)); step.metadata_json = {}
+    capture_or_reuse_case_clinical_input_snapshot(db, analysis, step)
+    db.add(SegregationObservation(id=uuid4(), analysis_id=analysis.id, variant_id=variant.id, pedigree_member_id=mother.id, genotype="0/1",
+                                  zygosity="HETEROZYGOUS", allele_observed=True, phenotype_status="UNAFFECTED", source=pedigree.VCF_SOURCE, metadata_json={}))
+    if signed:
+        db.add(Report(id=uuid4(), case_id=case.id, analysis_id=analysis.id, report_type="CLINICAL", language="en", report_version=1, status="FINAL", content_json={}))
+    db.commit()
+    assert clinical_changes_since(db, analysis) == []
+    body = pedigree.MemberInput(member_identifier="M", relationship_to_proband="MOTHER", sex="FEMALE", affected_status="UNAFFECTED", specimen_id=tubes[1].id)
+    pedigree.update_member(case.id, mother.id, body, db, principal)
+    assert clinical_changes_since(db, analysis) == ["FAMILY"]
+    assert (db.scalar(select(SegregationObservation.id)) is not None) == signed
+    if signed:
+        with pytest.raises(HTTPException, match="signed report"):
+            pedigree.remove_member(case.id, mother.id, db, principal)
+    else:
+        pedigree.remove_member(case.id, mother.id, db, principal)
+        assert db.scalar(select(PedigreeMember.id)) is None
