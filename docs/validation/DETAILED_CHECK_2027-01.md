@@ -111,7 +111,7 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | Tables of the database | definitions read | no example belongs to it; the steps above use them | not checked |
 | Other automatic tests that check nothing | every test that searches files or addresses | the two found before (N476) were the only ones | checked in detail |
 | Code of the pages in the browser | all pages, their parts and the helper programs read; in the practice laboratory: a case without an analysis, the file of a relative, changing the browser tab while typing, a server that is away, numbers with a comma, saving one setting while typing in another | faults N489 to N502 corrected, several of them serious | checked in detail |
-| Public website | code of all pages read; each figure has its record named beside it | the results PDF, the video and some pictures still show the old gene order | not checked |
+| Public website | code of all pages read; each figure has its record named beside it; the results PDF, the video and the first picture still showed the old order of the genes and its figures | replaced (N505); the other pictures and the three example reports are of December 2026 and were not made again | checked in detail |
 | Texts of the pages and the server in English and Arabic (two lists, about 580,000 characters) | read from beginning to end, each English text beside its Arabic one; no native speaker has read them | faults N503 and N504 corrected | checked in detail |
 
 How much was read: 99.6 % of the characters of the server code, counted by a program from what was shown during this check. The rest are mostly

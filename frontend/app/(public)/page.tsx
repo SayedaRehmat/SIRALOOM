@@ -32,8 +32,8 @@ export default function Home() {
             <Link className="btn btn-light btn-lg" href="/contact">{L("Request a pilot", "اطلب تجربة")}</Link>
             <Link className="btn btn-outline btn-lg" href="/demo">{L("Watch the video", "شاهد الفيديو")}</Link>
           </div>
-          <Screen eager name="workspace" width={1130} height={700}
-            alt={L("The SIRALOOM case workspace: filters for inheritance, genes and frequency, and the most likely diagnosis with its reasons", "مساحة عمل الحالة في SIRALOOM: مرشحات الوراثة والجينات والتكرار، والتشخيص الأرجح مع أسبابه")} />
+          <Screen eager name="workspace" width={1130} height={479}
+            alt={L("The SIRALOOM review page of a demonstration case: a variant with its class, its reads and the laboratory's earlier decisions", "صفحة المراجعة في SIRALOOM لحالة توضيحية: متغير مع تصنيفه وقراءاته وقرارات المختبر السابقة")} />
         </div></section>
 
         <section className="works"><div className="sl-wrap">
