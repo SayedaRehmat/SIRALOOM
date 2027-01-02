@@ -10,7 +10,7 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useSta
 import { getAccessToken } from "../lib/auth-client";
 import { API_BASE } from "../lib/api-base";
 import { useLanguage } from "../lib/i18n";
-import { isWorkspaceCaseReady } from "../lib/workspace-context.mjs";
+import { inputFile, isWorkspaceCaseReady } from "../lib/workspace-context.mjs";
 import { validatedArtifactId } from "../lib/validated-upload.mjs";
 import { clearUploadIdempotencyAttempt, getOrCreateUploadIdempotencyAttempt } from "../lib/upload-idempotency.mjs";
 import { CHUNKED_UPLOAD_THRESHOLD, uploadCaseFile } from "../lib/chunked-upload";
@@ -294,6 +294,7 @@ const linkedEvidence = (item: any): string[] => {
 
 export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const show = (...views: WorkspaceView[]) => view === "all" || views.includes(view);
+  const reportView = show("report");
   const { label: prettyStatus, say } = useLanguage();
   const { language, t } = useLanguage();
   const [caseId, setCaseId] = useState("");
@@ -319,6 +320,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   const [indication, setIndication] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [artifactId, setArtifactId] = useState("");
+  const [addedFile, setAddedFile] = useState("");   // just added here: it is chosen as soon as it is checked
   const [caseArtifacts, setCaseArtifacts] = useState<CaseArtifact[]>([]);
   const [analysisId, setAnalysisId] = useState("");
   const [analysis, setAnalysis] = useState<any>(null);
@@ -521,12 +523,10 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   }, [hasPendingArtifactValidation, refreshCaseArtifacts]);
 
   useEffect(() => {
-    if (artifactId) return;
-    const validatedPrimary = caseArtifacts.find(
-      (artifact) => artifact.artifact_type === "VCF" && artifact.validation_status === "VALID" && artifact.workflow_eligibility === "SAMPLE_LEVEL",
-    );
-    if (validatedPrimary) setArtifactId(validatedPrimary.artifact_id);
-  }, [artifactId, caseArtifacts]);
+    const next = inputFile(caseArtifacts, artifactId, addedFile);
+    if (next !== artifactId) setArtifactId(next);
+    if (next && next === addedFile) setAddedFile("");
+  }, [artifactId, addedFile, caseArtifacts]);
 
 
   useEffect(() => {
@@ -546,7 +546,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     setExportStatus("");
     setAuditEvents([]);
     setCaseArtifacts([]);
-    setArtifactId("");
+    setArtifactId(""); setAddedFile("");
     setSelectedSpecimenId("");
     setPreflightResult(null);
     setMessage("");
@@ -604,7 +604,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   }, [analysisId]);
 
   useEffect(() => {
-    if (!analysisId || !caseId) return;
+    if (!caseId || !reportView) return;   // the whole trail of the case, every few seconds: only where it is shown
     let cancelled = false;
     const loadAudit = async () => {
       try {
@@ -617,17 +617,19 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     loadAudit();
     const timer = setInterval(loadAudit, 4000);
     return () => { cancelled = true; clearInterval(timer); };
-  }, [caseId, analysisId]);
+  }, [caseId, reportView]);
 
   useEffect(() => {
     if (!analysisId) return;
     let cancelled = false;
+    let away = "";
     const poll = async () => {
       try {
         const next = await apiFetch(`/analyses/${analysisId}`);
         if (cancelled) return;
         setAnalysis(next);
         setConnection("online");
+        if (away) { const shown = away; away = ""; setMessage(current => current === shown ? "" : current); }   // the server answers again
         const terminal = ["SUCCEEDED", "FAILED", "BLOCKED", "CANCELLED", "REQUIRES_REVIEW", "RESOURCE_FAILURE"].includes(next.status);
         if (terminal && pollingRef.current) {
           clearInterval(pollingRef.current);
@@ -636,7 +638,8 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       } catch (error) {
         if (cancelled) return;
         setConnection("offline");
-        setMessage(`${t("workspace.backendReconnectingPrefix")}${error instanceof Error ? error.message : t("workspace.connectionUnavailable")}`);
+        away = `${t("workspace.backendReconnectingPrefix")}${error instanceof Error ? error.message : t("workspace.connectionUnavailable")}`;
+        setMessage(away);
       }
     };
     poll();
@@ -672,6 +675,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   }, [exportId]);
 
   useEffect(() => {
+    // Never the evidence and the class of the variant before under the name of this one.
+    setVariantDetail(null); setReview(null); setReviewDenied(false);
+    setReviewReason(""); setInterpretationText(""); setManualClassificationReason(""); setManualClassificationEvidenceId(""); setManualClassificationResult("VUS");
     if (!analysisId || !selectedVariantId) return;
     let cancelled = false;
     const load = async () => {
@@ -853,6 +859,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
       const validatedId = validatedArtifactId(result);
       const siteLevelOnly = result?.workflow_eligibility === "SITE_LEVEL_ONLY";
       setArtifactId(siteLevelOnly ? "" : validatedId);
+      setAddedFile(siteLevelOnly || validatedId ? "" : String(result?.artifact_id ?? ""));
       await refreshCaseArtifacts();
       clearUploadIdempotencyAttempt(window.sessionStorage, uploadAttempt);
       const warnings = Array.isArray(result.validation?.warnings) ? result.validation.warnings.join(" ") : "";
@@ -990,12 +997,19 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     }
   };
 
+  // An answer that comes after another variant was chosen belongs to the one before.
+  const openVariant = useRef(""); openVariant.current = `${analysisId}:${selectedVariantId}`;
+  const readReview = async () => {
+    const asked = `${analysisId}:${selectedVariantId}`;
+    const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`);
+    if (openVariant.current === asked) setReview(next);
+  };
+
   const startReview = async () => {
     if (!analysisId || !selectedVariantId) return;
     try {
       await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review/start`, { method: "POST" });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
-      setReview(next);
+      await readReview(); setReportRefresh((n) => n + 1);
       setMessage(t("workspace.reviewStarted"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("workspace.reviewStartFailed"));
@@ -1025,8 +1039,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         body: JSON.stringify({ gene_symbol: literatureGene }),
       }) as LiteratureSearchResult;
       setLiteratureResult(result);
+      const asked = openVariant.current;
       const detail = await apiFetch(`/variants/${selectedVariantId}?analysis_id=${analysisId}`);
-      setVariantDetail(detail);
+      if (openVariant.current === asked) setVariantDetail(detail);
       setMessage(result.status === "SUCCESS_NO_MATCH" ? t("workspace.pubmedNoMatch") : t("workspace.pubmedRetrieved"));
       clearLiteratureSearchAttempt(window.sessionStorage, literatureSearchKeyRef.current);
       literatureSearchKeyRef.current = null;
@@ -1054,8 +1069,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           evidence_ids: [manualClassificationEvidenceId],
         }),
       });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
-      setReview(next);
+      await readReview(); setReportRefresh((n) => n + 1);
       setManualClassificationReason("");
       setManualClassificationEvidenceId("");
       setMessage(t("workspace.manualClassificationSaved"));
@@ -1082,7 +1096,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           statement: ownEvidence.statement.trim(), payload: pmid ? { pmid } : {} }),
       });
       setOwnEvidence((current) => ({ ...current, source: "", statement: "" }));
-      setReview(await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`));
+      await readReview();
       setMessage(t("workspace.ownEvidenceSaved"));
     } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
   };
@@ -1110,8 +1124,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
           expected_version: expectedVersion,
         }),
       });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
-      setReview(next);
+      await readReview(); setReportRefresh((n) => n + 1);
       setCriterionReasons((current) => ({ ...current, [criterion]: "" }));
       setMessage(`${criterion} · ${t("workspace.criterionSaved")}`);
     } catch (error) {
@@ -1131,8 +1144,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expected_version: version, reason: reviewReason.trim() }),
       });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
-      setReview(next);
+      await readReview(); setReportRefresh((n) => n + 1);
       setReviewReason("");
       setMessage(t("workspace.moreEvidenceRequested"));
     } catch (error) {
@@ -1152,8 +1164,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expected_version: version, reason: reviewReason.trim(), interpretation: interpretationText.trim() || null }),
       });
-      const next = await apiFetch(`/analyses/${analysisId}/variants/${selectedVariantId}/review`); setReportRefresh((n) => n + 1);
-      setReview(next);
+      await readReview(); setReportRefresh((n) => n + 1);
       setReviewReason("");
       setInterpretationText("");
       setMessage(t("workspace.classificationApproved"));
@@ -1163,7 +1174,6 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
   };
 
   // The Report tab shows the signed report of the analysis, or its newest draft, also after the page was opened again.
-  const reportView = show("report");
   useEffect(() => {
     if (!analysisId || !reportView) return;
     let cancelled = false;
@@ -1287,10 +1297,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     }
   };
 
-  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
-    setFile(event.target.files?.[0] ?? null);
-    setArtifactId("");
-  };
+  const handleFile = (event: ChangeEvent<HTMLInputElement>) => setFile(event.target.files?.[0] ?? null);
 
   // Only what concerns the case on this page: a button here must never act on another patient's case.
   const caseNotices = notifications.filter(item => item.candidate_id && item.case_id === caseId && item.candidate_status === "PENDING");
@@ -1325,10 +1332,11 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
     <div className="artifact-main"><strong>{artifact.filename}</strong><span>{prettyStatus(artifact.artifact_type)} · {formatBytes(artifact.size_bytes)} · {artifact.genome_build ?? "—"}</span>
       <small>{artifact.validation_dispatch_status ? `${t("workspace.validationStatus")}: ${prettyStatus(artifact.validation_status ?? "UNKNOWN")} · ` : ""}{t("workspace.createdAt")}: {formatDate(artifact.created_at)}</small>
       {artifact.validation_status === "INVALID" && ((artifact.metadata?.validation as { errors?: string[] } | undefined)?.errors ?? []).map(reason => <small className="notice error-notice" key={reason}>{say(reason)}</small>)}
-      {artifact.validation_dispatch_status === "FAILED" && artifact.validation_dispatch_error && <small className="notice error-notice">{artifact.validation_dispatch_error}</small>}
+      {artifact.validation_dispatch_status === "FAILED" && artifact.validation_dispatch_error && <small className="notice error-notice">{say(artifact.validation_dispatch_error)}</small>}
       <details><summary>{t("workspace.technicalDetails")}</summary><code>{artifact.sha256}</code>{artifact.metadata && <pre>{JSON.stringify(artifact.metadata, null, 2)}</pre>}</details></div>
     <div className="artifact-actions"><button type="button" className="secondary small" onClick={() => void downloadAuthenticated(`/artifacts/${artifact.artifact_id}/download`, artifact.filename)}>{t("workspace.downloadArtifact")}</button></div>
   </article>;
+  const specimenName = (id?: string | null) => { const s = caseWorkspace?.specimens.find(x => x.specimen_id === id); return s ? `\u2068${String(s.metadata?.vcf_sample_name ?? s.specimen_identifier ?? "")}\u2069 · ` : ""; };
   const filesToAccept = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.workflow_eligibility === "REVIEW_REQUIRED");
   const inputFiles = caseArtifacts.filter(item => item.artifact_type === "VCF" && item.validation_status === "VALID" && item.workflow_eligibility === "SAMPLE_LEVEL");
   // The file says which genome version it holds (GRCh37 uploads are moved to GRCh38); a person cannot choose another one here.
@@ -1459,9 +1467,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
         <details className="panel input-panel" open={!analysisId || startAgain}><summary>{t(analysisId ? "workspace.anotherFile" : "workspace.startHere")}</summary><RoleFence>
           {filesToAccept.map(item => <CallerAcceptance key={item.artifact_id} artifact={item} onDone={() => refreshCaseArtifacts()} />)}
           <label>{t("workspace.fileToAnalyse")}
-            <select value={artifactId} onChange={(e) => setArtifactId(e.target.value)}>
-              <option value="">{inputFiles.length ? t("workspace.selectFile") : filesToAccept.length ? t("workspace.fileToAccept") : t("workspace.noFileYet")}</option>
-              {inputFiles.map(item => <option key={item.artifact_id} value={item.artifact_id}>{`\u2068${item.filename}\u2069 · ${item.genome_build ?? "—"} · \u2068${formatDate(item.created_at)}\u2069`}</option>)}
+            <select value={artifactId} onChange={(e) => { setAddedFile(""); setArtifactId(e.target.value); }}>
+              <option value="">{addedFile ? t("workspace.fileBeingChecked") : inputFiles.length ? t("workspace.selectFile") : filesToAccept.length ? t("workspace.fileToAccept") : t("workspace.noFileYet")}</option>
+              {inputFiles.map(item => <option key={item.artifact_id} value={item.artifact_id}>{`\u2068${item.filename}\u2069 · ${specimenName(item.specimen_id)}${item.genome_build ?? "—"} · \u2068${formatDate(item.created_at)}\u2069`}</option>)}
             </select>
           </label>
           <label>{t("workspace.vcfSpecimenOptional")}
@@ -1518,9 +1526,9 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             </select>
             {!usedAssayId && <small>{t(mustChooseAssay ? "workspace.chooseAssayHelp" : "workspace.assayQcGateNotice")}</small>}
           </label>
-          {caseId && <CasePanels caseId={caseId} />}
+          {caseId && <CasePanels key={caseId} caseId={caseId} />}
           <div className="actions-row">
-            {caseId && <FindingsNotice caseId={caseId} />}
+            {caseId && <FindingsNotice key={caseId} caseId={caseId} />}
             <button className="primary" onClick={createAndStart} disabled={busy || !caseId || !artifactId || mustChooseAssay}>{t("workspace.startAnalysis")}</button>
           </div>
           <details open={!inputFiles.length}><summary>{t(caseArtifacts.some(item => item.artifact_type === "VCF") ? "workspace.addFile" : "workspace.addFirstFile")}</summary>
@@ -1546,6 +1554,7 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             disabled={busy}
             onImported={async (result) => {
               setArtifactId(result?.workflow_eligibility === "SITE_LEVEL_ONLY" ? "" : validatedArtifactId(result));
+              setAddedFile(result?.workflow_eligibility === "SITE_LEVEL_ONLY" || validatedArtifactId(result) ? "" : String(result?.artifact_id ?? ""));
               await refreshCaseArtifacts();
               setMessage(`${t("workspace.inputRegisteredPrefix")} · ${t("workspace.validationStatus")}: ${t("workspace.queued")}`);
             }}
@@ -1591,11 +1600,11 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
               <div className="capacity-preflight-heading"><strong>{t("workspace.capacityPreflight")}</strong><span className={`badge ${capacityPreflight.status === "BLOCKED" ? "danger" : capacityPreflight.status === "READY" ? "success" : "neutral"}`}>{prettyStatus(capacityPreflight.status)}</span></div>
               <div className="capacity-preflight-summary"><span>{t("workspace.inputSize")}: <strong>{formatBytes(capacityPreflight.input_size_bytes)}</strong></span><span>{t("workspace.capacityEstimate")}: <strong>{formatBytes(capacityPreflight.estimated_required_bytes)}</strong></span></div>
               {capacityPreflight.status === "NOT_CONFIGURED" && <p className="muted">{t("workspace.capacityNotConfigured")}</p>}
-              {(capacityPreflight.roots ?? []).map((root: any) => <div className="capacity-root-row" key={root.label}><strong>{prettyStatus(root.label)}</strong><span>{t("workspace.availableStorage")}: {formatBytes(root.free_bytes)} / {t("workspace.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>{t("workspace.estimatedForStep")}: {formatBytes(root.estimated_required_bytes)}</small>{root.error_message && <small className="preflight-stage-issue">{root.error_message}</small>}</div>)}
+              {(capacityPreflight.roots ?? []).map((root: any) => <div className="capacity-root-row" key={root.label}><strong>{prettyStatus(root.label)}</strong><span>{t("workspace.availableStorage")}: {formatBytes(root.free_bytes)} / {t("workspace.totalStorage")}: {formatBytes(root.total_bytes)}</span><small>{t("workspace.estimatedForStep")}: {formatBytes(root.estimated_required_bytes)}</small>{root.error_message && <small className="preflight-stage-issue">{say(root.error_message)}</small>}</div>)}
               {(capacityPreflight.issues ?? []).map((issue: any, index: number) => <p className="preflight-stage-issue" key={`${issue.code ?? "capacity"}-${index}`}>{say(issue.message)}</p>)}
               <p className="capacity-reservation-note">{t("workspace.capacityReservationNotProvided")}</p>
             </div>}
-            {preflightIssues.length ? <div className="preflight-issues"><strong>{t("workspace.preflightIssues")}</strong>{preflightIssues.map((issue: any, index: number) => <div className="preflight-issue" key={`${issue.capability ?? "resource"}-${issue.code ?? index}`}><b>{issue.capability ?? t("workspace.resource")}{issue.required ? ` · ${t("workspace.required")}` : ""}</b><span>{issue.message ?? issue.code ?? t("workspace.preflightIssues")}</span>{issue.code && <small>{issue.code}</small>}</div>)}</div> : <p className="muted">{t("workspace.preflightNoIssues")}</p>}
+            {preflightIssues.length ? <div className="preflight-issues"><strong>{t("workspace.preflightIssues")}</strong>{preflightIssues.map((issue: any, index: number) => <div className="preflight-issue" key={`${issue.capability ?? "resource"}-${issue.code ?? index}`}><b>{issue.capability ? prettyStatus(issue.capability) : t("workspace.resource")}{issue.required ? ` · ${t("workspace.required")}` : ""}</b><span>{say(issue.message ?? issue.code ?? t("workspace.preflightIssues"))}</span>{issue.code && <small>{issue.code}</small>}</div>)}</div> : <p className="muted">{t("workspace.preflightNoIssues")}</p>}
             {resourceStageReadiness.length > 0 && <details className="preflight-details"><summary>{t("workspace.preflightDetails")}</summary>{resourceStageReadiness.map(stage => <div className="preflight-stage" key={stage.step_id}><strong>{prettyStatus(stage.step_id)}</strong><span className={`badge ${stage.status === "BLOCKED" ? "danger" : "neutral"}`}>{prettyStatus(stage.status)}</span>{stage.selected.map((resource: any, index: number) => <small key={`${resource.resource_id ?? resource.provider ?? "resource"}-${index}`}>{prettyStatus(resource.capability)}: {resource.name ?? resource.provider} · {resource.version ?? "unversioned"}</small>)}{stage.issues.map((issue: any, index: number) => <small className="preflight-stage-issue" key={`${issue.code ?? "issue"}-${index}`}>{prettyStatus(issue.capability)}: {say(issue.message ?? issue.code)}</small>)}</div>)}</details>}
           </div>}
           <SourceUseTable rows={(((analysis?.steps as Step[] | undefined) ?? []).find(step => step.step_id === "build_evidence")?.metadata?.source_use as never[] | undefined) ?? []} />
@@ -1673,11 +1682,11 @@ export default function Workspace({ view = "all" }: { view?: WorkspaceView }) {
             ? <div className="empty"><strong>{t("workspace.reviewNoAccess")}</strong><p>{t("workspace.reviewNoAccessHint")}</p></div>
             : <div className="empty"><strong>{t("workspace.reviewPending")}</strong><p>{t("workspace.automatedOutputProposed")}</p></div>) : <>
             {selectedVariantId && <Link className="button small" href={`/app/review?variant=${selectedVariantId}`}>{t("workspace.openReviewSteps")}</Link>}
-            <div className="classification-banner"><span>{t("workspace.proposedCurrent")}</span><strong>{String(review.classification?.result ?? t("workspace.noClassification"))}</strong><small>{t("workspace.reviewRevision")} {String(review.classification?.review_version ?? 0)}</small></div>
+            <div className="classification-banner"><span>{t("workspace.proposedCurrent")}</span><strong>{review.classification?.result ? prettyStatus(review.classification.result) : t("workspace.noClassification")}</strong><small>{t("workspace.reviewRevision")} {String(review.classification?.review_version ?? 0)}</small></div>
             {(!review.classification || Boolean(review.classification.metadata?.criterion_review_requires_reassessment)) && (analysis?.steps as Step[] | undefined)?.some(step => step.step_id === "acmg_assessment" && step.status === "REQUIRES_REVIEW" && ["NO_AUTOMATABLE_CLINGEN_CONTEXT", "ACMG_VARIANTS_REQUIRE_REVIEW", "CLASSIFICATION_COMBINATION_REQUIRES_REVIEW", "SCIENTIFIC_EVIDENCE_GAP_REQUIRES_REVIEW"].includes(String(step.error_code))) && <div className="manual-classification-form">
               <div className="section-kicker">{t("workspace.manualClassificationTitle")}</div>
               {review.classification?.metadata?.criterion_review_requires_reassessment
-                ? <p className="quiet">{String(review.classification.metadata.criterion_review_reassessment_reason ?? t("workspace.manualClassificationHelp"))} {t("workspace.manualReassessmentRequired")}</p>
+                ? <p className="quiet">{say(String(review.classification.metadata.criterion_review_reassessment_reason ?? t("workspace.manualClassificationHelp")))} {t("workspace.manualReassessmentRequired")}</p>
                 : <p>{t("workspace.manualClassificationHelp")}</p>}
               <label>{t("workspace.manualClassificationResult")}
                 <select value={manualClassificationResult} onChange={event => setManualClassificationResult(event.target.value)}>

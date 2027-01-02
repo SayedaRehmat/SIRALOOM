@@ -24,6 +24,7 @@ from backend.app.infrastructure.db.models import (
     AnalysisDispatch,
     Artifact,
     Case,
+    PedigreeMember,
     Specimen,
     WorkflowStep,
 )
@@ -135,6 +136,11 @@ def create_analysis(
         raise ValueError("The specimen must have an explicit VCF sample name mapping stored as a non-empty string")
     if expected_sample_name != expected_sample_name.strip():
         raise ValueError("The specimen VCF sample name mapping must be trimmed before analysis")
+    relative = db.scalar(select(PedigreeMember).where(
+        PedigreeMember.case_id == case_id, PedigreeMember.specimen_id == specimen.id, PedigreeMember.is_proband.is_(False)).limit(1))
+    if relative is not None:
+        raise ValueError(f"This file is assigned to {relative.member_identifier}, a relative. Choose the file of the patient, "
+                         "or assign the file of the family to the patient's specimen")
     validate_analysis_input_artifact(artifact, reference_build, expected_sample_name)
 
     analysis_configuration = dict(configuration or {})

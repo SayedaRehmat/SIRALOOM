@@ -97,3 +97,20 @@ def test_analysis_creation_persists_selected_profile_and_queue(monkeypatch):
     assert analysis.toolchain_profile_id == PROFILE_124
     assert analysis.toolchain_snapshot["profile_id"] == PROFILE_124
     assert analysis.toolchain_queue == "bioinformatics.bcftools.1_24_1"
+
+
+def test_the_file_of_a_relative_is_not_analyzed_as_the_patient(monkeypatch):
+    """A mother and her child in one case: choosing her file gave her variants the name of the child."""
+    from types import SimpleNamespace
+
+    from backend.app.infrastructure.db.models import Artifact, Specimen
+
+    case_id = uuid4()
+    specimen = SimpleNamespace(id=uuid4(), case_id=case_id, metadata_json={"vcf_sample_name": "MUM"})
+    artifact = SimpleNamespace(case_id=case_id, specimen_id=specimen.id)
+    db = SimpleNamespace(get=lambda model, _id: artifact if model is Artifact else specimen if model is Specimen else None,
+                         scalar=lambda _query: SimpleNamespace(member_identifier="MUM"))
+    monkeypatch.setattr(analysis_application, "validate_analysis_input_artifact", lambda *_args: None)
+    with pytest.raises(ValueError, match="assigned to MUM, a relative"):
+        analysis_application.create_analysis(db, case_id=case_id, input_artifact_id=uuid4(), assay_id=None, analysis_type="VARIANT_INTERPRETATION",
+                                             workflow_id="variant-v1", workflow_version="2.1", reference_build="GRCh38", configuration={}, created_by=None)

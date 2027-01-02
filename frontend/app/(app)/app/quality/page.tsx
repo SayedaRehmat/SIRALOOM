@@ -5,6 +5,7 @@ import Link from "next/link";
 import { qcMetricName } from "../../../../lib/qc-metric";
 import { useEffect, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
+import { openAnalysis } from "../../../../lib/open-analysis";
 import { useLanguage } from "../../../../lib/i18n";
 import { RecordsInFile } from "../../../../components/records-in-file";
 
@@ -89,7 +90,7 @@ export default function QualityPage() {
       setEarlier(await apiJson(`/analyses/${id}/quality/earlier`));
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
-  useEffect(() => { const id = window.localStorage.getItem("siraloom.analysis_id") ?? ""; setAnalysisId(id); if (id) void load(id); else setMessage(t("triage.noAnalysis")); }, []);
+  useEffect(() => { openAnalysis().then(id => { setAnalysisId(id); if (id) void load(id); else setMessage(t("triage.noAnalysis")); }).catch(e => setMessage(e instanceof Error ? e.message : String(e))); }, []);
 
   const upload = async (file: File | undefined) => {
     if (!file || !analysisId) return;
@@ -116,6 +117,7 @@ export default function QualityPage() {
 
   const runIdentity = async () => {
     if (!analysisId) return;
+    if (maxTrioError.trim() && !(Number(maxTrioError) >= 0 && Number(maxTrioError) <= 1)) { setMessage(t("triage.frequencyRange")); return; }   // "0,02" was sent as no limit
     try {
       await apiJson(`/analyses/${analysisId}/quality/sample-identity`, { method: "POST", body: JSON.stringify({ max_trio_error_rate: maxTrioError ? Number(maxTrioError) : null }) });
       setMessage(t("quality.identityQueued"));

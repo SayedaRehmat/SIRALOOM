@@ -2,7 +2,7 @@
 
 import { ReadSupport, type Support } from "./read-support";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiJson } from "../lib/api-client";
 import { useLanguage } from "../lib/i18n";
 import { useAnalysisFinished } from "../lib/analysis-state";
@@ -20,13 +20,16 @@ export function DiagnosisCandidates({ analysisId, version = 0 }: { analysisId: s
   const finished = useAnalysisFinished();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const turn = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++turn.current;
     if (!analysisId) return;
     setBusy(true); setMessage("");
-    try { setRows((await apiJson(`/analyses/${analysisId}/diagnosis-candidates`)).candidates ?? []); }
-    catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
+    try { const found = (await apiJson(`/analyses/${analysisId}/diagnosis-candidates`)).candidates ?? []; if (mine === turn.current) setRows(found); }
+    catch (e) { if (mine === turn.current) setMessage(e instanceof Error ? e.message : String(e)); }
+    finally { if (mine === turn.current) setBusy(false); }
   }, [analysisId]);
+  useEffect(() => { setRows(null); }, [analysisId]);   // never the genes of another analysis
   // A new version means that a new Exomiser result exists: the list must not keep the old ranks.
   useEffect(() => { void load(); }, [load, version]);
   const ranked = (rows ?? []).filter(c => c.exomiser_rank != null);

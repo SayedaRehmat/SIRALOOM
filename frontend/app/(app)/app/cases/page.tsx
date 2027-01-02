@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { rememberCase } from "../../../../lib/workspace-context.mjs";
 import { useLanguage } from "../../../../lib/i18n";
 import { selectCaseInputArtifacts, selectPrimaryAfterUpload, uploadValidationMessage } from "../../../../lib/case-artifacts.mjs";
 import { uiLocale } from "../../../../lib/locale";
@@ -91,6 +92,7 @@ export default function Cases() {
   const [caseIdentifier, setCaseIdentifier] = useState("");
   const [indication, setIndication] = useState("");
   const [caseId, setCaseId] = useState("");
+  const caseIdRef = useRef(""); caseIdRef.current = caseId;
   const [caseData, setCaseData] = useState<CaseSummary | null>(null);
   const [specimenIdentifier, setSpecimenIdentifier] = useState("");
   const [specimenType, setSpecimenType] = useState("Blood");
@@ -179,11 +181,7 @@ export default function Cases() {
       setVariantFile(null);
       setIndexFile(null);
 
-      window.localStorage.setItem("siraloom.case_id", data.case_id);
-      window.localStorage.setItem("siraloom.case_identifier", data.case_identifier);
-      if (latestAnalysis?.analysis_id) {
-        window.localStorage.setItem("siraloom.analysis_id", latestAnalysis.analysis_id);
-      }
+      rememberCase(window.localStorage, data.case_id, data.case_identifier, latestAnalysis?.analysis_id);
 
       // A LIMS order names the specimen but not the sample in the VCF: the laboratory completes it first.
       const incomplete = specimens.find((s: any) => !s.metadata?.vcf_sample_name);
@@ -207,6 +205,7 @@ export default function Cases() {
       apiFetch(`/cases/${id}`),
       apiFetch(`/cases/${id}/artifacts`),
     ]);
+    if (caseIdRef.current && caseIdRef.current !== id) return;   // another case was opened while this answer was on its way
 
     setCaseData(data);
     setArtifacts(files);
@@ -287,9 +286,7 @@ export default function Cases() {
       });
 
       setCaseId(result.case_id);
-      window.localStorage.setItem("siraloom.case_id", result.case_id);
-      window.localStorage.setItem("siraloom.case_identifier", result.case_identifier);
-      window.localStorage.removeItem("siraloom.analysis_id");
+      rememberCase(window.localStorage, result.case_id, result.case_identifier);
 
       setMessage(
         result.created
@@ -852,12 +849,7 @@ export default function Cases() {
                   href="/app/case/analysis"
                   onClick={() => {
                     if (caseId) {
-                      window.localStorage.setItem("siraloom.case_id", caseId);
-                      window.localStorage.setItem("siraloom.case_identifier", caseData?.case_identifier ?? caseIdentifier);
-                      const latestAnalysis = caseData?.analyses?.[0];
-                      if (latestAnalysis?.analysis_id) {
-                        window.localStorage.setItem("siraloom.analysis_id", latestAnalysis.analysis_id);
-                      }
+                      rememberCase(window.localStorage, caseId, caseData?.case_identifier ?? caseIdentifier, caseData?.analyses?.[0]?.analysis_id);
                     }
                   }}
                 >

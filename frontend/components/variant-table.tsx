@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "../lib/i18n";
 import { scrollToPart } from "../lib/scroll-to";
+import { uiLocale } from "../lib/locale";
 
 type Row = Record<string, string | number | null | unknown>;
 
@@ -41,6 +42,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [fetchPage, refreshKey, scope, gene, maxAf, page]);
 
+  const badAf = maxAf.trim() !== "" && !(Number(maxAf) >= 0 && Number(maxAf) <= 1);   // "0,01" was left out without a word
   const rows = result?.variants ?? [];
   const total = result?.total ?? 0;
   // Every filter (view, gene, maximum AF) is applied on the server before paging.
@@ -71,7 +73,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
       <div className="panel-head">
         <h3>{t("variants.title")}</h3>
         <div className="actions-row">
-          <span className="badge neutral">{loading ? "…" : total.toLocaleString()}</span>
+          <span className="badge neutral">{loading ? "…" : total.toLocaleString(uiLocale())}</span>
           <button className="secondary" type="button" onClick={() => onDownload("csv")}>CSV</button>
           <button className="secondary" type="button" onClick={() => onDownload("json")}>JSON</button>
         </div>
@@ -85,6 +87,7 @@ export function VariantTable({ fetchPage, refreshKey, selectedId, onSelect, onDo
         <input aria-label={t("variants.gene")} placeholder={t("variants.gene")} value={gene} onChange={(e) => { setGene(e.target.value); setPage(0); }} />
         <input aria-label={t("variants.maxAf")} placeholder={t("variants.maxAf")} inputMode="decimal" value={maxAf} onChange={(e) => { setMaxAf(e.target.value); setPage(0); }} />
       </div>
+      {badAf && <div className="notice error-notice" role="alert">{t("triage.frequencyRange")}</div>}
       {error && <div className="notice error-notice">{error}</div>}
       {!refreshKey ? <div className="empty"><strong>{t("workspace.waitingAnalysis")}</strong></div> : loading && !result ? <div className="empty"><strong>{t("variants.loading")}</strong></div> : (
         <div className="table-wrap">

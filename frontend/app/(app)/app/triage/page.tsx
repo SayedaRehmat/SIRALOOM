@@ -7,6 +7,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { apiJson } from "../../../../lib/api-client";
 import { API_BASE } from "../../../../lib/api-base";
+import { openAnalysis } from "../../../../lib/open-analysis";
 import { useLanguage } from "../../../../lib/i18n";
 import { scrollToPart } from "../../../../lib/scroll-to";
 import { OpenReads } from "../../../../components/open-reads";
@@ -37,15 +38,20 @@ export default function TriagePage() {
   const [ranking, setRanking] = useState(false);
   const [rankingVersion, setRankingVersion] = useState(0);
 
-  useEffect(() => { setAnalysisId(window.localStorage.getItem("siraloom.analysis_id") ?? ""); }, []);
+  useEffect(() => { openAnalysis().then(id => { setAnalysisId(id); if (!id) setMessage(t("triage.noAnalysis")); }).catch(e => setMessage(e instanceof Error ? e.message : String(e))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [shown, setShown] = useState(50);   // an exome has thousands: one endless page was slow to open and to scroll
   const results = useRef<HTMLElement>(null);
   const [asked, setAsked] = useState<string[]>([]);   // the genes of the list in use
+  const latestRequest = useRef(0);
+  const latestRun = useRef<(event?: FormEvent, keepMessage?: boolean) => Promise<void>>(async () => undefined);
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   const run = async (event?: FormEvent, keepMessage = false) => {
     event?.preventDefault();
     if (maxAf.trim() && !(Number(maxAf) >= 0 && Number(maxAf) <= 1)) { setMessage(t("triage.frequencyRange")); return; }
     if (!analysisId) { setMessage(t("triage.noAnalysis")); return; }
+    const request = ++latestRequest.current;
     setBusy(true); if (!keepMessage) setMessage("");
     try {
       const params = new URLSearchParams({ inheritance_model: model, panel_genes: panel.replace(/[\s;]+/g, ","), include_low_impact: String(lowImpact) });
@@ -53,14 +59,16 @@ export default function TriagePage() {
       const token = await getAccessToken();
       const response = await fetch(`${API_BASE}/analyses/${analysisId}/triage?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const body = await response.json().catch(() => null);
+      if (request !== latestRequest.current) return;   // a later question was asked; this answer belongs to the earlier filters
       if (!response.ok) throw new Error(refusalText(body, response.status));
       setResult(body); if (!keepMessage) setShown(50);
       setAsked(panel.toUpperCase().split(/[\s,;]+/).filter(Boolean));
       // The list stands below the ranking: without this the button seemed to do nothing.
       if (event) window.setTimeout(() => scrollToPart(results.current), 60);
-    } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }
-    finally { setBusy(false); }
+    } catch (error) { if (request === latestRequest.current) setMessage(error instanceof Error ? error.message : t("triage.failed")); }
+    finally { if (request === latestRequest.current) setBusy(false); }
   };
+  latestRun.current = run;
 
   // The list opens with the laboratory's own defaults; the button applies changed filters.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,8 +93,9 @@ export default function TriagePage() {
       setRanking(true); setMessage(t("triage.prioritisationQueued"));
       for (let i = 0; i < 720; i++) {
         await new Promise(r => setTimeout(r, 5000));
+        if (gone.current) return;
         const latest = (await apiJson(`/analyses/${analysisId}/phenotype-prioritisation`)).run;
-        if (latest?.status === "SUCCEEDED") { setMessage(t("triage.prioritisationDone")); setRankingVersion(v => v + 1); await run(undefined, true); return; }
+        if (latest?.status === "SUCCEEDED") { setMessage(t("triage.prioritisationDone")); setRankingVersion(v => v + 1); await latestRun.current(undefined, true); return; }   // with the filters of now, not of the start
         if (latest?.status === "FAILED") throw new Error(`${t("triage.prioritisationFailed")}: ${latest.error ?? ""}`);
       }
     } catch (error) { setMessage(error instanceof Error ? error.message : t("triage.failed")); }

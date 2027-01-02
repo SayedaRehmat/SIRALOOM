@@ -39,11 +39,14 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, cha
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
+  const turn = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++turn.current;
     if (!analysisId) return;
-    setData(await apiJson(`/analyses/${analysisId}/review-queue/awaiting`));
+    const found = await apiJson(`/analyses/${analysisId}/review-queue/awaiting`);
+    if (mine === turn.current) setData(found);   // a late answer may belong to another analysis
   }, [analysisId]);
-  useEffect(() => { setData(null); setChosen([]); setMessage(null); load().catch(() => undefined); }, [load]);
+  useEffect(() => { setData(null); setChosen([]); setMessage(null); load().catch(e => setMessage({ text: e instanceof Error ? e.message : String(e), ok: false })); }, [load]);
 
   // A class approved beside this list takes the variant out of it.
   const seen = useRef(changed);
@@ -65,6 +68,7 @@ export function AwaitingDecision({ analysisId, selected, canDecide, noneYet, cha
   const alone = new Set((data?.items ?? []).filter(i => i.closes_alone).map(i => i.variant_id));   // listed as pathogenic in ClinVar: one at a time
   const known = chosen.length === 1 && alone.has(chosen[0]);
 
+  if (!data && message) return <p role="alert" className="danger-text">{message.text} <button className="secondary" type="button" onClick={() => { setMessage(null); load().catch(e => setMessage({ text: e instanceof Error ? e.message : String(e), ok: false })); }}>{t("workspace.pageErrorRetry")}</button></p>;
   if (!data) return <p className="quiet" role="status">{t("variants.loading")}</p>;   // nothing here would look like nothing to decide
   if ((!data.items.length && !data.set_aside.length && !data.open_total)) return noneYet ? <p>{t(finished === false ? "caseTabs.listNotReady" : finished ? "review.nothingToClassify" : "variants.loading")}</p> : null;
   return (

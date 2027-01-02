@@ -93,6 +93,7 @@ export const SERVER_TEXT_RULES = [
   r("Not a mosdepth thresholds file: the first line must be the '#chrom start end region …' header\\.", "هذا ليس ملف mosdepth thresholds: يجب أن يكون السطر الأول '#chrom start end region …'."),
   r("The file has no (\\d+)X column \\(it has (.+?)\\); run mosdepth with --thresholds including the laboratory's minimum depth\\.", "لا يحتوي الملف على عمود $1X (يحتوي على $2)؛ شغّل mosdepth مع --thresholds يتضمن أدنى عمق للمختبر."),
   r("Line (\\d+): the region has no name; the capture BED must name each region by gene\\.", "السطر $1: المنطقة بلا اسم؛ يجب أن يسمّي ملف BED كل منطقة باسم الجين."),
+  r("This file is assigned to (.+?), a relative\\. Choose the file of the patient, or assign the file of the family to the patient's specimen", "هذا الملف مخصص لـ$1، وهو قريب للمريض. اختر ملف المريض، أو خصص ملف العائلة لعينة المريض"),
   r("The panel compares the upper end of the 95% confidence interval for PM2\\. gnomAD gives the lower end, so the configured cut-off is met too often\\.", "تقارن اللجنة الحد الأعلى لمجال الثقة 95% في PM2. ويعطي gnomAD الحد الأدنى، لذلك يتحقق الحد المضبوط أكثر مما ينبغي."),
   r("Check PM2 yourself for the variants of these genes\\.", "تحقق بنفسك من PM2 لمتغيرات هذه الجينات."),
   r("The panel compares the upper end of the 95% confidence interval\\. gnomAD gives the lower end, so the reviewer applies this rule\\.", "تقارن اللجنة الحد الأعلى لمجال الثقة 95%. ويعطي gnomAD الحد الأدنى، لذلك يطبق المراجع هذه القاعدة."),

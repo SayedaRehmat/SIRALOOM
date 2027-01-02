@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getAccessToken } from "../../../../lib/auth-client";
 import { API_BASE } from "../../../../lib/api-base";
 import { useLanguage } from "../../../../lib/i18n";
+import { rememberCase } from "../../../../lib/workspace-context.mjs";
 import { uiLocale } from "../../../../lib/locale";
 
 
@@ -105,9 +106,8 @@ export default function Dashboard() {
 
   const openNotification = (notification: NotificationRow) => {
     if (notification.case_id) {
-      window.localStorage.setItem("siraloom.case_id", notification.case_id);
-      if (notification.analysis_id) window.localStorage.setItem("siraloom.analysis_id", notification.analysis_id);
-      else window.localStorage.removeItem("siraloom.analysis_id");
+      rememberCase(window.localStorage, notification.case_id, null, notification.analysis_id);
+      if (!notification.analysis_id) window.localStorage.removeItem("siraloom.analysis_id");
       return;
     }
     if (notification.analysis_id) window.localStorage.setItem("siraloom.analysis_id", notification.analysis_id);

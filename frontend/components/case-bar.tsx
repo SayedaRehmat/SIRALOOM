@@ -67,6 +67,9 @@ export function CaseBar() {
         setAnalysisId(rows[0].analysis_id);
         // The page below was drawn without an analysis: show the newest one now, not only after the next visit.
         if (pathname !== `/app/cases/${caseId}`) window.location.reload();
+      } else if (!rows.length && stored) {
+        window.localStorage.removeItem("siraloom.analysis_id");   // of the case opened before: another patient
+        setAnalysisId("");
       }
     }).catch(() => undefined);
     return () => { cancelled = true; };

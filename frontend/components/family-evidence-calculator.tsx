@@ -10,7 +10,7 @@ const OTHER_ALLELE = ["PATHOGENIC", "LIKELY_PATHOGENIC", "HOMOZYGOUS", "VUS"];
 
 /** ClinGen SVI family-evidence calculators (PS2/PM6 v1.1, PM3 v1.0). Suggests a strength for the reviewer. */
 export function FamilyEvidenceCalculator({ onUse }: { onUse: (criterion: string, strength: string, rationale: string) => void }) {
-  const { t } = useLanguage();
+  const { t, say } = useLanguage();
   const [criterion, setCriterion] = useState<"PS2" | "PM6" | "PM3">("PS2");
   const [rows, setRows] = useState<Row[]>([{ proband_id: "proband-1", a: CONSISTENCY[0], b: true }]);
   const [recessive, setRecessive] = useState(false);
@@ -57,7 +57,7 @@ export function FamilyEvidenceCalculator({ onUse }: { onUse: (criterion: string,
       {result && <div className="points-summary">
         <div className="points-head"><strong>{result.criterion}: {result.points} {t("family.points")}</strong>
           <span className="badge active">{result.suggested_strength ? prettyLabel(result.suggested_strength) : t("family.notMet")}</span></div>
-        <small>{result.recommendation}{result.notes?.length ? ` · ${result.notes.join(" · ")}` : ""}</small>
+        <small>{say(result.recommendation)}{result.notes?.length ? ` · ${result.notes.map(say).join(" · ")}` : ""}</small>
         {result.suggested_strength && <div className="mini-actions"><button className="ghost" type="button"
           onClick={() => onUse(result.criterion, result.suggested_strength, `${result.recommendation}: ${result.points} points from ${result.per_observation.length} proband(s)`)}>{t("family.use")}</button></div>}
       </div>}
@@ -74,7 +74,7 @@ export function SegregationCalculator({ members, observations, onUse }: {
   observations: Array<{ pedigree_member_id: string; genotype?: string | null }>;
   onUse: (criterion: string, strength: string, rationale: string) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, say } = useLanguage();
   const [rows, setRows] = useState<Relative[]>([]);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState("");
@@ -106,7 +106,7 @@ export function SegregationCalculator({ members, observations, onUse }: {
       {result && <div className="points-summary">
         <div className="points-head"><strong>{result.criterion}: {result.meioses} {t("family.segMeioses")}</strong>
           <span className="badge active">{result.suggested_strength ? prettyLabel(result.suggested_strength) : t("family.notMet")}</span></div>
-        <small>{result.recommendation} · {result.notes.join(" · ")}</small>
+        <small>{[result.recommendation, ...result.notes].map(say).join(" · ")}</small>
         {result.suggested_strength && <div className="mini-actions"><button className="ghost" type="button" onClick={() => onUse(result.criterion, result.suggested_strength, result.recommendation)}>{t("family.use")}</button></div>}
       </div>}
     </section>

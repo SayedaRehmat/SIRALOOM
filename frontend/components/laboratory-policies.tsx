@@ -134,7 +134,7 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
       director: value.director ?? "", accreditations: (value.accreditations ?? []).join("\n"),
       methodology_statement: value.methodology_statement ?? "", negative_result_statement: value.negative_result_statement ?? "",
     });
-  }, [identityPolicy]);
+  }, [identityPolicy?.policy_id]); // by id: saving another setting reads all again and must not take away what is typed here
   const identityField = (key: string) => (e: { target: { value: string } }) => setLabIdentity((cur) => ({ ...cur, [key]: e.target.value }));
   function identityValue() {
     const { accreditations = "", ...rest } = labIdentity;
@@ -142,21 +142,21 @@ export function LaboratoryPolicies({ apiFetch, canEdit, group }: { apiFetch: Api
   }
   useEffect(() => {
     if (diseasePolicy) setDiseaseMode(String(diseasePolicy.value?.mode ?? "REQUIRE_CASE_DISEASE"));
-  }, [diseasePolicy]);
-  useEffect(() => { if (rankingPolicy) setRankingMode(String(rankingPolicy.value?.mode ?? "ALL_SPECIES")); }, [rankingPolicy]);
-  useEffect(() => { if (accessPolicy) setAccessMode(String(accessPolicy.value?.mode ?? "ASSIGNED_ONLY")); }, [accessPolicy]);
+  }, [diseasePolicy?.policy_id]);
+  useEffect(() => { if (rankingPolicy) setRankingMode(String(rankingPolicy.value?.mode ?? "ALL_SPECIES")); }, [rankingPolicy?.policy_id]);
+  useEffect(() => { if (accessPolicy) setAccessMode(String(accessPolicy.value?.mode ?? "ASSIGNED_ONLY")); }, [accessPolicy?.policy_id]);
   useEffect(() => {
     if (!independencePolicy) return;
     setIndependentApproval(Boolean(independencePolicy.value?.classification_approval));
     setIndependentSignout(Boolean(independencePolicy.value?.report_signout));
-  }, [independencePolicy]);
+  }, [independencePolicy?.policy_id]);
   const pipelines: Pipeline[] = useMemo(() => callerPolicy?.value?.pipelines ?? [], [callerPolicy]);
 
   useEffect(() => {
     if (!scopePolicy) return;
     setScopeMode(String(scopePolicy.value?.mode ?? "CLINICAL_CANDIDATES"));
     setScopeAf(String(scopePolicy.value?.max_population_frequency ?? "0.05"));
-  }, [scopePolicy]);
+  }, [scopePolicy?.policy_id]);
 
   async function save(key: string, value: any, sop: string, reason: string) {
     setSaving(true); setMessage("");

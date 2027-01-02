@@ -310,7 +310,8 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
         <h4>{t("phenotypeIntake.orderSection")}</h4>
         <p className="muted"><small>{t("phenotypeIntake.orderHelp")}</small></p>
         <ul className="note-suggestions">{ordered.phenotypes.map(item => {
-          const recorded = rows.some(row => row.hpo_id === item.hpo_id);
+          // The same finding of a relative is not the patient's.
+          const recorded = rows.some(row => row.hpo_id === item.hpo_id && (!row.subject_member_id || members.some(m => m.id === row.subject_member_id && m.is_proband)));
           return <li key={item.hpo_id}><strong>{item.label || item.hpo_id}</strong> <small>{item.hpo_id}</small>{" "}
             <button className="text-button" type="button" disabled={recorded} onClick={() => void acceptOrdered(item)}>{recorded ? t("phenotypeIntake.noteAdded") : t("phenotypeIntake.noteAccept")}</button></li>;
         })}</ul>
@@ -360,7 +361,7 @@ export default function PhenotypeIntake({ caseId, apiFetch }: Props) {
           <label>{t("phenotypeIntake.subject")}
             <select value={subjectMemberId} onChange={event => setSubjectMemberId(event.target.value)}>
               <option value="">{t("phenotypeIntake.subjectProband")}</option>
-              {members.map(member => <option key={member.id} value={member.id}>{member.member_identifier}{member.relationship_to_proband ? ` · ${member.relationship_to_proband}` : ""}{member.is_proband ? ` · ${t("phenotypeIntake.proband")}` : ""}</option>)}
+              {members.map(member => <option key={member.id} value={member.id}>{member.member_identifier}{member.relationship_to_proband ? ` · ${enumText(member.relationship_to_proband)}` : ""}{member.is_proband ? ` · ${t("phenotypeIntake.proband")}` : ""}</option>)}
             </select>
           </label>
           <label>{t("phenotypeIntake.status")}

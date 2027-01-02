@@ -365,6 +365,10 @@
    "السطر $1: المنطقة بلا اسم؛ يجب أن يسمّي ملف BED كل منطقة باسم الجين."
   ],
   [
+   "^This file is assigned to (.+?), a relative\\. Choose the file of the patient, or assign the file of the family to the patient's specimen$",
+   "هذا الملف مخصص لـ$1، وهو قريب للمريض. اختر ملف المريض، أو خصص ملف العائلة لعينة المريض"
+  ],
+  [
    "^The panel compares the upper end of the 95% confidence interval for PM2\\. gnomAD gives the lower end, so the configured cut-off is met too often\\.$",
    "تقارن اللجنة الحد الأعلى لمجال الثقة 95% في PM2. ويعطي gnomAD الحد الأدنى، لذلك يتحقق الحد المضبوط أكثر مما ينبغي."
   ],

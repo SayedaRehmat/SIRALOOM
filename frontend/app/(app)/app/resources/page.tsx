@@ -522,7 +522,7 @@ export default function ResourcesPage() {
                   </>}
                 </div>
                 {isGlobalDiscovery && <details className="resources-qualification-result"><summary>{t("resources.globalDiscoveryDetails")}</summary><p className="muted">{t("resources.globalDiscoveryNotice")}</p><pre>{JSON.stringify({ source_contract: sourceContract, discovery_provider: resource.metadata?.discovery_provider, release_metadata: resource.metadata }, null, 2)}</pre></details>}
-                {result && <details className="resources-qualification-result"><summary>{t("resources.qualificationResult")}: {result.passed ? "PASS" : "BLOCKED"}</summary><pre>{JSON.stringify({ outcome: result.outcome, activation_blockers: result.activation_blockers, checks: result.checks }, null, 2)}</pre></details>}
+                {result && <details className="resources-qualification-result"><summary>{t("resources.qualificationResult")}: {pretty(result.passed ? "PASS" : "BLOCKED")}</summary><pre>{JSON.stringify({ outcome: result.outcome, activation_blockers: result.activation_blockers, checks: result.checks }, null, 2)}</pre></details>}
                 </td>
               </tr>;
             })}</tbody></table></div>}
@@ -549,7 +549,7 @@ export default function ResourcesPage() {
               return <article className="resources-staging-row" key={record.staging_id}>
                 <div className="resources-staging-row-head"><div><strong>{pretty(record.status)}</strong><small>{t("resources.attempt")} {record.attempt ?? 0} · {record.staging_id}</small></div><span className={`badge ${record.status === "STAGED" ? "success" : ["PREFLIGHT_FAILED","INTEGRITY_FAILED","INVALID"].includes(record.status) ? "danger" : "neutral"}`}>{pretty(dispatchStatus || record.status)}</span></div>
                 <div className="resources-staging-metrics"><span><small>{t("resources.storageRequired")}</small><strong>{formatBytes(record.storage_preflight?.required_bytes ?? record.expected_size_bytes)}</strong></span><span><small>{t("resources.storageAvailable")}</small><strong>{formatBytes(record.storage_preflight?.available_bytes)}</strong></span><span><small>{t("resources.observedSize")}</small><strong>{formatBytes(record.observed_size_bytes)}</strong></span></div>
-                {record.error_message && <p className="notice error-notice">{record.error_code}: {record.error_message}</p>}
+                {record.error_message && <p className="notice error-notice">{say(record.error_message)}</p>}
                 {record.observed_sha256 && <details><summary>{t("resources.observedSha256")}</summary><code>{record.observed_sha256}</code></details>}
                 {record.status === "READY_TO_STAGE" && !active && <button className="primary small" type="button" disabled={busyStage} onClick={() => void executeStaging(resource, record)}>{busyStage ? t("resources.working") : t("resources.executeStaging")}</button>}
                 {record.status === "STAGED" && <p className="muted">{t("resources.stagingCompleted")}</p>}

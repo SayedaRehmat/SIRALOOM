@@ -156,6 +156,7 @@ export type TranslationKey =
   | "resources.failureType"
   | "resources.failureTime"
   | "resources.auditHash"
+  | "workspace.fileBeingChecked"
   | "workspace.gateRequired"
   | "workspace.resolveGate"
   | "workspace.gateDecision"
@@ -585,6 +586,7 @@ export type TranslationKey =
   | "triage.col.classification"
   | "triage.col.reasons"
   | "triage.curate"
+  | "review.leaveUnsaved"
   | "review.pointsTitle"
   | "review.pointsTotal"
   | "review.pointsPathogenic"
@@ -792,6 +794,7 @@ export type TranslationKey =
   | "integration.lastUsed"
   | "integration.status"
   | "integration.revoke"
+  | "integration.confirmRevoke"
   | "integration.createKey"
   | "integration.newKey"
   | "integration.newKeyNote"
@@ -2770,6 +2773,7 @@ export type TranslationKey =
 
 export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> = {
   en: {
+    "review.leaveUnsaved": "You typed something for this variant and did not save it. Go on and lose it?",
     "review.pending": "Pending",
     "review.inReview": "In review",
     "review.moreEvidence": "More evidence",
@@ -2878,6 +2882,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "cases.dossierReportsUnavailable": "Report records could not be loaded",
     "cases.dossierLargeDownloadRequiresStreaming": "Files over 512 MiB require a browser with streaming save-to-disk.",
     "cases.dossierDownloadComplete": "Download completed.",
+    "workspace.fileBeingChecked": "The new file is being checked…",
     "workspace.updatedAt": "Last updated",
     "workspace.downloading": "Preparing download…",
     "cases.readyHelp": "Review the case before analysis.",
@@ -4688,6 +4693,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "integration.lastUsed": "Last used",
     "integration.status": "Status",
     "integration.revoke": "Revoke",
+    "integration.confirmRevoke": "Revoke the key \"{name}\"? The system that uses it can send no more orders, and the key cannot be switched on again.",
     "integration.createKey": "Create integration key",
     "integration.newKey": "New integration key",
     "integration.newKeyNote": "Copy it into the interface engine now. SIRALOOM keeps only its fingerprint and cannot show it again.",
@@ -6996,6 +7002,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "setup.completeTitle": "اكتمل الإعداد",
     "setup.completeBody": "يوجد مختبر بالفعل. سجّل الدخول أو اطلب دعوة.",
     "invite.local.body": "أدخل البريد المدعو وعيّن كلمة مرور.",
+    "review.leaveUnsaved": "كتبت شيئًا لهذا المتغير ولم تحفظه. هل تريد الانتقال وفقدانه؟",
     "review.pointsTitle": "نقاط أدلة ACMG/AMP",
     "review.pointsTotal": "المجموع",
     "review.pointsPathogenic": "ممرض",
@@ -7323,6 +7330,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "workflow.report": "التقرير",
     "workflow.caseHistory": "سجل الحالة",
     "workflow.stageDetails": "تفاصيل المرحلة التقنية",
+    "workspace.fileBeingChecked": "يجري فحص الملف الجديد…",
     "workspace.eyebrow": "مساحة عمل التفسير الجينومي",
     "workspace.subtitle": "VCF ← الأدلة ← المراجعة ← التقرير",
     "workspace.title": "مساحة تفسير المتغيرات",
@@ -7447,6 +7455,7 @@ export const messages: Record<CatalogLanguage, Record<TranslationKey, string>> =
     "integration.lastUsed": "آخر استخدام",
     "integration.status": "الحالة",
     "integration.revoke": "إلغاء",
+    "integration.confirmRevoke": "هل تريد إلغاء المفتاح \"{name}\"؟ لن يستطيع النظام الذي يستخدمه إرسال طلبات بعد ذلك، ولا يمكن تشغيل المفتاح مرة أخرى.",
     "integration.createKey": "إنشاء مفتاح تكامل",
     "integration.newKey": "مفتاح تكامل جديد",
     "integration.newKeyNote": "انسخه الآن إلى محرك الواجهات. يحتفظ SIRALOOM ببصمته فقط ولا يمكنه عرضه مجددًا.",

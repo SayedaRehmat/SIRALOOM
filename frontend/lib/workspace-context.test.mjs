@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isWorkspaceAnalysisReady, isWorkspaceCaseReady, syncWorkspaceContext, workspaceIdentityKey } from "./workspace-context.mjs";
+import { analysisOfCase, inputFile, isWorkspaceAnalysisReady, isWorkspaceCaseReady, rememberCase, syncWorkspaceContext, workspaceIdentityKey } from "./workspace-context.mjs";
 
 test("case workspace is hidden until the selected case has loaded", () => {
   assert.equal(isWorkspaceCaseReady("case-b", "case-a"), false);
@@ -85,4 +85,35 @@ test("storage errors do not escape into the authentication callback", () => {
   };
 
   assert.doesNotThrow(() => syncWorkspaceContext(storage, "user-a"));
+});
+
+const memory = (start = {}) => { const m = new Map(Object.entries(start)); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k), all: () => Object.fromEntries(m) }; };
+
+test("opening another case forgets the analysis of the patient before", () => {
+  const storage = memory({ "siraloom.case_id": "A", "siraloom.case_identifier": "Patient A", "siraloom.analysis_id": "a1" });
+  rememberCase(storage, "B");
+  assert.deepEqual(storage.all(), { "siraloom.case_id": "B" });
+  rememberCase(storage, "B", "Patient B", "b1");
+  rememberCase(storage, "B", "Patient B");
+  assert.equal(storage.getItem("siraloom.analysis_id"), "b1");
+});
+
+test("the analysis shown always belongs to the open case", () => {
+  const storage = memory({ "siraloom.analysis_id": "a1" });
+  assert.equal(analysisOfCase(storage, { analyses: [] }), "");
+  assert.equal(storage.getItem("siraloom.analysis_id"), null);
+  storage.setItem("siraloom.analysis_id", "a1");
+  assert.equal(analysisOfCase(storage, { analyses: [{ analysis_id: "b2" }, { analysis_id: "b1" }] }), "b2");
+  storage.setItem("siraloom.analysis_id", "b1");
+  assert.equal(analysisOfCase(storage, { analyses: [{ analysis_id: "b2" }, { analysis_id: "b1" }] }), "b1");
+});
+
+test("the file just added is waited for, and files of two people are not chosen between", () => {
+  const file = (artifact_id, validation_status = "VALID", specimen_id = "kid") => ({ artifact_id, artifact_type: "VCF", validation_status, workflow_eligibility: validation_status === "VALID" ? "SAMPLE_LEVEL" : "PENDING_VALIDATION", specimen_id });
+  assert.equal(inputFile([file("old")], "", ""), "old");
+  assert.equal(inputFile([file("new", "PENDING"), file("old")], "old", "new"), "");
+  assert.equal(inputFile([file("new"), file("old")], "", "new"), "new");
+  assert.equal(inputFile([file("new", "INVALID"), file("old")], "", "new"), "");
+  assert.equal(inputFile([file("m", "VALID", "mum"), file("k")], "", ""), "");
+  assert.equal(inputFile([file("m", "VALID", "mum"), file("k")], "k", ""), "k");
 });

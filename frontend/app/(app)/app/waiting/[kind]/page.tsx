@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { rememberCase } from "../../../../../lib/workspace-context.mjs";
 import { apiJson } from "../../../../../lib/api-client";
 import { useLanguage } from "../../../../../lib/i18n";
 import { uiLocale } from "../../../../../lib/locale";
@@ -23,9 +24,7 @@ export default function Waiting() {
   useEffect(() => { void read(); }, []);
   useLive(read, 20);
   const open = (row: Pick<Row, "case_id" | "case_identifier" | "analysis_id">) => {
-    window.localStorage.setItem("siraloom.case_id", row.case_id);
-    window.localStorage.setItem("siraloom.case_identifier", row.case_identifier);
-    if (row.analysis_id) window.localStorage.setItem("siraloom.analysis_id", row.analysis_id);
+    rememberCase(window.localStorage, row.case_id, row.case_identifier, row.analysis_id);
     window.dispatchEvent(new Event("siraloom-case"));
     router.push(reports ? "/app/reports" : "/app/review");
   };
