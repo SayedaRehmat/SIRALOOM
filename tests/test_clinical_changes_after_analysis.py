@@ -111,7 +111,7 @@ def test_a_code_that_does_not_exist_and_a_contradiction_are_refused(tmp_path, mo
     assert case_hpo_terms(db, case.id)["present"] == ["HP:0001250"]
 
 
-@pytest.mark.parametrize("signed", [True, False])
+@pytest.mark.parametrize("signed", ["FINAL", "SUPERSEDED", None])
 def test_another_sample_of_a_relative_is_shown_and_a_signed_analysis_keeps_its_genotypes(tmp_path, monkeypatch, signed):
     """N467, N468: the earlier file stays with a signed report; an open analysis loses it."""
     db, case, analysis, principal = _case(tmp_path)
@@ -127,13 +127,13 @@ def test_another_sample_of_a_relative_is_shown_and_a_signed_analysis_keeps_its_g
     db.add(SegregationObservation(id=uuid4(), analysis_id=analysis.id, variant_id=variant.id, pedigree_member_id=mother.id, genotype="0/1",
                                   zygosity="HETEROZYGOUS", allele_observed=True, phenotype_status="UNAFFECTED", source=pedigree.VCF_SOURCE, metadata_json={}))
     if signed:
-        db.add(Report(id=uuid4(), case_id=case.id, analysis_id=analysis.id, report_type="CLINICAL", language="en", report_version=1, status="FINAL", content_json={}))
+        db.add(Report(id=uuid4(), case_id=case.id, analysis_id=analysis.id, report_type="CLINICAL", language="en", report_version=1, status=signed, content_json={}))
     db.commit()
     assert clinical_changes_since(db, analysis) == []
     body = pedigree.MemberInput(member_identifier="M", relationship_to_proband="MOTHER", sex="FEMALE", affected_status="UNAFFECTED", specimen_id=tubes[1].id)
     pedigree.update_member(case.id, mother.id, body, db, principal)
     assert clinical_changes_since(db, analysis) == ["FAMILY"]
-    assert (db.scalar(select(SegregationObservation.id)) is not None) == signed
+    assert (db.scalar(select(SegregationObservation.id)) is not None) == bool(signed)
     if signed:
         with pytest.raises(HTTPException, match="signed report"):
             pedigree.remove_member(case.id, mother.id, db, principal)

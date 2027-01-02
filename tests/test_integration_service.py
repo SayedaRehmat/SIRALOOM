@@ -269,6 +269,7 @@ def test_an_updated_order_does_not_erase_what_the_laboratory_entered(db):
     (lambda b: b["entry"][1]["resource"].update(identifier=[{"value": ["MRN"]}]), "Patient.identifier must be text"),
     (lambda b: b["entry"][1]["resource"].update(identifier=[]), "Patient.identifier"),
     (lambda b: b["entry"][1]["resource"]["name"][0].update(family="A\x00B"), "NUL"),
+    (lambda b: b["entry"][1]["resource"]["name"][0].update(family="A\ud800"), "half of a character"),   # N474
 ])
 def test_a_fhir_order_with_a_wrong_value_is_refused_with_its_name(db, change, reason):
     credential, _ = _credential(db)

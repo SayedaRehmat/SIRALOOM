@@ -326,7 +326,7 @@ def _editable_pedigree_case(db: Session, case_id: UUID, principal: Principal) ->
 
 
 def _signed(case_id: UUID):
-    return select(Report.analysis_id).where(Report.case_id==case_id,Report.status=="FINAL",Report.analysis_id.is_not(None))
+    return select(Report.analysis_id).where(Report.case_id==case_id,Report.status.in_(("FINAL","SUPERSEDED")),Report.analysis_id.is_not(None))
 
 
 @router.put("/cases/{case_id}/pedigree/members/{member_id}")

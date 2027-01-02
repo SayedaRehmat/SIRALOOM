@@ -15,6 +15,12 @@ def test_igv_on_the_own_computer_is_the_default():
     assert parse_qs(urlsplit(found["url"]).query) == {"locus": ["chr17:43093399-43093501"], "genome": ["hg38"]}
 
 
+def test_a_laboratory_that_works_with_grch37_gets_that_genome():
+    """N473: the viewer opened GRCh38 at a GRCh37 position."""
+    found = reads_address(None, **ARGS, build="GRCh37")
+    assert parse_qs(urlsplit(found["url"]).query) == {"locus": ["chr17:43093399-43093501"], "genome": ["hg19"]} and found["note"] is None
+
+
 def test_the_laboratory_viewer_gets_encoded_values():
     url = reads_address("https://viewer.lab.example/open?f={sample}.bam&c={case}&p={position}&x={chromosome}", **ARGS)["url"]
     assert parse_qs(urlsplit(url).query) == {"f": ["S & 1/a.bam"], "c": ["ÄB-1"], "p": ["43093449"], "x": ["chr17"]}

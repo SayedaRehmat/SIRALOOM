@@ -26,8 +26,10 @@ class StorableTextMiddleware:
             return await self.app(scope, receive, send)
         if b"%00" in scope.get("query_string", b""):
             return await self._refuse(send)
-        kind = dict(scope.get("headers") or []).get(b"content-type", b"").lower()
-        if scope["method"] not in {"POST", "PUT", "PATCH"} or not kind.startswith(b"application/json"):
+        kind = dict(scope.get("headers") or []).get(b"content-type", b"").lower().split(b";")[0].strip()
+        # Every kind of JSON is read ("application/vnd.x+json"). A LIMS gets its answer from the order service, which checks the same.
+        is_json = kind == b"application/json" or (kind.startswith(b"application/") and kind.endswith(b"+json"))
+        if scope["method"] not in {"POST", "PUT", "PATCH"} or not is_json or "/integration/fhir/" in scope.get("path", ""):
             return await self.app(scope, receive, send)
         messages, body = [], bytearray()
         while True:

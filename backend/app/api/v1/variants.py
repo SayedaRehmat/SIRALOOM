@@ -100,5 +100,5 @@ def reads_address_view(analysis_id: UUID, variant_id: UUID, db: Annotated[Sessio
     found = reads_address(
         template, chromosome=variant.chromosome, position=variant.position, length=len(variant.reference or "N"), case=case.case_identifier,
         sample=str(((specimen.metadata_json or {}) if specimen else {}).get("vcf_sample_name") or ""),
-        moved=bool(((artifact.metadata_json or {}) if artifact is not None else {}).get("moved_from_grch37")))
+        build=variant.genome_build, moved=bool(((artifact.metadata_json or {}) if artifact is not None else {}).get("moved_from_grch37")))
     return {**found, "own_viewer": template is not None}

@@ -302,8 +302,12 @@ def order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         order = _order_from_fhir_bundle(bundle)
     except (AttributeError, TypeError, IndexError, KeyError) as exc:
         raise OrderRejected(f"The FHIR Bundle does not have the expected structure ({type(exc).__name__}: {exc})") from exc
-    if "\\u0000" in json.dumps(bundle):
+    text = json.dumps(bundle, ensure_ascii=False)
+    if "\\u0000" in text:
         raise OrderRejected("The bundle holds a character that cannot be stored (NUL)")
+    if any("\ud800" <= c <= "\udfff" for c in text):
+        # Stored, it would make the database refuse the list of all cases.
+        raise OrderRejected("The bundle holds half of a character (a broken emoji, for example); send it as complete UTF-8 text")
     patient, specimen = order["patient"], order["specimen"]
     texts = {"ServiceRequest.identifier": order["placer_order_number"], "ServiceRequest.code": order["test"]["code"],
              "ServiceRequest.code.system": order["test"]["system"], "ServiceRequest.code.display": order["test"]["text"],
