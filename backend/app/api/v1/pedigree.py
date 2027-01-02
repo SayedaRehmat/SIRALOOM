@@ -242,7 +242,7 @@ def add_member(case_id: UUID, body: MemberInput, db: Session=Depends(get_db), pr
         raise HTTPException(409,"Pedigree member identifier already exists")
     if body.is_proband and db.scalar(select(PedigreeMember).where(PedigreeMember.case_id==case_id,PedigreeMember.is_proband.is_(True))):
         raise HTTPException(409,"A case can have only one designated proband")
-    _one_mother_one_father(db, case_id, body)
+    _check_person(db, case_id, body)
     row=PedigreeMember(id=uuid4(),case_id=case_id,member_identifier=body.member_identifier.strip(),relationship_to_proband=body.relationship_to_proband,sex=body.sex,affected_status=body.affected_status,is_proband=body.is_proband,sampled=body.sampled,specimen_id=body.specimen_id,metadata_json=body.metadata)
     db.add(row)
     AuditService(db).record(event_type="PEDIGREE_MEMBER_ADDED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_MEMBER",subject_id=str(row.id),operation="CREATE",after_state=_member(row))
@@ -257,14 +257,28 @@ def add_member(case_id: UUID, body: MemberInput, db: Session=Depends(get_db), pr
     db.commit(); return _member(row)
 
 
-def _one_mother_one_father(db: Session, case_id: UUID, body: MemberInput, member_id: UUID | None = None) -> None:
-    """Two persons recorded as "Mother" made inheritance and de novo checks use the wrong one. The tree is about genes: one of each."""
-    role = str(body.relationship_to_proband or "").strip().upper()
-    if role in {"MOTHER", "FATHER"} and any(
-            m.id != member_id and str(m.relationship_to_proband or "").strip().upper() == role
-            for m in db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == case_id)).all()):
+def _check_person(db: Session, case_id: UUID, body: MemberInput, member_id: UUID | None = None) -> None:
+    """What cannot be right is refused here: inheritance, "new in the child" and the gene ranking rest on these entries."""
+    others = [m for m in db.scalars(select(PedigreeMember).where(PedigreeMember.case_id == case_id)).all() if m.id != member_id]
+    role, sex = str(body.relationship_to_proband or "").strip().upper(), str(body.sex or "").strip().upper()
+    # Two persons recorded as "Mother" made inheritance and de novo checks use the wrong one. The tree is about genes: one of each.
+    if role in {"MOTHER", "FATHER"} and any(str(m.relationship_to_proband or "").strip().upper() == role for m in others):
         raise HTTPException(409, f"This family already has a {role.lower()} of the patient. Record the genetic parent once and choose another "
                                  "relationship, such as Other, for this person.")
+    if (role, sex) in {("MOTHER", "MALE"), ("FATHER", "FEMALE")}:
+        raise HTTPException(409, "The relationship and the sex of this person do not fit: a mother is recorded as female and a father as male.")
+    if body.is_proband and role in {"MOTHER", "FATHER"} or not body.is_proband and role == "PROBAND":
+        raise HTTPException(409, "Only the patient of this case can be the proband, and the patient is not their own parent. Correct the relationship.")
+    if body.specimen_id is None:
+        return
+    # One sample read for two persons would show the same genotype for both, for example for mother and father.
+    linked = {m.id: m for m in others if m.specimen_id}
+    samples = {sp.id: str((sp.metadata_json or {}).get("vcf_sample_name") or "").strip() for sp in db.scalars(
+        select(Specimen).where(Specimen.id.in_({body.specimen_id, *(m.specimen_id for m in linked.values())}))).all()}
+    mine = samples.get(body.specimen_id)
+    for m in linked.values():
+        if m.specimen_id == body.specimen_id or (mine and samples.get(m.specimen_id) == mine):
+            raise HTTPException(409, f"This specimen, or its sample in the VCF, already belongs to {m.member_identifier}. Each person needs a sample of their own.")
 
 
 def _link_to_proband(db: Session, row: PedigreeMember, principal: Principal) -> None:
@@ -278,13 +292,28 @@ def _link_to_proband(db: Session, row: PedigreeMember, principal: Principal) -> 
         pairs = [] if proband is None else [(row, proband)] if role(row) in {"MOTHER", "FATHER"} else [(proband, row)] if role(row) in {"SON", "DAUGHTER"} else []
     if pairs:
         db.flush()
+    known = {(r.parent_member_id, r.child_member_id) for r in db.scalars(select(PedigreeRelationship).where(PedigreeRelationship.case_id == row.case_id)).all()}
     for parent, child in pairs:
+        if (parent.id, child.id) in known:
+            continue
         link = PedigreeRelationship(id=uuid4(), case_id=row.case_id, parent_member_id=parent.id, child_member_id=child.id, relationship_type="PARENT_CHILD",
                                     metadata_json={"from": "relationship_to_proband"})
         db.add(link)
         AuditService(db).record(event_type="PEDIGREE_RELATIONSHIP_ADDED", case_id=row.case_id, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
                                 subject_type="PEDIGREE_RELATIONSHIP", subject_id=str(link.id), operation="CREATE", after_state=_relationship(link),
                                 reason="Follows from the recorded relationship to the proband")
+
+def _redraw_lines(db: Session, row: PedigreeMember, principal: Principal) -> None:
+    """A mother who turns out to be an aunt kept her line as a parent, and the gene ranking read it. Lines drawn by hand stay."""
+    for link in db.scalars(select(PedigreeRelationship).where(PedigreeRelationship.case_id == row.case_id)).all():
+        if row.id in {link.parent_member_id, link.child_member_id} and (link.metadata_json or {}).get("from") == "relationship_to_proband":
+            AuditService(db).record(event_type="PEDIGREE_RELATIONSHIP_REMOVED", case_id=row.case_id, analysis_id=None, actor_type="HUMAN", actor_id=str(principal.user_id),
+                                    subject_type="PEDIGREE_RELATIONSHIP", subject_id=str(link.id), operation="DELETE", before_state=_relationship(link),
+                                    reason="The recorded relationship to the proband changed")
+            db.delete(link)
+    db.flush()
+    _link_to_proband(db, row, principal)
+
 
 def _editable_pedigree_case(db: Session, case_id: UUID, principal: Principal) -> Case:
     case=db.get(Case,case_id,with_for_update=True)
@@ -309,14 +338,18 @@ def update_member(case_id: UUID, member_id: UUID, body: MemberInput, db: Session
         raise HTTPException(409,"Pedigree member identifier already exists")
     if body.is_proband and db.scalar(select(PedigreeMember).where(*others,PedigreeMember.is_proband.is_(True))):
         raise HTTPException(409,"A case can have only one designated proband")
-    _one_mother_one_father(db, case_id, body, member_id)
+    _check_person(db, case_id, body, member_id)
     before=_member(row)
+    role=lambda value: str(value or "").strip().upper()
+    redraw=role(row.relationship_to_proband)!=role(body.relationship_to_proband) or row.is_proband!=body.is_proband
     if row.specimen_id!=body.specimen_id:
         # Genotypes read for the earlier specimen belong to another person's sample.
         db.execute(delete(SegregationObservation).where(SegregationObservation.pedigree_member_id==row.id,SegregationObservation.source==VCF_SOURCE))
     row.member_identifier=body.member_identifier.strip(); row.relationship_to_proband=body.relationship_to_proband
     row.sex=body.sex; row.affected_status=body.affected_status; row.is_proband=body.is_proband
     row.sampled=body.sampled or bool(body.specimen_id); row.specimen_id=body.specimen_id
+    if redraw:
+        _redraw_lines(db, row, principal)
     AuditService(db).record(event_type="PEDIGREE_MEMBER_UPDATED",case_id=case_id,analysis_id=None,actor_type="HUMAN",actor_id=str(principal.user_id),subject_type="PEDIGREE_MEMBER",subject_id=str(row.id),operation="UPDATE",before_state=before,after_state=_member(row))
     create_case_change_candidates(db,case=case,trigger_type="PEDIGREE_UPDATE",reason=f"Family member context for case {case.case_identifier} changed; completed analyses may require reanalysis.",metadata={"change_type":"MEMBER_UPDATED","member_id":str(row.id)})
     db.commit(); return _member(row)

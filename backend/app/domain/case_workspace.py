@@ -10,6 +10,8 @@ class CaseUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     language: Literal["en", "ar", "bilingual"] | None = None
     clinical_context: dict[str, Any] | None = None
+    before_context: dict[str, Any] | None = None
+    """What the page had read. When the case holds something else by now, the save would undo another person's work."""
 
 
 class SpecimenCreate(BaseModel):

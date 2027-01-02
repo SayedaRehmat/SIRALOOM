@@ -2321,6 +2321,34 @@
    "لم يُسجَّل الطبيب الطالب للفحص"
   ],
   [
+   "^Somebody else changed this case while you were working\\. Nothing of yours was saved\\. Load the page again$",
+   "غيّر شخص آخر هذه الحالة أثناء عملك. لم يُحفظ شيء مما أدخلته. أعد تحميل الصفحة"
+  ],
+  [
+   "^The date of birth is not possible\\. Write it as year-month-day$",
+   "تاريخ الميلاد غير ممكن. اكتبه بالصيغة سنة-شهر-يوم"
+  ],
+  [
+   "^onset_age is longer than a human life$",
+   "عمر بداية الأعراض أطول من عمر الإنسان"
+  ],
+  [
+   "^observed_at lies in the future$",
+   "تاريخ الملاحظة في المستقبل"
+  ],
+  [
+   "^The relationship and the sex of this person do not fit: a mother is recorded as female and a father as male\\.$",
+   "صلة القرابة وجنس هذا الشخص لا يتوافقان: تُسجَّل الأم أنثى والأب ذكرًا."
+  ],
+  [
+   "^Only the patient of this case can be the proband, and the patient is not their own parent\\. Correct the relationship\\.$",
+   "المريض في هذه الحالة وحده هو الحالة الدالة، ولا يكون والدًا لنفسه. صحّح صلة القرابة."
+  ],
+  [
+   "^This specimen, or its sample in the VCF, already belongs to (.+)\\. Each person needs a sample of their own\\.$",
+   "هذه العينة، أو اسمها في ملف VCF، تخص $1 بالفعل. يحتاج كل شخص إلى عينة خاصة به."
+  ],
+  [
    "^\"Not applicable\" needs a documented reason$",
    "اختيار «غير منطبق» يحتاج إلى سبب موثق"
   ],

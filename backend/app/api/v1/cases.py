@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 import hashlib
 import json
 from uuid import UUID, uuid4
@@ -184,6 +184,7 @@ def _existing_case_create_response(existing: Case, payload: CaseCreate, principa
 @router.post("", status_code=201)
 def create(payload: CaseCreate, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     require_role(principal, CASE_WRITE_ROLES)
+    _check_birth_date(payload.clinical_context)
     existing = db.scalar(select(Case).where(
         Case.organization_id == principal.organization_id, Case.case_identifier == payload.case_identifier,
     ))
@@ -239,6 +240,20 @@ def get_case(case_id: UUID, db: Session = Depends(get_db), principal: Principal 
     return _case_payload(db, case)
 
 
+def _check_birth_date(context: dict) -> None:
+    """It identifies the patient on the report."""
+    patient = context.get("patient")
+    value = patient.get("date_of_birth") if isinstance(patient, dict) else None
+    if value in (None, ""):
+        return
+    try:
+        born = date.fromisoformat(str(value))
+    except ValueError:
+        born = None
+    if born is None or not date(1900, 1, 1) <= born <= date.today() + timedelta(days=1):
+        raise HTTPException(status_code=422, detail="The date of birth is not possible. Write it as year-month-day")
+
+
 IDENTITY_CONTEXT_KEYS = frozenset({"patient", "order"})
 
 
@@ -257,7 +272,10 @@ def update_case(case_id: UUID, payload: CaseUpdate, db: Session = Depends(get_db
     # clinical question, so editing them does not propose reanalysis of completed analyses.
     def _interpretive(context):
         return {k: v for k, v in (context or {}).items() if k not in IDENTITY_CONTEXT_KEYS}
+    if payload.before_context is not None and payload.before_context != (case.clinical_context or {}):
+        raise HTTPException(status_code=409, detail="Somebody else changed this case while you were working. Nothing of yours was saved. Load the page again")
     if payload.clinical_context is not None:
+        _check_birth_date(payload.clinical_context)
         payload.clinical_context = keep_lims_order(payload.clinical_context, case.clinical_context)
     clinical_context_changed = payload.clinical_context is not None and _interpretive(payload.clinical_context) != _interpretive(case.clinical_context)
     if payload.language is not None:

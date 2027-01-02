@@ -56,6 +56,7 @@ def active_prioritisation_resource(db: Session, organization_id: UUID, genome_bu
 
 
 STALE_RUN_HOURS = 2
+MAX_RESTARTS = 3
 
 
 def request_run(db: Session, *, analysis: Analysis, organization_id: UUID, user_id: UUID) -> PhenotypePrioritisationRun:
@@ -91,7 +92,7 @@ def request_run(db: Session, *, analysis: Analysis, organization_id: UUID, user_
     return run
 
 
-def execute_run(db: Session, run_id: UUID) -> PhenotypePrioritisationRun:
+def execute_run(db: Session, run_id: UUID, *, take_over: bool = False) -> PhenotypePrioritisationRun:
     """Worker-side execution. Results are Exomiser's own gene scores, stored verbatim."""
     import tempfile
     from pathlib import Path
@@ -103,8 +104,17 @@ def execute_run(db: Session, run_id: UUID) -> PhenotypePrioritisationRun:
     from backend.app.workflows.variant import _materialize_artifact_for_worker
 
     run = db.get(PhenotypePrioritisationRun, run_id)
-    if run is None or run.status not in {"QUEUED", "FAILED"}:
+    interrupted = take_over and run is not None and run.status == "RUNNING"     # the caller holds the lock of this run
+    if run is None or not (interrupted or run.status in {"QUEUED", "FAILED"}):
         return run
+    if interrupted:
+        restarts = int((run.provenance or {}).get("restarts") or 0)
+        if restarts >= MAX_RESTARTS:
+            run.status, run.completed_at = "FAILED", datetime.now(timezone.utc)
+            run.error = f"The worker stopped {restarts + 1} times while it ranked the genes. Look at its memory, then start it again."
+            db.commit()
+            return run
+        run.provenance = {**(run.provenance or {}), "restarts": restarts + 1}
     run.status = "RUNNING"
     db.commit()
     temporary = []

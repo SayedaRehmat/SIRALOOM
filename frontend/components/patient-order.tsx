@@ -33,7 +33,7 @@ export default function PatientOrder({ caseId, apiFetch }: { caseId: string; api
     const clean = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, (v ?? "").trim()]).filter(([, v]) => v));
     try {
       const next = { ...context, patient: clean(patient), order: clean(order) };
-      const data = await apiFetch(`/cases/${caseId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clinical_context: next }) });
+      const data = await apiFetch(`/cases/${caseId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clinical_context: next, before_context: context }) });
       setContext(data?.clinical_context ?? next); setMessage(t("patient.saved"));
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); } finally { setSaving(false); }
   };

@@ -614,7 +614,7 @@ def test_a_mother_or_father_is_linked_to_the_proband_without_a_second_step(monke
 
     def links(new, *others):
         added = []
-        db = SimpleNamespace(scalars=lambda _q: SimpleNamespace(all=lambda: [*others, new]), flush=lambda: None, add=added.append)
+        db = SimpleNamespace(scalars=lambda q: SimpleNamespace(all=lambda: [] if "pedigree_relationships" in str(q) else [*others, new]), flush=lambda: None, add=added.append)
         pedigree._link_to_proband(db, new, SimpleNamespace(user_id=uuid4()))
         return [(r.parent_member_id, r.child_member_id) for r in added]
 
