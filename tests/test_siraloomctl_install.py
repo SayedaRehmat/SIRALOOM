@@ -322,6 +322,17 @@ def test_an_answer_that_cannot_work_is_refused_before_anything_is_written(tmp_pa
     assert words in result.stderr and name in result.stderr
 
 
+def test_an_installation_started_by_a_service_has_no_home_folder(tmp_path):
+    """N508: started without HOME (a service, cloud-init, a management tool), the installer stopped with "unbound variable"."""
+    package = Path(_install(tmp_path, tmp_path / "first")[1]).parent
+    (package / ".env").unlink()
+    env = {"PATH": f"{tmp_path}/bin:/usr/bin:/bin", "INSTALL_DATA_DIR": str(tmp_path / "data"), "INSTALL_SITE_ADDRESS": "lab.example",
+           "INSTALL_ACCEPT_LICENSE": "yes", "SIRALOOM_NONINTERACTIVE": "1"}
+    result = subprocess.run([shutil.which("bash"), str(package / "siraloomctl"), "install"], cwd=package, env=env, stdin=subprocess.DEVNULL,
+                            capture_output=True, text=True, timeout=30)
+    assert "unbound" not in result.stderr and (package / ".env").exists(), result.stderr
+
+
 def test_an_address_copied_from_the_browser_is_used_as_a_name(tmp_path):
     _, env_file = _install(tmp_path, tmp_path / "data", "https://Lab.Example/", INSTALL_AUTH_PROVIDER="OIDC",
                            INSTALL_OIDC_ISSUER="https://sso.example/realms/x")

@@ -144,7 +144,7 @@ ask_right() {
   die "Nothing was installed."
 }
 right_folder() {
-  local d="${1/#\~/$HOME}"; d="${d%/}"
+  local d="${1/#\~/${HOME:-/root}}"; d="${d%/}"   # a start by a service or a tool has no HOME
   [[ "$d" =~ ^(/[A-Za-z0-9._+@-]+)+$ ]] || { echo "'$1' cannot be the data directory. Write the whole path from /, without spaces, for example /srv/siraloom."; return 1; }
   echo "$d"
 }
