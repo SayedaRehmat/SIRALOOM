@@ -84,8 +84,12 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | The same with Apptainer | code read; done by hand with real Apptainer and the same stand-ins, also a worker at another address and killed services | fault N448 corrected | checked in detail |
 | Kubernetes chart | every line read; installed, upgraded, removed and installed again at a real Kubernetes API server, which starts no containers; eleven kinds of settings | faults N449 to N451 corrected. GitHub starts the real package on a small cluster at every release | checked in detail |
 | The program that runs the steps of an analysis (workflow) | code read completely; nine difficult files, among them no variant carried, only large changes, a wrong reference base, unknown genotypes; the gnomAD index removed before and during an analysis | the wrong file and the missing index were refused; faults N446 and N447 corrected | checked in detail |
+| Background jobs (queue, restarts, retries) | read completely; the worker killed during the check of an upload, and a gene ranking left behind | faults N457 and N458 corrected: both go on one to two minutes after the start | checked in detail |
+| Entries: case, patient, specimen, family, findings, follow-up | read completely; families and findings with known, difficult and wrong entries, two persons who save at the same time | faults N459 to N462 corrected | checked in detail |
+| Reanalysis inbox, gene panels, access to cases, work list, emails, monitoring, command line, registration of data sources | read completely; 600 wrong requests; turnaround times with a known answer | faults N463 and N464 corrected | checked in detail |
+| Server code that was not read in this round | automatic tests only | being read next | not checked |
 
-How much was read: about 1.9 million of the 4.3 million characters of the server code, chosen by what decides a patient's result first.
+How much was read: about 2.4 million of the 4.4 million characters of the server code, chosen by what decides a patient's result first.
 
 ## What this does not prove
 
