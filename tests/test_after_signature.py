@@ -46,6 +46,7 @@ def test_what_is_refused(states, decision, revised):
             assert refused.value.status_code == 409 and refused.value.detail == expected
 
 
+@pytest.mark.needs_source      # it reads the text of the functions, which the compiled program does not have
 def test_every_address_that_changes_an_analysis_looks_at_the_signature():
     from tests.test_api_never_blocks import _routes
 
