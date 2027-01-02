@@ -308,3 +308,7 @@ html[lang="ar"] .siraloom-workspace .section-kicker, html[lang="ar"] .siraloom-w
 .siraloom-workspace .case-bar ~ * .review-header, .siraloom-workspace .case-bar + .review-page > .review-header { display: none; }
 .siraloom-workspace label.inline { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .siraloom-workspace label.inline input[type=checkbox] { width: 16px; height: 16px; min-height: 0; margin: 0; flex: none; }
+
+/* On a phone the rules of a test keep their width and the table is moved sideways. */
+.assay-rules { overflow-x: auto; }
+@media (max-width: 760px) { .assay-rules .sl-table { min-width: 640px; } }

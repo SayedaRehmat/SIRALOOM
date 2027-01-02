@@ -6,6 +6,7 @@ import { useSessionSecurity } from "./signing-password";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
+import { showActiveTab } from "../lib/show-active-tab";
 import { currentSessionUser, signOutSession, subscribeSession, type SessionUser } from "../lib/auth-client";
 import { useLanguage } from "../lib/i18n";
 import { LAB_OPERATIONS_ROLES, useMyRole } from "../lib/my-role";
@@ -103,6 +104,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (security?.second_factor_setup_required && window.location.pathname !== "/app/account") window.location.assign("/app/account");
   }, [security]);
+
+  useEffect(() => { showActiveTab(".app-nav-links"); }, [pathname, backendSession]);
 
   // After an outage the page comes back by itself; nobody has to press the button.
   useEffect(() => {

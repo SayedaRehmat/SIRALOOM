@@ -4,6 +4,7 @@ import { ERASE_ROLES } from "../lib/my-role";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { showActiveTab } from "../lib/show-active-tab";
 import { useLive } from "../lib/live";
 import { setAnalysisFinished } from "../lib/analysis-state";
 import { uiLocale } from "../lib/locale";
@@ -131,6 +132,7 @@ export function CaseBar() {
     } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
   };
   const onCaseRoute = CASE_ROUTES.some((r) => pathname.startsWith(r)) || (caseId && pathname === `/app/cases/${caseId}`);
+  useEffect(() => { showActiveTab("nav.case-tabs"); }, [pathname, caseId]);
   if (!onCaseRoute || !caseId) return null;
   const tabs: Array<[string, TranslationKey]> = [
     [`/app/cases/${caseId}`, "caseTabs.overview"],

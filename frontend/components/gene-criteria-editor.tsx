@@ -56,7 +56,7 @@ export function GeneList({ approved, pending, canEdit, onRemove }: { approved: G
       <summary>{pending.length ? t("policies.listWaiting") : t("policies.listApproved")} · {rows.length}</summary>
       {rows.length > 10 && <input aria-label={t("policies.findGene")} placeholder={t("policies.findGene")} value={find} onChange={e => setFind(e.target.value)} />}
       <table className="sl-table"><tbody>{shown.map(r => <tr key={r.gene}>
-        <td><strong>{r.gene}</strong></td><td>{(r.criteria ?? []).join(", ")}{r.criteria?.includes("BS2") ? ` · ${r.inheritance} ≥ ${r.minimum_observations}` : ""}{(r.pm1_regions ?? []).map(g => ` · ${g.start}–${g.end} ${g.label}`).join("")}</td>
+        <td><strong>{r.gene}</strong></td><td>{(r.criteria ?? []).join(", ")}{r.criteria?.includes("BS2") ? ` · \u2066${r.inheritance} ≥ ${r.minimum_observations}\u2069` : ""}{(r.pm1_regions ?? []).map(g => ` · ${g.start}–${g.end} ${g.label}`).join("")}</td>
         <td><small>{r.basis}</small></td><td><a href={r.reference} target="_blank" rel="noreferrer">{t("policies.lofReference")}</a></td>
         {canEdit && <td>{rows.length > 1 && <button type="button" className="text-button" onClick={() => onRemove(r.gene)}>{t("policies.remove")}</button>}</td>}
       </tr>)}</tbody></table>
