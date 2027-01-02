@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, defer
 
 from backend.app.auth.authorization import READ_ROLES, require_role, scientific_governance_roles
@@ -308,7 +308,8 @@ def _approve(db: Session, row: ClinGenSpecification, *, principal: Principal, re
     for other in db.scalars(select(ClinGenSpecification).where(
         ClinGenSpecification.specification_id == row.specification_id,
         ClinGenSpecification.id != row.id,
-        ClinGenSpecification.validated_for_automation.is_(True),
+        or_(ClinGenSpecification.validated_for_automation.is_(True),
+            ClinGenSpecification.validation_status == "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"),
     )).all():
         other.validated_for_automation = False
         other.validation_status = "SUPERSEDED"
@@ -580,6 +581,7 @@ def accept_cutoff_proposals(
     """
     from backend.app.acmg.criterion_configuration import CriterionConfigurationError, configure_criterion
     from backend.app.acmg.cutoff_proposals import propose_for_criterion
+    from backend.app.domain.settings_consistency import cutoff_order_problems
 
     require_role(principal, scientific_governance_roles())
     results, touched = [], {}
@@ -610,6 +612,10 @@ def accept_cutoff_proposals(
         except CriterionConfigurationError as exc:
             results.append({"specification_id": str(row.id), "criterion": criterion, "status": "REJECTED", "detail": str(exc)})
             continue
+        problems = cutoff_order_problems(updated)
+        if problems:
+            results.append({"specification_id": str(row.id), "criterion": criterion, "status": "REJECTED", "detail": " ".join(problems)})
+            continue
         touched.setdefault(row.id, (row, row.validation_status))
         row.criteria = updated
         row.validated_for_automation = False
@@ -621,35 +627,27 @@ def accept_cutoff_proposals(
             after_state={"configuration": record, "option_index": item.option_index}, reason=payload.reason)
         results.append({"specification_id": str(row.id), "criterion": criterion, "status": "CONFIGURED",
                         "parameters": record["parameters"]})
-    from backend.app.acmg.rule_change import criteria_digest, flag_cases_for_rule_change, last_approved_digest
-
     reapproved, flagged = [], 0
     for row, previous_status in touched.values():
         if payload.reapprove and previous_status in {"APPROVED_FOR_AUTOMATION", "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"}:
+            newer = db.scalar(select(ClinGenSpecification.version).where(
+                ClinGenSpecification.specification_id == row.specification_id, ClinGenSpecification.id != row.id,
+                ClinGenSpecification.validated_for_automation.is_(True)).limit(1))
+            if newer:   # two approved versions would leave every variant of the gene without a rule set
+                results.append({"specification_id": str(row.id), "status": "REAPPROVAL_REFUSED",
+                                "detail": f"Version {newer} of this rule set is approved already"})
+                continue
             try:
-                metadata = validate_snapshot_for_automation(row, approved_by=str(principal.user_id), reason=payload.reason,
-                                                            validation_reference=payload.validation_reference)
+                flagged += _approve(db, row, principal=principal, reason=payload.reason, validation_reference=payload.validation_reference)
             except ValueError as exc:
                 results.append({"specification_id": str(row.id), "status": "REAPPROVAL_REFUSED", "detail": str(exc)})
                 continue
-            previous_digest = last_approved_digest(db, row)
-            row.validated_for_automation = True
-            row.validation_status = "APPROVED_FOR_AUTOMATION"
-            row.validated_by = str(principal.user_id)
-            row.validation_reason = payload.reason
-            row.validation_reference = payload.validation_reference
-            row.validated_at = datetime.now(timezone.utc)
-            AuditService(db).record(event_type="CLINGEN_SPECIFICATION_VALIDATED", case_id=None, analysis_id=None,
-                                    actor_type="HUMAN", actor_id=str(principal.user_id), subject_type="CLINGEN_SPECIFICATION",
-                                    subject_id=str(row.id), operation="VALIDATE",
-                                    before_state={"validation_status": "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"},
-                                    after_state={"validation_status": row.validation_status,
-                                                 "criteria_digest": criteria_digest(row.criteria), **metadata},
-                                    reason=payload.reason)
-            flagged += flag_cases_for_rule_change(db, row, previous_status="CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED",
-                                                  previous_digest=previous_digest)
             reapproved.append(str(row.id))
         db.add(row)
     db.commit()
+    if reapproved:
+        from backend.app.application.data_source_setup import put_rules_in_use
+
+        put_rules_in_use(db, principal=principal, reason=payload.reason)
     return {"results": results, "reapproved": reapproved, "cases_flagged_for_reanalysis": flagged,
             "configured": sum(1 for r in results if r["status"] == "CONFIGURED")}

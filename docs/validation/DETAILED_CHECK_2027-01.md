@@ -44,7 +44,7 @@ older tests say; there is nothing in between. Practice data: chromosome 20 and p
 | PS2, PM6, PM3 | ClinGen's two documents, every cell of the tables | tables equal; the rule for one tested parent was missing (N438), corrected | checked in detail |
 | PP2, BP1, BS2 | code read | count only for genes that the laboratory has put on its list | not checked: the lists are the laboratory's |
 | Splicing score (PP3, BP4) | code read | the licensed scores are not on this computer | not checked |
-| Frequency limits of the expert panels | the text of all 130 rule sets, read one by one | every limit that SIRALOOM proposes stands in the text; "less than or equal" was read as "less than"; the condition "no homozygotes" of eleven sets was not looked at (N430). Both corrected. For seven sets of heart genes the list of choices also holds numbers that are no limit; the director chooses | checked in detail |
+| Frequency limits of the expert panels | the text of all 130 rule sets, read one by one | every limit that SIRALOOM proposes stands in the text; "less than or equal" was read as "less than"; the condition "no homozygotes" of eleven sets was not looked at (N430). Both corrected. The first reading accepted wrong numbers in the list of choices; the second found them: the upper end of a range for 25 sets, the share of patients for seven, and a rule for 14 genes that needs a value gnomAD does not give (N479, N480). All corrected, every changed proposal read again | checked in detail |
 | How the expert panels combine criteria | the registry's own table and 6,887 published variants | fault N431 corrected: 6,744 equal to the panel's class, 6,658 before; 38 sets with their own points or document are left to the reviewer, and two sets for one gene too | checked in detail |
 | Import of the rule sets, Evidence Repository | all 130 documents; the real download and the real service of ClinGen | faults N432 and N435 corrected | checked in detail |
 
@@ -98,10 +98,23 @@ PP2: the line that suggests it uses a gnomAD Z score of 2.0, which is SIRALOOM's
 | What can change after the signature | code of all 27 addresses that change a decision or the quality of an analysis, watched by an automatic test; eight of them tried on signed and replaced reports in the practice laboratory | fault N475 corrected | checked in detail |
 | Addresses without a sign-in | all 221 called on the running practice laboratory | no gap; the automatic test for this was blind and is corrected (N476) | checked in detail |
 | ClinVar's words as evidence | code read; eleven wordings with a known meaning | fault N477 corrected | checked in detail |
-| Server code that was not read in this round | automatic tests only | being read next | not checked |
+| Approving rule sets and cut-offs | code read; an older and a newer version, limits that contradict each other | fault N481 corrected | checked in detail |
+| Upload of large files in pieces | code read; 72 MB sent, the same piece twice at the same moment | fault N483 corrected | checked in detail |
+| Orders refused more than once | code read; an unknown test, then another patient's order number | fault N482 corrected | checked in detail |
+| Accounts, invitations, changes of role | code read; a colleague removed and invited again with a second sign-in step, in the browser | fault N484 corrected | checked in detail |
+| Name check of a reported variant | code read; 3,000 stored names of genes without a protein, a wrong base, a missing version | fault N485 corrected. A complete report for such a gene was not made: the practice data hold chromosome 20 only | checked in detail |
+| Findings read from a note | code read; eleven sentences with a known meaning | fault N486 corrected. Free text has more forms than these; a person accepts every finding | checked in detail |
+| Coverage file | code read; ten ways to name a region | fault N487 corrected | checked in detail |
+| The laboratory's own history of a variant | code read; a canceled analysis | fault N488 corrected | checked in detail |
+| History package for an auditor | code read; the package of one signed case | 10 of 10 files equal to their fingerprints, all 363 events there | checked in detail |
+| System page | code read; the practice laboratory with a wrong cut-off and a busy server | the wrong cut-off was named | checked in detail |
+| Tables of the database | definitions read | no example belongs to it; the steps above use them | not checked |
+| Other automatic tests that check nothing | every test that searches files or addresses | the two found before (N476) were the only ones | checked in detail |
+| Code of the pages in the browser | the pages were used and looked at (above); their code was not read as a whole | being read next | not checked |
 
-How much was read: about 87 % of the lines of the server code, counted by a program from what was shown during this check (3.6 of
-4.2 million characters). The other 13 % were read earlier in the project, but not again in this check, so they stay "not checked".
+How much was read: 99.6 % of the characters of the server code, counted by a program from what was shown during this check. The rest are mostly
+long Arabic sentences cut at the edge of the screen. Reading finds many faults, not all: the wrong cut-offs (N479, N480) stood in code that had
+been read before.
 
 ## What this does not prove
 

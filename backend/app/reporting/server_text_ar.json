@@ -305,6 +305,82 @@
    "سجّل gnomAD وأهّله وفعّله."
   ],
   [
+   "^Report generation is blocked: the variant nomenclature \\(HGVS\\) does not agree with the called variant\\. (.*)$",
+   "لا يمكن إعداد التقرير: تسمية المتغير (HGVS) لا تتفق مع المتغير المكتشف. {1}"
+  ],
+  [
+   "^Sign-out is blocked: the variant nomenclature \\(HGVS\\) does not agree with the called variant\\. (.*)$",
+   "لا يمكن التوقيع: تسمية المتغير (HGVS) لا تتفق مع المتغير المكتشف. {1}"
+  ],
+  [
+   "^([A-Z0-9-]+: )?No c\\. description: a coding or splice variant must be reported with HGVS on its transcript\\.$",
+   "$1لا يوجد وصف c.: يجب ذكر المتغير المشفر أو متغير التضفير بتسمية HGVS على نسخته."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+): the transcript accession must carry its version \\(e\\.g\\. NM_000546\\.6:c\\.\\)\\.$",
+   "$1$2: يجب أن يحمل رقم النسخة إصداره (مثل NM_000546.6:c.)."
+  ],
+  [
+   "^([A-Z0-9-]+: )?The c\\. description is on (\\S+) but the report names transcript (\\S+)\\.$",
+   "$1وصف c. على النسخة $2 لكن التقرير يذكر النسخة $3."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+) does not describe the called alleles (\\S+) on either strand\\.$",
+   "$1لا يصف $2 الأليلات المكتشفة $3 على أي من الشريطين."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+) does not match the called alleles (\\S+) on the transcript's (?:minus|plus) strand \\(expected (\\S+)\\)\\.$",
+   "$1لا يتفق $2 مع الأليلات المكتشفة $3 على شريط النسخة (المتوقع $4)."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+): a single-base substitution must be written as a substitution \\(X>Y\\)\\.$",
+   "$1$2: يجب كتابة استبدال قاعدة واحدة بصيغة الاستبدال (X>Y)."
+  ],
+  [
+   "^([A-Z0-9-]+: )?No p\\. description for a protein-coding consequence\\.$",
+   "$1لا يوجد وصف p. لتأثير مشفر للبروتين."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+): a missense variant must change the amino acid\\.$",
+   "$1$2: يجب أن يغيّر المتغير المغلط الحمض الأميني."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+): a synonymous variant must be written p\\.\\(\\.\\.\\.=\\)\\.$",
+   "$1$2: يجب كتابة المتغير المرادف بصيغة p.(...=)."
+  ],
+  [
+   "^Most regions are not named by a gene \\(for example (.+?)\\)\\. Use a capture BED with the gene name in the fourth column, for example BRCA1_exon2\\.$",
+   "معظم المناطق لا تحمل اسم جين (مثل $1). استخدم ملف BED يحتوي اسم الجين في العمود الرابع، مثل BRCA1_exon2."
+  ],
+  [
+   "^Not a mosdepth thresholds file: the first line must be the '#chrom start end region …' header\\.$",
+   "هذا ليس ملف mosdepth thresholds: يجب أن يكون السطر الأول '#chrom start end region …'."
+  ],
+  [
+   "^The file has no (\\d+)X column \\(it has (.+?)\\); run mosdepth with --thresholds including the laboratory's minimum depth\\.$",
+   "لا يحتوي الملف على عمود $1X (يحتوي على $2)؛ شغّل mosdepth مع --thresholds يتضمن أدنى عمق للمختبر."
+  ],
+  [
+   "^Line (\\d+): the region has no name; the capture BED must name each region by gene\\.$",
+   "السطر $1: المنطقة بلا اسم؛ يجب أن يسمّي ملف BED كل منطقة باسم الجين."
+  ],
+  [
+   "^The panel compares the upper end of the 95% confidence interval for PM2\\. gnomAD gives the lower end, so the configured cut-off is met too often\\.$",
+   "تقارن اللجنة الحد الأعلى لمجال الثقة 95% في PM2. ويعطي gnomAD الحد الأدنى، لذلك يتحقق الحد المضبوط أكثر مما ينبغي."
+  ],
+  [
+   "^Check PM2 yourself for the variants of these genes\\.$",
+   "تحقق بنفسك من PM2 لمتغيرات هذه الجينات."
+  ],
+  [
+   "^The panel compares the upper end of the 95% confidence interval\\. gnomAD gives the lower end, so the reviewer applies this rule\\.$",
+   "تقارن اللجنة الحد الأعلى لمجال الثقة 95%. ويعطي gnomAD الحد الأدنى، لذلك يطبق المراجع هذه القاعدة."
+  ],
+  [
+   "^Version (\\S+) of this rule set is approved already$",
+   "الإصدار $1 من مجموعة القواعد هذه معتمد من قبل"
+  ],
+  [
    "^BS1 \\((.+?)\\) is not below BA1 \\((.+?)\\): every BA1 variant would also be counted for BS1\\.$",
    "قيمة BS1 ($1) ليست أقل من BA1 ($2): سيُحتسب كل متغير يستوفي BA1 ضمن BS1 أيضًا."
   ],

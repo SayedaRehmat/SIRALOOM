@@ -84,6 +84,14 @@ def _existing_message(db: Session, organization_id: UUID, direction: str, contro
         IntegrationMessage.control_id == control_id))
 
 
+def _forget_refusal(db: Session, organization_id: UUID, control_id: str) -> None:
+    """After a rollback the earlier refusal of this message is back; the new one takes its place."""
+    earlier = _existing_message(db, organization_id, "INBOUND", control_id)
+    if earlier is not None and earlier.status == "REJECTED":
+        db.delete(earlier)
+        db.flush()
+
+
 def case_priority_of_order(value: str | None) -> str | None:
     """URGENT/ROUTINE for an HL7 (S, A, R, T...) or FHIR (stat, asap, urgent, routine) priority; None when not given."""
     code = str(value or "").strip().upper()
@@ -268,6 +276,7 @@ def _receive_hl7_order(db: Session, *, credential, text: str) -> tuple[str, str]
                                           text=_accepted_text(order, case)), "AA"
     except (hl7v2.HL7ParseError, OrderRejected) as exc:
         db.rollback()
+        _forget_refusal(db, credential.organization_id, message.control_id)
         row.status, row.error = "REJECTED", str(exc)
         ack, code = hl7v2.acknowledgement(message, code="AE", text=str(exc), control_id=ack_id), "AE"
     row.response = ack
@@ -449,6 +458,7 @@ def _receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> t
         result, status = outcome("information", _accepted_text(order, case)), 201
     except OrderRejected as exc:
         db.rollback()
+        _forget_refusal(db, credential.organization_id, control_id)
         row.status, row.error = "REJECTED", str(exc)
         result, status = outcome("error", str(exc)), 422
     row.response = json.dumps(result)

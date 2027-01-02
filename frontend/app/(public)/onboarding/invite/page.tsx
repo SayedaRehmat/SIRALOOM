@@ -10,7 +10,7 @@ import { firebaseAuth, firebaseConfigured } from "../../../../lib/firebase";
 import { useLanguage } from "../../../../lib/i18n";
 import { attemptSignOut } from "../../../../lib/signout.mjs";
 import { API_BASE } from "../../../../lib/api-base";
-import { getAccessToken, identityProvider, localAcceptInvitation, oidcSignIn, type IdentityProvider } from "../../../../lib/auth-client";
+import { getAccessToken, identityProvider, localAcceptInvitation, oidcSignIn, SecondStepNeeded, type IdentityProvider } from "../../../../lib/auth-client";
 
 export default function InvitationAcceptancePage() {
   const [provider, setProvider] = useState<IdentityProvider | null>(null);
@@ -66,6 +66,8 @@ function LocalInvitationAcceptance() {
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
+  const [askCode, setAskCode] = useState(false);   // a colleague who comes back and has a second step
+  const [code, setCode] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -76,11 +78,14 @@ function LocalInvitationAcceptance() {
     if (!token) { setMessage(t("invite.tokenMissing")); return; }
     setBusy(true); setMessage("");
     try {
-      await localAcceptInvitation({ token, email: email.trim(), password, display_name: displayName.trim() || undefined, accepted_terms: accepted ? TERMS_VERSION : undefined });
+      await localAcceptInvitation({ token, email: email.trim(), password, display_name: displayName.trim() || undefined, code: code.trim() || undefined, accepted_terms: accepted ? TERMS_VERSION : undefined });
       window.localStorage.removeItem("siraloom.case_id");
       window.localStorage.removeItem("siraloom.analysis_id");
       window.location.assign("/app/dashboard");
-    } catch (error) { setMessage(error instanceof Error ? error.message : t("invite.acceptFailed")); }
+    } catch (error) {
+      if (error instanceof SecondStepNeeded) { setAskCode(true); setCode(""); }
+      setMessage(error instanceof Error ? error.message : t("invite.acceptFailed"));
+    }
     finally { setBusy(false); }
   }
 
@@ -92,6 +97,8 @@ function LocalInvitationAcceptance() {
       <label>{t("setup.displayName")}<input value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>
       <label>{t("auth.password")}<input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required minLength={12} /></label>
       <p className="muted">{t("setup.passwordPolicy").replace("{n}", "12")}</p>
+      {askCode && <label>{t("account.code")}<input autoComplete="one-time-code" autoFocus value={code} onChange={e => setCode(e.target.value)} required />
+        <small>{t("account.codeOrRecovery")}</small></label>}
       <LicenseConsent accepted={accepted} onChange={setAccepted} />
       <button className="button" disabled={busy || !token || !accepted}>{busy ? t("invite.accepting") : t("invite.accept")}</button>
       {message && <p className="form-message" role="status">{message}</p>}

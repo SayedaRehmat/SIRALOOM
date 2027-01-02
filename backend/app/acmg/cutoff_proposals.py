@@ -11,8 +11,8 @@ Each proposal has a status:
 * ``CHOOSE`` – several different frequencies (commonly separate dominant and recessive cut-offs); the director
   picks one (the candidates and their sentences are listed).
 * ``NOT_A_FREQUENCY`` – the panel states the rule as allele counts or absence ("<6 total alleles",
-  "absent (1 allele allowed)"); SIRALOOM's evaluator works on frequencies, so the criterion stays with the
-  reviewer.
+  "absent (1 allele allowed)"), or compares the upper end of the 95% confidence interval, which gnomAD does not
+  give; SIRALOOM's evaluator works on the published frequencies, so the criterion stays with the reviewer.
 * ``ALREADY_CONFIGURED`` – the laboratory has a configuration; nothing proposed.
 
 A minimum allele number the text does not state is proposed as a laboratory-policy value (default 2,000 alleles,
@@ -40,6 +40,13 @@ _COMPARATOR = re.compile(
     r"(≥|≤|>|<|>=|<=|greater than|less than|lower than|higher than|above|below|exceed|at least|at most|"
     r"cut-?off|threshold|frequency of|frequency is|frequency \(|maf of|faf of|af of|up to|range|between|-\s*$|to\s*$|\(\s*$)")
 MAX_PLAUSIBLE_CUTOFF = 0.2  # no panel's PM2/BA1/BS1 threshold exceeds 20%; larger decimals are other quantities
+_VERSION = re.compile(r"\bv(?:ersion)?\.?\s*\d+(?:\.\d+)+|\b\d+\.\d+\.\d+\b", re.I)   # "gnomAD v.2.1.1" is not a frequency of 0.1
+_OTHER_QUANTITY = re.compile(r"(heterogeneity|penetrance|prevalence)\b[^.]{0,12}$")
+_DERIVATION = re.compile(r"\b(?:was|were) derived\b|\bincreased (?:this|the) cut-?off\b", re.I)
+UPPER_BOUND = re.compile(r"\bupper (?:bound|limit|end) of (?:the )?95\s*% (?:CI|confidence)", re.I)
+UPPER_BOUND_NOTE = ("The panel compares the upper end of the 95% confidence interval. gnomAD gives the lower end, "
+                    "so the reviewer applies this rule.")
+_INHERITANCE = re.compile(r"\b(AD|AR|XL|autosomal dominant|autosomal recessive|x-linked|dominant|recessive)\b", re.I)
 _SENTENCE = re.compile(r"(?<=[.;])\s+|\n+")
 
 
@@ -54,7 +61,7 @@ def _sentences(text: str) -> list[str]:
 def _frequencies(sentence: str) -> list[float]:
     """Allele frequencies written in a sentence (decimals below 1, percentages), excluding allele counts."""
     values: list[float] = []
-    sentence = plain_exponents(sentence)
+    sentence = _VERSION.sub(lambda m: " " * len(m.group(0)), plain_exponents(sentence))
     for match in re.finditer(r"(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(?:[x×]\s*10\s*\^?\s*[-−–]?\d+|[eE][-−–]?\d+)?\s*(%)?", sentence):
         token = match.group(0)
         tail = sentence[match.end():match.end() + 25]
@@ -68,6 +75,8 @@ def _frequencies(sentence: str) -> list[float]:
         if not is_percent and _COUNT_WORDS.match(tail.strip()):
             continue
         before = sentence[max(0, match.start() - 45):match.start()].casefold()
+        if _OTHER_QUANTITY.search(before) or re.match(r"\s*in cases\b", tail):
+            continue  # how common a cause is among patients, not among the population
         if not _COMPARATOR.search(before):
             continue  # a number without a threshold wording (confidence level, penetrance, prevalence)
         if 0 < value <= MAX_PLAUSIBLE_CUTOFF:
@@ -118,8 +127,13 @@ def propose_for_criterion(criterion: str, entry: dict[str, Any]) -> dict[str, An
     for clean_text, raw_text in zip(texts[:1], raw_texts[:1]):
         for raw_sentence in _sentences(raw_text):
             sentence = _clean(raw_sentence)
-            for value in _frequencies(sentence):
+            values = _frequencies(sentence)
+            if criterion == "BS1" and len(values) > 1 and not _INHERITANCE.search(sentence):
+                values = [min(values)]   # "between 0.0008 and 0.008": BS1 begins at the lower end, the upper end is BA1
+            for value in values:
                 candidates.append({"value": value, "quote": raw_sentence.strip(), "sentence": sentence})
+    # "The threshold was derived by decreasing the BA1 cut-off (0.00316)": the number of another rule.
+    candidates = [c for c in candidates if not _DERIVATION.search(c["sentence"])] or candidates
     distinct = []
     for c in candidates:
         if not any(math.isclose(c["value"], d["value"], rel_tol=1e-6) for d in distinct):
@@ -127,6 +141,9 @@ def propose_for_criterion(criterion: str, entry: dict[str, Any]) -> dict[str, An
     if not distinct:
         return {"criterion": criterion, "status": "NOT_A_FREQUENCY", "text": texts[:1],
                 "note": "The panel states this rule as allele counts or absence; the reviewer applies it."}
+    if criterion == "PM2" and UPPER_BOUND.search(texts[0]):
+        # gnomAD gives the lower end of that interval (the filtering frequency). Compared with it, PM2 would be met too often.
+        return {"criterion": criterion, "status": "NOT_A_FREQUENCY", "text": texts[:1], "note": UPPER_BOUND_NOTE}
     full_text = " ".join(texts)
     parameter = "max_allele_frequency" if criterion == "PM2" else "minimum_allele_frequency"
     an_match = _ALLELE_NUMBER.search(full_text)
@@ -154,7 +171,7 @@ def propose_for_criterion(criterion: str, entry: dict[str, Any]) -> dict[str, An
             if first:
                 parameters["strength"] = first
         notes = []
-        if re.search(r"\b(AD|AR|XL|autosomal dominant|autosomal recessive|x-linked|dominant|recessive)\b", c["sentence"], re.I):
+        if _INHERITANCE.search(c["sentence"]):
             notes.append("The sentence gives this cut-off for one mode of inheritance; confirm it fits the cases this "
                          "specification will be used for.")
         if re.search(r"\b(?:in|among) males\b", c["sentence"], re.I):

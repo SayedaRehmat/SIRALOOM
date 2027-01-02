@@ -113,3 +113,91 @@ def test_director_accepts_a_batch_and_specification_is_reapproved(tmp_path, monk
     assert db.query(AuditEvent).filter(AuditEvent.event_type == "CLINGEN_CRITERION_CONFIGURED").count() == 2
     db.close()
     engine.dispose()
+
+
+# Texts copied from the released rule sets GN095 (MYBPC3), GN120 (RPE65), GN009 (TP53), GN088 (RMRP), GN115 (MLH1).
+MYBPC3_PM2 = ("the most frequent pathogenic variant accounts for no more than 2% of cases (e.g., has an allele frequency of "
+              "≤0.02 in cases based on the upper bound of 95% CI), and the penetrance is at least 50%.\n\nA threshold of "
+              "**≤0.00004** in the subpopulation with the highest frequency when using the upper bound of the 95% CI activates "
+              "this rule.\n\nnot observed more than once (≤1 allele) in gnomAD v.2.1.1")
+
+
+def _values(criterion, text, strength="Strong"):
+    proposal = propose_for_criterion(criterion, _entry(text, strengths=(strength,)))
+    return [o["parameters"].get("max_allele_frequency") or o["parameters"].get("minimum_allele_frequency") for o in proposal["options"]]
+
+
+def test_a_rule_about_the_upper_end_of_the_interval_stays_with_the_reviewer():
+    """gnomAD publishes the lower end: PM2 would be met for variants the cardiomyopathy panel calls too frequent."""
+    p = propose_for_criterion("PM2", _entry(MYBPC3_PM2))
+    assert p["status"] == "NOT_A_FREQUENCY" and "upper end" in p["note"]
+
+
+def test_frequencies_among_patients_and_version_numbers_are_no_cutoffs():
+    assert _values("PM2", MYBPC3_PM2.replace("upper bound", "frequency"), "Supporting") == [0.00004]
+    assert _values("BA1", "gnomAD popmax filtering allele frequency >0.00400\n\n*   Genetic heterogeneity: 0.04 (based on "
+                          "the contribution to the cohort)", "Stand Alone") == [0.004]
+    assert _values("BA1", "Grpmax filtering allele frequency greater than or equal to 0.006 in gnomAD v4.1.1 or the newest.", "Stand Alone") == [0.006]
+
+
+def test_bs1_begins_at_the_lower_end_of_a_range():
+    assert _values("BS1", "Allele frequency of between 8x10<sup>-3</sup> and 8x10<sup>-4</sup>") == [0.0008]
+    assert _values("BS1", "FAF ≥ 0.0001 and \\< 0.001 (0.01-0.1%) and variant is excluded as founder variant.") == [0.0001]
+    # two rules for two modes of inheritance are still a choice
+    assert _values("BS1", "MAF of ≥0.003 (0.3%) for autosomal recessive;\nMAF of ≥0.0002 (0.02%) for autosomal dominant.") == [0.003, 0.0002]
+
+
+def test_the_number_of_another_rule_is_not_offered():
+    assert _values("BS1", "FAF greater than or equal to 0.000316 in gnomAD v4.1.0.\n\nThe BS1 threshold was derived by decreasing "
+                          "the BA1 cutoff (greater than or equal to 0.00316) by one order of magnitude.") == [0.000316]
+
+
+def _two_versions(tmp_path, monkeypatch, criteria):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.api.v1 import clingen
+    from backend.app.application import data_source_setup
+    from backend.app.infrastructure.db.base import Base
+    from backend.app.infrastructure.db.models import ClinGenSpecification
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'v.db'}")
+    Base.metadata.create_all(engine)
+    db = Session(engine)
+    rows = [ClinGenSpecification(
+        id=uuid4(), specification_id="GN125", version=version, provider="ClinGen", framework="ACMG/AMP", gene_scope=["BMPR2"],
+        disease_scope=[], criteria=criteria, validated_for_automation=status == "APPROVED_FOR_AUTOMATION", validation_status=status)
+        for version, status in (("1.0.0", "CONFIGURATION_CHANGED_REAPPROVAL_REQUIRED"), ("2.0.0", "APPROVED_FOR_AUTOMATION"))]
+    db.add_all(rows)
+    db.commit()
+    monkeypatch.setattr(clingen, "scientific_governance_roles", lambda: frozenset({"lab_director"}))
+    monkeypatch.setattr(data_source_setup, "put_rules_in_use", lambda *a, **k: False)
+    principal = SimpleNamespace(role="lab_director", organization_id=uuid4(), user_id=uuid4())
+
+    def accept(row, *names):
+        return clingen.accept_cutoff_proposals(clingen.CutoffAcceptRequest(
+            items=[clingen.CutoffAcceptance(specification_id=row.id, criterion=n) for n in names], policy_reference="SOP-1",
+            reason="Compared with the published text", validation_reference="SOP-2"), db, principal)
+    return db, rows, accept
+
+
+def test_an_older_version_is_not_approved_beside_the_newer_one(tmp_path, monkeypatch):
+    db, (old, new), accept = _two_versions(tmp_path, monkeypatch, {"PM2": {**_entry(BMPR2_PM2), "criterion": "PM2"}})
+    out = accept(old, "PM2")
+    assert out["reapproved"] == [] and out["results"][-1]["status"] == "REAPPROVAL_REFUSED"
+    db.refresh(old)
+    assert not old.validated_for_automation and new.validated_for_automation
+    assert accept(new, "PM2")["reapproved"] == [str(new.id)]
+    db.refresh(old)
+    assert old.validation_status == "SUPERSEDED"      # it no longer waits for an approval, nor appears in the list
+
+
+def test_cutoffs_that_contradict_each_other_are_refused(tmp_path, monkeypatch):
+    db, (_old, new), accept = _two_versions(tmp_path, monkeypatch, {
+        "PM2": {**_entry("Allele frequency of \\<0.02 in gnomAD."), "criterion": "PM2"},
+        "BA1": {**_entry("Allele frequency is ≥0.001 in gnomAD.", strengths=("Stand Alone",)), "criterion": "BA1"}})
+    out = accept(new, "BA1", "PM2")
+    assert [r["status"] for r in out["results"]] == ["CONFIGURED", "REJECTED"] and "rare and too common" in out["results"][1]["detail"]

@@ -75,12 +75,38 @@ def _several(labels: list[str]) -> str:
     return ", ".join(labels[:3]) + (f" + {len(labels) - 3}" if len(labels) > 3 else "")
 
 
+def compares_the_upper_end(entry: dict) -> bool:
+    from backend.app.acmg.cutoff_proposals import UPPER_BOUND
+
+    return any(UPPER_BOUND.search(str(item.get("text") or "")) for item in entry.get("specification_text") or [] if isinstance(item, dict))
+
+
+def cutoff_order_problems(criteria: dict) -> list[str]:
+    """Configured frequency cut-offs that contradict each other: PM2 must end below BS1, and BS1 begin below BA1."""
+    def cutoff(criterion: str, name: str) -> float | None:
+        entry = criteria.get(criterion) or {}
+        return float(entry[name]) if entry.get("laboratory_configuration") and entry.get(name) is not None else None
+
+    ba1, bs1 = cutoff("BA1", "minimum_allele_frequency"), cutoff("BS1", "minimum_allele_frequency")
+    pm2 = cutoff("PM2", "max_allele_frequency")
+    problems = []
+    if ba1 is not None and bs1 is not None and bs1 >= ba1:
+        problems.append(f"BS1 ({bs1}) is not below BA1 ({ba1}): every BA1 variant would also be counted for BS1.")
+    if ba1 is not None and pm2 is not None and pm2 >= ba1:
+        problems.append(f"The PM2 ceiling ({pm2}) is not below BA1 ({ba1}): a variant could be called rare and too common at once.")
+    if bs1 is not None and pm2 is not None and pm2 >= bs1:
+        problems.append(f"The PM2 ceiling ({pm2}) is not below BS1 ({bs1}): a variant could meet a rarity "
+                        "criterion and a benign frequency criterion at once.")
+    return problems
+
+
 def check_specifications(specifications: list, installed: set[str], has_population_source: bool) -> list[dict]:
     issues: list[dict] = []
     installed_keys = {PREDICTOR_KEYS[name] for name in installed if name in PREDICTOR_KEYS}
     used_keys: set[str] = set()
     without_population: list[str] = []
     without_population_criteria: set[str] = set()
+    upper_bound: list[str] = []
     without_predictor: dict[tuple[str, str], list[str]] = {}
     for spec in specifications:
         label = f"{spec.specification_id} {spec.version}"
@@ -103,22 +129,10 @@ def check_specifications(specifications: list, installed: set[str], has_populati
         if values and not has_population_source:
             without_population.append(label)
             without_population_criteria.update(values)
-        ba1 = (values.get("BA1") or {}).get("minimum_allele_frequency")
-        bs1 = (values.get("BS1") or {}).get("minimum_allele_frequency")
-        pm2 = (values.get("PM2") or {}).get("max_allele_frequency")
-        if ba1 is not None and bs1 is not None and float(bs1) >= float(ba1):
-            issues.append(_issue("CUTOFF_ORDER_INVALID", "ERROR", label,
-                                 f"BS1 ({bs1}) is not below BA1 ({ba1}): every BA1 variant would also be counted for BS1.",
-                                 "Correct the cut-offs to the specification's text."))
-        if ba1 is not None and pm2 is not None and float(pm2) >= float(ba1):
-            issues.append(_issue("CUTOFF_ORDER_INVALID", "ERROR", label,
-                                 f"The PM2 ceiling ({pm2}) is not below BA1 ({ba1}): a variant could be called rare and too common at once.",
-                                 "Correct the cut-offs to the specification's text."))
-        if bs1 is not None and pm2 is not None and float(pm2) >= float(bs1):
-            issues.append(_issue("CUTOFF_ORDER_INVALID", "ERROR", label,
-                                 f"The PM2 ceiling ({pm2}) is not below BS1 ({bs1}): a variant could meet a rarity "
-                                 "criterion and a benign frequency criterion at once.",
-                                 "Correct the cut-offs to the specification's text."))
+        if "PM2" in values and compares_the_upper_end(criteria.get("PM2") or {}):
+            upper_bound.append(label)
+        issues.extend(_issue("CUTOFF_ORDER_INVALID", "ERROR", label, problem, "Correct the cut-offs to the specification's text.")
+                      for problem in cutoff_order_problems(criteria))
     have = ", ".join(sorted(installed)) or "none"
     for (criterion, plugin), labels in without_predictor.items():
         issues.append(_issue(
@@ -127,6 +141,12 @@ def check_specifications(specifications: list, installed: set[str], has_populati
             "automatically: every variant it concerns goes to the reviewer with \"score missing\".",
             f"Install {plugin}, or configure {criterion} with a calibrated predictor that is installed "
             f"(installed: {have})."))
+    if upper_bound:
+        issues.append(_issue(
+            "PM2_UPPER_END_OF_INTERVAL", "WARNING", f"{_several(upper_bound)} PM2",
+            "The panel compares the upper end of the 95% confidence interval for PM2. gnomAD gives the lower end, so the "
+            "configured cut-off is met too often.",
+            "Check PM2 yourself for the variants of these genes."))
     if without_population:
         issues.append(_issue(
             "POPULATION_SOURCE_MISSING", "ERROR", _several(without_population),

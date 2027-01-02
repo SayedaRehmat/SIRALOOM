@@ -16,6 +16,7 @@ Sessions live on worker scratch storage (no database state) and expire after 48 
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import shutil
@@ -168,17 +169,36 @@ async def upload_chunk(
         # The client resumes from the server's offset; a mismatched chunk is never appended.
         raise HTTPException(status_code=409, detail={"code": "UPLOAD_OFFSET_MISMATCH", "offset": received})
     limit = min(settings.upload_chunk_bytes, meta["size_bytes"] - received)
-    part = _session_dir(session_id) / "data.part"
     written = 0
-    with part.open("ab") as out:
-        async for chunk in request.stream():
-            written += len(chunk)
-            if written > limit:
-                out.truncate(received)
-                raise HTTPException(status_code=413, detail="Chunk exceeds the session's remaining size or the chunk limit")
-            await run_in_threadpool(out.write, chunk)
-        await run_in_threadpool(_to_disk, out)
-    return {"session_id": str(session_id), "offset": received + written, "size_bytes": meta["size_bytes"]}
+    # The piece is received in a file of its own and added in one step. Two requests for the same place (a retry while the
+    # first one still runs) would otherwise write into each other, and the file would have the right size but wrong lines.
+    piece = _session_dir(session_id) / f"piece-{uuid4()}"
+    try:
+        with piece.open("wb") as out:
+            async for chunk in request.stream():
+                written += len(chunk)
+                if written > limit:
+                    raise HTTPException(status_code=413, detail="Chunk exceeds the session's remaining size or the chunk limit")
+                await run_in_threadpool(out.write, chunk)
+        added, held = await run_in_threadpool(_add_piece, _session_dir(session_id) / "data.part", piece, received)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Upload session not found or expired") from exc
+    finally:
+        piece.unlink(missing_ok=True)
+    if not added:
+        raise HTTPException(status_code=409, detail={"code": "UPLOAD_OFFSET_MISMATCH", "offset": held})
+    return {"session_id": str(session_id), "offset": held, "size_bytes": meta["size_bytes"]}
+
+
+def _add_piece(part: Path, piece: Path, expected: int) -> tuple[bool, int]:
+    """Adds a piece when the file still ends where the piece begins. Returns whether it was added, and the size."""
+    with part.open("r+b") as out, piece.open("rb") as source:
+        fcntl.flock(out, fcntl.LOCK_EX)
+        free = out.seek(0, os.SEEK_END) == expected
+        if free:
+            shutil.copyfileobj(source, out, 8 * 1024 * 1024)
+            _to_disk(out)
+        return free, out.tell()
 
 
 def _upload_file_for(path: Path, filename: str) -> UploadFile:

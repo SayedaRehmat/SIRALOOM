@@ -45,3 +45,19 @@ def test_relatives_findings_are_not_the_patients():
 def test_present_and_absent_in_different_sentences_is_flagged():
     found = _by_id("Hypotonia at birth. Today no hypotonia.")
     assert found["HP:0001252"]["status"] == "CONFLICTING"
+
+
+def test_a_negation_covers_the_whole_list():
+    found = _by_id("No seizures, hypotonia or hearing loss.")
+    assert {f["status"] for f in found.values()} == {"EXCLUDED"} and len(found) == 3
+
+
+def test_an_open_list_after_a_negation_is_left_to_the_person():
+    found = _by_id("No seizures, hypotonia since birth.")
+    assert found["HP:0001250"]["status"] == "EXCLUDED" and found["HP:0001252"]["status"] == "CONFLICTING"
+
+
+def test_a_negation_can_follow_the_finding():
+    found = _by_id("Seizures: none. Hypotonia was not seen. Hearing loss ruled out. Vomiting: no")
+    assert {f["status"] for f in found.values()} == {"EXCLUDED"} and len(found) == 4
+    assert _by_id("Hypotonia is not improving.")["HP:0001252"]["status"] == "PRESENT"

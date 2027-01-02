@@ -303,3 +303,19 @@ def test_an_earlier_result_never_arrives_after_its_correction(db):
     assert sent == [newest.control_id] and db.get(IntegrationMessage, waiting.id).status == "SUPERSEDED"
     with pytest.raises(ValueError):
         service.retry_message(db, waiting)
+
+
+def test_a_message_refused_again_answers_with_the_reason_of_today(db):
+    """The laboratory corrects the first reason; the second one must not be hidden behind the old answer."""
+    credential, _ = _credential(db)
+    wrong = OML.replace("WES-TRIO", "WES-NEW")
+    assert "not mapped" in service.receive_hl7_order(db, credential=credential, text=wrong)[0]
+    set_policy(db, organization_id=db.info["org"], key="ORDER_TEST_CODES", sop_reference="SOP-IT-001", reason="The new test code was added",
+               actor_id=db.info["user"], value={"codes": [{"code": "WES-NEW", "resource_profile_id": "WES_GRCh38_STANDARD"}]})
+    db.add(Case(id=uuid4(), organization_id=db.info["org"], case_identifier="ORD-7781", status="DRAFT", priority="ROUTINE", language="en",
+                clinical_context={"patient": {"medical_record_number": "ANOTHER"}}, created_by=db.info["user"]))
+    db.commit()
+    ack, code = service.receive_hl7_order(db, credential=credential, text=wrong)
+    assert code == "AE" and "another patient" in ack
+    row = db.scalar(select(IntegrationMessage))
+    assert "another patient" in row.error and db.scalar(select(func.count(IntegrationMessage.id))) == 1
